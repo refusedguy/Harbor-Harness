@@ -48,25 +48,25 @@ jobs:
       # vhs-action@v2 does NOT expand globs (fs.existsSync on the literal
       # string fails; @actions/exec never shells out) — pass concrete paths.
       - name: Record hero demo GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: demo/hero.tape
           install-fonts: true
 
       - name: Record markdown demo GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: demo/markdown.tape
           install-fonts: true
 
       - name: Record approval demo GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: demo/approval.tape
           install-fonts: true
 
       - name: Record plain demo GIF
-        uses: charmbracelet/vhs-action@v2
+        uses: charmbracelet/vhs-action@v3
         with:
           path: demo/plain.tape
           install-fonts: true
