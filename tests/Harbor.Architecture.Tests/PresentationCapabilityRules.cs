@@ -773,7 +773,7 @@ public sealed class PresentationCapabilityRules
         // is a fact rather than a preference: it was CONSTRUCTED NOWHERE. The
         // only occurrences of the identifier outside its own file were this
         // baseline, a doc-comment mention in PromptHistory, and three
-        // documents — one of which (docs/KILLER_FEATURES.md §6.2) said out
+        // documents — one of which (docs/UI_AND_DESIGN.md §6.2) said out
         // loud that it was not used by the Avalonia command palette, and whose
         // "Action" was to wire it up. So the port #535 proposed would have had
         // zero callers: a seam with no consumer substitutes nothing, and it

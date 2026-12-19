@@ -6,7 +6,7 @@ using TUnit.Assertions;
 namespace Harbor.Application.Tests;
 
 /// <summary>
-///     Tests for <see cref="SkillFreshnessSeeder" /> (KILLER_FEATURES §2.7
+///     Tests for <see cref="SkillFreshnessSeeder" /> (UI_AND_DESIGN §2.7
 ///     Feature 10, issue #23 slice 2): installed <c>SKILL.md</c> hashes vs
 ///     the <c>skills-lock.json</c> snapshot. Each test pins the hash relation
 ///     that drives the slice-1 pill — equal (current), differing (changed),

@@ -285,7 +285,7 @@ public sealed class ThemeAxisStaysDataRules
     ///     <para>
     ///         RED when this guard was written, and that is the point of the commit
     ///         order. On dev, <c>ThemeDirectoryWatcher</c> existed, was documented in
-    ///         <c>docs/DESIGN_SYSTEM.md</c> as a live-reload feature, and was
+    ///         <c>docs/UI_AND_DESIGN.md</c> as a live-reload feature, and was
     ///         constructed by NOTHING outside its own test file. The only theme the
     ///         shipped CLI honoured was the single <c>HARBOR_THEME_FILE</c> /
     ///         <c>~/.harbor/theme.json</c> one. So "the theme axis is additive" was
@@ -309,7 +309,7 @@ public sealed class ThemeAxisStaysDataRules
             "'Add a theme by dropping a .json into the themes directory' is a promise "
             + "about the PRODUCT, not about a library. If no app constructs "
             + "ThemeDirectoryWatcher, the documented directory is a folder nothing reads, "
-            + "and a user who follows docs/DESIGN_SYSTEM.md sees no theme — the axis reads "
+            + "and a user who follows docs/UI_AND_DESIGN.md sees no theme — the axis reads "
             + "as closed from the only place a user can observe it. Found constructions in: "
             + (sites.Count == 0 ? "(none — no product wires the themes directory)" : string.Join("\n", sites)));
     }

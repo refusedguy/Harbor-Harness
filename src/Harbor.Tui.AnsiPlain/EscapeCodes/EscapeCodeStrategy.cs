@@ -57,7 +57,7 @@ public interface IEscapeCodeStrategy
 ///     ANSI SGR escape-code strategy. Style/reset constants come from the
 ///     generated <c>StyleFlagEscapeCodes</c> (Terminal.Abstractions); truecolor
 ///     and DEC private-mode sequences stay hand-written here by design — they
-///     are not enum-based (see CODEGEN_BOILERPLATE.md §2 Constraints).
+///     are not enum-based (see REFERENCE.md §2 Constraints).
 /// </summary>
 public sealed class AnsiEscapeStrategy : IEscapeCodeStrategy
 {

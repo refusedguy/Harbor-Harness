@@ -47,7 +47,7 @@
 // The two rules are different rules, and the id is the switch: "a client is
 // created" and "a client is created inside a delegate" have to be demotable
 // independently, and one id per rule is what makes that possible
-// (`docs/ANALYZERS_AUTHORING.md` §"One id per rule, and one rule per id").
+// (`docs/REFERENCE.md` §"One id per rule, and one rule per id").
 
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;

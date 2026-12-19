@@ -100,7 +100,7 @@ public class AccessibilityTests
 
     // ── Avalonia desktop theme tokens (#433) ─────────────────────────────
     // Measured, not asserted: the foreground/background pairs
-    // docs/ACCESSIBILITY.md §2.3–2.4 claims for the Catppuccin Mocha (dark)
+    // docs/UI_AND_DESIGN.md §2.3–2.4 claims for the Catppuccin Mocha (dark)
     // and Latte (light) dictionaries in apps/Harbor.App.Avalonia/Themes/.
     // Hex literals are pinned to the token values in {Dark,Light}.axaml so a
     // palette edit that silently breaks readability fails CI. Pure math —

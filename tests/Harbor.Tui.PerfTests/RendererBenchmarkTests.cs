@@ -47,7 +47,7 @@ public class RendererBenchmarkTests
         RendererBenchmarkResult result = (await RendererBenchmarkSuite.RunAsync(backendId)).Single();
 
         // Always print the measured metrics — the CI job greps them into
-        // BENCHMARKS_RENDERERS.md diffs and the run log.
+        // MEASUREMENTS.md diffs and the run log.
         Console.Out.WriteLine(
             $"[perf] {backendId}: {result.EventsPerSec:F0} ev/s | p99 {result.P99Latency.TotalMilliseconds:F3} ms | {result.AllocatedMbPerThousandEvents:F4} MB/1k ev");
 

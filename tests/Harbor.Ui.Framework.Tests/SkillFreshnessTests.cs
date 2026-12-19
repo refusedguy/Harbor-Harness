@@ -5,7 +5,7 @@ using Harbor.Ui.Framework.Projection;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
-///     Tests for the skill-freshness slice (KILLER_FEATURES §2.7 Feature 10,
+///     Tests for the skill-freshness slice (UI_AND_DESIGN §2.7 Feature 10,
 ///     issue #23): <see cref="SkillFreshnessEntry"/> status/pill derivation,
 ///     <see cref="SkillFreshnessModel"/> snapshot semantics, and
 ///     <see cref="PanelRows.SkillFreshnessRows"/> rendering.

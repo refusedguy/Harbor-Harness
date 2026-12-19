@@ -8,7 +8,7 @@
 #   `.github/`. So the question "what would it cost to connect `contrib/` to the
 #   build?" has never had an answer backed by a compiler.
 #
-#   `docs/CONTRIB_BOUNDARY_MEASUREMENT.md` answers it statically and names the
+#   `docs/MEASUREMENTS.md` answers it statically and names the
 #   limit of that method: a static pass cannot see signature drift, deleted
 #   members, generic arity, or analyzer failures. This workflow closes exactly
 #   that gap, for the price of one CI run.
@@ -51,7 +51,7 @@
 #   a copy of this file on `master`. It is a one-file change, adds no trigger
 #   and no gate, and puts no `contrib/` content anywhere near a merge gate.
 #   Until an owner does that, the per-project table below DOES NOT EXIST and
-#   `docs/CONTRIB_BOUNDARY_MEASUREMENT.md` has a static floor, not a count.
+#   `docs/MEASUREMENTS.md` has a static floor, not a count.
 #
 # HOW TO READ THE TABLE
 #
@@ -137,7 +137,7 @@ jobs:
             echo "## contrib/ dry run (issue #915 — measurement, not a gate)"
             echo
             echo "_Report-only. This workflow is \`workflow_dispatch\`-only and exits 0"
-            echo "regardless of the table. See \`docs/CONTRIB_BOUNDARY_MEASUREMENT.md\`._"
+            echo "regardless of the table. See \`docs/MEASUREMENTS.md\`._"
             echo
             echo "| project | TargetFramework | result | first error |"
             echo "|---|---|---|---|"

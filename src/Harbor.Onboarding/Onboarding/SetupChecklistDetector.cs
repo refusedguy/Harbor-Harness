@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Harbor.Application.Configuration;
 
-// KILLER_FEATURES §2.7 Feature 9 (issue #383): setup-guide DETECTION.
+// UI_AND_DESIGN §2.7 Feature 9 (issue #383): setup-guide DETECTION.
 //
 // Detection lives here (the Harbor.Onboarding leaf, #1614) and stays free of
 // any UI-framework reference — the CLI composition root maps the signals onto

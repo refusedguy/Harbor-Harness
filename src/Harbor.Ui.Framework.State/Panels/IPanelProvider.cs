@@ -39,7 +39,7 @@ namespace Harbor.Ui.Framework.Panels;
 ///     <para>
 ///         <b>Generic layout:</b> the side-effect-free discipline above is the
 ///         panel-side instance of the composition contract documented in
-///         <c>docs/GENERIC_LAYOUT.md</c> (§1 node contract, §4 Build purity
+///         <c>docs/UI_AND_DESIGN.md</c> (§1 node contract, §4 Build purity
 ///         rule). A provider is a leaf in that sense: <see cref="Build" />
 ///         is its <c>Measure</c> (answer, never mutate); the host owns
 ///         arrange/paint. New composable nodes land in

@@ -42,7 +42,7 @@ public static class RendererBenchmarkSuite
 
     /// <summary>
     ///     Writes the machine-readable report consumed by the CI gate
-    ///     (renderer-perf-gate.yml uploads it; BENCHMARKS_RENDERERS.md diffs
+    ///     (renderer-perf-gate.yml uploads it; MEASUREMENTS.md diffs
     ///     against it). Enabled via HARBOR_PERF_REPORT=/path/to/report.
     /// </summary>
     public static void WriteReport(IReadOnlyList<RendererBenchmarkResult> results)

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Repl;
 
-// KILLER_FEATURES §2.7 Feature 9 (issue #383): host wiring for the setup-guide
+// UI_AND_DESIGN §2.7 Feature 9 (issue #383): host wiring for the setup-guide
 // checklist. Mirrors the `SkillFreshness` slice: the pure model lives in the UI
 // framework, detection in `Harbor.Application`, and this composition-root
 // controller maps signals onto the model and feeds the CellForge overlay.

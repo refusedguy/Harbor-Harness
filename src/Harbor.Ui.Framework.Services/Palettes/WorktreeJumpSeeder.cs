@@ -26,7 +26,7 @@ public sealed record SessionSeed(
     bool IsSubagent = false);
 
 /// <summary>
-///     Pure jump-palette seeding (KILLER_FEATURES §2.7 Feature 3, slice 2):
+///     Pure jump-palette seeding (UI_AND_DESIGN §2.7 Feature 3, slice 2):
 ///     merges the linked working trees of the current repository with the
 ///     active sessions into <see cref="WorktreeJumpEntry" /> rows. BCL-plus-
 ///     contracts, zero Harbor dependencies beyond the Domain records it is

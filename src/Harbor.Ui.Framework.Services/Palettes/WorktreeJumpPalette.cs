@@ -3,7 +3,7 @@ using Ensure = Harbor.Abstractions.Extensions.Ensure;
 namespace Harbor.Ui.Framework.Overlays;
 
 /// <summary>
-///     One worktree/session row in the jump palette (KILLER_FEATURES §2.7 Feature 3,
+///     One worktree/session row in the jump palette (UI_AND_DESIGN §2.7 Feature 3,
 ///     Orca <c>WorktreeJumpPalette.tsx</c>). Carries everything a row renders:
 ///     session identity, human title, worktree path, git branch and a short
 ///     agent/git status string — plus the preformatted <see cref="RowText" />
@@ -29,7 +29,7 @@ public sealed record WorktreeJumpEntry(
 }
 
 /// <summary>
-///     Pure worktree jump-palette model (KILLER_FEATURES §2.7 Feature 3).
+///     Pure worktree jump-palette model (UI_AND_DESIGN §2.7 Feature 3).
 ///     BCL-only, zero Harbor dependencies, zero rendering — any host
 ///     (CellForge <c>CommandPaletteView</c>, Spectre overlay, Avalonia flyout)
 ///     drives it and paints from <see cref="Results" />.

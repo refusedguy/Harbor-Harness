@@ -3,7 +3,7 @@
 # Model output is nondeterministic and the free tier is rate-limited, so this
 # workflow never blocks PRs: run it manually before a merge (like a tag) or
 # let the weekly schedule collect baselines. Deterministic scripted-provider
-# E2E stays the engineering gate; see docs/EVALS.md.
+# E2E stays the engineering gate; see docs/TESTING.md.
 name: evals
 
 on:
@@ -55,7 +55,7 @@ jobs:
               echo "Live evals need the \`KILO_API_KEY\` repository secret";
               echo "(Settings → Secrets and variables → Actions → New repository secret).";
               echo "Without it this run exits green — live evals are a diagnostic";
-              echo "signal, never a merge gate. See \`docs/EVALS.md\` § CI.";
+              echo "signal, never a merge gate. See \`docs/TESTING.md\` § CI.";
             } >> "$GITHUB_STEP_SUMMARY"
             echo "::notice::KILO_API_KEY secret is not configured — skipping live evals (green, not a failure). Add it in Settings → Secrets → Actions to enable."
           else

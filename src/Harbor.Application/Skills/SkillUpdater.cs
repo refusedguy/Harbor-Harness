@@ -4,7 +4,7 @@ using Harbor.Abstractions.Extensions;
 
 namespace Harbor.Application.Skills;
 
-// KILLER_FEATURES §2.7 Feature 10 (issue #384): the "clicking opens an update
+// UI_AND_DESIGN §2.7 Feature 10 (issue #384): the "clicking opens an update
 // dialog" half of the Orca pill — `/skills update [name…]` re-resolves the
 // stale skills from their source instead of leaving the user to fix a
 // `● changed` pill by hand.
@@ -64,7 +64,7 @@ public delegate Task<Result<SkillGitResult>> SkillGitRunner(
     CancellationToken ct);
 
 /// <summary>
-///     Re-resolves stale skills from their source (KILLER_FEATURES §2.7
+///     Re-resolves stale skills from their source (UI_AND_DESIGN §2.7
 ///     Feature 10, issue #384). Best-effort and total: every path returns a
 ///     <see cref="SkillUpdateReport" /> and nothing escapes as an exception.
 /// </summary>

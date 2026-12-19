@@ -587,7 +587,7 @@ internal sealed class SlashCommandDispatcher
     // only command that ever observes that.
     private void RegisterSkillCommands(Dictionary<string, SlashCommandRegistration> dict)
     {
-        // KILLER_FEATURES §2.7 Feature 10 (issue #23 slice 2, issue #384):
+        // UI_AND_DESIGN §2.7 Feature 10 (issue #23 slice 2, issue #384):
         // `refresh` reseeds the shared SkillFreshnessModel from
         // skills-lock.json; `update [name…]` re-resolves stale skills from
         // their git source and then reseeds. The detailed per-skill panel

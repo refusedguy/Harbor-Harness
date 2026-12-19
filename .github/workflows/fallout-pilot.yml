@@ -359,7 +359,7 @@ jobs:
         run: |
           set -euo pipefail
           # The fulltree recipe is the only evaluator of the csproj AOT block
-          # (docs/AOT_PUBLISH.md). It keeps the plugin-hosting assembly in the
+          # (docs/DEVELOPMENT.md). It keeps the plugin-hosting assembly in the
           # graph, so it compiles, unlike the orchestrator's --minimal recipe.
           dotnet publish apps/Harbor.App.Cli \
             -c Release -r linux-x64 \

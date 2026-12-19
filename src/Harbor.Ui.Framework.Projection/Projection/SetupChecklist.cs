@@ -1,6 +1,6 @@
 namespace Harbor.Ui.Framework.Projection;
 
-// KILLER_FEATURES §2.7 Feature 9 (Orca `SetupGuideProgressRing.tsx` +
+// UI_AND_DESIGN §2.7 Feature 9 (Orca `SetupGuideProgressRing.tsx` +
 // `SetupGuideModal.tsx`), issue #23 checklist box, issue #383: pure setup-guide
 // model. Five stable setup tasks with a done/pending state, a `done/total`
 // progress text and a 0..1 ratio the renderers feed straight into the
@@ -61,7 +61,7 @@ public sealed record SetupTaskState(string Id, string Label, bool IsDone)
 }
 
 /// <summary>
-/// Pure setup-guide checklist (KILLER_FEATURES §2.7 Feature 9, issue #383):
+/// Pure setup-guide checklist (UI_AND_DESIGN §2.7 Feature 9, issue #383):
 /// an ordered task list plus the progress numbers a renderer needs
 /// (<see cref="ProgressText" /> for the <c>done/total</c> caption,
 /// <see cref="Ratio" /> for the gauge/ring).

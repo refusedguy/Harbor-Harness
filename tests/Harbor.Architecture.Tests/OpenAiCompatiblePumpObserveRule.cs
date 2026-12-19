@@ -14,7 +14,7 @@
 //
 // The fix chains an `OnlyOnFaulted` continuation that logs via the existing
 // `OpenAiCompatibleLlmClientLog.StreamTaskFailed` sink (same shape as
-// `ToolDispatcher.AbandonLeftoverAsync`, blessed by docs/ANTIPATTERNS.md §9).
+// `ToolDispatcher.AbandonLeftoverAsync`, blessed by docs/QUALITY_AND_GUARDS.md §9).
 // This rule pins that shape.
 //
 // SCOPE — ONE METHOD, ON PURPOSE

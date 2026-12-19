@@ -9,7 +9,7 @@ namespace Harbor.Ui.Framework.State;
 public readonly record struct MarkupDraft(NormalizedPoint Anchor, NormalizedPoint Current, bool Moving);
 
 /// <summary>
-///     Screenshot-markup overlay session (KILLER_FEATURES §2.7 Feature 14,
+///     Screenshot-markup overlay session (UI_AND_DESIGN §2.7 Feature 14,
 ///     issue #400 slice 1/2): which image is being annotated and the full
 ///     editing session over it. Lives in <see cref="ChatDomainState.Markup" />,
 ///     so open/close/edit are reducer transitions and the CellForge overlay

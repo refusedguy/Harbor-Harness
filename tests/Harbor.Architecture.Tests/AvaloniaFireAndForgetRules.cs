@@ -84,7 +84,7 @@
 // (Spelled without an indented code block on purpose — S125 reads an indented
 // line under a `//` banner as commented-out code and warns on it.)
 //
-// There are ZERO exemptions, and that is on purpose. docs/ANTIPATTERNS.md §9
+// There are ZERO exemptions, and that is on purpose. docs/QUALITY_AND_GUARDS.md §9
 // also blesses a hand-rolled
 // `.ContinueWith(t => log(t.Exception), TaskContinuationOptions.OnlyOnFaulted)`,
 // and two such sites existed in this app before the fix — but "does this

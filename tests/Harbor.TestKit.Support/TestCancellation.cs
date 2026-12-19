@@ -27,7 +27,7 @@
 //      `new CancellationTokenSource(TimeSpan.FromSeconds(5))` fires its token
 //      but the runner keeps waiting for the test, so a hung body eats the
 //      shard's wall clock instead of failing as a timeout. See
-//      `docs/TEST_PATTERNS.md` §"Timeouts and cancellation".
+//      `docs/TESTING.md` §"Timeouts and cancellation".
 //
 // WHERE IT LIVES AND WHY
 // ----------------------

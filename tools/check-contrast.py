@@ -6,7 +6,7 @@ Stdlib only -- no pip, no network, no dotnet. Wired into the `contrast` job of
 
 WHY THIS FILE EXISTS (issue #433)
 
-  docs/ACCESSIBILITY.md §5.1 records contrast ratios for the Catppuccin Mocha
+  docs/UI_AND_DESIGN.md §5.1 records contrast ratios for the Catppuccin Mocha
   (dark) and Latte (light) palettes, and the C# test in
   tests/Harbor.DesignSystem.Tests/AccessibilityTests.cs asserts them against
   HEX LITERALS PINNED IN THE TEST. That test catches a bad math change, but it

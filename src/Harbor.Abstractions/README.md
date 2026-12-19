@@ -175,7 +175,7 @@ If you're writing a Harbor plugin, you'll reference `Harbor.Abstractions` (and p
 
 - [../../docs/ARCHITECTURE_LAYERS.md](../../docs/ARCHITECTURE_LAYERS.md) — full layer diagram
 - [../../docs/PATTERNS.md](../../docs/QUALITY_AND_GUARDS.md) — Result<T>, discriminated unions, etc.
-- [../../docs/ANTIPATTERNS.md](../../docs/QUALITY_AND_GUARDS.md) — what NOT to do in the Domain layer
+- [../../docs/QUALITY_AND_GUARDS.md](../../docs/QUALITY_AND_GUARDS.md) — what NOT to do in the Domain layer
 - [../../docs/PLUGIN_SYSTEM.md](../../docs/PLUGINS.md) — `IPlugin` extension model
 - [../../docs/CODE_PRINCIPLES_AUDIT.md](../../docs/QUALITY_AND_GUARDS.md)
 - [`../Harbor.Abstractions.Contracts/`](../Harbor.Abstractions.Contracts/) — the namespace-preserved model assemblies' source (post-F1, no separate README yet)
