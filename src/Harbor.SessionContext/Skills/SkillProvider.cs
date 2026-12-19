@@ -83,7 +83,11 @@ public sealed class SkillProvider : ISkillProvider
             {
                 return File.ReadAllText(skill.FilePath);
             }
-            catch
+            catch (IOException)
+            {
+                return null;
+            }
+            catch (UnauthorizedAccessException)
             {
                 return null;
             }

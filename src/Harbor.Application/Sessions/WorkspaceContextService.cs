@@ -312,7 +312,7 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
 
                 files.Add(new ContextFile(label, Decode(bytes)));
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Unreadable context file — skip it; the prompt builds without it.
                 if (Logger is { } logger)
@@ -534,7 +534,7 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                 }
             }
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Fall through to null below (no front-matter name).
             if (Logger is { } logger)
@@ -595,7 +595,7 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                 }
             }
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Fall through to the generic descriptor below.
             if (Logger is { } logger)
