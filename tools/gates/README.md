@@ -150,6 +150,7 @@ it. `harbor-gates --list` prints the same table.
 | `changelog-assemble` | the changelog fragments are not already in CHANGELOG.md, and the assembly is idempotent |
 | `check-abstractions-contract` | every dependency the five guarded src/ projects declare is load-bearing |
 | `check-analyzer-scope` | where each analyzer package is allowed to run |
+| `check-arch-rules` | the heavy pure-text architecture rules in shadow mode: key routes, token cells, approval waiters, process env |
 | `check-coverage-registry` | the registry of consciously uncovered files still matches the measurement |
 | `check-doc-facts` | a count a document states still equals the count of tracked files |
 | `check-event-topology` | the event-topology document's producer rows name the tree's real PublishAsync call sites |

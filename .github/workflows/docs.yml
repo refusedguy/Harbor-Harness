@@ -541,6 +541,11 @@ jobs:
       # entry-point strings and both sides of the exclusion list.
       - name: No-NUKE gate fails on a planted Nuke.Common reference
         run: tools/bin/harbor-gates-linux-x64 check-no-nuke --self-test
+
+      # The four pure-text architecture rules ported to Go in shadow mode
+      # plant one offending shape per rule and their clean near-misses.
+      - name: Architecture-rules gate fails on planted shadow controls
+        run: tools/bin/harbor-gates-linux-x64 check-arch-rules --self-test
       # END GENERATED SELFTEST STEPS
 
       # #2509. The screen-coverage gate compares each recorded GIF with the

@@ -51,6 +51,7 @@ import (
 	checkabstractionscontract "harbor.local/gates/check-abstractions-contract"
 	checkanalyzerscope "harbor.local/gates/check-analyzer-scope"
 	archanchors "harbor.local/gates/check-arch-anchors"
+	archrules "harbor.local/gates/check-arch-rules"
 	archsuiteonce "harbor.local/gates/check-arch-suite-once"
 	checkcompiledtree "harbor.local/gates/check-compiled-tree"
 	registrygate "harbor.local/gates/check-coverage-registry"
@@ -153,6 +154,11 @@ var registry = []registered{
 		name:    "check-arch-anchors",
 		summary: "may an architecture rule anchor on a line number",
 		run:     archanchors.Run,
+	},
+	{
+		name:    "check-arch-rules",
+		summary: "the heavy pure-text architecture rules: key routes, token cells, approval waiters, process env",
+		run:     archrules.Run,
 	},
 	{
 		name:    "check-arch-suite-once",

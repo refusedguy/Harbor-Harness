@@ -34,6 +34,7 @@ changelog-assemble	tools/bin/harbor-gates-linux-x64 changelog-assemble --check
 check-abstractions-contract	tools/bin/harbor-gates-linux-x64 check-abstractions-contract --min-packages 19 --min-namespaces 7 --min-files 141
 check-analyzer-scope	tools/bin/harbor-gates-linux-x64 check-analyzer-scope --min-files 150
 check-arch-anchors	tools/bin/harbor-gates-linux-x64 check-arch-anchors --min-files 40
+check-arch-rules	tools/bin/harbor-gates-linux-x64 check-arch-rules --min-files 3000
 check-arch-suite-once	tools/bin/harbor-gates-linux-x64 check-arch-suite-once --min-shards 4
 check-arch-twins.py	python3 tools/check-arch-twins.py
 check-coverage-registry	tools/bin/harbor-gates-linux-x64 check-coverage-registry --coverage-dir Coverage --source-root . --registry tools/coverage-registry.txt --status Coverage/status.tsv --min-files 1200 --min-covered 400

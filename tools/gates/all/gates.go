@@ -137,6 +137,11 @@ var treeGates = []treeGate{
 		args:  []string{"--min-files", "40"},
 	},
 	{
+		name:  "check-arch-rules",
+		needs: "the tree",
+		args:  []string{"--min-files", "3000"},
+	},
+	{
 		name:  "check-arch-suite-once",
 		needs: "the tree and the shard lists",
 		args:  []string{"--min-shards", "4"},
