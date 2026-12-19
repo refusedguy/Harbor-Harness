@@ -86,6 +86,23 @@ public class LspFrameTransportTests
     }
 
     [Test]
+    [Arguments("-1", DisplayName = "NegativeContentLength_ThrowsFormatException")]
+    [Arguments("0", DisplayName = "ZeroContentLength_ThrowsFormatException")]
+    [Arguments("8388609", DisplayName = "OversizedContentLength_ThrowsFormatException")]
+    public async Task ReadFrame_InvalidContentLength_ThrowsFormatException(string length)
+    {
+        var fromServer = new MemPipeStream();
+        await using var transport = new LspFrameTransport(fromServer, new MemPipeStream());
+        await fromServer.WriteAsync(
+            Encoding.ASCII.GetBytes($"Content-Length: {length}\r\n\r\n"), CancellationToken.None);
+
+        await Assert.ThrowsAsync<FormatException>(async () =>
+        {
+            await transport.ReadFrameAsync(CancellationToken.None);
+        });
+    }
+
+    [Test]
     public async Task ReadFrame_MalformedBody_ThrowsJsonException()
     {
         var fromServer = new MemPipeStream();
