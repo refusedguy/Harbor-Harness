@@ -22,8 +22,7 @@ namespace Harbor.Ui.Framework.Overlays;
 ///         (<c>groupBy</c>, <c>preserveSelection</c>, <c>focusTarget</c>, footer
 ///         actions with hints) lives in the SolidJS component, not in this
 ///         module — the Harbor analogs stay where they belong:
-///         grouping/headers in the painting host
-///         (<see cref="Harbor.Tui.CellForge.Panels.CellForgeJumpPalettePanel" />),
+///         grouping/headers in the painting host,
 ///         preserve-selection in the model it filters
 ///         (<see cref="WorktreeJumpPaletteModel" />), action hints in the
 ///         read-only help surface

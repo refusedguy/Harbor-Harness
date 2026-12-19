@@ -7,7 +7,7 @@
 // rest match active tab). Siblings, not replacements: FocusRouter stays the
 // flat Tab-order list, FocusStack stays the entry-level modal stack; a scope
 // OWNS one tab-order over its entries and the stack owns which scope is
-// active. Modals (DialogOverlayLayer, JumpPaletteOverlayLayer, approval-gate)
+// active. Modals (DialogOverlayLayer, approval-gate)
 // become scopes instead of ad-hoc router bypasses.
 // Same leaf rule: BCL-only, AOT-compatible, zero Harbor references,
 // render-thread owned, chat untouched.

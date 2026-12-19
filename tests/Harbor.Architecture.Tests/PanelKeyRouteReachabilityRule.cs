@@ -1491,10 +1491,9 @@ public sealed class PanelKeyRouteReachabilityRule
             + (RepoPaths.RepoRoot is null ? "null" : "found") + " and " + files
             + " product files were read.");
 
-        await Assert.That(handOffs).IsGreaterThanOrEqualTo(3).Because(
-            "the whole product tree contains three hand-offs into the input seam — "
-            + "`OverlayStack.RouteKey`, `CellForgePanelAdapter.RouteKey` and "
-            + "`CellForgeJumpPaletteOverlayLayer.OnKey` — and the scan is what makes that number "
+        await Assert.That(handOffs).IsGreaterThanOrEqualTo(2).Because(
+            "the whole product tree contains two hand-offs into the input seam — "
+            + "`OverlayStack.RouteKey` and `CellForgePanelAdapter.RouteKey` — and the scan is what makes that number "
             + "checkable rather than a claim. Finding fewer means the seam is no longer being "
             + "read (the consumers were reworked) or the scan regressed, and either way the gate "
             + "above is no longer measuring what it says. Found: " + handOffs + ".");
@@ -1602,14 +1601,15 @@ public sealed class PanelKeyRouteReachabilityRule
         IReadOnlyList<string> hits = PanelKeyRouteProbe.TestsThatDriveOnlyDeadRoutes(
             Report.Value, Tests.Value);
 
-        await Assert.That(hits.Count).IsGreaterThanOrEqualTo(13).Because(
+        await Assert.That(hits.Count).IsGreaterThanOrEqualTo(11).Because(
             "a test that is the SOLE caller of a method no product code calls cannot fail when "
             + "the product path is absent — that is the test #857 reports, in the shape "
             + "`PanelWiringTests.RouteKey_Logs_F12_Toggles_Panel` has: it drives "
             + "`RoutePanelKey` directly AND dispatches the `AppMsg.FocusPanel` that the "
             + "product's F12 path never dispatches, so it asserts a precondition it "
-            + "manufactured. Measured 13. If a router is wired or deleted this count drops "
-            + "and the floor is lowered HERE, on purpose, so the drop is a recorded decision "
+            + "manufactured. Measured 11 after the two CellForgeJumpPalettePanelTests "
+            + "cases left with the deleted panel. If a router is wired or deleted this count "
+            + "drops and the floor is lowered HERE, on purpose, so the drop is a recorded decision "
             + "rather than a silent one. Named: "
             + (hits.Count == 0 ? "(the scan attributed no test at all)" : string.Join(" | ", hits)));
     }

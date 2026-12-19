@@ -927,15 +927,6 @@ public sealed class PresentationCapabilityRules
         // stop one. See docs/ARCHITECTURE_LAYERS.md §3.
         ("Harbor.Tui.CellForge", NoFiles, "Harbor.Tui.CellForge.Panels.CellForgeFileTreePanel"),
         ("Harbor.Tui.CellForge", NoDirectories, "Harbor.Tui.CellForge.Panels.CellForgeFileTreePanel"),
-        // #666: CellForgeJumpPalettePanel forked `git worktree list --porcelain`
-        // out of a private static helper on the paint path. The seam was not
-        // absent here — it is #666's whole point, and it is the same one the
-        // GitService rows in #537 already went through: `IGitQuery` in Domain,
-        // `ProcessGitQuery` in Application, the panel asking through
-        // `PanelServices`. What the panel had instead was a second, private path
-        // to the same `git` binary, plus a `Func<string>` field standing in for a
-        // seam nobody had declared. This row is red until that helper is gone.
-        ("Harbor.Tui.CellForge", NoSubprocess, "Harbor.Tui.CellForge.Panels.CellForgeJumpPalettePanel"),
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<string, Assembly>> LoadedAssemblies =

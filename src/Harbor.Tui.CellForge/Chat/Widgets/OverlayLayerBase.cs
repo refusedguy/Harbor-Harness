@@ -105,7 +105,7 @@ public abstract class OverlayLayerBase<TOverlay> : IOverlayLayer
     ///     listed only here, the three seats that used to declare
     ///     <c>public bool OnKey</c> routed to the interface default and the
     ///     RouteKey tests failed (#1537 CI, three seats). Key-reading seats
-    ///     (diff, image, setup-checklist, jump palette) therefore declare
+    ///     (diff, image, setup-checklist) therefore declare
     ///     <c>public override bool OnKey</c>; observe-only seats (dialog, toast,
     ///     markup, whichkey) inherit this <c>false</c> and stay unable to read
     ///     a key — the same fact-count the key-plane census asserts.
