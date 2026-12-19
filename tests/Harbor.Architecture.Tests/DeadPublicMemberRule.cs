@@ -60,9 +60,9 @@
 //      interface rule owns that decision; this rule does not second-guess it.
 //
 //   2. A CONSTRUCTOR. A constructor has no name of its own to be referenced
-//      by: it is reached by `new T(...)`, which names the TYPE. Reporting
-//      `PaletteModel<TItem>`'s constructor as a dead member would report a
-//      type that the product constructs on every palette open.
+//      by: it is reached by `new T(...)`, which names the TYPE. Reporting a
+//      live contract type's constructor as a dead member would report a type
+//      that the product constructs normally.
 //
 //   3. A MEMBER OF A MARKER ATTRIBUTE. `ObservedAttribute.Span`,
 //      `.Counter`, `.Exclude` and friends are read by the source generator
@@ -1069,14 +1069,6 @@ public sealed class DeadPublicMemberRule
             + "the provider directly (builder.Logging.AddProvider(new "
             + "DiagnosticsPanelLoggerProvider(panel))). The helper documents the intended wiring and "
             + "nobody adopted it, so it is a second way to do a thing that is done a third way.",
-            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
-        new(
-            "Harbor.Ui.Framework.Overlays.PaletteModel",
-            "VisibleItems",
-            "The palette model's result set, documented as the surface a "
-            + "renderer paints from, but no renderer in the tree reads it yet — the palette work is "
-            + "still mid-flight (the model's own comment names epic C as pending). The property is the "
-            + "model's contract with a renderer that does not exist in this tree.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
         new(
             "Harbor.Terminal.Abstractions.Renderers.TuiColor",
