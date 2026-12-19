@@ -1037,13 +1037,10 @@ public sealed class CellForgeEngineAtomicityRules
     ];
 
     /// <summary>
-    ///     Wave 4: chat/agent/session/mascot/composer leaves moved out of the
-    ///     BCL-only engine into the CellForge assembly. They are parked under
-    ///     <c>Generic/ChatLeaves/</c> (the only CellForge tree this stream owns)
-    ///     with names, namespaces and behavior unchanged; a later pass can move
-    ///     the same files into <c>Chat/</c> without touching consumers. Each row
-    ///     is (engine-relative path, CellForge-relative path): the engine home
-    ///     must stay gone and the CellForge home must exist.
+    ///     Wave 4: chat/agent-domain leaves moved out of the BCL-only engine into
+    ///     CellForge under <c>Generic/ChatLeaves/</c> (owned tree, namespaces and
+    ///     consumers unchanged). Each row is (engine-relative, CellForge-relative);
+    ///     the engine home must stay gone and the CellForge home must exist.
     /// </summary>
     private static readonly (string EngineFile, string CellForgeFile)[] ChatDomainLeafMovesOut =
     [
@@ -1061,45 +1058,6 @@ public sealed class CellForgeEngineAtomicityRules
         ("Widgets/ToolOutputCollapse.cs", "Generic/ChatLeaves/Widgets/ToolOutputCollapse.cs"),
         ("Widgets/FloatingTerminalSession.cs", "Generic/ChatLeaves/Widgets/FloatingTerminalSession.cs"),
     ];
-
-    /// <summary>
-    ///     Pins the Wave 4 semantic cleanup: none of the chat/agent-domain
-    ///     leaves may live in the BCL-only engine again, and their CellForge
-    ///     homes must exist. The engine's empty-references and empty-imports
-    ///     guards above are unchanged.
-    /// </summary>
-    [Test]
-    public async Task ChatDomainLeavesLiveOutsideTheEngine()
-    {
-        if (RepoPaths.RepoRoot is not { } root)
-        {
-            return;
-        }
-
-        var drift = new List<string>();
-        foreach ((string engineFile, string cellForgeFile) in ChatDomainLeafMovesOut)
-        {
-            if (File.Exists(Path.Combine(root, "src", ProjectDir, engineFile.Replace('/', Path.DirectorySeparatorChar))))
-            {
-                drift.Add($"src/{ProjectDir}/{engineFile} — chat/agent-domain leaf is back in the BCL-only engine; "
-                          + "keep it in the CellForge assembly so the engine stays semantically clean");
-            }
-
-            if (!File.Exists(Path.Combine(root, "src", "Harbor.Tui.CellForge", cellForgeFile.Replace('/', Path.DirectorySeparatorChar))))
-            {
-                drift.Add($"src/Harbor.Tui.CellForge/{cellForgeFile} — Wave 4 moved this leaf out of the engine "
-                          + "and its CellForge home is gone; update ChatDomainLeafMovesOut in the same commit");
-            }
-        }
-
-        await Assert.That(drift).IsEmpty()
-            .Because(
-                "Wave 4 makes Harbor.Tui.CellForge.Engine a semantically clean BCL-only terminal engine by "
-                + "moving agent/REPL/mascot/autocomplete/tool/thinking/prompt/title leaves into the CellForge "
-                + "assembly (namespaces and consumers unchanged). The empty-references and empty-imports rules "
-                + "above stay untouched; this table records where the domain leaves went. Drift: "
-                + Offenders(drift));
-    }
 
     /// <summary>
     ///     The re-homed enum: its Wave 4 home outside the engine (it moved from
@@ -1169,13 +1127,29 @@ public sealed class CellForgeEngineAtomicityRules
             }
         }
 
+        foreach ((string engineFile, string cellForgeFile) in ChatDomainLeafMovesOut)
+        {
+            if (File.Exists(Path.Combine(root, "src", ProjectDir, engineFile.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                drift.Add($"src/{ProjectDir}/{engineFile} — chat/agent-domain leaf is back in the BCL-only engine; "
+                          + "keep it in the CellForge assembly so the engine stays semantically clean");
+            }
+
+            if (!File.Exists(Path.Combine(root, "src", "Harbor.Tui.CellForge", cellForgeFile.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                drift.Add($"src/Harbor.Tui.CellForge/{cellForgeFile} — Wave 4 moved this leaf out of the engine "
+                          + "and its CellForge home is gone; update ChatDomainLeafMovesOut in the same commit");
+            }
+        }
+
         await Assert.That(drift).IsEmpty()
             .Because(
                 "#1627 batch B moved the adapted engine leaves (guard retype, re-homed enum); Wave 4 moved the "
                 + "chat/agent-domain leaves out of the engine into CellForge (ChatDomainLeafMovesOut), including "
                 + "the re-homed AutocompleteMode, behind the same one-home-no-shadow contract: "
                 + "AdaptedLeafMoves grades the whole-file leaves left in the engine, and the re-home check grades "
-                + "AutocompleteMode's move out of AutocompleteTrigger.cs without retyping any chat caller. "
+                + "AutocompleteMode's move out of AutocompleteTrigger.cs without retyping any chat caller, while "
+                + "ChatDomainLeafMovesOut keeps the 13 moved domain leaves out of the engine. "
                 + "Drift: " + Offenders(drift));
     }
 
