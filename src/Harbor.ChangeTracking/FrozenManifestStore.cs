@@ -1,3 +1,5 @@
+using Harbor.Abstractions.Extensions;
+
 namespace Harbor.ChangeTracking;
 
 /// <summary>
@@ -52,22 +54,12 @@ internal static class FrozenManifestStore
                 return Result.Failure<string>($"Cannot create run directory '{dir}': {ex.Message}");
             }
         }
-        string tmp = path + ".tmp";
         try
         {
-            File.WriteAllBytes(tmp, bytes);
+            AtomicFile.WriteAllBytes(path, bytes);
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
         {
-            return Result.Failure<string>($"Cannot write frozen patch for run '{runId}': {ex.Message}");
-        }
-        try
-        {
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
-        {
-            FileCleanup.QuietDelete(tmp);
             return Result.Failure<string>($"Cannot write frozen patch for run '{runId}': {ex.Message}");
         }
         return Result.Success(path);

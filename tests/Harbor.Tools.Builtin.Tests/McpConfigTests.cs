@@ -48,6 +48,25 @@ public class McpConfigTests
     }
 
     [Test]
+    public async Task RegisterFromConfig_NonObjectRoot_ReturnsFailure()
+    {
+        string tempFile = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(tempFile, "[]");
+
+            var registry = new McpRegistry(null, McpTransportResolver.Default);
+            var result = registry.RegisterFromConfig(tempFile);
+            await Assert.That(result.IsFailure).IsTrue();
+            await Assert.That(result.Error).Contains("root must be an object");
+        }
+        finally
+        {
+            File.Delete(tempFile);
+        }
+    }
+
+    [Test]
     public async Task RegisterFromConfig_ParsesCommandWithArgs()
     {
         string tempFile = Path.GetTempFileName();

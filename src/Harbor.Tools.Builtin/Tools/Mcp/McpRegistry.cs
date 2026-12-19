@@ -172,127 +172,30 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
 
         try
         {
-            var json = File.ReadAllText(path);
-            // Same DOM as JsonDocument.Parse, but through the source-generated
-            // JsonElement info (PERF-002; TRIM-SERIALIZATION TypeInfo spelling).
-            JsonElement root = JsonSerializer.Deserialize(json, McpJsonSerializerContext.Default.JsonElement);
-            if (root.ValueKind != JsonValueKind.Object)
+            string json = File.ReadAllText(path);
+            var loader = new McpServersConfigLoader(Directory.GetCurrentDirectory());
+            Result<IReadOnlyList<McpServerEntry>> parsed = loader.LoadFromJsonForRegistry(json);
+            if (parsed.IsFailure)
             {
                 if (_logger is not null) McpRegistryLog.ConfigRootNotObject(_logger, path);
-                return Result.Failure("MCP config root must be an object.");
+                return Result.Failure(parsed.Error);
             }
 
-            JsonElement servers = root;
-            if (root.TryGetProperty("mcpServers", out var mcpServers) && mcpServers.ValueKind == JsonValueKind.Object)
-                servers = mcpServers;
-
             int loaded = 0;
-            foreach (var property in servers.EnumerateObject())
+            foreach (McpServerEntry entry in parsed.Value)
             {
-                string name = property.Name;
-                JsonElement value = property.Value;
-
-                // Legacy flat form: "name": "command line" — kept for backward compatibility.
-                if (value.ValueKind == JsonValueKind.String)
-                {
-                    // ROP-A Z1 п.18: the log is glued to the result and the
-                    // counter falls out of one Match expression.
-                    var registered = Register(name, value.GetString() ?? string.Empty)
-                        .TapError(e => { if (_logger is not null) McpRegistryLog.RegisterFailed(_logger, name, e); });
-                    loaded += registered.IsSuccess ? 1 : 0;
-                    continue;
-                }
-
-                if (value.ValueKind != JsonValueKind.Object)
-                {
-                    if (_logger is not null) McpRegistryLog.ServerConfigNotObject(_logger, name);
-                    continue;
-                }
-
-                if (value.TryGetProperty("disabled", out var dis) && dis.ValueKind == JsonValueKind.True)
-                {
-                    if (_logger is not null) McpRegistryLog.ServerDisabled(_logger, name);
-                    continue;
-                }
-
-                // Static instructions hint (ROP-D Z3): surfaced to the system
-                // prompt via IMcpRegistry.GetInstructions() without any
-                // connection — the dynamic source is the `initialize`
-                // response harvested in InvokeAsync.
-                string? staticInstructions =
-                    value.TryGetProperty("instructions", out var insEl) && insEl.ValueKind == JsonValueKind.String
-                        ? insEl.GetString()
-                        : null;
-
-                Result registration;
-                if (value.TryGetProperty("url", out var urlEl) && urlEl.ValueKind == JsonValueKind.String)
-                {
-                    // Remote form: {"url": "...", "transport": "http"|"sse", "headers": {...}, "auth": {...}}
-                    // "http" is only the default when the field is absent or not a
-                    // string; a wrong value is a hard rejection, never a fallback (#477).
-                    string? transport =
-                        value.TryGetProperty("transport", out var transportEl) && transportEl.ValueKind == JsonValueKind.String
-                            ? transportEl.GetString()
-                            : McpTransportNames.Http;
-
-                    Dictionary<string, string>? headers = null;
-                    if (value.TryGetProperty("headers", out var headersEl) && headersEl.ValueKind == JsonValueKind.Object)
-                    {
-                        headers = new Dictionary<string, string>(StringComparer.Ordinal);
-                        foreach (var h in headersEl.EnumerateObject())
-                            if (h.Value.ValueKind == JsonValueKind.String)
-                                headers[h.Name] = h.Value.GetString()!;
-                    }
-
-                    McpOAuthConfig? oauth = McpOAuthConfig.ParseResult(value).Match(static cfg => cfg.HasValue ? cfg.Value : null, static _ => null);
-                    registration = Register(
-                        name, urlEl.GetString() ?? string.Empty, transport ?? McpTransportNames.Http, headers, oauth);
-                }
-                else
-                {
-                    if (!value.TryGetProperty("command", out var commandEl) || commandEl.ValueKind != JsonValueKind.String)
-                    {
-                        if (_logger is not null) McpRegistryLog.ServerConfigNoUrlOrCommand(_logger, name);
-                        continue;
-                    }
-
-                    var command = commandEl.GetString() ?? string.Empty;
-                    var args = new List<string>();
-                    if (value.TryGetProperty("args", out var argsEl) && argsEl.ValueKind == JsonValueKind.Array)
-                        foreach (var a in argsEl.EnumerateArray())
-                            if (a.ValueKind == JsonValueKind.String) args.Add(a.GetString()!);
-
-                    string? cwd = value.TryGetProperty("cwd", out var cwdEl) && cwdEl.ValueKind == JsonValueKind.String
-                        ? cwdEl.GetString()
-                        : null;
-
-                    Dictionary<string, string>? env = null;
-                    if (value.TryGetProperty("env", out var envEl) && envEl.ValueKind == JsonValueKind.Object)
-                    {
-                        env = new Dictionary<string, string>(StringComparer.Ordinal);
-                        foreach (var e in envEl.EnumerateObject())
-                            if (e.Value.ValueKind == JsonValueKind.String)
-                                env[e.Name] = e.Value.GetString()!;
-                    }
-
-                    registration = Register(name, new McpServerStartInfo
-                    {
-                        Command = command,
-                        Args = args,
-                        WorkingDirectory = cwd,
-                        Environment = env
-                    });
-                }
-
+                Result registration = entry.Remote is { } remote
+                    ? Register(entry.Name, remote.Url, remote.Transport, remote.Headers, remote.OAuth)
+                    : Register(entry.Name, entry.StartInfo!);
                 if (registration.IsSuccess)
                 {
                     loaded++;
-                    if (!string.IsNullOrWhiteSpace(staticInstructions))
-                        _servers[name].SetInstructions(staticInstructions);
+                    if (!string.IsNullOrWhiteSpace(entry.Instructions))
+                        _servers[entry.Name].SetInstructions(entry.Instructions);
                 }
-                else
+                else if (_logger is not null)
                 {
-                    if (_logger is not null) McpRegistryLog.RegisterFailed(_logger, name, registration.Error);
+                    McpRegistryLog.RegisterFailed(_logger, entry.Name, registration.Error);
                 }
             }
 
@@ -728,15 +631,6 @@ internal static partial class McpRegistryLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Failed to register MCP server '{Name}': {Error}")]
     public static partial void RegisterFailed(ILogger logger, string name, string error);
-
-    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "MCP server '{Name}' config is not an object")]
-    public static partial void ServerConfigNotObject(ILogger logger, string name);
-
-    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "MCP server '{Name}' is disabled; skipping")]
-    public static partial void ServerDisabled(ILogger logger, string name);
-
-    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "MCP server '{Name}' config has neither 'url' nor 'command'")]
-    public static partial void ServerConfigNoUrlOrCommand(ILogger logger, string name);
 
     [LoggerMessage(EventId = 8, Level = LogLevel.Information, Message = "Loaded {Count} MCP server(s) from config")]
     public static partial void LoadedFromConfig(ILogger logger, int count);

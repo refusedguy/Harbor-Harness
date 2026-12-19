@@ -290,42 +290,32 @@ public sealed class DemoCommand : ICommand
             string tui = "ansi";
             int chunkDelayMs = 30;
 
-            int i = 0;
-            while (i < args.Length)
+            var cursor = new CliArgs.Cursor(args);
+            while (cursor.HasNext)
             {
-                string arg = args[i];
-                string? inline = arg.Contains('=', StringComparison.Ordinal) ? arg[(arg.IndexOf('=') + 1)..] : null;
-                switch (arg)
+                string arg = cursor.Next();
+                string? inline = null;
+                if (arg is "--scene" or "-s" || CliArgs.TrySplitOption(arg, "--scene", true, out inline))
                 {
-                    case "--scene" or "-s":
-                    case var _ when arg.StartsWith("--scene=", StringComparison.OrdinalIgnoreCase):
-                        scene = (inline ?? (i + 1 < args.Length ? args[i + 1] : null) ?? string.Empty).ToLowerInvariant();
-                        i += inline is null ? 2 : 1;
-                        break;
-
-                    case "--tui" or "-t":
-                    case var _ when arg.StartsWith("--tui=", StringComparison.OrdinalIgnoreCase):
-                        tui = (inline ?? (i + 1 < args.Length ? args[i + 1] : null) ?? string.Empty).ToLowerInvariant();
-                        i += inline is null ? 2 : 1;
-                        break;
-
-                    case "--chunk-delay":
-                    case var _ when arg.StartsWith("--chunk-delay=", StringComparison.OrdinalIgnoreCase):
-                        {
-                            string raw = inline ?? (i + 1 < args.Length ? args[i + 1] : string.Empty);
-                            if (!int.TryParse(raw, out chunkDelayMs) || chunkDelayMs < 0)
-                            {
-                                error.WriteLine("harbor demo: --chunk-delay must be a non-negative integer (ms)");
-                                return null;
-                            }
-
-                            i += inline is null ? 2 : 1;
-                            break;
-                        }
-
-                    default:
-                        error.WriteLine("harbor demo: unknown argument '" + arg + "'");
+                    scene = (cursor.TryReadValue(inline) ?? string.Empty).ToLowerInvariant();
+                }
+                else if (arg is "--tui" or "-t" || CliArgs.TrySplitOption(arg, "--tui", true, out inline))
+                {
+                    tui = (cursor.TryReadValue(inline) ?? string.Empty).ToLowerInvariant();
+                }
+                else if (arg is "--chunk-delay" || CliArgs.TrySplitOption(arg, "--chunk-delay", true, out inline))
+                {
+                    string raw = cursor.TryReadValue(inline) ?? string.Empty;
+                    if (!CliArgs.TryParseInt(raw, System.Globalization.NumberStyles.Integer, out chunkDelayMs) || chunkDelayMs < 0)
+                    {
+                        error.WriteLine("harbor demo: --chunk-delay must be a non-negative integer (ms)");
                         return null;
+                    }
+                }
+                else
+                {
+                    error.WriteLine("harbor demo: unknown argument '" + arg + "'");
+                    return null;
                 }
             }
 

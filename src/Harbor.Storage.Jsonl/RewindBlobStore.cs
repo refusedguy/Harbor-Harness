@@ -6,7 +6,7 @@
 // before the agent first touched it; no object is written for that case, and
 // the tombstone itself is carried by later append-only metadata.
 
-using System.Security.Cryptography;
+using Harbor.Abstractions.Extensions;
 
 namespace Harbor.Storage.Jsonl;
 
@@ -31,7 +31,7 @@ public sealed class RewindBlobStore
 
     /// <summary>Returns the upper-case SHA-256 hex of the given content.</summary>
     public static string ComputeHash(ReadOnlySpan<byte> content) =>
-        Convert.ToHexString(SHA256.HashData(content));
+        DigestFormat.Sha256(content, upperCase: true);
 
     /// <summary>
     ///     Stores a pre-image and returns its object hash. Passing
@@ -49,29 +49,7 @@ public sealed class RewindBlobStore
         if (!File.Exists(objectPath))
         {
             Directory.CreateDirectory(_objectsDirectory);
-            string tempPath = Path.Combine(_objectsDirectory, $".{hash}.{Guid.NewGuid():N}.tmp");
-            bool committed = false;
-            try
-            {
-                File.WriteAllBytes(tempPath, content);
-                File.Move(tempPath, objectPath, overwrite: true);
-                committed = true;
-            }
-            finally
-            {
-                if (!committed)
-                {
-                    try
-                    {
-                        if (File.Exists(tempPath))
-                            File.Delete(tempPath);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // Best-effort cleanup of an uncommitted temp sibling.
-                    }
-                }
-            }
+            AtomicFile.WriteAllBytes(objectPath, content, overwrite: true, uniqueTemp: true);
         }
         return hash;
     }

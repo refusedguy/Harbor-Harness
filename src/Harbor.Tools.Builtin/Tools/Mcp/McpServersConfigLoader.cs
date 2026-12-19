@@ -7,7 +7,10 @@ namespace Harbor.Tools.Mcp;
 ///     (<see cref="StartInfo" />) or where to reach it
 ///     (<see cref="Remote" />) — never both, never neither.
 /// </summary>
-public sealed record McpServerEntry(string Name, McpServerStartInfo? StartInfo, McpRemoteConfig? Remote);
+public sealed record McpServerEntry(string Name, McpServerStartInfo? StartInfo, McpRemoteConfig? Remote)
+{
+    internal string? Instructions { get; init; }
+}
 
 /// <summary>
 ///     Remote MCP server coordinates from an mcp.json entry
@@ -73,6 +76,18 @@ public sealed class McpServersConfigLoader
     public IReadOnlyList<McpServerEntry> LoadFromJson(string json)
         => ToEntries(ParseToMap(json));
 
+    /// <summary>
+    ///     Registry-facing parse: same parser, but a non-object root is a failure
+    ///     instead of an empty result, and malformed JSON propagates to the caller.
+    /// </summary>
+    internal Result<IReadOnlyList<McpServerEntry>> LoadFromJsonForRegistry(string json)
+    {
+        JsonElement root = JsonSerializer.Deserialize(json, McpJsonSerializerContext.Default.JsonElement);
+        if (root.ValueKind != JsonValueKind.Object)
+            return Result.Failure<IReadOnlyList<McpServerEntry>>("MCP config root must be an object.");
+        return Result.Success(ToEntries(ParseRoot(root)));
+    }
+
     public string Expand(string? value)
     {
         if (string.IsNullOrEmpty(value))
@@ -104,7 +119,7 @@ public sealed class McpServersConfigLoader
                         Expand(cfg.Url),
                         string.IsNullOrWhiteSpace(cfg.Transport) ? McpTransportNames.Http : cfg.Transport,
                         headers,
-                        cfg.OAuth)));
+                        cfg.OAuth)) { Instructions = cfg.Instructions });
                 continue;
             }
 
@@ -124,7 +139,7 @@ public sealed class McpServersConfigLoader
                 Args = args,
                 WorkingDirectory = string.IsNullOrWhiteSpace(cfg.Cwd) ? null : Expand(cfg.Cwd),
                 Environment = env
-            }, null));
+            }, null) { Instructions = cfg.Instructions });
         }
 
         return entries;
@@ -132,22 +147,35 @@ public sealed class McpServersConfigLoader
 
     private Dictionary<string, McpServerConfig> ParseToMap(string json)
     {
-        var map = new Dictionary<string, McpServerConfig>(StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(json))
-            return map;
+            return new Dictionary<string, McpServerConfig>(StringComparer.Ordinal);
 
         // Same DOM as JsonDocument.Parse, but through the source-generated
         // JsonElement info (PERF-002; TRIM-SERIALIZATION TypeInfo spelling).
         JsonElement root = JsonSerializer.Deserialize(json, McpJsonSerializerContext.Default.JsonElement);
+        return ParseRoot(root);
+    }
+
+    private static Dictionary<string, McpServerConfig> ParseRoot(JsonElement root)
+    {
+        var map = new Dictionary<string, McpServerConfig>(StringComparer.Ordinal);
         if (root.ValueKind != JsonValueKind.Object)
             return map;
 
-        if (!root.TryGetProperty("mcpServers", out var servers)
-            || servers.ValueKind != JsonValueKind.Object)
-            return map;
+        JsonElement servers = root;
+        if (root.TryGetProperty("mcpServers", out var mcpServers) && mcpServers.ValueKind == JsonValueKind.Object)
+            servers = mcpServers;
 
         foreach (var server in servers.EnumerateObject())
         {
+            if (server.Value.ValueKind == JsonValueKind.String)
+            {
+                var tokens = McpArgvParser.ParseCommand(server.Value.GetString());
+                if (tokens.IsSuccess)
+                    map[server.Name] = new McpServerConfig { Command = tokens.Value[0], Args = tokens.Value[1..] };
+                continue;
+            }
+
             if (server.Value.ValueKind != JsonValueKind.Object)
                 continue;
 
@@ -181,6 +209,8 @@ public sealed class McpServersConfigLoader
                     if (h.Value.ValueKind == JsonValueKind.String)
                         cfg.Headers[h.Name] = h.Value.GetString()!;
             }
+            if (server.Value.TryGetProperty("instructions", out var ins) && ins.ValueKind == JsonValueKind.String)
+                cfg.Instructions = ins.GetString();
             cfg.OAuth = McpOAuthConfig.ParseResult(server.Value)
                 .Match(static oauth => oauth.HasValue ? oauth.Value : null, static _ => null);
 

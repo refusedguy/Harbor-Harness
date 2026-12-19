@@ -1,3 +1,4 @@
+using System.Globalization;
 using Harbor.Abstractions.Env;
 using Harbor.App.Cli.Logging;
 using Microsoft.Extensions.Logging;
@@ -26,6 +27,86 @@ internal static class CliArgs
     // --loglevel / -ll / HARBOR_LOGLEVEL forms stay in one place. Kept for
     // backward compat with any internal caller that still hits Program.ResolveLogLevel.
     internal static LogLevel ResolveLogLevel(string[] args) => HarborLogManager.ResolveConsoleLevel(args);
+
+    /// <summary>
+    ///     Sequential argument cursor. <see cref="TryReadValue" /> consumes the
+    ///     next token for a space-separated flag value, or returns the inline
+    ///     <c>--flag=value</c> payload without consuming another token.
+    /// </summary>
+    internal ref struct Cursor
+    {
+        private readonly string[] _args;
+        private int _index;
+
+        internal Cursor(string[] args, int startIndex = 0)
+        {
+            _args = args;
+            _index = startIndex;
+        }
+
+        internal bool HasNext => _index < _args.Length;
+
+        internal string Next() => _args[_index++];
+
+        internal string? TryReadValue(string? inlineValue, bool rejectDashValue = false)
+        {
+            if (inlineValue is not null)
+                return inlineValue;
+            if (_index >= _args.Length)
+                return null;
+            string next = _args[_index];
+            if (rejectDashValue && next.StartsWith('-'))
+                return null;
+            _index++;
+            return next;
+        }
+    }
+
+    /// <summary>
+    ///     Match a token against <paramref name="flag" /> exactly, or against
+    ///     <c>flag=value</c> when <paramref name="allowInlineEquals" /> is set.
+    /// </summary>
+    internal static bool TrySplitOption(
+        string token, string flag, bool allowInlineEquals, out string? inlineValue)
+    {
+        if (token.Equals(flag, StringComparison.Ordinal))
+        {
+            inlineValue = null;
+            return true;
+        }
+
+        if (allowInlineEquals
+            && token.Length > flag.Length
+            && token[flag.Length] == '='
+            && token.StartsWith(flag, StringComparison.OrdinalIgnoreCase))
+        {
+            inlineValue = token[(flag.Length + 1)..];
+            return true;
+        }
+
+        inlineValue = null;
+        return false;
+    }
+
+    internal static bool HasFlag(string[] args, params string[] flags)
+    {
+        foreach (string arg in args)
+        {
+            foreach (string flag in flags)
+            {
+                if (arg.Equals(flag, StringComparison.Ordinal))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    internal static bool TryParseInt(string value, NumberStyles styles, out int result) =>
+        int.TryParse(value, styles, CultureInfo.InvariantCulture, out result);
+
+    internal static bool TryParseUlong(string value, NumberStyles styles, out ulong result) =>
+        ulong.TryParse(value, styles, CultureInfo.InvariantCulture, out result);
 
     internal static string[] StripLogArgs(string[] args)
     {

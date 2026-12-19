@@ -79,18 +79,20 @@ internal static class TaskArgs
 
         var flags = new Dictionary<string, string>(StringComparer.Ordinal);
         var positional = new List<string>();
-        for (int i = 1; i < args.Length; i++)
+        var cursor = new CliArgs.Cursor(args, startIndex: 1);
+        while (cursor.HasNext)
         {
-            string token = args[i];
+            string token = cursor.Next();
             if (token.StartsWith("--", StringComparison.Ordinal))
             {
                 if (token is not ("--cron" or "--prompt" or "--name" or "--webhook" or "--payload" or "--signature"))
                     return Result.Failure<TaskRequest>($"task: unknown flag '{token}'. {Usage}");
                 if (flags.ContainsKey(token))
                     return Result.Failure<TaskRequest>($"task: duplicate flag '{token}'.");
-                if (++i >= args.Length)
+                string? value = cursor.TryReadValue(null);
+                if (value is null)
                     return Result.Failure<TaskRequest>($"task: flag '{token}' needs a value.");
-                flags[token] = args[i];
+                flags[token] = value;
             }
             else
             {

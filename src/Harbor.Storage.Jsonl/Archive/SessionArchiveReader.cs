@@ -27,8 +27,8 @@
 // failures, because the alternative is a session that quietly lost an image.
 
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
+using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 
@@ -370,7 +370,7 @@ public sealed class SessionArchiveReader
 
             // The archive names the bytes by their digest, so a mismatch is a
             // corrupt archive — not a detail to shrug at.
-            string actual = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            string actual = DigestFormat.Sha256(bytes);
             if (!string.Equals(actual, digest, StringComparison.Ordinal))
             {
                 throw new InvalidDataException(

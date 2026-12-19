@@ -47,10 +47,10 @@
 // could not be read, and loading it anyway would mean running a plugin whose
 // own constraints the host failed to apply.
 
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Plugins;
 using Harbor.Plugins.Abstractions;
 using Microsoft.Extensions.Logging;
@@ -157,7 +157,7 @@ public static class PluginManifestReader
     /// <param name="bytes">The manifest's raw bytes.</param>
     /// <returns>The lowercase hex digest.</returns>
     private static string ContentHashOf(byte[] bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        DigestFormat.Sha256(bytes);
 
     private static Result<PluginManifest> Parse(
         string text,

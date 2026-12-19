@@ -516,11 +516,10 @@ public class FullLayerMatrixTests
         // IConfigStore and moved with the rest of Configuration/. Nothing in
         // the residue names a Harbor.Permissions type, so the edge is gone
         // rather than merely unused.
-        // #1626: the Git cohort left for Harbor.Intelligence, and with it the
-        // only use of Harbor.Extensions (StringBuilderPool) in this residue.
-        // The Application row is back to a single Harbor.Abstractions edge.
+        // #1626: the Git cohort left for Harbor.Intelligence; Extensions is
+        // bound again for the digest formatter in ToolOutputSpillLayout.
         ["Harbor.Application"] = new(Layer.Application,
-            ["Harbor.Abstractions"]),
+            ["Harbor.Abstractions", "Harbor.Extensions"]),
         // #1626: Harbor.Intelligence — the Intelligence assembly. First leaf:
         // the verbatim extraction of Harbor.Application/Git (read-only git
         // probes). Second leaf: Harbor.Application/Providers/ProviderHealthCheck
@@ -623,7 +622,7 @@ public class FullLayerMatrixTests
         ["Harbor.Providers.Anthropic"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
         ["Harbor.Providers.OpenAI"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
         ["Harbor.Providers.Ollama"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
-        ["Harbor.Storage.Jsonl"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
+        ["Harbor.Storage.Jsonl"] = new(Layer.Infrastructure, ["Harbor.Abstractions", "Harbor.Extensions"]),
         ["Harbor.Storage.Memory"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
         ["Harbor.Storage.Sqlite"] = new(Layer.Infrastructure, ["Harbor.Abstractions"]),
         ["Harbor.Tools.Builtin"] = new(Layer.Infrastructure,
@@ -661,7 +660,7 @@ public class FullLayerMatrixTests
         // storage layer was the only one of the family that did not, because
         // until now it had nothing of its own to read.
         ["Harbor.Plugins.Storage"] = new(Layer.Infrastructure,
-            ["Harbor.Plugins.Abstractions", "Harbor.Abstractions"]),
+            ["Harbor.Plugins.Abstractions", "Harbor.Abstractions", "Harbor.Extensions"]),
         ["Harbor.Plugins.Compilation"] = new(Layer.Infrastructure,
             ["Harbor.Plugins.Abstractions", "Harbor.Abstractions"]),
         ["Harbor.Plugins.Instantiation"] = new(Layer.Infrastructure,

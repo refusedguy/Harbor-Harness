@@ -1,3 +1,4 @@
+using System.Globalization;
 using Harbor.Abstractions.Extensions;
 using Harbor.Ipc;
 
@@ -23,10 +24,10 @@ public sealed record EventsWatchOptions(bool Watch, int? Count, bool ShowHelp)
         Ensure.NotNull(args);
         bool watch = false;
         int? count = null;
-        int i = 0;
-        while (i < args.Length)
+        var cursor = new CliArgs.Cursor(args);
+        while (cursor.HasNext)
         {
-            string a = args[i];
+            string a = cursor.Next();
             if (a is "--help" or "-h")
             {
                 options = new EventsWatchOptions(false, null, true);
@@ -37,43 +38,28 @@ public sealed record EventsWatchOptions(bool Watch, int? Count, bool ShowHelp)
             if (a is "--watch" or "-w")
             {
                 watch = true;
-                i++;
                 continue;
             }
 
-            if (a is "--count" or "-n")
+            string? inline = null;
+            if (a is "--count" or "-n" || CliArgs.TrySplitOption(a, "--count", true, out inline))
             {
-                if (i + 1 >= args.Length)
+                string? raw = cursor.TryReadValue(inline);
+                if (raw is null)
                 {
                     options = null;
                     error = "Missing value for --count <N>.";
                     return false;
                 }
 
-                if (!int.TryParse(args[i + 1], out int parsed) || parsed <= 0)
+                if (!CliArgs.TryParseInt(raw, NumberStyles.Integer, out int parsed) || parsed <= 0)
                 {
                     options = null;
-                    error = $"Invalid --count value '{args[i + 1]}': expected a positive integer.";
+                    error = $"Invalid --count value '{(inline is null ? raw : a)}': expected a positive integer.";
                     return false;
                 }
 
                 count = parsed;
-                i += 2;
-                continue;
-            }
-
-            if (a.StartsWith("--count=", StringComparison.OrdinalIgnoreCase))
-            {
-                string raw = a["--count=".Length..];
-                if (!int.TryParse(raw, out int parsed) || parsed <= 0)
-                {
-                    options = null;
-                    error = $"Invalid --count value '{a}': expected a positive integer.";
-                    return false;
-                }
-
-                count = parsed;
-                i++;
                 continue;
             }
 

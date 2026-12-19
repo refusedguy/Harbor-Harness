@@ -63,9 +63,10 @@ public sealed record RewindOptions(RewindMode Mode, string SessionId, string Che
 
         string? modeFlag = null;
         var positional = new List<string>(2);
-        for (int i = 0; i < args.Length; i++)
+        var cursor = new CliArgs.Cursor(args);
+        while (cursor.HasNext)
         {
-            string a = args[i];
+            string a = cursor.Next();
             if (a is "--help" or "-h")
                 return Result.Success(new RewindOptions(RewindMode.Messages, string.Empty, string.Empty, true));
 

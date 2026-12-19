@@ -303,22 +303,12 @@ public static class RunReporter
             return Result.Failure<string>($"Cannot create run directory '{runDir}': {ex.Message}");
         }
         string path = Path.Combine(runDir, fileName);
-        string tmp = path + ".tmp";
         try
         {
-            await File.WriteAllBytesAsync(tmp, bytes, ct).ConfigureAwait(false);
+            await AtomicFile.WriteAllBytesAsync(path, bytes, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
         {
-            return Result.Failure<string>($"Cannot write report for run '{runId}': {ex.Message}");
-        }
-        try
-        {
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
-        {
-            FileCleanup.QuietDelete(tmp);
             return Result.Failure<string>($"Cannot write report for run '{runId}': {ex.Message}");
         }
         return Result.Success(path);
