@@ -399,7 +399,7 @@ public static class HunkVirtualizer
         if (hunks.Count == 0 && total == 0 && preamble.Count > 0)
         {
             // Headerless body: the preamble IS the content (mirrors the
-            // DiffViewerOverlay single-synthesized-hunk fallback).
+            // single-synthesized-hunk fallback).
             var single = new VirtualHunk(string.Empty, preamble.ToArray(), false, 1, 1, 1, 1);
             return new VirtualPatch(Array.Empty<string>(), [single], preamble.Count, Math.Max(1, preamble.Count), false);
         }

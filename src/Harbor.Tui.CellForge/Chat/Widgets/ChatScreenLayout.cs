@@ -577,9 +577,6 @@ public sealed record ChatScreen(
     /// <summary>Toast queue; seated by <see cref="SyncOverlays"/> (PRIM2c).</summary>
     public ToastOverlay Toasts => OverlaySeats.Toasts;
 
-    /// <summary>Fullscreen diff viewer state; seated by <see cref="SyncOverlays"/> (PRIM12 #308).</summary>
-    public DiffViewerOverlay DiffViewer => OverlaySeats.DiffViewer;
-
     /// <summary>
     /// Setup-guide checklist (KILLER_FEATURES §2.7 Feature 9, issue #383);
     /// seated by <see cref="SyncOverlays"/>.

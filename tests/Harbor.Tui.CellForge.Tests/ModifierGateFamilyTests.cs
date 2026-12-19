@@ -23,7 +23,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///   vote (y/n/a). Shift changes nothing a user could want here.
 ///     - <c>ApprovalGateView.cs:275</c>    y/n/a + Enter/Escape
 ///     - <c>TreeView.cs:296</c>, <c>Tabs.cs:143</c>, <c>ToolCardTracker.cs:748</c>
-///     - <c>DiffViewerOverlay.cs:407</c>, <c>ImageViewerOverlay.cs:128</c>
+///     - <c>ImageViewerOverlay.cs:128</c>
 ///
 /// So <c>ApprovalGateView</c> is not the dissenter the issue named: it holds
 /// no buffer, its letters are case-folded (<c>Rune.ToUpperInvariant</c>) so a

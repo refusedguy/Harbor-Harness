@@ -385,7 +385,7 @@ public class PanelChromeTests
         await Assert.That(string.Join(" ", offenders)).IsEqualTo(string.Empty);
     }
 
-    /// <summary>Every overlay frame goes through the shared painter (7 call sites).</summary>
+    /// <summary>Every overlay frame goes through the shared painter (6 call sites).</summary>
     // Dialog's PaintBorderBox call lives in the DialogOverlay.Painting.cs
     // partial since the #95 painting extract — the entry above follows the call.
     [Test]
@@ -395,7 +395,6 @@ public class PanelChromeTests
         [
             "CommandPaletteView.cs",
             "DialogOverlay.Painting.cs",
-            "DiffViewerOverlay.cs",
             "FilePickerView.cs",
             "ImageViewerOverlay.cs",
             "SetupChecklistOverlay.cs",

@@ -415,16 +415,13 @@ public class KeyGateFamilyRules
         // both families; the assertion above counts the named three by name.
         new("ComposerController(ctrl+d dictation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs"),
 
-        // Neither of these holds a text buffer, yet both ADMIT Shift — and they
-        // are right to. DiffViewerOverlay binds `G` (DiffViewerOverlay.HandleKey) and
-        // ImageViewerOverlay binds `_` (ImageViewerOverlay.HandleKey), so Shift+<rune>
+        // ImageViewerOverlay holds no text buffer, yet ADMITS Shift — and is
+        // right to. It binds `_` (ImageViewerOverlay.HandleKey), so Shift+<rune>
         // is a bound gesture here, exactly as a
         // capital is in a text buffer. "No buffer" does not imply "refuse Shift";
         // what decides it is whether Shift means something AT THIS SITE. That is
         // why the two families are not a spectrum, and why the first draft of
         // this file got it wrong until CI run 36725439283 said so.
-        new("DiffViewerOverlay(kitty)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/DiffViewerOverlay.cs"),
-        new("DiffViewerOverlay(legacy)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/DiffViewerOverlay.cs"),
         new("ImageViewerOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ImageViewerOverlay.cs"),
 
         // MarkupOverlay (#400) is the viewer shape with a buffer added:
@@ -916,13 +913,11 @@ public class KeyGateFamilyRules
     }
 
     /// <summary>
-    /// The sites that hold NO buffer yet still admit Shift, because they bind
-    /// shifted RUNES of their own: <c>DiffViewerOverlay</c> binds <c>G</c>
-    /// (DiffViewerOverlay.HandleKey) and <c>ImageViewerOverlay</c> binds <c>_</c>
-    /// (ImageViewerOverlay.HandleKey). Their gate is the buffer one —
-    /// <c>(Ctrl|Alt|Meta) != 0</c> →
-    /// refuse — so <c>Shift+G</c> and <c>Shift+_</c> are gestures they are
-    /// supposed to consume.
+    /// The site that holds NO buffer yet still admits Shift, because it binds a
+    /// shifted RUNE of its own: <c>ImageViewerOverlay</c> binds <c>_</c>
+    /// (ImageViewerOverlay.HandleKey). Its gate is the buffer one —
+    /// <c>(Ctrl|Alt|Meta) != 0</c> → refuse — so <c>Shift+_</c> is a gesture it
+    /// is supposed to consume.
     /// <para>
     /// This is the taxonomy's sharpest edge and the reason the families cannot
     /// be collapsed: "no buffer" does NOT imply "refuse Shift". What decides it
@@ -934,18 +929,11 @@ public class KeyGateFamilyRules
     [Test]
     public async Task A_Shifted_Command_Is_Not_A_Text_Buffer_And_Vice_Versa()
     {
-        // Shift+G is a bound command on the diff viewer (DiffViewerOverlay.HandleKey), not a
-// stray
-        // capital, so the buffer-family gate admits it.
-        await Assert.That(ShownDiff().HandleKey(KeyEvent.Char(new Rune('G'), KeyModifiers.Shift))).IsTrue()
-            .Because("DiffViewerOverlay binds 'G' as a command; refusing Shift here would make it unreachable");
-
         // Shift+_ is a bound command on the image viewer (ImageViewerOverlay.HandleKey).
         await Assert.That(ShownImage().HandleKey(KeyEvent.Char(new Rune('_'), KeyModifiers.Shift))).IsTrue()
             .Because("ImageViewerOverlay binds '_' as zoom-out; the same Shift rule as the composer");
 
-        // …and the gate still refuses a real command modifier on both.
-        await Assert.That(ShownDiff().HandleKey(KeyEvent.Char(new Rune('g'), KeyModifiers.Ctrl))).IsFalse();
+        // …and the gate still refuses a real command modifier.
         await Assert.That(ShownImage().HandleKey(KeyEvent.Char(new Rune('_'), KeyModifiers.Ctrl))).IsFalse()
             .Because("Ctrl+_ is a chord the host owns; the viewer must not claim it");
     }
@@ -999,13 +987,6 @@ public class KeyGateFamilyRules
         return vim;
     }
 
-    private static DiffViewerOverlay ShownDiff()
-    {
-        var overlay = new DiffViewerOverlay();
-        overlay.Show("f.cs", SampleDiff);
-        return overlay;
-    }
-
     /// <summary>
     /// <see cref="ImageViewerOverlay" /> needs a shown <see cref="ImageBlock" />
     /// before it routes anything. The block is a 1×1 PNG — the viewer's gate is
@@ -1021,16 +1002,6 @@ public class KeyGateFamilyRules
     /// <summary>A 1×1 opaque PNG — the smallest valid image the block accepts.</summary>
     private static byte[] OnePixelPng { get; } = Convert.FromBase64String(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
-
-    /// <summary>A minimal unified diff — <see cref="DiffViewerOverlay" /> needs a hunk to be shown.</summary>
-    private const string SampleDiff = """
-        --- a/f.cs
-        +++ b/f.cs
-        @@ -1,3 +1,3 @@
-        -old line
-        +new line
-         context
-        """;
 
     /// <summary>
     /// The legacy <see cref="ConsoleKeyInfo" /> spelling of a shifted capital:

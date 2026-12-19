@@ -44,7 +44,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///    (Multiline/Approval x Shift|Alt+Enter) because the legacy
 ///    <c>ConsoleKeyInfo</c> cannot express it. Everything else must match.
 /// 2. <c>src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs:264</c> types a char only when
-///    <c>(mods & (Ctrl|Meta|Alt)) == 0</c>; <c>DiffViewerOverlay.cs:407</c>
+///    <c>(mods & (Ctrl|Meta|Alt)) == 0</c>; <c>ImageViewerOverlay.cs</c>
 ///    refuses <c>Control|Alt</c> and lets <c>Shift</c> through;
 ///    <c>ApprovalGateView.cs:275</c> refuses any modifier.
 ///    <c>DialogOverlay</c>'s kitty overload copies the composer gate
