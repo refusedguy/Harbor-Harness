@@ -95,53 +95,58 @@ public sealed partial class PatchTool : ITool
         bool originalEndsWithNewline = original.EndsWith('\n');
         bool originalHasCr = original.IndexOf('\r') >= 0;
 
-        // Atomic write: write to temp file in the same directory, then rename.
-        string? dir = Path.GetDirectoryName(path);
-        string tempPath = Path.Combine(dir ?? Path.GetTempPath(), $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
-
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        string? failure = null;
 
         try
         {
-            await using var file = new FileStream(
-                tempPath, FileMode.Create, FileAccess.Write, FileShare.Read,
-                bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
-            using var writer = new StreamWriter(file, utf8);
+            // Atomic write: stream into a temp sibling, then rename over the target.
+            await AtomicFile.WriteAsync(
+                path,
+                async (stream, token) =>
+                {
+                    using var writer = new StreamWriter(stream, utf8);
+                    var applied = ApplyHunks(originalLines, hunks, writer, originalEndsWithNewline, originalHasCr);
+                    if (applied.IsFailure)
+                    {
+                        // ROP-A Z1 п.4: pure Result return instead of a mutable
+                        // Failure field on stateful DTO.
+                        failure = applied.Error;
+                        return false;
+                    }
+                    PatchApplyState apply = applied.Value;
 
-            var applied = ApplyHunks(originalLines, hunks, writer, originalEndsWithNewline, originalHasCr);
-            if (applied.IsFailure)
-            {
-                TryDelete(tempPath);
-                // ROP-A Z1 п.4: pure Result return instead of a mutable
-                // Failure field on stateful DTO.
-                return ToolResult.Error(applied.Error);
-            }
-            PatchApplyState apply = applied.Value;
+                    await writer.FlushAsync(token).ConfigureAwait(false);
 
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    if (!originalEndsWithNewline && apply.TrailingArtifactLfBytes > 0)
+                    {
+                        // Reproduce the historical TrimEnd('\n'): the streamed output
+                        // ends with blank-line separators that the joined-string path
+                        // would have trimmed. Each artifact contributed exactly one
+                        // LF byte.
+                        stream.SetLength(stream.Length - apply.TrailingArtifactLfBytes);
+                    }
 
-            if (!originalEndsWithNewline && apply.TrailingArtifactLfBytes > 0)
-            {
-                // Reproduce the historical TrimEnd('\n'): the streamed output
-                // ends with blank-line separators that the joined-string path
-                // would have trimmed. Each artifact contributed exactly one
-                // LF byte.
-                file.SetLength(file.Length - apply.TrailingArtifactLfBytes);
-            }
+                    if (apply.ProducedNoChanges)
+                    {
+                        failure = "Patch applied but produced no changes (already applied?).";
+                        return false;
+                    }
 
-            if (apply.ProducedNoChanges)
-                return ToolResult.Error("Patch applied but produced no changes (already applied?).");
-
-            // File.Move with overwrite = true is atomic on POSIX same-filesystem; on Windows
-            // it's atomic too as of .NET 5+ when overwriting on the same drive.
-            File.Move(tempPath, path, true);
+                    return true;
+                },
+                cancellationToken,
+                overwrite: true,
+                uniqueTemp: true).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            TryDelete(tempPath);
             // ROP-A П.13: boundary message policy lives in one handler.
             return ToolResult.Error(ToolErrors.Handler(WellKnownTools.Patch, cancellationToken, failurePrefix: "Failed to write: ")(ex));
         }
+
+        if (failure is not null)
+            return ToolResult.Error(failure);
 
         PatchToolLog.Patched(_logger, path, hunks.Count);
 
@@ -474,16 +479,6 @@ public sealed partial class PatchTool : ITool
         }
     }
 
-    private static void TryDelete(string path)
-    {
-        try
-        {
-            if (File.Exists(path)) File.Delete(path);
-        }
-        catch
-        { /* best effort */
-        }
-    }
 }
 
 /// <summary>

@@ -453,10 +453,10 @@ public static class WorkspaceMaterializer
             return Result.Failure<string>($"Cannot serialize manifest for run '{manifest.RunId}': {ex.Message}");
         }
 
-        string tmp = manifestPath + ".tmp";
+        string tmp;
         try
         {
-            File.WriteAllBytes(tmp, bytes);
+            tmp = AtomicFile.WriteTemp(manifestPath, bytes);
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
         {
@@ -464,17 +464,15 @@ public static class WorkspaceMaterializer
         }
         try
         {
-            File.Move(tmp, manifestPath, overwrite);
+            AtomicFile.Commit(tmp, manifestPath, overwrite);
         }
         catch (IOException ex)
         {
-            FileCleanup.QuietDelete(tmp);
             return Result.Failure<string>(
                 $"Run '{manifest.RunId}' AlreadyExists: manifest at '{manifestPath}' — refusing to overwrite. ({ex.Message})");
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
         {
-            FileCleanup.QuietDelete(tmp);
             return Result.Failure<string>($"Cannot write manifest for run '{manifest.RunId}': {ex.Message}");
         }
         return Result.Success(manifestPath);

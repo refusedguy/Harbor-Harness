@@ -1,3 +1,4 @@
+using System.Globalization;
 using Harbor.Abstractions.Extensions;
 using Harbor.Ipc;
 
@@ -26,10 +27,10 @@ public sealed record TuiAttachOptions(string? SessionId, ulong? SinceSequence, b
         Ensure.NotNull(args);
         string? sessionId = null;
         ulong? since = null;
-        int i = 0;
-        while (i < args.Length)
+        var cursor = new CliArgs.Cursor(args);
+        while (cursor.HasNext)
         {
-            string a = args[i];
+            string a = cursor.Next();
             if (a is "--help" or "-h")
             {
                 options = new TuiAttachOptions(null, null, true);
@@ -37,59 +38,40 @@ public sealed record TuiAttachOptions(string? SessionId, ulong? SinceSequence, b
                 return true;
             }
 
-            if (a is "--session" or "-s")
+            CliArgs.OptionMatch sessionMatch = CliArgs.TrySplitOption(a, "--session", true);
+            if (a is "--session" or "-s" || sessionMatch.Matched)
             {
-                if (i + 1 >= args.Length)
+                string? raw = cursor.ReadValue(sessionMatch.InlineValue);
+                if (raw is null)
                 {
                     options = null;
                     error = "Missing value for --session <id>.";
                     return false;
                 }
 
-                sessionId = args[i + 1];
-                i += 2;
+                sessionId = raw;
                 continue;
             }
 
-            if (a.StartsWith("--session=", StringComparison.OrdinalIgnoreCase))
+            CliArgs.OptionMatch sinceMatch = CliArgs.TrySplitOption(a, "--since", true);
+            if (sinceMatch.Matched)
             {
-                sessionId = a["--session=".Length..];
-                i++;
-                continue;
-            }
-
-            if (a == "--since")
-            {
-                if (i + 1 >= args.Length)
+                string? raw = cursor.ReadValue(sinceMatch.InlineValue);
+                if (raw is null)
                 {
                     options = null;
                     error = "Missing value for --since <sequence>.";
                     return false;
                 }
 
-                if (!ulong.TryParse(args[i + 1], out ulong parsed))
+                if (!CliArgs.TryParseUlong(raw, NumberStyles.Integer, out ulong parsed))
                 {
                     options = null;
-                    error = $"Invalid --since value '{args[i + 1]}': expected a non-negative sequence number.";
+                    error = $"Invalid --since value '{(sinceMatch.InlineValue is null ? raw : a)}': expected a non-negative sequence number.";
                     return false;
                 }
 
                 since = parsed;
-                i += 2;
-                continue;
-            }
-
-            if (a.StartsWith("--since=", StringComparison.OrdinalIgnoreCase))
-            {
-                if (!ulong.TryParse(a["--since=".Length..], out ulong parsed))
-                {
-                    options = null;
-                    error = $"Invalid --since value '{a}': expected a non-negative sequence number.";
-                    return false;
-                }
-
-                since = parsed;
-                i++;
                 continue;
             }
 

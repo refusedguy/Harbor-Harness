@@ -125,6 +125,46 @@ public class McpServersConfigLoaderTests
     }
 
     [Test]
+    public async Task LoadFromJson_ParsesLegacyFlatStringAndWrapperlessRoot()
+    {
+        var loader = new McpServersConfigLoader(ProjectRoot());
+        var entries = loader.LoadFromJson("""
+        {
+          "legacy": "node -e \"console.log(1)\"",
+          "wrapped": { "command": "true", "args": ["x"] }
+        }
+        """);
+        var legacy = Find(entries, "legacy")!;
+        await Assert.That(legacy.Command).IsEqualTo("node");
+        await Assert.That(legacy.Args).IsEquivalentTo(new[] { "-e", "console.log(1)" });
+        await Assert.That(Find(entries, "wrapped")!.Args).IsEquivalentTo(new[] { "x" });
+    }
+
+    [Test]
+    public async Task LoadFromJson_ExposesInstructionsHint()
+    {
+        var loader = new McpServersConfigLoader(ProjectRoot());
+        var entries = loader.LoadFromJson("""
+        {
+          "mcpServers": {
+            "hinted": { "command": "true", "instructions": "Use me." }
+          }
+        }
+        """);
+        await Assert.That(entries.Single().Instructions).IsEqualTo("Use me.");
+    }
+
+    [Test]
+    public async Task LoadFromJsonForRegistry_NonObjectRoot_FailsWhileLoaderReturnsEmpty()
+    {
+        var loader = new McpServersConfigLoader(ProjectRoot());
+        await Assert.That(loader.LoadFromJson("[]").Count).IsEqualTo(0);
+        var registryView = loader.LoadFromJsonForRegistry("[]");
+        await Assert.That(registryView.IsFailure).IsTrue();
+        await Assert.That(registryView.Error).IsEqualTo("MCP config root must be an object.");
+    }
+
+    [Test]
     public async Task Expand_UnknownMacro_LeftVerbatim()
     {
         var loader = new McpServersConfigLoader("/repo", "/home", "/home/.harbor");

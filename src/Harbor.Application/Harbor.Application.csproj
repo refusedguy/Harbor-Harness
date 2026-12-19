@@ -16,16 +16,17 @@
   -->
 
   <!--
-    Application layer depends on Harbor.Abstractions only — never on
+    Application layer depends on Domain only (Harbor.Abstractions plus the
+    Harbor.Extensions helper leaf) — never on
     Infrastructure (Providers.*, Storage.*, Tools.Builtin), never on
     Presentation (Tui.*), never on sibling Application projects
     (Plugins.Runtime, Scripting).
 
     #1626: the Git cohort (Git/ProcessGitQuery.cs, Git/WorktreePorcelainParser.cs)
     left for Harbor.Intelligence, the first leaf of the Intelligence assembly.
-    Those two files were the only reason this project bound Harbor.Extensions
-    (StringBuilderPool), so that ProjectReference is gone with them and the
-    Application matrix row is back to a single Harbor.Abstractions edge. The
+    Those two files were the only reason this project then bound Harbor.Extensions
+    (StringBuilderPool); the helper leaf edge is back for the digest formatter
+    used by ToolOutputSpillLayout. The
     remaining cohort (Skills, Diagnostics, Filesystem, Attachments,
     ProviderHealthCheck, Telemetry) still lives here and moves in later slices.
 
@@ -50,6 +51,7 @@
   -->
   <ItemGroup>
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
   </ItemGroup>
 
   <ItemGroup>

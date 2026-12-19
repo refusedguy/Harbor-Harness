@@ -36,7 +36,6 @@
 # --- whole product surface and these cannot grow unnoticed.
 
 apps/Harbor.App.Cli/Commands/AuthCommand.cs | subcommand | Each arm is a different async flow with its own argument count, its own parse and its own output. There is no value to tabulate: the arms are code.
-apps/Harbor.App.Cli/Commands/DemoCommand.cs | arg | The arms are PATTERN matches ("case var _ when arg.StartsWith("--scene=")"), not string labels. A table cannot carry a guard, and rewriting the guards would change what the flag accepts.
 apps/Harbor.App.Cli/Commands/LogsCommand.cs | args[0].ToLowerInvariant() | Each arm is a different async flow (list / last / follow / clean) with its own return shape. Same reason as AuthCommand: the arms are code, not values.
 apps/Harbor.App.Cli/Commands/SessionsVerb.cs | sub | Eleven subcommands, each an async call with a DIFFERENT signature (some take the logger, some take the remaining args). A table of delegates would need one common signature plus a wrapper per arm: more code than the ladder, and one more thing to keep in step.
 apps/Harbor.App.Cli/Configuration/ConfigValueSetter.cs | key.ToLowerInvariant() | Seven config keys, and each arm parses its value with a DIFFERENT parser (ModelRef, ProviderId, AgentName, a decimal with an invariant culture) and returns a different mutation. The dispatch is over "which parser", not over "which value".

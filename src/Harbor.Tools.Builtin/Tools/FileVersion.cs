@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
+using Harbor.Abstractions.Extensions;
 using Result = CSharpFunctionalExtensions.Result;
 
 namespace Harbor.Tools.Builtin;
@@ -250,5 +251,5 @@ internal static class FileVersion
         "current state you never saw. Confirm the deletion was intended; if it was, " +
         "re-issue the call without expectedVersion.";
 
-    internal static string ToHex(byte[] hash) => Convert.ToHexString(hash).ToLowerInvariant();
+    internal static string ToHex(byte[] hash) => DigestFormat.Hex(hash);
 }

@@ -5,6 +5,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
+using Harbor.Abstractions.Extensions;
 
 namespace Harbor.Storage.Jsonl;
 
@@ -84,30 +85,17 @@ internal static class SessionFileIO
         // the counts come out the same — and they are the caller's to report.
         plan.Reset();
 
-        string directory = Path.GetDirectoryName(targetPath)!;
-        string tempPath = Path.Combine(directory, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.tmp");
-        bool committed = false;
-        try
-        {
-            using (var source = new FileStream(
-                       targetPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024))
-            using (var sink = new FileStream(
-                       tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 64 * 1024))
+        AtomicFile.Write(
+            targetPath,
+            sink =>
             {
+                using var source = new FileStream(
+                    targetPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
                 StreamRecords(source, sink, plan);
-            }
-
-            File.Move(tempPath, targetPath, overwrite: true);
-            committed = true;
-            return plan;
-        }
-        finally
-        {
-            if (!committed)
-            {
-                TryDeleteTemp(tempPath);
-            }
-        }
+            },
+            overwrite: true,
+            uniqueTemp: true);
+        return plan;
     }
 
     /// <summary>
@@ -129,33 +117,20 @@ internal static class SessionFileIO
             return;
         }
 
-        string directory = Path.GetDirectoryName(targetPath)!;
-        string tempPath = Path.Combine(directory, $".{Path.GetFileName(targetPath)}.{Guid.NewGuid():N}.tmp");
-        bool committed = false;
-        try
-        {
-            using (var source = new FileStream(
-                       targetPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024))
-            using (var sink = new FileStream(
-                       tempPath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 64 * 1024))
+        AtomicFile.Write(
+            targetPath,
+            sink =>
             {
+                using var source = new FileStream(
+                    targetPath, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
                 source.CopyTo(sink);
                 for (int i = 0; i < lines.Count; i++)
                 {
                     sink.Write(lines[i]);
                 }
-            }
-
-            File.Move(tempPath, targetPath, overwrite: true);
-            committed = true;
-        }
-        finally
-        {
-            if (!committed)
-            {
-                TryDeleteTemp(tempPath);
-            }
-        }
+            },
+            overwrite: true,
+            uniqueTemp: true);
     }
 
     /// <summary>
@@ -229,26 +204,6 @@ internal static class SessionFileIO
         if (reader.TryGetTrailingRecord(out var trailing))
         {
             visit(trailing);
-        }
-    }
-
-    /// <summary>
-    ///     Best-effort removal of a leftover temp. Swallows IO and permission
-    ///     errors: when this runs, the original exception — or the deliberate
-    ///     "nothing to do" return — is the one that matters.
-    /// </summary>
-    private static void TryDeleteTemp(string tempPath)
-    {
-        try
-        {
-            if (File.Exists(tempPath))
-            {
-                File.Delete(tempPath);
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Best-effort temp cleanup; swallow.
         }
     }
 

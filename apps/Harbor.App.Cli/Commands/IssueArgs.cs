@@ -53,62 +53,67 @@ internal static class IssueArgs
         string? bodyFile = null;
         string? title = null;
 
-        for (int i = 1; i < args.Length; i++)
+        var cursor = new CliArgs.Cursor(args, startIndex: 1);
+        while (cursor.HasNext)
         {
-            string token = args[i];
+            string token = cursor.Next();
             if (token == "--limit")
             {
                 if (action != "list")
                     return Result.Failure<IssueRequest>("issue: --limit is only valid for 'list'.");
-                if (++i >= args.Length
-                    || !int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out limit)
-                    || limit < 1 || limit > MaxLimit)
+                string? raw = cursor.ReadValue(null);
+                if (raw is null || !CliArgs.TryParseInt(raw, NumberStyles.None, out limit) || limit < 1 || limit > MaxLimit)
                     return Result.Failure<IssueRequest>($"issue: --limit must be 1..{MaxLimit}.");
             }
             else if (token == "--state")
             {
                 if (action is not ("list" or "state"))
                     return Result.Failure<IssueRequest>("issue: --state is only valid for 'list' or 'state'.");
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]))
+                string? raw = cursor.ReadValue(null);
+                if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --state needs a non-empty value.");
                 bool valid = action == "list"
-                    ? args[i] is "open" or "closed" or "all"
-                    : args[i] is "open" or "closed";
+                    ? raw is "open" or "closed" or "all"
+                    : raw is "open" or "closed";
                 if (!valid)
                     return Result.Failure<IssueRequest>(action == "list"
                         ? "issue: --state must be open, closed or all."
                         : "issue: --state must be open or closed.");
-                state = args[i];
+                state = raw;
             }
             else if (token == "--repo")
             {
-                if (++i >= args.Length || !IsValidRepo(args[i]))
+                string? raw = cursor.ReadValue(null);
+                if (!IsValidRepo(raw))
                     return Result.Failure<IssueRequest>("issue: --repo must be owner/repo.");
-                repo = args[i];
+                repo = raw;
             }
             else if (token == "--body")
             {
                 if (action is not ("comment" or "create"))
                     return Result.Failure<IssueRequest>("issue: --body is only valid for 'comment' or 'create'.");
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]))
+                string? raw = cursor.ReadValue(null);
+                if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --body needs a non-empty value.");
-                body = args[i];
+                body = raw;
             }
             else if (token == "--body-file")
             {
                 if (action is not ("comment" or "create"))
                     return Result.Failure<IssueRequest>("issue: --body-file is only valid for 'comment' or 'create'.");
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]))
+                string? raw = cursor.ReadValue(null);
+                if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --body-file needs a non-empty path.");
-                bodyFile = args[i];
+                bodyFile = raw;
             }
             else if (token == "--title")
             {
                 if (action != "create")
                     return Result.Failure<IssueRequest>("issue: --title is only valid for 'create'.");
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]))
+                string? raw = cursor.ReadValue(null);
+                if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --title needs a non-empty value.");
-                title = args[i];
+                title = raw;
             }
             else
             {
@@ -116,7 +121,7 @@ internal static class IssueArgs
                     return Result.Failure<IssueRequest>($"issue: unknown option '{token}'.");
                 if (action is "list" or "create" || number != 0)
                     return Result.Failure<IssueRequest>($"issue: unexpected argument '{token}'.");
-                if (!int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out number) || number <= 0)
+                if (!CliArgs.TryParseInt(token, NumberStyles.None, out number) || number <= 0)
                     return Result.Failure<IssueRequest>($"issue: expected a positive issue number, got '{token}'.");
             }
         }

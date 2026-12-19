@@ -33,14 +33,15 @@ internal sealed record PrWatchArgs(int Number, int WakeCount, string? LastSignat
         int number = 0;
         int wakes = 0;
         string? last = null;
-
-        for (int i = 0; i < args.Length; i++)
+        var cursor = new CliArgs.Cursor(args);
+        while (cursor.HasNext)
         {
-            string token = args[i];
+            string token = cursor.Next();
             if (token == "--wakes")
             {
-                if (i + 1 >= args.Length
-                    || !int.TryParse(args[++i], NumberStyles.None, CultureInfo.InvariantCulture, out wakes)
+                string? raw = cursor.ReadValue(null);
+                if (raw is null
+                    || !CliArgs.TryParseInt(raw, NumberStyles.None, out wakes)
                     || wakes < 0 || wakes > PullRequestWatchProjection.MaxWakes)
                 {
                     return Result.Failure<PrWatchArgs>($"pr watch: --wakes must be 0..{PullRequestWatchProjection.MaxWakes}.");
@@ -51,9 +52,10 @@ internal sealed record PrWatchArgs(int Number, int WakeCount, string? LastSignat
 
             if (token == "--last")
             {
-                if (i + 1 >= args.Length || string.IsNullOrWhiteSpace(args[++i]))
+                string? raw = cursor.ReadValue(null);
+                if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<PrWatchArgs>("pr watch: --last needs a signature.");
-                last = args[i];
+                last = raw;
                 continue;
             }
 
@@ -61,7 +63,7 @@ internal sealed record PrWatchArgs(int Number, int WakeCount, string? LastSignat
                 return Result.Failure<PrWatchArgs>($"pr watch: unexpected argument '{token}'.");
 
             if (number != 0
-                || !int.TryParse(token, NumberStyles.None, CultureInfo.InvariantCulture, out number)
+                || !CliArgs.TryParseInt(token, NumberStyles.None, out number)
                 || number <= 0)
             {
                 return Result.Failure<PrWatchArgs>("pr watch: expected one positive pull-request number.");

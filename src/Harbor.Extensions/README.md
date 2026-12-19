@@ -1,8 +1,9 @@
 # Harbor.Extensions
 
 > Infrastructure helpers — ArrayPool, StringBuilder pool, FrozenSet materializers,
-> Ensure argument guards. The single "infrastructure-as-helper" layer
-> that sits between the pure domain models and the interface contracts.
+> Ensure argument guards, atomic file replace, digest hex formatting. The single
+> "infrastructure-as-helper" layer that sits between the pure domain models and
+> the interface contracts.
 
 ## What's inside
 
@@ -12,10 +13,12 @@
 | `CollectionExtensions.cs` | `ToFrozenSet<T>`, `ToFrozenDictionary<...>` (3 overloads), `AddRange<T>(List<T>, ReadOnlySpan<T>)` — Frozen-collection materializers for hot-path public APIs                                                                 |
 | `Ensure.cs` | `Ensure.NotNull<T>` / `NotBlank` / `NotEmpty` — thin behavior-identical wrappers over `ArgumentNullException.ThrowIfNull` / `ArgumentException.ThrowIfNullOrWhiteSpace` / `ThrowIfNullOrEmpty` (#1553) |
 | `BoundedLruCache.cs` | Generic thread-safe bounded LRU cache core with a compile-outside-lock factory; regex-cache policy stays in its adapter |
+| `AtomicFile.cs` | Temp-write-then-rename helpers (predictable or GUID sibling temp, overwrite policy, best-effort cleanup); callers keep their own failure wording |
+| `DigestFormat.cs` | SHA-256 hex formatting with explicit case and truncation for persisted disk/archive contracts |
 
 ## Layer
 
-**Domain (helper).** The matrix places it in **Domain**, not Infrastructure — zero Harbor references, no HTTP clients, no DI registration, no filesystem code, and a Domain row may reference Domain only. Just the small set of pooling / materializer helpers that other infrastructure projects (`Harbor.Storage.*`, `Harbor.Providers.*`, `Harbor.Tools.*`) and the application layer (`Harbor.Application`) need to keep allocations low on hot paths.
+**Domain (helper).** The matrix places it in **Domain**, not Infrastructure — zero Harbor references, no HTTP clients, no DI registration, and a Domain row may reference Domain only. Just the small set of pooling / materializer / file-format helpers that other infrastructure projects (`Harbor.Storage.*`, `Harbor.Providers.*`, `Harbor.Tools.*`) and the application layer (`Harbor.Application`) need to keep allocations low on hot paths and persisted formats consistent.
 
 ## Dependencies
 
@@ -50,8 +53,10 @@ All files in `Harbor.Extensions` keep their original `Harbor.Abstractions.Extens
 | File                      | Namespace                        |
 |---------------------------|----------------------------------|
 | `ArrayPoolExtensions.cs`  | `Harbor.Abstractions.Extensions` |
+| `AtomicFile.cs`           | `Harbor.Abstractions.Extensions` |
 | `BoundedLruCache.cs`      | `Harbor.Abstractions.Extensions` |
 | `CollectionExtensions.cs` | `Harbor.Abstractions.Extensions` |
+| `DigestFormat.cs`         | `Harbor.Abstractions.Extensions` |
 
 This means **zero consumer code changes** — every project that does `using Harbor.Abstractions.Extensions;` keeps compiling as long as it adds its own direct reference to `Harbor.Extensions`.
 
