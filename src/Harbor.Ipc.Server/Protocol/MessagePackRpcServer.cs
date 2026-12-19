@@ -486,7 +486,11 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
                         .DispatchAsync(request, null, null, runCts.Token, clientId)
                         .ConfigureAwait(false);
 
-                    await WriteResponseAsync(stream, writeLock, response, runCts.Token).ConfigureAwait(false);
+                    // The completion frame belongs to the connection, not the
+                    // cancelled run: an abort cancels runCts, and writing under
+                    // that token would drop the error response the awaiting
+                    // client is blocked on.
+                    await WriteResponseAsync(stream, writeLock, response, connectionCt).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {

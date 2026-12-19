@@ -30,9 +30,14 @@ internal sealed class StubAgent : IAgent
     public string? LastSessionId { get; private set; }
     public string? LastAgentName { get; private set; }
 
+    /// <summary>Optional prompt behavior override used by blocking/faulting tests.</summary>
+    public Func<CancellationToken, Task<Result>>? PromptBehavior { get; set; }
+
     public Task<Result> PromptAsync(string text, CancellationToken ct = default)
     {
         LastPrompt = text;
+        if (PromptBehavior is not null)
+            return PromptBehavior(ct);
         if (_state is not { } state)
             return Task.FromResult(Result.Failure("Agent not initialized."));
 
