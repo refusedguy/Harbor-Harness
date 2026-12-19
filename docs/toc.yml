@@ -1,3 +1,5 @@
+- name: Analyzers
+  href: ANALYZERS.md
 - name: Architecture
   href: ARCHITECTURE.md
 - name: Architecture layers
@@ -10,8 +12,14 @@
   href: CI_AND_GATES.md
 - name: Ci gates
   href: CI_GATES.md
+- name: Code principles audit
+  href: CODE_PRINCIPLES_AUDIT.md
+- name: Ddmin shrink contract
+  href: DDMIN_SHRINK_CONTRACT.md
 - name: Demo gifs
   href: DEMO_GIFS.md
+- name: Design faq
+  href: DESIGN_FAQ.md
 - name: Development
   href: DEVELOPMENT.md
 - name: Event bus sinks
@@ -20,10 +28,18 @@
   href: EVENT_TOPOLOGY.md
 - name: Examples
   href: EXAMPLES.md
+- name: Howto package plugin
+  href: HOWTO_PACKAGE_PLUGIN.md
 - name: Measurements
   href: MEASUREMENTS.md
 - name: Operations
   href: OPERATIONS.md
+- name: Patterns
+  href: PATTERNS.md
+- name: Plugin development
+  href: PLUGIN_DEVELOPMENT.md
+- name: Plugin system
+  href: PLUGIN_SYSTEM.md
 - name: Plugins
   href: PLUGINS.md
 - name: Project status
@@ -34,6 +50,8 @@
   href: REFERENCE.md
 - name: Roadmap
   href: ROADMAP.md
+- name: Rop api inventory
+  href: ROP-API-INVENTORY.md
 - name: Scripting
   href: SCRIPTING.md
 - name: Seam graph

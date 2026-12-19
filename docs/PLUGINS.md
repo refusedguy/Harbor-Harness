@@ -333,23 +333,13 @@ public interface IAgentPlugin : IPlugin
 }
 ```
 
-#### `ITuiPlugin` — closed seam (#564), adds nothing today
+#### Closed TUI view seam (#564)
 
-**`ITuiPlugin` is a closed seam (#564).** The marker is dispatched and
-`host.RegisterTuiPlugin(...)` is invoked, but since #916 that door stores nothing,
-so `RegisterTui` is never called: a plugin view is collected and never rendered.
-The canonical CellForge screen could not paint it
-even if it were called — that screen is drawn by the cell-diff layout tree, not
-by the four placements `ShouldRenderPlacement` queries. **Do not implement this
-for a panel; implement `ITuiPanelPlugin` below.** The contract is kept so the
-freeze has a name and so a future wiring has somewhere to land.
-
-```csharp
-public interface ITuiPlugin
-{
-    void RegisterTui(ViewRegistry views, ViewModelRegistry viewModels); // never called
-}
-```
+The closed TUI view seam is documented in [PLUGIN_SYSTEM.md](./PLUGIN_SYSTEM.md) and
+[PLUGIN_DEVELOPMENT.md](./PLUGIN_DEVELOPMENT.md). It is collected and never
+rendered; do not implement it for a panel. Use `ITuiPanelPlugin` below instead.
+The contract stays in the tree so the freeze has a name and a future wiring has a
+home.
 
 #### `ITuiPanelPlugin` — adds a dockable TUI panel
 
@@ -438,8 +428,8 @@ with the types, the defaults and the ranges.
 | `Harbor.Abstractions.Permissions` | `PermissionRuleset`, `PermissionRule`, `PermissionAction`, `PermissionRequest`, `PermissionResponse` |
 | `Harbor.Abstractions.Agents` | `IAgent`, `AgentDefinition` |
 | `Harbor.Abstractions.Plugins` | `IPlugin`, `IToolPlugin`, `IProviderPlugin`, `IAgentPlugin`, `PluginContext`, `PluginConfigValue` |
-| `Harbor.Terminal.Abstractions.Plugins` | `ITuiPlugin` — **closed seam (#564)**: collected, never rendered. Use `ITuiPanelPlugin`. |
-| `Harbor.Terminal.Abstractions` | `ViewRegistry`, `ViewModelRegistry`, `ITuiView`, `ITuiViewModel`, `ITuiRenderContext` (in-tree view work, not a plugin axis) |
+| `Harbor.Terminal.Abstractions.Plugins` | Closed TUI view seam (#564): collected, never rendered. Use `ITuiPanelPlugin`. |
+| `Harbor.Terminal.Abstractions` | TUI view and ViewModel registries, plus in-tree render context (not a plugin axis) |
 
 #### Via constructor injection (the only supported path since #470)
 
@@ -1082,9 +1072,9 @@ public sealed class LspDiagnosticsPanel : IPanelProvider
 > case for one. (`AnsiPlain` has no panel path at all. The SharpConsoleUI
 > renderer is no longer part of the product — it moved to `contrib/`, ADR-019.)
 >
-> **It does not register a view.** `ITuiPlugin` and `ITuiView` are a **closed seam
-> (#564)** — collected, never rendered. A panel is `ITuiPanelPlugin` +
-> `IPanelProvider`; the view seam is for in-tree work.
+> **It does not register a view.** The TUI view seam is closed (#564): collected,
+> never rendered. A panel is `ITuiPanelPlugin` + `IPanelProvider`; the view seam
+> is for in-tree work.
 
 ---
 

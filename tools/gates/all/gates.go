@@ -174,7 +174,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-md-links",
 		needs: "the tree",
-		args:  []string{"--min-files", "497", "--min-refs", "2000"},
+		args:  []string{"--min-files", "506", "--min-refs", "2000"},
 	},
 	{
 		name:  "check-no-test-sdk",
@@ -252,7 +252,7 @@ var treeGates = []treeGate{
 	{
 		name:  "md-lint",
 		needs: "the tree",
-		args:  []string{"--min-files", "497", "--min-lines", "83588"},
+		args:  []string{"--min-files", "506", "--min-lines", "90550"},
 	},
 	{
 		name:   "normalize-mtimes",
