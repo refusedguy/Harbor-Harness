@@ -47,6 +47,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using CSharpFunctionalExtensions;
+using Harbor.Application.Configuration;
 using Harbor.Desktop.Abstractions.Configuration;
 namespace Harbor.Hosting.Configuration;
 /// <summary>
@@ -144,7 +145,8 @@ public sealed class JsonCommonConfigStore : ICommonConfigStore
                     existingJson = await File.ReadAllTextAsync(_default.ConfigFilePath, ct).ConfigureAwait(false);
                 }
 
-                return JsonFileConfigMechanism<CommonConfig>.SerializeMergedWithExisting(existingJson, pinned, CommonConfigInfo);
+                return ConfigFilePersistence.SerializeMergedWithExisting(
+                    existingJson, pinned, CommonConfigInfo, indented: true);
             },
             CorruptError = ex => $"Common config at {_default.ConfigFilePath} is corrupt: {ex.Message}",
             LogFileNotFound = path => JsonCommonConfigStoreLog.ConfigFileNotFound(logger, path),

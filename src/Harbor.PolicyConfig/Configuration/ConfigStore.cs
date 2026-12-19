@@ -59,7 +59,6 @@ public interface IConfigStore
 public sealed class JsonConfigStore : IConfigStore
 {
     private readonly string _configPath;
-    private readonly object _lock = new();
     private readonly ILogger<JsonConfigStore>? _logger;
 
     /// <summary>Construct a JSON-backed config store.</summary>
@@ -72,14 +71,20 @@ public sealed class JsonConfigStore : IConfigStore
     }
 
     /// <inheritdoc />
-    public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default)
+    public async Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default)
     {
-        lock (_lock)
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(_configPath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
             Result<HarborConfig> loaded = LoadCore();
             if (loaded.IsFailure) // §4.6-ok: единая точка лога провала загрузки (rop-final-mile B2).
                 if (_logger is not null) JsonConfigStoreLog.LoadConfigFailed(_logger, loaded.Error);
-            return Task.FromResult(loaded);
+            return loaded;
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
@@ -137,67 +142,92 @@ public sealed class JsonConfigStore : IConfigStore
     }
 
     /// <inheritdoc />
-    public Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default)
+    public async Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default)
     {
-        lock (_lock)
-        {
-            // #3393: reject an escaping path before Directory/File is touched;
-            // the same guard LoadCore applies on the read side.
-            Result pathCheck = ValidateConfigPath();
-            if (pathCheck.IsFailure) return Task.FromResult(pathCheck);
+        // #3393: reject an escaping path before Directory/File is touched;
+        // the same guard LoadCore applies on the read side.
+        Result pathCheck = ValidateConfigPath();
+        if (pathCheck.IsFailure) return pathCheck;
 
-            // #881: the store VALIDATED on read and not on write. `LoadCore`
-            // ends in `.Bind(config => config.Validate())`; this method used to
-            // serialize whatever it was handed, so `UpdateAsync` — which loads,
-            // mutates, then saves — could write a config the same store refuses
-            // to load, and report success doing it. `harbor config set maxsteps
-            // 5000` printed `✓` and left a config.json that every later
-            // `LoadAsync` rejected.
-            //
-            // The guard is HERE rather than at the CLI because the property is
-            // a property of the FILE, not of a command: "what is on disk is
-            // always something this store can read". `SaveAsync` is on the
-            // public `IConfigStore` interface and its callers live in another
-            // assembly, so the store cannot rely on a policy those callers
-            // happen to apply — and #875, which owns the CLI's decision table,
-            // deliberately declined range checks as a separate policy decision.
-            // One rule, honoured in the one place the reader honours it.
-            //
-            // Nothing legitimate is blocked. Every production writer goes
-            // through `UpdateAsync`, whose load step has already returned a
-            // valid config before the updater runs; there is no migration
-            // writer (legacy field names are folded in `ConfigNormalizer` at
-            // LOAD and never written back) and no caller persists an
-            // intermediate state. Measured: eleven production `UpdateAsync`
-            // sites, zero direct production `SaveAsync` sites.
-            //
-            // `Validate()` returns `Result<HarborConfig>`; `Bind` is what drops
-            // the value and yields the `Result` the interface declares. The
-            // failure therefore carries the READER's own wording — the same
-            // string `LoadAsync` would have produced — so the user is not told
-            // the rule twice in two vocabularies.
-            //
-            // rop-final-mile B3 / §4.6: one guard around the sync IO core.
-            // Canonical selector (§4.5): OCE propagates instead of masking
-            // cancellation as a save failure — same contract as LoadAsync. The
-            // validation sits INSIDE that guard, not outside it, so a rule that
-            // throws is reported the same way an IO failure is.
-            return Task.FromResult(config.Validate()
-                .Bind(_ => Result.Try(() => SaveCore(config), ResultErrors.Message))
-                .TapError(error => { if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, error); }));
+        // #881: the store VALIDATED on read and not on write. `LoadCore`
+        // ends in `.Bind(config => config.Validate())`; this method used to
+        // serialize whatever it was handed, so `UpdateAsync` — which loads,
+        // mutates, then saves — could write a config the same store refuses
+        // to load, and report success doing it. `harbor config set maxsteps
+        // 5000` printed `✓` and left a config.json that every later
+        // `LoadAsync` rejected.
+        //
+        // The guard is HERE rather than at the CLI because the property is
+        // a property of the FILE, not of a command: "what is on disk is
+        // always something this store can read". `SaveAsync` is on the
+        // public `IConfigStore` interface and its callers live in another
+        // assembly, so the store cannot rely on a policy those callers
+        // happen to apply — and #875, which owns the CLI's decision table,
+        // deliberately declined range checks as a separate policy decision.
+        // One rule, honoured in the one place the reader honours it.
+        //
+        // Nothing legitimate is blocked. Every production writer goes
+        // through `UpdateAsync`, whose load step has already returned a
+        // valid config before the updater runs; there is no migration
+        // writer (legacy field names are folded in `ConfigNormalizer` at
+        // LOAD and never written back) and no caller persists an
+        // intermediate state. Measured: eleven production `UpdateAsync`
+        // sites, zero direct production `SaveAsync` sites.
+        //
+        // `Validate()` returns `Result<HarborConfig>`; the failure carries
+        // the READER's own wording — the same string `LoadAsync` would have
+        // produced — so the user is not told the rule twice in two
+        // vocabularies.
+        Result validation = config.Validate();
+        if (validation.IsFailure)
+        {
+            if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, validation.Error);
+            return validation;
+        }
+
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(_configPath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            // rop-final-mile B3 / §4.6: one guard around the IO core. OCE
+            // propagates instead of masking cancellation as a save failure —
+            // same contract as LoadAsync.
+            try
+            {
+                await SaveCoreAsync(config, ct).ConfigureAwait(false);
+                return Result.Success();
+            }
+            catch (Exception ex)
+            {
+                string error = ResultErrors.Message(ex);
+                if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, error);
+                return Result.Failure(error);
+            }
+        }
+        finally
+        {
+            gate.Release();
         }
     }
 
-    private void SaveCore(HarborConfig config)
+    private async Task SaveCoreAsync(HarborConfig config, CancellationToken ct)
     {
-        string? dir = Path.GetDirectoryName(_configPath);
-        if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-            Directory.CreateDirectory(dir);
-
         // Serialize the canonical flat shape (not the composed sections)
-        // so a reload reads the same fields back via RawConfigDto.
-        string json = JsonSerializer.Serialize(config.ToRaw()!, ConfigJsonContext.Default.RawConfigDto);
-        File.WriteAllText(_configPath, json);
+        // so a reload reads the same fields back via RawConfigDto. Preserve
+        // keys owned by the other config schema sharing config.json.
+        string existingJson = "{}";
+        if (File.Exists(_configPath))
+        {
+            existingJson = await File.ReadAllTextAsync(_configPath, ct).ConfigureAwait(false);
+        }
+
+        string json = ConfigFilePersistence.SerializeMergedWithExisting(
+            existingJson,
+            config.ToRaw()!,
+            ConfigJsonContext.Default.RawConfigDto,
+            indented: false,
+            removeOmittedOwnProperties: true);
+        await ConfigFilePersistence.WriteAtomicAsync(_configPath, json, ct).ConfigureAwait(false);
         if (_logger is not null) JsonConfigStoreLog.ConfigSaved(_logger, _configPath);
     }
 
@@ -227,8 +257,7 @@ public sealed class JsonConfigStore : IConfigStore
     /// <returns>The absolute default path.</returns>
     public static string GetDefaultPath()
     {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string harborDir = Path.Combine(home, ".harbor");
+        string harborDir = Harbor.Abstractions.Filesystem.HarborPaths.GetHarborHome();
         return Path.Combine(harborDir, "config.json");
     }
 }
