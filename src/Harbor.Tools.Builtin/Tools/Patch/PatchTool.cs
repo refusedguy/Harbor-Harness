@@ -58,7 +58,12 @@ public sealed partial class PatchTool : ITool
         string rawPath = args.GetProperty("path").GetString()!;
         string patch = args.GetProperty("patch").GetString()!;
 
-        var resolvedPath = ToolPaths.Resolve(rawPath);
+        // S2 (#376): relative paths resolve against the context working
+        // directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, rawPath);
         if (resolvedPath.IsFailure)
             return ToolResult.Error(resolvedPath.Error);
         string path = resolvedPath.Value;

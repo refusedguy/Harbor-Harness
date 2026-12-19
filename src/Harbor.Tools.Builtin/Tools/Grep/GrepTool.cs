@@ -89,13 +89,18 @@ public sealed partial class GrepTool : ITool
     {
         // Local FS grep is CPU/disk bound — run sync work on threadpool once,
         // not await-per-line (that was the main slowness).
-        return Task.Run(() => ExecuteCore(args, cancellationToken), cancellationToken);
+        return Task.Run(() => ExecuteCore(args, context, cancellationToken), cancellationToken);
     }
 
-    private ToolResult ExecuteCore(JsonElement args, CancellationToken ct)
+    private ToolResult ExecuteCore(JsonElement args, ToolContext context, CancellationToken ct)
     {
         string pattern = args.GetProperty("pattern").GetString()!;
-        string path = JsonArgs.GetString(args, "path") ?? Environment.CurrentDirectory;
+        // S2 (#376): the default root and relative resolution anchor at the
+        // context working directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        string path = JsonArgs.GetString(args, "path") ?? baseDir;
         string? include = JsonArgs.GetString(args, "include");
         bool ignoreCase = JsonArgs.GetBool(args, "ignoreCase");
         int maxResults = JsonArgs.GetClampedInt(args, "maxResults", 1, 10_000, 100);
@@ -111,6 +116,11 @@ public sealed partial class GrepTool : ITool
         Regex? includeRx = null;
         if (!string.IsNullOrWhiteSpace(include))
             includeRx = GlobToRegex(include!);
+
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, path);
+        if (resolvedPath.IsFailure)
+            return ToolResult.Error(resolvedPath.Error);
+        path = resolvedPath.Value;
 
         GrepToolLog.Grepping(_logger, pattern, path);
 

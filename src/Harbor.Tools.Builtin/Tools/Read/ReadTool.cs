@@ -81,7 +81,12 @@ public sealed partial class ReadTool : ITool
 
         ReadToolLog.Reading(_logger, path, offset, limit);
 
-        var resolvedPath = ToolPaths.Resolve(path);
+        // S2 (#376): relative paths resolve against the context working
+        // directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, path);
         if (resolvedPath.IsFailure)
             return ToolResult.Error(resolvedPath.Error);
         path = resolvedPath.Value;

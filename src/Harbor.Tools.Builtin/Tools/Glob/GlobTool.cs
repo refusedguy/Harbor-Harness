@@ -55,15 +55,20 @@ public sealed partial class GlobTool : ITool
         JsonElement args,
         ToolContext context,
         CancellationToken cancellationToken = default)
-        => Task.Run(() => ExecuteCore(args, cancellationToken), cancellationToken);
+        => Task.Run(() => ExecuteCore(args, context, cancellationToken), cancellationToken);
 
     private sealed record GlobOptions(string Pattern, string BasePath, bool Prune, int MaxResults);
 
-    private ToolResult ExecuteCore(JsonElement args, CancellationToken ct)
+    private ToolResult ExecuteCore(JsonElement args, ToolContext context, CancellationToken ct)
     {
-        GlobOptions options = ReadOptions(args);
+        // S2 (#376): the default root and relative resolution anchor at the
+        // context working directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        GlobOptions options = ReadOptions(args, baseDir);
 
-        var resolvedBase = ToolPaths.Resolve(options.BasePath);
+        var resolvedBase = ToolPaths.ResolveAgainst(baseDir, options.BasePath);
         if (resolvedBase.IsFailure)
             return ToolResult.Error(resolvedBase.Error);
         string basePath = resolvedBase.Value;
@@ -96,18 +101,12 @@ public sealed partial class GlobTool : ITool
     }
 
     /// <summary>Reads scalar args into options; base-path resolution stays with the caller.</summary>
-    private static GlobOptions ReadOptions(JsonElement args)
+    private static GlobOptions ReadOptions(JsonElement args, string defaultBasePath)
     {
         string pattern = args.GetProperty("pattern").GetString()!.Trim();
-        string basePath = args.TryGetProperty("path", out var bp) && bp.ValueKind == JsonValueKind.String
-            ? bp.GetString()!
-            : Environment.CurrentDirectory;
-        bool prune = !(args.TryGetProperty("ignoreGitignore", out var ig)
-                       && ig.ValueKind == JsonValueKind.True);
-        int maxResults = DefaultMaxResults;
-        if (args.TryGetProperty("maxResults", out var mr) && mr.ValueKind == JsonValueKind.Number
-                                                          && mr.TryGetInt32(out int m))
-            maxResults = Math.Clamp(m, 1, HardMaxResults);
+        string basePath = JsonArgs.GetString(args, "path") ?? defaultBasePath;
+        bool prune = !JsonArgs.GetBool(args, "ignoreGitignore");
+        int maxResults = JsonArgs.GetClampedInt(args, "maxResults", 1, HardMaxResults, DefaultMaxResults);
 
         return new GlobOptions(pattern, basePath, prune, maxResults);
     }

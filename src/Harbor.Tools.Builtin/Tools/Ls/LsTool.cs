@@ -61,12 +61,17 @@ public sealed partial class LsTool : ITool
         CancellationToken cancellationToken = default)
     {
         // Listing can be large when recursive — don't burn the agent loop thread.
-        return Task.Run(() => ExecuteCore(args, cancellationToken), cancellationToken);
+        return Task.Run(() => ExecuteCore(args, context, cancellationToken), cancellationToken);
     }
 
-    private ToolResult ExecuteCore(JsonElement args, CancellationToken ct)
+    private ToolResult ExecuteCore(JsonElement args, ToolContext context, CancellationToken ct)
     {
-        string path = JsonArgs.GetString(args, "path") ?? Environment.CurrentDirectory;
+        // S2 (#376): the default root and relative resolution anchor at the
+        // context working directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        string path = JsonArgs.GetString(args, "path") ?? baseDir;
         bool all = JsonArgs.GetBool(args, "all");
         bool recursive = JsonArgs.GetBool(args, "recursive");
         int? depthArg = JsonArgs.GetInt(args, "depth");
@@ -77,7 +82,7 @@ public sealed partial class LsTool : ITool
             : 1;
         int maxEntries = Math.Clamp(maxEntriesArg ?? DefaultMaxEntries, 1, HardMaxEntries);
 
-        var resolvedPath = ToolPaths.Resolve(path);
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, path);
         if (resolvedPath.IsFailure)
             return ToolResult.Error(resolvedPath.Error);
         path = resolvedPath.Value;
