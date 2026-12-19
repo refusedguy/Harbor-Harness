@@ -172,7 +172,7 @@ public abstract class ProviderLlmClientBase
 
     // --- variation points ----------------------------------------------------
 
-    /// <summary>Channel shape is provider-specific: bounded backpressure vs unbounded.</summary>
+    /// <summary>Channel shape used by the template — every provider uses the bounded-64 Wait shape.</summary>
     internal abstract Channel<LlmEvent> CreateChannel();
 
     /// <summary>Assemble the provider's HTTP request, bearer/auth headers included.</summary>

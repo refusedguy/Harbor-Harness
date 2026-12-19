@@ -75,9 +75,23 @@ public class LspFrameTransportTests
     [Test]
     public async Task ReadFrame_MissingContentLength_ThrowsFormatException()
     {
+        await AssertBadHeaderThrowsFormatExceptionAsync("Content-Type: application/vscode-jsonrpc\r\n\r\n");
+    }
+
+    [Test]
+    [Arguments("-1", DisplayName = "NegativeContentLength_ThrowsFormatException")]
+    [Arguments("0", DisplayName = "ZeroContentLength_ThrowsFormatException")]
+    [Arguments("8388609", DisplayName = "OversizedContentLength_ThrowsFormatException")]
+    public async Task ReadFrame_InvalidContentLength_ThrowsFormatException(string length)
+    {
+        await AssertBadHeaderThrowsFormatExceptionAsync($"Content-Length: {length}\r\n\r\n");
+    }
+
+    private static async Task AssertBadHeaderThrowsFormatExceptionAsync(string header)
+    {
         var fromServer = new MemPipeStream();
         await using var transport = new LspFrameTransport(fromServer, new MemPipeStream());
-        await fromServer.WriteAsync(Encoding.ASCII.GetBytes("Content-Type: application/vscode-jsonrpc\r\n\r\n"), CancellationToken.None);
+        await fromServer.WriteAsync(Encoding.ASCII.GetBytes(header), CancellationToken.None);
 
         await Assert.ThrowsAsync<FormatException>(async () =>
         {
@@ -141,15 +155,112 @@ public class LspClientTransportTests
         }
     }
 
+    [Test]
+    public async Task UnrepresentableResponseIds_AreIgnored_SessionSurvives()
+    {
+        var transport = new FakeFrameTransport();
+        await using var client = new LspClient(transport, NullLogger.Instance);
+        client.Start();
+
+        var received = new TaskCompletionSource<LspNotificationEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.ServerNotification += (_, args) => received.TrySetResult(args);
+
+        transport.Feed("""{"jsonrpc":"2.0","id":1.5,"result":{"ok":true}}""");
+        transport.Feed("""{"jsonrpc":"2.0","id":3000000000,"result":{"ok":true}}""");
+        transport.Feed("""{"jsonrpc":"2.0","method":"test/after-bad-ids","params":{}}""");
+
+        LspNotificationEventArgs args = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(args.Method).IsEqualTo("test/after-bad-ids")
+            .Because("an unrepresentable response id is ignored like an unknown id, not a session abort");
+    }
+
+    [Test]
+    public async Task MalformedErrorPayload_ThrowsLspRequestException_SessionSurvives()
+    {
+        var transport = new FakeFrameTransport();
+        await using var client = new LspClient(transport, NullLogger.Instance);
+        client.Start();
+
+        Task<JsonElement?> request = client.SendRequestAsync("textDocument/definition", null, CancellationToken.None);
+        using (JsonDocument envelope = JsonDocument.Parse(transport.Written[0]))
+        {
+            int id = envelope.RootElement.GetProperty("id").GetInt32();
+            transport.Feed("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":\"not-an-object\"}");
+        }
+
+        try
+        {
+            await request.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Fail("Should have thrown LspRequestException");
+        }
+        catch (LspRequestException ex)
+        {
+            await Assert.That(ex.Message).IsEqualTo("LSP request failed");
+        }
+
+        var received = new TaskCompletionSource<LspNotificationEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        client.ServerNotification += (_, args) => received.TrySetResult(args);
+        transport.Feed("""{"jsonrpc":"2.0","method":"test/alive","params":{}}""");
+        LspNotificationEventArgs args = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await Assert.That(args.Method).IsEqualTo("test/alive")
+            .Because("a non-object error payload must not abort the read loop");
+    }
+
+    [Test]
+    public async Task ServerRequest_IsAnsweredWithMethodNotFound()
+    {
+        var transport = new FakeFrameTransport();
+        await using var client = new LspClient(transport, NullLogger.Instance);
+        client.Start();
+
+        transport.Feed("""{"jsonrpc":"2.0","id":42,"method":"workspace/configuration","params":{}}""");
+
+        string? reply = null;
+        for (int i = 0; i < 100; i++)
+        {
+            if (transport.WrittenCount > 0)
+            {
+                reply = transport.Written[0];
+                break;
+            }
+
+            await Task.Delay(20);
+        }
+
+        await Assert.That(reply).IsNotNull()
+            .Because("a server-to-client request must receive an explicit JSON-RPC error reply");
+        using JsonDocument response = JsonDocument.Parse(reply!);
+        await Assert.That(response.RootElement.GetProperty("id").GetInt32()).IsEqualTo(42);
+        await Assert.That(response.RootElement.GetProperty("error").GetProperty("code").GetInt32()).IsEqualTo(-32601);
+        await Assert.That(response.RootElement.GetProperty("error").GetProperty("message").GetString())
+            .IsEqualTo("Method not found");
+    }
+
     private sealed class FakeFrameTransport : ILspFrameTransport
     {
         private readonly Channel<JsonElement> _incoming = Channel.CreateUnbounded<JsonElement>();
+        private readonly Lock _writtenLock = new();
 
         public List<string> Written { get; } = [];
 
+        public int WrittenCount
+        {
+            get
+            {
+                lock (_writtenLock)
+                {
+                    return Written.Count;
+                }
+            }
+        }
+
         public Task WriteFrameAsync(ReadOnlyMemory<byte> payload, CancellationToken ct)
         {
-            Written.Add(Encoding.UTF8.GetString(payload.Span));
+            lock (_writtenLock)
+            {
+                Written.Add(Encoding.UTF8.GetString(payload.Span));
+            }
+
             return Task.CompletedTask;
         }
 

@@ -578,7 +578,14 @@ public class ProviderPayloadWireTests
             using var arguments = JsonDocument.Parse(argsJson);
             LlmRequest request = ToolCallRequest(arguments.RootElement);
 
-            var handler = new StubHttpMessageHandler(_ => SseStop());
+            string? capturedBody = null;
+            var handler = new StubHttpMessageHandler(req =>
+            {
+                // Snapshot the body at send time: the pump disposes the request
+                // once the send/headers phase completes (HC-15).
+                capturedBody = req.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+                return SseStop();
+            });
             var client = new OpenAiCompatible.OpenAiCompatibleLlmClient(
                 new HttpClient(handler),
                 new OpenAiCompatible.ProviderConfig { Id = "stub", BaseUrl = "http://stub" },
@@ -589,7 +596,7 @@ public class ProviderPayloadWireTests
             int events = await client.StreamAsync(request).CountAsync();
 
             await Assert.That(handler.CapturedRequests.Count).IsEqualTo(1);
-            string body = await handler.CapturedRequests[0].Content!.ReadAsStringAsync();
+            string body = capturedBody!;
             string wireArgs = ToolCallArgumentsOf(body);
             await Assert.That(wireArgs).IsEqualTo(argsJson)
                 .Because("the compat adapter must emit the same arguments string as the native builder");

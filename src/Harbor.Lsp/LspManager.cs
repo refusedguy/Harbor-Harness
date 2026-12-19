@@ -29,6 +29,9 @@ public sealed class LspManager : ILspService
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>Retry budget for a transient server-start failure before the language latches unavailable.</summary>
+    private const int MaxStartAttempts = 3;
+
     private readonly ILogger<LspManager> _logger;
     private readonly IReadOnlyList<LspServerDefinition> _definitions;
     /// <summary>Lock-free session registry (#1095): session open/get/dispose
@@ -40,6 +43,8 @@ public sealed class LspManager : ILspService
     /// <summary>Languages whose server failed to start (byte is an unused
     /// payload — ConcurrentDictionary as a concurrent set).</summary>
     private readonly ConcurrentDictionary<string, byte> _unavailable = new();
+    /// <summary>Transient start-failure counts, used to cap retries (HC-19).</summary>
+    private readonly ConcurrentDictionary<string, int> _startFailures = new();
     private int _disposed;
 
     /// <summary>Create a manager over the builtin server catalog (overridable for tests).</summary>
@@ -293,7 +298,14 @@ public sealed class LspManager : ILspService
         // Lock-free read (#1095): ConcurrentDictionary needs no gate on this request path.
         if (_sessions.TryGetValue(definition.Id, out LspServerSession? session) && session is not null)
         {
-            return Result.Success(session);
+            if (session.IsAlive)
+            {
+                return Result.Success(session);
+            }
+
+            // The child died or the client disconnected: evict the corpse so
+            // the next open can respawn instead of reusing it.
+            RemoveSession(definition.Id, session);
         }
 
         return Result.Failure<LspServerSession>(
@@ -312,10 +324,16 @@ public sealed class LspManager : ILspService
         // Lock-free fast path (#1095): both lookups need no gate.
         if (_sessions.TryGetValue(definition.Id, out LspServerSession? existing) && existing is not null)
         {
-            return Result.Success(existing);
+            if (existing.IsAlive)
+            {
+                return Result.Success(existing);
+            }
+
+            RemoveSession(definition.Id, existing);
         }
 
-        // Start failure is logged once below; repeat opens stay cheap no-ops.
+        // Start failure is logged once below for missing binaries; transient
+        // failures get a bounded retry budget before latching unavailable.
         if (_unavailable.ContainsKey(definition.Id))
         {
             return Result.Failure<LspServerSession>($"server-unavailable ('{definition.Id}')");
@@ -327,14 +345,38 @@ public sealed class LspManager : ILspService
         {
             session = await LspServerSession.StartAsync(definition, workspaceRoot, _logger, ct).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            _ = _unavailable.TryAdd(definition.Id, 0);
+            // Caller cancellation is not a start failure: do not latch the
+            // language unavailable and let cancellation travel on.
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            bool missingBinary = IsMissingBinary(ex);
+            int attempt = missingBinary
+                ? 1
+                : _startFailures.AddOrUpdate(definition.Id, 1, static (_, count) => count + 1);
+            bool permanent = missingBinary || attempt >= MaxStartAttempts;
+            if (permanent)
+            {
+                _ = _unavailable.TryAdd(definition.Id, 0);
+            }
 
-            LspManagerLog.ServerUnavailable(_logger, ex, definition.Language, definition.Command);
+            if (permanent)
+            {
+                LspManagerLog.ServerUnavailable(_logger, ex, definition.Language, definition.Command);
+            }
+            else
+            {
+                LspManagerLog.ServerStartFailed(
+                    _logger, ex, definition.Language, definition.Command, ex.Message, attempt, MaxStartAttempts);
+            }
+
             return Result.Failure<LspServerSession>($"server-start-failed ('{definition.Id}': {ex.Message})");
         }
 
+        session.Disconnected += OnSessionDisconnected;
         session.DiagnosticsChanged += (_, args) => DiagnosticsChanged?.Invoke(this, args);
 
         // Two opens racing the same language: keep the winner, dispose the loser.
@@ -343,30 +385,56 @@ public sealed class LspManager : ILspService
         {
             if (_sessions.TryGetValue(definition.Id, out LspServerSession? winner) && winner is not null)
             {
-                // §D4: best-effort by design, but never unobserved — log the loser fault.
-                _ = session.DisposeAsync().AsTask().ContinueWith(
-                    static (t, state) =>
-                    {
-                        var (logger, language) = ((ILogger<LspManager>, string))state!;
-                        LspManagerLog.DisposeSupersededFailed(logger, t.Exception!, language);
-                    },
-                    (_logger, definition.Language),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnFaulted,
-                    TaskScheduler.Default);
-                return Result.Success(winner);
+                if (winner.IsAlive)
+                {
+                    session.Disconnected -= OnSessionDisconnected;
+                    // §D4: best-effort by design, but never unobserved — log the loser fault.
+                    _ = session.DisposeAsync().AsTask().ContinueWith(
+                        static (t, state) =>
+                        {
+                            var (logger, language) = ((ILogger<LspManager>, string))state!;
+                            LspManagerLog.DisposeSupersededFailed(logger, t.Exception!, language);
+                        },
+                        (_logger, definition.Language),
+                        CancellationToken.None,
+                        TaskContinuationOptions.OnlyOnFaulted,
+                        TaskScheduler.Default);
+                    return Result.Success(winner);
+                }
+
+                RemoveSession(definition.Id, winner);
+                if (_sessions.TryAdd(definition.Id, session))
+                {
+                    _ = _startFailures.TryRemove(definition.Id, out _);
+                    return Result.Success(session);
+                }
             }
 
             // Lost the race against DisposeAsync clearing the registry: the
             // manager is going down — drop our session too and degrade like
             // every other unresolvable lookup (no new exception types).
+            session.Disconnected -= OnSessionDisconnected;
             await session.DisposeAsync().ConfigureAwait(false);
             return Result.Failure<LspServerSession>(
                 $"session-not-started ('{definition.Id}' — manager is disposed)");
         }
 
+        _ = _startFailures.TryRemove(definition.Id, out _);
         return Result.Success(session);
     }
+
+    private void OnSessionDisconnected(object? sender, EventArgs e)
+    {
+        if (sender is not LspServerSession session) return;
+        RemoveSession(session.Definition.Id, session);
+    }
+
+    private void RemoveSession(string id, LspServerSession session) =>
+        _ = ((ICollection<KeyValuePair<string, LspServerSession>>)_sessions).Remove(new(id, session));
+
+    private static bool IsMissingBinary(Exception ex) =>
+        ex is System.ComponentModel.Win32Exception or FileNotFoundException
+        || ex.InnerException is System.ComponentModel.Win32Exception or FileNotFoundException;
 
     /// <summary>Nearest ancestor directory containing <c>.git</c>, else the file's directory.</summary>
     public static string FindWorkspaceRoot(string filePath)
@@ -394,6 +462,7 @@ public sealed class LspManager : ILspService
 
         foreach (LspServerSession session in sessions)
         {
+            session.Disconnected -= OnSessionDisconnected;
             await session.DisposeAsync().ConfigureAwait(false);
         }
     }
@@ -452,4 +521,7 @@ internal static partial class LspManagerLog
 
     [LoggerMessage(EventId = 16, Level = LogLevel.Warning, Message = "LSP: dispose of superseded {Language} session failed")]
     public static partial void DisposeSupersededFailed(ILogger logger, Exception ex, string language);
+
+    [LoggerMessage(EventId = 17, Level = LogLevel.Warning, Message = "LSP: {Language} server '{Command}' failed to start ({Reason}); attempt {Attempt}/{MaxAttempts}")]
+    public static partial void ServerStartFailed(ILogger logger, Exception ex, string language, string command, string reason, int attempt, int maxAttempts);
 }

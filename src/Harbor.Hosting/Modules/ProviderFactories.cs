@@ -43,6 +43,10 @@ internal static class ProviderFactories
         // call with ObjectDisposedException).
         var bootstrapSp = services.BuildServiceProvider();
         var httpFactory = bootstrapSp.GetRequiredService<IHttpClientFactory>();
+        // Resolve OLLAMA_HOST once for both flavors. The client builds absolute
+        // URLs from OllamaConfig.BaseUrl, so passing the snapshotted host into
+        // the factory is what makes the setting effective (HC-40).
+        string ollamaHost = Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? "http://localhost:11434";
 
         if (ctx.Options.Providers == HarborProviderFlavor.Desktop)
         {
@@ -54,10 +58,10 @@ internal static class ProviderFactories
             // HttpClientReuseRules in the architecture tests).
             var ollamaHttp = new HttpClient
             {
-                BaseAddress = new Uri(Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? "http://localhost:11434"),
+                BaseAddress = new Uri(ollamaHost),
                 Timeout = TimeSpan.FromSeconds(10)
             };
-            pb.AddProvider(new OllamaProviderFactory(() => ollamaHttp));
+            pb.AddProvider(new OllamaProviderFactory(() => ollamaHttp, ollamaHost));
             if (ctx.Options.DesktopAuthResolver is not null && ctx.Options.DesktopModelCatalog is not null)
             {
                 JsonProviderDiscovery.RegisterDesktopProviders(
@@ -72,8 +76,9 @@ internal static class ProviderFactories
 
             // The ollama client comes from the factory's named "ollama" client:
             // the handler is pooled and rotated by the factory, and a client is
-            // minted per call — which is what the factory is for.
-            pb.AddProvider(new OllamaProviderFactory(() => httpFactory.CreateClient("ollama")));
+            // minted per call — which is what the factory is for. The resolved
+            // host rides in OllamaConfig so CLI and desktop target the same daemon.
+            pb.AddProvider(new OllamaProviderFactory(() => httpFactory.CreateClient("ollama"), ollamaHost));
 
             // JSON discovery runs in every CLI flavor (see JsonProviderDiscovery
             // NOTE) — providers/*.json is the documented "no code" provider path.
@@ -144,19 +149,30 @@ internal static class ProviderFactories
 internal sealed class OllamaProviderFactory : IProviderFactory
 {
     private readonly Func<HttpClient> _httpClientSource;
+    private readonly string? _baseUrl;
 
     public OllamaProviderFactory(Func<HttpClient> httpClientSource)
+        : this(httpClientSource, baseUrl: null)
+    {
+    }
+
+    public OllamaProviderFactory(Func<HttpClient> httpClientSource, string? baseUrl)
     {
         _httpClientSource = httpClientSource;
+        _baseUrl = baseUrl;
     }
 
     public ProviderId ProviderId => ProviderId.Create("ollama");
 
     // #1502: transient-retry at the provider seam (preflight = first event).
-    public ILlmClient CreateClient(ILoggerFactory loggerFactory) => new OllamaLlmClient(
-        _httpClientSource(),
-        new OllamaConfig(),
-        loggerFactory.CreateLogger<OllamaLlmClient>()).WithTransientRetry(loggerFactory);
+    public ILlmClient CreateClient(ILoggerFactory loggerFactory)
+    {
+        OllamaConfig config = _baseUrl is null ? new OllamaConfig() : new OllamaConfig { BaseUrl = _baseUrl };
+        return new OllamaLlmClient(
+            _httpClientSource(),
+            config,
+            loggerFactory.CreateLogger<OllamaLlmClient>()).WithTransientRetry(loggerFactory);
+    }
 }
 
 #if HARBOR_WITH_ALL_PROVIDERS

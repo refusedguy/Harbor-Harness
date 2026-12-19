@@ -336,12 +336,19 @@ internal static class SsePump
                     ?? ProviderErrors.HttpSendFailure(ex, ct), ct).ConfigureAwait(false);
                 return;
             }
+            finally
+            {
+                // HttpClient does not take ownership of the request; the auth
+                // headers and content live on it and the send/headers phase is
+                // over once SendAsync returned. The response/stream stay alive.
+                request.Dispose();
+            }
 
             using (response)
             {
                 if (!response.IsSuccessStatusCode)
                 {
-                    string errorBody = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                    string errorBody = await ReadBoundedErrorBodyAsync(response, ct).ConfigureAwait(false);
                     // #259: bound the user-facing blob — 429 JSON bodies run
                     // to KBs and every renderer paints Message inline. The
                     // full body rides on Exception for diagnostics.
@@ -398,6 +405,50 @@ internal static class SsePump
             await writer.WriteAsync(new ErrorEvent(
                 $"Stream failed: {ex.Message}", ex.ToString(),
                 ProviderErrors.FromException(ex, ct)), ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    ///     Upper byte bound for reading a non-success error body. The head is
+    ///     enough for the user-facing snippet, the context-overflow marker
+    ///     scan, and the Retry-After header (which is not in the body); the
+    ///     rest of a hostile multi-MB error page is never buffered.
+    /// </summary>
+    private const int MaxErrorBodyBytes = 256 * 1024;
+
+    /// <summary>
+    ///     Maximum bytes in one SSE/NDJSON line. A line past this cap is a
+    ///     terminal stream failure instead of an unbounded pooled-window
+    ///     growth; the cap sits far above legitimate tool-argument deltas.
+    /// </summary>
+    internal const int MaxLineBytes = 4 * 1024 * 1024;
+
+    private static async Task<string> ReadBoundedErrorBodyAsync(
+        HttpResponseMessage response,
+        CancellationToken ct)
+    {
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(MaxErrorBodyBytes);
+        try
+        {
+            await using Stream body = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            int total = 0;
+            while (total < MaxErrorBodyBytes)
+            {
+                int read = await body.ReadAsync(
+                    buffer.AsMemory(total, MaxErrorBodyBytes - total), ct).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                total += read;
+            }
+
+            return total == 0 ? string.Empty : Encoding.UTF8.GetString(buffer, 0, total);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
@@ -514,6 +565,12 @@ internal static class SsePump
                     while (TryReadLine(ref buffer, out ReadOnlySequence<byte> lineBytes))
                     {
                         consumed = buffer.Start;
+                        if (lineBytes.Length > MaxLineBytes)
+                        {
+                            throw new InvalidDataException(
+                                $"SSE line exceeded the {MaxLineBytes}-byte line cap.");
+                        }
+
                         if (lineBytes.Length == 0)
                         {
                             continue; // Blank SSE delimiter (CR-LF tail, "\n\n") — the IsNullOrWhiteSpace skip.
@@ -533,6 +590,12 @@ internal static class SsePump
                             stopReading = true; // Sentinel — graceful stop; the caller emits the single FinishEvent.
                             break;
                         }
+                    }
+
+                    if (!stopReading && buffer.Length > MaxLineBytes)
+                    {
+                        throw new InvalidDataException(
+                            $"SSE line exceeded the {MaxLineBytes}-byte line cap.");
                     }
 
                     // Consume everything the inner loop read; examine to the

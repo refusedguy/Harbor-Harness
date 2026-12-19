@@ -678,6 +678,133 @@ public class DynamicModelCatalogTests
     }
 
     [Test]
+    public async Task GetModelsAsync_OpenRouterCapabilityMappings_ReadVisionAndToolUseArrays()
+    {
+        string json = """
+                      {
+                        "data": [
+                          {
+                            "id": "vision-tools",
+                            "name": "Vision Tools",
+                            "context_length": 200000,
+                            "top_provider": { "max_completion_tokens": 8192 },
+                            "architecture": { "input_modalities": ["text", "image"] },
+                            "supported_parameters": ["tools", "tool_choice", "temperature"]
+                          },
+                          {
+                            "id": "text-no-tools",
+                            "name": "Text No Tools",
+                            "context_length": 32000,
+                            "architecture": { "input_modalities": ["text"] },
+                            "supported_parameters": ["temperature"]
+                          }
+                        ]
+                      }
+                      """;
+        var config = new ProviderConfig
+        {
+            Id = "openrouter",
+            DisplayName = "OpenRouter",
+            BaseUrl = "https://openrouter.ai/api/v1",
+            ModelsUrl = "https://openrouter.ai/api/v1/models",
+            ModelsPath = "data",
+            ModelMapping = new ModelMapping
+            {
+                Id = "id",
+                DisplayName = "name",
+                ContextWindow = "context_length",
+                MaxOutputTokens = "top_provider.max_completion_tokens",
+                SupportsVision = "architecture.input_modalities",
+                SupportsToolUse = "supported_parameters"
+            }
+        };
+
+        var result = await FetchModels(json, config);
+
+        await Assert.That(result).IsSuccessful();
+        await Assert.That(result.Value.Count).IsEqualTo(2);
+        await Assert.That(result.Value[0].SupportsVision).IsTrue();
+        await Assert.That(result.Value[0].SupportsToolUse).IsTrue();
+        await Assert.That(result.Value[0].SupportsReasoning).IsFalse()
+            .Because("an absent supportsReasoning mapping preserves the baseline reasoning-off fallback");
+        await Assert.That(result.Value[1].SupportsVision).IsFalse();
+        await Assert.That(result.Value[1].SupportsToolUse).IsFalse();
+    }
+
+    [Test]
+    public async Task GetModelsAsync_DirectBoolCapabilityMappings_ReadBooleanValues()
+    {
+        string json = """
+                      {
+                        "data": [
+                          {
+                            "id": "full",
+                            "name": "Full",
+                            "capabilities": { "vision": true, "tools": true, "reasoning": true }
+                          },
+                          {
+                            "id": "plain",
+                            "name": "Plain",
+                            "capabilities": { "vision": false, "tools": false, "reasoning": false }
+                          },
+                          {
+                            "id": "absent",
+                            "name": "Absent"
+                          }
+                        ]
+                      }
+                      """;
+        var config = new ProviderConfig
+        {
+            Id = "direct",
+            DisplayName = "Direct",
+            BaseUrl = "https://api.example.com",
+            ModelsUrl = "https://api.example.com/v1/models",
+            ModelsPath = "data",
+            ModelMapping = new ModelMapping
+            {
+                SupportsVision = "capabilities.vision",
+                SupportsToolUse = "capabilities.tools",
+                SupportsReasoning = "capabilities.reasoning"
+            }
+        };
+
+        var result = await FetchModels(json, config);
+
+        await Assert.That(result).IsSuccessful();
+        await Assert.That(result.Value.Count).IsEqualTo(3);
+        await Assert.That(result.Value[0].SupportsVision).IsTrue();
+        await Assert.That(result.Value[0].SupportsToolUse).IsTrue();
+        await Assert.That(result.Value[0].SupportsReasoning).IsTrue();
+        await Assert.That(result.Value[1].SupportsVision).IsFalse();
+        await Assert.That(result.Value[1].SupportsToolUse).IsFalse();
+        await Assert.That(result.Value[1].SupportsReasoning).IsFalse();
+        await Assert.That(result.Value[2].SupportsVision).IsFalse();
+        await Assert.That(result.Value[2].SupportsToolUse).IsFalse();
+        await Assert.That(result.Value[2].SupportsReasoning).IsFalse();
+    }
+
+    [Test]
+    public async Task GetModelsAsync_NoCapabilityMappings_UsesHistoricalFallbacks()
+    {
+        var result = await FetchModels(
+            """{ "data": [ { "id": "bare", "name": "Bare" } ] }""",
+            new ProviderConfig
+            {
+                Id = "bare",
+                DisplayName = "Bare",
+                BaseUrl = "https://api.example.com",
+                ModelsUrl = "https://api.example.com/v1/models",
+                ModelsPath = "data"
+            });
+
+        await Assert.That(result).IsSuccessful();
+        await Assert.That(result.Value[0].SupportsVision).IsFalse();
+        await Assert.That(result.Value[0].SupportsToolUse).IsTrue();
+        await Assert.That(result.Value[0].SupportsReasoning).IsFalse();
+    }
+
+    [Test]
     public async Task GetModelsAsync_HttpFailure_ReturnsFailure()
     {
         var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError)

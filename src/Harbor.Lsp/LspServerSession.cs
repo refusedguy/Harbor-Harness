@@ -78,6 +78,7 @@ public sealed class LspServerSession : IAsyncDisposable
     private readonly LspDiagnosticSink _diagnosticSink;
     private int _documentVersion;
     private int _disposed;
+    private int _disconnected;
 
     private LspServerSession(
         LspServerDefinition definition,
@@ -99,6 +100,30 @@ public sealed class LspServerSession : IAsyncDisposable
 
     /// <summary>Raised when diagnostics were re-published for a file (file path form).</summary>
     public event EventHandler<LspDiagnosticsChangedEventArgs>? DiagnosticsChanged;
+
+    /// <summary>Raised once when the client connection ends and the child is torn down.</summary>
+    internal event EventHandler? Disconnected;
+
+    /// <summary>Whether the process is still running and the client connection is up.</summary>
+    internal bool IsAlive
+    {
+        get
+        {
+            if (Volatile.Read(ref _disposed) != 0 || Volatile.Read(ref _disconnected) != 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                return !_process.HasExited;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+    }
 
     public LspServerDefinition Definition => _definition;
 
@@ -427,6 +452,7 @@ public sealed class LspServerSession : IAsyncDisposable
     {
         if (Volatile.Read(ref _disposed) != 0) return;
 
+        Volatile.Write(ref _disconnected, 1);
         try
         {
             if (!_process.HasExited)
@@ -439,6 +465,8 @@ public sealed class LspServerSession : IAsyncDisposable
         {
             LspServerSessionLog.KillFailed(_logger, ex, _definition.Language);
         }
+
+        Disconnected?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnServerNotification(object? sender, LspNotificationEventArgs args) =>
@@ -594,8 +622,22 @@ public sealed class LspServerSession : IAsyncDisposable
 
         string path = FromUri(uriElement.GetString() ?? string.Empty);
         if (string.IsNullOrEmpty(path)) path = fallbackPath;
-        int line = start.TryGetProperty("line", out JsonElement l) && l.ValueKind == JsonValueKind.Number ? l.GetInt32() : 0;
-        int character = start.TryGetProperty("character", out JsonElement c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : 0;
+        int line = 0;
+        if (start.TryGetProperty("line", out JsonElement l)
+            && l.ValueKind == JsonValueKind.Number
+            && !l.TryGetInt32(out line))
+        {
+            return Result.Failure<LspLocation>("invalid-position (line is not an int32)");
+        }
+
+        int character = 0;
+        if (start.TryGetProperty("character", out JsonElement c)
+            && c.ValueKind == JsonValueKind.Number
+            && !c.TryGetInt32(out character))
+        {
+            return Result.Failure<LspLocation>("invalid-position (character is not an int32)");
+        }
+
         return Result.Success(new LspLocation(path, line, character));
     }
 

@@ -204,12 +204,19 @@ public class ImageContentBlockTests
     private static async Task<string?> CaptureCompatBodyAsync(
         LlmContentBlock[]? userContent = null)
     {
-        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        string? capturedBody = null;
+        var handler = new StubHttpMessageHandler(request =>
         {
-            Content = new StringContent(
-                "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n",
-                Encoding.UTF8,
-                "text/event-stream")
+            // Snapshot the body at send time: the pump disposes the request
+            // once the send/headers phase completes (HC-15).
+            capturedBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+            return new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n",
+                    Encoding.UTF8,
+                    "text/event-stream")
+            };
         });
 
         var client = new CompatClient(
@@ -223,6 +230,6 @@ public class ImageContentBlockTests
         await foreach (var _ in client.StreamAsync(request)) { }
 
         await Assert.That(handler.CapturedRequests.Count).IsEqualTo(1);
-        return await handler.CapturedRequests[0].Content!.ReadAsStringAsync();
+        return capturedBody;
     }
 }

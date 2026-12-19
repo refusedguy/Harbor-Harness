@@ -26,6 +26,9 @@ internal sealed class LspFrameTransport : ILspFrameTransport
     private readonly byte[] _oneByte = new byte[1]; // reused header probe — the read loop is the only reader
     private readonly byte[] _headerScratch = new byte[32]; // formatted + written under _writeLock, never shared
 
+    /// <summary>Largest accepted frame body (8 MiB) — headers are capped separately at 16 KiB.</summary>
+    private const int MaxContentLength = 8 * 1024 * 1024;
+
     public LspFrameTransport(Stream input, Stream output)
     {
         _input = input ?? throw new ArgumentNullException(nameof(input));
@@ -157,7 +160,21 @@ internal sealed class LspFrameTransport : ILspFrameTransport
                 if (value.StartsWith("+"u8))
                     value = value[1..];
                 if (Utf8Parser.TryParse(value, out int length, out int consumed) && consumed == value.Length)
+                {
+                    if (length <= 0)
+                    {
+                        throw new FormatException(
+                            $"LSP Content-Length must be positive (got {length}).");
+                    }
+
+                    if (length > MaxContentLength)
+                    {
+                        throw new FormatException(
+                            $"LSP Content-Length {length} exceeds the {MaxContentLength}-byte frame cap.");
+                    }
+
                     return length;
+                }
             }
         }
 
