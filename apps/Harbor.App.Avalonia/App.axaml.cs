@@ -76,9 +76,10 @@ public partial class App : global::Avalonia.Application
     }
 
     /// <summary>
-    ///     The host built by <c>AppHost.BuildAsync</c>. Held so we can stop it
-    ///     cleanly on app exit (cancels the agent loop, flushes the session
-    ///     store, disposes the DI container). Set by <c>Program.cs</c>.
+    ///     The host built by <c>AppHost.BuildAsync</c>. Kept as the headless-test
+    ///     handover seam (the E2E driver and view-inflation tests set it directly).
+    ///     Production ownership stays in <c>Program.cs</c>, which awaits
+    ///     <see cref="StopHostAsync" /> after the desktop lifetime returns.
     /// </summary>
     public static IHost? Host { get; set; }
 
@@ -143,11 +144,10 @@ public partial class App : global::Avalonia.Application
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
 
-            // Stop the DI host cleanly when the desktop requests shutdown.
-            // Without this, background tasks (agent loop, IPC pipe, event-bus
-            // listeners) keep the process alive after the main window closes —
-            // which is the "window won't close" hang the user reported.
-            desktop.ShutdownRequested += OnShutdownRequested;
+            // Host lifetime is owned by Program.cs: after the desktop lifetime
+            // returns, Program awaits StopHostAsync deterministically before the
+            // process exits. No async-void ShutdownRequested handler here — it
+            // raced the entry's using-disposal and could stop/dispose twice.
 
             var logger = Services.GetRequiredService<ILogger<App>>();
             AppLog.StartingBuildingMainViewModel(logger);
@@ -317,28 +317,39 @@ public partial class App : global::Avalonia.Application
     }
 
     /// <summary>
-    ///     Shutdown handler — stop the DI host with a 5-second grace period so
-    ///     the agent loop / IPC pipe / session store can flush. Without this,
-    ///     background Task.Run instances keep the process alive after the main
-    ///     window closes (the "window won't close" hang).
+    ///     The single host stop/dispose sequence. Program.cs owns the host and
+    ///     awaits this after the desktop lifetime returns; tests call it with a
+    ///     recording host to pin the order. The grace period matches the 5-second
+    ///     default so the agent loop / IPC pipe / session store can flush, and
+    ///     Dispose runs once even if StopAsync faults.
     /// </summary>
-    private static async void OnShutdownRequested(object? sender, ShutdownRequestedEventArgs e)
+    internal static async Task StopHostAsync(IHost? host, TimeSpan? gracePeriod = null)
     {
-        if (Host is null) return;
+        if (host is null)
+        {
+            return;
+        }
+
         try
         {
-            // Cancel = false lets the host run its IHostedService.StopAsync
-            // sequence (which disposes the agent loop, flushes sessions, etc.).
-            // The 5s grace period matches the default IHost.ApplicationLifetime
-            // shutdown timeout.
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await Host.StopAsync(cts.Token).ConfigureAwait(false);
-            Host.Dispose();
+            using var cts = new CancellationTokenSource(gracePeriod ?? TimeSpan.FromSeconds(5));
+            await host.StopAsync(cts.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             // Logging may already be disposed — fall back to stderr.
             Console.Error.WriteLine($"Harbor shutdown error: {ex}");
+        }
+        finally
+        {
+            try
+            {
+                host.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Harbor shutdown dispose error: {ex}");
+            }
         }
     }
 }
