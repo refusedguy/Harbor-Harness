@@ -419,13 +419,10 @@
     PublishIpcClient orchestrator targets to tag the published binary with the intended
     mode. The CLI itself reads HARBOR_MODE at runtime, so this property is
     informational only (it does NOT exclude any of the three IPC projects
-    above). Defaults to 'inprocess'.
+    above; no #if reads a mode symbol). Defaults to 'inprocess'.
   -->
   <PropertyGroup>
     <HarborMode Condition="'$(HarborMode)' == ''">inprocess</HarborMode>
-    <DefineConstants Condition="'$(HarborMode)' == 'ipc-server'">$(DefineConstants);HARBOR_IPC_SERVER</DefineConstants>
-    <DefineConstants Condition="'$(HarborMode)' == 'ipc-client'">$(DefineConstants);HARBOR_IPC_CLIENT</DefineConstants>
-    <DefineConstants Condition="'$(HarborMode)' == 'inprocess'">$(DefineConstants);HARBOR_IPC_INPROCESS</DefineConstants>
   </PropertyGroup>
 
   <!-- ── Plugins (conditional on HarborWithPlugins) ───────────────────────── -->
