@@ -11,6 +11,7 @@ using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Hosting;
 using Harbor.Application.Configuration;
 using Harbor.Application.Skills;
+using Harbor.Hosting;
 using Harbor.Terminal.Abstractions;
 using Harbor.Desktop.Abstractions.Commands;
 using Harbor.Ui.Framework.Commands;
@@ -554,7 +555,7 @@ internal sealed class SlashCommandDispatcher
 
         Register(dict, "tui", (ctx, _) =>
         {
-            ctx.Writer("TUI: ansi (default), plain, spectre, fullscreen");
+            ctx.Writer(FormatTuiHelp());
             return Task.FromResult(Result.Success());
         });
 
@@ -683,6 +684,27 @@ internal sealed class SlashCommandDispatcher
     // callers, and they are the only commands that build an `ICommandContext`.
     private ICommandContext MakeCtx(CommandContext ctx) =>
         new SimpleCommandContext(ctx.Session, ctx.Agent, ctx.Providers, _tools, ctx.Writer, ctx.Reader!);
+
+    private static string FormatTuiHelp()
+    {
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (ITuiRendererFactory factory in TuiBackendRegistry.Build().Values)
+        {
+            ids.Add(factory.BackendId);
+        }
+
+        string labels = string.Join(", ", ids
+            .OrderBy(static id => id, StringComparer.Ordinal)
+            .Select(static id =>
+                string.Equals(id, TuiBackendRegistry.FallbackBackendId, StringComparison.OrdinalIgnoreCase)
+                    ? id + " (fallback)"
+                    : string.Equals(id, TuiMode.CellForgeId, StringComparison.OrdinalIgnoreCase)
+                        ? id + " (canonical interactive)"
+                        : id));
+        return $"TUI backends (compiled in this build): {labels}; " +
+               $"alias accepted: {TuiMode.LegacyConsoleExId} ({TuiMode.CellForgeId}); " +
+               "other renderer families are contrib-only.";
+    }
 
     private static async Task<Result> RunPluginReloadAsync(
         Harbor.Hosting.PluginReloadService reload, Action<string> writer)

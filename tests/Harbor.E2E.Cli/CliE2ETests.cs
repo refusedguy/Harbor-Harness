@@ -54,9 +54,11 @@ public class CliE2ETests : E2eTestBase
     }
 
     /// <summary>
-    ///     <c>harbor tui --help</c> lists every TUI renderer name so the user can
-    ///     pick one via <c>HARBOR_TUI</c>. (Bare <c>harbor tui</c> attaches to a
-    ///     running daemon instead — see serve/tui verbs.)
+    ///     <c>harbor tui --help</c> describes the compiled-in TUI renderer
+    ///     backends (canonical <c>cellforge</c>, legacy alias <c>consoleex</c>,
+    ///     <c>plain</c>, <c>ansi</c>) so the user can pick one via
+    ///     <c>HARBOR_TUI</c>. (Bare <c>harbor tui</c> attaches to a running
+    ///     daemon instead — see serve/tui verbs.)
     /// </summary>
     [Test]
     [Category("E2E")]
@@ -68,10 +70,12 @@ public class CliE2ETests : E2eTestBase
         string output = await driver.ReadScreenAsync().ConfigureAwait(false);
 
         await Assert.That(exit).IsEqualTo(0);
-        await Assert.That(output).Contains("spectre-tui");
-        await Assert.That(output).Contains("termina");
-        await Assert.That(output).Contains("terminal-gui");
-        await Assert.That(output).Contains("razor");
+        await Assert.That(output).Contains("cellforge");
+        await Assert.That(output).Contains("consoleex");
+        await Assert.That(output).Contains("plain");
+        await Assert.That(output).Contains("ansi");
+        await Assert.That(output).DoesNotContain("sixel")
+            .Because("contrib-only renderers are not selectable in the default build");
     }
 
     /// <summary>
