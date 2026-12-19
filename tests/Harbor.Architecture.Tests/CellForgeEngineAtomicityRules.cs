@@ -1171,12 +1171,15 @@ public sealed class CellForgeEngineAtomicityRules
     //
     // The table below is the second way made checkable. The ENGINE side is the
     // source of truth (it is the leaf; it is the side that cannot borrow), and
-    // each row names the shared twin that must stay a verbatim copy of it, the
-    // type names the pair declares, and the spelling differences that are
-    // SANCTIONED — today exactly one, the guard retype #1627 batch B already
-    // used: the engine is BCL-only, so `Ensure.NotNull` (Harbor.Extensions) is
-    // spelled `ArgumentNullException.ThrowIfNull` there, and the alias's own
-    // delegate makes the two behavior-identical by construction.
+    // each row names the shared twin, the type names the pair declares, and the
+    // spelling differences that are SANCTIONED. Twelve rows are verbatim twins
+    // (no sanctioned rewrites currently needed); the UnicodeWidth row is the
+    // deliberate exception: Harbor.Ui.Framework.Rendering.UnicodeWidth now
+    // delegates its width table to Harbor.Abstractions.Extensions.UnicodeDisplayWidth
+    // (the canonical owner, issue #2646), while the engine keeps its own
+    // BCL-only copy. That row stays in the table for the two-home inventory
+    // check, and UnicodeDisplayWidthParityTests pins the engine's behavior to
+    // the canonical helper for every BMP scalar and astral boundary.
     //
     // A row appearing here is a new pair: the engine file, the shared twin and
     // the type names are all spelled out, so a new copy of the vocabulary
@@ -1192,24 +1195,34 @@ public sealed class CellForgeEngineAtomicityRules
 
     /// <summary>
     ///     One vocabulary pair: the engine's copy (the source of truth), the
-    ///     shared twin that must stay identical to it, the type names the pair
-    ///     declares, and the sanctioned spelling differences between them.
+    ///     shared twin, the type names the pair declares, the sanctioned
+    ///     spelling differences between them, and whether the twin must remain
+    ///     verbatim identical to the engine source.
     /// </summary>
     /// <param name="EngineFile">The engine file, relative to the engine project directory.</param>
     /// <param name="SharedProject">The shared project directory that holds the twin.</param>
     /// <param name="SharedFile">The twin file, relative to the shared project directory.</param>
     /// <param name="TypeNames">Every public type name the pair declares.</param>
     /// <param name="Rewrites">The sanctioned spelling differences, if any.</param>
+    /// <param name="IsVerbatim">
+    ///     Whether the shared twin is graded by the verbatim source comparison.
+    ///     The UnicodeWidth twin delegates to the canonical Contracts helper, so
+    ///     its parity is graded behaviorally instead.
+    /// </param>
     internal sealed record VocabularyPair(
         string EngineFile,
         string SharedProject,
         string SharedFile,
         string[] TypeNames,
-        VocabularyRewrite[] Rewrites);
+        VocabularyRewrite[] Rewrites,
+        bool IsVerbatim = true);
 
     /// <summary>
-    ///     The vocabulary pairs, engine side first. The engine file is the source
-    ///     of truth; the shared twin is the copy that must not drift from it.
+    ///     The vocabulary pairs, engine side first. For verbatim rows the engine
+    ///     file is the source of truth and the shared twin must not drift from
+    ///     it; for the non-verbatim UnicodeWidth row the shared facade delegates
+    ///     to the canonical Contracts helper and behavioral parity is pinned by
+    ///     UnicodeDisplayWidthParityTests.
     /// </summary>
     internal static readonly VocabularyPair[] VocabularyPairs =
     [
@@ -1219,16 +1232,8 @@ public sealed class CellForgeEngineAtomicityRules
             ["CellDiffOption"], []),
         new("Rendering/UnicodeWidth.cs", "Harbor.Ui.Framework.Rendering", "UnicodeWidth.cs",
             ["UnicodeWidth"],
-            [
-                // #1627 batch B's guard retype: the engine is BCL-only, so the
-                // alias (Harbor.Abstractions.Extensions.Ensure.NotNull, carried by
-                // Harbor.Extensions) is spelled as its own delegate there.
-                // Ensure.NotNull forwards to ArgumentNullException.ThrowIfNull,
-                // so the two spellings throw the same exception with the same
-                // parameter name — behavior-identical by construction.
-                new("Harbor.Abstractions.Extensions.Ensure.NotNull(text);",
-                    "ArgumentNullException.ThrowIfNull(text);"),
-            ]),
+            [],
+            IsVerbatim: false),
         new("Rendering/ScreenBuffer.cs", "Harbor.Ui.Framework.Rendering", "ScreenBuffer.cs",
             ["ScreenBuffer"], []),
         // CellStyle and RgbColor live in the DesignSystem package under their
