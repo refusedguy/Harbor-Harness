@@ -36,6 +36,26 @@ original path is recorded below.
 | `sprint-report-20260827.html` | 2026-08-27 | Sprint close-out report | [CHANGELOG.md](../../CHANGELOG.md) |
 | `audit-1-desktop-abstractions.html` | 2026-08-27 | First audit of `Harbor.Desktop.*` (was `docs/audits/`) | [ARCHITECTURE_LAYERS.md](../ARCHITECTURE_LAYERS.md) |
 
+## Archived from docs/ proper and the repo root (2026-12-19)
+
+These files were moved unchanged (names preserved, except `notes/README.md`,
+renamed to `notes-README.md` to avoid colliding with this file) so `docs/`
+proper holds only live documentation.
+
+| File | Original path | What it was |
+|---|---|---|
+| [shell-recon.md](shell-recon.md) | `docs/shell-recon.md` | Shell reconnaissance report (whole repo) |
+| [shell-recon-desktop.md](shell-recon-desktop.md) | `docs/shell-recon-desktop.md` | Shell reconnaissance report (desktop) |
+| [shell-recon-specs.md](shell-recon-specs.md) | `docs/shell-recon-specs.md` | Shell reconnaissance report (specs) |
+| [shell-recon-tests.md](shell-recon-tests.md) | `docs/shell-recon-tests.md` | Shell reconnaissance report (tests) |
+| [shell-recon-tui.md](shell-recon-tui.md) | `docs/shell-recon-tui.md` | Shell reconnaissance report (TUI) |
+| [DESKTOP_APP_PLAN.md](DESKTOP_APP_PLAN.md) | `docs/DESKTOP_APP_PLAN.md` | Pre-sprint-2 master plan for 4 desktop GUIs |
+| [FEATURE_RESEARCH.md](FEATURE_RESEARCH.md) | `docs/FEATURE_RESEARCH.md` | Pre-sprint-2 feature research (Orca/Pi/Kilocode/OpenCode) |
+| [avalonia-boxshadow-diagnosis.md](avalonia-boxshadow-diagnosis.md) | `docs/notes/avalonia-boxshadow-diagnosis.md` | Working note: Avalonia `BoxShadow` resource crash |
+| [kilocode-default-model-probe.md](kilocode-default-model-probe.md) | `docs/notes/kilocode-default-model-probe.md` | Dated measurement for #937: the Kilocode catalogue does not serve `tencent/hy3:free` |
+| [notes-README.md](notes-README.md) | `docs/notes/README.md` | Index of the former `docs/notes/` working notes |
+| [dec1797.md](dec1797.md) | `dec1797.md` (repo root) | Owner decisions recorded 2026-10-20 (instrumentation attribute home, generator home) |
+
 ## Rules
 
 1. **Never delete from here.** If a snapshot is superseded, add a row above with

@@ -660,7 +660,7 @@
       DiffPlex — line + word diff engine, pilot for #1236 (strictly outside
       the CellForge engine: consumed only by Harbor.Ui.Framework.State's
       DiffPlexPilot and the desktop/patch preview call sites it serves).
-      1.9.0 per docs/FEATURE_RESEARCH.md + docs/DESKTOP_APP_PLAN.md. The
+      1.9.0 per docs/audit-archive/FEATURE_RESEARCH.md + docs/audit-archive/DESKTOP_APP_PLAN.md. The
       1.7.2 -> 1.9.0 step is additive (three-way diff/merge plus a unidiff
       renderer); nothing the pilot calls was removed.
     -->

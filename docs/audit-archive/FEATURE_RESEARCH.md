@@ -2,7 +2,7 @@
 
 > **Historical research (pre-sprint-2).** Optional components referenced here
 > (`Harbor.Tui.{Sixel,Spectre*,...}`, `Harbor.App.{Wpf,Maui,Blazor}`, `Harbor.Scripting.*`)
-> now live under [`contrib/`](../contrib/); `Harbor.Tui.Avalonia` was superseded by
+> now live under [`contrib/`](../../contrib/); `Harbor.Tui.Avalonia` was superseded by
 > `apps/Harbor.App.Avalonia`. Paths are not updated.
 
 > **Task ID:** R

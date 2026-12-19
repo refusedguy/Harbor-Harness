@@ -5,8 +5,8 @@
 > **Output scope:** single document, lives at `docs/CENTRAL_PACKAGE_MANAGEMENT.md`.
 > **Status:** ✅ **Already implemented** — `Directory.Packages.props` exists at the repo root, `ManagePackageVersionsCentrally=true` is set in `Directory.Build.props`, all .csproj files declare `<PackageReference Include="..." />` without a `Version` attribute. This doc is the reference guide.
 > **Companion docs:**
-> - `docs/DESKTOP_APP_PLAN.md` — master plan for 4 desktop apps (companion, written in same round)
-> - `docs/FEATURE_RESEARCH.md` §11 — grok-build analysis (companion, written in same round)
+> - `docs/audit-archive/DESKTOP_APP_PLAN.md` — master plan for 4 desktop apps (companion, written in same round)
+> - `docs/audit-archive/FEATURE_RESEARCH.md` §11 — grok-build analysis (companion, written in same round)
 > - `Directory.Packages.props` — the actual central package version file (repo root)
 > - `Directory.Build.props` — common MSBuild properties (repo root)
 > - `Directory.Build.targets` — common MSBuild targets (repo root)
@@ -337,7 +337,7 @@ The current `Directory.Packages.props` pins `Markdig` to `1.4.2`. The previous p
 
 ### 4.6 Packages that will be added in the desktop-app sprint
 
-The new `apps/Harbor.App.*` + `desktop/Harbor.Desktop.*` projects (per `docs/DESKTOP_APP_PLAN.md`) will require these additional packages, to be added to `Directory.Packages.props`:
+The new `apps/Harbor.App.*` + `desktop/Harbor.Desktop.*` projects (per `docs/audit-archive/DESKTOP_APP_PLAN.md`) will require these additional packages, to be added to `Directory.Packages.props`:
 
 > **Note (sprint-2):** `Harbor.App.{Wpf,Maui,Blazor}` now live in [`contrib/apps/`](../contrib/apps/)
 > and build via `contrib/Contrib.slnx`; only `Harbor.App.{Cli,Avalonia}` remain in the main solution.
@@ -853,8 +853,8 @@ dotnet list package --vulnerable
 - `Directory.Packages.props` (repo root) — the actual central package version file
 - `Directory.Build.props` (repo root) — common MSBuild properties + CPM switch
 - `Directory.Build.targets` (repo root) — common MSBuild targets
-- `docs/DESKTOP_APP_PLAN.md` — master plan for the 4 desktop apps (companion doc, written in same round)
-- `docs/FEATURE_RESEARCH.md` §11 — grok-build analysis (companion doc, written in same round)
+- `docs/audit-archive/DESKTOP_APP_PLAN.md` — master plan for the 4 desktop apps (companion doc, written in same round)
+- `docs/audit-archive/FEATURE_RESEARCH.md` §11 — grok-build analysis (companion doc, written in same round)
 - `docs/ARCHITECTURE_LAYERS.md` — Clean / Hexagonal / Onion layering rules
 - `Harbor.slnx` — solution file (will be updated to add new desktop-app projects in the next round)
 
@@ -1044,8 +1044,8 @@ it belongs with it.
 - **Task ID:** G
 - **Files written:**
   - `docs/CENTRAL_PACKAGE_MANAGEMENT.md` (this file)
-  - `docs/FEATURE_RESEARCH.md` §11 (grok-build analysis — companion)
-  - `docs/DESKTOP_APP_PLAN.md` (4-app master plan — companion)
+  - `docs/audit-archive/FEATURE_RESEARCH.md` §11 (grok-build analysis — companion)
+  - `docs/audit-archive/DESKTOP_APP_PLAN.md` (4-app master plan — companion)
 - **Migration status:** ✅ Complete (performed by Subagent C in round R4)
 
 End of document.

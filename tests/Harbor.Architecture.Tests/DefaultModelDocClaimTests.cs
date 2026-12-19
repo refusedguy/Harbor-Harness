@@ -110,7 +110,7 @@
 // dispute: `tencent/hy3:free` is what the file declares, and the provider's own
 // catalogue does not serve it (measured 2026-10-01, unauthenticated GET on the
 // `modelsUrl` this very file reads `providers/*.json` from — see
-// `docs/notes/kilocode-default-model-probe.md`). So this guard was green on a
+// `docs/audit-archive/kilocode-default-model-probe.md`). So this guard was green on a
 // value that a single HTTP request disproves. Checking doc-vs-JSON answers
 // "do the copies agree", never "is the shared value real", and no amount of
 // widening the document set changes that. Liveness needs the network; this is
@@ -255,7 +255,7 @@ public sealed class DefaultModelDocClaimTests
     ///     <para>
     ///     WHY THIS ASSERTS A RECORD AND NOT AN AGREEMENT. The fork is real and measured — the
     ///     provider's own catalogue does not serve <c>tencent/hy3:free</c> (see
-    ///     <c>docs/notes/kilocode-default-model-probe.md</c>) — but WHICH model replaces it is the
+    ///     <c>docs/audit-archive/kilocode-default-model-probe.md</c>) — but WHICH model replaces it is the
     ///     owner's decision, and <c>kilo-auto/free</c> is a rotating router whose own description
     ///     warns that prompts may be logged upstream. A guard asserting plain agreement would have
     ///     to stay red until a human decides, i.e. it would hold the whole queue hostage to a
@@ -320,7 +320,7 @@ public sealed class DefaultModelDocClaimTests
                 + " Either move BOTH the profile and providers/<id>.json to one value, or — if the "
                 + "disagreement is deliberate and not yet resolved — add a RecordedDivergences entry "
                 + "pinning BOTH strings with the reason. Re-read "
-                + "docs/notes/kilocode-default-model-probe.md before choosing which; it records that "
+                + "docs/audit-archive/kilocode-default-model-probe.md before choosing which; it records that "
                 + "the provider's catalogue does not serve the declared default. Never silence this "
                 + "by editing one side only.");
     }
@@ -432,7 +432,7 @@ public sealed class DefaultModelDocClaimTests
     ///     <c>AGENTS.md</c> to <c>kilo-auto/free</c>; <c>15eef9da</c> (2026-09-29) reverted only
     ///     <c>AGENTS.md</c>, so the provider file kept the value the profile abandoned. An
     ///     unauthenticated <c>GET</c> on the provider's own <c>modelsUrl</c> confirms the declared
-    ///     default is not served — see <c>docs/notes/kilocode-default-model-probe.md</c>.
+    ///     default is not served — see <c>docs/audit-archive/kilocode-default-model-probe.md</c>.
     ///     </para>
     ///     <para>
     ///     NOT SETTLED, and that is why this entry exists. <c>kilo-auto/free</c> is a rotating router
