@@ -78,6 +78,7 @@ public sealed class LspServerSession : IAsyncDisposable
     private readonly LspDiagnosticSink _diagnosticSink;
     private int _documentVersion;
     private int _disposed;
+    private int _disconnected;
 
     private LspServerSession(
         LspServerDefinition definition,
@@ -99,6 +100,30 @@ public sealed class LspServerSession : IAsyncDisposable
 
     /// <summary>Raised when diagnostics were re-published for a file (file path form).</summary>
     public event EventHandler<LspDiagnosticsChangedEventArgs>? DiagnosticsChanged;
+
+    /// <summary>Raised once when the client connection ends and the child is torn down.</summary>
+    internal event EventHandler? Disconnected;
+
+    /// <summary>Whether the process is still running and the client connection is up.</summary>
+    internal bool IsAlive
+    {
+        get
+        {
+            if (Volatile.Read(ref _disposed) != 0 || Volatile.Read(ref _disconnected) != 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                return !_process.HasExited;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+    }
 
     public LspServerDefinition Definition => _definition;
 
@@ -427,6 +452,7 @@ public sealed class LspServerSession : IAsyncDisposable
     {
         if (Volatile.Read(ref _disposed) != 0) return;
 
+        Volatile.Write(ref _disconnected, 1);
         try
         {
             if (!_process.HasExited)
@@ -439,6 +465,8 @@ public sealed class LspServerSession : IAsyncDisposable
         {
             LspServerSessionLog.KillFailed(_logger, ex, _definition.Language);
         }
+
+        Disconnected?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnServerNotification(object? sender, LspNotificationEventArgs args) =>
