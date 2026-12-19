@@ -111,32 +111,9 @@ public interface IE2eDriver : IAsyncDisposable
 public static class E2EHelpers
 {
     /// <summary>
-    ///     Walk up from current directory until we find <c>Harbor.sln</c>.
-    ///     Used to locate the repository root for screenshot directories.
+    ///     Locate the repository root. Delegates to <see cref="HarborAppLocator" />
+    ///     (the <c>Harbor.slnx</c> walk this project's drivers already use);
+    ///     the old walk looked for a <c>Harbor.sln</c> that no longer exists.
     /// </summary>
-    public static string FindRepoRoot()
-    {
-        // Try multiple starting points
-        string[] startDirs = 
-        [
-            Directory.GetCurrentDirectory(),
-            AppContext.BaseDirectory,
-            Environment.CurrentDirectory
-        ];
-
-        foreach (string startDir in startDirs)
-        {
-            string dir = startDir;
-            while (dir is not null && !File.Exists(Path.Combine(dir, "Harbor.sln")))
-            {
-                DirectoryInfo? parent = Directory.GetParent(dir);
-                dir = parent?.FullName;
-            }
-            
-            if (dir is not null) return dir;
-        }
-        
-        // Last resort: return current directory even if .sln not found
-        return Directory.GetCurrentDirectory();
-    }
+    public static string FindRepoRoot() => HarborAppLocator.FindRepoRoot();
 }
