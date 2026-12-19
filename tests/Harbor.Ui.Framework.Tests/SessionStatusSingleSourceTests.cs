@@ -137,8 +137,9 @@ public class SessionStatusSingleSourceTests
         // is not a function of the last line's role — which is the whole of #687.
         //
         // What it CANNOT prove is that the FRAME publishes this answer. The frame
-        // is ChatViewModel.RenderFrameTick (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/
-        // ViewModels/ChatViewModel.cs:162), and this test project references no apps/
+        // is ChatViewModel.RenderFrameTick
+        // (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs:162),
+        // and this test project references no apps/
         // assembly — not by oversight, but by its reference graph, which is four
         // src/ projects and zero apps/. So the frame was never in reach here, and
         // the previous name ("…_IsWhatTheNextFramePushes") asserted a guarantee

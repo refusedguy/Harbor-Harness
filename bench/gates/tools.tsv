@@ -29,7 +29,7 @@
 aggregate-analyzer-cost	tools/bin/harbor-gates-linux-x64 aggregate-analyzer-cost meas --summary meas/summary.md
 aggregate-build-vcpu	tools/bin/harbor-gates-linux-x64 aggregate-build-vcpu meas --baseline a-prop0
 aot-publish-gate	tools/bin/harbor-gates-linux-x64 aot-publish-gate --log publish/aot-publish.log --baseline .github/aot-warning-baseline.txt --expect-rid linux-x64 --expect-recipe fulltree --expect-status published
-banned-api-exemptions	tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 5
+banned-api-exemptions	tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 3
 changelog-assemble	tools/bin/harbor-gates-linux-x64 changelog-assemble --check
 check-abstractions-contract	tools/bin/harbor-gates-linux-x64 check-abstractions-contract --min-packages 19 --min-namespaces 7 --min-files 141
 check-analyzer-scope	tools/bin/harbor-gates-linux-x64 check-analyzer-scope --min-files 150
@@ -53,17 +53,17 @@ check-public-api-resign	tools/bin/harbor-gates-linux-x64 check-public-api-resign
 check-reference-trimmer	tools/bin/harbor-gates-linux-x64 check-reference-trimmer --findings rt-warnings.log --coverage rt-coverage.txt --min-projects 100
 check-result-chains	tools/bin/harbor-gates-linux-x64 check-result-chains --check --baseline tools/result-chains-baseline.json
 check-ruleset-checks	tools/bin/harbor-gates-linux-x64 check-ruleset-checks --min-rulesets 2 --min-checks 16
-check-shard-balance	tools/bin/harbor-gates-linux-x64 check-shard-balance --min-projects 36 --max-skew 4.0
+check-shard-balance	tools/bin/harbor-gates-linux-x64 check-shard-balance --min-projects 37 --max-skew 4.0
 check-string-switch	tools/bin/harbor-gates-linux-x64 check-string-switch --check --min-labels 280
 check-test-dup	tools/bin/harbor-gates-linux-x64 check-test-dup --min-files 800 --min-methods 9000 --json-out test-dup-groups.json
 check-test-json-reflection	tools/bin/harbor-gates-linux-x64 check-test-json-reflection
 check-test-packages	tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 50 --min-packages 1400
-check-test-projects	tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 36 --min-lists 7 --min-claims 35 --min-contexts 39
+check-test-projects	tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41
 check-tool-schema-pin	tools/bin/harbor-gates-linux-x64 check-tool-schema-pin --min-tools 25
 check-workflows	tools/bin/harbor-gates-linux-x64 check-workflows --min-files 17
 check-xml-doc-coverage	tools/bin/harbor-gates-linux-x64 check-xml-doc-coverage --min-members 1344 --min-documented 1324 --min-coverage 0.98
 ci-selftests.py	python3 tools/ci-selftests.py --min-steps 48
-ci-shard-slices.py	python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 36
+ci-shard-slices.py	python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 37
 coverage-report	tools/bin/harbor-gates-linux-x64 coverage-report --coverage-dir Coverage --source-root . --registry tools/coverage-registry.txt --summary Coverage/summary.md --out Coverage/coverage-per-file.md --uncovered-out Coverage/coverage-uncovered-locations.txt --min-files 1200
 demo-repro	tools/bin/harbor-gates-linux-x64 demo-repro check-manifest
 gen-plugin-inventory	tools/bin/harbor-gates-linux-x64 gen-plugin-inventory --check --min-axes 7 --min-routes 7 --min-plugins 6

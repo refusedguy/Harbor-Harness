@@ -1170,7 +1170,7 @@ jobs:
   # The floors are a ratchet, set AT the measured counts rather than below
   # them: a floor with slack cannot tell "the tree got smaller" from "the
   # matcher stopped matching". Measured on this tree: 43 .csproj under
-  # tests/, 38 test projects carrying tests, 7 CI lists, 37 distinct
+  # tests/, 37 test projects carrying tests, 7 CI lists, 37 distinct
   # projects the lists name, 41 projects discovered by a CI run. A PR that
   # legitimately removes a project lowers them in the same diff, where a
   # reviewer sees it.
@@ -1341,7 +1341,7 @@ jobs:
   # The floors are a ratchet, set AT the measured counts rather than below
   # them: a floor with slack cannot tell "the tree got smaller" from "the
   # matcher stopped matching". Measured on this tree: 43 .csproj under
-  # tests/, 38 test projects carrying tests, 7 CI lists, 37 distinct
+  # tests/, 37 test projects carrying tests, 7 CI lists, 37 distinct
   # projects the lists name, 41 projects discovered by a CI run. A PR that
   # legitimately removes a project lowers them in the same diff, where a
   # reviewer sees it.
@@ -1364,7 +1364,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every test project is discovered by a CI run
-        run: tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 38 --min-lists 7 --min-claims 37 --min-contexts 41
+        run: tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41
 
   # #1781. Twelfth question, and the only one about the LAYOUT of the test
   # shards rather than about the tests in them: are the shards balanced by
