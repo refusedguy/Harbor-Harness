@@ -49,23 +49,49 @@ public sealed class RewindBlobStore
         if (!File.Exists(objectPath))
         {
             Directory.CreateDirectory(_objectsDirectory);
-            File.WriteAllBytes(objectPath, content);
+            string tempPath = Path.Combine(_objectsDirectory, $".{hash}.{Guid.NewGuid():N}.tmp");
+            bool committed = false;
+            try
+            {
+                File.WriteAllBytes(tempPath, content);
+                File.Move(tempPath, objectPath, overwrite: true);
+                committed = true;
+            }
+            finally
+            {
+                if (!committed)
+                {
+                    try
+                    {
+                        if (File.Exists(tempPath))
+                            File.Delete(tempPath);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        // Best-effort cleanup of an uncommitted temp sibling.
+                    }
+                }
+            }
         }
         return hash;
     }
 
     /// <summary>
     ///     Reads the object named by the given hash, or <see langword="null"/>
-    ///     when the hash is malformed or the object is absent. A malformed hash
-    ///     is rejected before any filesystem call, so a stored value cannot be
-    ///     used to escape the objects directory.
+    ///     when the hash is malformed, the object is absent, or the stored bytes
+    ///     do not hash to the requested name. A malformed hash is rejected before
+    ///     any filesystem call, so a stored value cannot be used to escape the
+    ///     objects directory.
     /// </summary>
     public byte[]? Read(string? hash)
     {
         if (!IsValidHash(hash))
             return null;
         string objectPath = Path.Combine(_objectsDirectory, hash!);
-        return File.Exists(objectPath) ? File.ReadAllBytes(objectPath) : null;
+        if (!File.Exists(objectPath))
+            return null;
+        byte[] content = File.ReadAllBytes(objectPath);
+        return string.Equals(ComputeHash(content), hash, StringComparison.Ordinal) ? content : null;
     }
 
     /// <summary>True when the value is a 64-character upper-case SHA-256 hex string.</summary>

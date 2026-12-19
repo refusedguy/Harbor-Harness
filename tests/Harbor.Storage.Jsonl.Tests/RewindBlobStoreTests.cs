@@ -98,4 +98,94 @@ public class RewindBlobStoreTests
             if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
+
+    [Test]
+    public async Task Read_TreatsTruncatedOrPoisonedObjectAsMiss()
+    {
+        string root = NewSessionDirectory();
+        try
+        {
+            var store = new RewindBlobStore(root);
+            byte[] content = "restore me fully"u8.ToArray();
+            string hash = store.Store(content)!;
+            string objectPath = Path.Combine(root, "objects", hash);
+
+            File.WriteAllBytes(objectPath, content[..4]);
+
+            await Assert.That(store.Read(hash)).IsNull();
+
+            File.WriteAllBytes(objectPath, "poisoned bytes"u8.ToArray());
+
+            await Assert.That(store.Read(hash)).IsNull();
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
+    public async Task Store_ConcurrentWritersExposeOnlyWholeObjects()
+    {
+        string root = NewSessionDirectory();
+        try
+        {
+            var store = new RewindBlobStore(root);
+            byte[] content = new byte[64 * 1024];
+            for (int i = 0; i < content.Length; i++)
+            {
+                content[i] = (byte)((i * 31) + 7);
+            }
+
+            string expectedHash = RewindBlobStore.ComputeHash(content);
+            using var cts = new CancellationTokenSource();
+            Task reader = Task.Run(async () =>
+            {
+                while (!cts.Token.IsCancellationRequested)
+                {
+                    byte[]? seen = store.Read(expectedHash);
+                    if (seen is not null && !seen.AsSpan().SequenceEqual(content))
+                    {
+                        throw new InvalidOperationException("Observed a partially written object.");
+                    }
+
+                    await Task.Yield();
+                }
+            });
+
+            Task[] writers = Enumerable.Range(0, 16)
+                .Select(_ => Task.Run(() =>
+                {
+                    var writerStore = new RewindBlobStore(root);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        string hash = writerStore.Store(content)!;
+                        if (hash != expectedHash)
+                        {
+                            throw new InvalidOperationException("Content hash changed.");
+                        }
+                    }
+                }))
+                .ToArray();
+
+            try
+            {
+                await Task.WhenAll(writers);
+            }
+            finally
+            {
+                cts.Cancel();
+            }
+
+            await reader;
+            string objectsDirectory = Path.Combine(root, "objects");
+            byte[] final = await File.ReadAllBytesAsync(Path.Combine(objectsDirectory, expectedHash));
+            await Assert.That(final.AsSpan().SequenceEqual(content)).IsTrue();
+            await Assert.That(Directory.GetFiles(objectsDirectory).Length).IsEqualTo(1);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
 }
