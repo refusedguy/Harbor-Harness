@@ -303,7 +303,10 @@ public class ConfigDefaultsComeFromCoreTests
                 new StubAuthResolver(),
                 new TestDispatcherAdapter());
 
-            await vm.InitialLoad;
+            // The load completes on the thread pool (inline test dispatcher);
+            // do not capture the headless UI SynchronizationContext, which only
+            // pumps inside Dispatch.
+            await vm.InitialLoad.ConfigureAwait(false);
 
             await Assert.That(vm.LoadError).Contains(chunk);
             await Assert.That(vm.HasLoadError).IsTrue();
@@ -337,7 +340,7 @@ public class ConfigDefaultsComeFromCoreTests
             await Assert.That(vm.IsLoading).IsTrue()
                 .Because("the constructor must return before the config store load completes");
             gate.SetResult(Result.Success(UnsetCommon() with { DefaultProvider = "groq" }));
-            await vm.InitialLoad;
+            await vm.InitialLoad.ConfigureAwait(false);
             await Assert.That(vm.IsLoading).IsFalse();
             await Assert.That(vm.DefaultProvider).IsEqualTo("groq");
         });
@@ -538,7 +541,11 @@ public class ConfigDefaultsComeFromCoreTests
                 new StubAuthResolver(),
                 new TestDispatcherAdapter());
 
-            await vm.InitialLoad;
+            // Await off the headless UI dispatcher: the async load completes on
+            // the thread pool and TestDispatcherAdapter.Post applies inline, so
+            // capturing the UI SynchronizationContext here would never resume
+            // (the headless session only pumps inside Dispatch).
+            await vm.InitialLoad.ConfigureAwait(false);
             await body(vm);
         });
     }
