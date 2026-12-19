@@ -33,7 +33,7 @@ public static class ConfigFilePersistence
     /// <param name="left">First path.</param>
     /// <param name="right">Second path.</param>
     public static bool AreSamePath(string left, string right) =>
-        string.Equals(NormalizePathKey(left), NormalizePathKey(right), PathComparer());
+        PathComparer().Equals(NormalizePathKey(left), NormalizePathKey(right));
 
     /// <summary>Creates the target directory when it is missing.</summary>
     /// <param name="path">The config file path.</param>
