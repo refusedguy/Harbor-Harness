@@ -495,13 +495,16 @@ public sealed class PluginRegistrar : IPluginRegistrar
 
         public void AddProvider(Func<ILlmClient> factory)
         {
-            // Eager invocation: needed to read ProviderId. Plugin authors
-            // who know their provider id upfront should use the
+            // Eager invocation once to read ProviderId, per the
+            // IProviderRegistryBuilder contract. Register a factory returning
+            // that already-built instance so the client is not constructed a
+            // second time on first resolution. Plugin authors who know their
+            // provider id upfront should use the
             // AddProvider(ProviderId, Func<ILlmClient>) overload instead.
-            var tempClient = factory();
-            var r = _host.RegisterProvider(tempClient.ProviderId, factory);
+            ILlmClient client = factory();
+            var r = _host.RegisterProvider(client.ProviderId, () => client);
             if (r.IsFailure)
-                _logger.LogWarning("Plugin provider registration failed for {Id}: {Error}", tempClient.ProviderId, r.Error);
+                _logger.LogWarning("Plugin provider registration failed for {Id}: {Error}", client.ProviderId, r.Error);
         }
 
         public void AddProvider(ProviderId providerId, Func<ILlmClient> factory)

@@ -434,18 +434,16 @@ public sealed class ProviderRegistryBuilder : IProviderRegistryBuilder
 #pragma warning restore S1133
     {
         // Architecture audit v2 §3.4: this overload eagerly invokes the factory
-        // just to read ProviderId. The ProviderRegistry wraps the same factory
-        // in a Lazy<ILlmClient> so subsequent invocations are lazy, but the
-        // first call constructs the full client object (HttpClient config,
-        // auth resolver, logger) at startup — even if the provider is never
-        // used during the session.
+        // once to read ProviderId, as the IProviderRegistryBuilder contract
+        // promises. Register a factory returning that already-built instance so
+        // the client is constructed exactly once, not again on first resolution.
         //
         // Prefer the explicit-id overloads:
         //   AddProvider(ProviderId providerId, Func<ILlmClient> factory)
         //   AddProvider(string providerId, Func<ILlmClient> factory)
         // which never invoke the factory until a client is actually requested.
-        var tempClient = factory();
-        _registry.Register(tempClient.ProviderId, factory);
+        ILlmClient client = factory();
+        _registry.Register(client.ProviderId, () => client);
     }
 
     /// <inheritdoc />
