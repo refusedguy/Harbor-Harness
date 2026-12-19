@@ -1078,6 +1078,18 @@ public sealed class DeadPublicMemberRule
             + "nobody adopted it, so it is a second way to do a thing that is done a third way.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
         new(
+            "Harbor.Ui.Framework.Overlays.WorktreeJumpPaletteModel",
+            "Reseed",
+            "Wave 2 removed the jump-palette panel that drove this public model's refresh path; "
+            + "the model remains packable surface for external hosts until a live host adopts it.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Ui.Framework.Overlays.WorktreeJumpPaletteModel",
+            "SuggestedCount",
+            "Wave 2 removed the jump-palette panel that read the suggested block; the public model "
+            + "keeps the documented host surface until a live host adopts it.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
             "Harbor.Terminal.Abstractions.Renderers.TuiColor",
             "DarkGray",
             "Its only consumer was the Avalonia desktop renderer, evicted to contrib/desktop-avalonia "
