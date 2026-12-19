@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
@@ -53,5 +54,21 @@ public class HtmlToMarkdownConverterTests
     public async Task Convert_PlainText_PassesThrough()
     {
         await Assert.That(HtmlToMarkdownConverter.Convert("just text")).IsEqualTo("just text");
+    }
+
+    [Test]
+    public async Task Convert_PathologicalUnclosedTagRun_FallsBackToTagStrippedTextWithinBound()
+    {
+        // A long run of unclosed '<' makes <[^>]+> backtrack quadratically.
+        // The bounded regex timeout aborts it and the converter degrades to
+        // linear tag-stripped text instead of hanging.
+        string html = "visible" + new string('<', 100_000);
+        var stopwatch = Stopwatch.StartNew();
+
+        string md = HtmlToMarkdownConverter.Convert(html);
+
+        stopwatch.Stop();
+        await Assert.That(md).IsEqualTo("visible");
+        await Assert.That(stopwatch.Elapsed).IsLessThan(TimeSpan.FromSeconds(15));
     }
 }

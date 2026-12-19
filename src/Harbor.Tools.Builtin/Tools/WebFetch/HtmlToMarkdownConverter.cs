@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Harbor.Tools.Builtin;
@@ -10,6 +11,47 @@ namespace Harbor.Tools.Builtin;
 /// </summary>
 public static class HtmlToMarkdownConverter
 {
+    /// <summary>Per-regex match timeout: a pathological page degrades instead of hanging.</summary>
+    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(2);
+
+    private static readonly Regex PreBlockRegex = SharedRegex(
+        @"<pre\b[^>]*>(.*?)</pre>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    private static readonly Regex CodeInlineRegex = SharedRegex(
+        @"<code\b[^>]*>(.*?)</code>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    private static readonly Regex LinkRegex = SharedRegex(
+        @"<a\b[^>]*href=[""']([^""']+)[""'][^>]*>(.*?)</a>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    private static readonly Regex ListItemOpenRegex = SharedRegex(@"<li\b[^>]*>", RegexOptions.IgnoreCase);
+
+    private static readonly Regex ListItemCloseRegex = SharedRegex(@"</li>", RegexOptions.IgnoreCase);
+
+    private static readonly Regex BreakRegex = SharedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase);
+
+    private static readonly Regex BlockRegex = SharedRegex(
+        @"</?(p|div|section|article|header|footer|main|nav|aside)\b[^>]*>",
+        RegexOptions.IgnoreCase);
+
+    private static readonly Regex ScriptRegex = SharedRegex(
+        @"<script\b[^>]*>.*?</script>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    private static readonly Regex StyleRegex = SharedRegex(
+        @"<style\b[^>]*>.*?</style>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase);
+
+    private static readonly Regex CommentRegex = SharedRegex(@"<!--.*?-->", RegexOptions.Singleline);
+
+    private static readonly Regex TagRegex = SharedRegex(@"<[^>]+>", RegexOptions.None);
+
+    private static readonly Regex BlankLinesRegex = SharedRegex(@"\n{3,}", RegexOptions.None);
+
+    private static readonly (Regex Pattern, string Prefix)[] HeadingMatchers = BuildHeadingMatchers();
+
     /// <summary>
     ///     Converts an HTML fragment to agent-friendly markdown (tags stripped,
     ///     headings/links/code preserved as markdown). Returns
@@ -19,46 +61,52 @@ public static class HtmlToMarkdownConverter
     {
         if (string.IsNullOrEmpty(html)) return string.Empty;
 
+        try
+        {
+            return ConvertCore(html);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return StripTagsLinear(html);
+        }
+    }
+
+    private static string ConvertCore(string html)
+    {
         string s = html.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
         var codeBlocks = new List<string>(4);
-        s = Regex.Replace(s, @"<pre\b[^>]*>(.*?)</pre>", m =>
+        s = PreBlockRegex.Replace(s, m =>
         {
             string code = StripTags(m.Groups[1].Value);
             code = WebUtility.HtmlDecode(code).Trim();
             string fenced = "```\n" + code + "\n```";
             codeBlocks.Add(fenced);
             return "\u0000CODE" + (codeBlocks.Count - 1) + "\u0000";
-        }, RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        });
 
-        s = Regex.Replace(s, @"<code\b[^>]*>(.*?)</code>",
-            m => "`" + StripTags(m.Groups[1].Value).Trim() + "`",
-            RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        s = CodeInlineRegex.Replace(s,
+            m => "`" + StripTags(m.Groups[1].Value).Trim() + "`");
 
-        for (int level = 1; level <= 6; level++)
+        foreach (var (headingPattern, prefix) in HeadingMatchers)
         {
-            string h = "h" + level;
-            string prefix = new string('#', level) + " ";
-            s = Regex.Replace(s, $"<{h}\\b[^>]*>(.*?)</{h}>",
-                m => "\n\n" + prefix + StripTags(m.Groups[1].Value).Trim() + "\n\n",
-                RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            s = headingPattern.Replace(s,
+                m => "\n\n" + prefix + StripTags(m.Groups[1].Value).Trim() + "\n\n");
         }
 
-        s = Regex.Replace(s, @"<a\b[^>]*href=[""']([^""']+)[""'][^>]*>(.*?)</a>",
-            m => "[" + StripTags(m.Groups[2].Value).Trim() + "](" + m.Groups[1].Value + ")",
-            RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        s = LinkRegex.Replace(s,
+            m => "[" + StripTags(m.Groups[2].Value).Trim() + "](" + m.Groups[1].Value + ")");
 
-        s = Regex.Replace(s, @"<li\b[^>]*>", "\n- ", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"</li>", "", RegexOptions.IgnoreCase);
+        s = ListItemOpenRegex.Replace(s, "\n- ");
+        s = ListItemCloseRegex.Replace(s, "");
 
-        s = Regex.Replace(s, @"<br\s*/?>", "\n", RegexOptions.IgnoreCase);
+        s = BreakRegex.Replace(s, "\n");
 
-        s = Regex.Replace(s, @"</?(p|div|section|article|header|footer|main|nav|aside)\b[^>]*>",
-            "\n\n", RegexOptions.IgnoreCase);
+        s = BlockRegex.Replace(s, "\n\n");
 
-        s = Regex.Replace(s, @"<script\b[^>]*>.*?</script>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"<style\b[^>]*>.*?</style>", "", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"<!--.*?-->", "", RegexOptions.Singleline);
+        s = ScriptRegex.Replace(s, "");
+        s = StyleRegex.Replace(s, "");
+        s = CommentRegex.Replace(s, "");
 
         s = StripTags(s);
 
@@ -67,11 +115,60 @@ public static class HtmlToMarkdownConverter
 
         s = WebUtility.HtmlDecode(s);
 
-        s = Regex.Replace(s, @"\n{3,}", "\n\n");
+        s = BlankLinesRegex.Replace(s, "\n\n");
 
         return s.Trim();
     }
 
+    private static Regex SharedRegex(string pattern, RegexOptions options) =>
+        BoundedRegexCache.Shared.GetOrAdd(
+            pattern, options, RegexTimeout,
+            static (p, o, t) => new Regex(p, o, t));
+
+    private static (Regex Pattern, string Prefix)[] BuildHeadingMatchers()
+    {
+        var matchers = new (Regex Pattern, string Prefix)[6];
+        for (int level = 1; level <= 6; level++)
+        {
+            string h = "h" + level;
+            string pattern = $"<{h}\\b[^>]*>(.*?)</{h}>";
+            matchers[level - 1] = (
+                SharedRegex(pattern, RegexOptions.Singleline | RegexOptions.IgnoreCase),
+                new string('#', level) + " ");
+        }
+
+        return matchers;
+    }
+
     private static string StripTags(string s)
-        => Regex.Replace(s, @"<[^>]+>", string.Empty);
+        => TagRegex.Replace(s, string.Empty);
+
+    /// <summary>
+    ///     Linear fallback for a regex timeout: strips tags and decodes entities
+    ///     without running another regex. Deterministic and bounded by input size.
+    /// </summary>
+    private static string StripTagsLinear(string html)
+    {
+        var sb = new StringBuilder(html.Length);
+        bool insideTag = false;
+        foreach (char ch in html)
+        {
+            if (insideTag)
+            {
+                if (ch == '>')
+                    insideTag = false;
+                continue;
+            }
+
+            if (ch == '<')
+            {
+                insideTag = true;
+                continue;
+            }
+
+            sb.Append(ch);
+        }
+
+        return WebUtility.HtmlDecode(sb.ToString()).Trim();
+    }
 }
