@@ -246,12 +246,13 @@ public class EventBusMiddlewareTests
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
-        long allocated = await AllocationProbe.MeasureProcessAsync(() =>
+        bool result = false;
+        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
         {
-            _ = mw.ProcessAsync(ref evt, CancellationToken.None);
-            return Task.CompletedTask;
+            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
         });
 
+        await Assert.That(result).IsTrue();
         await Assert.That(allocated).IsEqualTo(0L);
     }
 
@@ -266,12 +267,13 @@ public class EventBusMiddlewareTests
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
-        long allocated = await AllocationProbe.MeasureProcessAsync(() =>
+        bool result = false;
+        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
         {
-            _ = mw.ProcessAsync(ref evt, CancellationToken.None);
-            return Task.CompletedTask;
+            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
         });
 
+        await Assert.That(result).IsTrue();
         await Assert.That(allocated).IsEqualTo(0L);
     }
 }
