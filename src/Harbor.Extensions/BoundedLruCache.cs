@@ -61,24 +61,24 @@ public sealed class BoundedLruCache<TKey, TValue>
     {
         ArgumentNullException.ThrowIfNull(factory);
 
-        if (TryGet(key, out TValue hit))
+        if (TryGet(key, out TValue? hit))
         {
-            return hit;
+            return hit!;
         }
 
         TValue created = factory(key, state);
 
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out TValue race))
+            if (_entries.TryGetValue(key, out TValue? race) && race is not null)
             {
                 Touch(key);
-                return race;
+                return race!;
             }
 
             if (_entries.Count >= _capacity)
             {
-                TKey oldest = _recency.First!;
+                TKey oldest = _recency.First!.Value;
                 _recency.RemoveFirst();
                 _nodes.Remove(oldest);
                 _entries.Remove(oldest);
@@ -90,18 +90,18 @@ public sealed class BoundedLruCache<TKey, TValue>
         }
     }
 
-    private bool TryGet(TKey key, [MaybeNullWhen(false)] out TValue value)
+    private bool TryGet(TKey key, [NotNullWhen(true)] out TValue? value)
     {
         lock (_gate)
         {
-            if (_entries.TryGetValue(key, out TValue found))
+            if (_entries.TryGetValue(key, out TValue? found) && found is not null)
             {
                 value = found;
                 Touch(key);
                 return true;
             }
 
-            value = default!;
+            value = default;
             return false;
         }
     }
