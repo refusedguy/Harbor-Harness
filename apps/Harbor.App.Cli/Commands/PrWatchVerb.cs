@@ -39,7 +39,7 @@ internal sealed record PrWatchArgs(int Number, int WakeCount, string? LastSignat
             string token = cursor.Next();
             if (token == "--wakes")
             {
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (raw is null
                     || !CliArgs.TryParseInt(raw, NumberStyles.None, out wakes)
                     || wakes < 0 || wakes > PullRequestWatchProjection.MaxWakes)
@@ -52,7 +52,7 @@ internal sealed record PrWatchArgs(int Number, int WakeCount, string? LastSignat
 
             if (token == "--last")
             {
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<PrWatchArgs>("pr watch: --last needs a signature.");
                 last = raw;

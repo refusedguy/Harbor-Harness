@@ -38,10 +38,10 @@ public sealed record TuiAttachOptions(string? SessionId, ulong? SinceSequence, b
                 return true;
             }
 
-            string? inline = null;
-            if (a is "--session" or "-s" || CliArgs.TrySplitOption(a, "--session", true, out inline))
+            CliArgs.OptionMatch sessionMatch = CliArgs.TrySplitOption(a, "--session", true);
+            if (a is "--session" or "-s" || sessionMatch.Matched)
             {
-                string? raw = cursor.TryReadValue(inline);
+                string? raw = cursor.ReadValue(sessionMatch.InlineValue);
                 if (raw is null)
                 {
                     options = null;
@@ -53,9 +53,10 @@ public sealed record TuiAttachOptions(string? SessionId, ulong? SinceSequence, b
                 continue;
             }
 
-            if (CliArgs.TrySplitOption(a, "--since", true, out inline))
+            CliArgs.OptionMatch sinceMatch = CliArgs.TrySplitOption(a, "--since", true);
+            if (sinceMatch.Matched)
             {
-                string? raw = cursor.TryReadValue(inline);
+                string? raw = cursor.ReadValue(sinceMatch.InlineValue);
                 if (raw is null)
                 {
                     options = null;
@@ -66,7 +67,7 @@ public sealed record TuiAttachOptions(string? SessionId, ulong? SinceSequence, b
                 if (!CliArgs.TryParseUlong(raw, NumberStyles.Integer, out ulong parsed))
                 {
                     options = null;
-                    error = $"Invalid --since value '{(inline is null ? raw : a)}': expected a non-negative sequence number.";
+                    error = $"Invalid --since value '{(sinceMatch.InlineValue is null ? raw : a)}': expected a non-negative sequence number.";
                     return false;
                 }
 

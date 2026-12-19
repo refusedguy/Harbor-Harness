@@ -41,10 +41,10 @@ public sealed record EventsWatchOptions(bool Watch, int? Count, bool ShowHelp)
                 continue;
             }
 
-            string? inline = null;
-            if (a is "--count" or "-n" || CliArgs.TrySplitOption(a, "--count", true, out inline))
+            CliArgs.OptionMatch countMatch = CliArgs.TrySplitOption(a, "--count", true);
+            if (a is "--count" or "-n" || countMatch.Matched)
             {
-                string? raw = cursor.TryReadValue(inline);
+                string? raw = cursor.ReadValue(countMatch.InlineValue);
                 if (raw is null)
                 {
                     options = null;
@@ -55,7 +55,7 @@ public sealed record EventsWatchOptions(bool Watch, int? Count, bool ShowHelp)
                 if (!CliArgs.TryParseInt(raw, NumberStyles.Integer, out int parsed) || parsed <= 0)
                 {
                     options = null;
-                    error = $"Invalid --count value '{(inline is null ? raw : a)}': expected a positive integer.";
+                    error = $"Invalid --count value '{(countMatch.InlineValue is null ? raw : a)}': expected a positive integer.";
                     return false;
                 }
 

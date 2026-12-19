@@ -61,7 +61,7 @@ internal static class IssueArgs
             {
                 if (action != "list")
                     return Result.Failure<IssueRequest>("issue: --limit is only valid for 'list'.");
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (raw is null || !CliArgs.TryParseInt(raw, NumberStyles.None, out limit) || limit < 1 || limit > MaxLimit)
                     return Result.Failure<IssueRequest>($"issue: --limit must be 1..{MaxLimit}.");
             }
@@ -69,7 +69,7 @@ internal static class IssueArgs
             {
                 if (action is not ("list" or "state"))
                     return Result.Failure<IssueRequest>("issue: --state is only valid for 'list' or 'state'.");
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --state needs a non-empty value.");
                 bool valid = action == "list"
@@ -83,7 +83,7 @@ internal static class IssueArgs
             }
             else if (token == "--repo")
             {
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (!IsValidRepo(raw))
                     return Result.Failure<IssueRequest>("issue: --repo must be owner/repo.");
                 repo = raw;
@@ -92,7 +92,7 @@ internal static class IssueArgs
             {
                 if (action is not ("comment" or "create"))
                     return Result.Failure<IssueRequest>("issue: --body is only valid for 'comment' or 'create'.");
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --body needs a non-empty value.");
                 body = raw;
@@ -101,7 +101,7 @@ internal static class IssueArgs
             {
                 if (action is not ("comment" or "create"))
                     return Result.Failure<IssueRequest>("issue: --body-file is only valid for 'comment' or 'create'.");
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --body-file needs a non-empty path.");
                 bodyFile = raw;
@@ -110,7 +110,7 @@ internal static class IssueArgs
             {
                 if (action != "create")
                     return Result.Failure<IssueRequest>("issue: --title is only valid for 'create'.");
-                string? raw = cursor.TryReadValue(null);
+                string? raw = cursor.ReadValue(null);
                 if (string.IsNullOrWhiteSpace(raw))
                     return Result.Failure<IssueRequest>("issue: --title needs a non-empty value.");
                 title = raw;

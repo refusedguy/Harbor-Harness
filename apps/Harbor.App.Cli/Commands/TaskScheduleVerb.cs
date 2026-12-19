@@ -89,7 +89,7 @@ internal static class TaskArgs
                     return Result.Failure<TaskRequest>($"task: unknown flag '{token}'. {Usage}");
                 if (flags.ContainsKey(token))
                     return Result.Failure<TaskRequest>($"task: duplicate flag '{token}'.");
-                string? value = cursor.TryReadValue(null);
+                string? value = cursor.ReadValue(null);
                 if (value is null)
                     return Result.Failure<TaskRequest>($"task: flag '{token}' needs a value.");
                 flags[token] = value;

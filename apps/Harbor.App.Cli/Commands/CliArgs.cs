@@ -29,7 +29,7 @@ internal static class CliArgs
     internal static LogLevel ResolveLogLevel(string[] args) => HarborLogManager.ResolveConsoleLevel(args);
 
     /// <summary>
-    ///     Sequential argument cursor. <see cref="TryReadValue" /> consumes the
+    ///     Sequential argument cursor. <see cref="ReadValue" /> consumes the
     ///     next token for a space-separated flag value, or returns the inline
     ///     <c>--flag=value</c> payload without consuming another token.
     /// </summary>
@@ -48,7 +48,7 @@ internal static class CliArgs
 
         internal string Next() => _args[_index++];
 
-        internal string? TryReadValue(string? inlineValue, bool rejectDashValue = false)
+        internal string? ReadValue(string? inlineValue, bool rejectDashValue = false)
         {
             if (inlineValue is not null)
                 return inlineValue;
@@ -66,26 +66,21 @@ internal static class CliArgs
     ///     Match a token against <paramref name="flag" /> exactly, or against
     ///     <c>flag=value</c> when <paramref name="allowInlineEquals" /> is set.
     /// </summary>
-    internal static bool TrySplitOption(
-        string token, string flag, bool allowInlineEquals, out string? inlineValue)
+    internal readonly record struct OptionMatch(bool Matched, string? InlineValue);
+
+    internal static OptionMatch TrySplitOption(
+        string token, string flag, bool allowInlineEquals)
     {
         if (token.Equals(flag, StringComparison.Ordinal))
-        {
-            inlineValue = null;
-            return true;
-        }
+            return new OptionMatch(true, null);
 
         if (allowInlineEquals
             && token.Length > flag.Length
             && token[flag.Length] == '='
             && token.StartsWith(flag, StringComparison.OrdinalIgnoreCase))
-        {
-            inlineValue = token[(flag.Length + 1)..];
-            return true;
-        }
+            return new OptionMatch(true, token[(flag.Length + 1)..]);
 
-        inlineValue = null;
-        return false;
+        return new OptionMatch(false, null);
     }
 
     internal static bool HasFlag(string[] args, params string[] flags)

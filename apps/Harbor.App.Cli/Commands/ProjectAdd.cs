@@ -156,7 +156,7 @@ internal static class ProjectAddArgs
             if (string.Equals(token, "--name", StringComparison.Ordinal))
             {
                 if (name is not null) return Result.Failure<ProjectAddRequest>("--name was given twice.");
-                string? value = cursor.TryReadValue(null, rejectDashValue: true);
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
                 if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--name needs exactly one value.");
                 name = value;
@@ -164,7 +164,7 @@ internal static class ProjectAddArgs
             else if (string.Equals(token, "--dir", StringComparison.Ordinal))
             {
                 if (directory is not null) return Result.Failure<ProjectAddRequest>("--dir was given twice.");
-                string? value = cursor.TryReadValue(null, rejectDashValue: true);
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
                 if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--dir needs exactly one value.");
                 directory = value;
@@ -172,7 +172,7 @@ internal static class ProjectAddArgs
             else if (string.Equals(token, "--branch", StringComparison.Ordinal))
             {
                 if (branch is not null) return Result.Failure<ProjectAddRequest>("--branch was given twice.");
-                string? value = cursor.TryReadValue(null, rejectDashValue: true);
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
                 if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--branch needs exactly one value.");
                 branch = value;

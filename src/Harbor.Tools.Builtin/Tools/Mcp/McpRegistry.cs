@@ -178,7 +178,7 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
             if (parsed.IsFailure)
             {
                 if (_logger is not null) McpRegistryLog.ConfigRootNotObject(_logger, path);
-                return Result.Failure(parsed.Error);
+                return parsed.ConvertFailure();
             }
 
             int loaded = 0;

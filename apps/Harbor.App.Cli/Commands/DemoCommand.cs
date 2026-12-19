@@ -294,18 +294,18 @@ public sealed class DemoCommand : ICommand
             while (cursor.HasNext)
             {
                 string arg = cursor.Next();
-                string? inline = null;
-                if (arg is "--scene" or "-s" || CliArgs.TrySplitOption(arg, "--scene", true, out inline))
+                CliArgs.OptionMatch match = CliArgs.TrySplitOption(arg, "--scene", true);
+                if (arg is "--scene" or "-s" || match.Matched)
                 {
-                    scene = (cursor.TryReadValue(inline) ?? string.Empty).ToLowerInvariant();
+                    scene = (cursor.ReadValue(match.InlineValue) ?? string.Empty).ToLowerInvariant();
                 }
-                else if (arg is "--tui" or "-t" || CliArgs.TrySplitOption(arg, "--tui", true, out inline))
+                else if ((match = CliArgs.TrySplitOption(arg, "--tui", true)).Matched || arg is "-t")
                 {
-                    tui = (cursor.TryReadValue(inline) ?? string.Empty).ToLowerInvariant();
+                    tui = (cursor.ReadValue(match.InlineValue) ?? string.Empty).ToLowerInvariant();
                 }
-                else if (arg is "--chunk-delay" || CliArgs.TrySplitOption(arg, "--chunk-delay", true, out inline))
+                else if ((match = CliArgs.TrySplitOption(arg, "--chunk-delay", true)).Matched)
                 {
-                    string raw = cursor.TryReadValue(inline) ?? string.Empty;
+                    string raw = cursor.ReadValue(match.InlineValue) ?? string.Empty;
                     if (!CliArgs.TryParseInt(raw, System.Globalization.NumberStyles.Integer, out chunkDelayMs) || chunkDelayMs < 0)
                     {
                         error.WriteLine("harbor demo: --chunk-delay must be a non-negative integer (ms)");
