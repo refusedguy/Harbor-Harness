@@ -676,7 +676,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         var configResult = await host.ConfigStore
             .LoadAsync().ConfigureAwait(false);
         string model = configResult.IsSuccess ? configResult.Value.EffectiveModel : "?";
-        host.Bridge.AppendSystemLine("Harbor — modular AI coding agent [consoleex]");
+        host.Bridge.AppendSystemLine(
+            $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]");
         host.Bridge.AppendSystemLine($"model: {model} | ввод — текст, /help — команды, Ctrl+C×2 — выход");
 
         // Sidebar context (sprint UI-V2 P4): session identity + model before
