@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Abstractions.Extensions;
 
 namespace Harbor.ChangeTracking;
 
@@ -271,22 +272,12 @@ public sealed class OwnerReport
         }
 
         string path = Path.Combine(runDir, OwnerReportFileName);
-        string tmp = path + ".tmp";
         try
         {
-            File.WriteAllText(tmp, report.Render());
+            AtomicFile.WriteAllText(path, report.Render());
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
         {
-            return Result.Failure<string>($"Cannot write owner report for run '{runId}': {ex.Message}");
-        }
-        try
-        {
-            File.Move(tmp, path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is DirectoryNotFoundException)
-        {
-            FileCleanup.QuietDelete(tmp);
             return Result.Failure<string>($"Cannot write owner report for run '{runId}': {ex.Message}");
         }
         return Result.Success(path);

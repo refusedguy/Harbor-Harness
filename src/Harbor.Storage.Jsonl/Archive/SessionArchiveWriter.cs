@@ -59,8 +59,8 @@
 // holds, so the writer adds no copy of them.
 
 using System.IO.Compression;
-using System.Security.Cryptography;
 using System.Text.Json;
+using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 
@@ -380,7 +380,7 @@ public sealed class SessionArchiveWriter
     ///     The SHA-256 of some bytes, lower-case hex.
     /// </summary>
     private static string Digest(byte[] bytes) =>
-        Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+        DigestFormat.Sha256(bytes);
 
     /// <summary>
     ///     Where an attachment's bytes live inside the ZIP.

@@ -1,5 +1,5 @@
-using System.Security.Cryptography;
 using System.Text;
+using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Filesystem;
 
 namespace Harbor.Application.Filesystem;
@@ -145,9 +145,6 @@ internal static class ToolOutputSpillLayout
     /// </summary>
     /// <param name="value">The value to digest.</param>
     /// <returns>The digest.</returns>
-    private static string Digest(string value)
-    {
-        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));
-        return Convert.ToHexString(hash, 0, 8);
-    }
+    private static string Digest(string value) =>
+        DigestFormat.Sha256(Encoding.UTF8.GetBytes(value), upperCase: true, maxHexChars: 16);
 }

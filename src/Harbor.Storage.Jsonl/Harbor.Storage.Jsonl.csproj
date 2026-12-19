@@ -9,8 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- §ARCH-003: Infrastructure references Domain (Harbor.Abstractions) ONLY. -->
+    <!-- §ARCH-003: Infrastructure references Domain (Harbor.Abstractions + the pure helper leaf Harbor.Extensions). -->
     <ProjectReference Include="..\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
+    <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Abstractions.Extensions;
 using Harbor.Tools.Mcp;
 using Result = CSharpFunctionalExtensions.Result;
 
@@ -114,27 +115,24 @@ internal sealed class NoteStore
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        // Atomic write — temp file then rename.
-        string tempPath = path + ".tmp";
-
-        await using (var fs = new FileStream(
-                         tempPath, FileMode.Create, FileAccess.Write, FileShare.None,
-                         64 * 1024, FileOptions.Asynchronous))
-        {
-            await using var w = new Utf8JsonWriter(fs, new JsonWriterOptions { Indented = false });
-            w.WriteStartObject();
-            foreach (var kv in notes)
+        await AtomicFile.WriteAsync(
+            path,
+            async (stream, token) =>
             {
-                w.WritePropertyName(kv.Key);
+                await using var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false });
                 w.WriteStartObject();
-                w.WriteString("content", kv.Value.Content);
-                w.WriteString("updatedAt", kv.Value.UpdatedAt);
+                foreach (var kv in notes)
+                {
+                    w.WritePropertyName(kv.Key);
+                    w.WriteStartObject();
+                    w.WriteString("content", kv.Value.Content);
+                    w.WriteString("updatedAt", kv.Value.UpdatedAt);
+                    w.WriteEndObject();
+                }
                 w.WriteEndObject();
-            }
-            w.WriteEndObject();
-            await w.FlushAsync(ct).ConfigureAwait(false);
-        }
-
-        File.Move(tempPath, path, true);
+                await w.FlushAsync(token).ConfigureAwait(false);
+                return true;
+            },
+            ct).ConfigureAwait(false);
     }
 }

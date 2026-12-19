@@ -149,32 +149,33 @@ internal static class ProjectAddArgs
         string? branch = null;
         bool dryRun = false;
 
-        for (int i = 1; i < args.Length; i++)
+        var cursor = new CliArgs.Cursor(args, startIndex: 1);
+        while (cursor.HasNext)
         {
-            string token = args[i];
+            string token = cursor.Next();
             if (string.Equals(token, "--name", StringComparison.Ordinal))
             {
                 if (name is not null) return Result.Failure<ProjectAddRequest>("--name was given twice.");
-                Maybe<string> value = ReadValue(args, ref i);
-                if (value.HasNoValue || string.IsNullOrEmpty(value.Value))
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
+                if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--name needs exactly one value.");
-                name = value.Value;
+                name = value;
             }
             else if (string.Equals(token, "--dir", StringComparison.Ordinal))
             {
                 if (directory is not null) return Result.Failure<ProjectAddRequest>("--dir was given twice.");
-                Maybe<string> value = ReadValue(args, ref i);
-                if (value.HasNoValue || string.IsNullOrEmpty(value.Value))
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
+                if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--dir needs exactly one value.");
-                directory = value.Value;
+                directory = value;
             }
             else if (string.Equals(token, "--branch", StringComparison.Ordinal))
             {
                 if (branch is not null) return Result.Failure<ProjectAddRequest>("--branch was given twice.");
-                Maybe<string> value = ReadValue(args, ref i);
-                if (value.HasNoValue || string.IsNullOrEmpty(value.Value))
+                string? value = cursor.ReadValue(null, rejectDashValue: true);
+                if (string.IsNullOrEmpty(value))
                     return Result.Failure<ProjectAddRequest>("--branch needs exactly one value.");
-                branch = value.Value;
+                branch = value;
             }
             else if (string.Equals(token, "--dry-run", StringComparison.Ordinal))
             {
@@ -209,18 +210,6 @@ internal static class ProjectAddArgs
         return Result.Success(new ProjectAddRequest(url, name, directory, branch, dryRun));
     }
 
-    /// <summary>
-    ///     Read the token after a flag. A <see cref="Maybe{T}" /> makes the
-    ///     absence explicit; an <c>out T?</c> plus a bool would make callers
-    ///     re-check a null the signature already announced (#589's rule).
-    /// </summary>
-    private static Maybe<string> ReadValue(string[] args, ref int index)
-    {
-        if (index + 1 >= args.Length || args[index + 1].StartsWith('-'))
-            return Maybe<string>.None;
-
-        return Maybe<string>.From(args[++index]);
-    }
 }
 
 /// <summary>

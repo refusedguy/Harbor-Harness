@@ -18,8 +18,7 @@ public sealed record ServeOptions(bool ShowHelp)
     public static ServeOptions Parse(string[] args)
     {
         Ensure.NotNull(args);
-        bool help = args.Any(a => a is "--help" or "-h");
-        return new ServeOptions(help);
+        return new ServeOptions(CliArgs.HasFlag(args, "--help", "-h"));
     }
 
     /// <summary>Print serve usage.</summary>

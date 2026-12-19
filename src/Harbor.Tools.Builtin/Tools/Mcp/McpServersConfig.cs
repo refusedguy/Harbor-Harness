@@ -42,6 +42,8 @@ public sealed class McpServerConfig
 
     /// <summary>OAuth2 settings for remote endpoints (Harbor extension; parsed manually).</summary>
     public McpOAuthConfig? OAuth { get; set; }
+
+    internal string? Instructions { get; set; }
 }
 
 /// <summary>
