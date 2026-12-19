@@ -60,10 +60,10 @@ proper holds only live documentation.
 
 Audited against `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`,
 `SECURITY.md`, `src/`, `apps/`, `tests/`, `tools/` and `.github/`: none of these
-files has an inbound reference from live material, and the twelve markdown ones
+files has an inbound reference from live material, and the thirteen markdown ones
 had already been superseded or had stopped describing the tree. Names are
 preserved; their `toc.yml` entries were dropped and the `../`-relative links
-inside the three documents that carried one were repointed at the archive depth.
+inside the four documents that carried one were repointed at the archive depth.
 
 | File | Original path | What it was |
 |---|---|---|
@@ -79,6 +79,7 @@ inside the three documents that carried one were repointed at the archive depth.
 | [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) | `docs/STATE_OWNERSHIP.md` | `#27`/`#45` reviewer-facing acceptance evidence tables |
 | [hotfix-sprint-prompt.md](hotfix-sprint-prompt.md) | `docs/hotfix-sprint-prompt.md` | Hotfix sprint prompt; superseded by `.kilo-docs/sprints/ui-v2-hotfix/prompt.md` |
 | [TASK_TEMPLATE.md](TASK_TEMPLATE.md) | `docs/TASK_TEMPLATE.md` | Russian one-shot task-plan template |
+| [CELLFORGE_UI_PRIMITIVES.md](CELLFORGE_UI_PRIMITIVES.md) | `docs/CELLFORGE_UI_PRIMITIVES.md` | Issue #2706 report slice proposing a two-pane explorer primitive; records why it stays open |
 | [future-sprints-roadmap-20260827.html](future-sprints-roadmap-20260827.html) | `docs/future-sprints-roadmap-20260827.html` | 2026-08-27 generated roadmap report |
 | [future-sprints-roadmap-v2-20260827.html](future-sprints-roadmap-v2-20260827.html) | `docs/future-sprints-roadmap-v2-20260827.html` | 2026-08-27 generated research-based roadmap report |
 | [next-sprint-ui-v2-20260827.html](next-sprint-ui-v2-20260827.html) | `docs/next-sprint-ui-v2-20260827.html` | 2026-08-27 generated UI-v2 sprint brief |
