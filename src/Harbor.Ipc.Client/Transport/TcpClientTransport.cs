@@ -48,6 +48,14 @@ public sealed class TcpClientTransport : IIpcClientTransport
             return _stream;
         }
 
+        Stream? stale = _stream;
+        _stream = null;
+        if (stale is not null)
+        {
+            try { await stale.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception ex) { TcpClientTransportLog.SuppressDisconnectError(_logger, ex); }
+        }
+
         var socket = new Socket(Socket.OSSupportsIPv4 ? AddressFamily.InterNetwork : AddressFamily.Unspecified,
             SocketType.Stream, ProtocolType.Tcp);
         try
@@ -60,9 +68,10 @@ public sealed class TcpClientTransport : IIpcClientTransport
             throw;
         }
 
-        _stream = new NetworkStream(socket, ownsSocket: true);
+        Stream stream = new NetworkStream(socket, ownsSocket: true);
+        _stream = stream;
         TcpClientTransportLog.ConnectedTo(_logger, Endpoint);
-        return _stream;
+        return stream;
     }
 
     /// <summary>Close the current connection; the next ConnectAsync dials afresh.</summary>
