@@ -606,7 +606,7 @@ are deleted in the same commit. Go now owns 12 rule entries (4 heavy scans
 and 8 table entries).
 
 The C# architecture ledger holds 145 live entries (133 guards, 11 instrument
-self-tests, 1 engine) over 166 `.cs` files, 96,765 lines, 220 top-level
+self-tests, 1 engine) over 166 `.cs` files, 96,764 lines, 220 top-level
 classes, 144 test-bearing classes and 937 `[Test]` attributes. Guard tier
 counts are A 46, B 81, C 6; all live entries A 58, B 81, C 6; guard cost
 counts are 0=47, 1=68, 2=18. Every removed file is recorded in the `removals`
