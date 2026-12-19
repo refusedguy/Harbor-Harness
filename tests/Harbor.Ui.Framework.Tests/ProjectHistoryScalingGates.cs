@@ -61,6 +61,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Harbor.Abstractions.Models;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
