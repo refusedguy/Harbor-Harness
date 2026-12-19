@@ -84,6 +84,7 @@ public sealed partial class VirtualizedChatTimeline
     private long _scrollStartMs;
     private long _scrollTarget;
     private bool _pulseActive;
+    private bool _hasRunningTool;
 
     /// <summary>Byte budget for resident history; oldest blocks evict first.</summary>
     public long BudgetBytes { get; set; } = TimelineRing.DefaultBudgetBytes;
@@ -228,7 +229,7 @@ public sealed partial class VirtualizedChatTimeline
     {
         get
         {
-            if (_scrollAnimating || _pulseActive)
+            if (_scrollAnimating || _pulseActive || _hasRunningTool)
             {
                 return true;
             }
@@ -537,6 +538,7 @@ public sealed partial class VirtualizedChatTimeline
         // afterwards become eligible for entrance motion.
         _hasPaintedFrame = true;
         _pulseActive = false;
+        _hasRunningTool = false;
 
         if (_dirtyGeometry || _cache.Count == 0 || rect.Width <= 0 || rect.Height <= 0)
         {
@@ -644,6 +646,11 @@ public sealed partial class VirtualizedChatTimeline
             var paintedRect = new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH));
             bool fading = animating && alpha < 1.0;
             bool fx = fading || (entrance && !animating);
+            if (!fx && block is ToolCallBlock { Status: Harbor.Ui.Framework.ToolCallState.Running })
+            {
+                _hasRunningTool = true;
+                fx = true;
+            }
             if (!fx && block is ApprovalGateView { IsPending: true } gate && gate.PulseBirthMs >= 0)
             {
                 double pulse = PanelFx.WarnPulseMs(gate.PulseBirthMs, nowMs);

@@ -528,7 +528,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         int cursor = x;
         if (_status == ToolCallState.Running)
         {
-            long spinnerTick = Math.Max(0, nowMs >= 0 ? nowMs / 80 : tick);
+            long spinnerTick = Math.Max(0, PanelFx.ResolveNowMs(nowMs, tick) / 80);
             buffer.SetText(cursor, y, SpinnerStrip.FrameString(spinnerTick, SpinnerRhythm.Working), glyphStyle);
             cursor++;
         }
