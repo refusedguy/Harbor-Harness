@@ -77,6 +77,25 @@ public sealed partial class BashTool : ITool
                 p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.GetRawText())
             : null;
 
+        // #3112: validate and fold explicit per-call overrides through the
+        // shared environment aggregator before any process is built.
+        Dictionary<string, string>? effectiveEnv = null;
+        if (env is not null)
+        {
+            Result<IReadOnlyDictionary<string, string>> aggregated =
+                ShellEnvironmentAggregator.Aggregate(null, env);
+            if (aggregated.IsFailure)
+                return ToolResult.Error(aggregated.Error);
+            effectiveEnv = new Dictionary<string, string>(aggregated.Value, StringComparer.Ordinal);
+        }
+
+        // #3112: parse proposed git branch/commit text through the shared
+        // pure normalizers before launching the shell.
+        Result<string> normalizedCommand = NormalizeGitCommand(command);
+        if (normalizedCommand.IsFailure)
+            return ToolResult.Error(normalizedCommand.Error);
+        command = normalizedCommand.Value;
+
         // S2 (#376): an explicit `cwd` wins; otherwise the context working
         // directory (the isolated worktree for sub-agent runs), else the
         // process directory. A missing effective directory fails closed.
@@ -92,7 +111,6 @@ public sealed partial class BashTool : ITool
         // command asks for it. The command text is NOT rewritten, so the
         // permission gate still sees exactly the string the caller approved;
         // only the child's environment gains the detected value.
-        var effectiveEnv = env;
         if (command.Contains(GitBaseVariable, StringComparison.Ordinal))
         {
             Result<string> detected = await ResolveGitBaseAsync(cwd ?? baseDir, cancellationToken)
@@ -373,6 +391,168 @@ public sealed partial class BashTool : ITool
             if (e.Line is null) eof.TrySetResult();
             else refs.Add(e.Line.Trim());
         }
+    }
+
+    /// <summary>
+    ///     #3112: normalizes a simple <c>git branch &lt;name&gt;</c> or
+    ///     <c>git commit -m &lt;message&gt;</c> command through the pure
+    ///     <see cref="BranchNameGenerator" /> / <see cref="ConventionalCommitMessage" />
+    ///     helpers. Complex or unrelated commands pass through untouched.
+    /// </summary>
+    private static Result<string> NormalizeGitCommand(string command)
+    {
+        if (!TryTokenizeSimpleCommand(command, out List<string> tokens)
+            || tokens.Count < 2
+            || !string.Equals(tokens[0], "git", StringComparison.Ordinal))
+        {
+            return Result.Success(command);
+        }
+
+        if (string.Equals(tokens[1], "branch", StringComparison.Ordinal))
+        {
+            if (tokens.Count != 3 || tokens[2].StartsWith('-'))
+                return Result.Success(command);
+
+            string proposed = tokens[2];
+            if (IsValidGitBranchName(proposed))
+                return Result.Success(command);
+
+            string? slug = BranchNameGenerator.Parse(proposed);
+            return slug is null
+                ? Result.Failure<string>($"Invalid git branch name '{proposed}'.")
+                : Result.Success("git branch " + slug);
+        }
+
+        if (string.Equals(tokens[1], "commit", StringComparison.Ordinal))
+        {
+            if (tokens.Count != 4 || tokens[2] != "-m")
+                return Result.Success(command);
+
+            string proposed = tokens[3];
+            ConventionalCommitMessage? parsed = ConventionalCommitMessage.Parse(proposed);
+            if (parsed is null)
+            {
+                return Result.Failure<string>(
+                    "Commit message must follow Conventional Commits (type(scope): description).");
+            }
+
+            return Result.Success("git commit -m " + QuoteForShell(parsed.ToString()));
+        }
+
+        return Result.Success(command);
+    }
+
+    /// <summary>True when the text is already a safe git ref name that should not be rewritten.</summary>
+    private static bool IsValidGitBranchName(string name)
+    {
+        if (name.Length == 0
+            || string.Equals(name, "HEAD", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith('-')
+            || name.StartsWith('.')
+            || name.EndsWith('.')
+            || name.EndsWith('/')
+            || name.Contains("..", StringComparison.Ordinal)
+            || name.Contains("//", StringComparison.Ordinal)
+            || name.Contains("@{", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (char c in name)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c)
+                || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\' || c == '\177')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Splits a simple shell command into unquoted words; rejects scripts
+    ///     with shell operators, expansions or unbalanced quotes so they pass
+    ///     through untouched instead of being rewritten.
+    /// </summary>
+    private static bool TryTokenizeSimpleCommand(string command, out List<string> tokens)
+    {
+        tokens = new List<string>();
+        var current = new System.Text.StringBuilder();
+        char quote = '\0';
+        bool hasToken = false;
+
+        for (int i = 0; i < command.Length; i++)
+        {
+            char c = command[i];
+            if (quote != '\0')
+            {
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+                else if (c == '\\' && quote == '"' && i + 1 < command.Length)
+                {
+                    current.Append(command[++i]);
+                }
+                else
+                {
+                    current.Append(c);
+                }
+                hasToken = true;
+                continue;
+            }
+
+            if (c is '\'' or '"')
+            {
+                quote = c;
+                hasToken = true;
+                continue;
+            }
+
+            if (c == '\\' && i + 1 < command.Length)
+            {
+                current.Append(command[++i]);
+                hasToken = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(c))
+            {
+                if (hasToken)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                    hasToken = false;
+                }
+                continue;
+            }
+
+            if (c is ';' or '&' or '|' or '>' or '<' or '$' or '`' or '(' or ')' or '{' or '}'
+                or '*' or '?' or '[' or ']' or '~')
+            {
+                return false;
+            }
+
+            current.Append(c);
+            hasToken = true;
+        }
+
+        if (quote != '\0')
+            return false;
+        if (hasToken)
+            tokens.Add(current.ToString());
+        return true;
+    }
+
+    private static string QuoteForShell(string text)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "\"" + text.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+        }
+
+        return "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
     }
 
     private static string GetShell() =>
