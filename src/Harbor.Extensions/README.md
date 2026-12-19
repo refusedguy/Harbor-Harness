@@ -11,6 +11,7 @@
 | `ArrayPoolExtensions.cs`  | `ArrayPoolExtensions.RentScoped<T>(this ArrayPool<T>, int)` returning a disposable `RentedArray<T>` ref-struct (auto-returns on `Dispose`); `StringBuilderPool` static class with a **size-bucketed** `ConcurrentBag<StringBuilder>[]` backing (#1239 — one bag per `ceil(log2(capacity))`, 16 … 16 KiB, `MaxRetainedPerBucket` cap, `MaxRetainCapacity = 16 KiB` LOH-avoidance); `DictionaryPool<TKey, TValue>` + `PooledDictionary<TKey, TValue>` (same shape over entry bands 8 … 1024, comparers never pooled); the `PooledStringBuilder` readonly struct |
 | `CollectionExtensions.cs` | `ToFrozenSet<T>`, `ToFrozenDictionary<...>` (3 overloads), `AddRange<T>(List<T>, ReadOnlySpan<T>)` — Frozen-collection materializers for hot-path public APIs                                                                 |
 | `Ensure.cs` | `Ensure.NotNull<T>` / `NotBlank` / `NotEmpty` — thin behavior-identical wrappers over `ArgumentNullException.ThrowIfNull` / `ArgumentException.ThrowIfNullOrWhiteSpace` / `ThrowIfNullOrEmpty` (#1553) |
+| `BoundedLruCache.cs` | Generic thread-safe bounded LRU cache core with a compile-outside-lock factory; regex-cache policy stays in its adapter |
 
 ## Layer
 
@@ -49,6 +50,7 @@ All files in `Harbor.Extensions` keep their original `Harbor.Abstractions.Extens
 | File                      | Namespace                        |
 |---------------------------|----------------------------------|
 | `ArrayPoolExtensions.cs`  | `Harbor.Abstractions.Extensions` |
+| `BoundedLruCache.cs`      | `Harbor.Abstractions.Extensions` |
 | `CollectionExtensions.cs` | `Harbor.Abstractions.Extensions` |
 
 This means **zero consumer code changes** — every project that does `using Harbor.Abstractions.Extensions;` keeps compiling as long as it adds its own direct reference to `Harbor.Extensions`.

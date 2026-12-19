@@ -1,15 +1,17 @@
 using System.Text;
 using Harbor.Abstractions.Extensions;
 using TUnit.Assertions;
+using EngineWidth = Harbor.Tui.CellForge.Rendering.UnicodeWidth;
 using UiWidth = Harbor.Ui.Framework.Rendering.UnicodeWidth;
 
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
 /// Issue #2646: the Contracts helper owns the width table for the table
-/// formatter/measurer, while the renderer keeps its verbatim port. This guard
-/// makes the two copies mechanically checkable instead of hand-synced: a drift
-/// in either table fails here rather than silently desyncing a GFM grid.
+/// formatter/measurer, the rendering facade delegates to it, and the CellForge
+/// engine keeps its own BCL-only copy. This guard makes all three copies
+/// mechanically checkable instead of hand-synced: a drift in any table fails
+/// here rather than silently desyncing a GFM grid or a CellForge screen.
 /// </summary>
 public class UnicodeDisplayWidthParityTests
 {
@@ -31,7 +33,9 @@ public class UnicodeDisplayWidthParityTests
             }
 
             var rune = new Rune(v);
-            await Assert.That(UnicodeDisplayWidth.Width(rune)).IsEqualTo(UiWidth.Width(rune));
+            int expected = UnicodeDisplayWidth.Width(rune);
+            await Assert.That(UiWidth.Width(rune)).IsEqualTo(expected);
+            await Assert.That(EngineWidth.Width(rune)).IsEqualTo(expected);
         }
     }
 
@@ -41,7 +45,9 @@ public class UnicodeDisplayWidthParityTests
         foreach (int v in AstralSamples)
         {
             var rune = new Rune(v);
-            await Assert.That(UnicodeDisplayWidth.Width(rune)).IsEqualTo(UiWidth.Width(rune));
+            int expected = UnicodeDisplayWidth.Width(rune);
+            await Assert.That(UiWidth.Width(rune)).IsEqualTo(expected);
+            await Assert.That(EngineWidth.Width(rune)).IsEqualTo(expected);
         }
     }
 }

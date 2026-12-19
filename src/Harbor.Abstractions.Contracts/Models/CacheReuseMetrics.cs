@@ -41,9 +41,9 @@ public sealed record CacheReuseMetrics
         int checkpoints = 0,
         string? promptPrefixId = null)
     {
-        CachedTokens = RequireNonNegative(cachedTokens, nameof(cachedTokens));
-        MissedTokens = RequireNonNegative(missedTokens, nameof(missedTokens));
-        Checkpoints = RequireNonNegative(checkpoints, nameof(checkpoints));
+        CachedTokens = NonNegative.Require(cachedTokens, nameof(cachedTokens));
+        MissedTokens = NonNegative.Require(missedTokens, nameof(missedTokens));
+        Checkpoints = NonNegative.Require(checkpoints, nameof(checkpoints));
         PromptPrefixId = string.IsNullOrWhiteSpace(promptPrefixId) ? null : promptPrefixId;
     }
 
@@ -109,10 +109,4 @@ public sealed record CacheReuseMetrics
             ? PromptPrefixId
             : null;
     }
-
-    private static int RequireNonNegative(int value, string name) =>
-        value >= 0 ? value : throw new ArgumentOutOfRangeException(name);
-
-    private static long RequireNonNegative(long value, string name) =>
-        value >= 0 ? value : throw new ArgumentOutOfRangeException(name);
 }

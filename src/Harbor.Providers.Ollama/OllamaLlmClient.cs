@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Diagnostics;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -155,13 +154,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     internal HttpRequestMessage BuildRequest(LlmRequest request)
     {
         string url = string.Concat(_baseUrl, "/api/chat");
-
-        var msg = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = new ByteArrayContent(WritePayload(request, _logger))
-        };
-        msg.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-        return msg;
+        return ProviderHttp.PostJson(url, WritePayload(request, _logger));
     }
 
     /// <summary>
@@ -272,7 +265,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
             writer.WriteString("type", "function");
             writer.WriteStartObject("function");
             writer.WriteString("name", toolCall.Name);
-            writer.WriteString("arguments", toolCall.Arguments.GetRawText());
+            ProviderArguments.WriteArgumentsString(writer, "arguments", toolCall.Arguments);
             writer.WriteEndObject();
             writer.WriteEndObject();
         }
@@ -284,45 +277,17 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     /// <summary>
     ///     Parse one NDJSON line and write any emitted events directly into the channel.
     ///     Malformed lines follow the unified skip-and-count policy (ROP-A ПР.4).
-    ///     #171: the payload transcodes in one pass into a pooled buffer and
-    ///     parses via Utf8JsonReader — no JsonDocument per line.
+    ///     #3748: the transcode/parse/write/count loop lives in the shared
+    ///     <see cref="ProviderChunkDecoder" />; this client hands over its span
+    ///     parser and source-generated log method.
     /// </summary>
-    private async Task WriteNdjsonEventsAsync(string line, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct)
-    {
-        List<LlmEvent> events;
-        try
-        {
-            int remapsBefore = chunkState.RemappedToolCalls;
-            // #171: single-pass transcode — GetMaxByteCount rent + one
-            // GetBytes (was GetByteCount + GetBytes: two passes per line).
-            byte[] rented = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(line.Length));
-            int byteCount;
-            try
-            {
-                byteCount = Encoding.UTF8.GetBytes(line, rented);
-                events = MapNdjsonChunk(rented.AsSpan(0, byteCount), chunkState.IndexToId, chunkState);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(rented);
-            }
+    private Task WriteNdjsonEventsAsync(string line, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct) =>
+        ProviderChunkDecoder.DecodeAsync(
+            line, writer, chunkState, _logger, ct,
+            ParseNdjsonChunk, OllamaLlmClientLog.SkippingMalformedLine);
 
-            // #203 B8: positional id fallback, counted in the parser —
-            // warn once per stream instead of staying silent.
-            SsePump.WarnOnceOnRemap(chunkState, remapsBefore, _logger);
-        }
-        catch (Exception ex)
-        {
-            chunkState.CountMalformed();
-            OllamaLlmClientLog.SkippingMalformedLine(_logger, ex, chunkState.MalformedChunks, line);
-            return;
-        }
-
-        foreach (var evt in events)
-        {
-            await writer.WriteAsync(evt, ct).ConfigureAwait(false);
-        }
-    }
+    private static List<LlmEvent> ParseNdjsonChunk(ReadOnlySpan<byte> utf8Json, ChunkStreamState? state) =>
+        MapNdjsonChunk(utf8Json, state?.IndexToId ?? new Dictionary<int, string>(), state);
 
     /// <summary>
     ///     Map one Ollama NDJSON line from UTF-8 JSON. Fields buffer across

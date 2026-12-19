@@ -258,23 +258,8 @@ internal sealed class JsonlGoalStore : ISessionGoalStore
     private static Goal? ReadGoal(string sessionFile, string sessionId, ILogger logger)
     {
         Goal? effective = null;
-
-        using var source = new FileStream(
-            sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
-        using var reader = new ChunkedLineReader(source);
-        while (reader.Fill())
-        {
-            while (reader.TryGetRecord(out var record))
-            {
-                effective = FoldGoalRecord(record, sessionId, effective, logger) ?? effective;
-            }
-        }
-
-        if (reader.TryGetTrailingRecord(out var trailing))
-        {
-            effective = FoldGoalRecord(trailing, sessionId, effective, logger) ?? effective;
-        }
-
+        SessionFileIO.ScanRecords(sessionFile, record =>
+            effective = FoldGoalRecord(record, sessionId, effective, logger) ?? effective);
         return effective;
     }
 

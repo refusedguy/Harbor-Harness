@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Harbor.Abstractions.Extensions;
 
 namespace Harbor.Tools.Builtin;
 /// <summary>
@@ -14,11 +15,7 @@ internal sealed class BoundedRegexCache
     /// <summary>Default cap: comfortably above the distinct grep patterns a session realistically produces.</summary>
     public const int DefaultCapacity = 256;
 
-    private readonly int _capacity;
-    private readonly Dictionary<Key, Regex> _entries;
-    private readonly Dictionary<Key, LinkedListNode<Key>> _nodes;
-    private readonly LinkedList<Key> _recency = new();
-    private readonly object _gate = new();
+    private readonly BoundedLruCache<Key, Regex> _cache;
 
     public BoundedRegexCache(int capacity = DefaultCapacity)
     {
@@ -27,25 +24,14 @@ internal sealed class BoundedRegexCache
             throw new ArgumentOutOfRangeException(nameof(capacity), "Regex cache capacity must be >= 1.");
         }
 
-        _capacity = capacity;
-        _entries = new Dictionary<Key, Regex>(capacity);
-        _nodes = new Dictionary<Key, LinkedListNode<Key>>(capacity);
+        _cache = new BoundedLruCache<Key, Regex>(capacity);
     }
 
     /// <summary>Process-wide cache the builtin tools compile their regexes through.</summary>
     public static BoundedRegexCache Shared { get; } = new(DefaultCapacity);
 
     /// <summary>Number of entries currently cached.</summary>
-    public int Count
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _entries.Count;
-            }
-        }
-    }
+    public int Count => _cache.Count;
 
     /// <summary>
     ///     Return the shared compiled instance for <paramref name="pattern" /> under
@@ -65,52 +51,10 @@ internal sealed class BoundedRegexCache
         ArgumentException.ThrowIfNullOrEmpty(pattern);
 
         var key = new Key(pattern, options, matchTimeout);
-        if (TryGet(key) is { } hit)
-            return hit;
-
-        var compiled = factory(key.Pattern, key.Options, key.Timeout);
-
-        lock (_gate)
-        {
-            if (_entries.TryGetValue(key, out var race))
-            {
-                Touch(key);
-                return race;
-            }
-
-            if (_entries.Count >= _capacity)
-            {
-                var oldest = _recency.First!;
-                _recency.RemoveFirst();
-                _nodes.Remove(oldest.Value);
-                _entries.Remove(oldest.Value);
-            }
-
-            _nodes[key] = _recency.AddLast(key);
-            _entries[key] = compiled;
-            return compiled;
-        }
-    }
-
-    private Regex? TryGet(Key key)
-    {
-        lock (_gate)
-        {
-            if (_entries.TryGetValue(key, out var hit))
-            {
-                Touch(key);
-                return hit;
-            }
-
-            return null;
-        }
-    }
-
-    private void Touch(Key key)
-    {
-        var node = _nodes[key];
-        _recency.Remove(node);
-        _recency.AddLast(node);
+        return _cache.GetOrAdd(
+            key,
+            factory,
+            static (k, f) => f(k.Pattern, k.Options, k.Timeout));
     }
 
     /// <summary>

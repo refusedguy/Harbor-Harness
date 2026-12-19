@@ -56,27 +56,13 @@ internal static class OpenAiRequestBuilder
     public static HttpRequestMessage BuildChatCompletionsRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/chat/completions");
-
-        var msg = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = new ByteArrayContent(WriteChatCompletions(request, logger))
-        };
-        msg.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-        return msg;
+        return ProviderHttp.PostJson(url, WriteChatCompletions(request, logger));
     }
 
     public static HttpRequestMessage BuildResponsesRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/responses");
-
-        var msg = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = new ByteArrayContent(WriteResponses(request, logger))
-        };
-        msg.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-        return msg;
+        return ProviderHttp.PostJson(url, WriteResponses(request, logger));
     }
 
     public static void AddBearerAuth(HttpRequestMessage msg, string apiKey)

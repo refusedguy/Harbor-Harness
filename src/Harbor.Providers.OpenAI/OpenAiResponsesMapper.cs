@@ -1,5 +1,3 @@
-using System.Buffers;
-using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
@@ -22,51 +20,20 @@ internal static class OpenAiResponsesMapper
 {
     /// <summary>
     ///     Parse one SSE data line and write any emitted events directly into the channel.
-    ///     The payload transcodes into a pooled buffer; a malformed line is
-    ///     logged, counted and skipped (#203: the counter is new — the
-    ///     former DOM walk only logged).
+    ///     #3748: the transcode/parse/write/count loop lives in the shared
+    ///     <see cref="ProviderChunkDecoder" />; this mapper hands over its span
+    ///     parser and source-generated log method. A malformed line is logged,
+    ///     counted and skipped.
     /// </summary>
-    public static async Task WriteResponsesEventsAsync(
+    public static Task WriteResponsesEventsAsync(
         string data,
         ChannelWriter<LlmEvent> writer,
         ChunkStreamState state,
         ILogger logger,
-        CancellationToken ct)
-    {
-        List<LlmEvent> events;
-        try
-        {
-            int remapsBefore = state.RemappedToolCalls;
-            // #171: single-pass transcode — GetMaxByteCount rent + one
-            // GetBytes (was GetByteCount + GetBytes: two passes per chunk).
-            byte[] rented = ArrayPool<byte>.Shared.Rent(Encoding.UTF8.GetMaxByteCount(data.Length));
-            int byteCount;
-            try
-            {
-                byteCount = Encoding.UTF8.GetBytes(data, rented);
-                events = MapResponsesChunk(rented.AsSpan(0, byteCount), state);
-            }
-            finally
-            {
-                ArrayPool<byte>.Shared.Return(rented);
-            }
-
-            // #203 B8: positional id fallback, counted in the parser —
-            // warn once per stream instead of staying silent.
-            SsePump.WarnOnceOnRemap(state, remapsBefore, logger);
-        }
-        catch (Exception ex)
-        {
-            state.CountMalformed();
-            OpenAiResponsesMapperLog.FailedToParseChunk(logger, ex, state.MalformedChunks, data);
-            return;
-        }
-
-        foreach (var evt in events)
-        {
-            await writer.WriteAsync(evt, ct).ConfigureAwait(false);
-        }
-    }
+        CancellationToken ct) =>
+        ProviderChunkDecoder.DecodeAsync(
+            data, writer, state, logger, ct,
+            MapResponsesChunk, OpenAiResponsesMapperLog.FailedToParseChunk);
 
     /// <summary>
     ///     Map one Responses-API SSE chunk from UTF-8 JSON. Fields buffer

@@ -1,9 +1,10 @@
-// Shared source: compiled INTO each OpenAI-format provider assembly via
-// <Compile Include> link items (ROP-A ПР.1). The architecture matrix forbids
-// Infrastructure→Infrastructure project references, so the single-source
-// helper travels as a linked file instead of a shared assembly — same shape
-// as SsePump/OpenAiWire/OpenAiImageContent, linked into OpenAI +
-// OpenAiCompatible only (Anthropic/Ollama have their own wire types).
+// Shared source: compiled INTO each provider assembly that writes tool-call
+// arguments via <Compile Include> link items (ROP-A ПР.1). The architecture
+// matrix forbids Infrastructure→Infrastructure project references, so the
+// single-source helper travels as a linked file instead of a shared assembly —
+// same shape as SsePump/OpenAiWire/OpenAiImageContent, linked into OpenAI +
+// OpenAiCompatible and Ollama (which emits the same `arguments` element); the
+// Anthropic builder has its own wire type.
 
 using System.Buffers;
 using System.Text.Json;
@@ -35,7 +36,7 @@ internal static class ProviderArguments
     ///     buffer can never observe a thread switch. Correctness never
     ///     depends on reuse: the worst case is a fresh buffer, i.e. the
     ///     pre-amortization cost, never wrong bytes. One buffer per thread
-    ///     per linked copy (OpenAI, OpenAiCompatible).
+    ///     per linked copy (OpenAI, OpenAiCompatible, Ollama).
     /// </remarks>
     [ThreadStatic]
     private static ArrayBufferWriter<byte>? t_scratch;

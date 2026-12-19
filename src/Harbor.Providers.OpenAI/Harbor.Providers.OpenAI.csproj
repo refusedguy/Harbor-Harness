@@ -9,7 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Harbor.Providers.Shared\ProviderChunkDecoder.cs" LinkBase="Shared" />
     <Compile Include="..\Harbor.Providers.Shared\ProviderLlmClientBase.cs" LinkBase="Shared" />
+    <Compile Include="..\Harbor.Providers.Shared\ProviderHttp.cs" LinkBase="Shared" />
     <Compile Include="..\Harbor.Providers.Shared\SsePump.cs" LinkBase="Shared" />
     <Compile Include="..\Harbor.Providers.Shared\ProviderToolCallEmitter.cs" LinkBase="Shared" />
     <Compile Include="..\Harbor.Providers.Shared\OpenAiWire.cs" LinkBase="Shared" />

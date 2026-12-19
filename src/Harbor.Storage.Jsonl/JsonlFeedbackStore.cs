@@ -388,22 +388,8 @@ internal sealed class JsonlFeedbackStore : ISessionFeedbackStore
         var ratingSlots = new Dictionary<string, int>(StringComparer.Ordinal);
         var remarks = new List<SessionRemark>();
 
-        using var source = new FileStream(
-            sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
-        using var reader = new ChunkedLineReader(source);
-        while (reader.Fill())
-        {
-            while (reader.TryGetRecord(out var record))
-            {
-                FoldFeedbackRecord(record, sessionId, ratings, ratingSlots, remarks, logger);
-            }
-        }
-
-        if (reader.TryGetTrailingRecord(out var trailing))
-        {
-            FoldFeedbackRecord(trailing, sessionId, ratings, ratingSlots, remarks, logger);
-        }
-
+        SessionFileIO.ScanRecords(sessionFile, record =>
+            FoldFeedbackRecord(record, sessionId, ratings, ratingSlots, remarks, logger));
         return new SessionFeedback(sessionId, ratings, remarks);
     }
 

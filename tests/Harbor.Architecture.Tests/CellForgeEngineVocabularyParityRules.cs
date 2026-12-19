@@ -14,11 +14,19 @@
 //     ScreenBuffer  CellStyle     KeyEvent         KeyCode
 //     KeyEventType  KeyModifiers  UiKeyDto         IFocusTarget  RgbColor
 //
-// Thirteen pairs, two homes each. The copies were made verbatim, and they have
+// Thirteen pairs, two homes each. Twelve copies were made verbatim and have
 // been kept in sync BY HAND ever since: a fix lands in whichever copy the
 // author had open, and nothing in the tree notices. That is the hazard #1621
 // names — "синхронизация вручную" — and it is invisible precisely because
 // both copies compile.
+//
+// The thirteenth pair, UnicodeWidth, is the deliberate exception: the shared
+// facade (Harbor.Ui.Framework.Rendering.UnicodeWidth) delegates its width
+// table to the canonical Harbor.Abstractions.Extensions.UnicodeDisplayWidth
+// (issue #2646), while the engine keeps its own independent BCL-only table.
+// It stays in the two-home inventory table, and its behavioral parity is
+// pinned by tests/Harbor.Ui.Framework.Tests/UnicodeDisplayWidthParityTests.cs
+// over every BMP scalar and astral boundary samples.
 //
 // WHY THE ENGINE IS THE SOURCE OF TRUTH, AND NOT THE OTHER WAY ROUND
 // -------------------------------------------------------------------
@@ -60,10 +68,11 @@
 //     travel with the copy.
 //
 // What survives that is the executable text, and it must be identical line for
-// line. One difference is sanctioned and named in the table: the engine is
-// BCL-only, so the `Ensure.NotNull` alias (Harbor.Extensions) is spelled
-// `ArgumentNullException.ThrowIfNull` there — the alias's own delegate, so the
-// two throw the same exception with the same parameter name.
+// line for every verbatim row. A difference is allowed only when the row names
+// it as a sanctioned rewrite; no row currently needs one. The non-verbatim
+// UnicodeWidth row is skipped here because its shared twin delegates to the
+// canonical Contracts helper instead of duplicating the table; its behavioral
+// parity with the engine is pinned by UnicodeDisplayWidthParityTests.
 //
 // THE FAILURE THIS PREVENTS
 // -------------------------
@@ -200,9 +209,12 @@ public sealed class CellForgeEngineVocabularyParityRules
     }
 
     /// <summary>
-    ///     Every shared twin of the engine's vocabulary is a verbatim copy of it.
-    ///     The engine side is the source of truth; the twin is the copy, and the
-    ///     only freedom it has is the sanctioned rewrites the table names.
+    ///     Every verbatim shared twin of the engine's vocabulary is a verbatim
+    ///     copy of it. The engine side is the source of truth; the twin is the
+    ///     copy, and the only freedom it has is the sanctioned rewrites the
+    ///     table names. Rows whose twin delegates to the canonical Contracts
+    ///     helper (UnicodeWidth) are pinned behaviorally by
+    ///     UnicodeDisplayWidthParityTests instead.
     /// </summary>
     [Test]
     public async Task EverySharedVocabularyCopyIsVerbatimIdenticalToTheEngineSourceOfTruth()
@@ -213,9 +225,17 @@ public sealed class CellForgeEngineVocabularyParityRules
         }
 
         var drift = new List<string>();
+        int verbatimPairs = 0;
 
         foreach (CellForgeEngineAtomicityRules.VocabularyPair pair in CellForgeEngineAtomicityRules.VocabularyPairs)
         {
+            if (!pair.IsVerbatim)
+            {
+                continue;
+            }
+
+            verbatimPairs++;
+
             string enginePath = Path.Combine(root, "src", EngineProject,
                 pair.EngineFile.Replace('/', Path.DirectorySeparatorChar));
             string sharedPath = Path.Combine(root, "src", pair.SharedProject,
@@ -237,6 +257,9 @@ public sealed class CellForgeEngineVocabularyParityRules
             }
         }
 
+        await Assert.That(verbatimPairs).IsGreaterThan(0)
+            .Because("all verbatim rows were skipped, so the parity comparison would pass without comparing anything");
+
         await Assert.That(drift).IsEmpty()
             .Because(
                 "The engine's cell/screen/input vocabulary is copied into the shared rendering layer (#436 made "
@@ -244,8 +267,8 @@ public sealed class CellForgeEngineVocabularyParityRules
                 + "kept in sync BY HAND. A one-sided edit is not a compile error, not a test failure and not a "
                 + "warning — the two grids would just compute widths, styles and key codes by different rules, "
                 + "and the disagreement would surface as a wrong character at the edge of a line. The engine "
-                + "side is the source of truth; the shared twin must be a verbatim copy of it, modulo the "
-                + "sanctioned rewrites the table names (the BCL-only guard retype). Drift: "
+                + "side is the source of truth; each verbatim shared twin must be a verbatim copy of it, "
+                + "modulo the sanctioned rewrites the table names. Drift: "
                 + (drift.Count == 0 ? "(none)" : string.Join("; ", drift)));
     }
 

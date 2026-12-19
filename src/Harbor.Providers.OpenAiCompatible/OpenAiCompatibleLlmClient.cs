@@ -210,11 +210,7 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
             // request's shape above; never serialize `body` into a log sink.
         }
 
-        var msg = new HttpRequestMessage(HttpMethod.Post, url)
-        {
-            Content = new ByteArrayContent(body)
-        };
-        msg.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        var msg = ProviderHttp.PostJson(url, body);
 
         foreach ((string k, string v) in _config.Headers ?? new Dictionary<string, string>())
             msg.Headers.TryAddWithoutValidation(k, v);

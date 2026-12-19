@@ -1,4 +1,5 @@
-// #436: engine-owned port of src/Harbor.Ui.Framework.Rendering/UnicodeWidth.cs — verbatim except its namespace.
+// #436: engine-owned independent copy of the terminal width table; the rendering facade
+// delegates to the canonical Contracts helper while this leaf keeps its own BCL-only table.
 // The engine is a standalone leaf (zero Harbor references); this vocabulary lives here now.
 
 using System.Buffers;

@@ -99,14 +99,17 @@ public class FullLayerMatrixTests
         // NetArchLayerRules.ForbiddenForInfrastructure, which names all four providers and all
         // three storage backends), so there is no way for one provider to reference another;
         // the single source travels as linked files instead. Linked into all four providers;
-        // OpenAiWire and OpenAiImageContent reach only the two OpenAI-format ones, because
-        // Anthropic and Ollama have their own wire types.
+        // the SSE pump, chunk decoder and HTTP envelope reach all four, while OpenAiWire and
+        // OpenAiImageContent reach only the two OpenAI-format ones, because Anthropic and
+        // Ollama have their own wire types; ProviderArguments reaches the three builders that
+        // emit OpenAI-shaped `arguments` (Ollama included).
         ["Harbor.Providers.Shared"] =
-            "Four sibling provider assemblies must share one SSE pump and wire parser, and the "
-            + "layer matrix forbids Infrastructure→Infrastructure project references, so the code "
-            + "is <Compile Include>-linked rather than referenced. Linked into the four providers; "
-            + "OpenAiWire/OpenAiImageContent reach only OpenAI + OpenAiCompatible, whose wire "
-            + "format Anthropic and Ollama do not share.",
+            "Four sibling provider assemblies must share one SSE pump, chunk decoder, HTTP "
+            + "envelope and wire parser, and the layer matrix forbids Infrastructure→Infrastructure "
+            + "project references, so the code is <Compile Include>-linked rather than referenced. "
+            + "Linked into the four providers; OpenAiWire/OpenAiImageContent reach only OpenAI + "
+            + "OpenAiCompatible, whose wire format Anthropic and Ollama do not share, while "
+            + "ProviderArguments reaches OpenAI, OpenAiCompatible and Ollama.",
 
         // #456: this folder was here before the issue was filed and was not on the list at
         // all, so nothing in the enforcer read it. It was declared with the gap spelled out:
