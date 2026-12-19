@@ -503,25 +503,15 @@ public class SideBarProjectionCacheTests
         return builder.ToImmutable();
     }
 
-    private static UiState WithSessions(ImmutableArray<SessionInfo> sessions, SessionId? active) =>
-        new()
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Sessions = sessions,
-                ActiveSessionId = active
-            }
-        };
-
     [Test]
     public async Task Cached_Hit_ReturnsSameInstance()
     {
         var cache = new SideBarProjectionCache();
         var sessions = Many(200);
-        var first = SideBarView.Project(WithSessions(sessions, SessionId.Create("s7")), cache);
+        var first = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
         // A new UiState with the SAME session inputs — what a text delta
         // produces — must not re-scan or re-copy.
-        var second = SideBarView.Project(WithSessions(sessions, SessionId.Create("s7")), cache);
+        var second = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
 
         await Assert.That(ReferenceEquals(second, first)).IsTrue();
         await Assert.That(cache.MissCount).IsEqualTo(1);
@@ -534,8 +524,8 @@ public class SideBarProjectionCacheTests
     {
         var cache = new SideBarProjectionCache();
         var sessions = Many(200);
-        var first = SideBarView.Project(WithSessions(sessions, SessionId.Create("s7")), cache);
-        var second = SideBarView.Project(WithSessions(sessions, SessionId.Create("s7")), cache);
+        var first = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
+        var second = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
 
         // A session sync hands out a FRESH SessionId for the same session, so
         // the fingerprint has to be content-exact, not reference-exact — the
@@ -553,8 +543,8 @@ public class SideBarProjectionCacheTests
     {
         var cache = new SideBarProjectionCache();
         var sessions = Many(200);
-        var first = SideBarView.Project(WithSessions(sessions, SessionId.Create("s7")), cache);
-        var second = SideBarView.Project(WithSessions(sessions, SessionId.Create("s8")), cache);
+        var first = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7")), cache);
+        var second = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s8")), cache);
 
         await Assert.That(ReferenceEquals(second, first)).IsFalse();
         await Assert.That(second.SessionTitle).IsEqualTo("t8");
@@ -567,8 +557,8 @@ public class SideBarProjectionCacheTests
         var cache = new SideBarProjectionCache();
         var a = Many(200);
         var b = Many(201);
-        var first = SideBarView.Project(WithSessions(a, SessionId.Create("s7")), cache);
-        var second = SideBarView.Project(WithSessions(b, SessionId.Create("s7")), cache);
+        var first = SideBarView.Project(WidgetFixtures.StateWithSessions(a, SessionId.Create("s7")), cache);
+        var second = SideBarView.Project(WidgetFixtures.StateWithSessions(b, SessionId.Create("s7")), cache);
 
         await Assert.That(ReferenceEquals(second, first)).IsFalse();
         await Assert.That(second.Sessions!.Count).IsEqualTo(201);
@@ -584,7 +574,7 @@ public class SideBarProjectionCacheTests
         var cache = new SideBarProjectionCache();
         var sessions = Many(200);
         var active = SessionId.Create("s7");
-        var first = SideBarView.Project(WithSessions(sessions, active), cache);
+        var first = SideBarView.Project(WidgetFixtures.StateWithSessions(sessions, active), cache);
 
         var withCost = new UiState
         {
@@ -607,7 +597,7 @@ public class SideBarProjectionCacheTests
     public async Task Uncached_Overload_MatchesCached_Exactly()
     {
         var sessions = Many(200);
-        var state = WithSessions(sessions, SessionId.Create("s7"));
+        var state = WidgetFixtures.StateWithSessions(sessions, SessionId.Create("s7"));
         var uncached = SideBarView.ProjectFromStore(state);
         var cached = SideBarView.Project(state, new SideBarProjectionCache());
 

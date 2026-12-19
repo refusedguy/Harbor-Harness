@@ -240,21 +240,7 @@ public sealed class CliDriver : IE2eDriver
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct = default)
-    {
-        if (_process is { HasExited: false } p)
-        {
-            try { p.Kill(entireProcessTree: true); }
-            catch
-            { /* ignore */
-            }
-            try { p.WaitForExit(2000); }
-            catch
-            { /* ignore */
-            }
-        }
-        return Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken ct = default) => ProcessTermination.StopAsync(_process);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()

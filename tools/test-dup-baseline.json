@@ -15,32 +15,32 @@
     "test_methods": 8315
   },
   "metrics": {
-    "groups": 176,
-    "intra_file_groups": 100,
-    "cross_file_groups": 76,
-    "exact_groups": 94,
-    "duplicate_lines": 2574,
-    "group_lines": 4464,
+    "groups": 169,
+    "intra_file_groups": 101,
+    "cross_file_groups": 68,
+    "exact_groups": 87,
+    "duplicate_lines": 2281,
+    "group_lines": 4016,
     "shape_coincidences": 1,
     "files": 1268,
     "lines": 250843,
     "methods": 12786,
     "test_methods": 8315
   },
-  "blocking_duplicate_lines": 2250,
+  "blocking_duplicate_lines": 1957,
   "groups": {
     "00c25fe277a33905527cc4696dd798419f502485": {
       "members": [
-        "tests/Harbor.Tui.CellForge.Tests/CellForgeBuiltinPanelsTests.cs::StateWithLines#0",
-        "tests/Harbor.Tui.CellForge.Tests/CellForgeJumpPalettePanelTests.cs::StateWithSessions#0",
-        "tests/Harbor.Tui.CellForge.Tests/CellForgeSubagentsPanelTests.cs::StateWithActive#0",
-        "tests/Harbor.Tui.CellForge.Tests/HunkVirtualizerTests.cs::StateWithLines#0",
-        "tests/Harbor.Tui.CellForge.Tests/JumpPaletteSuggestedTests.cs::StateWithSessions#0"
+        "tests/Harbor.Tui.CellForge.Tests/Support/WidgetFixtures.cs::StateWithLines#0",
+        "tests/Harbor.Tui.CellForge.Tests/Support/WidgetFixtures.cs::StateWithDiagnostics#0",
+        "tests/Harbor.Tui.CellForge.Tests/Support/WidgetFixtures.cs::StateWithSessions#0",
+        "tests/Harbor.Tui.CellForge.Tests/Support/WidgetFixtures.cs::StateWithSessions#1",
+        "tests/Harbor.Tui.CellForge.Tests/Support/WidgetFixtures.cs::StateWithActive#0"
       ],
       "count": 5,
       "lines": 7,
-      "files": 5,
-      "exact": 4,
+      "files": 1,
+      "exact": 3,
       "shape": "1ffe4de7831a29887fce1ccb28c8b380694ff50b"
     },
     "013348453b0635b0daedba50e6e2b20fb2781239": {
@@ -53,17 +53,6 @@
       "files": 1,
       "exact": 0,
       "shape": "15b69084eab8c82e2ea0288d4788c3a41fb71f4c"
-    },
-    "017435bdfa75e47b5813fee3641e65217ad470a8": {
-      "members": [
-        "tests/Harbor.Domain.Tests/BashArgMatcherTests.cs::Evaluate_CompoundSegmentWithDoubleQuoteDanger_EscalatesToAsk#0",
-        "tests/Harbor.Registries.Tests/RegistriesTests.cs::PermissionRuleset_PathSpecificRule_Evaluate_ReturnsCorrectAction#0"
-      ],
-      "count": 2,
-      "lines": 9,
-      "files": 2,
-      "exact": 0,
-      "shape": "5f97deaab32775c57196a80f1e7cf51f530aa33b"
     },
     "01ee12370dafd1677bfb6ee92438bd29e18f2eb9": {
       "members": [
@@ -284,18 +273,6 @@
       "exact": 0,
       "shape": "acb014d426f8b1ce29403db6501d10bc6f355fbd"
     },
-    "136b8fc2a1360cac836bf6fd838ded6eae05a459": {
-      "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::AssertWithinBudgetsAsync#0",
-        "tests/Harbor.TestKit/PerfGate.cs::AssertWithinBudgetsAsync#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::AssertWithinBudgetsAsync#0"
-      ],
-      "count": 3,
-      "lines": 42,
-      "files": 3,
-      "exact": 3,
-      "shape": "a6c62225923f618f3293a028aa242afcfc7a9bea"
-    },
     "137a65525989a04fd6b2306e4df8813f4902568d": {
       "members": [
         "tests/Harbor.Plugins.Runtime.Tests/Storage/TrustCapabilityTests.cs::LegacyV1Entry_WithoutStoredCapabilities_GrantsNothing#0",
@@ -389,15 +366,13 @@
     },
     "1aaa10e3a48705b506d6676e991e85b334b1e034": {
       "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::Mix#0",
-        "tests/Harbor.TestKit/PerfGate.cs::Mix#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::Mix#0",
+        "tests/Harbor.TestKit.Support/PerfGate.cs::Mix#0",
         "tests/Harbor.Ui.Framework.Tests/StatusBarFitPerfTests.cs::Spin#0"
       ],
-      "count": 4,
+      "count": 2,
       "lines": 6,
-      "files": 4,
-      "exact": 3,
+      "files": 2,
+      "exact": 1,
       "shape": "76bf69db6114f26d4e4130e7e01583abf5f6673f"
     },
     "1b96d3ff6a43cab28ec0a6eb932d4874dc935bff": {
@@ -562,18 +537,6 @@
       "files": 2,
       "exact": 0,
       "shape": "254084549a97f2fe406c3350043818504b5f5168"
-    },
-    "28d6339875dc8c564cd25e90989d4ba5656fad3d": {
-      "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::Spread#0",
-        "tests/Harbor.TestKit/PerfGate.cs::Spread#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::Spread#0"
-      ],
-      "count": 3,
-      "lines": 8,
-      "files": 3,
-      "exact": 3,
-      "shape": "96df5080828967e81fa8f3251a7f19d5cb118910"
     },
     "28e6103141d4763a9ad47b70bed54fec0fa9348a": {
       "members": [
@@ -911,25 +874,14 @@
     "6de1803ae0856d288df1b940268d462e7da8f56a": {
       "members": [
         "tests/Harbor.Tui.Tests/BuiltinViewTests.cs::Render_Entries_RendersAllEntries#0",
+        "tests/Harbor.Tui.Tests/BuiltinViewTests.cs::Render_ToolEntry_RendersToolPrefix#0",
         "tests/Harbor.Tui.Tests/Eng12SnapshotTests.cs::Render_RendersSnapshotEntries_UnchangedOutput#0"
       ],
-      "count": 2,
+      "count": 3,
       "lines": 10,
       "files": 2,
       "exact": 2,
       "shape": "0707a5049b0c92b0594ce2ef1f41ec442f7d137a"
-    },
-    "6e6c7002f67ddb32211cd973bdb0b792aedb9edf": {
-      "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::MeasureAsync#0",
-        "tests/Harbor.TestKit/PerfGate.cs::MeasureAsync#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::MeasureAsync#0"
-      ],
-      "count": 3,
-      "lines": 70,
-      "files": 3,
-      "exact": 3,
-      "shape": "6064ea9f20540c5146cf73e5ff35d60da2250959"
     },
     "6eb29ec119cb68e46dc15f8e35ffcb54fca3551d": {
       "members": [
@@ -1429,18 +1381,6 @@
       "exact": 0,
       "shape": "52c2f3bf2629a3f10362607a056e4af2c77f32d6"
     },
-    "adafb46fbc74e4f8de1b6c43acedad1e2cfc8fb8": {
-      "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::RunProbeSample#0",
-        "tests/Harbor.TestKit/PerfGate.cs::RunProbeSample#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::RunProbeSample#0"
-      ],
-      "count": 3,
-      "lines": 9,
-      "files": 3,
-      "exact": 3,
-      "shape": "2936f1658712b2032267d554e00f8f81bf2a549a"
-    },
     "b2da74164c4f98fec28402c03fefb8b0b9097a3b": {
       "members": [
         "tests/Harbor.Providers.Tests/ProviderConfigTests.cs::LoadFromFile_MissingBaseUrl_ReturnsFailure#0",
@@ -1462,18 +1402,6 @@
       "files": 2,
       "exact": 2,
       "shape": "2f77431cf807a4bf713ba21905d9d5173fc5fb62"
-    },
-    "b368b8b41dff6bfad5e136da5e83782a029989bf": {
-      "members": [
-        "tests/Harbor.Storage.Tests/PerfGate.cs::MeasureProbeMsPerUnit#0",
-        "tests/Harbor.TestKit/PerfGate.cs::MeasureProbeMsPerUnit#0",
-        "tests/Harbor.Ui.Framework.Tests/PerfGate.cs::MeasureProbeMsPerUnit#0"
-      ],
-      "count": 3,
-      "lines": 7,
-      "files": 3,
-      "exact": 3,
-      "shape": "05fde052492c314fa7850acd30fa8203fb9a9e5c"
     },
     "b62e3200b3f14411ae5d0462316ce3b40b7a4c35": {
       "members": [
@@ -1967,17 +1895,6 @@
       "files": 2,
       "exact": 2,
       "shape": "6745b16e9f6a7b3cf8736fcd883d24e78cab8944"
-    },
-    "f3a4b5bd9069d46cb9a06ec4b92e248a53d8f74e": {
-      "members": [
-        "tests/Harbor.Tui.E2E.Tests/Shrink/DdminShrinkerTests.cs::FindRepoRoot#0",
-        "tests/Harbor.Ui.Framework.Tests/CostAnimatorGuardTests.cs::FindRepoRoot#0"
-      ],
-      "count": 2,
-      "lines": 10,
-      "files": 2,
-      "exact": 2,
-      "shape": "fb626370512677e837571e889621e5ac768abb06"
     },
     "f6e891c1d0cd1a3ca3f4a4ce939959452b7b49a8": {
       "members": [

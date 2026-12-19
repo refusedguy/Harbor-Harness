@@ -1,17 +1,3 @@
-// tests/Harbor.TestKit/PerfGate.cs — DOCUMENTED COPY (#1747).
-// This project measures its own storage slice and keeps the perf gate local,
-// so the helper the slice rides stays internal to this assembly and the
-// measurement's process stays free of the shared kit's assemblies.
-// #1889 split Harbor.TestKit into a core and a UI part, so the core no longer
-// drags Harbor.Application; the copy is kept because the LOCALITY is what
-// this project wants, not because the shared file is out of reach.
-// The same signature API ships locally as INTERNAL: PerfGateLeg,
-// PerfGateOptions, PerfGateResult, PerfGate. Keep the copies in sync with
-// the TestKit master — a drift in the decision function or the probe would
-// make one assembly's green mean something different.
-// Tests in this assembly may disambiguate: this copy is internal, the TestKit
-// type (if ever referenced) is public.
-
 // PerfGate.cs — #1747: the SHARED "measure → report → assert softly" helper
 // behind every performance gate that is NOT a relative N-vs-2N ratio.
 //
@@ -65,14 +51,19 @@
 //
 // WHO MAY REFERENCE THIS
 // ----------------------
-// Harbor.TestKit is the master copy. Projects that must not drag
-// Harbor.Application in (the cost-gate projects the TestScalingGate header
-// lists) keep a DOCUMENTED SAME-API INTERNAL COPY of this file
-// (grep "PerfGate.cs — #1747" under tests/); keep the copies in sync.
+// `tests/Harbor.TestKit.Support/PerfGate.cs` is the ONE copy (#1772/#1773
+// gathered the shared helpers that need no product assembly beyond the
+// contracts into the Support part, whose namespace is `Harbor.TestKit` so a
+// consumer only ever writes `using Harbor.TestKit;`). The per-project
+// DOCUMENTED SAME-API INTERNAL COPIES that used to live in
+// `Harbor.Storage.Tests` and `Harbor.Ui.Framework.Tests` are gone: the Support
+// part's closure is Harbor.Abstractions + Harbor.Abstractions.Contracts +
+// itself, so it is closure-neutral for every cost-gate project that used to
+// keep a copy.
 
 using TUnit.Assertions;
 
-namespace Harbor.Storage.Tests;
+namespace Harbor.TestKit;
 
 /// <summary>
 ///     One measured sample of a perf gate: the wall time of the window and the
@@ -86,10 +77,10 @@ namespace Harbor.Storage.Tests;
 ///     (<see cref="AllocationProbe.MeasureProcessAsync(Func{Task})" />). A
 ///     time-only gate may pass <c>0</c>.
 /// </remarks>
-internal readonly record struct PerfGateLeg(double Ms, long Allocated);
+public readonly record struct PerfGateLeg(double Ms, long Allocated);
 
 /// <summary>Tuning knobs for <see cref="PerfGate.MeasureAsync" />.</summary>
-internal sealed record PerfGateOptions
+public sealed record PerfGateOptions
 {
     /// <summary>Log-facing name of the gate, printed on the deciding line.</summary>
     public string Label { get; init; } = "perf-gate";
@@ -166,7 +157,7 @@ internal sealed record PerfGateOptions
 ///     The outcome of <see cref="PerfGate.MeasureAsync" />: the measured
 ///     per-unit costs, the derived verdicts, and the assert surface.
 /// </summary>
-internal sealed record PerfGateResult
+public sealed record PerfGateResult
 {
     public required string Label { get; init; }
     public required int Units { get; init; }
@@ -195,6 +186,17 @@ internal sealed record PerfGateResult
 
     public required long MaxBytesPerUnit { get; init; }
     public required double MaxProbeUnitsPerUnit { get; init; }
+
+    /// <summary>
+    ///     The headroom the declared time budget carries on a shared runner
+    ///     (see <see cref="PerfGateOptions.VarianceHeadroom" />). Applied to the
+    ///     time branch only; the allocation branch carries none.
+    /// </summary>
+    public double VarianceHeadroom { get; init; } = 1.0;
+
+    /// <summary>The probe-unit budget after the variance headroom is applied.</summary>
+    public double EffectiveMaxProbeUnitsPerUnit =>
+        double.IsInfinity(MaxProbeUnitsPerUnit) ? MaxProbeUnitsPerUnit : MaxProbeUnitsPerUnit * VarianceHeadroom;
 
     /// <summary>
     ///     Whether the allocation branch must have measured a POSITIVE number
@@ -239,7 +241,8 @@ internal sealed record PerfGateResult
                 : $"≤ {MaxBytesPerUnit} B/unit";
             string timeBudget = double.IsInfinity(MaxProbeUnitsPerUnit)
                 ? "no time budget"
-                : $"≤ {MaxProbeUnitsPerUnit:F1} probe units/unit";
+                : $"≤ {EffectiveMaxProbeUnitsPerUnit:F1} probe units/unit"
+                    + (VarianceHeadroom == 1.0 ? string.Empty : $" ({MaxProbeUnitsPerUnit:F1} x {VarianceHeadroom:F2} headroom)");
 
             return $"[perf-gate] {Label}: measured {Units} unit(s) over {Rounds} round(s) — "
                 + $"{time}, {bytes} | budget: {bytesBudget}, {timeBudget} "
@@ -301,14 +304,15 @@ internal sealed record PerfGateResult
             Console.WriteLine(
                 $"[perf-gate] {Label}: time branch REPORTED ONLY — {TimeStandDownReason} "
                 + $"(measured {ProbeUnitsPerWorkUnit:F1} probe units/unit against a budget of "
-                + $"{MaxProbeUnitsPerUnit:F1}).");
+                + $"{MaxProbeUnitsPerUnit * VarianceHeadroom:F1}).");
             return;
         }
 
-        await Assert.That(ProbeUnitsPerWorkUnit).IsLessThanOrEqualTo(MaxProbeUnitsPerUnit)
+        await Assert.That(ProbeUnitsPerWorkUnit).IsLessThanOrEqualTo(EffectiveMaxProbeUnitsPerUnit)
             .Because(
                 $"{topic}: {ProbeUnitsPerWorkUnit:F1} probe units per unit against a budget of "
-                + $"{MaxProbeUnitsPerUnit:F1} probe units per unit — measured {MsPerUnit:F4} ms/unit against "
+                + $"{EffectiveMaxProbeUnitsPerUnit:F1} probe units per unit ({MaxProbeUnitsPerUnit:F1} x {VarianceHeadroom:F2} "
+                + $"headroom for a shared runner) — measured {MsPerUnit:F4} ms/unit against "
                 + $"a probe that costs {ProbeMsPerUnit:F6} ms/unit on this runner (spread {RelativeSpread:F2}x "
                 + $"over {Rounds} rounds, so the measurement was trusted). The budget is in probe units because "
                 + "an absolute millisecond budget measures the runner, not the code.");
@@ -320,7 +324,7 @@ internal sealed record PerfGateResult
 ///     performance gate (#1747). See the file header for what it replaces and
 ///     why.
 /// </summary>
-internal static class PerfGate
+public static class PerfGate
 {
     /// <summary>Integer operations in one probe mix.</summary>
     public const int ProbeMixSteps = 64;
@@ -399,7 +403,7 @@ internal static class PerfGate
         bool timeBudgeted = !double.IsInfinity(opts.MaxProbeUnitsPerUnit);
 
         bool bytesWithin = !bytesBudgeted || bytesPerUnit <= opts.MaxBytesPerUnit;
-        bool timeWithin = !timeBudgeted || probeUnitsPerWorkUnit <= opts.MaxProbeUnitsPerUnit;
+        bool timeWithin = !timeBudgeted || probeUnitsPerWorkUnit <= opts.MaxProbeUnitsPerUnit * opts.VarianceHeadroom;
 
         string? standDown = null;
         if (!timeBudgeted)
@@ -426,6 +430,7 @@ internal static class PerfGate
             Trusted = trusted,
             MaxBytesPerUnit = opts.MaxBytesPerUnit,
             MaxProbeUnitsPerUnit = opts.MaxProbeUnitsPerUnit,
+            VarianceHeadroom = opts.VarianceHeadroom,
             RequirePositiveBytes = opts.RequirePositiveBytes,
             BytesWithinBudget = bytesWithin,
             TimeWithinBudget = timeWithin,

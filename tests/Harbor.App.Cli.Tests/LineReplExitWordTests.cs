@@ -279,38 +279,4 @@ public class LineReplExitWordTests
         public void Dispose() { }
     }
 
-    /// <summary>Records what the REPL forwarded to the agent.</summary>
-    private sealed class RecordingAgent : FakeAgentBase
-    {
-        private readonly CancellationTokenSource _abortSource = new();
-
-        public List<string> Prompts { get; } = [];
-
-        public override CancellationToken AbortToken => _abortSource.Token;
-
-        public override void RequestAbort() => _abortSource.Cancel();
-
-        public override Maybe<AgentState> State => throw new NotSupportedException("Not used in these tests.");
-
-        public override IDisposable Subscribe(Func<AgentEvent, CancellationToken, ValueTask> listener) => new NopDisposable();
-
-        public override Task<Result> PromptAsync(UserMessage message, CancellationToken ct = default) =>
-            Task.FromResult(Record(message.Content));
-
-        public override Task<Result> PromptAsync(string text, CancellationToken ct = default) =>
-            Task.FromResult(Record(text));
-
-        public override void Dispose() => _abortSource.Dispose();
-
-        private Result Record(string text)
-        {
-            Prompts.Add(text);
-            return Result.Success();
-        }
-
-        private sealed class NopDisposable : IDisposable
-        {
-            public void Dispose() { }
-        }
-    }
 }

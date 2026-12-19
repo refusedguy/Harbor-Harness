@@ -16,23 +16,14 @@ public abstract class TuiE2eTestBase : E2eTestBase
     /// <summary>Boot timeout for this renderer.</summary>
     protected virtual TimeSpan BootTimeout => TimeSpan.FromSeconds(20);
 
-    /// <summary>Optional screenshot directory.</summary>
-    protected virtual string? DefaultScreenshotDir => null;
-
     /// <summary>Whether this renderer requires PTY.</summary>
     protected virtual bool RequiresPty => true;
 
-    /// <summary>Optional screenshot directory passed to <see cref="TuiDriver"/>.</summary>
-    protected virtual string? ScreenshotDir => null;
-
     /// <summary>Start the TUI driver and wait for the boot sentinel.</summary>
-    protected async Task<TuiDriver> StartTuiAsync(string? screenshotDir = null)
+    protected async Task<TuiDriver> StartTuiAsync()
     {
         if (RequiresPty) EnsurePtyAvailable();
-        screenshotDir ??= ScreenshotDir;
-        var driver = screenshotDir is null
-            ? new TuiDriver(CliProjectPath, TuiName)
-            : new TuiDriver(CliProjectPath, TuiName, screenshotDir);
+        var driver = new TuiDriver(CliProjectPath, TuiName);
         await driver.StartAsync([], GetEnv()).ConfigureAwait(false);
         bool saw = await WaitForBootAsync(driver).ConfigureAwait(false);
         if (!saw)

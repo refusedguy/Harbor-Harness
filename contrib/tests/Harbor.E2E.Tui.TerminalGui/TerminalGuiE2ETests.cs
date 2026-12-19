@@ -12,7 +12,6 @@ namespace Harbor.E2E.Tui.TerminalGui;
 public class TerminalGuiE2ETests : TuiE2eTestBase
 {
     protected override string TuiName => "terminal-gui";
-    protected override string? ScreenshotDir => "/tmp/terminal-gui-screenshots";
     [Test]
     [Category("E2E")]
     public async Task Start_ShowsWelcomeBanner()

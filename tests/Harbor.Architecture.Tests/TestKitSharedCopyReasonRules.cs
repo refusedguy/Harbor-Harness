@@ -25,8 +25,8 @@
 //       prose around that mention must be an actual argument.
 //
 //   R2  A file that merely SHARES A NAME with a kit file is not a copy and is
-//       not judged. `PerfGate.cs` in three projects is a copy; a file that
-//       happens to be called `Fakes.cs` and does something else is not.
+//       not judged. `PerfGate.cs` copies in three projects were copies; a file
+//       that happens to be called `Fakes.cs` and does something else is not.
 //
 //   The shared kit's OWN files are the masters, and they are not candidates:
 //   a master is trivially "a copy of itself", and judging it would report
@@ -47,9 +47,13 @@
 //
 // NON-VACUITY
 // -----------
-//   * `The_Tree_Actually_Contains_A_Documented_Copy` — at least one copy
-//     exists and carries a reason, so the rule is judging something rather
-//     than passing over an empty set.
+//   * `The_Tree_Scan_Finds_The_Shared_Kit_Masters_It_Judges_Against` — the
+//     live walk finds the kit masters (including the one `PerfGate.cs` master
+//     in `Harbor.TestKit.Support`), so the rule judges a real set rather than
+//     passing over an empty one. The tree may hold ZERO copies: the copies
+//     were consolidated into the masters, and a documented copy that returns
+//     later is judged by the synthetic controls below, not by requiring the
+//     tree to keep one.
 //   * `A_Copy_Without_A_Reason_Is_Reported` — the synthetic control: a copy
 //     whose header names the master but states no reason must be reported.
 //   * `A_Copy_With_A_Reason_Is_Not_Reported` — the negative control: the same
@@ -289,38 +293,34 @@ public sealed class TestKitSharedCopyReasonRules
                 + string.Join("; ", failures));
     }
 
-    // ---- non-vacuity: the tree really holds a documented copy ----------------
+    // ---- non-vacuity: the live scan really finds the masters ----------------
 
     /// <summary>
-    ///     The tree holds at least one copy of a shared kit file. Without this
-    ///     the rule would be deciding nothing, which is the greenest and least
-    ///     informative state a rule can be in.
+    ///     The live walk finds the shared kit masters it judges copies against,
+    ///     including the single <c>PerfGate.cs</c> master in
+    ///     <c>Harbor.TestKit.Support</c>. Zero copies in the tree is a valid
+    ///     state after consolidation; the synthetic controls below prove the
+    ///     matcher still discriminates. Without masters this walk would decide
+    ///     nothing, which is the greenest and least informative state a rule
+    ///     can be in.
     /// </summary>
     [Test]
-    public async Task The_Tree_Actually_Contains_A_Documented_Copy()
+    public async Task The_Tree_Scan_Finds_The_Shared_Kit_Masters_It_Judges_Against()
     {
         IReadOnlyList<(string Path, string Source)> masters = SharedKitMasters();
         IReadOnlyList<(string Path, string Source)> candidates = TestTreeSources();
 
-        var copies = new List<string>();
-        foreach ((string path, string source) in candidates)
-        {
-            foreach ((string masterPath, string masterSource) in masters)
-            {
-                if (string.Equals(Path.GetFileName(masterPath), Path.GetFileName(path), StringComparison.Ordinal)
-                    && IsCopyOf(source, masterSource))
-                {
-                    copies.Add(path);
-                    break;
-                }
-            }
-        }
-
-        await Assert.That(copies).IsNotEmpty()
+        await Assert.That(masters).IsNotEmpty()
             .Because(
-                "The rule is about copies that EXIST — if the tree holds none, the rule is "
-                + "deciding nothing and its green means nothing. Master files known: "
-                + string.Join(", ", masters.Select(m => m.Path)));
+                "The rule judges copies against the kit masters — if the walk finds none, "
+                + "its green means nothing.");
+        await Assert.That(candidates).IsNotEmpty()
+            .Because("The rule scans the whole test tree for copies of the kit masters.");
+        await Assert.That(masters.Select(m => m.Path).Contains("tests/Harbor.TestKit.Support/PerfGate.cs"))
+            .IsTrue()
+            .Because(
+                "PerfGate has ONE master, in Harbor.TestKit.Support, after the Storage.Tests "
+                + "and Ui.Framework.Tests copies were deleted in its favour.");
     }
 
     // ---- non-vacuity: the synthetic controls --------------------------------

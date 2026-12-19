@@ -8,7 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Harbor.Lsp/Harbor.Lsp.csproj"/>
     <ProjectReference Include="../../src/Harbor.Abstractions/Harbor.Abstractions.csproj"/>
-    <ProjectReference Include="../../tests/Harbor.TestKit/Harbor.TestKit.csproj"/>
+    <ProjectReference Include="../../tests/Harbor.TestKit.Support/Harbor.TestKit.Support.csproj"/>
     <!-- #957: Microsoft.Extensions.Logging removed — project uses only NullLogger/NullLogger<T>/ILogger (Logging.Abstractions types). -->
     <PackageReference Include="CSharpFunctionalExtensions"/>
   </ItemGroup>
