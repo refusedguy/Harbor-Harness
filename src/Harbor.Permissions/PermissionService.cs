@@ -231,10 +231,18 @@ public sealed class PermissionService : IPermissionService
 
         // A2: an explicit "always" answer is recorded as a literal-pattern rule so later
         // checks for the same tool + argument skip the prompt and GetRuleset reflects it.
+        // A protected settings path may be approved for this call only, never recorded
+        // as an "always" rule (#2679 F020).
         if (askResult.IsSuccess
             && askResult.Value.PersistDecision
             && askResult.Value.Action != PermissionAction.Ask)
         {
+            if (ProtectedConfigPathClassifier.IsProtected(extraction.ArgPath))
+            {
+                PermissionServiceLog.ProtectedPathPersistRefused(_logger, toolName, extraction.ArgPath);
+                return Result.Success(askResult.Value with { PersistDecision = false });
+            }
+
             var byAgent = _persisted.GetOrAdd(
                 persistedAgentKey,
                 static _ => new ConcurrentDictionary<string, PermissionRule>(StringComparer.Ordinal));
@@ -344,9 +352,15 @@ public sealed class PermissionService : IPermissionService
             var byRule = new ConcurrentDictionary<string, PermissionRule>();
             foreach (var rule in rules)
             {
+                if (ProtectedConfigPathClassifier.IsProtected(rule.Pattern))
+                {
+                    PermissionServiceLog.ProtectedPathRuleIgnored(_logger, rule.Permission, rule.Pattern);
+                    continue;
+                }
                 string ruleKey = $"{rule.Permission}:{rule.Pattern}";
                 byRule[ruleKey] = rule;
             }
+            if (byRule.IsEmpty) continue;
             _persisted[agentKey] = byRule;
         }
 
@@ -373,8 +387,14 @@ public sealed class PermissionService : IPermissionService
             var rules = new List<PermissionRule>();
             foreach (var kvp in byRule)
             {
+                if (ProtectedConfigPathClassifier.IsProtected(kvp.Value.Pattern))
+                {
+                    PermissionServiceLog.ProtectedPathRuleNotSaved(_logger, kvp.Value.Permission, kvp.Value.Pattern);
+                    continue;
+                }
                 rules.Add(kvp.Value);
             }
+            if (rules.Count == 0) continue;
             permissions[agentKey] = rules;
         }
 
@@ -456,5 +476,14 @@ internal static partial class PermissionServiceLog
     // diagnosable instead of surfacing as a masked "tool failed" NRE.
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Permission asker returned null for tool '{Tool}' on pattern '{Pattern}' — failing closed to Deny.")]
     public static partial void AskerReturnedNull(ILogger logger, string tool, string pattern);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Refusing to persist an always rule for protected path '{Path}' (tool '{Tool}').")]
+    public static partial void ProtectedPathPersistRefused(ILogger logger, string tool, string path);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Ignoring persisted permission rule for protected path '{Path}' (tool '{Tool}').")]
+    public static partial void ProtectedPathRuleIgnored(ILogger logger, string tool, string path);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Not saving permission rule for protected path '{Path}' (tool '{Tool}').")]
+    public static partial void ProtectedPathRuleNotSaved(ILogger logger, string tool, string path);
 
 }

@@ -37,22 +37,16 @@ internal static class DemoRuntime
             // so the asker only resolves the request: the gate the README shows
             // is replayed onto the timeline by DemoCellForgeScreen, which is the
             // only writer while the alternate screen is up.
-            return services.AddSingleton<IPermissionService>(sp => new PermissionService(
-                sp.GetRequiredService<IAgentRegistry>(),
-                sp.GetRequiredService<ILogger<PermissionService>>(),
-                (_, _) => Task.FromResult(new PermissionResponse(PermissionAction.Allow, PersistDecision: false)),
-                workspaceRoot: Directory.GetCurrentDirectory(),
-                overlay: sp.GetRequiredService<SessionPermissionOverlay>()));
+            return services.AddSingleton<IPermissionService>(sp => Harbor.Hosting.PermissionServiceFactory.Create(
+                sp,
+                (_, _) => Task.FromResult(new PermissionResponse(PermissionAction.Allow, PersistDecision: false))));
         }
 
         return services
             .AddSingleton<DemoApprovalGate>()
-            .AddSingleton<IPermissionService>(sp => new PermissionService(
-                sp.GetRequiredService<IAgentRegistry>(),
-                sp.GetRequiredService<ILogger<PermissionService>>(),
-                (request, ct) => sp.GetRequiredService<DemoApprovalGate>().AskAsync(request, ct),
-                workspaceRoot: Directory.GetCurrentDirectory(),
-                overlay: sp.GetRequiredService<SessionPermissionOverlay>()));
+            .AddSingleton<IPermissionService>(sp => Harbor.Hosting.PermissionServiceFactory.Create(
+                sp,
+                (request, ct) => sp.GetRequiredService<DemoApprovalGate>().AskAsync(request, ct)));
     }
 
     /// <summary>True when the demo is playing the fullscreen cell-diff backend.</summary>

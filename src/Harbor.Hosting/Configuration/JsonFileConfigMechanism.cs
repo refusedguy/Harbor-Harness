@@ -27,13 +27,13 @@
 // mapping, directory creation, and the serialized atomic write.
 //
 // Contract notes, unchanged from the copies this merged:
-// - <b>Atomic writes:</b> every save writes to a sibling
-//   <c>&lt;file&gt;.tmp</c> file then moves it into place with
-//   <see cref="File.Move" /> (atomic on POSIX, atomic-replace on Windows). A
-//   crash mid-write leaves the previous file intact.
-// - <b>Thread safety:</b> a single <see cref="SemaphoreSlim" /> per mechanism
-//   instance guards every Load/Save/Update, so concurrent calls are
-//   serialized.
+// - <b>Atomic writes:</b> every save writes to a sibling temp file then
+//   atomically replaces the target with overwrite-move (atomic on POSIX,
+//   atomic-replace on Windows). A crash mid-write leaves the previous file
+//   intact.
+// - <b>Thread safety:</b> both JSON config stores sharing a path use the same
+//   process-wide path-keyed lock from ConfigFilePersistence, so concurrent
+//   HarborConfig and CommonConfig saves serialize instead of racing.
 // - <b>Missing file:</b> LoadAsync returns the default config the bridge
 //   supplied — apps boot with sane defaults before the user has ever saved
 //   anything.
@@ -47,11 +47,11 @@
 //   reflection-based <c>JsonSerializer.Deserialize&lt;T&gt;(json, options)</c>
 //   overloads (see #414 in JsonAppConfigStore for why).
 
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
 using CSharpFunctionalExtensions;
+using Harbor.Application.Configuration;
 
 namespace Harbor.Hosting.Configuration;
 
@@ -158,10 +158,6 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
 {
     private readonly JsonFileConfigHooks<T> _hooks;
 
-    // Serialised writes: one SemaphoreSlim per store instance so concurrent
-    // Load/Save/Update callers cannot truncate each other's writes.
-    private readonly SemaphoreSlim _lock = new(1, 1);
-
     /// <summary>
     ///     Construct a mechanism binding. The bridge passes the full
     ///     <see cref="JsonFileConfigHooks{T}" />; afterwards the pipelines are
@@ -180,10 +176,23 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
     /// </summary>
     public async Task<Result<T>> LoadAsync(CancellationToken ct = default)
     {
-        await _lock.WaitAsync(ct).ConfigureAwait(false);
+        string path = _hooks.LoadPath();
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(path);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            string path = _hooks.LoadPath();
+            return await LoadLockedAsync(path, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<Result<T>> LoadLockedAsync(string path, CancellationToken ct)
+    {
+        try
+        {
             if (!File.Exists(path))
             {
                 _hooks.LogFileNotFound(path);
@@ -202,17 +211,13 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
         }
         catch (JsonException ex)
         {
-            _hooks.LogParseFailed(ex, _hooks.LoadPath());
+            _hooks.LogParseFailed(ex, path);
             return Result.Failure<T>(_hooks.CorruptError(ex));
         }
         catch (Exception ex)
         {
-            _hooks.LogLoadFailed(ex, _hooks.LoadPath());
+            _hooks.LogLoadFailed(ex, path);
             return Result.Failure<T>(ex.Message);
-        }
-        finally
-        {
-            _lock.Release();
         }
     }
 
@@ -226,59 +231,76 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
     {
         if (config is null) throw new ArgumentNullException(nameof(config));
 
-        await _lock.WaitAsync(ct).ConfigureAwait(false);
+        string path = _hooks.SavePath(config);
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(path);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            string path = _hooks.SavePath(config);
-            string? dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
-            {
-                Directory.CreateDirectory(dir);
-            }
+            return await SaveLockedAsync(config, path, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
 
+    private async Task<Result> SaveLockedAsync(T config, string path, CancellationToken ct)
+    {
+        try
+        {
+            ConfigFilePersistence.EnsureDirectory(path);
             string json = await _hooks.Serialize(config, ct).ConfigureAwait(false);
-
-            // Write to a temp file first, then atomically move into place. A
-            // crash mid-write leaves the previous file intact.
-            string tempPath = path + ".tmp";
-            await File.WriteAllTextAsync(tempPath, json, ct).ConfigureAwait(false);
-            if (File.Exists(path))
-            {
-                File.Delete(path);
-            }
-            File.Move(tempPath, path);
+            await ConfigFilePersistence.WriteAtomicAsync(path, json, ct).ConfigureAwait(false);
 
             _hooks.LogSaved(path, config);
             return Result.Success();
         }
         catch (Exception ex)
         {
-            _hooks.LogSaveFailed(ex, _hooks.SavePath(config));
+            _hooks.LogSaveFailed(ex, path);
             return Result.Failure(ex.Message);
-        }
-        finally
-        {
-            _lock.Release();
         }
     }
 
     /// <summary>
-    ///     Load → apply <paramref name="updater" /> → save. Two lock
-    ///     acquisitions, not one: the same read-modify-write window the stores
-    ///     always had (each caller's Save re-reads nothing mid-flight).
+    ///     Load → apply <paramref name="updater" /> → save under one path-keyed
+    ///     lock so a concurrent save from the other config store cannot interleave
+    ///     a stale snapshot.
     /// </summary>
     public async Task<Result> UpdateAsync(Func<T, T> updater, CancellationToken ct = default)
     {
         if (updater is null) throw new ArgumentNullException(nameof(updater));
 
-        var loadResult = await LoadAsync(ct).ConfigureAwait(false);
-        if (loadResult.IsFailure)
+        string loadPath = _hooks.LoadPath();
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(loadPath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        bool lockHeld = true;
+        try
         {
-            return loadResult;
-        }
+            Result<T> loadResult = await LoadLockedAsync(loadPath, ct).ConfigureAwait(false);
+            if (loadResult.IsFailure)
+            {
+                return loadResult;
+            }
 
-        var updated = updater(loadResult.Value);
-        return await SaveAsync(updated, ct).ConfigureAwait(false);
+            T updated = updater(loadResult.Value);
+            string savePath = _hooks.SavePath(updated);
+            if (ConfigFilePersistence.AreSamePath(loadPath, savePath))
+            {
+                return await SaveLockedAsync(updated, savePath, ct).ConfigureAwait(false);
+            }
+
+            gate.Release();
+            lockHeld = false;
+            return await SaveAsync(updated, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (lockHeld)
+            {
+                gate.Release();
+            }
+        }
     }
 
     /// <summary>
@@ -341,52 +363,4 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
         return defaultsNode.Deserialize(typeInfo);
     }
 
-    /// <summary>
-    ///     Serialize <paramref name="config" /> into the existing file text,
-    ///     PRESERVING keys the config record doesn't own — the other config
-    ///     systems sharing the file (e.g. HarborConfig's "provider", "model",
-    ///     "tui", "onboarded", "providers", "enabledPlugins", "disabledTools",
-    ///     "maxSteps", "costLimit", "compaction"). Without this, saving the
-    ///     config record wipes those fields and breaks the CLI.
-    /// </summary>
-    /// <remarks>
-    ///     The output is indented as a whole (the indented
-    ///     <see cref="Utf8JsonWriter" /> covers both halves) — the on-disk
-    ///     shape of the file that already shared this behaviour.
-    /// </remarks>
-    /// <typeparam name="TConfig">The config record type.</typeparam>
-    internal static string SerializeMergedWithExisting<TConfig>(
-        string existingJson, TConfig config, JsonTypeInfo<TConfig> typeInfo)
-        where TConfig : class
-    {
-        // Parse existing JSON, write the config's own fields, preserve
-        // everything else.
-        using var existingDoc = JsonDocument.Parse(string.IsNullOrEmpty(existingJson) ? "{}" : existingJson);
-        using var memStream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(memStream, new JsonWriterOptions { Indented = true }))
-        {
-            writer.WriteStartObject();
-
-            // Write the config's own fields.
-            // JsonProperty.WriteTo writes BOTH name AND value — don't call WritePropertyName first!
-            byte[] ownJson = JsonSerializer.SerializeToUtf8Bytes(config, typeInfo);
-            using var ownDoc = JsonDocument.Parse(ownJson);
-            foreach (var prop in ownDoc.RootElement.EnumerateObject())
-            {
-                prop.WriteTo(writer);
-            }
-
-            // Write existing fields the config record doesn't own.
-            foreach (var prop in existingDoc.RootElement.EnumerateObject())
-            {
-                if (ownDoc.RootElement.TryGetProperty(prop.Name, out _))
-                    continue;
-                prop.WriteTo(writer);
-            }
-
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(memStream.ToArray());
-    }
 }

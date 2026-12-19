@@ -8,6 +8,7 @@ using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;
 using Harbor.Registries.Agents;
+using Harbor.Registries.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -69,6 +70,8 @@ public class CellForgePermissionStoreTests
         services.AddSingleton<IPermissionConfigStore>(sp => new PermissionConfigStoreAdapter(
             sp.GetRequiredService<IConfigStore>()));
         services.AddSingleton<ILogger<PermissionService>>(NullLogger<PermissionService>.Instance);
+        services.AddSingleton<Harbor.Abstractions.Tools.IToolRegistry>(new ToolRegistry());
+        services.AddSingleton(new SessionPermissionOverlay());
         services.AddSingleton(new CellForgePermissionAsker(
             () => throw new InvalidOperationException("asker must not be called for a persisted rule"),
             new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)));

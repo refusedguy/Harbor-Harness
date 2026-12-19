@@ -289,13 +289,12 @@ public sealed class ChatViewTests : ComponentTestBase
     {
         await Driver.ResetStateAsync().ConfigureAwait(false);
 
-        UI(() =>
-        {
-            var chat = Vm.Chat;
-            chat.IsAgentRunning = true;
-            chat.IsStreaming = true;
-            chat.IsThinking = false;
-        });
+        // Drive streaming through the real event path: direct VM property sets
+        // are stomped by the selector pipeline on the next store transition.
+        var eventBus = Driver.Host.Services.GetRequiredService<Harbor.Abstractions.Events.IEventBus>();
+        Harbor.Abstractions.Models.AssistantMessage partial =
+            Harbor.Abstractions.Models.AssistantMessage.Empty("e2e-stop-session", "m");
+        await eventBus.PublishAsync(TestEvents.MessageStart(partial)).ConfigureAwait(false);
 
         var stopVisible = await Driver.WaitForConditionAsync(
             () => UI(() =>
@@ -315,11 +314,10 @@ public sealed class ChatViewTests : ComponentTestBase
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(sendHidden).IsTrue().Because(Driver.LastWaitDiagnostic);
 
-        UI(() =>
-        {
-            var chat = Vm.Chat;
-            chat.IsAgentRunning = false;
-            chat.IsStreaming = false;
-        });
+        await eventBus.PublishAsync(TestEvents.MessageEnd(
+            partial.WithFinish(
+                Harbor.Abstractions.Models.StopReason.Stop,
+                new Harbor.Abstractions.Models.Usage(0, 0)))).ConfigureAwait(false);
+        await eventBus.PublishAsync(TestEvents.AgentEnd()).ConfigureAwait(false);
     }
 }

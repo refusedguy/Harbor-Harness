@@ -35,18 +35,7 @@ internal static class IntelligenceModule
         // Supervised mode with no recorded decisions leaves ruleset behavior as it
         // was. Session code reaches the same instance through DI.
         services.AddSingleton<SessionPermissionOverlay>();
-        services.AddSingleton<IPermissionService>(sp => new PermissionService(
-            sp.GetRequiredService<Harbor.Abstractions.Agents.IAgentRegistry>(),
-            sp.GetRequiredService<ILogger<PermissionService>>(),
-            workspaceRoot: Directory.GetCurrentDirectory(),
-            configStore: sp.GetService<IPermissionConfigStore>(),
-            pathPolicies: sp.GetServices<IPathExtractionPolicy>(),
-            // #557: the guards are the ones the TOOL REGISTRY derived from what each
-            // tool declares on ITool.SafetyProfile — not a static name list. Read
-            // through a delegate so a tool registered later (a plugin, a hot reload)
-            // is guarded from its very first permission check.
-            safetyPolicies: () => sp.GetRequiredService<IToolRegistry>().SafetyPolicies,
-            overlay: sp.GetRequiredService<SessionPermissionOverlay>()));
+        services.AddSingleton<IPermissionService>(sp => PermissionServiceFactory.Create(sp));
         // #49 PR1: runtime-owned approval/cancellation coordinator — the single
         // ingress for run cancellation and the linearization point for gate
         // decisions vs cancel. Stateless w.r.t. the agent (takes IAgentRunner
@@ -54,5 +43,37 @@ internal static class IntelligenceModule
         services.AddSingleton<IApprovalCoordinator>(sp => new ApprovalCoordinator(
             sp.GetRequiredService<ILogger<ApprovalCoordinator>>()));
         return services;
+    }
+}
+
+/// <summary>
+///     The single Hosting-owned factory for <see cref="PermissionService" />.
+///     App composition roots that override the asker call this same factory so
+///     the live safety-policy delegate, path policies, overlay and config store
+///     cannot drift between the default and interactive paths.
+/// </summary>
+public static class PermissionServiceFactory
+{
+    /// <summary>Construct a permission service over the composed dependency graph.</summary>
+    /// <param name="services">The composition container.</param>
+    /// <param name="userAsker">Optional interactive asker override.</param>
+    public static PermissionService Create(
+        IServiceProvider services,
+        Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? userAsker = null)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        return new PermissionService(
+            services.GetRequiredService<Harbor.Abstractions.Agents.IAgentRegistry>(),
+            services.GetRequiredService<ILogger<PermissionService>>(),
+            userAsker,
+            workspaceRoot: Directory.GetCurrentDirectory(),
+            configStore: services.GetService<IPermissionConfigStore>(),
+            pathPolicies: services.GetServices<IPathExtractionPolicy>(),
+            // #557: the guards are the ones the TOOL REGISTRY derived from what each
+            // tool declares on ITool.SafetyProfile — not a static name list. Read
+            // through a delegate so a tool registered later (a plugin, a hot reload)
+            // is guarded from its very first permission check.
+            safetyPolicies: () => services.GetRequiredService<IToolRegistry>().SafetyPolicies,
+            overlay: services.GetRequiredService<SessionPermissionOverlay>());
     }
 }

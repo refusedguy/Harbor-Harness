@@ -1,0 +1,64 @@
+using Harbor.App.Cli.Commands;
+using Harbor.App.Cli.Repl.Commands;
+using Harbor.Hosting;
+
+namespace Harbor.App.Cli.Tests;
+
+/// <summary>
+///     V9-11: the /tui picker and help list derive from the compiled backend
+///     registry, and the legacy consoleex alias still resolves to cellforge.
+/// </summary>
+[NotInParallel]
+public class TuiCommandBackendListTests
+{
+    [Test]
+    public async Task Picker_UsesCompiledRegistryCanonicalIds()
+    {
+        string[] expected = TuiBackendRegistry.Build().Values
+            .Select(static factory => factory.BackendId)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(static id => id, StringComparer.Ordinal)
+            .ToArray();
+
+        IReadOnlyList<string> actual = TuiCommand.AvailableBackendIds();
+
+        await Assert.That(actual.ToArray()).IsEquivalentTo(expected);
+        await Assert.That(actual.Contains("cellforge")).IsTrue();
+        await Assert.That(actual.Contains("plain")).IsTrue();
+        await Assert.That(actual.Contains("ansi")).IsTrue();
+        await Assert.That(actual.Contains("sixel")).IsFalse();
+        await Assert.That(actual.Contains("notifications")).IsFalse();
+    }
+
+    [Test]
+    public async Task ConsoleexAlias_ResolvesToCanonicalCellForge()
+    {
+        await Assert.That(TuiCommand.ResolveCanonicalBackendId("consoleex")).IsEqualTo("cellforge");
+        await Assert.That(TuiCommand.ResolveCanonicalBackendId("cellforge")).IsEqualTo("cellforge");
+    }
+
+    [Test]
+    public async Task HelpTuiOptions_ListsCompiledIdsWithoutContribOnlyNames()
+    {
+        TextWriter original = Console.Out;
+        var writer = new StringWriter();
+        try
+        {
+            Console.SetOut(writer);
+            HelpVerbs.PrintTuiOptions();
+        }
+        finally
+        {
+            Console.SetOut(original);
+        }
+
+        string output = writer.ToString();
+        foreach (string id in TuiCommand.AvailableBackendIds())
+        {
+            await Assert.That(output).Contains(id);
+        }
+        await Assert.That(output.Contains("sixel")).IsFalse();
+        await Assert.That(output.Contains("notifications")).IsFalse();
+        await Assert.That(output.Contains("consoleex")).IsTrue();
+    }
+}

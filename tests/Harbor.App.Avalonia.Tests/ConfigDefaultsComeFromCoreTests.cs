@@ -20,7 +20,7 @@
 // WHY "UNSET" IS THE ASSERTION, NOT A DETAIL
 // -------------------------------------------
 // CommonConfig.StorageBackend = "" is documented as "not chosen; the composition
-// preset decides" (ADR-008: CLI jsonl, desktop memory — AppHost.cs:102 sets
+// preset decides" (ADR-008: CLI jsonl, desktop memory — AppHost.cs:103 sets
 // "memory"). The old view-model turned that "" into "jsonl" on load AND on
 // save, so a desktop install could never reach its own preset, and reopening
 // the wizard wrote "jsonl" straight back. Every assertion below is therefore
@@ -42,6 +42,7 @@ using Harbor.App.Avalonia.Tests.Support;
 using Harbor.App.Avalonia.ViewModels;
 using Harbor.Desktop.Abstractions.Configuration;
 using Harbor.Desktop.ViewModels;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -113,7 +114,7 @@ public class ConfigDefaultsComeFromCoreTests
                 .Because(
                     "StorageBackend = \"\" means the composition preset decides (ADR-008: CLI jsonl, desktop "
                     + "memory). The UI used to substitute \"jsonl\", which is the value the DESKTOP preset exists "
-                    + "to override — the substitution made AppHost.cs:102 unreachable.");
+                    + "to override — the substitution made AppHost.cs:103 unreachable.");
             await Assert.That(vm.LogLevel).IsEmpty();
             await Assert.That(vm.FontFamily).IsEmpty();
             await Assert.That(vm.ThemeSettings.Theme).IsEmpty()
@@ -278,6 +279,71 @@ public class ConfigDefaultsComeFromCoreTests
                         + "into every test that ran after it.");
             }
         }, new RecordingCommonStore(UnsetCommon()), new RecordingAppStore(UnsetApp()));
+    }
+
+    // ── V11-13: failure UX and off-thread load ─────────────────────────────
+
+    [Test]
+    public async Task LoadFailure_UsesDefaultsAndReportsInlineError()
+    {
+        string chunk = "config.json is corrupt: broken";
+        var commonStore = new RecordingCommonStore(UnsetCommon()) { Failure = chunk };
+
+        await AvaloniaSession.RunAsync(async () =>
+        {
+            var vm = new SettingsViewModel(
+                new StubThemeReader(),
+                new StubThemeApplier(),
+                NullLogger<SettingsViewModel>.Instance,
+                NullLoggerFactory.Instance,
+                new StubToastService(),
+                commonStore,
+                new RecordingAppStore(UnsetApp()),
+                new EmptyProviderRegistry(),
+                new StubAuthResolver(),
+                new TestDispatcherAdapter());
+
+            // The load completes on the thread pool (inline test dispatcher);
+            // do not capture the headless UI SynchronizationContext, which only
+            // pumps inside Dispatch.
+            await vm.InitialLoad.ConfigureAwait(false);
+
+            await Assert.That(vm.LoadError).Contains(chunk);
+            await Assert.That(vm.HasLoadError).IsTrue();
+            await Assert.That(vm.IsLoading).IsFalse();
+            await Assert.That(vm.DefaultProvider).IsEqualTo(new CommonConfig().DefaultProvider);
+            await Assert.That(vm.LogLevel).IsEqualTo(new CommonConfig().LogLevel);
+            await Assert.That(vm.ThemeSettings.Theme).IsEqualTo(new CommonConfig().Theme);
+        });
+    }
+
+    [Test]
+    public async Task Constructor_DoesNotBlockOnPendingStoreLoad()
+    {
+        var gate = new TaskCompletionSource<Result<CommonConfig>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blockingStore = new BlockingCommonStore(gate);
+
+        await AvaloniaSession.RunAsync(async () =>
+        {
+            var vm = new SettingsViewModel(
+                new StubThemeReader(),
+                new StubThemeApplier(),
+                NullLogger<SettingsViewModel>.Instance,
+                NullLoggerFactory.Instance,
+                new StubToastService(),
+                blockingStore,
+                new RecordingAppStore(UnsetApp()),
+                new EmptyProviderRegistry(),
+                new StubAuthResolver(),
+                new TestDispatcherAdapter());
+
+            await Assert.That(vm.IsLoading).IsTrue()
+                .Because("the constructor must return before the config store load completes");
+            gate.SetResult(Result.Success(UnsetCommon() with { DefaultProvider = "groq" }));
+            await vm.InitialLoad.ConfigureAwait(false);
+            await Assert.That(vm.IsLoading).IsFalse();
+            await Assert.That(vm.DefaultProvider).IsEqualTo("groq");
+        });
     }
 
     // ── the wizard has no storage step, so it writes no backend ───────────
@@ -472,8 +538,14 @@ public class ConfigDefaultsComeFromCoreTests
                 commonStore,
                 appStore,
                 new EmptyProviderRegistry(),
-                new StubAuthResolver());
+                new StubAuthResolver(),
+                new TestDispatcherAdapter());
 
+            // Await off the headless UI dispatcher: the async load completes on
+            // the thread pool and TestDispatcherAdapter.Post applies inline, so
+            // capturing the UI SynchronizationContext here would never resume
+            // (the headless session only pumps inside Dispatch).
+            await vm.InitialLoad.ConfigureAwait(false);
             await body(vm);
         });
     }
@@ -484,11 +556,14 @@ public class ConfigDefaultsComeFromCoreTests
     {
         private CommonConfig _current = seed;
 
+        /// <summary>When set, LoadAsync fails with this error.</summary>
+        public string? Failure { get; init; }
+
         /// <summary>The last snapshot handed to <see cref="SaveAsync" />, or null.</summary>
         public CommonConfig? Saved { get; private set; }
 
         public Task<Result<CommonConfig>> LoadAsync(CancellationToken ct = default)
-            => Task.FromResult(Result.Success(_current));
+            => Task.FromResult(Failure is null ? Result.Success(_current) : Result.Failure<CommonConfig>(Failure));
 
         public Task<Result> SaveAsync(CommonConfig config, CancellationToken ct = default)
         {
@@ -503,6 +578,17 @@ public class ConfigDefaultsComeFromCoreTests
             Saved = _current;
             return Task.FromResult(Result.Success());
         }
+    }
+
+    private sealed class BlockingCommonStore(TaskCompletionSource<Result<CommonConfig>> gate) : ICommonConfigStore
+    {
+        public Task<Result<CommonConfig>> LoadAsync(CancellationToken ct = default) => gate.Task;
+
+        public Task<Result> SaveAsync(CommonConfig config, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success());
+
+        public Task<Result> UpdateAsync(Func<CommonConfig, CommonConfig> updater, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success());
     }
 
     private sealed class RecordingAppStore(AvaloniaConfig seed) : IAppConfigStore<AvaloniaConfig>
@@ -562,7 +648,7 @@ public class ConfigDefaultsComeFromCoreTests
     }
 
     /// <summary>
-    ///     No providers registered, so <c>SettingsViewModel.LoadProviderConfigs</c>
+    ///     No providers registered, so <c>SettingsViewModel.LoadProviderRowsAsync</c>
     ///     adds no rows and the API-key dictionary the save writes is empty.
     /// </summary>
     private sealed class EmptyProviderRegistry : IProviderRegistry

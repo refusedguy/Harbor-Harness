@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Filesystem;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.App.Cli.Commands;
@@ -42,8 +43,7 @@ public sealed partial class PromptsCommand
     {
         _output = output;
         _error = error;
-        _globalRoot = globalRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor", "prompts");
+        _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "prompts");
         _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "prompts");
         _sender = sender ?? (text => AskVerb.RunAsync(NullLogger.Instance, [text]));
     }

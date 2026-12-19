@@ -645,24 +645,23 @@ ship `CFE0001` and `CFE0002`, and the same three public types); the rule BODY is
 `CFE0001`'s title reads "IsSuccess or **IsFailure**" where 1.3.0 reads "IsError", the message
 appends the file/line/char of the offending access, and the walker models ternary conditions,
 `is` patterns and function bodies. The bump is worth taking when the upstream crash is fixed — and
-the 209-site measurement in 5.2 must be re-taken at that point, because a walker that recognises
+the 207-site measurement in 5.2 must be re-taken at that point, because a walker that recognises
 more check shapes reports fewer sites and the baseline in 5.4 must not keep rows that no longer
 fire.
 
 ### 5.2 Measured baseline (CI, `dotnet build Harbor.slnx -c Release`, analyzer 1.3.0)
 
-**209 CFE0001 sites total: 35 in shipped code (src/ + apps/), 174 under `tests/`.** (#561 moved one site out of production when it deleted `PluginCompilationResult`, and added two when the compiler contract became a real `Result<T>` — the `compiled.Value` read in `PluginHost.LoadAllAsync` and the `inner.Value.AssemblyBytes` read in `CachingCompiler.CompileAsync`, both false positives of the early-return guard shape, both carrying a documented pragma. #671 took one out of production: `ProviderModelPickerViewModel.BuildProviderGroupAsync` read `cfgResult.Value` to decide a provider's authorization from a config dictionary, and deleting that read — `IAuthResolver` answers that question now — deleted the site and its pragma with it. #1055s3 took one out of production: deleting the in-process plugin pipeline removed `PluginReloadService.ReloadCoreAsync` and its `result.Value` read with it.)
+**207 CFE0001 sites total: 33 in shipped code (src/ + apps/), 174 under `tests/`.** (#561 moved one site out of production when it deleted `PluginCompilationResult`, and added two when the compiler contract became a real `Result<T>` — the `compiled.Value` read in `PluginHost.LoadAllAsync` and the `inner.Value.AssemblyBytes` read in `CachingCompiler.CompileAsync`, both false positives of the early-return guard shape, both carrying a documented pragma. #671 took one out of production: `ProviderModelPickerViewModel.BuildProviderGroupAsync` read `cfgResult.Value` to decide a provider's authorization from a config dictionary, and deleting that read — `IAuthResolver` answers that question now — deleted the site and its pragma with it. #1055s3 took one out of production: deleting the in-process plugin pipeline removed `PluginReloadService.ReloadCoreAsync` and its `result.Value` read with it. V11-13 removed the `SettingsViewModel` constructor's two unguarded reads and both CFE0001 pragmas: production 35 → 33, total 209 → 207, and the baseline table 27 → 26 members; the 174 test-side sites are unchanged.)
 
 | area | sites | verdict |
 |---|---|---|
-| shipped — real defect, fixed | 1 | **fixed** (see 5.3) |
-| shipped — real defect, baselined | 1 | `SettingsViewModel` ctor; needs a product decision (5.3) |
+| shipped — real defects remaining | 0 | both fixed: `HarborConfig.EffectiveModel` and `SettingsViewModel` (see 5.3) |
 | shipped — false positives | 33 | baselined, one documented pragma each (5.4) |
 | `tests/` | 174 | all false positives of ONE shape; suppressed centrally (5.5) |
 
 Per project: `Harbor.Lsp` 8, `Harbor.Application` 7, `Harbor.Desktop.Abstractions` 2,
 `Harbor.Hosting` 2, `Harbor.Storage.Jsonl` 2, `Harbor.App.Cli` 6, `Harbor.Plugins.Hosting` 1,
-`Harbor.Plugins.Runtime` 1, `Harbor.App.Avalonia` 3, `Harbor.Terminal.Abstractions.Tests` 1 (pre-existing break, see 5.9).
+`Harbor.Plugins.Runtime` 1, `Harbor.App.Avalonia` 1, `Harbor.Terminal.Abstractions.Tests` 1 (pre-existing break, see 5.9).
 
 **A partial build reports a LOWER BOUND, never the count.** The shipped-code sites were found across
 **six** successive runs: each run compiles further before failing, so each surfaced projects the
@@ -683,6 +682,14 @@ public string EffectiveModel => Identity.EffectiveModel().Value.ToString();
 crash class, live. Now `GetValueOrDefault(IdentityConfig.Default.Model!)`, which applies the fallback
 the property's own summary always promised. This is the only unguarded `.Value` the analyzer found in
 shipped code, and the prior "35/35 clean" audit had missed it.
+
+The second baselined real defect was `SettingsViewModel`'s constructor, which loaded
+`CommonConfig` and `AvaloniaConfig` synchronously and read `.Value` without a guard. A corrupt
+`config.json` therefore threw `ResultFailureException` out of the view-model constructor on app
+start. V11-13 moved the load off the UI thread, fell back to `new CommonConfig()` /
+`new AvaloniaConfig()` on failure with an inline error, and deleted both CFE0001 pragmas and the
+baseline row. The 5.2 counts reflect that removal: 35 → 33 shipped sites, 209 → 207 total, baseline
+27 → 26 members.
 
 ### 5.4 The 23 production false positives, by shape
 

@@ -1,3 +1,6 @@
+using Harbor.App.Cli.Hosting;
+using Harbor.Hosting;
+
 namespace Harbor.App.Cli.Commands;
 
 /// <summary>
@@ -9,19 +12,26 @@ internal static class HelpVerbs
 {
     internal static void PrintTuiOptions()
     {
-        Console.WriteLine("""
-                          TUI renderers (set HARBOR_TUI):
-                            Terminal:  ansi (default), plain, spectre, fullscreen, spectre-tui,
-                                       terminal-gui, termina, razor, sixel
-                            Desktop:   wpf (Windows), avalonia (cross-platform), maui (WinUI/Android/iOS/Mac)
-                            Web:       blazor (Blazor Server, http://localhost:5000)
-                            Non-interactive: notifications (desktop OS notifications only)
+        var ids = TuiBackendRegistry.Build().Values
+            .Select(static factory => factory.BackendId)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(static id => id, StringComparer.Ordinal)
+            .ToArray();
+        string fallback = TuiBackendRegistry.FallbackBackendId;
+        string labels = string.Join(", ", ids.Select(id =>
+            string.Equals(id, fallback, StringComparison.OrdinalIgnoreCase)
+                ? id + " (fallback)"
+                : string.Equals(id, TuiMode.CellForgeId, StringComparison.OrdinalIgnoreCase)
+                    ? id + " (canonical interactive)"
+                    : id));
+        Console.WriteLine($"""
+                           TUI renderers (set HARBOR_TUI):
+                             Compiled in this build: {labels}
+                             Alias accepted: consoleex (cellforge)
+                             Other desktop/web renderers are contrib-only and require a custom build.
 
-                          See docs/ALTERNATIVE_UIS.md for the full comparison.
-                          Note: wpf/avalonia/maui/blazor/sixel/notifications require adding the
-                          corresponding Harbor.Tui.* project reference to Harbor.App.Cli.csproj
-                          (and the matching workload — e.g. `dotnet workload install maui`).
-                          """);
+                           See docs/ALTERNATIVE_UIS.md for the full comparison.
+                           """);
     }
 
     internal static int PrintStorageOptions()

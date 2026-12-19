@@ -66,12 +66,14 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
     private readonly IAppConfigStore<AvaloniaConfig> _appStore;
     private readonly IAuthResolver _authResolver;
     private readonly ICommonConfigStore _commonStore;
+    private readonly IDispatcherAdapter _dispatcher;
     private readonly ILogger<SettingsViewModel> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly IProviderRegistry _providers;
     private readonly IToastService _toasts;
-    private AvaloniaConfig _app;
-    private CommonConfig _common;
+    private readonly Task _initialLoad;
+    private AvaloniaConfig _app = new();
+    private CommonConfig _common = new();
 
     /// <summary>
     ///     Full model id exactly as the config record holds it. Empty is a
@@ -122,6 +124,22 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
     [ObservableProperty]
     private string _searchQuery = string.Empty;
 
+    /// <summary>Load failure text shown inline; empty when the stores loaded cleanly.</summary>
+    [ObservableProperty]
+    private string _loadError = string.Empty;
+
+    /// <summary>True while the initial background config load is still running.</summary>
+    [ObservableProperty]
+    private bool _isLoading = true;
+
+    /// <summary>Whether the initial load reported a failure and fell back to defaults.</summary>
+    public bool HasLoadError => !string.IsNullOrEmpty(LoadError);
+
+    /// <summary>Completes once the initial background load has been applied on the UI thread.</summary>
+    public Task InitialLoad => _initialLoad;
+
+    partial void OnLoadErrorChanged(string value) => OnPropertyChanged(nameof(HasLoadError));
+
     /// <summary>
     ///     Whether the current <see cref="SearchQuery" /> finds at least one
     ///     section. Drives the no-results state in the view.
@@ -155,6 +173,7 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
     ///     The single source of truth on whether a provider is authorized (#671).
     ///     The view-model does not inspect key stores itself.
     /// </param>
+    /// <param name="dispatcher">UI-thread dispatcher used to apply the background load.</param>
     public SettingsViewModel(
         IThemeReader themeReader,
         IThemeApplier themeApplier,
@@ -164,7 +183,8 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
         ICommonConfigStore commonStore,
         IAppConfigStore<AvaloniaConfig> appStore,
         IProviderRegistry providers,
-        IAuthResolver authResolver)
+        IAuthResolver authResolver,
+        IDispatcherAdapter dispatcher)
     {
         _logger = logger;
         _loggerFactory = loggerFactory;
@@ -173,40 +193,12 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
         _appStore = appStore;
         _providers = providers;
         _authResolver = authResolver;
-
-        // Load synchronously — the constructor runs once on app start and
-        // the stores complete IO in <10ms on a local disk. Blocking here
-        // keeps the rest of the VM simple (no async init dance).
-#pragma warning disable RS0030 // One-shot ctor load of local-disk config (<10ms); async-init dance not worth it. Catalogued in BannedSymbols.txt.
-        #pragma warning disable CFE0001
-        // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
-        // REAL DEFECT, NOT a false positive -- baselined pending a product decision, see
-        // docs/ROP-API-INVENTORY.md 5.3. There is NO guard: LoadAsync() returns a Result and
-        // .Value is read in the constructor, so a failed config load throws
-        // ResultFailureException out of a ViewModel constructor on app start. Fixing it
-        // needs a decision on what the settings screen shows when the store fails, which is
-        // not a mechanical change -- CommonConfig has no public default instance.
-        _common = _commonStore.LoadAsync().GetAwaiter().GetResult().Value;
-        #pragma warning restore CFE0001
-        #pragma warning disable CFE0001
-        // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
-        // REAL DEFECT, NOT a false positive -- baselined pending a product decision, see
-        // docs/ROP-API-INVENTORY.md 5.3. Same unguarded read as the line above.
-        _app = _appStore.LoadAsync().GetAwaiter().GetResult().Value;
-        #pragma warning restore CFE0001
-#pragma warning restore RS0030
+        _dispatcher = dispatcher;
 
         ThemeSettings = new ThemeSettingsViewModel(themeReader, themeApplier);
-        // Restore, not assignment: a saved value may be a PALETTE name (#583), and
-        // the theme view-model has to know which of the two shapes it is holding.
+        // #677: start from the records' own defaults while the async load runs.
+        // The loaded values replace these once the background task completes.
         ThemeSettings.Restore(_common.Theme);
-        // #677: every field is shown EXACTLY as the record holds it. An absent
-        // key already yields the record's own default (CommonConfig.DefaultProvider
-        // = "anthropic", LogLevel = "info", AvaloniaConfig.FontFamily = "Inter"),
-        // and an empty StorageBackend means "not chosen" so the composition
-        // preset resolves it. Substituting a literal here is what made the UI say
-        // "ollama" where the core says "anthropic" and "jsonl" where the desktop
-        // preset says "memory" — and it put the preset permanently out of reach.
         DefaultProvider = _common.DefaultProvider ?? string.Empty;
         DefaultModel = _common.DefaultModel ?? string.Empty;
         FontFamily = _app.FontFamily ?? string.Empty;
@@ -215,8 +207,132 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
         // Read-only display of a launch-time input — see the _ollamaHost doc.
         OllamaHost = Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? string.Empty;
 
-        LoadProviderConfigs();
+        _initialLoad = LoadInitialAsync();
     }
+
+    private async Task LoadInitialAsync()
+    {
+        CommonConfig common = new();
+        AvaloniaConfig app = new();
+        List<ProviderRow> rows = new();
+        string? error = null;
+        try
+        {
+            (common, app, error, rows) = await Task.Run(async () =>
+            {
+                var errors = new List<string>();
+                var commonResult = await _commonStore.LoadAsync().ConfigureAwait(false);
+                if (commonResult.IsFailure) errors.Add(commonResult.Error);
+                CommonConfig loadedCommon = commonResult.IsSuccess
+                    ? commonResult.Value
+                    : new CommonConfig();
+
+                var appResult = await _appStore.LoadAsync().ConfigureAwait(false);
+                if (appResult.IsFailure) errors.Add(appResult.Error);
+                AvaloniaConfig loadedApp = appResult.IsSuccess
+                    ? appResult.Value
+                    : new AvaloniaConfig();
+
+                List<ProviderRow> providerRows = await LoadProviderRowsAsync(loadedCommon).ConfigureAwait(false);
+                return (
+                    loadedCommon,
+                    loadedApp,
+                    errors.Count == 0 ? null : string.Join("; ", errors),
+                    providerRows);
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+
+        var applied = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _dispatcher.Post(() =>
+        {
+            try
+            {
+                ApplyLoaded(common, app, rows, error);
+            }
+            finally
+            {
+                applied.TrySetResult();
+            }
+        });
+        await applied.Task.ConfigureAwait(false);
+    }
+
+    private async Task<List<ProviderRow>> LoadProviderRowsAsync(CommonConfig common)
+    {
+        var rows = new List<ProviderRow>();
+        foreach (var pid in _providers.GetRegisteredProviderIds())
+        {
+            string id = pid.Value;
+            var preset = ProviderPresets.Find(id);
+            string displayName = preset?.DisplayName ?? id;
+            bool requiresKey = preset?.RequiresApiKey ?? true;
+            common.ApiKeys.TryGetValue(id, out string? savedKey);
+            string apiKey = savedKey ?? string.Empty;
+
+            bool authenticated = false;
+            try
+            {
+                var authResult = await _authResolver.ResolveApiKeyAsync(id).ConfigureAwait(false);
+                authenticated = authResult.IsSuccess;
+            }
+            catch (Exception ex)
+            {
+                SettingsViewModelLog.AuthResolutionThrew(_logger, ex, id);
+            }
+
+            rows.Add(new ProviderRow(id, displayName, apiKey, requiresKey, authenticated));
+        }
+        return rows;
+    }
+
+    private void ApplyLoaded(
+        CommonConfig common,
+        AvaloniaConfig app,
+        IReadOnlyList<ProviderRow> rows,
+        string? error)
+    {
+        _common = common;
+        _app = app;
+        // Restore, not assignment: a saved value may be a PALETTE name (#583), and
+        // the theme view-model has to know which of the two shapes it is holding.
+        ThemeSettings.Restore(_common.Theme);
+        // #677: every field is shown EXACTLY as the record holds it. An absent
+        // key already yields the record's own default, and an empty StorageBackend
+        // means "not chosen" so the composition preset resolves it.
+        DefaultProvider = _common.DefaultProvider ?? string.Empty;
+        DefaultModel = _common.DefaultModel ?? string.Empty;
+        FontFamily = _app.FontFamily ?? string.Empty;
+        StorageBackend = _common.StorageBackend ?? string.Empty;
+        LogLevel = _common.LogLevel ?? string.Empty;
+
+        ProviderConfigs.Clear();
+        foreach (ProviderRow row in rows)
+        {
+            ProviderConfigs.Add(new ProviderConfigViewModel(
+                row.Id, row.DisplayName, row.ApiKey, row.RequiresKey, row.Authenticated,
+                _commonStore, _providers, _toasts,
+                _loggerFactory.CreateLogger<ProviderConfigViewModel>(), _authResolver));
+        }
+
+        LoadError = error ?? string.Empty;
+        IsLoading = false;
+        if (!string.IsNullOrEmpty(error))
+        {
+            SettingsViewModelLog.SettingsLoadFailed(_logger, error);
+            _toasts.Show($"Could not load settings; showing defaults: {error}", ToastKind.Error);
+        }
+    }
+
+    private readonly record struct ProviderRow(
+        string Id,
+        string DisplayName,
+        string ApiKey,
+        bool RequiresKey,
+        bool Authenticated);
 
     /// <summary>
     ///     Theme selection + preview sub-view-model. Bound by XAML as
@@ -278,42 +394,6 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
         OnPropertyChanged(nameof(SelectedProviderId));
 
     /// <summary>
-    ///     Populate <see cref="ProviderConfigs" /> from the registry, attaching
-    ///     the persisted API key (if any) and the resolved auth status.
-    /// </summary>
-    private void LoadProviderConfigs()
-    {
-        ProviderConfigs.Clear();
-        foreach (var pid in _providers.GetRegisteredProviderIds())
-        {
-            string id = pid.Value;
-            var preset = ProviderPresets.Find(id);
-            string displayName = preset?.DisplayName ?? id;
-            bool requiresKey = preset?.RequiresApiKey ?? true;
-            _common.ApiKeys.TryGetValue(id, out string? savedKey);
-            string apiKey = savedKey ?? string.Empty;
-
-            // Resolve auth status (env var fallback is included by the resolver).
-            bool authenticated = false;
-            try
-            {
-#pragma warning disable RS0030 // Sync settings build from ctor path; auth probe is a fast local check and failure is caught below. Catalogued in BannedSymbols.txt.
-                authenticated = _authResolver.ResolveApiKeyAsync(id).GetAwaiter().GetResult().IsSuccess;
-#pragma warning restore RS0030
-            }
-            catch (Exception ex)
-            {
-                SettingsViewModelLog.AuthResolutionThrew(_logger, ex, id);
-            }
-
-            ProviderConfigs.Add(new ProviderConfigViewModel(
-                id, displayName, apiKey, requiresKey, authenticated,
-                _commonStore, _providers, _toasts,
-                _loggerFactory.CreateLogger<ProviderConfigViewModel>(), _authResolver));
-        }
-    }
-
-    /// <summary>
     ///     Save settings: persist CommonConfig + AvaloniaConfig to disk, apply
     ///     the theme immediately, and emit a success toast.
     /// </summary>
@@ -339,6 +419,11 @@ public sealed partial class SettingsViewModel : ObservableObject, ISettingsSearc
     [RelayCommand]
     private async Task SaveAsync()
     {
+        if (!_initialLoad.IsCompleted)
+        {
+            await _initialLoad.ConfigureAwait(true);
+        }
+
         _common = _common with
         {
             // PersistedTheme, not Theme: ThemeSettings.Theme holds the VARIANT the
@@ -442,4 +527,7 @@ internal static partial class SettingsViewModelLog
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Onboarding reset failed: {Error}")]
     public static partial void OnboardingResetFailed(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Failed to load settings, using defaults: {Error}")]
+    public static partial void SettingsLoadFailed(ILogger logger, string error);
 }

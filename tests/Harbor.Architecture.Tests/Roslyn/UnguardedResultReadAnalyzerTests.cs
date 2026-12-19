@@ -45,24 +45,23 @@
 // THE DIFFERENTIAL
 // ----------------
 // The text rule is `tests/Harbor.Architecture.Tests/UnguardedResultReadRules.cs`
-// (788 lines, three regexes, its own comment stripper, nine planted
-// controls). The live tree has exactly ONE baselined site under it
-// (`apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs`, the
-// `GETRESULT-VALUE` form) and it is a REAL defect awaiting a product
-// decision.
+// (three regexes, its own comment stripper, nine planted controls). Its
+// allow-list is empty after V11-13 fixed the SettingsViewModel constructor
+// reads, so the live tree now has ZERO baselined sites under it.
 //
-// The differential therefore has to answer: does the analyzer see that site,
-// and what else does it see? The test prints the whole table in both
-// directions, and asserts:
+// The differential therefore has to answer: does the analyzer also see no live
+// site, and does it stay inside the measured ceiling? The test prints the whole
+// table in both directions, and asserts:
 //
 //   * every site the TEXT rule finds is a site the ANALYZER finds (the
 //     safety direction: a migration is safe when the new rule sees
-//     everything the old rule saw);
+//     everything the old rule saw — with both sets empty, neither may invent
+//     a site);
 //   * the analyzer flags no FILE that is not already known to hold a
-//     `Result` read — the migration must not turn a one-file wave into a
-//     thirty-file wave;
+//     `Result` read — the migration must not turn an empty wave into a
+//     multi-file wave;
 //   * the analyzer's footprint stays inside the ceiling CFE0001's own
-//     measurement implies (35 production `.Value` reads), because its
+//     measurement implies (33 production `.Value` reads), because its
 //     dominance model is strictly MORE precise than CFE0001's.
 //
 // NOTHING HERE IS A GATE YET
@@ -293,15 +292,15 @@ public sealed class UnguardedResultReadAnalyzerTests
     ///     The ceiling on the analyzer's live-tree footprint.
     /// </summary>
     /// <remarks>
-    ///     CFE0001 measures 35 production <c>.Value</c> reads
-    ///     (docs/ROP-API-INVENTORY.md §5.2), and its model is COARSER than
-    ///     this analyzer's: it does not model the early-return, early-continue,
-    ///     fail-fast-throw, <c>&amp;&amp;</c>-short-circuit or property-pattern
-    ///     guards, which is why 33 of those 35 are false positives carrying a
-    ///     pragma. A dominance model that is strictly more precise cannot
-    ///     report more sites than the coarser one, so a number above this
-    ///     ceiling means the model is not working — it is reporting reads a
-    ///     human would call guarded.
+    ///     CFE0001 measures 33 production <c>.Value</c> reads
+    ///     (docs/ROP-API-INVENTORY.md §5.2), all false positives carrying a
+    ///     pragma, because its model is COARSER than this analyzer's: it does
+    ///     not model the early-return, early-continue, fail-fast-throw,
+    ///     <c>&amp;&amp;</c>-short-circuit or property-pattern guards. A
+    ///     dominance model that is strictly more precise cannot report more
+    ///     sites than the coarser one, so a number above this ceiling means the
+    ///     model is not working — it is reporting reads a human would call
+    ///     guarded.
     /// </remarks>
     private const int MaxLiveFindings = 40;
 
@@ -398,8 +397,8 @@ public sealed class UnguardedResultReadAnalyzerTests
                 + "flags and the analyzer does not: " + string.Join(" | ", missed));
 
         // The analyzer must not flag a FILE that is not already known to hold
-        // a Result read. The text rule's live footprint is one file; the
-        // analyzer's may not be thirty.
+        // a Result read. After the SettingsViewModel fix the text rule's live
+        // footprint is empty; the analyzer's may not invent files.
         List<string> textFiles = [.. textHits.Select(static hit => hit.File).Distinct(StringComparer.Ordinal)];
         List<string> analyzerFiles = [.. analyzerSites
             .Select(static site => FileOf(site))
@@ -418,32 +417,24 @@ public sealed class UnguardedResultReadAnalyzerTests
 
         await Assert.That(analyzerSites.Count).IsLessThanOrEqualTo(MaxLiveFindings)
             .Because(
-                "CFE0001 measures 35 production `.Value` reads and its model is COARSER than this "
+                "CFE0001 measures 33 production `.Value` reads and its model is COARSER than this "
                 + "analyzer's, so the analyzer cannot report more sites than that without its "
                 + "dominance model failing to recognise a guard shape the tree uses constantly "
                 + "(early return, early continue, fail-fast throw, `&&` short circuit, property "
                 + "pattern). Reported " + analyzerSites.Count + " site(s).");
 
-        // The differential's exact table, pinned. The live tree has ONE baselined
-        // site under the text rule — the SettingsViewModel ctor, which reads
-        // `.Value` off a computed receiver — and the analyzer sees exactly the
-        // same two reads and nothing else: every other Result read in the tree
-        // is protected by a guard the dominance model recognises.
-        var expectedSites = new List<string>
-        {
-            "apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs:189",
-            "apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs:195",
-        };
+        // The differential's exact table, pinned. The text rule's allow-list is
+        // empty after V11-13 fixed the SettingsViewModel constructor reads, and
+        // the analyzer sees zero live sites too: every remaining Result read in
+        // the tree is protected by a guard the dominance model recognises.
+        var expectedSites = new List<string>();
 
         await Assert.That(string.Join(" | ", analyzerSites)).IsEqualTo(string.Join(" | ", expectedSites))
             .Because(
-                "the analyzer's live-tree footprint is pinned: the two SettingsViewModel reads "
-                + "(the common-config and the app-config load in the ctor) and NOTHING else. Both "
-                + "read `.Value` off a COMPUTED receiver — `LoadAsync().GetAwaiter().GetResult()` — "
-                + "so no check can dominate them, and they are the real defect the text rule "
-                + "baselines. A site on the left that is not on the right is a read the analyzer "
-                + "found that the tree does not know about; a site on the right that is not on the "
-                + "left is a read the analyzer missed. Analyzer: "
+                "the analyzer's live-tree footprint is pinned: empty after the SettingsViewModel "
+                + "defect was fixed. A site on the left is a read the analyzer found that the text "
+                + "rule's empty baseline does not account for; a non-empty expected list would "
+                + "re-introduce an exemption this branch removed. Analyzer: "
                 + string.Join(" | ", analyzerSites));
 
         PrintDifferential(textHits, analyzerSites);

@@ -169,13 +169,7 @@ internal static class CellForgeModule
         Func<PermissionRequest, CancellationToken, Task<PermissionResponse>> asker = mini
             ? sp.GetRequiredService<Repl.PlainPermissionAsker>().AskAsync
             : sp.GetRequiredService<Repl.CellForgePermissionAsker>().AskAsync;
-        return new(
-            sp.GetRequiredService<Harbor.Abstractions.Agents.IAgentRegistry>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<
-                Harbor.Application.Permissions.PermissionService>>(),
-            asker,
-            workspaceRoot: Directory.GetCurrentDirectory(),
-            configStore: sp.GetService<IPermissionConfigStore>());
+        return Harbor.Hosting.PermissionServiceFactory.Create(sp, asker);
     }
 
     /// <summary>

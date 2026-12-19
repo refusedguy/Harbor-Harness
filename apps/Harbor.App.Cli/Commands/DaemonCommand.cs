@@ -2,13 +2,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Threading.Tasks;
 using Harbor.Abstractions.Env;
+using Harbor.Abstractions.Filesystem;
 
 namespace Harbor.App.Cli.Commands;
 
 public sealed class DaemonCommand : ICommand
 {
-    private static readonly string HarborDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor");
+    private static readonly string HarborDir = HarborPaths.GetHarborHome();
     private static readonly string PidFile = Path.Combine(HarborDir, "daemon.pid");
 
     private readonly TextWriter _error;

@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Extensions;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Tui;
 using Harbor.Application.Skills;
 using Harbor.Terminal.Abstractions;
@@ -137,8 +138,13 @@ internal static class SkillFreshnessStartup
     /// <summary>Global skills root (<c>~/.harbor/skills</c>), or null when the home directory is unknown.</summary>
     private static string? ResolveGlobalSkillsDir()
     {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return string.IsNullOrEmpty(home) ? null : Path.Combine(home, ProjectSkillsRelativeDir);
+        string profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrEmpty(profile)
+            && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable)))
+        {
+            return null;
+        }
+        return Path.Combine(HarborPaths.GetHarborHome(), "skills");
     }
 
     /// <summary>

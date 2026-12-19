@@ -1,4 +1,4 @@
-Harbor — modular AI coding agent [consoleex]                                    
+Harbor — modular AI coding agent [cellforge]                                    
 model: kilocode/tencent/hy3:free | ввод — текст, /help — команды, Ctrl+C×2 —    
 выход                                                                           
  YOU                                                                            

@@ -32,8 +32,8 @@
 // So: not "an unguarded .Value appeared somewhere", but "an unguarded .Value
 // appeared in the one place the existing backstop cannot see". That is what
 // these three rules cover, and nothing wider — a general "no bare .Value" ban
-// would collide with the 29 documented exemptions in CfeValueBaselineTests and
-// be turned off within a week.
+// would collide with the documented false-positive exemptions in
+// CfeValueBaselineTests and be turned off within a week.
 //
 //   RULE 1  `(await …).Value`               — the CFE0001 blind spot (#602).
 //   RULE 2  `…GetResult().Value`            — the same blind spot, sync spelling.
@@ -62,8 +62,9 @@
 //   * `Matcher_*_AcceptsTheFixed*`     — each pattern stays quiet on the fixed
 //                                        spelling, so it is discriminating and
 //                                        not a noise machine.
-//   * `AllowList_RowsAreAllStillReal` / `AllowList_CountIsPinned` — the single
-//     documented exception cannot rot into a blanket permission, mirroring
+//   * `AllowList_RowsAreAllStillReal` / `AllowList_CountIsPinned` — the
+//     allow-list is empty after the SettingsViewModel defect was fixed, and the
+//     pinned zero prevents a new exception from appearing unnoticed, mirroring
 //     `CfeValueBaselineTests.Baseline_ExemptionsAreAllStillReal`.
 //
 // Raw string literals for the patterns, deliberately (same reason as
@@ -84,10 +85,10 @@
 // controls pin THIS stripper's contract (blank to end-of-line, track the
 // string), and the shared regex stripper answers a different question. Both
 // measurements drive the whole rule and the `[SubId]` tag names the shape, so a
-// failure still points at the right rule. The baseline derives from the single
-// `AllowList` row (`Take(1)` + `AllowList_CountIsPinned`, so growth and
-// shrinkage both fail loudly); the row excuses the GETRESULT-VALUE sub-id in
-// that file, which is the shape the live site carries. One deliberate
+// failure still points at the right rule. The baseline derives from `AllowList`
+// (currently empty after the SettingsViewModel fix, with
+// `AllowList_CountIsPinned` pinning zero so growth fails loudly); when a row is
+// present it excuses the GETRESULT-VALUE sub-id in that file. One deliberate
 // strictness gain, stated: the old occupancy check matched the patterns against
 // the RAW source, so commenting the violation out kept the row "real"; the
 // stale-keys check grades the stripped verdict, so a commented-out violation
@@ -165,15 +166,7 @@ public sealed class UnguardedResultReadRules
     ///     and <see cref="AllowList_CountIsPinned" /> makes growing it a deliberate
     ///     edit.
     /// </summary>
-    private static readonly ResultReadExemption[] AllowList =
-    [
-        new("apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs",
-            "REAL DEFECT, deliberately out of scope for #602 and already baselined by CFE0001 "
-            + "(docs/ROP-API-INVENTORY.md §5.3, CfeValueBaselineTests). Fixing it needs a product "
-            + "decision about what the settings screen shows when the store fails — CommonConfig "
-            + "has no public default instance — not a mechanical change. Listed here so the rule "
-            + "is honest about what it is not covering."),
-    ];
+    private static readonly ResultReadExemption[] AllowList = [];
 
     /// <summary>
     ///     The three bans as data: one row per blind-spot shape, the allow-list
@@ -209,10 +202,11 @@ public sealed class UnguardedResultReadRules
         ],
         Baseline =
         [
-            // The single AllowList row excuses the shape the live site carries
-            // (the blocked-GetResult read); any other shape in that file is a new
-            // violation, not an excused one.
-            .. AllowList.Take(1).Select(static row => new ScanBaseline(
+            // Currently empty: the SettingsViewModel ctor defect was fixed in
+            // V11-13. Any future row excuses only the blocked-GetResult shape in
+            // its named file, and AllowList_CountIsPinned makes adding one a
+            // deliberate review edit.
+            .. AllowList.Select(static row => new ScanBaseline(
                 GetResultValue + " " + row.File,
                 IsPrefix: false,
                 row.Why)),
@@ -285,10 +279,6 @@ public sealed class UnguardedResultReadRules
                 """, null),
         ],
         MinHits = 200,
-        MustContain =
-        [
-            "apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs",
-        ],
         CustomParse = ParseResultReads,
     };
 
@@ -352,9 +342,9 @@ public sealed class UnguardedResultReadRules
     }
 
     /// <summary>
-    ///     The rule's own scope really yields the shipped tree: hundreds of files
-    ///     including the allow-listed one, so "no offenders" means "nobody writes
-    ///     the shape" rather than "the walk saw nothing".
+    ///     The rule's own scope really yields the shipped tree: hundreds of files,
+    ///     so "no offenders" means "nobody writes the shape" rather than "the walk
+    ///     saw nothing".
     /// </summary>
     [Test]
     public async Task Scanner_SeesTheShippedTrees()
@@ -363,8 +353,7 @@ public sealed class UnguardedResultReadRules
 
         await Assert.That(discovery).IsEmpty()
             .Because(
-                "src/ + apps/ is several hundred .cs files including the allow-listed SettingsViewModel. "
-                + "A count this low — or a scope that stopped seeing that file — means the tree walk "
+                "src/ + apps/ is several hundred .cs files. A count this low means the tree walk "
                 + "broke and every assertion below would be reporting 'clean' about nothing. "
                 + string.Join("; ", discovery));
     }
@@ -564,12 +553,11 @@ public sealed class UnguardedResultReadRules
     [Test]
     public async Task AllowList_CountIsPinned()
     {
-        await Assert.That(AllowList.Length).IsEqualTo(1)
+        await Assert.That(AllowList.Length).IsEqualTo(0)
             .Because(
-                "Pinned at exactly one: SettingsViewModel's ctor, which docs/ROP-API-INVENTORY.md §5.3 "
-                + "already carries as a known real defect awaiting a product decision. It may only "
-                + "shrink. A second row is a second site this rule is choosing not to catch, and it "
-                + "must be justified in review rather than added to make a build green.");
+                "Pinned at zero: SettingsViewModel's ctor defect was fixed in V11-13 and its "
+                + "allow-list row was deleted. A new row is a site this rule is choosing not to "
+                + "catch, and it must be justified in review rather than added to make a build green.");
     }
 
     /// <summary>

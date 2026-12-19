@@ -34,13 +34,14 @@ public sealed class RawConfigDto
     [JsonPropertyName("defaultModel")] public string? DefaultModel { get; set; }
     [JsonPropertyName("onboardingCompleted")] public bool? OnboardingCompleted { get; set; }
     [JsonPropertyName("storageBackend")] public string? StorageBackend { get; set; }
-    [JsonPropertyName("logLevel")] public string? LogLevelConfig { get; set; }
 
     [JsonPropertyName("apiKeys")] public Dictionary<string, string>? ApiKeys { get; set; }
     [JsonPropertyName("providers")] public Dictionary<string, ProviderConfigEntry>? Providers { get; set; }
     [JsonPropertyName("enabledPlugins")] public List<string>? EnabledPlugins { get; set; }
     [JsonPropertyName("disabledTools")] public List<string>? DisabledTools { get; set; }
-    [JsonPropertyName("autoReloadPlugins")] public bool? AutoReloadPlugins { get; set; }
+    [JsonPropertyName("autoReloadPlugins")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoReloadPlugins { get; set; }
     [JsonPropertyName("maxSteps")] public int? MaxSteps { get; set; }
 
     /// <summary>

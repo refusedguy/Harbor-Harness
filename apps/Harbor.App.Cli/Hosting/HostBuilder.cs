@@ -136,8 +136,8 @@ internal static partial class HostBuilder
     {
         try
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string path = Path.Combine(home, ".harbor", "config.json");
+            string harborDir = Harbor.Abstractions.Filesystem.HarborPaths.GetHarborHome();
+            string path = Path.Combine(harborDir, "config.json");
             if (!File.Exists(path))
                 return CellForgeUiConfig.Default;
             using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));

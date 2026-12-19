@@ -4,7 +4,7 @@
 // THE DEFECT, IN ONE LINE
 // -----------------------
 // `JsonConfigStore.LoadCore` ends by binding the loaded config through
-// `Validate` (ConfigStore.cs:136, re-anchored after the #1625 extraction to
+// `Validate` (ConfigStore.cs:141, re-anchored after the #1625 extraction to
 // Harbor.PolicyConfig and shifted again by the #3393 containment guard).
 // `SaveCore` does not. So the store had two
 // different answers to "is this config acceptable", and only the read path
@@ -236,6 +236,8 @@ public sealed class ConfigSaveLoadClosureTests
             // "off" and leave the knob with no off position.
             ("repeatToolThreshold zero (guard off)", c => c.Run = c.Run with { RepeatToolThreshold = 0 }, c => c.Run.RepeatToolThreshold),
             ("repeatToolThreshold set", c => c.Run = c.Run with { RepeatToolThreshold = 5 }, c => c.Run.RepeatToolThreshold),
+            ("autoReloadPlugins default (true)", c => { }, c => c.Tooling.AutoReloadPlugins),
+            ("autoReloadPlugins false", c => c.Tooling = c.Tooling with { AutoReloadPlugins = false }, c => c.Tooling.AutoReloadPlugins),
             ("costLimit zero (no limit)", c => c.CostLimit = 0m, c => c.CostLimit),
             ("costLimit positive", c => c.CostLimit = 10.5m, c => c.CostLimit),
             ("tui set", c => c.Tui = "cellforge", c => c.Tui),
@@ -266,6 +268,38 @@ public sealed class ConfigSaveLoadClosureTests
             {
                 DeleteTempConfig(path);
             }
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_AutoReloadPlugins_OmitsDefault_AndWritesFalseUnchanged()
+    {
+        string defaultPath = NewTempConfigPath();
+        string falsePath = NewTempConfigPath();
+        try
+        {
+            var defaultStore = new JsonConfigStore(defaultPath, NullLogger<JsonConfigStore>.Instance);
+            await Assert.That((await defaultStore.SaveAsync(HarborConfig.Default)).IsSuccess).IsTrue();
+            string defaultJson = File.ReadAllText(defaultPath);
+            await Assert.That(defaultJson.Contains("autoReloadPlugins", StringComparison.Ordinal)).IsFalse()
+                .Because("the default true value must be omitted from the file, not written as false");
+
+            var config = HarborConfig.Default;
+            config.Tooling = config.Tooling with { AutoReloadPlugins = false };
+            var falseStore = new JsonConfigStore(falsePath, NullLogger<JsonConfigStore>.Instance);
+            await Assert.That((await falseStore.SaveAsync(config)).IsSuccess).IsTrue();
+            string falseJson = File.ReadAllText(falsePath);
+            await Assert.That(falseJson.Contains("\"autoReloadPlugins\":false", StringComparison.Ordinal)).IsTrue()
+                .Because("ToRaw must write the value unchanged instead of its negation");
+
+            var reloaded = await falseStore.LoadAsync();
+            await Assert.That(reloaded.IsSuccess).IsTrue();
+            await Assert.That(reloaded.Value.Tooling.AutoReloadPlugins).IsFalse();
+        }
+        finally
+        {
+            DeleteTempConfig(defaultPath);
+            DeleteTempConfig(falsePath);
         }
     }
 

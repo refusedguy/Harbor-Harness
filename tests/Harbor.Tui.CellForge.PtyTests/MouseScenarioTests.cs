@@ -78,7 +78,7 @@ public sealed class MouseScenarioTests : CellForgePtyScenarioBase
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 
-        const string welcomeMarker = "[consoleex]";
+        const string welcomeMarker = "[cellforge]";
         int turns = 0;
         while (NormalizedLines().Any(x => x.Contains(welcomeMarker, StringComparison.Ordinal)) && turns < 12)
         {

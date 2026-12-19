@@ -81,10 +81,4 @@ M:System.Runtime.CompilerServices.ConfigurableTaskAwaitable`1.ConfigurableTaskAw
 #   apps/Harbor.App.Avalonia/Services/AvaloniaDispatcherAdapter.cs Invoke<T>()
 #   Reason: blocking invoke IS the adapter's public contract (WPF
 #   Dispatcher.Invoke semantics); caller is always a non-UI thread.
-# --- <62>
-# Class 3 — ViewModel constructor one-shot local-disk IO (<10ms):
-#   apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs ctor loads the local config
-#   apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs auth probe in the ctor path
-#   Reason: async-ctor dance (IAsyncInitializable / async factory) would ripple
-#   through every consumer for a sub-10ms read; failure paths already handled.
 # ============================================================================ <67>

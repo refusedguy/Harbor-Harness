@@ -29,7 +29,7 @@
 aggregate-analyzer-cost	tools/bin/harbor-gates-linux-x64 aggregate-analyzer-cost meas --summary meas/summary.md
 aggregate-build-vcpu	tools/bin/harbor-gates-linux-x64 aggregate-build-vcpu meas --baseline a-prop0
 aot-publish-gate	tools/bin/harbor-gates-linux-x64 aot-publish-gate --log publish/aot-publish.log --baseline .github/aot-warning-baseline.txt --expect-rid linux-x64 --expect-recipe fulltree --expect-status published
-banned-api-exemptions	tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 6
+banned-api-exemptions	tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 5
 changelog-assemble	tools/bin/harbor-gates-linux-x64 changelog-assemble --check
 check-abstractions-contract	tools/bin/harbor-gates-linux-x64 check-abstractions-contract --min-packages 19 --min-namespaces 7 --min-files 141
 check-analyzer-scope	tools/bin/harbor-gates-linux-x64 check-analyzer-scope --min-files 150

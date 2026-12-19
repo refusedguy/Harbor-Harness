@@ -48,7 +48,7 @@ public sealed class MouseEdgeScenarioTests : CellForgePtyScenarioBase
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 
-        const string welcomeMarker = "[consoleex]";
+        const string welcomeMarker = "[cellforge]";
         int turns = 0;
         // Long responses to overflow quickly
         while (NormalizedLines().Any(x => x.Contains(welcomeMarker, StringComparison.Ordinal)) && turns < 12)

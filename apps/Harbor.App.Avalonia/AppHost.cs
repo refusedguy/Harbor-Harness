@@ -1,6 +1,7 @@
 using Excubo.Analyzers.DependencyInjection;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
@@ -121,12 +122,15 @@ internal static class AppHost
     /// </summary>
     private static string ResolveHarborDir()
     {
-        string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } p
-            ? p
-            : Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } h
+        string harborDir = HarborPaths.GetHarborHome();
+        if (string.IsNullOrEmpty(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+            && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable)))
+        {
+            string homeDir = Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } h
                 ? h
                 : AppContext.BaseDirectory;
-        string harborDir = Path.Combine(homeDir, ".harbor");
+            harborDir = Path.Combine(homeDir, ".harbor");
+        }
         Directory.CreateDirectory(harborDir);
         Directory.CreateDirectory(Path.Combine(harborDir, "sessions"));
         return harborDir;

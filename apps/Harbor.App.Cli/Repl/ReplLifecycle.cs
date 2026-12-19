@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
@@ -675,7 +676,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         var configResult = await host.ConfigStore
             .LoadAsync().ConfigureAwait(false);
         string model = configResult.IsSuccess ? configResult.Value.EffectiveModel : "?";
-        host.Bridge.AppendSystemLine("Harbor — modular AI coding agent [consoleex]");
+        host.Bridge.AppendSystemLine(
+            $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]");
         host.Bridge.AppendSystemLine($"model: {model} | ввод — текст, /help — команды, Ctrl+C×2 — выход");
 
         // Sidebar context (sprint UI-V2 P4): session identity + model before
@@ -698,9 +700,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     private void ArmThemeWatcher()
     {
         string path = HarborEnv.Get(HarborEnv.ThemeFile)
-                      ?? Path.Combine(
-                          Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                          ".harbor", "theme.json");
+                      ?? Path.Combine(HarborPaths.GetHarborHome(), "theme.json");
         if (File.Exists(path))
         {
             ArmThemeFile(path);

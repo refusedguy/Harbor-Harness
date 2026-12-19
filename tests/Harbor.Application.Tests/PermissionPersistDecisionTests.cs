@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
@@ -51,6 +52,75 @@ public class PermissionPersistDecisionTests
         await Assert.That(prompts).IsEqualTo(1);
         var ruleset = svc.GetRuleset("code");
         await Assert.That(ruleset.Evaluate("write", "/repo/file.txt")).IsEqualTo(PermissionAction.Allow);
+    }
+
+    [Test]
+    public async Task CheckAsync_PersistAllowForProtectedSettingsPath_DoesNotBecomeAlwaysRule()
+    {
+        int prompts = 0;
+        Task<PermissionResponse> Asker(PermissionRequest req, CancellationToken ct)
+        {
+            prompts++;
+            return Task.FromResult(new PermissionResponse(PermissionAction.Allow, true));
+        }
+
+        var svc = CreateService(
+            new PermissionRuleset(new PermissionRule[] { new("write", "*", PermissionAction.Ask) }),
+            Asker);
+        JsonElement args = TestArgs.FromPayload(new ToolPathArgs(".harbor/config.json"));
+
+        var first = await svc.CheckAsync("code", "write", args);
+        var second = await svc.CheckAsync("code", "write", args);
+
+        await Assert.That(first.IsSuccess).IsTrue();
+        await Assert.That(first.Value.Action).IsEqualTo(PermissionAction.Allow);
+        await Assert.That(first.Value.PersistDecision).IsFalse()
+            .Because("an allow for Harbor's own settings path may not be saved as an always rule");
+        await Assert.That(prompts).IsEqualTo(2)
+            .Because("the protected path decision must not be remembered as an always rule");
+        var ruleset = svc.GetRuleset("code");
+        await Assert.That(ruleset.Evaluate("write", ".harbor/config.json"))
+            .IsEqualTo(PermissionAction.Ask);
+    }
+
+    [Test]
+    public async Task LoadFromConfig_ProtectedPathRule_IsIgnored()
+    {
+        var rules = new Dictionary<string, List<PermissionRule>>
+        {
+            ["code"] = new List<PermissionRule>
+            {
+                new("write", ".harbor/config.json", PermissionAction.Allow),
+            },
+        };
+        var agent = new AgentDefinition(
+            AgentName.Create("code"),
+            "Code",
+            "Test agent",
+            "test-model",
+            "test",
+            new PermissionRuleset(new PermissionRule[] { new("write", "*", PermissionAction.Ask) }));
+        var registry = new FakeAgentRegistry(agent);
+
+        PermissionService svc = await PermissionService.CreateAsync(
+            registry,
+            NullLogger<PermissionService>.Instance,
+            configStore: new StubPermissionConfigStore(rules));
+
+        PermissionRuleset ruleset = svc.GetRuleset("code");
+        await Assert.That(ruleset.Evaluate("write", ".harbor/config.json"))
+            .IsEqualTo(PermissionAction.Ask)
+            .Because("a protected-path always rule already on disk must not be honored");
+    }
+
+    private sealed class StubPermissionConfigStore(Dictionary<string, List<PermissionRule>> rules) : IPermissionConfigStore
+    {
+        public Task<Result<Dictionary<string, List<PermissionRule>>>> LoadAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success(rules));
+
+        public Task<Result> UpdateAsync(
+            Func<Dictionary<string, List<PermissionRule>>, Dictionary<string, List<PermissionRule>>> updater,
+            CancellationToken ct = default) => Task.FromResult(Result.Success());
     }
 
     [Test]

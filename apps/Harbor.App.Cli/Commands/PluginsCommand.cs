@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Plugins;
 using Harbor.Application.Configuration;
 #if HARBOR_WITH_PLUGINS
@@ -32,8 +33,7 @@ public sealed partial class PluginsCommand : ICommand
     {
         _output = output;
         _error = error;
-        _globalRoot = globalRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor", "plugins");
+        _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "plugins");
         _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "plugins");
     }
 
