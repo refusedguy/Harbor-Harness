@@ -1,8 +1,7 @@
-// Package archrules is the Phase 1 Go port of the pure-text architecture
-// rules. It runs the four largest text-scanning architecture guards in shadow
-// mode beside the C# originals: PanelKeyRouteReachabilityRule,
-// TokenCellSingleHomeRules, ApprovalGateWaiterRaceRules and
-// ProcessEnvIsolationRule.
+// Package archrules is the Go home of the pure-text architecture rules. It
+// runs the four heavy text-scanning guards that replaced
+// PanelKeyRouteReachabilityRule, TokenCellSingleHomeRules,
+// ApprovalGateWaiterRaceRules and ProcessEnvIsolationRule.
 //
 // One Snapshot walks src/, apps/ and tests/ once per process and reads each
 // file once. All four rules share that Snapshot, the comment/literal strippers
@@ -89,7 +88,7 @@ func Run(args []string) int {
 			snap.LoadedCount(), minFiles))
 	}
 
-	fmt.Printf("check-arch-rules: 4 shadow rule(s), %d file(s) read\n", snap.LoadedCount())
+	fmt.Printf("check-arch-rules: 4 rule(s), %d file(s) read\n", snap.LoadedCount())
 	if len(findings) > 0 {
 		for _, finding := range findings {
 			fmt.Println(finding)
@@ -97,6 +96,6 @@ func Run(args []string) int {
 		fmt.Printf("\nFAIL: %d architecture finding(s)\n", len(findings))
 		return gate.Red
 	}
-	fmt.Println("\nOK: all four shadow architecture rules passed.")
+	fmt.Println("\nOK: all four architecture rules passed.")
 	return gate.Green
 }
