@@ -84,8 +84,10 @@ internal static class TuiMode
     {
         if (string.IsNullOrWhiteSpace(tuiId))
             return false;
-        if (!CompiledBackends.TryGetValue(tuiId.Trim(), out ITuiRendererFactory factory))
+        string trimmed = tuiId.Trim();
+        if (!CompiledBackends.ContainsKey(trimmed))
             return false;
+        ITuiRendererFactory factory = CompiledBackends[trimmed];
         foreach (string nonInteractive in NonInteractiveBackendIds)
         {
             if (string.Equals(factory.BackendId, nonInteractive, StringComparison.OrdinalIgnoreCase))
@@ -126,9 +128,10 @@ internal static class TuiMode
     {
         if (string.IsNullOrWhiteSpace(rawId))
             return null;
-        if (CompiledBackends.TryGetValue(rawId.Trim(), out ITuiRendererFactory factory))
-            return factory.BackendId;
-        return null;
+        string trimmed = rawId.Trim();
+        return CompiledBackends.ContainsKey(trimmed)
+            ? CompiledBackends[trimmed].BackendId
+            : null;
     }
 
     /// <summary>
