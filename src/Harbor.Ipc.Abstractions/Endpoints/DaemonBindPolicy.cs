@@ -285,7 +285,10 @@ public static class PskStore
             if (temporaryPath.Length > 0)
             {
                 try { File.Delete(temporaryPath); }
-                catch (Exception) { /* best effort cleanup */ }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    _ = ex.Message;
+                }
             }
 
             return Result.Failure($"Cannot write PSK file ({path}): {ex.Message}");

@@ -91,8 +91,8 @@ recorded, because they answer #44's topology question.
 |---|---|---|
 | `src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:374-378` | mandatory | listener fan-out drives sub-agent/turn accounting. The subscription is taken when a caller calls `IAgent.Subscribe`, not in the agent's constructor (#1561): the agent no longer holds a bus subscription of its own, so an agent nobody listens to leaves the bus with zero subscribers |
 | `src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107` | mandatory | tool-error and agent-error records must exist for `/diagnostics` |
-| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:129` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
-| `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:104` | mandatory | in-process client stream |
+| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:146` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
+| `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96` | mandatory | in-process client stream |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | CellForge renderer (alt-screen bridge). #2358: one owned handle, disposed with its bridge |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |
 | `apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,477` | mandatory | REPL renderer, live for the session |
