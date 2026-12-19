@@ -5,20 +5,12 @@ using Harbor.Logging;
 
 namespace Harbor.App.Cli.Commands;
 
-/// <summary>
-///     <c>harbor trace</c>: read JSONL flight-recorder files written by
-///     <see cref="TraceRecorder" /> under <c>&lt;harbor-home&gt;/traces</c>.
-/// </summary>
+/// <summary><c>harbor trace</c>: read flight-recorder JSONL files under <c>&lt;harbor-home&gt;/traces</c>.</summary>
 internal static class TraceVerb
 {
     internal const int DefaultTailLines = 50;
 
-    internal static async Task<int> RunAsync(
-        TextWriter output,
-        TextWriter error,
-        string[] args,
-        string? tracesDirectory = null,
-        CancellationToken ct = default)
+    internal static async Task<int> RunAsync(TextWriter output, TextWriter error, string[] args, string? tracesDirectory = null, CancellationToken ct = default)
     {
         string sub = args.Length > 0 ? args[0].ToLowerInvariant() : string.Empty;
         if (sub is "--help" or "-h" or "help")
@@ -26,8 +18,7 @@ internal static class TraceVerb
             PrintUsage(output);
             return 0;
         }
-
-        if (sub is not "tail" and not "errors")
+        if (sub != "tail" && sub != "errors")
         {
             PrintUsage(error);
             return 2;
@@ -54,10 +45,7 @@ internal static class TraceVerb
                 PrintUsage(error);
                 return 2;
             }
-            else if (sessionId is null)
-            {
-                sessionId = arg;
-            }
+            else if (sessionId is null) sessionId = arg;
             else
             {
                 error.WriteLine($"Unexpected argument: {arg}");
@@ -69,12 +57,9 @@ internal static class TraceVerb
         string? path = ResolveTraceFile(directory, sessionId);
         if (path is null)
         {
-            error.WriteLine(sessionId is null
-                ? $"No trace files in {directory}."
-                : $"No trace file for session '{sessionId}' in {directory}.");
+            error.WriteLine(sessionId is null ? $"No trace files in {directory}." : $"No trace file for session '{sessionId}' in {directory}.");
             return 1;
         }
-
         return sub == "tail"
             ? await TailAsync(output, error, path, lines, ct).ConfigureAwait(false)
             : await ErrorsAsync(output, error, path, ct).ConfigureAwait(false);
@@ -82,11 +67,7 @@ internal static class TraceVerb
 
     private static string? ResolveTraceFile(string directory, string? sessionId)
     {
-        if (!Directory.Exists(directory))
-        {
-            return null;
-        }
-
+        if (!Directory.Exists(directory)) return null;
         if (sessionId is not null)
         {
             string candidate = Path.Combine(directory, TraceRecorder.SanitizeSessionId(sessionId) + ".jsonl");
@@ -98,107 +79,66 @@ internal static class TraceVerb
         foreach (string file in Directory.EnumerateFiles(directory, "*.jsonl"))
         {
             long ticks = File.GetLastWriteTimeUtc(file).Ticks;
-            if (latest is null
-                || ticks > latestTicks
-                || (ticks == latestTicks && string.CompareOrdinal(file, latest) > 0))
+            if (latest is null || ticks > latestTicks || (ticks == latestTicks && string.CompareOrdinal(file, latest) > 0))
             {
                 latest = file;
                 latestTicks = ticks;
             }
         }
-
         return latest;
     }
 
-    private static async Task<int> TailAsync(
-        TextWriter output,
-        TextWriter error,
-        string path,
-        int lines,
-        CancellationToken ct)
+    private static async Task<int> TailAsync(TextWriter output, TextWriter error, string path, int lines, CancellationToken ct)
+    {
+        List<string>? all = await ReadLinesAsync(path, error, ct).ConfigureAwait(false);
+        if (all is null) return 2;
+        output.WriteLine($"=== {path} ===");
+        for (int i = Math.Max(0, all.Count - lines); i < all.Count; i++) output.WriteLine(all[i]);
+        output.Flush();
+        return 0;
+    }
+
+    private static async Task<int> ErrorsAsync(TextWriter output, TextWriter error, string path, CancellationToken ct)
+    {
+        List<string>? lines = await ReadLinesAsync(path, error, ct).ConfigureAwait(false);
+        if (lines is null) return 2;
+        var findings = new List<string>();
+        int eventCount = 0;
+        foreach (string line in lines)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            eventCount++;
+            if (SummarizeError(line) is { } summary) findings.Add(summary);
+        }
+
+        output.WriteLine($"Trace: {path}");
+        if (findings.Count == 0)
+        {
+            output.WriteLine($"No errors in {eventCount} event(s).");
+            return 0;
+        }
+        output.WriteLine($"Errors: {findings.Count} of {eventCount} event(s)");
+        foreach (string finding in findings) output.WriteLine("  " + finding);
+        return 0;
+    }
+
+    private static async Task<List<string>?> ReadLinesAsync(string path, TextWriter error, CancellationToken ct)
     {
         try
         {
-            var all = new List<string>();
-            using var reader = OpenReader(path);
+            var lines = new List<string>();
+            using var reader = new StreamReader(new FileStream(
+                path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true));
             string? line;
-            while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null)
-            {
-                all.Add(line);
-            }
-
-            output.WriteLine($"=== {path} ===");
-            for (int i = Math.Max(0, all.Count - lines); i < all.Count; i++)
-            {
-                output.WriteLine(all[i]);
-            }
-
-            output.Flush();
-            return 0;
+            while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null) lines.Add(line);
+            return lines;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             error.WriteLine($"Cannot read {path}: {ex.Message}");
-            return 2;
+            return null;
         }
     }
-
-    private static async Task<int> ErrorsAsync(
-        TextWriter output,
-        TextWriter error,
-        string path,
-        CancellationToken ct)
-    {
-        try
-        {
-            var findings = new List<string>();
-            int eventCount = 0;
-            using var reader = OpenReader(path);
-            string? line;
-            while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null)
-            {
-                if (string.IsNullOrWhiteSpace(line))
-                {
-                    continue;
-                }
-
-                eventCount++;
-                if (SummarizeError(line) is { } summary)
-                {
-                    findings.Add(summary);
-                }
-            }
-
-            output.WriteLine($"Trace: {path}");
-            if (findings.Count == 0)
-            {
-                output.WriteLine($"No errors in {eventCount} event(s).");
-                return 0;
-            }
-
-            output.WriteLine($"Errors: {findings.Count} of {eventCount} event(s)");
-            foreach (string finding in findings)
-            {
-                output.WriteLine("  " + finding);
-            }
-
-            return 0;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            error.WriteLine($"Cannot read {path}: {ex.Message}");
-            return 2;
-        }
-    }
-
-    private static StreamReader OpenReader(string path) =>
-        new(new FileStream(
-            path,
-            FileMode.Open,
-            FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            bufferSize: 4096,
-            useAsync: true));
 
     private static string? SummarizeError(string line)
     {
@@ -206,11 +146,7 @@ internal static class TraceVerb
         {
             using JsonDocument document = JsonDocument.Parse(line);
             JsonElement root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object)
-            {
-                return null;
-            }
-
+            if (root.ValueKind != JsonValueKind.Object) return null;
             string kind = GetString(root, "kind") ?? "event";
             string? error = GetString(root, "error");
             string? outcome = GetString(root, "outcome");
@@ -218,46 +154,30 @@ internal static class TraceVerb
             bool isError = !string.IsNullOrEmpty(error)
                            || (kind == "tool" && outcome == "error")
                            || (kind == "permission" && decision == "deny");
-            if (!isError)
-            {
-                return null;
-            }
-
-            string timestamp = GetString(root, "ts") ?? string.Empty;
+            if (!isError) return null;
             string detail = kind switch
             {
-                "tool" => (GetString(root, "name") ?? "?") + " "
-                    + (error is not null ? "error=" + error : "outcome=" + (outcome ?? "?")),
+                "tool" => (GetString(root, "name") ?? "?") + " " + (error is not null ? "error=" + error : "outcome=" + (outcome ?? "?")),
                 "llm" => (GetString(root, "provider") ?? "?") + "/" + (GetString(root, "model") ?? "?")
-                    + (GetInt(root, "http_status") is int status
-                        ? " http=" + status.ToString(CultureInfo.InvariantCulture)
-                        : string.Empty)
+                    + (GetInt(root, "http_status") is int status ? " http=" + status.ToString(CultureInfo.InvariantCulture) : string.Empty)
                     + (error is not null ? " error=" + error : string.Empty),
                 "turn" => "turn=" + (GetInt(root, "turn_id")?.ToString(CultureInfo.InvariantCulture) ?? "?")
                     + (GetString(root, "model") is { } model ? " model=" + model : string.Empty)
                     + (GetString(root, "stop_reason") is { } stop ? " stop=" + stop : string.Empty)
                     + (error is not null ? " error=" + error : string.Empty),
-                "permission" => (GetString(root, "name") ?? "?") + " " + (decision ?? "?")
-                    + " policy=" + (GetString(root, "policy") ?? "?"),
+                "permission" => (GetString(root, "name") ?? "?") + " " + (decision ?? "?") + " policy=" + (GetString(root, "policy") ?? "?"),
                 _ => error ?? string.Empty,
             };
-            return $"{timestamp} {kind} {detail}".Trim();
+            return $"{GetString(root, "ts") ?? string.Empty} {kind} {detail}".Trim();
         }
-        catch (JsonException)
-        {
-            return null;
-        }
+        catch (JsonException) { return null; }
     }
 
     private static string? GetString(JsonElement root, string name) =>
-        root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
-            ? value.GetString()
-            : null;
+        root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private static int? GetInt(JsonElement root, string name) =>
-        root.TryGetProperty(name, out JsonElement value) && value.TryGetInt32(out int parsed)
-            ? parsed
-            : null;
+        root.TryGetProperty(name, out JsonElement value) && value.TryGetInt32(out int parsed) ? parsed : null;
 
     private static void PrintUsage(TextWriter writer)
     {
@@ -275,11 +195,7 @@ internal static class TraceVerb
     }
 }
 
-/// <summary>
-///     CAF handler for the <c>trace</c> verb. The single builder lives in
-///     <see cref="CafPilotVerbs" />; this handler delegates to
-///     <see cref="TraceVerb" />.
-/// </summary>
+/// <summary>CAF handler for the <c>trace</c> verb; delegates to <see cref="TraceVerb" />.</summary>
 internal static class CafTraceCommands
 {
     /// <summary>Inspect session flight-recorder traces.</summary>
@@ -287,9 +203,7 @@ internal static class CafTraceCommands
     /// <param name="args">Positional tail (subcommand and optional session id).</param>
     public static Task<int> Trace(int? lines = null, [Argument] params string[] args)
     {
-        string[] tail = lines is null
-            ? args
-            : [..args, "--lines", lines.Value.ToString(CultureInfo.InvariantCulture)];
+        string[] tail = lines is null ? args : [..args, "--lines", lines.Value.ToString(CultureInfo.InvariantCulture)];
         return TraceVerb.RunAsync(Console.Out, Console.Error, tail);
     }
 }

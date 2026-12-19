@@ -251,12 +251,9 @@ internal sealed class TurnRunner(
         LoopDetectionGuard? loopGuard = null)
     {
         using var activity = HarborTelemetry.Source.StartActivity("Turn");
-        if (activity is not null)
-        {
-            activity.SetTag("session.id", session.Session.Id);
-            activity.SetTag("turn.id", turn);
-            activity.SetTag("gen_ai.request.model", model.Id);
-        }
+        activity?.SetTag("session.id", session.Session.Id);
+        activity?.SetTag("turn.id", turn);
+        activity?.SetTag("gen_ai.request.model", model.Id);
 
         TurnRunnerLog.TurnStart(logger, turn, agent.Name.Value, agent.Model);
         // #1103: the turn boundary is a fact, not work — it rides None so a
@@ -1543,11 +1540,7 @@ internal sealed class TurnRunner(
 
     private static void TagTurnError(Activity? activity, string error)
     {
-        if (activity is null)
-        {
-            return;
-        }
-
+        if (activity is null) return;
         activity.SetTag("error", error);
         activity.SetTag("turn.stop_reason", "error");
         activity.SetStatus(ActivityStatusCode.Error, error);
@@ -1555,32 +1548,13 @@ internal sealed class TurnRunner(
 
     private static void TagTurnUsage(Activity? activity, Usage? usage, ModelInfo model)
     {
-        if (activity is null || usage is null)
-        {
-            return;
-        }
-
+        if (activity is null || usage is null) return;
         activity.SetTag("tokens.in", usage.InputTokens);
         activity.SetTag("tokens.out", usage.OutputTokens);
-        if (usage.CacheReadTokens is int cacheRead)
-        {
-            activity.SetTag("tokens.cache_read", cacheRead);
-        }
-
-        if (usage.CacheWriteTokens is int cacheWrite)
-        {
-            activity.SetTag("tokens.cache_write", cacheWrite);
-        }
-
-        if (usage.ReasoningTokens is int reasoning)
-        {
-            activity.SetTag("tokens.reasoning", reasoning);
-        }
-
-        if (!model.Pricing.IsUnknown)
-        {
-            activity.SetTag("turn.cost_usd", decimal.ToDouble(model.Pricing.CalculateCost(usage)));
-        }
+        if (usage.CacheReadTokens is int cacheRead) activity.SetTag("tokens.cache_read", cacheRead);
+        if (usage.CacheWriteTokens is int cacheWrite) activity.SetTag("tokens.cache_write", cacheWrite);
+        if (usage.ReasoningTokens is int reasoning) activity.SetTag("tokens.reasoning", reasoning);
+        if (!model.Pricing.IsUnknown) activity.SetTag("turn.cost_usd", decimal.ToDouble(model.Pricing.CalculateCost(usage)));
     }
 
     private static string StopReasonName(StopReason reason) => reason switch

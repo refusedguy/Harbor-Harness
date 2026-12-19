@@ -8,37 +8,12 @@ using System.Threading.Channels;
 
 namespace Harbor.Logging;
 
-/// <summary>
-///     Thin flight recorder for session debugging. An <see cref="ActivityListener" />
-///     on the <c>Harbor</c> source turns the four coarse semantic spans (turn,
-///     LLM call, tool execution, permission decision) into JSONL lines under
-///     <c>&lt;harbor-home&gt;/traces/&lt;session-id&gt;.jsonl</c>.
-/// </summary>
-/// <remarks>
-///     <para>
-///         The listener is fail-isolated and the writer is a single background
-///         consumer over a small bounded channel. Callers never block: a full
-///         channel drops the record and counts it. A failing sink disables the
-///         recorder quietly; tracing can never crash or slow the agent.
-///     </para>
-///     <para>
-///         Set <c>HARBOR_TRACE_VERBOSE=1</c> to attach the remaining span tags
-///         to the same four event kinds. There is no per-token or per-frame
-///         record.
-///     </para>
-/// </remarks>
+/// <summary>Thin JSONL flight recorder for the four coarse <c>Harbor</c> activity spans.</summary>
 public sealed class TraceRecorder : IDisposable
 {
-    /// <summary>The source name shared by Harbor's coarse activity instrumentation.</summary>
     public const string SourceName = "Harbor";
-
-    /// <summary>Directory under the Harbor home that holds session trace files.</summary>
     public const string TracesDirectoryName = "traces";
-
-    /// <summary>Environment variable that opts into verbose tag capture.</summary>
     public const string VerboseEnvironmentVariable = "HARBOR_TRACE_VERBOSE";
-
-    /// <summary>Harbor home override, identical to <c>HarborPaths</c> semantics.</summary>
     public const string HarborHomeVariable = "HARBOR_HOME";
 
     private static readonly Meter RecorderMeter = new(SourceName);
@@ -46,81 +21,47 @@ public sealed class TraceRecorder : IDisposable
     private static readonly Counter<long> DroppedCounter = RecorderMeter.CreateCounter<long>("trace.dropped");
     private static readonly Counter<long> ErrorsCounter = RecorderMeter.CreateCounter<long>("trace.errors");
 
-    private readonly Channel<TraceEvent> _channel;
+    private readonly Channel<(string, byte[])> _channel;
     private readonly Task _consumer;
     private readonly ActivityListener? _listener;
     private readonly bool _verbose;
     private readonly Func<string, Stream>? _openStream;
     private readonly string _tracesDirectory;
-    private int _dropped;
-    private int _written;
-    private int _errors;
-    private bool _disabled;
-    private bool _disposed;
+    private int _dropped, _written, _errors;
+    private bool _disabled, _disposed;
 
-    /// <summary>
-    ///     Resolve the traces directory for a Harbor home. When
-    ///     <paramref name="harborHome" /> is null the <c>HARBOR_HOME</c>
-    ///     environment variable wins, else <c>~/.harbor</c>.
-    /// </summary>
+    /// <summary>Resolve <c>&lt;harbor-home&gt;/traces</c>, honoring <c>HARBOR_HOME</c>.</summary>
     public static string ResolveTracesDirectory(string? harborHome = null) =>
         Path.Combine(ResolveHarborHome(harborHome), TracesDirectoryName);
 
-    /// <summary>
-    ///     Start recording the coarse spans for the process. Never throws: an
-    ///     unwritable traces directory leaves the returned recorder inert.
-    /// </summary>
-    /// <param name="harborHome">Harbor home directory; null resolves from the environment.</param>
-    /// <param name="capacity">Bounded queue capacity (records beyond it are dropped).</param>
+    /// <summary>Start recording; never throws, an unwritable directory leaves it inert.</summary>
     public static TraceRecorder Start(string? harborHome = null, int capacity = 256) =>
         new(ResolveTracesDirectory(harborHome), capacity, openStream: null, ReadVerboseFlag());
 
     /// <summary>Sanitize a session id into a safe single-file-name component.</summary>
     public static string SanitizeSessionId(string? sessionId)
     {
-        if (sessionId is null || string.IsNullOrWhiteSpace(sessionId))
-        {
-            return "default";
-        }
-
+        if (sessionId is null || string.IsNullOrWhiteSpace(sessionId)) return "default";
         int length = Math.Min(sessionId.Length, 128);
         var builder = new StringBuilder(length);
-        ReadOnlySpan<char> input = sessionId.AsSpan(0, length);
-        for (int i = 0; i < input.Length; i++)
-        {
-            char c = input[i];
-            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
-            {
-                builder.Append(c);
-            }
-            else
-            {
-                builder.Append('_');
-            }
-        }
-
+        foreach (char c in sessionId.AsSpan(0, length))
+            builder.Append(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_');
         string sanitized = builder.ToString().Trim('.');
         return sanitized.Length == 0 ? "default" : sanitized;
     }
 
-    internal TraceRecorder(
-        string tracesDirectory,
-        int capacity,
-        Func<string, Stream>? openStream = null,
-        bool verbose = false)
+    internal TraceRecorder(string tracesDirectory, int capacity, Func<string, Stream>? openStream = null, bool verbose = false)
     {
         _tracesDirectory = tracesDirectory;
         _verbose = verbose;
         _openStream = openStream;
-        _channel = Channel.CreateBounded<TraceEvent>(new BoundedChannelOptions(Math.Max(1, capacity))
+        // TryWrite only: a full queue drops and counts instead of blocking the agent.
+        _channel = Channel.CreateBounded<(string, byte[])>(new BoundedChannelOptions(Math.Max(1, capacity))
         {
             SingleReader = true,
             SingleWriter = false,
-            // The producer uses TryWrite only: when the queue is full it drops
-            // the record and counts it instead of blocking the agent thread.
             FullMode = BoundedChannelFullMode.Wait,
         });
-
         try
         {
             Directory.CreateDirectory(tracesDirectory);
@@ -148,54 +89,31 @@ public sealed class TraceRecorder : IDisposable
     internal int WrittenCount => Volatile.Read(ref _written);
     internal bool IsDisabled => Volatile.Read(ref _disabled);
 
-    /// <summary>Stop listening, drain queued records and release the files.</summary>
+    /// <summary>Stop listening, drain queued records and release files.</summary>
     public void Dispose()
     {
-        if (Volatile.Read(ref _disposed))
-        {
-            return;
-        }
-
+        if (Volatile.Read(ref _disposed)) return;
         Volatile.Write(ref _disposed, true);
         _listener?.Dispose();
         _channel.Writer.TryComplete();
-        if (_consumer.IsCompleted)
-        {
-            return;
-        }
-
-        try
-        {
-            _consumer.Wait(TimeSpan.FromSeconds(2));
-        }
-        catch (AggregateException)
-        {
-            // ConsumeAsync absorbs its own failures; shutdown stays best-effort.
-        }
+        if (_consumer.IsCompleted) return;
+        try { _consumer.Wait(TimeSpan.FromSeconds(2)); }
+        catch (AggregateException) { /* ConsumeAsync absorbs its own failures. */ }
     }
 
     private static string ResolveHarborHome(string? harborHome)
     {
-        if (harborHome is { Length: > 0 })
-        {
-            return harborHome;
-        }
-
-        if (Environment.GetEnvironmentVariable(HarborHomeVariable) is { Length: > 0 } custom)
-        {
-            return custom;
-        }
-
+        if (harborHome is { Length: > 0 }) return harborHome;
+        if (Environment.GetEnvironmentVariable(HarborHomeVariable) is { Length: > 0 } custom) return custom;
         return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor");
     }
 
     private static bool ReadVerboseFlag()
     {
         string? value = Environment.GetEnvironmentVariable(VerboseEnvironmentVariable);
-        return string.Equals(value, "1", StringComparison.Ordinal)
-               || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase)
-               || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase);
+        return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "yes", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(value, "on", StringComparison.OrdinalIgnoreCase);
     }
 
     private static ActivitySamplingResult SampleAllData(ref ActivityCreationOptions<ActivityContext> _) =>
@@ -206,17 +124,14 @@ public sealed class TraceRecorder : IDisposable
         var streams = new Dictionary<string, Stream>(StringComparer.Ordinal);
         try
         {
-            await foreach (TraceEvent evt in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
+            await foreach (var item in _channel.Reader.ReadAllAsync().ConfigureAwait(false))
             {
-                if (Volatile.Read(ref _disabled))
-                {
-                    break;
-                }
-
+                if (Volatile.Read(ref _disabled)) break;
+                string sessionId = item.Item1;
+                byte[] line = item.Item2;
                 try
                 {
-                    Stream stream = GetStream(streams, evt.SessionId);
-                    byte[] line = Serialize(evt);
+                    Stream stream = GetStream(streams, sessionId);
                     await stream.WriteAsync(line.AsMemory(), CancellationToken.None).ConfigureAwait(false);
                     await stream.FlushAsync(CancellationToken.None).ConfigureAwait(false);
                     Interlocked.Increment(ref _written);
@@ -241,34 +156,18 @@ public sealed class TraceRecorder : IDisposable
         {
             foreach (Stream stream in streams.Values)
             {
-                try
-                {
-                    stream.Dispose();
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-                {
-                    Interlocked.Increment(ref _errors);
-                }
+                try { stream.Dispose(); }
+                catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException) { Interlocked.Increment(ref _errors); }
             }
         }
     }
 
     private Stream GetStream(Dictionary<string, Stream> streams, string sessionId)
     {
-        if (streams.TryGetValue(sessionId, out Stream? existing))
-        {
-            return existing;
-        }
-
+        if (streams.TryGetValue(sessionId, out Stream? existing)) return existing;
         string path = Path.Combine(_tracesDirectory, sessionId + ".jsonl");
         Stream stream = _openStream is null
-            ? new FileStream(
-                path,
-                FileMode.Append,
-                FileAccess.Write,
-                FileShare.ReadWrite | FileShare.Delete,
-                bufferSize: 4096,
-                useAsync: true)
+            ? new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true)
             : _openStream(path);
         streams[sessionId] = stream;
         return stream;
@@ -279,44 +178,26 @@ public sealed class TraceRecorder : IDisposable
         Volatile.Write(ref _disabled, true);
         foreach (Stream stream in streams.Values)
         {
-            try
-            {
-                stream.Dispose();
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-            {
-                Interlocked.Increment(ref _errors);
-            }
+            try { stream.Dispose(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException) { Interlocked.Increment(ref _errors); }
         }
-
         streams.Clear();
         _channel.Writer.TryComplete();
     }
 
     private void OnActivityStopped(Activity activity)
     {
-        if (Volatile.Read(ref _disposed) || Volatile.Read(ref _disabled))
-        {
-            return;
-        }
-
+        if (Volatile.Read(ref _disposed) || Volatile.Read(ref _disabled)) return;
         try
         {
             string kind = activity.OperationName switch
             {
-                "Turn" => "turn",
-                "LLM.Call" => "llm",
-                "Tool.Execute" => "tool",
-                "Permission.Check" => "permission",
+                "Turn" => "turn", "LLM.Call" => "llm", "Tool.Execute" => "tool", "Permission.Check" => "permission",
                 _ => string.Empty,
             };
-            if (kind.Length == 0)
-            {
-                return;
-            }
-
-            TraceEvent evt = Map(activity, kind);
-            if (!_channel.Writer.TryWrite(evt))
+            if (kind.Length == 0) return;
+            string sessionId = SanitizeSessionId(TagText(activity, "session.id"));
+            if (!_channel.Writer.TryWrite((sessionId, BuildRecord(activity, kind, sessionId))))
             {
                 Interlocked.Increment(ref _dropped);
                 DroppedCounter.Add(1);
@@ -329,93 +210,86 @@ public sealed class TraceRecorder : IDisposable
         }
     }
 
-    private TraceEvent Map(Activity activity, string kind)
+    private byte[] BuildRecord(Activity activity, string kind, string sessionId)
     {
-        var evt = new TraceEvent
+        var buffer = new ArrayBufferWriter<byte>(256);
+        using (var writer = new Utf8JsonWriter(buffer))
         {
-            Timestamp = DateTimeOffset.UtcNow,
-            Kind = kind,
-            SessionId = SanitizeSessionId(TagText(activity, "session.id")),
-            DurationMs = Math.Round(activity.Duration.TotalMilliseconds, 3),
-        };
+            writer.WriteStartObject();
+            writer.WriteString("ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
+            writer.WriteString("kind", kind);
+            writer.WriteString("session_id", sessionId);
+            WriteDouble(writer, "duration_ms", Math.Round(activity.Duration.TotalMilliseconds, 3));
+            string? error = null;
+            if (kind == "turn")
+            {
+                WriteLong(writer, "turn_id", TagLong(activity, "turn.id"));
+                WriteText(writer, "model", TagText(activity, "gen_ai.request.model") ?? TagText(activity, "model"));
+                WriteText(writer, "stop_reason", TagText(activity, "turn.stop_reason"));
+                WriteLong(writer, "tokens_in", TagLong(activity, "tokens.in"));
+                WriteLong(writer, "tokens_out", TagLong(activity, "tokens.out"));
+                WriteLong(writer, "tokens_cache_read", TagLong(activity, "tokens.cache_read"));
+                WriteLong(writer, "tokens_cache_write", TagLong(activity, "tokens.cache_write"));
+                WriteLong(writer, "tokens_reasoning", TagLong(activity, "tokens.reasoning"));
+                WriteDouble(writer, "cost_usd", TagDouble(activity, "turn.cost_usd"));
+                error = TagText(activity, "error") ?? StatusError(activity);
+            }
+            else if (kind == "llm")
+            {
+                WriteText(writer, "provider", TagText(activity, "gen_ai.provider.name"));
+                WriteText(writer, "model", TagText(activity, "gen_ai.request.model"));
+                WriteLong(writer, "tokens_in", TagLong(activity, "gen_ai.prompt.tokens"));
+                WriteLong(writer, "tokens_out", TagLong(activity, "gen_ai.completion.tokens"));
+                WriteLong(writer, "tokens_cache_read", TagLong(activity, "gen_ai.cache_read.tokens"));
+                WriteLong(writer, "tokens_cache_write", TagLong(activity, "gen_ai.cache_write.tokens"));
+                WriteLong(writer, "tokens_reasoning", TagLong(activity, "gen_ai.reasoning.tokens"));
+                WriteDouble(writer, "cost_usd", TagDouble(activity, "llm.cost_usd"));
+                WriteDouble(writer, "ttft_ms", TagDouble(activity, "llm.ttft_ms"));
+                WriteLong(writer, "retries", TagLong(activity, "llm.retries"));
+                long? status = TagLong(activity, "http.status_code");
+                WriteLong(writer, "http_status", status);
+                error = TagText(activity, "error") ?? StatusError(activity);
+                if (error is null && status.HasValue && status.Value >= 400) error = "HTTP " + status.Value.ToString(CultureInfo.InvariantCulture);
+            }
+            else if (kind == "tool")
+            {
+                WriteText(writer, "name", TagText(activity, "gen_ai.tool.name"));
+                object? rawArgs = activity.GetTagItem("tool.args");
+                WriteText(writer, "args", rawArgs is null ? null : TraceRedaction.FormatArgs(rawArgs));
+                WriteText(writer, "outcome", TagText(activity, "tool.outcome"));
+                error = TagText(activity, "tool.error") ?? TagText(activity, "error") ?? StatusError(activity);
+            }
+            else if (kind == "permission")
+            {
+                WriteText(writer, "name", TagText(activity, "permission.tool"));
+                WriteText(writer, "decision", TagText(activity, "permission.decision"));
+                WriteText(writer, "policy", TagText(activity, "permission.policy"));
+                error = TagText(activity, "error") ?? StatusError(activity);
+            }
 
-        if (kind == "turn")
-        {
-            evt.TurnId = TagInt(activity, "turn.id");
-            evt.Model = TagText(activity, "gen_ai.request.model") ?? TagText(activity, "model");
-            evt.StopReason = TagText(activity, "turn.stop_reason");
-            evt.TokensIn = TagLong(activity, "tokens.in");
-            evt.TokensOut = TagLong(activity, "tokens.out");
-            evt.TokensCacheRead = TagLong(activity, "tokens.cache_read");
-            evt.TokensCacheWrite = TagLong(activity, "tokens.cache_write");
-            evt.TokensReasoning = TagLong(activity, "tokens.reasoning");
-            evt.CostUsd = TagDouble(activity, "turn.cost_usd");
+            WriteText(writer, "error", error);
+            if (_verbose) WriteDetails(writer, activity);
+            writer.WriteEndObject();
+            writer.Flush();
         }
-        else if (kind == "llm")
-        {
-            evt.Provider = TagText(activity, "gen_ai.provider.name");
-            evt.Model = TagText(activity, "gen_ai.request.model");
-            evt.TokensIn = TagLong(activity, "gen_ai.prompt.tokens");
-            evt.TokensOut = TagLong(activity, "gen_ai.completion.tokens");
-            evt.TokensCacheRead = TagLong(activity, "gen_ai.cache_read.tokens");
-            evt.TokensCacheWrite = TagLong(activity, "gen_ai.cache_write.tokens");
-            evt.TokensReasoning = TagLong(activity, "gen_ai.reasoning.tokens");
-            evt.CostUsd = TagDouble(activity, "llm.cost_usd");
-            evt.TtftMs = TagDouble(activity, "llm.ttft_ms");
-            evt.Retries = TagInt(activity, "llm.retries");
-            evt.HttpStatus = TagInt(activity, "http.status_code");
-        }
-        else if (kind == "tool")
-        {
-            evt.ToolName = TagText(activity, "gen_ai.tool.name");
-            object? rawArgs = activity.GetTagItem("tool.args");
-            evt.ToolArgs = rawArgs is null ? null : TraceRedaction.FormatArgs(rawArgs);
-            evt.ToolOutcome = TagText(activity, "tool.outcome");
-            evt.Error = TagText(activity, "tool.error");
-        }
-        else if (kind == "permission")
-        {
-            evt.ToolName = TagText(activity, "permission.tool");
-            evt.PermissionDecision = TagText(activity, "permission.decision");
-            evt.Policy = TagText(activity, "permission.policy");
-        }
-
-        evt.Error ??= TagText(activity, "error")
-                      ?? (activity.Status == ActivityStatusCode.Error ? activity.StatusDescription : null);
-        if (kind == "llm" && evt.Error is null && evt.HttpStatus is >= 400)
-        {
-            evt.Error = "HTTP " + evt.HttpStatus.Value.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (_verbose)
-        {
-            evt.Details = CollectDetails(activity);
-        }
-
-        return evt;
+        byte[] line = new byte[buffer.WrittenCount + 1];
+        buffer.WrittenSpan.CopyTo(line);
+        line[^1] = (byte)'\n';
+        return line;
     }
 
-    private static List<KeyValuePair<string, string>>? CollectDetails(Activity activity)
+    private static void WriteDetails(Utf8JsonWriter writer, Activity activity)
     {
-        List<KeyValuePair<string, string>>? details = null;
+        writer.WriteStartObject("details");
         foreach (KeyValuePair<string, object?> tag in activity.TagObjects)
         {
-            if (string.Equals(tag.Key, "tool.args", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            string? value = TraceRedaction.RedactValue(tag.Key, tag.Value);
-            if (value is null)
-            {
-                continue;
-            }
-
-            (details ??= new List<KeyValuePair<string, string>>()).Add(new KeyValuePair<string, string>(tag.Key, value));
+            if (tag.Key == "tool.args") continue;
+            if (TraceRedaction.RedactValue(tag.Key, tag.Value) is { } value) writer.WriteString(tag.Key, value);
         }
-
-        return details;
+        writer.WriteEndObject();
     }
+
+    private static string? StatusError(Activity activity) => activity.Status == ActivityStatusCode.Error ? activity.StatusDescription : null;
 
     private static string? TagText(Activity activity, string key)
     {
@@ -424,21 +298,8 @@ public sealed class TraceRecorder : IDisposable
         {
             null => null,
             string text => text,
-            JsonElement element when element.ValueKind == JsonValueKind.String => element.GetString(),
-            JsonElement element => element.GetRawText(),
+            JsonElement element => element.ValueKind == JsonValueKind.String ? element.GetString() : element.GetRawText(),
             _ => Convert.ToString(value, CultureInfo.InvariantCulture),
-        };
-    }
-
-    private static int? TagInt(Activity activity, string key)
-    {
-        object? value = activity.GetTagItem(key);
-        return value switch
-        {
-            int number => number,
-            long number when number is >= int.MinValue and <= int.MaxValue => (int)number,
-            string text when int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) => parsed,
-            _ => null,
         };
     }
 
@@ -447,8 +308,7 @@ public sealed class TraceRecorder : IDisposable
         object? value = activity.GetTagItem(key);
         return value switch
         {
-            int number => number,
-            long number => number,
+            int number => number, long number => number,
             string text when long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsed) => parsed,
             _ => null,
         };
@@ -459,128 +319,14 @@ public sealed class TraceRecorder : IDisposable
         object? value = activity.GetTagItem(key);
         return value switch
         {
-            double number => number,
-            float number => number,
-            int number => number,
-            long number => number,
+            double number => number, float number => number, int number => number, long number => number,
             decimal number => (double)number,
             string text when double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) => parsed,
             _ => null,
         };
     }
 
-    private static byte[] Serialize(TraceEvent evt)
-    {
-        var buffer = new ArrayBufferWriter<byte>(256);
-        using (var writer = new Utf8JsonWriter(buffer))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("ts", evt.Timestamp.ToString("O", CultureInfo.InvariantCulture));
-            writer.WriteString("kind", evt.Kind);
-            writer.WriteString("session_id", evt.SessionId);
-            if (evt.TurnId is int turnId)
-            {
-                writer.WriteNumber("turn_id", turnId);
-            }
-
-            WriteText(writer, "model", evt.Model);
-            WriteText(writer, "provider", evt.Provider);
-            WriteNumber(writer, "duration_ms", evt.DurationMs);
-            WriteText(writer, "stop_reason", evt.StopReason);
-            WriteInteger(writer, "tokens_in", evt.TokensIn);
-            WriteInteger(writer, "tokens_out", evt.TokensOut);
-            WriteInteger(writer, "tokens_cache_read", evt.TokensCacheRead);
-            WriteInteger(writer, "tokens_cache_write", evt.TokensCacheWrite);
-            WriteInteger(writer, "tokens_reasoning", evt.TokensReasoning);
-            WriteNumber(writer, "cost_usd", evt.CostUsd);
-            WriteNumber(writer, "ttft_ms", evt.TtftMs);
-            if (evt.Retries is int retries)
-            {
-                writer.WriteNumber("retries", retries);
-            }
-
-            if (evt.HttpStatus is int httpStatus)
-            {
-                writer.WriteNumber("http_status", httpStatus);
-            }
-
-            WriteText(writer, "name", evt.ToolName);
-            WriteText(writer, "args", evt.ToolArgs);
-            WriteText(writer, "outcome", evt.ToolOutcome);
-            WriteText(writer, "decision", evt.PermissionDecision);
-            WriteText(writer, "policy", evt.Policy);
-            WriteText(writer, "error", evt.Error);
-
-            if (evt.Details is { Count: > 0 })
-            {
-                writer.WriteStartObject("details");
-                foreach (KeyValuePair<string, string> detail in evt.Details)
-                {
-                    writer.WriteString(detail.Key, detail.Value);
-                }
-
-                writer.WriteEndObject();
-            }
-
-            writer.WriteEndObject();
-            writer.Flush();
-        }
-
-        byte[] line = new byte[buffer.WrittenCount + 1];
-        buffer.WrittenSpan.CopyTo(line);
-        line[^1] = (byte)'\n';
-        return line;
-    }
-
-    private static void WriteText(Utf8JsonWriter writer, string name, string? value)
-    {
-        if (value is not null)
-        {
-            writer.WriteString(name, value);
-        }
-    }
-
-    private static void WriteNumber(Utf8JsonWriter writer, string name, double? value)
-    {
-        if (value is double number && double.IsFinite(number))
-        {
-            writer.WriteNumber(name, number);
-        }
-    }
-
-    private static void WriteInteger(Utf8JsonWriter writer, string name, long? value)
-    {
-        if (value is long number)
-        {
-            writer.WriteNumber(name, number);
-        }
-    }
-}
-
-internal sealed class TraceEvent
-{
-    public DateTimeOffset Timestamp { get; set; }
-    public string Kind { get; set; } = string.Empty;
-    public string SessionId { get; set; } = "default";
-    public int? TurnId { get; set; }
-    public string? Model { get; set; }
-    public string? Provider { get; set; }
-    public double? DurationMs { get; set; }
-    public string? StopReason { get; set; }
-    public long? TokensIn { get; set; }
-    public long? TokensOut { get; set; }
-    public long? TokensCacheRead { get; set; }
-    public long? TokensCacheWrite { get; set; }
-    public long? TokensReasoning { get; set; }
-    public double? CostUsd { get; set; }
-    public double? TtftMs { get; set; }
-    public int? Retries { get; set; }
-    public int? HttpStatus { get; set; }
-    public string? ToolName { get; set; }
-    public string? ToolArgs { get; set; }
-    public string? ToolOutcome { get; set; }
-    public string? PermissionDecision { get; set; }
-    public string? Policy { get; set; }
-    public string? Error { get; set; }
-    public IReadOnlyList<KeyValuePair<string, string>>? Details { get; set; }
+    private static void WriteText(Utf8JsonWriter writer, string name, string? value) { if (value is not null) writer.WriteString(name, value); }
+    private static void WriteLong(Utf8JsonWriter writer, string name, long? value) { if (value.HasValue) writer.WriteNumber(name, value.Value); }
+    private static void WriteDouble(Utf8JsonWriter writer, string name, double? value) { if (value is { } number && double.IsFinite(number)) writer.WriteNumber(name, number); }
 }
