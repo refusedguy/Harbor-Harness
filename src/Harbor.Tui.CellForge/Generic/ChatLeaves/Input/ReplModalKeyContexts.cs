@@ -8,6 +8,8 @@
 // owns the composer's action names, and LeaderKeyRouter still owns chords.
 // The contexts only group gestures and name the barrier order.
 
+using EngineInput = Harbor.Tui.CellForge.Input;
+
 namespace Harbor.Tui.CellForge.Input;
 
 /// <summary>
@@ -42,25 +44,25 @@ public sealed class ReplModalKeyContexts
     public const string ImageAnnotate = "image.annotate";
 
     /// <summary>Floating terminal (#1491): the leader router and live session own every key.</summary>
-    public KeyContext Terminal { get; } = new("terminal");
+    public EngineInput.KeyContext Terminal { get; } = new("terminal");
 
     /// <summary>Open sheet (#2376): the overlay owns its focus trap and dismiss.</summary>
-    public KeyContext Sheet { get; } = new("sheet");
+    public EngineInput.KeyContext Sheet { get; } = new("sheet");
 
     /// <summary>Markup overlay (#400): the two host-effect chords live here.</summary>
-    public KeyContext Markup { get; } = new("markup");
+    public EngineInput.KeyContext Markup { get; } = new("markup");
 
     /// <summary>Image viewer (#387): the annotate gesture lives here.</summary>
-    public KeyContext Image { get; } = new("image");
+    public EngineInput.KeyContext Image { get; } = new("image");
 
     /// <summary>Onboarding flow (#1248): the flow consumes its own keys.</summary>
-    public KeyContext Onboarding { get; } = new("onboarding");
+    public EngineInput.KeyContext Onboarding { get; } = new("onboarding");
 
     /// <summary>Command palette: frame-carried continuations stay with the widget.</summary>
-    public KeyContext Palette { get; } = new("palette");
+    public EngineInput.KeyContext Palette { get; } = new("palette");
 
     /// <summary>Setup checklist (#383): dismiss keys stay with the overlay.</summary>
-    public KeyContext Setup { get; } = new("setup");
+    public EngineInput.KeyContext Setup { get; } = new("setup");
 
     /// <summary>
     /// Binds the host-owned modal gestures. The two Ctrl+S spellings keep the
@@ -69,10 +71,10 @@ public sealed class ReplModalKeyContexts
     /// </summary>
     public ReplModalKeyContexts()
     {
-        Markup.Bind(KeyGesture.ForChar('s', KeyModifiers.Ctrl), MarkupSave);
-        Markup.Bind(KeyGesture.ForChar('S', KeyModifiers.Ctrl | KeyModifiers.Shift), MarkupSave);
-        Markup.Bind(KeyGesture.ForKey(KeyCode.Enter, KeyModifiers.Ctrl), MarkupSend);
-        Image.Bind(KeyGesture.ForChar('m'), ImageAnnotate);
+        Markup.Bind(EngineInput.KeyGesture.ForChar('s', EngineInput.KeyModifiers.Ctrl), MarkupSave);
+        Markup.Bind(EngineInput.KeyGesture.ForChar('S', EngineInput.KeyModifiers.Ctrl | EngineInput.KeyModifiers.Shift), MarkupSave);
+        Markup.Bind(EngineInput.KeyGesture.ForKey(EngineInput.KeyCode.Enter, EngineInput.KeyModifiers.Ctrl), MarkupSend);
+        Image.Bind(EngineInput.KeyGesture.ForChar('m'), ImageAnnotate);
     }
 
     /// <summary>
@@ -80,7 +82,7 @@ public sealed class ReplModalKeyContexts
     /// terminal → sheet → markup → image → onboarding → palette → setup.
     /// Null when no modal is up. Selection only; no key is dispatched here.
     /// </summary>
-    public KeyContext? Active(in ReplModalState state)
+    public EngineInput.KeyContext? Active(in ReplModalState state)
     {
         if (state.TerminalAttached)
         {

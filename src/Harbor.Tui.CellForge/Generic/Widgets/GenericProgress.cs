@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -52,7 +50,7 @@ public static class GenericProgressBar
         CellStyle fill = default,
         CellStyle track = default)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -63,8 +61,8 @@ public static class GenericProgressBar
         int width = rect.Width;
         int filled = FilledCells(state.Ratio, width);
 
-        CellStyle fillStyle = fill.Equals(default) ? new CellStyle(ChatPalette.Accent) : fill;
-        CellStyle trackStyle = track.Equals(default) ? ChatPalette.Dim : track;
+        CellStyle fillStyle = fill.Equals(default) ? new CellStyle(GenericPalette.Accent) : fill;
+        CellStyle trackStyle = track.Equals(default) ? GenericPalette.Dim : track;
 
         if (filled > 0)
         {
@@ -94,7 +92,7 @@ public static class GenericProgressBar
         }
 
         int lx = x0 + ((width - labelWidth) / 2);
-        var onFill = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var onFill = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
         var span = label.AsSpan();
         int cursor = lx;
         while (!span.IsEmpty && cursor < x0 + width)
@@ -136,13 +134,13 @@ public sealed class GenericSpinner
     /// <summary>Paints the current frame at the top-left of <paramref name="rect"/>.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect, CellStyle style = default)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
         }
 
-        CellStyle s = style.Equals(default) ? new CellStyle(ChatPalette.Accent) : style;
+        CellStyle s = style.Equals(default) ? new CellStyle(GenericPalette.Accent) : style;
         buffer.SetText(rect.X, rect.Y, Frames[_frame].ToString(), s);
     }
 }

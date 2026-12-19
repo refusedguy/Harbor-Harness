@@ -251,9 +251,9 @@ public sealed class Accordion : IFocusTarget
             return;
         }
 
-        var headerStyle = new CellStyle(ChatPalette.Text, attrs: _disabled ? StyleAttr.Dim : StyleAttr.None);
-        var cursorStyle = new CellStyle(ChatPalette.Accent, attrs: _disabled ? StyleAttr.Dim : StyleAttr.Bold);
-        CellStyle bodyStyle = ChatPalette.Dim;
+        var headerStyle = new CellStyle(GenericPalette.Text, attrs: _disabled ? StyleAttr.Dim : StyleAttr.None);
+        var cursorStyle = new CellStyle(GenericPalette.Accent, attrs: _disabled ? StyleAttr.Dim : StyleAttr.Bold);
+        CellStyle bodyStyle = GenericPalette.Dim;
         int bottom = rect.Y + rect.Height;
 
         for (int i = 0; i < _sections.Length; i++)

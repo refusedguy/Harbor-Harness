@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -21,7 +19,7 @@ public sealed class TextInput : TextInputBase
     /// <inheritdoc />
     public override void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -41,8 +39,8 @@ public sealed class TextInput : TextInputBase
         string visible = State.Mask is { } mask
             ? new string((char)mask.Value, TextRunes.Count(source))
             : source;
-        var textStyle = new CellStyle(ChatPalette.Text);
-        var hintStyle = ChatPalette.Dim;
+        var textStyle = new CellStyle(GenericPalette.Text);
+        var hintStyle = GenericPalette.Dim;
 
         if (visible.Length == 0)
         {

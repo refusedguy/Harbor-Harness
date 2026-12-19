@@ -1,8 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.Rendering.Widgets;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -80,7 +78,11 @@ public sealed class AttachmentCard
     private AttachmentRecord _record;
 
     /// <summary>Build a card around a host-supplied record.</summary>
-    public AttachmentCard(AttachmentRecord record) => _record = Ensure.NotNull(record);
+    public AttachmentCard(AttachmentRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        _record = record;
+    }
 
     /// <summary>Current record. Content, not widget state.</summary>
     public AttachmentRecord Record => _record;
@@ -105,7 +107,11 @@ public sealed class AttachmentCard
     private int _focused;
 
     /// <summary>Replace the record, keeping preview and actions attached.</summary>
-    public void SetRecord(AttachmentRecord record) => _record = Ensure.NotNull(record);
+    public void SetRecord(AttachmentRecord record)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        _record = record;
+    }
 
     /// <summary>
     /// Invoke action <paramref name="index"/> with the current record. Returns
@@ -196,7 +202,7 @@ public sealed class AttachmentCard
 
         string line1 = "▣ " + Name;
         buffer.SetText(rect.X + LeftPad, rect.Y,
-            line1.AsSpan(0, Math.Min(avail, line1.Length)), ChatPalette.ToolOk);
+            line1.AsSpan(0, Math.Min(avail, line1.Length)), GenericPalette.ToolOk);
 
         if (rect.Height < 2)
         {
@@ -205,7 +211,7 @@ public sealed class AttachmentCard
 
         string summary = MimeType + " · " + FormatSize(SizeBytes);
         buffer.SetText(rect.X + LeftPad, rect.Y + 1,
-            summary.AsSpan(0, Math.Min(avail, summary.Length)), ChatPalette.Dim);
+            summary.AsSpan(0, Math.Min(avail, summary.Length)), GenericPalette.Dim);
 
         AttachmentPreview? preview = Preview?.Invoke(_record);
         int actionRow = Actions.Count > 0 ? rect.Y + rect.Height - 1 : -1;
@@ -224,7 +230,7 @@ public sealed class AttachmentCard
             {
                 string text = preview.Lines[i];
                 buffer.SetText(rect.X + LeftPad, rect.Y + 2 + i,
-                    text.AsSpan(0, Math.Min(avail, text.Length)), ChatPalette.ToolBody);
+                    text.AsSpan(0, Math.Min(avail, text.Length)), GenericPalette.ToolBody);
             }
         }
 
@@ -243,7 +249,7 @@ public sealed class AttachmentCard
 
             string text = actions.ToString();
             buffer.SetText(rect.X + LeftPad, actionRow,
-                text.AsSpan(0, Math.Min(avail, text.Length)), ChatPalette.Dim);
+                text.AsSpan(0, Math.Min(avail, text.Length)), GenericPalette.Dim);
         }
     }
 

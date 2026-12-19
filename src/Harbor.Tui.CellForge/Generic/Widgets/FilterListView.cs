@@ -29,10 +29,10 @@ public static class FilterListView
         ArgumentNullException.ThrowIfNull(list);
         ArgumentNullException.ThrowIfNull(buffer);
 
-        var rowStyle = ChatPalette.ToolArgs;
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var matchStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold | StyleAttr.Underline);
-        var dimStyle = ChatPalette.Dim;
+        var rowStyle = GenericPalette.ToolArgs;
+        var selectedStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var matchStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold | StyleAttr.Underline);
+        var dimStyle = GenericPalette.Dim;
 
         int rows = Math.Min(listRect.Height, list.Count);
         int textWidth = Math.Max(0, listRect.Width - 2); // reserve "> " for the marker

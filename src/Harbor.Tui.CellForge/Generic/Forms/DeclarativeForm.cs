@@ -210,8 +210,8 @@ public sealed class DeclarativeForm
         labelWidth = Math.Min(labelWidth, Math.Max(0, rect.Width - 2));
         int fieldX = rect.X + (labelWidth > 0 ? labelWidth + 2 : 0);
         int fieldWidth = rect.Width - (fieldX - rect.X);
-        var labelStyle = new CellStyle(ChatPalette.Muted);
-        var focusedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var labelStyle = new CellStyle(GenericPalette.Muted);
+        var focusedStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
 
         int y = rect.Y;
         for (int i = 0; i < _descriptors.Length && y < rect.Y + rect.Height; i++)

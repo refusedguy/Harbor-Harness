@@ -1,10 +1,10 @@
-// #1627 batch B (adapted): re-homed verbatim out of
+// #1627 batch B (adapted): re-homed out of
 // Harbor.Tui.CellForge/Chat/Widgets/AutocompleteTrigger.cs, which stays in chat
 // (the trigger record, the trigger scan and the PromptBuffer extensions bind
 // the chat key/buffer vocabulary, and KeyGateFamilyRules pins that file path).
-// The enum itself binds nothing but BCL, so it moves beside the engine-hosted
-// autocomplete filter family the way <see cref="AutocompleteItem"/>'s
-// <c>Mode</c> parameter needs it.
+// The enum itself binds nothing but BCL, so it sits beside the autocomplete
+// filter family the way <see cref="AutocompleteItem"/>'s <c>Mode</c> parameter
+// needs it. Wave 4 moved it out of the BCL-only engine into CellForge.
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

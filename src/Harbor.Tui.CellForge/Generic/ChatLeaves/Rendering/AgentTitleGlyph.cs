@@ -2,9 +2,8 @@
 // F124's TerminalTitleWriter already composes indicator + glyph + subject and
 // frames the result in OSC, but leaves the glyph to its caller. This map gives
 // each built-in agent a stable glyph and a fallback for names it does not know.
-// Pure, BCL-only leaf: no Harbor imports, no I/O and no clock, so it stays
-// inside the CellForge.Engine atomicity perimeter (zero project references,
-// zero Harbor imports).
+// Pure, BCL-only leaf: no Harbor imports, no I/O and no clock. Wave 4 moved it
+// out of the CellForge.Engine project into the CellForge assembly.
 
 namespace Harbor.Tui.CellForge.Rendering;
 

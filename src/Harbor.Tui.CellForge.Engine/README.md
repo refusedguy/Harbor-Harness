@@ -24,25 +24,26 @@ Four I/O areas, one per directory, plus the #1620 verbatim leaf areas below them
 
 ### `Widgets/` and `Streaming/` — verbatim leaf moves (#1620)
 
-The pure-BCL chat-widget leaves moved verbatim from
-`Harbor.Tui.CellForge/Chat` into the engine (namespaces stay
+The pure-BCL widget leaves that moved verbatim from `Harbor.Tui.CellForge/Chat`
+into the engine in #1620 and were still generic stay here (namespaces stay
 `Harbor.Tui.CellForge.Widgets` / `Harbor.Tui.CellForge.Streaming`): the
 spinner/retry text formatters (`SpinnerStrip`, `RetryCountdown`), the JPEG
 header probe (`JpegProbe`), the scroll-capability pair
-(`ScrollableViewport` + `ScrollInfo`/`IScrollInfoProvider`), the mascot-mode
-resolver (`MascotMode`/`MascotModeEnv`), the two-budget tool-output collapse
-(`ToolOutputCollapse`), the thinking-summary helpers (`ThinkingSummary`), and
-the commit-tick pacing hysteresis (`CommitTickPacer`). None of them speaks any
-Harbor vocabulary beyond this namespace family — that is what made them batch A
-(verbatim, no adaptation); the leaves that still bind `ChatPalette`/`Ensure`/
-`ScreenBuffer` stay behind for the batch-B adapted moves (#1627).
+(`ScrollableViewport` + `ScrollInfo`/`IScrollInfoProvider`), and the commit-tick
+pacing hysteresis (`CommitTickPacer`). Wave 4 moved the chat/agent/session/
+mascot/composer-domain leaves out of the engine into `Harbor.Tui.CellForge`
+(`Generic/ChatLeaves/`, namespaces unchanged): `MascotMode`/`MascotModeEnv`,
+`ToolOutputCollapse`, `ThinkingSummary`, `AutocompletePalette`/`AutocompleteMode`,
+`FloatingTerminalSession`, `PromptBuffer`/`PromptHistory`/`MarkdownEditOps`,
+`AgentTitleGlyph`, `TerminalActivityClassifier`, `TerminalTitleWriter` and
+`ReplModalKeyContexts`. `FuzzyMatcher` stays as a domain-neutral scorer.
 
 Batch B followed (#1627, adapted): `FuzzyMatcher` (the fzf-style subsequence
-scorer) and the autocomplete filter family
-(`AutocompleteItem`/`AutocompleteDestructiveGate`/`AutocompleteFilter`), with
-`AutocompleteMode` re-homed out of `AutocompleteTrigger.cs` beside them. These
-bound exactly one chat vocabulary — the `Ensure` guard alias — so the adaptation
-is the mechanical retype `Ensure.NotNull(value, name)` →
+scorer) stays in the engine; the autocomplete filter family
+(`AutocompleteItem`/`AutocompleteDestructiveGate`/`AutocompleteFilter`) moved
+with `AutocompleteMode` to CellForge in Wave 4. These bound exactly one chat
+vocabulary in the engine — the `Ensure` guard alias — so the earlier adaptation
+was the mechanical retype `Ensure.NotNull(value, name)` →
 `ArgumentNullException.ThrowIfNull(value)`: the alias delegates to precisely
 that, the caller-expression name survives, and the engine gains no Harbor
 import. The widgets that paint the UIR painter grid (`GaugeBar`,
@@ -114,7 +115,9 @@ hint rectangles. Also here: the engine-owned vocabulary ports (`Cell`,
 the markdown tokenizers (`CodeTokenizer`, `CodeSyntaxTokenizer`,
 `CodeHighlightPalette`, `LanguageSupportRegistry`), `InlineSession` /
 `InlineImageLayer`, `MarkdownEditOps` and `GlowEffect` — moved to
-`Harbor.Tui.CellForge` under `Chat/Rendering` (#436).
+`Harbor.Tui.CellForge` under `Chat/Rendering` (#436); Wave 4 afterwards moved
+`PromptBuffer` / `PromptHistory` / `MarkdownEditOps` and the other chat-domain
+leaves into `Generic/ChatLeaves` there.
 
 #### The vocabulary ports are guarded (#1621)
 
@@ -229,7 +232,9 @@ hint rectangles. Also here: the engine-owned vocabulary ports (`Cell`,
 the markdown tokenizers (`CodeTokenizer`, `CodeSyntaxTokenizer`,
 `CodeHighlightPalette`, `LanguageSupportRegistry`), `InlineSession` /
 `InlineImageLayer`, `MarkdownEditOps` and `GlowEffect` — moved to
-`Harbor.Tui.CellForge` under `Chat/Rendering` (#436).
+`Harbor.Tui.CellForge` under `Chat/Rendering` (#436); Wave 4 afterwards moved
+`PromptBuffer` / `PromptHistory` / `MarkdownEditOps` and the other chat-domain
+leaves into `Generic/ChatLeaves` there.
 
 ## Dependencies
 

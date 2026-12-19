@@ -202,9 +202,9 @@ public sealed class ActionButton : Harbor.Tui.CellForge.Input.IFocusTarget
             return;
         }
 
-        var rowStyle = new CellStyle(ChatPalette.Text, attrs: CanFocus ? StyleAttr.None : StyleAttr.Dim);
+        var rowStyle = new CellStyle(GenericPalette.Text, attrs: CanFocus ? StyleAttr.None : StyleAttr.Dim);
         var markerStyle = new CellStyle(
-            ChatPalette.Accent,
+            GenericPalette.Accent,
             attrs: CanFocus ? (IsFocused ? StyleAttr.Reverse : StyleAttr.Bold) : StyleAttr.Dim);
 
         var text = new StringBuilder(MeasureWidth());

@@ -1,15 +1,13 @@
-// #1620 adapted slice: same body as the Chat leaf
-// (Harbor.Tui.CellForge/Chat/Rendering/PromptBuffer.cs, now deleted) except the
-// one alias-bound vocabulary name. The Chat project's GlobalUsings.cs pins
-// `UnicodeWidth` to Harbor.Ui.Framework.Rendering.UnicodeWidth; the engine is
-// BCL-only and cannot import Harbor.Ui.Framework.*, so the name now spells
-// through an explicit using of the engine's own verbatim port. EditOutcome and
-// EditOutcomeKind are declared in this file and move with it, so
-// MarkdownEditOps / ComposerController keep resolving them in the same
-// namespace. Body and namespace are otherwise unchanged.
+// #1620 adapted slice: same body as the Chat leaf except the one
+// alias-bound vocabulary name. `UnicodeWidth` is pinned in this assembly to
+// Harbor.Ui.Framework.Rendering.UnicodeWidth by GlobalUsings.cs, so the width
+// calls below qualify the engine's verbatim port explicitly.
+// EditOutcome and EditOutcomeKind are declared in this file and move with it,
+// so MarkdownEditOps / ComposerController keep resolving them in the same
+// namespace. Wave 4 moved this leaf out of the engine into the CellForge
+// assembly; body and namespace are otherwise unchanged.
 using System.Buffers;
 using System.Text;
-using UnicodeWidth = Harbor.Tui.CellForge.Rendering.UnicodeWidth;
 
 namespace Harbor.Tui.CellForge.Rendering;
 
@@ -567,7 +565,7 @@ public sealed class PromptBuffer
         {
             if (Rune.DecodeFromUtf16(rest, out var rune, out int consumed) == OperationStatus.Done)
             {
-                cells += UnicodeWidth.Width(rune);
+                cells += Harbor.Tui.CellForge.Rendering.UnicodeWidth.Width(rune);
                 rest = rest[consumed..];
             }
             else
@@ -598,7 +596,7 @@ public sealed class PromptBuffer
                 consumed = 1;
             }
 
-            acc += UnicodeWidth.Width(rune);
+            acc += Harbor.Tui.CellForge.Rendering.UnicodeWidth.Width(rune);
             cur += consumed;
             if (acc > cells)
             {

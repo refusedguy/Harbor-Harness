@@ -50,7 +50,7 @@ public static class FuzzyMatcher
     private readonly record struct CacheKey(string Query, string Candidate);
 
     // The score cache used to be process-global behind one _sync, taken twice
-    // per miss and once per hit on every Score call. AutocompleteFilter.Filter,
+    // per miss and once per hit on every Score call. The autocomplete filter,
     // FilterList, the command palette and the file picker all call Score for
     // every candidate on every keystroke, so typing in one palette serialised
     // against every other renderer in the process. Same fix as
@@ -104,7 +104,7 @@ public static class FuzzyMatcher
 
     // A palette refilters on every keystroke. Filter used to allocate two
     // lists per call (the scored tuples and the materialized result) and
-    // AutocompleteFilter allocated a third (the mode-scoped copy) before even
+    // the autocomplete filter allocated a third (the mode-scoped copy) before even
     // reaching it. Both ranking buffers are [ThreadStatic]: a keystroke never
     // shares storage with another renderer's thread, and a result stays stable
     // until the next Filter call on this thread. Callers that keep a result

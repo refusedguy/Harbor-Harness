@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -146,7 +145,7 @@ public sealed class GenericNumberInput
     /// <summary>Paints the value and, when enabled, the step glyphs into one row.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -208,7 +207,7 @@ public sealed class GenericNumberInput
         int width = Math.Min(display.Length, rect.Width);
         if (width > 0)
         {
-            buffer.SetText(rect.X, rect.Y, display.AsSpan(0, width), new CellStyle(ChatPalette.Text));
+            buffer.SetText(rect.X, rect.Y, display.AsSpan(0, width), new CellStyle(GenericPalette.Text));
         }
 
         if (!IsFocused || rect.Width <= 0)
@@ -222,7 +221,7 @@ public sealed class GenericNumberInput
             return;
         }
 
-        var style = new CellStyle(ChatPalette.Text, attrs: StyleAttr.Reverse);
+        var style = new CellStyle(GenericPalette.Text, attrs: StyleAttr.Reverse);
         int rune = buffer.Get(cursorX, rect.Y).Rune;
         buffer.SetRune(cursorX, rect.Y, rune == 0 || rune == ' ' ? new Rune('_') : new Rune(rune), in style);
     }
@@ -235,8 +234,8 @@ public sealed class GenericNumberInput
         }
 
         var style = enabled
-            ? new CellStyle(ChatPalette.Accent)
-            : ChatPalette.Dim;
+            ? new CellStyle(GenericPalette.Accent)
+            : GenericPalette.Dim;
         buffer.SetText(x, y, new string(glyph, 1), style);
     }
 

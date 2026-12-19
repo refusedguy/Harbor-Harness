@@ -168,7 +168,7 @@ public static class DocumentAdapters
 
         private static readonly CellStyle HeadingStyle = new(PackedColor.Indexed(4), attrs: StyleAttr.Bold);
         private static readonly CellStyle CodeStyle = new(PackedColor.Indexed(3));
-        private static readonly CellStyle QuoteStyle = new(ChatPalette.Dim.Fg, attrs: StyleAttr.Italic);
+        private static readonly CellStyle QuoteStyle = new(GenericPalette.Dim.Fg, attrs: StyleAttr.Italic);
 
         private readonly int _width;
         private readonly List<DocumentLine> _lines = [];
@@ -442,7 +442,7 @@ public static class DocumentAdapters
                     if (!closing)
                     {
                         FlushLine();
-                        _lines.Add(new DocumentLine([new DocumentSpan(new string('─', _width), ChatPalette.Dim)]));
+                        _lines.Add(new DocumentLine([new DocumentSpan(new string('─', _width), GenericPalette.Dim)]));
                     }
 
                     return;

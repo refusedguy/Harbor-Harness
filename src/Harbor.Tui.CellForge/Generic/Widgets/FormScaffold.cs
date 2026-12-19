@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
@@ -89,7 +88,7 @@ public sealed class DescriptionList
     /// <summary>Paints the aligned rows, clipped to <paramref name="rect"/>.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _items.Count == 0)
         {
             return;
@@ -104,8 +103,8 @@ public sealed class DescriptionList
         keyWidth = Math.Min(keyWidth, Math.Max(0, rect.Width - 2));
         int valueX = rect.X + keyWidth + 2;
         int valueWidth = Math.Max(0, rect.Right - valueX);
-        var keyStyle = new CellStyle(ChatPalette.Muted);
-        var valueStyle = new CellStyle(ChatPalette.Text);
+        var keyStyle = new CellStyle(GenericPalette.Muted);
+        var valueStyle = new CellStyle(GenericPalette.Text);
 
         for (int i = 0; i < _items.Count && i < rect.Height; i++)
         {
@@ -177,7 +176,7 @@ public sealed class FormScaffold
     /// <summary>Appends a field and captures its label into a per-row label slot.</summary>
     public void Add(IGenericFormField field)
     {
-        Ensure.NotNull(field);
+        ArgumentNullException.ThrowIfNull(field);
         var row = new ScaffoldField(field, new FormLabel(field.Label));
         _rows.Add(row);
         _form.Add(row);
@@ -210,7 +209,7 @@ public sealed class FormScaffold
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width < 2 || rect.Height < 2)
         {
             return;
@@ -239,7 +238,7 @@ public sealed class FormScaffold
         int y = inner.Y;
         if (!string.IsNullOrEmpty(Label.Text) && y < inner.Bottom)
         {
-            buffer.SetText(inner.X, y, FormTextFit.Fit(Label.Display, inner.Width), new CellStyle(ChatPalette.Muted));
+            buffer.SetText(inner.X, y, FormTextFit.Fit(Label.Display, inner.Width), new CellStyle(GenericPalette.Muted));
             y++;
         }
 

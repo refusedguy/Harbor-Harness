@@ -257,11 +257,11 @@ public sealed class GenericToggleSelect : Harbor.Tui.CellForge.Input.IFocusTarge
             return;
         }
 
-        var textStyle = new CellStyle(ChatPalette.Text, attrs: _disabled ? StyleAttr.Dim : StyleAttr.None);
+        var textStyle = new CellStyle(GenericPalette.Text, attrs: _disabled ? StyleAttr.Dim : StyleAttr.None);
         var markerStyle = new CellStyle(
-            ChatPalette.Accent,
+            GenericPalette.Accent,
             attrs: _disabled ? StyleAttr.Dim : (IsFocused ? StyleAttr.Reverse : StyleAttr.Bold));
-        var cursorStyle = new CellStyle(ChatPalette.Accent, attrs: _disabled ? StyleAttr.Dim : StyleAttr.Bold);
+        var cursorStyle = new CellStyle(GenericPalette.Accent, attrs: _disabled ? StyleAttr.Dim : StyleAttr.Bold);
 
         if (IsBoolean)
         {

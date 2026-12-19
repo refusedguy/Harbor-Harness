@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -22,7 +21,7 @@ public enum ContentPresentation : byte
 
 /// <summary>
 /// The shared style contract for all three content-state presentations. Every
-/// style comes from <see cref="ChatPalette"/> tokens (HDS v1), so a theme switch
+/// style comes from <see cref="GenericPalette"/> tokens (HDS v1), so a theme switch
 /// is picked up on the next paint. Passing <c>default</c> selects
 /// <see cref="Default"/>, the same convention as
 /// <see cref="GenericProgressBar.Paint"/>.
@@ -39,10 +38,10 @@ public readonly record struct ContentStateStyle(
 {
     /// <summary>Palette-derived styles, recomputed on each access so a theme change is never cached.</summary>
     public static ContentStateStyle Default => new(
-        new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Dim),
-        new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold),
-        ChatPalette.Dim,
-        new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+        new CellStyle(GenericPalette.Muted, attrs: StyleAttr.Dim),
+        new CellStyle(GenericPalette.Text, attrs: StyleAttr.Bold),
+        GenericPalette.Dim,
+        new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold));
 
     /// <summary>Explicit styles win; an all-default value resolves to <see cref="Default"/>.</summary>
     public ContentStateStyle Resolve() => this == default ? Default : this;
@@ -97,7 +96,7 @@ public readonly record struct ContentState(
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect, long tick, ContentStateStyle style = default)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -183,7 +182,7 @@ public static class ContentSkeleton
         long tick,
         ContentStateStyle style)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || rows <= 0)
         {
             return;
@@ -229,7 +228,7 @@ public static class ContentEmpty
         string? action,
         ContentStateStyle style)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;

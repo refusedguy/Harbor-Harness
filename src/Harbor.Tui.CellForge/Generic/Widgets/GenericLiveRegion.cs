@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -101,7 +99,7 @@ public sealed class GenericLiveRegion
     /// <summary>Replaces the buffer with <paramref name="lines"/> (copied; null entries coerce to empty).</summary>
     public void Update(IReadOnlyList<string> lines)
     {
-        Ensure.NotNull(lines);
+        ArgumentNullException.ThrowIfNull(lines);
         _lines.Clear();
         for (int i = 0; i < lines.Count; i++)
         {
@@ -112,7 +110,7 @@ public sealed class GenericLiveRegion
     /// <summary>Replaces the buffer with <paramref name="text"/> split on '\n' (trailing newline ignored).</summary>
     public void Update(string text)
     {
-        Ensure.NotNull(text);
+        ArgumentNullException.ThrowIfNull(text);
         _lines.Clear();
         int start = 0;
         for (int i = 0; i <= text.Length; i++)
@@ -201,7 +199,7 @@ public sealed class GenericLiveRegion
     /// </remarks>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _lines.Count == 0)
         {
             return;
@@ -233,7 +231,7 @@ public sealed class GenericLiveRegion
             count = budget;
         }
 
-        var style = new CellStyle(ChatPalette.Text);
+        var style = new CellStyle(GenericPalette.Text);
         int rows = Math.Min(count, rect.Height);
         for (int r = 0; r < rows; r++)
         {
@@ -325,7 +323,7 @@ public static class LiveColumns
     /// <summary>Joins non-empty columns with <paramref name="separator"/> (empty columns dropped).</summary>
     public static string Join(string separator, params string[] columns)
     {
-        Ensure.NotNull(columns);
+        ArgumentNullException.ThrowIfNull(columns);
         var sb = new System.Text.StringBuilder();
         bool first = true;
         for (int i = 0; i < columns.Length; i++)

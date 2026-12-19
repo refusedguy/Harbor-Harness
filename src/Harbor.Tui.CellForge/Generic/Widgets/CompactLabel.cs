@@ -1,5 +1,4 @@
 using System.Globalization;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -27,7 +26,7 @@ public enum CompactLabelVariant
 /// The one style contract of the compact-label family: the leading glyph, the
 /// trailing glyph (a nul means "no tail") and the foreground style of the body.
 /// Every variant resolves through <see cref="For"/>, so a theme switch changes
-/// all four labels through <see cref="ChatPalette"/> and no widget keeps a
+/// all four labels through <see cref="GenericPalette"/> and no widget keeps a
 /// second palette.
 /// </summary>
 public readonly record struct CompactLabelStyle(char Lead, char Tail, CellStyle Body)
@@ -38,10 +37,10 @@ public readonly record struct CompactLabelStyle(char Lead, char Tail, CellStyle 
     /// <summary>Resolves the glyph pair and body style of one variant.</summary>
     public static CompactLabelStyle For(CompactLabelVariant variant) => variant switch
     {
-        CompactLabelVariant.Badge => new('[', ']', new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold)),
-        CompactLabelVariant.Tag => new('<', '>', new CellStyle(ChatPalette.Tool)),
-        CompactLabelVariant.Kbd => new('[', ']', new CellStyle(ChatPalette.Warning)),
-        CompactLabelVariant.Marker => new('●', '\0', new CellStyle(ChatPalette.Success)),
+        CompactLabelVariant.Badge => new('[', ']', new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold)),
+        CompactLabelVariant.Tag => new('<', '>', new CellStyle(GenericPalette.Tool)),
+        CompactLabelVariant.Kbd => new('[', ']', new CellStyle(GenericPalette.Warning)),
+        CompactLabelVariant.Marker => new('●', '\0', new CellStyle(GenericPalette.Success)),
         _ => throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unknown compact-label variant."),
     };
 }
@@ -116,7 +115,7 @@ public sealed class CompactLabel
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -137,7 +136,7 @@ public sealed class CompactLabel
             int glyphX = rect.X + 1 + State.Text.Length + 1;
             if (glyphX < rect.X + Math.Min(label.Length, rect.Width))
             {
-                buffer.SetText(glyphX, rect.Y, CompactLabelStyle.DismissGlyph.ToString().AsSpan(), ChatPalette.Dim);
+                buffer.SetText(glyphX, rect.Y, CompactLabelStyle.DismissGlyph.ToString().AsSpan(), GenericPalette.Dim);
             }
         }
     }

@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -161,7 +160,7 @@ public sealed class Rating
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -169,9 +168,9 @@ public sealed class Rating
 
         bool readOnly = State.ReadOnly;
         var filledStyle = readOnly
-            ? ChatPalette.Dim
-            : new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
-        CellStyle emptyStyle = ChatPalette.Dim;
+            ? GenericPalette.Dim
+            : new CellStyle(GenericPalette.Warning, attrs: StyleAttr.Bold);
+        CellStyle emptyStyle = GenericPalette.Dim;
 
         int right = rect.X + rect.Width;
         int x = rect.X;
@@ -190,7 +189,7 @@ public sealed class Rating
         int take = Math.Min(label.Length, right - x);
         if (take > 0)
         {
-            buffer.SetText(x, rect.Y, label.AsSpan(0, take), ChatPalette.Dim);
+            buffer.SetText(x, rect.Y, label.AsSpan(0, take), GenericPalette.Dim);
         }
     }
 

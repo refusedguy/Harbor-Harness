@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.State;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -39,7 +38,7 @@ public sealed record GenericTreeNode(
     /// </summary>
     public static GenericTreeNode FromFileTreeEntry(FileTreeEntry entry)
     {
-        Ensure.NotNull(entry);
+        ArgumentNullException.ThrowIfNull(entry);
         ImmutableArray<FileTreeEntry> loaded = entry.ChildEntries;
         var children = new GenericTreeNode[loaded.Length];
         for (int i = 0; i < loaded.Length; i++)
@@ -156,7 +155,7 @@ public sealed class GenericTreeView
     /// <summary>Replace the forest. Expansion keys survive; the cursor clamps to the new size.</summary>
     public void SetRoots(IReadOnlyList<GenericTreeNode> roots)
     {
-        Ensure.NotNull(roots);
+        ArgumentNullException.ThrowIfNull(roots);
         _roots.Clear();
         for (int i = 0; i < roots.Count; i++)
         {
@@ -171,7 +170,7 @@ public sealed class GenericTreeView
     /// <summary>Replace the forest with the entries of a settled file-tree snapshot.</summary>
     public void SetSnapshot(FileTreeSnapshot snapshot)
     {
-        Ensure.NotNull(snapshot);
+        ArgumentNullException.ThrowIfNull(snapshot);
         ImmutableArray<FileTreeEntry> entries = snapshot.Entries;
         var roots = new GenericTreeNode[entries.Length];
         for (int i = 0; i < entries.Length; i++)
@@ -197,7 +196,7 @@ public sealed class GenericTreeView
     /// <summary>Flip a parent's expansion. Leaves stay collapsed. Returns the new state.</summary>
     public bool Toggle(GenericTreeNode node)
     {
-        Ensure.NotNull(node);
+        ArgumentNullException.ThrowIfNull(node);
         if (!node.HasChildren)
         {
             return false;
@@ -303,7 +302,7 @@ public sealed class GenericTreeView
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -317,7 +316,7 @@ public sealed class GenericTreeView
         }
 
         PaintTree(buffer, new Rect(rect.X, rect.Y, treeWidth, rect.Height));
-        var dividerStyle = new CellStyle(ChatPalette.Border);
+        var dividerStyle = new CellStyle(GenericPalette.Border);
         for (int y = rect.Y; y < rect.Y + rect.Height; y++)
         {
             buffer.SetText(rect.X + treeWidth, y, "│".AsSpan(), dividerStyle);
@@ -330,7 +329,7 @@ public sealed class GenericTreeView
     /// <summary>Paint the visible tree rows only.</summary>
     public void PaintTree(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         EnsureVisible();
         _lastHeight = Math.Max(1, rect.Height);
         if (rect.Width <= 0 || rect.Height <= 0)
@@ -340,10 +339,10 @@ public sealed class GenericTreeView
 
         EnsureCursorInView();
         int rows = Math.Max(1, rect.Height);
-        var rowStyle = new CellStyle(ChatPalette.Text);
-        var selectedStyle = new CellStyle(ChatPalette.Text, attrs: StyleAttr.Reverse);
-        var markerStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        CellStyle dimStyle = ChatPalette.Dim;
+        var rowStyle = new CellStyle(GenericPalette.Text);
+        var selectedStyle = new CellStyle(GenericPalette.Text, attrs: StyleAttr.Reverse);
+        var markerStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        CellStyle dimStyle = GenericPalette.Dim;
 
         for (int r = 0; r < rows; r++)
         {
@@ -390,15 +389,15 @@ public sealed class GenericTreeView
     /// </summary>
     public void PaintPreview(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
         }
 
-        var titleStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var bodyStyle = new CellStyle(ChatPalette.Text);
-        CellStyle dimStyle = ChatPalette.Dim;
+        var titleStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var bodyStyle = new CellStyle(GenericPalette.Text);
+        CellStyle dimStyle = GenericPalette.Dim;
 
         GenericTreeNode? node = SelectedNode;
         string title = node is null ? "Preview" : "Preview: " + node.Label;

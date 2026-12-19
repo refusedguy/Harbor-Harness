@@ -1,10 +1,9 @@
 // TerminalActivityClassifier.cs — #2680 F125. Reduces the observable state of
 // one session to a terminal-activity state, then formats that state as the
 // short indicator a tab title or agent label paints. A pure, BCL-only leaf: it
-// starts nothing, reads no clock and imports no Harbor namespace, so it stays
-// inside the CellForge.Engine atomicity perimeter (zero project references,
-// zero Harbor imports). The engine owns the vocabulary; the renderer that
-// drives it decides which signals to feed in.
+// starts nothing, reads no clock and imports no Harbor namespace. Wave 4 moved
+// it out of the CellForge.Engine project into the CellForge assembly. The
+// renderer that drives it decides which signals to feed in.
 //
 // The upstream shape this ports (kilocode/cli/cmd/tui/terminal-activity.ts)
 // has a State, a classify() and a format(). This file is that triad over a

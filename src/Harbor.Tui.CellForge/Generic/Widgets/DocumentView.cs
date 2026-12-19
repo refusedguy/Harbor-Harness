@@ -340,7 +340,7 @@ public sealed class DocumentView
             closeCell = CellOffsetOf(line, lineIndex, _bracket.Close);
             if (openCell >= 0 || closeCell >= 0)
             {
-                highlight = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+                highlight = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
             }
         }
 

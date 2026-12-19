@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -176,7 +175,7 @@ public sealed class GenericTextField : IGenericFormField
     /// <summary>Paints the visible slice into the first row of <paramref name="rect"/>.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -186,8 +185,8 @@ public sealed class GenericTextField : IGenericFormField
         string visible = Mask is { } mask
             ? new string((char)mask.Value, RuneCount(source))
             : source;
-        CellStyle textStyle = new(ChatPalette.Text);
-        CellStyle hintStyle = ChatPalette.Dim;
+        CellStyle textStyle = new(GenericPalette.Text);
+        CellStyle hintStyle = GenericPalette.Dim;
 
         if (visible.Length == 0)
         {
