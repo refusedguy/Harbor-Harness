@@ -1,4 +1,204 @@
-# PATTERNS.md — the de-facto convention, and where it actually lives
+# Quality and guards
+
+What Harbor forbids, what its guards prove, and the patterns it actually
+uses. The rule catalog itself lives in [Architecture rules](./ARCH_RULES.md).
+This file is the readable layer over it: the design law, the guard
+measurements, and the folded pattern catalog.
+
+## The anti-overengineering law
+
+This is the rule reviewers apply first, so it is stated here and in
+[Development](./DEVELOPMENT.md).
+
+- Zero new interfaces unless two real implementations exist today. A seam
+  with one implementation is a class, not an interface. Add the interface
+  in the change that adds the second implementation.
+- No middleware or decorator chains over every event in the event bus.
+  Sinks are named, enumerated, and justified one by one. A chain that
+  touches every event pays per event and hides which sink matters.
+- Patterns, SOLID, and GoF shapes only where real multiple implementations
+  or a hot-path contract exists. A pattern applied to a single call path
+  is machinery with no second caller.
+- Prefer tiny, obvious, readable, allocation-free code. Allocation
+  budgets in CI are strict. Wall-time budgets carry headroom only. See
+  [Development](./DEVELOPMENT.md) for why the two currencies differ.
+- Build the smallest lever that does or proves the job. A script, a
+  table, or a test beats a framework.
+
+A pull request that introduces an interface, a chain, or a pattern needs
+to name the second implementation or the contract it serves. "Future
+flexibility" is not a reason this repository accepts.
+
+## Semantic guards: ask the compiler, not the text
+
+Some architecture rules were rewritten from text matching to semantic
+checks that resolve types through the compiler. Three worked examples
+carried the epic:
+
+- The HTTP client reuse rule now resolves the created type instead of
+  matching its spelling. A using alias or a same-named local type no
+  longer fools it.
+- The process-environment isolation rule kept a hand-written parser where
+  the semantic version bought nothing. The lesson is recorded plainly:
+  semantic is not automatically cheaper. Measure the lines both ways.
+- The exhaustive union switch rule is half-semantic. It resolves the
+  union type, then checks the switch arms against it. The text half
+  remains because the compiler has no query for arm coverage.
+
+The subsystem rule behind all three: a rule that asks about types belongs
+in the compilation. A rule that asks about bytes belongs in a text gate.
+See [CI and gates](./CI_AND_GATES.md) for the lane split and
+[Reference](./REFERENCE.md) for analyzer authoring.
+
+## Can each guard fail
+
+A guard that cannot fail is worse than no guard. It reports green and is
+believed. The vacuity sweep asked every guard in scope one question: can
+you fail, proven by a planted violation or a self-test that ran?
+
+Every guard's self-test was executed on the merged tree and its verdict
+recorded, not read from comments. Most guards carry a positive control: a
+fixture that must turn red. A small set declared neither a control nor a
+floor at first sweep. Follow-up passes closed most of that set: the
+residue shrank from eight declared-neither guards to two, then to zero in
+the last addendum, with a positive control added where one was missing.
+
+The standing rules from the sweep:
+
+- A new guard ships with its failure proof. The self-test is part of the
+  change, not a follow-up.
+- A floor counts what the guard examined. A guard over zero files is a
+  defect, not a pass. This is why CI floors sit at measured values.
+- A guard that declares neither control nor floor is listed where other
+  agents can find it. Silence is how vacuity hides.
+
+The sweep is a dated record. Its tables name the tree they measured.
+Rerun the self-tests to re-derive the verdicts today.
+
+## What guard firings meant
+
+A second measurement classified what the architecture guards caught over
+one month of CI runs: real defects, style nagging, and noise from shape
+changes. The classification of each rule lives beside the triage tool
+that produced it, in `tools/guard-triage-classes.json`.
+
+The short answer from that window: a small number of rules caught real
+defects, repeatedly, with file and line. A larger set fired once each on
+noise (renames, moves, formatting). Ten rules produced one firing each
+and no defect. The defects clustered where a rule had been text-based
+and a rename walked past it, which is the same lesson the semantic
+rewrite taught from the other side.
+
+The ratchet that came out of it: shrinking the guard set is a decision
+taken from firing data, never from taste. A rule that only nags still
+costs review attention on every firing. A rule that caught a defect
+earns its keep in the record. The window is dated. The tool and the
+classes file are the live artifacts. Rerun the triage on fresh CI logs
+before citing the old percentages as current.
+
+## Verified change workflow
+
+One command drives a change end to end through a fail-closed state
+machine: pin the contract, materialize a worktree, run the agent inside
+it, freeze the change set, run the checks, then report. Accept and
+reject are explicit states with named modes.
+
+- The frozen change set is the diff the checks judged. Nothing enters
+  after freezing without re-running the chain.
+- Exit codes name the failing stage. A red check, a missing freeze, and
+  a reject are different codes with different next actions.
+- The report is one artifact per run: stage outcomes, check results, and
+  the frozen set hash.
+- What the workflow cannot undo is stated, not implied. File edits in
+  the worktree are the agent's responsibility. The pipeline guarantees
+  the chain ran in order, over the set it froze. It does not roll back a
+  worktree an agent dirtied outside the freeze.
+
+## Antipatterns: what Harbor forbids
+
+Thirty-plus forbidden shapes, grouped. Each entry in the original catalog
+carried a wrong example and the right shape. The catalog is folded here
+as the list. The examples live in git history and in the guard messages
+that quote them.
+
+OOP and SOLID:
+
+- God objects and utility classes that hide a missing domain type.
+- Anemic models with behavior parked in services.
+- Inheritance where composition was asked for, and a base class added to
+  share two lines.
+- An interface per class with no second implementation. See the law
+  above.
+- Mutable shared state handed to renderers, workers, or plugins.
+
+Functional shapes:
+
+- Exceptions for expected failures. Return the result type.
+- Null as a "not found" answer that callers forget to check.
+- Side effects inside mapping and projection steps. Project pure, apply
+  effects at the edge.
+- Discarding the failure arm of a result. A dropped error is a silent
+  wrong answer.
+
+Railway-oriented programming:
+
+- Checking success and then unwrapping without a guard. The failure arm
+  throws by design. Check first, every time.
+- Happy-path chains with no failure rail. A bind chain that cannot fail
+  is a function call with ceremony.
+- Error text parsed back into a code. Branch on the structured code.
+
+Performance:
+
+- Fresh string builders and interpolations on streaming paths.
+- LINQ over hot collections where an indexed loop reads the same.
+- A JSON document parsed per line on a streaming path. Use the reader.
+- Allocating to measure. A benchmark that allocates its own harness
+  numbers belongs in the harness budget, stated plainly.
+
+Concurrency:
+
+- Fire-and-forget without observing the fault.
+- Blocking on async with `.Result` or `.Wait()`.
+- Shared mutable collections across threads without a stated owner.
+- A cancellation token dropped at a boundary. Tokens propagate.
+
+NativeAOT:
+
+- Reflection over dictionaries in place of a source-generated context.
+- Reflection emit, dynamic code, or assembly loading in product code.
+  The plugin loader is the one designed exception.
+- A package whose core path needs reflection at startup. The publish
+  gate inventories this. See [Development](./DEVELOPMENT.md).
+
+Testing:
+
+- Asserting internals instead of observable behavior.
+- A test that passes when the feature is deleted.
+- Snapshot assertions over whole trees where a row-level assertion
+  names the behavior.
+- A slow test in the fast lane with no category and no timeout.
+
+## Code principles audit, folded
+
+A dated audit scored the tree against OOP, SOLID, GoF, functional,
+railway, performance, concurrency, and AOT principles, with each finding
+marked in code at the time. Its resolution summary closed the sprint-one
+and sprint-two findings by movement and by rule: the layering findings
+became architecture rules, the result findings became the result-type
+convention, and the allocation findings became budget gates. The audit
+is history now. The live carriers are the architecture rules, the
+guards above, and the antipattern list on this page. The per-file
+violation map was not folded. It pointed at a tree that no longer exists,
+and every finding it named now has a rule, a fix, or a row in the rule
+ledger.
+
+## Patterns in use (normative)
+
+The section below is the pattern catalog Harbor actually uses, pinned to
+the current implementation. It carries its own normative banner because
+its citations and type names are fenced by the docs gate. Code wins over
+doc when they disagree, and the doc is fixed in the same change.
 
 > Status: normative for the current implementation. Every `file:line` below is
 > cited against this branch. If code and doc disagree, code wins and the doc must
@@ -34,8 +234,8 @@
 > (`file:line`)**, and **the known trap**.
 
 Связанные документы:
-- [ANTIPATTERNS.md](./ANTIPATTERNS.md) — 40 вещей, которые мы НЕ делаем.
-- [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — известные нарушения.
+- [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 40 вещей, которые мы НЕ делаем.
+- [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) — известные нарушения.
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — high-level дизайн.
 - [EVENT_BUS_SINKS.md](./EVENT_BUS_SINKS.md) — нормативная таблица sink-вердиктов.
 - Guards: `tests/Harbor.Architecture.Tests/` — каждый раздел ниже ссылается на
@@ -43,7 +243,7 @@
 
 ---
 
-## How to use this document
+### How to use this document
 
 | If you are adding… | Copy this | Guard |
 |---|---|---|
@@ -65,17 +265,17 @@ lifted — it is how a refactor lands.)
 
 ---
 
-## 1. Observer — with sink verdicts, and ONE seam into the UI
+### 1. Observer — with sink verdicts, and ONE seam into the UI
 
 **This is the most finished pattern in the repo. Model the others on it.**
 
-### The convention
+#### The convention
 
 Every subscriber declares what it costs to be skipped, and the bus reads that
 declaration **once, at composition time**. An event enters the UI through
 exactly one of two declared seams.
 
-### The canonical implementation
+#### The canonical implementation
 
 `src/Harbor.Abstractions/Events/IEventBusMiddleware.cs:63`:
 
@@ -110,7 +310,7 @@ The normative table is [`docs/EVENT_BUS_SINKS.md`](./EVENT_BUS_SINKS.md) §2-§4
 (registration sites, subscriber sites, the guard term by term). The DIM is pinned
 by `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs:25-95`.
 
-### One fan-out, not two
+#### One fan-out, not two
 
 `IAgent.Subscribe` (`src/Harbor.Abstractions/Agents/IAgent.cs:156-180`) hands out
 a BUS subscription. The agent used to keep a second fan-out next to the bus — a
@@ -125,7 +325,7 @@ bus evicts a subscriber whose handler threw
 (`src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:390-410`). A listener that had
 one bad day must not silently stop receiving events.
 
-### The two UI seams — state this to yourself before writing a renderer
+#### The two UI seams — state this to yourself before writing a renderer
 
 1. **Store seam (the convention).** An `AgentEvent` enters UI state through
    `ChatAppMsg.Agent` → `ChatAppReducer` → `UiStore`, and a renderer reads the
@@ -147,7 +347,7 @@ one hop away, through a `*TeaBridge` field
 `contrib/tui/Harbor.Tui.TerminalGui/TerminalGuiTeaBridge.cs:56`, and the Termina/RazorConsole pair) — the guard
 follows that hop, because the bridge dispatches into the same `UiStore`.
 
-### The known trap (#575)
+#### The known trap (#575)
 
 There were **three** mechanisms for one event stream: 21 `IAgentEventHandler`
 objects across 5 renderer families, one hand-written 21-arm
@@ -193,7 +393,7 @@ is two renderers declared in the test file — one with a seam, one without — 
 
 ---
 
-## 2. Factory / registry-by-id — three identical siblings
+### 2. Factory / registry-by-id — three identical siblings
 
 **The convention.** A pluggable backend selected by an id is a **strategy class
 plus a frozen index**, not a `switch`. The three registries in
@@ -232,7 +432,7 @@ provider is looked up by a strong id rather than a raw string:
 `src/Harbor.Hosting/Modules/ProviderFactories.cs:115`, `:134`, `:155` —
 each `IProviderFactory` with `ProviderId` and `CreateClient(ILoggerFactory)`.
 
-### The known trap
+#### The known trap
 
 `TuiBackendRegistry` is the one exception, and it is a *deliberate* one: unknown
 `HARBOR_TUI` falls back to a single id — `"ansi"` when Spectre is compiled in,
@@ -244,7 +444,7 @@ single**. If you add a fourth registry, copy `SessionStoreRegistry`, not
 
 ---
 
-## 3. Decorator — for cross-cutting concerns only
+### 3. Decorator — for cross-cutting concerns only
 
 **The convention.** Cross-cutting policy is a decorator registered **at the DI
 boundary**, wrapping the concrete instance. Three sites, same shape:
@@ -263,7 +463,7 @@ boundary**, wrapping the concrete instance. Three sites, same shape:
   the rule — the decorators wrap in `AddHarborRegistries`/`AddHarborCore`, "one
   chain, no per-app wiring".
 
-### The known trap
+#### The known trap
 
 The decorator is at the **container**, so plugins keep mutating the raw registry
 and consumers see the decorated one. If you wrap earlier, a plugin's
@@ -275,7 +475,7 @@ absent surface to a plausible lie.
 
 ---
 
-## 4. Command — the REPL slash palette
+### 4. Command — the REPL slash palette
 
 **The convention.** A slash command is an object, not a `switch` arm.
 Contract: `apps/Harbor.App.Cli/Repl/Commands/IReplCommand.cs:8-16` — `Id`,
@@ -292,7 +492,7 @@ CellForgeReplRunner (ExecutePaletteCommandAsync/SubmitAsync)".
 `Spectre.Console.Cli`. `IReplCommand` is `internal` — deliberately; a plugin
 command is a different pattern (see `docs/PLUGIN_DEVELOPMENT.md`).
 
-### The known trap
+#### The known trap
 
 The mirrored-switch failure mode is back again in a second place: if you add a
 command, register it in `CreateDefault` **only**. There is no second switch to
@@ -300,14 +500,14 @@ keep in step — that is the entire point of the catalog.
 
 ---
 
-## 5. Extension points — an interface plus a *list* of interfaces
+### 5. Extension points — an interface plus a *list* of interfaces
 
 **The convention, stated for one paragraph because there is no rule today:**
 
 > An extension point is **an interface + a registry that holds a list of it**.
 > Never mutate a concrete registry from an adapter.
 
-### What exists
+#### What exists
 
 `src/Harbor.Abstractions/Tools/IToolSource.cs:6` — `{ GetAllTools, ResolveTools, GetTool }`.
 Composition: `src/Harbor.Registries/Tools/CompositeToolRegistry.cs:6` holds
@@ -326,7 +526,7 @@ This is a correct Composite.
 
 <!-- check-doc-cites: allow-unwired CompositeToolRegistry — this one is TRUE, and the section above says so in prose: "AddSource has exactly one caller in the repository, and it is a test. No production code constructs a CompositeToolRegistry." The escape hatch is what lets the document name the finding instead of omitting the type from it. -->
 
-### The known trap (#577)
+#### The known trap (#577)
 
 **`CompositeToolRegistry.AddSource` has exactly one caller in the repository, and
 it is a test.** No production code constructs a `CompositeToolRegistry`, so the
@@ -369,7 +569,7 @@ contribute one source per plugin. Do not add a fourth builder adapter.
 
 ---
 
-## 6. Default interface members — a default must fail towards *loudly wrong*
+### 6. Default interface members — a default must fail towards *loudly wrong*
 
 **The convention, in one sentence:**
 
@@ -379,7 +579,7 @@ contribute one source per plugin. Do not add a fourth builder adapter.
 > `Task.CompletedTask` where a callback was requested, and delegating to an
 > overload that loses the error.
 
-### The canonical, blessed shape
+#### The canonical, blessed shape
 
 `IEventBusMiddleware.cs:63` (`SinkKind => Mandatory`) is the model: the default
 is the direction in which **nothing silently goes wrong**, and the verdict table
@@ -392,7 +592,7 @@ is normative rather than advisory. Also blessed, all pointing the same way:
 - `src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs:161` —
   `TryHitHeader => false` (an unpainted block never claims a click).
 
-### The known trap (#579) — the DIM-forwarder, live
+#### The known trap (#579) — the DIM-forwarder, live
 
 `src/Harbor.Ui.Framework.Services/Services/IThemeWatcher.cs:31`:
 
@@ -429,7 +629,7 @@ Two more live instances of the banned direction:
   seam is closed as of #564) implements `OnEventAsync`, sees no exception, and
   ships a view that never updates.
 
-### The rule for your own DIM
+#### The rule for your own DIM
 
 Ask one question: **if an implementer omits this, what happens?**
 
@@ -453,7 +653,7 @@ of the same name (the forwarder), returns `Result`, returns `Task` with a
 
 ---
 
-## 7. Type unions — a `switch` is a compile error when the union grows
+### 7. Type unions — a `switch` is a compile error when the union grows
 
 **The convention** (from #578, which is the synthesis of five audits):
 
@@ -469,7 +669,7 @@ of the same name (the forwarder), returns `Result`, returns `Task` with a
    exhaustiveness is backed by a runtime check. A hand-written list of test cases
    is NOT this — it ages exactly like the copy it replaced.
 
-### Why rule 1 exists — the failure is not divergence, it is that adding a value is *allowed to compile*
+#### Why rule 1 exists — the failure is not divergence, it is that adding a value is *allowed to compile*
 
 A copy does not break itself. It ages silently until somebody adds a variant, and
 then the default arm invents an answer. Every instance in #578 is the default arm:
@@ -482,7 +682,7 @@ then the default arm invents an answer. Every instance in #578 is the default ar
 | #553 | `Rect.Width < 2` guard lost in 2 of 7 copies; corners drawn **outside** the requested rect |
 | #557 | the tool-name list behind the path guard — `PathArgExtractionPolicy.DefaultTools` (`PathArgExtractionPolicy.cs:53`), a hand-rolled set rather than a union; omitting a path-taking write-tool means `new("mytool","src/*",Allow)` authorises `src/../../../etc/passwd`. #557's fix was to make `ITool.SafetyProfile` a required member and derive the set from it, so what is cited here today is the derived fallback, not the literal that caused it |
 
-### The wire unions, which are the hand-maintained lists
+#### The wire unions, which are the hand-maintained lists
 
 - `src/Harbor.Abstractions.Contracts/Events/AgentEvent.cs:9-25` — 17
   `[JsonDerivedType]` entries for the `AgentEvent` record union; the nested
@@ -516,7 +716,7 @@ These are exactly the lists rule 3 is about, and rule 4 is what keeps them hones
 the guard reads the member set **by reflection** rather than from a typed-out
 copy.
 
-### The known trap, and the sequencing
+#### The known trap, and the sequencing
 
 Issue #578 is explicit: *"Do NOT try to land one giant enforcement PR. Add the
 guard in the same PR as the refactor of each union."* The ratchet opened at 17
@@ -573,7 +773,7 @@ exhaustiveness they were not claiming.
 
 ---
 
-## 8. State — the store + reducer, and the lifetime contract it implies
+### 8. State — the store + reducer, and the lifetime contract it implies
 
 **The convention.** UI state is an immutable record; transitions are pure
 functions of `(state, message)`; the store owns the revision ledger.
@@ -593,7 +793,7 @@ The split is deliberate: `AppReducer` is domain-free (panels, scroll, input,
 focus, quit) and the chat half plugs in through `IAppReducerPlugin`, so a
 non-chat host uses the generic reducer alone.
 
-### The known trap (#576): two State objects for one session, and no lifetime contract
+#### The known trap (#576): two State objects for one session, and no lifetime contract
 
 `src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs` is a **second,
 parallel state machine for the same `AgentEvent` stream** — the same fact ("what
@@ -648,13 +848,13 @@ the transition and the lifecycle are the same code path rather than two.*
 
 ---
 
-## 9. Result assertions — assert the Result, not its boolean
+### 9. Result assertions — assert the Result, not its boolean
 
 **The convention.** A test that checks a result asserts the RESULT, through one
 shared chain, and the failure message carries the reason. Asserting the boolean
 property is the form this section replaces.
 
-### The canonical implementation
+#### The canonical implementation
 
 `tests/Harbor.TestKit.Support/ResultAssertions.cs:127`:
 
@@ -694,7 +894,7 @@ The five families, one pair each:
 CSharpFunctionalExtensions — `Result<T>` does not derive from `Result` — so
 each needs its own pair, and the compiler picks by the receiver's type.
 
-### The known trap (#1569): the boolean form reports a `bool`, and the "just add
+#### The known trap (#1569): the boolean form reports a `bool`, and the "just add
 the error text" advice is a landmine
 
 Measured on `origin/dev@259d0a5d`, the old form stood at **1888 sites** across
@@ -734,7 +934,7 @@ the result failed.*
 
 ---
 
-## 10. Anti-convention summary — read before you design
+### 10. Anti-convention summary — read before you design
 
 | Anti-convention | Where it lives today | Rule |
 |---|---|---|
@@ -755,16 +955,16 @@ the result failed.*
 
 ---
 
-## See also
+### See also
 
-- [docs/ANTIPATTERNS.md](./ANTIPATTERNS.md) — the long form, 39 entries.
-- [docs/CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — 45 known
+- [docs/ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — the long form, 39 entries.
+- [docs/CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) — 45 known
   violations; §ARCH-001..§ARCH-NNN covers layering.
 - [docs/EVENT_BUS_SINKS.md](./EVENT_BUS_SINKS.md) — the normative sink-verdict
   table referenced by §1.
 - [docs/ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md) — the layering matrix
   that the guards in `Harbor.Architecture.Tests` also enforce.
-- [docs/SPECTRE_TUI_DEEP_DIVE.md](./SPECTRE_TUI_DEEP_DIVE.md) — render-loop
+- [docs/SPECTRE_TUI_DEEP_DIVE.md](./MEASUREMENTS.md) — render-loop
   anatomy for the interactive shell.
 - Issues: [#575](https://github.com/refusedguy/Harbor-Harness/issues/575) (§1),
   [#576](https://github.com/refusedguy/Harbor-Harness/issues/576) (§8),

@@ -4,10 +4,10 @@
 >
 > **Связанные документы:**
 > - [ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md) — canonical Clean / Hexagonal / Onion layering rules + the allowed/forbidden ProjectReference matrix, enforced by `Harbor.Architecture.Tests`.
-> - [PATTERNS.md](./PATTERNS.md) — каталог из 9 паттернов с примерами кода.
-> - [ANTIPATTERNS.md](./ANTIPATTERNS.md) — 40 "не делайте так" с примерами.
+> - [PATTERNS.md](./QUALITY_AND_GUARDS.md) — каталог из 9 паттернов с примерами кода.
+> - [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 40 "не делайте так" с примерами.
 > - [EXAMPLES.md](./EXAMPLES.md) — 40+ рецептов.
-> - [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — 45 known violations + §ARCH-001..§ARCH-NNN layering audit.
+> - [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) — 45 known violations + §ARCH-001..§ARCH-NNN layering audit.
 
 ## Design goals
 
@@ -176,7 +176,7 @@ the compiled `check-abstractions-contract` gate).
     (composition root'ы `apps/*` вне матрицы; исключения также CodeGen и Plugins.Host exe).
 
 See [ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md) for the full allowed/forbidden
-matrix and [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) §ARCH-001+ for the
+matrix and [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) §ARCH-001+ for the
 audit trail of violations found and fixed.
 
 ## Key architectural decisions
@@ -363,7 +363,7 @@ Provider config is JSON:
 
 ## Code principles
 
-Harbor следует строгим принципам OOP/SOLID/GoF/FP/ROP/perf. Полный аудит с примерами нарушений и рекомендациями — [docs/CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md).
+Harbor следует строгим принципам OOP/SOLID/GoF/FP/ROP/perf. Полный аудит с примерами нарушений и рекомендациями — [docs/CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md).
 
 ### Краткая сводка
 
@@ -384,11 +384,11 @@ Harbor следует строгим принципам OOP/SOLID/GoF/FP/ROP/per
 
 ### Чек-лист для PR
 
-См. [docs/DEVELOPMENT.md §Principles checklist](./DEVELOPMENT.md#principles-checklist).
+См. [docs/QUALITY_AND_GUARDS.md §Antipatterns](./QUALITY_AND_GUARDS.md#antipatterns-what-harbor-forbids).
 
 ### Известные нарушения (tech debt)
 
-45 нарушений, 11 критических, разбито по 4 спринта. Полный список — [docs/CODE_PRINCIPLES_AUDIT.md §Prioritized plan](./CODE_PRINCIPLES_AUDIT.md).
+45 нарушений, 11 критических, разбито по 4 спринта. Полный список — [docs/CODE_PRINCIPLES_AUDIT.md §Prioritized plan](./QUALITY_AND_GUARDS.md).
 
 ## NativeAOT strategy
 
@@ -846,7 +846,7 @@ Mitigated by `record` value equality + structural sharing.
 
 ## Anti-patterns we explicitly avoided
 
-> Full list: [ANTIPATTERNS.md](./ANTIPATTERNS.md). Top 5:
+> Full list: [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md). Top 5:
 
 1. **Exceptions for control flow** — forbidden. Use `Result<T>`.
    (Antipattern #4.)
@@ -863,7 +863,7 @@ Mitigated by `record` value equality + structural sharing.
 5. **Fire-and-forget async** — forbidden without `.ContinueWith(OnlyOnFaulted)`.
    (Antipattern #9.)
 
-Known existing violations documented in [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md)
+Known existing violations documented in [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md)
 (45 findings, 11 critical). Don't add more of the same kind.
 
 ## Future architecture (v0.9+, two-process)
@@ -896,6 +896,6 @@ See [docs/specs/14-architecture-revised.md](./specs/14-architecture-revised.md) 
 - [CLAUDE.md](../CLAUDE.md) — code conventions.
 - [AGENTS.md](../AGENTS.md) — guide for AI agents.
 - [Development Guide](./DEVELOPMENT.md) — how to contribute.
-- [PATTERNS.md](./PATTERNS.md) — 9 patterns catalog with code.
-- [ANTIPATTERNS.md](./ANTIPATTERNS.md) — 40 antipatterns we forbid.
+- [PATTERNS.md](./QUALITY_AND_GUARDS.md) — 9 patterns catalog with code.
+- [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 40 antipatterns we forbid.
 - [EXAMPLES.md](./EXAMPLES.md) — 40+ recipes.
