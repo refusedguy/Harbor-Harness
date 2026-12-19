@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Commands;
+using Harbor.App.Cli.Hosting;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -68,5 +69,89 @@ public class CompletionVerbsTests : CafVerbTestBase
         var (exit, _, error) = await RunCafAsync("completions", ["tcsh"]);
         await Assert.That(exit).IsEqualTo(2);
         await Assert.That(error).Contains("unsupported shell");
+    }
+
+    [Test]
+    public async Task Catalog_IncludesEveryDispatchedVerb()
+    {
+        string[] expected =
+        [
+            "daemon", "status", "ide", "plugin", "skill", "headless",
+            "run", "mcp", "catalog", "import-rules", "prompt", "tools",
+            "pr", "project", "handoff", "issue", "completions", "task",
+        ];
+
+        foreach (string verb in expected)
+        {
+            await Assert.That(CliVerbCatalog.All.Contains(verb)).IsTrue()
+                .Because($"'{verb}' is dispatched by the entry point and must be advertised");
+        }
+    }
+
+    [Test]
+    public async Task EntryDispatch_ResolvesEveryCatalogVerbAndAlias()
+    {
+        foreach (string verb in CliVerbCatalog.All)
+        {
+            bool resolved = global::Harbor.App.Cli.Program.TryResolveEntryVerb(verb, out string verbName);
+            await Assert.That(resolved).IsTrue()
+                .Because($"entry dispatch must route catalog verb '{verb}' to its handler");
+            await Assert.That(verbName).IsEqualTo(verb);
+        }
+
+        (string Token, string Expected)[] aliases =
+        [
+            ("--demo", "demo"),
+            ("--headless", "headless"),
+            ("--providers", "providers"),
+            ("--help", "help"),
+            ("-h", "help"),
+            ("--version", "version"),
+            ("-v", "version"),
+            ("TASK", "task"),
+        ];
+        foreach ((string token, string expected) in aliases)
+        {
+            bool resolved = global::Harbor.App.Cli.Program.TryResolveEntryVerb(token, out string verbName);
+            await Assert.That(resolved).IsTrue();
+            await Assert.That(verbName).IsEqualTo(expected);
+        }
+
+        await Assert.That(global::Harbor.App.Cli.Program.TryResolveEntryVerb("not-a-verb", out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task TuiMode_ClassifiesEveryCatalogVerbAsOneShot()
+    {
+        foreach (string verb in CliVerbCatalog.All)
+        {
+            await Assert.That(TuiMode.IsInteractiveCommand([verb])).IsFalse()
+                .Because($"one-shot verb '{verb}' must not suppress console logging as an interactive TUI");
+        }
+
+        await Assert.That(TuiMode.IsInteractiveCommand([])).IsTrue();
+        await Assert.That(TuiMode.IsInteractiveCommand(["not-a-verb"])).IsTrue();
+        await Assert.That(TuiMode.IsInteractiveCommand(["--log-level", "Warning", "task"])).IsFalse();
+        await Assert.That(TuiMode.IsInteractiveCommand(["--help"])).IsFalse();
+    }
+
+    [Test]
+    public async Task CafRegistration_CoversEveryCatalogVerb()
+    {
+        foreach (string verb in CliVerbCatalog.All)
+        {
+            string[] rest = verb switch
+            {
+                "pr" => ["guide", "--help"],
+                "project" => ["add", "--help"],
+                "dsl" => ["check", "--help"],
+                _ => ["--help"],
+            };
+            var (exit, output, _) = await RunCafAsync(verb, rest);
+            await Assert.That(exit).IsEqualTo(0)
+                .Because($"catalog verb '{verb}' must be registered with the ConsoleAppFramework builder");
+            await Assert.That(output).Contains("Usage")
+                .Because($"catalog verb '{verb}' must produce framework help");
+        }
     }
 }

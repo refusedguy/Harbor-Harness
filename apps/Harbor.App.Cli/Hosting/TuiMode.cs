@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Text.Json;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Filesystem;
+using Harbor.App.Cli.Commands;
 using Harbor.Hosting;
 using Harbor.Ui.Framework.Diagnostics;
 namespace Harbor.App.Cli.Hosting;
@@ -202,26 +203,22 @@ internal static class TuiMode
     ///     subcommand, or an unknown subcommand that falls back to interactive
     ///     mode.
     /// </summary>
-    private static bool IsInteractiveCommand(string[] args)
+    internal static bool IsInteractiveCommand(string[] args)
     {
         if (args is null || args.Length == 0)
             return true;
 
-        // Strip loglevel args before checking the command name so flags don't
-        // accidentally classify as a subcommand.
-        string first = args[0];
-        if (first.StartsWith("-", StringComparison.Ordinal))
+        // Global log flags are not the command; strip them before classifying.
+        string[] commandArgs = CliArgs.StripLogArgs(args);
+        if (commandArgs.Length == 0)
             return true;
 
-        // Known one-shot commands never enter interactive mode.
-        return first.ToLowerInvariant() switch
-        {
-            "ask" or "providers" or "models" or "sessions" or "tui" or "storage"
-                or "setup" or "auth" or "config" or "logs" or "help" or "--help"
-                or "-h" or "version" or "--version" or "-v" or "demo" or "--demo"
-                or "--headless" or "headless" or "serve" or "events" or "doctor" => false,
-            _ => true // unknown command falls back to interactive
-        };
+        string first = commandArgs[0];
+        if (CliVerbCatalog.TryResolve(first, out CliVerb verb))
+            return !verb.OneShot;
+
+        // An unknown command or unknown leading flag falls back to interactive.
+        return true;
     }
 
     /// <summary>

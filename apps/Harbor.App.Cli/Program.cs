@@ -121,11 +121,7 @@ public static class Program
             }
 
         string command = args[0].ToLowerInvariant();
-        if (command == "--demo")
-            command = "demo"; // `harbor --demo` is the documented alias of `harbor demo`
-        if (command == "--headless")
-            command = "headless"; // `harbor --headless` is the documented alias of `harbor headless`
-        ProgramLog.DispatchingCommand(_logger, command);
+        string[] tail = args.Skip(1).ToArray();
 
         // Slice A (#1144): StatusCommand names Client-assembly transports, so
         // the file leaves the compile when the daemon is off (see the csproj
@@ -144,57 +140,19 @@ public static class Program
 #endif
         // CAF-E slice 2 (#1290): every verb rides the single
         // ConsoleAppFramework builder in CafPilotVerbs (one RunAsync per
-        // assembly, CS8785 rule) — the hand-rolled ICommand array + per-verb
-        // switch are gone. Unknown commands fall through to the interactive
-        // REPL, as before.
-        string[] tail = args.Skip(1).ToArray();
-        return command switch
+        // assembly, CS8785 rule). CliVerbCatalog is the one verb list:
+        // dispatch, aliases and TuiMode classification all resolve through it;
+        // unknown commands fall through to the interactive REPL, as before.
+        if (!TryResolveEntryVerb(command, out string verbName))
         {
-            "ask" => await CafPilotVerbs.RunAsync("ask", scriptPath is null ? tail : ["--script", scriptPath, ..tail]),
-#if HARBOR_WITH_DAEMON
-            "ide" => await CafPilotVerbs.RunAsync("ide", tail),
-#endif
-            "headless" => await CafPilotVerbs.RunAsync("headless", tail),
-            "run" => await CafPilotVerbs.RunAsync("run", tail),
-            "providers" or "--providers" => await CafPilotVerbs.RunAsync("providers", tail),
-            "models" => await CafPilotVerbs.RunAsync("models", tail),
-            "sessions" => await CafPilotVerbs.RunAsync("sessions", tail),
-            "daemon" => await CafPilotVerbs.RunAsync("daemon", tail),
-#if HARBOR_WITH_DAEMON
-            "status" => await CafPilotVerbs.RunAsync("status", tail),
-#endif
-            "mcp" => await CafPilotVerbs.RunAsync("mcp", tail),
-            "serve" => await CafPilotVerbs.RunAsync("serve", tail),
-            "tui" => await CafPilotVerbs.RunAsync("tui", tail),
-            "events" => await CafPilotVerbs.RunAsync("events", tail),
-            "storage" => await CafPilotVerbs.RunAsync("storage", tail),
-            "setup" => await CafPilotVerbs.RunAsync("setup", tail),
-            "demo" => await CafPilotVerbs.RunAsync("demo", tail),
-            "catalog" => await CafPilotVerbs.RunAsync("catalog", tail), // #3087 S6
-            "logs" => await CafPilotVerbs.RunAsync("logs", tail),
-            "import-rules" => await CafPilotVerbs.RunAsync("import-rules", tail), // #3409
-            "plugin" => await CafPilotVerbs.RunAsync("plugin", tail),
-            "skill" => await CafPilotVerbs.RunAsync("skill", tail),
-            "prompt" => await CafPilotVerbs.RunAsync("prompt", tail),
-            "tools" => await CafPilotVerbs.RunAsync("tools", tail),
-            "auth" => await CafPilotVerbs.RunAsync("auth", tail),
-            "config" => await CafPilotVerbs.RunAsync("config", tail),
-            "doctor" => await CafPilotVerbs.RunAsync("doctor", tail),
-            "pr" => await CafPilotVerbs.RunAsync("pr", tail),
-            "project" => await CafPilotVerbs.RunAsync("project", tail), // #2674 H12
-            "handoff" => await CafPilotVerbs.RunAsync("handoff", tail),
-            "issue" => await CafPilotVerbs.RunAsync("issue", tail),
-            "task" => await CafPilotVerbs.RunAsync("task", tail),
-            "help" or "--help" or "-h" => await CafPilotVerbs.RunAsync("help", tail),
-            "version" or "--version" or "-v" => await CafPilotVerbs.RunAsync("version", tail),
-            "completions" => await CafPilotVerbs.RunAsync("completions", tail),
-#if HARBOR_WITH_DSL_DEV
-            // #2432: IR-inspection verbs are dev-only; the AOT build compiles
-            // neither this dispatch arm nor the command class.
-            "dsl" => await CafPilotVerbs.RunAsync("dsl", tail),
-#endif
-            _ => await InteractiveVerb.RunAsync(_logger, Array.Empty<string>(), scriptPath)
-        };
+            ProgramLog.DispatchingCommand(_logger, command);
+            return await InteractiveVerb.RunAsync(_logger, Array.Empty<string>(), scriptPath);
+        }
+
+        ProgramLog.DispatchingCommand(_logger, verbName);
+        return await CafPilotVerbs.RunAsync(
+            verbName,
+            verbName == "ask" && scriptPath is not null ? ["--script", scriptPath, ..tail] : tail);
         }
         catch (Exception ex)
         {
@@ -223,6 +181,23 @@ public static class Program
 
     internal static string? ExtractScriptArg(string[] args, out string[] remaining) =>
         CliArgs.ExtractScriptArg(args, out remaining);
+
+    /// <summary>
+    ///     Entry-dispatch resolution: the single lookup <see cref="Main" /> uses
+    ///     to decide whether a command token reaches its CafPilotVerbs handler
+    ///     or falls through to the interactive REPL.
+    /// </summary>
+    internal static bool TryResolveEntryVerb(string command, out string verbName)
+    {
+        if (CliVerbCatalog.TryResolve(command, out CliVerb verb))
+        {
+            verbName = verb.Name;
+            return true;
+        }
+
+        verbName = string.Empty;
+        return false;
+    }
 }
 
 /// <summary>

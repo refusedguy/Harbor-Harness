@@ -56,9 +56,9 @@ public class TuiModeTests
 
         IReadOnlyList<string> ids = TuiMode.GetSelectableBackendIds();
 
-        await Assert.That(ids).Contains("cellforge");
-        await Assert.That(ids).Contains("plain");
-        await Assert.That(ids).Contains("ansi");
+        await Assert.That(ids.Contains("cellforge")).IsTrue();
+        await Assert.That(ids.Contains("plain")).IsTrue();
+        await Assert.That(ids.Contains("ansi")).IsTrue();
         await Assert.That(ids.Contains("consoleex")).IsFalse()
             .Because("aliases are input spellings only; the picker lists canonical backend ids");
         await Assert.That(expected.All(id => ids.Contains(id, StringComparer.OrdinalIgnoreCase))).IsTrue();

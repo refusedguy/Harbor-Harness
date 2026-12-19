@@ -1,53 +1,105 @@
 namespace Harbor.App.Cli.Commands;
 
+/// <summary>One top-level CLI verb descriptor.</summary>
+/// <param name="Name">Canonical verb name.</param>
+/// <param name="Aliases">Accepted alternate spellings (for example <c>--help</c>).</param>
+/// <param name="OneShot">True when the verb never enters the interactive TUI.</param>
+internal sealed record CliVerb(string Name, string[] Aliases, bool OneShot = true);
+
 /// <summary>
 ///     The single source of truth for the CLI's top-level verbs (#2669).
-///     Both the <c>harbor help</c> usage line and the generated shell
-///     completion scripts are projected from <see cref="All"/>, so the two
-///     lists cannot drift apart. Plain data and string shaping only: no
-///     reflection, no NuGet packages, no AOT-hostile constructs.
+///     The <c>harbor help</c> usage line, generated shell completions,
+///     <c>Program</c> entry dispatch and the TuiMode one-shot classification
+///     are all projected from <see cref="Entries" />, so the lists cannot drift
+///     apart. Plain data and string shaping only: no reflection, no NuGet
+///     packages, no AOT-hostile constructs.
 /// </summary>
 /// <remarks>
-///     This is a catalog of NAMES, not of handlers. Registration of a handler
-///     still lives in <c>CafPilotVerbs</c> and dispatch in <c>Program</c>;
-///     adding a verb there means adding it here too, and the
-///     <c>CompletionVerbsTests</c> suite makes an omitted catalog entry
-///     visible by comparing the help output with the generated scripts.
+///     Registration of the handler delegate still lives in <c>CafPilotVerbs</c>
+///     because the ConsoleAppFramework source generator reads the literal
+///     <c>app.Add</c> calls; the completion tests prove every catalog verb is
+///     recognized by that builder. Adding a verb here wires entry dispatch,
+///     help, completions and TuiMode classification in one edit.
 /// </remarks>
 internal static class CliVerbCatalog
 {
-    /// <summary>Top-level verbs, in the order <c>harbor help</c> advertises them.</summary>
-    internal static readonly string[] All =
+    /// <summary>Top-level verbs and aliases, in the order <c>harbor help</c> advertises them.</summary>
+    internal static readonly CliVerb[] Entries =
     [
-        "ask",
-        "run",
-        "demo",
-        "catalog",
-        "setup",
-        "auth",
-        "config",
-        "doctor",
-        "pr",
-        "project",
-        "handoff",
-        "issue",
-        "task",
-        "providers",
-        "models",
-        "sessions",
-        "prompt",
-        "tools",
-        "mcp",
-        "serve",
-        "tui",
-        "events",
-        "storage",
-        "logs",
-        "import-rules",
-        "help",
-        "version",
-        "completions",
+        new("ask", []),
+        new("run", []),
+        new("demo", ["--demo"]),
+        new("catalog", []),
+        new("setup", []),
+        new("auth", []),
+        new("config", []),
+        new("doctor", []),
+        new("pr", []),
+        new("project", []),
+        new("handoff", []),
+        new("issue", []),
+        new("task", []),
+        new("providers", ["--providers"]),
+        new("models", []),
+        new("sessions", []),
+        new("prompt", []),
+        new("tools", []),
+        new("mcp", []),
+        new("serve", []),
+        new("tui", []),
+        new("events", []),
+        new("storage", []),
+        new("logs", []),
+        new("import-rules", []),
+        new("daemon", []),
+#if HARBOR_WITH_DAEMON
+        new("status", []),
+        new("ide", []),
+#endif
+        new("headless", ["--headless"]),
+        new("plugin", []),
+        new("skill", []),
+        new("help", ["--help", "-h"]),
+        new("version", ["--version", "-v"]),
+        new("completions", []),
+#if HARBOR_WITH_DSL_DEV
+        new("dsl", []),
+#endif
     ];
+
+    /// <summary>Canonical top-level verb names.</summary>
+    internal static readonly string[] All = Entries.Select(static verb => verb.Name).ToArray();
+
+    /// <summary>
+    ///     Resolve a command token (canonical name or documented alias,
+    ///     case-insensitive) to its verb descriptor.
+    /// </summary>
+    internal static bool TryResolve(string? command, out CliVerb verb)
+    {
+        if (!string.IsNullOrWhiteSpace(command))
+        {
+            string trimmed = command.Trim();
+            foreach (CliVerb entry in Entries)
+            {
+                if (string.Equals(entry.Name, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    verb = entry;
+                    return true;
+                }
+                foreach (string alias in entry.Aliases)
+                {
+                    if (string.Equals(alias, trimmed, StringComparison.OrdinalIgnoreCase))
+                    {
+                        verb = entry;
+                        return true;
+                    }
+                }
+            }
+        }
+
+        verb = null!;
+        return false;
+    }
 
     /// <summary>
     ///     The bracketed verb enumeration used by the <c>harbor help</c>
