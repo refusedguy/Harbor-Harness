@@ -52,7 +52,7 @@
 #
 # A project row (a path that ends in "/") accepts every file under it, and
 # it is used only where the lane is BLIND: a project no suite loads at all
-# (the CLI and the Avalonia app). Everywhere else the lane does load the
+# (the CLI). Everywhere else the lane does load the
 # project, so it can see the difference between a file that is covered and
 # one that is not — and a project row would hide that difference. Every
 # file of a loaded project is therefore named on its own row.
@@ -112,11 +112,11 @@
 #
 # Statically synced for Wave 2 (no CI measurement on this tree): #4190
 # (W1-EVICT) moved the desktop projects out of the product into
-# contrib/desktop-avalonia/, so the 32 src/Harbor.Desktop.* rows and the two
-# remaining Desktop rows named files the tree no longer has, and the
-# apps/Harbor.App.Avalonia/ project row named an app that is no longer a row
-# of Harbor.slnx. All 34 rows were deleted; the 504 rows below are the ones
-# whose path still exists on this tree. Re-measure on the next nightly run.
+# contrib/desktop-avalonia/, so the 33 src/Harbor.Desktop.* rows named files
+# the tree no longer has, and the apps/Harbor.App.Avalonia/ project row named
+# an app that is no longer a row of Harbor.slnx. All 34 rows were deleted; the
+# 502 rows below are the ones whose path still exists on this tree. Re-measure
+# on the next nightly run.
 #
 apps/Harbor.App.Cli/ | NOT-MEASURED | The CLI has no unit test project of its own: the end-to-end suite that drives it is not part of the nightly coverage lane, so no file of it is measured. | @refusedguy
 src/Harbor.Abstractions.Contracts/Models/UsdCell.cs | NEVER-RAN | The record is a value carrier of the cell-diff protocol; no suite of the lane constructs one, so its constructor never runs. | @refusedguy
