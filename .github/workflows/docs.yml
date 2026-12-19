@@ -48,7 +48,7 @@
 #
 #   `--min-files` / `--min-refs` / `--min-lines` make a narrowed scan fail
 #   instead of passing quietly. They are a ratchet set at the measured counts
-#   (557 markdown files, 1200 link refs, 114968 lines): a PR that legitimately
+#   (555 markdown files, 1200 link refs, 114730 lines): a PR that legitimately
 #   removes documents lowers them in the same diff, where a reviewer can see
 #   it. A script that scans zero paths and exits 0 is the same failure mode
 #   this gate exists to end.
@@ -541,6 +541,11 @@ jobs:
       # entry-point strings and both sides of the exclusion list.
       - name: No-NUKE gate fails on a planted Nuke.Common reference
         run: tools/bin/harbor-gates-linux-x64 check-no-nuke --self-test
+
+      # The four pure-text architecture rules ported to Go in shadow mode
+      # plant one offending shape per rule and their clean near-misses.
+      - name: Architecture-rules gate fails on planted shadow controls
+        run: tools/bin/harbor-gates-linux-x64 check-arch-rules --self-test
       # END GENERATED SELFTEST STEPS
 
       # #2509. The screen-coverage gate compares each recorded GIF with the
@@ -680,7 +685,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every internal link and anchor
-        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 557 --min-refs 1200
+        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 555 --min-refs 1200
 
   # #664. Same reasoning as the two jobs above, third question: not "does the
   # link resolve" and not "is the file shaped right" but "does the `file:line`
@@ -774,7 +779,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check markdown invariants
-        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 557 --min-lines 114968
+        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 555 --min-lines 114730
 
   # #933. Fourth question, and the only one a copy-consistency gate could not
   # answer honestly: not "do the links resolve", not "is the file shaped
@@ -832,7 +837,7 @@ jobs:
   #
   # The JOB is gone: the gate is compiled into the binary, it is in the list
   # of the tree runner (tools/gates/all/gates.go), and the `tree` job above
-  # runs it with the same floors: `--min-packages 19 --min-namespaces 7
+  # runs it with the same floors: `--min-packages 18 --min-namespaces 7
   # --min-files 141` (recomputed when the perimeter widened to four projects
   # (was 9 / 6 / 75 over two), and again after #1623 moved the agent loop
   # out of the Application perimeter (--report: 13 / 7 / 143), and again

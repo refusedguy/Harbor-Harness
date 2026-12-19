@@ -39,6 +39,14 @@ var scope = []string{
 	"src/Harbor.PolicyConfig",
 }
 
+// declarationFree names guarded projects whose own .csproj intentionally
+// declares no PackageReference. The zero-package case is allowed only when the
+// project uses no external namespaces; the reason records why the explicit
+// empty list is the real tree and not a lost element.
+var declarationFree = map[string]string{
+	"src/Harbor.Extensions": "pure BCL wrapper project (ArrayPool/StringBuilder pools, FrozenSet/FrozenDictionary materializers); MemoryPackExtensions was deleted in Wave 2 and no external package remains",
+}
+
 // ownPrefixes are namespaces that are this repository's own, or the
 // compiler's. A namespace in one of these needs no PackageReference to
 // justify itself.
@@ -650,11 +658,14 @@ func analyse(root string) (*census, []finding) {
 		// Deliberately NOT relaxed to "no packages here AND none one hop
 		// away". This dimension is the project's OWN declaration list.
 		if len(packages) == 0 {
-			findings = append(findings, finding{
-				rule:    "CONTRACT-BLIND",
-				project: project,
-				message: "no PackageReference at all in this project's own .csproj — either the project really is declaration-free, or this gate stopped seeing the element. Reporting rather than passing: those are not the same tree.",
-			})
+			_, declaredFree := declarationFree[project]
+			if !declaredFree || len(external) > 0 {
+				findings = append(findings, finding{
+					rule:    "CONTRACT-BLIND",
+					project: project,
+					message: "no PackageReference at all in this project's own .csproj — either the project really is declaration-free, or this gate stopped seeing the element. Reporting rather than passing: those are not the same tree.",
+				})
+			}
 		}
 		if len(own) == 0 {
 			findings = append(findings, finding{

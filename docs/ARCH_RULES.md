@@ -557,6 +557,25 @@ live tree:
   matrix checker. The remaining architecture guards without a control or floor
   are now zero.
 
+## Wave 2 Go-port Phase 1 (2026-12-19): four heavy pure-text rules shadowed in harbor-gates
+
+The first Go-port slice adds `harbor-gates check-arch-rules` and its shared
+`tools/gates/internal/archscan` snapshot/scanner. It ports the scan semantics,
+floors, ledgers and planted controls of four rules into Go:
+
+| rule | C# file | Go port | status |
+|---|---|---|---:|---|
+| `PanelKeyRouteReachabilityRule` | 1,658 lines | `tools/gates/check-arch-rules/panelkey.go` | shadow (C# retained) |
+| `TokenCellSingleHomeRules` | 877 lines | `tools/gates/check-arch-rules/tokencell.go` | shadow (C# retained) |
+| `ApprovalGateWaiterRaceRules` | 1,086 lines | `tools/gates/check-arch-rules/approval.go` | shadow (C# retained) |
+| `ProcessEnvIsolationRule` | 1,853 lines | `tools/gates/check-arch-rules/processenv.go` | shadow (C# retained) |
+
+The C# rule classes, their parity tests and their ledger rows stay in place
+for one rollout PR so both implementations run in CI and parity can be
+observed before the C# halves are cut. The four `rule-tiers.json` entries
+carry `"go_port": "shadow in harbor-gates check-arch-rules"`. No guard was
+weakened and no C# line was removed in this phase.
+
 ## Related
 
 - #1724, the epic this audit belongs to.

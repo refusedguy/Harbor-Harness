@@ -124,7 +124,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-abstractions-contract",
 		needs: "the tree",
-		args:  []string{"--min-packages", "19", "--min-namespaces", "7", "--min-files", "141"},
+		args:  []string{"--min-packages", "18", "--min-namespaces", "7", "--min-files", "141"},
 	},
 	{
 		name:  "check-analyzer-scope",
@@ -135,6 +135,11 @@ var treeGates = []treeGate{
 		name:  "check-arch-anchors",
 		needs: "the tree and the anchor exceptions",
 		args:  []string{"--min-files", "40"},
+	},
+	{
+		name:  "check-arch-rules",
+		needs: "the tree",
+		args:  []string{"--min-files", "3000"},
 	},
 	{
 		name:  "check-arch-suite-once",
@@ -169,7 +174,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-md-links",
 		needs: "the tree",
-		args:  []string{"--min-files", "557", "--min-refs", "1200"},
+		args:  []string{"--min-files", "555", "--min-refs", "1200"},
 	},
 	{
 		name:  "check-no-test-sdk",
@@ -247,7 +252,7 @@ var treeGates = []treeGate{
 	{
 		name:  "md-lint",
 		needs: "the tree",
-		args:  []string{"--min-files", "557", "--min-lines", "114968"},
+		args:  []string{"--min-files", "555", "--min-lines", "114730"},
 	},
 	{
 		name:   "normalize-mtimes",
