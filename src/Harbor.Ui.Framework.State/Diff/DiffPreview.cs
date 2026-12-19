@@ -139,16 +139,6 @@ public static class DiffPreview
         {
             if (!string.IsNullOrEmpty(oldString) && newString != null)
             {
-                // #1236 DiffPlex pilot: same payload shape from the pilot engine
-                // when its flag is set; the default path below is untouched.
-                if (DiffPlexPilot.IsEnabled
-                    && DiffPlexPilot.TryComputePreview(oldString, newString, MaxPreviewLines, out string? pilotPreview)
-                    && DiffPlexPilot.TryComputePreview(oldString, newString, MaxFullDiffLines, out string? pilotFull)
-                    && pilotPreview is not null && pilotFull is not null)
-                {
-                    return Maybe.From(new DiffPayload(filePath, pilotPreview, pilotFull));
-                }
-
                 // #97 per-tool-call: SplitLines allocates a List<string>, a
                 // string[] and one string per line. The two GenerateContextDiff
                 // calls below used to each split BOTH texts, so one edit card

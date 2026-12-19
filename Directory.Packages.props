@@ -656,16 +656,6 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageVersion Include="Serilog.Sinks.Async" Version="2.1.0" />
-    <!-- ── Diff ──────────────────────────────────────────────────────────── -->
-    <!--
-      DiffPlex — line + word diff engine, pilot for #1236 (strictly outside
-      the CellForge engine: consumed only by Harbor.Ui.Framework.State's
-      DiffPlexPilot and the desktop/patch preview call sites it serves).
-      1.9.0 per docs/audit-archive/FEATURE_RESEARCH.md + docs/audit-archive/DESKTOP_APP_PLAN.md. The
-      1.7.2 -> 1.9.0 step is additive (three-way diff/merge plus a unidiff
-      renderer); nothing the pilot calls was removed.
-    -->
-    <PackageVersion Include="DiffPlex" Version="1.9.0" />
     <!-- ── Reference hygiene (#1853) ─────────────────────────────────────── -->
     <!--
       ReferenceTrimmer 3.5.13 (MIT) — a build-time analyzer that asks Roslyn

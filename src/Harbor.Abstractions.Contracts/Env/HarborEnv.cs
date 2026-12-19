@@ -138,7 +138,7 @@ public static class HarborEnv
     /// <summary>Delay between scripted demo steps, parsed as milliseconds.</summary>
     public const string DemoStepMs = "HARBOR_DEMO_STEP_MS";
 
-    /// <summary>Enables the DiffPlex-based diff provider in the UI framework.</summary>
+    /// <summary>Retired DiffPlex pilot flag; retained for the frozen public surface.</summary>
     public const string Diffplex = "HARBOR_DIFFPLEX";
 
     /// <summary>Mascot rendering level (<c>off</c>, …) used by the CellForge chat widgets.</summary>

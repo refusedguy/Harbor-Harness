@@ -94,7 +94,7 @@ table in AGENTS.md is the index and the JSON files are the source of truth.
 | `HARBOR_OSC777` | Force or suppress OSC 777 desktop notifications | terminal probe | No |
 | `HARBOR_MASCOT` | Mascot rendering level in CellForge chat widgets | unset | No |
 | `HARBOR_MASCOT_MODE` | Mascot expression mode (blinks, ambient state) | unset | No |
-| `HARBOR_DIFFPLEX` | Enable the DiffPlex-based diff provider in the UI framework | unset | Yes |
+| `HARBOR_DIFFPLEX` | Retired DiffPlex pilot flag; the constant remains for the frozen public surface | unset | Yes |
 
 ## Telemetry
 

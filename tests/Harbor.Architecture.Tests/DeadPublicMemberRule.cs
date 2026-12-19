@@ -1055,6 +1055,13 @@ public sealed class DeadPublicMemberRule
             + "is a second spelling of a build flag.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
         new(
+            "Harbor.Abstractions.Env.HarborEnv",
+            "Diffplex",
+            "The DiffPlex pilot was removed in Wave 2; the constant stays in "
+            + "PublicAPI.Shipped.txt until a major version because the public surface is frozen, and no "
+            + "reader remains in the product.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1236"),
+        new(
             "Harbor.Plugins.Abstractions.PluginScript",
             "CapabilityDirective",
             "The parser that reads the directive hardcodes the spelling "
