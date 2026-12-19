@@ -1,5 +1,4 @@
 namespace Harbor.Ipc.Transport;
-using System.Net;
 using System.Net.Sockets;
 
 /// <summary>

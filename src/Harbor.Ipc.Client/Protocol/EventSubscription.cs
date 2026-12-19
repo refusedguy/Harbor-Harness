@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Threading.Channels;
 namespace Harbor.Ipc.Protocol;
 /// <summary>
 ///     Adapter that exposes the RPC client's event channel as an
