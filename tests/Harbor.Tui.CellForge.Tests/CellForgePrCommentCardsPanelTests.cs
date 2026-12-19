@@ -20,16 +20,6 @@ public class CellForgePrCommentCardsPanelTests
     private static PrCommentCard Card(string author, string file, int line, string body, params string[] code) =>
         new(author, file, line, body, ImmutableArray.Create(code), "csharp");
 
-    private static UiState StateWith(params PrCommentCard[] cards) =>
-        new()
-        {
-            Ui = TerminalUiState.Empty with
-            {
-                PrComments = ImmutableDictionary<string, ImmutableArray<PrCommentCard>>.Empty.Add(
-                    "pr-comment-cards", ImmutableArray.Create(cards))
-            }
-        };
-
     [Test]
     public async Task Contract_Identity_And_RegisterOverPanelRegistry()
     {
@@ -56,7 +46,7 @@ public class CellForgePrCommentCardsPanelTests
     [Test]
     public async Task GoldenFrame_TwoCards_ExpandedFocusedContext()
     {
-        var state = StateWith(
+        var state = WidgetFixtures.StateWithPrComments(
             Card("alice", "src/A.cs", 12, "Rename this method", "public void Foo()", "{", "}"),
             Card("bob", "src/B.cs", 30, "Handle null input", "var x = null;"));
 

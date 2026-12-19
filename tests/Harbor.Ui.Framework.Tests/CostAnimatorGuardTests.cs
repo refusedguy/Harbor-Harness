@@ -32,6 +32,7 @@
 // into a pattern that matches nothing.
 
 using System.Text.RegularExpressions;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.Animation;
 
 namespace Harbor.Ui.Framework.Tests;
@@ -309,19 +310,6 @@ public class CostAnimatorGuardTests
         => path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
             || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
-    private static string? FindRepoRoot()
-    {
-        string? dir = AppContext.BaseDirectory;
-        for (int i = 0; i < 12 && dir is not null; i++)
-        {
-            if (File.Exists(Path.Combine(dir, "Harbor.slnx")))
-            {
-                return dir;
-            }
-
-            dir = Path.GetDirectoryName(dir);
-        }
-
-        return null;
-    }
+    private static string? FindRepoRoot() =>
+        RepoPaths.TryGetRoot(out string? root) ? root : null;
 }

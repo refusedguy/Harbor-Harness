@@ -183,11 +183,7 @@ public sealed class TuiDriver : IE2eDriver
 
     private readonly string _projectRelativePath;
     private readonly string _tuiName;
-    private readonly string? _screenshotDir;
     private Process? _process;
-    private Process? _xvfbProcess;
-    private Process? _terminalProcess;
-    private string? _display;
     private CancellationTokenSource? _readerCts;
     private StringBuilder _screen = new();
     private StringBuilder _rawAnsi = new(); // Keep raw ANSI for screenshot rendering
@@ -208,25 +204,14 @@ public sealed class TuiDriver : IE2eDriver
     ///     <c>plain</c>, <c>ansi</c>, <c>spectre</c>, <c>fullscreen</c>,
     ///     <c>cellforge</c>.
     /// </param>
-    /// <param name="screenshotDir">
-    ///     Optional directory for screenshot capture. If provided, screenshots will
-    ///     be taken using Xvfb + terminal emulator. If null, no screenshots.
-    /// </param>
-    public TuiDriver(string projectRelativePath, string tuiName, string? screenshotDir = null)
+    public TuiDriver(string projectRelativePath, string tuiName)
     {
         _projectRelativePath = projectRelativePath;
         _tuiName = tuiName;
-        _screenshotDir = screenshotDir;
-        if (screenshotDir is not null)
-        {
-            Directory.CreateDirectory(screenshotDir);
-        }
     }
 
     /// <inheritdoc />
-    public bool IsRunning =>
-        (_process is { HasExited: false }) ||
-        (_terminalProcess is { HasExited: false });
+    public bool IsRunning => _process is { HasExited: false };
 
     /// <inheritdoc />
     public async Task StartAsync(string[] args, IDictionary<string, string>? env = null, CancellationToken ct = default)
@@ -241,106 +226,9 @@ public sealed class TuiDriver : IE2eDriver
         if (_process is { HasExited: false })
             throw new InvalidOperationException("TuiDriver already running. Call WaitForExitAsync or StopAsync first.");
 
-        // If screenshot directory is provided, start Xvfb and use terminal emulator
-        if (_screenshotDir is not null)
-        {
-            await StartXvfbAsync(ct).ConfigureAwait(false);
-            await StartTerminalEmulatorAsync(args, env, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            // Use original PTY approach for non-screenshot mode
-            await StartPtyModeAsync(args, env, ct).ConfigureAwait(false);
-        }
+        await StartPtyModeAsync(args, env, ct).ConfigureAwait(false);
     }
 
-    private async Task StartXvfbAsync(CancellationToken ct)
-    {
-        // Try to find an available display starting from :98 (avoid :99 used by Avalonia)
-        for (int displayNum = 98; displayNum >= 90; displayNum--)
-        {
-            string display = $":{displayNum}";
-            string lockFile = $"/tmp/.X{displayNum}-lock";
-
-            if (!File.Exists(lockFile))
-            {
-                _display = display;
-                break;
-            }
-        }
-
-        if (_display is null)
-            throw new InvalidOperationException("Could not find available display for Xvfb");
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "Xvfb",
-            Arguments = $"{_display} -screen 0 1280x720x24 -ac +extension GLX +render -noreset",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-
-        _xvfbProcess = Process.Start(psi);
-        if (_xvfbProcess is null)
-            throw new InvalidOperationException("Failed to start Xvfb");
-
-        await Task.Delay(500, ct).ConfigureAwait(false);
-
-        if (_xvfbProcess.HasExited)
-            throw new InvalidOperationException($"Xvfb exited immediately with code {_xvfbProcess.ExitCode}");
-    }
-
-    private async Task StartTerminalEmulatorAsync(string[] args, IDictionary<string, string>? env, CancellationToken ct)
-    {
-        // Resolve the built DLL
-        string projectPath = HarborAppLocator.ResolveProjectPath(_projectRelativePath);
-        string projectDir = Path.GetDirectoryName(projectPath) ?? ".";
-        string projectName = Path.GetFileNameWithoutExtension(projectPath);
-        string assemblyPath = Path.Combine(projectDir, "bin", "Debug", "net10.0", projectName + ".dll");
-        if (!File.Exists(assemblyPath))
-        {
-            string releasePath = Path.Combine(projectDir, "bin", "Release", "net10.0", projectName + ".dll");
-            if (File.Exists(releasePath))
-                assemblyPath = releasePath;
-        }
-
-        string host = HarborAppLocator.ResolveDotnetHost();
-        string dotnetArgs = $"exec {assemblyPath} " + string.Join(" ", args.Select(a => $"\"{a}\""));
-
-        // Use xterm with explicit geometry and font
-        var terminalPsi = new ProcessStartInfo
-        {
-            FileName = "xterm",
-            Arguments = $"-geometry 120x50 -fa \"Monospace\" -fs 12 -bg black -fg white -e {host} {dotnetArgs}",
-            Environment =
-            {
-                ["DISPLAY"] = _display!,
-                ["HARBOR_TUI"] = _tuiName,
-                ["TERM"] = "xterm-256color"
-            },
-            UseShellExecute = false
-        };
-
-        if (env is not null)
-        {
-            foreach ((string k, string v) in env)
-                terminalPsi.Environment[k] = v;
-        }
-
-        _terminalProcess = Process.Start(terminalPsi);
-        if (_terminalProcess is null)
-            throw new InvalidOperationException("Failed to start terminal emulator");
-
-        // Wait a bit for terminal to start
-        await Task.Delay(1000, ct).ConfigureAwait(false);
-
-        // For terminal emulator mode, we can't easily capture PTY output
-        // So we'll rely on window screenshots instead
-        _screen = new StringBuilder();
-        _rawAnsi = new StringBuilder();
-        _readerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-    }
 
     private Task StartPtyModeAsync(string[] args, IDictionary<string, string>? env, CancellationToken ct)
     {
@@ -457,12 +345,6 @@ public sealed class TuiDriver : IE2eDriver
     /// <inheritdoc />
     public async Task SendInputAsync(string input, CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-        {
-            await SendInputToTerminalWindowAsync(input, ct).ConfigureAwait(false);
-            return;
-        }
-
         if (_stdinWriter is null)
             throw new InvalidOperationException("TuiDriver not started.");
         await _stdinWriter.WriteAsync(input.AsMemory(), ct).ConfigureAwait(false);
@@ -472,13 +354,6 @@ public sealed class TuiDriver : IE2eDriver
     /// <inheritdoc />
     public async Task SendKeyAsync(ConsoleKey key, ConsoleModifiers modifiers = ConsoleModifiers.None, CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-        {
-            string xKey = ToXdotoolKey(key, modifiers);
-            await ExecuteXdotoolAsync(xKey, ct).ConfigureAwait(false);
-            return;
-        }
-
         string seq = KeyToAnsi(key, modifiers);
         await SendInputAsync(seq, ct).ConfigureAwait(false);
     }
@@ -518,14 +393,10 @@ public sealed class TuiDriver : IE2eDriver
     /// <summary>
     ///     Capture the current TUI screen to a text file (ANSI-preserved).
     ///     The output can be rendered with tools like `ansi2html` or `TerminalImageViewer`.
-    ///     Only works in PTY mode, not terminal emulator mode.
     /// </summary>
     /// <param name="path">Output file path</param>
     public async Task CaptureScreenAsync(string path, CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-            throw new InvalidOperationException("ANSI capture not available in terminal emulator mode. Use ScreenshotAsync instead.");
-
         string rawAnsi = ReadRawAnsi();
         await File.WriteAllTextAsync(path, rawAnsi, ct).ConfigureAwait(false);
     }
@@ -537,9 +408,6 @@ public sealed class TuiDriver : IE2eDriver
     /// </summary>
     public async Task CapturePngAsync(string path, CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-            throw new InvalidOperationException("CapturePngAsync requires PTY mode. Pass no screenshotDir to TuiDriver.");
-
         string html;
         lock (_terminalBuffer)
         {
@@ -572,9 +440,6 @@ public sealed class TuiDriver : IE2eDriver
         string? startMarker = null,
         CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-            throw new InvalidOperationException("CaptureFramesAsync requires PTY mode. Pass no screenshotDir to TuiDriver.");
-
         Directory.CreateDirectory(framesDir);
         var frames = new List<string>();
 
@@ -628,110 +493,10 @@ public sealed class TuiDriver : IE2eDriver
         return frames;
     }
 
-    /// <summary>
-    ///     Take a screenshot of the TUI window.
-    ///     Only works in terminal emulator mode with Xvfb.
-    /// </summary>
-    /// <param name="name">Screenshot filename (without extension)</param>
-    /// <returns>Path to the saved PNG, or null if screenshot failed</returns>
-    public async Task<string?> ScreenshotAsync(string name, CancellationToken ct = default)
-    {
-        if (_screenshotDir is null || _display is null)
-            return null; // Screenshots only supported when screenshotDir is provided
-
-        string outputPath = Path.Combine(_screenshotDir, $"{name}.png");
-
-        // Find the xterm window
-        var findWindowPsi = new ProcessStartInfo
-        {
-            FileName = "xwininfo",
-            Arguments = "-root -tree",
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            Environment = { ["DISPLAY"] = _display }
-        };
-
-        string? windowId = null;
-        using (var findWindow = Process.Start(findWindowPsi))
-        {
-            if (findWindow is not null)
-            {
-                string output = await findWindow.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-                await findWindow.WaitForExitAsync(ct).ConfigureAwait(false);
-
-                // Look for xterm window
-                foreach (string line in output.Split('\n'))
-                {
-                    if ((line.Contains("xterm") || line.Contains("XTerm")) && line.Contains("0x"))
-                    {
-                        var match = System.Text.RegularExpressions.Regex.Match(line, @"(0x[0-9a-f]+)");
-                        if (match.Success)
-                        {
-                            windowId = match.Groups[1].Value;
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-
-        if (windowId is not null)
-        {
-            // Capture specific window
-            var capturePsi = new ProcessStartInfo
-            {
-                FileName = "import",
-                Arguments = $"-window {windowId} \"{outputPath}\"",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                Environment = { ["DISPLAY"] = _display }
-            };
-
-            using var capture = Process.Start(capturePsi);
-            if (capture is not null)
-            {
-                await capture.WaitForExitAsync(ct).ConfigureAwait(false);
-                if (capture.ExitCode == 0 && File.Exists(outputPath))
-                    return outputPath;
-            }
-        }
-
-        return null; // Screenshot failed
-    }
 
     /// <inheritdoc />
     public async Task<bool> WaitForTextAsync(string pattern, TimeSpan? timeout = null, CancellationToken ct = default)
     {
-        if (_terminalProcess is not null)
-        {
-            // Terminal emulator mode: poll for text via xdotool window title,
-            // then fallback to ReadScreenAsync (PTY buffer) with a delay.
-            TestContext.Current?.Output.WriteLine($"DEBUG [TuiDriver] WaitForTextAsync: polling for '{pattern}' in terminal-emulator mode");
-            var deadline = timeout ?? TimeSpan.FromSeconds(10);
-            var sw = Stopwatch.StartNew();
-            while (sw.Elapsed < deadline)
-            {
-                ct.ThrowIfCancellationRequested();
-
-                // Try xdotool getwindowfocus getwindowname first
-                string? windowTitle = await TryGetWindowTitleAsync(ct).ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(windowTitle) && windowTitle.Contains(pattern, StringComparison.Ordinal))
-                    return true;
-
-                // Fallback: try ReadScreenAsync (works in PTY mode, may be empty in terminal emulator mode)
-                string screen = await ReadScreenAsync(ct).ConfigureAwait(false);
-                if (!string.IsNullOrEmpty(screen) && screen.Contains(pattern, StringComparison.Ordinal))
-                    return true;
-
-                await Task.Delay(100, ct).ConfigureAwait(false);
-            }
-
-            // Pattern was not found within the deadline. In terminal emulator mode
-            // we can't reliably read the screen, so report failure honestly.
-            TestContext.Current?.Output.WriteLine($"WARN [TuiDriver] terminal-emulator text polling unavailable, pattern '{pattern}' not found within timeout");
-            return false;
-        }
-
         var ptyDeadline = TimeSpan.FromSeconds(10);
         if (timeout is { } t) ptyDeadline = t;
 
@@ -873,8 +638,7 @@ public sealed class TuiDriver : IE2eDriver
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(deadline);
 
-        // Use terminal process if in screenshot mode, otherwise use PTY process
-        Process? targetProcess = _terminalProcess ?? _process;
+        Process? targetProcess = _process;
         if (targetProcess is null)
             throw new InvalidOperationException("TuiDriver not started.");
 
@@ -898,34 +662,7 @@ public sealed class TuiDriver : IE2eDriver
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct = default)
-    {
-        if (_process is { HasExited: false } proc)
-        {
-            try { proc.Kill(entireProcessTree: true); }
-            catch
-            { /* ignore */
-            }
-            try { proc.WaitForExit(2000); }
-            catch
-            { /* ignore */
-            }
-        }
-
-        if (_terminalProcess is { HasExited: false } termProc)
-        {
-            try { termProc.Kill(entireProcessTree: true); }
-            catch
-            { /* ignore */
-            }
-            try { termProc.WaitForExit(2000); }
-            catch
-            { /* ignore */
-            }
-        }
-
-        return Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken ct = default) => ProcessTermination.StopAsync(_process);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
@@ -947,26 +684,6 @@ public sealed class TuiDriver : IE2eDriver
         { /* pipe broken — ignore */
         }
         _process?.Dispose();
-        _terminalProcess?.Dispose();
-
-        // Cleanup Xvfb
-        if (_xvfbProcess is not null)
-        {
-            try
-            {
-                if (!_xvfbProcess.HasExited)
-                {
-                    _xvfbProcess.Kill(entireProcessTree: true);
-                    _xvfbProcess.WaitForExit(2000);
-                }
-            }
-            catch
-            {
-                // Ignore cleanup errors
-            }
-            _xvfbProcess.Dispose();
-            _xvfbProcess = null;
-        }
 
         return ValueTask.CompletedTask;
     }
@@ -1078,208 +795,4 @@ public sealed class TuiDriver : IE2eDriver
         };
     }
 
-    private async Task SendInputToTerminalWindowAsync(string input, CancellationToken ct)
-    {
-        if (string.IsNullOrEmpty(input))
-            return;
-
-        var textBuffer = new StringBuilder();
-        for (int i = 0; i < input.Length; i++)
-        {
-            char ch = input[i];
-            switch (ch)
-            {
-                case '\r':
-                case '\n':
-                    await FlushTypedTextAsync(textBuffer, ct).ConfigureAwait(false);
-                    await ExecuteXdotoolAsync("Return", ct).ConfigureAwait(false);
-                    break;
-                case '\t':
-                    await FlushTypedTextAsync(textBuffer, ct).ConfigureAwait(false);
-                    await ExecuteXdotoolAsync("Tab", ct).ConfigureAwait(false);
-                    break;
-                case '\u001b':
-                    await FlushTypedTextAsync(textBuffer, ct).ConfigureAwait(false);
-                    await ExecuteXdotoolAsync("Escape", ct).ConfigureAwait(false);
-                    break;
-                default:
-                    textBuffer.Append(ch);
-                    break;
-            }
-        }
-
-        await FlushTypedTextAsync(textBuffer, ct).ConfigureAwait(false);
-    }
-
-    private async Task FlushTypedTextAsync(StringBuilder textBuffer, CancellationToken ct)
-    {
-        if (textBuffer.Length == 0)
-            return;
-
-        string text = textBuffer.ToString();
-        textBuffer.Clear();
-
-        string? windowId = await TryGetTerminalWindowIdAsync(ct).ConfigureAwait(false);
-        if (windowId is null)
-            throw new InvalidOperationException("Could not resolve xterm window id for terminal input.");
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "xdotool",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            Environment = { ["DISPLAY"] = _display! }
-        };
-        psi.ArgumentList.Add("type");
-        psi.ArgumentList.Add("--window");
-        psi.ArgumentList.Add(windowId);
-        psi.ArgumentList.Add("--delay");
-        psi.ArgumentList.Add("1");
-        psi.ArgumentList.Add("--");
-        psi.ArgumentList.Add(text);
-
-        using var process = Process.Start(psi);
-        if (process is null)
-            throw new InvalidOperationException("Failed to start xdotool type process.");
-
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException("xdotool type failed to deliver text input.");
-    }
-
-    private async Task ExecuteXdotoolAsync(string keyChord, CancellationToken ct)
-    {
-        string? windowId = await TryGetTerminalWindowIdAsync(ct).ConfigureAwait(false);
-        if (windowId is null)
-            throw new InvalidOperationException("Could not resolve xterm window id for terminal key input.");
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "xdotool",
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            Environment = { ["DISPLAY"] = _display! }
-        };
-        psi.ArgumentList.Add("key");
-        psi.ArgumentList.Add("--window");
-        psi.ArgumentList.Add(windowId);
-        psi.ArgumentList.Add(keyChord);
-
-        using var process = Process.Start(psi);
-        if (process is null)
-            throw new InvalidOperationException("Failed to start xdotool key process.");
-
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        if (process.ExitCode != 0)
-            throw new InvalidOperationException($"xdotool key failed for '{keyChord}'.");
-    }
-
-    private async Task<string?> TryGetTerminalWindowIdAsync(CancellationToken ct)
-    {
-        if (_display is null)
-            return null;
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "xwininfo",
-            Arguments = "-root -tree",
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            Environment = { ["DISPLAY"] = _display }
-        };
-
-        using var process = Process.Start(psi);
-        if (process is null)
-            return null;
-
-        string output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        if (process.ExitCode != 0)
-            return null;
-
-        foreach (string line in output.Split('\n'))
-        {
-            if ((line.Contains("xterm", StringComparison.OrdinalIgnoreCase) ||
-                 line.Contains("XTerm", StringComparison.OrdinalIgnoreCase)) &&
-                line.Contains("0x", StringComparison.Ordinal))
-            {
-                var match = System.Text.RegularExpressions.Regex.Match(line, @"(0x[0-9a-f]+)");
-                if (match.Success)
-                    return match.Groups[1].Value;
-            }
-        }
-
-        return null;
-    }
-
-    private async Task<string?> TryGetWindowTitleAsync(CancellationToken ct)
-    {
-        if (_display is null)
-            return null;
-
-        var psi = new ProcessStartInfo
-        {
-            FileName = "xdotool",
-            Arguments = "getwindowfocus getwindowname",
-            RedirectStandardOutput = true,
-            UseShellExecute = false,
-            Environment = { ["DISPLAY"] = _display }
-        };
-
-        using var process = Process.Start(psi);
-        if (process is null)
-            return null;
-
-        string output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-        if (process.ExitCode != 0)
-            return null;
-
-        return output.Trim();
-    }
-
-    private static string ToXdotoolKey(ConsoleKey key, ConsoleModifiers modifiers)
-    {
-        string baseKey = key switch
-        {
-            ConsoleKey.Enter => "Return",
-            ConsoleKey.Escape => "Escape",
-            ConsoleKey.Tab => "Tab",
-            ConsoleKey.Backspace => "BackSpace",
-            ConsoleKey.UpArrow => "Up",
-            ConsoleKey.DownArrow => "Down",
-            ConsoleKey.RightArrow => "Right",
-            ConsoleKey.LeftArrow => "Left",
-            ConsoleKey.Home => "Home",
-            ConsoleKey.End => "End",
-            ConsoleKey.PageUp => "Page_Up",
-            ConsoleKey.PageDown => "Page_Down",
-            ConsoleKey.F12 => "F12",
-            ConsoleKey.F11 => "F11",
-            ConsoleKey.F10 => "F10",
-            ConsoleKey.F9 => "F9",
-            ConsoleKey.F8 => "F8",
-            ConsoleKey.F7 => "F7",
-            ConsoleKey.F6 => "F6",
-            ConsoleKey.F5 => "F5",
-            ConsoleKey.F4 => "F4",
-            ConsoleKey.F3 => "F3",
-            ConsoleKey.F2 => "F2",
-            ConsoleKey.F1 => "F1",
-            ConsoleKey.Spacebar => "space",
-            _ when key is >= ConsoleKey.A and <= ConsoleKey.Z => key.ToString().ToLowerInvariant(),
-            _ => key.ToString()
-        };
-
-        if ((modifiers & ConsoleModifiers.Control) != 0)
-            return $"ctrl+{baseKey}";
-        if ((modifiers & ConsoleModifiers.Shift) != 0)
-            return $"shift+{baseKey}";
-        if ((modifiers & ConsoleModifiers.Alt) != 0)
-            return $"alt+{baseKey}";
-
-        return baseKey;
-    }
 }

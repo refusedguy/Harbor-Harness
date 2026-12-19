@@ -23,13 +23,6 @@ namespace Harbor.App.Avalonia.Tests;
 /// </summary>
 public class SessionNullRailwayTests
 {
-    private sealed class FakeLogger<T> : ILogger<T>, ILogger
-    {
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) { }
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public IDisposable BeginScope<TState>(TState state) => null!;
-    }
-
     private sealed class NullDisposable : IDisposable
     {
         public static readonly NullDisposable Instance = new();
@@ -138,8 +131,8 @@ public class SessionNullRailwayTests
         var sessionStore = store ?? new ControllableStore();
         var agent = new FakeAgent();
         var agents = new FakeAgentRegistry();
-        var factory = new SessionFactory(agents, agent, sessionStore, new SessionForkerAdapter(sessionStore), new FakeLogger<SessionFactory>());
-        var switcher = new SessionSwitcher(agent, sessionStore, factory, new FakeLogger<SessionSwitcher>());
+        var factory = new SessionFactory(agents, agent, sessionStore, new SessionForkerAdapter(sessionStore), new CapturingLogger<SessionFactory>());
+        var switcher = new SessionSwitcher(agent, sessionStore, factory, new CapturingLogger<SessionSwitcher>());
         var router = new SessionEventRouter();
         var status = new SessionStatusService(new SessionStatusTracker());
         var git = new SessionGitTracker();
@@ -147,7 +140,7 @@ public class SessionNullRailwayTests
         var lifecycle = new SessionLifecycleService(
             new SessionLifecycleScope(router, factory, switcher, git, status),
             sessionStore, agent,
-            new FakeChatViewBinder(), factories, new FakeLogger<SessionLifecycleService>());
+            new FakeChatViewBinder(), factories, new CapturingLogger<SessionLifecycleService>());
         var manager = new SessionManager(router, lifecycle, status, git);
         return (manager, factory, sessionStore);
     }
@@ -389,7 +382,7 @@ public class SessionNullRailwayTests
         var store = new ControllableStore { FailGetMessages = true };
         var agent = new FakeAgent();
         var factory = new SessionFactory(
-            new FakeAgentRegistry(), agent, store, new SessionForkerAdapter(store), new FakeLogger<SessionFactory>());
+            new FakeAgentRegistry(), agent, store, new SessionForkerAdapter(store), new CapturingLogger<SessionFactory>());
         var log = new CapturingLogger<SessionSwitcher>();
         var switcher = new SessionSwitcher(agent, store, factory, log);
         Session session = (await store.CreateAsync("/tmp", "code", "p", "m").ConfigureAwait(false)).Value;

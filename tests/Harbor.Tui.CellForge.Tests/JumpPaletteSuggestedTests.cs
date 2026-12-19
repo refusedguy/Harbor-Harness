@@ -52,15 +52,6 @@ public class JumpPaletteSuggestedTests
     private static PanelContext Ctx(UiState state, PanelServices? services = null) =>
         new(state, 120, 40, services);
 
-    private static UiState StateWithSessions(params SessionInfo[] sessions) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Sessions = ImmutableArray.Create(sessions)
-            }
-        };
-
     private static string Joined(object? widget) => widget switch
     {
         null => string.Empty,
@@ -202,7 +193,7 @@ public class JumpPaletteSuggestedTests
     [Test]
     public async Task Panel_Seed_Marks_Working_And_Dirty_Sessions_Suggested()
     {
-        var state = StateWithSessions(WidgetFixtures.Info("s1", "Idle One"), WidgetFixtures.Info("s2", "Busy Two"), WidgetFixtures.Info("s3", "Dirty Three"));
+        var state = WidgetFixtures.StateWithSessions(WidgetFixtures.Info("s1", "Idle One"), WidgetFixtures.Info("s2", "Busy Two"), WidgetFixtures.Info("s3", "Dirty Three"));
         var gateway = new FakeGateway(new Dictionary<string, (string?, string?, string?, bool)>
         {
             ["s1"] = ("/repo/a", "idle", "main", false),
@@ -221,7 +212,7 @@ public class JumpPaletteSuggestedTests
     [Test]
     public async Task Panel_Seed_AllIdle_Renders_No_Suggested_Block()
     {
-        var state = StateWithSessions(WidgetFixtures.Info("s1", "Idle One"));
+        var state = WidgetFixtures.StateWithSessions(WidgetFixtures.Info("s1", "Idle One"));
         var gateway = new FakeGateway(new Dictionary<string, (string?, string?, string?, bool)>
         {
             ["s1"] = ("/repo/a", "idle", "main", false),

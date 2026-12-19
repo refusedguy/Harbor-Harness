@@ -31,6 +31,7 @@
 // ran alongside them and slowed their time leg past budget (#2201).
 
 using System.Diagnostics;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.State;
 using TUnit.Core;
 

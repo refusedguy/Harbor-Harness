@@ -1,4 +1,5 @@
 using Harbor.App.Avalonia.ViewModels;
+using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Harbor.E2E.App.Avalonia;
@@ -38,7 +39,7 @@ public static class ToastClock
     ///     DI host) exists per test process, so the clock that the shell reads
     ///     is the same instance every test in the process advances.
     /// </summary>
-    public static readonly ManualTimeProvider Instance = new(DateTimeOffset.UnixEpoch);
+    public static readonly ManualTimeProvider Instance = new(DateTimeOffset.UnixEpoch, fireTimerOnAdvance: true);
 
     /// <summary>Move the virtual clock forward.</summary>
     public static void Advance(TimeSpan delta) => Instance.Advance(delta);

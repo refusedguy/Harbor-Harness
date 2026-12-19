@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
@@ -32,20 +33,6 @@ public class TuiEffectHostCancelProtocolTests
         }
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
-        while (!condition())
-        {
-            if (DateTimeOffset.UtcNow >= deadline)
-            {
-                throw new TimeoutException($"Timed out waiting for {what}.");
-            }
-
-            await Task.Delay(10);
-        }
-    }
-
     [Test]
     public async Task PromptAsync_Failure_PublishesExactlyOneTerminalEnd()
     {
@@ -59,9 +46,9 @@ public class TuiEffectHostCancelProtocolTests
 
         host.Run(new TuiEffect.PromptAgent("explode"));
 
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => !store.State.Chat.IsAgentRunning && store.State.Chat.Status == "error",
-            "failed run to settle");
+            "failed run to settle", pollInterval: TimeSpan.FromMilliseconds(10));
 
         // Let any stray (duplicate terminal) dispatch land before counting.
         await Task.Delay(250);
@@ -82,15 +69,15 @@ public class TuiEffectHostCancelProtocolTests
         var host = new TuiEffectHost(new GatedRunner(gate.Task), storeA);
 
         host.Run(new TuiEffect.PromptAgent("long run"));
-        await WaitUntilAsync(() => storeA.State.Chat.IsAgentRunning, "run to start in store A");
+        await AsyncWaits.WaitForAsync(() => storeA.State.Chat.IsAgentRunning, "run to start in store A", pollInterval: TimeSpan.FromMilliseconds(10));
 
         // Session switch mid-flight: the run must still terminate in A.
         host.RebindStore(storeB);
         gate.TrySetResult(Result.Success());
 
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => !storeA.State.Chat.IsAgentRunning,
-            "run to terminate in the captured store");
+            "run to terminate in the captured store", pollInterval: TimeSpan.FromMilliseconds(10));
 
         // Let any misdirected dispatch land before asserting.
         await Task.Delay(250);

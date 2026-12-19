@@ -48,18 +48,10 @@ public class CancelProtocolGenerationTests
         return (agent, gate);
     }
 
-    private static async Task WaitUntilRunningAsync(DefaultAgent agent)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(5);
-        // #559: AgentStateProbe decides the unbound case once — an agent
-        // that has not been bound yet is definitionally not running.
-        while (!agent.IsRunning() && DateTimeOffset.UtcNow < deadline)
-        {
-            await Task.Delay(10);
-        }
-
-        await Assert.That(agent.IsRunning()).IsTrue();
-    }
+    // #559: AgentStateProbe decides the unbound case once — an agent
+    // that has not been bound yet is definitionally not running.
+    private static Task WaitUntilRunningAsync(DefaultAgent agent) =>
+        AsyncWaits.WaitForAsync(() => agent.IsRunning(), "agent to start running", pollInterval: TimeSpan.FromMilliseconds(10));
 
     [Test]
     public async Task ResetAbortSource_WhileRunAlive_RefusesSwap_ThenHealsOnceIdle()

@@ -7,11 +7,8 @@ namespace Harbor.TestKit;
 /// </summary>
 public static class TestTempDirs
 {
-    /// <summary>Root for all test temp paths; created on first use.</summary>
-    public static string BaseDir => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".cache",
-        "harbor-tests");
+    /// <summary>Root for all test temp paths; created on first use. The one root lives on <see cref="TempDirScope" />.</summary>
+    public static string BaseDir => TempDirScope.BaseDirectory;
 
     /// <summary>Creates and returns a fresh unique directory for one test.</summary>
     public static string NewDirectory(string prefix)
