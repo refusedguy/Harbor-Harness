@@ -1,3 +1,6 @@
+using System.Buffers;
+using System.Collections.Concurrent;
+using System.Text;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Providers.OpenAiCompatible;
 
@@ -14,6 +17,11 @@ public sealed class DynamicModelCatalog : IModelCatalog
     private readonly string _cacheDir;
     private readonly HttpClient _http;
     private readonly ILogger<DynamicModelCatalog> _logger;
+    private readonly ConcurrentDictionary<string, Lazy<Task<Result<IReadOnlyList<ModelInfo>>>>> _inFlight =
+        new(StringComparer.Ordinal);
+
+    /// <summary>Upper bound for a fetched models payload (8 MiB) — a hostile or broken endpoint cannot force an unbounded read.</summary>
+    private const int MaxResponseBytes = 8 * 1024 * 1024;
 
     // #1932: the catalogue's freshness window is read through an injected
     // clock, not through DateTimeOffset.UtcNow. TimeProvider is the BCL clock
@@ -87,14 +95,73 @@ public sealed class DynamicModelCatalog : IModelCatalog
         // ROP-A ПР.8 — canonical Compensate chain: fresh cache → network →
         // stale cache. Each fallback fires only when the previous source
         // failed; the headline error stays the FETCH failure, not a cache miss.
-        string cachePath = Path.Combine(_cacheDir, $"{config.Id}.json");
+        // Concurrent callers for the same provider coalesce onto one load.
+        string cachePath = CachePathFor(config.Id);
         TimeSpan maxAge = TimeSpan.FromHours(config.ModelsRefreshHours);
+        string modelsUrl = config.ModelsUrl!;
+        string singleFlightKey = config.Id;
 
-        return await ReadCacheAsync(cachePath, config, ct, freshOnly: true, maxAge: maxAge)
-            .Compensate(_ => FetchAndCacheAsync(config, config.ModelsUrl!, cachePath, ct))
+        Lazy<Task<Result<IReadOnlyList<ModelInfo>>>> candidate = new(
+            () => LoadOrFetchAsync(config, modelsUrl, cachePath, maxAge, ct),
+            LazyThreadSafetyMode.ExecutionAndPublication);
+        Lazy<Task<Result<IReadOnlyList<ModelInfo>>>> active = _inFlight.GetOrAdd(singleFlightKey, candidate);
+        try
+        {
+            return await active.Value.ConfigureAwait(false);
+        }
+        finally
+        {
+            _ = ((ICollection<KeyValuePair<string, Lazy<Task<Result<IReadOnlyList<ModelInfo>>>>>>)_inFlight)
+                .Remove(new(singleFlightKey, active));
+        }
+    }
+
+    private async Task<Result<IReadOnlyList<ModelInfo>>> LoadOrFetchAsync(
+        ProviderConfig config, string modelsUrl, string cachePath, TimeSpan maxAge, CancellationToken ct) =>
+        await ReadCacheAsync(cachePath, config, ct, freshOnly: true, maxAge: maxAge)
+            .Compensate(_ => FetchAndCacheAsync(config, modelsUrl, cachePath, ct))
             .Compensate(fetchError => ReadCacheAsync(cachePath, config, ct, freshOnly: false, maxAge: maxAge)
                 .MapError(_ => fetchError))
             .ConfigureAwait(false);
+
+    /// <summary>
+    ///     Cache filename derived through an allowlist: provider ids come from
+    ///     possibly user-writable JSON, so separators and other unsafe
+    ///     characters can never escape <see cref="_cacheDir" />.
+    /// </summary>
+    private string CachePathFor(string providerId)
+    {
+        string sanitized = SanitizeCacheFileStem(providerId);
+        return Path.Combine(_cacheDir, sanitized + ".json");
+    }
+
+    private static string SanitizeCacheFileStem(string providerId)
+    {
+        string source = providerId ?? string.Empty;
+        var builder = new StringBuilder(source.Length);
+        foreach (char ch in source)
+        {
+            bool safe = (ch >= 'a' && ch <= 'z')
+                || (ch >= 'A' && ch <= 'Z')
+                || (ch >= '0' && ch <= '9')
+                || ch == '-'
+                || ch == '_'
+                || ch == '.';
+            builder.Append(safe ? ch : '_');
+        }
+
+        string stem = builder.ToString();
+        if (stem.Length == 0 || stem.Trim('.').Length == 0)
+        {
+            stem = "provider";
+        }
+
+        if (stem.Length > 128)
+        {
+            stem = stem[..128];
+        }
+
+        return stem;
     }
 
     /// <summary>Fetch the live model list and seed the cache.</summary>
@@ -109,17 +176,9 @@ public sealed class DynamicModelCatalog : IModelCatalog
         return await Result.Try(
                 async () =>
                 {
-                    string response = await _http.GetStringAsync(modelsUrl, ct).ConfigureAwait(false);
+                    string response = await FetchBoundedAsync(modelsUrl, ct).ConfigureAwait(false);
                     Directory.CreateDirectory(_cacheDir);
-                    await File.WriteAllTextAsync(cachePath, response, ct).ConfigureAwait(false);
-
-                    // #1932: the file's freshness mark is the PRODUCT's clock,
-                    // not the filesystem's. The reader below compares the same
-                    // clock against that mark, so the entry this path writes
-                    // expires for the reader exactly `maxAge` after it was
-                    // written — not "24 hours after whatever the filesystem
-                    // felt like when it stamped the file".
-                    StampFreshness(cachePath);
+                    await WriteCacheAtomicallyAsync(cachePath, response, ct).ConfigureAwait(false);
                     return response;
                 },
                 ex =>
@@ -129,6 +188,73 @@ public sealed class DynamicModelCatalog : IModelCatalog
                 })
             .Bind(response => ParseModelsResponse(response, config))
             .ConfigureAwait(false);
+    }
+
+    private async Task<string> FetchBoundedAsync(string modelsUrl, CancellationToken ct)
+    {
+        using HttpResponseMessage response = await _http.GetAsync(
+            modelsUrl, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        await using Stream stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        try
+        {
+            using var collected = new MemoryStream();
+            while (true)
+            {
+                int read = await stream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                if (collected.Length + read > MaxResponseBytes)
+                {
+                    throw new InvalidDataException(
+                        $"Model catalog response exceeded the {MaxResponseBytes}-byte cap.");
+                }
+
+                collected.Write(buffer, 0, read);
+            }
+
+            return collected.Length == 0
+                ? string.Empty
+                : Encoding.UTF8.GetString(collected.GetBuffer(), 0, checked((int)collected.Length));
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    private async Task WriteCacheAtomicallyAsync(string cachePath, string response, CancellationToken ct)
+    {
+        string tempPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllTextAsync(tempPath, response, Encoding.UTF8, ct).ConfigureAwait(false);
+
+            // #1932: the file's freshness mark is the PRODUCT's clock, not the
+            // filesystem's. Stamp the temp file before the atomic move so the
+            // cache entry expires for the reader exactly `maxAge` after it was
+            // written, and a concurrent reader never observes a torn file.
+            StampFreshness(tempPath);
+            File.Move(tempPath, cachePath, overwrite: true);
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Best-effort temp cleanup; the previous cache file is intact.
+            }
+        }
     }
 
     /// <summary>
