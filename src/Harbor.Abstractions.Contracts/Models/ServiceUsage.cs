@@ -39,12 +39,12 @@ public sealed record ServiceUsage
         long fetchTokens = 0,
         long ocrTokens = 0)
     {
-        SearchCalls = RequireNonNegative(searchCalls, nameof(searchCalls));
-        FetchCalls = RequireNonNegative(fetchCalls, nameof(fetchCalls));
-        OcrCalls = RequireNonNegative(ocrCalls, nameof(ocrCalls));
-        SearchTokens = RequireNonNegative(searchTokens, nameof(searchTokens));
-        FetchTokens = RequireNonNegative(fetchTokens, nameof(fetchTokens));
-        OcrTokens = RequireNonNegative(ocrTokens, nameof(ocrTokens));
+        SearchCalls = NonNegative.Require(searchCalls, nameof(searchCalls));
+        FetchCalls = NonNegative.Require(fetchCalls, nameof(fetchCalls));
+        OcrCalls = NonNegative.Require(ocrCalls, nameof(ocrCalls));
+        SearchTokens = NonNegative.Require(searchTokens, nameof(searchTokens));
+        FetchTokens = NonNegative.Require(fetchTokens, nameof(fetchTokens));
+        OcrTokens = NonNegative.Require(ocrTokens, nameof(ocrTokens));
     }
 
     /// <summary>Number of search calls.</summary>
@@ -91,10 +91,4 @@ public sealed record ServiceUsage
             FetchTokens + other.FetchTokens,
             OcrTokens + other.OcrTokens);
     }
-
-    private static int RequireNonNegative(int value, string name) =>
-        value >= 0 ? value : throw new ArgumentOutOfRangeException(name);
-
-    private static long RequireNonNegative(long value, string name) =>
-        value >= 0 ? value : throw new ArgumentOutOfRangeException(name);
 }
