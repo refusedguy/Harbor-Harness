@@ -20,28 +20,6 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class SlashCommandTreeTests
 {
-    /// <summary>
-    ///     The store the tree flow reads. The members the flow does NOT touch
-    ///     keep the generated default — a loud "not configured" failure — so the
-    ///     fake declares only what the tree flow actually reads.
-    /// </summary>
-    private sealed class FakeStore : FakeSessionStoreBase
-    {
-        public readonly Dictionary<string, Session> Sessions = [];
-
-        public FakeStore() => DeleteAsyncResult = Result.Success();
-
-        public void Add(Session session) => Sessions[session.Id] = session;
-
-        public override Task<Result<IReadOnlyList<Session>>> ListAsync(string? projectId = null, CancellationToken ct = default) =>
-            Task.FromResult(Result.Success<IReadOnlyList<Session>>([.. Sessions.Values]));
-
-        public override Task<Result<Session>> GetAsync(string sessionId, CancellationToken ct = default) =>
-            Task.FromResult(Sessions.TryGetValue(sessionId, out var s)
-                ? Result.Success(s)
-                : Result.Failure<Session>($"Session '{sessionId}' not found."));
-    }
-
     private static Session Make(string id, string title, DateTimeOffset createdAt, string? parent = null) =>
         Session.Create("/harbor-tree-tests", "code", "t", "m") with
         {

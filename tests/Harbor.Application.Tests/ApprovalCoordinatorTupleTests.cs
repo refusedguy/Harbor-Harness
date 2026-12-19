@@ -16,17 +16,6 @@ namespace Harbor.Application.Tests;
 /// </summary>
 public class ApprovalCoordinatorTupleTests
 {
-    private sealed class FakeRunner : IAgentRunner
-    {
-        private readonly CancellationTokenSource _cts = new();
-        public CancellationToken AbortToken => _cts.Token;
-        public void RequestAbort() => _cts.Cancel();
-        public Task<Result> PromptAsync(string text, CancellationToken ct = default) =>
-            Task.FromResult(Result.Success());
-        public Task WaitForIdleAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public void ResetAbortSource() { }
-    }
-
     /// <summary>
     ///     Test stub for the UI sender side of the 4-tuple contract: holds the
     ///     (gate, invocation, generation) the UI received with the approval

@@ -19,61 +19,6 @@ namespace Harbor.App.Avalonia.Tests;
 
 public class AvaloniaWorkspaceCommandsTests
 {
-    private sealed class FakeSessionManager : ISessionManager
-    {
-        public Session? Active { get; set; }
-        public SessionContext? ActiveContext { get; set; }
-        public SessionContext? GetContext(string sessionId) => null;
-        public SessionStatus GetStatus(string sessionId) => SessionStatus.Idle;
-        public void SetStatus(string sessionId, SessionStatus status) { }
-        public void NotifyMessageCount(string sessionId, int count) { }
-        public GitSessionInfo GetGitInfo(string sessionId) => new(null, false, 0, null);
-        public void RefreshGitInfo(string sessionId, string directory) { }
-        public Task EnsureDefaultSessionAsync() => Task.CompletedTask;
-        public Task RebindFromCommonConfigAsync() => Task.CompletedTask;
-
-        public Result<Session> NewSessionResult { get; set; } = Result.Failure<Session>("Not configured.");
-        public bool NewSessionCalled { get; private set; }
-
-        public Task<Result<Session>> NewSessionAsync(string? agentName = null, string? providerId = null, string? modelId = null, string? workingDirectory = null)
-        {
-            NewSessionCalled = true;
-            return Task.FromResult(NewSessionResult);
-        }
-
-        public Task<bool> OpenSessionAsync(string sessionId) => Task.FromResult(true);
-
-        public Task<bool> OpenPanelSessionAsync(string sessionId) => OpenSessionAsync(sessionId);
-
-        public Result<Session> BranchResult { get; set; } = Result.Failure<Session>("Not configured.");
-        public bool BranchCalled { get; private set; }
-
-        public Task<Result<Session>> BranchActiveAsync()
-        {
-            BranchCalled = true;
-            return Task.FromResult(BranchResult);
-        }
-
-        public Task<bool> DeleteSessionAsync(string sessionId) => Task.FromResult(true);
-        public Task<bool> RenameSessionAsync(string sessionId, string newTitle) => Task.FromResult(true);
-
-        public event Action<string, SessionStatus>? StatusChanged;
-        public event Action<string, int>? MessageCountChanged;
-
-        // ── IPanelSessionGateway (#470) ─────────────────────────────────────
-        // Flat per-session projection the framework panels read. Fakes have no
-        // live router/git tracker, so everything degrades to "unknown" — exactly
-        // the null-tolerance the panels are required to handle.
-        public string? GetDirectory(string sessionId) => null;
-
-        public string? GetStatusText(string sessionId) => null;
-
-        public string? GetBranch(string sessionId) => null;
-
-        public bool GetIsDirty(string sessionId) => false;
-
-        public bool? GetIsSubagent(string sessionId) => null;
-    }
 
     private sealed class FakeDialogService : IDialogService
     {
@@ -127,21 +72,14 @@ public class AvaloniaWorkspaceCommandsTests
         public bool ResetAbortSourceCalled { get; private set; }
     }
 
-    private sealed class FakeLogger<T> : ILogger<T>, ILogger
-    {
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) { }
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public IDisposable BeginScope<TState>(TState state) => null!;
-    }
-
     private static ChatViewModel CreateChatViewModel(IToastService? toasts = null, IAgentRunner? agentRunner = null)
     {
         var store = new UiStore();
         var effects = new TuiEffectHost(agentRunner ?? new FakeAgentRunner(), store);
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessionStore = new FakeSessionStore();
         var dispatcher = new TestDispatcherAdapter();
-        var logger = new FakeLogger<ChatViewModel>();
+        var logger = new CapturingLogger<ChatViewModel>();
         var toastService = toasts ?? new FakeToastService();
         var renderEngine = new UiRenderEngine(new DefaultUiProjector(), new AvaloniaUiViewport(), new ChatStreamingPresenter());
 
@@ -151,9 +89,9 @@ public class AvaloniaWorkspaceCommandsTests
     private static SessionListViewModel CreateSessionListViewModel(ISessionStore? store = null, ISessionManager? manager = null)
     {
         var sessionStore = store ?? new FakeSessionStore();
-        var sessionManager = manager ?? new FakeSessionManager();
+        var sessionManager = manager ?? new FakeSessionManager(deleteRenameSucceed: true);
         var dialogs = new FakeDialogService();
-        var logger = new FakeLogger<SessionListViewModel>();
+        var logger = new CapturingLogger<SessionListViewModel>();
         var toasts = new FakeToastService();
         var dispatcher = new TestDispatcherAdapter();
 
@@ -169,11 +107,11 @@ public class AvaloniaWorkspaceCommandsTests
     /// </summary>
     private static CodeEditorViewModel CreateCodeEditorViewModel(IToastService? toasts = null, AvaloniaFilePicker? picker = null)
     {
-        var filePicker = picker ?? new AvaloniaFilePicker(new FakeLogger<AvaloniaFilePicker>());
-        var logger = new FakeLogger<CodeEditorViewModel>();
+        var filePicker = picker ?? new AvaloniaFilePicker(new CapturingLogger<AvaloniaFilePicker>());
+        var logger = new CapturingLogger<CodeEditorViewModel>();
         var toastService = toasts ?? new FakeToastService();
         var dispatcher = new TestDispatcherAdapter();
-        var files = new SystemTextFileStore(new FakeLogger<SystemTextFileStore>());
+        var files = new SystemTextFileStore(new CapturingLogger<SystemTextFileStore>());
 
         return new CodeEditorViewModel(filePicker, logger, toastService, dispatcher, files);
     }
@@ -189,13 +127,13 @@ public class AvaloniaWorkspaceCommandsTests
     public async Task NewSession_DelegatesToSessionListViewModel()
     {
         var sessionStore = new FakeSessionStore();
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessions = CreateSessionListViewModel(sessionStore, sessionManager);
         var chat = CreateChatViewModel();
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         sessionManager.NewSessionResult = Result.Success(new Session(
             "test-id", "proj", "/tmp", "Test", "agent", "model", "provider",
@@ -210,13 +148,13 @@ public class AvaloniaWorkspaceCommandsTests
     public async Task BranchSession_DelegatesToSessionListViewModel()
     {
         var sessionStore = new FakeSessionStore();
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessions = CreateSessionListViewModel(sessionStore, sessionManager);
         var chat = CreateChatViewModel();
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         sessionManager.BranchResult = Result.Success(new Session(
             "branch-id", "proj", "/tmp", "Branch", "agent", "model", "provider",
@@ -236,7 +174,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessions = CreateSessionListViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         await commands.OpenFileAsync();
 
@@ -252,7 +190,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessions = CreateSessionListViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         var tempPath = Path.Combine(Path.GetTempPath(), $"harbor-test-{Guid.NewGuid()}.txt");
         codeEditor.ActiveTab = new EditorTabViewModel(tempPath, "test.txt", "txt", "hello world");
@@ -274,11 +212,11 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost(agentRunner);
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         commands.StopAgent();
 
-        bool aborted = await WaitForConditionAsync(
+        bool aborted = await AsyncWaits.WaitUntilAsync(
             () => agentRunner.AbortToken.IsCancellationRequested,
             TimeSpan.FromSeconds(2),
             TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
@@ -296,7 +234,7 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         commands.ClearChat();
 
@@ -304,19 +242,4 @@ public class AvaloniaWorkspaceCommandsTests
         await Assert.That(chat.ToolCalls).IsEmpty();
     }
 
-    private static async Task<bool> WaitForConditionAsync(Func<bool> condition, TimeSpan timeout, TimeSpan pollInterval)
-    {
-        var deadline = DateTimeOffset.UtcNow + timeout;
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(pollInterval).ConfigureAwait(false);
-        }
-
-        return condition();
-    }
 }

@@ -26,84 +26,6 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class CellForgeSubagentsPanelTests
 {
-    private sealed class FakeSessionManager : ISessionManager
-    {
-        private readonly Dictionary<string, SessionContext> _contexts = new(StringComparer.Ordinal);
-
-        public void AddContext(Session session, SessionStatus status = SessionStatus.Idle)
-        {
-            var ctx = new SessionContext(session) { Status = status };
-            _contexts[session.Id] = ctx;
-        }
-
-        public Session? Active => ActiveContext?.Session;
-
-        public SessionContext? ActiveContext { get; set; }
-
-        public SessionContext? GetContext(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx : null;
-
-        public SessionStatus GetStatus(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Status : SessionStatus.Idle;
-
-        public void SetStatus(string sessionId, SessionStatus status)
-        {
-        }
-
-        public void NotifyMessageCount(string sessionId, int count)
-        {
-        }
-
-        public GitSessionInfo GetGitInfo(string sessionId) => GitSessionInfo.Empty;
-
-        public void RefreshGitInfo(string sessionId, string directory)
-        {
-        }
-
-        public Task EnsureDefaultSessionAsync() => Task.CompletedTask;
-
-        public Task RebindFromCommonConfigAsync() => Task.CompletedTask;
-
-        public Task<Result<Session>> NewSessionAsync(
-            string? agentName = null,
-            string? providerId = null,
-            string? modelId = null,
-            string? workingDirectory = null) =>
-            Task.FromResult(Result.Failure<Session>("Not supported in tests."));
-
-        public Task<bool> OpenSessionAsync(string sessionId) => Task.FromResult(true);
-
-        public Task<bool> OpenPanelSessionAsync(string sessionId) => OpenSessionAsync(sessionId);
-
-        public Task<Result<Session>> BranchActiveAsync() =>
-            Task.FromResult(Result.Failure<Session>("Not supported in tests."));
-
-        public Task<bool> DeleteSessionAsync(string sessionId) => Task.FromResult(false);
-
-        public Task<bool> RenameSessionAsync(string sessionId, string newTitle) => Task.FromResult(false);
-
-        public event Action<string, SessionStatus>? StatusChanged;
-
-        public event Action<string, int>? MessageCountChanged;
-
-        // ── IPanelSessionGateway (#470) ─────────────────────────────────────
-        // Flat per-session projection the framework panels read. Fakes have no
-        // live router/git tracker, so everything degrades to "unknown" — exactly
-        // the null-tolerance the panels are required to handle.
-        public string? GetDirectory(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Session.Directory : null;
-
-        public string? GetStatusText(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.StatusText : null;
-
-        public string? GetBranch(string sessionId) => null;
-
-        public bool GetIsDirty(string sessionId) => false;
-
-        public bool? GetIsSubagent(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Session.IsSubagent() : null;
-    }
-
     /// <summary>Multi-session store fake with write counters (read-only assertions).</summary>
     private sealed class RecordingStore : ISessionStore
     {
@@ -209,15 +131,6 @@ public class CellForgeSubagentsPanelTests
 
     private static PanelContext Ctx(UiState state, PanelServices? services = null) =>
         new(state, 120, 40, services);
-
-    private static UiState StateWithActive(string activeSessionId) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                ActiveSessionId = SessionId.Create(activeSessionId)
-            }
-        };
 
     private static string Joined(object? widget) => widget switch
     {
@@ -327,14 +240,14 @@ public class CellForgeSubagentsPanelTests
     {
         var stored = Sess("sub1", "task(explore): dig", "parent", SessionKind.Subagent, SessionStatus.Done, Now);
         var store = new RecordingStore(new[] { stored });
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Context);
         manager.AddContext(stored, SessionStatus.Working);
         // #470: typed bag — the session store and the live-status gateway are
         // named fields, so a missing one is visible instead of a silent null.
         var services = new PanelServices { SessionStore = store, Sessions = manager };
         var panel = new CellForgeSubagentsPanel();
 
-        string text = Joined(panel.Build(Ctx(StateWithActive("parent"), services)));
+        string text = Joined(panel.Build(Ctx(WidgetFixtures.StateWithActive("parent"), services)));
 
         await Assert.That(text).Contains("Subagents (1)");
         await Assert.That(text).Contains("▸ task(explore): dig  explore  working");
@@ -349,7 +262,7 @@ public class CellForgeSubagentsPanelTests
         var store = new RecordingStore(new[] { stored });
         var services = new PanelServices { SessionStore = store };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string first = Joined(panel.Build(ctx));
         await Assert.That(first).Contains("Subagents (1)");
@@ -373,7 +286,7 @@ public class CellForgeSubagentsPanelTests
         var store = new RecordingStore(new[] { session }, messages);
         var services = new PanelServices { SessionStore = store };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string list = Joined(panel.Build(ctx));
         await Assert.That(list).Contains("task(explore): dig");
@@ -402,7 +315,7 @@ public class CellForgeSubagentsPanelTests
         var uiStore = SeededSubagentsStore();
         var services = new PanelServices { SessionStore = store, Store = uiStore };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
         var inputBefore = uiStore.State.Ui.Input;
         long revisionBefore = uiStore.State.Revision;
 
@@ -436,12 +349,12 @@ public class CellForgeSubagentsPanelTests
     {
         var session = Sess("sub1", "task(explore): dig", "parent", SessionKind.Subagent, SessionStatus.Done, Now);
         var store = new RecordingStore(new[] { session });
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Context);
         var uiStore = SeededSubagentsStore();
         // Explicit store: the host puts its UiStore on PanelServices (#470).
         var services = new PanelServices { SessionStore = store, Sessions = manager, Store = uiStore };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = new PanelContext(StateWithActive("parent"), 120, 40, services);
+        var ctx = new PanelContext(WidgetFixtures.StateWithActive("parent"), 120, 40, services);
 
         _ = panel.Build(ctx);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();

@@ -1503,9 +1503,9 @@ there is no shared instance a caller could mutate under another holder.
 
 ### The shared helper (#1747) — `Harbor.TestKit.PerfGate`
 
-`tests/Harbor.TestKit/PerfGate.cs` is the ONE way to write a per-unit-of-work
-performance gate. Projects that must not drag `Harbor.Application` in keep a
-documented internal copy (grep `PerfGate.cs — #1747` under `tests/`).
+`tests/Harbor.TestKit.Support/PerfGate.cs` is the ONE way to write a per-unit-of-work
+performance gate. There is a single copy, in the closure-neutral Support part
+(namespace `Harbor.TestKit`); the former per-project copies are gone.
 
 It answers a different question from `TestScalingGate` (#1652), which asks
 "does doubling the input cost at most 3×?" — a RATIO, whose denominator is the

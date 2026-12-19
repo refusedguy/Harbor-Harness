@@ -24,15 +24,6 @@ public class CellForgeBuiltinPanelsTests
     private static PanelContext Ctx(UiState state, int width = 80, int height = 24, PanelServices? services = null) =>
         new(state, width, height, services);
 
-    private static UiState StateWithLines(params ChatLine[] lines) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Lines = ImmutableArray.Create(lines)
-            }
-        };
-
     private static UiStore SeededStore(string id, int size)
     {
         var store = new UiStore();
@@ -142,7 +133,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Todo_WithItems_RendersSpectreParityIconsAndContent()
     {
-        var state = StateWithLines(new ChatLine(
+        var state = WidgetFixtures.StateWithLines(new ChatLine(
             ChatRole.ToolResult, "[ ] Write code\n[x] Done thing\n[~] Doing other"));
         string text = WidgetFixtures.Joined(new CellForgeTodoListPanel().Build(Ctx(state)));
         await Assert.That(text).Contains("○");
@@ -160,7 +151,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Todo_LongContent_TruncatedToWidth()
     {
-        var state = StateWithLines(new ChatLine(
+        var state = WidgetFixtures.StateWithLines(new ChatLine(
             ChatRole.ToolResult, "[ ] " + new string('a', 60)));
         var rows = WidgetFixtures.Rows(new CellForgeTodoListPanel().Build(Ctx(state, width: 30, height: 24)));
         await Assert.That(string.Join("\n", rows)).Contains("…");
@@ -180,7 +171,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diff_WithChange_RendersIconPathStatusAndBody()
     {
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ +added line\n-removed line\n context", "tc1"));
         string text = WidgetFixtures.Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state)));
@@ -193,7 +184,7 @@ public class CellForgeBuiltinPanelsTests
     public async Task Diff_LongPath_KeepsFileNameWithEllipsis()
     {
         const string file = "very-long-file-name.cs";
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a/very/deep/dir/" + file + "\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ ok", "tc1"));
         string text = WidgetFixtures.Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
@@ -204,7 +195,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diff_LongBodyLine_TruncatedToWidth()
     {
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ " + new string('b', 100), "tc1"));
         var rows = WidgetFixtures.Rows(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 40, height: 24)));
@@ -221,15 +212,6 @@ public class CellForgeBuiltinPanelsTests
     ///     than pasting build-log text into the transcript. A transcript that
     ///     merely LOOKS like errors no longer produces any.
     /// </summary>
-    private static UiState StateWithDiagnostics(params DiagnosticIssue[] issues) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Diagnostics = ImmutableArray.Create(issues),
-            },
-        };
-
     private static DiagnosticIssue Issue(
         DiagnosticIssueSource source,
         DiagnosticIssueSeverity severity,
@@ -250,7 +232,7 @@ public class CellForgeBuiltinPanelsTests
     {
         // The #674 shape: a build log that every old detector regex would have
         // matched, sitting in the transcript and NOT in the core's snapshot.
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.ToolResult, "✗ error CS0001: something broke"),
             new ChatLine(ChatRole.ToolResult, "✗ warning: deprecated API used"),
             new ChatLine(ChatRole.Error, "error MSB3021: could not copy"));
@@ -266,7 +248,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_WithError_RendersCrossIconAndMessage()
     {
-        var state = StateWithDiagnostics(
+        var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error,
                 "csharp", "src/a.cs", 3, "CS0001: something broke"));
         string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(state)));
@@ -277,7 +259,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_WithWarning_RendersTriangleIcon()
     {
-        var state = StateWithDiagnostics(
+        var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Warning,
                 "node", null, 0, "deprecated API used"));
         string text = WidgetFixtures.Joined(new CellForgeDiagnosticsPanel().Build(Ctx(state)));
@@ -287,7 +269,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_OnKey_JK_MovesCursor()
     {
-        var state = StateWithDiagnostics(
+        var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "first broke"),
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "second broke"),
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "third broke"));
@@ -311,7 +293,7 @@ public class CellForgeBuiltinPanelsTests
     [Test]
     public async Task Diagnostics_OnKey_CursorClampsAtEnds()
     {
-        var state = StateWithDiagnostics(
+        var state = WidgetFixtures.StateWithDiagnostics(
             Issue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", null, 0, "only"));
         var panel = new CellForgeDiagnosticsPanel();
         var ctx = Ctx(state);

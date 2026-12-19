@@ -12,7 +12,7 @@ project that needs a double for something Harbor owns; never shipped.
 | Path | What lives there |
 |------|------------------|
 | `Fakes/<IInterface>.cs` | One file per interface: the double that implements it. The file is named after the interface, so "where do I put my double" has exactly one answer. |
-| `TestAgents.cs`, `TestTempDirs.cs`, `TestScalingGate.cs`, `AllocationProbe.cs` | Named entry points other suites share. |
+| `TestAgents.cs`, `TestScalingGate.cs`, `AllocationProbe.cs` | Named entry points other suites share. (`TestTempDirs.cs` moved to `Harbor.TestKit.Support`, next to `TempDirScope`.) |
 
 The shared INTERFACE doubles that more than one project needs live one level
 down, in [`Harbor.TestKit.Support`](../Harbor.TestKit.Support/) — the

@@ -215,15 +215,6 @@ public class HunkVirtualizerTests
     private static PanelContext Ctx(UiState state, int width = 80, int height = 24) =>
         new(state, width, height, null);
 
-    private static UiState StateWithLines(params ChatLine[] lines) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Lines = ImmutableArray.Create(lines)
-            }
-        };
-
     private static string Joined(object? widget) => widget switch
     {
         null => string.Empty,
@@ -236,7 +227,7 @@ public class HunkVirtualizerTests
     [Test]
     public async Task Panel_Title_Carries_Split_Unified_Auto_Mode()
     {
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/a.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, "✓ +added line", "tc1"));
         string narrow = Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state, width: 80)));
@@ -255,7 +246,7 @@ public class HunkVirtualizerTests
             sb.Append("+added ").Append(i).Append('\n');
         }
 
-        var state = StateWithLines(
+        var state = WidgetFixtures.StateWithLines(
             new ChatLine(ChatRole.Tool, "→ edit {\"path\": \"src/big.cs\"}", "tc1"),
             new ChatLine(ChatRole.ToolResult, sb.ToString(), "tc1"));
         string text = Joined(new CellForgeDiffPreviewPanel().Build(Ctx(state)));

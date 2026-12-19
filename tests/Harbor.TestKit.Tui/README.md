@@ -33,6 +33,7 @@ the core may not reach `Harbor.Ui.Framework*`, `Harbor.Desktop.*`,
 | `NullRenderContext.cs` | A render context that renders nothing (#1772) — it implements `ITuiRenderContext`, which lives in `Harbor.Terminal.Abstractions`. |
 | `TestPanelProvider.cs` | A panel provider that builds a declared widget (#1772) — it implements `IPanelProvider`, which lives in `Harbor.Ui.Framework.State`. |
 | `TestColors.cs` | The packed-colour helpers the glow suites share (`Channels`, `HotTone`) — not a double, but it reaches `Harbor.Tui.CellForge.Engine` for the colour type, and the core kit may not (#1889). |
+| `FakeSessionManager.cs` | The configurable `ISessionManager` double (V13-08) — dictionary contexts, active-context fallback, gateway derivation modes, settable new/branch results. |
 
 ## The namespace is `Harbor.TestKit`
 

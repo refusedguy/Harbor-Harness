@@ -511,18 +511,4 @@ public class TurnRunnerUpdateCoalescingTests
             Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>([ScriptedLlmClient.TestModel]));
     }
 
-    /// <summary>
-    ///     A clock the test drives by hand — the only way to make the
-    ///     interval bound deterministic instead of wall-clock dependent.
-    /// </summary>
-    private sealed class ManualTimeProvider : TimeProvider
-    {
-        private long _ticks;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp() => _ticks;
-
-        public void Advance(TimeSpan amount) => _ticks += amount.Ticks;
-    }
 }

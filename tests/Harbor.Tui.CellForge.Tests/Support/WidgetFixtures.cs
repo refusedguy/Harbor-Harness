@@ -44,6 +44,62 @@ internal static class WidgetFixtures
         return panel;
     }
 
+    internal static UiState StateWithLines(params ChatLine[] lines) =>
+        new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Lines = ImmutableArray.Create(lines),
+            },
+        };
+
+    internal static UiState StateWithDiagnostics(params DiagnosticIssue[] issues) =>
+        new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Diagnostics = ImmutableArray.Create(issues),
+            },
+        };
+
+    internal static UiState StateWithSessions(params SessionInfo[] sessions) =>
+        new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Sessions = ImmutableArray.Create(sessions),
+            },
+        };
+
+    internal static UiState StateWithSessions(ImmutableArray<SessionInfo> sessions, SessionId? active) =>
+        new()
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Sessions = sessions,
+                ActiveSessionId = active,
+            },
+        };
+
+    internal static UiState StateWithActive(string activeSessionId) =>
+        new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                ActiveSessionId = SessionId.Create(activeSessionId),
+            },
+        };
+
+    internal static UiState StateWithPrComments(params PrCommentCard[] cards) =>
+        new()
+        {
+            Ui = TerminalUiState.Empty with
+            {
+                PrComments = ImmutableDictionary<string, ImmutableArray<PrCommentCard>>.Empty.Add(
+                    "pr-comment-cards", ImmutableArray.Create(cards)),
+            },
+        };
+
     internal static SessionInfo Info(string id, string title) => new(
         SessionId.Create(id),
         title,

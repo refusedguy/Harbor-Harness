@@ -33,14 +33,6 @@ public class InputHistoryTests
         public void ResetAbortSource() { }
     }
 
-    private sealed class FakeLogger<T> : ILogger<T>, ILogger
-    {
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter) { }
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public IDisposable BeginScope<TState>(TState state) => null!;
-    }
-
     private static ChatViewModel CreateVm()
     {
         var store = new UiStore();
@@ -50,7 +42,7 @@ public class InputHistoryTests
             new NoSessionsManager(),
             new FakeSessionStore(),
             new TestDispatcherAdapter(),
-            new FakeLogger<ChatViewModel>(),
+            new CapturingLogger<ChatViewModel>(),
             new SilentToastService(),
             new UiRenderEngine(new DefaultUiProjector(), new AvaloniaUiViewport(), new ChatStreamingPresenter()));
     }

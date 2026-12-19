@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Harbor.TestKit;
 
 namespace Harbor.Tui.E2E.Tests.Shrink;
 
@@ -418,19 +419,6 @@ public class DdminShrinkerTests
 
     // ── helpers ──────────────────────────────────────────────────────────
 
-    private static string? FindRepoRoot()
-    {
-        string? dir = AppContext.BaseDirectory;
-        for (int i = 0; i < 12 && dir is not null; i++)
-        {
-            if (File.Exists(Path.Combine(dir, "Harbor.slnx")))
-            {
-                return dir;
-            }
-
-            dir = Path.GetDirectoryName(dir);
-        }
-
-        return null;
-    }
+    private static string? FindRepoRoot() =>
+        RepoPaths.TryGetRoot(out string? root) ? root : null;
 }
