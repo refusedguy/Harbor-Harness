@@ -1,5 +1,6 @@
 using System.Threading.Channels;
 using Harbor.Ipc.Protocol;
+using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Ipc.Tests;
@@ -265,7 +266,7 @@ public class ReconnectableRpcClientSeamTests
             });
 
             // Wait until generation 4 is the live one (three failed dials first).
-            await WaitUntilAsync(() => clients.Count >= 4, TimeSpan.FromSeconds(20));
+            await AsyncWaits.WaitForAsync(() => clients.Count >= 4, timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             // Generations 1-3 must each have ATTEMPTED a connect and then been
             // dropped. Asserting the ladder ran is what stops this test from
@@ -287,9 +288,9 @@ public class ReconnectableRpcClientSeamTests
             live.Push(2, 2);
             live.Push(3, 3);
 
-            await WaitUntilAsync(
+            await AsyncWaits.WaitForAsync(
                 () => { lock (received) { return received.Count >= 3; } },
-                TimeSpan.FromSeconds(20));
+                timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             // Cut the connection mid-stream. The pump must re-dial (generation 5)
             // and re-subscribe PRESENDING the sequence it already saw.
@@ -298,9 +299,9 @@ public class ReconnectableRpcClientSeamTests
             // Same reason as in the lost-path test: the recovered generation must
             // be SUBSCRIBED, not merely constructed, before its resume point is
             // read.
-            await WaitUntilAsync(
+            await AsyncWaits.WaitForAsync(
                 () => clients.Count >= 5 && SubscribeCount(clients[4]) >= 1,
-                TimeSpan.FromSeconds(20));
+                timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             var recovered = clients[4];
             ulong? resumedFrom;
@@ -320,9 +321,9 @@ public class ReconnectableRpcClientSeamTests
             // The recovered generation continues the sequence rather than
             // restarting it.
             recovered.Push(4, 4);
-            await WaitUntilAsync(
+            await AsyncWaits.WaitForAsync(
                 () => { lock (received) { return received.Count >= 4; } },
-                TimeSpan.FromSeconds(20));
+                timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
         }
 
         // Exactly-once and strictly ordered across the cut.
@@ -483,9 +484,9 @@ public class ReconnectableRpcClientSeamTests
             // running is not enough: LostSubscription is attached AFTER the ack,
             // so raising ConnectionLost before the subscribe would fire at an
             // object with no listener and the reconnect would have no cause.
-            await WaitUntilAsync(
+            await AsyncWaits.WaitForAsync(
                 () => clients.Count >= 1 && SubscribeCount(clients[0]) >= 1,
-                TimeSpan.FromSeconds(20));
+                timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             // Then deliver one frame and wait for it to come out the other side.
             // Seeing a frame is the proof that the pump is past the subscription
@@ -493,7 +494,7 @@ public class ReconnectableRpcClientSeamTests
             // loop dies in, and therefore the only moment at which raising
             // ConnectionLost is meaningful.
             clients[0].Push(1, 1);
-            await WaitUntilAsync(() => ReceivedCount(received) >= 1, TimeSpan.FromSeconds(20));
+            await AsyncWaits.WaitForAsync(() => ReceivedCount(received) >= 1, timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             // Now kill it the way a real read loop dies. This is the
             // LostSubscription path, and the event is the one member of the old
@@ -504,9 +505,9 @@ public class ReconnectableRpcClientSeamTests
             // constructed: the client factory runs before SendAsync, so
             // 'clients.Count >= 2' alone would let the assertion below read an
             // empty subscribe list.
-            await WaitUntilAsync(
+            await AsyncWaits.WaitForAsync(
                 () => clients.Count >= 2 && SubscribeCount(clients[1]) >= 1,
-                TimeSpan.FromSeconds(20));
+                timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
 
             bool lostDisposed;
             lock (clients)
@@ -541,7 +542,7 @@ public class ReconnectableRpcClientSeamTests
                     + "signature of a real re-dial");
 
             recovered.Push(2, 2);
-            await WaitUntilAsync(() => ReceivedCount(received) >= 2, TimeSpan.FromSeconds(20));
+            await AsyncWaits.WaitForAsync(() => ReceivedCount(received) >= 2, timeout: TimeSpan.FromSeconds(20), pollInterval: TimeSpan.FromMilliseconds(10), timeoutMessage: ReconnectTimeoutMessage);
         }
 
         // Exactly-once across the cut: frame 1 was delivered on the dead
@@ -619,26 +620,10 @@ public class ReconnectableRpcClientSeamTests
         }
     }
 
-    /// <summary>
-    ///     Poll until <paramref name="condition" /> holds. Bounded, so a broken
-    ///     reconnect loop fails the test instead of hanging the run — the failure
-    ///     mode this file exists to eliminate.
-    /// </summary>
-    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
-    {
-        DateTime deadline = DateTime.UtcNow + timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            if (condition())
-            {
-                return;
-            }
-
-            await Task.Delay(10);
-        }
-
-        throw new TimeoutException(
-            $"reconnect condition not met within {timeout.TotalSeconds:0.#}s — the decorator did not "
-            + "recover, which is the failure this file exists to make visible instead of hanging");
-    }
+    // Bounded, so a broken reconnect loop fails the test instead of hanging
+    // the run — the failure mode this file exists to eliminate. The wording
+    // is the old local helper's, verbatim (every call site waits 20 s).
+    private const string ReconnectTimeoutMessage =
+        "reconnect condition not met within 20s — the decorator did not "
+        + "recover, which is the failure this file exists to make visible instead of hanging";
 }

@@ -53,7 +53,7 @@ public class BashToolBehaviorTests
         await Assert.That(result.Output).Contains("timed out");
 
         // Poll-retry: give the kernel a moment to reap the killed children.
-        bool markerGone = await WaitForAsync(
+        bool markerGone = await AsyncWaits.WaitUntilAsync(
             () => Task.FromResult(!CmdlineScanContains(marker)),
             deadline: TimeSpan.FromSeconds(2),
             pollInterval: TimeSpan.FromMilliseconds(100));
@@ -170,18 +170,6 @@ public class BashToolBehaviorTests
 
     private static Task<ToolResult> ExecuteAsync(JsonElement args)
         => NewTool().ExecuteAsync(args, TestToolContext.Create());
-
-    private static async Task<bool> WaitForAsync(Func<Task<bool>> condition, TimeSpan deadline, TimeSpan pollInterval)
-    {
-        var sw = Stopwatch.StartNew();
-        while (sw.Elapsed < deadline)
-        {
-            if (await condition()) return true;
-            await Task.Delay(pollInterval);
-        }
-
-        return await condition();
-    }
 
     /// <summary>
     ///     Scan all /proc/[0-9]*/cmdline files for a substring. Cheap enough for a few

@@ -216,7 +216,7 @@ public class AvaloniaWorkspaceCommandsTests
 
         commands.StopAgent();
 
-        bool aborted = await WaitForConditionAsync(
+        bool aborted = await AsyncWaits.WaitUntilAsync(
             () => agentRunner.AbortToken.IsCancellationRequested,
             TimeSpan.FromSeconds(2),
             TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
@@ -242,19 +242,4 @@ public class AvaloniaWorkspaceCommandsTests
         await Assert.That(chat.ToolCalls).IsEmpty();
     }
 
-    private static async Task<bool> WaitForConditionAsync(Func<bool> condition, TimeSpan timeout, TimeSpan pollInterval)
-    {
-        var deadline = DateTimeOffset.UtcNow + timeout;
-        while (DateTimeOffset.UtcNow < deadline)
-        {
-            if (condition())
-            {
-                return true;
-            }
-
-            await Task.Delay(pollInterval).ConfigureAwait(false);
-        }
-
-        return condition();
-    }
 }
