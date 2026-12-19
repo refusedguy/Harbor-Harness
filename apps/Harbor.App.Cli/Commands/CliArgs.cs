@@ -62,12 +62,12 @@ internal static class CliArgs
         }
     }
 
+    internal readonly record struct OptionMatch(bool Matched, string? InlineValue);
+
     /// <summary>
     ///     Match a token against <paramref name="flag" /> exactly, or against
     ///     <c>flag=value</c> when <paramref name="allowInlineEquals" /> is set.
     /// </summary>
-    internal readonly record struct OptionMatch(bool Matched, string? InlineValue);
-
     internal static OptionMatch TrySplitOption(
         string token, string flag, bool allowInlineEquals)
     {
