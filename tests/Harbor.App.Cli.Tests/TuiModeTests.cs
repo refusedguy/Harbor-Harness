@@ -17,34 +17,11 @@ public class TuiModeTests
     [Test]
     public async Task ResolveTuiId_ReadsConfigFromHarborHomeOverride()
     {
-        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-home-{Guid.NewGuid():N}");
-        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-home-profile-{Guid.NewGuid():N}");
-        Directory.CreateDirectory(root);
-        Directory.CreateDirectory(emptyHome);
-        File.WriteAllText(Path.Combine(root, "config.json"), """{"tui":"cellforge"}""");
-
-        string? previousHome = Environment.GetEnvironmentVariable("HOME");
-        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
-        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
-        try
-        {
-            Environment.SetEnvironmentVariable("HOME", emptyHome);
-            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
-            Environment.SetEnvironmentVariable("HARBOR_TUI", null);
-
-            string resolved = TuiMode.ResolveTuiId();
-
-            await Assert.That(resolved).IsEqualTo("cellforge")
-                .Because("pre-DI readers must resolve HarborPaths.GetHarborHome(), not the raw user profile");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("HOME", previousHome);
-            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
-            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
-            TryDelete(root);
-            TryDelete(emptyHome);
-        }
+        const string expected = "cellforge";
+        await AssertResolveTuiIdWithConfigAsync(
+            """{"tui":"cellforge"}""",
+            expected,
+            "pre-DI readers must resolve HarborPaths.GetHarborHome(), not the raw user profile");
     }
 
     [Test]
@@ -81,13 +58,20 @@ public class TuiModeTests
     }
 
     [Test]
-    public async Task ResolveTuiId_HonorsPersistedNonCellForgeBackend()
+    public Task ResolveTuiId_HonorsPersistedNonCellForgeBackend() =>
+        AssertResolveTuiIdWithConfigAsync(
+            """{"tui":"ansi"}""",
+            "ansi",
+            "/tui persists every backend id under config.json tui; startup must honor it");
+
+    private static async Task AssertResolveTuiIdWithConfigAsync(
+        string configJson, string expectedId, string because)
     {
-        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-ansi-{Guid.NewGuid():N}");
-        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-ansi-profile-{Guid.NewGuid():N}");
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-config-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-profile-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         Directory.CreateDirectory(emptyHome);
-        File.WriteAllText(Path.Combine(root, "config.json"), """{"tui":"ansi"}""");
+        File.WriteAllText(Path.Combine(root, "config.json"), configJson);
 
         string? previousHome = Environment.GetEnvironmentVariable("HOME");
         string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
@@ -100,8 +84,7 @@ public class TuiModeTests
 
             string resolved = TuiMode.ResolveTuiId();
 
-            await Assert.That(resolved).IsEqualTo("ansi")
-                .Because("/tui persists every backend id under config.json tui; startup must honor it");
+            await Assert.That(resolved).IsEqualTo(expectedId).Because(because);
         }
         finally
         {
