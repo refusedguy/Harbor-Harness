@@ -74,7 +74,7 @@
 
 ### 2.5 What Harbor could adopt
 - **Codebase indexing**: Harbor could embed a local chunker + vector store (e.g., SQLite + `sqlite-vec` or a remote Turbopuffer-compatible endpoint) for semantic search across large codebases.
-- **Fork-vs-extension decision**: If Harbor ever builds a desktop GUI (see `docs/DESKTOP_APP_PLAN.md`), an embedded editor control (AvaloniaEdit / AvalonEdit / Monaco) gives the same pipeline access Cursor enjoys.
+- **Fork-vs-extension decision**: If Harbor ever builds a desktop GUI (see `docs/audit-archive/DESKTOP_APP_PLAN.md`), an embedded editor control (AvaloniaEdit / AvalonEdit / Monaco) gives the same pipeline access Cursor enjoys.
 - **Merkle-tree sync**: Useful for Harbor's remote/daemon mode (`Harbor.Transport.Remote`) to detect which files changed between sessions.
 
 ---
@@ -248,7 +248,7 @@
 3. **Typed message protocol** between core and any webview/UI — define in `Harbor.Abstractions.Contracts.Messages`.
 4. **Unix socket context bridge** — mirror Codex `/ide` so Harbor CLI can pull file/selection/tabs from a companion IDE extension.
 5. **Diff provider abstraction** — `IDiffRenderer` with implementations for ConsoleEx (cell-grid), VS Code (native diff), JetBrains (native diff), and Avalonia (AvaloniaEdit diff).
-6. **Leverage existing strengths**: Harbor's event bus, plugin system, MCP support, permission rules, and storage backends are already world-class. The IDE gap is purely in the **presentation layer** — exactly what the desktop app plan (`docs/DESKTOP_APP_PLAN.md`) is scoped to solve.
+6. **Leverage existing strengths**: Harbor's event bus, plugin system, MCP support, permission rules, and storage backends are already world-class. The IDE gap is purely in the **presentation layer** — exactly what the desktop app plan (`docs/audit-archive/DESKTOP_APP_PLAN.md`) is scoped to solve.
 
 ---
 
@@ -260,4 +260,4 @@
 - Continue: `deepwiki.com/continuedev/continue`, `docs.continue.dev/ide-extensions/edit`
 - Cline: `deepwiki.com/cline/cline`, `cline.bot/blog/cline-v3-12`, `sdk/ARCHITECTURE.md`
 - ACP: `agentclientprotocol.org`, `dev.to/alextdev/agent-client-protocol`
-- Harbor: `/mnt/projects/Harbor-Harness/README.md`, `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/DESKTOP_APP_PLAN.md`
+- Harbor: `/mnt/projects/Harbor-Harness/README.md`, `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/audit-archive/DESKTOP_APP_PLAN.md`

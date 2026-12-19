@@ -260,7 +260,7 @@ and are aggregated into `SessionMetadata`.
 # This matches the embedded provider default (`providers/kilocode.json`
 # `defaultModel`). Automated live evals instead pin `kilocode/kilo-auto/free`
 # (see EVALS.md); both are free-tier ids — if the gateway 404s one, export
-# the other explicitly. Background: docs/notes/kilocode-default-model-probe.md.
+# the other explicitly. Background: docs/audit-archive/kilocode-default-model-probe.md.
 export HARBOR_MODEL=kilocode/tencent/hy3:free
 
 # Anthropic

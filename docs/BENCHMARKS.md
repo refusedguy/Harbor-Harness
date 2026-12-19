@@ -4800,4 +4800,4 @@ dotnet run --project tests/Harbor.Core.Tests -c Release --no-build -- --minimum-
 - [Architecture layers](./ARCHITECTURE_LAYERS.md) — why the project is split this way
 - [Code principles audit](./CODE_PRINCIPLES_AUDIT.md) — performance findings and fixes
 - [Plugin system](./PLUGIN_SYSTEM.md) — why Roslyn is in-process today (and the plan to move it out)
-- [Desktop app plan](./DESKTOP_APP_PLAN.md) — desktop app size + perf targets
+- [Desktop app plan](./audit-archive/DESKTOP_APP_PLAN.md) — desktop app size + perf targets (archived snapshot)

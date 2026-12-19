@@ -1,7 +1,7 @@
 # Harbor Desktop App Plan — Master Plan for 4 ORCA-level Desktop GUIs
 
 > **Historical plan (pre-sprint-2).** Since sprint-2, `Harbor.App.{Wpf,Maui,Blazor}` live in
-> [`contrib/apps/`](../contrib/apps/) (build via `contrib/Contrib.slnx`); only
+> [`contrib/apps/`](../../contrib/apps/) (build via `contrib/Contrib.slnx`); only
 > `Harbor.App.{Cli,Avalonia}` remain in the main solution. Paths below reflect the layout
 > at the time of writing and are not updated to the contrib layout.
 
