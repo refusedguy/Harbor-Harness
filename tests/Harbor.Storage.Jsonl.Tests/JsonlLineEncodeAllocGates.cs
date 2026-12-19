@@ -139,7 +139,7 @@ public sealed class JsonlLineEncodeAllocGates
             units: LinesPerWindow,
             options: new PerfGateOptions
             {
-                Label = "jsonl-line-encode-cost",
+                Label = "jsonl-line-encode-record-cost",
                 MaxBytesPerUnit = MaxBytesPerLine,
                 MaxProbeUnitsPerUnit = MaxProbeUnitsPerLine,
                 RequirePositiveBytes = true,

@@ -31,6 +31,7 @@ using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
+using TUnit.Core;
 
 namespace Harbor.Ui.Framework.Tests;
 
@@ -197,7 +198,7 @@ public class AgentReducerToolBoundaryTests
 ///     bytes.
 /// </summary>
 [NotInParallel]
-public class AgentReducerToolBoundaryScalingGates
+public class AgentReducerToolBoundaryCostGates
 {
     /// <summary>
     ///     Tool-start/end pairs per measured leg - the FIXED amount of work.
@@ -245,15 +246,11 @@ public class AgentReducerToolBoundaryScalingGates
 
     [Test]
     [Timeout(120_000)]
-    public async Task ToolBoundary_Cost_GrowsSubLinearly_InEvents()
+    public async Task ToolBoundary_CostPerPair_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
         {
-            // Both operands come from GC.GetAllocatedBytesForCurrentThread and
-            // from a stopwatch. This project is not in ci.yml's `test-os` list,
-            // so in practice this never skips in CI; it is here because the
-            // guard belongs to the measurement rather than to the runner, and
-            // because the sibling tripwires in this assembly carry it.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
             return;
         }
 

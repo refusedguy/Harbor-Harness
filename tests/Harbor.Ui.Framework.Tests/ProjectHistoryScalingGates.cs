@@ -66,6 +66,7 @@ using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
+using TUnit.Core;
 
 namespace Harbor.Ui.Framework.Tests;
 
@@ -123,9 +124,7 @@ public sealed class ProjectHistoryScalingGates
     {
         if (!OperatingSystem.IsLinux())
         {
-            // Same guard rationale as StorePathScalingGates: the stopwatch and
-            // the thread-local allocation counter belong to a measurement,
-            // this project is not in ci.yml's `test-os` list anyway.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
             return;
         }
 

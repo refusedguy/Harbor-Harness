@@ -3,6 +3,7 @@ extern alias CompatWire;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
+using TUnit.Core;
 using CompatOpenAiWire = CompatWire::Harbor.Providers.Internal.OpenAiWire;
 using CompatChunkState = CompatWire::Harbor.Providers.Internal.ChunkStreamState;
 
@@ -106,7 +107,10 @@ public class ChunkParseCostGates
     public async Task ParseChatChunk_CostPerChunk_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         var state = new CompatChunkState();
 

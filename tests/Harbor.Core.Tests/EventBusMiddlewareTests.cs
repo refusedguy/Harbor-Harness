@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Core.Tests;
 
+[NotInParallel]
 public class EventBusMiddlewareTests
 {
     [Test]
@@ -240,13 +241,19 @@ public class EventBusMiddlewareTests
     {
         var mw = new SamplingMiddleware(NullLogger<SamplingMiddleware>.Instance, rate: 1.0);
         AgentEvent evt = TestEvents.TextDeltaUpdate("id", "delta", AssistantMessage.Empty("s", "m"));
+        await Assert.That(await mw.ProcessAsync(ref evt, CancellationToken.None)).IsTrue();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        bool result = await mw.ProcessAsync(ref evt, CancellationToken.None);
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        bool result = false;
+        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
+        {
+            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
+        });
 
         await Assert.That(result).IsTrue();
-        await Assert.That(after - before).IsEqualTo(0);
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 
     [Test]
@@ -255,12 +262,18 @@ public class EventBusMiddlewareTests
         var mw = new TypeFilterMiddleware(
             NullLogger<TypeFilterMiddleware>.Instance, typeof(TurnStartEvent));
         AgentEvent evt = TestEvents.TurnStart();
+        await Assert.That(await mw.ProcessAsync(ref evt, CancellationToken.None)).IsTrue();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        bool result = await mw.ProcessAsync(ref evt, CancellationToken.None);
-        long after = GC.GetAllocatedBytesForCurrentThread();
+        bool result = false;
+        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
+        {
+            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
+        });
 
         await Assert.That(result).IsTrue();
-        await Assert.That(after - before).IsEqualTo(0);
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 }

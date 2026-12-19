@@ -24,11 +24,11 @@
 //
 // Linear is 2.00 and super-linear machinery is 3+; absolute columns print for
 // information only (they feed docs/BENCHMARKS.md), same non-convention as the
-// #410 rows there. The pre-#1533 ordering shape runs as a REPORT-ONLY
+// #410 rows there. The pre-#1533 ordering shape runs as an OPT-IN REPORT-ONLY
 // companion (parse through the NEW reader, then the full stable sort
 // re-applied on top of the result — exactly the ordering work the old reader
-// did after every parse) so the BENCHMARKS.md before/after rows are measured
-// in the same CI run. It is never asserted.
+// did after every parse), enabled with HARBOR_PERF_LEGACY_REPORT=1 so the
+// default CI run does not pay its measurement overhead. It is never asserted.
 //
 // The three semantics tests below pin the replacement against the old
 // Dictionary behaviour the OrderBy used to ride on: arrival order is
@@ -54,7 +54,7 @@ namespace Harbor.Storage.Jsonl.Tests;
 // — linear memory with an inflated stopwatch, on a tree that had passed the
 // identical binary forty minutes earlier. A NAMED key would not help: it
 // excludes only same-key peers, and every other class in this assembly still
-// runs alongside. See docs/TEST_PATTERNS.md §Parallelism.
+// runs alongside. See docs/TESTING.md.
 [NotInParallel]
 public class SessionFileReaderScalingTests
 {
@@ -117,6 +117,9 @@ public class SessionFileReaderScalingTests
 
     /// <summary>Full file reads where the leg-scaling probe starts; one read is a few ms over this size.</summary>
     private const int InitialReads = 8;
+
+    /// <summary>Opt-in switch for the report-only legacy companion.</summary>
+    private const string LegacyReportEnv = "HARBOR_PERF_LEGACY_REPORT";
 
     private static readonly DateTimeOffset Epoch = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
@@ -184,20 +187,29 @@ public class SessionFileReaderScalingTests
             await Assert.That(small.Value.IsStable).IsTrue()
                 .Because("the gate measures whole reads; a racing-file measurement is not what this gate grades");
 
-            // REPORT-ONLY: the pre-#1533 ordering shape (the same parse, with
-            // the full stable sort re-applied on its result — the ordering
-            // work the old read did every time). Feeds docs/BENCHMARKS.md,
-            // never gates.
-            TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
-                measureSmallLeg: units => MeasureLegacyReadLegAsync(units, smallFile),
-                measureLargeLeg: units => MeasureLegacyReadLegAsync(units, largeFile),
-                initialUnits: InitialReads,
-                options: new TestScalingGateOptions
-                {
-                    Label = "session-read#1533-legacy",
-                });
+            // REPORT-ONLY, opt-in: the pre-#1533 ordering shape (the same parse,
+            // with the full stable sort re-applied on its result — the ordering
+            // work the old read did every time). Feeds docs/BENCHMARKS.md when
+            // HARBOR_PERF_LEGACY_REPORT=1, never gates.
+            if (LegacyReportEnabled())
+            {
+                TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
+                    measureSmallLeg: units => MeasureLegacyReadLegAsync(units, smallFile),
+                    measureLargeLeg: units => MeasureLegacyReadLegAsync(units, largeFile),
+                    initialUnits: InitialReads,
+                    options: new TestScalingGateOptions
+                    {
+                        Label = "session-read#1533-legacy",
+                    });
 
-            TestContext.Current?.Output.WriteLine(legacy.Report);
+                TestContext.Current?.Output.WriteLine(legacy.Report);
+            }
+            else
+            {
+                TestContext.Current?.Output.WriteLine(
+                    $"[scaling] session-read#1533-legacy: report-only companion skipped; "
+                    + $"set {LegacyReportEnv}=1 to measure it (feeds docs/BENCHMARKS.md, never gates).");
+            }
         }
         finally
         {
@@ -331,6 +343,9 @@ public class SessionFileReaderScalingTests
     }
 
     // ---- helpers -------------------------------------------------------
+
+    private static bool LegacyReportEnabled() =>
+        Environment.GetEnvironmentVariable(LegacyReportEnv) == "1";
 
     private static string CreateSessionId() => $"sess-{Guid.NewGuid():N}";
 

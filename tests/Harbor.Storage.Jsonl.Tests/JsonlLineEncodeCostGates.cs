@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
 using TUnit.Assertions;
+using TUnit.Core;
 
 namespace Harbor.Storage.Jsonl.Tests;
 
@@ -117,7 +118,10 @@ public class JsonlLineEncodeCostGates
     public async Task EncodeLine_CostPerMessage_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         MessageEntry entry = Entry();
 
@@ -134,7 +138,7 @@ public class JsonlLineEncodeCostGates
             units: LinesPerLeg,
             options: new PerfGateOptions
             {
-                Label = "jsonl-line-encode-cost",
+                Label = "jsonl-line-encode-message-cost",
                 MaxBytesPerUnit = MaxBytesPerLine,
                 MaxProbeUnitsPerUnit = MaxProbeUnitsPerLine,
             });

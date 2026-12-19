@@ -17,6 +17,7 @@ using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TestSessionContext = Harbor.TestKit.TestSessionContext;
 using TUnit.Assertions;
+using TUnit.Core;
 
 namespace Harbor.Application.Tests;
 
@@ -371,7 +372,10 @@ public class TurnRunnerToolTableReuseTests
     public async Task RunAsync_CostPerTurn_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         var agent = ToolAgent(maxSteps: 5);
         var registry = new StableToolRegistry(NumberedTools(ToolCount));

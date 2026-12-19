@@ -27,7 +27,7 @@
 //
 // # THE EXCLUSIONS ARE HERE, NOT IN A CONFIG FILE
 //
-// The four historical documents that quote the old build on purpose are
+// The three historical documents that quote the old build on purpose are
 // named below, in code, with the reason. The gate's own source is excluded
 // too: a detector that flagged the strings naming what it forbids would be
 // turned off within a week. Compiled binaries under tools/bin/ are excluded
@@ -66,14 +66,13 @@ var (
 )
 
 // excludedPrefixes is the exclusion list, in the gate and not in a config
-// file. The first four are the historical documents that mention NUKE on
+// file. The first three are the historical documents that mention NUKE on
 // purpose (the issue names them); then this gate's own rule text, the
 // compiled artifacts, and the vendored submodule, none of which can be a
 // source of a reintroduction.
 var excludedPrefixes = []string{
 	"docs/.kilo-docs/",
 	"docs/audit-archive/",
-	"docs/BUILDSYSTEM_STUDY.md",
 	"docs/adr/ADR-023-",
 	"tools/bin/",
 	"tools/gates/check-no-nuke/",

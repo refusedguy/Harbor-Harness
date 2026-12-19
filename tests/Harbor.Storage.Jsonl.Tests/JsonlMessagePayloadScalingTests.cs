@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
+using TUnit.Core;
 namespace Harbor.Storage.Jsonl.Tests;
 
 /// <summary>
@@ -27,7 +28,7 @@ namespace Harbor.Storage.Jsonl.Tests;
 ///         Linux-only (GC accounting varies across OS).
 ///     </para>
 /// </summary>
-[NotInParallel("jsonl-payload-scale")]
+[NotInParallel]
 public class JsonlMessagePayloadScalingTests
 {
     /// <summary>Messages in one serialized batch - the FIXED shape the gate drives.</summary>
@@ -122,7 +123,10 @@ public class JsonlMessagePayloadScalingTests
     public async Task SerializeMessagePayload_CostPerMessage_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         var batch = Batch(MessagesPerBatch);
 

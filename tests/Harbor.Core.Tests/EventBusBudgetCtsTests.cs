@@ -15,6 +15,7 @@ namespace Harbor.Core.Tests;
 ///     handlers that outlive their synchronous part, so a completed fan-out
 ///     returns a pristine source to the pool.
 /// </summary>
+[NotInParallel]
 public class EventBusBudgetCtsTests
 {
     private static InMemoryEventBus BusWithBudget(TimeSpan budget) => new(
@@ -85,6 +86,9 @@ public class EventBusBudgetCtsTests
         unbudgeted.Subscribe((evt, ct) => ValueTask.CompletedTask);
 
         var evt = TestEvents.TurnStart();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("a zero measurement from a miswired probe would satisfy every ceiling; the probe must observe a known allocation first");
 
         // Warm up (JIT, first CancelAfter timer, pool priming).
         for (int i = 0; i < 50; i++)
@@ -93,29 +97,8 @@ public class EventBusBudgetCtsTests
             await unbudgeted.PublishAsync(evt);
         }
 
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        long budgetedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < publishes; i++)
-        {
-            await budgeted.PublishAsync(evt);
-        }
-
-        long budgetedAlloc = GC.GetAllocatedBytesForCurrentThread() - budgetedBefore;
-
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        long unbudgetedBefore = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < publishes; i++)
-        {
-            await unbudgeted.PublishAsync(evt);
-        }
-
-        long unbudgetedAlloc = GC.GetAllocatedBytesForCurrentThread() - unbudgetedBefore;
+        long budgetedAlloc = await MeasurePublishBytesAsync(budgeted, evt, publishes);
+        long unbudgetedAlloc = await MeasurePublishBytesAsync(unbudgeted, evt, publishes);
 
         // A fresh CTS (+Timer via CancelAfter) per publish costs several
         // hundred bytes each — well above the slack. The pooled path adds ~0.
@@ -184,6 +167,9 @@ public class EventBusBudgetCtsTests
         unbudgeted.Subscribe((evt, ct) => ValueTask.CompletedTask);
 
         var evt = TestEvents.TurnStart();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("a zero measurement from a miswired probe would satisfy every ceiling; the probe must observe a known allocation first");
 
         // Warm up (JIT, first CancelAfter timer, pool priming).
         for (int i = 0; i < 50; i++)
@@ -196,6 +182,9 @@ public class EventBusBudgetCtsTests
         long unbudgetedAlloc = await MeasurePublishBytesAsync(unbudgeted, evt, publishes);
         long nonRecycledSourceBytes = NonRecycledSourceBytes(budget, publishes);
 
+        await Assert.That(nonRecycledSourceBytes).IsGreaterThan(0L)
+            .Because("the calibrated non-recycled source cost must itself be a real measurement");
+
         // Once the source recycles, the budgeted fan-out allocates like the
         // unbudgeted one: renting is an Interlocked exchange plus a struct
         // token, and a handler that finished inline never needs the budget
@@ -204,17 +193,22 @@ public class EventBusBudgetCtsTests
         await Assert.That(extraPerPublish).IsLessThan(nonRecycledSourceBytes / 2);
     }
 
-    /// <summary>Bytes a publish loop allocates on the calling thread.</summary>
+    /// <summary>
+    ///     Process-wide bytes a publish loop allocates. The loop awaits, so a
+    ///     per-thread counter could hop threads between reads (#741).
+    /// </summary>
     private static async Task<long> MeasurePublishBytesAsync(InMemoryEventBus bus, AgentEvent evt, int publishes)
     {
         Collect();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < publishes; i++)
+        return await AllocationProbe.MeasureProcessAsync(() =>
         {
-            await bus.PublishAsync(evt);
-        }
+            for (int i = 0; i < publishes; i++)
+            {
+                bus.PublishAsync(evt).GetAwaiter().GetResult();
+            }
 
-        return GC.GetAllocatedBytesForCurrentThread() - before;
+            return Task.CompletedTask;
+        });
     }
 
     /// <summary>

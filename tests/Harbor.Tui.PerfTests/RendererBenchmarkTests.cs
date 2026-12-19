@@ -29,10 +29,20 @@ using TUnit.Assertions.Extensions;
 ///             #1025).</description></item>
 ///     </list>
 /// </summary>
-[NotInParallel("pty")]
+[NotInParallel]
 public class RendererBenchmarkTests
 {
     public static readonly string BaselineStrictEnv = "HARBOR_PERF_BASELINE_STRICT";
+
+    /// <summary>
+    ///     Wall-time variance headroom for the absolute renderer contracts:
+    ///     shared CI runners carry roughly ±20 % throughput noise (see the
+    ///     class summary and the strict-baseline note below), so throughput
+    ///     minimums are divided and p99 and markdown time budgets multiplied
+    ///     by this band. The allocation ceiling is machine-independent and
+    ///     stays strict, with no band.
+    /// </summary>
+    private const double WallTimeVarianceHeadroom = 1.25;
 
     [Test]
     [Arguments("ansi")]
@@ -40,21 +50,33 @@ public class RendererBenchmarkTests
     [Arguments("cellforge")]
     public async Task Backend_MeetsAbsoluteContract(string backendId)
     {
-        RendererPerformanceContract? contract = RendererPerformanceContract.Defaults
+        RendererPerformanceContract? candidate = RendererPerformanceContract.Defaults
             .FirstOrDefault(c => c.BackendId == backendId);
-        await Assert.That(contract).IsNotNull();
+        await Assert.That(candidate).IsNotNull();
+        RendererPerformanceContract contract = candidate!;
 
         RendererBenchmarkResult result = (await RendererBenchmarkSuite.RunAsync(backendId)).Single();
+
+        double minEventsPerSec = contract.Throughput.MinimumEventsPerSec / WallTimeVarianceHeadroom;
+        double p99BudgetMs = contract.Latency.P99Budget.TotalMilliseconds * WallTimeVarianceHeadroom;
 
         // Always print the measured metrics — the CI job greps them into
         // MEASUREMENTS.md diffs and the run log.
         Console.Out.WriteLine(
             $"[perf] {backendId}: {result.EventsPerSec:F0} ev/s | p99 {result.P99Latency.TotalMilliseconds:F3} ms | {result.AllocatedMbPerThousandEvents:F4} MB/1k ev");
 
-        await Assert.That(result.Meets(contract!)).IsTrue().Because(
-            $"{backendId}: {result.EventsPerSec:F0} ev/s (min {contract!.Throughput.MinimumEventsPerSec}), "
-            + $"p99 {result.P99Latency.TotalMilliseconds:F3} ms (max {contract.Latency.P99Budget.TotalMilliseconds:F3} ms), "
-            + $"{result.AllocatedMbPerThousandEvents:F4} MB/1k ev (max {contract.Memory.MaxAllocatedMbPerThousandEvents} MB) — "
+        // The allocation probe must have seen real bytes: a zero would pass the
+        // strict memory ceiling while measuring nothing (#741).
+        await Assert.That(result.AllocatedMbPerThousandEvents).IsGreaterThan(0.0)
+            .Because("the process-wide allocation probe must see the stream's real allocations, not a dead zero");
+
+        bool meets = result.EventsPerSec >= minEventsPerSec
+            && result.P99Latency.TotalMilliseconds <= p99BudgetMs
+            && result.AllocatedMbPerThousandEvents <= contract.Memory.MaxAllocatedMbPerThousandEvents;
+        await Assert.That(meets).IsTrue().Because(
+            $"{backendId}: {result.EventsPerSec:F0} ev/s (min {minEventsPerSec:F0} = {contract.Throughput.MinimumEventsPerSec} / {WallTimeVarianceHeadroom:F2} headroom), "
+            + $"p99 {result.P99Latency.TotalMilliseconds:F3} ms (max {p99BudgetMs:F3} ms = {contract.Latency.P99Budget.TotalMilliseconds:F3} x {WallTimeVarianceHeadroom:F2}), "
+            + $"{result.AllocatedMbPerThousandEvents:F4} MB/1k ev (max {contract.Memory.MaxAllocatedMbPerThousandEvents} MB, no headroom) — "
             + "a regression beyond the declared ceilings must not merge");
     }
 
@@ -89,9 +111,11 @@ public class RendererBenchmarkTests
     [Test]
     public async Task MarkdownContract_IsPartOfTheGate()
     {
+        MarkdownRenderPerformanceContract contract = MarkdownRenderPerformanceContract.Default;
         IReadOnlyList<MarkdownPerformanceMeasurement> measurements =
             MarkdownRenderPerformanceGate.Validate();
 
+        int gatedScenarios = 0;
         foreach (MarkdownPerformanceMeasurement measurement in measurements)
         {
             if (measurement.Scenario == "tail-render-100-blocks")
@@ -109,9 +133,25 @@ public class RendererBenchmarkTests
                 continue;
             }
 
-            await Assert.That(measurement.WithinBudget).IsTrue()
-                .Because($"{measurement.Scenario} took {measurement.Elapsed.TotalMilliseconds:F3} ms — over contract budget");
+            TimeSpan budget = measurement.Scenario switch
+            {
+                "frozen-restore-per-block" => contract.FrozenRestoreBudget,
+                "long-document-10k-tokens" => contract.LongDocumentTotalBudget,
+                _ => throw new InvalidOperationException(
+                    $"unclassified markdown performance scenario '{measurement.Scenario}' has no budget mapping"),
+            };
+            TimeSpan effectiveBudget = TimeSpan.FromTicks(
+                (long)Math.Ceiling(budget.Ticks * WallTimeVarianceHeadroom));
+            gatedScenarios++;
+
+            await Assert.That(measurement.Elapsed).IsLessThanOrEqualTo(effectiveBudget)
+                .Because($"{measurement.Scenario} took {measurement.Elapsed.TotalMilliseconds:F3} ms — over "
+                    + $"{effectiveBudget.TotalMilliseconds:F3} ms ({budget.TotalMilliseconds:F3} x "
+                    + $"{WallTimeVarianceHeadroom:F2} wall-time headroom)");
         }
+
+        await Assert.That(gatedScenarios).IsEqualTo(2)
+            .Because("the markdown gate has exactly two absolute time scenarios; a missing one must not pass quietly");
     }
 
     /// <summary>

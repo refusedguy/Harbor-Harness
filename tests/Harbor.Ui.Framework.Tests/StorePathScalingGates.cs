@@ -181,6 +181,7 @@ using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
+using TUnit.Core;
 
 namespace Harbor.Ui.Framework.Tests;
 
@@ -327,11 +328,7 @@ public sealed class StorePathScalingGates
     {
         if (!OperatingSystem.IsLinux())
         {
-            // Both operands come from GC.GetAllocatedBytesForCurrentThread and
-            // from a stopwatch. This project is not in ci.yml's `test-os` list,
-            // so in practice this never skips in CI; it is here because the
-            // guard belongs to the measurement rather than to the runner, and
-            // because the two sibling tripwires in this assembly carry it.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
             return;
         }
 

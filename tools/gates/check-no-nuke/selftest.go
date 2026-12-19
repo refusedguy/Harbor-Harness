@@ -182,13 +182,12 @@ func selfTestRun() int {
 	// 10. THE HISTORICAL-DOCUMENT EXCLUSIONS. These files quote the old
 	//     build on purpose. The rule is baked into the gate, not a config.
 	root = fixture(map[string]string{
-		"docs/BUILDSYSTEM_STUDY.md":                    "using Nuke.Common; dotnet nuke .nuke/temp\n",
 		"docs/.kilo-docs/notes.md":                     "using Nuke.Common;\n",
 		"docs/audit-archive/old.md":                    "NUKE_TELEMETRY_OPTOUT\n",
 		"docs/adr/ADR-023-build-orchestrator-moves.md": "NukeTelemetryVersion\n",
 	})
 	code, found = runScan(root)
-	check("the four historical documents stay quiet",
+	check("the three historical documents stay quiet",
 		code == gate.Green && len(found) == 0, shown(found))
 	os.RemoveAll(root)
 

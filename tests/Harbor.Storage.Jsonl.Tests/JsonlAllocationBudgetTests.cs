@@ -12,7 +12,16 @@ namespace Harbor.Storage.Jsonl.Tests;
 /// store-level read it feeds. Bounds are generous, CI-safe tripwires in the
 /// <c>SpanParserTests</c> tradition — a <c>JsonDocument</c>-per-line revert
 /// blows them, the span path stays comfortably inside.
+///
+/// <para>
+///     <see cref="GetMessages_SeededStore_StaysBounded" /> measures an awaited
+///     loop, so it uses <see cref="AllocationProbe.MeasureProcessAsync" /> (the
+///     process-wide counter) and the class runs bare
+///     <see cref="NotInParallelAttribute" />: a per-thread counter read across
+///     an await can resume on another thread and undercount (#741).
+/// </para>
 /// </summary>
+[NotInParallel]
 public class JsonlAllocationBudgetTests
 {
     private static JsonlSessionStore CreateStore()
@@ -50,6 +59,8 @@ public class JsonlAllocationBudgetTests
 
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         TestContext.Current?.Output.WriteLine($"jsonl-alloc: Parse avg = {(double)allocated / parses:F0} B over {parses} user lines");
+        await Assert.That(allocated).IsGreaterThan(0L)
+            .Because("a zero-byte parse measurement would satisfy the ceiling without measuring the parse path");
         await Assert.That(allocated).IsLessThanOrEqualTo(parses * 8L * 1_024L)
             .Because(
                 $"jsonl-alloc: Parse avg = {(double)allocated / parses:F0} B over {parses} user lines "
@@ -76,15 +87,27 @@ public class JsonlAllocationBudgetTests
             GC.WaitForPendingFinalizers();
             GC.Collect();
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
             const int reads = 20;
-            for (int i = 0; i < reads; i++)
+            (int delivered, long allocated) = await AllocationProbe.MeasureProcessAsync(async () =>
             {
-                _ = await store.GetMessagesAsync(session.Id);
-            }
+                int messagesRead = 0;
+                for (int i = 0; i < reads; i++)
+                {
+                    var messages = await store.GetMessagesAsync(session.Id);
+                    if (messages.IsSuccess)
+                    {
+                        messagesRead += messages.Value.Count;
+                    }
+                }
 
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                return messagesRead;
+            });
+
             TestContext.Current?.Output.WriteLine($"jsonl-alloc: GetMessages(100 msgs) avg = {(double)allocated / reads:F0} B over {reads} reads");
+            await Assert.That(delivered).IsEqualTo(reads * 100)
+                .Because("the measured window must have read all 100 messages on every one of the reads");
+            await Assert.That(allocated).IsGreaterThan(0L)
+                .Because("a zero-byte read measurement would satisfy the ceiling without measuring the store read");
             await Assert.That(allocated).IsLessThanOrEqualTo(reads * 512L * 1_024L)
                 .Because(
                     $"jsonl-alloc: GetMessages(100 msgs) avg = {(double)allocated / reads:F0} B over {reads} reads "

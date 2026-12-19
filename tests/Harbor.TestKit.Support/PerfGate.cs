@@ -173,6 +173,16 @@ public sealed record PerfGateResult
     public required double ProbeMsPerUnit { get; init; }
 
     /// <summary>
+    ///     Whether the fixed probe's measured cost fell inside the shared
+    ///     calibration band
+    ///     (<see cref="PerfGate.MinYardstickMsPerUnit" />–<see cref="PerfGate.MaxYardstickMsPerUnit" />).
+    ///     Outside the band the yardstick is not the currency the time budgets
+    ///     were written in: the time branch reports and stands down while the
+    ///     allocation branch still asserts.
+    /// </summary>
+    public required bool YardstickCalibrated { get; init; }
+
+    /// <summary>
     ///     How many probe units one unit of work cost. The machine-independent
     ///     currency the time budget is written in.
     /// </summary>
@@ -244,9 +254,10 @@ public sealed record PerfGateResult
                 : $"≤ {EffectiveMaxProbeUnitsPerUnit:F1} probe units/unit"
                     + (VarianceHeadroom == 1.0 ? string.Empty : $" ({MaxProbeUnitsPerUnit:F1} x {VarianceHeadroom:F2} headroom)");
 
+            string calibration = YardstickCalibrated ? "calibrated" : "NOT calibrated";
             return $"[perf-gate] {Label}: measured {Units} unit(s) over {Rounds} round(s) — "
                 + $"{time}, {bytes} | budget: {bytesBudget}, {timeBudget} "
-                + $"| probe {ProbeMsPerUnit:F6} ms/unit, spread {RelativeSpread:F2}x, "
+                + $"| probe {ProbeMsPerUnit:F6} ms/unit ({calibration}), spread {RelativeSpread:F2}x, "
                 + $"{(Trusted ? "trusted" : "NOT trusted")} | verdict: {verdict}";
         }
     }
@@ -336,6 +347,22 @@ public static class PerfGate
     public const int ProbeSamples = 3;
 
     /// <summary>
+    ///     The lower bound of the probe's calibration band, in milliseconds per
+    ///     probe unit. The probe is the currency every time budget is written
+    ///     in, and its measured cost has drifted by orders of magnitude across
+    ///     runs (0.000343–0.000353 in the fleet's recorded runs, 0.000041 in a
+    ///     broken run), so a yardstick outside this band turns the time branch
+    ///     into a report instead of a verdict.
+    /// </summary>
+    public const double MinYardstickMsPerUnit = 0.00015;
+
+    /// <summary>
+    ///     The upper bound of the probe's calibration band, in milliseconds per
+    ///     probe unit. See <see cref="MinYardstickMsPerUnit" />.
+    /// </summary>
+    public const double MaxYardstickMsPerUnit = 0.00060;
+
+    /// <summary>
     ///     Measures a workload and reports it, without asserting anything.
     /// </summary>
     /// <param name="work">
@@ -398,7 +425,10 @@ public static class PerfGate
         double bytesPerUnit = (double)medianAllocated / units;
         double probeUnitsPerWorkUnit = probeMsPerUnit > 0.0 ? msPerUnit / probeMsPerUnit : 0.0;
 
-        bool trusted = spread <= opts.MaxTrustedSpread && medianMs >= opts.MinMeasurableLegMs;
+        bool reproducible = spread <= opts.MaxTrustedSpread && medianMs >= opts.MinMeasurableLegMs;
+        bool yardstickCalibrated = probeMsPerUnit >= MinYardstickMsPerUnit
+            && probeMsPerUnit <= MaxYardstickMsPerUnit;
+        bool trusted = reproducible && yardstickCalibrated;
         bool bytesBudgeted = opts.MaxBytesPerUnit != long.MaxValue;
         bool timeBudgeted = !double.IsInfinity(opts.MaxProbeUnitsPerUnit);
 
@@ -410,7 +440,12 @@ public static class PerfGate
         {
             standDown = "no time budget declared (the cost is not scaled by a CPU yardstick)";
         }
-        else if (!trusted)
+        else if (!yardstickCalibrated)
+        {
+            standDown = $"the yardstick was not calibrated on this runner (it cost {probeMsPerUnit:F6} ms/unit, "
+                + $"outside the calibration band {MinYardstickMsPerUnit:F6}-{MaxYardstickMsPerUnit:F6} ms/unit)";
+        }
+        else if (!reproducible)
         {
             standDown = $"the measurement was not trusted (spread {spread:F2}x over {opts.Rounds} rounds, "
                 + $"median leg {medianMs:F4} ms, needs spread <= {opts.MaxTrustedSpread:F2}x "
@@ -425,6 +460,7 @@ public static class PerfGate
             MsPerUnit = msPerUnit,
             BytesPerUnit = bytesPerUnit,
             ProbeMsPerUnit = probeMsPerUnit,
+            YardstickCalibrated = yardstickCalibrated,
             ProbeUnitsPerWorkUnit = probeUnitsPerWorkUnit,
             RelativeSpread = spread,
             Trusted = trusted,

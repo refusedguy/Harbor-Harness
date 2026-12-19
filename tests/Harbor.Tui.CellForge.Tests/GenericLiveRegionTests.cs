@@ -1,12 +1,12 @@
-using System.Diagnostics;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.TestKit;
 using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;
 
-// Rendering reads global TerminalColorPalette — serialized vs theme tests.
-[NotInParallel("pty")]
+// Rendering reads global TerminalColorPalette — bare [NotInParallel] both
+// serializes it against theme tests and keeps the wall-time PerfGate leg alone.
+[NotInParallel]
 public class GenericLiveRegionTests
 {
     /// <summary>Paints per measured leg - the FIXED amount of work.</summary>
@@ -226,6 +226,35 @@ public class GenericLiveRegionTests
     }
 
     /// <summary>
+    ///     Positive control for the zero-byte budget above: the pre-#1100
+    ///     per-frame snapshot shape (<see cref="GenericLiveRegion.VisibleLines" />)
+    ///     allocates a window array on every call, so the probe must see a
+    ///     real per-paint allocation. A probe that reported zero here would
+    ///     make the exact-zero gate meaningless.
+    /// </summary>
+    [Test]
+    public async Task Region_Paint_ProbeSeesThePerFrameSnapshotShape()
+    {
+        var region = new GenericLiveRegion { MaxHeight = 8, Overflow = LiveRegionOverflow.ClipHead };
+        region.Update(["alpha", "bravo", "charlie", "delta"]);
+        _ = region.VisibleLines();
+
+        const int paints = 200;
+        long allocated = AllocationProbe.MeasureThread(() =>
+        {
+            for (int i = 0; i < paints; i++)
+            {
+                _ = region.VisibleLines();
+            }
+        });
+
+        await Assert.That(allocated).IsGreaterThan(0L)
+            .Because(
+                "the exact-zero Paint budget is only meaningful while the probe sees the per-frame snapshot "
+                + $"allocation it replaced; {paints} snapshot paints allocated {allocated} B.");
+    }
+
+    /// <summary>
     ///     THE GATE IS A BUDGET PER UNIT OF WORK (#1948), not a ratio. It used
     ///     to be <c>t(2N) &lt;= 3*t(N)</c> over 200 against 400 buffered lines,
     ///     decided by the shared TestScalingGate (#1652), and it reddened on a
@@ -248,6 +277,7 @@ public class GenericLiveRegionTests
     {
         if (!OperatingSystem.IsLinux())
         {
+            Skip.Test("Timing varies by OS load; this PerfGate time leg is Linux-only.");
             return;
         }
 
@@ -293,16 +323,12 @@ public class GenericLiveRegionTests
     ///     window. The stopwatch is created BEFORE the counter is read, so its
     ///     own allocation stays out of the exact-zero window.
     /// </summary>
-    private static PerfGateLeg MeasurePaints(GenericLiveRegion region, ScreenBuffer buffer, Rect rect, int paints)
-    {
-        var sw = Stopwatch.StartNew();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < paints; i++)
+    private static PerfGateLeg MeasurePaints(GenericLiveRegion region, ScreenBuffer buffer, Rect rect, int paints) =>
+        AllocationProbe.MeasureThreadLeg(() =>
         {
-            region.Paint(buffer, rect);
-        }
-
-        sw.Stop();
-        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+            for (int i = 0; i < paints; i++)
+            {
+                region.Paint(buffer, rect);
+            }
+        });
 }

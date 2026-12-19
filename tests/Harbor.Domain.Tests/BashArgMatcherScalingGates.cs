@@ -33,7 +33,7 @@ namespace Harbor.Domain.Tests;
 // memory with an inflated stopwatch, on a tree that had passed the identical
 // binary forty minutes earlier. A NAMED key would not help: it excludes only
 // same-key peers, and every other class in this assembly still runs
-// alongside. See docs/TEST_PATTERNS.md §Parallelism.
+// alongside. See docs/TESTING.md.
 [NotInParallel]
 public sealed class BashArgMatcherScalingGates
 {

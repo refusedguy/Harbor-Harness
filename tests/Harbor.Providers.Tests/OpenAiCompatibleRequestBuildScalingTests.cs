@@ -6,6 +6,7 @@ using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
+using TUnit.Core;
 
 namespace Harbor.Providers.Tests;
 
@@ -31,7 +32,7 @@ namespace Harbor.Providers.Tests;
 ///         Linux-only (GC accounting varies by OS).
 ///     </para>
 /// </summary>
-[NotInParallel("compat-scale")]
+[NotInParallel]
 public class OpenAiCompatibleRequestBuildScalingTests
 {
     /// <summary>Tool calls in the small request; the large one doubles it.</summary>
@@ -141,7 +142,10 @@ public class OpenAiCompatibleRequestBuildScalingTests
     public async Task BuildRequest_CostPerBuild_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         var client = CreateClient();
         var large = AssistantRequest(MeasuredToolCalls);
