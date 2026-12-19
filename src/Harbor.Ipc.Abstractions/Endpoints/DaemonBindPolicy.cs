@@ -309,10 +309,9 @@ public static class PskStore
         }
 
         string generated = Generate();
-        Result saved = Save(path, generated);
-        return saved.IsSuccess
-            ? Result.Success(generated)
-            : Result.Failure<string>($"Cannot bootstrap PSK file at {path}: {saved.Error}");
+        return Save(path, generated)
+            .Map(() => generated)
+            .MapError(error => $"Cannot bootstrap PSK file at {path}: {error}");
     }
 
     /// <summary>
