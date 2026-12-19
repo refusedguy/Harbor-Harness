@@ -380,6 +380,63 @@ public class IdeBridgeTests
     }
 
     [Test]
+    public async Task EditorNotification_LogsClassificationOnly_NotRawLine()
+    {
+        var logger = new CapturingLogger();
+        var input = new BlockingLineReader();
+        var output = new SyncCapture();
+        IdeRequestHandler handler = (_, _, _) => Task.FromResult<JsonElement?>(null);
+        await using var server = new IdeJsonRpcServer(input, output, handler, logger);
+        Task serve = server.RunAsync(CancellationToken.None);
+        try
+        {
+            const string secret = "EDITOR_PROMPT_SECRET_123";
+            input.PushLine(
+                $$"""{"jsonrpc":"2.0","method":"editor_note","params":{"text":"{{secret}}"}}""");
+
+            string logged = await WaitAbandonLogAsync(logger, 4, TimeSpan.FromSeconds(5));
+            await Assert.That(logged).Contains("ignored editor notification");
+            await Assert.That(logged).DoesNotContain(secret);
+            await Assert.That(logger.Contains(secret)).IsFalse();
+        }
+        finally
+        {
+            input.Close();
+            await serve.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Test]
+    public async Task HandlerThrows_ReturnsFixedClientError_AndLogsExceptionDetail()
+    {
+        var logger = new RecordingLogger<IdeJsonRpcServer>();
+        var input = new BlockingLineReader();
+        var output = new SyncCapture();
+        const string secret = "HANDLER_SECRET_DETAIL_456";
+        IdeRequestHandler handler = (_, _, _) =>
+            throw new InvalidOperationException(secret);
+        await using var server = new IdeJsonRpcServer(input, output, handler, logger);
+        Task serve = server.RunAsync(CancellationToken.None);
+        try
+        {
+            input.PushLine("""{"jsonrpc":"2.0","id":7,"method":"boom"}""");
+            string line = await WaitCaptureAsync(output, "\"id\":7", TimeSpan.FromSeconds(5));
+            using var doc = JsonDocument.Parse(line);
+            JsonElement error = doc.RootElement.GetProperty("error");
+            await Assert.That(error.GetProperty("code").GetInt32()).IsEqualTo(IdeRpcException.HandlerError);
+            string message = error.GetProperty("message").GetString()!;
+            await Assert.That(message).IsEqualTo("IDE bridge request handler failed.");
+            await Assert.That(message).DoesNotContain(secret);
+            await Assert.That(logger.HasExceptionContaining(secret)).IsTrue();
+        }
+        finally
+        {
+            input.Close();
+            await serve.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [Test]
     public async Task Closing_Stdio_Ends_The_Bridge()
     {
         await using var harness = new IdeHarness(sessionId: "s1");

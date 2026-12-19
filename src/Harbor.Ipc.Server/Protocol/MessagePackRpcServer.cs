@@ -505,7 +505,9 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
                     // bug surfaced. Tell the client once, then tear the connection
                     // down via the shared token so the read loop exits cleanly.
                     MessagePackRpcServerLog.BackgroundPromptDispatchFailed(_logger, ex);
-                    await TryWriteErrorResponse(stream, writeLock, requestId, ex.Message, connectionCt).ConfigureAwait(false);
+                    await TryWriteErrorResponse(
+                        stream, writeLock, requestId, "Internal IPC error while processing prompt.", connectionCt)
+                        .ConfigureAwait(false);
                     connectionCts.Cancel();
                 }
                 finally

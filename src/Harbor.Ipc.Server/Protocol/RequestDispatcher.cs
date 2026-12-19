@@ -134,8 +134,9 @@ public sealed class RequestDispatcher
         {
             // Only the request TYPE is logged. The payload can carry prompts,
             // file contents or other PII, so it never reaches a log sink.
+            // Exception detail stays server-side; clients get fixed text.
             RequestDispatcherLog.HandlerThrew(_logger, ex, request.GetType().Name);
-            return new ErrorResponse { RequestId = request.RequestId, Message = ex.Message };
+            return new ErrorResponse { RequestId = request.RequestId, Message = "Internal IPC handler error." };
         }
     }
 

@@ -212,7 +212,7 @@ public sealed class IdeJsonRpcServer : IAsyncDisposable
                     .ConfigureAwait(false);
                 return;
             case EnvelopeScan.Notification:
-                IdeJsonRpcServerLog.IgnoredEditorNotification(_logger, line);
+                IdeJsonRpcServerLog.IgnoredEditorNotification(_logger);
                 return;
             case EnvelopeScan.Request:
             case EnvelopeScan.Malformed:
@@ -248,7 +248,7 @@ public sealed class IdeJsonRpcServer : IAsyncDisposable
         // Notifications (no id) from the editor are accepted and ignored.
         if (!root.TryGetProperty("id", out JsonElement id))
         {
-            IdeJsonRpcServerLog.IgnoredEditorNotification(_logger, line);
+            IdeJsonRpcServerLog.IgnoredEditorNotification(_logger);
             return;
         }
 
@@ -385,7 +385,8 @@ public sealed class IdeJsonRpcServer : IAsyncDisposable
             catch (Exception ex)
             {
                 IdeJsonRpcServerLog.HandlerFailed(_logger, ex, method);
-                await WriteErrorAsync(id, IdeRpcException.HandlerError, ex.Message).ConfigureAwait(false);
+                await WriteErrorAsync(
+                    id, IdeRpcException.HandlerError, "IDE bridge request handler failed.").ConfigureAwait(false);
             }
             finally
             {
@@ -523,8 +524,8 @@ internal static partial class IdeJsonRpcServerLog
     [LoggerMessage(EventId = 3, Level = LogLevel.Debug, Message = "IDE bridge in-flight requests did not drain within the grace window")]
     public static partial void InFlightRequestsDidNotDrain(ILogger logger, Exception ex);
 
-    [LoggerMessage(EventId = 4, Level = LogLevel.Debug, Message = "IDE bridge ignored editor notification: {Line}")]
-    public static partial void IgnoredEditorNotification(ILogger logger, string line);
+    [LoggerMessage(EventId = 4, Level = LogLevel.Debug, Message = "IDE bridge ignored editor notification")]
+    public static partial void IgnoredEditorNotification(ILogger logger);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Debug, Message = "IDE bridge received malformed JSON line")]
     public static partial void ReceivedMalformedJsonLine(ILogger logger, Exception ex);
