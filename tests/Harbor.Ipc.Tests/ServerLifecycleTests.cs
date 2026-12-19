@@ -39,7 +39,7 @@ public class ServerLifecycleTests
                 sp,
                 new TcpServerTransport("127.0.0.1", port, lf.CreateLogger<TcpServerTransport>()),
                 lf);
-            await AssertFailedBindResetsRunningAndCanRestart(contender, holder.StopAsync);
+            await AssertFailedBindResetsRunningAndCanRestart(contender, () => holder.StopAsync());
             return;
         }
 
@@ -47,7 +47,7 @@ public class ServerLifecycleTests
         await pipeHolder.StartAsync();
 
         var pipeContender = new HarborIpcServer(sp, pipe, lf);
-        await AssertFailedBindResetsRunningAndCanRestart(pipeContender, pipeHolder.StopAsync);
+        await AssertFailedBindResetsRunningAndCanRestart(pipeContender, () => pipeHolder.StopAsync());
     }
 
     private static async Task AssertFailedBindResetsRunningAndCanRestart(
