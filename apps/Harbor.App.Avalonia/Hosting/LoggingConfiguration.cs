@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Filesystem;
 using Harbor.Logging;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -22,8 +23,7 @@ internal static class LoggingConfiguration
     /// <param name="builder">The host builder to configure.</param>
     public static void Configure(HostApplicationBuilder builder)
     {
-        string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string logDir = Path.Combine(homeDir, ".harbor", "logs");
+        string logDir = Path.Combine(HarborPaths.GetHarborHome(), "logs");
 
         // Use Serilog for all logging — writes to BOTH file and console.
         var serilogLogger = LoggerSetup.Create(
@@ -51,10 +51,9 @@ internal static class LoggingConfiguration
     /// <returns>A <see cref="ILoggerFactory" /> that lives for the process lifetime.</returns>
     public static ILoggerFactory CreateBootstrapLoggerFactory()
     {
-        string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var serilogLogger = LoggerSetup.Create(
             "avalonia",
-            Path.Combine(homeDir, ".harbor", "logs"),
+            Path.Combine(HarborPaths.GetHarborHome(), "logs"),
             LogEventLevel.Warning);
         return new SerilogLoggerFactory(serilogLogger, true);
     }

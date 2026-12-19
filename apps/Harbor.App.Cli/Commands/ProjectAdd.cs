@@ -1,5 +1,6 @@
 using ConsoleAppFramework;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Filesystem;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -106,8 +107,7 @@ internal static class ProjectAddVerb
 
     /// <summary>The per-user projects folder, overridable in tests.</summary>
     internal static string DefaultRoot() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".harbor",
+        HarborPaths.GetHarborHome(),
         "projects");
 }
 

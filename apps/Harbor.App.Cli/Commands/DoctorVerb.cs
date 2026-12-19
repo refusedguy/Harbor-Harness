@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ConsoleAppFramework;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Application.Configuration;
 using Harbor.Hosting;
 using Harbor.Plugins.Hosting;
@@ -39,8 +40,7 @@ internal static class DoctorRunner
     /// <summary>Read the real surroundings into the pure input record.</summary>
     internal static DoctorInputs Collect()
     {
-        string harborDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor");
+        string harborDir = HarborPaths.GetHarborHome();
         string configPath = JsonConfigStore.GetDefaultPath();
         (bool configExists, string? configProblem) = ReadConfig(configPath);
 

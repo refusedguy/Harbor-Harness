@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
@@ -698,9 +699,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     private void ArmThemeWatcher()
     {
         string path = HarborEnv.Get(HarborEnv.ThemeFile)
-                      ?? Path.Combine(
-                          Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-                          ".harbor", "theme.json");
+                      ?? Path.Combine(HarborPaths.GetHarborHome(), "theme.json");
         if (File.Exists(path))
         {
             ArmThemeFile(path);

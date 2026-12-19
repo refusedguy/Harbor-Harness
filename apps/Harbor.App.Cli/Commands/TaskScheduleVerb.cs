@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using ConsoleAppFramework;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Tools.Builtin;
 
 namespace Harbor.App.Cli.Commands;
@@ -232,8 +233,7 @@ internal sealed record ScheduledTask(
 internal static class TaskStore
 {
     internal static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".harbor",
+        HarborPaths.GetHarborHome(),
         "tasks.json");
 
     internal static Result<IReadOnlyList<ScheduledTask>> Parse(string json)

@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Threading;
 using ConsoleAppFramework;
 using Harbor.Abstractions.Dsl;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Tui.CellForge.CodeGen;
 using Harbor.Tui.CellForge.CodeGen.DevReload;
 
@@ -25,8 +26,7 @@ namespace Harbor.App.Cli.Commands;
 internal static class DslDevCommands
 {
     private static string DefaultDevLogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-        ".harbor", "dev", "dsl-devlog.jsonl");
+        HarborPaths.GetHarborHome(), "dev", "dsl-devlog.jsonl");
 
     /// <summary>
     ///     The analyzer assembly owns the channel logic but no file IO. The

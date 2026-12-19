@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Application.Sessions;
 
 namespace Harbor.App.Cli.Commands;
@@ -25,8 +26,7 @@ public sealed partial class SkillsCommand : ICommand
     {
         _output = output;
         _error = error;
-        _globalRoot = globalRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".harbor", "skills");
+        _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "skills");
         _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "skills");
     }
 

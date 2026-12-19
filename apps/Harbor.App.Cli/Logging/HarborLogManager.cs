@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Harbor.Abstractions.Env;
+using Harbor.Abstractions.Filesystem;
 using Microsoft.Extensions.Logging;
 namespace Harbor.App.Cli.Logging;
 /// <summary>
@@ -62,8 +63,7 @@ public static class HarborLogManager
     {
         get
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            return Path.Combine(home, ".harbor", "logs");
+            return Path.Combine(HarborPaths.GetHarborHome(), "logs");
         }
     }
 
