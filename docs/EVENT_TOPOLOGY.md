@@ -34,8 +34,8 @@ snapshot of subscribers in the publisher's own call stack**.
 ```
 producers (await PublishAsync directly)
   AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs:356,520,573,598,616,631,642
-  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:596,644,743,762,779,936
-  ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:191
+  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:594,642,741,760,777,899
+  ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:145
   CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:275,311,604
   SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs:214
   TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:256,284,318,329,343,481,801,922,979,1015,1265,1413
@@ -66,7 +66,7 @@ subscribers (all in-process, each owns its IDisposable — see §6)
   DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs:238
   CellForge bridges (one owned handle) ...... src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26
   DemoCellForgeScreen (demo scene) .......... apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278
-  TurnChangeOracle (turn summary) ........... src/Harbor.Application/Observability/TurnChangeOracle.cs:137,138,139,140
+  TurnChangeOracle (turn summary) ........... src/Harbor.Application/Observability/TurnChangeOracle.cs:130,131,132,133
 ```
 
 ### 1.1 The rows' criterion
