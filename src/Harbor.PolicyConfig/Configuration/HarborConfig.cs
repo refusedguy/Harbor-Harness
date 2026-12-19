@@ -364,7 +364,11 @@ public sealed class HarborConfig
         Providers = Providers,
         EnabledPlugins = Tooling.EnabledPlugins.ToList(),
         DisabledTools = Tooling.DisabledTools.ToList(),
-        AutoReloadPlugins = !Tooling.AutoReloadPlugins, // null when default — keep config.json free of knob noise
+        // Persist only when the user changed it from the default, matching the
+        // other knobs, and write the value unchanged so a save never flips it.
+        AutoReloadPlugins = Tooling.AutoReloadPlugins == ToolingConfig.Default.AutoReloadPlugins
+            ? null
+            : Tooling.AutoReloadPlugins,
         MaxSteps = Run.MaxSteps,
         // #1756: the repeat-guard threshold is written only when it diverges
         // from the default — same "no knob noise in config.json" rule the

@@ -40,7 +40,9 @@ public sealed class RawConfigDto
     [JsonPropertyName("providers")] public Dictionary<string, ProviderConfigEntry>? Providers { get; set; }
     [JsonPropertyName("enabledPlugins")] public List<string>? EnabledPlugins { get; set; }
     [JsonPropertyName("disabledTools")] public List<string>? DisabledTools { get; set; }
-    [JsonPropertyName("autoReloadPlugins")] public bool? AutoReloadPlugins { get; set; }
+    [JsonPropertyName("autoReloadPlugins")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? AutoReloadPlugins { get; set; }
     [JsonPropertyName("maxSteps")] public int? MaxSteps { get; set; }
 
     /// <summary>
