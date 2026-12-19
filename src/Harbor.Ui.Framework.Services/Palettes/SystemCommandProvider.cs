@@ -2,10 +2,9 @@ using Harbor.Ui.Framework.Navigation;
 
 namespace Harbor.Ui.Framework.Overlays;
 
-// Steal/textual T4 (#1186): system commands are just another provider
-// (textual's system_commands.py). This type owns the 10 system rows — the
-// single source CellForge's CommandPaletteCatalog projects from — so the
-// builtin vocabulary cannot drift between the palette and the provider.
+// Steal/textual T4 (#1186): the system-command table is the single source
+// CellForge's CommandPaletteCatalog projects from, so the builtin vocabulary
+// cannot drift between the palette and a provider.
 
 /// <summary>One system-command row (title/subtitle/icon for renderers, id for hosts).</summary>
 /// <param name="Id">Commit id (overlay id or action slug).</param>
@@ -15,12 +14,8 @@ namespace Harbor.Ui.Framework.Overlays;
 /// <param name="Group">Palette section heading.</param>
 public sealed record SystemCommandDef(string Id, string Title, string Subtitle, string IconKey, string Group);
 
-/// <summary>
-/// System-command provider (<c>ProviderId "system"</c>, <see cref="Order" /> 1).
-/// In-memory projection of <see cref="Defaults" />; <see cref="StartupAsync" />
-/// is a no-op.
-/// </summary>
-public sealed class SystemCommandProvider : ICommandProvider
+/// <summary>The builtin command table projected into the CellForge palette.</summary>
+public static class SystemCommandProvider
 {
     /// <summary>Palette section for every system row.</summary>
     public const string GroupCommands = "Commands";
@@ -42,60 +37,4 @@ public sealed class SystemCommandProvider : ICommandProvider
         new(OverlayIds.ProviderBrowser, "Open Provider Browser", "Browse and configure LLM providers", "ProviderIcon", GroupCommands),
         new("quit", "Quit", "Exit Harbor", "QuitIcon", GroupCommands),
     ];
-
-    /// <inheritdoc />
-    public string ProviderId => "system";
-
-    /// <inheritdoc />
-    public int Order { get; }
-
-    /// <summary>Create the system provider (second in discovery order by default).</summary>
-    /// <param name="order">Empty-query discovery sequence (lower first).</param>
-    public SystemCommandProvider(int order = 1)
-    {
-        Order = order;
-    }
-
-    /// <inheritdoc />
-    public Task StartupAsync(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return Task.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public IAsyncEnumerable<CommandHit> SearchAsync(string? query, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(query))
-        {
-            var discovery = new List<CommandHit>(Defaults.Count);
-            for (int i = 0; i < Defaults.Count; i++)
-            {
-                var def = Defaults[i];
-                discovery.Add(CommandHit.Discovery(ProviderId, def.Id, def.Title, def.Subtitle, def.Group));
-            }
-
-            return CommandHits.From(discovery);
-        }
-
-        string q = query.Trim();
-        var scored = new List<CommandHit>(Defaults.Count);
-        for (int i = 0; i < Defaults.Count; i++)
-        {
-            var def = Defaults[i];
-            int score = CommandMatcher.Score($"{def.Title} {def.Subtitle}", q);
-            if (score >= 0)
-            {
-                scored.Add(CommandHit.Scored(ProviderId, def.Id, def.Title, def.Subtitle, def.Group, score));
-            }
-        }
-
-        scored.Sort(static (a, b) =>
-        {
-            int byScore = b.Score.CompareTo(a.Score);
-            return byScore != 0 ? byScore : string.Compare(a.Title, b.Title, StringComparison.Ordinal);
-        });
-        return CommandHits.From(scored);
-    }
 }
