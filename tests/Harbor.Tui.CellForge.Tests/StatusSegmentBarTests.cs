@@ -187,9 +187,9 @@ public class StatusSegmentBarTests
         };
         StatusBarWidget.Paint(buffer, new Rect(0, 0, 30, 1), segs);
 
-        await Assert.That(buffer.Get(0, 0).Style.Fg).IsEqualTo(PackedColor.Indexed(4));
+        await Assert.That(buffer.Get(0, 0).Style.Fg).IsEqualTo(ChatPalette.Accent);
         await Assert.That((int)(buffer.Get(0, 0).Style.Attrs & StyleAttr.Bold)).IsNotEqualTo(0);
-        await Assert.That(buffer.Get(5, 0).Style.Fg).IsEqualTo(PackedColor.Indexed(2));
+        await Assert.That(buffer.Get(5, 0).Style.Fg).IsEqualTo(ChatPalette.Success);
     }
 
     [Test]

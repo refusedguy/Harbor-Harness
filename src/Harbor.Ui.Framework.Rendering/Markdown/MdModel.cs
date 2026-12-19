@@ -12,6 +12,12 @@ public enum MdStyle : byte
     /// <summary>Whole-line style for ATX headings.</summary>
     Heading,
 
+    /// <summary>Second-level ATX heading.</summary>
+    Heading2,
+
+    /// <summary>Third-and-deeper ATX heading.</summary>
+    Heading3,
+
     /// <summary>Fence marker lines («```» and «```lang»).</summary>
     Fence,
 

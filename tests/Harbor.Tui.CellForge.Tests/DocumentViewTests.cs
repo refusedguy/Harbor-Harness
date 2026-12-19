@@ -66,7 +66,7 @@ public class DocumentViewTests
         await Assert.That(TestRender.Art(back)).IsEqualTo(expected);
 
         await Assert.That(AnyCell(back, c =>
-            c.Style.Fg == PackedColor.Indexed(4) && (c.Style.Attrs & StyleAttr.Bold) != 0)).IsTrue();
+            c.Style.Fg == ChatPalette.Accent && (c.Style.Attrs & StyleAttr.Bold) != 0)).IsTrue();
         await Assert.That(AnyCell(back, c =>
             c.Style.Fg == default && (c.Style.Attrs & StyleAttr.Bold) != 0)).IsTrue();
     }

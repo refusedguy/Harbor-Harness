@@ -518,7 +518,10 @@ public sealed class StreamingMarkdownRenderer
                         int textStart = level + (level < trimmed.Length ? 1 : 0);
                         var text = trimmed.Slice(textStart).TrimEnd('\r');
                         scratch.Single.Clear();
-                        scratch.Single.Add(new MdSpan(text.ToString(), MdStyle.Heading));
+                        MdStyle headingStyle = level == 1
+                            ? MdStyle.Heading
+                            : level == 2 ? MdStyle.Heading2 : MdStyle.Heading3;
+                        scratch.Single.Add(new MdSpan(text.ToString(), headingStyle));
                         AddWrapped(output, scratch.Single, width, scratch);
                         break;
                     }

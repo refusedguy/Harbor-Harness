@@ -78,6 +78,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             || host._frameDirtySeq != host._lastFrameDirtySeq;
         bool force = animationClock.IsRunning
             || host.Screen.Tree.IsAnimating
+            || host._timeline.HasActiveAnimation
+            || host.Screen.Status.IsAnimating
+            || host.Screen.Composer.IsAnimating
             || cols != host._lastFrameCols
             || rows != host._lastFrameRows;
 
@@ -199,6 +202,17 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal async ValueTask RenderFrameAsync(CancellationToken ct)
     {
         host.ScreenSession.CheckAutoSize();
+        long nowMs = Environment.TickCount64;
+        host._timeline.NowMs = nowMs;
+        host.Screen.Status.NowMs = nowMs;
+        host.Screen.Composer.NowMs = nowMs;
+
+        host.Screen.Composer.AgentBusy = host.Bridge.IsStreaming || host._status.Mode == StatusBarMode.Running;
+        host.Screen.Composer.VimEnabled = host._vim.Enabled;
+        host.Screen.Composer.VimNormalMode = host._vim.NormalMode;
+        host.Screen.Composer.WindowFocused = host._windowFocused;
+        host.Screen.Status.WindowFocused = host._windowFocused;
+
         int cols = host.ScreenSession.CurrentCols;
         int rows = host.ScreenSession.CurrentRows;
         host.Lifecycle.ApplySidebarResizePolicy(cols);
@@ -359,6 +373,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         if (mascotRect.Height > 0)
         {
             host.ScreenSession.Damage(mascotRect);
+        }
+
+        if (host.Screen.Composer.IsAnimating && host.Screen.Composer.Rect.Height > 0)
+        {
+            host.ScreenSession.Damage(host.Screen.Composer.Rect);
         }
 
         if (host._palette.Visible && rows > 0)

@@ -38,6 +38,9 @@ internal sealed class StreamCoalescer
     // (opencode part.time completed − created, one-line summary + duration).
     private long? _thinkStartMs;
 
+    // Partial-line reveal budget: time-proportional slice per animation frame.
+    private long _lastRevealMs;
+
     /// <summary>Last frame-loop tick (mirrors the bridge clock).</summary>
     public long NowMs { get; set; }
 
@@ -80,34 +83,68 @@ internal sealed class StreamCoalescer
     private readonly record struct PendingLine(string Text, long AtMs);
 
     /// <summary>Pacer-gated reveal of queued source lines (Smooth = one line per
-    /// tick, CatchUp = batch drain).</summary>
+    /// tick, CatchUp = batch drain), plus a time/char-budgeted slice of the
+    /// in-progress partial tail each animation frame.</summary>
     public void DrainPaced(long nowMs)
     {
         NowMs = nowMs;
-        if (_stream is null || _pending.Count == 0)
+        if (_stream is null)
         {
             return;
         }
 
-        var oldestAge = TimeSpan.FromMilliseconds(nowMs - _pending.Peek().AtMs);
-        var plan = _pacer.Decide(new QueueSnapshot(_pending.Count, oldestAge), nowMs);
-        int take = plan == DrainPlanKind.BatchAll ? _pending.Count : Math.Min(1, _pending.Count);
+        bool revealed = false;
 
-        while (take-- > 0)
+        if (_pending.Count > 0)
         {
-            PushToStream(_pending.Dequeue().Text);
+            var oldestAge = TimeSpan.FromMilliseconds(nowMs - _pending.Peek().AtMs);
+            var plan = _pacer.Decide(new QueueSnapshot(_pending.Count, oldestAge), nowMs);
+            int take = plan == DrainPlanKind.BatchAll ? _pending.Count : Math.Min(1, _pending.Count);
+
+            while (take-- > 0)
+            {
+                PushToStream(_pending.Dequeue().Text);
+                revealed = true;
+            }
         }
+
+        // Only reveal the partial tail once every earlier complete line is out,
+        // so source order never inverts. Budget grows with elapsed time (4..24
+        // chars) and stays allocation-free via span slices.
+        if (_pending.Count == 0 && _incoming.Length > 0)
+        {
+            long elapsed = Math.Max(0, nowMs - _lastRevealMs);
+            int budget = Math.Clamp(4 + (int)(elapsed / 2), 4, 24);
+            var pending = _incoming.Span;
+            int take = Math.Min(budget, pending.Length);
+            if (take < pending.Length && take > 0 && char.IsHighSurrogate(pending[take - 1]))
+            {
+                take--;
+            }
+
+            if (take > 0)
+            {
+                PushToStream(pending[..take]);
+                _incoming.RemovePrefix(take);
+                revealed = true;
+            }
+        }
+
+        _lastRevealMs = nowMs;
 
         // #465: name the block that actually grew. MarkLastDirty() forced a
         // viewport-wide full scan on EVERY paced tick — the single largest
         // unnecessary cost in the renderer — while the damage is only the
         // stream block's own suffix.
-        _panel.Timeline.MarkDirty(_stream);
+        if (revealed)
+        {
+            _panel.Timeline.MarkDirty(_stream);
+        }
     }
 
-    private void PushToStream(string text)
+    private void PushToStream(ReadOnlySpan<char> text)
     {
-        if (_stream is null)
+        if (_stream is null || text.IsEmpty)
         {
             return;
         }
@@ -119,19 +156,14 @@ internal sealed class StreamCoalescer
         // the next push when its closing marker arrives (or released at the
         // flush/completion boundary), so no streamed token ever flickers.
         _visible.Append(text);
-        string safe = _visible.SafePrefix();
-        if (safe.Length == 0)
+        int safe = _visible.SafePrefixLength();
+        if (safe <= 0)
         {
             return;
         }
 
-        string all = _visible.Flush();
-        if (safe.Length < all.Length)
-        {
-            _visible.Append(all.AsSpan(safe.Length));
-        }
-
-        _stream.Push(safe);
+        _stream.Push(_visible.Span[..safe]);
+        _visible.RemovePrefix(safe);
     }
 
     public void StartStream()
@@ -141,6 +173,7 @@ internal sealed class StreamCoalescer
         _streamSource.Clear();
         _pending.Clear();
         NewlineScanChars = 0;
+        _lastRevealMs = NowMs;
         _msgStartTick = NowMs;
         _msgTokensIn = 0;
         _msgTokensOut = 0;
@@ -389,6 +422,11 @@ internal sealed class StreamCoalescer
     /// <summary>Bypasses pacing: everything buffered becomes visible at once.</summary>
     public void FlushStreamNow()
     {
+        while (_pending.Count > 0)
+        {
+            PushToStream(_pending.Dequeue().Text);
+        }
+
         if (_incoming.Length > 0)
         {
             PushToStream(_incoming.Flush());
@@ -400,18 +438,16 @@ internal sealed class StreamCoalescer
             _thinkingIncoming.Clear();
         }
 
-        while (_pending.Count > 0)
-        {
-            PushToStream(_pending.Dequeue().Text);
-        }
-
         // #3363: a terminal flush releases whatever the safe-prefix gate was
         // still holding, so the live block shows the full answer before it is
         // committed, including a construct whose closing marker never came.
-        string held = _visible.Flush();
-        if (held.Length > 0)
+        if (_visible.Length > 0)
         {
-            _stream?.Push(held);
+            string held = _visible.Flush();
+            if (held.Length > 0)
+            {
+                _stream?.Push(held);
+            }
         }
 
         if (_stream is not null)

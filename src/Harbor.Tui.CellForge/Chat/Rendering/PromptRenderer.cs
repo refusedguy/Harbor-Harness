@@ -10,7 +10,7 @@ namespace Harbor.Tui.CellForge.Rendering;
 /// </summary>
 public static class PromptRenderer
 {
-    public static readonly CellStyle PlaceholderStyle = new(PackedColor.Indexed(243));
+    public static readonly CellStyle PlaceholderStyle = ChatPalette.Dim;
     public const char CaretGlyph = '\u2588'; // full block as the visual caret
 
     /// <summary>Number of screen rows the prompt occupies for current content.</summary>

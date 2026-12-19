@@ -491,17 +491,36 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         _ = drained; // count intentionally unused; coalescing is the point
     }
 
-    /// <summary>80 ms heartbeat only while an animation is on screen and the
-    /// terminal window has focus (#2218). Unfocused sessions stop both the
-    /// heartbeat and the animation clock, so spinner frames and gate glow hold
-    /// still instead of spending frames in the background.</summary>
+    /// <summary>Fastest frame cadence while live animation/frame debt is present (~60 fps cap).</summary>
+    private const int FastHeartbeatMs = 16;
+
+    /// <summary>Heartbeat cadence while a spinner/mascot reaction runs (12.5 Hz).</summary>
+    private const int StandardHeartbeatMs = 80;
+
+    /// <summary>Heartbeat while any animation is on screen and the terminal window
+    /// has focus (#2218). Debt from timeline entrance/smooth-scroll/approval
+    /// pulses and status/composer transitions keeps it armed at frame cadence;
+    /// unfocused sessions stop both the heartbeat and the animation clock.</summary>
     private void ArmSpinner(Timer spinnerTimer, AnimationClock animationClock)
     {
+        bool fxDebt = host._timeline.HasActiveAnimation
+            || host.Screen.Status.IsAnimating
+            || host.Screen.Composer.IsAnimating;
+        bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
+        bool mascot = host.Bridge.IsMascotAnimating;
         bool keep = ShouldKeepHeartbeat(
             host._status.Mode,
-            host.Bridge.IsMascotAnimating,
-            host._windowFocused);
-        spinnerTimer.Change(keep ? 80 : Timeout.Infinite, Timeout.Infinite);
+            mascot || idleMicro,
+            host._windowFocused,
+            fxDebt);
+        int intervalMs = !keep
+            ? Timeout.Infinite
+            : fxDebt || host.Bridge.IsStreaming || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
+                ? FastHeartbeatMs
+                : idleMicro && !mascot
+                    ? host.Screen.Status.IdleMicroMotionDelayMs
+                    : StandardHeartbeatMs;
+        spinnerTimer.Change(keep ? intervalMs : Timeout.Infinite, Timeout.Infinite);
 
         // ENG5: the background animation clock lives exactly as long as the
         // frame heartbeat — no timer thread in quiet Idle. Start is idempotent.
@@ -521,10 +540,12 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// revives by itself once the latch expires instead of freezing mid-sequence
     /// forever. #2218 adds the focus gate: an unfocused window never keeps a
     /// heartbeat, regardless of mode, so animation pauses in the background.
+    /// Animation debt (entrance, smooth scroll, approval pulse, status/composer
+    /// transitions) also keeps frames flowing until it settles.
     /// Internal for the heartbeat unit tests (InternalsVisibleTo).
     /// </summary>
-    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true) =>
-        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating);
+    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true, bool animationDebt = false) =>
+        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating || animationDebt);
 
     /// <summary>
     ///     #3109: compares a fresh stats snapshot with the threshold set by
@@ -710,7 +731,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         // #622: no explicit theme file, so the themes DIRECTORY is the axis. This
         // is the half of the theme extension point that was unreachable from any
         // product: `ThemeStore` and `ThemeDirectoryWatcher` existed, were
-        // documented in docs/DESIGN_SYSTEM.md as a live marketplace, and nothing
+        // documented in docs/UI_AND_DESIGN.md as a live marketplace, and nothing
         // outside their own test file ever constructed them. A user who followed
         // the documentation — drop a .json into ~/.harbor/themes/ — got no theme,
         // which is what makes an additive axis read as a frozen one.

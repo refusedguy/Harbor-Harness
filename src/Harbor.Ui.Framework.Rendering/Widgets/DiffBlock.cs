@@ -494,7 +494,7 @@ public sealed class DiffBlock : ICollapsibleChatBlock
     {
         DiffLineKind.Add => ChatPalette.ToolOk,
         DiffLineKind.Delete => ChatPalette.ToolError,
-        DiffLineKind.HunkHeader => new CellStyle(PackedColor.Indexed(6)),
+        DiffLineKind.HunkHeader => new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold),
         DiffLineKind.FileHeader => new CellStyle(attrs: StyleAttr.Bold),
         _ => CellStyle.Plain,
     };

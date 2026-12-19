@@ -447,8 +447,8 @@ internal sealed class CellForgeReplRunner(
     /// revives by itself once the latch expires instead of freezing mid-sequence
     /// forever. Internal for the heartbeat unit tests (InternalsVisibleTo).
     /// </summary>
-    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true) =>
-        ReplLifecycle.ShouldKeepHeartbeat(mode, mascotAnimating, windowFocused);
+    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true, bool animationDebt = false) =>
+        ReplLifecycle.ShouldKeepHeartbeat(mode, mascotAnimating, windowFocused, animationDebt);
 }
 
 /// <summary>

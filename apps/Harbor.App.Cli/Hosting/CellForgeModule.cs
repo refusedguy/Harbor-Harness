@@ -91,7 +91,13 @@ internal static class CellForgeModule
             // — the interactive composition root — so block/panel goldens that
             // build their own screens keep painting byte-identically.
             screen.Timeline.Timeline.ShowSeparators = true;
+            // Interactive feed: smooth scroll glide, overlay scrollbar, and
+            // stronger composer feedback (mode badge, glyph, accent caret).
+            // Defaults stay off so standalone goldens/screens stay byte-identical.
+            screen.Timeline.Timeline.EnableSmoothScroll();
+            screen.Timeline.Timeline.ShowScrollbar = true;
             screen.Composer.ShowChrome = true;
+            screen.Composer.ShowFeedback = true;
             screen.Status.ShowChrome = true;
             return screen;
         });

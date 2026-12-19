@@ -214,10 +214,10 @@ public static class StatusBarWidget
     public static CellStyle StyleOf(StatusAccent accent) => accent switch
     {
         StatusAccent.Dim => ChatPalette.Dim,
-        StatusAccent.Accent => new CellStyle(PackedColor.Indexed(4), attrs: StyleAttr.Bold),
-        StatusAccent.Success => new CellStyle(PackedColor.Indexed(2)),
-        StatusAccent.Warning => new CellStyle(PackedColor.Indexed(3)),
-        StatusAccent.Error => new CellStyle(PackedColor.Indexed(1)),
+        StatusAccent.Accent => new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold),
+        StatusAccent.Success => new CellStyle(ChatPalette.Success),
+        StatusAccent.Warning => new CellStyle(ChatPalette.Warning),
+        StatusAccent.Error => new CellStyle(ChatPalette.Error),
         _ => CellStyle.Plain,
     };
 

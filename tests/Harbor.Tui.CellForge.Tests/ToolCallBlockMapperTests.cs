@@ -122,7 +122,7 @@ public class ToolCallBlockMapperTests
     {
         var block = new ToolCallBlock(new ToolCallInfo("t1", "bash", "ls -la"));
         string art = PaintHeader(block);
-        await Assert.That(art).Contains("⚙ bash");
+        await Assert.That(art).Contains(SpinnerStrip.WorkingFrames[0] + " bash");
         await Assert.That(art).DoesNotContain("[");
         await Assert.That(art).DoesNotContain("(");
     }

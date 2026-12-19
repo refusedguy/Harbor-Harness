@@ -1,3 +1,4 @@
+using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Markdown;
 using Harbor.Ui.Framework.Rendering.PerformanceContracts;
@@ -22,6 +23,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private readonly string? _header;
     private List<MdLine> _lines = [];
     private Dictionary<int, List<CodeSpan>>? _code;
+    private bool[]? _fenceMask;
     private int _width = -1;
     private Rect? _lastPaintRect;
     private int _lastSkipRows;
@@ -148,51 +150,64 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             }
 
             int contentIdx = bodyIdx;
+            bool fenceRow = _fenceMask is { } mask && contentIdx < mask.Length && mask[contentIdx];
+            if (fenceRow)
+            {
+                var cell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
+                buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y + i, ctx.Rect.Width, 1), in cell);
+            }
+
             if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
             {
-                PaintCodeSpans(buffer, ctx.Rect.X, ctx.Rect.Y + i, codeSpans);
+                PaintCodeSpans(buffer, ctx.Rect.X, ctx.Rect.Y + i, codeSpans, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
             }
             else
             {
-                PaintLine(buffer, ctx.Rect.X, ctx.Rect.Y + i, _lines[contentIdx]);
+                PaintLine(buffer, ctx.Rect.X, ctx.Rect.Y + i, _lines[contentIdx], fenceRow ? (PackedColor?)ChatPalette.Surface : null);
             }
         }
     }
 
     public string RawText() => _source;
 
-    internal static void PaintLine(ScreenBuffer buffer, int x, int y, MdLine line)
+    internal static void PaintLine(ScreenBuffer buffer, int x, int y, MdLine line, PackedColor? background = null)
     {
         int cursor = x;
         for (int s = 0; s < line.Spans.Count; s++)
         {
             var span = line.Spans[s];
-            buffer.SetText(cursor, y, span.Text, StyleFor(span.Style));
+            var style = WithBackground(StyleFor(span.Style), background);
+            buffer.SetText(cursor, y, span.Text, style);
             cursor += UnicodeWidth.Width(span.Text);
         }
     }
 
-    internal static void PaintCodeSpans(ScreenBuffer buffer, int x, int y, List<CodeSpan> spans)
+    internal static void PaintCodeSpans(ScreenBuffer buffer, int x, int y, List<CodeSpan> spans, PackedColor? background = null)
     {
         int cursor = x;
         for (int s = 0; s < spans.Count; s++)
         {
             var span = spans[s];
-            buffer.SetText(cursor, y, span.Text, span.Style);
+            var style = WithBackground(span.Style, background);
+            buffer.SetText(cursor, y, span.Text, style);
             cursor += UnicodeWidth.Width(span.Text);
         }
     }
 
+    private static CellStyle WithBackground(CellStyle style, PackedColor? background) =>
+        background is { } bg ? new CellStyle(style.Fg, bg, style.Attrs) : style;
+
     internal static CellStyle StyleFor(MdStyle style) => style switch
     {
-        MdStyle.Bold or MdStyle.Heading => new CellStyle(
-            style == MdStyle.Heading ? PackedColor.Indexed(4) : default,
-            attrs: StyleAttr.Bold),
+        MdStyle.Bold => new CellStyle(attrs: StyleAttr.Bold),
         MdStyle.Italic => new CellStyle(attrs: StyleAttr.Italic),
         MdStyle.BoldItalic => new CellStyle(attrs: StyleAttr.Bold | StyleAttr.Italic),
-        MdStyle.Code => new CellStyle(PackedColor.Indexed(3)),
+        MdStyle.Heading => new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold | StyleAttr.Underline),
+        MdStyle.Heading2 => new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold),
+        MdStyle.Heading3 => new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold),
+        MdStyle.Code => new CellStyle(ChatPalette.Tool, ChatPalette.Surface2),
         MdStyle.Fence => ChatPalette.Dim,
-        MdStyle.Bullet => new CellStyle(PackedColor.Indexed(4)),
+        MdStyle.Bullet => new CellStyle(ChatPalette.Accent),
         _ => CellStyle.Plain,
     };
 
@@ -225,6 +240,29 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             UiStageCounters.CountMaterialization();
             _lines = StreamingMarkdownRenderer.RenderRange(_source, 0, _source.Length, Math.Max(1, width));
             _code = CodeTokenizer.HighlightFenceBodies(_lines);
+            _fenceMask = BuildFenceMask(_lines);
         }
+    }
+
+    private static bool[] BuildFenceMask(List<MdLine> lines)
+    {
+        var mask = new bool[lines.Count];
+        bool inFence = false;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var spans = lines[i].Spans;
+            bool marker = spans.Count > 0 && spans[0].Style == MdStyle.Fence;
+            if (marker)
+            {
+                inFence = !inFence;
+                mask[i] = true;
+            }
+            else
+            {
+                mask[i] = inFence;
+            }
+        }
+
+        return mask;
     }
 }
