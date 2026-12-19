@@ -22,4 +22,27 @@ public class ProgramEntryDispatchTests : CafVerbTestBase
             .Because("task must dispatch to the framework handler, not the interactive REPL fallback");
         await Assert.That(output).Contains("task");
     }
+
+    [Test]
+    public async Task LeadingLogLevelFlag_IsStrippedBeforeVerbDispatch()
+    {
+        string[][] cases =
+        [
+            ["--log-level", "Warning", "version"],
+            ["--loglevel", "Warning", "version"],
+            ["-ll", "Warning", "version"],
+            ["--log-level=Warning", "version"],
+            ["--loglevel=Warning", "version"],
+        ];
+
+        foreach (string[] args in cases)
+        {
+            var (exit, output, _) = await CaptureAsync(() =>
+                global::Harbor.App.Cli.Program.Main(args));
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(output).Contains("Harbor v")
+                .Because($"the verb after a leading log-level flag must dispatch instead of opening the REPL ({string.Join(' ', args)})");
+        }
+    }
 }

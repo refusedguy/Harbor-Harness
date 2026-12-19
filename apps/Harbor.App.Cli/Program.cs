@@ -47,6 +47,9 @@ public static class Program
         // override via --loglevel/-ll/HARBOR_LOGLEVEL. The previous default was
         // Warning, which is why the user "only saw a minimal log".
         var consoleLevel = HarborLogManager.ResolveConsoleLevel(args);
+        // Global log flags are resolved above and stripped here so a leading
+        // --log-level/-ll/--loglevel= form cannot become the dispatch token.
+        args = CliArgs.StripLogArgs(args);
         // Shared file logger — also used by HostBuilder. The file ALWAYS captures
         // down to Debug so post-mortem has the full picture. Per-run timestamped
         // file (harbor-cli-{timestamp}.log), FileMode.Append — never overwrites
