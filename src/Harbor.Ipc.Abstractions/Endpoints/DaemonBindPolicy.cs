@@ -285,9 +285,9 @@ public static class PskStore
             if (temporaryPath.Length > 0)
             {
                 try { File.Delete(temporaryPath); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                catch (Exception cleanupEx) when (cleanupEx is IOException or UnauthorizedAccessException or System.Security.SecurityException)
                 {
-                    _ = ex.Message;
+                    _ = cleanupEx.Message;
                 }
             }
 
