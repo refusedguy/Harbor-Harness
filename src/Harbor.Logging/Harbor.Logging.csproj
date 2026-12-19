@@ -10,6 +10,9 @@
     <RootNamespace>Harbor.Logging</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.Telemetry.Tests"/>
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Serilog"/>
     <PackageReference Include="Serilog.Extensions.Hosting"/>
     <PackageReference Include="Serilog.Sinks.File"/>

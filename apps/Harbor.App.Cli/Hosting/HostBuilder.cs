@@ -5,6 +5,7 @@ using Harbor.App.Cli.Demo;
 using Harbor.Application.Configuration;
 using Harbor.Application.Hooks;
 using Harbor.Hosting;
+using Harbor.Logging;
 using Harbor.Telemetry;
 using Harbor.Ui.Framework.Projection;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,7 +93,8 @@ internal static partial class HostBuilder
 
         AttachQuestionPresenter(host.Services);
 
-        return new BootstrappedHost(host, bootstrap);
+        TraceRecorder traceRecorder = TraceRecorder.Start(harborDir);
+        return new BootstrappedHost(host, bootstrap, traceRecorder);
     }
 
     /// <summary>
@@ -102,7 +104,7 @@ internal static partial class HostBuilder
     ///     provider holds the console logger, whose background processor would
     ///     otherwise keep writing after the host is gone.
     /// </summary>
-    private sealed class BootstrappedHost(IHost inner, IDisposable bootstrap) : IHost
+    private sealed class BootstrappedHost(IHost inner, IDisposable bootstrap, TraceRecorder traceRecorder) : IHost
     {
         public IServiceProvider Services => inner.Services;
 
@@ -118,7 +120,14 @@ internal static partial class HostBuilder
             }
             finally
             {
-                bootstrap.Dispose();
+                try
+                {
+                    bootstrap.Dispose();
+                }
+                finally
+                {
+                    traceRecorder.Dispose();
+                }
             }
         }
     }

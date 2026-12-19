@@ -341,6 +341,7 @@
     <ProjectReference Include="..\..\src\Harbor.ChangeTracking\Harbor.ChangeTracking.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Registries\Harbor.Registries.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Hosting\Harbor.Hosting.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Logging\Harbor.Logging.csproj"/>
     <!-- #462: SlashCommandDispatcher binds handlers to the shared
          SlashCommandCatalog (Ui.Framework.Abstractions, Domain) instead of
          owning the only copy of the command list. -->

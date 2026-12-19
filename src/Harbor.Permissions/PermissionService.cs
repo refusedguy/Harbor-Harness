@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Application.Permissions;
@@ -7,6 +8,8 @@ namespace Harbor.Application.Permissions;
 /// </summary>
 public sealed class PermissionService : IPermissionService
 {
+    private static readonly ActivitySource Source = new("Harbor");
+
     private readonly IAgentRegistry _agents;
     private readonly ILogger<PermissionService> _logger;
     private readonly Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? _userAsker;
@@ -158,13 +161,33 @@ public sealed class PermissionService : IPermissionService
         await EnsureLoadedAsync(ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
 
+        string? parentSessionId = Activity.Current?.GetTagItem("session.id") as string;
+        using var activity = Source.StartActivity("Permission.Check");
+        if (activity is not null)
+        {
+            activity.SetTag("permission.tool", toolName);
+            if (!string.IsNullOrEmpty(parentSessionId)) activity.SetTag("session.id", parentSessionId);
+        }
+
         // ROP-B П.12: name parsing → registry lookup → verdict ride one Bind
         // chain. An invalid agent name is an expected failure (e.g. provider
         // routed a request with a malformed header), so it surfaces as
         // Result.Failure without any .Value read ever compiling in.
-        return await AgentName.TryCreate(agentName)
+        Result<PermissionResponse> result = await AgentName.TryCreate(agentName)
             .Bind(_agents.GetAgent)
-            .Bind(agent => EvaluateActionAsync(agent, agentName, toolName, args, invocationId, generation, ct)).ConfigureAwait(false);
+            .Bind(agent => EvaluateActionAsync(agent, agentName, toolName, args, invocationId, generation, ct, activity)).ConfigureAwait(false);
+        if (activity is not null)
+        {
+            if (result.IsSuccess) activity.SetTag("permission.decision", DecisionName(result.Value.Action));
+            else
+            {
+                activity.SetTag("permission.decision", "deny");
+                activity.SetTag("error", result.Error);
+                activity.SetStatus(ActivityStatusCode.Error, result.Error);
+            }
+        }
+
+        return result;
     }
 
     private async Task<Result<PermissionResponse>> EvaluateActionAsync(
@@ -174,13 +197,18 @@ public sealed class PermissionService : IPermissionService
         JsonElement args,
         string? invocationId,
         int generation,
-        CancellationToken ct)
+        CancellationToken ct,
+        Activity? activity)
     {
         var extraction = NormalizePathExtraction(toolName, args, _workspaceRoot ?? Environment.CurrentDirectory);
         // #557: the safety policies are the ones derived from the tools that
         // actually registered, not a static name list — so a path-taking tool that
         // nobody remembered to list is still guarded.
-        var baseline = agent.Permission.Evaluate(toolName, extraction.ArgPath, _safetyPolicies?.Invoke());
+        IReadOnlyList<IArgSafetyPolicy>? livePolicies = _safetyPolicies?.Invoke();
+        var baseline = agent.Permission.Evaluate(toolName, extraction.ArgPath, livePolicies);
+        if (activity is not null)
+            activity.SetTag("permission.policy", DescribePolicy(agent.Permission, livePolicies, toolName, extraction.ArgPath));
+
         // #3411: the session overlay is applied on top of the ruleset verdict.
         // The ruleset keeps using the live safety policies from the tool registry
         // (#557); the overlay contributes the session deny/allow and mode. A
@@ -189,6 +217,8 @@ public sealed class PermissionService : IPermissionService
         var action = _overlay is not null
             ? _overlay.ApplyTo(baseline, toolName, extraction.ArgPath)
             : baseline;
+        if (activity is not null && _overlay is not null && action != baseline)
+            activity.SetTag("permission.policy", DescribeOverlay(_overlay, baseline, action));
 
         // Workspace confinement (A1/A2): a path that resolves outside the workspace root —
         // or the process working directory when no explicit root is configured — must never
@@ -198,6 +228,7 @@ public sealed class PermissionService : IPermissionService
             && extraction.IsOutsideWorkspace)
         {
             action = PermissionAction.Ask;
+            if (activity is not null) activity.SetTag("permission.policy", "workspace-confinement");
         }
 
         if (action is PermissionAction.Allow or PermissionAction.Deny)
@@ -212,12 +243,15 @@ public sealed class PermissionService : IPermissionService
         if (_persisted.TryGetValue(persistedAgentKey, out var byRule)
             && byRule.TryGetValue(ruleKey, out var persistedRule))
         {
+            if (activity is not null)
+                activity.SetTag("permission.policy", "persisted:" + persistedRule.Permission + ":" + persistedRule.Pattern);
             return Result.Success(new PermissionResponse(persistedRule.Action, false));
         }
 
         // No UI configured — default to deny for safety
         if (_userAsker is null)
         {
+            if (activity is not null) activity.SetTag("permission.policy", "asker:none");
             return Result.Success(new PermissionResponse(PermissionAction.Deny, false));
         }
 
@@ -228,6 +262,7 @@ public sealed class PermissionService : IPermissionService
             new[] { "allow", "deny" },
             invocationId,
             generation), ct).ConfigureAwait(false);
+        if (activity is not null) activity.SetTag("permission.policy", "asker:user");
 
         // A2: an explicit "always" answer is recorded as a literal-pattern rule so later
         // checks for the same tool + argument skip the prompt and GetRuleset reflects it.
@@ -404,6 +439,54 @@ public sealed class PermissionService : IPermissionService
             PermissionServiceLog.SavePersistedFailed(_logger, updateResult.Error);
         }
         return updateResult;
+    }
+
+    private static string DecisionName(PermissionAction action) => action switch
+    {
+        PermissionAction.Allow => "allow",
+        PermissionAction.Ask => "ask",
+        _ => "deny",
+    };
+
+    private static string DescribeOverlay(SessionPermissionOverlay overlay, PermissionAction baseline, PermissionAction action) =>
+        action == PermissionAction.Deny && baseline != PermissionAction.Deny
+            ? "overlay:session-deny"
+            : baseline == PermissionAction.Ask && action == PermissionAction.Allow
+                ? (overlay.Mode == PermissionMode.Supervised ? "overlay:session-allow" : "overlay:session-allow-or-mode:" + overlay.Mode)
+                : "overlay";
+
+    private static string DescribePolicy(
+        PermissionRuleset ruleset,
+        IReadOnlyList<IArgSafetyPolicy>? livePolicies,
+        string permission,
+        string argPath)
+    {
+        IReadOnlyList<IArgSafetyPolicy> policies = livePolicies ?? ruleset.SafetyPolicies;
+        List<IArgSafetyPolicy>? applicable = null;
+        List<string>? extraDeny = null;
+        foreach (IArgSafetyPolicy policy in policies)
+        {
+            if (!policy.AppliesTo(permission)) continue;
+            if (policy.PreEvaluate(argPath) is not null) return "safety:" + policy.GetType().Name;
+            (applicable ??= new List<IArgSafetyPolicy>()).Add(policy);
+            if (policy.GetExtraDenyTargets(argPath) is { Count: > 0 } targets)
+            {
+                extraDeny ??= new List<string>();
+                extraDeny.AddRange(targets);
+            }
+        }
+
+        foreach (PermissionRule rule in ruleset.Rules)
+        {
+            if (!rule.MatchesPermission(permission)) continue;
+            if (rule.Action == PermissionAction.Deny && extraDeny is not null && extraDeny.Exists(t => rule.MatchesPattern(t)))
+                return "ruleset:" + rule.Permission + ":" + rule.Pattern;
+            if (rule.Action == PermissionAction.Allow && applicable is not null && applicable.Exists(p => p.SuppressAllow(rule.Pattern, argPath)))
+                continue;
+            if (rule.MatchesPattern(argPath)) return "ruleset:" + rule.Permission + ":" + rule.Pattern;
+        }
+
+        return "ruleset:default-ask";
     }
 
     /// <summary>

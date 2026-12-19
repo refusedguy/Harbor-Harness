@@ -75,6 +75,7 @@ internal static class CafPilotVerbs
         app.Add("demo", CafDemoCommands.Demo);
         app.Add("catalog", CafCatalogCommands.Catalog); // #3087 S6: BCL-only catalog reference screen
         app.Add("logs", CafLogsCommands.Logs);
+        app.Add("trace", CafTraceCommands.Trace);
         app.Add("import-rules", CafRuleImportCommands.ImportRules); // #3409: real consumer of RuleImporter
         app.Add("ask", CafAskCommands.Ask);
         app.Add("events", CafEventsCommands.Events);
