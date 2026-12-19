@@ -142,7 +142,7 @@ internal sealed class ExternalEditorScope
     ///     re-quoted for <see cref="ProcessStartInfo.Arguments"/>, which parses
     ///     its own quoting on the way to the child.
     /// </summary>
-    private static (string File, string Arguments) SplitCommand(string command)
+    internal static (string File, string Arguments) SplitCommand(string command)
     {
         var tokens = new List<string>();
         var token = new StringBuilder();

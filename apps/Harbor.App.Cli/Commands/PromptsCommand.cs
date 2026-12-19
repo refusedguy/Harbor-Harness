@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Filesystem;
+using Harbor.App.Cli.Repl;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.App.Cli.Commands;
@@ -30,6 +32,8 @@ public sealed partial class PromptsCommand
     private readonly string _globalRoot;
     private readonly string _projectRoot;
     private readonly Func<string, Task<int>> _sender;
+    private readonly Func<string, string?> _getEnv;
+    private readonly Func<string, string, int?> _launchEditor;
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
@@ -39,13 +43,17 @@ public sealed partial class PromptsCommand
         TextWriter error,
         string? globalRoot = null,
         string? projectRoot = null,
-        Func<string, Task<int>>? sender = null)
+        Func<string, Task<int>>? sender = null,
+        Func<string, string?>? getEnv = null,
+        Func<string, string, int?>? launchEditor = null)
     {
         _output = output;
         _error = error;
         _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "prompts");
         _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "prompts");
         _sender = sender ?? (text => AskVerb.RunAsync(NullLogger.Instance, [text]));
+        _getEnv = getEnv ?? (name => Environment.GetEnvironmentVariable(name));
+        _launchEditor = launchEditor ?? LaunchEditor;
     }
 
     public string Name => "prompt";
@@ -60,6 +68,7 @@ public sealed partial class PromptsCommand
             "send" => SendAsync(args.Skip(1).ToArray()),
             "install" => InstallAsync(args.Skip(1).ToArray()),
             "uninstall" or "remove" or "rm" => UninstallAsync(args.Skip(1).ToArray()),
+            "edit" => EditAsync(args.Skip(1).ToArray()),
             _ => PrintUsage()
         };
     }
@@ -191,6 +200,84 @@ public sealed partial class PromptsCommand
         return 1;
     }
 
+    /// <summary>
+    ///     <c>harbor prompt edit [text...]</c> (#3251): open the prompt draft in
+    ///     <c>$VISUAL</c>/<c>$EDITOR</c> via a temp file and print the edited text.
+    /// </summary>
+    private async Task<int> EditAsync(string[] args)
+    {
+        string initial = string.Join(' ', args);
+        string temp = Path.Combine(Path.GetTempPath(), $"harbor-prompt-{Guid.NewGuid():N}.md");
+        try
+        {
+            await File.WriteAllTextAsync(temp, initial).ConfigureAwait(false);
+            string editor = ExternalEditorScope.ResolveEditor(_getEnv);
+            int? exitCode = _launchEditor(editor, temp);
+            if (exitCode is null)
+            {
+                await _error.WriteLineAsync("prompt edit: could not start editor.").ConfigureAwait(false);
+                return 1;
+            }
+            if (exitCode != 0)
+            {
+                await _error.WriteLineAsync(
+                    $"prompt edit: editor exited with code {exitCode.Value}.").ConfigureAwait(false);
+                return 1;
+            }
+
+            string edited = await File.ReadAllTextAsync(temp).ConfigureAwait(false);
+            await _output.WriteAsync(edited).ConfigureAwait(false);
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await _error.WriteLineAsync($"prompt edit: {ex.Message}").ConfigureAwait(false);
+            return 1;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(temp))
+                    File.Delete(temp);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _ = ex;
+            }
+        }
+    }
+
+    private static int? LaunchEditor(string editor, string filePath)
+    {
+        (string fileName, string arguments) = ExternalEditorScope.SplitCommand(editor);
+        string quotedPath = filePath.Any(char.IsWhiteSpace)
+            ? "\"" + filePath.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""
+            : filePath;
+        string combined = string.IsNullOrEmpty(arguments) ? quotedPath : arguments + " " + quotedPath;
+        var startInfo = new ProcessStartInfo(fileName)
+        {
+            Arguments = combined,
+            UseShellExecute = false,
+            RedirectStandardInput = false,
+            RedirectStandardOutput = false,
+            RedirectStandardError = false,
+        };
+        try
+        {
+            using Process? child = Process.Start(startInfo);
+            if (child is null)
+                return null;
+            child.WaitForExit();
+            return child.ExitCode;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _ = ex;
+            return null;
+        }
+    }
+
     private async Task<PromptDoc?> ResolveAsync(string name)
     {
         foreach (string root in new[] { _projectRoot, _globalRoot })
@@ -220,12 +307,13 @@ public sealed partial class PromptsCommand
     private Task<int> PrintUsage()
     {
         _error.WriteLine("""
-                         Usage: harbor prompt [list|show|send|install|uninstall]
+                         Usage: harbor prompt [list|show|send|install|uninstall|edit]
                            prompt list                       show global + project prompts (project shadows global)
                            prompt show <name>                print the resolved prompt body
                            prompt send <name> [args...]      run a named prompt through the agent
                            prompt install <prompt.md>        copy into ~/.harbor/prompts (--project targets <cwd>/.harbor/prompts)
                            prompt uninstall <name>           remove from either scope
+                           prompt edit [text...]             edit a prompt draft in $EDITOR and print the result
                          """);
         return Task.FromResult(2);
     }
