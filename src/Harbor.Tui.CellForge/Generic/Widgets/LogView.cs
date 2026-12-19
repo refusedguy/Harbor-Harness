@@ -1,4 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
@@ -263,7 +262,7 @@ public sealed class LogView
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _matched.Count == 0)
         {
             return;
@@ -302,10 +301,10 @@ public sealed class LogView
 
     private static CellStyle StyleFor(LogLevel level) => level switch
     {
-        LogLevel.Error or LogLevel.Fatal => new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold),
-        LogLevel.Warn => new CellStyle(ChatPalette.Warning),
-        LogLevel.Debug or LogLevel.Trace => new CellStyle(ChatPalette.Muted),
-        _ => new CellStyle(ChatPalette.Text),
+        LogLevel.Error or LogLevel.Fatal => new CellStyle(GenericPalette.Error, attrs: StyleAttr.Bold),
+        LogLevel.Warn => new CellStyle(GenericPalette.Warning),
+        LogLevel.Debug or LogLevel.Trace => new CellStyle(GenericPalette.Muted),
+        _ => new CellStyle(GenericPalette.Text),
     };
 
     private bool Matches(LogLine line) =>

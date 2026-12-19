@@ -1,4 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Generic;
@@ -57,7 +56,7 @@ public sealed class GenericLayoutPlan
         IReadOnlyList<GenericNodeSpec> nodes,
         IReadOnlyList<GenericSplitSpec>? splits = null)
     {
-        Ensure.NotNull(nodes);
+        ArgumentNullException.ThrowIfNull(nodes);
         if (nodes.Count == 0)
         {
             throw new ArgumentException("At least one node is required.", nameof(nodes));
@@ -68,8 +67,8 @@ public sealed class GenericLayoutPlan
         for (int i = 0; i < nodes.Count; i++)
         {
             var node = nodes[i];
-            Ensure.NotNull(node);
-            Ensure.NotBlank(node.Id);
+            ArgumentNullException.ThrowIfNull(node);
+            ArgumentException.ThrowIfNullOrWhiteSpace(node.Id);
             if (!byId.TryAdd(node.Id, node))
             {
                 throw new ArgumentException($"Duplicate node id '{node.Id}'.", nameof(nodes));
@@ -87,7 +86,7 @@ public sealed class GenericLayoutPlan
             for (int i = 0; i < splits.Count; i++)
             {
                 var split = splits[i];
-                Ensure.NotNull(split);
+                ArgumentNullException.ThrowIfNull(split);
                 if (!byId.ContainsKey(split.TargetId))
                 {
                     throw new KeyNotFoundException($"split targets unknown node '{split.TargetId}'");

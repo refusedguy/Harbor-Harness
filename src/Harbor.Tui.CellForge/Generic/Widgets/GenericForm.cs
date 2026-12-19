@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -69,7 +67,7 @@ public sealed class GenericForm
     /// <summary>Appends a row.</summary>
     public void Add(IGenericFormField field)
     {
-        Ensure.NotNull(field);
+        ArgumentNullException.ThrowIfNull(field);
         _fields.Add(field);
     }
 
@@ -139,7 +137,7 @@ public sealed class GenericForm
     /// <summary>Paints labeled rows top to bottom with error lines under invalid rows.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _fields.Count == 0)
         {
             return;
@@ -158,9 +156,9 @@ public sealed class GenericForm
             return;
         }
 
-        var labelStyle = new CellStyle(ChatPalette.Muted);
-        var focusedLabelStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var errorStyle = new CellStyle(ChatPalette.Error);
+        var labelStyle = new CellStyle(GenericPalette.Muted);
+        var focusedLabelStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var errorStyle = new CellStyle(GenericPalette.Error);
 
         int y = rect.Y;
         for (int i = 0; i < _fields.Count && y < rect.Y + rect.Height; i++)

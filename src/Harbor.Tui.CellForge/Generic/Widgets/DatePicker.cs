@@ -1,6 +1,5 @@
 using System.Globalization;
 using Harbor.Tui.CellForge.Widgets;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -214,7 +213,7 @@ public sealed class DatePicker
     /// <summary>Paints the reused month grid, the selection line and the key hints.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -224,12 +223,12 @@ public sealed class DatePicker
         int y = rect.Y + _calendar.RowCount;
         if (y < rect.Bottom)
         {
-            buffer.SetText(rect.X, y++, FormatSelection(), new CellStyle(ChatPalette.Accent));
+            buffer.SetText(rect.X, y++, FormatSelection(), new CellStyle(GenericPalette.Accent));
         }
 
         if (y < rect.Bottom)
         {
-            buffer.SetText(rect.X, y, KeyHint, ChatPalette.Dim);
+            buffer.SetText(rect.X, y, KeyHint, GenericPalette.Dim);
         }
     }
 

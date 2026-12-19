@@ -2,12 +2,13 @@
 // (Harbor.Tui.CellForge/Chat/Widgets/FloatingTerminalSession.cs, now deleted)
 // except the key vocabulary. The engine is BCL-only and compiles without the
 // Chat project's global `KeyEvent`/`KeyCode` aliases (those pin the Rendering
-// vocabulary), so those two names are now spelled with an explicit using of
-// the engine's own input namespace. SendKey/FeedKey therefore take the engine
-// KeyEvent; the headless test drains VirtualInputSource keys into them without
-// the old engine→rendering conversion. Namespace is unchanged.
+// vocabulary), so those two names are spelled with an explicit using of the
+// engine's input namespace. SendKey/FeedKey therefore take the engine KeyEvent;
+// the headless test drains VirtualInputSource keys into them without the old
+// engine→rendering conversion. Wave 4 moved this leaf out of the engine into
+// the CellForge assembly. Namespace is unchanged.
 using System.Text;
-using Harbor.Tui.CellForge.Input;
+using EngineInput = Harbor.Tui.CellForge.Input;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -55,14 +56,14 @@ public sealed class FloatingTerminalSession
     ///     edits the live line. Non-text keys are ignored by this headless
     ///     model — a real PTY would translate them to byte sequences instead.
     /// </summary>
-    public void SendKey(in KeyEvent key)
+    public void SendKey(in EngineInput.KeyEvent key)
     {
         if (!IsAlive)
         {
             return;
         }
 
-        if (key.Key == KeyCode.Enter)
+        if (key.Key == EngineInput.KeyCode.Enter)
         {
             _lines.Add(_current.ToString());
             _current.Clear();
@@ -70,7 +71,7 @@ public sealed class FloatingTerminalSession
             return;
         }
 
-        if (key.Key == KeyCode.Backspace)
+        if (key.Key == EngineInput.KeyCode.Backspace)
         {
             if (_current.Length > 0)
             {
@@ -80,7 +81,7 @@ public sealed class FloatingTerminalSession
             return;
         }
 
-        if (key.Key == KeyCode.Char)
+        if (key.Key == EngineInput.KeyCode.Char)
         {
             _current.Append((char)key.Character.Value);
         }
@@ -173,7 +174,7 @@ public sealed class FloatingTerminalController
     ///     Feeds a key to the attached session. False (no consumption) when
     ///     detached, so the host cascade can hand the key to the composer.
     /// </summary>
-    public bool FeedKey(in KeyEvent key)
+    public bool FeedKey(in EngineInput.KeyEvent key)
     {
         if (!IsAttached || _session is null || !_session.IsAlive)
         {

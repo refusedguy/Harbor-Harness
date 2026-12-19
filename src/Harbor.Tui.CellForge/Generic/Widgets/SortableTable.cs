@@ -1,6 +1,5 @@
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -92,7 +91,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// <summary>Replaces the column definitions (clears any active sort).</summary>
     public void SetColumns(IReadOnlyList<TableColumn> columns)
     {
-        Ensure.NotNull(columns);
+        ArgumentNullException.ThrowIfNull(columns);
         _columns.Clear();
         for (int i = 0; i < columns.Count; i++)
         {
@@ -110,7 +109,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// <summary>Replaces the rows (keeps the active sort).</summary>
     public void SetRows(IReadOnlyList<TableCell[]> rows)
     {
-        Ensure.NotNull(rows);
+        ArgumentNullException.ThrowIfNull(rows);
         _rows.Clear();
         for (int i = 0; i < rows.Count; i++)
         {
@@ -123,7 +122,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// <summary>Appends one row (copied; padded/truncated to the column count on paint).</summary>
     public void AddRow(IReadOnlyList<TableCell> cells)
     {
-        Ensure.NotNull(cells);
+        ArgumentNullException.ThrowIfNull(cells);
         var row = new TableCell[Math.Max(1, _columns.Count)];
         for (int i = 0; i < row.Length; i++)
         {
@@ -143,7 +142,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// </summary>
     public void SetRowsFromLines(IReadOnlyList<string> lines, char separator = '|')
     {
-        Ensure.NotNull(lines);
+        ArgumentNullException.ThrowIfNull(lines);
         var rows = new List<TableCell[]>(lines.Count);
         for (int i = 0; i < lines.Count; i++)
         {
@@ -240,7 +239,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// <inheritdoc />
     public void Paint(ScreenBuffer buffer, Rect rect, GenericNavState state)
     {
-        Ensure.NotNull(state);
+        ArgumentNullException.ThrowIfNull(state);
         state.Sync(BodyCapacity(rect.Height));
         Paint(buffer, rect, state.Offset, state.Selected);
     }
@@ -256,7 +255,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
     /// <param name="selectedRow">Display-order row to highlight, or -1 for none.</param>
     public void Paint(ScreenBuffer buffer, Rect rect, int offset, int selectedRow = -1)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _columns.Count == 0)
         {
             return;

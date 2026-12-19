@@ -5,10 +5,10 @@
 // surface adds no dependency (not even a ProjectReference) to the leaf and
 // keeps the AOT analyzers at zero IL2xxx warnings.
 //
-// The six isolated engine leaves (TileAtlas/TileCamera, FacetedHistoryState,
-// TwoPaneState, NavigableChangeBlocks, TerminalTitleWriter) are deliberately
-// NOT re-exported here. They are different concerns; wrapping them without a
-// named consumer would add a second vocabulary, which this slice forbids.
+// The four isolated engine leaves (TileAtlas/TileCamera, FacetedHistoryState,
+// TwoPaneState, NavigableChangeBlocks) are deliberately NOT re-exported here.
+// They are different concerns; wrapping them without a named consumer would add
+// a second vocabulary, which this slice forbids.
 
 namespace Harbor.Tui.CellForge.Catalog;
 

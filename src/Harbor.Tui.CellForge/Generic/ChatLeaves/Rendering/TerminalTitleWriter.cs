@@ -2,10 +2,9 @@
 // session label, an optional agent glyph and the activity indicator classified
 // by TerminalActivityClassifier (#2680 F125), then wraps it in an OSC 0 or OSC 2
 // sequence. This is a pure, BCL-only leaf: it writes the escape sequence into a
-// returned string and never touches stdout, so it stays inside the
-// CellForge.Engine atomicity perimeter (zero project references, zero Harbor
-// imports). The caller decides when to emit the string and which signals feed
-// the classifier.
+// returned string and never touches stdout. Wave 4 moved it out of the
+// CellForge.Engine project into the CellForge assembly. The caller decides when
+// to emit the string and which signals feed the classifier.
 //
 // The upstream shape this ports (kilocode/cli/cmd/tui/terminal-title.ts) has a
 // format() that blends an indicator and a glyph into a title. This file keeps

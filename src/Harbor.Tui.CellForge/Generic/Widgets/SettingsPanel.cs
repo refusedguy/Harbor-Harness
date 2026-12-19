@@ -90,10 +90,10 @@ public sealed record SettingsPage(string Id, string Title, IReadOnlyList<Setting
 /// </remarks>
 public sealed class SettingsPanel : Harbor.Tui.CellForge.Input.IFocusTarget
 {
-    private static readonly CellStyle TextStyle = new(ChatPalette.Text);
-    private static readonly CellStyle MutedStyle = new(ChatPalette.Muted, attrs: StyleAttr.Dim);
-    private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
-    private static readonly CellStyle ErrorStyle = new(ChatPalette.Error, attrs: StyleAttr.Bold);
+    private static readonly CellStyle TextStyle = new(GenericPalette.Text);
+    private static readonly CellStyle MutedStyle = new(GenericPalette.Muted, attrs: StyleAttr.Dim);
+    private static readonly CellStyle ActiveStyle = new(GenericPalette.Accent, attrs: StyleAttr.Bold);
+    private static readonly CellStyle ErrorStyle = new(GenericPalette.Error, attrs: StyleAttr.Bold);
 
     private readonly SettingsPage[] _pages;
     private readonly Func<SettingEntry, string> _getValue;

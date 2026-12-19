@@ -204,7 +204,7 @@ public sealed class FocusTooltip
         }
 
         PanelChrome.PaintBorderBox(buffer, rect, BoxStyle.SquareFrame);
-        var textStyle = new CellStyle(ChatPalette.Text);
+        var textStyle = new CellStyle(GenericPalette.Text);
         int inner = rect.Width - 4;
         string text = Fit(_text, inner);
         string pad = new(' ', inner - text.Length);

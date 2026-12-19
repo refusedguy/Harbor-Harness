@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -82,7 +81,7 @@ public sealed class Questionnaire
     /// </summary>
     public Questionnaire(IEnumerable<QuestionnaireStep> steps)
     {
-        Ensure.NotNull(steps);
+        ArgumentNullException.ThrowIfNull(steps);
         _steps = steps.ToArray();
         if (_steps.Length == 0)
         {
@@ -92,7 +91,7 @@ public sealed class Questionnaire
         var ids = new HashSet<string>(StringComparer.Ordinal);
         foreach (var step in _steps)
         {
-            Ensure.NotNull(step);
+            ArgumentNullException.ThrowIfNull(step);
             if (!ids.Add(step.Id))
             {
                 throw new ArgumentException($"Duplicate questionnaire step id: {step.Id}.", nameof(steps));
@@ -402,7 +401,7 @@ public sealed class Questionnaire
     /// <summary>Paints the active step into <paramref name="rect"/>.</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -410,15 +409,15 @@ public sealed class Questionnaire
 
         if (CurrentStep is not { } step)
         {
-            buffer.SetText(rect.X, rect.Y, Fit($"Done: {_steps.Length}/{_steps.Length}", rect.Width), new CellStyle(ChatPalette.Accent));
+            buffer.SetText(rect.X, rect.Y, Fit($"Done: {_steps.Length}/{_steps.Length}", rect.Width), new CellStyle(GenericPalette.Accent));
             return;
         }
 
         int y = rect.Y;
-        var muted = new CellStyle(ChatPalette.Muted);
-        var accent = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var text = new CellStyle(ChatPalette.Text);
-        var errorStyle = new CellStyle(ChatPalette.Error);
+        var muted = new CellStyle(GenericPalette.Muted);
+        var accent = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var text = new CellStyle(GenericPalette.Text);
+        var errorStyle = new CellStyle(GenericPalette.Error);
 
         buffer.SetText(rect.X, y, Fit($"Step {_current + 1}/{_steps.Length}  {step.Title}", rect.Width), accent);
         y++;

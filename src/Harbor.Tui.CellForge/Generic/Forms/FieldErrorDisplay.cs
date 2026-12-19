@@ -34,7 +34,7 @@ public sealed class FieldErrorDisplay
             return;
         }
 
-        var style = new CellStyle(ChatPalette.Error);
+        var style = new CellStyle(GenericPalette.Error);
         int count = Math.Min(errors.Count, rect.Height);
         for (int i = 0; i < count; i++)
         {

@@ -6,7 +6,6 @@
 // to the panel instead of to a slot when siblings are reordered (idea 2).
 
 using Harbor.Tui.CellForge.Rendering;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Generic;
@@ -36,7 +35,11 @@ internal sealed class PanelNodeAdapter : EngineCells.INode
 
     /// <summary>Creates an adapter over <paramref name="panel"/>.</summary>
     /// <param name="panel">Panel to host in the node pipeline.</param>
-    internal PanelNodeAdapter(Panel panel) => _panel = Ensure.NotNull(panel);
+    internal PanelNodeAdapter(Panel panel)
+    {
+        ArgumentNullException.ThrowIfNull(panel);
+        _panel = panel;
+    }
 
     /// <summary>Stable key for a keyed container slot.</summary>
     internal string PanelId => _panel.Id;

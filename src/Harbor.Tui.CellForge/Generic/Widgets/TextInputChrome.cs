@@ -24,7 +24,7 @@ internal sealed class TextInputChrome
     /// <summary>Paints the left slots at the start of <paramref name="row"/>.</summary>
     public void PaintPrefix(ScreenBuffer buffer, Rect row)
     {
-        var textStyle = new CellStyle(ChatPalette.Muted);
+        var textStyle = new CellStyle(GenericPalette.Muted);
         int x = row.X;
         if (Affixes.PrefixButton is { } button)
         {
@@ -40,7 +40,7 @@ internal sealed class TextInputChrome
     /// <summary>Paints the right slots at the end of <paramref name="row"/>.</summary>
     public void PaintSuffix(ScreenBuffer buffer, Rect row)
     {
-        var textStyle = new CellStyle(ChatPalette.Muted);
+        var textStyle = new CellStyle(GenericPalette.Muted);
         int x = row.X + row.Width - SuffixCells;
         if (Affixes.Suffix.Length > 0)
         {
@@ -71,7 +71,7 @@ internal sealed class TextInputChrome
 
     private int PaintButton(ScreenBuffer buffer, Rect row, int x, TextInputButton button)
     {
-        var buttonStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var buttonStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
         string label = "[" + button.Label + "]";
         int width = Cells(label);
         buffer.SetText(x, row.Y, label.AsSpan(), buttonStyle);

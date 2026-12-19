@@ -1,7 +1,5 @@
 using Harbor.Tui.CellForge.Generic.Widgets;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Rendering;
-using Harbor.Ui.Framework.Rendering.Widgets;
 
 namespace Harbor.Tui.CellForge.Generic;
 
@@ -68,14 +66,14 @@ public sealed class GenericSplitSpec
 /// </summary>
 public sealed class GenericContentPanel : Panel
 {
-    private static readonly CellStyle TitleStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
-    private static readonly CellStyle BodyStyle = new(ChatPalette.Text);
-    private static readonly CellStyle DimStyle = ChatPalette.Dim;
+    private static readonly CellStyle TitleStyle = new(GenericPalette.Accent, attrs: StyleAttr.Bold);
+    private static readonly CellStyle BodyStyle = new(GenericPalette.Text);
+    private static readonly CellStyle DimStyle = GenericPalette.Dim;
 
     public GenericContentPanel(GenericNodeSpec spec)
         : base(spec.Id, new Size(Math.Max(1, spec.MinWidth), Math.Max(1, spec.MinHeight)), spec.Priority)
     {
-        Ensure.NotNull(spec);
+        ArgumentNullException.ThrowIfNull(spec);
         Title = spec.Title ?? string.Empty;
         Field = spec.Field;
         Lines = spec.Lines ?? Array.Empty<string>();
@@ -103,7 +101,7 @@ public sealed class GenericContentPanel : Panel
 
     public override void Paint(ScreenBuffer buffer)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (Rect.Width <= 0 || Rect.Height <= 0)
         {
             return;
@@ -318,7 +316,7 @@ public sealed class GenericScreen
     /// <summary>Paints every panel (plus overlays) into <paramref name="buffer"/>.</summary>
     public void PaintAll(ScreenBuffer buffer)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         Tree.PaintAll(buffer);
     }
 

@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>Per-column alignment for <see cref="GenericTable"/>.</summary>
@@ -78,7 +76,7 @@ public sealed class GenericTable : IStatefulGenericWidget<GenericNavState>
     /// <summary>Replaces the headers (copied; null entries coerce to empty).</summary>
     public void SetHeaders(IReadOnlyList<string> headers, IReadOnlyList<GenericColumnAlign>? aligns = null)
     {
-        Ensure.NotNull(headers);
+        ArgumentNullException.ThrowIfNull(headers);
         _headers.Clear();
         for (int i = 0; i < headers.Count; i++)
         {
@@ -95,7 +93,7 @@ public sealed class GenericTable : IStatefulGenericWidget<GenericNavState>
     /// <summary>Appends a body row (copied; null entries coerce to empty).</summary>
     public void AddRow(IReadOnlyList<string> cells)
     {
-        Ensure.NotNull(cells);
+        ArgumentNullException.ThrowIfNull(cells);
         var row = new string[Math.Max(1, _headers.Count)];
         for (int i = 0; i < row.Length; i++)
         {
@@ -192,7 +190,7 @@ public sealed class GenericTable : IStatefulGenericWidget<GenericNavState>
     /// <inheritdoc />
     public void Paint(ScreenBuffer buffer, Rect rect, GenericNavState state)
     {
-        Ensure.NotNull(state);
+        ArgumentNullException.ThrowIfNull(state);
         int capacity = Math.Max(0, rect.Height - FrameH);
         state.Sync(Math.Max(1, capacity));
         bool shared = state.Count == _rows.Count;
@@ -203,17 +201,17 @@ public sealed class GenericTable : IStatefulGenericWidget<GenericNavState>
 
     private void PaintCore(ScreenBuffer buffer, Rect rect, int selected, int offset)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || _headers.Count == 0)
         {
             return;
         }
 
         int[] widths = MeasureWidths(rect.Width);
-        var borderStyle = new CellStyle(ChatPalette.Border);
-        var headerStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var bodyStyle = new CellStyle(ChatPalette.Text);
-        var selectedStyle = new CellStyle(ChatPalette.Text, attrs: StyleAttr.Reverse);
+        var borderStyle = new CellStyle(GenericPalette.Border);
+        var headerStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var bodyStyle = new CellStyle(GenericPalette.Text);
+        var selectedStyle = new CellStyle(GenericPalette.Text, attrs: StyleAttr.Reverse);
 
         int y = rect.Y;
         PaintRule(buffer, rect.X, y, widths, Tl, Tr, Tp, borderStyle);

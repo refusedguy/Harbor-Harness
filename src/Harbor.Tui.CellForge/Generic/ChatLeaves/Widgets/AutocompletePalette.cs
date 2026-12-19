@@ -1,13 +1,11 @@
-// #1627 batch B (adapted): same body as the Chat leaf
-// (Harbor.Tui.CellForge/Chat/Widgets/AutocompletePalette.cs, now deleted)
-// except the four `Ensure.NotNull(…)` alias hits — the engine is BCL-only (no
-// Harbor.Extensions), and `Ensure.NotNull(value, name)` delegates to exactly
-// `ArgumentNullException.ThrowIfNull(value, name)` with the caller-expression
-// name, so the retype is behavior-identical. `AutocompleteMode` moved beside
-// this family (its own file) because <see cref="AutocompleteItem.Mode"/> and
-// <see cref="AutocompleteFilter.Filter"/> bind it; the trigger record, the
-// trigger scan and the PromptBuffer extensions stay in the chat file they came
-// from (KeyGateFamilyRules pins that path).
+// #1627 batch B (adapted): same body as the original Chat leaf except the four
+// guard calls spell the BCL throw helper ArgumentNullException.ThrowIfNull
+// directly. `AutocompleteMode` lives beside this family (its own file) because
+// <see cref="AutocompleteItem.Mode"/> and <see cref="AutocompleteFilter.Filter"/>
+// bind it; the trigger record, the trigger scan and the PromptBuffer extensions
+// stay in AutocompleteTrigger.cs (KeyGateFamilyRules pins that path). Wave 4
+// moved this family out of the BCL-only engine into the CellForge assembly with
+// its body and namespace unchanged.
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>

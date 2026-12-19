@@ -32,7 +32,7 @@ public readonly record struct Constraints(int MaxWidth, int MaxHeight)
 /// <list type="number">
 ///   <item><description><see cref="Measure"/> — report the desired
 ///     <see cref="Size"/> within bounds. Pure: no buffer writes, no state
-///     mutations (same discipline as <c>docs/GENERIC_LAYOUT.md</c> §4 Build
+///     mutations (same discipline as <c>docs/UI_AND_DESIGN.md</c> Build
 ///     purity).</description></item>
 ///   <item><description><see cref="Arrange"/> — accept the final
 ///     <see cref="Rect"/> from the parent; containers position children via

@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -11,7 +9,7 @@ public abstract class TextInputBase : ITextInput
 {
     protected TextInputBase(TextInputState state)
     {
-        Ensure.NotNull(state);
+        ArgumentNullException.ThrowIfNull(state);
         State = state;
     }
 

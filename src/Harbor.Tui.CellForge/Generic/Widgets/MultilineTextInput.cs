@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -41,7 +40,7 @@ public sealed class MultilineTextInput : TextInputBase
     /// <inheritdoc />
     public override void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -56,7 +55,7 @@ public sealed class MultilineTextInput : TextInputBase
 
         WrapWidth = fieldW;
         List<Line> lines = Layout(State.Text, fieldW);
-        var textStyle = new CellStyle(ChatPalette.Text);
+        var textStyle = new CellStyle(GenericPalette.Text);
 
         for (int r = 0; r < lines.Count && r < rect.Height; r++)
         {

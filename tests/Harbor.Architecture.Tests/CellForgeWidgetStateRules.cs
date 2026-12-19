@@ -66,10 +66,9 @@ public sealed class CellForgeWidgetStateRules
         // area after the move-out; the tree follows the file so the widget
         // surface stays governed where it moved to.
         "src/Harbor.Tui.CellForge/Chat/Mascot",
-        // #1620 adapted slice: FloatingTerminalSession (with its nullable
-        // FloatingTerminalController.Session) moved to the engine Widgets
-        // folder; the tree follows the file so the classification table keeps
-        // governing the same widget surface.
+        // Engine/Widgets stays governed for the remaining engine widgets
+        // (BreadcrumbTrail etc.); FloatingTerminalSession moved out of the
+        // engine in Wave 4, so its nullable-state exemption moved with it.
         "src/Harbor.Tui.CellForge.Engine/Widgets",
     ];
 
@@ -109,13 +108,12 @@ public sealed class CellForgeWidgetStateRules
     /// </remarks>
     private static readonly Dictionary<string, string> AllowedNullableProperties = new(StringComparer.Ordinal)
     {
-        ["BreadcrumbTrail.Current"] = "content value — null when the trail is empty; the current node of a present trail, like FloatingTerminalController.Session; Maybe<T> is unavailable in the BCL-only engine",
+        ["BreadcrumbTrail.Current"] = "content value — null when the trail is empty; the current node of a present trail; Maybe<T> is unavailable in the BCL-only engine",
         ["CellForgeDockPanel.Services"] = "host-wired typed panel dependencies; #63 replaced the IServiceProvider/Store pair",
         ["CellForgeDockPanel.View"] = "host-wired read-only panel snapshot",
         ["CommandPaletteView.OnCommit"] = "host callback — nothing to branch on, only to invoke",
         ["ComposerPanel.Placeholder"] = "placeholder text; null draws the default prompt",
         ["FilePickerView.OnCommit"] = "host callback — nothing to branch on, only to invoke",
-        ["FloatingTerminalController.Session"] = "content value — null before the first attach; the current session of a present pane, created lazily on attach and retained across detach",
         ["ImageBlock.Dimensions"] = "detected dimensions of a present image; null = not detected yet",
         ["LeaderKeyRouter.PendingMsg"] = "converted with the TakePendingMsg() method return — a different form",
         ["ListPromptItem.Parent"] = "tree-structure link; null means root node, non-null means child of that group",

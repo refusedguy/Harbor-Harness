@@ -47,11 +47,11 @@
 //
 // WHAT THE MOVE DID NOT TOUCH
 // ---------------------------
-// MascotMode/MascotModeEnv stay in the engine (#1620 — a merged, reviewed
-// decision, and the batch-A guard row names that file). MascotReaction stays
-// in Harbor.Ui.Framework.Rendering (it is the UIR's own vocabulary, next to
-// AgentPhase). Neither is part of this cluster, and moving them back would
-// undo a merged batch.
+// Wave 4 moved MascotMode/MascotModeEnv out of the engine into the CellForge
+// assembly (Generic/ChatLeaves/Widgets, see CellForgeEngineAtomicityRules
+// ChatDomainLeafMovesOut) so the BCL leaf carries no mascot vocabulary.
+// MascotReaction stays in Harbor.Ui.Framework.Rendering (it is the UIR's own
+// vocabulary, next to AgentPhase). Neither is part of this cluster.
 
 using System.Text.RegularExpressions;
 

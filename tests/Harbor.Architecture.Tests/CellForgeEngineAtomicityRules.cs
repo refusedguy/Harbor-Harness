@@ -929,13 +929,7 @@ public sealed class CellForgeEngineAtomicityRules
         ("Widgets/JpegProbe.cs", "Chat/Widgets/JpegProbe.cs"),
         ("Widgets/ScrollableViewport.cs", "Chat/Widgets/ScrollableViewport.cs"),
         ("Widgets/ScrollInfo.cs", "Chat/Widgets/ScrollInfo.cs"),
-        ("Widgets/MascotMode.cs", "Chat/Widgets/MascotMode.cs"),
-        ("Widgets/ToolOutputCollapse.cs", "Chat/Widgets/ToolOutputCollapse.cs"),
-        ("Widgets/ThinkingSummary.cs", "Chat/Widgets/ThinkingSummary.cs"),
         ("Streaming/CommitTickPacer.cs", "Chat/Streaming/CommitTickPacer.cs"),
-        // #1620 partial slice: pure-BCL PromptHistory (zero usings, namespace
-        // unchanged) follows its Rendering peers into the engine verbatim.
-        ("Rendering/PromptHistory.cs", "Chat/Rendering/PromptHistory.cs"),
 
         // #1620 partial slice: LogLine (and its LogLevel enum) is the sole
         // remaining standalone leaf with zero usings and zero bare-vocabulary
@@ -945,12 +939,9 @@ public sealed class CellForgeEngineAtomicityRules
         // unchanged Harbor.Tui.CellForge.Generic.Widgets namespace.
         ("Generic/Widgets/LogLine.cs", "Generic/Widgets/LogLine.cs"),
 
-        // The verbatim set is exhausted: every remaining #1620 leaf binds a
-        // chat-owned vocabulary and needs an adaptation. FloatingTerminalSession
-        // is the next one: its KeyEvent/KeyCode names were pinned by the Chat
-        // project's global Rendering aliases, so the move retypes them to the
-        // engine's own input namespace. It is pinned in AdaptedLeafMoves below,
-        // not here: this table means "body byte-equal, zero new imports".
+        // Wave 4 moved the chat/agent/session/mascot/composer leaves that still
+        // lived here out of the BCL-only engine; they are recorded in
+        // ChatDomainLeafMovesOut below instead of shadowing rows here.
     ];
 
     /// <summary>
@@ -1035,49 +1026,89 @@ public sealed class CellForgeEngineAtomicityRules
     private static readonly (string EngineFile, string ChatFile)[] AdaptedLeafMoves =
     [
         ("Widgets/FuzzyMatcher.cs", "Chat/Widgets/FuzzyMatcher.cs"),
-        ("Widgets/AutocompletePalette.cs", "Chat/Widgets/AutocompletePalette.cs"),
 
-        // #1620 adapted slice: the headless floating-terminal session keeps
-        // its body and namespace, but its `KeyEvent`/`KeyCode` names were
-        // resolved by the Chat project's global aliases to the Rendering
-        // vocabulary. The engine has no such aliases and cannot import
-        // Harbor.Ui.Framework.Rendering, so the moved file spells the two
-        // names through an explicit using of the engine's own input namespace
-        // (Harbor.Tui.CellForge.Input). SendKey/FeedKey now take the engine
-        // key type; the headless test drains VirtualInputSource keys straight
-        // in without the old engine→rendering conversion. Single import
-        // adaptation, no body logic change, namespace unchanged.
-        ("Widgets/FloatingTerminalSession.cs", "Chat/Widgets/FloatingTerminalSession.cs"),
-
-        // #1620 adapted slice 2: PromptBuffer keeps its body and namespace;
-        // its `UnicodeWidth` name was pinned by the Chat project's global
-        // alias to Harbor.Ui.Framework.Rendering.UnicodeWidth. The engine has
-        // no such alias and cannot import Harbor.Ui.Framework.*, so the moved
-        // file spells the name through an explicit using of the engine's own
-        // verbatim port (Harbor.Tui.CellForge.Rendering.UnicodeWidth).
-        // EditOutcome / EditOutcomeKind are declared in this file and move
-        // with it, so the remaining chat caller (ComposerController) and the
-        // slice-3 MarkdownEditOps (now engine-resident) keep resolving them in
-        // the same namespace. Single alias adaptation,
-        // no body logic change, namespace unchanged.
-        ("Rendering/PromptBuffer.cs", "Chat/Rendering/PromptBuffer.cs"),
-
-        // #1620 adapted slice 3: MarkdownEditOps' body is byte-equal to the Chat
-        // leaf it left, but its type dependencies (PromptBuffer, EditOutcome,
-        // EditOutcomeKind) were re-homed into the engine by the slice above, so
-        // this leaf now binds the engine copy in its own namespace instead of
-        // the Chat assembly's view of it. It carries no alias-bound vocabulary
-        // and needs no body retype — it simply follows its dependencies home.
-        // Namespace unchanged, no chat copy shadowing it.
-        ("Rendering/MarkdownEditOps.cs", "Chat/Rendering/MarkdownEditOps.cs"),
+        // Wave 4 moved the remaining chat/agent/session/mascot/composer domain
+        // leaves out of the BCL-only engine into the CellForge assembly, parked
+        // under Generic/ChatLeaves until a later ownership-approved pass can
+        // return them to Chat/. They keep their public names, namespaces and
+        // consumers unchanged; see ChatDomainLeafMovesOut below. The rows that
+        // used to pin AutocompletePalette, FloatingTerminalSession, PromptBuffer
+        // and MarkdownEditOps here are gone with the files.
     ];
 
     /// <summary>
-    ///     The re-homed enum: engine file that must exist, and the chat file it
+    ///     Wave 4: chat/agent/session/mascot/composer leaves moved out of the
+    ///     BCL-only engine into the CellForge assembly. They are parked under
+    ///     <c>Generic/ChatLeaves/</c> (the only CellForge tree this stream owns)
+    ///     with names, namespaces and behavior unchanged; a later pass can move
+    ///     the same files into <c>Chat/</c> without touching consumers. Each row
+    ///     is (engine-relative path, CellForge-relative path): the engine home
+    ///     must stay gone and the CellForge home must exist.
+    /// </summary>
+    private static readonly (string EngineFile, string CellForgeFile)[] ChatDomainLeafMovesOut =
+    [
+        ("Rendering/AgentTitleGlyph.cs", "Generic/ChatLeaves/Rendering/AgentTitleGlyph.cs"),
+        ("Rendering/TerminalActivityClassifier.cs", "Generic/ChatLeaves/Rendering/TerminalActivityClassifier.cs"),
+        ("Rendering/TerminalTitleWriter.cs", "Generic/ChatLeaves/Rendering/TerminalTitleWriter.cs"),
+        ("Rendering/PromptBuffer.cs", "Generic/ChatLeaves/Rendering/PromptBuffer.cs"),
+        ("Rendering/PromptHistory.cs", "Generic/ChatLeaves/Rendering/PromptHistory.cs"),
+        ("Rendering/MarkdownEditOps.cs", "Generic/ChatLeaves/Rendering/MarkdownEditOps.cs"),
+        ("Input/ReplModalKeyContexts.cs", "Generic/ChatLeaves/Input/ReplModalKeyContexts.cs"),
+        ("Widgets/MascotMode.cs", "Generic/ChatLeaves/Widgets/MascotMode.cs"),
+        ("Widgets/AutocompletePalette.cs", "Generic/ChatLeaves/Widgets/AutocompletePalette.cs"),
+        ("Widgets/AutocompleteMode.cs", "Generic/ChatLeaves/Widgets/AutocompleteMode.cs"),
+        ("Widgets/ThinkingSummary.cs", "Generic/ChatLeaves/Widgets/ThinkingSummary.cs"),
+        ("Widgets/ToolOutputCollapse.cs", "Generic/ChatLeaves/Widgets/ToolOutputCollapse.cs"),
+        ("Widgets/FloatingTerminalSession.cs", "Generic/ChatLeaves/Widgets/FloatingTerminalSession.cs"),
+    ];
+
+    /// <summary>
+    ///     Pins the Wave 4 semantic cleanup: none of the chat/agent-domain
+    ///     leaves may live in the BCL-only engine again, and their CellForge
+    ///     homes must exist. The engine's empty-references and empty-imports
+    ///     guards above are unchanged.
+    /// </summary>
+    [Test]
+    public async Task ChatDomainLeavesLiveOutsideTheEngine()
+    {
+        if (RepoPaths.RepoRoot is not { } root)
+        {
+            return;
+        }
+
+        var drift = new List<string>();
+        foreach ((string engineFile, string cellForgeFile) in ChatDomainLeafMovesOut)
+        {
+            if (File.Exists(Path.Combine(root, "src", ProjectDir, engineFile.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                drift.Add($"src/{ProjectDir}/{engineFile} — chat/agent-domain leaf is back in the BCL-only engine; "
+                          + "keep it in the CellForge assembly so the engine stays semantically clean");
+            }
+
+            if (!File.Exists(Path.Combine(root, "src", "Harbor.Tui.CellForge", cellForgeFile.Replace('/', Path.DirectorySeparatorChar))))
+            {
+                drift.Add($"src/Harbor.Tui.CellForge/{cellForgeFile} — Wave 4 moved this leaf out of the engine "
+                          + "and its CellForge home is gone; update ChatDomainLeafMovesOut in the same commit");
+            }
+        }
+
+        await Assert.That(drift).IsEmpty()
+            .Because(
+                "Wave 4 makes Harbor.Tui.CellForge.Engine a semantically clean BCL-only terminal engine by "
+                + "moving agent/REPL/mascot/autocomplete/tool/thinking/prompt/title leaves into the CellForge "
+                + "assembly (namespaces and consumers unchanged). The empty-references and empty-imports rules "
+                + "above stay untouched; this table records where the domain leaves went. Drift: "
+                + Offenders(drift));
+    }
+
+    /// <summary>
+    ///     The re-homed enum: its Wave 4 home outside the engine (it moved from
+    ///     <c>Chat/Widgets/AutocompleteTrigger.cs</c> into the engine in #1627
+    ///     and out of the engine into CellForge in Wave 4), and the chat file it
     ///     left — which must itself stay (KeyGateFamilyRules pins its path)
     ///     while no longer declaring the moved type.
     /// </summary>
-    private const string RehomedEnumEngineFile = "Widgets/AutocompleteMode.cs";
+    private const string RehomedEnumHomeFile = "src/Harbor.Tui.CellForge/Generic/ChatLeaves/Widgets/AutocompleteMode.cs";
     private const string RehomedEnumChatFile = "Chat/Widgets/AutocompleteTrigger.cs";
     private const string RehomedEnumChatDeclaration = "public enum AutocompleteMode";
 
@@ -1115,11 +1146,11 @@ public sealed class CellForgeEngineAtomicityRules
             }
         }
 
-        string rehomedEngine = Path.Combine(root, "src", ProjectDir, RehomedEnumEngineFile.Replace('/', Path.DirectorySeparatorChar));
+        string rehomedEngine = Path.Combine(root, RehomedEnumHomeFile.Replace('/', Path.DirectorySeparatorChar));
         string rehomedChat = Path.Combine(root, "src", "Harbor.Tui.CellForge", RehomedEnumChatFile.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(rehomedEngine))
         {
-            drift.Add($"src/{ProjectDir}/{RehomedEnumEngineFile} — the re-homed AutocompleteMode engine home is gone; "
+            drift.Add($"{RehomedEnumHomeFile} — the re-homed AutocompleteMode home is gone; "
                       + "update the row in the same commit or the chat scan loses the type its trigger record names");
         }
 
@@ -1140,15 +1171,12 @@ public sealed class CellForgeEngineAtomicityRules
 
         await Assert.That(drift).IsEmpty()
             .Because(
-                "#1627 batch B moved the adapted engine leaves (guard retype, re-homed enum), and #1620's "
-                + "adapted slices add FloatingTerminalSession (global-alias key vocabulary → explicit "
-                + "engine input using), PromptBuffer (global-alias UnicodeWidth → explicit engine port "
-                + "using) and MarkdownEditOps (byte-equal body, follows its re-homed PromptBuffer "
-                + "dependencies into the engine), behind the same one-home-no-shadow contract as the "
-                + "verbatim rows: "
-                + "AdaptedLeafMoves grades the whole-file leaves, and the re-home check grades "
-                + "AutocompleteMode's move out of AutocompleteTrigger.cs without retyping any chat "
-                + "caller. Drift: " + Offenders(drift));
+                "#1627 batch B moved the adapted engine leaves (guard retype, re-homed enum); Wave 4 moved the "
+                + "chat/agent-domain leaves out of the engine into CellForge (ChatDomainLeafMovesOut), including "
+                + "the re-homed AutocompleteMode, behind the same one-home-no-shadow contract: "
+                + "AdaptedLeafMoves grades the whole-file leaves left in the engine, and the re-home check grades "
+                + "AutocompleteMode's move out of AutocompleteTrigger.cs without retyping any chat caller. "
+                + "Drift: " + Offenders(drift));
     }
 
     // ── #1621 engine C1: the vocabulary's source of truth ───────────────────

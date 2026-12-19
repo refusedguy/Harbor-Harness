@@ -1,5 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
-
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>Position of one item relative to the selected step.</summary>
@@ -91,16 +89,16 @@ public static class GenericStepper
     /// </summary>
     public static void Paint(ScreenBuffer buffer, Rect rect, GenericStepperState state)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || state.Count <= 0)
         {
             return;
         }
 
-        var completedStyle = new CellStyle(ChatPalette.Success);
-        var currentStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var upcomingStyle = ChatPalette.Dim;
-        var connectorStyle = new CellStyle(ChatPalette.Muted);
+        var completedStyle = new CellStyle(GenericPalette.Success);
+        var currentStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var upcomingStyle = GenericPalette.Dim;
+        var connectorStyle = new CellStyle(GenericPalette.Muted);
 
         int x = rect.X;
         for (int i = 0; i < state.Count && x < rect.X + rect.Width; i++)

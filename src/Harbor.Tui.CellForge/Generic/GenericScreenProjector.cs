@@ -1,5 +1,4 @@
 using Harbor.Ui.Framework.State;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Generic;
 
@@ -30,7 +29,7 @@ public sealed class GenericScreenProjector : IProjector<UiState>
     /// <inheritdoc/>
     public void Project(UiState state)
     {
-        Ensure.NotNull(state);
+        ArgumentNullException.ThrowIfNull(state);
         string? id = state.Ui.FocusedPanelId;
         if (id is null)
             return;
