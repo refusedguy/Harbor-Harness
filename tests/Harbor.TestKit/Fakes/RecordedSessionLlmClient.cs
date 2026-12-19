@@ -9,12 +9,13 @@
 // same run, which is what makes a committed session log a REPRODUCIBLE run
 // and not just a transcript.
 //
-// WHY IT LIVES NEXT TO THE LOOP AND NOT NEXT TO THE STORE
-// -------------------------------------------------------
-// The projection is from the DOMAIN model (an assistant message is a list of
-// content parts), not from the file format, so it belongs to the layer that
-// consumes assistant messages. The store's own tier (#1740) decides what may
-// be in that log; this client decides how a log is played back.
+// WHY IT LIVES IN THE TEST KIT
+// ----------------------------
+// The replay client has no production callers; replay tests construct it
+// directly (#1740). The projection is from the DOMAIN model (an assistant
+// message is a list of content parts), not from the file format. The store's
+// own tier (#1740) decides what may be in that log; this client decides how a
+// log is played back.
 //
 // THE EVENTS IT SERVES
 // --------------------
@@ -28,8 +29,12 @@
 // message in the run that the model never produced. Summaries are skipped.
 
 using System.Runtime.CompilerServices;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Providers;
 
-namespace Harbor.Application.Agents;
+namespace Harbor.TestKit;
 
 /// <summary>
 ///     An <see cref="ILlmClient" /> that replays a recorded session (#1740).

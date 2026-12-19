@@ -13,7 +13,7 @@
 // WHY THIS FILE LIVES IN Harbor.AgentRuntime (and not in Harbor.Application):
 // the decorator news up the concrete `RetryPolicy` in its wiring helper, and
 // #1623 moved the resilience IMPLEMENTATIONS (`RetryPolicy`,
-// `RetryPolicyExtensions`, `DefaultToolRetryDecider`) out of
+// `DefaultToolRetryDecider`) out of
 // `Harbor.Application` into `Harbor.AgentRuntime` — a one-way edge
 // (AgentRuntime → Application). A file in `Harbor.Application` therefore
 // cannot name `RetryPolicy` any more: Application binds no moved type, and

@@ -136,10 +136,10 @@ public sealed class ToolDispatcher(
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
     private readonly IHookRunner? _hooks = hookRunner;
 
-    // #2579 (audit F2): the validate/permission/hook gate and the retry chain
-    // it forwards to live in ToolCallGate (verbatim move); this dispatcher
-    // keeps thin forwarders so the ExecuteSingleAsync call sites are untouched.
-    private readonly ToolCallGate _gate = new(permissions, eventBus, logger, coordinator, retryDecider, hookRunner);
+    // #2579 (audit F2): validate/permission/retry policy stays in
+    // ToolRetryPolicy; the hook verdict fold lives in ToolCallGate.
+    private readonly ToolRetryPolicy _retryPolicy = new(eventBus, permissions, logger, coordinator, retryDecider);
+    private readonly ToolCallGate _gate = new(permissions, eventBus, logger, hookRunner);
 
     /// <summary>
     ///     Publish token for the TERMINAL event of a tool call (#401).
@@ -581,11 +581,9 @@ public sealed class ToolDispatcher(
     /// </remarks>
     private async Task<ToolResultEntry> AbandonLeftoverAsync(Task pending, ToolCallPart toolCall)
     {
-        _ = pending.ContinueWith(
-            t => ToolDispatcherLog.AbandonedToolFaulted(logger, t.Exception!, toolCall.ToolName, toolCall.Id),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+        TaskFireAndForget.Forget(
+            pending,
+            ex => ToolDispatcherLog.AbandonedToolFaulted(logger, ex, toolCall.ToolName, toolCall.Id));
 
         string detail =
             $"Tool '{toolCall.ToolName}' did not finish within {_abandonGrace.TotalMilliseconds:0}ms of grace " +
@@ -674,11 +672,11 @@ public sealed class ToolDispatcher(
             // Scopes are epoch-scoped (parallel calls share fate), not
             // once-only.
             long commitScope = 0;
-            UnitResult<ToolResult> gates = await ValidateArgumentsAsync(tool, toolCall, activity, ct)
+            UnitResult<ToolResult> gates = await _retryPolicy.ValidateArgumentsAsync(tool, toolCall, activity, ct)
                 .Bind(() =>
                 {
                     commitScope = coordinator?.BeginApprovalScope() ?? 0;
-                    return CheckPermissionAsync(toolCall, agent, effectiveCt, ct, activity);
+                    return _retryPolicy.CheckPermissionAsync(toolCall, agent, effectiveCt, ct, activity);
                 })
                 .ConfigureAwait(false);
             if (gates.IsFailure)
@@ -691,7 +689,7 @@ public sealed class ToolDispatcher(
             ToolCallPart effectiveCall = toolCall;
             if (_hooks is not null)
             {
-                ToolCallGate.HookGate gate = await ApplyPreToolHooksAsync(
+                ToolCallGate.HookGate gate = await _gate.ApplyPreToolHooksAsync(
                     toolCall, session.Session.Id, effectiveCt, ct, activity).ConfigureAwait(false);
                 if (gate.Refusal is not null)
                 {
@@ -706,7 +704,7 @@ public sealed class ToolDispatcher(
                 // A hook edited the args: re-validate the edited payload the
                 // same way the original was validated above (start event is
                 // already published, so the failure entry pairs correctly).
-                UnitResult<ToolResult> editedValid = await ValidateArgumentsAsync(
+                UnitResult<ToolResult> editedValid = await _retryPolicy.ValidateArgumentsAsync(
                     tool, effectiveCall, activity, ct).ConfigureAwait(false);
                 if (editedValid.IsFailure)
                 {
@@ -718,7 +716,7 @@ public sealed class ToolDispatcher(
             // (#49 PR2/PR3, #43) — see ExecuteWithRetryAsync.
             var ctx = CreateToolContext(effectiveCall, session, partial, agent, effectiveCt);
 
-            ToolResultEntry completed = await ExecuteWithRetryAsync(
+            ToolResultEntry completed = await _retryPolicy.ExecuteWithRetryAsync(
                 tool, effectiveCall, ctx, commitScope, attempts, activity, effectiveCt, ct).ConfigureAwait(false);
 
             // PX4: user PostToolUse hooks are advisory — the runner logs and
@@ -782,41 +780,6 @@ public sealed class ToolDispatcher(
         }
         }
     }
-
-    /// <summary>
-    ///     Validate tool arguments on the Result railway (#1515).
-    ///     Forwarder over <see cref="ToolCallGate" /> (#2579).
-    /// </summary>
-    private Task<UnitResult<ToolResult>> ValidateArgumentsAsync(
-        ITool tool,
-        ToolCallPart toolCall,
-        Activity? activity,
-        CancellationToken ct) =>
-        _gate.ValidateArgumentsAsync(tool, toolCall, activity, ct);
-
-    /// <summary>
-    ///     Check permission for one tool call on the Result railway (#1515).
-    ///     Forwarder over <see cref="ToolCallGate" /> (#2579).
-    /// </summary>
-    private Task<UnitResult<ToolResult>> CheckPermissionAsync(
-        ToolCallPart toolCall,
-        AgentDefinition agent,
-        CancellationToken effectiveCt,
-        CancellationToken ct,
-        Activity? activity) =>
-        _gate.CheckPermissionAsync(toolCall, agent, effectiveCt, ct, activity);
-
-    /// <summary>
-    ///     Run the PreToolUse hook gate for one tool call (#PX4).
-    ///     Forwarder over <see cref="ToolCallGate" /> (#2579).
-    /// </summary>
-    private Task<ToolCallGate.HookGate> ApplyPreToolHooksAsync(
-        ToolCallPart toolCall,
-        string sessionId,
-        CancellationToken effectiveCt,
-        CancellationToken ct,
-        Activity? activity) =>
-        _gate.ApplyPreToolHooksAsync(toolCall, sessionId, effectiveCt, ct, activity);
 
     /// <summary>
     ///     Build the <see cref="ToolContext" /> for one call, wiring progress
@@ -967,21 +930,6 @@ public sealed class ToolDispatcher(
         }
     }
 
-    /// <summary>
-    ///     Execute one tool call with the commit barrier and bounded retry (#49 PR2/PR3, #43).
-    ///     Forwarder over <see cref="ToolCallGate" /> (#2579), which owns the
-    ///     <see cref="ToolRetryPolicy" /> it delegates to.
-    /// </summary>
-    private Task<ToolResultEntry> ExecuteWithRetryAsync(
-        ITool tool,
-        ToolCallPart toolCall,
-        ToolContext ctx,
-        long commitScope,
-        ToolRetryPolicy.AttemptCount attempts,
-        Activity? activity,
-        CancellationToken effectiveCt,
-        CancellationToken ct) =>
-        _gate.ExecuteWithRetryAsync(tool, toolCall, ctx, commitScope, attempts, activity, effectiveCt, ct);
 }
 
 /// <summary>

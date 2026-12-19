@@ -1,3 +1,5 @@
+using Harbor.Application.Filesystem;
+
 namespace Harbor.Application.Sessions;
 
 /// <summary>
@@ -28,8 +30,7 @@ public static class GuidanceFileDiscovery
     /// </summary>
     public static readonly string[] FileNames = ["AGENTS.md", "CLAUDE.md", "AGENT.md"];
 
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    private static readonly StringComparison PathComparison = ApplicationPath.Comparison;
 
     /// <summary>
     ///     A guidance file found by <see cref="Discover"/>.
@@ -57,7 +58,7 @@ public static class GuidanceFileDiscovery
         string root = Path.GetFullPath(workingDirectory);
         string? stop = string.IsNullOrWhiteSpace(homeDirectory) ? null : Path.GetFullPath(homeDirectory);
         var found = new List<GuidanceFile>(FileNames.Length * 2);
-        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var seen = new HashSet<string>(ApplicationPath.Comparer);
 
         string? current = root;
         while (current is not null)

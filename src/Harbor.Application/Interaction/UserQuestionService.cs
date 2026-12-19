@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Interaction;
+using Harbor.Abstractions.Tools;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.Application.Interaction;
@@ -193,11 +194,7 @@ public sealed class UserQuestionService : IUserQuestionService
     /// <param name="task">The task to observe.</param>
     private void Observe(Task<UserQuestionOutcome> task)
     {
-        _ = task.ContinueWith(
-            t => UserQuestionServiceLog.PresenterFailed(_logger, t.Exception!),
-            CancellationToken.None,
-            TaskContinuationOptions.OnlyOnFaulted,
-            TaskScheduler.Default);
+        TaskFireAndForget.Forget(task, ex => UserQuestionServiceLog.PresenterFailed(_logger, ex));
     }
 }
 

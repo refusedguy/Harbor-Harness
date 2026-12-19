@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Security.Cryptography;
+using Harbor.Application.Filesystem;
 using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
@@ -91,14 +92,6 @@ public sealed class TurnChangeOracle : IDisposable
             "notebook", "skill", "webfetch", "session_read", "session_steer",
             "mcp_prompt", "read_mcp_resource", "spill_read",
         }.ToFrozenSet(StringComparer.Ordinal);
-
-    /// <summary>
-    ///     Path comparison. Windows paths are case-insensitive; POSIX paths are
-    ///     not, and treating them as if they were would let a sibling
-    ///     directory pass for a child.
-    /// </summary>
-    private static readonly StringComparison PathComparison =
-        OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private readonly Lock _sync = new();
     private readonly Dictionary<string, PendingCall> _pending = new(StringComparer.Ordinal);
@@ -581,34 +574,23 @@ public sealed class TurnChangeOracle : IDisposable
         }
 
         string combined = Path.IsPathRooted(raw) ? raw : Path.Combine(Root, raw);
-        string full;
-        try
-        {
-            full = Path.GetFullPath(combined);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        if (!ApplicationPath.TryGetFullPath(combined, out string full, out Exception? fullError))
         {
             // The declared path cannot be resolved; the oracle drops it. The
             // raw value is deliberately not logged (it may carry user data).
             if (_logger is not null)
-                TurnChangeOracleLog.TargetPathRejected(_logger, ex);
+                TurnChangeOracleLog.TargetPathRejected(_logger, fullError!);
             return null;
         }
 
-        string root;
-        try
-        {
-            root = Path.GetFullPath(Root);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        if (!ApplicationPath.TryGetFullPath(Root, out string root, out Exception? rootError))
         {
             if (_logger is not null)
-                TurnChangeOracleLog.TargetPathRejected(_logger, ex);
+                TurnChangeOracleLog.TargetPathRejected(_logger, rootError!);
             return null;
         }
 
-        string prefix = root.EndsWith(Path.DirectorySeparatorChar) ? root : root + Path.DirectorySeparatorChar;
-        return full.StartsWith(prefix, PathComparison) ? full : null;
+        return ApplicationPath.IsWithin(full, root) ? full : null;
     }
 
     /// <summary>
