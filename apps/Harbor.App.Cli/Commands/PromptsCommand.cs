@@ -52,7 +52,7 @@ public sealed partial class PromptsCommand
         _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "prompts");
         _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "prompts");
         _sender = sender ?? (text => AskVerb.RunAsync(NullLogger.Instance, [text]));
-        _getEnv = getEnv ?? (name => Environment.GetEnvironmentVariable(name));
+        _getEnv = getEnv ?? (name => name is null ? null : Environment.GetEnvironmentVariable(name));
         _launchEditor = launchEditor ?? LaunchEditor;
     }
 
