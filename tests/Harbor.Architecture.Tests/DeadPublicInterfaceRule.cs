@@ -292,7 +292,7 @@ internal static class DeadPublicInterfaceProbe
                 continue;
             }
 
-            foreach (string path in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 string rel = Path.GetRelativePath(repoRoot, path).Replace('\\', '/');
                 if (IsPruned(rel))

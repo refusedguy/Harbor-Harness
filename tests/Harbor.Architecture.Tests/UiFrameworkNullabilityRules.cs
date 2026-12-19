@@ -56,9 +56,10 @@ namespace Harbor.Architecture.Tests;
 ///         check" when the marker file is absent (a published test host).
 ///     </para>
 ///     <para>
-///         Runs as part of the build via the HarborArchitectureGate target in
-///         Directory.Build.props, so a re-introduced <c>null!</c> fails CI without
-///         anyone remembering to run this project.
+///         Runs once in the architecture shard (tests/Harbor.Architecture.Tests)
+///         in CI. The product build compiles the suite with HarborArchitectureGate
+///         execution off, so a re-introduced <c>null!</c> still fails before merge
+///         without the suite running twice.
 ///     </para>
 /// </remarks>
 public class UiFrameworkNullabilityRules

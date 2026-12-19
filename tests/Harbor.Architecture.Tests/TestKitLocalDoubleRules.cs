@@ -400,7 +400,7 @@ public sealed class TestKitLocalDoubleRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(projectDir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(projectDir))
             {
                 string normalised = file.Replace('\\', '/');
                 if (normalised.Contains("/obj/", StringComparison.Ordinal)

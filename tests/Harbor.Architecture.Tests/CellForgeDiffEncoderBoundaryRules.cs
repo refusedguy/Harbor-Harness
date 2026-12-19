@@ -124,7 +124,7 @@ internal static class DiffEncoderBoundaryProbe
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -132,7 +132,7 @@ internal static class DiffEncoderBoundaryProbe
                     continue;
                 }
 
-                string[] code = SourceCommentStripper.StripAll(File.ReadAllLines(file));
+                string[] code = SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file));
                 for (int i = 0; i < code.Length; i++)
                 {
                     if (IsNumericDiffOptionCast(code[i]))
@@ -153,7 +153,7 @@ internal static class DiffEncoderBoundaryProbe
     /// </summary>
     private static bool CodeNames(string file, string needle)
     {
-        foreach (string line in SourceCommentStripper.StripAll(File.ReadAllLines(file)))
+        foreach (string line in SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file)))
         {
             if (line.Contains(needle, StringComparison.Ordinal))
             {

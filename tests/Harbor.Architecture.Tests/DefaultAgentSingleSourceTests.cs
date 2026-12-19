@@ -307,7 +307,7 @@ public sealed class DefaultAgentSingleSourceTests
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(Path.Combine(root, relative));
+                lines = SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, relative));
             }
             catch (IOException)
             {
@@ -472,7 +472,7 @@ public sealed class DefaultAgentSingleSourceTests
     /// </summary>
     private static string? ReadAgentNameFallbackDeclaration(string root)
     {
-        string text = File.ReadAllText(Path.Combine(root, AgentNameSourceRelativePath));
+        string text = SharedSourceTreeSnapshot.ReadText(Path.Combine(root, AgentNameSourceRelativePath));
 
         // Anchor on the record declaration and read forward, so a `Fallback` belonging
         // to some LATER type in the same file cannot be mistaken for AgentName's.
@@ -505,7 +505,7 @@ public sealed class DefaultAgentSingleSourceTests
 
         return
         [
-            .. Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            .. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                             && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))

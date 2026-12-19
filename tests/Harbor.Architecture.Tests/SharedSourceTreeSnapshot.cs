@@ -53,9 +53,9 @@
 // the contract gate (`tools/check-abstractions-contract.py`) freezes that
 // assembly's dependency set, and a test-only cache has no business in it.
 //
-// The one thing TestKit could have carried is the measurement, and that is
-// what `SourceTreeScanMeasurement.cs` is: the numbers, in the project that
-// produces them.
+// The measurement that accompanied #1791 (`SourceTreeScanMeasurement.cs`) was
+// a one-off instrument and has been retired from the default suite; the
+// published numbers remain a dated record in docs/BENCHMARKS.md §6.5.
 //
 // THE `SourceScan.IsBuildOutput` TRAP, AND WHY THE FILTER IS NOT SHARED
 // ---------------------------------------------------------------------
@@ -385,6 +385,19 @@ internal sealed class SharedSourceTreeSnapshot
 
         return lazy.Value;
     }
+
+    /// <summary>Reads one repository file's raw text through the snapshot.</summary>
+    /// <param name="absolutePath">Absolute path of the file.</param>
+    /// <returns>The text, or an empty string when the file cannot be read.</returns>
+    internal static string ReadText(string absolutePath) => Shared.Get(absolutePath)?.Text ?? string.Empty;
+
+    /// <summary>
+    ///     Reads one repository file split the way <c>File.ReadAllLines</c> splits
+    ///     it, through the snapshot's cached view.
+    /// </summary>
+    /// <param name="absolutePath">Absolute path of the file.</param>
+    internal static string[] ReadAllLines(string absolutePath) =>
+        SourceTreeLines.SplitLikeReadLine(Shared.Get(absolutePath)?.Text ?? string.Empty);
 
     /// <summary>The files this snapshot read, with the size and mtime it saw.</summary>
     internal ImmutableArray<SourceTreeEntry> CapturedFiles

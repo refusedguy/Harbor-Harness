@@ -208,7 +208,7 @@ internal static partial class SessionStatusSourceProbe
                 string[] lines;
                 try
                 {
-                    lines = File.ReadAllLines(file);
+                    lines = SharedSourceTreeSnapshot.ReadAllLines(file);
                 }
                 catch (IOException)
                 {
@@ -482,7 +482,7 @@ internal static partial class SessionStatusSourceProbe
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(absolute);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(absolute);
         }
         catch (IOException)
         {
@@ -503,7 +503,7 @@ internal static partial class SessionStatusSourceProbe
 
     private static IEnumerable<string> EnumerateSources(string absoluteDir)
     {
-        foreach (string path in Directory.EnumerateFiles(absoluteDir, "*.cs", SearchOption.AllDirectories))
+        foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(absoluteDir))
         {
             bool skipped = SkippedDirectories.Any(dir =>
                 path.Contains(Path.DirectorySeparatorChar + dir + Path.DirectorySeparatorChar,

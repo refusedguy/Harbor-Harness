@@ -19,9 +19,9 @@
 // The legacy list is a RATCHET, not a waiver — see
 // Assert_LegacyEntriesAreAccurate.
 //
-// Runs as part of `dotnet build -c Release` via the HarborArchitectureGate
-// target in Directory.Build.props, so a violation fails the build on CI without
-// a separate test step.
+// Runs once in the architecture shard (tests/Harbor.Architecture.Tests) in CI.
+// The product build compiles the suite with HarborArchitectureGate execution
+// off, so a violation still fails before merge without a second execution.
 
 using System.Text.RegularExpressions;
 
@@ -126,6 +126,58 @@ public class ReadmeCoverageTests
 
         await Assert.That(missing).IsEmpty()
             .Because($"every src/**/*.csproj needs a README.md per {RepoPaths.ReadmeTemplateRelativePath}. Missing: {string.Join(", ", missing)}");
+    }
+
+    /// <summary>
+    ///     Discovery floor for the README gates: the src/ project walk must see at
+    ///     least every src/ row the solution lists. An empty or truncated walk
+    ///     would otherwise make the coverage gates pass by reading nothing.
+    /// </summary>
+    [Test]
+    public async Task Assert_SrcProjectInventory_IsNotAnEmptyWalk()
+    {
+        string? root = RepoPaths.RepoRoot;
+        await Assert.That(root).IsNotNull()
+            .Because("the README gates walk src/ from the checkout root (Harbor.slnx marker)");
+
+        IReadOnlyList<string> solutionSrcRows = BuildGraphProbe
+            .SolutionRows(root!, Path.Combine(root!, "Harbor.slnx"))
+            .Where(p => p.Replace('\\', '/').Contains("/src/", StringComparison.Ordinal))
+            .ToList();
+        IReadOnlyList<string> walked = RepoPaths.EnumerateSrcProjects();
+
+        await Assert.That(solutionSrcRows.Count).IsGreaterThan(0)
+            .Because("Harbor.slnx must name at least one src project for this floor to have a subject");
+
+        await Assert.That(walked.Count).IsGreaterThanOrEqualTo(solutionSrcRows.Count)
+            .Because(
+                "RepoPaths.EnumerateSrcProjects must see every src/ project the solution lists; "
+                + $"walked={walked.Count}, solution rows={solutionSrcRows.Count}");
+    }
+
+    /// <summary>
+    ///     Planted control for <see cref="MissingSections" />: a synthetic README
+    ///     that carries all six required sections passes, and dropping one section
+    ///     names exactly that gap. Without this, a matcher that silently matched
+    ///     nothing (or everything) would still leave the real READMEs looking clean.
+    /// </summary>
+    [Test]
+    public async Task Assert_MissingSections_DetectsAPlantedGap()
+    {
+        string complete = string.Join(
+            "\n\n",
+            RequiredSections.Select(s => $"## {s.Accepted[0]}\n\nSynthetic control body."));
+
+        await Assert.That(MissingSections(complete)).IsEmpty()
+            .Because("the synthetic README carries every required heading and must be accepted");
+
+        string planted = complete.Replace("## limitation", "## unrelated", StringComparison.Ordinal);
+        List<string> missing = MissingSections(planted);
+
+        await Assert.That(missing.Count).IsEqualTo(1)
+            .Because($"dropping the limits heading must report exactly one gap, reported: {string.Join(", ", missing)}");
+        await Assert.That(missing[0]).IsEqualTo("limits")
+            .Because("the planted gap must be the section the synthetic README lost");
     }
 
     /// <summary>

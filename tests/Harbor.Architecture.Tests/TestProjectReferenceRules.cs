@@ -644,11 +644,11 @@ public sealed class TestProjectReferenceRules
         var sourceLines = new List<SourceLine>();
         var identifiers = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (string file in Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories)
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(directory)
                      .Where(p => !IsBuildOutput(p))
                      .OrderBy(p => p, StringComparer.Ordinal))
         {
-            string[] lines = SourceCommentStripper.StripAll(File.ReadAllLines(file));
+            string[] lines = SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file));
             string fileName = Path.GetFileName(file);
 
             for (int i = 0; i < lines.Length; i++)

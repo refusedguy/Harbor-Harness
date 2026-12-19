@@ -364,7 +364,7 @@ public class AvaloniaInitializeComponentShadowRules
         // merits rather than outliving its own premise.
         int generatedInTree = GuardedProjects
             .Where(p => RepoPaths.RepoRoot is not null)
-            .SelectMany(p => Directory.GetFiles(Path.Combine(RepoPaths.RepoRoot!, p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(Path.Combine(RepoPaths.RepoRoot!, p)))
             .Where(f => !IsBuildOutput(f))
             .SelectMany(ScanFile)
             .Count(hit => hit.Text.Contains("CodeDom.Compiler.GeneratedCode", StringComparison.Ordinal)
@@ -431,7 +431,7 @@ public class AvaloniaInitializeComponentShadowRules
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {

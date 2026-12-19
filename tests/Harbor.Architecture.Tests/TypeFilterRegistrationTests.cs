@@ -511,7 +511,7 @@ public sealed class TypeFilterRegistrationTests
             // <root>/.worktrees is out of reach anyway — and matching on it
             // would be actively wrong, because a checkout that ITSELF lives in
             // .worktrees would filter itself out and the scan would find nothing.
-            files.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            files.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !IsBuildOutput(p))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')));
         }
@@ -532,7 +532,7 @@ public sealed class TypeFilterRegistrationTests
         string text;
         try
         {
-            text = File.ReadAllText(Path.Combine(root, relativePath));
+            text = SharedSourceTreeSnapshot.ReadText(Path.Combine(root, relativePath));
         }
         catch (IOException)
         {

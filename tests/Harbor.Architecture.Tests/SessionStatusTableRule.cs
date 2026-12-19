@@ -196,7 +196,7 @@ internal static partial class SessionStatusTableProbe
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(file);
+                lines = SharedSourceTreeSnapshot.ReadAllLines(file);
             }
             catch (IOException)
             {
@@ -302,7 +302,7 @@ internal static partial class SessionStatusTableProbe
                 continue;
             }
 
-            foreach (string path in Directory.EnumerateFiles(absolute, "*.cs", SearchOption.AllDirectories))
+            foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(absolute))
             {
                 if (SkippedDirectories.Any(dir =>
                         path.Contains(Path.DirectorySeparatorChar + dir + Path.DirectorySeparatorChar,

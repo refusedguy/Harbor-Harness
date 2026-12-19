@@ -500,7 +500,7 @@ public class MaybeAbsenceTests
         }
 
         int files = GuardedProjects
-            .SelectMany(p => Directory.GetFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(Path.Combine(root, p)))
             .Count(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
         await Assert.That(files).IsGreaterThan(50)
@@ -517,7 +517,7 @@ public class MaybeAbsenceTests
 
         // Comment lines must not count — the converted sites explain themselves in prose.
         int commentHits = GuardedProjects
-            .SelectMany(p => Directory.GetFiles(Path.Combine(root, p), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(p => SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(Path.Combine(root, p)))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .SelectMany(ScanFile)
             .Count(hit => hit.Text.TrimStart().StartsWith("//", StringComparison.Ordinal));
@@ -536,7 +536,7 @@ public class MaybeAbsenceTests
             return 0;
         }
 
-        return Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+        return SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
             .Count(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
     }
@@ -558,7 +558,7 @@ public class MaybeAbsenceTests
                 continue;
             }
 
-            foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -582,7 +582,7 @@ public class MaybeAbsenceTests
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {

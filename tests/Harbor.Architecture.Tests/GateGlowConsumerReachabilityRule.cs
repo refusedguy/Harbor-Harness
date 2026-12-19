@@ -73,7 +73,7 @@
 // `TheWalkCanSeeTheTestTree_AndTheSharedHelperCannot` pins BOTH answers, so a future
 // refactor that swaps the walk back to `SourceScan` turns this rule into a green
 // light wired to nothing. That is the same non-vacuity contract
-// `ContribBoundaryNameRule` uses for the `contrib/` side, and it is deliberately the
+// the retired `ContribBoundaryNameRule` used for the `contrib/` side, and it is deliberately the
 // same shape: assert the far side produced files, and assert it in the same test that
 // consumes the number.
 //

@@ -306,7 +306,7 @@ internal static partial class UnionExhaustivenessProbe
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(file);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(file);
         }
         catch (IOException)
         {
@@ -334,8 +334,7 @@ internal static partial class UnionExhaustivenessProbe
                 continue;
             }
 
-            IEnumerable<string> found = Directory.EnumerateFiles(
-                absolute, "*.cs", SearchOption.AllDirectories);
+            IEnumerable<string> found = SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(absolute);
 
             foreach (string path in found)
             {

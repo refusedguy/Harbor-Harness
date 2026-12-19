@@ -110,7 +110,7 @@
 // matching and the control/discovery verdicts are ScanRunner's; this file keeps
 // the issue prose and the test names. Same two carries as the sibling leaf
 // (`DesignSystemLeafTakesNoIoRules`): the verdict runs through
-// `SourceCommentStripper.StripAll` inside `ParseAuditedIo` — never the shared
+// `SourceCommentStripper.StripAll` inside `LeafIoScan.Parse` — never the shared
 // stripper — and the old missing-file arm is dropped as an
 // enumerate-then-read race with an identical verdict on a stable tree.
 
@@ -227,25 +227,11 @@ public sealed class DesktopSharedTakesNoIoRules
     ///     scan would grade different input, so the rules carry their stripper.
     /// </summary>
     private static IEnumerable<ScanHit> ParseDiskCall(string displayPath, string rawSource) =>
-        ParseAuditedIo(displayPath, rawSource, DiskCall, DiskSubId);
+        LeafIoScan.Parse(displayPath, rawSource, DiskCall, DiskSubId);
 
     /// <inheritdoc cref="ParseDiskCall" />
     private static IEnumerable<ScanHit> ParseEnvLookup(string displayPath, string rawSource) =>
-        ParseAuditedIo(displayPath, rawSource, EnvironmentLookup, EnvSubId);
-
-    private static IEnumerable<ScanHit> ParseAuditedIo(
-        string displayPath, string rawSource, Regex pattern, string subId)
-    {
-        string[] lines = SourceCommentStripper.StripAll(
-            rawSource.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'));
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (pattern.IsMatch(lines[i]))
-            {
-                yield return new ScanHit(subId, displayPath, i + 1, lines[i].Trim());
-            }
-        }
-    }
+        LeafIoScan.Parse(displayPath, rawSource, EnvironmentLookup, EnvSubId);
 
     [Test]
     public async Task The_Shared_Desktop_Layer_Touches_No_Disk()

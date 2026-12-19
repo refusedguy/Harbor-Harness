@@ -936,6 +936,42 @@ public class FullLayerMatrixTests
     [Test]
     public async Task MatrixTable_RespectsLayerRules()
     {
+        List<string> failures = FindMatrixLayerViolations(Matrix);
+
+        await Assert.That(failures).IsEmpty();
+    }
+
+    /// <summary>
+    ///     Planted wrong-edge control for the table-level rule check, mirroring
+    ///     <c>NetArchLayerRules.PositiveControl_NetArchDependencyMatcher_ReportsARealReference</c>.
+    ///     The check walks the Allowed sets and expects no violation; a check that
+    ///     stopped resolving layer names would leave every row green. This test
+    ///     derives real assembly names from the live matrix and plants one Domain →
+    ///     Infrastructure edge through the same checker, which MUST report it.
+    /// </summary>
+    [Test]
+    public async Task PositiveControl_MatrixTableChecker_ReportsAPlantedWrongEdge()
+    {
+        string domain = Matrix.First(kv => kv.Value.Layer == Layer.Domain).Key;
+        string infrastructure = Matrix.First(kv => kv.Value.Layer == Layer.Infrastructure).Key;
+
+        var planted = new Dictionary<string, Row>(Matrix, StringComparer.Ordinal)
+        {
+            [domain] = new Row(Layer.Domain, [infrastructure]),
+        };
+
+        List<string> failures = FindMatrixLayerViolations(planted);
+        string expected = $"{domain} ({Layer.Domain}) -> {infrastructure} ({Layer.Infrastructure}): violates layer rules";
+
+        await Assert.That(failures.Any(f => f.StartsWith(expected, StringComparison.Ordinal))).IsTrue()
+            .Because(
+                "a planted Domain -> Infrastructure edge must be reported by the same checker the "
+                + "real matrix uses; a checker that reports nothing cannot enforce any row. Reported: "
+                + string.Join("; ", failures));
+    }
+
+    private static List<string> FindMatrixLayerViolations(IReadOnlyDictionary<string, Row> matrix)
+    {
         string? Family(string asm) => asm switch
         {
             var n when n.StartsWith("Harbor.Plugins.", StringComparison.Ordinal) => "plugins",
@@ -944,10 +980,10 @@ public class FullLayerMatrixTests
             _ => null,
         };
 
-        var layers = Matrix.ToDictionary(kv => kv.Key, kv => kv.Value.Layer);
+        var layers = matrix.ToDictionary(kv => kv.Key, kv => kv.Value.Layer);
         var failures = new List<string>();
 
-        foreach (var (from, row) in Matrix)
+        foreach (var (from, row) in matrix)
         {
             foreach (string to in row.Allowed)
             {
@@ -979,7 +1015,7 @@ public class FullLayerMatrixTests
             }
         }
 
-        await Assert.That(failures).IsEmpty();
+        return failures;
     }
 
     /// <summary>

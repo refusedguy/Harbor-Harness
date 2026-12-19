@@ -156,17 +156,8 @@ internal static class SourceScan
     ///     problem, not a rule failure — every gate pairs its use with a
     ///     discoverability self-check so an empty set cannot pass vacuously.
     /// </summary>
-    internal static string? TryReadAllText(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-    }
+    internal static string? TryReadAllText(string path) =>
+        SharedSourceTreeSnapshot.Shared.Get(path)?.Text;
 
     /// <summary>Repo-relative, forward-slashed form of a path, for failure messages.</summary>
     internal static string Relative(string path) =>

@@ -298,7 +298,7 @@ public sealed class CellForgeWidgetStateRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
                     file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -306,7 +306,7 @@ public sealed class CellForgeWidgetStateRules
                     continue;
                 }
 
-                string text = File.ReadAllText(file);
+                string text = SharedSourceTreeSnapshot.ReadText(file);
                 var nullableFields = new HashSet<string>(
                     fieldDecl.Matches(text).Select(m => m.Groups[1].Value), StringComparer.Ordinal);
 
@@ -319,7 +319,7 @@ public sealed class CellForgeWidgetStateRules
                 string? currentMember = null;
                 int lineNumber = 0;
 
-                foreach (string line in File.ReadLines(file))
+                foreach (string line in SharedSourceTreeSnapshot.ReadAllLines(file))
                 {
                     lineNumber++;
 
@@ -367,7 +367,7 @@ public sealed class CellForgeWidgetStateRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
                     file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -379,7 +379,7 @@ public sealed class CellForgeWidgetStateRules
                 string? currentType = null;
                 int lineNumber = 0;
 
-                foreach (string line in File.ReadLines(file))
+                foreach (string line in SharedSourceTreeSnapshot.ReadAllLines(file))
                 {
                     lineNumber++;
 

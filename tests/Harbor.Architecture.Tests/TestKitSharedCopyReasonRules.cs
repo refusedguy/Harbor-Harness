@@ -483,7 +483,7 @@ public sealed class TestKitSharedCopyReasonRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(directory))
             {
                 string normalised = file.Replace('\\', '/');
                 if (normalised.Contains("/obj/", StringComparison.Ordinal)
@@ -529,7 +529,7 @@ public sealed class TestKitSharedCopyReasonRules
             return sources;
         }
 
-        foreach (string file in Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(testsRoot))
         {
             string normalised = file.Replace('\\', '/');
             if (normalised.Contains("/obj/", StringComparison.Ordinal)

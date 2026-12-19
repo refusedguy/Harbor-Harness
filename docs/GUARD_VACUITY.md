@@ -268,3 +268,31 @@ the split at 156 of 160 with a control and 4 without. With this slice it is
 the #1724 slice request is the earlier first-pass baseline, recorded before the
 second pass credited three more guards; the arithmetic here follows the most
 recent dated census in this file.
+
+## Fourth addendum (2026-12-19): the residual two close, and the tier-C census leaves
+
+Re-read at the 2026-12-19 tree (V12-06..V12-09):
+
+- `NetArchLayerRules` already carries
+  `PositiveControl_NetArchDependencyMatcher_ReportsARealReference` and an
+  assembly-population floor, so the 2026-11-17 list of three over-stated the
+  residual by one. Before this change the true count was **2 without a control
+  or floor**: `FullLayerMatrixTests` and `ReadmeCoverageTests`.
+- `FullLayerMatrixTests` now extracts the table-level checker into
+  `FindMatrixLayerViolations(IReadOnlyDictionary<string, Row>)` and plants one
+  Domain -> Infrastructure edge through it in
+  `PositiveControl_MatrixTableChecker_ReportsAPlantedWrongEdge`, mirroring the
+  NetArchTest control. The two twin layer guards stay separate.
+- `ReadmeCoverageTests` now has a derived discovery floor
+  (`Assert_SrcProjectInventory_IsNotAnEmptyWalk`, which compares the src/ walk
+  against the src/ rows in `Harbor.slnx`) and a planted synthetic README control
+  (`Assert_MissingSections_DetectsAPlantedGap`, which drives the real
+  `MissingSections` matcher). The shrink-only legacy ratchet is unchanged.
+- `ContribBoundaryNameRule` was removed as a measurement-only tier-C census;
+  the product edge into `contrib/` stays guarded by the tier-A
+  `ContribIsolationRules`. Its disposition is recorded in `rule-tiers.json`
+  removals and `docs/CONTRIB_BOUNDARY_MEASUREMENT.md`.
+
+After this change the residual set of architecture guards without a positive
+control or discovery floor is **empty (0)**. The census rule above still governs
+the count; this is a dated addendum, not a rewrite of the 2026-10-22 table.

@@ -469,7 +469,7 @@ public sealed class CostPricedInCoreRules
         // in .worktrees, which would filter itself out and then find nothing.
         return
         [
-            .. Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            .. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !IsBuildOutput(p))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/'))
         ];
@@ -530,7 +530,7 @@ public sealed class CostPricedInCoreRules
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {
@@ -550,7 +550,7 @@ public sealed class CostPricedInCoreRules
     {
         try
         {
-            return File.ReadAllText(path);
+            return SharedSourceTreeSnapshot.ReadText(path);
         }
         catch (IOException)
         {

@@ -97,15 +97,6 @@
       ]
     },
     {
-      "rule": "ContribBoundaryNameRule.CrossBoundaryNames_MatchTheMeasuredBaseline",
-      "class": "noise",
-      "reason": "The file says it is 'a MEASUREMENT, not a prohibition'. The firing says the measured set of names declared on both sides of the contrib/ boundary moved; contrib/ is not compiled by CI, so nothing that ships can break.",
-      "ratchet": "fix-the-rule",
-      "evidence": [
-        "guard: tests/Harbor.Architecture.Tests/ContribBoundaryNameRule.cs:368"
-      ]
-    },
-    {
       "rule": "DefaultAgentSingleSourceTests.CoreFallbackConstant_IsDerivedFromTheOneAgentNameConstant",
       "class": "style",
       "reason": "The rule finds the declaration by a text anchor ('class AgentName' at that commit) and reads the value with a regex. The refactor that turned AgentName into a record moved the declaration out of the anchor's reach, so the rule reported a missing declaration that was present at src/Harbor.Abstractions.Contracts/Models/Identifiers/Identifiers.cs:529.",

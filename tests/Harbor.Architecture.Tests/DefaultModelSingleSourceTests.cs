@@ -369,7 +369,7 @@ public sealed class DefaultModelSingleSourceTests
 
     private static string ReadDeclaredModelId(string root)
     {
-        string text = File.ReadAllText(Path.Combine(root, DeclarationFileRelativePath));
+        string text = SharedSourceTreeSnapshot.ReadText(Path.Combine(root, DeclarationFileRelativePath));
         Match match = FallbackModelDeclaration.Match(text);
         return match.Success
             ? match.Groups["value"].Value
@@ -403,7 +403,7 @@ public sealed class DefaultModelSingleSourceTests
             // is out of reach anyway — and matching on it would be actively wrong,
             // because a checkout that ITSELF lives in .worktrees would filter itself
             // out and the scan would find nothing.
-            files.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            files.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !IsBuildOutput(p))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')));
         }
@@ -424,7 +424,7 @@ public sealed class DefaultModelSingleSourceTests
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(Path.Combine(root, relativePath));
+            lines = SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, relativePath));
         }
         catch (IOException)
         {

@@ -95,7 +95,7 @@
 //     the two strippers have divergent contracts (see ScanRule.cs: the shared
 //     one preserves string literals where the masking lexer blanks them).
 //     Folding silently would change what the matcher sees. So both rules grade
-//     through `ParseLeafIo`, which runs the old line loop verbatim.
+//     through `LeafIoScan.Parse`, which runs the old line loop verbatim.
 //   * The old probe reported an unreadable file as a hit ("the probe cannot
 //     grade a file it cannot read"). The rule reads what the walk yields, so
 //     that arm fired only on the enumerate-then-read race; on a stable tree the
@@ -217,25 +217,11 @@ public sealed class DesignSystemLeafTakesNoIoRules
     ///     scan would grade different input, so the rules carry their stripper.
     /// </summary>
     private static IEnumerable<ScanHit> ParseDiskCall(string displayPath, string rawSource) =>
-        ParseLeafIo(displayPath, rawSource, DiskCall, DiskSubId);
+        LeafIoScan.Parse(displayPath, rawSource, DiskCall, DiskSubId);
 
     /// <inheritdoc cref="ParseDiskCall" />
     private static IEnumerable<ScanHit> ParseEnvLookup(string displayPath, string rawSource) =>
-        ParseLeafIo(displayPath, rawSource, EnvironmentLookup, EnvSubId);
-
-    private static IEnumerable<ScanHit> ParseLeafIo(
-        string displayPath, string rawSource, Regex pattern, string subId)
-    {
-        string[] lines = SourceCommentStripper.StripAll(
-            rawSource.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'));
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (pattern.IsMatch(lines[i]))
-            {
-                yield return new ScanHit(subId, displayPath, i + 1, lines[i].Trim());
-            }
-        }
-    }
+        LeafIoScan.Parse(displayPath, rawSource, EnvironmentLookup, EnvSubId);
 
     [Test]
     public async Task The_Token_Leaf_Touches_No_Disk()

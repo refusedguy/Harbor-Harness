@@ -237,18 +237,8 @@ public sealed class DesktopAbstractionsLeafTakesNoIoRules
     ///     The custom parser: the old probe's line loop verbatim — the leaf's own
     ///     masking-lexer stripper, one report per matching line.
     /// </summary>
-    private static IEnumerable<ScanHit> ParseDiskCall(string displayPath, string rawSource)
-    {
-        string[] lines = SourceCommentStripper.StripAll(
-            rawSource.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'));
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (DiskCall.IsMatch(lines[i]))
-            {
-                yield return new ScanHit(DiskSubId, displayPath, i + 1, lines[i].Trim());
-            }
-        }
-    }
+    private static IEnumerable<ScanHit> ParseDiskCall(string displayPath, string rawSource) =>
+        LeafIoScan.Parse(displayPath, rawSource, DiskCall, DiskSubId);
 
     /// <summary>
     ///     A type DECLARATION in the leaf: the <c>class</c> / <c>interface</c> /

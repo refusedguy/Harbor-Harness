@@ -33,9 +33,9 @@
 // src/Harbor.Hosting; IAgent.State (the other site #562-era audits name) is a
 // separate type in a different layer and is not in this slice.
 //
-// Runs as part of the build via the HarborArchitectureGate target in
-// Directory.Build.props, so a re-introduced `null!` fails CI without anyone
-// remembering to run this project.
+// Runs once in the architecture shard (tests/Harbor.Architecture.Tests) in CI.
+// The product build compiles the suite with HarborArchitectureGate execution
+// off, so a re-introduced `null!` is caught before merge without a second run.
 //
 // MECHANISM (#1086, step 2, conveyor g2)
 // -------------------------------------

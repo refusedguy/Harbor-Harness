@@ -107,7 +107,7 @@ public class ResultMaybeSignatureTests
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(file);
+                lines = SharedSourceTreeSnapshot.ReadAllLines(file);
             }
             catch (IOException)
             {
@@ -163,7 +163,7 @@ public class ResultMaybeSignatureTests
             yield break;
         }
 
-        foreach (string path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(src))
         {
             if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))

@@ -2462,10 +2462,11 @@ what a rule's tests add up to, and it counts a test's WAITING for a shared
 lazy once per waiter — so a class whose four tests share one scan shows four
 times the scan in that column. The *span* is the class's wall footprint
 (last end − first start), and the span is what a critical path is made of.
-Both are in the tables below, and the measurement file
-(`tests/Harbor.Architecture.Tests/SourceTreeScanMeasurement.cs`) prints the
-phases of the three heaviest rules, measured ALONE, so the work can be told
-apart from the queueing.
+Both are in the tables below; the one-off isolated-phase measurement that
+printed the phases of the three heaviest rules alone (the former
+`SourceTreeScanMeasurement.cs`, retired from the default suite as a
+measurement-only test) is preserved as a dated record here, so the work can be
+told apart from the queueing.
 
 **Before** — run 39413205038 (`test/1791-before`, the tree without the
 change), 2026-10-20:
@@ -2654,9 +2655,10 @@ losing a member, and the new proofs catch the rewrite losing one.
 `MemberDeclaration` pattern over the product trees), `HttpClientReuseRules`
 and `HttpClientCreationAnalyzerTests` 39.0–45.0 s each (the HTTP-client rule
 of issue 1724), and the Roslyn sweep 27.0–31.0 s. The stripper is no longer
-a term: the comment stripper's own cost is measured in
-`ParseCostMeasurement`, and the scanner allocates 78.2 MB over the whole
-tree against the legacy form's 12 587 MB.
+a term: the comment stripper's own cost was measured in the now-retired
+`ParseCostMeasurement` one-off (the scanner allocated 78.2 MB over the whole
+tree against the legacy form's 12 587 MB), and the byte-parity proof over the
+live tree remains in `CommentStripperEquivalenceTests`.
 
 > The `arch` shard's runner is noisy: a run whose `/run/user/<uid>/.dotnet`
 > state is wrong fails the NuGet first-use migration of the probe that

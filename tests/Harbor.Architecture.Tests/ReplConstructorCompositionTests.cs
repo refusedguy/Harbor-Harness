@@ -267,7 +267,7 @@ public sealed class ReplConstructorCompositionTests
         }
 
         string full = Path.Combine(RepoPaths.RepoRoot, RunnerRelative);
-        string text = File.ReadAllText(full);
+        string text = SharedSourceTreeSnapshot.ReadText(full);
 
         IReadOnlyList<string> parameters = ReadConstructorParameters(text, "ReplRunner");
         IReadOnlyList<string> offenders = MaskedDefaults(text, "ReplRunner", parameters);
@@ -323,7 +323,7 @@ public sealed class ReplConstructorCompositionTests
         var sitesByType = SlashLayerTypes.ToDictionary(type => type, type => new List<string>());
         foreach (string path in sources)
         {
-            string text = File.ReadAllText(path);
+            string text = SharedSourceTreeSnapshot.ReadText(path);
             foreach (string type in SlashLayerTypes)
             {
                 foreach (int _ in ConstructionSites(text, type).ToList())
@@ -374,8 +374,8 @@ public sealed class ReplConstructorCompositionTests
             return;
         }
 
-        string runnerText = File.ReadAllText(Path.Combine(RepoPaths.RepoRoot, CellForgeRunnerRelative));
-        string aggregateText = File.ReadAllText(Path.Combine(RepoPaths.RepoRoot, RunnerRelative));
+        string runnerText = SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, CellForgeRunnerRelative));
+        string aggregateText = SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, RunnerRelative));
 
         IReadOnlyList<string> parameters = ReadPrimaryConstructorParameters(runnerText, "CellForgeReplRunner");
         IReadOnlyList<string> parameterTypes = ReadPrimaryConstructorParameterTypes(runnerText, "CellForgeReplRunner");
@@ -1003,7 +1003,7 @@ public sealed class ReplConstructorCompositionTests
                 continue;
             }
 
-            found.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            found.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                             && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)));
         }
