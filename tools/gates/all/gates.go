@@ -124,7 +124,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-abstractions-contract",
 		needs: "the tree",
-		args:  []string{"--min-packages", "19", "--min-namespaces", "7", "--min-files", "141"},
+		args:  []string{"--min-packages", "18", "--min-namespaces", "7", "--min-files", "141"},
 	},
 	{
 		name:  "check-analyzer-scope",

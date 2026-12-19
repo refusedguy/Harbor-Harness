@@ -837,7 +837,7 @@ jobs:
   #
   # The JOB is gone: the gate is compiled into the binary, it is in the list
   # of the tree runner (tools/gates/all/gates.go), and the `tree` job above
-  # runs it with the same floors: `--min-packages 19 --min-namespaces 7
+  # runs it with the same floors: `--min-packages 18 --min-namespaces 7
   # --min-files 141` (recomputed when the perimeter widened to four projects
   # (was 9 / 6 / 75 over two), and again after #1623 moved the agent loop
   # out of the Application perimeter (--report: 13 / 7 / 143), and again

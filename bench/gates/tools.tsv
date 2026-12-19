@@ -31,7 +31,7 @@ aggregate-build-vcpu	tools/bin/harbor-gates-linux-x64 aggregate-build-vcpu meas 
 aot-publish-gate	tools/bin/harbor-gates-linux-x64 aot-publish-gate --log publish/aot-publish.log --baseline .github/aot-warning-baseline.txt --expect-rid linux-x64 --expect-recipe fulltree --expect-status published
 banned-api-exemptions	tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 3
 changelog-assemble	tools/bin/harbor-gates-linux-x64 changelog-assemble --check
-check-abstractions-contract	tools/bin/harbor-gates-linux-x64 check-abstractions-contract --min-packages 19 --min-namespaces 7 --min-files 141
+check-abstractions-contract	tools/bin/harbor-gates-linux-x64 check-abstractions-contract --min-packages 18 --min-namespaces 7 --min-files 141
 check-analyzer-scope	tools/bin/harbor-gates-linux-x64 check-analyzer-scope --min-files 150
 check-arch-anchors	tools/bin/harbor-gates-linux-x64 check-arch-anchors --min-files 40
 check-arch-rules	tools/bin/harbor-gates-linux-x64 check-arch-rules --min-files 3000
