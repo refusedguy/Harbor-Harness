@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Providers;
 using Harbor.Providers.OpenAI;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -124,7 +125,7 @@ public class SsePumpRobustnessTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
-    private sealed class TrackingContent() : ByteArrayContent(new byte[0])
+    private sealed class TrackingContent() : ByteArrayContent(Array.Empty<byte>())
     {
         public bool Disposed { get; private set; }
 
