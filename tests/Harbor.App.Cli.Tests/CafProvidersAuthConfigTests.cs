@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Env;
 using Harbor.App.Cli.Commands;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -69,8 +70,22 @@ public class CafProvidersAuthConfigTests : CafVerbTestBase
     public async Task Config_UnknownSub_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte(
-            "config", tail, () => ConfigVerb.RunAsync(NullLogger.Instance, tail));
+        // The ConsoleLoggerProvider writes through a background queue, so its
+        // information lines can be observed before or after the command's own
+        // stdout on two otherwise identical runs. Keep the parity capture on
+        // the command output only: the production console level is unchanged,
+        // and both arms are silenced symmetrically for this byte-for-byte test.
+        string? previous = Environment.GetEnvironmentVariable(HarborEnv.LogLevel);
+        Environment.SetEnvironmentVariable(HarborEnv.LogLevel, "Warning");
+        try
+        {
+            await AssertMatchesManualByteForByte(
+                "config", tail, () => ConfigVerb.RunAsync(NullLogger.Instance, tail));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(HarborEnv.LogLevel, previous);
+        }
     }
 
     [Test]

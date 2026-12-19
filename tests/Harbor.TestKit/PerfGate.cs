@@ -183,6 +183,17 @@ public sealed record PerfGateResult
     public required double MaxProbeUnitsPerUnit { get; init; }
 
     /// <summary>
+    ///     The headroom the declared time budget carries on a shared runner
+    ///     (see <see cref="PerfGateOptions.VarianceHeadroom" />). Applied to the
+    ///     time branch only; the allocation branch carries none.
+    /// </summary>
+    public double VarianceHeadroom { get; init; } = 1.0;
+
+    /// <summary>The probe-unit budget after the variance headroom is applied.</summary>
+    public double EffectiveMaxProbeUnitsPerUnit =>
+        double.IsInfinity(MaxProbeUnitsPerUnit) ? MaxProbeUnitsPerUnit : MaxProbeUnitsPerUnit * VarianceHeadroom;
+
+    /// <summary>
     ///     Whether the allocation branch must have measured a POSITIVE number
     ///     of bytes per unit (see
     ///     <see cref="PerfGateOptions.RequirePositiveBytes" />).
@@ -225,7 +236,8 @@ public sealed record PerfGateResult
                 : $"≤ {MaxBytesPerUnit} B/unit";
             string timeBudget = double.IsInfinity(MaxProbeUnitsPerUnit)
                 ? "no time budget"
-                : $"≤ {MaxProbeUnitsPerUnit:F1} probe units/unit";
+                : $"≤ {EffectiveMaxProbeUnitsPerUnit:F1} probe units/unit"
+                    + (VarianceHeadroom == 1.0 ? string.Empty : $" ({MaxProbeUnitsPerUnit:F1} x {VarianceHeadroom:F2} headroom)");
 
             return $"[perf-gate] {Label}: measured {Units} unit(s) over {Rounds} round(s) — "
                 + $"{time}, {bytes} | budget: {bytesBudget}, {timeBudget} "
@@ -287,14 +299,15 @@ public sealed record PerfGateResult
             Console.WriteLine(
                 $"[perf-gate] {Label}: time branch REPORTED ONLY — {TimeStandDownReason} "
                 + $"(measured {ProbeUnitsPerWorkUnit:F1} probe units/unit against a budget of "
-                + $"{MaxProbeUnitsPerUnit:F1}).");
+                + $"{MaxProbeUnitsPerUnit * VarianceHeadroom:F1}).");
             return;
         }
 
-        await Assert.That(ProbeUnitsPerWorkUnit).IsLessThanOrEqualTo(MaxProbeUnitsPerUnit)
+        await Assert.That(ProbeUnitsPerWorkUnit).IsLessThanOrEqualTo(EffectiveMaxProbeUnitsPerUnit)
             .Because(
                 $"{topic}: {ProbeUnitsPerWorkUnit:F1} probe units per unit against a budget of "
-                + $"{MaxProbeUnitsPerUnit:F1} probe units per unit — measured {MsPerUnit:F4} ms/unit against "
+                + $"{EffectiveMaxProbeUnitsPerUnit:F1} probe units per unit ({MaxProbeUnitsPerUnit:F1} x {VarianceHeadroom:F2} "
+                + $"headroom for a shared runner) — measured {MsPerUnit:F4} ms/unit against "
                 + $"a probe that costs {ProbeMsPerUnit:F6} ms/unit on this runner (spread {RelativeSpread:F2}x "
                 + $"over {Rounds} rounds, so the measurement was trusted). The budget is in probe units because "
                 + "an absolute millisecond budget measures the runner, not the code.");
@@ -385,7 +398,7 @@ public static class PerfGate
         bool timeBudgeted = !double.IsInfinity(opts.MaxProbeUnitsPerUnit);
 
         bool bytesWithin = !bytesBudgeted || bytesPerUnit <= opts.MaxBytesPerUnit;
-        bool timeWithin = !timeBudgeted || probeUnitsPerWorkUnit <= opts.MaxProbeUnitsPerUnit;
+        bool timeWithin = !timeBudgeted || probeUnitsPerWorkUnit <= opts.MaxProbeUnitsPerUnit * opts.VarianceHeadroom;
 
         string? standDown = null;
         if (!timeBudgeted)
@@ -412,6 +425,7 @@ public static class PerfGate
             Trusted = trusted,
             MaxBytesPerUnit = opts.MaxBytesPerUnit,
             MaxProbeUnitsPerUnit = opts.MaxProbeUnitsPerUnit,
+            VarianceHeadroom = opts.VarianceHeadroom,
             RequirePositiveBytes = opts.RequirePositiveBytes,
             BytesWithinBudget = bytesWithin,
             TimeWithinBudget = timeWithin,

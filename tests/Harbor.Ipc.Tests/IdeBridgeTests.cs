@@ -111,6 +111,7 @@ public class IdeBridgeTests
 
         JsonElement result = await harness.RequestAsync("read_stream");
         await Assert.That(result.GetProperty("subscribed").GetBoolean()).IsTrue();
+        await harness.Client.WaitForSubscriptionAsync(1, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
         AssistantMessage partial = AssistantMessage.Empty("s1", "m").AppendText("Hel");
         await harness.Client.PublishEventAsync(new HarborEvent.AgentStarted("s1"));
@@ -132,6 +133,7 @@ public class IdeBridgeTests
         await using var harness = new IdeHarness(sessionId: "s1");
 
         await harness.RequestAsync("read_stream");
+        await harness.Client.WaitForSubscriptionAsync(1, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         JsonElement stopped = await harness.RequestAsync("stop_stream");
         await Assert.That(stopped.GetProperty("subscribed").GetBoolean()).IsFalse();
 
@@ -362,6 +364,7 @@ public class IdeBridgeTests
 
         JsonElement started = await harness.RequestAsync("read_stream");
         await Assert.That(started.GetProperty("subscribed").GetBoolean()).IsTrue();
+        await harness.Client.WaitForSubscriptionAsync(1, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         await harness.Client.PublishEventAsync(new HarborEvent.AgentStarted("s1"));
         await harness.WaitOutputAsync("agent_start");
 
@@ -374,6 +377,7 @@ public class IdeBridgeTests
         // read_stream must not claim subscribed=true over a dead pump: it restarts one.
         JsonElement restarted = await harness.RequestAsync("read_stream");
         await Assert.That(restarted.GetProperty("subscribed").GetBoolean()).IsTrue();
+        await harness.Client.WaitForSubscriptionAsync(2, TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         await harness.Client.PublishEventAsync(new HarborEvent.TurnStart(77));
         string turn = await harness.WaitOutputAsync("\"turn\":77", TimeSpan.FromSeconds(5));
         await Assert.That(turn).Contains("\"kind\":\"turn_start\"");
