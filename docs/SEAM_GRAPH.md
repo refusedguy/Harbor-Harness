@@ -129,9 +129,9 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `IRequestHandler` | [`src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs`](../src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs) | `StartAgentRequestHandler`, `AbortAgentRequestHandler`, `SendPromptRequestHandler`, `CreateSessionRequestHandler`, `ListSessionsRequestHandler` (+9 more) | 2 | none | 14 |
 | `ISessionManager` | [`src/Harbor.Ui.Framework.Sessions/Sessions/ISessionManager.cs`](../src/Harbor.Ui.Framework.Sessions/Sessions/ISessionManager.cs) | `SessionManager` / `FakeSessionManager (Harbor.App.Avalonia.Tests)`, `NoSessionsManager`, `StubSessionManager` (+1 more) | 15 | a factory | 0 |
 | `IShellChrome` | [`src/Harbor.Ui.Framework.Abstractions/Navigation/IShellChrome.cs`](../src/Harbor.Ui.Framework.Abstractions/Navigation/IShellChrome.cs) | `AvaloniaShellChrome` | 15 | `AvaloniaShellChrome` | 0 |
+| `ITuiRendererFactory` | [`src/Harbor.Hosting/Modules/TuiBackendRegistry.cs`](../src/Harbor.Hosting/Modules/TuiBackendRegistry.cs) | `PlainTuiRendererFactory`, `AnsiTuiRendererFactory`, `CellForgeTuiRendererFactory`, `PluginTuiRendererFactory`, `SpectreTuiRendererFactory` (+5 more) | 6 | none | 10 |
 | `IMetrics` | [`src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs`](../src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs) | `NullMetrics (Harbor.Diagnostics.Abstractions)`, `MeterMetrics` / `CapturingMetrics`, `NullMetrics (Harbor.Architecture.Tests)`, `RecordingMetrics` | 13 | a factory | 2 |
 | `IPluginSource` | [`src/Harbor.Plugins.Abstractions/IPluginSource.cs`](../src/Harbor.Plugins.Abstractions/IPluginSource.cs) | `CompositePluginSource`, `EmbeddedResourcePluginSource`, `FileSystemPluginSource`, `InMemoryPluginSource`, `TrustingPluginSource` | 9 | none | 5 |
-| `ITuiRendererFactory` | [`src/Harbor.Hosting/Modules/TuiBackendRegistry.cs`](../src/Harbor.Hosting/Modules/TuiBackendRegistry.cs) | `PlainTuiRendererFactory`, `AnsiTuiRendererFactory`, `CellForgeTuiRendererFactory`, `PluginTuiRendererFactory`, `SpectreTuiRendererFactory` (+5 more) | 4 | none | 10 |
 
 ## 3. Three seams in detail
 
