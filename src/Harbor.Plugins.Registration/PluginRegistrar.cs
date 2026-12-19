@@ -128,8 +128,9 @@ public sealed class PluginRegistrar : IPluginRegistrar
 
         var recorder = new RecordingPluginLoadHost(host);
         // Result.Try (CSharpFunctionalExtensions 3.7.0) wraps a throwing call in a
-        // Result: same catch scope, same text. The nested panel-plugin catch below
-        // is deliberately kept. It logs and CONTINUES rather than failing the whole.
+        // Result: same catch scope, same text. Every axis runs inside this guard,
+        // so a throw on any axis fails the registration and rolls back instead of
+        // reporting a wired plugin.
         var outcome = Result.Try(
             () =>
             {
@@ -172,14 +173,7 @@ public sealed class PluginRegistrar : IPluginRegistrar
                     // calls back into the host. The host stores them; the active
                     // PanelRegistry (owned by the SpectreTUI renderer) picks them up when
                     // the renderer starts.
-                    try
-                    {
-                        panelPlugin.RegisterPanels(new PanelRegistryPluginAdapter(recorder, _logger));
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "ITuiPanelPlugin.RegisterPanels threw for {Name}", panelPlugin.Name);
-                    }
+                    panelPlugin.RegisterPanels(new PanelRegistryPluginAdapter(recorder, _logger));
                 }
 
                 // #620: these two doors have been on IPluginLoadHost since #581/#584
@@ -189,25 +183,11 @@ public sealed class PluginRegistrar : IPluginRegistrar
                 // found both axes half-open; these branches are the other half of the fix.
                 if (markers.SessionStore is { } storePlugin)
                 {
-                    try
-                    {
-                        storePlugin.RegisterSessionStores(new SessionStoreRegistrarAdapter(recorder, _logger));
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "ISessionStorePlugin.RegisterSessionStores threw for {Name}", plugin.Name);
-                    }
+                    storePlugin.RegisterSessionStores(new SessionStoreRegistrarAdapter(recorder, _logger));
                 }
                 if (markers.TuiBackend is { } backendPlugin)
                 {
-                    try
-                    {
-                        backendPlugin.RegisterTuiBackends(new TuiBackendRegistrarAdapter(recorder, _logger));
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "ITuiBackendPlugin.RegisterTuiBackends threw for {Name}", plugin.Name);
-                    }
+                    backendPlugin.RegisterTuiBackends(new TuiBackendRegistrarAdapter(recorder, _logger));
                 }
             },
             ex => $"Register threw: {ex.Message}");
