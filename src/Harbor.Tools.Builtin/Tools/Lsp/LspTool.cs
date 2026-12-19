@@ -179,12 +179,8 @@ public sealed partial class LspTool : ITool
     /// <summary>Reads the 1-based line + 0-based column (defaults: column 0).</summary>
     private static (int Line, int Column) PositionOf(JsonElement args)
     {
-        int line = args.TryGetProperty("line", out JsonElement l) && l.ValueKind == JsonValueKind.Number
-            ? Math.Max(0, l.GetInt32() - 1)
-            : 0;
-        int column = args.TryGetProperty("column", out JsonElement c) && c.ValueKind == JsonValueKind.Number
-            ? Math.Max(0, c.GetInt32())
-            : 0;
+        int line = JsonArgs.GetInt(args, "line") is { } l ? Math.Max(0, l - 1) : 0;
+        int column = JsonArgs.GetInt(args, "column") is { } c ? Math.Max(0, c) : 0;
         return (line, column);
     }
 }
