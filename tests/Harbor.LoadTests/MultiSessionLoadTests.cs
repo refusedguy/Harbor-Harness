@@ -80,10 +80,7 @@ public sealed class MultiSessionLoadTests
     [Timeout(600_000)]
     public async Task ScenarioMatrix_Heavy_CompletesWithoutCorruptionOrDeadlock(int sessions, int agents, CancellationToken cancellationToken)
     {
-        if (!FullMatrixEnabled)
-        {
-            return;
-        }
+        Skip.Unless(FullMatrixEnabled, "HARBOR_LOAD=1 is not set — skipping the heavy load matrix leg.");
 
         await DriveAndVerifyAsync(sessions, agents, LoadStoreBackend.Memory, bucketCapacity: 6, cancellationToken);
     }
@@ -105,10 +102,7 @@ public sealed class MultiSessionLoadTests
     [Timeout(600_000)]
     public async Task BackendMatrix_Heavy_FiftySessionsPerFileBackend(string backendName, CancellationToken cancellationToken)
     {
-        if (!FullMatrixEnabled)
-        {
-            return;
-        }
+        Skip.Unless(FullMatrixEnabled, "HARBOR_LOAD=1 is not set — skipping the heavy load matrix leg.");
 
         LoadStoreBackend backend = MultiSessionLoadHarness.ParseBackend(backendName);
         await DriveAndVerifyAsync(50, 1, backend, bucketCapacity: 6, cancellationToken);

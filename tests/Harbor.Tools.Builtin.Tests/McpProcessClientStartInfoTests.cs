@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
+using TUnit.Core;
 
 namespace Harbor.Tools.Builtin.Tests;
 
@@ -112,15 +113,15 @@ public class McpProcessClientStartInfoTests
     [Timeout(120_000)]
     public async Task EndToEnd_SampleMcpServer_InitializeListAndCall(CancellationToken cancellationToken)
     {
-        if (Environment.GetEnvironmentVariable("HARBOR_E2E") is null)
-            return;
+        Skip.Unless(
+            Environment.GetEnvironmentVariable("HARBOR_E2E") is not null,
+            "HARBOR_E2E is not set — skipping the real MCP server end-to-end test.");
 
         var fixture = ResolveFixture();
-        if (fixture is null)
-            return; // no sample runtime available in this environment
+        Skip.Unless(fixture is not null, "no sample MCP runtime (python3/node + sample dir) available in this environment");
 
         var registry = NewRegistry();
-        var register = registry.Register("sample", fixture.Value.StartInfo);
+        var register = registry.Register("sample", fixture!.Value.StartInfo);
         await Assert.That(register.IsSuccess).IsTrue();
 
         var init = await registry.InvokeAsync("sample", "initialize", JsonDocument.Parse("{}").RootElement, cancellationToken);
