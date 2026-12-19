@@ -231,6 +231,41 @@ public class TurnChangeOracleTests
         await Assert.That(oracle.LastReport).IsNull();
     }
 
+    [Test]
+    public async Task DisposeDuringTurnEndBuild_NeverAppendsAReportAfterDisposeReturns()
+    {
+        using var temp = new TempDirScope("harbor-1745-dispose");
+        using var argsDoc = JsonDocument.Parse("{\"path\":\"notes.md\"}");
+        AssistantMessage message = AssistantMessage.Empty(SessionId, "test-model");
+        for (int i = 0; i < 5000; i++)
+        {
+            message = message.AppendToolCall(ToolCallPart.Create($"tc{i}", "write", argsDoc.RootElement));
+        }
+
+        TurnEndEvent turnEnd = TestEvents.TurnEnd(message, sessionId: SessionId);
+
+        for (int iteration = 0; iteration < 10; iteration++)
+        {
+            var bus = new FakeEventBus();
+            var seen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            bus.Subscribe<TurnEndEvent>((_, _) =>
+            {
+                seen.TrySetResult();
+                return ValueTask.CompletedTask;
+            });
+            using var oracle = new TurnChangeOracle(bus) { Root = temp.Path };
+
+            Task publish = Task.Run(() => bus.PublishAsync(turnEnd));
+            await seen.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            oracle.Dispose();
+            int countAtDispose = oracle.Reports.Count;
+
+            await publish.WaitAsync(TimeSpan.FromSeconds(5));
+
+            await Assert.That(oracle.Reports.Count).IsEqualTo(countAtDispose);
+        }
+    }
+
     // ── The driver ──────────────────────────────────────────────────────────
 
     /// <summary>

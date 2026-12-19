@@ -77,10 +77,10 @@ public sealed class DiagnosticsAggregator : IDisposable
     private readonly IDisposable[] _subscriptions;
     private readonly ILspService? _lsp;
     private readonly ILogger<DiagnosticsAggregator>? _logger;
-    // #1095: published once per Publish(), never mutated after publish — readers
-    // share the instance, so Snapshot is a lock-free volatile read (acquire load
-    // pairing with the publish inside the lock). Same discipline as
-    // FileTrustPolicy._entries / RendererPipeline._current / UiStore._state.
+    // #1095: published once per snapshot update, never mutated after publish —
+    // readers share the instance, so Snapshot is a lock-free volatile read
+    // (acquire load pairing with the publish inside the lock). Same discipline
+    // as FileTrustPolicy._entries / RendererPipeline._current / UiStore._state.
     private volatile IReadOnlyList<DiagnosticIssue> _snapshot = [];
     private volatile bool _disposed;
 
@@ -138,24 +138,35 @@ public sealed class DiagnosticsAggregator : IDisposable
     /// </summary>
     public void Reset()
     {
+        DiagnosticsSnapshotEventArgs args;
         lock (_sync)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             _toolOutput.Clear();
             _languageServer.Clear();
+            _snapshot = Compose();
+            args = new DiagnosticsSnapshotEventArgs(_snapshot);
         }
 
-        Publish();
+        Changed?.Invoke(this, args);
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        if (_disposed)
+        lock (_sync)
         {
-            return;
-        }
+            if (_disposed)
+            {
+                return;
+            }
 
-        _disposed = true;
+            _disposed = true;
+        }
 
         // Unhook the LSP event too: it is a plain CLR event, so a subscriber
         // that never unsubscribes keeps this aggregator — and every snapshot it
@@ -194,13 +205,21 @@ public sealed class DiagnosticsAggregator : IDisposable
             return ValueTask.CompletedTask;
         }
 
+        DiagnosticsSnapshotEventArgs args;
         lock (_sync)
         {
+            if (_disposed)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             _toolOutput.AddRange(found);
             TrimToolOutput();
+            _snapshot = Compose();
+            args = new DiagnosticsSnapshotEventArgs(_snapshot);
         }
 
-        Publish();
+        Changed?.Invoke(this, args);
         return ValueTask.CompletedTask;
     }
 
@@ -238,19 +257,27 @@ public sealed class DiagnosticsAggregator : IDisposable
                 message));
         }
 
+        DiagnosticsSnapshotEventArgs args;
         lock (_sync)
         {
+            if (_disposed)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             _toolOutput.AddRange(rows);
             TrimToolOutput();
+            _snapshot = Compose();
+            args = new DiagnosticsSnapshotEventArgs(_snapshot);
         }
 
-        Publish();
+        Changed?.Invoke(this, args);
         return ValueTask.CompletedTask;
     }
 
     private void OnLspDiagnosticsChanged(object? sender, LspDiagnosticsChangedEventArgs args)
     {
-        if (_lsp is null)
+        if (_disposed || _lsp is null)
         {
             return;
         }
@@ -280,8 +307,14 @@ public sealed class DiagnosticsAggregator : IDisposable
                 diagnostic.Message));
         }
 
+        DiagnosticsSnapshotEventArgs args;
         lock (_sync)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             // An empty publication is a CLEAR, not an absence: the server is
             // saying «this file is clean now». Dropping the key rather than
             // storing an empty list is the same answer and keeps the composition
@@ -294,9 +327,12 @@ public sealed class DiagnosticsAggregator : IDisposable
             {
                 _languageServer[filePath] = rows;
             }
+
+            _snapshot = Compose();
+            args = new DiagnosticsSnapshotEventArgs(_snapshot);
         }
 
-        Publish();
+        Changed?.Invoke(this, args);
     }
 
     /// <summary>
@@ -326,27 +362,6 @@ public sealed class DiagnosticsAggregator : IDisposable
         {
             _toolOutput.RemoveRange(0, excess);
         }
-    }
-
-    private void Publish()
-    {
-        // #2588: a callback that started before Dispose() can still reach here
-        // afterwards (the LSP refresh is detached). The volatile read pairs with
-        // the write in Dispose() so a torn-down aggregator never publishes a new
-        // snapshot and resurrects diagnostics the host already dropped.
-        if (_disposed)
-        {
-            return;
-        }
-
-        DiagnosticsSnapshotEventArgs args;
-        lock (_sync)
-        {
-            _snapshot = Compose();
-            args = new DiagnosticsSnapshotEventArgs(_snapshot);
-        }
-
-        Changed?.Invoke(this, args);
     }
 
     private IReadOnlyList<DiagnosticIssue> Compose()
