@@ -668,45 +668,4 @@ public class ReplRunnerConfigLoadTests
         public void Dispose() { }
     }
 
-    /// <summary>Records what the REPL forwarded, and which agent it initialized.</summary>
-    private sealed class RecordingAgent : FakeAgentBase
-    {
-        private readonly CancellationTokenSource _abortSource = new();
-
-        public List<string> Prompts { get; } = [];
-
-        public string? InitializedAgentName { get; private set; }
-
-        public override CancellationToken AbortToken => _abortSource.Token;
-
-        public override void RequestAbort() => _abortSource.Cancel();
-
-        // #559: Maybe-shaped, like the interface. This double is never initialized
-        // (the tests assert on Initialize calls, not on state), so it throws if
-        // anything ever reads it — which is the honest signal.
-        public override Maybe<AgentState> State => throw new NotSupportedException("Not used in these tests.");
-
-        public override IDisposable Subscribe(Func<AgentEvent, CancellationToken, ValueTask> listener) => new NopDisposable();
-
-        public override Task<Result> PromptAsync(UserMessage message, CancellationToken ct = default)
-        {
-            Prompts.Add(message.Content);
-            return Task.FromResult(Result.Success());
-        }
-
-        public override Task<Result> PromptAsync(string text, CancellationToken ct = default)
-        {
-            Prompts.Add(text);
-            return Task.FromResult(Result.Success());
-        }
-
-        public override void Initialize(Session session, AgentDefinition agent) => InitializedAgentName = agent.Name.Value;
-
-        public override void Dispose() => _abortSource.Dispose();
-
-        private sealed class NopDisposable : IDisposable
-        {
-            public void Dispose() { }
-        }
-    }
 }

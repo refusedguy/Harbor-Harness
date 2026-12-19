@@ -26,17 +26,6 @@ namespace Harbor.Application.Tests;
 /// </summary>
 public class ToolDispatcherCommitTests
 {
-    private sealed class FakeRunner : IAgentRunner
-    {
-        private readonly CancellationTokenSource _abortSource = new();
-        public CancellationToken AbortToken => _abortSource.Token;
-        public void RequestAbort() => _abortSource.Cancel();
-        public Task<Result> PromptAsync(string text, CancellationToken ct = default) =>
-            Task.FromResult(Result.Success());
-        public Task WaitForIdleAsync(CancellationToken ct = default) => Task.CompletedTask;
-        public void ResetAbortSource() { }
-    }
-
     private sealed class GatedPermissions(
         TaskCompletionSource<bool>? gate,
         PermissionAction action = PermissionAction.Allow) : IPermissionService
