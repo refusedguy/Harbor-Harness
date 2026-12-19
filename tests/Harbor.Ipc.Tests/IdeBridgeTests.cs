@@ -356,6 +356,30 @@ public class IdeBridgeTests
     }
 
     [Test]
+    public async Task PumpDeath_PushesStreamClosed_AndReadStreamRestartsPump()
+    {
+        await using var harness = new IdeHarness(sessionId: "s1");
+
+        JsonElement started = await harness.RequestAsync("read_stream");
+        await Assert.That(started.GetProperty("subscribed").GetBoolean()).IsTrue();
+        await harness.Client.PublishEventAsync(new HarborEvent.AgentStarted("s1"));
+        await harness.WaitOutputAsync("agent_start");
+
+        harness.Client.FailEventStream(new InvalidOperationException("pump exploded"));
+
+        string closed = await harness.WaitOutputAsync(
+            "\"method\":\"stream_closed\"", TimeSpan.FromSeconds(5));
+        await Assert.That(closed).Contains("stream_closed");
+
+        // read_stream must not claim subscribed=true over a dead pump: it restarts one.
+        JsonElement restarted = await harness.RequestAsync("read_stream");
+        await Assert.That(restarted.GetProperty("subscribed").GetBoolean()).IsTrue();
+        await harness.Client.PublishEventAsync(new HarborEvent.TurnStart(77));
+        string turn = await harness.WaitOutputAsync("\"turn\":77", TimeSpan.FromSeconds(5));
+        await Assert.That(turn).Contains("\"kind\":\"turn_start\"");
+    }
+
+    [Test]
     public async Task Closing_Stdio_Ends_The_Bridge()
     {
         await using var harness = new IdeHarness(sessionId: "s1");

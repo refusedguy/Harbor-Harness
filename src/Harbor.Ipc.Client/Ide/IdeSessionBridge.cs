@@ -143,8 +143,22 @@ public sealed class IdeSessionBridge : IIdeSessionBridge
 
     private JsonElement? StartStream()
     {
-        Volatile.Write(ref _streamSubscribed, 1);
-        EnsurePumpStarted();
+        lock (_sync)
+        {
+            if (Volatile.Read(ref _disposed) != 0 || _lifetimeCts.IsCancellationRequested)
+            {
+                throw new IdeRpcException(
+                    IdeRpcException.HandlerError,
+                    "Cannot subscribe to the stream: bridge is shutting down.");
+            }
+
+            Volatile.Write(ref _streamSubscribed, 1);
+            if (_eventPump is null || _eventPump.IsCompleted)
+            {
+                _eventPump = Task.Run(() => PumpAsync(_lifetimeCts.Token), CancellationToken.None);
+            }
+        }
+
         IdeSessionBridgeLog.EditorSubscribed(_logger, SessionId);
         return JsonSerializer.SerializeToElement(new IdeReadStreamResult(Subscribed: true), IdeJsonContext.Default.IdeReadStreamResult);
     }
@@ -230,15 +244,6 @@ public sealed class IdeSessionBridge : IIdeSessionBridge
 
     // ── Event pump ─────────────────────────────────────────────────────────
 
-    private void EnsurePumpStarted()
-    {
-        lock (_sync)
-        {
-            if (_eventPump is not null) return;
-            _eventPump = Task.Run(() => PumpAsync(_lifetimeCts.Token), CancellationToken.None);
-        }
-    }
-
     private async Task PumpAsync(CancellationToken ct)
     {
         try
@@ -257,6 +262,32 @@ public sealed class IdeSessionBridge : IIdeSessionBridge
         catch (Exception ex)
         {
             IdeSessionBridgeLog.EventPumpStopped(_logger, ex);
+        }
+        finally
+        {
+            lock (_sync)
+            {
+                _eventPump = null;
+                Volatile.Write(ref _streamSubscribed, 0);
+            }
+
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                await PushStreamClosedAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    private async Task PushStreamClosedAsync()
+    {
+        try
+        {
+            await _server.WriteNotificationAsync(IdeNotifications.StreamClosed, null, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            IdeSessionBridgeLog.FailedToPushNotification(_logger, ex, IdeNotifications.StreamClosed);
         }
     }
 
