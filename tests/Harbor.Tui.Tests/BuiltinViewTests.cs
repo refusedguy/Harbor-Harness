@@ -17,6 +17,7 @@ public class StatusBarViewTests
         {
             Provider = "anthropic",
             Model = "claude-opus-4",
+            Agent = "code",
             Status = "running"
         };
         var view = new StatusBarView { ViewModel = vm };
@@ -27,6 +28,7 @@ public class StatusBarViewTests
         await Assert.That(ctx.Output).Contains("claude-opus-4");
         await Assert.That(ctx.Output).Contains("anthropic");
         await Assert.That(ctx.Output).Contains("running");
+        await Assert.That(ctx.Output).Contains("code");
     }
 }
 
@@ -79,6 +81,21 @@ public class ChatHistoryViewTests
 
         await Assert.That(ctx.Output).Contains("[thinking]");
         await Assert.That(ctx.Output).Contains("reasoning...");
+    }
+
+    [Test]
+    public async Task Render_ToolEntry_RendersToolPrefix()
+    {
+        var vm = new ChatHistoryViewModel();
+        vm.AddEntry(new ChatEntry("tool", "→ read file.cs", DateTimeOffset.UtcNow));
+
+        var view = new ChatHistoryView { ViewModel = vm };
+        var ctx = new CaptureRenderContext();
+
+        await view.RenderAsync(ctx);
+
+        await Assert.That(ctx.Output).Contains("[tool]");
+        await Assert.That(ctx.Output).Contains("→ read file.cs");
     }
 
     [Test]
