@@ -33,7 +33,15 @@ internal static partial class HostBuilder
         var builder = Host.CreateApplicationBuilder();
         ConfigureLogging(builder, args);
 
-        _loggerFactory = builder.Services.BuildServiceProvider().GetRequiredService<ILoggerFactory>();
+        // The bootstrap provider carries the console logger the host is
+        // configured through. Its queue is written by a background thread, so
+        // an undisposed provider keeps flushing "Building host" into whatever
+        // Console.Out is current at the time — a line no caller can place in
+        // its own output. The provider is therefore owned by the host below
+        // and disposed with it, which drains the queue before the host's
+        // Dispose returns (determinism for the CAF parity captures).
+        ServiceProvider bootstrap = builder.Services.BuildServiceProvider();
+        _loggerFactory = bootstrap.GetRequiredService<ILoggerFactory>();
         _logger = _loggerFactory.CreateLogger(typeof(HostBuilder).FullName ?? "HostBuilder");
         HostBuilderLog.BuildingHost(_logger);
 
@@ -84,7 +92,29 @@ internal static partial class HostBuilder
 
         AttachQuestionPresenter(host.Services);
 
-        return host;
+        return new BootstrappedHost(host, bootstrap);
+    }
+
+    /// <summary>
+    ///     The host <see cref="Build" /> returns: the built container plus the
+    ///     bootstrap service provider the host was configured through, so one
+    ///     <see cref="IDisposable.Dispose" /> releases both. The bootstrap
+    ///     provider holds the console logger, whose background processor would
+    ///     otherwise keep writing after the host is gone.
+    /// </summary>
+    private sealed class BootstrappedHost(IHost inner, IDisposable bootstrap) : IHost
+    {
+        public IServiceProvider Services => inner.Services;
+
+        public Task StartAsync(CancellationToken cancellationToken) => inner.StartAsync(cancellationToken);
+
+        public Task StopAsync(CancellationToken cancellationToken) => inner.StopAsync(cancellationToken);
+
+        public void Dispose()
+        {
+            inner.Dispose();
+            bootstrap.Dispose();
+        }
     }
 
     /// <summary>
