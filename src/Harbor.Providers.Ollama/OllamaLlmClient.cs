@@ -55,10 +55,14 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     // --- Template Method variation points (#1499, extended #3767) ------------
 
     internal override Channel<LlmEvent> CreateChannel() =>
-        Channel.CreateUnbounded<LlmEvent>(new UnboundedChannelOptions
+        // #1104: bounded — an abandoned enumeration parks the pump instead
+        // of letting it buffer the whole remaining response in memory. Same
+        // bounded-64 Wait shape as the generic adapter (HC-16).
+        Channel.CreateBounded<LlmEvent>(new BoundedChannelOptions(64)
         {
             SingleReader = true,
-            SingleWriter = false
+            SingleWriter = true,
+            FullMode = BoundedChannelFullMode.Wait
         });
 
     // Ollama speaks NDJSON: the whole line is the payload, EOF ends the stream.
