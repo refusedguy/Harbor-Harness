@@ -388,7 +388,7 @@ public sealed class SystemBlock : ICollapsibleChatBlock
             }
         }
 
-        var errorStyle = new CellStyle(ChatPalette.ToolError, ChatPalette.Surface, StyleAttr.Bold);
+        var errorStyle = new CellStyle(ChatPalette.ToolError.Fg, ChatPalette.Surface, StyleAttr.Bold);
         for (int i = 0; i < rows && (skip + i) < total; i++)
         {
             int lineIdx = skip + i;

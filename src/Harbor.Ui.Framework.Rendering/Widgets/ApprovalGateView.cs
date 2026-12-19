@@ -260,7 +260,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         {
             ApprovalChoice.Approve => ("✓ approved", ChatPalette.ToolOk),
             ApprovalChoice.Deny => ("✗ denied", ChatPalette.ToolError),
-            _ => ("✓ approved (always)", ChatPalette.SystemToken),
+            _ => ("✓ approved (always)", new CellStyle(ChatPalette.SystemToken)),
         };
         buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(stamp, ctx.Rect.Width, string.Empty), style);
         PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, style);

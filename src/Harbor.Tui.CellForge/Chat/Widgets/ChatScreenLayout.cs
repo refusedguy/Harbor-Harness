@@ -252,7 +252,7 @@ public sealed class ComposerPanel : Panel
                     style = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
                     return DictationListenBadge;
                 case DictationStatus.Error:
-                    style = new CellStyle(ChatPalette.ToolError, attrs: StyleAttr.Bold);
+                    style = new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold);
                     return DictationErrorBadge;
                 default:
                     style = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
@@ -301,7 +301,7 @@ public sealed class ComposerPanel : Panel
     {
         if (!WindowFocused)
         {
-            return new CellStyle(ChatPalette.Dim, attrs: StyleAttr.Reverse);
+            return new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Reverse);
         }
 
         if (nowMs >= 0 && nowMs < _typingUntilMs)
