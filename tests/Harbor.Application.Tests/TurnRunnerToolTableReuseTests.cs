@@ -83,10 +83,13 @@ public class TurnRunnerToolTableReuseTests
     ///     5.3x between two CI runs of the SAME tree (0.000380 ms/unit in run
     ///     39423151864, 0.000072 ms/unit in run 39436405496), so the
     ///     probe-unit currency is only as stable as the yardstick behind it.
+    ///     The arm64 CI pool measures the probe at ~0.000046 ms/unit and the
+    ///     same unchanged tree at 3071–3278 probe units per turn, so the
+    ///     ceiling carries headroom above that observed arm64 range.
     ///     The BYTE budget is the branch that can fail on any runner - it is
     ///     exact - and the time budget is the gross-regression detector.
     /// </summary>
-    private const double MaxProbeUnitsPerTurn = 2_400.0;
+    private const double MaxProbeUnitsPerTurn = 4_000.0;
 
     private static readonly JsonDocument SchemaDoc = JsonDocument.Parse("""{"type":"object"}""");
 
@@ -350,7 +353,7 @@ public class TurnRunnerToolTableReuseTests
     ///     (#1652). It is now:
     ///     <code>
     ///     bytes per turn        &lt;= 30 000   (machine-independent, HARD)
-    ///     probe units per turn  &lt;= 2 400    (machine-scaled time, SOFT)
+    ///     probe units per turn  &lt;= 4 000    (machine-scaled time, SOFT)
     ///     </code>
     ///     measured over a FIXED amount of work (1 000 text-only turns against
     ///     a 200-tool registry) on the SAME runner in the SAME run. The
