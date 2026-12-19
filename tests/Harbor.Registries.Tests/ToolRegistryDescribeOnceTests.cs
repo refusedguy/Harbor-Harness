@@ -204,7 +204,8 @@ public class ToolRegistryDescribeOnceTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            const string reason = "GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.";
+            Skip.Test(reason);
             return;
         }
 
