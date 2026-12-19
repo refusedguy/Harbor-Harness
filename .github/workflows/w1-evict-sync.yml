@@ -1,7 +1,10 @@
 name: w1 evict sync generated
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [refactor/wave1-evict]
+    paths:
+      - ".github/workflows/w1-evict-sync.yml"
 
 permissions:
   contents: write
@@ -12,6 +15,7 @@ concurrency:
 
 jobs:
   sync:
+    if: contains(github.event.head_commit.message, '[sync-generated]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
