@@ -69,9 +69,10 @@ damage shows up later as a merge conflict rather than as a failing build.
 
 - **Demo GIFs** — `assets/demo/*.gif` and `assets/demo/baseline.json`, recorded by
   [`demo-gifs`](.github/workflows/demo.yml) from the tapes in `demo/`. The
-  workflow regenerates them on a push to `dev`/`master` and commits them back;
-  it does not run on pull requests. Change the tape or the renderer, push, and let
-  the workflow do it.
+  workflow regenerates them on a push to `dev`/`master`, publishes them to the
+  workflow-owned `demo-gifs/regenerate` branch and opens a pull request from it;
+  it does not record on pull requests. Change the tape or the renderer, merge,
+  and land the result through the pull request the workflow opens.
 - **Golden baselines** — `*.golden.txt` and `*.verified.*`, regenerated on demand
   by [`goldens`](.github/workflows/goldens.yml), which runs the CellForge golden
   suites with `HARBOR_UPDATE_GOLDENS=1` and commits the baselines back to the same
