@@ -112,11 +112,7 @@ public sealed class ProviderModelAbsenceRules
     [
         "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs",
         "src/Harbor.Ui.Framework.Sessions/Sessions/SessionLifecycleService.cs",
-        "apps/Harbor.App.Avalonia/Services/CommonConfigReaderAdapter.cs", // #453: the producer
     ];
-
-    /// <summary>#453: the producer, named so the scan-liveness test can point at it.</summary>
-    private const string ProducerFile = "apps/Harbor.App.Avalonia/Services/CommonConfigReaderAdapter.cs";
 
     /// <summary>
     ///     "Is this pair usable?" spelled as a two-element emptiness probe: an
@@ -177,7 +173,7 @@ public sealed class ProviderModelAbsenceRules
             new ScanControl("Legal/Comment.cs", "// if (!string.IsNullOrEmpty(providerId) && !string.IsNullOrEmpty(modelId))", null),
             new ScanControl("Legal/Doc.cs", "/// <c>string.IsNullOrEmpty(p) || string.IsNullOrEmpty(m)</c> in the docs.", null),
         ],
-        MinHits = 3,
+        MinHits = 2,
         MustContain = [.. ConsumerFiles],
     };
 
@@ -252,38 +248,8 @@ public sealed class ProviderModelAbsenceRules
                 + string.Join("; ", discovery));
     }
 
-    /// <summary>
-    ///     #453: the producer is genuinely scanned, which is the fact the fix
-    ///     depends on. A "the file is listed" assertion would be satisfied by a
-    ///     path that is listed and then excluded, so the planted dotted spelling —
-    ///     the exact line the pre-fix adapter carried — is required to fire through
-    ///     the SAME rule.
-    /// </summary>
-    [Test]
-    public async Task CallerRule_ScansTheProducer_AndTheProbeWouldFireThere()
-    {
-        // The real file, today: no probe, because the qualification moved to
-        // ModelRef.Qualify. This is the assertion that the fix landed.
-        List<string> live = ScanRunner.EvaluateOver(
-            ScanRunner.ReadSources([ProducerFile]), CallerRule);
-
-        await Assert.That(live).IsEmpty()
-            .Because(
-                "the adapter is where the half-pair test used to live; it must no longer decide "
-                + "whether a provider/model pair is whole. ModelRef.Qualify is the single answer. "
-                + string.Join(", ", live));
-
-        // And the rule is live on that file, proven by the planted dotted control:
-        // if the path were silently skipped this would read 0 and the assertion
-        // above would be free.
-        List<string> failures = ScanRunner.CheckControls(CallerRule);
-
-        await Assert.That(failures).IsEmpty()
-            .Because(
-                "the matcher must still fire on the pre-fix adapter line, or the assertion above "
-                + "cannot distinguish 'the derivation is gone' from 'the producer is not scanned'. "
-                + string.Join("; ", failures));
-    }
+    // The config producer adapter moved to contrib/desktop-avalonia with the
+    // Avalonia app; the product-side consumer checks remain below.
 
     [Test]
     public async Task Matcher_FiresOnTheKnownSpellings_AndStaysSilentOtherwise()

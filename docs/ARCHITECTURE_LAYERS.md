@@ -24,7 +24,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 ┌─────────────────────────────────────────────────────────────────┐
 │  PRESENTATION (UI / CLI — composition roots)                    │
 │  - apps/Harbor.App.Cli                                          │
-│  - apps/Harbor.App.Avalonia (cross-platform desktop GUI)        │
+│  - contrib/desktop-avalonia (the moved desktop GUI and the      │
+│    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts) /      │
@@ -33,13 +34,10 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
 │    product, ADR-019)                                            │
-│  - Harbor.Desktop.Abstractions (config schema: CommonConfig,    │
-│    ICommonConfigStore; shared models and enums)                 │
-│  - Harbor.Desktop.ViewModels (the concrete desktop VMs and      │
-│    their abstract bases)                                        │
 │  - Harbor.Terminal.Abstractions (TUI interfaces, ITuiPlugin)    │
 │  - Harbor.DesignSystem (HDS v1 token catalog — zero Harbor      │
-│    references; RgbColor + the cell-style primitives live here)  │
+│    references; RgbColor, the cell-style primitives and the      │
+│    animation tokens/easings live here)                          │
 │  Depends on: Application + Ui.Framework + Abstractions          │
 └─────────────────────────────────────────────────────────────────┘
                                   ▲
@@ -62,7 +60,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │                 SessionStatusTracker)                           │
 │    Configuration/ (ICommonConfigModelRefReader — read-only half │
 │                    of the shared-config contract pair)          │
-│  Depends on: Abstractions + Desktop.Abstractions                │
+│  Depends on: Abstractions + Ui.Framework siblings               │
 │              (circular-dep workaround: #453, ADR-009)           │
 └─────────────────────────────────────────────────────────────────┘
                                   ▲
@@ -111,7 +109,10 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    MCP-клиент в подкаталоге Mcp/)                               │
 │  - Harbor.Ipc.{Client, InProcess, Server} — RPC endpoints       │
 │    (MessagePack over named pipes / in-process)                  │
-│  - Harbor.Logging (Serilog per-run timestamped files)           │
+│  - Harbor.Logging (Serilog per-run timestamped files; kept as    │
+│    the observability/tracing seed — no main-solution app         │
+│    references it after the Avalonia move, only the architecture  │
+│    suite loads it to keep it in the solution closure)            │
 │  - Harbor.Plugins.{Runtime, Hosting, Registration,              │
 │    Instantiation, Compilation, Storage} — plugin machinery      │
 │  Depends on: Domain ONLY                                        │
@@ -172,6 +173,19 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > costs are in
 > [ADR-021](adr/ADR-021-desktop-abstractions-split.md).
 >
+> **Update 2026-12-19: the desktop GUI and Harbor.Desktop.* left the product.**
+> `apps/Harbor.App.Avalonia`, `Harbor.Desktop.Abstractions`,
+> `Harbor.Desktop.ViewModels`, `Harbor.Desktop.Shared` and
+> `Harbor.Desktop.Animations` moved to `contrib/desktop-avalonia/`. The shared
+> config contracts (`CommonConfig`, `AppConfigBase`, `CompositeConfig<T>`,
+> `IAppConfigStore<T>`, `ICommonConfigStore`) moved into `Harbor.PolicyConfig`
+> (namespace `Harbor.Application.Configuration`); `CommandNameHumanizer` moved to
+> `Harbor.Ui.Framework.Abstractions`; the shared VM bases (`ChatViewModelBase`,
+> `DiffViewModelBase`, `DiffViewModel`) moved into `Harbor.Ui.Framework.ViewModels`;
+> and the animation types moved into `Harbor.DesignSystem`. Their matrix rows
+> are gone with the projects. `Harbor.Logging` stays in the solution closure as
+> the observability seed with no compiled consumer in the main apps.
+
 > **Update 2026-10-20: the PRESENTATION box lost a renderer.**
 > `Harbor.Tui.NickConsoleEx` (the SharpConsoleUI wrapper) and the vendored
 > `nickprotop/ConsoleEx` submodule moved to `contrib/`: unmaintained, not built
@@ -373,8 +387,7 @@ flowchart TB
         TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)<br/>/ .Notifications"]
         TuiConsoleEx["Harbor.Tui.CellForge (+ .Engine / .Syntax / .Prompts)<br/>(cell-diff backends)"]
         TuiContrib["contrib/tui: Spectre / SpectreTui<br/>/ TerminalGui / Termina / RazorConsole / Sixel"]
-        DesktopAbs["Harbor.Desktop.Abstractions<br/>(config schema, models, enums)"]
-        DesktopVms["Harbor.Desktop.ViewModels<br/>(concrete desktop VMs + their bases)"]
+        DesktopContrib["contrib/desktop-avalonia:<br/>Harbor.App.Avalonia + Harbor.Desktop.*"]
     end
 
     subgraph App["Application (use cases)"]
@@ -405,9 +418,7 @@ flowchart TB
     Cli --> Abs
     Cli --> TuiAbs
 
-    DesktopAbs --> Abs
-    DesktopVms --> Abs
-    DesktopVms --> DesktopAbs
+    DesktopContrib -.-> Abs
 
     TuiAnsi --> Abs
     TuiAnsi --> TuiAbs
@@ -435,7 +446,7 @@ flowchart TB
     class Abs domain
     class AppLayer,Core,Plugins app
     class Storage,Providers,Tools infra
-    class Cli,TuiAnsi,TuiConsoleEx,TuiContrib,DesktopAbs,TuiAbs pres
+    class Cli,TuiAnsi,TuiConsoleEx,TuiContrib,DesktopContrib,TuiAbs pres
 ```
 
 `Harbor.Terminal.Abstractions` sits in a Presentation subgraph rather than the Domain
@@ -603,7 +614,8 @@ Concrete implementations of:
 ### Presentation
 
 - **Contains:** entry points and UI renderers. `apps/Harbor.App.Cli/Program.cs` is the main
-  CLI `Main` entry point (`apps/Harbor.App.Avalonia/Program.cs` for the desktop app).
+  CLI `Main` entry point (`contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Program.cs`
+  for the moved desktop app).
   `Harbor.Tui.*` projects are renderers — each implements
   `ITuiRenderer` (or one of the more specific TUI interfaces from
   `Harbor.Terminal.Abstractions`).
@@ -1108,7 +1120,7 @@ Three facts the survey did establish, recorded because they are the non-obvious 
   occurrence of these names in `src/` is inside a `///` comment.
 * `apps/` has **zero**.
 * One real Type-level reflection outside the plugins was **not** covered by this rule:
-  `src/Harbor.Desktop.Shared/Locators/ViewModelLocator.cs` called
+  `contrib/desktop-avalonia/src/Harbor.Desktop.Shared/Locators/ViewModelLocator.cs` called
   `typeof(ServiceProviderServiceExtensions).GetMethods()` and `MakeGenericMethod`, then
   `Expression.Lambda(...).Compile()`, to build a service call. That is member-by-reflection
   and IL emitted at run time, not assembly loading, so banning it here would have widened

@@ -249,37 +249,6 @@ public class UiSingletonThreadSafetyRules
         await Assert.That(violations).IsEmpty();
     }
 
-    /// <summary>
-    ///     Anti-rot: proves the correspondence above is still armed. The
-    ///     projector stays a singleton of the desktop host — the #605 fix took
-    ///     the synchronisation path, not the per-renderer lifetime — and its
-    ///     doc no longer claims the container contradicts.
-    /// </summary>
-    /// <remarks>
-    ///     If this fails, either the projector moved off the singleton path
-    ///     (the correspondence has nothing left to guard for this type and
-    ///     this assertion must be re-pointed deliberately) or the stale
-    ///     "not thread-safe" wording crept back. Both are worth a hard stop
-    ///     rather than a quietly weakened rule.
-    /// </remarks>
-    [Test]
-    public async Task DefaultUiProjector_IsStillASingleton_AndNoLongerDocumentedAsUnsafe()
-    {
-        var singletons = EnumerateAppSingletonRegistrations();
-        string projectorTypeName = typeof(Harbor.Ui.Framework.Projection.DefaultUiProjector).Name;
-
-        await Assert.That(singletons.Contains(projectorTypeName)).IsTrue();
-
-        string? projectorFile = EnumerateUiFrameworkSources()
-            .FirstOrDefault(p => Path.GetFileName(p) == "DefaultUiProjector.cs");
-        await Assert.That(projectorFile).IsNotNull();
-
-        string[] lines = ReadText(projectorFile!).Split('\n');
-        int declarationLine = Array.FindIndex(lines, l => l.Contains("class DefaultUiProjector", StringComparison.Ordinal));
-        await Assert.That(declarationLine).IsGreaterThanOrEqualTo(0);
-
-        string doc = PlainText(DocCommentAbove(lines, declarationLine));
-
-        await Assert.That(NotThreadSafeDoc.IsMatch(doc)).IsFalse();
-    }
+    // The desktop composition root that registered DefaultUiProjector as a
+    // singleton moved to contrib/desktop-avalonia; the product-rule above stays.
 }

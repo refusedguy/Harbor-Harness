@@ -278,16 +278,6 @@ public class ProcessEnvIsolationRule
     private static readonly (string Project, string Writer, string Reader, string Shared)[] RivalPairs =
     [
         (
-            "Harbor.App.Avalonia.Tests",
-            "AppHostDiTests",
-            "ViewInflationTests",
-            "HOME. AppHostDiTests writes it in a process-lifetime Lazy and never restores it; "
-            + "ViewInflationTests writes and restores it. Both call AppHost.BuildAsync, which reaches "
-            + "AppHost.ResolveHarborDir — GetFolderPath(UserProfile) with a $HOME "
-            + "fallback. ViewInflationTests already held `avalonia-headless`, which AppHostDiTests does "
-            + "not, so the two sat in different scheduler buckets and overlapped."),
-
-        (
             "Harbor.Tools.Builtin.Tests",
             "McpRemoteTransportTests",
             "McpTransportFactoryTests",
@@ -362,7 +352,6 @@ public class ProcessEnvIsolationRule
     /// </summary>
     private static readonly string[] WriterFilesTheIssueNamed =
     [
-        "tests/Harbor.App.Avalonia.Tests/AppHostDiTests.cs",
         "tests/Harbor.App.Cli.Tests/CellForgeModuleApproverTests.cs",
         "tests/Harbor.App.Cli.Tests/HostBuilderDiTests.cs",
         "tests/Harbor.App.Cli.Tests/McpLoginRunnerTests.cs",
@@ -377,9 +366,6 @@ public class ProcessEnvIsolationRule
         "tests/Harbor.Providers.Tests/ProviderConfigTests.cs",
         "tests/Harbor.Tools.Builtin.Tests/McpRemoteTransportTests.cs",
         "tests/Harbor.Tui.CellForge.Tests/SkillFreshnessPanelRegistrationTests.cs",
-        // A writer the issue did not name, and the one that made the derived rule
-        // necessary: a writer and a reader that are the SAME class.
-        "tests/Harbor.App.Avalonia.Tests/ViewInflationTests.cs",
     ];
 
     /// <summary>
@@ -392,18 +378,6 @@ public class ProcessEnvIsolationRule
     /// </summary>
     private static readonly (string Project, string Class, string Variable, string Why)[] ProcessLifetimeWrites =
     [
-        (
-            "Harbor.App.Avalonia.Tests",
-            "AppHostDiTests",
-            "HOME",
-            "Written once, inside a static Lazy<Task<IHost>> that builds a host cached for the whole test "
-            + "process. The swap is not scoped to one test because the thing it isolates is not: a "
-            + "process-lifetime cached host. Restoring it would leave later methods composing against the "
-            + "developer's real ~/.harbor/config.json, which is exactly the leak the swap exists to stop "
-            + "(the comment at its own line 36 says so). #846 already recorded this class as a writer "
-            + "that never restores; it is the same fact, stated for the lifetime rule instead of the "
-            + "concurrency one."),
-
         (
             "Harbor.App.Cli.Tests",
             "HostBuilderDiTests",
@@ -1039,10 +1013,11 @@ public class ProcessEnvIsolationRule
         IReadOnlySet<string> writerFiles =
             new HashSet<string>(DiscoverWriters().Select(w => w.File), StringComparer.Ordinal);
 
-        await Assert.That(writerFiles.Count).IsGreaterThanOrEqualTo(11)
+        await Assert.That(writerFiles.Count).IsGreaterThanOrEqualTo(8)
             .Because(
-                "Eleven classes write the process environment and hold tests. Fewer than eleven means the "
-                + "walk stopped early or the [Test] / write detection regressed.");
+                "Eight classes write the process environment and hold tests after the Avalonia test "
+                + "projects moved to contrib. Fewer than eight means the walk stopped early or the "
+                + "[Test] / write detection regressed.");
 
         foreach (string named in WriterFilesTheIssueNamed)
         {

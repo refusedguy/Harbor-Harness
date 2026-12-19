@@ -1,7 +1,6 @@
 using Harbor.Application.Configuration;
 using Harbor.Registries.Events;
 using Harbor.Telemetry;
-using Harbor.Desktop.Abstractions.Configuration;
 
 using Harbor.Abstractions.Events;
 using Microsoft.Extensions.Logging;

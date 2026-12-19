@@ -232,7 +232,7 @@ public sealed class TokenTrackingRatchet
     private const int MeasuredMemberCount = 8;
 
     /// <summary>How many product files held it when this table was measured.</summary>
-    private const int MeasuredHolderCount = 19;
+    private const int MeasuredHolderCount = 18;
 
     /// <summary>
     ///     How many holders call at least one member: the seven leaf consumers, plus the
@@ -272,9 +272,6 @@ public sealed class TokenTrackingRatchet
     /// </summary>
     private static readonly TokenHolderBaseline[] BaselineHolders =
     [
-        new("apps/Harbor.App.Avalonia/AppHost.cs", [],
-            "exposes the singleton to the desktop host; names the type, calls nothing",
-            true),
         new("apps/Harbor.App.Cli/Commands/CliInfrastructure.cs", [],
             "resolves it once out of the container and hands it to the REPL",
             true),

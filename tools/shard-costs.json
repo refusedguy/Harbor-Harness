@@ -4,7 +4,7 @@
     "sha": "b9f3c83c",
     "date": "2026-10-20",
     "runner": "ubuntu-24.04-arm",
-    "method": "The runner's own per-assembly duration, from the 'Test run summary' block of each project's step in the shard job log. Harbor.E2E.App.Avalonia is the one exception: it runs as one process per shard (harbor-gates run-e2e-avalonia-shards), so its cost is the CRITICAL PATH of those processes, which is what the plan's own report prints (14.7 s of 12.1 / 14.7 / 4.7 s).",
+    "method": "The runner's own per-assembly duration, from the 'Test run summary' block of each project's step in the shard job log. The Avalonia E2E and app test projects moved to contrib/desktop-avalonia and are no longer part of the CI shards.",
     "note": "The shard WALLS of the same run, for the reader who wants the raw numbers: core 143 s, ui 62 s, platform 35 s, e2e 24 s. The gate computes the walls from the costs below plus the overhead model; the difference between a computed wall and a measured one is the model."
   },
   "overhead": {
@@ -14,7 +14,6 @@
   },
   "projects": {
     "Harbor.Abstractions.Tests": 4.542,
-    "Harbor.App.Avalonia.Tests": 2.197,
     "Harbor.App.Cli.Tests": 1.248,
     "Harbor.Application.Tests": 7.234,
     "Harbor.Architecture.Tests": 91.006,
@@ -23,7 +22,6 @@
     "Harbor.Core.Tests": 7.269,
     "Harbor.DesignSystem.Tests": 0.827,
     "Harbor.Domain.Tests": 2.483,
-    "Harbor.E2E.App.Avalonia": 14.7,
     "Harbor.E2E.Cli": 3.39,
     "Harbor.E2E.Framework.Tests": 0.452,
     "Harbor.Hosting.Tests": 1.599,

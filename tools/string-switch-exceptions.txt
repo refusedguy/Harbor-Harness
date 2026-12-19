@@ -35,7 +35,6 @@
 # --- apps/ --- outside #1575's src/ scope, kept here so the gate covers the
 # --- whole product surface and these cannot grow unnoticed.
 
-apps/Harbor.App.Avalonia/Services/ThemeService.cs | t.ToLowerInvariant() | Two named variants (light/dark); a MISS falls through to the palette index below, which is the real lookup. The switch is a pre-filter, not a vocabulary.
 apps/Harbor.App.Cli/Commands/AuthCommand.cs | subcommand | Each arm is a different async flow with its own argument count, its own parse and its own output. There is no value to tabulate: the arms are code.
 apps/Harbor.App.Cli/Commands/DemoCommand.cs | arg | The arms are PATTERN matches ("case var _ when arg.StartsWith("--scene=")"), not string labels. A table cannot carry a guard, and rewriting the guards would change what the flag accepts.
 apps/Harbor.App.Cli/Commands/LogsCommand.cs | args[0].ToLowerInvariant() | Each arm is a different async flow (list / last / follow / clean) with its own return shape. Same reason as AuthCommand: the arms are code, not values.

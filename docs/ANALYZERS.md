@@ -663,7 +663,7 @@ The eight, with the site:
 | `tests/Harbor.Tui.CellForge.Tests/FrameDiffVisibilityTests.cs:19` | `REFL005` | Asserts that `DiffEngine.Diff` is not public. |
 | `tests/Harbor.Application.Tests/StreamingCoalescerNoStoreTests.cs:289` | `REFL009` | Reads `Builder` off a pooled value the analyzer sees as `object`. |
 | `tests/Harbor.Tools.Builtin.Tests/McpHttpClientFactoryTests.cs:225` | `REFL009` | Reads the private `_clients` field off a transport the analyzer sees as `object`. |
-| `tests/Harbor.App.Avalonia.Tests/NoMainViewModelRefsTests.cs:17` | `REFL037` | Asks the Avalonia assembly for `MainViewModel` by name to prove it is absent. |
+| `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/NoMainViewModelRefsTests.cs:17` | `REFL037` | Asks the Avalonia assembly for `MainViewModel` by name to prove it is absent. |
 
 **What the configuration does with them.** The 14 spelling rules are
 `suggestion` tree-wide, so those 33 findings are visible in the IDE and
@@ -760,7 +760,7 @@ Full docs: <https://georgepwall1991.github.io/DependencyInjection.Lifetime.Analy
 > **The `Harbor` column is the tree-wide value.** One path overrides it — see
 > §Path-scoped severity overrides below. So "DI006 → Warning" is the correct
 > answer for `src/` and for `apps/Harbor.App.Cli/`, and **not** for
-> `apps/Harbor.App.Avalonia/`, where a static `IServiceProvider` is a
+> `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/`, where a static `IServiceProvider` is a
 > suggestion. If you are reading the table to decide whether a diagnostic is
 > visible in your build, that exception is the thing to check first.
 
@@ -807,7 +807,7 @@ the whole tree. Two sections scope a diagnostic's severity to a path instead,
 and they are these two:
 
 ```ini
-[apps/Harbor.App.Avalonia/**.cs]
+[contrib/desktop-avalonia/apps/Harbor.App.Avalonia/**.cs]
 dotnet_diagnostic.DI006.severity = suggestion   # static IServiceProvider cache
 dotnet_diagnostic.DI008.severity = suggestion   # disposable transient service
 dotnet_diagnostic.DI014.severity = suggestion   # root provider not disposed
@@ -844,26 +844,17 @@ S3878 and S3220 are call style.
 The 116 sites that remain under `tests/` are the ones worth reading.
 
 **The consequence worth memorising:** the effective severity of a DI rule is a
-function of *(rule, path)*, not of the rule alone. `App.Services` is the one
-static `IServiceProvider` in `src/` + `apps/`; it is a `suggestion` by written
-policy, not a rule that failed to fire. Anyone reading only the table above
-will get this backwards, and did (#838).
+function of *(rule, path)*, not of the rule alone. The Avalonia desktop root's
+`App.Services` moved with the app to `contrib/desktop-avalonia/`; the path-scoped
+override still makes DI006 a `suggestion` there by written policy, not a rule that
+failed to fire. Anyone reading only the table above will get this backwards, and
+did (#838).
 
-> **Scope of that one, as of #779.** `App.Services` is the desktop composition
-> root's *handover channel* and nothing else: `App.axaml.cs` builds `MainViewModel`,
-> the theme services and `MainWindow` from it. It used to be read twelve more times
-> by XAML view code-behinds — a reach-through no DI rule models, because those views
-> read a global rather than declaring one. They now resolve through
-> `IViewModelLocator`, obtained by `ShellLocator.Of(this)` walking up the logical
-> tree to the `MainWindow` the root builds.
->
-> That is not visible to any DI rule, so it is pinned by a source scan instead:
-> `ServiceLocatorBoundaryRules.DesktopProduct_DoesNotReachTheAmbientContainerOutsideTheCompositionRoot`
-> names `App.axaml.cs` + `Program.cs` as the only two files in `src/` + `apps/`
-> allowed to say `App.Services`. The scan exists because the reflection sweep could
-> not reach `apps/` (not a reference of the test project) and does not read static
-> *properties* — two independent gaps, either of which alone would have left the
-> rule unable to fail.
+> **Scope of that one, as of the Wave 1 eviction.** `App.Services` lives in
+> `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/App.axaml.cs`. The #779 source
+> scan in `ServiceLocatorBoundaryRules` retired with the move: the architecture suite
+> does not police `contrib/`, and no product file in `src/` or `apps/` names
+> `App.Services` any more.
 
 **Why each row exists, and what was removed at #865.** One sentence over a block
 of rows is only auditable if it names them, so each row above carries its own
@@ -879,7 +870,7 @@ which is not what "process-lifetime singletons" means.
 DI003 is not in the list above any more. It was not removed because a strict
 build proved a captive dependency absent — no build was run for this either — but
 because reading the source settles it: `AddScoped` occurs **0** times in
-`apps/Harbor.App.Avalonia`, and 0 times repo-wide under `src/` + `apps/`, so
+`contrib/desktop-avalonia/apps/Harbor.App.Avalonia`, and 0 times repo-wide under `src/` + `apps/`, so
 there is no scoped service for a singleton to retain. The single transient
 (`OnboardingViewModel`, the only `AddTransient` in the app) is resolved from the
 root provider inside `App.ShowOnboardingThenMain` and captured by no constructor.
@@ -1694,11 +1685,11 @@ whole `src/` tree. `IServiceScopeFactory` is deliberately excluded: a scope
 factory on a singleton is the correct per-unit-of-work idiom, and both DI011 and
 DI019 list it as a sanctioned exception.
 
-Measured on `dev`: `src/` stores a container in exactly two types
-(`ViewModelLocator`, the named locator abstraction; `HarborIpcServer`, an IPC
-host's own bootstrap constructor, which resolves what it needs and retains
-nothing) and stores **no** service scope in any type. That inventory is asserted
-by `StoredLocatorInventory_IsExactlyTheDeclaredBaseline`, so the previously
+After the Avalonia desktop projects moved to `contrib/desktop-avalonia/`, `src/`
+stores a container in exactly one type (`HarborIpcServer`, an IPC host's own
+bootstrap constructor, which resolves what it needs and retains nothing) and
+stores **no** service scope in any type. That inventory is asserted by
+`StoredLocatorInventory_IsExactlyTheDeclaredBaseline`, so the previously
 undetected surface is a number in a test rather than an assumption.
 
 ## CI integration
@@ -1721,7 +1712,7 @@ of *(rule, path)* — see §Path-scoped severity overrides.
 | `error` | DI003, DI013, DI015, DI017, DI019 | build error (also an error at `suggestion`-less defaults) |
 | `warning` | DI001, DI002, DI004, DI005, DI006, DI008, DI009, DI014, DI018, DI020, DI021, DI024, DI025, DI027 | visible, and promoted to an error by `TreatWarningsAsErrors` |
 | `suggestion` | DI007, DI010, DI011, DI012, DI016, DI022, DI026 | not in the build log; IDE-surfaced at most, hidden by default in most IDEs |
-| `suggestion`, one path only | DI006, DI008, DI014 under `apps/Harbor.App.Avalonia/` | as above, in the Avalonia desktop root |
+| `suggestion`, one path only | DI006, DI008, DI014 under `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/` | as above, in the Avalonia desktop root |
 
 - Excubo EDI rules and `ADP0001` → `suggestion` throughout.
 - `.editorconfig` is the source of truth for all of the above. This table
@@ -1881,7 +1872,7 @@ every pre-existing finding into a red build on the day the package lands.
 | File | What goes in it | Why it is there |
 |------|-----------------|-----------------|
 | `.editorconfig`, section `[*.{cs,csx}]` | every diagnostic reported on a C# source tree, tree-wide | Roslyn resolves the severity of a source-tree diagnostic from the editor config. |
-| `.editorconfig`, a path section such as `[apps/Harbor.App.Avalonia/**.cs]` or `[tests/**.cs]` | the same, but only for one directory | Two such sections exist today: the Avalonia desktop root (the DI rules) and `[tests/**.cs]` (the Sonar rules and the four reflection rules whose findings are all in the test tree). `AnalyzerSeverityScopeRules` pins the set of DI-scoped paths and fails if a path-scoped section addresses a directory that is not in the checkout. |
+| `.editorconfig`, a path section such as `[contrib/desktop-avalonia/apps/Harbor.App.Avalonia/**.cs]` or `[tests/**.cs]` | the same, but only for one directory | Two such sections exist today: the Avalonia desktop root (the DI rules) and `[tests/**.cs]` (the Sonar rules and the four reflection rules whose findings are all in the test tree). `AnalyzerSeverityScopeRules` pins the set of DI-scoped paths and fails if a path-scoped section addresses a directory that is not in the checkout. |
 | [`/Directory.Build.globalconfig`](../Directory.Build.globalconfig) | every diagnostic reported on an additional file, which today means the project-file rules | An additional-file diagnostic has no `SourceTree`, and Roslyn applies an editor-config severity only to a diagnostic that has one. A global analyzer config is the only per-rule mechanism that reaches them. |
 
 A severity written anywhere else reaches nothing. That is not a style rule:

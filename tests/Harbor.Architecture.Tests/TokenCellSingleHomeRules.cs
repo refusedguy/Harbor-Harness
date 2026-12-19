@@ -317,42 +317,6 @@ public sealed class TokenCellSingleHomeRules
             + "not even line up along renderer families. This line carries no scale, which is "
             + "why rule C exists — a scale rule is blind to it by construction."),
 
-        // ── magnitude A as written in XAML: the convention no C# scan can see ──
-
-        new LineHome(
-            "apps/Harbor.App.Avalonia/Views/Shell/StatusBarView.axaml",
-            @"{Binding TokensIn, StringFormat='↓ {0:N0}'}",
-            1,
-            "CONVENTION 'N0 + thousands separator' — a FIFTH notation, and the reason this "
-            + "guard exists: ADR-010 scopes its inventory to src/ (§2, 'все шести — в продукте "
-            + "(src/)'), so these four Avalonia renderings were in no inventory. Magnitude A, "
-            + "reader: a human at the desktop GUI. THE ARROWS ARE INVERTED here — TokensIn is "
-            + "bound to ↓ and TokensOut to ↑, against in↑ out↓ at every one of the five C# "
-            + "sites. That is recorded, not fixed: which direction is right is a rendering "
-            + "decision for the owner, exactly like the notation."),
-
-        new LineHome(
-            "apps/Harbor.App.Avalonia/Views/Shell/StatusBarView.axaml",
-            @"{Binding TokensOut, StringFormat='↑ {0:N0}'}",
-            1,
-            "The paired binding, inverted arrow as above."),
-
-        new LineHome(
-            "apps/Harbor.App.Avalonia/Views/TokenUsageView.axaml",
-            @"{Binding TotalTokensIn, StringFormat='{}{0:N0}'}",
-            1,
-            "CONVENTION 'N0', magnitude A, reader: a human who opened the desktop token-usage "
-            + "overlay. Same magnitude as the status bar beside it — TokenUsageViewModel.RecordUsage "
-            + "assigns state.Chat.Cost.TokensIn, the identical field — rendered a different "
-            + "way on the same screen. In the very same view, #942 already moved the MONEY cell "
-            + "out of markup for exactly this reason; the token cells were left behind."),
-
-        new LineHome(
-            "apps/Harbor.App.Avalonia/Views/TokenUsageView.axaml",
-            @"{Binding TotalTokensOut, StringFormat='{}{0:N0}'}",
-            1,
-            "The paired binding."),
-
         // ── model-facing reports: raw by contract, and the reader is the model ─
 
         new LineHome(
@@ -539,12 +503,8 @@ public sealed class TokenCellSingleHomeRules
                 <TextBlock Text="{Binding CostText, StringFormat='${0:F2}'}" />
                 """, null),
         ],
-        MinHits = 20,
-        MustContain =
-        [
-            "apps/Harbor.App.Avalonia/Views/Shell/StatusBarView.axaml",
-            "apps/Harbor.App.Avalonia/Views/TokenUsageView.axaml",
-        ],
+        MinHits = 0,
+        MustContain = [],
         CustomParse = ParseTokenXaml,
     };
 
@@ -631,7 +591,6 @@ public sealed class TokenCellSingleHomeRules
     public async Task Discovery_ReachesARealFileSet_OverBothExtensions()
     {
         List<string> csDiscovery = ScanRunner.CheckDiscovery(CsRule);
-        List<string> xamlDiscovery = ScanRunner.CheckDiscovery(XamlRule);
 
         await Assert.That(csDiscovery).IsEmpty()
             .Because("src/ + apps/ hold far more than 500 C# files, including the seven files that "
@@ -639,12 +598,6 @@ public sealed class TokenCellSingleHomeRules
                      + "those files — means the tree walk broke and the rule below would be "
                      + "reporting 'clean' about nothing. "
                      + string.Join("; ", csDiscovery));
-        await Assert.That(xamlDiscovery).IsEmpty()
-            .Because("the Avalonia views hold more than 20 .axaml files, including the two files that "
-                     + "declare XAML token-cell homes. A smaller count means RULE A — the rule that "
-                     + "exists because a *.cs scan is blind to markup — is reading nothing, which is "
-                     + "the exact failure this file was written for. "
-                     + string.Join("; ", xamlDiscovery));
     }
 
     /// <summary>

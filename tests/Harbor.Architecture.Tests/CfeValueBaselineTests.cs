@@ -164,10 +164,6 @@ public sealed class CfeValueBaselineTests
             "if (IsFailure) { skipped++; } else-branch access"),
         new("src/Harbor.Plugins.Compilation/CachingCompiler.cs", "CompileAsync",
             "if (inner.IsFailure) return inner; early return"),
-        new("src/Harbor.Desktop.ViewModels/ViewModels/OnboardingViewModel.cs", "TestConnectionAsync",
-            "ternary whose own condition is the IsSuccess guard"),
-        new("src/Harbor.Desktop.ViewModels/ViewModels/ProviderModelPickerViewModel.cs", "LoadAllAsync",
-            "if (IsFailure) { return Result.Failure(...); } early return"),
         new("src/Harbor.Hosting/Modules/IpcModule.cs", "AddNetworkedListenerIfConfigured",
             "guarded by a fail-fast throw, not an early return"),
         new("src/Harbor.Hosting/Modules/JsonProviderDiscovery.cs", "RegisterDesktopProviders",
@@ -186,8 +182,6 @@ public sealed class CfeValueBaselineTests
             "early-return guard, with the read inside a lambda"),
         new("apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs", "SeedWelcomeChromeAsync",
             "guarded by a recursive pattern: is { IsSuccess: true } listed"),
-        new("apps/Harbor.App.Avalonia/ViewModels/Board/BoardViewModel.cs", "RefreshAsync",
-            "if (IsFailure) { log; return; } early return"),
     ];
 
     private static string? Root => RepoPaths.RepoRoot;
@@ -412,9 +406,9 @@ public sealed class CfeValueBaselineTests
     {
         await Assert.That(Baseline.Length).IsGreaterThan(0)
             .Because("an empty baseline would mean the backstop is not demonstrably load-bearing; "
-                   + "it is only meaningful because these 26 members are real and were measured");
+                   + "it is only meaningful because these 23 members are real and were measured");
 
-        await Assert.That(Baseline.Length).IsEqualTo(26)
+        await Assert.That(Baseline.Length).IsEqualTo(23)
             .Because("the shipped-code baseline is pinned at 26 members (CFE0001 counts sites, "
                    + "this table counts members). It may only shrink: a new row is a new "
                    + "false positive claim that must be justified in review, and removing a row is "

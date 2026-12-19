@@ -1,0 +1,23 @@
+using Harbor.Application.Configuration;
+using Harbor.Desktop.ViewModels;
+using Harbor.Ui.Framework.Services;
+using Microsoft.Extensions.Logging;
+using CommunityToolkit.Mvvm.Messaging;
+using Harbor.Abstractions.Providers;
+
+namespace Harbor.App.Avalonia.ViewModels;
+
+public sealed partial class ProviderModelPickerViewModel : Harbor.Desktop.ViewModels.ProviderModelPickerViewModel
+{
+    public ProviderModelPickerViewModel(
+        IProviderRegistry providers,
+        Harbor.Application.Configuration.ICommonConfigStore configStore,
+        ISessionManager sessions,
+        IToastService toasts,
+        ILogger<ProviderModelPickerViewModel> logger,
+        IMessenger messenger,
+        IAuthResolver auth)
+        : base(providers, configStore, sessions, toasts, logger, messenger, auth)
+    {
+    }
+}

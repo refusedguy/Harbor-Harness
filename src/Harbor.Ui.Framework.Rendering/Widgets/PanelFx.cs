@@ -1,4 +1,4 @@
-using Harbor.Desktop.Animations;
+using Harbor.DesignSystem.Animations;
 using Harbor.Ui.Framework.Rendering;
 
 namespace Harbor.Ui.Framework.Rendering.Widgets;

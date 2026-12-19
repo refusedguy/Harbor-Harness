@@ -181,7 +181,6 @@ public sealed class TestKitCompositionRules
     /// </remarks>
     internal static bool IsForbiddenForCore(string projectName) =>
         projectName.StartsWith("Harbor.Ui.Framework", StringComparison.Ordinal)
-        || projectName.StartsWith("Harbor.Desktop.", StringComparison.Ordinal)
         || string.Equals(projectName, "Harbor.Terminal.Abstractions", StringComparison.Ordinal)
         || string.Equals(projectName, "Harbor.Application", StringComparison.Ordinal);
 
@@ -234,7 +233,6 @@ public sealed class TestKitCompositionRules
         string[] families =
         [
             "Harbor.Ui.Framework",
-            "Harbor.Desktop.",
             "Harbor.Terminal.Abstractions",
             "Harbor.Application",
         ];
@@ -303,8 +301,8 @@ public sealed class TestKitCompositionRules
         {
             ["Harbor.TestKit"] = ["Harbor.Abstractions", "Harbor.Ui.Framework.State"],
             ["Harbor.Abstractions"] = [],
-            ["Harbor.Ui.Framework.State"] = ["Harbor.Desktop.Animations"],
-            ["Harbor.Desktop.Animations"] = [],
+            ["Harbor.Ui.Framework.State"] = ["Harbor.Ui.Framework.Rendering"],
+            ["Harbor.Ui.Framework.Rendering"] = [],
         };
 
         IReadOnlyList<string> reported = ForbiddenPathsFrom(CorePart, synthetic);
@@ -312,7 +310,7 @@ public sealed class TestKitCompositionRules
         await Assert.That(reported.Count()).IsEqualTo(2)
             .Because(
                 "A synthetic core that reaches Harbor.Ui.Framework.State (and, through it, "
-                + "Harbor.Desktop.Animations) must be reported on BOTH hops — a rule that only "
+                + "Harbor.Ui.Framework.Rendering) must be reported on BOTH hops — a rule that only "
                 + "looked at the direct edges would miss the second one. Reported: "
                 + string.Join("; ", reported));
     }

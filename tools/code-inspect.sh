@@ -7,7 +7,7 @@
 # Usage:
 #   ./tools/code-inspect.sh
 #   ./tools/code-inspect.sh --category E2E
-#   ./tools/code-inspect.sh --project tests/Harbor.App.Avalonia.Tests
+#   ./tools/code-inspect.sh --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests
 #
 # Exit codes:
 #   0  all commands passed
@@ -25,7 +25,7 @@ DOTNET="${DOTNET:-dotnet}"
 SOLUTION="$REPO_ROOT/Harbor.slnx"
 
 # TUnit uses --treenode-filter (NOT --filter) per project memory.
-UI_PROJECT="tests/Harbor.App.Avalonia.Tests"
+UI_PROJECT="contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests"
 ARCH_PROJECT="tests/Harbor.Architecture.Tests"
 
 category="${1:-}"

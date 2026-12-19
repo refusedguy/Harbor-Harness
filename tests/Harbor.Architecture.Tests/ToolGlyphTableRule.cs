@@ -100,7 +100,7 @@ public sealed class ToolGlyphTableRule
     ///     non-vacuity check can prove discovery still sees it. Not an exemption.
     /// </summary>
     private const string FormerCatalogueFileRelativePath =
-        "src/Harbor.Desktop.ViewModels/ViewModels/ChatViewModelBase.cs";
+        "src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs";
 
     /// <summary>
     ///     One glyph table arm: a quoted tool name, <c>=&gt;</c>, and a quoted

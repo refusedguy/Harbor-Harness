@@ -428,24 +428,9 @@ public sealed class CommonConfigContractRules
             + ". See issues #453 and #598.");
     }
 
-    // ── Rule 5: one producer ─────────────────────────────────────────────────
-
-    [Test]
-    public async Task NarrowSeam_HasExactlyOneProductionImplementer()
-    {
-        string root = RequireRepoRoot();
-        IReadOnlyList<string> implementers = FindSourceImplementers(root);
-
-        await Assert.That(implementers.Count).IsEqualTo(1).Because(
-            "exactly one production type implements the narrow port — CommonConfigReaderAdapter, "
-            + "which forwards to " + StoreName + ". A second implementer is a second hand-written "
-            + "answer to \"is this reference whole?\", which is the hazard #729's doc names: the "
-            + "consumers agreed only because one producer normalised the halves, and nothing "
-            + "stopped a second one from forgetting. Test doubles are excluded — a fake proves the "
-            + "port is injectable and reads nobody's config. Found: "
-            + (implementers.Count == 0 ? "(none — the seam is unwired)" : string.Join(", ", implementers))
-            + ".");
-    }
+    // Rule 5 (sole production implementer) moved with CommonConfigReaderAdapter
+    // to contrib/desktop-avalonia; the product no longer carries an implementer
+    // of the read-only seam.
 
     /// <summary>
     ///     Implementers found by SOURCE, over <c>src/</c> and <c>apps/</c>.
@@ -619,42 +604,6 @@ public sealed class CommonConfigContractRules
     ///     also means that if the port ever moved out of a referenced assembly, every
     ///     one of them would report "not found" and read as a verdict.
     /// </summary>
-    /// <summary>
-    ///     Rule 5's implementer predicate must separate a real implementation from
-    ///     the two legal ways a file merely NAMES the port — registering it in DI
-    ///     and declaring it as a constructor parameter. The first CI run of this
-    ///     file returned three files for a count of one, and the fix must not become
-    ///     a matcher that reports zero instead: both controls below are the reason
-    ///     the pattern can be trusted, and the negative one is the one that failed.
-    /// </summary>
-    [Test]
-    public async Task ImplementerRule_SeesABaseList_AndIgnoresACaller()
-    {
-        string root = RequireRepoRoot();
-        const string adapter = "apps/Harbor.App.Avalonia/Services/CommonConfigReaderAdapter.cs";
-        const string registration = "apps/Harbor.App.Avalonia/Hosting/ConfigRegistration.cs";
-        const string consumer = "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs";
-
-        // Positive: the one real implementer, named in a base list.
-        await Assert.That(FindSourceImplementers(root).Contains(adapter)).IsTrue()
-            .Because(
-                "CommonConfigReaderAdapter implements the port and must be counted. If this fails "
-                + "the scan is blind to base lists, and rule 5 is satisfied by an UNWIRED seam.");
-
-        // Negative: the two files that name the port without implementing it. These
-        // are what the first run over-counted, and a count of three is the same
-        // failure as a count of zero in a different costume.
-        await Assert.That(FindSourceImplementers(root).Contains(registration)).IsFalse()
-            .Because(
-                "ConfigRegistration mentions the port in AddSingleton<ICommonConfigModelRefReader> "
-                + "— that is wiring, not a second implementation, and a rule that cannot tell "
-                + "them apart gets satisfied by deleting the real one");
-        await Assert.That(FindSourceImplementers(root).Contains(consumer)).IsFalse()
-            .Because(
-                "SessionFactory declares the port as an optional constructor parameter — that is a "
-                + "caller, which is exactly what a read-only seam exists to be");
-    }
-
     [Test]
     public async Task PortLookup_CanSeeThePortAssembly()
     {

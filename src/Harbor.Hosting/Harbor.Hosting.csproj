@@ -85,7 +85,6 @@
     <!-- #1623: CoreModule/RegistriesModule/ToolsCatalog bind the extracted agent-loop types; Application no longer compiles them. -->
     <ProjectReference Include="..\Harbor.AgentRuntime\Harbor.AgentRuntime.csproj"/>
     <ProjectReference Include="..\Harbor.Registries\Harbor.Registries.csproj"/>
-    <ProjectReference Include="..\Harbor.Desktop.Abstractions\Harbor.Desktop.Abstractions.csproj"/>
 
     <!-- Storage backends -->
     <ProjectReference Include="..\Harbor.Storage.Jsonl\Harbor.Storage.Jsonl.csproj"/>

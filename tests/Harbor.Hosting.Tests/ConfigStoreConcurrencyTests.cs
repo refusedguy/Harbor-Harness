@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Harbor.Application.Configuration;
-using Harbor.Desktop.Abstractions.Configuration;
 using Harbor.Hosting.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;

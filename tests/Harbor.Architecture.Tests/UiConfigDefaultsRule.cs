@@ -154,8 +154,8 @@ public class UiConfigDefaultsRule
     /// <summary>The two files issue #677 named; the discovery test asserts both are scanned.</summary>
     private static readonly string[] FilesTheIssueNamed =
     [
-        "apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs",
-        "src/Harbor.Desktop.ViewModels/ViewModels/OnboardingViewModel.cs",
+        "src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs",
+        "src/Harbor.Ui.Framework.ViewModels/ViewModels/StoreSubscriberViewModel.cs",
     ];
 
     /// <summary>The hardcoded-default sub-id: one hit per view-model line that hands a config field a literal.</summary>
@@ -271,11 +271,11 @@ public class UiConfigDefaultsRule
         // The walk yields ~54 view-model files today, including the two files
         // the issue named; a smaller count means the walk broke rather than
         // the tree is clean.
-        MinHits = 20,
+        MinHits = 10,
         MustContain =
         [
-            "apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs",
-            "src/Harbor.Desktop.ViewModels/ViewModels/OnboardingViewModel.cs",
+            "src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs",
+            "src/Harbor.Ui.Framework.ViewModels/ViewModels/StoreSubscriberViewModel.cs",
         ],
         CustomParse = ParseViewModelDefaults,
     };
@@ -387,9 +387,9 @@ public class UiConfigDefaultsRule
 
         IReadOnlyList<string> files = EnumerateViewModelFiles(root);
 
-        await Assert.That(files.Count).IsGreaterThan(20)
+        await Assert.That(files.Count).IsGreaterThan(10)
             .Because(
-                $"The four ViewModels/ directories under src/ + apps/ hold far more than 20 source files; found "
+                $"The ViewModels/ directories under src/ + apps/ hold more than 10 source files; found "
                 + $"{files.Count}. A near-zero count means the directory name is stale and the rule guards nothing.");
 
         foreach (string named in FilesTheIssueNamed)

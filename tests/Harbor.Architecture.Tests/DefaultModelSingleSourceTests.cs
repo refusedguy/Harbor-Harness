@@ -85,14 +85,7 @@ public sealed class DefaultModelSingleSourceTests
     ///     entry is a decision, not an oversight — the reason is printed in the failure
     ///     message so the next reader knows who owns the debt.
     /// </summary>
-    private static readonly Dictionary<string, string> HandSpelledExemptions = new(StringComparer.Ordinal)
-    {
-        ["apps/Harbor.App.Avalonia/Program.cs"] =
-            "The --help banner. apps/Harbor.App.Avalonia is NOT in Harbor.slnx, so CI never compiles "
-            + "it — interpolating IdentityConfig.FallbackModel here would ship a line nothing verifies. "
-            + "Until the desktop app joins the solution, the banner keeps its literal and this entry "
-            + "records the drift risk instead of hiding it.",
-    };
+    private static readonly Dictionary<string, string> HandSpelledExemptions = new(StringComparer.Ordinal);
 
     /// <summary>
     ///     Reads the value out of the constant declaration. Tolerant of spacing and

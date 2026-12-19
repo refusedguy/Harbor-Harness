@@ -309,8 +309,6 @@
     },
     "1484479afbd59efd78d056f4b546f720149cbc4f": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::Chat_ShowStreamingBuffer#0",
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::Chat_ShowThinkingBuffer#0"
       ],
       "count": 2,
       "lines": 21,
@@ -459,8 +457,6 @@
     },
     "1edc7de80debd0e6d293e449873acdb026c9423c": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/AvaloniaWorkspaceCommandsTests.cs::BranchSession_DelegatesToSessionListViewModel#0",
-        "tests/Harbor.App.Avalonia.Tests/AvaloniaWorkspaceCommandsTests.cs::NewSession_DelegatesToSessionListViewModel#0"
       ],
       "count": 2,
       "lines": 12,
@@ -516,8 +512,6 @@
     },
     "23a021a36f23d6b00c006b1d711c99b14327c3c7": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/HdsThemeCatalogParityTests.cs::IsPalette#0",
-        "tests/Harbor.App.Avalonia.Tests/ThemeParityTests.cs::IsPalette#0"
       ],
       "count": 2,
       "lines": 9,
@@ -609,13 +603,6 @@
     },
     "2e5a7957c079e5aea4c08a6aa23e4e7a30861f60": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/FileTreeIconCategoryTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/HdsThemeCatalogParityTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/IconTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/ResourceTypeTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/ThemeParityTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/ThemeResourceResolutionTests.cs::FindRepoRoot#0",
-        "tests/Harbor.App.Avalonia.Tests/ThemeTokenDuplicationGuardTests.cs::FindRepoRoot#0",
         "tests/Harbor.E2E.Framework/HarborAppLocator.cs::FindRepoRoot#0"
       ],
       "count": 8,
@@ -672,8 +659,6 @@
     },
     "3abfd8f2d753d13a2af2c8bce55c23af09e5e72f": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/LocatorConventionTests.cs::ShowPlaceholder_ParseSettingsToken#0",
-        "tests/Harbor.App.Avalonia.Tests/LocatorConventionTests.cs::ShowPlaceholder_ParseVmToken#0"
       ],
       "count": 2,
       "lines": 6,
@@ -874,8 +859,6 @@
     },
     "63b0437f7e304173faca679423b33223c5787d8b": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/MicroControlsTests.cs::AppendVisible#0",
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/StandaloneControlsTests.cs::AppendVisible#0"
       ],
       "count": 2,
       "lines": 20,
@@ -896,8 +879,6 @@
     },
     "6a4e3797030d054c4143950773c82fc9e19cf04d": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::AppendText#0",
-        "tests/Harbor.E2E.App.Avalonia/HeadlessAvaloniaDriver.cs::AppendText#0"
       ],
       "count": 2,
       "lines": 16,
@@ -975,7 +956,6 @@
     },
     "71d27922e55942b2d6176d7e05c6a830f247d298": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/SessionNullRailwayTests.cs::TestUserMessage#0",
         "tests/Harbor.Application.Tests/SteeringCrossSessionTests.cs::SteerFor#0",
         "tests/Harbor.Application.Tests/TokenTrackerTests.cs::Msg#1",
         "tests/Harbor.Tools.Builtin.Tests/SessionSupervisionToolTests.cs::User#0"
@@ -1131,8 +1111,6 @@
     },
     "8a02fcf3bf943038b054955446583295460794bb": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/CommandPaletteTests.cs::CommandPalette_Open_ShowsSearchInputAndAllCommands#0",
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/SettingsTests.cs::Settings_ProviderConfig_ShowsApiKeyInputsAndTestButtons#0"
       ],
       "count": 2,
       "lines": 9,
@@ -1232,8 +1210,6 @@
     },
     "95d1ada5abf08da4414d3c6e9481242e83c18e80": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/OverlaySurfacesTests.cs::ProviderBrowser_Open_ShowsBrowserChrome#0",
-        "tests/Harbor.E2E.App.Avalonia/ComponentTests/OverlaySurfacesTests.cs::TokenUsage_Open_ShowsTotalsLabels#0"
       ],
       "count": 2,
       "lines": 15,
@@ -1367,9 +1343,6 @@
     },
     "a91fc3093d9d5ba703722804804c55b86fc2a153": {
       "members": [
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::CommandPalette_OpensWithCtrlP#0",
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::ProviderBrowser_Opens#0",
-        "tests/Harbor.E2E.App.Avalonia/AvaloniaUiTests.cs::SettingsDialog_OpensAndShowsOptions#0"
       ],
       "count": 3,
       "lines": 19,
@@ -1660,8 +1633,6 @@
     },
     "cba9084688f7e7f0624c80e7c70fbcd601e0e2b0": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/ThemeTokenDuplicationGuardTests.cs::ColorLiteralsInAppCSharp#0",
-        "tests/Harbor.App.Avalonia.Tests/ThemeTokenDuplicationGuardTests.cs::IconPathLiteralsInAppCSharp#0"
       ],
       "count": 2,
       "lines": 6,
@@ -1921,7 +1892,6 @@
     },
     "e79dffc6a0c39c79436ac23d7ebcead622ee8897": {
       "members": [
-        "tests/Harbor.App.Avalonia.Tests/StatusMappersTests.cs::IsTerminal_Classifies_Each_State_Once#0",
         "tests/Harbor.Tui.CellForge.Tests/ToolCallBlockMapperTests.cs::Terminal_States_Are_Classified_Once#0"
       ],
       "count": 2,

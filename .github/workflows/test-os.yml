@@ -215,7 +215,7 @@ jobs:
 
   # ── the OS matrix ────────────────────────────────────────────────────────
   # Portable suites only — the bash tool, PTY and SpectreTUI suites are
-  # Linux-bound; the heavy Avalonia E2E stays on ubuntu.
+  # Linux-bound; the Avalonia E2E moved to contrib/desktop-avalonia.
   test-os:
     needs: [changes, gate]
     # The dedupe gate first, then the change filter. The schedule path

@@ -69,11 +69,8 @@ public class ReadmeCoverageTests
         ("Harbor.Abstractions.Contracts", new[] { "wiring" }),
         ("Harbor.Application", new[] { "wiring", "usage", "limits" }),
         ("Harbor.DesignSystem", new[] { "public", "wiring", "deps", "limits" }),
-        // #1899: Harbor.Desktop.Abstractions dropped its entry — the split
-        // rewrote its README to the full template (public API, wiring,
-        // dependencies, limitations). The list may only shrink.
-        ("Harbor.Desktop.Animations", new[] { "public", "wiring", "limits" }),
-        ("Harbor.Desktop.Shared", new[] { "public", "wiring", "limits" }),
+        // The Harbor.Desktop.* projects moved to contrib/desktop-avalonia and
+        // left the src/ project inventory.
         ("Harbor.Diagnostics.Abstractions", new[] { "wiring" }),
         ("Harbor.Extensions", new[] { "wiring", "usage", "limits" }),
         ("Harbor.Ipc.Abstractions", new[] { "public", "wiring", "usage", "deps", "limits" }),

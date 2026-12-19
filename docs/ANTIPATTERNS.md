@@ -292,11 +292,13 @@ public sealed class MyService
 > no host throws by name, because there is deliberately no ambient left to fall back
 > on.
 >
-> `App.Services` survives at the composition root, which `ServiceLocatorBoundaryRules`
-> exempts by name, and the `= null!` is gone — reading it before the handover names
-> the missing step instead of throwing `NullReferenceException`. Deleting the
-> handover too would mean moving Avalonia's startup ordering out of `Application`;
-> that is an owner decision, recorded in `App.axaml.cs` rather than made quietly.
+> `App.Services` survives at the composition root, and the `= null!` is gone —
+> reading it before the handover names the missing step instead of throwing
+> `NullReferenceException`. The whole app, including this handover, moved to
+> `contrib/desktop-avalonia/` in Wave 1, so the architecture suite no longer
+> polices it. Deleting the handover would mean moving Avalonia's startup ordering
+> out of `Application`; that is an owner decision, recorded in `App.axaml.cs`
+> rather than made quietly.
 
 ### 8. Open class for inheritance when not designed for it
 

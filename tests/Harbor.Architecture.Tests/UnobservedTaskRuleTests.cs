@@ -191,17 +191,16 @@ public sealed class UnobservedTaskRuleTests
     private static readonly (string Path, string Reason)[] GatedPaths =
     [
         ("src/Harbor.Ipc.Server", "the IPC accept loop — the site #1852 named"),
-        ("apps/Harbor.App.Avalonia", "the desktop shell — the perimeter the retired pattern matcher converted (#569)"),
         ("apps/Harbor.App.Cli/Repl/PromptPipeline.cs", "the REPL entry point — the site #1852 named"),
     ];
 
     /// <summary>
     ///     The projects that have to be compiled for the gate. Only these
-    ///     three: the gate is over three paths, and compiling the whole
-    ///     product tree to look at three files is the kind of cost that gets
-    ///     a rule deleted.
+    ///     two after the Avalonia shell moved to contrib: the gate is over two
+    ///     paths, and compiling the whole product tree to look at two files is
+    ///     the kind of cost that gets a rule deleted.
     /// </summary>
-    private static readonly string[] GatedProjects = ["Harbor.Ipc.Server", "Harbor.App.Avalonia", "Harbor.App.Cli"];
+    private static readonly string[] GatedProjects = ["Harbor.Ipc.Server", "Harbor.App.Cli"];
 
     /// <summary>
     ///     The planted offender used to prove the gate is LIVE over a gated

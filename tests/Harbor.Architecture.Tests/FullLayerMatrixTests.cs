@@ -161,14 +161,6 @@ public class FullLayerMatrixTests
         "Harbor.Ui.Framework.Rendering",
         "Harbor.DesignSystem",
         "Harbor.Ui.Framework.Sessions",
-        "Harbor.Desktop.Abstractions",
-        // #1899: the concrete desktop view-models split out of
-        // Harbor.Desktop.Abstractions, which had become a hub wearing a
-        // leaf's name. The leaf keeps the config schema, models and enums;
-        // this row is the view-model layer.
-        "Harbor.Desktop.ViewModels",
-        "Harbor.Desktop.Shared",
-        "Harbor.Desktop.Animations",
         "Harbor.Tui.Notifications",
         "Harbor.Tui.AnsiPlain",
         "Harbor.Tui.CellForge.Engine",
@@ -246,29 +238,6 @@ public class FullLayerMatrixTests
     // each with its reason. Anything NOT listed here is a hard failure.
     internal static readonly Dictionary<string, DocumentedException[]> DocumentedExceptions = new()
     {
-        // #188 (part of #96) Presentation → Application tech debt, owner: architecture:
-        // ProviderModelPickerViewModel / OnboardingViewModel consume ProviderPresets
-        // from the configuration family. The Harbor.Core facade that used to
-        // carry this edge was removed in #188 and the facade itself deleted in #451.
-        // #1625: the target moved with the catalog — the configuration family
-        // left Harbor.Application for Harbor.PolicyConfig, and the debt is the
-        // same one, one assembly over. The fix named below is unchanged.
-        // Future fix: move the preset catalog to Domain (Harbor.Abstractions.Providers)
-        // — tracked per site, so the debt cannot spread past these two files.
-        //
-        // #1899: the edge moved with the view-models that read it. The config leaf
-        // (Harbor.Desktop.Abstractions) no longer reaches Harbor.Application at
-        // all, which is what makes it a leaf.
-        ["Harbor.Desktop.ViewModels"] =
-        [
-            new DocumentedException(
-                "Harbor.PolicyConfig",
-                "#188/#96 Presentation→Application debt: ProviderPresets catalog. Fix: move presets to Domain (Harbor.Abstractions.Providers).",
-                [
-                    "ViewModels/OnboardingViewModel.cs",
-                    "ViewModels/ProviderModelPickerViewModel.cs",
-                ]),
-        ],
         // ITuiPlugin / TUI vocabulary lives in Terminal.Abstractions by design;
         // plugin-surface assemblies legitimately reach Presentation for it.
         //
@@ -448,56 +417,10 @@ public class FullLayerMatrixTests
         // empty assembly (see the Terminal.Abstractions row). The leaf
         // Ui.Framework.* modules below are what this project actually binds.
         //
-        // #1899: this row is now a LEAF. The view-model bases and the concrete
-        // view-models moved to Harbor.Desktop.ViewModels, and with them the
-        // Ui.Framework.* edges, the Terminal.Abstractions edge and the
-        // Harbor.Application edge (#188). What is left is the config schema,
-        // the config-store ports, the cross-view-model messages and the shared
-        // models/enums — and one reference, to Harbor.Abstractions.Contracts.
-        ["Harbor.Desktop.Abstractions"] = new(Layer.Presentation,
-        [
-            // #1899: the contract assembly, not the facade. The leaf's only two
-            // Harbor types are SessionStatus and AgentName.Fallback, and both
-            // live in Harbor.Abstractions.Contracts. Permitting the facade
-            // instead would demand an IL edge to an assembly the leaf does not
-            // bind a single type of.
-            "Harbor.Abstractions.Contracts",
-        ]),
-        // #1899: the concrete desktop view-models. They need the Ui.Framework
-        // family (the VM bases, the TEA state, the dispatcher/theme services),
-        // the config leaf they bind (CommonConfig, ICommonConfigStore,
-        // SessionDotState), and — through the documented #188 exception above —
-        // Harbor.Application.Configuration.ProviderPresets.
-        ["Harbor.Desktop.ViewModels"] = new(Layer.Presentation,
-        [
-            "Harbor.Abstractions",
-            "Harbor.Desktop.Abstractions",
-            "Harbor.Ui.Framework.ViewModels",
-            "Harbor.Ui.Framework.State", "Harbor.Ui.Framework.Services",
-            "Harbor.Ui.Framework.Sessions",
-            // #680: "Harbor.Ui.Framework.Abstractions" was permitted here because
-            // ChatViewModelBase aliased ToolCallState (which lives there) for the
-            // one line of its hand-rolled tool-line parser that recovered a status
-            // by sniffing a "✗" prefix. With the parser gone the alias went with
-            // it, and Matrix_AllowedEntries_AreLive reported the row as stale —
-            // which is the guard working: a permitted edge nobody takes is a lie
-            // about the assembly's dependencies.
-            //
-            // #679: the desktop DiffViewModel/DiffViewModelBase read the core
-            // diff algorithm and the diff-format parsers
-            // (Rendering.Widgets) rather than each re-deriving a diff by index
-            // and re-sniffing the format by string literal.
-            "Harbor.Ui.Framework.Rendering",
-        ]),
-        ["Harbor.Desktop.Shared"] = new(Layer.Presentation,
-            // #462: Commands/SlashCommands projects the shared SlashCommandCatalog
-            // (Ui.Framework.Abstractions, Domain) rather than a private literal copy.
-            // #450: "Harbor.Ui.Framework" removed — empty assembly, never bound.
-            ["Harbor.Desktop.Abstractions", "Harbor.Ui.Framework.Abstractions"]),
-        // RgbColor is defined in Harbor.DesignSystem (standalone package); the
-        // token types come through that same reference.
-        ["Harbor.Desktop.Animations"] = new(Layer.Presentation,
-            ["Harbor.DesignSystem"]),
+        // The Harbor.Desktop.* family and the Avalonia app moved to
+        // contrib/desktop-avalonia; the config contracts moved into
+        // Harbor.PolicyConfig and the view-model bases / animations moved into
+        // Harbor.Ui.Framework.ViewModels and Harbor.DesignSystem.
         // #665: the renderer now binds INotificationProcessRunner out of the
         // Abstractions facade, so the previously dead (Notifications ->
         // Harbor.Abstractions) edge is a real one — the same shape #567 recorded
@@ -805,7 +728,6 @@ public class FullLayerMatrixTests
             // #1625: the configuration family — ConfigurationModule registers the
             // config stores and the #1615 PermissionConfigStoreAdapter.
             "Harbor.PolicyConfig",
-            "Harbor.Desktop.Abstractions",
             "Harbor.Terminal.Abstractions", "Harbor.Ui.Framework.State",
             // #667: FileTreeLoader, registered in TuiModule. First direct edge
             // from the composition root to Ui.Framework.Services; the reference

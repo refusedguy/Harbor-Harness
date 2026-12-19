@@ -921,7 +921,7 @@ dotnet_diagnostic.HARCH006.severity = suggestion # the rule's gate is the archit
 # PathScopedSection_NamesEveryRuleItSets` fails the build when one does not —
 # the reason is a comment, and a comment is invisible to the compiler, to the
 # analyzer it silences, and to every other gate here.
-[apps/Harbor.App.Avalonia/**.cs]
+[contrib/desktop-avalonia/apps/Harbor.App.Avalonia/**.cs]
 # DI006 — the XAML object graph has to be handed a container, and
 # App.Services is where it is parked (App.axaml.cs).
 dotnet_diagnostic.DI006.severity = suggestion

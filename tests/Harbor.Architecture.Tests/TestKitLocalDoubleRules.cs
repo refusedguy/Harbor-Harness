@@ -93,12 +93,6 @@ public sealed class TestKitLocalDoubleRules
     internal static readonly (string File, string Reason)[] AllowedLocalDoubles =
     [
         (
-            "tests/Harbor.App.Avalonia.Tests/ProviderAuthTestDoubles.cs",
-            "The registry answers GetClient with a FAILURE and serves the catalogue "
-            + "directly, while the kit's registry wraps a client and answers GetClient "
-            + "with it. Two shapes, and only this project needs the second one."
-        ),
-        (
             "tests/Harbor.Benchmarks/AgentLoopBenchmark.cs",
             "The benchmark doubles are written for the measurement — they allocate "
             + "nothing on the hot path — and a shared double would change what the "

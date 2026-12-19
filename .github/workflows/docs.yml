@@ -199,13 +199,13 @@ on:
       # #433. The contrast gate reads the real theme dictionaries, so a PR
       # that edits a palette, the gate or its table entry must run it.
       - 'tools/check-contrast.py'
-      - 'apps/Harbor.App.Avalonia/Themes/*.axaml'
+      - 'contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Themes/*.axaml'
       # #433. The accessible-name gate reads every View AXAML and ratchets the
       # controls that are nameless today. A PR that edits a view, the gate,
       # its ratchet or its table entry must run it.
       - 'tools/check-accessible-names.py'
       - 'tools/accessible-names-baseline.txt'
-      - 'apps/Harbor.App.Avalonia/Views/**/*.axaml'
+      - 'contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Views/**/*.axaml'
       # #1558. The result-chain census scans `src/` and `apps/` for the
       # `if (x.IsFailure)` guard sites and ratchets the count of chain
       # candidates, so a PR that edits the gate or the baseline must run it —
@@ -1364,7 +1364,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every test project is discovered by a CI run
-        run: tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 38 --min-lists 7 --min-claims 37 --min-contexts 41
+        run: tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 36 --min-lists 7 --min-claims 35 --min-contexts 39
 
   # #1781. Twelfth question, and the only one about the LAYOUT of the test
   # shards rather than about the tests in them: are the shards balanced by
@@ -1402,7 +1402,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check that the CI test shards are balanced by cost
-        run: tools/bin/harbor-gates-linux-x64 check-shard-balance --min-projects 37 --max-skew 4.0
+        run: tools/bin/harbor-gates-linux-x64 check-shard-balance --min-projects 36 --max-skew 4.0
 
   # #1780. The parameter schema of a tool is the tool's contract with the
   # model: the JSON the model may send. It is declared once, as [ToolParam]

@@ -7,7 +7,6 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Configuration;
 using Harbor.Application.Configuration;
 using Harbor.Application.Sessions;
-using Harbor.Desktop.Abstractions.Configuration;
 using Harbor.Terminal.Abstractions;
 using Harbor.Ui.Framework.Panels;
 using Microsoft.Extensions.DependencyInjection;

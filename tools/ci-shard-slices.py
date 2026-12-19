@@ -98,7 +98,7 @@ Usage:
   python3 tools/ci-shard-slices.py
   python3 tools/ci-shard-slices.py --write
   python3 tools/ci-shard-slices.py --self-test
-  python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 37
+  python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 36
 
 Exit codes:  0 = clean, 1 = findings, 2 = bad invocation / no input.
 """

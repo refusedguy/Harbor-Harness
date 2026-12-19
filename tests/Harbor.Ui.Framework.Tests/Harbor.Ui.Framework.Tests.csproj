@@ -7,7 +7,6 @@
 
   <ItemGroup>
     <!-- #1899: DiffViewModel moved to Harbor.Desktop.ViewModels. -->
-    <ProjectReference Include="../../src/Harbor.Desktop.ViewModels/Harbor.Desktop.ViewModels.csproj"/>
     <ProjectReference Include="../../src/Harbor.Ui.Framework/Harbor.Ui.Framework.csproj"/>
     <ProjectReference Include="../../src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj"/>
     <!-- #462: SlashCommandCatalogTests pins the shared slash-command registry. -->

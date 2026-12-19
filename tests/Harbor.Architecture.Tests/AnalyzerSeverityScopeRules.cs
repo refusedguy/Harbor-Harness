@@ -135,7 +135,7 @@ public sealed class AnalyzerSeverityScopeRules
     ///     desktop root in the checkout. Adding a second is an argument to make
     ///     in review, not a line to append.
     /// </summary>
-    private static readonly string[] DeclaredDiScopedRoots = ["apps/Harbor.App.Avalonia"];
+    private static readonly string[] DeclaredDiScopedRoots = ["contrib/desktop-avalonia/apps/Harbor.App.Avalonia"];
 
     /// <summary>Glob characters that end the literal path prefix of a section header.</summary>
     private const string GlobCharacters = "*?{";
@@ -302,7 +302,7 @@ public sealed class AnalyzerSeverityScopeRules
         // renderer's golden-frame test, and that file left with the renderer.
         string[] realPathSections =
         [
-            "apps/Harbor.App.Avalonia",
+            "contrib/desktop-avalonia/apps/Harbor.App.Avalonia",
             "tests",
         ];
 
