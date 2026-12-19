@@ -35,13 +35,16 @@
 // read the same providers/ directory the discovery path walks, and one of them
 // drops a file into it.
 
+using System.Net;
 using System.Reflection;
+using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
 using Harbor.Providers.OpenAiCompatible;
+using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -95,7 +98,70 @@ public class OllamaProviderFactoryTests
                      + "a client built INSIDE the source would be minted per call (#1854).");
     }
 
+    [Test]
+    public async Task TheFactory_PassesBaseUrlIntoTheClient()
+    {
+        Uri? requested = null;
+        var handler = new StubHttpMessageHandler(request =>
+        {
+            requested = request.RequestUri;
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"models":[]}""", Encoding.UTF8, "application/json")
+            };
+        });
+        var factory = new OllamaProviderFactory(() => new HttpClient(handler), "http://127.0.0.1:45555");
+
+        ILlmClient client = factory.CreateClient(NullLoggerFactory.Instance);
+        Result<IReadOnlyList<ModelInfo>> models = await client.GetModelsAsync();
+
+        await Assert.That(models.IsSuccess).IsTrue();
+        await Assert.That(requested!.ToString()).IsEqualTo("http://127.0.0.1:45555/api/tags");
+    }
+
     // ── the flavors ──────────────────────────────────────────────────────
+
+    [Test]
+    public async Task TheCliFlavor_HonorsOllamaHostForModelListing()
+    {
+        const string host = "http://127.0.0.1:48484";
+        string? previous = Environment.GetEnvironmentVariable("OLLAMA_HOST");
+        Environment.SetEnvironmentVariable("OLLAMA_HOST", host);
+        try
+        {
+            Uri? requested = null;
+            var handler = new StubHttpMessageHandler(request =>
+            {
+                requested = request.RequestUri;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("""{"models":[]}""", Encoding.UTF8, "application/json")
+                };
+            });
+            var factory = new FixedHttpClientFactory(new HttpClient(handler));
+            var services = new ServiceCollection();
+            services.AddSingleton<IHttpClientFactory>(factory);
+            services.AddHarbor(new HarborComposeOptions
+            {
+                HarborDir = TempHarborDir(),
+                DefaultStorageBackend = "memory"
+            });
+            using var sp = services.BuildServiceProvider();
+
+            Result<ILlmClient> clientResult = sp.GetRequiredService<IProviderRegistry>().GetClient(ProviderId.Create("ollama"));
+            await Assert.That(clientResult.IsSuccess).IsTrue();
+            Result<IReadOnlyList<ModelInfo>> models = await clientResult.Value.GetModelsAsync();
+
+            await Assert.That(models.IsSuccess).IsTrue();
+            await Assert.That(requested is not null).IsTrue();
+            await Assert.That(requested!.ToString()).IsEqualTo(host + "/api/tags")
+                .Because("both CLI and Avalonia flavors must resolve OLLAMA_HOST into the Ollama client base URL");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("OLLAMA_HOST", previous);
+        }
+    }
 
     [Test]
     public async Task TheCliFlavor_TakesItsOllamaClient_FromTheNamedFactoryClient()
@@ -355,6 +421,12 @@ public class OllamaProviderFactoryTests
         public void AddProvider(string providerId, Func<ILlmClient> factory) => Ids.Add(providerId);
 
         public void AddProvider(IProviderFactory factory) => Ids.Add(factory.ProviderId.Value);
+    }
+
+    /// <summary>Returns one fixed client for every named lookup.</summary>
+    private sealed class FixedHttpClientFactory(HttpClient client) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => client;
     }
 
     /// <summary>An auth resolver that answers any provider with a fixed key.</summary>
