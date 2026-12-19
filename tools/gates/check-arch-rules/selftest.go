@@ -216,7 +216,7 @@ const fixtureJSON = `[
   }
 ]`
 
-func selfTestRun() int {
+func selfTestRun(tableRules []compiledTableRule) int {
 	ok := true
 	checks := 0
 	check := func(name string, good bool, detail string) {
@@ -509,6 +509,16 @@ public class EnvWriter
 	}
 	check("JSON fixture corpus loads and fires its positive controls", fixtureGood,
 		fmt.Sprintf("err=%v cases=%d", jsonErr, len(fixtureCases)))
+
+	// JSON table rules: every rule proves it fires on its planted bad inputs
+	// and stays silent on its planted good inputs.
+	check("JSON rule table loaded at least one rule", len(tableRules) > 0,
+		fmt.Sprintf("rules=%d", len(tableRules)))
+	for _, rule := range tableRules {
+		failures := tableRuleSelfTestFailures(rule)
+		check(fmt.Sprintf("table rule %s fires on planted bad input and passes planted good input", rule.ID),
+			len(failures) == 0, strings.Join(failures, "; "))
+	}
 
 	if ok {
 		fmt.Printf("\nOK: check-arch-rules self-test — %d checks passed.\n", checks)

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Harbor.App.Cli.Commands;
 using TUnit.Assertions;
 
@@ -41,6 +42,11 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public abstract class CafVerbTestBase
 {
+    // Two runs can straddle a wall-clock second; log timestamps are not part of the parity contract.
+    private static readonly Regex LeadingClock = new(
+        @"^\d{2}:\d{2}:\d{2} ",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
+
     /// <summary>
     ///     Runs <paramref name="run" /> with the process console swapped for
     ///     string writers and restores the original streams afterwards.
@@ -144,7 +150,9 @@ public abstract class CafVerbTestBase
         }
 
         await Assert.That(viaCaf.Exit).IsEqualTo(direct.Exit);
-        await Assert.That(viaCaf.Out).IsEqualTo(direct.Out);
-        await Assert.That(viaCaf.Err).IsEqualTo(direct.Err);
+        await Assert.That(WithoutClock(viaCaf.Out)).IsEqualTo(WithoutClock(direct.Out));
+        await Assert.That(WithoutClock(viaCaf.Err)).IsEqualTo(WithoutClock(direct.Err));
     }
+
+    private static string WithoutClock(string text) => LeadingClock.Replace(text, string.Empty);
 }

@@ -1,0 +1,379 @@
+{
+  "rules": [
+    {
+      "id": "ToastKindTable",
+      "description": "No product file may map a ToastKind member to a glyph or presentation row; the mapping lives in ToastPresentations.",
+      "shape": "forbid-line",
+      "dirs": ["src", "apps"],
+      "pattern": "ToastKind\\s*\\.\\s*\\w+\\s*=>\\s*(?:['\"]|new\\b)",
+      "minFiles": 500,
+      "mustContain": [
+        "src/Harbor.Ui.Framework.Services/Services/ToastPresentation.cs"
+      ],
+      "message": "read the row from ToastPresentations (Harbor.Ui.Framework.Services) — the one table that says how a toast kind looks (#1543).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "known-table",
+            "source": "public static string IconResourceKeyFor(ToastKind? kind) => kind switch { ToastKind.Success => \"IcCheck\", _ => \"IcInfo\", };"
+          },
+          {
+            "name": "presentation-row",
+            "source": "private static ToastPresentation Row(ToastKind kind) => kind switch { ToastKind.Success => new('✓', \"IcCheck\", \"StateSuccessBrush\"), _ => throw new InvalidOperationException(), };"
+          }
+        ],
+        "good": [
+          {
+            "name": "canonical-dictionary",
+            "source": "private static readonly Dictionary<ToastKind, ToastPresentation> ByKind = new() { [ToastKind.Info] = new('ℹ', \"IcInfo\", \"AccentPrimaryBrush\"), };"
+          },
+          {
+            "name": "palette-arm",
+            "source": "private static ChatPalette Accent(ToastKind kind) => kind switch { ToastKind.Success => ChatPalette.Success, _ => ChatPalette.Accent, };"
+          },
+          {
+            "name": "enum-bridge",
+            "source": "private static ToastKind Canonical(ToastKind kind) => kind switch { ToastKind.Success => Harbor.Ui.Framework.Services.ToastKind.Success, _ => ToastKind.Info, };"
+          },
+          {
+            "name": "comment-prose",
+            "source": "// The old switch read: ToastKind.Success => \"IcCheck\"."
+          }
+        ]
+      }
+    },
+    {
+      "id": "VendoredHtmlSurface",
+      "description": "Harbor product code may not reach SharpConsoleUI's HTML surface.",
+      "shape": "forbid-line",
+      "dirs": ["src", "apps"],
+      "pattern": "\\bHtmlControl\\b|\\bHtmlBuilder\\b|\\bHtmlLayoutEngine\\b|\\bHtmlBlockFlow\\b|\\bHtmlInlineFlow\\b|\\bHtmlTableLayout\\b|SharpConsoleUI\\.Html",
+      "minFiles": 500,
+      "mustContain": [
+        "src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs"
+      ],
+      "message": "decide the fork/replace question in docs/adr/ADR-012-vendored-html-collapse-whitespace-pair.md before wiring the vendored surface; see issue #878.",
+      "selftest": {
+        "bad": [
+          {
+            "name": "bridge-using",
+            "source": "using SharpConsoleUI.Html;"
+          },
+          {
+            "name": "bridge-builder",
+            "source": "private readonly HtmlBuilder _builder = new();"
+          },
+          {
+            "name": "bridge-control",
+            "source": "private readonly HtmlControl _control = new();"
+          }
+        ],
+        "good": [
+          {
+            "name": "current-markup-surface",
+            "source": "public sealed class Renderer { private MarkupControl? _log; private WindowBuilder Build() => new(new WindowBuilder(new ConsoleWindowSystem())); }"
+          },
+          {
+            "name": "explanation-prose",
+            "source": "// #878: HtmlTableLayout.CollapseWhitespace and HtmlInlineFlow.CollapseWhitespace disagree.\n/// <summary>Never touches SharpConsoleUI.Html; see ADR-012.</summary>\npublic sealed class Renderer { private MarkupControl? _log; }"
+          }
+        ]
+      }
+    },
+    {
+      "id": "TestDiagnosticsOutput",
+      "description": "The converted test diagnostic files must route output through TestContext.Output, not Console.",
+      "shape": "forbid-line",
+      "files": [
+        "tests/Harbor.Application.Tests/AgentLoopAllocationTests.cs",
+        "tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs",
+        "tests/Harbor.Core.Tests/CompactionPolicyMaterializeScalingTests.cs",
+        "tests/Harbor.E2E.Framework/TuiDriver.cs",
+        "tests/Harbor.E2E.Framework/TuiE2eTestBase.cs",
+        "tests/Harbor.LoadTests/MultiSessionLoadTests.cs",
+        "tests/Harbor.Plugins.Host.Tests/PluginHostJsonRpcTests.cs",
+        "tests/Harbor.Plugins.Runtime.Tests/Hosting/DebouncedPluginWatcherTests.cs",
+        "tests/Harbor.Registries.Tests/AllocationBudgetTests.cs",
+        "tests/Harbor.Storage.Jsonl.Tests/JsonlAllocationBudgetTests.cs",
+        "tests/Harbor.Storage.Jsonl.Tests/SessionFileReaderScalingTests.cs",
+        "tests/Harbor.Tui.CellForge.PtyTests/MouseEdgeScenarioTests.cs",
+        "tests/Harbor.Tui.CellForge.PtyTests/MouseScenarioTests.cs",
+        "tests/Harbor.Tui.CellForge.PtyTests/TerminalModesScenarioTests.cs",
+        "tests/Harbor.Tui.CellForge.PtyTests/TermiosRestoreScenarioTests.cs",
+        "tests/Harbor.Tui.CellForge.Tests/PerfBudgetTests.cs",
+        "tests/Harbor.Tui.CellForge.Tests/ProjectionCoalescingAllocationTests.cs",
+        "tests/Harbor.Tui.CellForge.Tests/RendererMoatPerfTests.cs",
+        "tests/Harbor.Tui.CellForge.Tests/StreamCoalescerScanTests.cs",
+        "tests/Harbor.Ui.Framework.Tests/StoreDispatchAllocTests.cs"
+      ],
+      "pattern": "Console\\s*\\.\\s*(?:Out\\s*\\.\\s*)?Write(?:Line|Error)?\\s*\\(",
+      "minFiles": 20,
+      "message": "route the diagnostic through TestContext.Output; Console.WriteLine is ambient and is attributed to the writing thread's context or lost to a replaced Console.Out (#1856).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "console-write",
+            "source": "public void Report(string message)\n{\n    Console.WriteLine(message);\n}"
+          },
+          {
+            "name": "console-out-write",
+            "source": "public void Report(string message)\n{\n    Console.Out.Write(message);\n}"
+          }
+        ],
+        "good": [
+          {
+            "name": "prose-mention",
+            "source": "/// <summary>\n///     The measured operation is a raw <c>Console.Write</c> per row.\n/// </summary>\npublic void Report(string message)\n{\n}"
+          },
+          {
+            "name": "test-context-output",
+            "source": "public void Report(string message) => TestContext.Output.WriteLine(message);"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ResultMaybeSignature",
+      "description": "No Result<T?> signature may remain under src/; absence is Result<Maybe<T>>.",
+      "shape": "forbid-line",
+      "dirs": ["src"],
+      "pattern": "\\bResult<[A-Za-z_][A-Za-z0-9_.]*\\?>",
+      "minFiles": 101,
+      "message": "Result<T?> hides absence inside success; use Result<Maybe<T>> with Maybe<T>.None for the absent case.",
+      "selftest": {
+        "bad": [
+          {
+            "name": "nullable-result",
+            "source": "Result<string?> Lookup()"
+          },
+          {
+            "name": "nested-result",
+            "source": "Task<Result<JsonElement?>> Read()"
+          }
+        ],
+        "good": [
+          {
+            "name": "maybe-result",
+            "source": "Result<Maybe<string>> Lookup()"
+          },
+          {
+            "name": "non-nullable-result",
+            "source": "Result<string> Lookup()"
+          },
+          {
+            "name": "comment-mention",
+            "source": "// was Result<string?> in the old code"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ProviderPayloadSerialization.ReflectionWrite",
+      "description": "Provider wire payloads may not be written through the reflection-based JsonSerializer.Serialize family.",
+      "shape": "forbid-line",
+      "pathPrefixes": ["src/Harbor.Providers."],
+      "pattern": "\\bJsonSerializer\\s*\\.\\s*Serialize(?:ToUtf8Bytes|ToStream|ToDocument|ToElement|ToNode)?\\s*[\\(\\.]",
+      "minFiles": 1,
+      "mustContain": [
+        "src/Harbor.Providers.Anthropic/AnthropicRequestBuilder.cs",
+        "src/Harbor.Providers.OpenAI/OpenAiRequestBuilder.cs",
+        "src/Harbor.Providers.Ollama/OllamaLlmClient.cs"
+      ],
+      "message": "write with a Utf8JsonWriter or through a source-generated context (#475).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "utf8-bytes",
+            "source": "var b = JsonSerializer.SerializeToUtf8Bytes(payload, o);"
+          },
+          {
+            "name": "serialize",
+            "source": "JsonSerializer.Serialize(value, options);"
+          },
+          {
+            "name": "spaced-stream",
+            "source": "JsonSerializer . SerializeToStream(v, s, o);"
+          },
+          {
+            "name": "element",
+            "source": "JsonSerializer.SerializeToElement(v, o).ToString();"
+          }
+        ],
+        "good": [
+          {
+            "name": "deserialize",
+            "source": "var x = JsonSerializer.Deserialize<T>(bytes, o);"
+          },
+          {
+            "name": "context-declaration",
+            "source": "internal sealed partial class Ctx : JsonSerializerContext;"
+          },
+          {
+            "name": "writer-call",
+            "source": "writer.WriteString(\"model\", request.Model);"
+          },
+          {
+            "name": "doc-prose",
+            "source": "/// The base64 never reaches JsonSerializer.Serialize(Dictionary<string, object?>)."
+          },
+          {
+            "name": "line-prose",
+            "source": "// JsonSerializer.SerializeToUtf8Bytes was the old shape."
+          },
+          {
+            "name": "resolver",
+            "source": "o.TypeInfoResolver = OpenAiWireContext.Default;"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ProviderPayloadSerialization.UntypedCarrier",
+      "description": "Provider payloads may not be built as untyped Dictionary<string, object?>, List<object> or object[] carriers.",
+      "shape": "forbid-line",
+      "pathPrefixes": ["src/Harbor.Providers."],
+      "pattern": "\\bDictionary\\s*<\\s*string\\s*,\\s*object\\s*\\??>|\\bList\\s*<\\s*object\\s*>|\\bobject\\s*\\[\\s*\\]",
+      "minFiles": 1,
+      "message": "the anti-corruption layer from LlmMessage to a provider dialect is named code, not a bag of runtime values (#475).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "dictionary-nullable",
+            "source": "var payload = new Dictionary<string, object?>(12);"
+          },
+          {
+            "name": "list-object",
+            "source": "public static List<object> BuildMessages(LlmRequest r)"
+          },
+          {
+            "name": "object-array",
+            "source": "object[] converted = new object[blocks.Count];"
+          },
+          {
+            "name": "dictionary-plain",
+            "source": "Dictionary<string, object> map = new();"
+          }
+        ],
+        "good": [
+          {
+            "name": "typed-list",
+            "source": "var messages = new List<LlmMessage>();"
+          },
+          {
+            "name": "string-dictionary",
+            "source": "Dictionary<string, string> headers;"
+          },
+          {
+            "name": "doc-prose",
+            "source": "/// was a Dictionary<string, object?> before #475"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ResultFailureConversion.HandRolled",
+      "description": "Re-typing a failure by hand is banned; use ConvertFailure.",
+      "shape": "forbid-line",
+      "dirs": ["src", "apps"],
+      "pattern": "\\bResult\\.Failure(?:<(?:[^<>]|<[^<>]*>)*>)?\\(\\s*[A-Za-z_][A-Za-z0-9_]*\\??\\.Error\\b",
+      "allowFiles": [
+        {
+          "path": "src/Harbor.Tui.CellForge.Syntax/Widgets/JsonThemeLoader.cs",
+          "reason": "The receiver is ThemeParseResult, a hand-rolled record with its own IsSuccess/Error/Theme, not a Result<T>; ConvertFailure does not exist on it."
+        }
+      ],
+      "minFiles": 901,
+      "message": "re-typing a failure is Result<T>.ConvertFailure<K>() (or ConvertFailure()), not Result.Failure<K>(other.Error).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "generic-failure",
+            "source": "return Result.Failure<Session>(resolved.Error);"
+          },
+          {
+            "name": "untyped-failure",
+            "source": "return Result.Failure(resolved.Error);"
+          },
+          {
+            "name": "task-wrapped",
+            "source": "return Task.FromResult(Result.Failure<int>(resolved.Error));"
+          },
+          {
+            "name": "nested-generic",
+            "source": "return Result.Failure<IReadOnlyList<CompiledPlugin>>(result.Error);"
+          },
+          {
+            "name": "maybe-generic",
+            "source": "return Result.Failure<Maybe<LspLocation>>(built.Error);"
+          }
+        ],
+        "good": [
+          {
+            "name": "converted-typed",
+            "source": "return resolved.ConvertFailure<Session>();"
+          },
+          {
+            "name": "converted-untyped",
+            "source": "return resolved.ConvertFailure();"
+          },
+          {
+            "name": "unrelated-failure",
+            "source": "return Result.Failure<Session>(SessionStoreErrors.SessionNotFound(id));"
+          },
+          {
+            "name": "trailing-comment-is-stripped",
+            "source": "return resolved; // was: Result.Failure<Session>(resolved.Error);"
+          },
+          {
+            "name": "documented-exemption",
+            "path": "src/Harbor.Tui.CellForge.Syntax/Widgets/JsonThemeLoader.cs",
+            "source": ": Result.Failure<HarborTheme>(result.Error);"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ResultFailureConversion.ReTypeThroughCall",
+      "description": "Re-typing a failure whose error is piped through a call is banned; use ConvertFailure<K>().MapError(...).",
+      "shape": "forbid-line",
+      "dirs": ["src", "apps"],
+      "pattern": "\\bResult\\.Failure(?:<(?:[^<>]|<[^<>]*>)*>)?\\(\\s*[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*\\([^;]{0,200}?\\.Error\\b",
+      "minFiles": 901,
+      "message": "re-typing a failure through a call is Result<T>.ConvertFailure<K>().MapError(...), not Result.Failure<K>(f(other.Error)).",
+      "selftest": {
+        "bad": [
+          {
+            "name": "classify-call",
+            "source": "return Result.Failure<ProviderHealth>(Classify(result.Error));"
+          }
+        ],
+        "good": [
+          {
+            "name": "sibling-message-call",
+            "source": "return Result.Failure<ProviderHealth>(Classify(ex.Message));"
+          },
+          {
+            "name": "interpolated-message",
+            "source": "return Result.Failure<string>($\"Import failed: {headerLineResult.Error}\");"
+          },
+          {
+            "name": "concatenated-message",
+            "source": "return Result.Failure<string>(\"Import failed: \" + created.Error);"
+          },
+          {
+            "name": "converted-mapid",
+            "source": "return result.ConvertFailure<ProviderHealth>().MapError(Classify);"
+          },
+          {
+            "name": "bare-retype-is-rule-one",
+            "source": "return Result.Failure<Session>(resolved.Error);"
+          },
+          {
+            "name": "delegate-not-call",
+            "source": "return Result.Failure<ProviderHealth>(Classify);"
+          }
+        ]
+      }
+    }
+  ]
+}
