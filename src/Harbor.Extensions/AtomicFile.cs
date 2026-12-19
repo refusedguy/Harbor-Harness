@@ -104,11 +104,14 @@ public static class AtomicFile
         string tempPath = TempPath(path, uniqueTemp);
         try
         {
-            bool commit;
+            bool commit = false;
             await using (var stream = new FileStream(
                              tempPath, FileMode.Create, FileAccess.Write, FileShare.None,
                              BufferSize, FileOptions.Asynchronous))
+            {
                 commit = await write(stream, cancellationToken).ConfigureAwait(false);
+            }
+
             if (commit)
                 File.Move(tempPath, path, overwrite);
             else
