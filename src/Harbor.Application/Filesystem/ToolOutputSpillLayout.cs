@@ -123,29 +123,15 @@ internal static class ToolOutputSpillLayout
             return false;
         }
 
-        string full;
-        string directory;
-        try
-        {
-            full = Path.GetFullPath(candidatePath);
-            directory = Path.GetFullPath(SessionDirectory(root, sessionId));
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        if (!ApplicationPath.TryGetFullPath(candidatePath, out string full, out _) ||
+            !ApplicationPath.TryGetFullPath(SessionDirectory(root, sessionId), out string directory, out _))
         {
             return false;
         }
 
-        string prefix = directory.EndsWith(Path.DirectorySeparatorChar)
-            ? directory
-            : directory + Path.DirectorySeparatorChar;
-
         // The prefix comparison is the confinement: the candidate must BE inside
         // the session's directory, not merely start with the same characters.
-        StringComparison comparison = OperatingSystem.IsWindows()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-
-        if (!full.StartsWith(prefix, comparison))
+        if (!ApplicationPath.IsWithin(full, directory))
         {
             return false;
         }

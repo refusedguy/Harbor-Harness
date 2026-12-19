@@ -370,10 +370,11 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// moment the pump drains — a fixed <c>Task.Delay(n)</c> always pays
     /// <c>n</c>, this pays only what the pump needed.
     /// <para />
-    /// NOTE: this member lives in the main file (not a new partial) because
-    /// <c>RendererAdapterGenerator</c> emits one source per class-declaration
-    /// syntax node — a second <c>partial CellForgeTuiRenderer</c> file
-    /// collides on the adapter hintName (CS8785).
+    /// NOTE: this member lives in the main file (not a new partial) because the
+    /// <c>RendererAdapterGenerator</c> that used to consume this class emitted one source
+    /// per class-declaration syntax node — a second <c>partial CellForgeTuiRenderer</c>
+    /// file collided on its adapter hintName (CS8785). The generator is gone (Wave 2);
+    /// the layout is kept as it is.
     /// </para>
     /// </summary>
     /// <param name="timeout">Maximum wait. Null means 5 seconds.</param>

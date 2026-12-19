@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net.Sockets;
 using Harbor.Ipc.Client;
 using Harbor.Ipc.Protocol;
@@ -51,8 +52,17 @@ public class RpcServerFuzzTests
             // 2. Same connection must still complete a valid request/response round-trip.
             var request = new ListToolsRequest();
             await WireCodec.WriteRequestAsync(raw, request, cancellationToken);
-            var response = await WireCodec.ReadResponseAsync(raw, cancellationToken)
-                .WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            PipeReader reader = PipeReader.Create(raw, new StreamPipeReaderOptions(leaveOpen: true));
+            HarborResponse? response;
+            try
+            {
+                response = await WireCodec.ReadResponseAsync(reader, cancellationToken)
+                    .WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+            }
+            finally
+            {
+                await reader.CompleteAsync();
+            }
 
             var ok = response as OkResponse;
             await Assert.That(ok).IsNotNull();

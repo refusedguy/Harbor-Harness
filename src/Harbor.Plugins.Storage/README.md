@@ -18,8 +18,7 @@ Infrastructure — plugin pipeline layer. Depends only on `Harbor.Plugins.Abstra
   source (`MyPlugin.cs` → `MyPlugin.harbor-plugin.json`); a plugin without one
   is unaffected (#1739)
 - `InMemoryPluginSource` — for tests + ephemeral plugins
-- `CompositePluginSource` — fan-in over multiple sources
-- `EmbeddedResourcePluginSource` — reads `.cs` from assembly resources
+- `TrustingPluginSource` — trust-validated wrapper over another source
 
 ## Usage
 

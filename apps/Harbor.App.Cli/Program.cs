@@ -162,25 +162,9 @@ public static class Program
         }
     }
 
-    // ── Backward-compat forwarders ──
-    // The implementations live in Commands/CliArgs.cs (#176). These one-liners
-    // stay so existing callers (HostBuilder.Logging, tests via
-    // InternalsVisibleTo) keep compiling without changes.
-
-    /// <summary>
-    ///     Помечает процесс как approver-less (#52): one-shot verbs
-    ///     (<c>ask</c>, <c>run task</c>) никогда не крутят ChatScreen frame
-    ///     loop — см. <see cref="Commands.CliArgs" />.
-    /// </summary>
-    internal static void MarkApproverless() => CliArgs.MarkApproverless();
-
     // Delegates to HarborLogManager.ResolveConsoleLevel — see Commands/CliArgs.
+    // Kept for HostBuilder.Logging.
     internal static LogLevel ResolveLogLevel(string[] args) => CliArgs.ResolveLogLevel(args);
-
-    internal static string[] StripLogArgs(string[] args) => CliArgs.StripLogArgs(args);
-
-    internal static string? ExtractScriptArg(string[] args, out string[] remaining) =>
-        CliArgs.ExtractScriptArg(args, out remaining);
 
     /// <summary>
     ///     Entry-dispatch resolution: the single lookup <see cref="Main" /> uses

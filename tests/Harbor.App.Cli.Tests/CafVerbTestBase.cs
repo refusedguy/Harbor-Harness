@@ -6,7 +6,7 @@ namespace Harbor.App.Cli.Tests;
 /// <summary>
 ///     Shared fixture for the CAF (ConsoleAppFramework) parity suites — the
 ///     <c>Caf*Tests</c> classes that pin every CLI verb's framework-routed
-///     behaviour against the manual <see cref="HelpVerbs" /> dispatch.
+///     behaviour against the manual <see cref="ManualVerbRunners" /> dispatch.
 ///     <para>
 ///         The invariant every one of those suites asserts is the SAME three
 ///         things, re-typed per verb:

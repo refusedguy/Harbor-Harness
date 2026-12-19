@@ -419,13 +419,7 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
         {
             skillFiles = Directory.GetFiles(directory, "*.md", SearchOption.TopDirectoryOnly);
         }
-        catch (IOException ex)
-        {
-            if (Logger is { } logger)
-                WorkspaceContextServiceLog.SkillRootUnreadable(logger, ex, directory);
-            return;
-        }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             if (Logger is { } logger)
                 WorkspaceContextServiceLog.SkillRootUnreadable(logger, ex, directory);
@@ -442,7 +436,8 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                 continue;
             }
 
-            skills.Add(new SkillDescriptor(name, ExtractDescription(filePath), filePath));
+            var (_, description) = ReadSkillMetadata(filePath);
+            skills.Add(new SkillDescriptor(name, description, filePath));
         }
 
         CollectSkillDirectories(directory, skills, seenNames);
@@ -467,13 +462,7 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
         {
             subdirs = Directory.GetDirectories(directory);
         }
-        catch (IOException ex)
-        {
-            if (Logger is { } logger)
-                WorkspaceContextServiceLog.SkillRootUnreadable(logger, ex, directory);
-            return;
-        }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             if (Logger is { } logger)
                 WorkspaceContextServiceLog.SkillRootUnreadable(logger, ex, directory);
@@ -490,71 +479,31 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                 continue;
             }
 
-            string name = ExtractName(skillFile) ?? Path.GetFileName(subdir);
+            var (frontMatterName, description) = ReadSkillMetadata(skillFile);
+            string name = frontMatterName ?? Path.GetFileName(subdir);
             if (string.IsNullOrEmpty(name) || !seenNames.Add(name))
             {
                 continue;
             }
 
-            skills.Add(new SkillDescriptor(name, ExtractDescription(skillFile), skillFile));
+            skills.Add(new SkillDescriptor(name, description, skillFile));
         }
-    }
-
-    /// <summary>Front-matter <c>name:</c> from the first 20 lines, else null.</summary>
-    private string? ExtractName(string filePath)
-    {
-        try
-        {
-            using var reader = new StreamReader(filePath);
-            bool inFrontMatter = false;
-            int linesRead = 0;
-            while (linesRead++ < 20 && reader.ReadLine() is { } line)
-            {
-                if (linesRead == 1 && line.TrimEnd() == "---")
-                {
-                    inFrontMatter = true;
-                    continue;
-                }
-
-                if (!inFrontMatter)
-                {
-                    return null;
-                }
-
-                if (line.TrimEnd() == "---")
-                {
-                    return null;
-                }
-
-                // Issue #1580: the trim → case-insensitive prefix → trim
-                // → empty→null chain lives in FrontMatter.
-                if (FrontMatter.GetFrontMatterField(line, "name") is { } name)
-                {
-                    return name;
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Fall through to null below (no front-matter name).
-            if (Logger is { } logger)
-                WorkspaceContextServiceLog.SkillFrontMatterUnreadable(logger, ex, filePath);
-        }
-
-        return null;
     }
 
     /// <summary>
-    ///     Read the skill's short description: front-matter
-    ///     <c>description:</c> when present, else the first non-empty line
-    ///     stripped of Markdown heading/list markers, capped to keep prompts lean.
+    ///     Read a skill file once: front-matter <c>name:</c> (null when absent)
+    ///     and the short description (front-matter <c>description:</c> when
+    ///     present, else the first non-empty prose line stripped of Markdown
+    ///     heading/list markers), capped to keep prompts lean.
     /// </summary>
-    private string ExtractDescription(string filePath)
+    private (string? Name, string Description) ReadSkillMetadata(string filePath)
     {
         try
         {
             using var reader = new StreamReader(filePath);
             bool inFrontMatter = false;
+            string? name = null;
+            string? description = null;
             int linesRead = 0;
             while (linesRead++ < 20 && reader.ReadLine() is { } line)
             {
@@ -572,37 +521,46 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                         continue;
                     }
 
-                    if (FrontMatter.GetFrontMatterField(line, "description") is { } description)
+                    // Issue #1580: the trim → case-insensitive prefix → trim
+                    // → empty→null chain lives in FrontMatter.
+                    if (name is null && FrontMatter.GetFrontMatterField(line, "name") is { } parsedName)
+                    {
+                        name = parsedName;
+                    }
+
+                    if (description is null && FrontMatter.GetFrontMatterField(line, "description") is { } parsedDescription)
                     {
                         // Cap stays here: the helper returns the raw field, the
                         // prompt-lean cap is a description-call-site policy.
-                        return Cap(description);
+                        description = Cap(parsedDescription);
                     }
 
                     continue;
                 }
 
-                string prose = line.TrimStart();
-                if (prose.Length == 0)
+                if (description is null)
                 {
-                    continue;
-                }
-
-                prose = prose.TrimStart('#', ' ', '-', '*').Trim();
-                if (prose.Length > 0)
-                {
-                    return Cap(prose);
+                    string prose = line.TrimStart();
+                    if (prose.Length > 0)
+                    {
+                        prose = prose.TrimStart('#', ' ', '-', '*').Trim();
+                        if (prose.Length > 0)
+                        {
+                            description = Cap(prose);
+                        }
+                    }
                 }
             }
+
+            return (name, description ?? "No description provided.");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Fall through to the generic descriptor below.
             if (Logger is { } logger)
                 WorkspaceContextServiceLog.SkillFrontMatterUnreadable(logger, ex, filePath);
+            return (null, "No description provided.");
         }
-
-        return "No description provided.";
     }
 
     private static string Cap(string description) =>

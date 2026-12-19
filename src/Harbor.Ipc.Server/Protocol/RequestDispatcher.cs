@@ -143,9 +143,6 @@ public sealed class RequestDispatcher
     /// <summary>Release all session leases owned by this connection (teardown).</summary>
     public void ReleaseClientLeases(string clientId) => _leases.ReleaseAll(clientId);
 
-    /// <summary>The owner of a leased session (diagnostics/tests).</summary>
-    public string? GetLeaseOwner(string sessionId) => _leases.GetOwner(sessionId);
-
     /// <summary>
     ///     The wire boundary, for the one case the constructor cannot rule
     ///     out: a request type that is not part of the tagged union at all.
