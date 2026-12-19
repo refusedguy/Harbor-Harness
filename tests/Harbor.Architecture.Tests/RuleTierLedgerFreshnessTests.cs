@@ -47,7 +47,13 @@ public sealed class RuleTierLedgerFreshnessTests
         foreach (string file in files)
         {
             string text = SharedSourceTreeSnapshot.ReadText(file);
-            treeLines += SourceTreeLines.CountLikeReadLine(text);
+            foreach (char c in text)
+            {
+                if (c == '\n')
+                {
+                    treeLines++;
+                }
+            }
 
             string? current = null;
             foreach (string line in SourceTreeLines.SplitLikeReadLine(text))
