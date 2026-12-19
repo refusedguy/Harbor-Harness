@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Providers;
 using Harbor.Providers.Anthropic;
 using Harbor.Providers.Internal;
 using Harbor.Providers.Ollama;
