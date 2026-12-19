@@ -14,12 +14,6 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
     private readonly ILogger<OpenAiCompatibleLlmClient> _logger;
     private readonly IModelCatalog _modelCatalog;
 
-    private static readonly ActivitySource Source = new("Harbor");
-    private const string ProviderNameTag = "gen_ai.provider.name";
-    private const string RequestModelTag = "gen_ai.request.model";
-    private const string PromptTokensTag = "gen_ai.prompt.tokens";
-    private const string CompletionTokensTag = "gen_ai.completion.tokens";
-
     public OpenAiCompatibleLlmClient(
         HttpClient http,
         ProviderConfig config,
@@ -50,31 +44,24 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
     protected override bool ObservePumpFault => true;
 
-    protected override Activity? StartStreamActivity(LlmRequest request)
-    {
-        var activity = Source.StartActivity("LLM.Call");
-        activity?.SetTag(ProviderNameTag, ProviderId.Value);
-        activity?.SetTag(RequestModelTag, request.Model);
-        return activity;
-    }
-
-    protected override Action<HttpResponseMessage>? ResponseHook(Activity? activity) =>
-        response => activity?.SetTag("http.status_code", (int)response.StatusCode);
-
     protected override Func<Exception, CancellationToken, ErrorEvent>? SendFailureHook(Activity? activity, CancellationToken ct) =>
-        (ex, _) =>
-        {
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            activity?.AddException(ex);
-            return ProviderErrors.HttpSendFailure(ex, ct);
-        };
+        activity is null
+            ? null
+            : (ex, _) =>
+            {
+                ProviderLlmClientBase.TagActivityError(activity, ex);
+                activity.AddException(ex);
+                return ProviderErrors.HttpSendFailure(ex, ct);
+            };
 
     protected override Action<Exception>? TransportErrorHook(Activity? activity) =>
-        ex =>
-        {
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            activity?.AddException(ex);
-        };
+        activity is null
+            ? null
+            : ex =>
+            {
+                ProviderLlmClientBase.TagActivityError(activity, ex);
+                activity.AddException(ex);
+            };
 
     internal override void OnStreamComplete(ChunkStreamState chunkState, Activity? activity)
     {
@@ -109,11 +96,7 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
     {
         foreach (var evt in OpenAiWire.TryParseChatChunkLine(data, chunkState, Logger))
         {
-            if (evt is StepFinishEvent { Usage: not null } sfe)
-            {
-                activity?.SetTag(PromptTokensTag, sfe.Usage.InputTokens);
-                activity?.SetTag(CompletionTokensTag, sfe.Usage.OutputTokens);
-            }
+            ProviderLlmClientBase.TagLlmEvent(activity, evt);
             await writer.WriteAsync(evt, token).ConfigureAwait(false);
         }
     }

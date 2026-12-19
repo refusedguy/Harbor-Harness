@@ -28,6 +28,8 @@ namespace Harbor.Providers.Internal;
 // provider stays a direct seam implementer in the generated seam graph.
 public abstract class ProviderLlmClientBase
 {
+    private static readonly ActivitySource Source = new("Harbor");
+
     // Null only for keyless clients (Ollama talks to a local daemon that needs
     // no API key). Every keyed client passes a resolver and keeps the exact
     // auth-failure shape below.
@@ -140,6 +142,7 @@ public abstract class ProviderLlmClientBase
             }
             catch (Exception ex)
             {
+                TagActivityError(activity, ex);
                 OnFailed(ex, activity);
                 await writer.WriteAsync(new ErrorEvent(
                     $"Stream failed: {ex.Message}", ex.ToString(),
@@ -148,6 +151,11 @@ public abstract class ProviderLlmClientBase
             finally
             {
                 writer.TryComplete();
+                if (activity is not null && activity.Status == ActivityStatusCode.Unset)
+                {
+                    activity.SetStatus(ActivityStatusCode.Ok);
+                }
+
                 activity?.Dispose();
             }
         }, SchedulePumpWithToken ? cancellationToken : CancellationToken.None);
@@ -212,8 +220,73 @@ public abstract class ProviderLlmClientBase
 
     // --- optional hooks: defaults reproduce the non-traced clients exactly ---
 
-    /// <summary>Start per-call tracing. Null for clients without activity observability.</summary>
-    protected virtual Activity? StartStreamActivity(LlmRequest request) => null;
+    /// <summary>Start per-call tracing on the shared <c>Harbor</c> source for every provider.</summary>
+    protected virtual Activity? StartStreamActivity(LlmRequest request)
+    {
+        Activity? parent = Activity.Current;
+        Activity? activity = Source.StartActivity("LLM.Call");
+        if (activity is not null)
+        {
+            activity.SetTag("gen_ai.provider.name", ProviderId.Value);
+            activity.SetTag("gen_ai.request.model", request.Model);
+            if (parent?.GetTagItem("session.id") is string sessionId && sessionId.Length > 0)
+            {
+                activity.SetTag("session.id", sessionId);
+            }
+
+            if (parent?.GetTagItem("llm.retries") is int retries)
+            {
+                activity.SetTag("llm.retries", retries);
+            }
+        }
+
+        return activity;
+    }
+
+    internal static void TagLlmEvent(Activity? activity, LlmEvent evt)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        if (activity.GetTagItem("llm.ttft_ms") is null)
+        {
+            double ttft = (DateTime.UtcNow - activity.StartTimeUtc).TotalMilliseconds;
+            activity.SetTag("llm.ttft_ms", Math.Round(ttft, 3));
+        }
+
+        if (evt is StepFinishEvent finish && finish.Usage is { } usage)
+        {
+            activity.SetTag("gen_ai.prompt.tokens", usage.InputTokens);
+            activity.SetTag("gen_ai.completion.tokens", usage.OutputTokens);
+            if (usage.CacheReadTokens is int cacheRead)
+            {
+                activity.SetTag("gen_ai.cache_read.tokens", cacheRead);
+            }
+
+            if (usage.CacheWriteTokens is int cacheWrite)
+            {
+                activity.SetTag("gen_ai.cache_write.tokens", cacheWrite);
+            }
+
+            if (usage.ReasoningTokens is int reasoning)
+            {
+                activity.SetTag("gen_ai.reasoning.tokens", reasoning);
+            }
+        }
+    }
+
+    internal static void TagActivityError(Activity? activity, Exception ex)
+    {
+        if (activity is null)
+        {
+            return;
+        }
+
+        activity.SetStatus(ActivityStatusCode.Error, ex.Message);
+        activity.SetTag("error", ex.Message);
+    }
 
     /// <summary>Native clients historically schedule the pump with the caller token.</summary>
     protected virtual bool SchedulePumpWithToken => false;
@@ -221,14 +294,40 @@ public abstract class ProviderLlmClientBase
     /// <summary>Only the tracing client attaches the fault-only pump observer.</summary>
     protected virtual bool ObservePumpFault => false;
 
-    /// <summary>Optional <c>onResponse</c> observability hook (activity tags).</summary>
-    protected virtual Action<HttpResponseMessage>? ResponseHook(Activity? activity) => null;
+    /// <summary>HTTP response status tag for every provider when a listener is attached.</summary>
+    protected virtual Action<HttpResponseMessage>? ResponseHook(Activity? activity)
+    {
+        if (activity is null)
+        {
+            return null;
+        }
+
+        return response =>
+        {
+            int status = (int)response.StatusCode;
+            activity.SetTag("http.status_code", status);
+            if (!response.IsSuccessStatusCode)
+            {
+                string error = "HTTP " + status.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                activity.SetTag("error", error);
+                activity.SetStatus(ActivityStatusCode.Error, error);
+            }
+        };
+    }
 
     /// <summary>Optional send-failure mapping (activity status + provider hint).</summary>
-    protected virtual Func<Exception, CancellationToken, ErrorEvent>? SendFailureHook(Activity? activity, CancellationToken ct) => null;
+    protected virtual Func<Exception, CancellationToken, ErrorEvent>? SendFailureHook(Activity? activity, CancellationToken ct) =>
+        activity is null
+            ? null
+            : (ex, token) =>
+            {
+                TagActivityError(activity, ex);
+                return ProviderErrors.HttpSendFailure(ex, token);
+            };
 
     /// <summary>Optional mid-stream error hook (activity status).</summary>
-    protected virtual Action<Exception>? TransportErrorHook(Activity? activity) => null;
+    protected virtual Action<Exception>? TransportErrorHook(Activity? activity) =>
+        activity is null ? null : ex => TagActivityError(activity, ex);
 
     /// <summary>Successful completion: health-summary log, optional activity status.</summary>
     internal virtual void OnStreamComplete(ChunkStreamState chunkState, Activity? activity) { }
