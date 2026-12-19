@@ -89,13 +89,18 @@ public class ChatHistoryViewTests
         var vm = new ChatHistoryViewModel();
         vm.AddEntry(new ChatEntry("tool", "→ read file.cs", DateTimeOffset.UtcNow));
 
+        string output = await RenderChatHistoryAsync(vm);
+
+        await Assert.That(output).Contains("[tool]");
+        await Assert.That(output).Contains("→ read file.cs");
+    }
+
+    private static async Task<string> RenderChatHistoryAsync(ChatHistoryViewModel vm)
+    {
         var view = new ChatHistoryView { ViewModel = vm };
         var ctx = new CaptureRenderContext();
-
         await view.RenderAsync(ctx);
-
-        await Assert.That(ctx.Output).Contains("[tool]");
-        await Assert.That(ctx.Output).Contains("→ read file.cs");
+        return ctx.Output;
     }
 
     [Test]

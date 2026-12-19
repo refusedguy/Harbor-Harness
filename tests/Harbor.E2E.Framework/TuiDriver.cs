@@ -662,22 +662,7 @@ public sealed class TuiDriver : IE2eDriver
     }
 
     /// <inheritdoc />
-    public Task StopAsync(CancellationToken ct = default)
-    {
-        if (_process is { HasExited: false } proc)
-        {
-            try { proc.Kill(entireProcessTree: true); }
-            catch
-            { /* ignore */
-            }
-            try { proc.WaitForExit(2000); }
-            catch
-            { /* ignore */
-            }
-        }
-
-        return Task.CompletedTask;
-    }
+    public Task StopAsync(CancellationToken ct = default) => ProcessTermination.StopAsync(_process);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()

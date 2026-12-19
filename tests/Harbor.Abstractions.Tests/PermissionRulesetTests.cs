@@ -59,11 +59,11 @@ public class PermissionRulesetTests
     [Test]
     public async Task PermissionRuleset_PathSpecificRule_Evaluate_ReturnsCorrectAction()
     {
-        var ruleset = new PermissionRuleset(new[]
-        {
+        var ruleset = new PermissionRuleset(
+        [
             new PermissionRule("read", "src/*", PermissionAction.Allow),
-            new PermissionRule("read", "*", PermissionAction.Deny)
-        });
+            new PermissionRule("read", "*", PermissionAction.Deny),
+        ]);
         await Assert.That(ruleset.Evaluate("read", "src/main.cs")).IsEqualTo(PermissionAction.Allow);
         await Assert.That(ruleset.Evaluate("read", "secret.txt")).IsEqualTo(PermissionAction.Deny);
     }
