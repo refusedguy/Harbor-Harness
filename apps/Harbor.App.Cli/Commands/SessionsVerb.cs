@@ -85,7 +85,9 @@ internal static class SessionsVerb
                                           sessions revert <id> <message-id>          rewind session to the given message
                                           sessions checkpoint <id> <message-id> [label]  mark a checkpoint over the message
                                           sessions checkpoints <id>             list checkpoints (and rewind trail) of the session
-                                          sessions rewind <id> <checkpoint-id>  rewind session to the checkpoint (records a trail marker)
+                                          sessions rewind <id> <checkpoint-id> [--files|--messages|--both] [--path <p>]
+                                                                          rewind session messages and/or restore recorded files
+                                          sessions rewind --files <id> [--path <p>]  restore the files the session touched
                                           sessions tree                   show fork/branch lineage as an indented tree
                                           sessions fork <id> <message-id>            branch a NEW session copying messages up to and including the given one
                                           sessions merge-back <fork-id> <message-id> merge the fork's delta into its parent from the given boundary (alias: merge)
@@ -597,37 +599,67 @@ internal static class SessionsVerb
     }
 
     /// <summary>
-    ///     <c>harbor sessions rewind &lt;session-id&gt; &lt;checkpoint-id&gt;</c> —
+    ///     <c>harbor sessions rewind &lt;session-id&gt; [&lt;checkpoint-id&gt;]</c> —
     ///     truncate the session to the checkpoint's anchor message and record
     ///     a trail marker (the honest trail — the rewind itself stays in the
-    ///     file). Jsonl backend only in slice 1 (#1247).
+    ///     file). <c>--files</c> restores the files recorded in the session's
+    ///     rewind journal instead; <c>--both</c> does both (#3108).
     /// </summary>
     internal static async Task<int> RunRewindSessionAsync(ILogger logger, string[] args)
     {
-        if (args.Length < 2)
+        Result<RewindOptions> parsed = RewindOptions.Parse(args);
+        if (parsed.IsFailure)
         {
-            Console.Error.WriteLine("""
-                                    Usage: harbor sessions rewind <session-id> <checkpoint-id>
-                                      Truncate the session to the checkpoint's message and record a trail marker.
-                                    """);
+            Console.Error.WriteLine(parsed.Error);
+            RewindOptions.PrintUsage(Console.Error);
             return 2;
         }
 
-        string sessionId = args[0];
-        string checkpointId = args[1];
+        RewindOptions options = parsed.Value;
+        if (options.ShowHelp)
+        {
+            RewindOptions.PrintUsage(Console.Out);
+            return 0;
+        }
+
         using var host = HostBuilder.Build();
         var store = host.Services.GetRequiredService<ISessionStore>();
 
-        var rewound = await new SessionCheckpointRunner(store).RewindAsync(sessionId, checkpointId).ConfigureAwait(false);
+        if (options.Mode == RewindMode.Files)
+            return await RunFileRewindAsync(logger, store, options).ConfigureAwait(false);
+
+        var rewound = await new SessionCheckpointRunner(store)
+            .RewindAsync(options.SessionId, options.CheckpointId).ConfigureAwait(false);
         if (rewound.IsFailure)
         {
             SessionsVerbLog.RewindFailed(logger, rewound.Error);
-            Console.Error.WriteLine($"Cannot rewind '{sessionId}' to '{checkpointId}': {rewound.Error}");
+            Console.Error.WriteLine($"Cannot rewind '{options.SessionId}' to '{options.CheckpointId}': {rewound.Error}");
             return 1;
         }
 
-        Console.WriteLine($"Rewound session {sessionId} to checkpoint {checkpointId}: {rewound.Value.Removed} message(s) left the conversation, {rewound.Value.Remaining} remain.");
-        return 0;
+        Console.WriteLine($"Rewound session {options.SessionId} to checkpoint {options.CheckpointId}: {rewound.Value.Removed} message(s) left the conversation, {rewound.Value.Remaining} remain.");
+        return options.Mode == RewindMode.Both
+            ? await RunFileRewindAsync(logger, store, options).ConfigureAwait(false)
+            : 0;
+    }
+
+    private static async Task<int> RunFileRewindAsync(
+        ILogger logger, ISessionStore store, RewindOptions options)
+    {
+        var loaded = await store.GetAsync(options.SessionId).ConfigureAwait(false);
+        if (loaded.IsFailure)
+        {
+            SessionsVerbLog.RewindFailed(logger, loaded.Error);
+            Console.Error.WriteLine($"Cannot rewind '{options.SessionId}': {loaded.Error}");
+            return 1;
+        }
+
+        return await SessionFileRewindRunner.RunAsync(
+            Console.Out,
+            Console.Error,
+            loaded.Value.Directory,
+            options.SessionId,
+            options.Path).ConfigureAwait(false);
     }
 
     /// <summary>

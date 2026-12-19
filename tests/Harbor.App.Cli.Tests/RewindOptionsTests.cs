@@ -161,12 +161,38 @@ public class RewindOptionsTests
     public async Task Parse_MissingPositionals_AreRejected()
     {
         var none = RewindOptions.Parse([]);
-        var one = RewindOptions.Parse(["--files", "s1"]);
+        var one = RewindOptions.Parse(["--messages", "s1"]);
 
         await Assert.That(none.IsFailure).IsTrue();
         await Assert.That(none.Error).Contains("<session-id>");
         await Assert.That(one.IsFailure).IsTrue();
         await Assert.That(one.Error).Contains("<checkpoint-id>");
+    }
+
+    [Test]
+    public async Task Parse_FilesMode_AcceptsSessionOnly_AndPathFilter()
+    {
+        var result = RewindOptions.Parse(["--files", "s1", "--path", "src/app.cs"]);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        if (result.IsFailure)
+            return;
+        await Assert.That(result.Value.Mode).IsEqualTo(RewindMode.Files);
+        await Assert.That(result.Value.SessionId).IsEqualTo("s1");
+        await Assert.That(result.Value.CheckpointId).IsEmpty();
+        await Assert.That(result.Value.Path).IsEqualTo("src/app.cs");
+    }
+
+    [Test]
+    public async Task Parse_PathFlag_RequiresValue_AndRejectsDuplicates()
+    {
+        var missing = RewindOptions.Parse(["--files", "s1", "--path"]);
+        var duplicate = RewindOptions.Parse(["--files", "s1", "--path", "a", "--path", "b"]);
+
+        await Assert.That(missing.IsFailure).IsTrue();
+        await Assert.That(missing.Error).Contains("--path");
+        await Assert.That(duplicate.IsFailure).IsTrue();
+        await Assert.That(duplicate.Error).Contains("Duplicate --path");
     }
 
     [Test]
@@ -200,6 +226,7 @@ public class RewindOptionsTests
         await Assert.That(usage).Contains("--files");
         await Assert.That(usage).Contains("--messages");
         await Assert.That(usage).Contains("--both");
+        await Assert.That(usage).Contains("--path");
         await Assert.That(usage).Contains("<session-id>");
         await Assert.That(usage).Contains("<checkpoint-id>");
     }

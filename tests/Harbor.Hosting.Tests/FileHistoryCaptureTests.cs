@@ -55,6 +55,15 @@ public class FileHistoryCaptureTests
             byte[]? preImage = store.Read(expectedHash);
             await Assert.That(preImage).IsNotNull();
             await Assert.That(System.Text.Encoding.UTF8.GetString(preImage!)).IsEqualTo("original");
+
+            // #3108: the decorator also records the path + post-write baseline.
+            var journalRead = new RewindJournal(sessionRewind).Read();
+            await Assert.That(journalRead.IsSuccess).IsTrue();
+            if (journalRead.IsFailure) return;
+            FileRewindEntry recorded = journalRead.Value.Single(static entry => entry.Path == "note.txt");
+            await Assert.That(recorded.PreImageBlobHash).IsEqualTo(expectedHash);
+            await Assert.That(recorded.Baseline.ContentHash)
+                .IsEqualTo(RewindBlobStore.ComputeHash("edited"u8.ToArray()));
         }
         finally
         {
