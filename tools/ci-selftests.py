@@ -41,7 +41,7 @@ Usage:
   python3 tools/ci-selftests.py
   python3 tools/ci-selftests.py --write
   python3 tools/ci-selftests.py --self-test
-  python3 tools/ci-selftests.py --min-steps 47
+  python3 tools/ci-selftests.py --min-steps 48
 
 Exit codes:  0 = clean, 1 = findings, 2 = bad invocation / no input.
 """
@@ -88,6 +88,7 @@ def load_source(root):
     if not isinstance(steps, list) or not steps:
         raise SourceError(f"{SOURCE_FILE} has no `steps`")
     seen = set()
+    seen_runs = {}
     for index, step in enumerate(steps):
         if not isinstance(step, dict):
             raise SourceError(f"step {index} of {SOURCE_FILE} is not an object")
@@ -105,6 +106,11 @@ def load_source(root):
             raise SourceError(
                 f"step {step['key']} of {SOURCE_FILE} is not a self-test "
                 f"(its `run` has no --self-test flag)")
+        if step["run"] in seen_runs:
+            raise SourceError(
+                f"{SOURCE_FILE} runs the same self-test twice in steps "
+                f"`{seen_runs[step['run']]}` and `{step['key']}`: {step['run']!r}")
+        seen_runs[step["run"]] = step["key"]
         if not isinstance(step["comment"], list) or not all(
                 isinstance(line, str) and line.startswith("      #") for line in step["comment"]):
             raise SourceError(
@@ -264,7 +270,16 @@ def self_test():
         if check(tree, min_steps=3) == 0:
             print("FAIL: a source below the --min-steps floor was not caught", file=sys.stderr)
             return 1
-    print("OK: the self-test-list gate fires on an edited step, a removed step, a missing marker and a weak floor")
+
+        # 5. A duplicate self-test command. One gate has one control step.
+        duplicate = json.loads(json.dumps(source))
+        duplicate["steps"][1]["run"] = duplicate["steps"][0]["run"]
+        json.dump(duplicate, open(src_path, "w"), indent=2)
+        if check(tree) == 0:
+            print("FAIL: a duplicate self-test command was not caught", file=sys.stderr)
+            return 1
+        json.dump(source, open(src_path, "w"), indent=2)
+    print("OK: the self-test-list gate fires on an edited step, a removed step, a missing marker, a duplicate command and a weak floor")
     return 0
 
 

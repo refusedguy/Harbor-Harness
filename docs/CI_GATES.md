@@ -15,21 +15,21 @@ into a table that describes a repository which no longer exists.
 
 ## The measured picture
 
-Measured on this branch (`dev` at `db95d550` plus this branch's commits),
+Measured on this branch (`dev` at `1c79f203` plus this branch's commits),
 the tree the table was last reconciled against:
 
 | | |
 |---|---|
-| python tools in `tools/` | 7 files, 8 540 lines |
-| of them, the `check-*.py` family | 4 files, 6 669 lines |
-| workflows that run a python tool | 2: `ci.yml`, `docs.yml` |
-| gates that block a build | 42 |
+| python tools in `tools/` | 9 files, 9 139 lines |
+| of them, the `check-*.py` family | 6 files, 7 253 lines |
+| workflows that run a python tool | 3: `ci.yml`, `demo.yml`, `docs.yml` |
+| gates that block a build | 45 |
 | gates that report and let the build pass | 0 |
 | controls for compile-time gates | 1 (the compiled `check-tunit-analyzer-gate`) |
 | reporters, helpers, libraries | 10 reporters, 10 helpers, 1 library |
-| tools with a self-test | 52 |
-| tools with a ratchet | 22 |
-| tools with a floor | 31 |
+| tools with a self-test | 63 |
+| tools with a ratchet | 26 |
+| tools with a floor | 38 |
 | tools whose self-test no workflow ran before this change | 3 (`pack-validate.py`, `normalize-mtimes.py`, and `test-skips`, which this change compiles) |
 | gates in a workflow that runs a script that is not in the tree | 0 |
 
@@ -254,7 +254,7 @@ findings that are not defects.
   in [docs/BENCHMARKS.md](BENCHMARKS.md) with a methodology and a provenance.
   A gate that fails on a slow runner is a gate that gets switched off, and
   then it protects nothing.
-- **Duplicate a gate that already exists.** Each of the four `check-*.py`
+- **Duplicate a gate that already exists.** Each of the six `check-*.py`
   tools answers a different question, and each states its question in its
   header so the next author can see the shape of what is already covered.
 - **Require dotnet.** See the reason the gates are python at all.
@@ -265,9 +265,9 @@ findings that are not defects.
 
 ## The gate table
 
-Every python tool in `tools/` (6 files), plus the COMPILED gates, whose
+Every python tool in `tools/` (9 files), plus the COMPILED gates, whose
 sources are in `tools/gates/<gate>/` and whose binary is committed to the
-tree. Five tools are run by a workflow; the other one is `md_gate.py`,
+tree. Eight tools are run by a workflow; the ninth is `md_gate.py`,
 which is loaded by other tools rather than run. All of them are listed, because a tool
 that is not listed is a tool nobody
 reviews. The table records, for each one, the question
@@ -298,7 +298,7 @@ The modes are:
 | `tools/bin/harbor-gates-linux-x64 banned-api-exemptions` | compiled: `tools/gates/banned-api-exemptions` | the catalogue of every `#pragma warning disable RS0030` the product tree carries matches the suppressions the tree actually has: the ban is a security control, and the suppression catalogue is the one switch that turns it off, so a stale row or an unjustified suppression is a hole in it | docs.yml | selftest, tree | gate | `--self-test` | `BannedSymbols.txt` | `--min-exemptions 3` |
 | `tools/bin/harbor-gates-linux-x64 changelog-assemble` | compiled: `tools/gates/changelog-assemble` | the changelog fragments are not already in the `[Unreleased]` section of `CHANGELOG.md` (the release would write them twice), and the assembly is idempotent. A RELEASE-time tool, not a gate on the pull-request path: a pull request owns its own `changelog/fragments/<pr-number>.md` and never edits `CHANGELOG.md` itself, so two pull requests never touch the same bytes | docs.yml | selftest, tree | helper | `--self-test` | — | — |
 | `tools/bin/harbor-gates-linux-x64 check-abstractions-contract` | compiled: `tools/gates/check-abstractions-contract` | every dependency the five guarded `src/` projects declare is load-bearing | docs.yml | selftest, tree | gate | `--self-test` | — | `--min-packages 19 --min-namespaces 7 --min-files 141` |
-| `tools/bin/harbor-gates-linux-x64 check-analyzer-scope` | compiled: `tools/gates/check-analyzer-scope` | where each analyzer package is allowed to run: the scope table in `tools/analyzer-scope.json` against the tree, so a family cannot spread back to every project | ci.yml, docs.yml | analyzer-scope, tree | gate | `--self-test` | `tools/analyzer-scope.json` | `--min-files 150` |
+| `tools/bin/harbor-gates-linux-x64 check-analyzer-scope` | compiled: `tools/gates/check-analyzer-scope` | where each analyzer package is allowed to run: the scope table in `tools/analyzer-scope.json` against the tree, so a family cannot spread back to every project | ci.yml, docs.yml | analyzer-scope, selftest, tree | gate | `--self-test` | `tools/analyzer-scope.json` | `--min-files 150` |
 | `tools/bin/harbor-gates-linux-x64 check-arch-anchors` | compiled: `tools/gates/check-arch-anchors` | may an architecture rule anchor on a LINE NUMBER: a `file:line` is a coordinate, and every line inserted above it moves the coordinate | docs.yml | archanchors, selftest, tree | gate | `--self-test` | `tools/arch-anchor-exceptions.txt` | `--min-files 40` |
 | `tools/bin/harbor-gates-linux-x64 check-arch-suite-once` | compiled: `tools/gates/check-arch-suite-once` | the architecture suite runs EXACTLY ONCE on every lane of ci.yml: the build job switches the build-time gate off for pull_request AND push events, the `arch` shard runs the suite, and no other job does. Zero executions is a finding too, and so is a lane that switched the gate back on | ci.yml, docs.yml | build, tree | gate | `--self-test` | — | `--min-shards 4` |
 | `tools/bin/harbor-gates-linux-x64 check-compiled-tree` | compiled: `tools/gates/check-compiled-tree` | the lane compiled the tree it was given: every project whose SOURCES changed since the commit the restored outputs were built from was COMPILED in this run, not skipped. The build-output cache and the mtime normalisation make the compile incremental, and a skipped project is never handed to the compiler, so a compile error in it never reaches the build (issue #2100) | ci.yml, docs.yml | build, selftest | gate | `--self-test` | — | `--min-projects 100` |
@@ -309,24 +309,24 @@ The modes are:
 | `tools/bin/harbor-gates-linux-x64 check-doc-facts` | compiled: `tools/gates/check-doc-facts` | a count the onboarding documents state still equals the count of tracked files | docs.yml | selftest, tree | gate | `--self-test` | — | `--min-facts 5` |
 | `tools/bin/harbor-gates-linux-x64 check-dup-jscpd` | compiled: `tools/gates/check-dup-jscpd` | the second duplication detector: jscpd over the whole maintained C# surface, against a committed snapshot of the clones the tree has today | docs.yml | dupjscpd, selftest | gate | `--self-test` | `tools/jscpd-baseline.json` | — |
 | `tools/bin/harbor-gates-linux-x64 check-event-topology` | compiled: `tools/gates/check-event-topology` | the producer table of `docs/EVENT_TOPOLOGY.md` names the tree's real `PublishAsync` call sites: every cited line holds a publish, every publish in the file is cited, and every file under `src/` and `apps/` that publishes has a row. The citation fence asks whether a line exists; in that table the line number is the content of the row, so the fence passed a table that named four sites where the file had seven | docs.yml | eventtopology, selftest | gate | `--self-test` | — | `--min-producers 8 --min-sites 38 --min-subscribers 24` |
-| `tools/bin/harbor-gates-linux-x64 check-gate-bench-set` | compiled: `tools/gates/check-gate-bench-set` | the measured gate set is the set CI runs: every gate a workflow runs is in `bench/gates/tools.tsv` or in `bench/gates/excluded.tsv`, the exclusions carry a reason, and the measured row passes the arguments the workflow passes | docs.yml | benchset, selftest | gate | `--self-test` | — | `--min-gates 42` |
-| `tools/check-gate-policy.py` | python | this table still describes the gates the repository runs | docs.yml | gate-policy, selftest | gate | `--self-test` | `docs/CI_GATES.md` | `--min-gates 42` |
+| `tools/bin/harbor-gates-linux-x64 check-gate-bench-set` | compiled: `tools/gates/check-gate-bench-set` | the measured gate set is the set CI runs: every gate a workflow runs is in `bench/gates/tools.tsv` or in `bench/gates/excluded.tsv`, the exclusions carry a reason, and the measured row passes the arguments the workflow passes | docs.yml | benchset, selftest | gate | `--self-test` | — | `--min-gates 47` |
+| `tools/check-gate-policy.py` | python | this table still describes the gates the repository runs | docs.yml | gate-policy, selftest | gate | `--self-test` | `docs/CI_GATES.md` | `--min-gates 67` |
 | `tools/bin/harbor-gates-linux-x64 check-local-merge-loss` | compiled: `tools/gates/check-local-merge-loss` | a local squash-merge into dev dropped no content: what each merge removed is still missing | docs.yml | merge-loss, selftest, tree | gate | `--self-test` | `tools/merge-loss-exceptions.txt` | `--min-merges 1` |
-| `tools/bin/harbor-gates-linux-x64 check-md-links` | compiled: `tools/gates/check-md-links` | every internal link, anchor and `path/File.cs:123` reference resolves | docs.yml | links, selftest, tree | gate | `--self-test` | — | `--min-files 250 --min-refs 600` |
+| `tools/bin/harbor-gates-linux-x64 check-md-links` | compiled: `tools/gates/check-md-links` | every internal link, anchor and `path/File.cs:123` reference resolves | docs.yml | links, selftest, tree | gate | `--self-test` | — | `--min-files 557 --min-refs 1200` |
 | `tools/bin/harbor-gates-linux-x64 check-no-test-sdk` | compiled: `tools/gates/check-no-test-sdk` | no project file declares `Microsoft.NET.Test.Sdk`, the VSTest host that stops TUnit's discovery | ci.yml, docs.yml | test-sdk-absent, tree | gate | `--self-test` | — | `--min-files 150` |
 | `tools/bin/harbor-gates-linux-x64 check-public-api-resign` | compiled: `tools/gates/check-public-api-resign` | a change to the frozen surface is re-signed in the same commit, no row of a frozen baseline is written twice, and a baseline edit that only removes a row is a correction rather than a re-signing | ci.yml, docs.yml | public-api, selftest, tree | gate | `--self-test` | `src/Harbor.Abstractions.Contracts/PublicAPI.Shipped.txt` | `--min-rows src/Harbor.Abstractions.Contracts=1896 --min-rows src/Harbor.Abstractions=1269` |
-| `tools/bin/harbor-gates-linux-x64 check-reference-trimmer` | compiled: `tools/gates/check-reference-trimmer` | does any project in the tree reference a package or a sibling project the compiler never uses | ci.yml | build | gate | `--self-test` | `tools/reference-trimmer-baseline.txt` | `--min-projects 100` |
+| `tools/bin/harbor-gates-linux-x64 check-reference-trimmer` | compiled: `tools/gates/check-reference-trimmer` | does any project in the tree reference a package or a sibling project the compiler never uses | ci.yml, docs.yml | build, selftest | gate | `--self-test` | `tools/reference-trimmer-baseline.txt` | `--min-projects 100` |
 | `tools/bin/harbor-gates-linux-x64 check-result-chains` | compiled: `tools/gates/check-result-chains` | the chain candidates among the `if (x.IsFailure)` guard sites in `src/` and `apps/` — the census issue #1558 is measured against, and a ratchet on it | docs.yml | result-chains, selftest, tree | gate | `--self-test` | `tools/result-chains-baseline.json` | — |
 | `tools/bin/harbor-gates-linux-x64 check-ruleset-checks` | compiled: `tools/gates/check-ruleset-checks` | every required status check in a ruleset has a workflow job able to publish it, so a rule cannot block every pull request by demanding a check nobody runs | docs.yml | rulesetchecks, selftest | gate | `--self-test` | — | `--min-rulesets 2 --min-checks 16` |
 | `tools/bin/harbor-gates-linux-x64 check-shard-balance` | compiled: `tools/gates/check-shard-balance` | are the CI test shards balanced by what their projects cost: the heaviest shard's wall against the lightest one's, from the shard lists of the one source and the recorded cost of every project | docs.yml | selftest, shardbalance, tree | gate | `--self-test` | `tools/shard-costs.json` | `--min-projects 37` |
 | `tools/bin/harbor-gates-linux-x64 check-string-switch` | compiled: `tools/gates/check-string-switch` | does a `switch` compare a string literal, and is every ladder that is still there named with a reason | docs.yml | selftest, stringswitch, tree | gate | `--self-test` | `tools/string-switch-exceptions.txt` | `--min-labels 280` |
 | `tools/bin/harbor-gates-linux-x64 check-test-dup` | compiled: `tools/gates/check-test-dup` | a test body is a copy of another test body | docs.yml | selftest, testdup, tree | gate | `--self-test` | `tools/test-dup-baseline.json` | `--min-files 800 --min-methods 9000` |
 | `tools/bin/harbor-gates-linux-x64 check-test-json-reflection` | compiled: `tools/gates/check-test-json-reflection` | no test serializes through the reflection resolver | docs.yml | reflection-json, selftest, tree | gate | `--self-test` | `tools/test-json-reflection-exceptions.txt` | — |
-| `tools/bin/harbor-gates-linux-x64 check-test-packages` | compiled: `tools/gates/check-test-packages` | which packages a test or sample project may reference, and whether a banned one is among them | ci.yml | build, test-packages | gate | `--self-test` | `tools/test-package-exceptions.txt` | `--min-projects 43 --min-declared 50 --min-packages 1400 --min-output-dirs 40` |
+| `tools/bin/harbor-gates-linux-x64 check-test-packages` | compiled: `tools/gates/check-test-packages` | which packages a test or sample project may reference, and whether a banned one is among them | ci.yml, docs.yml | build, selftest, test-packages | gate | `--self-test` | `tools/test-package-exceptions.txt` | `--min-projects 43 --min-declared 50 --min-packages 1400 --min-output-dirs 40` |
 | `tools/bin/harbor-gates-linux-x64 check-test-projects` | compiled: `tools/gates/check-test-projects` | every test project in the solution is discovered by a CI run | docs.yml | selftest, testprojects, tree | gate | `--self-test` | `tools/test-project-baseline.txt` | `--min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41` |
 | `tools/bin/harbor-gates-linux-x64 check-tool-schema-pin` | compiled: `tools/gates/check-tool-schema-pin` | the parameter schema of every builtin tool still is the one that was pinned: the schema is the tool's contract with the model, and a schema that moved while the pin did not is a model that may send something the tool does not accept | docs.yml | selftest, tool-schema, tree | gate | `--selftest` | — | `--min-tools 25` |
 | `tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate` | compiled: `tools/gates/check-tunit-analyzer-gate` | the control for the TUnit analyzer gate: the analyzer must report a planted offender, and a waiver must suppress exactly its own site | ci.yml | build | control | `--selftest` | — | — |
-| `tools/bin/harbor-gates-linux-x64 check-workflows` | compiled: `tools/gates/check-workflows` | no workflow file declares the same key twice in one mapping — in the block form (`if:` twice in one step), behind a quoted key (`"if":` twice) or inside a flow mapping (`with: {a: 1, a: 2}`) — and no line stands where a block sequence's entry must stand (the arm64 twin written at the indent of the list instead of the indent of the step). YAML forbids all of it, and GitHub refuses to parse a file that does it — SILENTLY: the run is created with ZERO jobs and closes as a failure, so the lane is not red, it is absent, and every pull request that waits for it waits forever. It happened here: the `ci` workflow had no jobs at all on runs 39627731779 and 39627783779, and sixteen on the run before them | docs.yml | selftest, workflows | gate | `--self-test` | — | `--min-files 17` |
+| `tools/bin/harbor-gates-linux-x64 check-workflows` | compiled: `tools/gates/check-workflows` | no workflow file declares the same key twice in one mapping — in the block form (`if:` twice in one step), behind a quoted key (`"if":` twice) or inside a flow mapping (`with: {a: 1, a: 2}`) — and no line stands where a block sequence's entry must stand (the arm64 twin written at the indent of the list instead of the indent of the step). YAML forbids all of it, and GitHub refuses to parse a file that does it — SILENTLY: the run is created with ZERO jobs and closes as a failure, so the lane is not red, it is absent, and every pull request that waits for it waits forever. It happened here: the `ci` workflow had no jobs at all on runs 39627731779 and 39627783779, and sixteen on the run before them | docs.yml | selftest, workflows | gate | `--self-test` | — | `--min-files 18` |
 | `tools/bin/harbor-gates-linux-x64 check-xml-doc-coverage` | compiled: `tools/gates/check-xml-doc-coverage` | every public member of the frozen contract assemblies (Harbor.Abstractions.Contracts and Harbor.Abstractions) carries an XML doc | docs.yml | selftest, tree | gate | `--self-test` | — | `--min-members 1344 --min-documented 1324 --min-coverage 0.98` |
 | `tools/ci-selftests.py` | python | the `selftest` job's step list has ONE source (`tools/ci-gate-selftests.json`): the 49 self-test steps and the comment that says what each proves live in that file, and `--write` regenerates the marked block in docs.yml. The gate refuses a step list edited away from its source (issue #2205) | docs.yml | workflows, selftest | gate | `--self-test` | — | `--min-steps 48` |
 | `tools/check-arch-twins.py` | python | the three arm64/x64 report twins in ci.yml's `test` job are ONE step each, calling `.github/actions/arch-gate`: each caller keeps `if: always()` and both literal `runner.arch` guards, and no orphan arm64 binary call is left to become a duplicate-key mapping (issue #2205) | docs.yml | workflows | gate | `--self-test` | — | — |
@@ -344,7 +344,7 @@ The modes are:
 | `tools/bin/harbor-gates-linux-x64 gen-workflows` | compiled: `tools/gates/gen-workflows` | the workflow files this gate GENERATES are artifacts, not manuscripts: their source of truth is the Go model under `tools/gates/gen-workflows/workflows/`, one file per workflow, and the gate refuses a committed file the model does not produce. One model per workflow is also the answer to the merge conflict: two agents that edit two workflow files edit two Go files, and their diffs cannot overlap. `--write` regenerates the files, `--check` fails on a hand edit and names the first line that differs, `--report` prints the numbers, and `--self-test` proves the checker is red on a hand edit, on a missing file and below its floor | docs.yml | selftest, workflows | gate | `--self-test` | — | `--min-files 1` |
 | `tools/bin/harbor-gates-linux-x64 go-quality` | compiled: `tools/gates/go-quality` | the Go sources of the gates themselves: every file under `tools/gates/` parses and is gofmt-clean, the module vets and builds, every package the table calls a gate carries a `selftest.go`, and the registry in `tools/gates/main.go` names exactly the packages that exist, once each. The formatting rule needs no toolchain (go/format is the code gofmt is built on); the vet and the build do, and the gate exits 2 rather than green when they cannot run | docs.yml, gates-binary.yml | go-quality, selftest | gate | `--self-test` | — | `--min-files 97 --min-packages 35` |
 | `tools/bin/harbor-gates-linux-x64 guard-triage` | compiled: `tools/gates/guard-triage` | what each architecture-guard firing MEANT: a defect, a style rule, or noise on code the repository allows | ci.yml, docs.yml | selftest, test | reporter | `--self-test` | `tools/guard-triage-classes.json` | `--min-guard-files 100` |
-| `tools/bin/harbor-gates-linux-x64 md-lint` | compiled: `tools/gates/md-lint` | the tracked markdown obeys the invariants the repository claims | docs.yml | lint, selftest, tree | gate | `--self-test` | — | `--min-files 250 --min-lines 60000` |
+| `tools/bin/harbor-gates-linux-x64 md-lint` | compiled: `tools/gates/md-lint` | the tracked markdown obeys the invariants the repository claims | docs.yml | lint, selftest, tree | gate | `--self-test` | — | `--min-files 557 --min-lines 114968` |
 | `tools/md_gate.py` | python | shared plumbing for the two markdown gates: the tracked-file list, the floors, the fixture harness | — | — | library | — | — | — |
 | `tools/bin/harbor-gates-linux-x64 measure-build-cpu` | compiled: `tools/gates/measure-build-cpu` | what a build command costs: the wall time, the CPU utilisation sampled from `/proc/stat`, the CPU accounted per process, and MSBuild's own task aggregates | meas-build-vcpu.yml, meas-analyzer-cost.yml, nightly.yml | measure, measurement | reporter | `--self-test` | — | — |
 | `tools/bin/harbor-gates-linux-x64 measure-compile-cost` | compiled: `tools/gates/measure-compile-cost` | what every project of the tree costs the compiler, measured from a build log, and what a change in one of them costs everybody who depends on it: the radius, its price, and whether a project grew past its budget. The instrument goes red when a project grew by more than 20 % AND by more than 10 s; the nightly lane runs it over the serial compile and prints the verdict into the job summary | nightly.yml, docs.yml | measurement, eventtopology | reporter | `--self-test` | `tools/compile-cost-baseline.txt` | `--min-projects 100` |
@@ -468,7 +468,7 @@ Run it:
 
 ```bash
 ./tools/check-gate-policy.py --self-test
-./tools/check-gate-policy.py --min-gates 38
+./tools/check-gate-policy.py --min-gates 67
 ```
 
 Its own `--self-test` plants one defect per rule in a synthetic tree and

@@ -1,0 +1,31 @@
+name: Setup .NET 10
+description: Install the requested .NET SDK and optionally enable the NuGet cache.
+
+inputs:
+  dotnet-version:
+    description: SDK version to install, for example "10.0.x" or "10.0.402".
+    required: true
+  cache:
+    description: Enable setup-dotnet's NuGet package cache.
+    required: false
+    default: 'false'
+  cache-dependency-path:
+    description: Dependency files whose hash keys the NuGet cache.
+    required: false
+    default: Directory.Packages.props
+
+runs:
+  using: composite
+  steps:
+    - name: Setup .NET with NuGet cache
+      if: ${{ inputs.cache == 'true' }}
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}
+        cache: true
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}
+    - name: Setup .NET without cache
+      if: ${{ inputs.cache != 'true' }}
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: ${{ inputs.dotnet-version }}

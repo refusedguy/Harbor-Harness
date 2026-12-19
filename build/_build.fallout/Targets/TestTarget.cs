@@ -21,24 +21,29 @@ namespace Harbor.Build.Targets;
 ///         fails loudly.
 ///     </para>
 ///     <para>
-///         Environment-bound suites are excluded from the local gate and run in
-///         CI instead (see <c>.github/workflows/ci.yml</c> shards):
-///         <c>*E2E*</c> (live providers / headed UI), <c>LoadTests</c> (slow),
-///         <c>PerfTests</c>/<c>Benchmarks</c> (renderer-perf-gate / benchmark
-///         workflows), <c>*PtyTests</c> (need a PTY + prebuilt CLI),
-///         <c>TestKit</c>/<c>E2E.Framework</c> (harness libraries, no tests).
+///         Only environment-bound suites are excluded from the local gate and run
+///         in CI instead (see <c>.github/workflows/ci.yml</c> shards):
+///         <c>Harbor.Tui.E2E.Tests</c> (live providers / headed UI),
+///         <c>Harbor.LoadTests</c> (slow), <c>Harbor.Tui.PerfTests</c> /
+///         <c>Harbor.Benchmarks</c> (renderer-perf-gate / benchmark workflows),
+///         <c>Harbor.Tui.CellForge.PtyTests</c> and
+///         <c>Harbor.Terminal.Pty.Tests</c> (need a PTY + prebuilt CLI).
+///         Harness projects that carry real tests (<c>Harbor.TestKit.Tests</c>,
+///         <c>Harbor.TestKit.Generators.Tests</c>,
+///         <c>Harbor.E2E.Framework.Tests</c>) are not excluded by name substring.
 ///     </para>
 /// </remarks>
 public static class TestTarget
 {
-    private static readonly string[] ExcludedSubstrings =
+    private static readonly string[] ExcludedProjects =
     [
-        "E2E",
-        "LoadTests",
-        "PerfTests",
-        "Benchmarks",
-        "TestKit",
-        "PtyTests",
+        "Harbor.Benchmarks",
+        "Harbor.E2E.Cli",
+        "Harbor.LoadTests",
+        "Harbor.Terminal.Pty.Tests",
+        "Harbor.Tui.CellForge.PtyTests",
+        "Harbor.Tui.E2E.Tests",
+        "Harbor.Tui.PerfTests",
     ];
 
     /// <summary>
@@ -49,7 +54,7 @@ public static class TestTarget
         var configuration = settings.ConfigurationString;
         var projects = solution.AllProjects
             .Where(p => p.Name.EndsWith("Tests", StringComparison.Ordinal)
-                && !ExcludedSubstrings.Any(s => p.Name.Contains(s, StringComparison.Ordinal)))
+                && !ExcludedProjects.Contains(p.Name, StringComparer.Ordinal))
             .OrderBy(p => p.Name, StringComparer.Ordinal)
             .ToArray();
 

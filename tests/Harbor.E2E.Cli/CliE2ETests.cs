@@ -10,8 +10,8 @@ namespace Harbor.E2E.Cli;
 /// </summary>
 /// <remarks>
 ///     All tests are tagged <c>[Category("E2E")]</c> so they can be filtered
-///     with <c>dotnet test --filter "Category=E2E"</c> and run separately from
-///     the fast unit test suite in CI.
+///     with <c>--treenode-filter "/*/*/*/*[Category=E2E]"</c> on the plain
+///     executable host and run separately from the fast unit test suite in CI.
 /// </remarks>
 [Category("E2E")]
 public class CliE2ETests : E2eTestBase

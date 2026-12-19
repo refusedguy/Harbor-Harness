@@ -101,7 +101,7 @@ jobs:
       # drop the cache (it guards nothing: queries and SARIF upload below
       # are unchanged).
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
 

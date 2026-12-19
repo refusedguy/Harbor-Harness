@@ -151,7 +151,7 @@ WHY THIS FILE EXISTS (issue #1888)
 NON-VACUITY
 
   --min-gates N is a floor on how many rows the table holds. Measured today:
-  21. A table that lost rows because a gate was deleted would otherwise
+  67. A table that lost rows because a gate was deleted would otherwise
   shrink quietly, and a policy that covers fewer gates than the repository
   runs is the #591 shape.
 
@@ -163,7 +163,7 @@ NON-VACUITY
 
 Usage:
   ./tools/check-gate-policy.py
-  ./tools/check-gate-policy.py --min-gates 21
+  ./tools/check-gate-policy.py --min-gates 67
   ./tools/check-gate-policy.py --self-test
 
 Exit codes:  0 = clean, 1 = findings, 2 = bad invocation / no input.

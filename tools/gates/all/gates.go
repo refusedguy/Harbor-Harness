@@ -158,7 +158,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-gate-policy",
 		needs: "the tree and docs/CI_GATES.md",
-		args:  []string{"--min-gates", "42"},
+		args:  []string{"--min-gates", "67"},
 	},
 	{
 		name:  "check-local-merge-loss",
@@ -169,7 +169,7 @@ var treeGates = []treeGate{
 	{
 		name:  "check-md-links",
 		needs: "the tree",
-		args:  []string{"--min-files", "250", "--min-refs", "600"},
+		args:  []string{"--min-files", "557", "--min-refs", "1200"},
 	},
 	{
 		name:  "check-no-test-sdk",
@@ -247,7 +247,7 @@ var treeGates = []treeGate{
 	{
 		name:  "md-lint",
 		needs: "the tree",
-		args:  []string{"--min-files", "250", "--min-lines", "60000"},
+		args:  []string{"--min-files", "557", "--min-lines", "114968"},
 	},
 	{
 		name:   "normalize-mtimes",

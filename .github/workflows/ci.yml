@@ -184,6 +184,7 @@ jobs:
       ui: ${{ steps.filter.outputs.ui }}
       packages: ${{ steps.filter.outputs.packages }}
       deps: ${{ steps.filter.outputs.deps }}
+      refs: ${{ steps.filter.outputs.refs }}
       aot: ${{ steps.filter.outputs.aot }}
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
@@ -274,7 +275,6 @@ jobs:
               # must still run the build job, so the tree it parses is
               # validated by the same commit.
               - 'tools/gates/msbuild-evaluation-cost/**'
-              - '.github/workflows/evaluation-cost.yml'
               # #1726. The guard triage reads the TRX of the `test` job and
               # writes the classified firings of that shard, and its
               # self-test runs in the same job. Same #618 argument: editing
@@ -365,6 +365,25 @@ jobs:
             deps:
               - 'Directory.Packages.props'
               - 'Directory.Build.props'
+            # The unused-reference analyzer's surface: source and project
+            # definitions, the props/solution/SDK inputs its compile reads, the
+            # gate and its baseline, and the build tooling that drives the
+            # compile. A PR that only edits a workflow or another gate source
+            # still compiles, but cannot change a project's references, so the
+            # ReferenceTrimmer analyzer and its follow-up gate are skipped.
+            refs:
+              - 'src/**'
+              - 'apps/**'
+              - 'tests/**'
+              - 'samples/**'
+              - 'contrib/**'
+              - 'tools/Harbor.Evals/**'
+              - 'build/**'
+              - 'Directory.*'
+              - 'Harbor.slnx'
+              - 'global.json'
+              - 'tools/gates/check-reference-trimmer/**'
+              - 'tools/reference-trimmer-baseline.txt'
             # The AOT surface: what the NativeAOT publish can break. The
             # publish recipe (-p:HarborWithAot=true) builds the CLI and the
             # 59 projects its ProjectReference closure reaches, with the
@@ -540,7 +559,7 @@ jobs:
             --min-rows src/Harbor.Abstractions=1269
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
 
@@ -560,7 +579,7 @@ jobs:
   #                                           does not reach the test tree
   #                                           as a diagnostic either.
   #   the compiled check-abstractions-contract gate   four src/ projects.
-  #   tools/aot-publish-gate.py                src/ + apps/.
+  #   the compiled aot-publish-gate            src/ + apps/.
   #   AGENTS.md §"What NOT to do" #2           prose.
   #
   # So a TRANSITIVE dependency could put a banned package into any test
@@ -607,7 +626,7 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
           cache: true
@@ -799,7 +818,7 @@ jobs:
       # The issue's baseline run 39483960190 measured the same duplication
       # larger: the gate's Exec 132.4 s of a 411.4 s compile, 32 % of it.
       #
-      # The count is not a convention: tools/check-arch-suite-once.py reads
+      # The count is not a convention: the compiled check-arch-suite-once gate reads
       # this file and fails the build when a lane runs the suite more than
       # once, or not at all, or when this variable stops switching the gate
       # off.
@@ -1455,10 +1474,15 @@ jobs:
       # compiler's warnings to (see build/_build.fallout/Targets/CompileTarget.cs).
       # Without it there is no file logger at all, so the ordinary local
       # build writes nothing.
+      #
+      # The analyzer is switched on only when the `refs` path filter says a
+      # source, project, package or solution input moved; workflow/gate-only
+      # PRs still compile, but cannot change a project reference, so they do
+      # not pay for the analyzer or its follow-up gate.
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
         id: compile
         env:
-          HarborReferenceTrimmer: 'true'
+          HarborReferenceTrimmer: ${{ (github.event_name == 'workflow_dispatch' || needs.changes.outputs.refs == 'true') && 'true' || 'false' }}
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
@@ -1937,6 +1961,7 @@ jobs:
       # names are the evidence — and the gate checks the count against a
       # floor, because a scan that silently narrowed must go red, not quiet.
       - name: Coverage — the projects the analyzer actually ran in
+        if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.refs == 'true' }}
         run: |
           find . -name '_ReferenceTrimmer_DeclaredReferences.tsv' \
                    -not -path './.git/*' -not -path './external/*' \
@@ -1963,7 +1988,7 @@ jobs:
         # build job skips the test shards, so the measurement cannot run at
         # all. The bypass is removed as soon as the measurement is taken.
         continue-on-error: true
-        if: always()
+        if: always() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.refs == 'true')
         run: tools/bin/harbor-gates-linux-x64 check-reference-trimmer --findings rt-warnings.log --coverage rt-coverage.txt --min-projects 100
 
       # The evaluation-cost instrument's own failure path (issue #1919).
@@ -3105,7 +3130,7 @@ jobs:
   #   1. The publish's OUTCOME and its trim/AOT diagnostics match
   #      `.github/aot-warning-baseline.txt` exactly — same recorded outcome, no
   #      new id, no changed count, no new first-party site, and no row left
-  #      behind for a warning that stopped. tools/aot-publish-gate.py owns that
+  #      behind for a warning that stopped. The compiled aot-publish-gate owns that
   #      comparison and prints the id list, the occurrence count and the
   #      error-severity total on every run, so "found 0" can never be a bare,
   #      unreadable number.
@@ -3240,7 +3265,7 @@ jobs:
     # of runner time on a red pull request.
     needs: [changes]
     # The CHECK is unchanged (same recipe, same committed inventory, same
-    # "the published binary must run" half, same aot-publish-gate.py
+    # "the published binary must run" half, same compiled aot-publish-gate
     # comparison). What changed is WHEN the job is allowed to spend a
     # runner:
     #   * on a PUSH to dev/master it ALWAYS runs — the release guarantee, and
@@ -3274,7 +3299,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
           cache: true
@@ -3530,7 +3555,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
           cache: true

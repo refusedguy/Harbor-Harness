@@ -75,7 +75,7 @@ func MeasJitAot() *yamlout.Doc {
 							"product (ADR-019); nothing in this workflow builds contrib/external/."),
 						yamlout.IB(yamlout.Map(
 							yamlout.P("name", yamlout.Str("Setup .NET 10")),
-							yamlout.P("uses", yamlout.Str("actions/setup-dotnet@v6")),
+							yamlout.P("uses", yamlout.Str("./.github/actions/setup-dotnet")),
 							yamlout.P("with", yamlout.Map(
 								yamlout.P("dotnet-version", yamlout.Quoted("10.0.x")),
 								yamlout.P("cache", yamlout.Bool(true)),
@@ -114,7 +114,7 @@ func MeasJitAot() *yamlout.Doc {
 							"product (ADR-019); nothing in this workflow builds contrib/external/."),
 						yamlout.IB(yamlout.Map(
 							yamlout.P("name", yamlout.Str("Setup .NET 10")),
-							yamlout.P("uses", yamlout.Str("actions/setup-dotnet@v6")),
+							yamlout.P("uses", yamlout.Str("./.github/actions/setup-dotnet")),
 							yamlout.P("with", yamlout.Map(
 								yamlout.P("dotnet-version", yamlout.Quoted("10.0.x")),
 								yamlout.P("cache", yamlout.Bool(true)),

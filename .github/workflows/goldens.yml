@@ -58,7 +58,7 @@ jobs:
           ref: ${{ github.ref }}
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
           cache: true
@@ -81,17 +81,21 @@ jobs:
           DOTNET_NOLOGO: true
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
-          set -uo pipefail
+          set -euo pipefail
           for p in ${{ steps.suites.outputs.suites }}; do
             echo "::group::goldens $p"
             # TUnit treenode filters are /assembly/namespace/class/method paths;
             # a bare "*Golden*" glob matches nothing and silently regenerates
-            # zero baselines (see docs/BUILD.md §filtering).
-            dotnet run --project "$p" -c Release -- --treenode-filter "/*/*/*Golden*/*" || true
-            dotnet run --project "$p" -c Release -- --treenode-filter "/*/*/*ScreenshotHash*/*" || true
+            # zero baselines (see docs/BUILD.md §filtering). The minimum-test
+            # guard turns a filter that discovers nothing into a failure.
+            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*Golden*/*"
+            case "$p" in
+              */Harbor.Tui.CellForge.Tests)
+                dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*ScreenshotHash*/*"
+                ;;
+            esac
             echo "::endgroup::"
           done
-          exit 0
 
       # The regeneration above runs in update mode, where a golden test
       # cannot fail: it writes the baseline and returns. That is what makes
@@ -108,17 +112,17 @@ jobs:
           DOTNET_NOLOGO: true
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
-          set -uo pipefail
-          rc=0
+          set -euo pipefail
           for p in ${{ steps.suites.outputs.suites }}; do
             echo "::group::verify goldens $p"
-            if ! dotnet run --project "$p" -c Release -- --treenode-filter "/*/*/*Golden*/*"; then
-              echo "::error::the regenerated baselines of $p do not match what the code renders"
-              rc=1
-            fi
+            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*Golden*/*"
+            case "$p" in
+              */Harbor.Tui.CellForge.Tests)
+                dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*ScreenshotHash*/*"
+                ;;
+            esac
             echo "::endgroup::"
           done
-          exit $rc
 
       - name: Commit baselines back
         run: |
