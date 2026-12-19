@@ -181,6 +181,18 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            return await LoadLockedAsync(path, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<Result<T>> LoadLockedAsync(string path, CancellationToken ct)
+    {
+        try
+        {
             if (!File.Exists(path))
             {
                 _hooks.LogFileNotFound(path);
@@ -207,10 +219,6 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
             _hooks.LogLoadFailed(ex, path);
             return Result.Failure<T>(ex.Message);
         }
-        finally
-        {
-            gate.Release();
-        }
     }
 
     /// <summary>
@@ -228,6 +236,18 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            return await SaveLockedAsync(config, path, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<Result> SaveLockedAsync(T config, string path, CancellationToken ct)
+    {
+        try
+        {
             ConfigFilePersistence.EnsureDirectory(path);
             string json = await _hooks.Serialize(config, ct).ConfigureAwait(false);
             await ConfigFilePersistence.WriteAtomicAsync(path, json, ct).ConfigureAwait(false);
@@ -240,29 +260,47 @@ internal sealed class JsonFileConfigMechanism<T> where T : class
             _hooks.LogSaveFailed(ex, path);
             return Result.Failure(ex.Message);
         }
-        finally
-        {
-            gate.Release();
-        }
     }
 
     /// <summary>
-    ///     Load → apply <paramref name="updater" /> → save. Two lock
-    ///     acquisitions, not one: the same read-modify-write window the stores
-    ///     always had (each caller's Save re-reads nothing mid-flight).
+    ///     Load → apply <paramref name="updater" /> → save under one path-keyed
+    ///     lock so a concurrent save from the other config store cannot interleave
+    ///     a stale snapshot.
     /// </summary>
     public async Task<Result> UpdateAsync(Func<T, T> updater, CancellationToken ct = default)
     {
         if (updater is null) throw new ArgumentNullException(nameof(updater));
 
-        var loadResult = await LoadAsync(ct).ConfigureAwait(false);
-        if (loadResult.IsFailure)
+        string loadPath = _hooks.LoadPath();
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(loadPath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        bool lockHeld = true;
+        try
         {
-            return loadResult;
-        }
+            Result<T> loadResult = await LoadLockedAsync(loadPath, ct).ConfigureAwait(false);
+            if (loadResult.IsFailure)
+            {
+                return loadResult;
+            }
 
-        var updated = updater(loadResult.Value);
-        return await SaveAsync(updated, ct).ConfigureAwait(false);
+            T updated = updater(loadResult.Value);
+            string savePath = _hooks.SavePath(updated);
+            if (ConfigFilePersistence.AreSamePath(loadPath, savePath))
+            {
+                return await SaveLockedAsync(updated, savePath, ct).ConfigureAwait(false);
+            }
+
+            gate.Release();
+            lockHeld = false;
+            return await SaveAsync(updated, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (lockHeld)
+            {
+                gate.Release();
+            }
+        }
     }
 
     /// <summary>

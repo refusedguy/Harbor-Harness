@@ -178,50 +178,36 @@ public sealed class JsonConfigStore : IConfigStore
         // the READER's own wording — the same string `LoadAsync` would have
         // produced — so the user is not told the rule twice in two
         // vocabularies.
-        Result validation = config.Validate();
-        if (validation.IsFailure)
-        {
-            if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, validation.Error);
-            return validation;
-        }
-
-        // #2679 F020: never persist an "always" permission rule for a protected
-        // Harbor settings path. PermissionService refuses at the persist site;
-        // this is the second gate on the config save path itself.
-        foreach (var (_, rules) in config.Permissions)
-        {
-            foreach (var rule in rules)
-            {
-                if (!ConfigPathGuard.IsProtected(rule.Pattern)) continue;
-                string protectedError =
-                    $"permissions: refusing to persist an always rule for protected path '{rule.Pattern}'";
-                if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, protectedError);
-                return Result.Failure(protectedError);
-            }
-        }
+        Result validation = ValidateForSave(config);
+        if (validation.IsFailure) return validation;
 
         SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(_configPath);
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            // rop-final-mile B3 / §4.6: one guard around the IO core. OCE
-            // propagates instead of masking cancellation as a save failure —
-            // same contract as LoadAsync.
-            try
-            {
-                await SaveCoreAsync(config, ct).ConfigureAwait(false);
-                return Result.Success();
-            }
-            catch (Exception ex)
-            {
-                string error = ResultErrors.Message(ex);
-                if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, error);
-                return Result.Failure(error);
-            }
+            return await SaveUnderLockAsync(config, ct).ConfigureAwait(false);
         }
         finally
         {
             gate.Release();
+        }
+    }
+
+    private async Task<Result> SaveUnderLockAsync(HarborConfig config, CancellationToken ct)
+    {
+        // rop-final-mile B3 / §4.6: one guard around the IO core. OCE
+        // propagates instead of masking cancellation as a save failure —
+        // same contract as LoadAsync.
+        try
+        {
+            await SaveCoreAsync(config, ct).ConfigureAwait(false);
+            return Result.Success();
+        }
+        catch (Exception ex)
+        {
+            string error = ResultErrors.Message(ex);
+            if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, error);
+            return Result.Failure(error);
         }
     }
 
@@ -249,12 +235,56 @@ public sealed class JsonConfigStore : IConfigStore
     /// <inheritdoc />
     public async Task<Result> UpdateAsync(Func<HarborConfig, HarborConfig> updater, CancellationToken ct = default)
     {
-        var loadResult = await LoadAsync(ct).ConfigureAwait(false);
-        if (loadResult.IsFailure) return loadResult; // §4.6-ok: одиночный passthrough.
+        Result pathCheck = ValidateConfigPath();
+        if (pathCheck.IsFailure) return pathCheck;
 
+        SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(_configPath);
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            Result<HarborConfig> loadResult = LoadCore();
+            if (loadResult.IsFailure) // §4.6-ok: одиночный passthrough.
+            {
+                if (_logger is not null) JsonConfigStoreLog.LoadConfigFailed(_logger, loadResult.Error);
+                return loadResult;
+            }
 
-        var updated = updater(loadResult.Value);
-        return await SaveAsync(updated, ct).ConfigureAwait(false);
+            HarborConfig updated = updater(loadResult.Value);
+            Result validation = ValidateForSave(updated);
+            if (validation.IsFailure) return validation;
+            return await SaveUnderLockAsync(updated, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private Result ValidateForSave(HarborConfig config)
+    {
+        Result validation = config.Validate();
+        if (validation.IsFailure)
+        {
+            if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, validation.Error);
+            return validation;
+        }
+
+        // #2679 F020: never persist an "always" permission rule for a protected
+        // Harbor settings path. PermissionService refuses at the persist site;
+        // this is the second gate on the config save path itself.
+        foreach (var (_, rules) in config.Permissions)
+        {
+            foreach (var rule in rules)
+            {
+                if (!ConfigPathGuard.IsProtected(rule.Pattern)) continue;
+                string protectedError =
+                    $"permissions: refusing to persist an always rule for protected path '{rule.Pattern}'";
+                if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, protectedError);
+                return Result.Failure(protectedError);
+            }
+        }
+
+        return Result.Success();
     }
 
     /// <inheritdoc />

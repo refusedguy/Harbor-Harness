@@ -29,6 +29,12 @@ public static class ConfigFilePersistence
     public static SemaphoreSlim GetPathLock(string path) =>
         PathLocks.GetOrAdd(NormalizePathKey(path), static _ => new SemaphoreSlim(1, 1));
 
+    /// <summary>True when both paths normalize to the same lock key.</summary>
+    /// <param name="left">First path.</param>
+    /// <param name="right">Second path.</param>
+    public static bool AreSamePath(string left, string right) =>
+        string.Equals(NormalizePathKey(left), NormalizePathKey(right), PathComparer());
+
     /// <summary>Creates the target directory when it is missing.</summary>
     /// <param name="path">The config file path.</param>
     public static void EnsureDirectory(string path)
