@@ -4,15 +4,15 @@
   "issue": 1725,
   "population": {
     "tree": "tests/Harbor.Architecture.Tests",
-    "cs_files": 179,
-    "top_level_classes": 235,
-    "classes_with_tests": 157,
-    "guards": 143,
-    "instrument_self_tests": 14,
+    "cs_files": 172,
+    "top_level_classes": 226,
+    "classes_with_tests": 150,
+    "guards": 139,
+    "instrument_self_tests": 11,
     "engine_or_probe": 1,
-    "helper_classes_without_tests": 78,
-    "test_attributes": 1020,
-    "tree_lines": 104874,
+    "helper_classes_without_tests": 76,
+    "test_attributes": 968,
+    "tree_lines": 98690,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -47,24 +47,24 @@
   "tier_counts_scope": "guard entries only; all_entry_tier_counts counts every live entry",
   "tier_counts": {
     "A": 50,
-    "B": 87,
+    "B": 83,
     "C": 6
   },
   "all_entry_tier_counts": {
-    "A": 65,
-    "B": 87,
+    "A": 62,
+    "B": 83,
     "C": 6
   },
   "false_positive_cost_counts": {
     "0": 51,
-    "1": 73,
-    "2": 19
+    "1": 70,
+    "2": 18
   },
   "semantic_candidates": {
-    "count": 66,
+    "count": 62,
     "kinds": {
       "derived-value": 3,
-      "roslyn-analyzer": 63
+      "roslyn-analyzer": 59
     },
     "kind_legend": {
       "roslyn-analyzer": "the rule grades source TEXT today; a Roslyn analyzer over the product tree decides the same question by TYPE. This is the #1729 pilot shape.",
@@ -72,8 +72,8 @@
       "il-probe": "the rule already decides by symbol (reflection over the loaded assembly, or Mono.Cecil over the IL). No conversion needed -- it is the shape the others should move to."
     },
     "already_semantic_rules": 39,
-    "estimated_lines_saved": 15620,
-    "share_of_tree_lines": 0.149
+    "estimated_lines_saved": 14270,
+    "share_of_tree_lines": 0.145
   },
   "rules": [
     {
@@ -196,49 +196,6 @@
       "tier": "B",
       "evidence": [
         "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "ApprovalGateWaiterRaceRules",
-      "file": "tests/Harbor.Architecture.Tests/ApprovalGateWaiterRaceRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 21,
-      "file_lines": 1086,
-      "subject": "An approval gate must not answer two different dispositions for one waiter.",
-      "checks": "Source-scans the approval coordinator for the forbidden orderings (decide outside the lock, ForgetGate from a continuation, TrySetResult outside the gate) and grades each routing site against them.",
-      "defect_signal": "A parked waiter and a twin stamp produced AlreadyDecided and StaleGate for the same gate, depending on scheduling.",
-      "refactor_signal": "The rule anchors on method names (`ForgetGate`, `TrySetResult`) and on three test-file paths. A rename of the coordinator's methods breaks the anchors.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "go_port": "shadow in harbor-gates check-arch-rules",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 400
-    },
-    {
-      "id": "ApprovalGateWaiterRaceParityTests",
-      "file": "tests/Harbor.Architecture.Tests/ApprovalGateWaiterRaceParityTests.cs",
-      "kind": "instrument-self-test",
-      "note": null,
-      "tests": 2,
-      "file_lines": 203,
-      "subject": "The approval-gate waiter race scan still grades the same sites after the shared-snapshot routing.",
-      "checks": "Compares the shared-snapshot verdict with the pre-snapshot scan over the live test tree and planted synthetic sources.",
-      "defect_signal": "Nothing about the product: a parity drift here means the rule's input moved without a decision.",
-      "refactor_signal": "Nothing. It grades the instrument against its oracle.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "file header: parity oracle for the #1791 shared snapshot"
       ],
       "semantic_candidate": false,
       "semantic_kind": null,
@@ -1926,49 +1883,6 @@
       "estimated_lines_saved": 250
     },
     {
-      "id": "PanelKeyRouteEquivalenceTests",
-      "file": "tests/Harbor.Architecture.Tests/PanelKeyRouteEquivalenceTests.cs",
-      "kind": "instrument-self-test",
-      "note": null,
-      "tests": 3,
-      "file_lines": 179,
-      "subject": "The panel/overlay key-route scan grades the same findings as the oracle it replaced.",
-      "checks": "Compares the shipped scanner with the whole-file oracle over the live product tree and synthetic controls.",
-      "defect_signal": "Nothing about the product: a mismatch means the scanner's verdict moved during the rewrite.",
-      "refactor_signal": "Nothing. It grades the instrument against its oracle.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "file header: the equivalence oracle for the panel key-route scan"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "PanelKeyRouteReachabilityRule",
-      "file": "tests/Harbor.Architecture.Tests/PanelKeyRouteReachabilityRule.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 1658,
-      "subject": "A key hand-off must be reachable from product code, and a test that drives an unreachable hand-off proves nothing.",
-      "checks": "Walks the product tree for the OnKey hand-off sites, measures their reachability, and attributes the tests that exercise them; a test attributed to an unreachable site is reported.",
-      "defect_signal": "OverlayStack.RouteKey could not be entered at all, so the tests that drove it were evidence of nothing.",
-      "refactor_signal": "The reachability is measured from the tree, but the test attribution names files; commit a9f77508 had to edit the rule when the overlay moved.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "go_port": "shadow in harbor-gates check-arch-rules",
-      "evidence": [
-        "commit a9f77508 (perf #1140 remove per-frame snapshots) edited PanelKeyRouteReachabilityRule.cs in the same commit"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 300
-    },
-    {
       "id": "PresentationCapabilityInstrumentationTests",
       "file": "tests/Harbor.Architecture.Tests/PresentationCapabilityInstrumentationTests.cs",
       "kind": "instrument-self-test",
@@ -2009,49 +1923,6 @@
       "semantic_kind": "il-probe",
       "already_semantic": true,
       "estimated_lines_saved": 0
-    },
-    {
-      "id": "ProcessEnvIsolationParityTests",
-      "file": "tests/Harbor.Architecture.Tests/ProcessEnvIsolationParityTests.cs",
-      "kind": "instrument-self-test",
-      "note": null,
-      "tests": 4,
-      "file_lines": 328,
-      "subject": "The process-environment isolation scan agrees with its pre-snapshot oracle over the live test tree.",
-      "checks": "Compares the shipped env-isolation scan against the old witness scan over the test sources, asserting zero mismatches and non-vacuity floors.",
-      "defect_signal": "Nothing about the product: a drift means the shared snapshot changed the rule's input.",
-      "refactor_signal": "Nothing. It grades the instrument against its oracle.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "file header: parity oracle for the process-environment isolation scan"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "ProcessEnvIsolationRule",
-      "file": "tests/Harbor.Architecture.Tests/ProcessEnvIsolationRule.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 9,
-      "file_lines": 1875,
-      "subject": "A test that writes the process environment restores it and does not run in parallel.",
-      "checks": "Source-scans the test tree for Environment.SetEnvironmentVariable, and for each site checks the class carries a serialisation attribute and the variable is restored.",
-      "defect_signal": "Nine test classes set the process environment with no serialisation form, so two classes in one project raced on process state.",
-      "refactor_signal": "The list of the eleven offending classes is written into the rule; every renamed or moved test class needs an edit. The rule's own cost was 172.7 s until #1791 gave it the shared snapshot.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "go_port": "shadow in harbor-gates check-arch-rules",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 350
     },
     {
       "id": "PromptCacheKeyCoverageRules",
@@ -3041,28 +2912,6 @@
       "estimated_lines_saved": 200
     },
     {
-      "id": "TokenCellSingleHomeRules",
-      "file": "tests/Harbor.Architecture.Tests/TokenCellSingleHomeRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 6,
-      "file_lines": 924,
-      "subject": "A session's token cell has one shape, and the set of writers is frozen.",
-      "checks": "Source-scans for the token formatting shapes and compares the writers with the frozen set (the notation is deliberately not chosen here).",
-      "defect_signal": "#788: five renderings of one magnitude existed; ADR-010 counted six writers and stopped because its inventory walked src/ only.",
-      "refactor_signal": "The frozen writer set names twenty-eight real paths; a rename invalidates a row.",
-      "false_positive_cost": 2,
-      "tier": "B",
-      "go_port": "shadow in harbor-gates check-arch-rules",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 300
-    },
-    {
       "id": "TokenTrackingRatchet",
       "file": "tests/Harbor.Architecture.Tests/TokenTrackingRatchet.cs",
       "kind": "guard",
@@ -3498,6 +3347,73 @@
       "removed_at": "2026-12-19",
       "reason": "Measurement-only instrument (V12-01): source census of allocating constructs in tests/** plus measured unit costs; its positive control proved only that the census scanner recognised its own synthetic sample, not a product property.",
       "invariant_disposition": "No product verdict is lost. The positive control was self-referential to the deleted census scanner; all live instrument controls (comment-stripper equivalence, snapshot invariants, scan parity) remain in the suite."
+    },
+    {
+      "id": "PanelKeyRouteReachabilityRule",
+      "file": "tests/Harbor.Architecture.Tests/PanelKeyRouteReachabilityRule.cs",
+      "issue": 1724,
+      "tier": "B",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 cutover of the proven Wave 2 Go port. The C# rule and its Go port coexisted for parity observation; the C# class, its probe and its planted controls are now gone from the architecture suite.",
+      "invariant_disposition": "No verdict or control is lost. The authoritative implementation is tools/gates/check-arch-rules/panelkey.go behind harbor-gates check-arch-rules; it keeps the OnKey hand-off scan, the two-entry #812/#857 debt ledger, the >500 product-file and >500 test-file floors, the >=2 hand-off floor and the >=12 attributed-test floor. The Go self-test carries the wired, orphan, ledger and dead-route planted controls and runs under --self-test in CI.",
+      "go_port": "authoritative in harbor-gates check-arch-rules (tools/gates/check-arch-rules/panelkey.go)"
+    },
+    {
+      "id": "TokenCellSingleHomeRules",
+      "file": "tests/Harbor.Architecture.Tests/TokenCellSingleHomeRules.cs",
+      "issue": 1724,
+      "tier": "B",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 cutover of the proven Wave 2 Go port. The C# class and its planted fixture corpus are removed after the shadow phase.",
+      "invariant_disposition": "No verdict or control is lost. The authoritative implementation is tools/gates/check-arch-rules/tokencell.go behind harbor-gates check-arch-rules; it keeps the four token-cell bans, the frozen line-precise writer homes and their expected-match counts, the >=500-file floor and the >=8 must-contain homes. The Go self-test carries every planted positive and near-miss control and runs under --self-test in CI.",
+      "go_port": "authoritative in harbor-gates check-arch-rules (tools/gates/check-arch-rules/tokencell.go)"
+    },
+    {
+      "id": "ApprovalGateWaiterRaceRules",
+      "file": "tests/Harbor.Architecture.Tests/ApprovalGateWaiterRaceRules.cs",
+      "issue": 1724,
+      "tier": "B",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 cutover of the proven Wave 2 Go port. The C# class and its own exclusion entry are removed after the shadow phase.",
+      "invariant_disposition": "No verdict or control is lost. The authoritative implementation is tools/gates/check-arch-rules/approval.go behind harbor-gates check-arch-rules; it keeps the parked-waiter/twin-disposition scan, the >400-file scope floor and the three required wait files. The Go self-test carries all six must-fail and all seven must-pass planted controls plus the temp-tree scan and runs under --self-test in CI.",
+      "go_port": "authoritative in harbor-gates check-arch-rules (tools/gates/check-arch-rules/approval.go)"
+    },
+    {
+      "id": "ProcessEnvIsolationRule",
+      "file": "tests/Harbor.Architecture.Tests/ProcessEnvIsolationRule.cs",
+      "issue": 1724,
+      "tier": "B",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 cutover of the proven Wave 2 Go port. The C# class and its planted fixtures are removed after the shadow phase.",
+      "invariant_disposition": "No verdict or control is lost. The authoritative implementation is tools/gates/check-arch-rules/processenv.go behind harbor-gates check-arch-rules; it keeps the process-lifetime table, the saved-restore and parallelism detection, the derived writer set and the named non-vacuity floors. The Go self-test carries the writer/restore/parallelism controls and the temp-tree scan and runs under --self-test in CI.",
+      "go_port": "authoritative in harbor-gates check-arch-rules (tools/gates/check-arch-rules/processenv.go)"
+    },
+    {
+      "id": "PanelKeyRouteEquivalenceTests",
+      "file": "tests/Harbor.Architecture.Tests/PanelKeyRouteEquivalenceTests.cs",
+      "issue": 1724,
+      "tier": "A",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 C# parity-test retirement: the scanner it compared against the retired oracle no longer exists in C#.",
+      "invariant_disposition": "No product verdict is lost. The shipped verdict now runs in harbor-gates check-arch-rules and its planted wired/orphan/ledger controls are asserted by the Go --self-test."
+    },
+    {
+      "id": "ApprovalGateWaiterRaceParityTests",
+      "file": "tests/Harbor.Architecture.Tests/ApprovalGateWaiterRaceParityTests.cs",
+      "issue": 1724,
+      "tier": "A",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 C# parity-test retirement: the scanner it compared against the retired oracle no longer exists in C#.",
+      "invariant_disposition": "No product verdict is lost. The shipped verdict now runs in harbor-gates check-arch-rules and its planted wait/race controls are asserted by the Go --self-test."
+    },
+    {
+      "id": "ProcessEnvIsolationParityTests",
+      "file": "tests/Harbor.Architecture.Tests/ProcessEnvIsolationParityTests.cs",
+      "issue": 1724,
+      "tier": "A",
+      "removed_at": "2026-12-19",
+      "reason": "Wave 3 C# parity-test retirement: the scanner it compared against the retired oracle no longer exists in C#.",
+      "invariant_disposition": "No product verdict is lost. The shipped verdict now runs in harbor-gates check-arch-rules and its planted writer/restore/parallelism controls are asserted by the Go --self-test."
     }
   ]
 }

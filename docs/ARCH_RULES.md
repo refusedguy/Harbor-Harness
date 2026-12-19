@@ -565,16 +565,33 @@ floors, ledgers and planted controls of four rules into Go:
 
 | rule | C# file | Go port | status |
 |---|---|---|---:|---|
-| `PanelKeyRouteReachabilityRule` | 1,658 lines | `tools/gates/check-arch-rules/panelkey.go` | shadow (C# retained) |
-| `TokenCellSingleHomeRules` | 877 lines | `tools/gates/check-arch-rules/tokencell.go` | shadow (C# retained) |
-| `ApprovalGateWaiterRaceRules` | 1,086 lines | `tools/gates/check-arch-rules/approval.go` | shadow (C# retained) |
-| `ProcessEnvIsolationRule` | 1,853 lines | `tools/gates/check-arch-rules/processenv.go` | shadow (C# retained) |
+| `PanelKeyRouteReachabilityRule` | 1,658 lines | `tools/gates/check-arch-rules/panelkey.go` | superseded by Wave 3 (C# removed) |
+| `TokenCellSingleHomeRules` | 877 lines | `tools/gates/check-arch-rules/tokencell.go` | superseded by Wave 3 (C# removed) |
+| `ApprovalGateWaiterRaceRules` | 1,086 lines | `tools/gates/check-arch-rules/approval.go` | superseded by Wave 3 (C# removed) |
+| `ProcessEnvIsolationRule` | 1,853 lines | `tools/gates/check-arch-rules/processenv.go` | superseded by Wave 3 (C# removed) |
 
-The C# rule classes, their parity tests and their ledger rows stay in place
-for one rollout PR so both implementations run in CI and parity can be
-observed before the C# halves are cut. The four `rule-tiers.json` entries
-carry `"go_port": "shadow in harbor-gates check-arch-rules"`. No guard was
-weakened and no C# line was removed in this phase.
+The C# rule classes, their parity tests and their ledger rows stayed in place
+for one rollout PR so both implementations ran in CI and parity could be
+observed before the C# halves were cut; Wave 3 performed that cutover (see the
+next section). The four `rule-tiers.json` entries carried
+`"go_port": "shadow in harbor-gates check-arch-rules"`. No guard was weakened
+and no C# line was removed in this phase.
+
+## Wave 3 (2026-12-19): four heavy Go rules authoritative; C# cut
+
+The four Wave 2 Go ports are now authoritative in
+`harbor-gates check-arch-rules`; the C# rule files
+`PanelKeyRouteReachabilityRule.cs`, `TokenCellSingleHomeRules.cs`,
+`ApprovalGateWaiterRaceRules.cs` and `ProcessEnvIsolationRule.cs` and the
+three C# parity tests `PanelKeyRouteEquivalenceTests.cs`,
+`ApprovalGateWaiterRaceParityTests.cs` and `ProcessEnvIsolationParityTests.cs`
+are removed. The planted controls live in
+`tools/gates/check-arch-rules/selftest.go` and run under `--self-test` in
+CI. The fresh census is 172 `.cs` files, 98,691 lines, 226 top-level classes,
+150 test-bearing classes and 968 `[Test]` attributes; the ledger holds 151
+live entries (139 guards, 11 instrument self-tests, 1 engine), with guard
+tier counts A 50, B 83, C 6 and cost counts 0=51, 1=70, 2=18. Removals are
+recorded in `rule-tiers.json` with the Go successor for each class.
 
 ## Related
 
