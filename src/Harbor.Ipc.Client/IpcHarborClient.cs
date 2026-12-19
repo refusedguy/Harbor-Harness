@@ -228,7 +228,7 @@ public sealed class IpcHarborClient : IHarborClient
         if (resp is ErrorResponse err)
         {
             IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
-            yield break;
+            throw new InvalidOperationException($"Event subscription rejected: {err.Message}");
         }
 
         await foreach (var evt in _eventSubscription.ReadAllAsync(ct).ConfigureAwait(false))

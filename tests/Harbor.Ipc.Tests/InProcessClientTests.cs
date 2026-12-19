@@ -1,7 +1,9 @@
 using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ipc.InProcess;
+using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TUnit.Core;
@@ -132,6 +134,58 @@ namespace Harbor.Ipc.Tests;
         var result = await client.ListToolsAsync();
         await Assert.That(result.IsSuccess).IsTrue();
         await Assert.That(result.Value).IsNotNull();
+    }
+
+    [Test]
+    public async Task SubscribeToEvents_TwoConcurrentEnumerations_BothReceiveFullSequence()
+    {
+        var sp = TestHost.Build();
+        var eventBus = sp.GetRequiredService<IEventBus>();
+        await using var client = new InProcessHarborClient(
+            sp.GetRequiredService<IAgent>(),
+            sp.GetRequiredService<IAgentRegistry>(),
+            sp.GetRequiredService<Harbor.Abstractions.Sessions.ISessionStore>(),
+            sp.GetRequiredService<Harbor.Abstractions.Providers.IProviderRegistry>(),
+            sp.GetRequiredService<Harbor.Abstractions.Tools.IToolRegistry>(),
+            eventBus,
+            sp.GetRequiredService<ILogger<InProcessHarborClient>>());
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        IAsyncEnumerator<Harbor.Ipc.HarborEvent> first =
+            client.SubscribeToEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+        IAsyncEnumerator<Harbor.Ipc.HarborEvent> second =
+            client.SubscribeToEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+        try
+        {
+            Task<bool> moveFirst = first.MoveNextAsync().AsTask();
+            Task<bool> moveSecond = second.MoveNextAsync().AsTask();
+            await Assert.That(moveFirst.IsCompleted).IsFalse();
+            await Assert.That(moveSecond.IsCompleted).IsFalse();
+
+            await eventBus.PublishAsync(TestEvents.TurnStart(1));
+            await eventBus.PublishAsync(TestEvents.TurnStart(2));
+
+            await Assert.That(await moveFirst).IsTrue();
+            await Assert.That(await moveSecond).IsTrue();
+            var firstOne = first.Current as Harbor.Ipc.HarborEvent.TurnStart;
+            var secondOne = second.Current as Harbor.Ipc.HarborEvent.TurnStart;
+            await Assert.That(firstOne).IsNotNull();
+            await Assert.That(secondOne).IsNotNull();
+            await Assert.That(firstOne!.Turn).IsEqualTo(1);
+            await Assert.That(secondOne!.Turn).IsEqualTo(1);
+
+            await Assert.That(await first.MoveNextAsync()).IsTrue();
+            await Assert.That(await second.MoveNextAsync()).IsTrue();
+            var firstTwo = first.Current as Harbor.Ipc.HarborEvent.TurnStart;
+            var secondTwo = second.Current as Harbor.Ipc.HarborEvent.TurnStart;
+            await Assert.That(firstTwo!.Turn).IsEqualTo(2);
+            await Assert.That(secondTwo!.Turn).IsEqualTo(2);
+        }
+        finally
+        {
+            await first.DisposeAsync();
+            await second.DisposeAsync();
+        }
     }
 
     /// <summary>
