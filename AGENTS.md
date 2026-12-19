@@ -10,12 +10,12 @@ Follow the pattern the repository already uses. Do not build a parallel mechanis
 
 Design for SOLID, extensibility, and clean boundaries. Respect the requested `<ProjectReference>` direction and layering, and match existing contracts, formats, byte and encoding behavior, and error shapes exactly. Read the current contract and its tests before you change them.
 
-Consult [docs/PATTERNS.md](docs/PATTERNS.md), [docs/ANTIPATTERNS.md](docs/ANTIPATTERNS.md), and the relevant architecture docs before you introduce a new abstraction. Make the smallest coherent change. No drive-by refactors. Short why-comments only; this is not permission to dump long comments.
+Consult [docs/PATTERNS.md](docs/QUALITY_AND_GUARDS.md), [docs/ANTIPATTERNS.md](docs/QUALITY_AND_GUARDS.md), and the relevant architecture docs before you introduce a new abstraction. Make the smallest coherent change. No drive-by refactors. Short why-comments only; this is not permission to dump long comments.
 
 ## Repo map
 
 ```
-docs/ — 82 top-level docs (architecture, tools catalog, roadmap, patterns, ...)
+docs/ — 33 top-level docs (architecture, development, ci and gates, testing, plugins, ui and design, operations, quality and guards, reference, measurements, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 46 test/bench projects, one directory each
@@ -77,7 +77,7 @@ Never use `dotnet test`. After every project-reference change, also run `tests/H
 3. Add its permission rule to `PermissionRuleset.Default`.
 4. Add tests in `tests/Harbor.Tools.Builtin.Tests` and update the schema pin if the schema is new.
 
-A new JSON-only provider is one file under `providers/`; a new builtin agent is a factory in `AgentDefinition` plus one registration line. See [docs/EXAMPLES.md](docs/EXAMPLES.md) and [docs/TOOLS_CATALOG.md](docs/TOOLS_CATALOG.md).
+A new JSON-only provider is one file under `providers/`; a new builtin agent is a factory in `AgentDefinition` plus one registration line. See [docs/EXAMPLES.md](docs/EXAMPLES.md) and [docs/TOOLS_CATALOG.md](docs/REFERENCE.md).
 
 ## Env var quick reference
 
@@ -100,7 +100,7 @@ Kilocode uses `KILO_API_KEY`, not `KILOCODE_API_KEY`.
 
 ## E2E testing
 
-The free model is `kilocode/tencent/hy3:free` — no credit card required, and it is the provider's declared `defaultModel` in `providers/kilocode.json`. The **E2E-verified** provider is **Kilocode** with the free `tencent/hy3:free` model at $0 cost. Note the live evals profile deliberately differs; see [docs/EVALS.md](docs/EVALS.md).
+The free model is `kilocode/tencent/hy3:free` — no credit card required, and it is the provider's declared `defaultModel` in `providers/kilocode.json`. The **E2E-verified** provider is **Kilocode** with the free `tencent/hy3:free` model at $0 cost. Note the live evals profile deliberately differs; see [docs/EVALS.md](docs/TESTING.md).
 
 ```bash
 export KILO_API_KEY=klo_xxxxxxxxxxxxxxxxxxxxxx

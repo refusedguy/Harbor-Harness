@@ -954,7 +954,7 @@ public sealed class LspDiagnosticsPanel : IPanelProvider
 ## Plugin migration
 
 The DLL-to-Roslyn migration (before/after commands, tradeoffs, and when to use
-each form) lives in [Migration notes](./MIGRATION.md). DLL plugins are not
+each form) lives in [Migration notes](./OPERATIONS.md). DLL plugins are not
 file-drop loaded by `~/.harbor/plugins/`; the compiled path needs host
 registration or an out-of-process plugin host.
 
@@ -985,7 +985,7 @@ script authoring examples.
 
 If your tool already exists as an MCP server (e.g. `@modelcontextprotocol/server-filesystem`),
 Harbor wraps it via the `mcp` builtin bridge (see
-[TOOLS_CATALOG.md §9](./TOOLS_CATALOG.md#9-mcp-integration--adding-an-mcp-server)).
+[TOOLS_CATALOG.md §9](./REFERENCE.md)).
 Register it in an `mcp.json` file:
 
 ```bash

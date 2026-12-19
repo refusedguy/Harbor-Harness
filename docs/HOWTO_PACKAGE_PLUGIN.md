@@ -97,4 +97,4 @@ change.
   distribution section this how-to expands on.
 - [Plugin system](./PLUGIN_SYSTEM.md) — full reference for the load pipeline,
   manifests, capabilities, and lifecycle.
-- [Getting started](./GETTING_STARTED.md) — first build and where plugins live.
+- [Getting started](./OPERATIONS.md) — first build and where plugins live.

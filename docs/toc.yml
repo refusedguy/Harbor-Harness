@@ -1,166 +1,68 @@
-- name: Accessibility
-  href: ACCESSIBILITY.md
-- name: Alternative Uis
-  href: ALTERNATIVE_UIS.md
 - name: Analyzers
   href: ANALYZERS.md
-- name: Analyzers Authoring
-  href: ANALYZERS_AUTHORING.md
-- name: Antipatterns
-  href: ANTIPATTERNS.md
-- name: Aot Publish
-  href: AOT_PUBLISH.md
 - name: Architecture
   href: ARCHITECTURE.md
-- name: Architecture Layers
+- name: Architecture layers
   href: ARCHITECTURE_LAYERS.md
-- name: Architecture Rules
+- name: Architecture rules
   href: ARCH_RULES.md
 - name: Benchmarks
   href: BENCHMARKS.md
-- name: Benchmarks Renderers
-  href: BENCHMARKS_RENDERERS.md
-- name: Build
-  href: BUILD.md
-- name: Buildsystem Study
-  href: BUILDSYSTEM_STUDY.md
-- name: Central Package Management
-  href: CENTRAL_PACKAGE_MANAGEMENT.md
-- name: Citation Drift Measurement
-  href: CITATION_DRIFT_MEASUREMENT.md
-- name: Ci As Code
-  href: CI_AS_CODE.md
-- name: Ci Conflict Cost
-  href: CI_CONFLICT_COST.md
-- name: Ci Gates
+- name: Ci and gates
+  href: CI_AND_GATES.md
+- name: Ci gates
   href: CI_GATES.md
-- name: Ci Ui Tests
-  href: CI_UI_TESTS.md
-- name: Client Parity
-  href: CLIENT_PARITY.md
-- name: Codegen Boilerplate
-  href: CODEGEN_BOILERPLATE.md
-- name: Code Principles Audit
+- name: Code principles audit
   href: CODE_PRINCIPLES_AUDIT.md
-- name: Component Catalog
-  href: COMPONENT_CATALOG.md
-- name: Configuration
-  href: CONFIGURATION.md
-- name: Contrib Boundary Measurement
-  href: CONTRIB_BOUNDARY_MEASUREMENT.md
-- name: Contract Domains
-  href: CONTRACT_DOMAINS.md
-- name: Daily Builds
-  href: DAILY_BUILDS.md
-- name: Ddmin Shrink Contract
+- name: Ddmin shrink contract
   href: DDMIN_SHRINK_CONTRACT.md
-- name: Demo Gifs
+- name: Demo gifs
   href: DEMO_GIFS.md
-- name: Design Faq
+- name: Design faq
   href: DESIGN_FAQ.md
-- name: Design System
-  href: DESIGN_SYSTEM.md
-- name: Design System Api
-  href: DESIGN_SYSTEM_API.md
 - name: Development
   href: DEVELOPMENT.md
-- name: Dialog Overlay Kind Census
-  href: DIALOG_OVERLAY_KIND_CENSUS.md
-- name: E2E Testing
-  href: E2E_TESTING.md
-- name: Environment Variables
-  href: ENV_VARS.md
-- name: Evals
-  href: EVALS.md
-- name: Event Bus Sinks
+- name: Event bus sinks
   href: EVENT_BUS_SINKS.md
-- name: Event Topology
+- name: Event topology
   href: EVENT_TOPOLOGY.md
 - name: Examples
   href: EXAMPLES.md
-- name: FAQ
-  href: FAQ.md
-- name: Getting Started
-  href: GETTING_STARTED.md
-- name: Generic Layout
-  href: GENERIC_LAYOUT.md
-- name: Guard Vacuity
-  href: GUARD_VACUITY.md
-- name: Guard Value Measurement
-  href: GUARD_VALUE_MEASUREMENT.md
-- name: Howto Package Plugin
+- name: Howto package plugin
   href: HOWTO_PACKAGE_PLUGIN.md
-- name: I18N String Inventory
-  href: I18N_STRING_INVENTORY.md
-- name: Ide Integration Patterns
-  href: IDE_INTEGRATION_PATTERNS.md
-- name: Killer Features
-  href: KILLER_FEATURES.md
-- name: Migration Notes
-  href: MIGRATION.md
-- name: Nuget Packaging
-  href: NUGET_PACKAGING.md
-- name: Observed Instrumentation
-  href: OBSERVED_INSTRUMENTATION.md
-- name: Osc Protocol Matrix
-  href: OSC_PROTOCOL_MATRIX.md
+- name: Measurements
+  href: MEASUREMENTS.md
+- name: Operations
+  href: OPERATIONS.md
 - name: Patterns
   href: PATTERNS.md
-- name: Plugin Development
+- name: Plugin development
   href: PLUGIN_DEVELOPMENT.md
-- name: Plugin Showcase GitTools
-  href: PLUGIN_SHOWCASE_GITTOOLS.md
-- name: Plugin Showcase TodoWrite
-  href: PLUGIN_SHOWCASE_TODOWRITE.md
-- name: Plugin System
+- name: Plugin system
   href: PLUGIN_SYSTEM.md
-- name: Project Status
+- name: Plugins
+  href: PLUGINS.md
+- name: Project status
   href: PROJECT_STATUS.md
-- name: Release Checklist
-  href: RELEASE_CHECKLIST.md
-- name: Release Engineering Analysis
-  href: RELEASE_ENGINEERING_ANALYSIS.md
-- name: Reference Trimmer
-  href: REFERENCE-TRIMMER.md
-- name: Remote Tailscale
-  href: REMOTE-TAILSCALE.md
+- name: Quality and guards
+  href: QUALITY_AND_GUARDS.md
+- name: Reference
+  href: REFERENCE.md
 - name: Roadmap
   href: ROADMAP.md
-- name: Rop Api Inventory
+- name: Rop api inventory
   href: ROP-API-INVENTORY.md
-- name: Scopes
-  href: SCOPES.md
-- name: Seam Graph
-  href: SEAM_GRAPH.md
 - name: Scripting
   href: SCRIPTING.md
-- name: Security Audit
+- name: Seam graph
+  href: SEAM_GRAPH.md
+- name: Security audit
   href: SECURITY_AUDIT.md
-- name: Semantic Guards
-  href: SEMANTIC_GUARDS.md
-- name: Session Format
-  href: SESSION_FORMAT.md
-- name: Spectre Tui Deep Dive
-  href: SPECTRE_TUI_DEEP_DIVE.md
-- name: Support
-  href: SUPPORT.md
-- name: Test Patterns
-  href: TEST_PATTERNS.md
-- name: Tool Error Codes
-  href: TOOL_ERROR_CODES.md
-- name: Tools Catalog
-  href: TOOLS_CATALOG.md
-- name: Troubleshooting
-  href: TROUBLESHOOTING.md
-- name: Upgrade Guide
-  href: UPGRADE.md
-- name: Verified Change
-  href: VERIFIED_CHANGE.md
-- name: Workflow Generation
-  href: WORKFLOW_GENERATION.md
-- name: Xml Doc Audit
+- name: Testing
+  href: TESTING.md
+- name: Ui and design
+  href: UI_AND_DESIGN.md
+- name: Xml doc audit
   href: XML_DOC_AUDIT.md
-- name: Security Sandboxing Analysis
-  href: security-sandboxing-analysis.md
-- name: Audit Archive
+- name: Audit archive
   href: audit-archive/README.md

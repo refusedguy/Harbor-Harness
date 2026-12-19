@@ -4,11 +4,11 @@
 > Russian explanations where they help, English code throughout.
 
 Связанные документы:
-- [GETTING_STARTED.md](./GETTING_STARTED.md) — установка и первый запуск
+- [GETTING_STARTED.md](./OPERATIONS.md) — установка и первый запуск
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — high-level дизайн
-- [PLUGIN_DEVELOPMENT.md](./PLUGIN_DEVELOPMENT.md) — написание плагинов
-- [PATTERNS.md](./PATTERNS.md) — каталог паттернов
-- [ANTIPATTERNS.md](./ANTIPATTERNS.md) — что мы НЕ делаем
+- [PLUGIN_DEVELOPMENT.md](./PLUGINS.md) — написание плагинов
+- [PATTERNS.md](./QUALITY_AND_GUARDS.md) — каталог паттернов
+- [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — что мы НЕ делаем
 
 ---
 
@@ -77,7 +77,7 @@ registry.Freeze();
 next to your tool's name. It rides the tool-call event into the UI state, so
 declaring it here is the only step — no renderer keeps a table of tool names, and
 adding this tool changed none of them (#680). `SafetyProfile` has no default and
-must be declared; see [TOOLS_CATALOG.md](./TOOLS_CATALOG.md).
+must be declared; see [TOOLS_CATALOG.md](./REFERENCE.md).
 
 Имя нового тула добавляется в каталог `WellKnownTools`
 (`src/Harbor.Abstractions.Contracts/Models/Identifiers/`). Это единственное
@@ -699,7 +699,7 @@ public sealed class LspDiagnosticsPlugin : ITuiPlugin
 }
 ```
 
-See [PLUGIN_DEVELOPMENT.md §LspDiagnosticsPanel](./PLUGIN_DEVELOPMENT.md) for the full 50-line example.
+See [PLUGIN_DEVELOPMENT.md §LspDiagnosticsPanel](./PLUGINS.md) for the full 50-line example.
 
 ---
 
@@ -811,8 +811,8 @@ and only its final report comes back. `session_read` / `session_steer` are
 peer-to-peer supervision (#165): parallel sessions inspecting each other and
 delivering directives. Rule of thumb: fan out with `task`, check with
 `session_read`, intervene with `session_steer`. Full arg reference:
-[`task`](./TOOLS_CATALOG.md#task) and the `session_read` / `session_steer`
-entries in the [per-tool reference](./TOOLS_CATALOG.md#2-per-tool-reference).
+[`task`](./REFERENCE.md) and the `session_read` / `session_steer`
+entries in the [per-tool reference](./REFERENCE.md).
 
 Sketch 1 — background fan-out, keep working while the children run:
 
@@ -1089,8 +1089,8 @@ var list = new List<ToolDescriptor>(capacity: frozen.Count);
 
 ## See also
 
-- [PATTERNS.md](./PATTERNS.md) — где какой паттерн применяется и почему.
-- [ANTIPATTERNS.md](./ANTIPATTERNS.md) — 30+ "не делайте так" с примерами.
-- [PLUGIN_DEVELOPMENT.md](./PLUGIN_DEVELOPMENT.md) — глубокий разбор плагинов.
+- [PATTERNS.md](./QUALITY_AND_GUARDS.md) — где какой паттерн применяется и почему.
+- [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 30+ "не делайте так" с примерами.
+- [PLUGIN_DEVELOPMENT.md](./PLUGINS.md) — глубокий разбор плагинов.
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — workflow add-feature / debug / profile.
-- [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — 45 known violations.
+- [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) — 45 known violations.

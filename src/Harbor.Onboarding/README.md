@@ -50,4 +50,4 @@ Result outcome = await wizard.RunAsync(
 
 - [`docs/ARCHITECTURE_LAYERS.md`](../../docs/ARCHITECTURE_LAYERS.md) §2 — the layer matrix row.
 - [`src/Harbor.Hooks/README.md`](../Harbor.Hooks/README.md) — the sibling one-way-leaf extraction whose conventions this follows.
-- [`docs/CONFIGURATION.md`](../../docs/CONFIGURATION.md) — the config file the wizard writes.
+- [`docs/CONFIGURATION.md`](../../docs/OPERATIONS.md) — the config file the wizard writes.

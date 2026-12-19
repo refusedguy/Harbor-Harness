@@ -34,7 +34,7 @@
 > (`file:line`)**, and **the known trap**.
 
 Связанные документы:
-- [ANTIPATTERNS.md](./ANTIPATTERNS.md) — 40 вещей, которые мы НЕ делаем.
+- [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 40 вещей, которые мы НЕ делаем.
 - [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — известные нарушения.
 - [ARCHITECTURE.md](./ARCHITECTURE.md) — high-level дизайн.
 - [EVENT_BUS_SINKS.md](./EVENT_BUS_SINKS.md) — нормативная таблица sink-вердиктов.
@@ -757,14 +757,14 @@ the result failed.*
 
 ## See also
 
-- [docs/ANTIPATTERNS.md](./ANTIPATTERNS.md) — the long form, 39 entries.
+- [docs/ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — the long form, 39 entries.
 - [docs/CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) — 45 known
   violations; §ARCH-001..§ARCH-NNN covers layering.
 - [docs/EVENT_BUS_SINKS.md](./EVENT_BUS_SINKS.md) — the normative sink-verdict
   table referenced by §1.
 - [docs/ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md) — the layering matrix
   that the guards in `Harbor.Architecture.Tests` also enforce.
-- [docs/SPECTRE_TUI_DEEP_DIVE.md](./SPECTRE_TUI_DEEP_DIVE.md) — render-loop
+- [docs/SPECTRE_TUI_DEEP_DIVE.md](./MEASUREMENTS.md) — render-loop
   anatomy for the interactive shell.
 - Issues: [#575](https://github.com/refusedguy/Harbor-Harness/issues/575) (§1),
   [#576](https://github.com/refusedguy/Harbor-Harness/issues/576) (§8),

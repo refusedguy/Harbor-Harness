@@ -16,7 +16,7 @@ the JIT and its code cache, and System.Text.Json source generation keeps the
 hot path free of reflection. The core is published AOT-ready; the interactive
 renderers and the Roslyn plugin loader stay on the JIT side because they need
 it. See [spec 08](./specs/08-native-aot.md), [spec 01](./specs/01-architecture.md)
-and [AOT publish](./AOT_PUBLISH.md).
+and [AOT publish](./DEVELOPMENT.md).
 
 ## Why is storage JSONL-first when SQLite is available?
 
@@ -67,7 +67,7 @@ vendored code with its own maintenance and release story, and keeping it in
 the product meant carrying a second UI stack that CI did not build. It moved
 to `contrib/`, is neither compiled nor published, and its old id falls back
 to `plain`. The other renderers in `contrib/` are reference material behind a
-build flag, not shipping backends. See [alternative UIs](./ALTERNATIVE_UIS.md)
+build flag, not shipping backends. See [alternative UIs](./UI_AND_DESIGN.md)
 and [ADR-019](./adr/ADR-019-vendored-sharpconsoleui-renderer-leaves-the-product.md).
 
 ## Why must TUI code avoid Harbor.Application and Harbor.Registries?
@@ -96,7 +96,7 @@ source-generated contexts, Dapper or raw ADO.NET, and UTF8 readers on hot
 paths are the replacements. xUnit is excluded because the repository
 standardised on TUnit; adding a second runner would split discovery and CI.
 See [what not to do](../AGENTS.md#what-not-to-do) and
-[antipatterns](./ANTIPATTERNS.md).
+[antipatterns](./QUALITY_AND_GUARDS.md).
 
 ## Why does a docs-only pull request have a separate workflow?
 

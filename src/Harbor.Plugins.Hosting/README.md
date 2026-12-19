@@ -77,6 +77,6 @@ Storage -> Compilation -> Instantiation -> Registration -> Hosting
 
 ## See also
 
-- [../../docs/PLUGIN_SYSTEM.md](../../docs/PLUGIN_SYSTEM.md)
+- [../../docs/PLUGIN_SYSTEM.md](../../docs/PLUGINS.md)
 - [../../docs/ARCHITECTURE_LAYERS.md](../../docs/ARCHITECTURE_LAYERS.md)
 - [../../samples/plugins/](../../samples/plugins/) — sample plugins (FileTree, GitTools, TodoWrite, WebSearch)

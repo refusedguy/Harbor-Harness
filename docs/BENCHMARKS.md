@@ -3412,7 +3412,7 @@ enables the single-file analyzer. The property now lives in
 say: the CLI's own compilation, the six `IsAotCompatible=true` projects,
 and the `aot-publish` job (`-p:EnableSingleFileAnalyzer=true`), which is
 where the product tree's `IL3000` coverage went. The mechanism and the
-proof are in [docs/ANALYZERS.md §The ILLink analyzer](./ANALYZERS.md#the-illink-analyzer).
+proof are in [docs/ANALYZERS.md §The ILLink analyzer](./REFERENCE.md).
 
 **`Microsoft.VisualStudio.Threading.Analyzers` (114.4 s → 0 s).** 93.6 s
 of the 114.4 s — 82 % — is `VSTHRD010MainThreadUsageAnalyzer`, the rule
@@ -4797,6 +4797,6 @@ dotnet run --project tests/Harbor.Core.Tests -c Release --no-build -- --minimum-
 ## 13. See also
 
 - [Architecture layers](./ARCHITECTURE_LAYERS.md) — why the project is split this way
-- [Code principles audit](./CODE_PRINCIPLES_AUDIT.md) — performance findings and fixes
-- [Plugin system](./PLUGIN_SYSTEM.md) — why Roslyn is in-process today (and the plan to move it out)
+- [Code principles audit](./QUALITY_AND_GUARDS.md) — performance findings and fixes
+- [Plugin system](./PLUGINS.md) — why Roslyn is in-process today (and the plan to move it out)
 - [Desktop app plan](./audit-archive/DESKTOP_APP_PLAN.md) — desktop app size + perf targets (archived snapshot)

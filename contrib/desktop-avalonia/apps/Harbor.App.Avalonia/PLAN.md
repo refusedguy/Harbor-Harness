@@ -66,5 +66,5 @@ User reported "не работает ввод". Root cause and fixes:
 ## See also
 
 - [README.md](README.md) — full app README
-- [../../../../docs/ALTERNATIVE_UIS.md](../../../../docs/ALTERNATIVE_UIS.md)
+- [../../../../docs/ALTERNATIVE_UIS.md](../../../../docs/UI_AND_DESIGN.md)
 - [../../../../docs/audit-archive/DESKTOP_APP_PLAN.md](../../../../docs/audit-archive/DESKTOP_APP_PLAN.md)

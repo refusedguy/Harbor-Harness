@@ -5,7 +5,7 @@ Harbor is a modular .NET 10 AI coding harness. Before changing anything, read
 [`CLAUDE.md`](CLAUDE.md) carries the code conventions it cross-references.
 
 If you are stuck before you reach the build, see
-[Getting help](./docs/SUPPORT.md) for the support channel and the data to include
+[Getting help](./docs/OPERATIONS.md) for the support channel and the data to include
 in a report.
 
 ## Build and test
@@ -100,9 +100,9 @@ principles gate. The short version:
 - Your commit touches only what it claims to. Use explicit paths in `git add`;
   never `git add -A`.
 
-Reference material: [`docs/PATTERNS.md`](docs/PATTERNS.md) for the pattern
-catalogue, [`docs/ANTIPATTERNS.md`](docs/ANTIPATTERNS.md) for what is forbidden,
-[`docs/CODE_PRINCIPLES_AUDIT.md`](docs/CODE_PRINCIPLES_AUDIT.md) for known
+Reference material: [`docs/PATTERNS.md`](docs/QUALITY_AND_GUARDS.md) for the pattern
+catalogue, [`docs/ANTIPATTERNS.md`](docs/QUALITY_AND_GUARDS.md) for what is forbidden,
+[`docs/CODE_PRINCIPLES_AUDIT.md`](docs/QUALITY_AND_GUARDS.md) for known
 violations not to repeat, and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is
 planned next.
 

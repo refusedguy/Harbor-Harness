@@ -38,6 +38,6 @@ committed GIF.
 ## Where to go next
 
 - [EXAMPLES.md](../docs/EXAMPLES.md) holds 40-plus short recipes.
-- [PLUGIN_DEVELOPMENT.md](../docs/PLUGIN_DEVELOPMENT.md) walks through five complete plugins.
-- [GETTING_STARTED.md](../docs/GETTING_STARTED.md) covers install and first run.
-- [TOOLS_CATALOG.md](../docs/TOOLS_CATALOG.md) lists every builtin tool with examples.
+- [PLUGIN_DEVELOPMENT.md](../docs/PLUGINS.md) walks through five complete plugins.
+- [GETTING_STARTED.md](../docs/OPERATIONS.md) covers install and first run.
+- [TOOLS_CATALOG.md](../docs/REFERENCE.md) lists every builtin tool with examples.

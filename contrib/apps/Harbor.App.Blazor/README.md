@@ -101,6 +101,6 @@ app.Run();
 
 ## See also
 
-- [../../../docs/ALTERNATIVE_UIS.md](../../../docs/ALTERNATIVE_UIS.md) — full UI comparison
+- [../../../docs/ALTERNATIVE_UIS.md](../../../docs/UI_AND_DESIGN.md) — full UI comparison
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)
 - [../../../apps/Harbor.App.Cli/README.md](../../../apps/Harbor.App.Cli/README.md) — the CLI app

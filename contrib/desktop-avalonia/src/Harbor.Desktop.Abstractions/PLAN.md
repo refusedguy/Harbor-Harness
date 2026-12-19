@@ -27,5 +27,5 @@ concrete desktop view-models live in `Harbor.Desktop.ViewModels` since #1899.
 
 - [README.md](README.md)
 - [ADR-021](../../../../docs/adr/ADR-021-desktop-abstractions-split.md)
-- [../../../../docs/CONFIGURATION.md](../../../../docs/CONFIGURATION.md)
+- [../../../../docs/CONFIGURATION.md](../../../../docs/OPERATIONS.md)
 - [../../../../docs/ARCHITECTURE_LAYERS.md](../../../../docs/ARCHITECTURE_LAYERS.md)

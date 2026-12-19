@@ -9,7 +9,7 @@ Accepted (slice 1 of #434: inventory + catalogue home only).
 Issue #434 needs one string source of truth shared by three surfaces:
 Avalonia, Blazor (`IStringLocalizer` + `.resx` per locale), and TUI/CLI
 (resource lookup + terminal-width/unicode fallback). The inventory is
-[docs/I18N_STRING_INVENTORY.md](../I18N_STRING_INVENTORY.md): ~1 370 hardcoded
+[docs/I18N_STRING_INVENTORY.md](../REFERENCE.md): ~1 370 hardcoded
 occurrences pre-dedupe, plus a 10-entry non-UI `.resx` precedent
 (`ErrorMessages`/`LogMessages`, log/diagnostic text only) whose
 `CoreResources` accessor already falls back to the key (`?? name`).

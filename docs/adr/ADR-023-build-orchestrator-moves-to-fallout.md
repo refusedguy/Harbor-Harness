@@ -94,7 +94,7 @@ ADR-0002 проекта fallout'а публикуется на nuget.org тол�
 владельца и схема зависимостей зафиксированы комментарием к эпику.
 
 Подробный план, смета в числах, риск-реестр и граница «что остаётся в YAML» —
-в [BUILDSYSTEM_STUDY.md](../BUILDSYSTEM_STUDY.md).
+в [BUILDSYSTEM_STUDY.md](../DEVELOPMENT.md).
 
 ## Почему не остаёмся на NUKE
 
@@ -214,7 +214,7 @@ ADR-0002 проекта fallout'а публикуется на nuget.org тол�
 
 ## References
 
-- Полный отчёт: [BUILDSYSTEM_STUDY.md](../BUILDSYSTEM_STUDY.md).
+- Полный отчёт: [BUILDSYSTEM_STUDY.md](../DEVELOPMENT.md).
 - Точка форка и коммиты форка: `Fallout-build/Fallout` (ветка `develop`).
 - Миграционный гайд fallout'а:
   [`docs/Migration/from-nuke.md`](https://github.com/Fallout-build/Fallout/blob/main/docs/Migration/from-nuke.md).

@@ -19,9 +19,9 @@ A fourth tool, **ReferenceTrimmer**, is not an analyzer in the sense above:
 it runs in its own CI job, it reports on the project files rather than on the
 source, and it is gated by a baseline rather than by a severity table. It is
 catalogued in [§4](#4-reference-trimmer-the-unused-reference-gate) and
-measured in [docs/REFERENCE-TRIMMER.md](./REFERENCE-TRIMMER.md).
+measured in [docs/REFERENCE-TRIMMER.md](./CI_AND_GATES.md).
 
-> **Writing a new rule?** [ANALYZERS_AUTHORING.md](./ANALYZERS_AUTHORING.md) is
+> **Writing a new rule?** [ANALYZERS_AUTHORING.md](./REFERENCE.md) is
 > the guide: where the file goes, how the diagnostic is shaped, how the rule is
 > waived, and the controls that prove the rule can fail. Read it before writing
 > the first rule.
@@ -1348,7 +1348,7 @@ package** and **no new entry** in `Directory.Packages.props`.
 |---|---|---|
 | `HARCH001` | the dynamic-code family of [#626](https://github.com/refusedguy/Harbor-Harness/issues/626): an assembly loaded at run time, a load context, or a type of the emit namespace. It resolves the TYPE, so a type derived from a banned one is a hit, and a comment or a string literal that names one is not. | `warning`, so `TreatWarningsAsErrors` makes it a build error. The tree is clean against it: the text rule that remains as the oracle reads 100 % of the source text, and the analyzer's differential over the live tree agrees with it. |
 | `HARCH002` | a namespace root declared by a project that does not own it, which is the invariant of [#452](https://github.com/refusedguy/Harbor-Harness/issues/452). A file walk cannot state it, because the shared source folders are compiled into several assemblies at once. | `warning`, for the same reason. The ownership table is the one fact no compiler can supply, and the live tree is clean against it. |
-| `HARCH005` | an HTTP client is created at this site, which is the invariant of [#1854](https://github.com/refusedguy/Harbor-Harness/issues/1854). It resolves the TYPE, so the target-typed `HttpClient client = new();` and the fully qualified `new System.Net.Http.HttpClient()` are one fact, and a name inside a comment or a string literal is not a creation at all. | `suggestion` — the first step of the ladder in [ANALYZERS_AUTHORING.md §Severity](./ANALYZERS_AUTHORING.md#severity). The gate is the architecture suite, which drives the analyzer in-process over the live tree and compares the allowance table with what it finds; the build only collects the findings. It is not at `warning` yet because the table that says which sites may create a client lives with the gate, not with the compiler. |
+| `HARCH005` | an HTTP client is created at this site, which is the invariant of [#1854](https://github.com/refusedguy/Harbor-Harness/issues/1854). It resolves the TYPE, so the target-typed `HttpClient client = new();` and the fully qualified `new System.Net.Http.HttpClient()` are one fact, and a name inside a comment or a string literal is not a creation at all. | `suggestion` — the first step of the ladder in [ANALYZERS_AUTHORING.md §Severity](./REFERENCE.md#writing-an-analyzer-rule-here). The gate is the architecture suite, which drives the analyzer in-process over the live tree and compares the allowance table with what it finds; the build only collects the findings. It is not at `warning` yet because the table that says which sites may create a client lives with the gate, not with the compiler. |
 | `HARCH006` | an HTTP client is created inside a delegate, so it is minted per call. It reads the SYNTAX TREE, so it sees all three spellings of the shape — an expression-bodied lambda, a lambda with a block body, and an anonymous method — where the text rule it replaces saw one. | `suggestion`, for the same reason as `HARCH005`. |
 
 **The exception belongs to the caller.** The plugin family is exempt from
@@ -1377,7 +1377,7 @@ near-miss it must not, the differential against the text rule over the live
 tree in both directions, and a wiring test that reads the two props files the
 build reads and fails if the analyzer is not handed to the compiler. The
 procedure these follow is in
-[ANALYZERS_AUTHORING.md](./ANALYZERS_AUTHORING.md).
+[ANALYZERS_AUTHORING.md](./REFERENCE.md).
 
 ### Excubo DI validation rules (Excubo.Analyzers.DependencyInjectionValidation 1.0.33)
 
@@ -1646,7 +1646,7 @@ produces is red too, so the baseline can only shrink.
 
 The measured run, the 60 findings it produced, the six families of false
 positive and the two dead references it closed are in
-[docs/REFERENCE-TRIMMER.md](./REFERENCE-TRIMMER.md).
+[docs/REFERENCE-TRIMMER.md](./CI_AND_GATES.md).
 
 ---
 

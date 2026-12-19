@@ -45,7 +45,7 @@ report-only — at a ~10 ms leg scale the time ratio itself measures the runner
 (CI run 37956923400 read 9.6 ms vs 49.3 ms, ratio 5.16; tracked as #1059).
 The `[Timeout]` values are liveness tripwires — a deadlock must fail, not
 hang — not budgets. See also
-[docs/E2E_TESTING.md](../../docs/E2E_TESTING.md).
+[docs/E2E_TESTING.md](../../docs/TESTING.md).
 
 ## Run commands
 

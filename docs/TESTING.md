@@ -1,0 +1,171 @@
+# Testing
+
+How Harbor tests itself: unit patterns, end-to-end suites, UI test runs in
+CI, and task-solving evals. Build and test commands live in
+[Development](./DEVELOPMENT.md). This file covers what to write and where
+it runs.
+
+## The one test command form
+
+Every CI job runs each test project as a plain executable in Release, with
+`--no-build`, and with a minimum expected test count so a run that
+discovers zero tests fails instead of passing quietly.
+
+```bash
+dotnet run --project tests/<Project> -c Release --no-build -- --minimum-expected-tests 1
+```
+
+Never use `dotnet test`. No job runs it. Its behaviour here is unverified,
+and a run can exit without discovering the tests it was asked for. TUnit
+is the only test framework. No xUnit, NUnit, or Microsoft.NET.Test.Sdk.
+Filters go after `--`, and TUnit filters use `--treenode-filter`, not
+`--filter`.
+
+## Patterns by subject
+
+Copy these shapes. Each one names the shared helper it uses from
+`tests/Harbor.TestKit/`, or from `tests/Harbor.TestKit.Support/` when the
+helper needs no product assembly beyond the two contract assemblies. Both
+compile into the same namespace, so one using finds either.
+
+### A new builtin tool
+
+Build the tool with its real dependencies or with the TestKit fakes. Call
+it through the registry when the test is about dispatch, and directly when
+it is about the tool's own logic. Assert the result value, the error code,
+and the side effect on disk or in the store. Assert the safety profile
+declaration too: a path-taking tool that declares the wrong profile
+reopens the traversal hole the permission layer relies on. Every builtin
+tool also needs a permission rule and a schema pin update in the same
+change. See [Reference](./REFERENCE.md) for the tool catalog and
+[Development](./DEVELOPMENT.md) for the registration steps.
+
+### Agent loop behavior
+
+Drive the loop with a scripted provider fake. Queue the model responses,
+run one turn, then assert on the events the bus published and on the final
+state. Do not assert on private fields. The observable contract is the
+event stream, the persisted session, and the tool calls that ran. Slow
+paths get a cancellation token in the test, so a hung fake fails the test
+instead of hanging the lane.
+
+### Permissions
+
+Build the ruleset under test explicitly. Assert allow, ask, and deny for
+each rule shape: path rules, command rules, and the safety-profile-derived
+policies. A deny assertion must name the rule that fired, because "denied
+for some reason" passes tests that stopped checking the reason. The
+flight recorder records that rule name per decision in production. The
+test asserts the same name in-process.
+
+### Storage and sessions
+
+Write through the real store into a temp directory. Read back through a
+fresh store instance over the same directory. Assert the round trip, not
+the file bytes: the on-disk format is a contract for readers, and the
+format details live in [Operations](./OPERATIONS.md). Corrupt-file tests
+write garbage, truncation, and an unknown generation, then assert the
+reader fails with a result the caller can handle.
+
+### Session messages and events
+
+Project events through the same reducer the UI uses. Assert the projected
+state, not the event list. A test that counts events breaks when a
+producer splits one event into two. A test that asserts the projection
+breaks only when a user-visible state changed.
+
+### Painting under test
+
+Render the widget at several sizes, including the minimum size the layout
+allows. Assert on the painted rows. Clip, overlap, and stale-cell bugs
+show up as wrong rows, not as exceptions, so the assertion has to look at
+the surface.
+
+## TUnit cheat sheet
+
+- One `[Test]` method per behavior. Async tests return `Task`.
+- Assertions use `await Assert.That(...)`. The TestKit result assertions
+  cover the success and failure shapes of the result type, so a failure
+  case asserts the error without unwrapping a value that is not there.
+- Parallel safety is declared per test or per class with the TUnit
+  attributes the framework ships. Do not invent a shared-state guard in
+  test code.
+- A test that needs a display, a network, or a real clock says so in its
+  category. CI lanes filter by category, and an uncategorized slow test
+  runs in the fast lane until it times out.
+- Timeout discipline: every test that waits gets a timeout. A hung test
+  must fail red, not hold the shard.
+
+## End-to-end suites
+
+Unit tests stub every external dependency. E2E tests spawn the real app
+binary against a mock LLM server and drive it like a user. The mock
+server is part of the test project. It serves scripted model responses
+over HTTP and records what the app sent.
+
+Layout: one E2E project per app surface. The terminal E2E project drives
+the CLI in its plain and interactive modes. The desktop E2E project lives
+with the quarantined desktop tree and needs a display or a headless
+driver. State coverage is tracked per surface: a state with no E2E
+scenario is a known gap, listed in the suite's own coverage matrix, not
+discovered during a release.
+
+Run one suite the same way as any test project: build Release once, then
+run the project executable with `--minimum-expected-tests 1`. Skipped
+scenarios print their reason. A skip with no reason is a defect in the
+suite, and the skipped-tests report in CI names it.
+
+## UI tests in CI
+
+Normalized commands, one per surface:
+
+```bash
+# All Avalonia headless tests. Fast, no display required.
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- --minimum-expected-tests 1
+
+# View inflation only, headless.
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- --minimum-expected-tests 1 --treenode-filter "/*/*/ViewInflationTests/*"
+
+# Full desktop E2E. Needs the headless driver.
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia -c Release --no-build -- --minimum-expected-tests 1
+```
+
+Demo GIFs and golden frames come from the same suites. Accepting an
+intended golden change has two lanes: regenerate locally and commit the
+new baselines, or regenerate on CI from the pull request branch without a
+local .NET setup. Either way the golden diff is reviewed as a change to
+expected output, never committed blind. The demo and golden surfaces are
+documented in [Demo GIFs](./DEMO_GIFS.md).
+
+Post-change inspection: after a UI change, run the inflation tests and
+the affected E2E shard, then read the skipped-tests report for the run.
+A new skip is a finding to explain in the pull request, not a footnote.
+
+Pre-build hygiene: the UI lanes fail before building when the tree
+carries generated files that should not be tracked. Clean bin and obj
+folders out of the tree first. The hygiene gate is cheaper than a build
+that compiles the wrong tree.
+
+## Evals: does Harbor solve the task
+
+Correctness tests prove Harbor honors its contracts. Evals prove it
+solves tasks. They are a different loop with a different gate, and they
+never block a merge.
+
+The v0 runner is external (`tools/Harbor.Evals`): no runtime changes
+ship for it. Per attempt it copies a fixture into a workspace, copies the
+verifier aside outside the workspace, runs the CLI with a piped prompt
+and the workspace as the working directory, kills the process tree on
+timeout, and captures raw output and the event log. The initial file
+manifest (path to hash) is captured before the run, so the verifier can
+tell what changed.
+
+A verdict is never one enum. Each attempt reports the verifier outcome,
+the diff against the initial manifest, token use, wall time, and the
+failure class when the attempt failed. A batch summary aggregates those
+per task. The live evals workflow runs on a reference model and publishes
+a live signal. It is a signal, not a gate: a red eval run informs, it
+does not block. Treat any single eval score as a sample. The disclaimer
+from the evals design stands: live runs measure the model and the harness
+together, on the day they ran, and a number without its date and model is
+not a measurement.

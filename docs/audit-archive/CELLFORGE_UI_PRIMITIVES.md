@@ -94,10 +94,10 @@ and the flexible layout in
 Focus routing lives in
 [`FocusRouter.cs`](../../src/Harbor.Tui.CellForge.Engine/Input/FocusRouter.cs).
 The composition rules are written down in
-[`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md), and the chat-owned solver in
+[`GENERIC_LAYOUT.md`](../UI_AND_DESIGN.md), and the chat-owned solver in
 [`LayoutTree.cs`](../../src/Harbor.Tui.CellForge/Chat/Rendering/LayoutTree.cs)
 stays out of the primitive. The generic widget catalog is in
-[`COMPONENT_CATALOG.md`](../COMPONENT_CATALOG.md). What is missing is the
+[`COMPONENT_CATALOG.md`](../UI_AND_DESIGN.md). What is missing is the
 two-collection state and the transfer callback.
 
 ## Proposed contract
@@ -132,7 +132,7 @@ public delegate void TransferSelection(
 The transfer never mutates `TwoPaneState`. It reports a fact to the caller,
 which rebuilds the two collections and hands them back on the next frame.
 That keeps the state pure and fits the measure, arrange, paint sequence in
-[`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md).
+[`GENERIC_LAYOUT.md`](../UI_AND_DESIGN.md).
 
 ### Input model
 
@@ -155,7 +155,7 @@ of this one.
 ## Composition recipe
 
 1. Build two leaf nodes, one per collection, using the pure measure, arrange,
-   paint phases from [`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md).
+   paint phases from [`GENERIC_LAYOUT.md`](../UI_AND_DESIGN.md).
 2. Wrap them in a horizontal `SplitPane`, giving each side a share of the
    width.
 3. Register both leaves with the focus router and map Tab to the switch
@@ -217,10 +217,10 @@ session resume stays an application concern.
 
 ## Related documents
 
-- [Component catalog](../COMPONENT_CATALOG.md) for the existing widget inventory.
-- [Generic layout composition](../GENERIC_LAYOUT.md) for the measure, arrange,
+- [Component catalog](../UI_AND_DESIGN.md) for the existing widget inventory.
+- [Generic layout composition](../UI_AND_DESIGN.md) for the measure, arrange,
   paint contract.
-- [CellForge deep dive](../SPECTRE_TUI_DEEP_DIVE.md) for the render loop and
+- [CellForge deep dive](../MEASUREMENTS.md) for the render loop and
   hot-path rules.
 - [Architecture](../ARCHITECTURE.md) for the layer boundaries the primitive must
   respect.

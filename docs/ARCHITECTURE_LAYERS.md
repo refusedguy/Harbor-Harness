@@ -3,12 +3,12 @@
 > **This is the canonical reference for project layering in Harbor.**
 > Every `<ProjectReference>` added to a `.csproj` MUST be checked against this document.
 > See [ARCHITECTURE.md](./ARCHITECTURE.md) for the high-level design and
-> [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) §ARCH-001+ for the audit trail.
+> [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) §ARCH-001+ for the audit trail.
 >
 > **Связанные документы:**
 > - [ARCHITECTURE.md](./ARCHITECTURE.md) — high-level design + principles summary.
 > - [CLAUDE.md](../CLAUDE.md) §Layering rules — short version + checklist.
-> - [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) §ARCH-001..NNN — violations found and fixed.
+> - [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) §ARCH-001..NNN — violations found and fixed.
 
 ---
 
@@ -1691,6 +1691,6 @@ The new project is automatically picked up by the
 
 ## 8. Audit history
 
-See [CODE_PRINCIPLES_AUDIT.md](./CODE_PRINCIPLES_AUDIT.md) §ARCH-001..§ARCH-NNN for the
+See [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) §ARCH-001..§ARCH-NNN for the
 full audit trail of layering violations found and fixed when this document was
 introduced.

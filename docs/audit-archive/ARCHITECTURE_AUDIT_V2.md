@@ -42,7 +42,7 @@ open. Each finding cites a concrete `file:line` anchor.
   - [3.1 EventBus scrollback ring buffer (implemented v1.5)](#31-eventbus-scrollback-ring-buffer)
   - [3.2 Lock-free `InvalidateFrozenSnapshot` (implemented v1.5)](#32-lock-free-invalidatefrozensnapshot)
   - [3.3 Compiled JSONL line parser cache (implemented v2)](#33-compiled-jsonl-line-parser-cache)
-  - [3.4 Lazy provider initialization + CT audit (implemented v2)](#34-lazy-provider-initialization--ct-audit)
+  - [3.4 Lazy provider initialization + CT audit (implemented v2)](#34-lazy-provider-initialization--ct-propagation-audit)
   - [3.5 Pipeline behaviors (MediatR-style)](#35-pipeline-behaviors-mediatr-style)
   - [3.6 Event sourcing + snapshot for sessions](#36-event-sourcing--snapshot-for-sessions)
   - [3.7 CQRS read/write split for `IHarborClient`](#37-cqrs-readwrite-split-for-iharborclient)

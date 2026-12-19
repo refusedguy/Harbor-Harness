@@ -109,4 +109,4 @@ public sealed record CliConfig : AppConfigBase
   decision record for the split.
 - [`Harbor.Desktop.ViewModels`](../Harbor.Desktop.ViewModels/README.md) — the
   view-model layer that used to live here.
-- [docs/CONFIGURATION.md](../../../../docs/CONFIGURATION.md) — the config guide.
+- [docs/CONFIGURATION.md](../../../../docs/OPERATIONS.md) — the config guide.

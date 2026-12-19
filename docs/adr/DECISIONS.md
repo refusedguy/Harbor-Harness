@@ -419,7 +419,7 @@ Blazor adapts via `IStringLocalizer`, TUI/CLI look up directly with a
 width/unicode fallback. Inventory (~1 370 occurrences pre-dedupe), the
 `InvariantCulture` user-facing hit list, and the high-traffic group table:
 
-- [inventory](../I18N_STRING_INVENTORY.md), full text:
+- [inventory](../REFERENCE.md), full text:
   [ADR-015](ADR-015-i18n-string-catalogue-home.md).
 
 Locales, fallback tests, extraction, and the culture-format fixes are later
@@ -715,7 +715,7 @@ GitHub не допускает. Решено: **генератор в объём
   bootstrap), #2182 (документация), #2183 (удаление NUKE), #2184 (гейт).
 - Полный текст, план по шагам, смета в числах, риск-реестр и граница YAML:
   [ADR-023](ADR-023-build-orchestrator-moves-to-fallout.md) и
-  [BUILDSYSTEM_STUDY.md](../BUILDSYSTEM_STUDY.md).
+  [BUILDSYSTEM_STUDY.md](../DEVELOPMENT.md).
 
 ## ADR-024: grapheme cluster в 16-байтовой Cell. Отдельное решение
 

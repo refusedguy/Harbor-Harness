@@ -65,7 +65,7 @@ Second render path for the interactive REPL (`src/Harbor.Tui.CellForge/`, opt-in
 `read`, `write`, `edit`, `bash`, `glob`, `grep`, `ls`, `skill`, `patch`, `notebook`, `tree`, `lsp`,
 `task`, `webfetch`, `ripgrep`, `mcp`, `read_mcp_resource`, `mcp_prompt`, `session_read`, `session_steer`,
 `harbor_inspect`, `plugin_manager`, `goal`, `ask_user_question`, `spill_read`
-— full reference in [TOOLS_CATALOG.md](./TOOLS_CATALOG.md)
+— full reference in [TOOLS_CATALOG.md](./REFERENCE.md)
 
 ### ✅ Completed — Plugin System (R30 fix) + Plugin Host Decomposition (F-sprints)
 

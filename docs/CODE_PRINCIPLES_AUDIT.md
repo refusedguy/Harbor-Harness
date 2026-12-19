@@ -1320,7 +1320,7 @@ CLAUDE.md заявляет: "Core can be published as NativeAOT". Это зна�
 - [docs/ARCHITECTURE.md](./ARCHITECTURE.md) — high-level архитектура (обновлено: отражены принципы)
 - [docs/ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md) — **канонический справочник по слоям Clean/Hexagonal/Onion-архитектуры (новый, см. §15 ниже)**
 - [docs/DEVELOPMENT.md](./DEVELOPMENT.md) — гайд разработки (обновлено: добавлен principles-чек-лист)
-- [docs/SPECTRE_TUI_DEEP_DIVE.md](./SPECTRE_TUI_DEEP_DIVE.md) — детальный разбор SpectreTUI (новый)
+- [docs/SPECTRE_TUI_DEEP_DIVE.md](./MEASUREMENTS.md) — детальный разбор SpectreTUI (новый)
 - [docs/BENCHMARKS.md](./BENCHMARKS.md) — текущие бенчмарки
 
 Все TODO-комментарии в коде используют формат:

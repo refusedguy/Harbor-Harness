@@ -53,15 +53,15 @@ tools/bin/harbor-gates-linux-x64 md-lint --min-files 250 --min-lines 60000
 
 ## Where to add things
 
-- A builtin tool: a class under `src/Harbor.Tools.Builtin/Tools/`, a registration in `apps/Harbor.App.Cli/Hosting/HostBuilder.cs`, a rule in `PermissionRuleset.Default`, and tests. See [Tools catalog](../../../docs/TOOLS_CATALOG.md) and [Examples](../../../docs/EXAMPLES.md).
+- A builtin tool: a class under `src/Harbor.Tools.Builtin/Tools/`, a registration in `apps/Harbor.App.Cli/Hosting/HostBuilder.cs`, a rule in `PermissionRuleset.Default`, and tests. See [Tools catalog](../../../docs/REFERENCE.md) and [Examples](../../../docs/EXAMPLES.md).
 - A JSON-only provider: a single file under `providers/`. There is no C# provider table to keep in sync.
 - A mode/builtin agent: a factory in `AgentDefinition.cs` and one `AddAgent` line in `ToolsCatalog.CreateAgentRegistry`.
-- A plugin: implement `IPlugin` plus one of the live seams. `ITuiPlugin` is closed; use `ITuiPanelPlugin` for a panel. See [Plugin development](../../../docs/PLUGIN_DEVELOPMENT.md).
+- A plugin: implement `IPlugin` plus one of the live seams. `ITuiPlugin` is closed; use `ITuiPanelPlugin` for a panel. See [Plugin development](../../../docs/PLUGINS.md).
 - A TUI view: implement `ITuiViewModel` and `TuiViewBase<T>` in-tree and register it in the renderer that paints it.
 
 ## Patterns and pitfalls
 
-Read [Patterns](../../../docs/PATTERNS.md) for the nine patterns with real code and [Antipatterns](../../../docs/ANTIPATTERNS.md) for the forty forbidden shapes. [Architecture layers](../../../docs/ARCHITECTURE_LAYERS.md) has the allowed/forbidden project-reference matrix; check it before adding a `<ProjectReference>`. [CI gates](../../../docs/CI_GATES.md) explains why the gates are python and what each one tests.
+Read [Patterns](../../../docs/QUALITY_AND_GUARDS.md) for the nine patterns with real code and [Antipatterns](../../../docs/QUALITY_AND_GUARDS.md) for the forty forbidden shapes. [Architecture layers](../../../docs/ARCHITECTURE_LAYERS.md) has the allowed/forbidden project-reference matrix; check it before adding a `<ProjectReference>`. [CI gates](../../../docs/CI_GATES.md) explains why the gates are python and what each one tests.
 
 ## Documentation artifacts
 

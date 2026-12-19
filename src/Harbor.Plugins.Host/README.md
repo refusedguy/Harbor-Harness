@@ -66,7 +66,7 @@ its tools are in the very next `tools/list`.
 
 This host runs CS-source plugins with **full trust**, exactly like the
 in-process loader — only reviewed source files belong in the plugin
-directories (see [docs/PLUGIN_SYSTEM.md](../../docs/PLUGIN_SYSTEM.md)). The
+directories (see [docs/PLUGIN_SYSTEM.md](../../docs/PLUGINS.md)). The
 split exists so Roslyn stays out of the AOT binary, not to isolate untrusted
 code: a separate stdio process gives crash containment (below), not a security
 boundary. No sandbox claim without an actual sandbox; the untrusted-plugin

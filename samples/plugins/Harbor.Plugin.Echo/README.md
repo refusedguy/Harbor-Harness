@@ -34,6 +34,6 @@ The plugin registers one tool through `IToolPlugin.RegisterTools`. The tool decl
 
 ## See also
 
-- [PLUGIN_DEVELOPMENT.md](../../../docs/PLUGIN_DEVELOPMENT.md) covers plugin development, including the one-minute install section.
-- [PLUGIN_SYSTEM.md](../../../docs/PLUGIN_SYSTEM.md) is the full plugin system reference.
+- [PLUGIN_DEVELOPMENT.md](../../../docs/PLUGINS.md) covers plugin development, including the one-minute install section.
+- [PLUGIN_SYSTEM.md](../../../docs/PLUGINS.md) is the full plugin system reference.
 - [ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md) describes the layering rules.
