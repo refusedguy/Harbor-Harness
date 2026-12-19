@@ -81,6 +81,39 @@ public sealed class WaitForIdleFaultTests
                 + "a Result value, it must simply see idle.");
     }
 
+    [Test]
+    public async Task WaitForIdleAsync_CallerCancelsWait_CompletesPromptlyAsCanceled()
+    {
+        Session session = NewDisposeSession();
+        var gate = new TaskCompletionSource<Result>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using DefaultAgent agent = NewDisposeAgent(session, new StubbornLoop(gate));
+        agent.Initialize(session, TestAgents.AllowAll());
+
+        Task<Result> prompt = agent.PromptAsync("work");
+        await Assert.That(await AsyncWaits.WaitUntilAsync(() => agent.IsRunning())).IsTrue()
+            .Because("the waiter must attach to a run that is actually in flight.");
+
+        using var cts = new CancellationTokenSource();
+        Task idle = agent.WaitForIdleAsync(cts.Token);
+        cts.Cancel();
+
+        Exception? waiterError = null;
+        try
+        {
+            await idle.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception ex)
+        {
+            waiterError = ex;
+        }
+
+        await Assert.That(waiterError is OperationCanceledException).IsTrue()
+            .Because("the caller token must cancel the wait itself, not merely gate scheduling the wrapper.");
+
+        gate.TrySetResult(Result.Success());
+        await prompt.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     // #2585: Dispose must not tear down the gate or the abort CTS while a run
     // still holds them. The three cases below cover a cooperative run, a run
     // that ignores the abort, and a Dispose issued from inside the run itself.

@@ -531,7 +531,10 @@ public sealed class PluginLifecycleTests
                     plugin.GetType(),
                     compiled.SourcePath,
                     compiled.SourceHash,
-                    false),
+                    false,
+                    new HashSet<PluginCapability>(),
+                    compiled.Manifest,
+                    compiled.LoadHandle),
             ]);
         }
     }

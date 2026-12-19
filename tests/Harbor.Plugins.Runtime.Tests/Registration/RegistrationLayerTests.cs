@@ -1,9 +1,11 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Plugins;
 using Harbor.Abstractions.Permissions;
+using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
 using Harbor.Plugins.Abstractions;
 using Harbor.Plugins.Registration;
@@ -193,6 +195,71 @@ public sealed class RegistrationLayerTests
 
         await Assert.That(result.IsSuccess).IsTrue();
         await Assert.That(host.RegisteredTools.Count).IsEqualTo(1);
+    }
+
+    /// <summary>
+    ///     HC-25 / V2-11: the plugin builder's eager provider overload must
+    ///     invoke the factory once and register that same instance, not invoke
+    ///     it again on first resolution.
+    /// </summary>
+    [Test]
+    public async Task Registrar_EagerProviderOverload_InvokesFactoryOnceAndReusesInstance()
+    {
+        var host = new FakePluginLoadHost();
+        PluginRegistrar registrar = PluginGateFixture.NewRegistrar();
+        ProviderId providerId = ProviderId.Create("eager-plugin-provider");
+        int constructions = 0;
+        ILlmClient? built = null;
+        var plugin = new EagerProviderPlugin(
+            () =>
+            {
+                Interlocked.Increment(ref constructions);
+                built = new EagerProviderClient(providerId);
+                return built;
+            });
+
+        Result<IPluginRun> result = registrar.Register(PluginGateFixture.Loaded(plugin), host);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(constructions).IsEqualTo(1)
+            .Because("the eager overload reads the id by invoking the factory once at registration.");
+
+        Func<ILlmClient>? registered = host.ProviderFactoryFor(providerId);
+        await Assert.That(registered).IsNotNull();
+        ILlmClient first = registered!();
+        ILlmClient second = registered!();
+
+        await Assert.That(constructions).IsEqualTo(1)
+            .Because("resolution must reuse the already-built client, not construct a second one.");
+        await Assert.That(ReferenceEquals(first, built)).IsTrue();
+        await Assert.That(ReferenceEquals(second, first)).IsTrue();
+    }
+
+    private sealed class EagerProviderPlugin(Func<ILlmClient> factory) : IProviderPlugin
+    {
+        public string Name => "eager-provider-plugin";
+        public Version Version => new(1, 0, 0);
+        public Version RequiredHarborVersion => new(0, 4, 0);
+        public string Description => "eager provider test plugin";
+        public void Initialize(PluginContext context) { }
+        public void RegisterProviders(IProviderRegistryBuilder builder) => builder.AddProvider(factory);
+        public Task ShutdownAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class EagerProviderClient(ProviderId providerId) : ILlmClient
+    {
+        public ProviderId ProviderId { get; } = providerId;
+
+        public async IAsyncEnumerable<LlmEvent> StreamAsync(
+            LlmRequest request,
+            [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            await Task.CompletedTask;
+            yield break;
+        }
+
+        public Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>([]));
     }
 
     private sealed class FakeToolPlugin : IToolPlugin

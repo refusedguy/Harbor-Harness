@@ -96,4 +96,53 @@ public class BackgroundTaskRegistryWaitTests
 
         await Assert.That(await registry.WaitForIdleAsync("s-1", TimeSpan.FromSeconds(10))).IsTrue();
     }
+
+    [Test]
+    public async Task Start_ConcurrentStorm_ReservesCapExactlyOnce()
+    {
+        var registry = new BackgroundTaskRegistry();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<Result<string>>[] attempts = Enumerable.Range(0, 32)
+            .Select(_ => Task.Run(async () =>
+            {
+                await start.Task.ConfigureAwait(false);
+                return registry.Start("explore", "storm", HangingRun(), CancellationToken.None);
+            }))
+            .ToArray();
+
+        start.SetResult();
+        Result<string>[] results = await Task.WhenAll(attempts);
+
+        int succeeded = 0;
+        foreach (Result<string> result in results)
+        {
+            if (result.IsSuccess)
+                succeeded++;
+        }
+
+        await Assert.That(succeeded).IsEqualTo(8)
+            .Because("the cap of 8 must be reserved atomically across concurrent starts from every session.");
+        await Assert.That(registry.PendingCount).IsEqualTo(8);
+
+        registry.CancelSession("storm");
+        await Assert.That(await registry.WaitForIdleAsync("storm", TimeSpan.FromSeconds(10))).IsTrue();
+    }
+
+    [Test]
+    public async Task Start_ThenImmediateCancel_CancelSessionSeesJustStartedRun()
+    {
+        var registry = new BackgroundTaskRegistry();
+        Result<string> started = registry.Start("explore", "s-1", HangingRun(), CancellationToken.None);
+        await Assert.That(started).IsSuccessful();
+
+        int cancelled = registry.CancelSession("s-1");
+        await Assert.That(cancelled).IsEqualTo(1)
+            .Because("the run and its source are registered before the dedicated thread starts.");
+        await Assert.That(await registry.WaitForIdleAsync("s-1", TimeSpan.FromSeconds(10))).IsTrue();
+
+        IReadOnlyList<BackgroundTaskCompletion> drained = await registry.DrainCompletedAsync("s-1");
+        await Assert.That(drained.Count).IsEqualTo(1);
+        await Assert.That(drained[0].Result.IsFailure).IsTrue();
+        await Assert.That(drained[0].Result.Error).Contains("cancelled");
+    }
 }

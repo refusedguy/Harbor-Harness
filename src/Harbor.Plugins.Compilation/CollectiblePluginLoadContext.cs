@@ -39,6 +39,7 @@ public sealed class CollectiblePluginLoadContext : AssemblyLoadContext, IDisposa
 
     private readonly IReadOnlySet<PluginCapability> _granted;
     private readonly IReadOnlyCollection<Assembly> _sharedAssembliesWideOpen;
+    private int _disposed;
 
     /// <summary>
     ///     Construct a sandbox for a plugin assembly image.
@@ -114,7 +115,11 @@ public sealed class CollectiblePluginLoadContext : AssemblyLoadContext, IDisposa
     ///     memory reclamation is GC-driven and happens once no references into the
     ///     context remain (see <see cref="AssemblyLoadContext.Unload" />).
     /// </summary>
-    void IDisposable.Dispose() => Unload();
+    void IDisposable.Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            Unload();
+    }
 
     /// <summary>
     ///     Load a cached plugin assembly file into this collectible context.

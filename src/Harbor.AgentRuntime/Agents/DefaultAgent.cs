@@ -711,7 +711,7 @@ public sealed class DefaultAgent : IAgent
         // wait on, even if a new PromptAsync swaps in a fresh one while we're
         // parked on the await.
         var completion = _runCompletion;
-        return Task.Run(async () => await completion.Task.ConfigureAwait(false), ct);
+        return completion.Task.WaitAsync(ct);
     }
 
     /// <summary>

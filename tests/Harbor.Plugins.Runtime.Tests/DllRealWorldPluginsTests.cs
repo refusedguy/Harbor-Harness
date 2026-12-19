@@ -202,7 +202,8 @@ public sealed class DllRealWorldPluginsTests
             dllPath,
             AssemblyBytes: null,
             FromCache: true,
-            script.DeclaredCapabilities);
+            script.DeclaredCapabilities,
+            LoadHandle: alc);
 
         var instantiator = new ReflectionPluginInstantiator();
         var instantiated = instantiator.Instantiate(fromDll);
@@ -220,15 +221,7 @@ public sealed class DllRealWorldPluginsTests
             var registered = registrar.Register(plugin, host);
             if (registered.IsFailure)
                 throw new InvalidOperationException($"Fixture {fileName} failed to register from DLL: {registered.Error}");
-            loaded.Add(new LoadedPlugin(
-                plugin.Instance,
-                plugin.Name,
-                plugin.Version,
-                plugin.PluginType,
-                plugin.SourcePath,
-                plugin.SourceHash,
-                LoadedFromCache: true,
-                plugin.DeclaredCapabilities));
+            loaded.Add(plugin);
         }
 
         return (host, loaded);

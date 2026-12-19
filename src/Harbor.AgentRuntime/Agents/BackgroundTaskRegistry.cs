@@ -39,6 +39,7 @@ public sealed class BackgroundTaskRegistry : IBackgroundTaskRegistry
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _sources = new();
     private readonly ILogger<BackgroundTaskRegistry> _logger;
     private int _seq;
+    private int _reservedSlots;
 
     /// <inheritdoc />
     public int MaxBackgroundTasks => 8;
@@ -61,7 +62,7 @@ public sealed class BackgroundTaskRegistry : IBackgroundTaskRegistry
     )
     {
         Ensure.NotNull(run);
-        if (_runs.Count >= MaxBackgroundTasks)
+        if (!TryReserveSlot())
         {
             return Result.Failure<string>(
                 $"Too many background tasks ({MaxBackgroundTasks}). Wait for one to finish."
@@ -69,17 +70,43 @@ public sealed class BackgroundTaskRegistry : IBackgroundTaskRegistry
         }
 
         string id = "task_" + Interlocked.Increment(ref _seq);
-        // Detached scheduling (own token None): the RUN is still bound to the
-        // launcher's token via a linked source the registry owns (#407), so
-        // aborting the parent run cancels the background run while normal
-        // turn boundaries leave it alive — and CancelSession can fire the
-        // owned source even after the launcher's token is gone.
-        var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var completion = new TaskCompletionSource<Result<SubAgentRunResult>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationTokenSource? cts = null;
+        try
+        {
+            // Detached scheduling (own token None): the RUN is still bound to the
+            // launcher's token via a linked source the registry owns (#407), so
+            // aborting the parent run cancels the background run while normal
+            // turn boundaries leave it alive — and CancelSession can fire the
+            // owned source even after the launcher's token is gone.
+            cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
+            // Insert the run, source and metadata BEFORE the dedicated thread
+            // starts: CancelSession and drain must observe a consistent entry the
+            // moment the run can execute, and a fast-completing run must not beat
+            // its own registration.
+            _runs[id] = completion.Task;
+            _sources[id] = cts;
+            _meta[id] = (agentName, sessionId);
+        }
+        catch
+        {
+            _runs.TryRemove(id, out _);
+            _meta.TryRemove(id, out _);
+            if (_sources.TryRemove(id, out var failedCts))
+                failedCts.Dispose();
+            else
+                cts?.Dispose();
+            ReleaseSlot();
+            throw;
+        }
+
         // #1105: a detached run is a NEW logical chain — suppress the
         // ExecutionContext flow so it does not inherit the launcher's
         // AsyncLocal SubAgentRunner depth (a background launch from inside a
         // sub-run would otherwise trip the nesting guard, or vice versa).
-        Task<Result<SubAgentRunResult>> task;
+        Task<Result<SubAgentRunResult>> runTask;
         AsyncFlowControl flow = ExecutionContext.SuppressFlow();
         try
         {
@@ -90,23 +117,71 @@ public sealed class BackgroundTaskRegistry : IBackgroundTaskRegistry
             // started looks exactly like a background run that never will. The
             // dedicated thread covers the run's synchronous prologue only; the
             // run's own awaits still resume on the pool, as before.
-            task = Task.Factory
+            runTask = Task.Factory
                 .StartNew<Task<Result<SubAgentRunResult>>>(
-                    () => run(cts.Token),
+                    () => run(cts!.Token),
                     CancellationToken.None,
                     TaskCreationOptions.LongRunning | TaskCreationOptions.DenyChildAttach,
                     TaskScheduler.Default)
                 .Unwrap();
         }
+        catch
+        {
+            _runs.TryRemove(id, out _);
+            _meta.TryRemove(id, out _);
+            if (_sources.TryRemove(id, out var failedCts))
+                failedCts.Dispose();
+            ReleaseSlot();
+            throw;
+        }
         finally
         {
             flow.Undo();
         }
-        _runs[id] = task;
-        _sources[id] = cts;
-        _meta[id] = (agentName, sessionId);
+
+        BridgeCompletion(completion, runTask);
         BackgroundTaskRegistryLog.BackgroundTaskStarted(_logger, id, agentName, sessionId);
         return Result.Success(id);
+    }
+
+    private bool TryReserveSlot()
+    {
+        while (true)
+        {
+            int current = Volatile.Read(ref _reservedSlots);
+            if (current >= MaxBackgroundTasks)
+                return false;
+            if (Interlocked.CompareExchange(ref _reservedSlots, current + 1, current) == current)
+                return true;
+        }
+    }
+
+    private void ReleaseSlot() => Interlocked.Decrement(ref _reservedSlots);
+
+    private static void BridgeCompletion(
+        TaskCompletionSource<Result<SubAgentRunResult>> completion,
+        Task<Result<SubAgentRunResult>> runTask)
+    {
+        _ = runTask.ContinueWith(
+            static (task, state) =>
+            {
+                var target = (TaskCompletionSource<Result<SubAgentRunResult>>)state!;
+                if (task.IsCanceled)
+                {
+                    target.TrySetCanceled();
+                    return;
+                }
+                if (task.IsFaulted)
+                {
+                    target.TrySetException(task.Exception!.InnerExceptions);
+                    return;
+                }
+                target.TrySetResult(task.Result);
+            },
+            completion,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
     }
 
     /// <inheritdoc />
@@ -153,10 +228,12 @@ public sealed class BackgroundTaskRegistry : IBackgroundTaskRegistry
                 continue;
             }
 
-            if (_runs.TryRemove(id, out _) && _meta.TryRemove(id, out _))
+            if (_runs.TryRemove(id, out _))
             {
+                _meta.TryRemove(id, out _);
                 if (_sources.TryRemove(id, out var cts))
                     cts.Dispose();
+                ReleaseSlot();
                 // #1099: async read — IsCompleted guards the wait,
                 // not a blocking take.
                 done.Add(new BackgroundTaskCompletion(id, meta.AgentName, await ObserveAsync(task, id, _logger).ConfigureAwait(false)));

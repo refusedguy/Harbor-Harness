@@ -48,7 +48,8 @@ public sealed class ReflectionPluginInstantiator : IPluginInstantiator
                 compiled.SourceHash,
                 compiled.FromCache,
                 compiled.DeclaredCapabilities ?? new HashSet<PluginCapability>(),
-                compiled.Manifest));
+                compiled.Manifest,
+                compiled.LoadHandle));
         }
 
         if (loaded.Count == 0)

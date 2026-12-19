@@ -190,10 +190,12 @@ public sealed class PluginHost
             // CFE0001: false positive — the IsFailure guard above is a nested
             // `if (FailOrContinue(...)) return; continue;`, a control-flow shape the
             // analyzer does not model. The .Value is safe. Baseline: #561.
-            var instantiated = _instantiator.Instantiate(compiled.Value);
+            CompiledPluginAssembly compiledPlugin = compiled.Value;
+            var instantiated = _instantiator.Instantiate(compiledPlugin);
 #pragma warning restore CFE0001
             if (instantiated.IsFailure)
             {
+                ReleaseLoadHandle(compiledPlugin.LoadHandle, script.Path);
                 _logger.LogWarning("Plugin instantiation failed for {Path}: {Error}", script.Path, instantiated.Error);
                 _state.RecordInventory(RefusedEntry(script, instantiated.Error));
                 if (FailOrContinue(instantiated.Error))
@@ -429,6 +431,7 @@ public sealed class PluginHost
         if (malformed is not null)
         {
             _state.RecordInventory(Entry(plugin, PluginInventoryPhase.Failed, [], [], malformed));
+            ReleaseLoadHandle(plugin);
             return (ActivationOutcome.Failed, malformed);
         }
 
@@ -441,6 +444,7 @@ public sealed class PluginHost
 
         if (_state.IsUnchangedRun(plugin))
         {
+            ReleaseLoadHandle(plugin);
             return (ActivationOutcome.AlreadyRunning, string.Empty);
         }
 
@@ -652,8 +656,11 @@ public sealed class PluginHost
                     $"Plugin '{name}' is running. Stop it before forgetting it.");
             }
 
+            _state.TryGetDefinition(name, out LoadedPlugin? definition);
             _state.RemoveDefinition(name);
             _state.RemoveInventory(name);
+            if (definition is not null)
+                ReleaseLoadHandle(definition);
             return Result.Success();
         }
         finally
@@ -708,6 +715,7 @@ public sealed class PluginHost
 
         string error = registered.Error;
         _state.RecordInventory(Entry(plugin, PluginInventoryPhase.Failed, [], recorder.Registrations, error));
+        ReleaseLoadHandle(plugin);
         return Result.Failure(error);
     }
 
@@ -730,10 +738,29 @@ public sealed class PluginHost
         if (definition is not null)
         {
             _state.ReplaceInventory(Entry(definition, PluginInventoryPhase.Stopped, [], [], null));
+            ReleaseLoadHandle(definition);
         }
 
         _logger.LogInformation("Plugin {Name} was stopped.", name);
         return stopped;
+    }
+
+    private void ReleaseLoadHandle(LoadedPlugin plugin) =>
+        ReleaseLoadHandle(plugin.LoadHandle, plugin.DisplayName);
+
+    private void ReleaseLoadHandle(IDisposable? handle, string source)
+    {
+        if (handle is null)
+            return;
+
+        try
+        {
+            handle.Dispose();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to unload plugin load context for {Source}", source);
+        }
     }
 
     // ── The live composition ledger (#1722) ──────────────────────────────────────

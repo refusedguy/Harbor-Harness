@@ -45,6 +45,10 @@ public sealed class FakePluginLoadHost : IPluginLoadHost, IReversiblePluginLoadH
     /// <summary>All provider ids registered via <see cref="RegisterProvider" />.</summary>
     public IReadOnlyList<ProviderId> RegisteredProviderIds => _providers.Keys.ToArray();
 
+    /// <summary>The factory registered for a provider, or <c>null</c> when absent.</summary>
+    public Func<ILlmClient>? ProviderFactoryFor(ProviderId providerId) =>
+        _providers.TryGetValue(providerId, out var factory) ? factory : null;
+
     /// <summary>All agents registered via <see cref="RegisterAgent" />.</summary>
     public IReadOnlyList<AgentDefinition> RegisteredAgents => _agents.Values.ToArray();
 

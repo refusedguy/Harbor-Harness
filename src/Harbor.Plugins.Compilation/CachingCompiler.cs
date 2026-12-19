@@ -61,13 +61,14 @@ public sealed class CachingCompiler : IPluginCompiler
 
         if (File.Exists(cachePath))
         {
+            CollectiblePluginLoadContext? sandbox = null;
             try
             {
                 // Load into a collectible sandbox ALC (or the injected loader) instead of
                 // the default ALC: plugin code must be unloadable and subject to the
                 // capability deny-list even on cache hits.
 #pragma warning disable S3885 // Path-based load is intentional for the disk cache.
-                var sandbox = _assemblyLoader is null
+                sandbox = _assemblyLoader is null
                     ? CollectiblePluginLoadContext.ForScript(script)
                     : null;
                 var cachedAsm = _assemblyLoader?.Invoke(script, cachePath)
@@ -80,10 +81,12 @@ public sealed class CachingCompiler : IPluginCompiler
                 // LoadedPlugin.LoadedFromCache. The hand-rolled CompilationResult carried a
                 // second copy of the same flag; #561 removed it.
                 return Result.Success(new CompiledPluginAssembly(
-                    cachedAsm, script.Hash, script.Path, null, true, script.DeclaredCapabilities, script.Manifest));
+                    cachedAsm, script.Hash, script.Path, null, true, script.DeclaredCapabilities, script.Manifest, sandbox));
             }
             catch (Exception ex)
             {
+                if (sandbox is not null)
+                    ((IDisposable)sandbox).Dispose();
                 _logger.LogWarning(ex, "Cached assembly load failed for {Path}, recompiling", script.Path);
                 TryDelete(cachePath);
             }
