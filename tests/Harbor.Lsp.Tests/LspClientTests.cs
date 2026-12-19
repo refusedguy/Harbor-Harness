@@ -134,7 +134,10 @@ public class LspClientTests
     [Timeout(30_000)]
     public async Task ServerExit_RaisesDisconnected_AndCancelsPending(CancellationToken cancellationToken)
     {
-        await using var server = new FakeLspServer();
+        // Hold the response until the pipe is pulled so the exit always lands
+        // while the request is pending; an answering loop used to race the
+        // dispose and occasionally complete the request instead (#3061).
+        await using var server = new FakeLspServer { WithholdResponses = true };
         server.Run();
         server.Client.Start();
 
@@ -143,6 +146,7 @@ public class LspClientTests
 
         Task requestTask = server.Client.SendRequestAsync(
             "initialize", null, cancellationToken);
+        await server.RequestSeen.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
         await server.DisposeAsync(); // pull the pipes
 
         await disconnected.Task.WaitAsync(TimeSpan.FromSeconds(5));

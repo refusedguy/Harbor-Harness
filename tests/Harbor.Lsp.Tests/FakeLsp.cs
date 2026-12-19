@@ -110,6 +110,7 @@ public sealed class FakeLspServer : IAsyncDisposable
     private readonly MemPipeStream _clientToServer = new();
     private readonly MemPipeStream _serverToClient = new();
     private readonly CancellationTokenSource _cts = new();
+    private readonly TaskCompletionSource _requestSeen = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task? _loopTask;
     private bool _disposed;
 
@@ -120,6 +121,15 @@ public sealed class FakeLspServer : IAsyncDisposable
 
     /// <summary>The client-side endpoint connected to this fake server.</summary>
     public LspClient Client { get; }
+
+    /// <summary>
+    ///     When true the loop reads requests but never writes a response, so a
+    ///     test can hold a request pending until it pulls the pipes.
+    /// </summary>
+    public bool WithholdResponses { get; set; }
+
+    /// <summary>Completes once the loop has read the first request frame from the client.</summary>
+    public Task RequestSeen => _requestSeen.Task;
 
     /// <summary>Per-test responder: (method, params) → result object. Null result is sent as <c>result: null</c>.</summary>
     public Func<string, JsonElement?, object?>? OnRequest { get; set; }
@@ -155,6 +165,8 @@ public sealed class FakeLspServer : IAsyncDisposable
 
                 string method = methodEl.GetString()!;
                 JsonElement? parameters = root.TryGetProperty("params", out JsonElement p) ? p.Clone() : null;
+                _requestSeen.TrySetResult();
+                if (WithholdResponses) continue;
 
                 string? error = OnError?.Invoke(method, parameters);
                 if (error is not null)
