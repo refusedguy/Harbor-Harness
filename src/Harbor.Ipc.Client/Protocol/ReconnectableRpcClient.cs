@@ -168,7 +168,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
                 continue;
             }
 
-            SubscribeToEventsRequest subscribeRequest = _lastSeen > 0
+            SubscribeToEventsRequest subscribeRequest = _hasSeen
                 ? new SubscribeToEventsRequest(_lastSeen)
                 : new SubscribeToEventsRequest();
 
@@ -208,6 +208,12 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
                 await loadSnapshotAsync(ct).ConfigureAwait(false);
                 resyncBaseline = ack.ServerSequence;
                 holdingResyncBaseline = true;
+                // Reset the cursor from the ack: on a server restart the new
+                // sequence starts at zero (or at the ack's current sequence on
+                // an oversized gap), and keeping the stale cursor would drop
+                // every post-restart frame as a duplicate.
+                _lastSeen = ack.ServerSequence;
+                _hasSeen = true;
             }
 
             // Pump until the connection dies, then loop around and re-subscribe.

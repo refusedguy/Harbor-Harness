@@ -209,19 +209,34 @@ public sealed class EventBroadcaster : IAsyncDisposable
                     ulong oldest = OldestSequenceUnsafe();
                     if (lastSequence.HasValue)
                     {
-                        if (lastSequence.Value + 1 >= oldest || _ringCount == 0)
+                        ulong current = Volatile.Read(ref _sequence);
+                        if (lastSequence.Value > current)
                         {
-                            // Gap fits the replay window: enqueue every buffered
-                            // envelope newer than the client's position, in order.
-                            // Membership is added AFTER these are queued, so the
-                            // single outbound channel guarantees replay-before-live.
-                            ReplayIntoUnsafe(registration, lastSequence.Value);
+                            // Cursor from a previous server incarnation (a
+                            // restart resets the sequence to zero). There is no
+                            // replay range to match; force a fresh snapshot so
+                            // post-restart frames are not dropped as duplicates.
+                            resyncRequired = true;
                         }
                         else
                         {
-                            // The client missed more than we retain — it must
-                            // rebuild from a fresh snapshot.
-                            resyncRequired = true;
+                            ulong next = lastSequence.Value == ulong.MaxValue
+                                ? ulong.MaxValue
+                                : lastSequence.Value + 1;
+                            if (next >= oldest || _ringCount == 0)
+                            {
+                                // Gap fits the replay window: enqueue every buffered
+                                // envelope newer than the client's position, in order.
+                                // Membership is added AFTER these are queued, so the
+                                // single outbound channel guarantees replay-before-live.
+                                ReplayIntoUnsafe(registration, lastSequence.Value);
+                            }
+                            else
+                            {
+                                // The client missed more than we retain — it must
+                                // rebuild from a fresh snapshot.
+                                resyncRequired = true;
+                            }
                         }
                     }
 

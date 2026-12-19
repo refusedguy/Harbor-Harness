@@ -90,6 +90,67 @@ public class ReconnectReplayTests
         }
     }
 
+    [Test]
+    [Timeout(60_000)]
+    public async Task Restart_StaleCursor_RequestsResyncAndDeliversNewFrames(CancellationToken cancellationToken)
+    {
+        var sp = TestHost.Build();
+        var bus = sp.GetRequiredService<IEventBus>();
+        var lf = sp.GetRequiredService<ILoggerFactory>();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-replay-restart");
+
+        var server1 = new HarborIpcServer(sp, pipe, lf);
+        await server1.StartAsync(cancellationToken);
+        try
+        {
+            for (int i = 1; i <= 3; i++)
+                await bus.PublishAsync(TestEvents.TurnStart(i), cancellationToken);
+        }
+        finally
+        {
+            await server1.StopAsync();
+        }
+
+        // New incarnation on the same endpoint: its sequence starts at zero
+        // while the client still presents the old cursor (3).
+        var server2 = new HarborIpcServer(sp, pipe, lf);
+        await server2.StartAsync(cancellationToken);
+        try
+        {
+            var transport = new ClientPipeTransport(pipe, lf.CreateLogger<ClientPipeTransport>());
+            var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>());
+            try
+            {
+                await client.ConnectAsync(cancellationToken);
+                HarborResponse response = await client.SendAsync(
+                    new SubscribeToEventsRequest(lastSequence: 3), cancellationToken);
+                var ok = response as OkResponse;
+                await Assert.That(ok).IsNotNull();
+                SubscriptionAck ack = WireCodec.DeserializeDomain<SubscriptionAck>(ok!.Payload)!;
+                await Assert.That(ack.ResyncRequired).IsTrue();
+                await Assert.That(ack.ServerSequence).IsEqualTo(0UL);
+
+                await bus.PublishAsync(TestEvents.TurnStart(42), cancellationToken);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                List<EventFrame> frames = await FrameCollector.CollectFramesAsync(client, 1, timeout.Token);
+                await Assert.That(frames[0].Sequence).IsEqualTo(1UL);
+                var turn = frames[0].Event as HarborEvent.TurnStart;
+                await Assert.That(turn).IsNotNull();
+                await Assert.That(turn!.Turn).IsEqualTo(42);
+            }
+            finally
+            {
+                await client.DisposeAsync();
+                await transport.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await server2.StopAsync();
+        }
+    }
+
     private static async Task<bool> TryReadAnyFrameAsync(MessagePackRpcClient client, TimeSpan window)
     {
         using var timeout = new CancellationTokenSource(window);
