@@ -181,7 +181,7 @@ the analyzer runs where it has something to say:
 | where | what runs | why |
 |-------|-----------|-----|
 | `apps/Harbor.App.Cli` | the single-file analyzer | the app that ships single-file |
-| the six `IsAotCompatible=true` projects | the trim analyzer | the declaration "this code is trim-safe" is a claim, and the analyzer is the check |
+| the seven `IsAotCompatible=true` projects | the trim analyzer | the declaration "this code is trim-safe" is a claim, and the analyzer is the check |
 | the `aot-publish` job | the analyzer over the whole publish graph | `-p:EnableSingleFileAnalyzer=true` — the coverage moved here, it did not disappear |
 | the `publish` job | the analyzer over the publish graph | it already passed `-p:PublishSingleFile=true` |
 | every other project | nothing | 105 compilations that carried an analyzer nobody read |

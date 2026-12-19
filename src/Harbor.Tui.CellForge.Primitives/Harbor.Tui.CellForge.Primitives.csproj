@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <PackageId>Harbor.Tui.CellForge.Primitives</PackageId>
+    <Description>Harbor TUI primitives — the Wave 4 Step 0 skeleton for the chat-agnostic CellForge primitive layer. Declares only the reviewed presentation edges (Harbor.Tui.CellForge.Engine, Harbor.Ui.Framework.Rendering, Harbor.DesignSystem) so the zero-leak boundary is enforced before any code moves. AOT-compatible.</Description>
+    <PackageTags>harbor;tui;cellforge;primitives</PackageTags>
+    <!-- Presentation sibling of Harbor.Tui.CellForge — must stay trim/AOT-clean. -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
+    <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
+    <ProjectReference Include="..\Harbor.DesignSystem\Harbor.DesignSystem.csproj"/>
+  </ItemGroup>
+
+</Project>

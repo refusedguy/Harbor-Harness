@@ -174,6 +174,9 @@ public class FullLayerMatrixTests
         // #1618: the prompt-engine pair (ListPromptEngine / FormPromptEngine,
         // SC7+SC6 #1215/#1214) as its own Presentation sibling.
         "Harbor.Tui.CellForge.Prompts",
+        // Wave 4 Step 0: the chat-agnostic primitive-layer skeleton, proving
+        // the zero-leak boundary before any extraction moves.
+        "Harbor.Tui.CellForge.Primitives",
         // Application
         "Harbor.Application", "Harbor.ChangeTracking",
         // #1626: the Intelligence assembly — read-only git probes (first leaf,
@@ -507,6 +510,16 @@ public class FullLayerMatrixTests
         // store, no Result/Maybe railway: the pair is BCL + two direct edges.
         ["Harbor.Tui.CellForge.Prompts"] = new(Layer.Presentation,
             [ "Harbor.Extensions", "Harbor.Ui.Framework.Rendering" ]),
+        // Wave 4 Step 0: Harbor.Tui.CellForge.Primitives — the Presentation-layer
+        // skeleton for the chat-agnostic CellForge primitive layer. It declares
+        // exactly the reviewed edges Step 0 requires: the BCL-only Engine leaf and
+        // the two shared presentation libraries (Rendering, DesignSystem), and no
+        // Abstractions/Application/Registries/AgentRuntime/SessionContext/
+        // Permissions/Plugins or chat-shell edge. The internal marker binds one
+        // type from each edge so the matrix liveness rule sees real IL references;
+        // no code moves yet.
+        ["Harbor.Tui.CellForge.Primitives"] = new(Layer.Presentation,
+            [ "Harbor.Tui.CellForge.Engine", "Harbor.Ui.Framework.Rendering", "Harbor.DesignSystem" ]),
 
         // ---- Application ----------------------------------------------------
         // #1625: the configuration family (Configuration/*) left this assembly

@@ -206,7 +206,7 @@ Presentation      Harbor.Ui.Framework (+ .State/.ViewModels/.Projection/.Renderi
                   .Services/.Sessions — TEA-style state/reducers/projection),
                   Harbor.Desktop.{Abstractions,ViewModels,Shared,Animations},
                   Harbor.DesignSystem, Harbor.Terminal.Abstractions,
-                  Harbor.Tui.{AnsiPlain,CellForge,CellForge.Syntax,CellForge.Prompts,Notifications},
+                  Harbor.Tui.{AnsiPlain,CellForge,CellForge.Syntax,CellForge.Prompts,CellForge.Primitives,Notifications},
                   apps/Harbor.App.Avalonia
 Composition Root  apps/Harbor.App.Cli (+ src/Harbor.Hosting, Harbor.Plugins.Host)
 ```

@@ -139,9 +139,11 @@
 // SCOPE
 // -----
 // apps/Harbor.App.Cli only — the one project with a HarborWithAot block. Not
-// a repo-wide AOT sweep: IsAotCompatible is set on four src projects
+// a repo-wide AOT sweep: IsAotCompatible is set on seven src projects
 // (Harbor.DesignSystem, Harbor.Ui.Framework.Rendering, Harbor.Tui.CellForge,
-// Harbor.Tui.CellForge.Engine) and those already take IL2026/IL3050 as ERRORS
+// Harbor.Tui.CellForge.Engine, Harbor.Tui.CellForge.Syntax,
+// Harbor.Tui.CellForge.Prompts, Harbor.Tui.CellForge.Primitives) and those
+// already take IL2026/IL3050 as ERRORS
 // on every build, so they are the enforced set and this rule has nothing to add
 // to them. Enumerating every csproj here would duplicate the architecture
 // tests' project inventory for no additional subject.

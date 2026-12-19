@@ -24,7 +24,7 @@ Harbor.slnx                          (.sln не существует; есть �
 ├── apps/
 │   ├── Harbor.App.Cli/              (entry point, DI wiring, ReplRunner, TuiMode)
 │   └── Harbor.App.Avalonia/         (cross-platform desktop GUI)
-├── src/                             (52 проекта на диске — 51 в Harbor.slnx + Harbor.CodeGen build-tool; representative subset below)
+├── src/                             (53 проекта на диске — 52 в Harbor.slnx + Harbor.CodeGen build-tool; representative subset below)
 │   ├── Harbor.Abstractions/         (contract surface: no Harbor deps except Contracts; 7 NuGet, gated — см. AGENTS.md)
 │   ├── Harbor.Abstractions.Contracts/ (models/formatters; бывший Harbor.Domain)
 │   ├── Harbor.Application/          (config, resources, skills, fs + git probes)
@@ -37,7 +37,7 @@ Harbor.slnx                          (.sln не существует; есть �
 │   ├── Harbor.Plugins.{Abstractions..Runtime,Host}/  (8 проектов plugin pipeline)
 │   ├── Harbor.Ipc.{Abstractions,Client,Server,InProcess}/
 │   ├── Harbor.Terminal.Abstractions/ (контракты TUI: ITuiRenderer, UiState, AppReducer, ViewRegistry, IPanels, …)
-│   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts}/
+│   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts,CellForge.Primitives}/
 │   ├── Harbor.Tools.Builtin/        (25 builtin tools в Tools/)
 │   └── … (Telemetry.*, Logging, Extensions, Hosting, CodeGen и др.)
 ├── contrib/                         (optional components: tui/, apps/, scripting/, tests/;
@@ -70,7 +70,7 @@ the compiled `check-abstractions-contract` gate).
 │  - contrib: App.Wpf / App.Maui / App.Blazor                     │
 │  - In-solution TUI backends: plain, ansi, cellforge (legacy alias consoleex) │
 │    — projects Harbor.Tui.AnsiPlain, Harbor.Tui.CellForge(+.Engine/.Syntax/  │
-│    .Prompts); TUI contracts live in                                        │
+│    .Prompts/.Primitives); TUI contracts live in                            │
 │    Harbor.Terminal.Abstractions (Presentation)                              │
 │  - contrib/tui (optional, NOT in the default build): Spectre,               │
 │    Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel │

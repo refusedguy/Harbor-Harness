@@ -36,7 +36,7 @@ Dependency direction is inward only. The enforced source of truth is `FullLayerM
 | **Domain** | `Harbor.Abstractions` (+ `.Contracts`), `Harbor.Diagnostics.Abstractions`, `Harbor.Extensions`, `Harbor.Ipc.Abstractions`, `Harbor.Ui.Framework.Abstractions` |
 | **Application** | `Harbor.Application`, `Harbor.Registries`, `Harbor.Plugins.Abstractions`, `Harbor.AgentRuntime`, `Harbor.SessionContext`, `Harbor.ChangeTracking`, `Harbor.Hooks`, `Harbor.Permissions`, `Harbor.Onboarding`, `Harbor.PolicyConfig` |
 | **Infrastructure** | `Harbor.Storage.{Jsonl,Memory,Sqlite}`, `Harbor.Providers.{Anthropic,OpenAI,Ollama,OpenAiCompatible,Shared}`, `Harbor.Tools.Builtin`, `Harbor.Logging`, `Harbor.Telemetry.*`, `Harbor.Transport.Remote`, `Harbor.Lsp`, `Harbor.Terminal.Pty`, `Harbor.Ipc.{Client,InProcess,Server}`, `Harbor.Plugins.{Compilation,Hosting,Instantiation,Registration,Runtime,Storage}` |
-| **Presentation** | `Harbor.Ui.Framework` (+ `.State`, `.ViewModels`, `.Projection`, `.Rendering`, `.Services`, `.Sessions`), `Harbor.DesignSystem`, `Harbor.Terminal.Abstractions`, `Harbor.Tui.{AnsiPlain,CellForge,CellForge.Syntax,CellForge.Prompts,Notifications}` |
+| **Presentation** | `Harbor.Ui.Framework` (+ `.State`, `.ViewModels`, `.Projection`, `.Rendering`, `.Services`, `.Sessions`), `Harbor.DesignSystem`, `Harbor.Terminal.Abstractions`, `Harbor.Tui.{AnsiPlain,CellForge,CellForge.Syntax,CellForge.Prompts,CellForge.Primitives,Notifications}` |
 | **Composition Root** | `apps/Harbor.App.Cli`, `Harbor.Hosting`, `Harbor.Plugins.Host` |
 
 ## Before you start
