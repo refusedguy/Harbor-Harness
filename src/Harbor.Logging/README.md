@@ -1,19 +1,28 @@
 # Harbor.Logging
 
-Serilog-based logging bootstrap for Harbor. Configures sinks (file, console, async), enriches with correlation context, and exposes a diagnostics sink that forwards structured logs into Harbor's in-memory diagnostics panel.
+Serilog-based logging bootstrap for Harbor. Configures sinks (file, console, async), enriches with correlation context, and exposes a diagnostics sink that forwards structured logs into Harbor's in-memory diagnostics panel. It also hosts the thin JSONL session flight recorder.
 
 ## Layer
 
-**Infrastructure (cross-cutting).** Used by all app hosts and modules; depends only on `Microsoft.Extensions.Logging.Abstractions`.
+**Infrastructure (cross-cutting).** Used by all app hosts and modules; the Serilog seed depends only on Serilog packages.
 
 ## What's in it
 
 | File | Purpose |
 |------|---------|
 | `LoggerSetup.cs` | `Create(...)` and `CreateWithDiagnostics(...)` factory methods that build Serilog loggers from Harbor config. Also `CleanupOldLogs(...)` for log rotation. |
+| `TraceRecorder.cs` | Fail-isolated `ActivityListener` on source `Harbor` writing bounded JSONL traces. |
+| `TraceRedaction.cs` | Sensitive-key/value redaction and length caps for tool args and verbose tags. |
+
+## Flight recorder
+
+Records only four coarse spans: `Turn` (`turn`), `LLM.Call` (`llm`), `Tool.Execute` (`tool`) and `Permission.Check` (`permission`). Files live at `$HARBOR_HOME/traces/<session-id>.jsonl` (default `~/.harbor/traces`). Each record carries `ts`, `kind`, `session_id`, `duration_ms`, the kind's fields, and optional `details` when `HARBOR_TRACE_VERBOSE=1`. A bounded channel is drained by one background `Utf8JsonWriter` consumer; full queues drop and count, sink failures disable quietly, and `Dispose` drains and closes files. Tool args redact sensitive keys/secret-shaped values and cap values at 512 chars.
+
+CLI: `harbor trace tail [session-id] [--lines N]` (default 50 lines) and `harbor trace errors [session-id]`.
 
 ## Public API summary
 
+- **`TraceRecorder.Start(...)`**, **`ResolveTracesDirectory(...)`**, **`SanitizeSessionId(...)`**: recorder lifecycle and path helpers.
 - **`LoggerSetup.Create(ILoggerFactory, HarborConfig, IEventBus?)`**: builds a Serilog logger with file/console/async sinks, correlation enrichment, and optional diagnostics panel sink.
 - **`LoggerSetup.CreateWithDiagnostics(...)`**: same as `Create` but also attaches a `DiagnosticsSink` that pushes `LogEventLevel` + category + message into `IDiagnosticsPanel`.
 - **`LoggerSetup.CleanupOldLogs(string logDir, int maxFiles = 50)`**: deletes oldest log files when the directory exceeds the limit.
@@ -31,7 +40,7 @@ Serilog-based logging bootstrap for Harbor. Configures sinks (file, console, asy
 
 ## Tests
 
-No dedicated test project. Logging behavior is exercised indirectly through `Harbor.Hosting.Tests` and app-level integration tests.
+`tests/Harbor.Telemetry.Tests/TraceRecorderTests.cs` covers the four kinds, redaction, `HARBOR_HOME`, failure isolation, bounded drops and shutdown. `tests/Harbor.App.Cli.Tests/TraceVerbTests.cs` covers `tail` and `errors`.
 
 ## Build
 
@@ -43,3 +52,4 @@ dotnet build src/Harbor.Logging/Harbor.Logging.csproj
 
 - Log rotation is manual (`CleanupOldLogs`); Serilog's built-in rolling file sink handles retention, but Harbor also sweeps orphaned files.
 - Diagnostics panel sink buffers only recent entries (default capacity managed by `InMemoryDiagnosticsPanel`).
+- The trace writer keeps one open file per session and does not rotate trace files.

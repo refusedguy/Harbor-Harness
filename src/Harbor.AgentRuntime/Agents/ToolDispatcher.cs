@@ -614,7 +614,31 @@ public sealed class ToolDispatcher(
         TimeSpan? toolExecutionTimeout = null)
     {
         using var activity = Source.StartActivity("Tool.Execute");
-        activity?.SetTag(ToolNameTag, toolCall.ToolName).SetTag("gen_ai.tool.call.id", toolCall.Id);
+        if (activity is not null)
+        {
+            activity.SetTag(ToolNameTag, toolCall.ToolName);
+            activity.SetTag("gen_ai.tool.call.id", toolCall.Id);
+            activity.SetTag("session.id", session.Session.Id);
+            activity.SetTag("tool.args", toolCall.Args);
+        }
+
+        ToolResultEntry Finish(ToolResultEntry entry)
+        {
+            if (activity is not null)
+            {
+                activity.SetTag("tool.outcome", entry.IsError ? "error" : "ok");
+                if (entry.IsError)
+                {
+                    activity.SetTag("tool.error", entry.Output);
+                    if (entry.ErrorInfo is not null)
+                    {
+                        activity.SetTag("tool.error_code", entry.ErrorInfo.Code);
+                    }
+                }
+            }
+
+            return entry;
+        }
 
         // §4.6-ok: выход Bind-рельсы (ROP-C П.4), диагностики различаются по
         // построению (L5) — текст приехал из ResolveTool в ExecuteAsync.
@@ -625,7 +649,7 @@ public sealed class ToolDispatcher(
             var unknown = ToolResult.Failed(
                 resolved.Error,
                 ToolErrorCodes.Create(ToolErrorCodes.NotFound, toolCall.ToolName));
-            return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, unknown);
+            return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, unknown));
         }
 
         ITool tool = resolved.Value;
@@ -681,7 +705,7 @@ public sealed class ToolDispatcher(
                 .ConfigureAwait(false);
             if (gates.IsFailure)
             {
-                return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, gates.Error);
+                return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, gates.Error));
             }
 
             // PX4: user PreToolUse hooks run after the policy gate — they can
@@ -693,7 +717,7 @@ public sealed class ToolDispatcher(
                     toolCall, session.Session.Id, effectiveCt, ct, activity).ConfigureAwait(false);
                 if (gate.Refusal is not null)
                 {
-                    return gate.Refusal;
+                    return Finish(gate.Refusal);
                 }
 
                 effectiveCall = gate.Call;
@@ -701,6 +725,7 @@ public sealed class ToolDispatcher(
 
             if (!ReferenceEquals(effectiveCall, toolCall))
             {
+                activity?.SetTag("tool.args", effectiveCall.Args);
                 // A hook edited the args: re-validate the edited payload the
                 // same way the original was validated above (start event is
                 // already published, so the failure entry pairs correctly).
@@ -708,7 +733,7 @@ public sealed class ToolDispatcher(
                     tool, effectiveCall, activity, ct).ConfigureAwait(false);
                 if (editedValid.IsFailure)
                 {
-                    return ToolResultEntry.From(effectiveCall.Id, effectiveCall.ToolName, editedValid.Error);
+                    return Finish(ToolResultEntry.From(effectiveCall.Id, effectiveCall.ToolName, editedValid.Error));
                 }
             }
 
@@ -729,7 +754,7 @@ public sealed class ToolDispatcher(
                     session.Session.Id, ct).ConfigureAwait(false);
             }
 
-            return completed;
+            return Finish(completed);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -740,7 +765,7 @@ public sealed class ToolDispatcher(
                 ToolErrorCodes.Create(ToolErrorCodes.Cancelled));
             await eventBus.PublishAsync(new ToolExecutionEndEvent(
                 toolCall.Id, cancelled, true), TerminalEventToken).ConfigureAwait(false);
-            return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, cancelled);
+            return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, cancelled));
         }
         catch (OperationCanceledException oce) when (!ct.IsCancellationRequested)
         {
@@ -759,7 +784,7 @@ public sealed class ToolDispatcher(
                 ToolErrorCodes.Create(ToolErrorCodes.Timeout, budgetNote));
             await eventBus.PublishAsync(new ToolExecutionEndEvent(
                 toolCall.Id, timeout, true), TerminalEventToken).ConfigureAwait(false);
-            return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, timeout);
+            return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, timeout));
         }
         catch (Exception ex)
         {
@@ -776,7 +801,7 @@ public sealed class ToolDispatcher(
                 ToolErrorCodes.Create(ToolErrorCodes.ExecutionFailed, ex.Message));
             await eventBus.PublishAsync(new ToolExecutionEndEvent(
                 toolCall.Id, errored, true), TerminalEventToken).ConfigureAwait(false);
-            return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, errored);
+            return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, errored));
         }
         }
     }

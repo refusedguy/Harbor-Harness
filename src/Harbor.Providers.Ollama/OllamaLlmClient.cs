@@ -81,16 +81,20 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
         LlmRequest request,
         Activity? activity,
         CancellationToken ct) =>
-        WriteNdjsonEventsAsync(data, writer, chunkState, ct);
+        WriteNdjsonEventsAsync(data, writer, chunkState, ct, activity);
 
     // #3767: the local-daemon hint keeps the old send-failure message intact.
     protected override Func<Exception, CancellationToken, ErrorEvent>? SendFailureHook(Activity? activity, CancellationToken ct) =>
-        (ex, token) => ex is HttpRequestException hre
-            ? new ErrorEvent(
-                $"Cannot connect to Ollama at {_config.BaseUrl ?? DefaultBaseUrl}. " +
-                $"Is `ollama serve` running? Error: {hre.Message}",
-                Kind: ProviderErrorKind.Network)
-            : ProviderErrors.HttpSendFailure(ex, token);
+        (ex, token) =>
+        {
+            ProviderLlmClientBase.TagActivityError(activity, ex);
+            return ex is HttpRequestException hre
+                ? new ErrorEvent(
+                    $"Cannot connect to Ollama at {_config.BaseUrl ?? DefaultBaseUrl}. " +
+                    $"Is `ollama serve` running? Error: {hre.Message}",
+                    Kind: ProviderErrorKind.Network)
+                : ProviderErrors.HttpSendFailure(ex, token);
+        };
 
     internal override void OnStreamComplete(ChunkStreamState chunkState, Activity? activity)
     {
@@ -281,10 +285,10 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     ///     <see cref="ProviderChunkDecoder" />; this client hands over its span
     ///     parser and source-generated log method.
     /// </summary>
-    private Task WriteNdjsonEventsAsync(string line, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct) =>
+    private Task WriteNdjsonEventsAsync(string line, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct, Activity? activity) =>
         ProviderChunkDecoder.DecodeAsync(
             line, writer, chunkState, _logger, ct,
-            ParseNdjsonChunk, OllamaLlmClientLog.SkippingMalformedLine);
+            ParseNdjsonChunk, OllamaLlmClientLog.SkippingMalformedLine, activity);
 
     private static List<LlmEvent> ParseNdjsonChunk(ReadOnlySpan<byte> utf8Json, ChunkStreamState? state) =>
         MapNdjsonChunk(utf8Json, state?.IndexToId ?? new Dictionary<int, string>(), state);

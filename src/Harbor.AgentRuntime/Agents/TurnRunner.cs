@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using System.Text;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Agents.Pipeline;
 using Harbor.Application.Resilience;
 using Harbor.Application.Sessions;
+using Harbor.Application.Telemetry;
 using Harbor.Diagnostics;
 using Microsoft.Extensions.Logging;
 
@@ -248,6 +250,11 @@ internal sealed class TurnRunner(
         // like the repeat guard above. Null keeps the pre-#2212 path.
         LoopDetectionGuard? loopGuard = null)
     {
+        using var activity = HarborTelemetry.Source.StartActivity("Turn");
+        activity?.SetTag("session.id", session.Session.Id);
+        activity?.SetTag("turn.id", turn);
+        activity?.SetTag("gen_ai.request.model", model.Id);
+
         TurnRunnerLog.TurnStart(logger, turn, agent.Name.Value, agent.Model);
         // #1103: the turn boundary is a fact, not work — it rides None so a
         // cancel landing on the publish cannot throw OCE into the run and read
@@ -283,6 +290,7 @@ internal sealed class TurnRunner(
             // run token.
             await eventBus.PublishAsync(
                 new AgentErrorEvent(checkpoint.Error), CancellationToken.None).ConfigureAwait(false);
+            TagTurnError(activity, checkpoint.Error);
             TurnRunnerLog.DurabilityCheckpointFailed(logger, session.Session.Id, checkpoint.Error);
             // No model request was made, so this turn produced no assistant
             // message to close. Still routed through the one terminal path.
@@ -309,6 +317,7 @@ internal sealed class TurnRunner(
                 // before the failure and end the run gracefully, so the session
                 // stays resumable and (sub-)callers receive partial output.
                 AssistantMessage degraded = lastPartial ?? AssistantMessage.Empty(session.Session.Id, model.Id);
+                TagTurnError(activity, failure.Message);
                 TurnRunnerLog.StreamBudgetExhausted(logger, failure.Message, turn, degraded.Parts.Count);
                 if (degraded.Parts.Count > 0)
                 {
@@ -340,6 +349,7 @@ internal sealed class TurnRunner(
                 string message = overflowNote is null
                     ? failure.Message
                     : $"{failure.Message} (context overflow recovery: {overflowNote})";
+                TagTurnError(activity, message);
                 await eventBus.PublishAsync(new AgentErrorEvent(message, failure.Details), ct).ConfigureAwait(false);
                 // The stream never completed, so there is no persisted
                 // assistant message to pair. The terminal path is a no-op here.
@@ -351,6 +361,7 @@ internal sealed class TurnRunner(
             // Terminal provider error — same outcome as the pre-extraction
             // inline early-return: fail the run without appending the
             // partial message or publishing turn/agent end events.
+            TagTurnError(activity, failure.Message);
             return await FinishTurnAsync(
                 new TurnStepResult(truncationFallback, EndRun: true, RunFailure: failure.Message),
                 assistant: null, session, executedResults: null, ct).ConfigureAwait(false);
@@ -362,6 +373,11 @@ internal sealed class TurnRunner(
         var malformedCalls = streamed.MalformedCalls;
         Usage? finalUsage = streamed.FinalUsage;
         var stopReason = streamed.StopReason;
+        if (activity is not null)
+        {
+            activity.SetTag("turn.stop_reason", StopReasonName(stopReason));
+            TagTurnUsage(activity, finalUsage, model);
+        }
 
         await PersistStreamedMessageAsync(session, partial, finalUsage, model).ConfigureAwait(false);
 
@@ -675,13 +691,20 @@ internal sealed class TurnRunner(
         //    whether another attempt is worth it, and the failure that ends
         //    the turn is handled by the caller as a value.
         AssistantMessage? lastPartial = null;
+        int retries = 0;
 
         async Task<Result<TurnStreamResult, StreamFailure>> StreamTurnAsync(LlmRequest turnRequest)
         {
+            Activity.Current?.SetTag("llm.retries", retries);
             return await retryPolicy.ExecuteValueAsync<TurnStreamResult>(
                 attemptCt => ConsumeTurnStreamAsync(client, turnRequest, session, model, turn, attemptCt, reportPartial: m => lastPartial = m, budget: budget),
                 StreamRetryOptions,
-                (streamFailure, attempt) => TurnRunnerLog.TransientStreamFailure(logger, streamFailure.Message, attempt),
+                (streamFailure, attempt) =>
+                {
+                    retries++;
+                    Activity.Current?.SetTag("llm.retries", retries);
+                    TurnRunnerLog.TransientStreamFailure(logger, streamFailure.Message, attempt);
+                },
                 ct).ConfigureAwait(false);
         }
 
@@ -721,6 +744,7 @@ internal sealed class TurnRunner(
 
             turnMessages = recovery.TurnMessages;
             request = rebuildRequest(turnMessages);
+            retries++;
             TurnRunnerLog.OverflowRetrying(logger, turn, overflowRetries, recovery.TokensBefore, recovery.TokensAfter);
             outcome = await StreamTurnAsync(request).ConfigureAwait(false);
         }
@@ -1513,6 +1537,36 @@ internal sealed class TurnRunner(
         using var settleCts = new CancellationTokenSource(CheckpointSettleTimeout);
         return await session.CheckpointAsync(ModelRequestCheckpointReason, settleCts.Token).ConfigureAwait(false);
     }
+
+    private static void TagTurnError(Activity? activity, string error)
+    {
+        if (activity is null) return;
+        activity.SetTag("error", error);
+        activity.SetTag("turn.stop_reason", "error");
+        activity.SetStatus(ActivityStatusCode.Error, error);
+    }
+
+    private static void TagTurnUsage(Activity? activity, Usage? usage, ModelInfo model)
+    {
+        if (activity is null || usage is null) return;
+        activity.SetTag("tokens.in", usage.InputTokens);
+        activity.SetTag("tokens.out", usage.OutputTokens);
+        if (usage.CacheReadTokens is int cacheRead) activity.SetTag("tokens.cache_read", cacheRead);
+        if (usage.CacheWriteTokens is int cacheWrite) activity.SetTag("tokens.cache_write", cacheWrite);
+        if (usage.ReasoningTokens is int reasoning) activity.SetTag("tokens.reasoning", reasoning);
+        if (!model.Pricing.IsUnknown) activity.SetTag("turn.cost_usd", decimal.ToDouble(model.Pricing.CalculateCost(usage)));
+    }
+
+    private static string StopReasonName(StopReason reason) => reason switch
+    {
+        StopReason.Stop => "stop",
+        StopReason.Length => "length",
+        StopReason.ToolUse => "tool_use",
+        StopReason.ContentFilter => "content_filter",
+        StopReason.Error => "error",
+        StopReason.Aborted => "aborted",
+        _ => reason.ToString().ToLowerInvariant(),
+    };
 }
 
 /// <summary>

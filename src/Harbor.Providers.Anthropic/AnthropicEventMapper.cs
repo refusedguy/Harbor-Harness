@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
@@ -29,10 +30,11 @@ internal static class AnthropicEventMapper
         ChannelWriter<LlmEvent> writer,
         ChunkStreamState state,
         ILogger logger,
-        CancellationToken ct) =>
+        CancellationToken ct,
+        Activity? activity = null) =>
         ProviderChunkDecoder.DecodeAsync(
             data, writer, state, logger, ct,
-            MapAnthropicEvents, AnthropicEventMapperLog.FailedToParseEvent);
+            MapAnthropicEvents, AnthropicEventMapperLog.FailedToParseEvent, activity);
 
     /// <summary>
     ///     Map one Anthropic SSE event from UTF-8 JSON. Fields buffer across

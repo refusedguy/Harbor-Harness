@@ -10,6 +10,7 @@
 // ref struct and cannot be a generic type argument.
 
 using System.Buffers;
+using System.Diagnostics;
 using System.Text;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
@@ -56,6 +57,7 @@ internal static class ProviderChunkDecoder
     /// <param name="ct">Caller cancellation; cancellation propagates from the writes.</param>
     /// <param name="parse">Provider-specific span parser.</param>
     /// <param name="logMalformed">Provider-specific source-generated log method.</param>
+    /// <param name="activity">Optional per-stream activity receiving TTFT and usage tags.</param>
     public static async Task DecodeAsync(
         string line,
         ChannelWriter<LlmEvent> writer,
@@ -63,7 +65,8 @@ internal static class ProviderChunkDecoder
         ILogger logger,
         CancellationToken ct,
         ParseUtf8Chunk parse,
-        LogMalformed logMalformed)
+        LogMalformed logMalformed,
+        Activity? activity = null)
     {
         List<LlmEvent> events;
         try
@@ -96,6 +99,7 @@ internal static class ProviderChunkDecoder
 
         foreach (LlmEvent evt in events)
         {
+            ProviderLlmClientBase.TagLlmEvent(activity, evt);
             await writer.WriteAsync(evt, ct).ConfigureAwait(false);
         }
     }

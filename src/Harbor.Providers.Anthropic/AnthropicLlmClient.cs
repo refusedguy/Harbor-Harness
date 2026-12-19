@@ -73,7 +73,7 @@ public sealed class AnthropicLlmClient : ProviderLlmClientBase, ILlmClient
         LlmRequest request,
         Activity? activity,
         CancellationToken token) =>
-        AnthropicEventMapper.WriteAnthropicEventsAsync(data, writer, chunkState, Logger, token);
+        AnthropicEventMapper.WriteAnthropicEventsAsync(data, writer, chunkState, Logger, token, activity);
 
     internal override void OnStreamComplete(ChunkStreamState chunkState, Activity? activity)
     {

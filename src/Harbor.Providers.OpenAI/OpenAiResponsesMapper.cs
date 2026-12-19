@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using Harbor.Abstractions.Events;
@@ -30,10 +31,11 @@ internal static class OpenAiResponsesMapper
         ChannelWriter<LlmEvent> writer,
         ChunkStreamState state,
         ILogger logger,
-        CancellationToken ct) =>
+        CancellationToken ct,
+        Activity? activity = null) =>
         ProviderChunkDecoder.DecodeAsync(
             data, writer, state, logger, ct,
-            MapResponsesChunk, OpenAiResponsesMapperLog.FailedToParseChunk);
+            MapResponsesChunk, OpenAiResponsesMapperLog.FailedToParseChunk, activity);
 
     /// <summary>
     ///     Map one Responses-API SSE chunk from UTF-8 JSON. Fields buffer

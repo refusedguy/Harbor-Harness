@@ -82,8 +82,8 @@ public sealed class OpenAILlmClient : ProviderLlmClientBase, ILlmClient
     {
         bool useResponsesApi = ReasoningModelStrategies.IsReasoningModel(request.Model) || _config.ForceResponsesApi;
         return useResponsesApi
-            ? OpenAiResponsesMapper.WriteResponsesEventsAsync(data, writer, chunkState, Logger, token)
-            : WriteChatChunkEventsAsync(data, writer, chunkState, token);
+            ? OpenAiResponsesMapper.WriteResponsesEventsAsync(data, writer, chunkState, Logger, token, activity)
+            : WriteChatChunkEventsAsync(data, writer, chunkState, token, activity);
     }
 
     internal override void OnStreamComplete(ChunkStreamState chunkState, Activity? activity)
@@ -112,10 +112,11 @@ public sealed class OpenAILlmClient : ProviderLlmClientBase, ILlmClient
     ///     Chunk parsing is delegated to the shared <see cref="OpenAiWire" /> helpers
     ///     (ROP-A ПР.2) with the unified skip-and-count malformed-chunk policy (ПР.4).
     /// </summary>
-    private async Task WriteChatChunkEventsAsync(string data, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct)
+    private async Task WriteChatChunkEventsAsync(string data, ChannelWriter<LlmEvent> writer, ChunkStreamState chunkState, CancellationToken ct, Activity? activity)
     {
         foreach (var evt in OpenAiWire.TryParseChatChunkLine(data, chunkState, Logger))
         {
+            ProviderLlmClientBase.TagLlmEvent(activity, evt);
             await writer.WriteAsync(evt, ct).ConfigureAwait(false);
         }
     }

@@ -50,6 +50,7 @@ internal static class CliVerbCatalog
         new("events", []),
         new("storage", []),
         new("logs", []),
+        new("trace", []),
         new("import-rules", []),
         new("daemon", []),
 #if HARBOR_WITH_DAEMON
