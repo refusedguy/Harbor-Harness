@@ -391,8 +391,9 @@ public class IdeBridgeTests
         try
         {
             const string secret = "EDITOR_PROMPT_SECRET_123";
-            input.PushLine(
-                $$"""{"jsonrpc":"2.0","method":"editor_note","params":{"text":"{{secret}}"}}""");
+            string notification =
+                "{\"jsonrpc\":\"2.0\",\"method\":\"editor_note\",\"params\":{\"text\":\"" + secret + "\"}}";
+            input.PushLine(notification);
 
             string logged = await WaitAbandonLogAsync(logger, 4, TimeSpan.FromSeconds(5));
             await Assert.That(logged).Contains("ignored editor notification");
