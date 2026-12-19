@@ -3,10 +3,11 @@ using System;
 namespace Harbor.Abstractions.Contracts;
 
 /// <summary>
-///     Marks a concrete <see cref="Harbor.Terminal.Abstractions.ITuiRenderer" /> implementation for the
-///     <see cref="Harbor.CodeGen.RendererAdapterGenerator" />. The generator produces a
-///     partial class with backend metadata (id, frame-boundary constants) that the
-///     host frame loop consumes to specialise output per backend.
+///     Marks a concrete <see cref="Harbor.Terminal.Abstractions.ITuiRenderer" /> implementation with the
+///     backend id it serves. The <c>RendererAdapterGenerator</c> that used to read this
+///     marker and emit a <c>*Adapter</c> partial class was retired in Wave 2 — nothing in
+///     the tree called the generated members — so the attribute is today only the
+///     declaration of a renderer's backend, and it stays because it is published API.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class TuiRendererAttribute : Attribute

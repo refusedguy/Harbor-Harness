@@ -47,7 +47,6 @@ src/Harbor.CodeGen/EscapeCodeGenerator.cs | na.Key | The arms read Roslyn metada
 src/Harbor.CodeGen/MoodFrameGenerator.cs | na.Key | Same shape as EscapeCodeGenerator: a Roslyn named-argument key, and each arm does something different with it.
 src/Harbor.CodeGen/ObservedGenerator.cs | named.Key | Same shape: a Roslyn named-argument key (the [Observed] marker's own properties), and each arm reads a different kind of value out of it.
 src/Harbor.CodeGen/ReactiveHookGenerator.cs | named.Key | Same shape: a Roslyn named-argument key, and each arm does something different with it.
-src/Harbor.CodeGen/RendererAdapterGenerator.cs | na.Key | Same shape: a Roslyn named-argument key, and each arm does something different with it.
 src/Harbor.CodeGen/ToolGlueGenerator.cs | na.Key | Same shape: a Roslyn named-argument key, and each arm does something different with it.
 src/Harbor.Ipc.Abstractions/Endpoints/HostsCatalog.cs | prop.Name.ToLowerInvariant() | Four of the five arms carry a `when` guard on the JSON VALUE KIND ("host" only when the value is a string, "port" only when it is a number). The dispatch is over (property name x value shape), so a table would have to carry the same guard inside its values, which is the switch in disguise with a dictionary on top.
 src/Harbor.Plugins.Host/McpStdioServer.cs | method | Each MCP method arm is a different async flow: two of them return null before writing, two await a different writer, one is the error path. The arms are code, not values, and their return shapes differ.

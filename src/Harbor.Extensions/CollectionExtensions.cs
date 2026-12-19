@@ -32,17 +32,6 @@ public static class CollectionExtensions
         where TKey : notnull => FrozenDictionary.ToFrozenDictionary(source, keySelector, valueSelector, comparer);
 
     /// <summary>
-    ///     Returns the input typed as IReadOnlyCollection{T}, materializing if needed.
-    ///     Use this for public APIs that should accept any enumerable but expose Count.
-    /// </summary>
-    public static IReadOnlyCollection<T> AsReadOnlyCollection<T>(this IEnumerable<T> source) => source as IReadOnlyCollection<T> ?? source.ToList();
-
-    /// <summary>
-    ///     Returns the input typed as IReadOnlyList{T}, materializing if needed.
-    /// </summary>
-    public static IReadOnlyList<T> AsReadOnlyList<T>(this IEnumerable<T> source) => source as IReadOnlyList<T> ?? source.ToList();
-
-    /// <summary>
     ///     Add multiple items to a List{T} without intermediate allocations.
     ///     Pre-grows the list once (#90: the old per-item Add loop caused
     ///     O(log n) backing-array reallocations + copies on large ranges).
