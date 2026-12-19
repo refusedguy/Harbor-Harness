@@ -20,7 +20,7 @@
 
 - [ ] Add `SpanList<T>` — a struct wrapping a `Span<T>` + `int count` for stack-allocated list-style building (avoid `List<T>` heap allocation when the upper bound is known). Useful in `PermissionRuleset.Evaluate` (which currently uses `Dictionary<string, PermissionRule>` for merge) and in `AgentLoop` (which builds per-turn tool-result lists).
 - [ ] Add `StringPool` (interned strings) — for high-cardinality repeated strings like tool names, model ids, agent names. Cuts long-term memory footprint for long-running sessions.
-- [ ] Add `MemoryPackStreamExtensions.SerializeAsync<T>(Stream, T)` / `DeserializeAsync<T>(Stream)` — non-blocking async serialize/deserialize for large payloads (e.g. session snapshots) where the synchronous `MemoryPackSerializer.Serialize` would block on a large allocation.
+- [ ] Add `MemoryPackStreamExtensions.SerializeAsync<T>(Stream, T)` / `DeserializeAsync<T>(Stream)` — non-blocking async serialize/deserialize for large payloads (e.g. session snapshots) where the synchronous `MemoryPackSerializer.Serialize` would block on a large allocation. **Note (Wave 2):** the synchronous `MemoryPackExtensions` helpers this row was written beside had zero callers and were deleted, together with this project's `MemoryPack` PackageReference; a new helper here would need its call site in the same diff.
 
 ### P2 — ergonomics
 
@@ -37,7 +37,7 @@
 
 - **`RentedArray<T>` is a `ref struct`** — it cannot be stored in fields of non-`ref` classes or passed across `await` boundaries. This is intentional (prevents the most common misuse) but occasionally forces call sites to copy data out of the rented array before awaiting. Document this in the XML doc on `RentScoped`.
 - ~~**`StringBuilderPool` is global.**~~ **Fixed in #1239.** The single bag is gone; see the Done entry. The residual property worth knowing is the bucketing trade-off itself: a rent is served *only* from its own band, so a 10 KiB rent takes a 16 KiB builder (the next band up) and a cold band allocates a fresh right-sized builder rather than raiding a larger neighbour. That is the deliberate choice — hitting a bigger band would reintroduce exactly the mixed-workload bloat the bucketing removes.
-- **`MemoryPackExtensions.FromMemoryPackBytes<T>` returns `T?`** — the nullable return is correct (deserialization can fail) but the call site reads awkwardly (`session = bytes.FromMemoryPackBytes<Session>() ?? Session.Empty`). A `Result<T>` return would be more idiomatic for the codebase.
+- ~~**`MemoryPackExtensions.FromMemoryPackBytes<T>` returns `T?`**~~ **Deleted in Wave 2.** Zero callers in `src/`, `apps/`, `tests/`, `tools/` — the awkward nullable return was a symptom of a surface nothing bound.
 
 ## Next priorities
 

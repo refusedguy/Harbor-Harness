@@ -1,3 +1,4 @@
+using System.IO.Pipelines;
 using System.Net;
 using System.Net.Sockets;
 using Harbor.Ipc.Client;
@@ -25,23 +26,31 @@ public class ClientConnectTests
         {
             using TcpClient accepted = await listener.AcceptTcpClientAsync(cancellationToken);
             await using NetworkStream stream = accepted.GetStream();
-            while (!cancellationToken.IsCancellationRequested)
+            PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
+            try
             {
-                HarborRequest? request;
-                try
+                while (!cancellationToken.IsCancellationRequested)
                 {
-                    request = await WireCodec.ReadRequestAsync(stream, cancellationToken);
-                }
-                catch (Exception)
-                {
-                    return;
-                }
+                    HarborRequest? request;
+                    try
+                    {
+                        request = await WireCodec.ReadRequestAsync(reader, cancellationToken);
+                    }
+                    catch (Exception)
+                    {
+                        return;
+                    }
 
-                if (request is null) return;
-                HarborResponse response = request is SubscribeToEventsRequest
-                    ? new ErrorResponse { RequestId = request.RequestId, Message = "SUBSCRIBE_REFUSED" }
-                    : new OkResponse { RequestId = request.RequestId };
-                await WireCodec.WriteResponseAsync(stream, response, cancellationToken);
+                    if (request is null) return;
+                    HarborResponse response = request is SubscribeToEventsRequest
+                        ? new ErrorResponse { RequestId = request.RequestId, Message = "SUBSCRIBE_REFUSED" }
+                        : new OkResponse { RequestId = request.RequestId };
+                    await WireCodec.WriteResponseAsync(stream, response, cancellationToken);
+                }
+            }
+            finally
+            {
+                await reader.CompleteAsync();
             }
         }, cancellationToken);
 
@@ -90,7 +99,17 @@ public class ClientConnectTests
             {
                 using TcpClient accepted = await listener.AcceptTcpClientAsync(cancellationToken);
                 using NetworkStream stream = accepted.GetStream();
-                HarborRequest? request = await WireCodec.ReadRequestAsync(stream, cancellationToken);
+                PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
+                HarborRequest? request;
+                try
+                {
+                    request = await WireCodec.ReadRequestAsync(reader, cancellationToken);
+                }
+                finally
+                {
+                    await reader.CompleteAsync();
+                }
+
                 HarborResponse response = attempt == 0
                     ? new ErrorResponse { RequestId = request!.RequestId, Message = "HANDSHAKE_REFUSED" }
                     : new OkResponse { RequestId = request!.RequestId };

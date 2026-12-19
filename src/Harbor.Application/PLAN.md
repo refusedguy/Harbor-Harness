@@ -24,9 +24,8 @@ holds all pure use cases. Depends on `Harbor.Abstractions` + `Harbor.Extensions`
       `ProviderPresets` + provider health probes (PROD-UI-0;
       `../Harbor.PolicyConfig/Configuration/ProviderPresets.cs:11`, `Providers/ProviderHealthCheck.cs:13`)
 - [x] `IProviderHealthCheck` contract implementation (`Providers/ProviderHealthCheck.cs`)
-- [x] Central retry policy helpers for 429/5xx (`Resilience/RetryPolicyExtensions.cs:17`)
-      (the implementations moved to `Harbor.AgentRuntime` by #1623; the contracts
-      `IRetryPolicy` / `RetryOptions` / `IToolRetryDecider` / `IRetryAfterHint`
+- [x] Central retry policy contracts for 429/5xx
+      (`IRetryPolicy` / `RetryOptions` / `IToolRetryDecider` / `IRetryAfterHint`
       / `StreamFailure` stay here — the session-context cohort reads them)
 - [x] `TokenTracker` / `WorkspaceContextSource` session helpers (`Sessions/`)
       (moved to `Harbor.SessionContext` by #1624)
@@ -59,7 +58,7 @@ holds all pure use cases. Depends on `Harbor.Abstractions` + `Harbor.Extensions`
 
 1. **P1**: Add AgentLoop unit tests for edge cases
 2. **P1**: Split SystemPromptBuilder into section providers
-3. **P2**: Wire RetryPolicyExtensions as a decorator around ILlmClient
+3. **P2**: Keep retry coverage on the ILlmClient seam
 4. **P2**: Streaming tool-call output
 5. **P2**: Concurrent session safety
 

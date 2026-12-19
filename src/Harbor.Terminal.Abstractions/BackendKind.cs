@@ -1,8 +1,8 @@
 namespace Harbor.Terminal.Abstractions;
 
 /// <summary>
-///     Identifies the renderer backend targeted by the <see cref="TuiRendererAttribute" />
-///     (RendererAdapterGenerator). Each value maps to a known output strategy.
+///     Identifies the renderer backend targeted by the <see cref="TuiRendererAttribute" />.
+///     Each value maps to a known output strategy.
 /// </summary>
 public enum BackendKind : byte
 {

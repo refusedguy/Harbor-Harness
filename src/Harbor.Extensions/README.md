@@ -1,7 +1,7 @@
 # Harbor.Extensions
 
 > Infrastructure helpers — ArrayPool, StringBuilder pool, FrozenSet materializers,
-> MemoryPack round-trip helpers, Ensure argument guards. The single "infrastructure-as-helper" layer
+> Ensure argument guards. The single "infrastructure-as-helper" layer
 > that sits between the pure domain models and the interface contracts.
 
 ## What's inside
@@ -9,8 +9,7 @@
 | File                      | Contents                                                                                                                                                                                                                                                                                                         |
 |---------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ArrayPoolExtensions.cs`  | `ArrayPoolExtensions.RentScoped<T>(this ArrayPool<T>, int)` returning a disposable `RentedArray<T>` ref-struct (auto-returns on `Dispose`); `StringBuilderPool` static class with a **size-bucketed** `ConcurrentBag<StringBuilder>[]` backing (#1239 — one bag per `ceil(log2(capacity))`, 16 … 16 KiB, `MaxRetainedPerBucket` cap, `MaxRetainCapacity = 16 KiB` LOH-avoidance); `DictionaryPool<TKey, TValue>` + `PooledDictionary<TKey, TValue>` (same shape over entry bands 8 … 1024, comparers never pooled); the `PooledStringBuilder` readonly struct |
-| `CollectionExtensions.cs` | `ToFrozenSet<T>`, `ToFrozenDictionary<...>` (3 overloads), `AsReadOnlyCollection<T>`, `AsReadOnlyList<T>`, `AddRange<T>(List<T>, ReadOnlySpan<T>)` — Frozen-collection materializers and read-only-collection upcasters for hot-path public APIs                                                                 |
-| `MemoryPackExtensions.cs` | `ToMemoryPackBytes<T>(this T)` and `FromMemoryPackBytes<T>(this byte[])` — extension-method sugar over `MemoryPackSerializer.Serialize<T>` / `Deserialize<T>` for `IMemoryPackable<T>` types                                                                                                                     |
+| `CollectionExtensions.cs` | `ToFrozenSet<T>`, `ToFrozenDictionary<...>` (3 overloads), `AddRange<T>(List<T>, ReadOnlySpan<T>)` — Frozen-collection materializers for hot-path public APIs                                                                 |
 | `Ensure.cs` | `Ensure.NotNull<T>` / `NotBlank` / `NotEmpty` — thin behavior-identical wrappers over `ArgumentNullException.ThrowIfNull` / `ArgumentException.ThrowIfNullOrWhiteSpace` / `ThrowIfNullOrEmpty` (#1553) |
 
 ## Layer
@@ -21,7 +20,9 @@
 
 | Dependency                         | Why                                                                                                                                                                                                                                                                                   |
 |------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `MemoryPack`                       | `MemoryPackSerializer.Serialize<T>` / `Deserialize<T>` — the `IMemoryPackable<T>` constraint and the serializer entry-point. `MemoryPackExtensions` is generic over `IMemoryPackable<T>`, so **no** concrete Harbor assembly is required.                                              |
+| Dependency | Why |
+|------------|-----|
+| none | The `MemoryPack` PackageReference existed for `MemoryPackExtensions` alone and was removed with the file in Wave 2 (zero callers). `System.Buffers` (`ArrayPool<T>`) and `System.Collections.Frozen` are in-box. |
 
 `System.Buffers` (`ArrayPool<T>`) is in-box for `net10.0` — no package ref needed.
 
@@ -49,7 +50,6 @@ All files in `Harbor.Extensions` keep their original `Harbor.Abstractions.Extens
 |---------------------------|----------------------------------|
 | `ArrayPoolExtensions.cs`  | `Harbor.Abstractions.Extensions` |
 | `CollectionExtensions.cs` | `Harbor.Abstractions.Extensions` |
-| `MemoryPackExtensions.cs` | `Harbor.Abstractions.Extensions` |
 
 This means **zero consumer code changes** — every project that does `using Harbor.Abstractions.Extensions;` keeps compiling as long as it adds its own direct reference to `Harbor.Extensions`.
 
@@ -79,10 +79,6 @@ args.Dictionary["limit"] = 10;
 FrozenSet<string> allowedTools = toolNames.ToFrozenSet(StringComparer.Ordinal);
 FrozenDictionary<string, ToolDescriptor> byName =
     tools.ToFrozenDictionary(t => t.Name.Value, t => t);
-
-// MemoryPack round-trip
-byte[] bytes = session.ToMemoryPackBytes();
-Session restored = bytes.FromMemoryPackBytes<Session>();
 ```
 
 ## Design principles
@@ -91,11 +87,11 @@ Session restored = bytes.FromMemoryPackBytes<Session>();
 2. **Ref-struct disposable for rented arrays.** `RentedArray<T>` is a `readonly ref struct` — the compiler prevents it from being captured into closures or async state machines, eliminating the most common misuse of pooled buffers (accidental lifetime extension past `Dispose`).
 3. **LOH-avoidance and bounded retention for every pool.** `MaxRetainCapacity = 16 KiB` for builders and `MaxRetainEntries = 1024` for dictionaries mean anything that outgrew the small-object-heap boundary is dropped instead of returned — the pool never becomes a long-term LOH leak. Since #1239 both pools are **banded** (one `ConcurrentBag` per power-of-two size, ≤16 retained per band), so retention is bounded by the band count rather than by whatever callers happened to leave behind.
 4. **Frozen over Immutable*.** `FrozenSet<T>` / `FrozenDictionary<TKey, TValue>` are JIT-specialized for read-only lookups (the JIT generates a separate specialized lookup path per `TKey` for `string` / `int` / `ValueTuple` etc.). For build-once / read-many patterns (tool registry, provider registry, agent registry after `Freeze()`), Frozen wins over `ImmutableHashSet<T>` by 2-4× on lookup.
-5. **Extension-method sugar over direct API.** `ToMemoryPackBytes<T>(this T)` and `FromMemoryPackBytes<T>(this byte[])` exist purely so call sites read naturally (`session.ToMemoryPackBytes()` instead of `MemoryPackSerializer.Serialize(session)`). No behavior change.
+5. **No dependency without a caller.** `MemoryPackExtensions` and the `MemoryPack` reference declared for it were deleted in Wave 2: nothing in `src/`, `apps/`, `tests/` or `tools/` called either helper, so the sugar was a surface with no binder.
 
 ## See also
 
-- [../Harbor.Abstractions.Contracts/](../Harbor.Abstractions.Contracts/) — namespace-preserved model types ([MemoryPackable]) referenced by the generic MemoryPack helpers
+- [../Harbor.Abstractions.Contracts/](../Harbor.Abstractions.Contracts/) — namespace-preserved model types (`[MemoryPackable]`) serialized through the package's own `MemoryPackSerializer`
 - [../Harbor.Abstractions/README.md](../Harbor.Abstractions/README.md) — the interface facade (deliberately does not re-export this layer)
 - `docs/ARCHITECTURE_LAYERS.md` — full layering matrix
 - [`tests/Harbor.Architecture.Tests/AbstractionsSplitLayerRules.cs`](../../tests/Harbor.Architecture.Tests/AbstractionsSplitLayerRules.cs) (`Extensions_HasZeroHarborProjectReferences`) — enforces this layer's invariants

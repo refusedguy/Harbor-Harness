@@ -157,19 +157,12 @@ public sealed class ModelRefSingleParserTests
             + "matcher's spelling — 'StartsWith' on a variable named 'prefix' — is the same "
             + "shape as the provider/ prefix strip this rule is about. Listed because the "
             + "matcher is textual, not semantic.",
-        ["src/Harbor.Application/Observability/TurnChangeOracle.cs"] =
-            "NOT A REFERENCE. A filesystem path prefix: the oracle checks that a declared tool "
-            + "path stays INSIDE the workspace root before it reads it. Nothing is cut apart — "
-            + "the path is matched whole — and the matcher's spelling ('StartsWith' on a "
-            + "variable named 'prefix') is the same shape as the provider/ prefix strip this "
-            + "rule is about. Listed because the matcher is textual, not semantic.",
-        ["src/Harbor.Application/Filesystem/ToolOutputSpillLayout.cs"] =
-            "NOT A REFERENCE. A filesystem path prefix: the spill area confines a read to the "
-            + "CURRENT session's directory, and the check is that the candidate path IS inside "
-            + "that directory. Nothing is cut apart — the path is matched whole — and the "
-            + "matcher's spelling ('StartsWith' on a variable named 'prefix') is the same shape "
-            + "as the provider/ prefix strip this rule is about. Listed because the matcher is "
-            + "textual, not semantic.",
+        ["src/Harbor.Application/Filesystem/ApplicationPath.cs"] =
+            "NOT A REFERENCE. A filesystem path prefix: the shared Application helper confines "
+            + "a candidate path to a root directory. Nothing is cut apart — the path is matched "
+            + "whole — and the matcher's spelling ('StartsWith' on a variable named 'prefix') is "
+            + "the same shape as the provider/ prefix strip this rule is about. Listed because "
+            + "the matcher is textual, not semantic.",
         ["src/Harbor.Tui.CellForge.CodeGen/MarkupModuleResolver.cs"] =
             "NOT A REFERENCE. #3083 normalizes .harbor-ui import paths: it splits a filesystem "
             + "path on '/' to collapse '.' and '..' segments before matching module names. "

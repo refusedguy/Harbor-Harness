@@ -6,9 +6,8 @@
 
 - [x] FileSystem source (recursive directory walk)
 - [x] InMemory source
-- [x] Composite source (fan-in)
-- [x] EmbeddedResource source
 - [x] Plugin manifest parsing (`<name>.harbor-plugin.json`, next to the source) — #1739
+- Removed Composite and EmbeddedResource sources (no production callers, Wave 2 V7-03)
 
 ## TODO
 

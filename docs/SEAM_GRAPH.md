@@ -92,10 +92,10 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 
 | Seam | Declared in | Implementations | Consumer files | Registered as | Bypasses |
 |---|---|---|---|---|---|
-| `ITool` | [`src/Harbor.Abstractions/Tools/ITool.cs`](../src/Harbor.Abstractions/Tools/ITool.cs) | `FileHistoryToolDecorator`, `SandboxedPluginTool`, `TelemetryToolDecorator`, `AskUserQuestionTool`, `BashTool` (+25 more) / `HelloTool (plugins-cs)`, `SessionBroadcastTool`, `SessionInboxTool` (+54 more) | 65 | none | 36 |
+| `ITool` | [`src/Harbor.Abstractions/Tools/ITool.cs`](../src/Harbor.Abstractions/Tools/ITool.cs) | `FileHistoryToolDecorator`, `SandboxedPluginTool`, `TelemetryToolDecorator`, `AskUserQuestionTool`, `BashTool` (+25 more) / `HelloTool (plugins-cs)`, `SessionBroadcastTool`, `SessionInboxTool` (+54 more) | 64 | none | 36 |
 | `ISessionStore` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `JsonlSessionStore`, `MemorySessionStore`, `SqliteSessionStore`, `DeferredSessionStore` / `StoreDouble`, `CancelOnSubSpawnStore`, `ScriptedStore` (+15 more) | 85 | a factory | 11 |
 | `IEventBus` | [`src/Harbor.Abstractions/Events/IEventBus.cs`](../src/Harbor.Abstractions/Events/IEventBus.cs) | `NullEventBus`, `InMemoryEventBus` / `CancelHonoringBus`, `CancelOnTurnStartBus`, `ThrowingUpdateBus` (+4 more) | 58 | none | 3 |
-| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RecordedSessionLlmClient`, `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+14 more) | 56 | none | 2 |
+| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+15 more) | 56 | none | 2 |
 | `IProviderRegistry` | [`src/Harbor.Abstractions/Providers/IProviderRegistry.cs`](../src/Harbor.Abstractions/Providers/IProviderRegistry.cs) | `ProviderRegistry (Harbor.Registries)`, `InstrumentedProviderRegistry` / `StubProviderRegistry (Harbor.App.Cli.Tests)`, `StubProviderRegistry (Harbor.Application.Tests)`, `FakeRegistry` (+6 more) | 55 | a factory | 6 |
 | `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 48 | a factory | 4 |
 | `IAgent` | [`src/Harbor.Abstractions/Agents/IAgent.cs`](../src/Harbor.Abstractions/Agents/IAgent.cs) | `DefaultAgent`, `TracingAgentProxy` / `FakeAgent (Harbor.App.Cli.Tests)`, `ScriptedAgent`, `FaultingAgent` (+4 more) | 45 | a factory | 1 |
@@ -105,7 +105,7 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `ISessionContext` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `DummySessionContext`, `DefaultSessionContext` / `LoopSessionContext`, `CancelOnFirstAppendContext`, `CheckpointSessionContext` (+6 more) | 33 | none | 2 |
 | `ITuiRenderContext` | [`src/Harbor.Terminal.Abstractions/Renderers/ITuiRenderContext.cs`](../src/Harbor.Terminal.Abstractions/Renderers/ITuiRenderContext.cs) | `CaptureRenderContext`, `AnsiPlainRenderContext`, `CellForgeRenderContext`, `NotificationRenderContext` / `NullRenderContext` | 28 | none | 4 |
 | `IToolRegistryBuilder` | [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abstractions/Tools/IToolRegistry.cs) | `ToolRegistryBuilderAdapter`, `ToolRegistryBuilder` | 27 | none | 2 |
-| `IApprovalCoordinator` | [`src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs`](../src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs) | `ApprovalCoordinator` | 25 | a factory | 1 |
+| `IApprovalCoordinator` | [`src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs`](../src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs) | `ApprovalCoordinator` | 24 | a factory | 1 |
 | `ITokenTracker` | [`src/Harbor.Abstractions/Sessions/ITokenTracker.cs`](../src/Harbor.Abstractions/Sessions/ITokenTracker.cs) | `TokenTracker` / `RecordingTokenTracker`, `BenchTokenEstimator`, `AlwaysCompactTracker` (+1 more) | 24 | `TokenTracker` | 0 |
 | `IArgSafetyPolicy` | [`src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs`](../src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs) | `BashSafetyPolicy`, `PathGuardSafetyPolicy` / `CountingPolicy`, `DenyMyToolPolicy` | 21 | none | 4 |
 | `IPermissionService` | [`src/Harbor.Abstractions.Contracts/Permissions/PermissionRuleset.cs`](../src/Harbor.Abstractions.Contracts/Permissions/PermissionRuleset.cs) | `PermissionService` / `FixedVerdictPermissions`, `GatedPermissions`, `BenchPermissionService` | 22 | a factory, a factory (+2 more) | 4 |
@@ -125,13 +125,13 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `IRequestHandler` | [`src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs`](../src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs) | `StartAgentRequestHandler`, `AbortAgentRequestHandler`, `SendPromptRequestHandler`, `CreateSessionRequestHandler`, `ListSessionsRequestHandler` (+9 more) | 2 | none | 14 |
 | `IGitQuery` | [`src/Harbor.Abstractions/Git/IGitQuery.cs`](../src/Harbor.Abstractions/Git/IGitQuery.cs) | `ProcessGitQuery` / `TestGitQuery`, `ThrowingGitQuery (Harbor.TestKit.Support)`, `StubGitQuery` (+1 more) | 14 | `ProcessGitQuery` | 0 |
 | `IMetrics` | [`src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs`](../src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs) | `NullMetrics (Harbor.Diagnostics.Abstractions)`, `MeterMetrics` / `CapturingMetrics`, `NullMetrics (Harbor.Architecture.Tests)`, `RecordingMetrics` | 13 | a factory | 2 |
-| `IPluginSource` | [`src/Harbor.Plugins.Abstractions/IPluginSource.cs`](../src/Harbor.Plugins.Abstractions/IPluginSource.cs) | `CompositePluginSource`, `EmbeddedResourcePluginSource`, `FileSystemPluginSource`, `InMemoryPluginSource`, `TrustingPluginSource` | 9 | none | 5 |
 | `IAgentEventHandler` | [`src/Harbor.Terminal.Abstractions/Renderers/AgentEventHandler.cs`](../src/Harbor.Terminal.Abstractions/Renderers/AgentEventHandler.cs) | `AssistantStreamHandler`, `ToolStartHandler`, `CompactionHandler`, `AgentErrorHandler`, `AgentErrorNotificationHandler` (+4 more) / `NoopHandler`, `StubHandler (Harbor.Terminal.Abstractions.Tests)`, `ExplodingCanHandleHandler` | 3 | none | 9 |
 | `ICompactionEventStore` | [`src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs`](../src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs) | none / `RecordingCompactionStore` | 12 | none | 0 |
 | `IEventBusMiddleware` | [`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs`](../src/Harbor.Abstractions/Events/IEventBusMiddleware.cs) | `SamplingMiddleware`, `TypeFilterMiddleware` / `RecordingEventBusMiddleware`, `UndeclaredSinkEventBusMiddleware`, `GatedEventBusMiddleware` (+4 more) | 10 | none | 0 |
 | `IEventHandler` | [`src/Harbor.Providers.Anthropic/AnthropicEventMapper.cs`](../src/Harbor.Providers.Anthropic/AnthropicEventMapper.cs) | `NoOp`, `MessageStartHandler`, `ContentBlockStartHandler`, `TextStartHandler`, `ThinkingStartHandler` (+6 more) | 1 | none | 11 |
 | `IHarborClient` | [`src/Harbor.Ipc.Abstractions/IHarborClient.cs`](../src/Harbor.Ipc.Abstractions/IHarborClient.cs) | `IpcHarborClient`, `InProcessHarborClient` / `FakeHarborClient`, `StubHarborClient` | 10 | a factory, `InProcessHarborClient` | 1 |
 | `IHookRunner` | [`src/Harbor.Hooks/IHookRunner.cs`](../src/Harbor.Hooks/IHookRunner.cs) | `HookRunner` / `RecordingHookRunner`, `FakeHookRunner` | 11 | a factory, a factory | 2 |
+| `IIpcClientTransport` | [`src/Harbor.Ipc.Abstractions/IPipeTransport.cs`](../src/Harbor.Ipc.Abstractions/IPipeTransport.cs) | `ClientPipeTransport`, `TcpClientTransport` / `FakeTransport (Harbor.Ipc.Tests)` | 10 | none | 6 |
 
 ## 3. Three seams in detail
 
@@ -164,11 +164,10 @@ Declared in [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abs
 
 Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs).
 
-- **In-tree implementations** (3):
-  - `RecordedSessionLlmClient`, [`src/Harbor.AgentRuntime/Agents/RecordedSessionLlmClient.cs`](../src/Harbor.AgentRuntime/Agents/RecordedSessionLlmClient.cs)
+- **In-tree implementations** (2):
   - `RetryLlmClientDecorator`, [`src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs`](../src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs)
   - `InstrumentedLlmClient`, [`src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs`](../src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs)
-- **Out-of-tree implementations** (17):
+- **Out-of-tree implementations** (18):
   - `HangingLlmClient (Harbor.Application.Tests)`, [`tests/Harbor.Application.Tests/ExecutionTreeTests.cs`](../tests/Harbor.Application.Tests/ExecutionTreeTests.cs)
   - `TokenCapturingLlmClient`, [`tests/Harbor.Application.Tests/RunBudgetTests.cs`](../tests/Harbor.Application.Tests/RunBudgetTests.cs)
   - `ScriptedStreamClient`, [`tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs`](../tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs)
@@ -186,6 +185,7 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `RateLimitedLlmClient`, [`tests/Harbor.TestKit.Support/Fakes/ILlmClient.RateLimited.cs`](../tests/Harbor.TestKit.Support/Fakes/ILlmClient.RateLimited.cs)
   - `ScriptedLlmClient (Harbor.TestKit)`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
   - `ThrowingLlmClient`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
+  - `RecordedSessionLlmClient`, [`tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs`](../tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs)
 - **Named by** 56 file(s) in 27 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Config.Tests, Harbor.Core.Tests, Harbor.Hosting
 - **Registered in the container**: **no DI registration**
 - **Bypassed**: 2 direct construction(s) of the concrete type, 0 signature(s) naming the concrete type where the interface was the contract:

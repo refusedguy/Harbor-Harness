@@ -7,18 +7,14 @@ namespace Harbor.Application.Agents;
 
 /// <summary>
 ///     Per-tool-call gate extracted from <see cref="ToolDispatcher" /> (#2579,
-///     audit finding F2): the contiguous validate → permission → PreToolUse
-///     hook railway that decides whether a resolved call proceeds, plus the
-///     commit-barrier retry execution that follows a successful verdict.
+///     audit finding F2): the PreToolUse hook railway that decides whether a
+///     resolved call proceeds.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Kept as a thin collaborator over <see cref="ToolRetryPolicy" /> so
-///         the dispatcher no longer owns policy decisions. Bodies are a
-///         verbatim move; log templates, terminal-event tokens, error codes,
-///         and the event sequence are unchanged. The dispatcher's private
-///         helpers become one-line forwarders (#1507 pattern) so the
-///         <c>ExecuteSingleAsync</c> call sites are untouched.
+///         Validate, permission and retry execution live directly in
+///         <see cref="ToolRetryPolicy" />; this class owns only the hook
+///         verdict fold.
 ///     </para>
 ///     <para>
 ///         Hooks are optional: when no <see cref="IHookRunner" /> is injected
@@ -30,8 +26,6 @@ internal sealed class ToolCallGate(
     IPermissionService permissions,
     IEventBus eventBus,
     ILogger logger,
-    IApprovalCoordinator? coordinator,
-    IToolRetryDecider? retryDecider,
     IHookRunner? hooks)
 {
     /// <summary>
@@ -42,51 +36,11 @@ internal sealed class ToolCallGate(
     /// </summary>
     private static readonly CancellationToken TerminalEventToken = CancellationToken.None;
 
-    private readonly ToolRetryPolicy _retryPolicy = new(eventBus, permissions, logger, coordinator, retryDecider);
-
     /// <summary>
     ///     Outcome of the PreToolUse hook gate: the call to execute (possibly
     ///     with hook-edited args) or a refusal entry that is already reported.
     /// </summary>
     internal sealed record HookGate(ToolCallPart Call, ToolResultEntry? Refusal);
-
-    /// <summary>
-    ///     Validate tool arguments on the Result railway (#1515).
-    ///     Forwarder over <see cref="ToolRetryPolicy" /> (#1507, #95 slice: verbatim move).
-    /// </summary>
-    internal Task<UnitResult<ToolResult>> ValidateArgumentsAsync(
-        ITool tool,
-        ToolCallPart toolCall,
-        Activity? activity,
-        CancellationToken ct) =>
-        _retryPolicy.ValidateArgumentsAsync(tool, toolCall, activity, ct);
-
-    /// <summary>
-    ///     Check permission for one tool call on the Result railway (#1515).
-    ///     Forwarder over <see cref="ToolRetryPolicy" /> (#1507, #95 slice: verbatim move).
-    /// </summary>
-    internal Task<UnitResult<ToolResult>> CheckPermissionAsync(
-        ToolCallPart toolCall,
-        AgentDefinition agent,
-        CancellationToken effectiveCt,
-        CancellationToken ct,
-        Activity? activity) =>
-        _retryPolicy.CheckPermissionAsync(toolCall, agent, effectiveCt, ct, activity);
-
-    /// <summary>
-    ///     Execute one tool call with the commit barrier and bounded retry (#49 PR2/PR3, #43).
-    ///     Forwarder over <see cref="ToolRetryPolicy" /> (#1507, #95 slice: verbatim move).
-    /// </summary>
-    internal Task<ToolResultEntry> ExecuteWithRetryAsync(
-        ITool tool,
-        ToolCallPart toolCall,
-        ToolContext ctx,
-        long commitScope,
-        ToolRetryPolicy.AttemptCount attempts,
-        Activity? activity,
-        CancellationToken effectiveCt,
-        CancellationToken ct) =>
-        _retryPolicy.ExecuteWithRetryAsync(tool, toolCall, ctx, commitScope, attempts, activity, effectiveCt, ct);
 
     /// <summary>
     ///     Run user PreToolUse hooks for one tool call. Deny (including the

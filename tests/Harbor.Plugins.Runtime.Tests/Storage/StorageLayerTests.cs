@@ -4,8 +4,8 @@ using Harbor.Plugins.Storage;
 using Microsoft.Extensions.Logging.Abstractions;
 namespace Harbor.Plugins.Runtime.Tests.Storage;
 /// <summary>
-///     Tests for the Storage layer: <see cref="InMemoryPluginSource" />,
-///     <see cref="FileSystemPluginSource" />, <see cref="CompositePluginSource" />.
+///     Tests for the Storage layer: <see cref="InMemoryPluginSource" /> and
+///     <see cref="FileSystemPluginSource" />.
 /// </summary>
 public sealed class StorageLayerTests
 {
@@ -81,30 +81,7 @@ public sealed class StorageLayerTests
     }
 
     /// <summary>
-    ///     Test 4 — <see cref="CompositePluginSource" /> concatenates sub-sources in
-    ///     registration order.
-    /// </summary>
-    [Test]
-    public async Task CompositeSource_ConcatenatesSubsourcesInOrder()
-    {
-        var first = new InMemoryPluginSource();
-        first.Add("first.cs", "public class First {}");
-        var second = new InMemoryPluginSource();
-        second.Add("second.cs", "public class Second {}");
-
-        var composite = new CompositePluginSource(first, second);
-
-        var collected = new List<PluginScript>();
-        await foreach (var s in composite.GetScriptsAsync().ConfigureAwait(false))
-            collected.Add(s);
-
-        await Assert.That(collected.Count).IsEqualTo(2);
-        await Assert.That(collected[0].Path).IsEqualTo("first.cs");
-        await Assert.That(collected[1].Path).IsEqualTo("second.cs");
-    }
-
-    /// <summary>
-    ///     Test 5 — <see cref="InMemoryPluginSource" /> yields an empty stream when no
+    ///     Test 4 — <see cref="InMemoryPluginSource" /> yields an empty stream when no
     ///     scripts were added (no exception).
     /// </summary>
     [Test]

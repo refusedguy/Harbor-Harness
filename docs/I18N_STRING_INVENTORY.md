@@ -39,7 +39,7 @@ grep -rn "InvariantCulture" src/ apps/ --include="*.cs" | wc -l
 | `Harbor.Tui.Notifications` (this count also covered `Harbor.Tui.NickConsoleEx`, which has since moved to `contrib/` — ADR-019) | non-comment candidate lines | 12 |
 | `Harbor.Ui.Framework.*` (mappers, rows, status text, widgets) | non-comment candidate lines | 160 |
 | CLI (`apps/Harbor.App.Cli`) | non-comment candidate lines | 449 |
-| Existing `.resx` (`ErrorMessages` + `LogMessages`, 5 entries each) | log/diagnostic text, **not UI** | 10 |
+| Existing `.resx` (`ErrorMessages`, 1 entry) | log/diagnostic text, **not UI** | 1 |
 
 Total hardcoded UI candidates pre-dedupe: **~1 370 occurrences**
 (342 XAML attributes + ~1 030 C# candidate lines). Pending-string count for
@@ -80,7 +80,7 @@ implementation slice, not a culture switch.
 - Blazor lives in `contrib/` (unmaintained, not in `Harbor.slnx`, not compiled
   by CI). The `IStringLocalizer`-over-shared-catalogue mechanism is decided in
   ADR-015 for when it returns; no Blazor strings were inventoried here.
-- Existing precedent: `CoreResources.GetLog/GetError` already falls back to the
+- Existing precedent: `CoreResources.GetError` already falls back to the
   key (`?? name`) — the UI catalogue keeps that shape with `en` as the
   fallback locale.
 - Locale selection (`HARBOR_LOCALE` config/env) is decided in ADR-015;

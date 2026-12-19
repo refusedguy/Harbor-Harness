@@ -25,7 +25,7 @@ The plugin runtime is split across dedicated `Harbor.Plugins.*` projects
 with shared contracts in `Harbor.Plugins.Abstractions` and the legacy
 `CsPluginLoader` facade kept in `src/Harbor.Plugins.Runtime/`). Each layer depends
 only on the previous layer's **interface**, never its implementation. This separation
-lets you swap storage backends (filesystem, embedded resources, network, git),
+lets you swap storage backends (filesystem, in-memory, network, git),
 compilation engines (Roslyn, scripted, pre-built DLL), and instantiation strategies
 (reflection, DI-aware, interpreter) independently.
 
@@ -33,9 +33,7 @@ compilation engines (Roslyn, scripted, pre-built DLL), and instantiation strateg
 flowchart TD
     subgraph Storage[Storage layer — where plugins come from]
         FS["FileSystemPluginSource<br/>~/.harbor/plugins/*.cs"]
-        EMB["EmbeddedResourcePluginSource<br/>assembly manifest streams"]
         MEM["InMemoryPluginSource<br/>tests / embedded-in-code"]
-        COMP["CompositePluginSource<br/>combines multiple sources"]
     end
 
     subgraph Compilation[Compilation layer — CS → Assembly]
@@ -59,9 +57,7 @@ flowchart TD
     end
 
     FS --> HOST
-    EMB --> COMP
-    MEM --> COMP
-    COMP --> HOST
+    MEM --> HOST
 
     HOST --> CACHE
     CACHE --> ROS
@@ -75,7 +71,7 @@ flowchart TD
 
 | Layer | Project | Interface | Default impl | What it does |
 |---|---|---|---|---|
-| Storage | `Harbor.Plugins.Storage` | `IPluginSource` | `FileSystemPluginSource` | Async-streams `PluginScript` values from disk / embedded / in-memory. |
+| Storage | `Harbor.Plugins.Storage` | `IPluginSource` | `FileSystemPluginSource` | Async-streams `PluginScript` values from disk / in-memory. |
 | Compilation | `Harbor.Plugins.Compilation` | `IPluginCompiler` | `CachingCompiler` over `RoslynPluginCompiler` | Compiles a `PluginScript` into a loaded `CompiledPluginAssembly`. Caches by SHA-256. |
 | Instantiation | `Harbor.Plugins.Instantiation` | `IPluginInstantiator` | `ReflectionPluginInstantiator` | Finds `IPlugin` impls in the assembly, `Activator.CreateInstance`, returns `LoadedPlugin`. Does NOT call `Initialize`. |
 | Registration | `Harbor.Plugins.Registration` | `IPluginRegistrar` | `SafePluginRegistrar` over `PluginRegistrar` | Builds `PluginContext`, calls `IPlugin.Initialize`, dispatches `RegisterTools` / `RegisterProviders` / `RegisterAgents` / `RegisterTuiPlugin` / `RegisterPanels`. |
@@ -92,7 +88,7 @@ responsibilities: discovery, hashing, caching, Roslyn compilation, reflection
 instantiation, initialization, and registration. This violated SRP and prevented:
 
 - Testing compilation without the filesystem.
-- Using alternative storage (embedded resources, network, git).
+- Using alternative storage (network, git).
 - Adding other engines (e.g. a SharpTS scripted evaluator) without duplicating storage logic.
 
 Each layer is now independently testable and swappable.

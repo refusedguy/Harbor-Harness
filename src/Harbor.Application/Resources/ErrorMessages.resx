@@ -38,21 +38,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="SessionNotFound">
-    <value>Session '{SessionId}' not found.</value>
-  </data>
-  <data name="OperationCancelled">
-    <value>Operation was cancelled.</value>
-  </data>
-  <data name="ToolNotRegistered">
-    <value>Tool '{Name}' is not registered.</value>
-  </data>
-  <data name="PermissionDenied">
-    <value>Permission denied for tool '{Tool}' on agent '{Agent}'.</value>
-  </data>
-  <data name="InvalidHarborMode">
-    <value>Unknown HARBOR_MODE: '{Mode}'. Expected one of: inprocess, ipc-server, ipc-client.</value>
-  </data>
   <data name="AgentFailed">
     <value>Agent failed: {0}</value>
   </data>

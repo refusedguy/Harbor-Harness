@@ -76,8 +76,10 @@ they are not enum-based.
 
 ### Supporting types
 
-- `Color8Bit`, `StyleFlag`, `CursorDirection` — the enums the SGR layer maps
-  `TuiColor`/`TuiStyle` onto.
+- `StyleFlag` — the enum the SGR layer maps `TuiStyle` onto. (The local
+  `Color8Bit` and `CursorDirection` duplicates were deleted in Wave 2: nothing
+  in this project referenced them, and `Harbor.Terminal.Abstractions` already
+  owns both.)
 - `TerminalQrRenderer` — static QR-code-to-block-glyph helper for terminals.
 
 ## Wiring
