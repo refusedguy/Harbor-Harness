@@ -1,5 +1,6 @@
-// Shared source, compiled INTO Harbor.Providers.Anthropic via a <Compile Include>
-// link item (issue #3773). The architecture matrix forbids
+// Shared source, compiled INTO the four native provider assemblies via
+// <Compile Include> link items (issue #3773; linked into Ollama, OpenAI and
+// OpenAiCompatible alongside Anthropic). The architecture matrix forbids
 // Infrastructure→Infrastructure project references, so the wire envelope helper
 // travels as linked source instead of a shared assembly — the same shape as
 // SsePump.cs / ProviderLlmClientBase.cs.
