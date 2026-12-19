@@ -30,6 +30,7 @@ public sealed class IpcHarborClient : IHarborClient
     private readonly IIpcClientTransport _transport;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private int _connected;
+    private int _activeEventSubscriptions;
     private int _disposed;
 
     /// <summary>
@@ -261,18 +262,38 @@ public sealed class IpcHarborClient : IHarborClient
     public async IAsyncEnumerable<HarborEvent> SubscribeToEventsAsync(
         [EnumeratorCancellation] CancellationToken ct = default, ulong? sinceSequence = null)
     {
-        // Tell the server to start pushing events for this client, replaying
-        // anything missed after sinceSequence (server replay ring, wire-stable).
-        var resp = await _rpc.SendAsync(new SubscribeToEventsRequest(sinceSequence), ct).ConfigureAwait(false);
-        if (resp is ErrorResponse err)
+        // Only the first concurrent local subscriber asks the server to
+        // subscribe this connection; the rest fan out from the same wire
+        // subscription. This avoids re-registering the same stream (which
+        // would stop the active writer) while still sending a fresh subscribe
+        // for a later, sequential enumeration.
+        bool sendSubscribe = Interlocked.Increment(ref _activeEventSubscriptions) == 1;
+        try
         {
-            IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
-            throw new InvalidOperationException($"Event subscription rejected: {err.Message}");
+            // Register the local fan-out queue first, then tell the server to
+            // start pushing events for this client (replaying anything missed
+            // after sinceSequence via the server replay ring).
+            await foreach (var evt in _eventSubscription.ReadAllAsync(
+                async token =>
+                {
+                    if (!sendSubscribe) return;
+                    HarborResponse resp = await _rpc
+                        .SendAsync(new SubscribeToEventsRequest(sinceSequence), token)
+                        .ConfigureAwait(false);
+                    if (resp is ErrorResponse err)
+                    {
+                        IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
+                        throw new InvalidOperationException($"Event subscription rejected: {err.Message}");
+                    }
+                },
+                ct).ConfigureAwait(false))
+            {
+                yield return evt;
+            }
         }
-
-        await foreach (var evt in _eventSubscription.ReadAllAsync(ct).ConfigureAwait(false))
+        finally
         {
-            yield return evt;
+            Interlocked.Decrement(ref _activeEventSubscriptions);
         }
     }
 

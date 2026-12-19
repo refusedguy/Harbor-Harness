@@ -16,6 +16,67 @@ public class ClientConnectTests
 {
     [Test]
     [Timeout(30_000)]
+    public async Task SubscribeRejected_ThrowsInsteadOfSilentlyEnding(CancellationToken cancellationToken)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        Task serveTask = Task.Run(async () =>
+        {
+            using TcpClient accepted = await listener.AcceptTcpClientAsync(cancellationToken);
+            await using NetworkStream stream = accepted.GetStream();
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                HarborRequest? request;
+                try
+                {
+                    request = await WireCodec.ReadRequestAsync(stream, cancellationToken);
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                if (request is null) return;
+                HarborResponse response = request is SubscribeToEventsRequest
+                    ? new ErrorResponse { RequestId = request.RequestId, Message = "SUBSCRIBE_REFUSED" }
+                    : new OkResponse { RequestId = request.RequestId };
+                await WireCodec.WriteResponseAsync(stream, response, cancellationToken);
+            }
+        }, cancellationToken);
+
+        try
+        {
+            await using var client = new IpcHarborClient(
+                "127.0.0.1", port, NullLogger<IpcHarborClient>.Instance, psk: null);
+            await client.ConnectAsync(cancellationToken);
+
+            Exception? failure = null;
+            try
+            {
+                await foreach (var _ in client.SubscribeToEventsAsync(cancellationToken))
+                {
+                    // Rejected: no event should be yielded.
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                failure = ex;
+            }
+
+            await Assert.That(failure).IsNotNull();
+            await Assert.That(failure!.Message).Contains("SUBSCRIBE_REFUSED");
+        }
+        finally
+        {
+            listener.Stop();
+            try { await serveTask.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken); }
+            catch (Exception) { /* listener stop ends the accept loop on failure */ }
+        }
+    }
+
+    [Test]
+    [Timeout(30_000)]
     public async Task RefusedHandshake_LeavesNotConnected_AndRetryReconnects(CancellationToken cancellationToken)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

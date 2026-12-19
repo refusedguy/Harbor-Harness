@@ -38,6 +38,31 @@ public sealed class EventSubscription
     public async IAsyncEnumerable<HarborEvent> ReadAllAsync(
         [EnumeratorCancellation] CancellationToken ct = default)
     {
+        await foreach (HarborEvent evt in ReadAllCoreAsync(beforeReading: null, ct).ConfigureAwait(false))
+        {
+            yield return evt;
+        }
+    }
+
+    /// <summary>
+    ///     Enumerate events after running <paramref name="beforeReading" />
+    ///     once the per-enumeration queue is already registered, so a wire
+    ///     subscribe ack cannot race ahead of the subscriber queue.
+    /// </summary>
+    internal async IAsyncEnumerable<HarborEvent> ReadAllAsync(
+        Func<CancellationToken, Task> beforeReading,
+        [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await foreach (HarborEvent evt in ReadAllCoreAsync(beforeReading, ct).ConfigureAwait(false))
+        {
+            yield return evt;
+        }
+    }
+
+    private async IAsyncEnumerable<HarborEvent> ReadAllCoreAsync(
+        Func<CancellationToken, Task>? beforeReading,
+        [EnumeratorCancellation] CancellationToken ct)
+    {
         var channel = Channel.CreateBounded<EventFrame>(new BoundedChannelOptions(4096)
         {
             SingleReader = true,
@@ -61,6 +86,11 @@ public sealed class EventSubscription
 
         try
         {
+            if (beforeReading is not null)
+            {
+                await beforeReading(ct).ConfigureAwait(false);
+            }
+
             await foreach (var frame in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
             {
                 yield return frame.Event;
