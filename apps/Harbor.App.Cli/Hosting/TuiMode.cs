@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Harbor.Abstractions.Env;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Ui.Framework.Diagnostics;
 namespace Harbor.App.Cli.Hosting;
 /// <summary>
@@ -168,8 +169,7 @@ internal static class TuiMode
     {
         try
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string path = Path.Combine(home, ".harbor", "config.json");
+            string path = Path.Combine(HarborPaths.GetHarborHome(), "config.json");
             if (!File.Exists(path))
                 return null;
             string json = File.ReadAllText(path);
@@ -305,8 +305,7 @@ internal static class TuiMode
     {
         try
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string path = Path.Combine(home, ".harbor", "cli.json");
+            string path = Path.Combine(HarborPaths.GetHarborHome(), "cli.json");
             if (!File.Exists(path))
                 return null;
             string json = File.ReadAllText(path);
