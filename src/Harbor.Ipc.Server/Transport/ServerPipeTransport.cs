@@ -29,6 +29,12 @@ using System.Runtime.Versioning;
     ///         serving it. A live peer makes <see cref="BindAsync" /> fail with
     ///         an explicit error instead of silently stealing the endpoint.
     ///     </para>
+    ///     <para>
+    ///         <b>Single-use:</b> a failed <see cref="BindAsync" /> (including a
+    ///         chmod failure) leaves the transport retryable; after a successful
+    ///         bind followed by <see cref="UnbindAsync" /> the accept source and
+    ///         channel are retired, so construct a new transport to bind again.
+    ///     </para>
 /// </remarks>
 public sealed class ServerPipeTransport : IIpcServerTransport
 {

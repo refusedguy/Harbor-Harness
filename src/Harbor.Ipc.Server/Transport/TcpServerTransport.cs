@@ -12,6 +12,12 @@ using System.Net.Sockets;
 ///     <b>Bind exclusivity:</b> a plain socket bind (no SO_REUSEADDR) —
 ///     the OS refuses a second listener on the same endpoint, so one
 ///     daemon cannot silently steal another's port.
+///     <para>
+///         <b>Single-use:</b> a failed <see cref="BindAsync" /> leaves the
+///         transport retryable; after a successful bind followed by
+///         <see cref="UnbindAsync" /> the accept source and channel are retired,
+///         so construct a new transport to bind again.
+///     </para>
 /// </remarks>
 public sealed class TcpServerTransport : IIpcServerTransport
 {

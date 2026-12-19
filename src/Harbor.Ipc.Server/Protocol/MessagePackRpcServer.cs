@@ -40,6 +40,13 @@ namespace Harbor.Ipc.Protocol;
 ///         cancelling it. The server never throws on shutdown — it logs and returns.
 ///     </para>
 ///     <para>
+///         <b>Single-use:</b> <see cref="StopAsync" /> disposes the root
+///         cancellation source and the transport/broadcaster, so one instance
+///         owns one bind/serve lifetime. A failed <see cref="RunAsync" /> before
+///         bind succeeds leaves the instance retryable; construct a new server
+///         to start again after a successful stop.
+///     </para>
+///     <para>
 ///         <b>Frame resilience + budget (D2):</b> reads go through a
 ///         per-connection <see cref="ResilientFrameReader" /> enforcing a frame-size
 ///         cap and an outstanding-buffered-bytes budget. Zero-length frames and
