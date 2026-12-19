@@ -215,6 +215,14 @@ public class McpToolDiscoveryTests
             await Task.Delay(250);
 
             ToolResult second = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
+            for (int attempt = 0; second.IsError && attempt < 20; attempt++)
+            {
+                // The child may have closed its pipes before the OS exit is
+                // observable; retry until the stale process is noticed and
+                // respawned. A product that never respawns still fails below.
+                await Task.Delay(25);
+                second = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
+            }
             await Assert.That(second.IsError).IsFalse();
             await Assert.That(second.Output).Contains("ok");
         }

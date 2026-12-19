@@ -46,9 +46,11 @@ public sealed class MessagePackRpcClient : IRpcClient
     private readonly Dictionary<Guid, TaskCompletionSource<HarborResponse>> _pending = new();
     private readonly Lock _pendingLock = new();
     private readonly IIpcClientTransport _transport;
+    private readonly SemaphoreSlim _connectLock = new(1, 1);
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private int _disposed;
     private Task? _readLoopTask;
+    private CancellationTokenSource? _connectionCts;
     private Stream? _stream;
     private PipeReader? _reader;
 
@@ -83,14 +85,19 @@ public sealed class MessagePackRpcClient : IRpcClient
         _cts.Cancel();
         _frameChannel.Writer.TryComplete();
 
-        if (_readLoopTask is not null)
+        Task? readLoop = _readLoopTask;
+        if (readLoop is not null)
         {
-            try { await _readLoopTask.ConfigureAwait(false); }
+            try { await readLoop.ConfigureAwait(false); }
             catch (OperationCanceledException)
             { /* expected on shutdown */
             }
             catch (Exception ex) { MessagePackRpcClientLog.ReadLoopEndedWithError(_logger, ex); }
         }
+
+        CancellationTokenSource? connectionCts = _connectionCts;
+        _connectionCts = null;
+        connectionCts?.Dispose();
 
         // Cancel any pending request TCSs so their awaiters don't hang.
         lock (_pendingLock)
@@ -104,6 +111,7 @@ public sealed class MessagePackRpcClient : IRpcClient
 
         await _transport.DisposeAsync().ConfigureAwait(false);
         _cts.Dispose();
+        _connectLock.Dispose();
         _writeLock.Dispose();
     }
 
@@ -111,18 +119,105 @@ public sealed class MessagePackRpcClient : IRpcClient
     public async Task ConnectAsync(CancellationToken ct = default)
     {
         if (_stream is not null) return;
-        _stream = await _transport.ConnectAsync(ct).ConfigureAwait(false);
-        _reader = PipeReader.Create(_stream, new StreamPipeReaderOptions(leaveOpen: true));
-        _readLoopTask = ReadLoopAsync(_cts.Token);
 
-        if (_psk is not null)
+        await _connectLock.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            HarborResponse authResponse = await SendAsync(new PskAuthRequest(_psk), ct).ConfigureAwait(false);
-            if (authResponse is ErrorResponse authError)
+            if (_stream is not null) return;
+
+            // Let any dying read loop finish its cleanup (and transport
+            // disconnect) before this generation dials a fresh stream.
+            Task? previousLoop = _readLoopTask;
+            if (previousLoop is not null)
             {
-                throw new IOException($"PSK authentication failed: {authError.Message}");
+                try { await previousLoop.ConfigureAwait(false); }
+                catch (OperationCanceledException) { }
+                catch (Exception ex) { MessagePackRpcClientLog.ReadLoopEndedWithError(_logger, ex); }
+                _readLoopTask = null;
+            }
+
+            if (_connectionCts is not null)
+            {
+                _connectionCts.Dispose();
+                _connectionCts = null;
+            }
+
+            Stream stream = await _transport.ConnectAsync(ct).ConfigureAwait(false);
+            var connectionCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+            _connectionCts = connectionCts;
+            _stream = stream;
+            PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
+            _reader = reader;
+            _readLoopTask = ReadLoopAsync(reader, stream, connectionCts.Token);
+
+            if (_psk is not null)
+            {
+                try
+                {
+                    HarborResponse authResponse = await SendAsync(new PskAuthRequest(_psk), ct).ConfigureAwait(false);
+                    if (authResponse is ErrorResponse authError)
+                    {
+                        throw new IOException($"PSK authentication failed: {authError.Message}");
+                    }
+
+                    if (authResponse is not OkResponse)
+                    {
+                        throw new IOException(
+                            $"PSK authentication failed: unexpected response {authResponse.GetType().Name}");
+                    }
+                }
+                catch
+                {
+                    // Auth failed: tear down stream + read loop synchronously so
+                    // a retry re-dials and re-authenticates instead of reusing
+                    // a live socket that never passed the gate.
+                    await TearDownConnectionAsync(connectionCts).ConfigureAwait(false);
+                    throw;
+                }
             }
         }
+        finally
+        {
+            _connectLock.Release();
+        }
+    }
+
+    /// <summary>Tear down the current connection (used on handshake failure/disconnect).</summary>
+    internal async Task ResetConnectionAsync()
+    {
+        CancellationTokenSource? connectionCts = _connectionCts;
+        if (connectionCts is not null)
+        {
+            await TearDownConnectionAsync(connectionCts).ConfigureAwait(false);
+            return;
+        }
+
+        try { await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
+        catch (Exception ex) { MessagePackRpcClientLog.SuppressTransportDisconnect(_logger, ex); }
+    }
+
+    private async Task TearDownConnectionAsync(CancellationTokenSource connectionCts)
+    {
+        try { await connectionCts.CancelAsync().ConfigureAwait(false); }
+        catch (ObjectDisposedException) { }
+
+        Task? readLoop = _readLoopTask;
+        if (readLoop is not null)
+        {
+            try { await readLoop.ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { MessagePackRpcClientLog.ReadLoopEndedWithError(_logger, ex); }
+        }
+
+        if (ReferenceEquals(_connectionCts, connectionCts))
+        {
+            _connectionCts = null;
+            _readLoopTask = null;
+        }
+
+        _stream = null;
+        _reader = null;
+        connectionCts.Dispose();
     }
 
     /// <inheritdoc />
@@ -177,14 +272,14 @@ public sealed class MessagePackRpcClient : IRpcClient
 
     // ── Read loop ──────────────────────────────────────────────────────────
 
-    private async Task ReadLoopAsync(CancellationToken ct)
+    private async Task ReadLoopAsync(PipeReader reader, Stream stream, CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested && _stream is not null)
+        while (!ct.IsCancellationRequested && ReferenceEquals(_stream, stream))
         {
             HarborResponse? response;
             try
             {
-                response = await WireCodec.ReadResponseAsync(_reader!, ct).ConfigureAwait(false);
+                response = await WireCodec.ReadResponseAsync(reader, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { break; }
             catch (EndOfStreamException) { break; }
@@ -228,15 +323,19 @@ public sealed class MessagePackRpcClient : IRpcClient
             _pending.Clear();
         }
 
-        if (_reader is not null)
+        if (ReferenceEquals(_reader, reader))
         {
             // Release the persistent reader's pooled buffers (leaveOpen — the
             // transport owns the stream's lifetime).
-            await _reader.CompleteAsync().ConfigureAwait(false);
+            await reader.CompleteAsync().ConfigureAwait(false);
             _reader = null;
         }
 
-        _stream = null;
+        if (ReferenceEquals(_stream, stream))
+        {
+            _stream = null;
+        }
+
         try { await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false); }
         catch (Exception ex) { MessagePackRpcClientLog.SuppressTransportDisconnect(_logger, ex); }
 

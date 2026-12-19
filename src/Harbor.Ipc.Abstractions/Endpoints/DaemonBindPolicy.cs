@@ -215,12 +215,14 @@ public static class PskStore
         return Convert.ToBase64String(bytes);
     }
 
+    private const UnixFileMode RestrictedPskMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
     /// <summary>Load the PSK from <paramref name="path"/>. Missing file → failure (callers decide policy).</summary>
     public static Result<string> Load(string path)
     {
         try
         {
-            if (!File.Exists(path))
+            if (!Path.Exists(path))
             {
                 return Result.Failure<string>($"No PSK file at {path}.");
             }
@@ -230,45 +232,86 @@ public static class PskStore
                 ? Result.Failure<string>($"PSK file at {path} is empty.")
                 : Result.Success(key);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             return Result.Failure<string>($"Cannot read PSK file ({path}): {ex.Message}");
         }
     }
 
-    /// <summary>Persist a PSK (owner-readable only where the OS allows).</summary>
+    /// <summary>
+    ///     Persist a PSK atomically: write a temp sibling restricted from
+    ///     creation (0600 on POSIX) and rename it over the destination, so no
+    ///     world-readable window exists at the final path.
+    /// </summary>
     public static Result Save(string path, string psk)
     {
+        string temporaryPath = string.Empty;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, psk);
+            string fullPath = Path.GetFullPath(path);
+            string directory = Path.GetDirectoryName(fullPath)!;
+            Directory.CreateDirectory(directory);
+            temporaryPath = Path.Combine(directory, $".{Path.GetFileName(fullPath)}.{Guid.NewGuid():N}.tmp");
+
+            var options = new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+            };
             if (!OperatingSystem.IsWindows())
             {
-                File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                options.UnixCreateMode = RestrictedPskMode;
             }
 
+            using (var stream = new FileStream(temporaryPath, options))
+            {
+                byte[] bytes = Encoding.UTF8.GetBytes(psk);
+                stream.Write(bytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(temporaryPath, RestrictedPskMode);
+            }
+
+            File.Move(temporaryPath, fullPath, overwrite: true);
+            temporaryPath = string.Empty;
             return Result.Success();
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
+            if (temporaryPath.Length > 0)
+            {
+                try { File.Delete(temporaryPath); }
+                catch (Exception cleanupEx) when (cleanupEx is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {
+                    _ = cleanupEx.Message;
+                }
+            }
+
             return Result.Failure($"Cannot write PSK file ({path}): {ex.Message}");
         }
     }
 
     /// <summary>
-    ///     Load the PSK; on first daemon run generate one and persist it so
-    ///     pairing stays stable across restarts.
+    ///     Load the PSK; only when the file is genuinely absent on first daemon
+    ///     run generate one and persist it so pairing stays stable across
+    ///     restarts. Empty or unreadable files fail loudly instead of being
+    ///     overwritten.
     /// </summary>
     public static Result<string> LoadOrBootstrap(string path)
     {
-        var loaded = Load(path);
-        if (loaded.IsSuccess) return loaded;
+        if (Path.Exists(path))
+        {
+            return Load(path);
+        }
 
         string generated = Generate();
-        return Save(path, generated).IsSuccess
-            ? Result.Success(generated)
-            : Result.Failure<string>($"Cannot bootstrap PSK file at {path}.");
+        return Save(path, generated)
+            .Map(() => generated)
+            .MapError(error => $"Cannot bootstrap PSK file at {path}: {error}");
     }
 
     /// <summary>

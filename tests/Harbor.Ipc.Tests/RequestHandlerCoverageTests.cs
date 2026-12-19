@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Providers;
@@ -244,6 +245,28 @@ public class RequestHandlerCoverageTests
         await Assert.That(response.RequestId).IsEqualTo(request.RequestId).Because(
             "the client matches responses to requests by id; a refusal that dropped it would turn a "
             + "clear error into a hang");
+    }
+
+    [Test]
+    public async Task Dispatch_HandlerThrows_ReturnsFixedClientError_AndLogsDetail()
+    {
+        var sp = TestHost.Build();
+        var stub = (StubAgent)sp.GetRequiredService<IAgent>();
+        const string secret = "DISPATCH_SECRET_DETAIL_789";
+        stub.PromptBehavior = _ => Task.FromException<Result>(new InvalidOperationException(secret));
+
+        var logger = new RecordingLogger<RequestDispatcher>();
+        var dispatcher = new RequestDispatcher(Registry(sp), new SessionLeaseRegistry(), logger);
+        var request = new SendPromptRequest("prompt");
+
+        HarborResponse response = await dispatcher.DispatchAsync(request, null, null);
+
+        var error = response as ErrorResponse;
+        await Assert.That(error).IsNotNull();
+        await Assert.That(error!.RequestId).IsEqualTo(request.RequestId);
+        await Assert.That(error.Message).IsEqualTo("Internal IPC handler error.");
+        await Assert.That(error.Message).DoesNotContain(secret);
+        await Assert.That(logger.HasExceptionContaining(secret)).IsTrue();
     }
 
     // ── Fixtures ───────────────────────────────────────────────────────────

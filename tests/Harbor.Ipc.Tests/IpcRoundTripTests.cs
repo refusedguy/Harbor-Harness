@@ -1,6 +1,8 @@
 using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Events;
 using Harbor.Ipc.Client;
 using Harbor.Ipc.Server;
+using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -160,6 +162,56 @@ namespace Harbor.Ipc.Tests;
             var create = await client.CreateSessionAsync("/tmp/test", "code", "ollama", "qwen2.5-coder:7b");
             var delete = await client.DeleteSessionAsync(create.Value.Id);
             await Assert.That(delete.IsSuccess).IsTrue();
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Test]
+    [Timeout(30_000)]
+    public async Task IpcClient_TwoConcurrentSubscriptions_BothReceiveBroadcastEvent(CancellationToken cancellationToken)
+    {
+        var sp = TestHost.Build();
+        var bus = sp.GetRequiredService<IEventBus>();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-test-two-subs");
+        await using var server = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server.StartAsync(cancellationToken);
+        try
+        {
+            await using var client = new IpcHarborClient(
+                pipe, sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
+            await client.ConnectAsync(cancellationToken);
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(10));
+            IAsyncEnumerator<Harbor.Ipc.HarborEvent> first =
+                client.SubscribeToEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+            IAsyncEnumerator<Harbor.Ipc.HarborEvent> second =
+                client.SubscribeToEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
+            try
+            {
+                Task<bool> moveFirst = first.MoveNextAsync().AsTask();
+                Task<bool> moveSecond = second.MoveNextAsync().AsTask();
+
+                await server.SubscriptionReady;
+                await bus.PublishAsync(TestEvents.TurnStart(77), cancellationToken);
+
+                await Assert.That(await moveFirst).IsTrue();
+                await Assert.That(await moveSecond).IsTrue();
+                var firstEvent = first.Current as Harbor.Ipc.HarborEvent.TurnStart;
+                var secondEvent = second.Current as Harbor.Ipc.HarborEvent.TurnStart;
+                await Assert.That(firstEvent).IsNotNull();
+                await Assert.That(secondEvent).IsNotNull();
+                await Assert.That(firstEvent!.Turn).IsEqualTo(77);
+                await Assert.That(secondEvent!.Turn).IsEqualTo(77);
+            }
+            finally
+            {
+                await first.DisposeAsync();
+                await second.DisposeAsync();
+            }
         }
         finally
         {

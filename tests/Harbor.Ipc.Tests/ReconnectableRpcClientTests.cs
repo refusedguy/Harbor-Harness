@@ -115,6 +115,85 @@ public class ReconnectableRpcClientTests
     }
 
     [Test]
+    [Timeout(60_000)]
+    public async Task Client_AfterServerRestart_ResyncsAndDeliversNewGeneration(CancellationToken cancellationToken)
+    {
+        var sp = TestHost.Build();
+        var bus = sp.GetRequiredService<IEventBus>();
+        var logger = sp.GetRequiredService<ILoggerFactory>();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-reconnect-restart");
+
+        var server1 = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server1.StartAsync(cancellationToken);
+
+        var wrapper = new ReconnectableRpcClient(
+            _ => Task.FromResult<IIpcClientTransport>(
+                new ClientPipeTransport(pipe, logger.CreateLogger<ClientPipeTransport>())),
+            ReconnectableRpcClient.DefaultClientFactory(
+                logger.CreateLogger<MessagePackRpcClient>()),
+            logger.CreateLogger<ReconnectableRpcClient>());
+        try
+        {
+            int snapshotCalls = 0;
+            var firstThree = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var restarted = new TaskCompletionSource<EventFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int receivedCount = 0;
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await foreach (EventFrame frame in wrapper.SubscribeWithReconnectAsync(
+                        _ =>
+                        {
+                            Interlocked.Increment(ref snapshotCalls);
+                            return Task.CompletedTask;
+                        },
+                        cancellationToken))
+                    {
+                        int count = Interlocked.Increment(ref receivedCount);
+                        if (count >= 3) firstThree.TrySetResult();
+                        if (frame.Event is HarborEvent.TurnStart { Turn: 99 })
+                            restarted.TrySetResult(frame);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // Consumer window elapsed — assertions below judge the outcome.
+                }
+            });
+
+            await server1.SubscriptionReady;
+            for (int i = 1; i <= 3; i++)
+                await bus.PublishAsync(TestEvents.TurnStart(i), cancellationToken);
+            await firstThree.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+
+            await server1.StopAsync();
+
+            var server2 = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+            await server2.StartAsync(cancellationToken);
+            try
+            {
+                await server2.SubscriptionReady.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+                await bus.PublishAsync(TestEvents.TurnStart(99), cancellationToken);
+
+                EventFrame newFrame = await restarted.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+                await Assert.That(newFrame.Sequence).IsEqualTo(1UL);
+                await Assert.That(Volatile.Read(ref snapshotCalls)).IsEqualTo(2);
+            }
+            finally
+            {
+                await server2.StopAsync();
+            }
+        }
+        finally
+        {
+            await wrapper.DisposeAsync();
+            await server1.StopAsync();
+        }
+    }
+
+    [Test]
     public async Task Backoff_DoublesWithJitter_AndCaps()
     {
         var sp = TestHost.Build();

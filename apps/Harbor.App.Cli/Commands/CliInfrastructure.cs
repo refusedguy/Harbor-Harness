@@ -168,8 +168,9 @@ internal static class CliInfrastructure
         string mode = HarborEnv.Get(HarborEnv.Mode) ?? "inprocess";
         if (string.Equals(mode, "ipc-server", StringComparison.OrdinalIgnoreCase))
         {
-            var server = services.GetService<IHarborServer>();
-            if (server is not null)
+            // Mirror StartIpcAsync: stop every registered server (local pipe/UDS
+            // listener and, when HARBOR_LISTEN is set, the networked TCP one).
+            foreach (var server in services.GetServices<IHarborServer>())
             {
                 CliInfrastructureLog.StoppingIpcServer(logger);
                 await server.StopAsync().ConfigureAwait(false);

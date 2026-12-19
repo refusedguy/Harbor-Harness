@@ -60,6 +60,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     private static readonly TimeSpan ReconnectMaxDelay = TimeSpan.FromMilliseconds(30_000);
 
     private readonly object _lock = new();
+    private readonly SemaphoreSlim _dialGate = new(1, 1);
     private readonly Func<CancellationToken, Task<IIpcClientTransport>> _transportFactory;
     private readonly Func<IIpcClientTransport, IRpcClient> _clientFactory;
     private readonly ILogger _logger;
@@ -168,7 +169,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
                 continue;
             }
 
-            SubscribeToEventsRequest subscribeRequest = _lastSeen > 0
+            SubscribeToEventsRequest subscribeRequest = _hasSeen
                 ? new SubscribeToEventsRequest(_lastSeen)
                 : new SubscribeToEventsRequest();
 
@@ -208,6 +209,12 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
                 await loadSnapshotAsync(ct).ConfigureAwait(false);
                 resyncBaseline = ack.ServerSequence;
                 holdingResyncBaseline = true;
+                // Reset the cursor from the ack: on a server restart the new
+                // sequence starts at zero (or at the ack's current sequence on
+                // an oversized gap), and keeping the stale cursor would drop
+                // every post-restart frame as a duplicate.
+                _lastSeen = ack.ServerSequence;
+                _hasSeen = true;
             }
 
             // Pump until the connection dies, then loop around and re-subscribe.
@@ -263,6 +270,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await DropConnectionAsync().ConfigureAwait(false);
+        _dialGate.Dispose();
     }
 
     // ── Plumbing ───────────────────────────────────────────────────────────
@@ -288,33 +296,51 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
 
     private async Task<(IRpcClient Inner, IIpcClientTransport Transport)> DialAsync(CancellationToken ct)
     {
-        lock (_lock)
-        {
-            if (_current is not null && _currentTransport is not null)
-            {
-                return (_current, _currentTransport);
-            }
-        }
-
-        IIpcClientTransport transport = await _transportFactory(ct).ConfigureAwait(false);
-        IRpcClient inner = _clientFactory(transport);
+        await _dialGate.WaitAsync(ct).ConfigureAwait(false);
+        IRpcClient inner = null!;
+        IIpcClientTransport transport = null!;
+        bool fresh = false;
         try
         {
-            await inner.ConnectAsync(ct).ConfigureAwait(false);
+            lock (_lock)
+            {
+                if (_current is not null && _currentTransport is not null)
+                {
+                    return (_current, _currentTransport);
+                }
+            }
+
+            transport = await _transportFactory(ct).ConfigureAwait(false);
+            inner = _clientFactory(transport);
+            try
+            {
+                await inner.ConnectAsync(ct).ConfigureAwait(false);
+            }
+            catch
+            {
+                try { await inner.DisposeAsync().ConfigureAwait(false); }
+                finally { await transport.DisposeAsync().ConfigureAwait(false); }
+                throw;
+            }
+
+            lock (_lock)
+            {
+                _current = inner;
+                _currentTransport = transport;
+            }
+
+            fresh = true;
         }
-        catch
+        finally
         {
-            await inner.DisposeAsync().ConfigureAwait(false);
-            throw;
+            _dialGate.Release();
         }
 
-        lock (_lock)
+        if (fresh)
         {
-            _current = inner;
-            _currentTransport = transport;
+            Connected?.Invoke(this, EventArgs.Empty);
         }
 
-        Connected?.Invoke(this, EventArgs.Empty);
         return (inner, transport);
     }
 

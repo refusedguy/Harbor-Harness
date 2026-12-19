@@ -48,11 +48,19 @@ public sealed class TcpClientTransport : IIpcClientTransport
             return _stream;
         }
 
-        var socket = new Socket(Socket.OSSupportsIPv4 ? AddressFamily.InterNetwork : AddressFamily.Unspecified,
-            SocketType.Stream, ProtocolType.Tcp);
+        Stream? stale = _stream;
+        _stream = null;
+        if (stale is not null)
+        {
+            try { await stale.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception ex) { TcpClientTransportLog.SuppressDisconnectError(_logger, ex); }
+        }
+
+        Socket socket = await ConnectSocketAsync(ct).ConfigureAwait(false);
+        Stream stream;
         try
         {
-            await socket.ConnectAsync(_host, _port, ct).ConfigureAwait(false);
+            stream = new NetworkStream(socket, ownsSocket: true);
         }
         catch
         {
@@ -60,9 +68,83 @@ public sealed class TcpClientTransport : IIpcClientTransport
             throw;
         }
 
-        _stream = new NetworkStream(socket, ownsSocket: true);
+        _stream = stream;
         TcpClientTransportLog.ConnectedTo(_logger, Endpoint);
-        return _stream;
+        return stream;
+    }
+
+    private async Task<Socket> ConnectSocketAsync(CancellationToken ct)
+    {
+        string literalHost = _host.Length > 2 && _host[0] == '[' && _host[^1] == ']'
+            ? _host[1..^1]
+            : _host;
+        if (IPAddress.TryParse(literalHost, out IPAddress? parsed))
+        {
+            return await ConnectAddressAsync(parsed!, ct).ConfigureAwait(false);
+        }
+
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(_host, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is SocketException or ArgumentException)
+        {
+            throw new IOException($"Cannot resolve TCP IPC host '{_host}'.", ex);
+        }
+
+        if (addresses.Length == 0)
+        {
+            throw new IOException($"Cannot resolve TCP IPC host '{_host}': DNS returned no addresses.");
+        }
+
+        var ordered = new List<IPAddress>(addresses.Length);
+        foreach (IPAddress address in addresses)
+        {
+            if (address.AddressFamily == AddressFamily.InterNetwork) ordered.Add(address);
+        }
+        foreach (IPAddress address in addresses)
+        {
+            if (address.AddressFamily != AddressFamily.InterNetwork) ordered.Add(address);
+        }
+
+        Exception? lastError = null;
+        foreach (IPAddress address in ordered)
+        {
+            var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+            try
+            {
+                await socket.ConnectAsync(new IPEndPoint(address, _port), ct).ConfigureAwait(false);
+                return socket;
+            }
+            catch (SocketException ex)
+            {
+                socket.Dispose();
+                lastError = ex;
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
+
+        throw new IOException($"Cannot connect to TCP IPC host '{_host}:{_port}'.", lastError);
+    }
+
+    private async Task<Socket> ConnectAddressAsync(IPAddress address, CancellationToken ct)
+    {
+        var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+            await socket.ConnectAsync(new IPEndPoint(address, _port), ct).ConfigureAwait(false);
+            return socket;
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Close the current connection; the next ConnectAsync dials afresh.</summary>

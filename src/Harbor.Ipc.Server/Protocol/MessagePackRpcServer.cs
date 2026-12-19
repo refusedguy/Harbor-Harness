@@ -40,6 +40,13 @@ namespace Harbor.Ipc.Protocol;
 ///         cancelling it. The server never throws on shutdown — it logs and returns.
 ///     </para>
 ///     <para>
+///         <b>Single-use:</b> <see cref="StopAsync" /> disposes the root
+///         cancellation source and the transport/broadcaster, so one instance
+///         owns one bind/serve lifetime. A failed <see cref="RunAsync" /> before
+///         bind succeeds leaves the instance retryable; construct a new server
+///         to start again after a successful stop.
+///     </para>
+///     <para>
 ///         <b>Frame resilience + budget (D2):</b> reads go through a
 ///         per-connection <see cref="ResilientFrameReader" /> enforcing a frame-size
 ///         cap and an outstanding-buffered-bytes budget. Zero-length frames and
@@ -486,7 +493,11 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
                         .DispatchAsync(request, null, null, runCts.Token, clientId)
                         .ConfigureAwait(false);
 
-                    await WriteResponseAsync(stream, writeLock, response, runCts.Token).ConfigureAwait(false);
+                    // The completion frame belongs to the connection, not the
+                    // cancelled run: an abort cancels runCts, and writing under
+                    // that token would drop the error response the awaiting
+                    // client is blocked on.
+                    await WriteResponseAsync(stream, writeLock, response, connectionCt).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
@@ -501,7 +512,9 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
                     // bug surfaced. Tell the client once, then tear the connection
                     // down via the shared token so the read loop exits cleanly.
                     MessagePackRpcServerLog.BackgroundPromptDispatchFailed(_logger, ex);
-                    await TryWriteErrorResponse(stream, writeLock, requestId, ex.Message, connectionCt).ConfigureAwait(false);
+                    await TryWriteErrorResponse(
+                        stream, writeLock, requestId, "Internal IPC error while processing prompt.", connectionCt)
+                        .ConfigureAwait(false);
                     connectionCts.Cancel();
                 }
                 finally

@@ -13,8 +13,8 @@ namespace Harbor.Ipc.Tests;
 /// </summary>
 internal sealed class StubHarborClient : IHarborClient
 {
-    private readonly Channel<HarborEvent> _events = Channel.CreateUnbounded<HarborEvent>(
-        new UnboundedChannelOptions { SingleReader = true });
+    private readonly Lock _eventsLock = new();
+    private readonly List<Channel<HarborEvent>> _eventSubscriptions = [];
     private readonly TaskCompletionSource _promptSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _listStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private TaskCompletionSource? _promptGate;
@@ -52,7 +52,32 @@ internal sealed class StubHarborClient : IHarborClient
 
     public async ValueTask PublishEventAsync(HarborEvent evt)
     {
-        await _events.Writer.WriteAsync(evt).ConfigureAwait(false);
+        Channel<HarborEvent>[] snapshot;
+        lock (_eventsLock)
+        {
+            snapshot = [.. _eventSubscriptions];
+        }
+
+        foreach (Channel<HarborEvent> channel in snapshot)
+        {
+            await channel.Writer.WriteAsync(evt).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Ends the active event stream with an error, simulating pump death.</summary>
+    public void FailEventStream(Exception error)
+    {
+        Channel<HarborEvent>[] snapshot;
+        lock (_eventsLock)
+        {
+            snapshot = [.. _eventSubscriptions];
+            _eventSubscriptions.Clear();
+        }
+
+        foreach (Channel<HarborEvent> channel in snapshot)
+        {
+            channel.Writer.TryComplete(error);
+        }
     }
 
     public Task<Result> StartAgentAsync(string sessionId, string agentName, CancellationToken ct = default)
@@ -146,9 +171,26 @@ internal sealed class StubHarborClient : IHarborClient
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct = default, ulong? sinceSequence = null)
     {
         LastSinceSequence = sinceSequence;
-        await foreach (HarborEvent evt in _events.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+        var channel = Channel.CreateUnbounded<HarborEvent>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        lock (_eventsLock)
         {
-            yield return evt;
+            _eventSubscriptions.Add(channel);
+        }
+
+        try
+        {
+            await foreach (HarborEvent evt in channel.Reader.ReadAllAsync(ct).ConfigureAwait(false))
+            {
+                yield return evt;
+            }
+        }
+        finally
+        {
+            lock (_eventsLock)
+            {
+                _eventSubscriptions.Remove(channel);
+            }
         }
     }
 
@@ -166,7 +208,18 @@ internal sealed class StubHarborClient : IHarborClient
 
     public ValueTask DisposeAsync()
     {
-        _events.Writer.TryComplete();
+        Channel<HarborEvent>[] snapshot;
+        lock (_eventsLock)
+        {
+            snapshot = [.. _eventSubscriptions];
+            _eventSubscriptions.Clear();
+        }
+
+        foreach (Channel<HarborEvent> channel in snapshot)
+        {
+            channel.Writer.TryComplete();
+        }
+
         return ValueTask.CompletedTask;
     }
 }

@@ -19,6 +19,13 @@ namespace Harbor.Ipc;
 ///         <item>Serve clients (multiple concurrent, thread-safe).</item>
 ///         <item><see cref="StopAsync" /> — drain in-flight requests, close transport, dispose broadcaster.</item>
 ///     </list>
+///     <para>
+///         <b>Single-use:</b> one instance serves one start/stop lifetime. A
+///         failed <see cref="StartAsync" /> (e.g. endpoint already in use)
+///         resets state and may be retried, but after a successful start the
+///         transport and broadcaster are disposed on stop; construct a new
+///         <see cref="HarborIpcServer" /> to start again.
+///     </para>
 /// </remarks>
 public sealed class HarborIpcServer : IHarborServer
 {
@@ -29,6 +36,7 @@ public sealed class HarborIpcServer : IHarborServer
     private readonly SessionLeaseRegistry _leases;
     private int _disposed;
     private int _running;
+    private int _stopped;
 
     /// <summary>
     ///     Construct a server backed by the host's service provider over a
@@ -111,19 +119,41 @@ public sealed class HarborIpcServer : IHarborServer
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken ct = default)
     {
-        if (Interlocked.Exchange(ref _running, 1) != 0)
+        if (Volatile.Read(ref _stopped) != 0 || Volatile.Read(ref _disposed) != 0)
+        {
+            throw new InvalidOperationException(
+                "HarborIpcServer is single-use per instance; construct a new server after StopAsync/DisposeAsync.");
+        }
+
+        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0)
         {
             throw new InvalidOperationException("Server is already running");
         }
 
-        await _rpc.RunAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _rpc.RunAsync(ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Failed bind/start must leave the instance retryable.
+            Volatile.Write(ref _running, 0);
+            throw;
+        }
     }
 
     /// <inheritdoc />
     public async Task StopAsync(CancellationToken ct = default)
     {
         if (Interlocked.Exchange(ref _running, 0) != 1) return;
-        await _rpc.StopAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await _rpc.StopAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            Volatile.Write(ref _stopped, 1);
+        }
     }
 
     /// <inheritdoc />

@@ -55,6 +55,8 @@ public sealed class EventBroadcaster : IAsyncDisposable
     private readonly IEventBus _eventBus;
     private readonly ILogger<EventBroadcaster> _logger;
     private readonly SessionLeaseRegistry? _leases;
+    private readonly SemaphoreSlim _registrationGate = new(1, 1);
+    private readonly Lock _subscriptionLock = new();
 
     // Session whose run is currently streaming (A3) plus the session-scoped
     // turn indices, both owned by the SHARED projector (#495). Routing only
@@ -110,7 +112,13 @@ public sealed class EventBroadcaster : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
-        _eventBusSubscription?.Dispose();
+        IDisposable? subscription;
+        lock (_subscriptionLock)
+        {
+            subscription = _eventBusSubscription;
+            _eventBusSubscription = null;
+        }
+        subscription?.Dispose();
 
         List<ClientRegistration> members;
         lock (_clientsLock)
@@ -125,8 +133,19 @@ public sealed class EventBroadcaster : IAsyncDisposable
         }
     }
 
-    /// <summary>Subscribe to the event bus and begin broadcasting.</summary>
-    public void Start() => _eventBusSubscription = _eventBus.Subscribe(OnEventAsync);
+    /// <summary>
+    ///     Subscribe to the event bus and begin broadcasting. Repeating Start
+    ///     disposes the previous subscription first, so exactly one bus
+    ///     subscription is live at a time.
+    /// </summary>
+    public void Start()
+    {
+        lock (_subscriptionLock)
+        {
+            _eventBusSubscription?.Dispose();
+            _eventBusSubscription = _eventBus.Subscribe(OnEventAsync);
+        }
+    }
 
     /// <summary>Completes when the first client registers for event streaming.</summary>
     public Task SubscriptionReady
@@ -162,57 +181,90 @@ public sealed class EventBroadcaster : IAsyncDisposable
         ulong? lastSequence,
         string clientId)
     {
-        var registration = new ClientRegistration(clientStream, writeLock, clientId);
-
-        bool resyncRequired = false;
-        lock (_clientsLock)
+        await _registrationGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            // Replace any existing registration for the same stream.
-            bool replaced = false;
-            for (int i = 0; i < _clients.Count; i++)
-            {
-                if (ReferenceEquals(_clients[i].Stream, clientStream))
-                {
-                    _clients[i] = registration;
-                    replaced = true;
-                    break;
-                }
-            }
+            var registration = new ClientRegistration(clientStream, writeLock, clientId);
 
-            if (!replaced)
+            ClientRegistration? replacedRegistration = null;
+            bool resyncRequired = false;
+            lock (_clientsLock)
             {
-                // Gap/replay bookkeeping only matters for a fresh connection.
-                ulong oldest = OldestSequenceUnsafe();
-                if (lastSequence.HasValue)
+                // Replace any existing registration for the same stream.
+                bool replaced = false;
+                for (int i = 0; i < _clients.Count; i++)
                 {
-                    if (lastSequence.Value + 1 >= oldest || _ringCount == 0)
+                    if (ReferenceEquals(_clients[i].Stream, clientStream))
                     {
-                        // Gap fits the replay window: enqueue every buffered
-                        // envelope newer than the client's position, in order.
-                        // Membership is added AFTER these are queued, so the
-                        // single outbound channel guarantees replay-before-live.
-                        ReplayIntoUnsafe(registration, lastSequence.Value);
-                    }
-                    else
-                    {
-                        // The client missed more than we retain — it must
-                        // rebuild from a fresh snapshot.
-                        resyncRequired = true;
+                        replacedRegistration = _clients[i];
+                        _clients[i] = registration;
+                        replaced = true;
+                        break;
                     }
                 }
 
-                _clients.Add(registration);
+                if (!replaced)
+                {
+                    // Gap/replay bookkeeping only matters for a fresh connection.
+                    ulong oldest = OldestSequenceUnsafe();
+                    if (lastSequence.HasValue)
+                    {
+                        ulong current = Volatile.Read(ref _sequence);
+                        if (lastSequence.Value > current)
+                        {
+                            // Cursor from a previous server incarnation (a
+                            // restart resets the sequence to zero). There is no
+                            // replay range to match; force a fresh snapshot so
+                            // post-restart frames are not dropped as duplicates.
+                            resyncRequired = true;
+                        }
+                        else
+                        {
+                            ulong next = lastSequence.Value == ulong.MaxValue
+                                ? ulong.MaxValue
+                                : lastSequence.Value + 1;
+                            if (next >= oldest || _ringCount == 0)
+                            {
+                                // Gap fits the replay window: enqueue every buffered
+                                // envelope newer than the client's position, in order.
+                                // Membership is added AFTER these are queued, so the
+                                // single outbound channel guarantees replay-before-live.
+                                ReplayIntoUnsafe(registration, lastSequence.Value);
+                            }
+                            else
+                            {
+                                // The client missed more than we retain — it must
+                                // rebuild from a fresh snapshot.
+                                resyncRequired = true;
+                            }
+                        }
+                    }
+
+                    _clients.Add(registration);
+                }
             }
+
+            // Stop the replaced writer before starting the new one: one stream
+            // has exactly one live writer, and no frame from the old generation
+            // can race the replacement onto the wire.
+            if (replacedRegistration is not null)
+            {
+                await replacedRegistration.StopWriterAsync().ConfigureAwait(false);
+            }
+
+            registration.StartWriter(_logger);
+            _subscriptionReady?.TrySetResult(true);
+
+            return new SubscriptionAckData
+            {
+                ServerSequence = Volatile.Read(ref _sequence),
+                ResyncRequired = resyncRequired
+            };
         }
-
-        registration.StartWriter(_logger);
-        _subscriptionReady?.TrySetResult(true);
-
-        return new SubscriptionAckData
+        finally
         {
-            ServerSequence = Volatile.Read(ref _sequence),
-            ResyncRequired = resyncRequired
-        };
+            _registrationGate.Release();
+        }
     }
 
     /// <summary>
@@ -222,23 +274,31 @@ public sealed class EventBroadcaster : IAsyncDisposable
     /// </summary>
     public async Task UnregisterAsync(Stream clientStream)
     {
-        ClientRegistration? removed = null;
-        lock (_clientsLock)
+        await _registrationGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            for (int i = 0; i < _clients.Count; i++)
+            ClientRegistration? removed = null;
+            lock (_clientsLock)
             {
-                if (ReferenceEquals(_clients[i].Stream, clientStream))
+                for (int i = 0; i < _clients.Count; i++)
                 {
-                    removed = _clients[i];
-                    _clients.RemoveAt(i);
-                    break;
+                    if (ReferenceEquals(_clients[i].Stream, clientStream))
+                    {
+                        removed = _clients[i];
+                        _clients.RemoveAt(i);
+                        break;
+                    }
                 }
             }
-        }
 
-        if (removed is not null)
+            if (removed is not null)
+            {
+                await removed.StopWriterAsync().ConfigureAwait(false);
+            }
+        }
+        finally
         {
-            await removed.StopWriterAsync().ConfigureAwait(false);
+            _registrationGate.Release();
         }
     }
 
@@ -353,28 +413,36 @@ public sealed class EventBroadcaster : IAsyncDisposable
 
     private async Task EvictAsync(ClientRegistration dead)
     {
-        bool removed = false;
-        lock (_clientsLock)
+        await _registrationGate.WaitAsync().ConfigureAwait(false);
+        try
         {
-            for (int i = 0; i < _clients.Count; i++)
+            bool removed = false;
+            lock (_clientsLock)
             {
-                if (ReferenceEquals(_clients[i].Stream, dead.Stream))
+                for (int i = 0; i < _clients.Count; i++)
                 {
-                    _clients.RemoveAt(i);
-                    removed = true;
-                    break;
+                    if (ReferenceEquals(_clients[i].Stream, dead.Stream))
+                    {
+                        _clients.RemoveAt(i);
+                        removed = true;
+                        break;
+                    }
                 }
             }
-        }
 
-        if (removed)
+            if (removed)
+            {
+                await dead.StopWriterAsync().ConfigureAwait(false);
+                // Close the stream so the CLIENT notices immediately (EOF on its
+                // read loop) instead of silently losing the subscription — this
+                // is what makes reconnect possible at all.
+                try { await dead.Stream.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception ex) { EventBroadcasterLog.SuppressEvictedStreamDisposeError(_logger, ex); }
+            }
+        }
+        finally
         {
-            await dead.StopWriterAsync().ConfigureAwait(false);
-            // Close the stream so the CLIENT notices immediately (EOF on its
-            // read loop) instead of silently losing the subscription — this
-            // is what makes reconnect possible at all.
-            try { await dead.Stream.DisposeAsync().ConfigureAwait(false); }
-            catch (Exception ex) { EventBroadcasterLog.SuppressEvictedStreamDisposeError(_logger, ex); }
+            _registrationGate.Release();
         }
     }
 
@@ -511,6 +579,7 @@ public sealed class EventBroadcaster : IAsyncDisposable
                     // the teardown, so a fault here carries no new signal.
                     _ = ex.Message;
                 }
+                _writerTask = null;
             }
 
             if (_writerCts is not null)

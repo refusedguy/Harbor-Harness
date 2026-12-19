@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Env;
@@ -16,9 +18,9 @@ using Harbor.Application.Git;
 using Harbor.Application.Permissions;
 using Harbor.Application.Resilience;
 using Harbor.Application.Sessions;
+using Harbor.Hosting;
 using Harbor.Registries.Tools;
-using Harbor.Ipc.Client;
-using Harbor.Ipc.InProcess;
+using Harbor.Ipc;
 using Harbor.Terminal.Pty;
 using Harbor.Ui.Framework.Navigation;
 using Harbor.Ui.Framework.Forking;
@@ -215,14 +217,30 @@ internal static class ServiceRegistration
     {
         string ipcMode = HarborEnv.Get(HarborEnv.Mode) ?? "inprocess";
         string ipcPipe = HarborEnv.Get(HarborEnv.IpcPipe) ?? "harbor-ipc";
-        switch (ipcMode.ToLowerInvariant())
+
+        FrozenDictionary<string, IHarborModeStrategy> registry = HarborModeRegistry.Build();
+        Maybe<IHarborModeStrategy> strategy = HarborModeRegistry.Resolve(registry, ipcMode);
+        if (strategy.HasNoValue)
         {
-            case "ipc-client":
-                services.UseIpcHarborClient(ipcPipe);
-                break;
-            default:
-                services.UseInProcessHarborClient();
-                break;
+            throw new ArgumentException(
+                $"Unknown HARBOR_MODE: '{ipcMode}'. Expected one of: "
+                + $"{string.Join(", ", registry.Keys.Order(StringComparer.Ordinal))}.");
         }
+
+        // AddHarbor already applied the resolved mode during composition; avoid
+        // registering a second IHarborClient/HarborIpcServer over it. A bare
+        // collection still gets the strategy applied here.
+        foreach (ServiceDescriptor descriptor in services)
+        {
+            if (descriptor.ServiceType == typeof(IHarborClient))
+            {
+                return;
+            }
+        }
+
+        var context = new HarborCompositionContext(
+            new HarborComposeOptions(),
+            Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
+        strategy.Value.Apply(new HarborModeContext(services, context, ipcPipe));
     }
 }

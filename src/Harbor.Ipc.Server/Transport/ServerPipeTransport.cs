@@ -15,9 +15,13 @@ using System.Runtime.Versioning;
 ///     </para>
     /// <para>
     ///         <b>Permissions:</b> on Unix the socket file is chmod'ed 0600
-    ///         (owner-only) immediately after bind. On Windows the pipe is
-    ///         created with <c>PipeOptions.None</c> (current-user-only ACL via the
-    ///         default NamedPipeServerStream constructor).
+    ///         (owner-only) immediately after bind and before listen; a chmod
+    ///         failure aborts the bind and unlinks the socket rather than serving
+    ///         ungated. The brief bind-to-chmod window happens before listen, so
+    ///         the path is visible in the shared temp directory but no client can
+    ///         connect while it is unrestricted. On Windows the pipe is created
+    ///         with <c>PipeOptions.None</c> (current-user-only ACL via the default
+    ///         NamedPipeServerStream constructor).
     ///     </para>
     ///     <para>
     ///         <b>Stale endpoint policy:</b> a leftover socket file is deleted
@@ -25,9 +29,16 @@ using System.Runtime.Versioning;
     ///         serving it. A live peer makes <see cref="BindAsync" /> fail with
     ///         an explicit error instead of silently stealing the endpoint.
     ///     </para>
+    ///     <para>
+    ///         <b>Single-use:</b> a failed <see cref="BindAsync" /> (including a
+    ///         chmod failure) leaves the transport retryable; after a successful
+    ///         bind followed by <see cref="UnbindAsync" /> the accept source and
+    ///         channel are retired, so construct a new transport to bind again.
+    ///     </para>
 /// </remarks>
 public sealed class ServerPipeTransport : IIpcServerTransport
 {
+    private static Action<string, UnixFileMode>? s_setUnixFileMode = null;
     private readonly Channel<Stream> _acceptChannel;
     private readonly CancellationTokenSource _cts = new();
     private readonly ILogger<ServerPipeTransport> _logger;
@@ -105,14 +116,22 @@ public sealed class ServerPipeTransport : IIpcServerTransport
             throw new InvalidOperationException("Transport is already bound");
         }
 
-        if (!OperatingSystem.IsWindows())
+        try
         {
-            await PrepareUnixEndpointAsync(ct).ConfigureAwait(false);
-            _acceptLoopTask = AcceptOnlyUnixLoopAsync(_cts.Token);
+            if (!OperatingSystem.IsWindows())
+            {
+                await PrepareUnixEndpointAsync(ct).ConfigureAwait(false);
+                _acceptLoopTask = AcceptOnlyUnixLoopAsync(_cts.Token);
+            }
+            else
+            {
+                _acceptLoopTask = AcceptLoopWindowsAsync(_cts.Token);
+            }
         }
-        else
+        catch
         {
-            _acceptLoopTask = AcceptLoopWindowsAsync(_cts.Token);
+            Volatile.Write(ref _bound, false);
+            throw;
         }
 
         ServerPipeTransportLog.TransportBound(_logger, Endpoint);
@@ -212,23 +231,63 @@ public sealed class ServerPipeTransport : IIpcServerTransport
 
         var endpoint = new UnixDomainSocketEndPoint(Endpoint);
         _unixSocket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        // A bind failure (e.g. endpoint grabbed between the stale probe and
-        // this call) propagates to the caller — the accept loop never starts.
-        _unixSocket.Bind(endpoint);
-
-        // Owner-only access (0600): the socket file lives in a shared temp
-        // directory and the RPC protocol has no per-user authentication —
-        // file permissions are the isolation boundary.
+        bool bound = false;
         try
         {
-            File.SetUnixFileMode(Endpoint, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            // A bind failure (e.g. endpoint grabbed between the stale probe and
+            // this call) propagates to the caller — the accept loop never starts.
+            _unixSocket.Bind(endpoint);
+            bound = true;
+
+            // Owner-only access (0600): the socket file lives in a shared temp
+            // directory and the RPC protocol has no per-user authentication —
+            // file permissions are the isolation boundary. Restriction happens
+            // before Listen; if it fails, refuse to serve rather than exposing
+            // the socket. The brief window between Bind and this call exists
+            // only before Listen, so no client can connect ungated, but the
+            // path is briefly visible in the shared temp directory.
+            RestrictUnixSocketFile();
+
+            _unixSocket.Listen(16);
+        }
+        catch
+        {
+            CleanupFailedUnixBind(deleteSocketFile: bound);
+            throw;
+        }
+    }
+
+    [UnsupportedOSPlatform("windows")]
+    private void RestrictUnixSocketFile()
+    {
+        try
+        {
+            Action<string, UnixFileMode> setter = s_setUnixFileMode ?? File.SetUnixFileMode;
+            setter(Endpoint, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
         catch (Exception ex)
         {
             ServerPipeTransportLog.FailedToRestrictSocketFileMode(_logger, ex, Endpoint);
+            throw new IOException(
+                $"Failed to restrict IPC socket '{Endpoint}' to owner-only permissions; refusing to serve: {ex.Message}",
+                ex);
+        }
+    }
+
+    private void CleanupFailedUnixBind(bool deleteSocketFile)
+    {
+        if (_unixSocket is not null)
+        {
+            try { _unixSocket.Dispose(); }
+            catch (Exception ex) { ServerPipeTransportLog.SuppressSocketDisposeError(_logger, ex); }
+            _unixSocket = null;
         }
 
-        _unixSocket.Listen(16);
+        if (deleteSocketFile && File.Exists(Endpoint))
+        {
+            try { File.Delete(Endpoint); }
+            catch (Exception ex) { ServerPipeTransportLog.FailedToDeleteSocketFile(_logger, ex, Endpoint); }
+        }
     }
 
     private async Task AcceptOnlyUnixLoopAsync(CancellationToken ct)

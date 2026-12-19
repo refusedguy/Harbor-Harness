@@ -28,7 +28,9 @@ public sealed class IpcHarborClient : IHarborClient
     private readonly ILogger<IpcHarborClient> _logger;
     private readonly IRpcClient _rpc;
     private readonly IIpcClientTransport _transport;
+    private readonly SemaphoreSlim _connectLock = new(1, 1);
     private int _connected;
+    private int _activeEventSubscriptions;
     private int _disposed;
 
     /// <summary>
@@ -81,10 +83,37 @@ public sealed class IpcHarborClient : IHarborClient
     /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (Interlocked.Exchange(ref _connected, 1) == 1) return;
-        await _rpc.ConnectAsync(ct).ConfigureAwait(false);
-        // Send a ConnectRequest handshake so the server can confirm protocol version.
-        await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+        if (Volatile.Read(ref _connected) == 1) return;
+        await _connectLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (Volatile.Read(ref _connected) == 1) return;
+            try
+            {
+                await _rpc.ConnectAsync(ct).ConfigureAwait(false);
+                // Send a ConnectRequest handshake so the server can confirm protocol version.
+                HarborResponse handshake = await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+                if (handshake is not OkResponse)
+                {
+                    string detail = handshake is ErrorResponse err
+                        ? err.Message
+                        : $"unexpected response {handshake.GetType().Name}";
+                    throw new IOException($"IPC connect handshake failed: {detail}");
+                }
+
+                Volatile.Write(ref _connected, 1);
+            }
+            catch
+            {
+                Volatile.Write(ref _connected, 0);
+                await ResetRpcConnectionAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+        finally
+        {
+            _connectLock.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -93,7 +122,18 @@ public sealed class IpcHarborClient : IHarborClient
         if (Interlocked.Exchange(ref _connected, 0) == 0) return;
         try { await _rpc.SendAsync(new DisconnectRequest(), ct).ConfigureAwait(false); }
         catch (Exception ex) { IpcHarborClientLog.DisconnectHandshakeFailed(_logger, ex); }
-        await _transport.DisconnectAsync(ct).ConfigureAwait(false);
+        await ResetRpcConnectionAsync().ConfigureAwait(false);
+    }
+
+    private async Task ResetRpcConnectionAsync()
+    {
+        if (_rpc is MessagePackRpcClient concrete)
+        {
+            await concrete.ResetConnectionAsync().ConfigureAwait(false);
+            return;
+        }
+
+        await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     // ── Agent ──────────────────────────────────────────────────────────────
@@ -222,18 +262,38 @@ public sealed class IpcHarborClient : IHarborClient
     public async IAsyncEnumerable<HarborEvent> SubscribeToEventsAsync(
         [EnumeratorCancellation] CancellationToken ct = default, ulong? sinceSequence = null)
     {
-        // Tell the server to start pushing events for this client, replaying
-        // anything missed after sinceSequence (server replay ring, wire-stable).
-        var resp = await _rpc.SendAsync(new SubscribeToEventsRequest(sinceSequence), ct).ConfigureAwait(false);
-        if (resp is ErrorResponse err)
+        // Only the first concurrent local subscriber asks the server to
+        // subscribe this connection; the rest fan out from the same wire
+        // subscription. This avoids re-registering the same stream (which
+        // would stop the active writer) while still sending a fresh subscribe
+        // for a later, sequential enumeration.
+        bool sendSubscribe = Interlocked.Increment(ref _activeEventSubscriptions) == 1;
+        try
         {
-            IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
-            yield break;
+            // Register the local fan-out queue first, then tell the server to
+            // start pushing events for this client (replaying anything missed
+            // after sinceSequence via the server replay ring).
+            await foreach (var evt in _eventSubscription.ReadAllAsync(
+                async token =>
+                {
+                    if (!sendSubscribe) return;
+                    HarborResponse resp = await _rpc
+                        .SendAsync(new SubscribeToEventsRequest(sinceSequence), token)
+                        .ConfigureAwait(false);
+                    if (resp is ErrorResponse err)
+                    {
+                        IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
+                        throw new InvalidOperationException($"Event subscription rejected: {err.Message}");
+                    }
+                },
+                ct).ConfigureAwait(false))
+            {
+                yield return evt;
+            }
         }
-
-        await foreach (var evt in _eventSubscription.ReadAllAsync(ct).ConfigureAwait(false))
+        finally
         {
-            yield return evt;
+            Interlocked.Decrement(ref _activeEventSubscriptions);
         }
     }
 
@@ -242,6 +302,7 @@ public sealed class IpcHarborClient : IHarborClient
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await _rpc.DisposeAsync().ConfigureAwait(false);
+        _connectLock.Dispose();
     }
 }
 

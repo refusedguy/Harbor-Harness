@@ -47,7 +47,8 @@ public sealed class InProcessHarborClient : IHarborClient
     private readonly IEventBus _eventBus;
     private readonly CancellationTokenSource _eventBusCts = new();
     private readonly IDisposable _eventBusSubscription;
-    private readonly Channel<HarborEvent> _eventChannel;
+    private readonly Lock _subscribersLock = new();
+    private readonly List<Channel<HarborEvent>> _subscribers = [];
     private readonly ILogger<InProcessHarborClient> _logger;
     private readonly IProviderRegistry _providers;
     private readonly ISessionStore _sessionStore;
@@ -91,15 +92,6 @@ public sealed class InProcessHarborClient : IHarborClient
         _eventBus = eventBus;
         _logger = logger;
         _coordinator = coordinator;
-
-        // Bounded channel: backpressure if the consumer can't keep up.
-        // Drop-oldest keeps the latest events visible (matches TUI semantics).
-        _eventChannel = Channel.CreateBounded<HarborEvent>(new BoundedChannelOptions(1024)
-        {
-            FullMode = BoundedChannelFullMode.DropOldest,
-            SingleReader = false,
-            SingleWriter = false
-        });
 
         _eventBusSubscription = _eventBus.Subscribe(OnEventBusEventAsync);
     }
@@ -233,15 +225,48 @@ public sealed class InProcessHarborClient : IHarborClient
         // sinceSequence (an IPC replay-ring cursor) is accepted for interface
         // parity and ignored here.
 
+        // Each enumeration gets its own bounded queue fed by the shared bus
+        // projection, so concurrent subscribers all observe the full stream
+        // instead of competing for one channel.
+        var channel = Channel.CreateBounded<HarborEvent>(new BoundedChannelOptions(1024)
+        {
+            FullMode = BoundedChannelFullMode.DropOldest,
+            SingleReader = true,
+            SingleWriter = false
+        });
+
+        lock (_subscribersLock)
+        {
+            if (Volatile.Read(ref _disposed) != 0)
+            {
+                channel.Writer.TryComplete();
+            }
+            else
+            {
+                _subscribers.Add(channel);
+            }
+        }
+
         // Ensure the TCS is created so callers awaiting SubscriptionReady
         // don't race with this method.
         var _ = SubscriptionReady;
+        _subscriptionReady?.TrySetResult(true);
 
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _eventBusCts.Token);
-        await foreach (var evt in _eventChannel.Reader.ReadAllAsync(linked.Token).ConfigureAwait(false))
+        try
         {
-            _subscriptionReady?.TrySetResult(true);
-            yield return evt;
+            await foreach (var evt in channel.Reader.ReadAllAsync(linked.Token).ConfigureAwait(false))
+            {
+                yield return evt;
+            }
+        }
+        finally
+        {
+            lock (_subscribersLock)
+            {
+                _subscribers.Remove(channel);
+            }
+            channel.Writer.TryComplete();
         }
     }
 
@@ -253,8 +278,20 @@ public sealed class InProcessHarborClient : IHarborClient
         _eventBusSubscription?.Dispose();
         _eventBusCts.Cancel();
         _eventBusCts.Dispose();
-        _eventChannel.Writer.TryComplete();
-        await _eventChannel.Reader.Completion.ConfigureAwait(false);
+
+        Channel<HarborEvent>[] channels;
+        lock (_subscribersLock)
+        {
+            channels = [.. _subscribers];
+            _subscribers.Clear();
+        }
+
+        foreach (Channel<HarborEvent> channel in channels)
+        {
+            channel.Writer.TryComplete();
+        }
+
+        await Task.CompletedTask.ConfigureAwait(false);
     }
 
     // ── Internal: AgentEvent → HarborEvent projection ──────────────────────
@@ -265,18 +302,30 @@ public sealed class InProcessHarborClient : IHarborClient
     // there. What stays host-local is `_projection` (the state the table reads)
     // and the loud failure path below.
 
-    private async ValueTask OnEventBusEventAsync(AgentEvent evt, CancellationToken ct)
+    private ValueTask OnEventBusEventAsync(AgentEvent evt, CancellationToken ct)
     {
         var projection = AgentEventProjector.Project(evt, _projection);
         if (projection.Outcome == EventProjectionOutcome.Unmapped)
         {
             ReportUnmappedEvent(evt);
-            return;
+            return ValueTask.CompletedTask;
         }
 
-        if (projection.Event is not { } projected) return;
+        if (projection.Event is not { } projected) return ValueTask.CompletedTask;
 
-        await _eventChannel.Writer.WriteAsync(projected, ct).ConfigureAwait(false);
+        Channel<HarborEvent>[] subscribers;
+        lock (_subscribersLock)
+        {
+            if (_subscribers.Count == 0) return ValueTask.CompletedTask;
+            subscribers = [.. _subscribers];
+        }
+
+        foreach (Channel<HarborEvent> subscriber in subscribers)
+        {
+            subscriber.Writer.TryWrite(projected);
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     /// <summary>

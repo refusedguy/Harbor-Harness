@@ -1,8 +1,10 @@
+using System.Reflection;
 using Harbor.Ipc.Client;
 using Harbor.Ipc.Server;
 using Harbor.Ipc.Transport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Harbor.Ipc.Tests;
 
@@ -119,6 +121,52 @@ public class ServerTransportSecurityTests
         finally
         {
             await server.StopAsync();
+        }
+    }
+
+    [Test]
+    public async Task Bind_WhenChmodFails_FailsBindAndCleansUpSocket()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        FieldInfo hookField = typeof(ServerPipeTransport)
+            .GetField("s_setUnixFileMode", BindingFlags.Static | BindingFlags.NonPublic)!;
+        object? original = hookField.GetValue(null);
+        hookField.SetValue(null, (Action<string, UnixFileMode>)((_, _) =>
+            throw new UnauthorizedAccessException("injected chmod failure")));
+
+        var sp = TestHost.Build();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-test-chmod-fail");
+        string socketPath = Path.Combine(Path.GetTempPath(), pipe + ".sock");
+        var transport = new ServerPipeTransport(pipe, NullLogger<ServerPipeTransport>.Instance);
+        try
+        {
+            Exception? failure = null;
+            try
+            {
+                await transport.BindAsync();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+
+            await Assert.That(failure).IsNotNull();
+            await Assert.That(failure!.Message).Contains("owner-only");
+            await Assert.That(transport.IsBound).IsFalse();
+            await Assert.That(File.Exists(socketPath)).IsFalse();
+
+            // The failed bind leaves the transport retryable once restriction works.
+            hookField.SetValue(null, original);
+            await transport.BindAsync();
+            await Assert.That(transport.IsBound).IsTrue();
+            await transport.UnbindAsync();
+        }
+        finally
+        {
+            hookField.SetValue(null, original);
+            await transport.DisposeAsync();
         }
     }
 

@@ -60,12 +60,21 @@ public sealed class ClientPipeTransport : IIpcClientTransport
         if (_stream is not null && _stream.CanRead && _stream.CanWrite)
             return _stream;
 
-        _stream = OperatingSystem.IsWindows()
+        Stream? stale = _stream;
+        _stream = null;
+        if (stale is not null)
+        {
+            try { await stale.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception ex) { ClientPipeTransportLog.SuppressDisconnectError(_logger, ex); }
+        }
+
+        Stream stream = OperatingSystem.IsWindows()
             ? await ConnectWindowsAsync(ct).ConfigureAwait(false)
             : await ConnectUnixAsync(ct).ConfigureAwait(false);
+        _stream = stream;
 
         ClientPipeTransportLog.ConnectedTo(_logger, Endpoint);
-        return _stream;
+        return stream;
     }
 
     /// <summary>
@@ -87,8 +96,16 @@ public sealed class ClientPipeTransport : IIpcClientTransport
             Endpoint,
             PipeDirection.InOut,
             PipeOptions.Asynchronous);
-        await client.ConnectAsync(ct).ConfigureAwait(false);
-        return client;
+        try
+        {
+            await client.ConnectAsync(ct).ConfigureAwait(false);
+            return client;
+        }
+        catch
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async Task<Stream> ConnectUnixAsync(CancellationToken ct)
@@ -97,8 +114,16 @@ public sealed class ClientPipeTransport : IIpcClientTransport
         // Do NOT `using` the socket — the NetworkStream below takes ownership
         // via ownsSocket: true and disposes it when the stream is disposed.
         var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        await socket.ConnectAsync(endpoint, ct).ConfigureAwait(false);
-        return new NetworkStream(socket, true);
+        try
+        {
+            await socket.ConnectAsync(endpoint, ct).ConfigureAwait(false);
+            return new NetworkStream(socket, true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
     }
 }
 
