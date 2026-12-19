@@ -269,7 +269,7 @@ public sealed class SystemBlock : ICollapsibleChatBlock
 {
     private readonly WrappedText _text;
 
-    public static SystemBlock(string text, bool isError = false)
+    public SystemBlock(string text, bool isError = false)
     {
         _text = new WrappedText(text ?? string.Empty);
         IsError = isError;
