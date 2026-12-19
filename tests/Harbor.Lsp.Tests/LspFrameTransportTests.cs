@@ -75,14 +75,7 @@ public class LspFrameTransportTests
     [Test]
     public async Task ReadFrame_MissingContentLength_ThrowsFormatException()
     {
-        var fromServer = new MemPipeStream();
-        await using var transport = new LspFrameTransport(fromServer, new MemPipeStream());
-        await fromServer.WriteAsync(Encoding.ASCII.GetBytes("Content-Type: application/vscode-jsonrpc\r\n\r\n"), CancellationToken.None);
-
-        await Assert.ThrowsAsync<FormatException>(async () =>
-        {
-            await transport.ReadFrameAsync(CancellationToken.None);
-        });
+        await AssertBadHeaderThrowsFormatExceptionAsync("Content-Type: application/vscode-jsonrpc\r\n\r\n");
     }
 
     [Test]
@@ -91,10 +84,14 @@ public class LspFrameTransportTests
     [Arguments("8388609", DisplayName = "OversizedContentLength_ThrowsFormatException")]
     public async Task ReadFrame_InvalidContentLength_ThrowsFormatException(string length)
     {
+        await AssertBadHeaderThrowsFormatExceptionAsync($"Content-Length: {length}\r\n\r\n");
+    }
+
+    private static async Task AssertBadHeaderThrowsFormatExceptionAsync(string header)
+    {
         var fromServer = new MemPipeStream();
         await using var transport = new LspFrameTransport(fromServer, new MemPipeStream());
-        await fromServer.WriteAsync(
-            Encoding.ASCII.GetBytes($"Content-Length: {length}\r\n\r\n"), CancellationToken.None);
+        await fromServer.WriteAsync(Encoding.ASCII.GetBytes(header), CancellationToken.None);
 
         await Assert.ThrowsAsync<FormatException>(async () =>
         {

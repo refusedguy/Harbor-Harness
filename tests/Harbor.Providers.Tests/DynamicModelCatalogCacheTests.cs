@@ -17,14 +17,13 @@ namespace Harbor.Providers.Tests;
 /// </summary>
 public class DynamicModelCatalogCacheTests
 {
-    private static HttpResponseMessage ModelsResponse(string id) =>
-        new(HttpStatusCode.OK)
-        {
-            Content = new StringContent(
-                $$"""{"data": [{"id": "{{id}}", "name": "{{id}}", "context_length": 8192}]}""",
-                Encoding.UTF8,
-                "application/json")
-        };
+    private static HttpResponseMessage ModelsResponse(string modelId)
+    {
+        string json = $$"""{"data": [{"id": "{{modelId}}", "name": "{{modelId}}", "context_length": 8192}]}""";
+        var response = new HttpResponseMessage(HttpStatusCode.OK);
+        response.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        return response;
+    }
 
     private static ProviderConfig Config(string id, int refreshHours = 24) => new()
     {

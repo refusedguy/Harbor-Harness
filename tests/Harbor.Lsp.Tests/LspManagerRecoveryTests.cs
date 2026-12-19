@@ -11,89 +11,65 @@ namespace Harbor.Lsp.Tests;
 [NotInParallel("lsp")]
 public class LspManagerRecoveryTests
 {
-    private const string ExitingServerScript = """
-        import sys, json, os
+    private const string FakeServerScript = """
+        import json, os, sys, time
 
-        log = sys.argv[1]
+        LOG = sys.argv[1]
+        MODE = sys.argv[2]
+        GATE = sys.argv[3] if len(sys.argv) > 3 else ""
 
-        def read_frame():
-            headers = {}
+        if MODE == "gate":
+            while not os.path.exists(GATE):
+                time.sleep(0.02)
+
+        with open(LOG, "a", encoding="utf-8") as sink:
+            sink.write("start {}\n".format(os.getpid()))
+
+        stdin = sys.stdin.buffer
+        stdout = sys.stdout.buffer
+
+        def read_exact(amount):
+            chunks = []
+            left = amount
+            while left:
+                block = stdin.read(left)
+                if not block:
+                    raise SystemExit(0)
+                chunks.append(block)
+                left -= len(block)
+            return b"".join(chunks)
+
+        def receive():
+            size = -1
             while True:
-                line = sys.stdin.buffer.readline()
-                if line in (b"\r\n", b"\n", b""):
-                    if not line and not headers:
-                        sys.exit(0)
-                    break
-                k, _, v = line.decode("ascii").partition(":")
-                headers[k.strip().lower()] = v.strip()
-            n = int(headers["content-length"])
-            return json.loads(sys.stdin.buffer.read(n))
+                row = stdin.readline()
+                if not row:
+                    raise SystemExit(0)
+                if row in (b"\r\n", b"\n"):
+                    if size < 0:
+                        raise SystemExit(0)
+                    return json.loads(read_exact(size))
+                label, _, rest = row.partition(b":")
+                if label.strip().lower() == b"content-length":
+                    size = int(rest.strip())
 
-        def write_frame(obj):
-            body = json.dumps(obj).encode("utf-8")
-            sys.stdout.buffer.write(("Content-Length: %d\r\n\r\n" % len(body)).encode("ascii"))
-            sys.stdout.buffer.write(body)
-            sys.stdout.buffer.flush()
-
-        with open(log, "a") as f:
-            f.write("start %d\n" % os.getpid())
-            f.flush()
+        def send(payload):
+            raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+            stdout.write(("Content-Length: %d\r\n\r\n" % len(raw)).encode("ascii") + raw)
+            stdout.flush()
 
         while True:
-            msg = read_frame()
-            method = msg.get("method")
-            mid = msg.get("id")
-            if method == "initialize":
-                write_frame({"jsonrpc": "2.0", "id": mid, "result": {"capabilities": {}}})
-            elif method == "initialized":
-                sys.exit(0)
-            elif method == "shutdown":
-                write_frame({"jsonrpc": "2.0", "id": mid, "result": None})
-            elif method == "exit":
-                sys.exit(0)
-        """;
-
-    private const string GatedServerScript = """
-        import sys, json, os, time
-
-        log = sys.argv[1]
-        gate = sys.argv[2]
-        while not os.path.exists(gate):
-            time.sleep(0.02)
-
-        with open(log, "a") as f:
-            f.write("start %d\n" % os.getpid())
-            f.flush()
-
-        def read_frame():
-            headers = {}
-            while True:
-                line = sys.stdin.buffer.readline()
-                if line in (b"\r\n", b"\n", b""):
-                    if not line and not headers:
-                        sys.exit(0)
-                    break
-                k, _, v = line.decode("ascii").partition(":")
-                headers[k.strip().lower()] = v.strip()
-            n = int(headers["content-length"])
-            return json.loads(sys.stdin.buffer.read(n))
-
-        def write_frame(obj):
-            body = json.dumps(obj).encode("utf-8")
-            sys.stdout.buffer.write(("Content-Length: %d\r\n\r\n" % len(body)).encode("ascii"))
-            sys.stdout.buffer.write(body)
-            sys.stdout.buffer.flush()
-
-        while True:
-            msg = read_frame()
-            method = msg.get("method")
-            mid = msg.get("id")
-            if method == "initialize":
-                write_frame({"jsonrpc": "2.0", "id": mid, "result": {"capabilities": {}}})
-            elif method == "shutdown":
-                write_frame({"jsonrpc": "2.0", "id": mid, "result": None})
-            elif method == "exit":
-                sys.exit(0)
+            request = receive()
+            verb = request.get("method")
+            token = request.get("id")
+            if verb == "initialize":
+                send({"jsonrpc": "2.0", "id": token, "result": {"capabilities": {}}})
+            elif verb == "initialized" and MODE == "exit":
+                raise SystemExit(0)
+            elif verb == "shutdown":
+                send({"jsonrpc": "2.0", "id": token, "result": None})
+            elif verb == "exit":
+                raise SystemExit(0)
         """;
 
     [Test]
@@ -109,11 +85,11 @@ public class LspManagerRecoveryTests
         string workspace = Harbor.TestKit.TestTempDirs.NewDirectory("harbor-recovery-ws");
         Directory.CreateDirectory(workspace);
         string filePath = Path.Combine(workspace, "a.rec");
-        await File.WriteAllTextAsync(scriptPath, ExitingServerScript);
+        await File.WriteAllTextAsync(scriptPath, FakeServerScript);
 
         try
         {
-            var definition = new LspServerDefinition("recover", "Recover", "python3", [scriptPath, logPath], [".rec"]);
+            var definition = new LspServerDefinition("recover", "Recover", "python3", [scriptPath, logPath, "exit"], [".rec"]);
             await using var manager = new LspManager(NullLogger<LspManager>.Instance, [definition]);
 
             await manager.OpenFileAsync(filePath, "text");
@@ -146,11 +122,11 @@ public class LspManagerRecoveryTests
         string workspace = Harbor.TestKit.TestTempDirs.NewDirectory("harbor-gated-ws");
         Directory.CreateDirectory(workspace);
         string filePath = Path.Combine(workspace, "a.gate");
-        await File.WriteAllTextAsync(scriptPath, GatedServerScript);
+        await File.WriteAllTextAsync(scriptPath, FakeServerScript);
 
         try
         {
-            var definition = new LspServerDefinition("gated", "Gated", "python3", [scriptPath, logPath, gatePath], [".gate"]);
+            var definition = new LspServerDefinition("gated", "Gated", "python3", [scriptPath, logPath, "gate", gatePath], [".gate"]);
             await using var manager = new LspManager(NullLogger<LspManager>.Instance, [definition]);
 
             bool cancelled = false;
