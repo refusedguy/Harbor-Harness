@@ -359,7 +359,6 @@ public sealed class HarborConfig
         DefaultModel = Identity.Model?.ToString(),
         OnboardingCompleted = Ui.Onboarded,
         StorageBackend = Ui.Storage,
-        LogLevelConfig = null,
         ApiKeys = ApiKeys,
         Providers = Providers,
         EnabledPlugins = Tooling.EnabledPlugins.ToList(),

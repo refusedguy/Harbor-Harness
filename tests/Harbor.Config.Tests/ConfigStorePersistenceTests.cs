@@ -61,6 +61,31 @@ public sealed class ConfigStorePersistenceTests
     }
 
     [Test]
+    public async Task SaveAsync_DoesNotEraseSharedLogLevel()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, """{"logLevel":"debug","theme":"dark"}""");
+
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var saved = await store.SaveAsync(HarborConfig.Default);
+
+            await Assert.That(saved.IsSuccess).IsTrue();
+            string persisted = await File.ReadAllTextAsync(path);
+            using JsonDocument doc = JsonDocument.Parse(persisted);
+            await Assert.That(doc.RootElement.GetProperty("logLevel").GetString()).IsEqualTo("debug");
+            await Assert.That(persisted.Contains("\"logLevel\":null", StringComparison.Ordinal)).IsFalse()
+                .Because("the Harbor raw DTO must not own or null out the shared logLevel key");
+        }
+        finally
+        {
+            DeleteTempConfig(path);
+        }
+    }
+
+    [Test]
     public async Task SaveAsync_WritesAtomically_ReadersNeverSeePartialJson()
     {
         string path = NewTempConfigPath();
