@@ -37,7 +37,8 @@ internal class Build : FalloutBuild
 
     // ── Build settings parameters ───────────────────────────────────────────
     [Parameter("Configuration: Debug or Release")] private readonly BuildConfiguration Configuration = BuildConfiguration.Release;
-    [Parameter("Minimal build — shorthand for all of the above = false")] private readonly bool Minimal;
+    [Parameter("Minimal build — disables plugins, scripting and SpectreTui unless set explicitly")]
+    private readonly bool Minimal;
     [Parameter("GitHub repo (owner/name) for the Release target")] private readonly string ReleaseRepo = "harbor-sh/harbor";
     [Parameter("Release tag (e.g. v0.7.0) for the Release/Pack targets")] private readonly string ReleaseTag = string.Empty;
     [Parameter("Runtime identifier (default linux-x64)")] private readonly string Runtime = "linux-x64";
@@ -84,6 +85,9 @@ internal class Build : FalloutBuild
     private readonly HashSet<string> _invokedTargets =
         TargetCatalog.ParseInvokedTargetNames(Environment.GetCommandLineArgs());
 
+    private static readonly IReadOnlySet<string> ExplicitFeatureFlags =
+        FeatureFlags.ParseExplicitFlags(Environment.GetCommandLineArgs());
+
     private ArtifactPathResolver Resolver => new(RootDirectory, ArtifactsDirectory);
     private AbsolutePath ArtifactsDirectory => RootDirectory / "artifacts";
 
@@ -109,7 +113,8 @@ internal class Build : FalloutBuild
         WithAllTools = WithAllTools,
         WithRenderer = WithRenderer,
         WithDaemon = WithDaemon,
-        Minimal = Minimal
+        Minimal = Minimal,
+        ExplicitFlags = ExplicitFeatureFlags
     };
 
     // Lazily-constructed components (singletons for this build run)
@@ -128,6 +133,7 @@ internal class Build : FalloutBuild
 
     protected override void OnBuildInitialized()
     {
+        FeatureFlagsSelfTest.RunAll();
         if (Format == OutputFormat.Json)
         {
             // Machine lines flow through the captured stdout; everything else

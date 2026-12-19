@@ -6,6 +6,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Microsoft.Extensions.Logging;
@@ -98,7 +99,9 @@ internal sealed class SessionTitleService(IReplHost host, ILogger logger)
 
         // AI upgrade on the pool: full observation inside, the frame loop never waits.
         Session captured = host.SessionModel;
-        _ = Task.Run(() => UpgradeTitleWithAiAsync(captured, userMessages));
+        TaskFireAndForget.Forget(
+            Task.Run(() => UpgradeTitleWithAiAsync(captured, userMessages)),
+            ex => SessionTitleServiceLog.AiTitleUpgradeTaskFaulted(logger, ex));
     }
 
     /// <summary>First line of the first prompt, 48 chars max.</summary>
@@ -223,4 +226,7 @@ internal static partial class SessionTitleServiceLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Debug, Message = "AI title upgrade failed")]
     public static partial void AiTitleUpgradeFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "AI title upgrade task faulted")]
+    public static partial void AiTitleUpgradeTaskFaulted(ILogger logger, Exception ex);
 }

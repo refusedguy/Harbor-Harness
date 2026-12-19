@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Harbor.Abstractions.Tools;
 
 namespace Harbor.App.Cli.Demo;
 
@@ -126,7 +127,9 @@ public sealed class DemoLlmServer : IAsyncDisposable
                 return;
             }
 
-            _ = Task.Run(() => HandleAsync(ctx, ct), CancellationToken.None);
+            TaskFireAndForget.Forget(
+                Task.Run(() => HandleAsync(ctx, ct), CancellationToken.None),
+                static ex => System.Diagnostics.Trace.TraceError("DemoLlmServer request failed: {0}", ex));
         }
     }
 

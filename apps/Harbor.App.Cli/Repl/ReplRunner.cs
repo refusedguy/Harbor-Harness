@@ -208,13 +208,16 @@ internal sealed class ReplRunner
         if (!config.Onboarded)
         {
             ReplRunnerLog.OnboardingLaunchingWizard(_logger);
-            var writer = (Action<string>)(msg => _ = _renderer.WriteLineAsync(msg));
+            var writer = new ObservedSequentialWriter(
+                ObservedSequentialWriter.ForRenderer(_renderer),
+                ex => ReplRunnerLog.OnboardingWriterFaulted(_logger, ex));
             var reader = (Func<string, Task<string>>)(async prompt =>
             {
                 var r = await _renderer.ReadLineAsync(prompt).ConfigureAwait(false);
                 return r.GetValueOrDefault(string.Empty);
             });
-            var wizardResult = await _wizard.RunAsync(reader, writer).ConfigureAwait(false);
+            var wizardResult = await _wizard.RunAsync(reader, writer.Write).ConfigureAwait(false);
+            await writer.FlushAsync().ConfigureAwait(false);
             if (wizardResult.IsFailure)
             {
                 ReplRunnerLog.OnboardingWizardFailed(_logger, wizardResult.Error);
@@ -742,4 +745,7 @@ internal static partial class ReplRunnerLog
 
     [LoggerMessage(EventId = 38, Level = LogLevel.Warning, Message = "The turn-change summary could not be written: {Error}")]
     public static partial void AskChangeSummaryNotWritten(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 39, Level = LogLevel.Warning, Message = "Onboarding writer failed")]
+    public static partial void OnboardingWriterFaulted(ILogger logger, Exception ex);
 }

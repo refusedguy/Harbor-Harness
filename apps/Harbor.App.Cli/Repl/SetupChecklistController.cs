@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
@@ -82,7 +83,9 @@ internal sealed class SetupChecklistController
             // Provider probe off the startup path. ProbeProviderHealthAsync
             // awaits the probe and can only return a bool (every failure path is
             // guarded inside the detector), so nothing is dropped on the floor.
-            _ = Task.Run(() => ProbeProviderHealthAsync(ct), CancellationToken.None);
+            TaskFireAndForget.Forget(
+                Task.Run(() => ProbeProviderHealthAsync(ct), CancellationToken.None),
+                ex => SetupChecklistControllerLog.ProbeFaulted(_host.Log, ex));
         }
         catch (OperationCanceledException)
         {
@@ -226,4 +229,7 @@ internal static partial class SetupChecklistControllerLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Setup checklist detection failed — checklist stays empty")]
     public static partial void DetectionFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Setup checklist provider probe faulted")]
+    public static partial void ProbeFaulted(ILogger logger, Exception ex);
 }

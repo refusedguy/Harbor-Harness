@@ -76,11 +76,14 @@ public class CafSetupTuiDemoTests : CafVerbTestBase
         var (exit, output, _) = await RunCafAsync("tui", ["--help"]);
         await Assert.That(exit).IsEqualTo(0);
         await Assert.That(output).Contains("Usage");
-        // #1290: the renderer list lives under --help by contract (038f17a9),
-        // pinned end-to-end by CliE2ETests.TuiCommand_ListsAllRenderers — the
-        // framework help carries it in the command summary.
-        await Assert.That(output).Contains("spectre-tui");
-        await Assert.That(output).Contains("termina");
+        // #1290: the compiled-in renderer terminology lives under --help by
+        // contract (038f17a9), pinned end-to-end by
+        // CliE2ETests.TuiCommand_ListsAllRenderers — the framework help carries
+        // it in the command summary.
+        await Assert.That(output).Contains("cellforge");
+        await Assert.That(output).Contains("consoleex");
+        await Assert.That(output).Contains("plain");
+        await Assert.That(output).Contains("ansi");
     }
 
     [Test]

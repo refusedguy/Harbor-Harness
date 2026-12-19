@@ -69,7 +69,7 @@ public static class TargetCatalog
                 new TargetParam("--app-name", "string", "Harbor.App.Cli", "app project to publish"),
                 new TargetParam("--variant", "enum[FrameworkDependent|SelfContained|SingleFile|SingleFileSelfContained|Trimmed|AOT]", "FrameworkDependent", "publish variant"),
                 new TargetParam("--runtime", "string", "linux-x64", "target runtime identifier"),
-                new TargetParam("--minimal", "bool", "false", "disable plugins/scripting/SpectreTui (required for AOT/Trimmed)"),
+                new TargetParam("--minimal", "bool", "false", "disable plugins/scripting/SpectreTui unless set explicitly (required for AOT/Trimmed)"),
                 new TargetParam("--with-plugins", "bool", "true", "include plugin runtime"),
                 new TargetParam("--with-scripting", "bool", "true", "include Jint scripting"),
                 new TargetParam("--with-spectre-tui", "bool", "true", "include Spectre TUI renderer"),
@@ -80,7 +80,7 @@ public static class TargetCatalog
             ],
             [new TargetOutput("dir", "artifacts/publish/<app>/<variant>")],
             ["./build.sh Publish --variant SingleFileSelfContained", "./build.sh Publish --variant AOT --minimal"],
-            ["AOT/Trimmed require --minimal (validated before anything executes)"]),
+            ["AOT/Trimmed require --minimal or equivalent explicit flags (validated before anything executes)"]),
         new("PublishArchive", "Publish an app and wrap the output into tar.gz or zip.",
             ["Compile"], [],
             [

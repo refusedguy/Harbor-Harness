@@ -1,21 +1,28 @@
+using System.Collections.Frozen;
 using System.Text.Json;
 using Harbor.Abstractions.Env;
+using Harbor.Abstractions.Filesystem;
+using Harbor.App.Cli.Commands;
+using Harbor.Hosting;
 using Harbor.Ui.Framework.Diagnostics;
 namespace Harbor.App.Cli.Hosting;
 /// <summary>
 ///     Resolves the active TUI renderer id from <c>HARBOR_TUI</c> /
-///     <c>CliConfig.DefaultTuiRenderer</c>, and classifies it as interactive
-///     (takes over the alt-screen buffer — console logging must be suppressed)
-///     vs non-interactive (writes to the regular console — logging stays on).
+///     <c>CliConfig.DefaultTuiRenderer</c> / <c>HarborConfig.Ui.Tui</c>, and
+///     classifies it as interactive (takes over the alt-screen buffer — console
+///     logging must be suppressed) vs non-interactive (writes to the regular
+///     console — logging stays on).
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Interactive renderers</b> (alt-screen, full-screen): SpectreTUI,
-///         Fullscreen, Spectre, Termina, Terminal.Gui, RazorConsole. Any one of
-///         these will be corrupted by stray <c>Console.WriteLine</c> from the
-///         logger, so the console provider is removed and a
+///         <b>Interactive renderers</b> are derived from the compiled
+///         <see cref="TuiBackendRegistry" />: every backend except the
+///         line-oriented <c>plain</c> and <c>ansi</c> writers owns the screen, so
+///         its console provider is removed and a
 ///         <see cref="DiagnosticsPanelLoggerProvider" /> is added instead — log
-///         entries surface inside the TUI via F12.
+///         entries surface inside the TUI via F12. An id that is not compiled
+///         into the registry is not interactive (the registry's fallback rule
+///         decides what actually renders).
 ///     </para>
 ///     <para>
 ///         <b>Non-interactive renderers</b>: <c>plain</c>, <c>ansi</c>. These
@@ -30,15 +37,12 @@ namespace Harbor.App.Cli.Hosting;
 /// </remarks>
 internal static class TuiMode
 {
-    /// <summary>
-    ///     TUI renderer ids that take over the alternate screen buffer. Console
-    ///     logging must be suppressed while one of these is active.
-    /// </summary>
-    private static readonly HashSet<string> InteractiveTuis = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "spectre-tui", "spectre", "fullscreen", "termina", "terminal-gui", "razor",
-        "consoleex", "cellforge",
-    };
+    private static readonly FrozenDictionary<string, ITuiRendererFactory> CompiledBackends =
+        TuiBackendRegistry.Build();
+
+    private static readonly string[] NonInteractiveBackendIds = ["plain", "ansi"];
+
+    private static readonly string[] PreferredPickerOrder = [CellForgeId, "plain", "ansi"];
 
     /// <summary>The canonical CellForge renderer id (<c>HARBOR_TUI=cellforge</c>, <c>tui: "cellforge"</c>).</summary>
     public const string CellForgeId = "cellforge";
@@ -76,25 +80,82 @@ internal static class TuiMode
     }
 
     /// <summary>True when the resolved TUI id owns the alternate screen buffer.</summary>
-    public static bool IsInteractiveTuiId(string tuiId) =>
-        !string.IsNullOrEmpty(tuiId) && InteractiveTuis.Contains(tuiId);
+    public static bool IsInteractiveTuiId(string tuiId)
+    {
+        if (string.IsNullOrWhiteSpace(tuiId))
+            return false;
+        string trimmed = tuiId.Trim();
+        if (!CompiledBackends.ContainsKey(trimmed))
+            return false;
+        ITuiRendererFactory factory = CompiledBackends[trimmed];
+        foreach (string nonInteractive in NonInteractiveBackendIds)
+        {
+            if (string.Equals(factory.BackendId, nonInteractive, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        return true;
+    }
 
     /// <summary>
-    ///     Resolve the TUI id from <c>HARBOR_TUI</c> or the persisted
-    ///     <c>CliConfig.DefaultTuiRenderer</c>. Falls back to <c>"spectre-tui"</c>
-    ///     when neither is set or when the value is <c>"auto"</c>. Returns
-    ///     <c>"plain"</c> when Spectre is excluded at build time
-    ///     (<c>HARBOR_WITH_SPECTRE_TUI=false</c>).
-    ///     CellForge (<c>tui: "consoleex"</c> / <c>HARBOR_TUI=consoleex</c>) is
-    ///     always honored regardless of the Spectre flag — it lives in
-    ///     <c>src/Harbor.Tui.CellForge</c> and is not part of <c>contrib/tui</c>.
+    ///     Canonical backend ids available in this build, derived from
+    ///     <see cref="TuiBackendRegistry.Build()" /> — the same registry the
+    ///     runtime swap table uses. Aliases (such as <c>consoleex</c>) are input
+    ///     spellings only and never listed; CellForge first, then the line
+    ///     backends, then any additional compiled-in backend in registry order.
+    /// </summary>
+    public static IReadOnlyList<string> GetSelectableBackendIds()
+    {
+        var ids = new List<string>();
+        foreach (string preferred in PreferredPickerOrder)
+        {
+            if (CompiledBackends.ContainsKey(preferred) && !ids.Contains(preferred, StringComparer.OrdinalIgnoreCase))
+                ids.Add(preferred);
+        }
+        foreach (ITuiRendererFactory factory in CompiledBackends.Values)
+        {
+            if (!ids.Contains(factory.BackendId, StringComparer.OrdinalIgnoreCase))
+                ids.Add(factory.BackendId);
+        }
+        return ids;
+    }
+
+    /// <summary>
+    ///     Resolve a raw id or alias to the compiled backend's canonical id, or
+    ///     <see langword="null" /> when the id is not compiled into this build.
+    ///     <c>consoleex</c> therefore resolves to <c>cellforge</c>.
+    /// </summary>
+    public static string? CanonicalBackendIdOrNull(string? rawId)
+    {
+        if (string.IsNullOrWhiteSpace(rawId))
+            return null;
+        string trimmed = rawId.Trim();
+        return CompiledBackends.ContainsKey(trimmed)
+            ? CompiledBackends[trimmed].BackendId
+            : null;
+    }
+
+    /// <summary>
+    ///     Canonical id for a raw id or alias; an unknown id is returned trimmed
+    ///     unchanged so the backend registry's single fallback rule logs it.
+    /// </summary>
+    public static string CanonicalizeTuiId(string rawId) =>
+        CanonicalBackendIdOrNull(rawId) ?? rawId.Trim();
+
+    /// <summary>
+    ///     Resolve the TUI id from <c>HARBOR_TUI</c>, the persisted
+    ///     <c>CliConfig.DefaultTuiRenderer</c>, or <c>HarborConfig.Ui.Tui</c>
+    ///     (written by <c>/tui</c>). Every compiled backend id is honored, and
+    ///     the legacy <c>consoleex</c> alias resolves to canonical
+    ///     <c>cellforge</c>. When no source selects a compiled backend, falls
+    ///     back to <c>"spectre-tui"</c> when Spectre is included at build time and
+    ///     to <c>"plain"</c> otherwise.
     /// </summary>
     public static string ResolveTuiId()
     {
 #if HARBOR_WITH_SPECTRE_TUI
         string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(envTui))
-            return envTui.Trim();
+            return CanonicalizeTuiId(envTui);
 
         // Best-effort read of the persisted CliConfig — a missing or unreadable
         // file falls back to the default "spectre-tui". We deliberately do NOT
@@ -102,29 +163,38 @@ internal static class TuiMode
         // same failure modes, so logging setup must be at least as permissive.
         string? configTui = TryReadDefaultTuiFromConfig();
         if (!string.IsNullOrWhiteSpace(configTui) && !string.Equals(configTui, "auto", StringComparison.OrdinalIgnoreCase))
-            return configTui!;
+            return CanonicalizeTuiId(configTui!);
 
-        // CE-4: HarborConfig (~/.harbor/config.json) may opt into CellForge via
-        // `tui: "consoleex"`. Only the consoleex value is honored here — legacy
-        // values keep their historical "cli.json wins / config.tui ignored"
-        // semantics so nobody's existing setup changes behavior.
-        if (IsCellForgeId(TryReadHarborConfigTui()))
-            return CellForgeId;
+        // CE-4: HarborConfig (~/.harbor/config.json) persists the `/tui`
+        // selection under `tui`. Honor every compiled backend id there, not
+        // just the CellForge alias pair, so a selected plain/ansi/Spectre
+        // backend survives restart; unknown ids still fall through to the
+        // default below (the backend registry owns the fallback warning).
+        string? harborConfigTui = TryReadHarborConfigTui();
+        if (!string.IsNullOrWhiteSpace(harborConfigTui)
+            && CanonicalBackendIdOrNull(harborConfigTui) is { } canonicalConfigTui)
+        {
+            return canonicalConfigTui;
+        }
 
         return "spectre-tui";
 #else
-        // Spectre excluded — still honor an explicit CellForge selection (it is
-        // always compiled in src/Harbor.Tui.CellForge), otherwise plain.
+        // Spectre excluded — still honor an explicit compiled selection (CellForge
+        // lives in src/Harbor.Tui.CellForge), otherwise plain.
         string envPlain = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(envPlain))
-            return envPlain.Trim();
+            return CanonicalizeTuiId(envPlain);
 
-        if (IsCellForgeId(TryReadHarborConfigTui()))
-            return CellForgeId;
+        string? harborConfigTuiPlain = TryReadHarborConfigTui();
+        if (!string.IsNullOrWhiteSpace(harborConfigTuiPlain)
+            && CanonicalBackendIdOrNull(harborConfigTuiPlain) is { } canonicalConfigPlain)
+        {
+            return canonicalConfigPlain;
+        }
 
         string? cfgPlain = TryReadDefaultTuiFromConfig();
         if (!string.IsNullOrWhiteSpace(cfgPlain) && !string.Equals(cfgPlain, "auto", StringComparison.OrdinalIgnoreCase))
-            return cfgPlain!;
+            return CanonicalizeTuiId(cfgPlain!);
 
         return "plain";
 #endif
@@ -136,26 +206,22 @@ internal static class TuiMode
     ///     subcommand, or an unknown subcommand that falls back to interactive
     ///     mode.
     /// </summary>
-    private static bool IsInteractiveCommand(string[] args)
+    internal static bool IsInteractiveCommand(string[] args)
     {
         if (args is null || args.Length == 0)
             return true;
 
-        // Strip loglevel args before checking the command name so flags don't
-        // accidentally classify as a subcommand.
-        string first = args[0];
-        if (first.StartsWith("-", StringComparison.Ordinal))
+        // Global log flags are not the command; strip them before classifying.
+        string[] commandArgs = CliArgs.StripLogArgs(args);
+        if (commandArgs.Length == 0)
             return true;
 
-        // Known one-shot commands never enter interactive mode.
-        return first.ToLowerInvariant() switch
-        {
-            "ask" or "providers" or "models" or "sessions" or "tui" or "storage"
-                or "setup" or "auth" or "config" or "logs" or "help" or "--help"
-                or "-h" or "version" or "--version" or "-v" or "demo" or "--demo"
-                or "--headless" or "headless" or "serve" or "events" or "doctor" => false,
-            _ => true // unknown command falls back to interactive
-        };
+        string first = commandArgs[0];
+        if (CliVerbCatalog.TryResolve(first, out CliVerb verb))
+            return !verb.OneShot;
+
+        // An unknown command or unknown leading flag falls back to interactive.
+        return true;
     }
 
     /// <summary>
@@ -168,8 +234,7 @@ internal static class TuiMode
     {
         try
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string path = Path.Combine(home, ".harbor", "config.json");
+            string path = Path.Combine(HarborPaths.GetHarborHome(), "config.json");
             if (!File.Exists(path))
                 return null;
             string json = File.ReadAllText(path);
@@ -305,8 +370,7 @@ internal static class TuiMode
     {
         try
         {
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            string path = Path.Combine(home, ".harbor", "cli.json");
+            string path = Path.Combine(HarborPaths.GetHarborHome(), "cli.json");
             if (!File.Exists(path))
                 return null;
             string json = File.ReadAllText(path);

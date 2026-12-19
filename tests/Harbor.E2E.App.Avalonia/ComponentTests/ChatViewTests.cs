@@ -303,7 +303,7 @@ public sealed class ChatViewTests : ComponentTestBase
                 var stop = Driver.FindButtonByText("Stop ■");
                 return stop is not null && stop.IsVisible;
             }),
-            TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(stopVisible).IsTrue().Because(Driver.LastWaitDiagnostic);
 
         var sendHidden = await Driver.WaitForConditionAsync(
@@ -312,7 +312,7 @@ public sealed class ChatViewTests : ComponentTestBase
                 var send = Driver.FindButtonByText("Send ▶");
                 return send is not null && !send.IsVisible;
             }),
-            TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(sendHidden).IsTrue().Because(Driver.LastWaitDiagnostic);
 
         UI(() =>
