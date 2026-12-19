@@ -69,7 +69,17 @@ public sealed class TcpServerTransport : IIpcServerTransport
             throw new InvalidOperationException("Transport is already bound");
         }
 
-        IPAddress address = await ResolveHostAsync(_host).ConfigureAwait(false);
+        IPAddress address;
+        try
+        {
+            address = await ResolveHostAsync(_host).ConfigureAwait(false);
+        }
+        catch
+        {
+            Volatile.Write(ref _bound, false);
+            throw;
+        }
+
         var endpoint = new IPEndPoint(address, _port);
 
         _listener = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
@@ -152,15 +162,31 @@ public sealed class TcpServerTransport : IIpcServerTransport
 
     private async Task<IPAddress> ResolveHostAsync(string host)
     {
-        if (IPAddress.TryParse(host, out IPAddress? parsed))
+        string literal = host.Length > 2 && host[0] == '[' && host[^1] == ']'
+            ? host[1..^1]
+            : host;
+        if (IPAddress.TryParse(literal, out IPAddress? parsed))
         {
             return parsed!;
         }
 
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
+        IPAddress[] addresses;
+        try
+        {
+            addresses = await Dns.GetHostAddressesAsync(host).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is SocketException or ArgumentException)
+        {
+            throw new IOException($"Cannot resolve TCP IPC host '{host}'.", ex);
+        }
+
+        if (addresses.Length == 0)
+        {
+            throw new IOException($"Cannot resolve TCP IPC host '{host}': DNS returned no addresses.");
+        }
+
         IPAddress? ipv4 = Array.Find(addresses, a => a.AddressFamily == AddressFamily.InterNetwork);
-        return ipv4 ?? addresses[0]
-               ?? throw new IOException($"Cannot resolve TCP IPC host '{host}'.");
+        return ipv4 ?? addresses[0];
     }
 
     private async Task DisposeListenerAsync()
