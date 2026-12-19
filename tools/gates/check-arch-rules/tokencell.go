@@ -227,23 +227,23 @@ func tokenCsRule() archscan.ScanRule {
 		},
 		Controls: []archscan.Control{
 			{
-				File:       "Planted/ScaledF1.cs",
-				Source:     "rows.Add($\"in    {(n / 1000.0).ToString(\"F1\", CultureInfo.InvariantCulture)}K\");",
+				File:        "Planted/ScaledF1.cs",
+				Source:      "rows.Add($\"in    {(n / 1000.0).ToString(\"F1\", CultureInfo.InvariantCulture)}K\");",
 				ExpectSubID: "TOKEN-CELL-SCALED-AND-SUFFIXED-BY-HAND",
 			},
 			{
-				File:       "Planted/ScaledF2.cs",
-				Source:     "return $\"{(tokens / 1_000_000.0).ToString(\"F2\", CultureInfo.InvariantCulture)}M\";",
+				File:        "Planted/ScaledF2.cs",
+				Source:      "return $\"{(tokens / 1_000_000.0).ToString(\"F2\", CultureInfo.InvariantCulture)}M\";",
 				ExpectSubID: "TOKEN-CELL-SCALED-AND-SUFFIXED-BY-HAND",
 			},
 			{
-				File:       "Planted/Span.cs",
-				Source:     "private static int FormatTokensTo(long tokens, Span<char> into)",
+				File:        "Planted/Span.cs",
+				Source:      "private static int FormatTokensTo(long tokens, Span<char> into)",
 				ExpectSubID: "TOKEN-CELL-HAND-ROLLED-INTO-A-SPAN",
 			},
 			{
-				File:       "Planted/Raw.cs",
-				Source:     "return $\"{head} | {TokensIn}↑ {TokensOut}↓ | {Status}\";",
+				File:        "Planted/Raw.cs",
+				Source:      "return $\"{head} | {TokensIn}↑ {TokensOut}↓ | {Status}\";",
 				ExpectSubID: "TOKEN-CELL-ASSEMBLED-BY-HAND",
 			},
 			{
@@ -316,8 +316,8 @@ func tokenXamlRule() archscan.ScanRule {
 		},
 		Controls: []archscan.Control{
 			{
-				File:       "Planted/Cell.axaml",
-				Source:     "<TextBlock Text=\"{Binding TokensIn, StringFormat='↓ {0:N0}'}\" />",
+				File:        "Planted/Cell.axaml",
+				Source:      "<TextBlock Text=\"{Binding TokensIn, StringFormat='↓ {0:N0}'}\" />",
 				ExpectSubID: "TOKEN-CELL-HAND-SPELLED-IN-XAML",
 			},
 			{

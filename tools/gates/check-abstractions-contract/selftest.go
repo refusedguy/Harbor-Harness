@@ -179,29 +179,50 @@ func selfTestRun() int {
 	// 4b. A named declaration-free BCL project is not BLIND; the same project
 	//     with an external namespace still fails, and an unnamed empty project
 	//     is still BLIND.
-	root = fixture(map[string]string{
+	baseProjects := map[string]string{
+		"src/Harbor.Abstractions/Harbor.Abstractions.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions/A.cs": "using CSharpFunctionalExtensions;\n",
+		"src/Harbor.Abstractions.Contracts/Harbor.Abstractions.Contracts.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions.Contracts/B.cs": "using CSharpFunctionalExtensions;\n",
+	}
+
+	declarationFree := map[string]string{
 		"src/Harbor.Extensions/Harbor.Extensions.csproj": csproj(""),
 		"src/Harbor.Extensions/Baseline.cs":              "using System.Buffers;\npublic static class Empty { }\n",
-	})
+	}
+	for path, body := range baseProjects {
+		declarationFree[path] = body
+	}
+	root = fixture(declarationFree)
 	_, found = analyse(root)
 	check("the allowlisted declaration-free BCL project is not BLIND",
 		len(found) == 0 && !hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Extensions"), shown(found))
 	os.RemoveAll(root)
 
-	root = fixture(map[string]string{
+	externalFree := map[string]string{
 		"src/Harbor.Extensions/Harbor.Extensions.csproj": csproj(""),
 		"src/Harbor.Extensions/Baseline.cs":              "using Contoso.Numerics;\n",
-	})
+	}
+	for path, body := range baseProjects {
+		externalFree[path] = body
+	}
+	root = fixture(externalFree)
 	_, found = analyse(root)
 	check("a declaration-free project with an external namespace still fails",
 		hasFinding(found, "CONTRACT-UNDECLARED-PACKAGE", "Contoso.Numerics") &&
 			hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Extensions"), shown(found))
 	os.RemoveAll(root)
 
-	root = fixture(map[string]string{
+	unnamedEmpty := map[string]string{
 		"src/Harbor.Abstractions/Harbor.Abstractions.csproj": csproj(""),
 		"src/Harbor.Abstractions/A.cs":                       "using System;\n",
-	})
+		"src/Harbor.Abstractions.Contracts/Harbor.Abstractions.Contracts.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions.Contracts/B.cs": "using CSharpFunctionalExtensions;\n",
+	}
+	root = fixture(unnamedEmpty)
 	_, found = analyse(root)
 	check("an unnamed project with no declarations is still BLIND",
 		hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Abstractions"), shown(found))
