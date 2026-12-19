@@ -32,7 +32,7 @@ using System.Runtime.Versioning;
 /// </remarks>
 public sealed class ServerPipeTransport : IIpcServerTransport
 {
-    private static Action<string, UnixFileMode> s_setUnixFileMode = File.SetUnixFileMode;
+    private static Action<string, UnixFileMode>? s_setUnixFileMode;
     private readonly Channel<Stream> _acceptChannel;
     private readonly CancellationTokenSource _cts = new();
     private readonly ILogger<ServerPipeTransport> _logger;
@@ -251,11 +251,13 @@ public sealed class ServerPipeTransport : IIpcServerTransport
         }
     }
 
+    [UnsupportedOSPlatform("windows")]
     private void RestrictUnixSocketFile()
     {
         try
         {
-            s_setUnixFileMode(Endpoint, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Action<string, UnixFileMode> setter = s_setUnixFileMode ?? File.SetUnixFileMode;
+            setter(Endpoint, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
         catch (Exception ex)
         {
