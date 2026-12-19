@@ -112,8 +112,14 @@ internal static partial class HostBuilder
 
         public void Dispose()
         {
-            inner.Dispose();
-            bootstrap.Dispose();
+            try
+            {
+                inner.Dispose();
+            }
+            finally
+            {
+                bootstrap.Dispose();
+            }
         }
     }
 
