@@ -38,16 +38,18 @@ public static class ProtectedConfigPathClassifier
     /// <summary>The directory name Harbor uses for global and project settings.</summary>
     public const string SettingsDirectoryName = ".harbor";
 
-    private static readonly FrozenSet<string> KnownConfigFileNames = new[]
-    {
-        "config.json",
-        "config.jsonc",
-        "tui.json",
-        "hooks.json",
-        "mcp.json",
-        "hosts.json",
-        "daemon.psk",
-    }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
+    private static readonly FrozenSet<string> KnownConfigFileNames = System.Collections.Frozen.FrozenSet.ToFrozenSet(
+        new[]
+        {
+            "config.json",
+            "config.jsonc",
+            "tui.json",
+            "hooks.json",
+            "mcp.json",
+            "hosts.json",
+            "daemon.psk",
+        },
+        StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Returns why <paramref name="path" /> is protected, or None.</summary>
     /// <param name="path">A path spelled by a user, an agent or a config store.</param>

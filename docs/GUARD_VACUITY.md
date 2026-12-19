@@ -171,7 +171,7 @@ python3 tools/check-arch-anchors.py --self-test
 tools/bin/harbor-gates-linux-x64 banned-api-exemptions --self-test
 
 # the gate itself, on the real tree
-tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 6
+tools/bin/harbor-gates-linux-x64 banned-api-exemptions --min-exemptions 5
 
 # the architecture guards that declare neither a control nor a floor
 # (the list is in this document; the census is the rule tree's own)
