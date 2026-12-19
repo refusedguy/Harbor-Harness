@@ -43,87 +43,6 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </remarks>
 public class CellForgeJumpPalettePanelTests
 {
-    private sealed class FakeSessionManager : ISessionManager
-    {
-        private readonly Dictionary<string, SessionContext> _contexts = new(StringComparer.Ordinal);
-
-        public List<string> Opened { get; } = new();
-
-        public void AddContext(Session session) => _contexts[session.Id] = new SessionContext(session);
-
-        public Session? Active => ActiveContext?.Session;
-
-        public SessionContext? ActiveContext { get; set; }
-
-        public SessionContext? GetContext(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx : null;
-
-        public SessionStatus GetStatus(string sessionId) => SessionStatus.Idle;
-
-        public void SetStatus(string sessionId, SessionStatus status)
-        {
-        }
-
-        public void NotifyMessageCount(string sessionId, int count)
-        {
-        }
-
-        public GitSessionInfo GetGitInfo(string sessionId) => GitSessionInfo.Empty;
-
-        public void RefreshGitInfo(string sessionId, string directory)
-        {
-        }
-
-        public Task EnsureDefaultSessionAsync() => Task.CompletedTask;
-
-        public Task RebindFromCommonConfigAsync() => Task.CompletedTask;
-
-        public Task<Result<Session>> NewSessionAsync(
-            string? agentName = null,
-            string? providerId = null,
-            string? modelId = null,
-            string? workingDirectory = null) =>
-            Task.FromResult(Result.Failure<Session>("Not supported in tests."));
-
-        public Task<bool> OpenSessionAsync(string sessionId)
-        {
-            Opened.Add(sessionId);
-            return Task.FromResult(true);
-        }
-
-        public Task<bool> OpenPanelSessionAsync(string sessionId) => OpenSessionAsync(sessionId);
-
-        public Task<Result<Session>> BranchActiveAsync() =>
-            Task.FromResult(Result.Failure<Session>("Not supported in tests."));
-
-        public Task<bool> DeleteSessionAsync(string sessionId) => Task.FromResult(false);
-
-        public Task<bool> RenameSessionAsync(string sessionId, string newTitle) => Task.FromResult(false);
-
-        public event Action<string, SessionStatus>? StatusChanged;
-
-        public event Action<string, int>? MessageCountChanged;
-
-        // ── IPanelSessionGateway (#470) ─────────────────────────────────────
-        // Flat per-session projection the framework panels read (#470). The
-        // facade the panel used to reach for returned the same facts off
-        // SessionContext; git stays empty (GitSessionInfo.Empty), so the branch
-        // falls through to the session record exactly as before.
-        public string? GetDirectory(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Session.Directory : null;
-
-        public string? GetStatusText(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.StatusText : null;
-
-        public string? GetBranch(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Session.GitBranch ?? ctx.GitBranch : null;
-
-        public bool GetIsDirty(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) && (ctx.GitIsDirty || ctx.Session.GitIsDirty);
-
-        public bool? GetIsSubagent(string sessionId) =>
-            _contexts.TryGetValue(sessionId, out var ctx) ? ctx.Session.IsSubagent() : null;
-    }
 
     private static readonly WorktreeJumpEntry[] Entries =
     [
@@ -219,7 +138,7 @@ public class CellForgeJumpPalettePanelTests
     public async Task OnKey_Enter_SwitchesSession_AndHides()
     {
         var panel = WithModel(out var model);
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         var store = VisibleJumpStore();
         var services = new PanelServices { Store = store, Sessions = manager };
 
@@ -234,7 +153,7 @@ public class CellForgeJumpPalettePanelTests
     public async Task OnKey_Escape_Hides_WithoutSwitch()
     {
         var panel = WithModel(out var model);
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         var store = VisibleJumpStore();
         var services = new PanelServices { Store = store, Sessions = manager };
 
@@ -251,7 +170,7 @@ public class CellForgeJumpPalettePanelTests
         var model = new WorktreeJumpPaletteModel();
         model.Show([new WorktreeJumpEntry(string.Empty, "detached-wt", "/repo/.worktrees/detached-wt", null, "no-session")]);
         var panel = new CellForgeJumpPalettePanel(model);
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         var store = VisibleJumpStore();
         var services = new PanelServices { Store = store, Sessions = manager };
 
@@ -507,7 +426,7 @@ public class CellForgeJumpPalettePanelTests
             Id = "s1",
             GitBranch = "feat/jump-palette",
         };
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
         var state = StateWithSessions(WidgetFixtures.Info("s1", "Jump Palette"));
         var git = new TestGitQuery(worktrees: [new GitWorktreeInfo("/repo/.worktrees/jump-palette", "feat/jump-palette", false)]);
@@ -542,7 +461,7 @@ public class CellForgeJumpPalettePanelTests
                 Id = "s1",
                 GitBranch = "main",
             };
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
         var state = StateWithSessions(WidgetFixtures.Info("s1", "Main"));
         var panel = new CellForgeJumpPalettePanel();
@@ -567,7 +486,7 @@ public class CellForgeJumpPalettePanelTests
             {
                 Id = "s1",
             };
-        var manager = new FakeSessionManager();
+        var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
         var state = StateWithSessions(WidgetFixtures.Info("s1", "Main"));
         var services = new PanelServices { Sessions = manager, Git = new ThrowingGitQuery() };

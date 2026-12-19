@@ -19,61 +19,6 @@ namespace Harbor.App.Avalonia.Tests;
 
 public class AvaloniaWorkspaceCommandsTests
 {
-    private sealed class FakeSessionManager : ISessionManager
-    {
-        public Session? Active { get; set; }
-        public SessionContext? ActiveContext { get; set; }
-        public SessionContext? GetContext(string sessionId) => null;
-        public SessionStatus GetStatus(string sessionId) => SessionStatus.Idle;
-        public void SetStatus(string sessionId, SessionStatus status) { }
-        public void NotifyMessageCount(string sessionId, int count) { }
-        public GitSessionInfo GetGitInfo(string sessionId) => new(null, false, 0, null);
-        public void RefreshGitInfo(string sessionId, string directory) { }
-        public Task EnsureDefaultSessionAsync() => Task.CompletedTask;
-        public Task RebindFromCommonConfigAsync() => Task.CompletedTask;
-
-        public Result<Session> NewSessionResult { get; set; } = Result.Failure<Session>("Not configured.");
-        public bool NewSessionCalled { get; private set; }
-
-        public Task<Result<Session>> NewSessionAsync(string? agentName = null, string? providerId = null, string? modelId = null, string? workingDirectory = null)
-        {
-            NewSessionCalled = true;
-            return Task.FromResult(NewSessionResult);
-        }
-
-        public Task<bool> OpenSessionAsync(string sessionId) => Task.FromResult(true);
-
-        public Task<bool> OpenPanelSessionAsync(string sessionId) => OpenSessionAsync(sessionId);
-
-        public Result<Session> BranchResult { get; set; } = Result.Failure<Session>("Not configured.");
-        public bool BranchCalled { get; private set; }
-
-        public Task<Result<Session>> BranchActiveAsync()
-        {
-            BranchCalled = true;
-            return Task.FromResult(BranchResult);
-        }
-
-        public Task<bool> DeleteSessionAsync(string sessionId) => Task.FromResult(true);
-        public Task<bool> RenameSessionAsync(string sessionId, string newTitle) => Task.FromResult(true);
-
-        public event Action<string, SessionStatus>? StatusChanged;
-        public event Action<string, int>? MessageCountChanged;
-
-        // ── IPanelSessionGateway (#470) ─────────────────────────────────────
-        // Flat per-session projection the framework panels read. Fakes have no
-        // live router/git tracker, so everything degrades to "unknown" — exactly
-        // the null-tolerance the panels are required to handle.
-        public string? GetDirectory(string sessionId) => null;
-
-        public string? GetStatusText(string sessionId) => null;
-
-        public string? GetBranch(string sessionId) => null;
-
-        public bool GetIsDirty(string sessionId) => false;
-
-        public bool? GetIsSubagent(string sessionId) => null;
-    }
 
     private sealed class FakeDialogService : IDialogService
     {
@@ -131,7 +76,7 @@ public class AvaloniaWorkspaceCommandsTests
     {
         var store = new UiStore();
         var effects = new TuiEffectHost(agentRunner ?? new FakeAgentRunner(), store);
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessionStore = new FakeSessionStore();
         var dispatcher = new TestDispatcherAdapter();
         var logger = new CapturingLogger<ChatViewModel>();
@@ -144,7 +89,7 @@ public class AvaloniaWorkspaceCommandsTests
     private static SessionListViewModel CreateSessionListViewModel(ISessionStore? store = null, ISessionManager? manager = null)
     {
         var sessionStore = store ?? new FakeSessionStore();
-        var sessionManager = manager ?? new FakeSessionManager();
+        var sessionManager = manager ?? new FakeSessionManager(deleteRenameSucceed: true);
         var dialogs = new FakeDialogService();
         var logger = new CapturingLogger<SessionListViewModel>();
         var toasts = new FakeToastService();
@@ -182,7 +127,7 @@ public class AvaloniaWorkspaceCommandsTests
     public async Task NewSession_DelegatesToSessionListViewModel()
     {
         var sessionStore = new FakeSessionStore();
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessions = CreateSessionListViewModel(sessionStore, sessionManager);
         var chat = CreateChatViewModel();
         var codeEditor = CreateCodeEditorViewModel();
@@ -203,7 +148,7 @@ public class AvaloniaWorkspaceCommandsTests
     public async Task BranchSession_DelegatesToSessionListViewModel()
     {
         var sessionStore = new FakeSessionStore();
-        var sessionManager = new FakeSessionManager();
+        var sessionManager = new FakeSessionManager(deleteRenameSucceed: true);
         var sessions = CreateSessionListViewModel(sessionStore, sessionManager);
         var chat = CreateChatViewModel();
         var codeEditor = CreateCodeEditorViewModel();
