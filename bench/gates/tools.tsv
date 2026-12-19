@@ -43,10 +43,10 @@ check-accessible-names.py	python3 tools/check-accessible-names.py --baseline too
 check-doc-cites.py	python3 tools/check-doc-cites.py --min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-counts 1 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2
 check-doc-facts	tools/bin/harbor-gates-linux-x64 check-doc-facts --min-facts 5
 check-event-topology	tools/bin/harbor-gates-linux-x64 check-event-topology --min-producers 8 --min-sites 38 --min-subscribers 24
-check-gate-bench-set	tools/bin/harbor-gates-linux-x64 check-gate-bench-set --min-gates 42
-check-gate-policy.py	python3 tools/check-gate-policy.py --min-gates 42
+check-gate-bench-set	tools/bin/harbor-gates-linux-x64 check-gate-bench-set --min-gates 47
+check-gate-policy.py	python3 tools/check-gate-policy.py --min-gates 67
 check-local-merge-loss	tools/bin/harbor-gates-linux-x64 check-local-merge-loss --range origin/dev --tip HEAD --min-merges 1 --allow-missing-heads
-check-md-links	tools/bin/harbor-gates-linux-x64 check-md-links --min-files 250 --min-refs 600
+check-md-links	tools/bin/harbor-gates-linux-x64 check-md-links --min-files 572 --min-refs 1200
 check-no-nuke	tools/bin/harbor-gates-linux-x64 check-no-nuke
 check-no-test-sdk	tools/bin/harbor-gates-linux-x64 check-no-test-sdk --min-files 150
 check-public-api-resign	tools/bin/harbor-gates-linux-x64 check-public-api-resign --base HEAD~1 --min-rows src/Harbor.Abstractions.Contracts=1896 --min-rows src/Harbor.Abstractions=1269
@@ -60,7 +60,7 @@ check-test-json-reflection	tools/bin/harbor-gates-linux-x64 check-test-json-refl
 check-test-packages	tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 50 --min-packages 1400
 check-test-projects	tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41
 check-tool-schema-pin	tools/bin/harbor-gates-linux-x64 check-tool-schema-pin --min-tools 25
-check-workflows	tools/bin/harbor-gates-linux-x64 check-workflows --min-files 17
+check-workflows	tools/bin/harbor-gates-linux-x64 check-workflows --min-files 18
 check-xml-doc-coverage	tools/bin/harbor-gates-linux-x64 check-xml-doc-coverage --min-members 1344 --min-documented 1324 --min-coverage 0.98
 ci-selftests.py	python3 tools/ci-selftests.py --min-steps 48
 ci-shard-slices.py	python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 37
@@ -70,6 +70,6 @@ gen-plugin-inventory	tools/bin/harbor-gates-linux-x64 gen-plugin-inventory --che
 gen-seam-graph	tools/bin/harbor-gates-linux-x64 gen-seam-graph --check --min-files 2523 --min-interfaces 191
 gen-workflows	tools/bin/harbor-gates-linux-x64 gen-workflows --check --min-files 1
 guard-triage	tools/bin/harbor-gates-linux-x64 guard-triage --trx "TestResults/*.trx" --trx "tests/**/TestResults/*.trx" --project Harbor.Architecture.Tests --repo-root . --min-guard-files 100 --out guard-firings.json --summary TestResults/summary.md
-md-lint	tools/bin/harbor-gates-linux-x64 md-lint --min-files 250 --min-lines 60000
+md-lint	tools/bin/harbor-gates-linux-x64 md-lint --min-files 572 --min-lines 118091
 normalize-mtimes	tools/bin/harbor-gates-linux-x64 normalize-mtimes --repo . --base HEAD~1
 pack-validate	tools/bin/harbor-gates-linux-x64 pack-validate out/packages

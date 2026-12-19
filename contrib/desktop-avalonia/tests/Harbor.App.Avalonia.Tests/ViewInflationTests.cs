@@ -1,5 +1,5 @@
-// CI integration note: run this class as a separate job-step in CI using:
-//   dotnet test tests/Harbor.App.Avalonia.Tests --treenode-filter "/*/*/ViewInflationTests/*"
+// CI integration note: run this class as a separate plain-executable job-step using:
+//   dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- --minimum-expected-tests 1 --treenode-filter "/*/*/ViewInflationTests/*"
 // Use --treenode-filter (NOT --filter) per project memory.
 using System.Collections.ObjectModel;
 using System.Text.Json;

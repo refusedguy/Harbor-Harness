@@ -164,8 +164,8 @@
       Nothing here replaces it, on purpose: adding a replacement package
       would re-introduce the VSTest host this removal was about.
 
-      `tools/check-no-test-sdk.py` fails the build if the package comes back,
-      in a .csproj or in this file.
+      the compiled `check-no-test-sdk` gate fails the build if the package
+      comes back, in a .csproj or in this file.
     -->
     <!-- ── TUnit + NetArchTest (test framework + arch rules + IL reader) ─── -->
     <PackageVersion Include="TUnit" Version="1.75.0" />
@@ -249,13 +249,14 @@
     <PackageVersion Include="Spectre.Tui.App" Version="0.14.0" />
     <!-- ── Vendored submodule transitives ────────────────────────────────── -->
     <!--
-      SixLabors.ImageSharp is a transitive-only pin, and it is load-bearing.
-      The source of the transitive is the vendored external/ConsoleEx
-      submodule: SharpConsoleUI.csproj declares SixLabors.ImageSharp 3.1.12
-      directly. Harbor.Tui.NickConsoleEx references that project, so
-      ImageSharp reaches Harbor's own graphs (Harbor.Hosting,
-      Harbor.App.Cli, Harbor.App.Avalonia, the test projects) as a
-      transitive of SharpConsoleUI.
+      SixLabors.ImageSharp is a transitive-only pin retained as advisory
+      protection. The vendored ConsoleEx tree now lives in
+      contrib/external/ConsoleEx as a quarantined submodule (ADR-019): it is
+      not part of Harbor.slnx and no product project references
+      SharpConsoleUI, so the pin currently protects no product graph. The
+      vendored tree itself still declares SixLabors.ImageSharp 3.1.12 in
+      SharpConsoleUI.csproj and its wrapper Harbor.Tui.NickConsoleEx stays in
+      contrib/tui, outside CI.
 
       Every version below 4.1.2 is inside the advisory range:
       GHSA-j3p4-wp97-rph4, GHSA-j9gm-c75j-xc9q and GHSA-jjfr-hcj7-qf5w
@@ -263,16 +264,16 @@
       cover ">= 1.0.0-beta0001, <= 4.1.1", and 4.1.2 is the first patched
       release. There is no patched 3.x to fall back to: 3.2.0 is the last
       3.x release and it is inside the range too. NU1902/NU1903 are errors
-      here (TreatWarningsAsErrors), so without this pin the restore of
-      Harbor.slnx dies. Measured on the branch that removed it: ImageSharp
-      3.1.12 came back into the graph and the restore failed with
-      NU1902/NU1903 in Harbor.Hosting, Harbor.App.Cli,
+      here (TreatWarningsAsErrors), so without this pin the historical
+      restore of Harbor.slnx died. Measured on the branch that removed it:
+      ImageSharp 3.1.12 came back into the graph and the restore failed with
+      NU1902/NU1903 in the then-product Harbor.Hosting, Harbor.App.Cli,
       Harbor.Tui.NickConsoleEx and Harbor.App.Avalonia.
 
       CentralPackageTransitivePinningEnabled (header) is the mechanism: it
-      lifts the transitive from 3.1.12 to this version in Harbor's graphs.
-      The vendored project keeps its own 3.1.12 (external/ turns CPM off),
-      which is why the advisory stays a warning there.
+      lifts the transitive from 3.1.12 to this version when a consumer is
+      present. The vendored project keeps its own 3.1.12 (contrib/external/
+      turns CPM off), which is why any advisory stays a warning there.
 
       LICENCE: the Six Labors Split License treats a TRANSITIVE consumer as
       Apache-2.0, and SharpConsoleUI is the only direct consumer. Do not add
@@ -677,15 +678,16 @@
 
       It is NOT referenced by any project by default. The <PackageReference>
       that turns it on lives in /Directory.Build.props behind the
-      `HarborReferenceTrimmer` property, and the CI job that sets the
-      property is the `reference-trimmer` job in .github/workflows/ci.yml.
-      The pin here exists so that Central Package Management has a version
-      to resolve against when that job restores.
+      `HarborReferenceTrimmer` property, and the CI step that sets the
+      property is the `build` job's compile step in .github/workflows/ci.yml
+      (since #2108 the analyzer runs inside that single compile). The pin
+      here exists so that Central Package Management has a version to
+      resolve against when that job restores.
 
       The pin is a version catalogue entry, not a declared dependency: no
       project references the package outside that one job, so nothing in the
-      dependency graph reaches it. tools/check-reference-trimmer.py is the
-      gate; docs/REFERENCE-TRIMMER.md is the report.
+      dependency graph reaches it. The compiled `check-reference-trimmer`
+      gate reads the findings; docs/REFERENCE-TRIMMER.md is the report.
     -->
     <PackageVersion Include="ReferenceTrimmer" Version="3.5.13" />
   </ItemGroup>

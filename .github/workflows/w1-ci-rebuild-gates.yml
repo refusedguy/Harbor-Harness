@@ -1,0 +1,34 @@
+name: w1-ci temporary gates rebuild
+
+on:
+  push:
+    branches: [refactor/wave1-ci]
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: refactor/wave1-ci
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: tools/gates/go.mod
+          cache: false
+      - name: Rebuild the committed gate binaries from source
+        run: tools/build-gates.sh
+      - name: Commit the rebuilt binaries and remove this temporary workflow
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/bin
+          git rm .github/workflows/w1-ci-rebuild-gates.yml
+          git commit -m "ci: rebuild compiled gate binaries from source" --no-verify
+          git push origin HEAD:refs/heads/refactor/wave1-ci

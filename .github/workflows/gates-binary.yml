@@ -64,7 +64,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: tools/gates/go.mod
-          cache: false
+          cache: true
+          cache-dependency-path: tools/gates/go.mod
       - name: Build the binary for both architectures
         run: tools/build-gates.sh
       - name: Compare the bytes with the committed ones
@@ -95,7 +96,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: tools/gates/go.mod
-          cache: false
+          cache: true
+          cache-dependency-path: tools/gates/go.mod
       - name: The committed binary must match a rebuild from the sources
         run: tools/build-gates.sh --check
       - name: Prove the build is byte-reproducible
@@ -130,7 +132,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: tools/gates/go.mod
-          cache: false
+          cache: true
+          cache-dependency-path: tools/gates/go.mod
       - name: The gate sources are formatted, vet-clean and registered
         run: tools/bin/harbor-gates-linux-x64 go-quality --min-files 97 --min-packages 35
       # The self-test runs here as well as in docs.yml, because this is the

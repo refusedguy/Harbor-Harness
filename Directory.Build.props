@@ -146,11 +146,14 @@
       Measured on CI run 39389070999: three of the 112 projects that Release
       build compiled produced `bin/Debug` output and no `bin/Release` output at
       all — src/Harbor.CodeGen (the source generator that runs inside every
-      other project's compilation), external/ConsoleEx/SharpConsoleUI (the
-      vendored UI kit that ships inside the CLI) and apps/Harbor.App.Avalonia.
-      The three are exactly the projects that the solution pulls in through a
-      <ProjectReference> and that are NOT rows of Harbor.slnx; every other
-      project in the graph is a row and was built in Release.
+      other project's compilation), the then-vendored ConsoleEx UI kit and the
+      then-product Avalonia app. Both UI projects have since left the product
+      for contrib/ (ADR-019 and the Avalonia eviction), where they are not
+      built by CI; the historical measurement is kept because the switch below
+      still covers every unmapped graph project. The three were exactly the
+      projects the solution pulled in through a <ProjectReference> and that
+      were NOT rows of Harbor.slnx; every other project in the graph was a row
+      and was built in Release.
 
       `ShouldUnsetParentConfigurationAndPlatform` is MSBuild's own switch for
       this. It defaults to true for a solution build
@@ -160,12 +163,13 @@
       graph is built in the configuration the caller asked for.
 
       The other mitigation is to make every project a row of Harbor.slnx, and
-      for src/Harbor.CodeGen and apps/Harbor.App.Avalonia that is worth doing
-      too. It cannot be the whole answer, though: a row for the vendored
-      external/ConsoleEx/SharpConsoleUI dangles whenever the submodule is not
-      checked out, and BuildGraphCoverageRule.NoSolutionRow_IsDangling fails
-      the build then. This switch covers the vendored tree, contrib/ and every
-      project added to the graph later without a row.
+      for src/Harbor.CodeGen that is worth doing too. It cannot be the whole
+      answer, though: the vendored UI kit now lives under contrib/external/
+      ConsoleEx and is quarantined outside the product solution (ADR-019), so
+      a row for it would dangle on a checkout without the submodule and
+      BuildGraphCoverageRule.NoSolutionRow_IsDangling would fail the build.
+      This switch covers the quarantined contrib/ trees and every project
+      added to the graph later without a row.
     -->
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
 
@@ -453,7 +457,7 @@
     visible as warnings in those builds, so review is the only backstop for a
     banned call in test code. The package edge of the same ban (a package that
     drags a banned assembly into a test project's bin/) is a different gate:
-    tools/check-test-packages.py, with named exceptions in
+    the compiled `check-test-packages` gate, with named exceptions in
     tools/test-package-exceptions.txt. AGENTS.md §"What NOT to do" #2 states
     the scope of the ban.
   -->
@@ -484,7 +488,7 @@
     PackageReference carries the condition that turns it off. WHERE a family
     runs is a separate decision from WHICH family runs, and it is written
     down in one place: tools/analyzer-scope.json. The gate that keeps this
-    file and that table in step is tools/check-analyzer-scope.py.
+    file and that table in step is the compiled `check-analyzer-scope` gate.
 
     THE THREE SCOPE FILES. A project under src/, apps/ or tests/ imports
     the NEAREST Directory.Build.props, and each of those three files states

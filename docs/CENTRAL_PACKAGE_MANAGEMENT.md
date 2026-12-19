@@ -174,7 +174,7 @@ Harbor has three MSBuild files at the repo root that work together. They are eas
 
 **Key difference from `Directory.Build.props`:** `Directory.Packages.props` is **only** evaluated during NuGet restore. It does not affect compilation or build properties. It only affects which NuGet package versions get restored.
 
-Harbor's `Directory.Packages.props` now carries **80 `<PackageVersion>` entries**
+Harbor's `Directory.Packages.props` now carries **79 `<PackageVersion>` entries**
 — the original migration shipped 41; the desktop/UI sprint added the rest.
 
 **One project is outside this file.** The build orchestrator under `build/`
@@ -234,7 +234,7 @@ The file opens with a 28-line comment explaining:
 - `ManagePackageVersionsCentrally=true` — the master switch. When `true`, NuGet requires every `PackageReference` to resolve its version from a `PackageVersion` entry in this file (or a parent `Directory.Packages.props`).
 - `CentralPackageTransitivePinningEnabled=true` — additionally pins transitive dependencies. If package A depends on package B v1.0, and you declare `B v2.0` in this file, NuGet will use `B v2.0` instead of `B v1.0`. Without this, NuGet would let the transitive `B v1.0` win.
 
-### 4.3 The 80 `<PackageVersion>` entries
+### 4.3 The 79 `<PackageVersion>` entries
 
 Grouped top-to-bottom, in the order the file declares them (the counts are the
 file's own, recounted; the rows sum to the total at the bottom):
@@ -253,7 +253,7 @@ file's own, recounted; the rows sum to the total at the bottom):
 | Alternative UI stacks | 14 | `Terminal.Gui`, `Termina`, `RazorConsole.Core`, `Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`, `Avalonia.Fonts.Inter`, `Avalonia.Headless`, `Avalonia.Skia`, `Avalonia.Diagnostics`, `Avalonia.AvaloniaEdit`, `Markdig`, `AvalonEdit`, `Dirkster.AvalonDock` |
 | .NET MAUI (workload-supplied) | 6 | `Microsoft.Maui.Controls`, `Microsoft.Maui.Controls.Xaml`, `Microsoft.Maui.Essentials`, `Microsoft.Maui.Core`, `Microsoft.Maui.Resizetizer`, `Microsoft.Maui.Controls.Build.Tasks` |
 | Scripting engines | 1 | `Jint` |
-| Roslyn analyzers | 8 | `Roslynator.Analyzers`, `SonarAnalyzer.CSharp`, `AsyncFixer`, `ReflectionAnalyzers`, `Meziantou.Analyzer`, `DotNetProjectFile.Analyzers`, `Microsoft.VisualStudio.Threading.Analyzers`, `CSharpFunctionalExtensions.Analyzers` |
+| Roslyn analyzers | 7 | `Roslynator.Analyzers`, `SonarAnalyzer.CSharp`, `AsyncFixer`, `ReflectionAnalyzers`, `Meziantou.Analyzer`, `DotNetProjectFile.Analyzers`, `CSharpFunctionalExtensions.Analyzers` |
 | Performance / collections / serialization | 6 | `ZLinq`, `ZLinq.DropInGenerator`, `NonBlocking`, `MemoryPack`, `MemoryPack.Core`, `CSharpFunctionalExtensions` |
 | MessagePack | 1 | `MessagePack` |
 | SQLite native driver | 1 | `SQLitePCLRaw.lib.e_sqlite3` |
@@ -263,7 +263,7 @@ file's own, recounted; the rows sum to the total at the bottom):
 | Serilog | 5 | `Serilog`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Serilog.Sinks.Console`, `Serilog.Sinks.Async` |
 | Diff | 1 | `DiffPlex` |
 | Reference hygiene | 1 | `ReferenceTrimmer` (build-time only, #1853) |
-| **Total (at migration time; now 80)** | **80** | |
+| **Total (at migration time; now 79)** | **79** | |
 
 ### 4.4 The build orchestrator project outside CPM
 
@@ -660,7 +660,7 @@ If a vulnerable transitive shows up, add it to `Directory.Packages.props` with t
 
 ### 9.4 Harbor's current transitive pinning status
 
-Harbor pins **80** packages directly. The transitives that matter (e.g. `Microsoft.Extensions.Configuration.Binder`, which is pulled in transitively by `Terminal.Gui`) are NOT explicitly pinned in `Directory.Packages.props` — they get whatever version the direct dependency asked for. With `CentralPackageTransitivePinningEnabled=true`, this is safe as long as the direct dependencies are current. Subagent C verified there are no known vulnerabilities via `dotnet list package --vulnerable`.
+Harbor pins **79** packages directly. The transitives that matter (e.g. `Microsoft.Extensions.Configuration.Binder`, which is pulled in transitively by `Terminal.Gui`) are NOT explicitly pinned in `Directory.Packages.props` — they get whatever version the direct dependency asked for. With `CentralPackageTransitivePinningEnabled=true`, this is safe as long as the direct dependencies are current. Subagent C verified there are no known vulnerabilities via `dotnet list package --vulnerable`.
 
 ---
 

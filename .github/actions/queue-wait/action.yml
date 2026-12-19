@@ -42,7 +42,7 @@
 # A measurement must never be able to fail a build. If the API call fails
 # (no `actions: read` permission, a transient 5xx, a rate limit), the action
 # writes ONE line saying so and exits 0. The same contract as
-# tools/test-measurements.py: reporting is not a gate.
+# the compiled `test-measurements` gate: reporting is not a gate.
 name: queue-wait
 description: Report this job's runner-queue wait into the job summary (issue #1782 step 4).
 

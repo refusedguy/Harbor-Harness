@@ -11,7 +11,7 @@
     "the SCOPE, and a scope that is not written down drifts back to",
     "solution-wide within a few months.",
     "",
-    "This file is that writing-down. The gate (tools/check-analyzer-scope.py)",
+    "This file is that writing-down. The gate (tools/bin/harbor-gates-linux-x64 check-analyzer-scope)",
     "fails when the tree says anything else, so the table and the tree cannot",
     "drift apart. To widen or narrow a family: edit this file AND the props",
     "files, and let the gate tell you whether the two agree.",

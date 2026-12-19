@@ -92,13 +92,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "10.0.x"
+      - name: Restore DocFX tool cache
+        id: docfx-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.dotnet/tools
+          key: docfx-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
       - name: Install DocFX
-        run: |
-          dotnet tool install -g docfx
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+        if: steps.docfx-cache.outputs.cache-matched-key == ''
+        run: dotnet tool install -g docfx
+      - name: Put DocFX on PATH
+        run: echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
+      - name: Save DocFX tool cache
+        if: steps.docfx-cache.outputs.cache-matched-key == ''
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.dotnet/tools
+          key: docfx-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
       - name: Generate API metadata from XML docs
         run: docfx metadata docfx.json
       - name: Prove the metadata lane produced API pages

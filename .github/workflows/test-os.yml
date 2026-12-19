@@ -340,7 +340,7 @@ jobs:
       # one, which runs the suite once — in the `core` shard, since #1928
       # switched the build-time gate off on the pull-request path and #1923
       # moved the coverage collection to the nightly lane (issue #1920; the
-      # count is held by tools/check-arch-suite-once.py).
+      # count is held by the compiled `check-arch-suite-once` gate).
       - name: Build OS-shard projects on ${{ matrix.os }} (local, no Linux artifact)
         shell: bash
         run: |

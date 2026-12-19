@@ -7,8 +7,8 @@ locally and in CI pipelines.
 
 | Project | Scope |
 |---|---|
-| `tests/Harbor.App.Avalonia.Tests` | Headless Avalonia unit / inflation / parity tests |
-| `tests/Harbor.E2E.App.Avalonia` | Full E2E UI tests (require real display / headless driver) |
+| `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests` | Headless Avalonia unit / inflation / parity tests |
+| `contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia` | Full E2E UI tests (require real display / headless driver) |
 
 ## Categories
 
@@ -25,19 +25,19 @@ Test projects are **plain executables** here — run them with `dotnet run
 
 ```bash
 # All Avalonia headless tests (fast, no display required)
-dotnet run --project tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
   --minimum-expected-tests 1
 
 # View inflation only (headless)
-dotnet run --project tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
   --minimum-expected-tests 1 --treenode-filter "/*/*/ViewInflationTests/*"
 
 # E2E Avalonia tests (require Avalonia.Headless)
-dotnet run --project tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
   --minimum-expected-tests 1 --treenode-filter "/*/*/*/*[Category=E2E]"
 
 # Component subset of E2E (AND of both categories)
-dotnet run --project tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
   --minimum-expected-tests 1 --treenode-filter "/*/*/*/*[Category=E2E][Category=Component]"
 ```
 
@@ -57,11 +57,11 @@ assemblies. The equivalent block for the Avalonia UI suites:
   run: dotnet build Harbor.slnx -c Release -nologo -clp:NoSummary
 
 - name: UI Headless Tests
-  run: dotnet run --project tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
+  run: dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
         --minimum-expected-tests 1
 
 - name: UI E2E Tests
-  run: dotnet run --project tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
+  run: dotnet run --project contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia -c Release --no-build -- \
         --minimum-expected-tests 1 --treenode-filter "/*/*/*/*[Category=E2E]"
 ```
 
@@ -71,7 +71,7 @@ The host emits **TRX**, which is what the CI jobs collect — there is no JUnit
 XML writer on this runner (see [Why not `dotnet test`](#why-not-dotnet-test)):
 
 ```bash
-dotnet run --project tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
+dotnet run --project contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests -c Release --no-build -- \
   --minimum-expected-tests 1 \
   --report-trx --results-directory artifacts --report-trx-filename avalonia-tests.trx
 ```
@@ -161,11 +161,11 @@ snapshot gate asks for.
 
 ```bash
 # Option A: regenerate locally (writes the *.golden.txt baselines)
-HARBOR_UPDATE_GOLDENS=1 dotnet run --project tests/Harbor.E2E.App.Avalonia -c Release -- \
+HARBOR_UPDATE_GOLDENS=1 dotnet run --project contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia -c Release -- \
   --treenode-filter "/*/*/*Golden*/*"
 
 # Option B: regenerate on CI without a local .NET setup (PR branch, not dev)
-gh workflow run goldens.yml --ref <branch> -f suites="tests/Harbor.E2E.App.Avalonia"
+gh workflow run goldens.yml --ref <branch> -f suites="contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia"
 ```
 
 Both options write the same files. Option B additionally re-runs the suites in
@@ -189,7 +189,7 @@ reason each one declared, into the job summary (the compiled `test-skips` gate).
 
 ```bash
 # the same view, from a local TRX set
-python3 tools/test-skips.py TestResults/e2e
+tools/bin/harbor-gates-linux-x64 test-skips TestResults/e2e
 ```
 
 The house rule this serves: a skipped test needs a reason, and the count

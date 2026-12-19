@@ -10,7 +10,7 @@ namespace Harbor.Tui.E2E.Tests;
 ///     Opt-in — the suite only runs when <c>HARBOR_DEMO=1</c>, because it
 ///     needs a real PTY, a frame renderer (Chromium/ImageMagick) and an
 ///     assembler (ffmpeg/ImageMagick):
-///     <c>HARBOR_DEMO=1 dotnet test tests/Harbor.Tui.E2E.Tests</c>.
+///     <c>HARBOR_DEMO=1 dotnet run --project tests/Harbor.Tui.E2E.Tests -c Release -- --minimum-expected-tests 1</c>.
 ///     CI regenerates demos via VHS instead (see .github/workflows/demo.yml).
 /// </summary>
 public class TuiDemoRecorderTests
