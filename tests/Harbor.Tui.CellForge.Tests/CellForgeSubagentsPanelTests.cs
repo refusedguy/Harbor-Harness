@@ -132,15 +132,6 @@ public class CellForgeSubagentsPanelTests
     private static PanelContext Ctx(UiState state, PanelServices? services = null) =>
         new(state, 120, 40, services);
 
-    private static UiState StateWithActive(string activeSessionId) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                ActiveSessionId = SessionId.Create(activeSessionId)
-            }
-        };
-
     private static string Joined(object? widget) => widget switch
     {
         null => string.Empty,
@@ -256,7 +247,7 @@ public class CellForgeSubagentsPanelTests
         var services = new PanelServices { SessionStore = store, Sessions = manager };
         var panel = new CellForgeSubagentsPanel();
 
-        string text = Joined(panel.Build(Ctx(StateWithActive("parent"), services)));
+        string text = Joined(panel.Build(Ctx(WidgetFixtures.StateWithActive("parent"), services)));
 
         await Assert.That(text).Contains("Subagents (1)");
         await Assert.That(text).Contains("▸ task(explore): dig  explore  working");
@@ -271,7 +262,7 @@ public class CellForgeSubagentsPanelTests
         var store = new RecordingStore(new[] { stored });
         var services = new PanelServices { SessionStore = store };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string first = Joined(panel.Build(ctx));
         await Assert.That(first).Contains("Subagents (1)");
@@ -295,7 +286,7 @@ public class CellForgeSubagentsPanelTests
         var store = new RecordingStore(new[] { session }, messages);
         var services = new PanelServices { SessionStore = store };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
 
         string list = Joined(panel.Build(ctx));
         await Assert.That(list).Contains("task(explore): dig");
@@ -324,7 +315,7 @@ public class CellForgeSubagentsPanelTests
         var uiStore = SeededSubagentsStore();
         var services = new PanelServices { SessionStore = store, Store = uiStore };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = Ctx(StateWithActive("parent"), services);
+        var ctx = Ctx(WidgetFixtures.StateWithActive("parent"), services);
         var inputBefore = uiStore.State.Ui.Input;
         long revisionBefore = uiStore.State.Revision;
 
@@ -363,7 +354,7 @@ public class CellForgeSubagentsPanelTests
         // Explicit store: the host puts its UiStore on PanelServices (#470).
         var services = new PanelServices { SessionStore = store, Sessions = manager, Store = uiStore };
         var panel = new CellForgeSubagentsPanel();
-        var ctx = new PanelContext(StateWithActive("parent"), 120, 40, services);
+        var ctx = new PanelContext(WidgetFixtures.StateWithActive("parent"), 120, 40, services);
 
         _ = panel.Build(ctx);
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Escape), ctx)).IsTrue();

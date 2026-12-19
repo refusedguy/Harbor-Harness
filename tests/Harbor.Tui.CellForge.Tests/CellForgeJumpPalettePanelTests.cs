@@ -66,15 +66,6 @@ public class CellForgeJumpPalettePanelTests
     private static PanelContext Ctx(UiState state, PanelServices? services = null) =>
         new(state, 120, 40, services);
 
-    private static UiState StateWithSessions(params SessionInfo[] sessions) =>
-        new UiState
-        {
-            Chat = ChatDomainState.Empty with
-            {
-                Sessions = ImmutableArray.Create(sessions)
-            }
-        };
-
     private static UiStore VisibleJumpStore() => JumpStore(TuiPanelState.Visible);
 
     private static UiStore HiddenJumpStore() => JumpStore(TuiPanelState.Hidden);
@@ -428,7 +419,7 @@ public class CellForgeJumpPalettePanelTests
         };
         var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
-        var state = StateWithSessions(WidgetFixtures.Info("s1", "Jump Palette"));
+        var state = WidgetFixtures.StateWithSessions(WidgetFixtures.Info("s1", "Jump Palette"));
         var git = new TestGitQuery(worktrees: [new GitWorktreeInfo("/repo/.worktrees/jump-palette", "feat/jump-palette", false)]);
         var services = new PanelServices { Sessions = manager, Git = git };
         var panel = new CellForgeJumpPalettePanel { WorktreeDirectory = "/repo" };
@@ -463,7 +454,7 @@ public class CellForgeJumpPalettePanelTests
             };
         var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
-        var state = StateWithSessions(WidgetFixtures.Info("s1", "Main"));
+        var state = WidgetFixtures.StateWithSessions(WidgetFixtures.Info("s1", "Main"));
         var panel = new CellForgeJumpPalettePanel();
 
         string text = Joined(panel.Build(Ctx(state, new PanelServices { Sessions = manager })));
@@ -488,7 +479,7 @@ public class CellForgeJumpPalettePanelTests
             };
         var manager = new FakeSessionManager(FakeSessionManager.GatewayMode.Full);
         manager.AddContext(session);
-        var state = StateWithSessions(WidgetFixtures.Info("s1", "Main"));
+        var state = WidgetFixtures.StateWithSessions(WidgetFixtures.Info("s1", "Main"));
         var services = new PanelServices { Sessions = manager, Git = new ThrowingGitQuery() };
         var panel = new CellForgeJumpPalettePanel();
 
