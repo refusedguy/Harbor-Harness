@@ -1,2 +1,2 @@
-Harbor — modular AI coding agent [consoleex]
+Harbor — modular AI coding agent [cellforge]
 model: mock/test-model | ввод — текст, /help — команды, Ctrl+C×2 — выход

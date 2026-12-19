@@ -369,6 +369,7 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
         if (process is null)
             return Result.Failure<string>($"MCP server '{server}' process is not running.");
 
+        bool brokenProcess = false;
         try
         {
             await using var transport = new McpJsonRpcTransport(process.Stdout, process.Stdin);
@@ -383,7 +384,10 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
 
             JsonElement? response = await transport.ReadAsync(cancellationToken).ConfigureAwait(false);
             if (response is null)
+            {
+                brokenProcess = true;
                 return Result.Failure<string>($"MCP server '{server}' returned no response.");
+            }
 
             return ProcessResponse(response.Value, server, method, entry);
         }
@@ -393,7 +397,13 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
             // §4.5 via ResultErrors policy); the rest keeps the MCP message.
             if (ex is OperationCanceledException) throw;
 
+            brokenProcess = true;
             return Result.Failure<string>($"MCP call to '{server}.{method}' failed: {ex.Message}");
+        }
+        finally
+        {
+            if (brokenProcess)
+                entry.DiscardProcess(process);
         }
     }
 
@@ -600,6 +610,16 @@ public sealed class McpRegistry : IMcpRegistry, IAsyncDisposable
 
             _instructions = instructions;
             return true;
+        }
+
+        /// <summary>Drop a broken cached process so the next call spawns a fresh one.</summary>
+        public void DiscardProcess(McpProcessClient process)
+        {
+            if (ReferenceEquals(_process, process))
+            {
+                _process = null;
+                process.DisposeSync();
+            }
         }
 
         public McpProcessClient? GetProcess()

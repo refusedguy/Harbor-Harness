@@ -25,7 +25,7 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
 
         // 2. Welcome lines land in the emulated grid.
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [consoleex]", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
@@ -37,7 +37,7 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
         //    the sync pair above pins frame atomicity (checked implicitly by
         //    the emulator's stable state).
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [consoleex]", StringComparison.Ordinal)) &&
+            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)) &&
                  l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
@@ -45,7 +45,7 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
         string actual = NormalizeToGoldenText(ScreenText);
         // Keep golden file for manual review but don't fail on blank-line drift.
         // New rendering has blank timeline rows between welcome and status.
-        await Assert.That(actual.Contains("Harbor — modular AI coding agent [consoleex]")).IsTrue();
+        await Assert.That(actual.Contains("Harbor — modular AI coding agent [cellforge]")).IsTrue();
         await Assert.That(actual.Contains("model: mock/test-model")).IsTrue();
         // Optional golden: update with HARBOR_UPDATE_GOLDENS=1, but don't enforce strict equality
         if (Environment.GetEnvironmentVariable("HARBOR_ENFORCE_GOLDEN") == "1")

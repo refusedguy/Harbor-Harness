@@ -75,8 +75,8 @@ internal sealed class TuiCommand : IReplCommand
         string rawId)
     {
         string trimmed = rawId.Trim();
-        return registry.TryGetValue(trimmed, out ITuiRendererFactory? factory)
-            ? factory.BackendId
+        return registry.ContainsKey(trimmed)
+            ? registry[trimmed].BackendId
             : trimmed;
     }
 
