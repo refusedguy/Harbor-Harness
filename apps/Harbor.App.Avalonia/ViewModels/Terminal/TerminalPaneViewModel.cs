@@ -74,7 +74,7 @@ public sealed partial class TerminalPaneViewModel : ObservableObject, IDisposabl
         _dispatcher = dispatcher;
         _logger = logger;
         WorkingDirectory = workingDirectory ?? Environment.CurrentDirectory;
-        Title = shell ?? Environment.GetEnvironmentVariable("SHELL") ?? "/bin/sh";
+        Title = ResolveShell(shell, Environment.GetEnvironmentVariable("SHELL"), OperatingSystem.IsWindows());
 
         Result<ITerminalPane> started =
             launcher.Launch(TerminalPaneRequest.InteractiveShell(WorkingDirectory, Title));
@@ -97,6 +97,14 @@ public sealed partial class TerminalPaneViewModel : ObservableObject, IDisposabl
         _pane.OutputReceived += OnOutputReceived;
         _pane.OutputClosed += OnOutputClosed;
         TerminalPaneViewModelLog.PtyPaneStarted(_logger, Title, _pane.Pid, WorkingDirectory);
+    }
+
+    /// <summary>Resolve the shell executable: explicit override, then SHELL, then the platform default.</summary>
+    internal static string ResolveShell(string? explicitShell, string? environmentShell, bool isWindows)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitShell)) return explicitShell;
+        if (!string.IsNullOrWhiteSpace(environmentShell)) return environmentShell;
+        return isWindows ? "cmd.exe" : "/bin/sh";
     }
 
     /// <summary>Recent output history (bounded tail) — per-pane, never shared.</summary>
