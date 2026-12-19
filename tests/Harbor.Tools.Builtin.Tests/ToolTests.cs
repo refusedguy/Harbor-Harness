@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
+using TUnit.Core.Enums;
 namespace Harbor.Tools.Builtin.Tests;
 public class ReadToolTests
 {
@@ -375,6 +376,59 @@ public class GrepToolTests
         string source = await File.ReadAllTextAsync(path);
         await Assert.That(source.Contains("StringBuilderPool.Rent")).IsTrue();
         await Assert.That(source.Contains("new StringBuilder")).IsFalse();
+    }
+
+    [Test]
+    [RunOn(OS.Linux)]
+    public async Task ExecuteAsync_UnreadableSubdirectory_IsSkippedAndReasonLogged()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-grep-locked-{Guid.NewGuid():N}");
+        string locked = Path.Combine(root, "locked");
+        Directory.CreateDirectory(locked);
+        await File.WriteAllTextAsync(Path.Combine(root, "readable.txt"), "needle in readable");
+        await File.WriteAllTextAsync(Path.Combine(locked, "hidden.txt"), "needle in locked");
+
+        try
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.None);
+
+            bool denied;
+            try
+            {
+                _ = Directory.GetFiles(locked);
+                denied = false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                denied = true;
+            }
+            catch (IOException)
+            {
+                denied = true;
+            }
+
+            Skip.When(!denied,
+                "filesystem ignores directory permissions here (root or mount) — cannot exercise unreadable subdirectory.");
+
+            var logger = new CapturingLogger<GrepTool>();
+            var tool = new GrepTool(logger);
+            var args = JsonDocument.Parse(
+                $$"""{"pattern":"needle","path":"{{root.Replace("\\", "\\\\")}}"}""").RootElement;
+
+            var result = await tool.ExecuteAsync(args, TestAgents.CreateToolContext());
+
+            await Assert.That(result.IsError).IsFalse();
+            await Assert.That(result.Output).Contains("readable.txt");
+            await Assert.That(result.Output.Contains("hidden.txt")).IsFalse();
+            await Assert.That(logger.Contains("skipping unreadable directory")).IsTrue();
+        }
+        finally
+        {
+            File.SetUnixFileMode(
+                locked,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            Directory.Delete(root, recursive: true);
+        }
     }
 }
 
