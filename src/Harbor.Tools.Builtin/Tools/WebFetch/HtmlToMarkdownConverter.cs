@@ -144,29 +144,40 @@ public static class HtmlToMarkdownConverter
         => TagRegex.Replace(s, string.Empty);
 
     /// <summary>
-    ///     Linear fallback for a regex timeout: strips tags and decodes entities
-    ///     without running another regex. Deterministic and bounded by input size.
+    ///     Linear fallback for a regex timeout: strips complete tags and decodes
+    ///     entities without running another regex. Deterministic and bounded by
+    ///     input size. An unclosed '&lt;' is kept as text, matching the tag regex.
     /// </summary>
     private static string StripTagsLinear(string html)
     {
         var sb = new StringBuilder(html.Length);
-        bool insideTag = false;
-        foreach (char ch in html)
+        int i = 0;
+        while (i < html.Length)
         {
-            if (insideTag)
+            char ch = html[i];
+            if (ch != '<')
             {
-                if (ch == '>')
-                    insideTag = false;
+                sb.Append(ch);
+                i++;
                 continue;
             }
 
-            if (ch == '<')
+            int end = html.IndexOf('>', i + 1);
+            if (end < 0)
             {
-                insideTag = true;
+                sb.Append(html, i, html.Length - i);
+                break;
+            }
+
+            if (end == i + 1)
+            {
+                // "<>" has no tag body, so <[^>]+> leaves it as text.
+                sb.Append(ch);
+                i++;
                 continue;
             }
 
-            sb.Append(ch);
+            i = end + 1;
         }
 
         return WebUtility.HtmlDecode(sb.ToString()).Trim();
