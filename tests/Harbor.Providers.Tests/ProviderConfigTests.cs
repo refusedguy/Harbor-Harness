@@ -725,8 +725,8 @@ public class DynamicModelCatalogTests
         await Assert.That(result.Value.Count).IsEqualTo(2);
         await Assert.That(result.Value[0].SupportsVision).IsTrue();
         await Assert.That(result.Value[0].SupportsToolUse).IsTrue();
-        await Assert.That(result.Value[0].SupportsReasoning).IsTrue()
-            .Because("an absent supportsReasoning mapping preserves the reasoning-on fallback");
+        await Assert.That(result.Value[0].SupportsReasoning).IsFalse()
+            .Because("an absent supportsReasoning mapping preserves the baseline reasoning-off fallback");
         await Assert.That(result.Value[1].SupportsVision).IsFalse();
         await Assert.That(result.Value[1].SupportsToolUse).IsFalse();
     }
@@ -801,7 +801,7 @@ public class DynamicModelCatalogTests
         await Assert.That(result).IsSuccessful();
         await Assert.That(result.Value[0].SupportsVision).IsFalse();
         await Assert.That(result.Value[0].SupportsToolUse).IsTrue();
-        await Assert.That(result.Value[0].SupportsReasoning).IsTrue();
+        await Assert.That(result.Value[0].SupportsReasoning).IsFalse();
     }
 
     [Test]

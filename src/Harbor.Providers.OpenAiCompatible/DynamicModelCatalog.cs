@@ -517,14 +517,14 @@ public sealed class DynamicModelCatalog : IModelCatalog
         // Capability mappings are read when declared (direct bool or an array
         // of capability tokens such as OpenRouter's input_modalities /
         // supported_parameters). Without a mapping the historical fallbacks
-        // stay: vision off, tool use on, and reasoning on (OpenRouter declares
-        // no supportsReasoning mapping and must not flip to false).
+        // stay: reasoning off, vision off, tool use on (matching the baseline
+        // ModelInfo(false, false, true) triple).
         bool supportsVision = GetCapabilityField(
             item, mapping.SupportsVision, fallback: false, VisionTokens);
         bool supportsToolUse = GetCapabilityField(
             item, mapping.SupportsToolUse, fallback: true, ToolUseTokens);
         bool supportsReasoning = GetCapabilityField(
-            item, mapping.SupportsReasoning, fallback: true, ReasoningTokens);
+            item, mapping.SupportsReasoning, fallback: false, ReasoningTokens);
 
         return Result.Success(new ModelInfo(
             id,
