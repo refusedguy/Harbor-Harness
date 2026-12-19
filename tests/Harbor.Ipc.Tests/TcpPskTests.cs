@@ -126,6 +126,46 @@ public class TcpPskTests
     }
 
     [Test]
+    [Timeout(30_000)]
+    public async Task Tcp_WrongPsk_RetryReauthenticatesInsteadOfReusingStream()
+    {
+        (var server, var sp, int port) = StartTcpServer(psk: Key);
+        try
+        {
+            var lf = sp.GetRequiredService<ILoggerFactory>();
+            var transport = new TcpClientTransport("127.0.0.1", port, lf.CreateLogger<TcpClientTransport>());
+            var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>(), "wrong-key-entirely");
+            try
+            {
+                for (int attempt = 0; attempt < 2; attempt++)
+                {
+                    IOException? failure = null;
+                    try
+                    {
+                        await client.ConnectAsync();
+                    }
+                    catch (IOException ex)
+                    {
+                        failure = ex;
+                    }
+
+                    await Assert.That(failure).IsNotNull();
+                    await Assert.That(failure!.Message).Contains("PSK_AUTH_FAILED");
+                }
+            }
+            finally
+            {
+                await client.DisposeAsync();
+                await transport.DisposeAsync();
+            }
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Test]
     public async Task Tcp_SecondListenerOnSamePort_CannotSteal()
     {
         (var server, _, int port) = StartTcpServer(psk: null);

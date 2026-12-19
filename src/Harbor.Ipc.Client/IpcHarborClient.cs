@@ -28,6 +28,7 @@ public sealed class IpcHarborClient : IHarborClient
     private readonly ILogger<IpcHarborClient> _logger;
     private readonly IRpcClient _rpc;
     private readonly IIpcClientTransport _transport;
+    private readonly SemaphoreSlim _connectLock = new(1, 1);
     private int _connected;
     private int _disposed;
 
@@ -81,10 +82,37 @@ public sealed class IpcHarborClient : IHarborClient
     /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (Interlocked.Exchange(ref _connected, 1) == 1) return;
-        await _rpc.ConnectAsync(ct).ConfigureAwait(false);
-        // Send a ConnectRequest handshake so the server can confirm protocol version.
-        await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+        if (Volatile.Read(ref _connected) == 1) return;
+        await _connectLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (Volatile.Read(ref _connected) == 1) return;
+            try
+            {
+                await _rpc.ConnectAsync(ct).ConfigureAwait(false);
+                // Send a ConnectRequest handshake so the server can confirm protocol version.
+                HarborResponse handshake = await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+                if (handshake is not OkResponse)
+                {
+                    string detail = handshake is ErrorResponse err
+                        ? err.Message
+                        : $"unexpected response {handshake.GetType().Name}";
+                    throw new IOException($"IPC connect handshake failed: {detail}");
+                }
+
+                Volatile.Write(ref _connected, 1);
+            }
+            catch
+            {
+                Volatile.Write(ref _connected, 0);
+                await ResetRpcConnectionAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+        finally
+        {
+            _connectLock.Release();
+        }
     }
 
     /// <inheritdoc />
@@ -93,7 +121,18 @@ public sealed class IpcHarborClient : IHarborClient
         if (Interlocked.Exchange(ref _connected, 0) == 0) return;
         try { await _rpc.SendAsync(new DisconnectRequest(), ct).ConfigureAwait(false); }
         catch (Exception ex) { IpcHarborClientLog.DisconnectHandshakeFailed(_logger, ex); }
-        await _transport.DisconnectAsync(ct).ConfigureAwait(false);
+        await ResetRpcConnectionAsync().ConfigureAwait(false);
+    }
+
+    private async Task ResetRpcConnectionAsync()
+    {
+        if (_rpc is MessagePackRpcClient concrete)
+        {
+            await concrete.ResetConnectionAsync().ConfigureAwait(false);
+            return;
+        }
+
+        await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
     // ── Agent ──────────────────────────────────────────────────────────────
@@ -242,6 +281,7 @@ public sealed class IpcHarborClient : IHarborClient
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await _rpc.DisposeAsync().ConfigureAwait(false);
+        _connectLock.Dispose();
     }
 }
 
