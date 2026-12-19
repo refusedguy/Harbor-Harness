@@ -146,7 +146,7 @@ internal sealed class SlashCommandDispatcher
         IProviderRegistry providers, Session session)
     {
         var writer = new ObservedSequentialWriter(
-            msg => renderer.WriteLineAsync(msg),
+            ObservedSequentialWriter.ForRenderer(renderer),
             ex => SlashCommandDispatcherLog.WriterFaulted(_logger, ex));
         try
         {

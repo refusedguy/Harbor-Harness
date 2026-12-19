@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Tools;
+using Harbor.Terminal.Abstractions;
 
 namespace Harbor.App.Cli.Repl;
 
@@ -26,6 +27,23 @@ internal sealed class ObservedSequentialWriter
         ArgumentNullException.ThrowIfNull(write);
         _write = write;
         _onError = onError;
+    }
+
+    /// <summary>
+    ///     Adapt <see cref="ITuiRenderer.WriteLineAsync" /> (a
+    ///     <c>Task&lt;Result&gt;</c>) to a plain <c>Func&lt;string, Task&gt;</c>
+    ///     without dropping the returned task: the adapter awaits the renderer
+    ///     write so ordering and fault observation stay with the queue.
+    /// </summary>
+    internal static Func<string, Task> ForRenderer(ITuiRenderer renderer)
+    {
+        ArgumentNullException.ThrowIfNull(renderer);
+        return message => AwaitWriteLineAsync(renderer, message);
+    }
+
+    private static async Task AwaitWriteLineAsync(ITuiRenderer renderer, string message)
+    {
+        await renderer.WriteLineAsync(message).ConfigureAwait(false);
     }
 
     internal void Write(string text)

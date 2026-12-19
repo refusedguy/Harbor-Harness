@@ -22,7 +22,7 @@ internal static class SetupVerb
         var renderer = host.Services.GetRequiredService<ITuiRenderer>();
         await renderer.InitializeAsync().ConfigureAwait(false);
         var writer = new ObservedSequentialWriter(
-            msg => renderer.WriteLineAsync(msg),
+            ObservedSequentialWriter.ForRenderer(renderer),
             ex => SetupVerbLog.WriterFailed(logger, ex));
         var reader = (Func<string, Task<string>>)(async prompt =>
         {

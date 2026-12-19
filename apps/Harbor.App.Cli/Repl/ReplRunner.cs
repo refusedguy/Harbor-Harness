@@ -209,7 +209,7 @@ internal sealed class ReplRunner
         {
             ReplRunnerLog.OnboardingLaunchingWizard(_logger);
             var writer = new ObservedSequentialWriter(
-                msg => _renderer.WriteLineAsync(msg),
+                ObservedSequentialWriter.ForRenderer(_renderer),
                 ex => ReplRunnerLog.OnboardingWriterFaulted(_logger, ex));
             var reader = (Func<string, Task<string>>)(async prompt =>
             {

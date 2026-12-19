@@ -84,7 +84,7 @@ internal static class TuiMode
     {
         if (string.IsNullOrWhiteSpace(tuiId))
             return false;
-        if (!CompiledBackends.TryGetValue(tuiId.Trim(), out ITuiRendererFactory? factory))
+        if (!CompiledBackends.TryGetValue(tuiId.Trim(), out ITuiRendererFactory factory))
             return false;
         foreach (string nonInteractive in NonInteractiveBackendIds)
         {
@@ -122,13 +122,13 @@ internal static class TuiMode
     ///     <see langword="null" /> when the id is not compiled into this build.
     ///     <c>consoleex</c> therefore resolves to <c>cellforge</c>.
     /// </summary>
-    public static string? TryCanonicalBackendId(string? rawId)
+    public static string? CanonicalBackendIdOrNull(string? rawId)
     {
         if (string.IsNullOrWhiteSpace(rawId))
             return null;
-        return CompiledBackends.TryGetValue(rawId.Trim(), out ITuiRendererFactory? factory)
-            ? factory.BackendId
-            : null;
+        if (CompiledBackends.TryGetValue(rawId.Trim(), out ITuiRendererFactory factory))
+            return factory.BackendId;
+        return null;
     }
 
     /// <summary>
@@ -136,7 +136,7 @@ internal static class TuiMode
     ///     unchanged so the backend registry's single fallback rule logs it.
     /// </summary>
     public static string CanonicalizeTuiId(string rawId) =>
-        TryCanonicalBackendId(rawId) ?? rawId.Trim();
+        CanonicalBackendIdOrNull(rawId) ?? rawId.Trim();
 
     /// <summary>
     ///     Resolve the TUI id from <c>HARBOR_TUI</c>, the persisted
@@ -169,7 +169,7 @@ internal static class TuiMode
         // default below (the backend registry owns the fallback warning).
         string? harborConfigTui = TryReadHarborConfigTui();
         if (!string.IsNullOrWhiteSpace(harborConfigTui)
-            && TryCanonicalBackendId(harborConfigTui) is { } canonicalConfigTui)
+            && CanonicalBackendIdOrNull(harborConfigTui) is { } canonicalConfigTui)
         {
             return canonicalConfigTui;
         }
@@ -184,7 +184,7 @@ internal static class TuiMode
 
         string? harborConfigTuiPlain = TryReadHarborConfigTui();
         if (!string.IsNullOrWhiteSpace(harborConfigTuiPlain)
-            && TryCanonicalBackendId(harborConfigTuiPlain) is { } canonicalConfigPlain)
+            && CanonicalBackendIdOrNull(harborConfigTuiPlain) is { } canonicalConfigPlain)
         {
             return canonicalConfigPlain;
         }
