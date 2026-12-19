@@ -94,21 +94,8 @@ public sealed partial class JsonlSessionStore
         List<SessionOperationEvent> events,
         ILogger logger)
     {
-        using var source = new FileStream(
-            sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
-        using var reader = new ChunkedLineReader(source);
-        while (reader.Fill())
-        {
-            while (reader.TryGetRecord(out var record))
-            {
-                FoldOperationRecord(record, sessionId, events, logger);
-            }
-        }
-
-        if (reader.TryGetTrailingRecord(out var trailing))
-        {
-            FoldOperationRecord(trailing, sessionId, events, logger);
-        }
+        SessionFileIO.ScanRecords(sessionFile, record =>
+            FoldOperationRecord(record, sessionId, events, logger));
     }
 
     private static void FoldOperationRecord(

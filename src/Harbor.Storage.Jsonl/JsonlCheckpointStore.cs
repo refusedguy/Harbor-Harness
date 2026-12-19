@@ -265,22 +265,8 @@ internal sealed class JsonlCheckpointStore : ISessionCheckpointStore
         string sessionFile, string sessionId, ILogger logger)
     {
         var checkpoints = new List<SessionCheckpoint>();
-        using var source = new FileStream(
-            sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
-        using var reader = new ChunkedLineReader(source);
-        while (reader.Fill())
-        {
-            while (reader.TryGetRecord(out var record))
-            {
-                FoldCheckpointRecord(record, sessionId, checkpoints, logger);
-            }
-        }
-
-        if (reader.TryGetTrailingRecord(out var trailing))
-        {
-            FoldCheckpointRecord(trailing, sessionId, checkpoints, logger);
-        }
-
+        SessionFileIO.ScanRecords(sessionFile, record =>
+            FoldCheckpointRecord(record, sessionId, checkpoints, logger));
         return checkpoints;
     }
 

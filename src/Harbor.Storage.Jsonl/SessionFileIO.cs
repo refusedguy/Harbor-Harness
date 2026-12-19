@@ -187,20 +187,48 @@ internal static class SessionFileIO
     ///     One pass over the file that only asks the plan questions and never
     ///     writes — the dry half of <see cref="RewriteRecordsAtomic" />.
     /// </summary>
-    private static void Scan(Stream source, SessionRewritePlan plan)
+    private static void Scan(Stream source, SessionRewritePlan plan) =>
+        ScanRecords(source, record => _ = plan.Decide(record));
+
+    /// <summary>
+    ///     Visits every record of one session file, including the trailing
+    ///     record a final non-newline-terminated line may produce.
+    /// </summary>
+    internal delegate void RecordVisitor(ReadOnlySpan<byte> record);
+
+    /// <summary>
+    ///     Sync byte-level scan of a session file: opens the file, streams its
+    ///     records through <paramref name="visit" />, and includes the trailing
+    ///     record when present. The caller owns locking, generation refusal,
+    ///     prefiltering and per-axis warnings; this helper owns only the
+    ///     <see cref="ChunkedLineReader" /> loop shape.
+    /// </summary>
+    internal static void ScanRecords(string sessionFile, RecordVisitor visit)
+    {
+        using var source = new FileStream(
+            sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024);
+        ScanRecords(source, visit);
+    }
+
+    /// <summary>
+    ///     Streams every record from an already-open <paramref name="source" />
+    ///     through <paramref name="visit" />. The source is left open for the
+    ///     caller; the reader is disposed here.
+    /// </summary>
+    internal static void ScanRecords(Stream source, RecordVisitor visit)
     {
         using var reader = new ChunkedLineReader(source);
         while (reader.Fill())
         {
             while (reader.TryGetRecord(out var record))
             {
-                _ = plan.Decide(record);
+                visit(record);
             }
         }
 
         if (reader.TryGetTrailingRecord(out var trailing))
         {
-            _ = plan.Decide(trailing);
+            visit(trailing);
         }
     }
 
