@@ -23,6 +23,12 @@ namespace Harbor.Plugins.Abstractions;
 ///     against the live plugin: the name and the version must be the ones the
 ///     plugin reports, and the declared axes must be the axes it implements.
 /// </param>
+/// <param name="LoadHandle">
+///     Disposable handle for the collectible load context that owns this plugin's
+///     assembly, or <c>null</c> when the assembly is not in a collectible context.
+///     The host unloads it after the run stops and its registrations are taken
+///     back (#HC-39).
+/// </param>
     public sealed record LoadedPlugin(
     IPlugin Instance,
     string Name,
@@ -32,7 +38,8 @@ namespace Harbor.Plugins.Abstractions;
     string SourceHash,
     bool LoadedFromCache,
     IReadOnlySet<PluginCapability> DeclaredCapabilities,
-    PluginManifest? Manifest = null)
+    PluginManifest? Manifest = null,
+    IDisposable? LoadHandle = null)
 {
     /// <summary>
     ///     Convenience ctor for callers that don't track capability manifests

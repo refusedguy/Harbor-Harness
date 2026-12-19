@@ -43,6 +43,8 @@ public sealed class CsPluginLoader
     private readonly ILogger<CsPluginLoader> _logger;
     private readonly string _projectPluginsDir;
     private readonly PluginAssemblyReferences _references;
+    private readonly object _loadedHostLock = new();
+    private PluginHost? _loadedHost;
 
     /// <summary>
     ///     Construct a new legacy loader. Same parameter shape as the original v0.4 API
@@ -93,11 +95,13 @@ public sealed class CsPluginLoader
     /// </summary>
     public async Task<Result<IReadOnlyList<CompiledPlugin>>> DiscoverAndLoadAsync(CancellationToken ct = default)
     {
+        await StopPreviousHostAsync(ct).ConfigureAwait(false);
         var host = BuildPluginHost();
         var result = await host.LoadAllAsync(_host, ct).ConfigureAwait(false);
         if (result.IsFailure)
             return result.ConvertFailure<IReadOnlyList<CompiledPlugin>>();
 
+        RememberLoadedHost(host, result.Value);
         var compiled = new List<CompiledPlugin>(result.Value.Count);
         foreach (var lp in result.Value)
         {
@@ -120,6 +124,7 @@ public sealed class CsPluginLoader
         if (script is null)
             throw new ArgumentNullException(nameof(script));
 
+        await StopPreviousHostAsync(ct).ConfigureAwait(false);
         var inMemory = new InMemoryPluginSource();
         inMemory.Add(script);
 
@@ -155,6 +160,8 @@ public sealed class CsPluginLoader
         if (result.Value.Count == 0)
             return Result.Failure<CompiledPlugin>($"No plugins loaded from '{script.Path}'.");
 
+        RememberLoadedHost(host, result.Value);
+
         // For backwards-compat with single-plugin files, return the first one.
         var lp = result.Value[0];
         return Result.Success(new CompiledPlugin(
@@ -175,6 +182,7 @@ public sealed class CsPluginLoader
         if (script is null)
             throw new ArgumentNullException(nameof(script));
 
+        await StopPreviousHostAsync(ct).ConfigureAwait(false);
         var inMemory = new InMemoryPluginSource();
         inMemory.Add(script);
 
@@ -200,6 +208,7 @@ public sealed class CsPluginLoader
         if (result.IsFailure)
             return result.ConvertFailure<IReadOnlyList<CompiledPlugin>>();
 
+        RememberLoadedHost(host, result.Value);
         var compiled = new List<CompiledPlugin>(result.Value.Count);
         foreach (var lp in result.Value)
         {
@@ -212,6 +221,43 @@ public sealed class CsPluginLoader
                 lp.LoadedFromCache));
         }
         return Result.Success<IReadOnlyList<CompiledPlugin>>(compiled);
+    }
+
+    /// <summary>
+    ///     Retire the host from the previous load in this obsolete facade: stop its
+    ///     runs (registrations taken back, shutdown completed, collectible contexts
+    ///     unloaded) before a reload replaces them.
+    /// </summary>
+    private async Task StopPreviousHostAsync(CancellationToken ct)
+    {
+        PluginHost? previous;
+        lock (_loadedHostLock)
+        {
+            previous = _loadedHost;
+            _loadedHost = null;
+        }
+
+        if (previous is null)
+            return;
+
+        Result stopped = await previous.StopAllAsync(ct).ConfigureAwait(false);
+        if (stopped.IsFailure)
+        {
+            _logger.LogWarning(
+                "Failed to unload a previously loaded plugin run: {Error}",
+                stopped.Error);
+        }
+    }
+
+    private void RememberLoadedHost(PluginHost host, IReadOnlyList<LoadedPlugin> active)
+    {
+        if (active.Count == 0)
+            return;
+
+        lock (_loadedHostLock)
+        {
+            _loadedHost = host;
+        }
     }
 
     private PluginHost BuildPluginHost()

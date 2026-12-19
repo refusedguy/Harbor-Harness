@@ -32,6 +32,13 @@ namespace Harbor.Plugins.Abstractions;
 ///     plugin ships none (#1739). It travels with the assembly so the registration
 ///     layer can check the declaration against the code it describes.
 /// </param>
+/// <param name="LoadHandle">
+///     Disposable handle for the collectible load context that owns
+///     <see cref="Assembly" />, or <c>null</c> when the assembly was not loaded
+///     into a collectible context (e.g. an injected loader). Threaded through
+///     <see cref="Instantiation.LoadedPlugin" /> so the host can unload it after
+///     the plugin run stops and its registrations are taken back (#HC-39).
+/// </param>
 public sealed record CompiledPluginAssembly(
     Assembly Assembly,
     string SourceHash,
@@ -39,4 +46,5 @@ public sealed record CompiledPluginAssembly(
     byte[]? AssemblyBytes = null,
     bool FromCache = false,
     IReadOnlySet<PluginCapability>? DeclaredCapabilities = null,
-    PluginManifest? Manifest = null);
+    PluginManifest? Manifest = null,
+    IDisposable? LoadHandle = null);

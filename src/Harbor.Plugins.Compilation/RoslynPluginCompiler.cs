@@ -85,8 +85,18 @@ public sealed class RoslynPluginCompiler : IPluginCompiler
         var sandbox = _assemblyLoader is null
             ? CollectiblePluginLoadContext.ForScript(script)
             : null;
-        var asm = _assemblyLoader?.Invoke(script)
-            ?? sandbox!.LoadFromImage(assemblyBytes);
+        Assembly asm;
+        try
+        {
+            asm = _assemblyLoader?.Invoke(script)
+                ?? sandbox!.LoadFromImage(assemblyBytes);
+        }
+        catch
+        {
+            if (sandbox is not null)
+                ((IDisposable)sandbox).Dispose();
+            throw;
+        }
         var compiled = new CompiledPluginAssembly(
             asm,
             script.Hash,
@@ -94,7 +104,8 @@ public sealed class RoslynPluginCompiler : IPluginCompiler
             assemblyBytes,
             FromCache: false,
             script.DeclaredCapabilities,
-            script.Manifest);
+            script.Manifest,
+            LoadHandle: sandbox);
         return Task.FromResult(Result.Success(compiled));
     }
 
