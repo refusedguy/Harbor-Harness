@@ -34,11 +34,11 @@ snapshot of subscribers in the publisher's own call stack**.
 ```
 producers (await PublishAsync directly)
   AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs:356,520,573,598,616,631,642
-  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:594,642,741,760,777,899
+  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:594,666,766,785,802,924
   ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:145
   CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:275,311,604
   SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs:214
-  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:256,284,318,329,343,481,801,922,979,1015,1265,1413
+  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:263,291,327,338,353,497,825,946,1003,1039,1289,1437
   ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs:131,215,262,287,307,329
   UpdateCoalescer ............... src/Harbor.AgentRuntime/Agents/UpdateCoalescer.cs:238
   DefaultSessionContext ......... src/Harbor.AgentRuntime/Agents/DefaultSessionContext.cs:253
@@ -382,7 +382,7 @@ is the subscriber's business, and the live branches are:
    which is also why an interface change there would have gone unverified, CI
    does not compile it. Of the 393 sites, 362 are awaited, 26 hand the `Task`
    to a caller that awaits it (25 of them in `tests/`, and one product site,
-   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs:914`, an expression-bodied
+   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs:1039`, an expression-bodied
    helper whose callers all await), and 5 are sync-waited in the benchmarks. All
    40 product sites await exactly once, so the `Task`→`ValueTask` single-await
    hazard would not have broken anything today, and would still be a hazard,

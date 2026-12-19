@@ -32,7 +32,7 @@ public class TraceRecorderTests
                     activity.SetTag("turn.stop_reason", "stop");
                     activity.SetTag("tokens.in", 11);
                     activity.SetTag("tokens.out", 7);
-                    activity.SetTag("tokens_cache_read", 3);
+                    activity.SetTag("tokens.cache_read", 3);
                     activity.SetTag("turn.cost_usd", 0.125);
                     activity.SetTag("error", "turn failed");
                 });
@@ -214,7 +214,7 @@ public class TraceRecorderTests
             var recorder = new TraceRecorder(
                 Path.Combine(root, "traces"),
                 capacity: 2,
-                openStream: _ => new BlockingStream(gate),
+                openStream: path => new BlockingStream(gate, path),
                 verbose: false);
             try
             {
@@ -358,9 +358,9 @@ public class TraceRecorderTests
             ValueTask.FromException(new IOException("sink failed"));
     }
 
-    private sealed class BlockingStream(TaskCompletionSource gate) : StubStream
+    private sealed class BlockingStream(TaskCompletionSource gate, string path) : StubStream
     {
-        private readonly MemoryStream _inner = new();
+        private readonly FileStream _inner = new(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
 
         public override Task FlushAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         public override void Write(byte[] buffer, int offset, int count) => _inner.Write(buffer, offset, count);
