@@ -4,7 +4,7 @@ using TUnit.Assertions;
 namespace Harbor.Ui.Framework.Tests;
 
 /// <summary>
-/// Setup-guide checklist model (KILLER_FEATURES §2.7 Feature 9, issue #383):
+/// Setup-guide checklist model (UI_AND_DESIGN §2.7 Feature 9, issue #383):
 /// completion-state transitions, progress/ring clamping and the
 /// immutable-on-update contract.
 /// </summary>

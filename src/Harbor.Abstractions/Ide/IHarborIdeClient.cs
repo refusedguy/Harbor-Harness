@@ -17,7 +17,7 @@ namespace Harbor.Abstractions.Ide;
 ///         oversight: the IDE bridge is an explicitly deferred product decision
 ///         (issue #1252, "IDE bridge as product (DEFERRED)") whose body says "Do NOT
 ///         implement" until the out-of-process plugin story matures. The contract is kept
-///         because <c>docs/IDE_INTEGRATION_PATTERNS.md</c> §7.5 names it as the seam a
+///         because <c>docs/REFERENCE.md</c> §7.5 names it as the seam a
 ///         future VS Code / JetBrains adapter would implement, and because it is frozen in
 ///         <c>PublicAPI.Shipped.txt</c>. Deleting it would take a published promise
 ///         away while the decision that would replace it is still open.

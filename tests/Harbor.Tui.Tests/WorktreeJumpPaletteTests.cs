@@ -6,7 +6,7 @@ namespace Harbor.Tui.Tests;
 
 /// <summary>
 ///     Tests for <see cref="WorktreeJumpPaletteModel" /> — the pure jump-palette
-///     model (KILLER_FEATURES §2.7 Feature 3). Verifies open/close, substring +
+///     model (UI_AND_DESIGN §2.7 Feature 3). Verifies open/close, substring +
 ///     fuzzy filtering across title/path/branch, ↑↓ selection wrapping and the
 ///     Enter-confirm contract. Deterministic — pure state transitions only.
 /// </summary>

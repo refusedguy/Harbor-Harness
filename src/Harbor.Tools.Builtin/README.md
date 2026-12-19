@@ -2,7 +2,7 @@
 
 The builtin tool set for Harbor — the tools that ship out of the box and are always available to the agent loop. Consolidated facade assembly (S2 merge of 14 leaf tool projects) implementing `ITool` from `Harbor.Abstractions` for the 25 builtin tools: `read`, `write`, `edit`, `bash`, `glob`, `grep`, `ls`, `task`, `webfetch`, `patch`, `notebook`, `ripgrep`, `tree`, `mcp`, `skill`, `lsp`, `read_mcp_resource`, `mcp_prompt`, `session_read`, `session_steer`, `harbor_inspect`, `plugin_manager`, `goal`, `ask_user_question`, `spill_read`.
 
-> Plugins can add more tools via `IToolPlugin` — see [`docs/PLUGIN_SYSTEM.md`](../../docs/PLUGINS.md). The full tool reference with examples and the "when to use X vs Y" matrix lives in [`docs/TOOLS_CATALOG.md`](../../docs/REFERENCE.md).
+> Plugins can add more tools via `IToolPlugin` — see [`docs/PLUGIN_SYSTEM.md`](../../docs/PLUGINS.md). The full tool reference with examples and the "when to use X vs Y" matrix lives in [`docs/REFERENCE.md`](../../docs/REFERENCE.md).
 
 ## Layer
 
@@ -134,7 +134,7 @@ one sequential read of the file, which `read`/`edit` already pay for the file th
 
 ## See also
 
-- [../../docs/TOOLS_CATALOG.md](../../docs/REFERENCE.md) — full tool reference with examples
+- [../../docs/REFERENCE.md](../../docs/REFERENCE.md) — full tool reference with examples
 - [../../docs/PLUGIN_DEVELOPMENT.md](../../docs/PLUGINS.md) — add new tools via plugins
 - [../../docs/PATTERNS.md](../../docs/QUALITY_AND_GUARDS.md) — `Result<T>` in tool implementations
 - [../../docs/EXAMPLES.md](../../docs/EXAMPLES.md) — sample tool calls

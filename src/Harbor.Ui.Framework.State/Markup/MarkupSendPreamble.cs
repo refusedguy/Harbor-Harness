@@ -1,7 +1,7 @@
 namespace Harbor.Ui.Framework.State;
 
 /// <summary>
-///     Send-back preamble for the annotated screenshot (KILLER_FEATURES §2.7
+///     Send-back preamble for the annotated screenshot (UI_AND_DESIGN §2.7
 ///     Feature 14, issue #402 slice 2/2): the user turn that carries the baked
 ///     PNG also carries this text, naming the source screenshot, the
 ///     annotation count and the saved file path, so the model can reason about

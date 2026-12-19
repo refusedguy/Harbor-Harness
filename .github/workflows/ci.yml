@@ -29,7 +29,7 @@
 #              PUBLISHED BINARY is executed (--version/--help/--providers). The
 #              pass criterion is NOT "zero IL2026 warnings" — it is publish
 #              green + inventory matches the committed rows + the artifact runs.
-#              See docs/AOT_PUBLISH.md.
+#              See docs/DEVELOPMENT.md.
 #              It runs on EVERY push to dev/master (the release guarantee) and
 #              on a pull request ONLY when the `aot` filter says the AOT
 #              surface moved — see the job header for what "the AOT surface"
@@ -765,7 +765,7 @@ jobs:
   # projects and the artifact are all still here — they moved into the `build`
   # job, and the second compile is gone.
   #
-  # The measurement is in docs/REFERENCE-TRIMMER.md §6.
+  # The measurement is in docs/CI_AND_GATES.md §6.
 
   build:
     needs: changes
@@ -3150,7 +3150,7 @@ jobs:
   #     to the repo's TreatWarningsAsErrors; the four demoted ids
   #     (IL2026/IL3050/IL2104/IL3053) print as warnings and do not fail it.
   #     Full inventory in `.github/aot-warning-baseline.txt`, longer account in
-  #     docs/AOT_PUBLISH.md.
+  #     docs/DEVELOPMENT.md.
   #
   #   recipe 1, `HARBOR_MINIMAL=true` (the stripped profile the csproj calls the
   #     real AOT path) — does not compile. PluginReloadService.cs is entirely
@@ -3495,7 +3495,7 @@ jobs:
           # parse and register the bundled JSON catalogue — the System.Text.Json
           # and provider-construction paths both work under NativeAOT. The dead
           # embedded path is a separate pre-existing finding, recorded in
-          # docs/AOT_PUBLISH.md, not fixed here.
+          # docs/DEVELOPMENT.md, not fixed here.
           for p in ollama kilocode openrouter; do
             grep -q -i "$p" publish/providers.txt \
               || { echo "::error::--providers is missing '$p' — the provider catalogue did not survive the publish"; cat publish/providers.txt; exit 1; }

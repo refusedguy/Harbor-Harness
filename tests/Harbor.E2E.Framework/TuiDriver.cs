@@ -179,7 +179,7 @@ public sealed class TuiDriver : IE2eDriver
     public const string NoPtySkipReason =
         "PTY allocation is blocked on this OS/sandbox (python3 pty.openpty fails). " +
         "TUI E2E tests require a real PTY — run on a Linux/macOS host with " +
-        "python3 and unrestricted openpty. See docs/E2E_TESTING.md.";
+        "python3 and unrestricted openpty. See docs/TESTING.md.";
 
     private readonly string _projectRelativePath;
     private readonly string _tuiName;
@@ -220,7 +220,7 @@ public sealed class TuiDriver : IE2eDriver
         {
             throw new PlatformNotSupportedException(
                 "TuiDriver on Windows requires a ConPTY-backed implementation. " +
-                "See docs/E2E_TESTING.md → 'Platform notes' for the Windows path.");
+                "See docs/TESTING.md → 'Platform notes' for the Windows path.");
         }
 
         if (_process is { HasExited: false })

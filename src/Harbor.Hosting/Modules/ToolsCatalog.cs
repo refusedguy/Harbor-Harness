@@ -347,7 +347,7 @@ internal static class ToolsCatalog
             // ConfigureAwait(false) throughout, so no continuation resumes on a
             // context this thread blocks. GetAwaiter().GetResult() (not .Result)
             // propagates the original fault instead of an AggregateException.
-            // Catalogued in BannedSymbols.txt + docs/ANTIPATTERNS.md #15.
+            // Catalogued in BannedSymbols.txt + docs/QUALITY_AND_GUARDS.md #15.
 #pragma warning disable RS0030
             int discovered = McpToolDiscovery.RegisterAsync(
                 mcpRegistry, registry, agentRegistry, ctx.LoggerFactory, ctx.Logger).GetAwaiter().GetResult();

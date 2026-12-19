@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace Harbor.Application.Skills;
 
-// KILLER_FEATURES §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`),
+// UI_AND_DESIGN §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`),
 // issue #23 slice 2: host seeding for the slice-1 model. The seeder compares
 // installed skill content (sha256 over each `SKILL.md`) against the snapshot
 // recorded in `skills-lock.json` (`computedHash`) and returns one snapshot per
@@ -25,7 +25,7 @@ namespace Harbor.Application.Skills;
 // name so every host paints rows deterministically.
 
 /// <summary>
-///     Seeder output for one skill (KILLER_FEATURES §2.7 Feature 10):
+///     Seeder output for one skill (UI_AND_DESIGN §2.7 Feature 10):
 ///     the directory/file name plus the installed content hash (null when not
 ///     installed) and the lockfile hash (null when never locked). The CLI maps
 ///     this onto <c>SkillFreshnessEntry</c>, which derives the pill status.
@@ -37,7 +37,7 @@ public sealed record SkillFreshnessSnapshot(string Name, string? InstalledHash, 
 
 /// <summary>
 ///     Builds <see cref="SkillFreshnessSnapshot" /> rows from the workspace
-///     (KILLER_FEATURES §2.7 Feature 10, issue #23 slice 2). Existence-tolerant
+///     (UI_AND_DESIGN §2.7 Feature 10, issue #23 slice 2). Existence-tolerant
 ///     like <c>WorkspaceContextSource</c>: missing roots, a missing lockfile,
 ///     or a malformed lockfile yield untracked/missing rows, never a throw —
 ///     a workspace without skills (or without a lockfile) is normal.

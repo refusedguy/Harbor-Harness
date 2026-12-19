@@ -3,7 +3,7 @@ using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Ui.Framework.Projection;
 
-// KILLER_FEATURES §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`),
+// UI_AND_DESIGN §2.7 Feature 10 (Orca `SkillFreshnessStatusPill.tsx`),
 // issue #23 slice 1: pure skill-freshness model. A skill is "fresh" when the
 // hash of its installed content matches the snapshot recorded in
 // `skills-lock.json` (`computedHash`); any mismatch, missing install, or
@@ -30,7 +30,7 @@ public enum SkillFreshnessStatus
 }
 
 /// <summary>
-///     One skill row for the freshness pill (KILLER_FEATURES §2.7 Feature 10).
+///     One skill row for the freshness pill (UI_AND_DESIGN §2.7 Feature 10).
 ///     Carries everything a row renders: the skill name plus the installed and
 ///     locked content hashes — plus the derived <see cref="Status" /> and the
 ///     preformatted <see cref="PillText" /> so every renderer paints identical
@@ -69,7 +69,7 @@ public sealed record SkillFreshnessEntry(string Name, string? InstalledHash, str
 }
 
 /// <summary>
-///     Pure skill-freshness model (KILLER_FEATURES §2.7 Feature 10, Orca
+///     Pure skill-freshness model (UI_AND_DESIGN §2.7 Feature 10, Orca
 ///     <c>SkillFreshnessStatusPill.tsx</c>). The host refreshes the snapshot
 ///     via <see cref="SetSkills" /> (installed hashes vs lockfile hashes);
 ///     the panel paints from <see cref="GetEntries" />. Internally locked so

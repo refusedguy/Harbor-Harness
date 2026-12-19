@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace Harbor.Config.Tests;
 
 /// <summary>
-/// Setup-guide detection (KILLER_FEATURES §2.7 Feature 9, issue #383): the
+/// Setup-guide detection (UI_AND_DESIGN §2.7 Feature 9, issue #383): the
 /// Application-layer signals the CLI maps onto the checklist model — config file
 /// present, a stored provider key, a resolved workspace, first-run gating via
 /// the onboarded flag, and the optional provider health probe.

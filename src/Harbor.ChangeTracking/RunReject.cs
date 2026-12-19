@@ -33,7 +33,7 @@ public sealed record RejectResult(RejectOutcome Outcome, int ExitCode, string Me
 /// <summary>
 ///     What no local undo can reach (epic #42, slice S7, #385). This is the
 ///     single source of truth: the S5 report's <c>NotVerified</c> /
-///     <c>KnownRisks</c> text (#379) and <c>docs/VERIFIED_CHANGE.md</c> repeat
+///     <c>KnownRisks</c> text (#379) and <c>docs/QUALITY_AND_GUARDS.md</c> repeat
 ///     these words, they do not restate them — a second copy would drift.
 /// </summary>
 public static class RunRejectEffects

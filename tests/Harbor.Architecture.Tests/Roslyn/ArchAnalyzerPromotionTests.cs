@@ -76,7 +76,7 @@ public sealed class ArchAnalyzerPromotionTests
     ///         variant is different on purpose: the rules graded here were
     ///         measured against a compilation WITHOUT the implicit usings, and
     ///         moving them onto the full one is a separate piece of work with
-    ///         its own findings (see <c>docs/SEMANTIC_GUARDS.md</c>).
+    ///         its own findings (see <c>docs/QUALITY_AND_GUARDS.md</c>).
     ///     </para>
     /// </remarks>
     internal static readonly Lazy<IReadOnlyList<(RoslynProjectCompilation.Project Project, CSharpCompilation Compilation)>>

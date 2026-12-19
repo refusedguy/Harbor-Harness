@@ -14,7 +14,7 @@
 //
 // The fix attaches an `OnlyOnFaulted` continuation that logs the fault
 // (same shape as `ToolDispatcher.AbandonLeftoverAsync`, blessed by
-// docs/ANTIPATTERNS.md §9). This rule pins that shape.
+// docs/QUALITY_AND_GUARDS.md §9). This rule pins that shape.
 //
 // SCOPE — ONE SITE, ON PURPOSE
 // ----------------------------

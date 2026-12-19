@@ -10,7 +10,7 @@
 // CommonConfig (~/.harbor/config.json) so they are shared across every app.
 // AppConfigBase now contains ONLY path plumbing — every persistent field
 // lives either on CommonConfig (shared) or on the derived app record
-// (app-specific). See docs/CONFIGURATION.md for the full guide.
+// (app-specific). See docs/OPERATIONS.md for the full guide.
 
 namespace Harbor.Application.Configuration;
 /// <summary>

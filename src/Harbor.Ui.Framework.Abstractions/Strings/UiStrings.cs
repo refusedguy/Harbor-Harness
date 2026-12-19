@@ -30,7 +30,7 @@ namespace Harbor.Ui.Framework.Strings;
 ///         donates its language when it is a shipped locale, else <c>en</c>.
 ///         Slice 2 ships <c>en</c> + <c>ru</c> and extracts 14 representative keys;
 ///         the remaining inventory occurrences stay pending (see
-///         <c>docs/I18N_STRING_INVENTORY.md</c>).
+///         <c>docs/REFERENCE.md</c>).
 ///     </para>
 ///     <para>
 ///         Issue #1573: this static type no longer owns state. It is a forwarder

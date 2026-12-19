@@ -71,7 +71,7 @@
 //      reference to find by construction. The repository already has four
 //      such markers (`MoodFrameAttribute`, `TerminalEscapeAttribute`,
 //      `TuiRendererAttribute` and `ObservedAttribute`), and
-//      `docs/OBSERVED_INSTRUMENTATION.md` states the mechanism: "the
+//      `docs/MEASUREMENTS.md` states the mechanism: "the
 //      generator — a Roslyn source generator that reads the attribute".
 //
 //   4. A PUBLIC PROPERTY OF A TYPE THE JSON SERIALIZER WRITES. The

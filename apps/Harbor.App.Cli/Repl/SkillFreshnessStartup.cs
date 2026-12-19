@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     CLI host wiring for skill freshness (KILLER_FEATURES §2.7 Feature 10,
+///     CLI host wiring for skill freshness (UI_AND_DESIGN §2.7 Feature 10,
 ///     issue #23 slice 2 + issue #384): seed the DI-shared
 ///     <see cref="SkillFreshnessModel" /> from the workspace at startup,
 ///     re-seed it on <c>/skills refresh</c>, re-resolve stale skills on

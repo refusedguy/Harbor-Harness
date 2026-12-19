@@ -135,7 +135,7 @@ Make `task` tool actually run sub-agents.
 - [ ] Own `PermissionRuleset` per sub-agent is respected
 - [ ] Parent can cancel / timeout the child
 - [ ] Unit + at least one E2E test covering the happy path
-- [ ] Document the contract in `docs/TOOLS_CATALOG.md` and AGENTS.md
+- [ ] Document the contract in `docs/REFERENCE.md` and AGENTS.md
 
 ## References
 - ROADMAP.md → v0.5.0 — Sub-agent execution
@@ -223,7 +223,7 @@ Missing pieces from ROADMAP v0.6.0.
 - [ ] Config schema in `~/.harbor/mcp.json` extended where needed
 - [ ] Source-generated / AOT-safe serialization kept
 - [ ] Tests for new transports (at least happy-path + reconnect)
-- [ ] Docs updated (TOOLS_CATALOG / PLUGIN / GETTING_STARTED)
+- [ ] Docs updated (REFERENCE / PLUGIN / OPERATIONS)
 
 ## References
 - ROADMAP.md → v0.6.0 — MCP Integration
@@ -381,7 +381,7 @@ EOF
 create_issue \
   "Killer features backlog (tabs, worktree palette, image preview, STT, word-diff…)" \
   "$(cat <<'EOF'
-From competitor audit (`docs/KILLER_FEATURES.md`), not started:
+From competitor audit (`docs/UI_AND_DESIGN.md`), not started:
 
 - [ ] Tab-strip with drag-reorder + close-gesture
 - [ ] Worktree jump palette (Cmd-J / Ctrl+J)

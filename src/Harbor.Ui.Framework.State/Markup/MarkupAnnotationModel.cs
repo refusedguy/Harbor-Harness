@@ -4,7 +4,7 @@ using Harbor.Ui.Framework.Rendering;
 namespace Harbor.Ui.Framework.State;
 
 /// <summary>
-///     Screenshot-markup primitive kind (KILLER_FEATURES §2.7 Feature 14,
+///     Screenshot-markup primitive kind (UI_AND_DESIGN §2.7 Feature 14,
 ///     issue #400 slice 1/2). The freehand stroke the Orca overlay offers is
 ///     deliberately absent: a cell grid cannot carry it, and the keyboard
 ///     placement this slice promises needs primitives with two endpoints.

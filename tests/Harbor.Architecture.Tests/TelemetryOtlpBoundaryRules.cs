@@ -56,7 +56,7 @@
 //      loads is checked for an `AssemblyRef` to the exporter or to an
 //      `OpenTelemetry*` assembly. This catches a TRANSITIVE arrival, which no
 //      csproj in our tree declares.
-//   4. The `aot-publish` ratchet (docs/AOT_PUBLISH.md): the NativeAOT publish
+//   4. The `aot-publish` ratchet (docs/DEVELOPMENT.md): the NativeAOT publish
 //      of `apps/Harbor.App.Cli` compares its diagnostic inventory against a
 //      committed record, in BOTH directions.
 //

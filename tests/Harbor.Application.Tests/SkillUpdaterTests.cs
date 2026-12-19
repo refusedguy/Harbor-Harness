@@ -5,7 +5,7 @@ using TUnit.Assertions;
 namespace Harbor.Application.Tests;
 
 /// <summary>
-///     Tests for <see cref="SkillUpdater" /> (KILLER_FEATURES §2.7 Feature 10,
+///     Tests for <see cref="SkillUpdater" /> (UI_AND_DESIGN §2.7 Feature 10,
 ///     issue #384): the <c>/skills update</c> re-resolve path. Every test pins a
 ///     report contract — updated / no-op (not git-backed) / failed (git error) —
 ///     through the injected <see cref="SkillGitRunner" />, so nothing here

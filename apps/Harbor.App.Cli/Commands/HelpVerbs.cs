@@ -30,7 +30,7 @@ internal static class HelpVerbs
                              Alias accepted: consoleex (cellforge)
                              Other desktop/web renderers are contrib-only and require a custom build.
 
-                           See docs/ALTERNATIVE_UIS.md for the full comparison.
+                           See docs/UI_AND_DESIGN.md for the full comparison.
                            """);
     }
 

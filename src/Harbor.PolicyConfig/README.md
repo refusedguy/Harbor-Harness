@@ -121,5 +121,5 @@ IReadOnlyList<ProviderPresets.Preset> presets = ProviderPresets.All;
   — the split decision this assembly is one piece of.
 - [`src/Harbor.Permissions/README.md`](../Harbor.Permissions/README.md) — the
   sibling subdomain that owns the other half of the cohort.
-- [`docs/CONFIGURATION.md`](../../docs/OPERATIONS.md) — the config file this
+- [`docs/OPERATIONS.md`](../../docs/OPERATIONS.md) — the config file this
   assembly reads and writes.

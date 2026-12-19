@@ -61,7 +61,7 @@ internal static partial class HostBuilder
 
         builder.Services.AddCliCompositeConfig();
 
-        // KILLER_FEATURES §2.7 Feature 10 (issue #23 slice 2, #384): the shared
+        // UI_AND_DESIGN §2.7 Feature 10 (issue #23 slice 2, #384): the shared
         // skill-freshness snapshot. Seeded once at CLI startup, re-seeded on
         // `/skills refresh`, re-resolved on `/skills update`. Painted as the
         // default-on aggregate pill in the CellForge status line; the per-skill

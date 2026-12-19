@@ -28,7 +28,7 @@ namespace Harbor.CodeGen;
 ///     </para>
 ///     <para>
 ///         The policy order is the contract in
-///         <c>docs/OBSERVED_INSTRUMENTATION.md</c>: the member's own marker
+///         <c>docs/MEASUREMENTS.md</c>: the member's own marker
 ///         wins, then the declaring type's, then the nearest namespace policy,
 ///         then the assembly policy. Exactly one statement governs a member and
 ///         nothing is merged across levels, so what a seam emits is readable

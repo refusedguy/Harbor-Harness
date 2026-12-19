@@ -6,7 +6,7 @@
 // in the CLI, the desktop apps didn't see it — they had their own copy. This
 // record replaces that duplication with a single shared file at
 // ~/.harbor/config.json (the legacy HarborConfig path — see §Migrating in
-// docs/CONFIGURATION.md).
+// docs/OPERATIONS.md).
 //
 // CommonConfig owns:
 //   • API keys (redacted in UI, persisted here)

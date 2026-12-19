@@ -141,7 +141,7 @@ void AppendThemeSlots(StringBuilder md)
     md.AppendLine();
     md.AppendLine("Every Harbor theme — built-in or marketplace JSON — resolves these 14 color slots");
     md.AppendLine("plus `name`. In theme JSON every slot is optional: omitted slots merge over the");
-    md.AppendLine("active theme. See the [theme guide](DESIGN_SYSTEM.md) and the");
+    md.AppendLine("active theme. See the [theme guide](UI_AND_DESIGN.md) and the");
     md.AppendLine("[JSON schema](schemas/harbor-theme.schema.json).");
     md.AppendLine();
     md.AppendLine("| Slot | Description | Dark reference |");

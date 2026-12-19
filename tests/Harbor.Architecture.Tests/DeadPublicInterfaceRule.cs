@@ -878,7 +878,7 @@ public sealed class DeadPublicInterfaceRule
         new(
             "Harbor.Abstractions.Ide.IHarborIdeClient",
             "The IDE bridge is an explicitly deferred product decision (issue #1252 says "
-            + "\"Do NOT implement\"), and this contract is the seam docs/IDE_INTEGRATION_PATTERNS.md "
+            + "\"Do NOT implement\"), and this contract is the seam docs/REFERENCE.md "
             + "§7.5 names for a future VS Code or JetBrains adapter. It is frozen in the public-API "
             + "baseline, so deleting it would withdraw a published promise while the decision that "
             + "would replace it is still open.",

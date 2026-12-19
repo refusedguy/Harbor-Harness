@@ -12,7 +12,7 @@ WHY THIS FILE EXISTS (issue #2205)
   the second step's `- ` marker. YAML read that twin as a continuation of the
   first step, the mapping carried two `if:`/`shell:`/`run:` keys, and GitHub
   created the run with ZERO jobs — 56 dead ci.yml runs, a 63-minute hole in
-  the lane (docs/CI_CONFLICT_COST.md §5).
+  the lane (docs/CI_AND_GATES.md §5).
 
   The fix is `.github/actions/arch-gate/action.yml`: one caller step, with the
   binary chosen from `runner.arch` inside the action. This gate holds the two

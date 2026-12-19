@@ -424,7 +424,7 @@ public sealed class ToolDispatcher(
     ///         (#1760): the call was never sent to the tool, so it had no
     ///         effect. The cause rides the reason, and the text leads with
     ///         the code, which is the invariant
-    ///         <c>docs/TOOL_ERROR_CODES.md</c> states.
+    ///         <c>docs/REFERENCE.md</c> states.
     ///     </para>
     /// </remarks>
     /// <param name="toolCall">The call that was refused.</param>

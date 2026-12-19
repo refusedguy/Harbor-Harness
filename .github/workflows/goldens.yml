@@ -86,7 +86,7 @@ jobs:
             echo "::group::goldens $p"
             # TUnit treenode filters are /assembly/namespace/class/method paths;
             # a bare "*Golden*" glob matches nothing and silently regenerates
-            # zero baselines (see docs/BUILD.md §filtering). The minimum-test
+            # zero baselines (see docs/DEVELOPMENT.md §filtering). The minimum-test
             # guard turns a filter that discovers nothing into a failure.
             dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*Golden*/*"
             case "$p" in

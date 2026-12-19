@@ -46,8 +46,8 @@ TerminalColorPalette.Apply(HarborTheme.HarborWarm);
 TerminalColorPalette.ThemeChanged += (_, _) => ReprojectStyles();
 ```
 
-See `docs/DESIGN_SYSTEM.md` (theme guide, marketplace format, per-component overrides) and
-`docs/DESIGN_SYSTEM_API.md` (generated API reference).
+See `docs/UI_AND_DESIGN.md` (theme guide, marketplace format, per-component overrides) and
+`docs/UI_AND_DESIGN.md` (generated API reference).
 
 ## License
 

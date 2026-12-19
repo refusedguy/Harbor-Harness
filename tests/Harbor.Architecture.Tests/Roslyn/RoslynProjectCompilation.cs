@@ -225,7 +225,7 @@ internal static class RoslynProjectCompilation
     ///         already run over these compilations were measured against a
     ///         compilation without the implicit usings, and moving them onto
     ///         the full one is a separate piece of work with its own findings
-    ///         (see <c>docs/SEMANTIC_GUARDS.md</c>).
+    ///         (see <c>docs/QUALITY_AND_GUARDS.md</c>).
     ///     </para>
     /// </remarks>
     internal static ImmutableArray<string> ImplicitGlobalUsings { get; } =

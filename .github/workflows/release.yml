@@ -59,7 +59,7 @@
 # Provider REGISTRATION reads providers/*.json from disk
 # (ProviderPresetCatalog.FindProvidersDirectories: ~/.harbor/providers, then
 # <exeDir>/providers, then up to 8 ancestors). The embedded-resource branch
-# in Harbor.Hosting is DEAD (docs/AOT_PUBLISH.md §"What the providers
+# in Harbor.Hosting is DEAD (docs/DEVELOPMENT.md §"What the providers
 # assertion really proves" — Harbor.Hosting does not set EmbedProviders), so
 # a bare binary extracted into a fresh directory registers no
 # openai-compatible provider: kilocode/openrouter etc. come ONLY from the

@@ -36,7 +36,7 @@ behaviour.
 The vocabulary (`ServiceScope`) is in `Harbor.Abstractions.Contracts` and the
 seam (`IScopedProviderResolver`) is in `Harbor.Abstractions`, beside the other
 registry contracts; the tables themselves are here, beside the registries they
-extend. See [docs/SCOPES.md](../../docs/REFERENCE.md) for the whole mechanism.
+extend. See [docs/REFERENCE.md](../../docs/REFERENCE.md) for the whole mechanism.
 
 ## Why this project exists
 

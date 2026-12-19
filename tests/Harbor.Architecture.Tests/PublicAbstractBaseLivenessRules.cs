@@ -14,7 +14,7 @@
 //
 // A public abstract type with no implementor is not an abstraction. It is a
 // promise nobody keeps: the type says "inherit from me", the package says "you
-// may", and nobody does. `docs/ANTIPATTERNS.md` §8 and `CLAUDE.md`'s Patterns
+// may", and nobody does. `docs/QUALITY_AND_GUARDS.md` §8 and `CLAUDE.md`'s Patterns
 // section both ask for "sealed by default, open for inheritance only when
 // explicitly designed for it" — and neither is machine-checkable. This file is
 // the machine-checkable half.

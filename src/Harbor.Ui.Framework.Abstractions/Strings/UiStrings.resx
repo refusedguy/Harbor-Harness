@@ -39,7 +39,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <!-- Issue #434, slice 2: en is the source of truth. One to two keys per
-       high-traffic group from docs/I18N_STRING_INVENTORY.md; the remaining
+       high-traffic group from docs/REFERENCE.md; the remaining
        ~1 370 occurrences are pending extraction in a later slice. -->
   <!-- Onboarding wizard -->
   <data name="Onboarding_Welcome" xml:space="preserve">

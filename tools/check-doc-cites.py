@@ -371,7 +371,7 @@ WHAT THE FIX IS NOT — measured, not assumed (#905)
 
 THE FIFTH SHAPE — MARKDOWN THAT ONLY LOOKS COMPILABLE (#853)
 
-  `docs/TEST_PATTERNS.md` shipped `[NotInParallel("a", "b")]` (CS1729 — TUnit has
+  `docs/TESTING.md` shipped `[NotInParallel("a", "b")]` (CS1729 — TUnit has
   no `params` overload) and `[SkipWhenNotLinux]` (CS0246 — it is `internal` to one
   test project), both in a document titled "Copy-Paste Ready". Neither is visible
   to any rule here: the first is a claim about constructor ARITY in a package, the
@@ -436,7 +436,7 @@ THE SIXTH SHAPE — A `file:line` IN A TEST'S PROSE (#947)
   The two figures are on different trees and both are stated with their commit,
   because this file is where `DOC-COUNT-STALE` was written and the discipline
   applies to it first: a measurement that does not say which tree it measured is
-  a measurement that will be wrong silently. docs/CITATION_DRIFT_MEASUREMENT.md
+  a measurement that will be wrong silently. docs/MEASUREMENTS.md
   is the full write-up, with every table pinned the same way.
 
   So the rule is anchored on HISTORY. `git blame` the citing line, read the
@@ -484,11 +484,11 @@ WHAT THE RULE DOES WITH WHAT IT FINDS — A DISJUNCTION, NOT A RED QUEUE
   being inserted above it, and would go on excusing a divergence nobody has
   looked at since. Five one-sided changes against a green head are the
   self-test; the proof against the real tree is in
-  docs/CITATION_DRIFT_MEASUREMENT.md.
+  docs/MEASUREMENTS.md.
 
   What this does NOT do is make the 87 less true. Every one is still computed,
   still printable with the same message, and still greppable — and one of them
-  (`docs/CITATION_DRIFT_MEASUREMENT.md`) is the reason a reader can still find
+  (`docs/MEASUREMENTS.md`) is the reason a reader can still find
   out what they are without running anything.
 
 THREE DELIMITER BUGS, ONE CLASS
