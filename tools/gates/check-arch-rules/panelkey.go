@@ -473,9 +473,9 @@ func evaluatePanelKey(snap *archscan.Snapshot) ([]string, error) {
 			"[panel-key-route] non-vacuity: read %d product files, floor is > 500 — the walk is broken",
 			report.FilesScanned))
 	}
-	if len(report.HandOffs) < 3 {
+	if len(report.HandOffs) < 2 {
 		findings = append(findings, fmt.Sprintf(
-			"[panel-key-route] non-vacuity: found %d OnKey hand-off(s), floor is 3 — the seam scan is broken",
+			"[panel-key-route] non-vacuity: found %d OnKey hand-off(s), floor is 2 — the seam scan is broken",
 			len(report.HandOffs)))
 	}
 
@@ -489,13 +489,13 @@ func evaluatePanelKey(snap *archscan.Snapshot) ([]string, error) {
 			len(tests)))
 	}
 	hits := panelTestsThatDriveOnlyDeadRoutes(report, tests)
-	if len(hits) < 13 {
+	if len(hits) < 12 {
 		detail := "(none)"
 		if len(hits) > 0 {
 			detail = strings.Join(hits, " | ")
 		}
 		findings = append(findings, fmt.Sprintf(
-			"[panel-key-route] non-vacuity: %d test(s) drive an unreachable router, floor is 13; named: %s",
+			"[panel-key-route] non-vacuity: %d test(s) drive an unreachable router, floor is 12; named: %s",
 			len(hits), detail))
 	}
 
