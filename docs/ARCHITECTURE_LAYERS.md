@@ -1444,10 +1444,10 @@ second implementation of theme loading beside `ThemeStore`. They read through
 `IThemeStore` now, and `ThemeStoreSeamRules` fails if a second implementation of that
 port appears. #667: the two `CellForgeFileTreePanel` rows — the file tree, described
 below. #666: the last row of all —
-`PRESENTATION-MUST-NOT-SPAWN-SUBPROCESSES` / `CellForgeJumpPalettePanel`, which forked
-`git worktree list --porcelain` from inside a painted frame; the panel now asks the
-Domain `IGitQuery` the branch badge has used since #537, and `ProcessGitQuery` does the
-spawning in Application. All five deletions are forced rather than asserted: the
+`PRESENTATION-MUST-NOT-SPAWN-SUBPROCESSES` on the since-deleted jump palette panel,
+which forked `git worktree list --porcelain` from inside a painted frame; it was moved
+behind the Domain `IGitQuery` the branch badge has used since #537, with
+`ProcessGitQuery` doing the spawning in Application. All five deletions are forced rather than asserted: the
 liveness test fails the build on a row that outlived its violation, and — where the type
 still exists — the resolved-list test fails it if the capability returns.
 
