@@ -3564,7 +3564,6 @@ Measured on the nightly run [39627786424](https://github.com/refusedguy/Harbor-H
 | `src/Harbor.Telemetry.Otlp` | 1 | 0 | 1 | 0 | 0 |
 | `src/Harbor.Transport.Remote` | 5 | 3 | 1 | 0 | 1 |
 | `src/Harbor.Tui.CellForge.Prompts` | 3 | 1 | 1 | 0 | 1 |
-| `src/Harbor.Tui.Notifications` | 1 | 0 | 1 | 0 | 0 |
 | `apps/Harbor.App.Avalonia` | 93 | 0 | 0 | 93 | 0 |
 | `apps/Harbor.App.Cli` | 117 | 0 | 0 | 117 | 0 |
 | `src/Harbor.AgentRuntime` | 36 | 32 | 0 | 0 | 4 |

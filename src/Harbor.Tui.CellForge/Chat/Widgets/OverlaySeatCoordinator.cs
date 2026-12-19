@@ -11,7 +11,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///         The ordered <see cref="_seats"/> array is the only declaration of the
 ///         z-order: a new overlay is one row here plus its forwarding property on
 ///         <see cref="ChatScreen"/>. The order is pinned by the golden frames —
-///         dialog, diff, setup, image, markup, floating pane, sheet, toasts.
+///         dialog, setup, image, markup, floating pane, sheet, toasts.
 ///     </para>
 /// </summary>
 internal sealed class OverlaySeatCoordinator
@@ -21,7 +21,6 @@ internal sealed class OverlaySeatCoordinator
 
     private DialogOverlay? _dialog;
     private ToastOverlay? _toasts;
-    private DiffViewerOverlay? _diffViewer;
     private SetupChecklistOverlay? _setupChecklist;
     private ImageViewerOverlay? _imageViewer;
     private MarkupOverlay? _markup;
@@ -33,7 +32,6 @@ internal sealed class OverlaySeatCoordinator
         _tree = tree;
 
         var dialogLayer = new DialogOverlayLayer(Dialog);
-        var diffLayer = new DiffViewerOverlayLayer(DiffViewer);
         var setupLayer = new SetupChecklistOverlayLayer(SetupChecklist);
         var imageLayer = new ImageViewerOverlayLayer(ImageViewer);
         var markupLayer = new MarkupOverlayLayer(Markup);
@@ -46,7 +44,6 @@ internal sealed class OverlaySeatCoordinator
         _seats =
         [
             new(DialogOverlayLayer.LayerId, dialogLayer, dialogLayer.Sync),
-            new(DiffViewerOverlayLayer.LayerId, diffLayer, diffLayer.Sync),
             new(SetupChecklistOverlayLayer.LayerId, setupLayer, setupLayer.Sync),
             new(ImageViewerOverlayLayer.LayerId, imageLayer, imageLayer.Sync),
             new(MarkupOverlayLayer.LayerId, markupLayer, markupLayer.Sync),
@@ -61,9 +58,6 @@ internal sealed class OverlaySeatCoordinator
 
     /// <summary>Toast queue (PRIM2c).</summary>
     public ToastOverlay Toasts => _toasts ??= new();
-
-    /// <summary>Fullscreen diff viewer state (PRIM12 #308).</summary>
-    public DiffViewerOverlay DiffViewer => _diffViewer ??= new();
 
     /// <summary>Setup-guide checklist state (issue #383).</summary>
     public SetupChecklistOverlay SetupChecklist => _setupChecklist ??= new();

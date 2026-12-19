@@ -13,7 +13,7 @@
 //   4. AgentCommand.Description                               /agent's own text
 //   5. HarborConfig.TrySetModel                               doc comment
 //   6. src/Harbor.Desktop.Abstractions/Configuration/CommonConfig.cs  doc comment
-//   7. SessionRowViewModel.Title                              the row's own title
+//   7. SessionItemViewModel.Title                             the row's own title
 //   +. AGENTS.md, CLAUDE.md, docs/ARCHITECTURE.md
 //
 // Edits 1 and 2 are the axis itself: a definition and a registration. Edits 3

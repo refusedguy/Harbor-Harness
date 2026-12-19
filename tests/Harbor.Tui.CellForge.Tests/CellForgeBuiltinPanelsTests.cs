@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-///     CF-E-002 contract tests for the 9 cell-native builtin panels: identity
+///     CF-E-002 contract tests for the cell-native builtin panels: identity
 ///     (Id/Title/Placement/Size), <c>Build</c> on empty + populated + clipped +
 ///     dependency-free states, and <c>OnKey</c> consumption. No Spectre, no
 ///     filesystem fixtures — since #667 the file-tree panel reads its listing
@@ -43,7 +43,6 @@ public class CellForgeBuiltinPanelsTests
         new CellForgeTokenBreakdownPanel(),
         new CellForgeDiagnosticsPanel(),
         new CellForgeLogsPanel(),
-        new CellForgeJumpPalettePanel(),
     ];
 
     [Test]
@@ -90,15 +89,6 @@ public class CellForgeBuiltinPanelsTests
         await Assert.That(logs.Title).IsEqualTo("Logs");
         await Assert.That(logs.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Bottom);
         await Assert.That(logs.DefaultSize).IsEqualTo(10);
-
-        var jump = new CellForgeJumpPalettePanel();
-        await Assert.That(jump.Id).IsEqualTo("jump");
-        await Assert.That(jump.Title).IsEqualTo("Jump");
-
-        // #381: centred modal overlay (CellForgeJumpPaletteOverlayLayer), not a
-        // Right dock leaf — the dock slot it used to hold is released.
-        await Assert.That(jump.DefaultPlacement).IsEqualTo(TuiPanelPlacement.Center);
-        await Assert.That(jump.DefaultSize).IsEqualTo(48);
     }
 
     [Test]

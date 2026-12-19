@@ -577,9 +577,6 @@ public sealed record ChatScreen(
     /// <summary>Toast queue; seated by <see cref="SyncOverlays"/> (PRIM2c).</summary>
     public ToastOverlay Toasts => OverlaySeats.Toasts;
 
-    /// <summary>Fullscreen diff viewer state; seated by <see cref="SyncOverlays"/> (PRIM12 #308).</summary>
-    public DiffViewerOverlay DiffViewer => OverlaySeats.DiffViewer;
-
     /// <summary>
     /// Setup-guide checklist (KILLER_FEATURES §2.7 Feature 9, issue #383);
     /// seated by <see cref="SyncOverlays"/>.
@@ -1073,8 +1070,8 @@ public static class ChatScreenPanelDock
         if (active is null || active.DefaultPlacement == TuiPanelPlacement.Center)
         {
             // Center = modal overlay plane (#381): the provider is painted by its
-            // own IOverlayLayer (CellForgeJumpPaletteOverlayLayer), never by a
-            // dock leaf — the dock slot it used to occupy stays released.
+            // own IOverlayLayer, never by a dock leaf — the dock slot it used to
+            // occupy stays released.
             return;
         }
 
@@ -1203,17 +1200,16 @@ public static class ChatScreenPanelDock
     /// unknown to the registry, or the panel is not in
     /// <see cref="TuiPanelState.Focused"/> — <c>Build</c> runs for every visible
     /// state, but <c>OnKey</c> is a focus-only contract. Center-placed providers
-    /// (#381, the jump palette) are excluded because they are not docked, so the
-    /// dock is not where they live.
+    /// (#381) are excluded because they are not docked, so the dock is not where
+    /// they live.
     /// </summary>
     /// <remarks>
     ///     (#858) The exclusion used to be justified by the modal overlay plane — the
     ///     comment claimed Center-placed providers take keys via their
     ///     <c>IOverlayLayer.OnKey</c> rather than the dock. That was the load-bearing
     ///     reason and it was false: <see cref="OverlayStack.RouteKey" /> has no product
-    ///     call site, and no product code constructs
-    ///     <c>CellForgeJumpPaletteOverlayLayer</c>. So the dock exclusion is not what makes
-    ///     the palette reachable or unreachable; the host keys the /jump frame itself, in
+    ///     call site, and no product code constructs a Center-placed provider layer.
+    ///     The host keys the /jump frame itself, in
     ///     <c>ReplInputLoop.HandleKeyAsync</c> (#857). The stated reason is now the true
     ///     one, which keeps the branch honest without pretending the overlay plane is live.
     /// </remarks>

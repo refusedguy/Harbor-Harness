@@ -415,7 +415,7 @@ public sealed class LayerClaimMatchesMatrixRules
         (string Project, string Wrong, string Right)[] probes =
         [
             ("Harbor.Ui.Framework.Rendering", "Domain", "Presentation"),
-            ("Harbor.Tui.Notifications", "Domain", "Presentation"),
+            ("Harbor.Tui.AnsiPlain", "Domain", "Presentation"),
             ("Harbor.Telemetry.Core", "Presentation", "Infrastructure"),
             ("Harbor.Transport.Remote", "Domain", "Infrastructure"),
         ];
@@ -483,7 +483,7 @@ public sealed class LayerClaimMatchesMatrixRules
             (
                 MatrixSaysShape,
                 MatrixSays,
-                "Harbor.Tui.Notifications: the layer matrix calls it Presentation (§2)",
+                "Harbor.Tui.AnsiPlain: the layer matrix calls it Presentation (§2)",
                 "the layer matrix forbids Infrastructure to reference Presentation"),
         ];
         var dead = new List<string>();

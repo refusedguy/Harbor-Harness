@@ -30,9 +30,6 @@ public static class OverlayIds
     /// <summary>Sessions list flyout.</summary>
     public const string SessionsFlyout = "sessionsFlyout";
 
-    /// <summary>Worktree jump palette (Ctrl+J / LF, resolved in the core keymap).</summary>
-    public const string JumpPalette = "jump";
-
     /// <summary>Running sub-agents panel (opencode Subagents-overlay equivalent, read-only).</summary>
     public const string Subagents = "subagents";
 

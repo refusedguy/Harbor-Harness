@@ -40,7 +40,7 @@
 // StatusPanel, StatusBarMode, AgentPhase and PanelFx. All of it is UIR
 // vocabulary the engine's zero-Harbor-import rule forbids — exactly the
 // painting widgets batch B declined (GaugeBar, CalendarView, RuleView,
-// PanelChrome, BreakdownStrip, DiffViewerOverlay), for exactly the same
+// PanelChrome, BreakdownStrip), for exactly the same
 // reason. Batch B's verdict stands, so #1619 moves the cluster into its OWN
 // area inside the chat assembly: the same boundary the engine lane
 // established, one layer down.
