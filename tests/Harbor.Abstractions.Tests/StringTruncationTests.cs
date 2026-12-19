@@ -137,4 +137,18 @@ public class StringTruncationTests
         await Assert.That(cut).IsEqualTo(new string('x', 500) + "…");
         await Assert.That(cut.Length).IsEqualTo(501);
     }
+
+    [Test]
+    public async Task Clip_Null_ReturnsEmpty()
+    {
+        await Assert.That(StringTruncation.Clip(null!, 5)).IsEqualTo(string.Empty);
+        await Assert.That(StringTruncation.Clip(null!, 0)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task Clip_NonPositiveMax_ReturnsEmpty()
+    {
+        await Assert.That(StringTruncation.Clip("abcdef", 0)).IsEqualTo(string.Empty);
+        await Assert.That(StringTruncation.Clip("abcdef", -3)).IsEqualTo(string.Empty);
+    }
 }

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Lsp;
 using Harbor.Abstractions.Models;
@@ -283,6 +284,88 @@ public class DiagnosticsAggregatorTests
                    + "replaced its list from a delta would have to re-apply ordering it cannot see.");
     }
 
+    [Test]
+    public async Task Aggregator_DisposeInsideChangedCallback_DoesNotDeadlockOrPublishAgain()
+    {
+        var bus = new FakeEventBus();
+        var aggregator = new DiagnosticsAggregator(bus);
+        int changed = 0;
+        aggregator.Changed += (_, _) =>
+        {
+            changed++;
+            aggregator.Dispose();
+        };
+
+        await bus.PublishAsync(TestEvents.ToolExecutionEnd(
+                result: ToolResult.Success("error CS0001: one"), isError: true))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        aggregator.Reset();
+        await bus.PublishAsync(TestEvents.ToolExecutionEnd(
+                "tc2", ToolResult.Success("error CS0002: two"), true))
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        await Assert.That(changed).IsEqualTo(1);
+        await Assert.That(aggregator.Snapshot.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Aggregator_DetachedLspRefreshAfterDispose_DoesNotMutateState()
+    {
+        var bus = new FakeEventBus();
+        var lsp = new FakeLspService();
+        var gate = new TaskCompletionSource(TaskCreationOptions.None);
+        lsp.FetchGate = gate;
+        var aggregator = new DiagnosticsAggregator(bus, lsp);
+        int changed = 0;
+        aggregator.Changed += (_, _) => changed++;
+
+        lsp.Publish(
+            "src/a.cs",
+            new LspDiagnostic("src/a.cs", 0, 0, 0, 0, LspSeverity.Error, "csharp", "broken"));
+        aggregator.Dispose();
+        gate.SetResult();
+        await Task.Delay(100);
+
+        var field = typeof(DiagnosticsAggregator)
+            .GetField("_languageServer", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var map = (SortedDictionary<string, IReadOnlyList<DiagnosticIssue>>)field.GetValue(aggregator)!;
+        await Assert.That(map.Count).IsEqualTo(0);
+        await Assert.That(changed).IsEqualTo(0);
+        await Assert.That(aggregator.Snapshot).IsEmpty();
+    }
+
+    [Test]
+    public async Task Aggregator_ConcurrentPublishesAndDispose_NeverPublishesSnapshotAfterDisposeReturns()
+    {
+        for (int iteration = 0; iteration < 20; iteration++)
+        {
+            var bus = new FakeEventBus();
+            var aggregator = new DiagnosticsAggregator(bus);
+            using var start = new ManualResetEventSlim(false);
+            Task[] producers = Enumerable.Range(0, 4).Select(worker => Task.Run(async () =>
+            {
+                start.Wait();
+                for (int i = 0; i < 25; i++)
+                {
+                    await bus.PublishAsync(TestEvents.ToolExecutionEnd(
+                        $"tc-{worker}-{i}",
+                        ToolResult.Success($"error CS0001: bad {i}"),
+                        true));
+                    aggregator.Reset();
+                }
+            })).ToArray();
+
+            start.Set();
+            await Task.Yield();
+            aggregator.Dispose();
+            IReadOnlyList<DiagnosticIssue> snapshotAtDispose = aggregator.Snapshot;
+
+            await Task.WhenAll(producers);
+
+            await Assert.That(aggregator.Snapshot).IsSameReferenceAs(snapshotAtDispose);
+        }
+    }
+
     // ── Fakes ───────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -296,16 +379,24 @@ public class DiagnosticsAggregatorTests
 
         public event EventHandler<LspDiagnosticsChangedEventArgs>? DiagnosticsChanged;
 
+        public TaskCompletionSource? FetchGate { get; set; }
+
         public void Publish(string filePath, params LspDiagnostic[] diagnostics)
         {
             _byFile[filePath] = diagnostics;
             DiagnosticsChanged?.Invoke(this, new LspDiagnosticsChangedEventArgs(filePath));
         }
 
-        public ValueTask<IReadOnlyList<LspDiagnostic>> GetDiagnosticsAsync(
-            string filePath, CancellationToken ct = default) =>
-            ValueTask.FromResult(
-                _byFile.TryGetValue(filePath, out IReadOnlyList<LspDiagnostic>? rows) ? rows : []);
+        public async ValueTask<IReadOnlyList<LspDiagnostic>> GetDiagnosticsAsync(
+            string filePath, CancellationToken ct = default)
+        {
+            if (FetchGate is { } gate)
+            {
+                await gate.Task.ConfigureAwait(false);
+            }
+
+            return _byFile.TryGetValue(filePath, out IReadOnlyList<LspDiagnostic>? rows) ? rows : [];
+        }
 
         public ValueTask OpenFileAsync(string filePath, string text, CancellationToken ct = default) =>
             ValueTask.CompletedTask;

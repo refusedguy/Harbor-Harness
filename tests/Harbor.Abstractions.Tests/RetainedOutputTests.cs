@@ -84,4 +84,31 @@ public class RetainedOutputTests
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
             Task.Run(() => output.ReadChunk(0, 0)));
     }
+
+    [Test]
+    public async Task ReadChunk_RejectsOffsetInsideAMultiByteCharacter()
+    {
+        var output = new RetainedOutput("tc-7", "a😀b", 6);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            Task.Run(() => output.ReadChunk(2, 4)));
+        await Assert.That(output.ReadChunk(1, 4)).IsEqualTo("😀");
+        await Assert.That(output.ReadChunk(5, 4)).IsEqualTo("b");
+    }
+
+    [Test]
+    public async Task Equality_ComparesPublicValuesNotPrivateBuffer()
+    {
+        RetainedOutput first = RetainedOutput.Create("tc-8", "héllo", 6);
+        RetainedOutput second = RetainedOutput.Create("tc-8", "héllo", 6);
+        RetainedOutput different = new("tc-8", "héllo", 7);
+
+        await Assert.That(first.Equals(second)).IsTrue();
+        await Assert.That(first.Equals((object)second)).IsTrue();
+        await Assert.That(first == second).IsTrue();
+        await Assert.That(first.GetHashCode()).IsEqualTo(second.GetHashCode());
+        await Assert.That(first.Equals(different)).IsFalse();
+        await Assert.That(first.Equals(new RetainedOutput("tc-9", "héllo", 6))).IsFalse();
+        await Assert.That(first.Equals(new RetainedOutput("tc-8", "hello", 6))).IsFalse();
+    }
 }

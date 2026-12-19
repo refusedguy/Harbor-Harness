@@ -111,6 +111,26 @@ public class IdentifiersTests
     }
 
     [Test]
+    public async Task ModelRef_Create_TrimsModelIdLikeParse()
+    {
+        ModelRef created = ModelRef.Create(ProviderId.Create("anthropic"), "  claude-opus-4  ");
+        Result<ModelRef> parsed = ModelRef.TryParse("anthropic/claude-opus-4");
+        Result<ModelRef> qualified = ModelRef.Qualify("anthropic", "  claude-opus-4  ");
+
+        await Assert.That(created.ModelId).IsEqualTo("claude-opus-4");
+        await Assert.That(created).IsEqualTo(parsed.Value);
+        await Assert.That(created.GetHashCode()).IsEqualTo(parsed.Value.GetHashCode());
+        await Assert.That(created).IsEqualTo(qualified.Value);
+    }
+
+    [Test]
+    public async Task ModelRef_Create_RejectsBlankModelId()
+    {
+        ProviderId provider = ProviderId.Create("anthropic");
+        await Assert.That(() => ModelRef.Create(provider, "   ")).Throws<ArgumentException>();
+    }
+
+    [Test]
     public async Task ToolName_Normalizes_ToLowercase()
     {
         var name = ToolName.Create("Read");

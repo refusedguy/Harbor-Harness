@@ -180,12 +180,16 @@ public sealed class TurnChangeOracle : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        if (Volatile.Read(ref _disposed))
+        lock (_sync)
         {
-            return;
+            if (Volatile.Read(ref _disposed))
+            {
+                return;
+            }
+
+            Volatile.Write(ref _disposed, true);
         }
 
-        Volatile.Write(ref _disposed, true);
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -203,6 +207,11 @@ public sealed class TurnChangeOracle : IDisposable
 
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return ValueTask.CompletedTask;
+            }
+
             _turnIndexBySession[SessionKey(evt.SessionId)] = evt.TurnIndex;
             if (_turnIndexBySession.Count > MaxRememberedSessions)
             {
@@ -242,6 +251,11 @@ public sealed class TurnChangeOracle : IDisposable
 
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return ValueTask.CompletedTask;
+            }
+
             _pending[evt.ToolCallId] = new PendingCall(target, before);
             _pendingOrder.Enqueue(evt.ToolCallId);
             while (_pendingOrder.Count > MaxPendingCalls)
@@ -266,6 +280,11 @@ public sealed class TurnChangeOracle : IDisposable
         string target;
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return ValueTask.CompletedTask;
+            }
+
             if (!_pending.TryGetValue(evt.ToolCallId, out PendingCall call))
             {
                 return ValueTask.CompletedTask;
@@ -278,6 +297,11 @@ public sealed class TurnChangeOracle : IDisposable
 
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return ValueTask.CompletedTask;
+            }
+
             if (_pending.TryGetValue(evt.ToolCallId, out PendingCall current))
             {
                 _pending[evt.ToolCallId] = current with { After = after, HasAfter = true };
@@ -299,11 +323,21 @@ public sealed class TurnChangeOracle : IDisposable
         }
 
         string key = SessionKey(evt.SessionId);
-        TurnChangeReport report = BuildReport(evt, key);
+        TurnChangeReport? report = BuildReport(evt, key);
+        if (report is null)
+        {
+            return ValueTask.CompletedTask;
+        }
 
+        TurnChangeReport sealedReport = report;
         lock (_sync)
         {
-            _reports.Add(report);
+            if (Volatile.Read(ref _disposed))
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            _reports.Add(sealedReport);
             while (_reports.Count > MaxRetainedReports)
             {
                 _reports.RemoveAt(0);
@@ -312,7 +346,7 @@ public sealed class TurnChangeOracle : IDisposable
 
         if (_logger is not null)
         {
-            TurnChangeOracleLog.TurnChanges(_logger, report.TurnIndex, Describe(report));
+            TurnChangeOracleLog.TurnChanges(_logger, sealedReport.TurnIndex, Describe(sealedReport));
         }
 
         return ValueTask.CompletedTask;
@@ -320,11 +354,16 @@ public sealed class TurnChangeOracle : IDisposable
 
     // ── The report ─────────────────────────────────────────────────────────
 
-    private TurnChangeReport BuildReport(TurnEndEvent evt, string sessionKey)
+    private TurnChangeReport? BuildReport(TurnEndEvent evt, string sessionKey)
     {
         int turnIndex;
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return null;
+            }
+
             _turnIndexBySession.TryGetValue(sessionKey, out turnIndex);
         }
 
@@ -367,6 +406,11 @@ public sealed class TurnChangeOracle : IDisposable
         long sequence;
         lock (_sync)
         {
+            if (Volatile.Read(ref _disposed))
+            {
+                return null;
+            }
+
             sequence = ++_sequence;
         }
 

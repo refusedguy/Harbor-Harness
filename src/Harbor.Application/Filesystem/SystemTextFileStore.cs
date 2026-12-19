@@ -18,7 +18,8 @@ namespace Harbor.Application.Filesystem;
 ///     <c>BashTool</c>'s neighbours), and the port belongs in Domain above it.
 /// </para>
 /// <para>
-///     <b>Threading.</b> Every member hands the syscall to
+///     <b>Threading.</b> <see cref="ExistsAsync" /> hands its synchronous
+///     <see cref="File.Exists(string)" /> probe to
 ///     <see cref="Task.Run(Action, CancellationToken)" />. That is not incidental.
 ///     The contract's whole reason for being async is that the caller is a UI
 ///     thread, and the specific defect this replaces was a SYNCHRONOUS
@@ -26,6 +27,9 @@ namespace Harbor.Application.Filesystem;
 ///     implementation with a "fast path" that returned
 ///     <see cref="Task.FromResult{TResult}" /> would put the stall straight back
 ///     where it came from and satisfy every signature in the interface.
+///     <see cref="ReadAsync" /> and <see cref="WriteAsync" /> call the BCL's own
+///     async file APIs directly: those already run off the calling thread, so a
+///     wrapping <c>Task.Run</c> is a redundant hop.
 /// </para>
 /// <para>
 ///     <b>Encoding.</b> UTF-8 without a byte-order mark on the way out, and the
@@ -93,59 +97,49 @@ public sealed class SystemTextFileStore : ITextFileStore
     }
 
     /// <inheritdoc />
-    public Task<Result<string>> ReadAsync(string path, CancellationToken cancellationToken = default)
+    public async Task<Result<string>> ReadAsync(string path, CancellationToken cancellationToken = default)
     {
         string target = Resolve(path);
 
         // The BCL's own overload: BOM detection, UTF-8 fallback, and an async read
         // that does not park the calling thread on a network mount.
-        return Task.Run(
-            async () =>
-            {
-                try
-                {
-                    return Result.Success(await File.ReadAllTextAsync(target, cancellationToken).ConfigureAwait(false));
-                }
-                catch (OperationCanceledException)
-                {
-                    // Superseded, or the host is shutting down. Not a failure: the
-                    // caller discards stale results anyway, and reporting an error
-                    // for a read nobody is waiting for any more is a lie.
-                    throw;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-                {
-                    SystemTextFileStoreLog.TextFileReadFailed(_logger, ex, target);
-                    return Result.Failure<string>($"Cannot read '{target}': {ex.Message}");
-                }
-            },
-            cancellationToken);
+        try
+        {
+            return Result.Success(await File.ReadAllTextAsync(target, cancellationToken).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded, or the host is shutting down. Not a failure: the
+            // caller discards stale results anyway, and reporting an error
+            // for a read nobody is waiting for any more is a lie.
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            SystemTextFileStoreLog.TextFileReadFailed(_logger, ex, target);
+            return Result.Failure<string>($"Cannot read '{target}': {ex.Message}");
+        }
     }
 
     /// <inheritdoc />
-    public Task<Result> WriteAsync(string path, string contents, CancellationToken cancellationToken = default)
+    public async Task<Result> WriteAsync(string path, string contents, CancellationToken cancellationToken = default)
     {
         string target = Resolve(path);
 
-        return Task.Run(
-            async () =>
-            {
-                try
-                {
-                    await File.WriteAllTextAsync(target, contents, Utf8NoBom, cancellationToken).ConfigureAwait(false);
-                    return Result.Success();
-                }
-                catch (OperationCanceledException)
-                {
-                    throw;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-                {
-                    SystemTextFileStoreLog.TextFileWriteFailed(_logger, ex, target);
-                    return Result.Failure($"Cannot write '{target}': {ex.Message}");
-                }
-            },
-            cancellationToken);
+        try
+        {
+            await File.WriteAllTextAsync(target, contents, Utf8NoBom, cancellationToken).ConfigureAwait(false);
+            return Result.Success();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            SystemTextFileStoreLog.TextFileWriteFailed(_logger, ex, target);
+            return Result.Failure($"Cannot write '{target}': {ex.Message}");
+        }
     }
 
     /// <summary>

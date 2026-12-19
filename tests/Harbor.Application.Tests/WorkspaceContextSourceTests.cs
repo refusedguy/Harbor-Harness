@@ -400,4 +400,88 @@ public class WorkspaceContextSourceTests : IDisposable
         await Assert.That(evictedSecond).IsNotSameReferenceAs(evictedFirst);
         await Assert.That(untouchedSecond).IsSameReferenceAs(untouchedFirst);
     }
+
+    [Test]
+    public async Task LoadContextFiles_UnauthorizedFile_IsSkippedWithoutFailingTheLoad()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string path = Path.Combine(_dir, "AGENTS.md");
+        await File.WriteAllTextAsync(path, "# agents rules");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            bool denied = false;
+            try
+            {
+                _ = await File.ReadAllBytesAsync(path);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                denied = true;
+            }
+
+            if (!denied)
+            {
+                return;
+            }
+
+            var logger = new CapturingLogger<WorkspaceContextService>();
+            var files = new WorkspaceContextService(logger).LoadContextFiles(_dir);
+
+            await Assert.That(files).IsEmpty();
+            await Assert.That(logger.Warnings.Count(w => w.Contains("AGENTS.md"))).IsEqualTo(1);
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Test]
+    public async Task LoadSkills_UnauthorizedSkillFile_FallsBackWithoutThrowing()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string skillDir = Path.Combine(_dir, ".harbor", "skills", "locked");
+        Directory.CreateDirectory(skillDir);
+        string path = Path.Combine(skillDir, "SKILL.md");
+        await File.WriteAllTextAsync(path,
+            "---\nname: locked\ndescription: secret\n---\n# Locked\n");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            bool denied = false;
+            try
+            {
+                _ = await File.ReadAllBytesAsync(path);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                denied = true;
+            }
+
+            if (!denied)
+            {
+                return;
+            }
+
+            var logger = new CapturingLogger<WorkspaceContextService>();
+            var skills = new WorkspaceContextService(logger).LoadSkills(_dir, globalSkillsDir: null);
+
+            await Assert.That(skills.Count).IsEqualTo(1);
+            await Assert.That(skills[0].Name).IsEqualTo("locked");
+            await Assert.That(skills[0].Description).IsEqualTo("No description provided.");
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
 }

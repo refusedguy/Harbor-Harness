@@ -264,6 +264,27 @@ public sealed class SystemTextFileStoreTests
     }
 
     [Test]
+    public async Task Read_And_Write_ObserveCancellation()
+    {
+        string dir = Sandbox();
+        try
+        {
+            string path = Path.Combine(dir, "note.txt");
+            await File.WriteAllTextAsync(path, "x");
+            SystemTextFileStore store = Store();
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            await Assert.ThrowsAsync<OperationCanceledException>(() => store.ReadAsync(path, cts.Token));
+            await Assert.ThrowsAsync<OperationCanceledException>(() => store.WriteAsync(path, "y", cts.Token));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Write_IntoAMissingDirectoryIsAFailedResult()
     {
         string dir = Sandbox();
