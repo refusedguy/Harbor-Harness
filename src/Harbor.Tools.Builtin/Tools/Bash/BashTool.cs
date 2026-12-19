@@ -49,6 +49,10 @@ public sealed partial class BashTool : ITool
     // main/master. Resolved from the repository's refs before the command runs.
     private const string GitBaseVariable = "HARBOR_GIT_BASE";
 
+    // #3182: status output is throttled so a chatty command's stdout cannot
+    // trigger one progress publish per line.
+    private const int ProgressReportIntervalMs = 1000;
+
     /// <inheritdoc />
     public ToolSafetyProfile SafetyProfile => ToolSafetyProfile.Command();
 
@@ -160,6 +164,13 @@ public sealed partial class BashTool : ITool
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(timeout));
 
+        string? latestProgressLine = null;
+        using var progressCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+        Task progressTask = ReportProgressLoopAsync(
+            context, timeout, () => latestProgressLine, progressCts.Token);
+
+        try
+        {
         BashToolLog.Executing(_logger, command, timeout);
 
         process.StdoutLine += OnStdout;
@@ -264,6 +275,12 @@ public sealed partial class BashTool : ITool
         // still a completed command, so it gets a receipt too.
         await RecordReceiptAsync().ConfigureAwait(false);
         return result;
+        }
+        finally
+        {
+            progressCts.Cancel();
+            await progressTask.ConfigureAwait(false);
+        }
 
         // #3387: a receipt is a side-car observation, not part of the tool's
         // answer. It never changes the result (or a golden frame): a store
@@ -304,6 +321,7 @@ public sealed partial class BashTool : ITool
                 stdoutEof.TrySetResult();
                 return;
             }
+            latestProgressLine = e.Line;
             if (stdout.Builder.Length >= MaxOutputChars)
             {
                 stdoutDropped += e.Line.Length + 1;
@@ -326,6 +344,55 @@ public sealed partial class BashTool : ITool
             }
             stderr.Builder.Append(e.Line).Append('\n');
         }
+    }
+
+    /// <summary>
+    ///     #3182: reports tool progress through the existing
+    ///     <see cref="ToolContext.ReportProgress" /> seam. The first pass reports
+    ///     that the command is running (so even a long silent command is
+    ///     visible); later passes at most once per interval report the latest
+    ///     stdout line. Cancellation ends the pump without touching the result.
+    /// </summary>
+    private async Task ReportProgressLoopAsync(
+        ToolContext context,
+        int timeout,
+        Func<string?> readLatestLine,
+        CancellationToken ct)
+    {
+        string? lastLine = null;
+        bool reportedInitial = false;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                string? line = readLatestLine();
+                if (!reportedInitial || !string.Equals(line, lastLine, StringComparison.Ordinal))
+                {
+                    string status = string.IsNullOrWhiteSpace(line)
+                        ? $"Running command (timeout {timeout}s)…"
+                        : $"Running: {SummarizeProgressLine(line)}";
+                    lastLine = line;
+                    reportedInitial = true;
+                    await context.ReportProgress(new ToolProgressUpdate(status), ct).ConfigureAwait(false);
+                }
+
+                await Task.Delay(ProgressReportIntervalMs, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal end of the progress pump.
+        }
+        catch (Exception ex)
+        {
+            BashToolLog.ProgressReportFailed(_logger, ex);
+        }
+    }
+
+    private static string SummarizeProgressLine(string line)
+    {
+        string trimmed = line.Trim();
+        return trimmed.Length <= 160 ? trimmed : trimmed[..159] + "…";
     }
 
     /// <summary>
@@ -585,4 +652,7 @@ internal static partial class BashToolLog
 
     [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Could not record the command receipt for a completed bash command")]
     public static partial void ReceiptWriteFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Bash progress report failed; command continues")]
+    public static partial void ProgressReportFailed(ILogger logger, Exception ex);
 }
