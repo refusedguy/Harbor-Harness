@@ -181,6 +181,7 @@ public static class Program
             "project" => await CafPilotVerbs.RunAsync("project", tail), // #2674 H12
             "handoff" => await CafPilotVerbs.RunAsync("handoff", tail),
             "issue" => await CafPilotVerbs.RunAsync("issue", tail),
+            "task" => await CafPilotVerbs.RunAsync("task", tail),
             "help" or "--help" or "-h" => await CafPilotVerbs.RunAsync("help", tail),
             "version" or "--version" or "-v" => await CafPilotVerbs.RunAsync("version", tail),
             "completions" => await CafPilotVerbs.RunAsync("completions", tail),
