@@ -36,6 +36,6 @@ Walks the directory tree depth-first (`depth`, default 3, max 10), skipping a ha
 
 ## See also
 
-- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGIN_SYSTEM.md)
-- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGIN_DEVELOPMENT.md)
+- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGINS.md)
+- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGINS.md)
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)

@@ -4,15 +4,15 @@ Remainder of item 3 of the v1.0 security audit after the disclosure-policy
 slice landed. The disclosure policy, supported versions, and response
 expectations live in the [Security Policy](../SECURITY.md) — this document
 does not repeat them. Background comparison with peer tools lives in
-[Security and Sandboxing Analysis](./security-sandboxing-analysis.md).
+[Security and Sandboxing Analysis](./OPERATIONS.md).
 
 Scope: threat model only — six trust surfaces below, each with an explicit
 verdict. Out of scope: dependency audit and dependency-review CI job
 (tracked separately, not built here); per-finding fix PRs (each open finding
 below names the follow-up instead of fixing it here).
 
-Related operator docs: [Plugin Development](./PLUGIN_DEVELOPMENT.md),
-[Tools Catalog](./TOOLS_CATALOG.md), [Configuration](./CONFIGURATION.md).
+Related operator docs: [Plugin Development](./PLUGINS.md),
+[Tools Catalog](./REFERENCE.md), [Configuration](./OPERATIONS.md).
 
 ## Trust boundaries in one picture
 

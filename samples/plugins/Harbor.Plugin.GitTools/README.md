@@ -35,7 +35,7 @@ bash samples/plugins/Harbor.Plugin.GitTools/install.sh
 bash samples/plugins/Harbor.Plugin.GitTools/demo.sh
 ```
 
-See [../../../docs/PLUGIN_SHOWCASE_GITTOOLS.md](../../../docs/PLUGIN_SHOWCASE_GITTOOLS.md)
+See [../../../docs/PLUGIN_SHOWCASE_GITTOOLS.md](../../../docs/PLUGINS.md)
 for the full showcase walkthrough.
 
 Place the compiled assembly (or the source `.cs` file) under `~/.harbor/plugins/` (or whatever `PluginRoot` is configured to). Harbor will discover and load it on startup.
@@ -59,6 +59,6 @@ The plugin also implements `ITuiPanelPlugin`, registering a read-only `git-statu
 
 ## See also
 
-- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGIN_SYSTEM.md)
-- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGIN_DEVELOPMENT.md)
+- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGINS.md)
+- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGINS.md)
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)

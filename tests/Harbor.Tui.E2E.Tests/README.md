@@ -30,7 +30,7 @@ cancel-approve-commit list is the default path, the randomized generator is
 opt-in, and the ddmin shrinker reduces a gated failure under a fixed schedule
 with a 50-check / 30-second budget. The full contract, including exhaustion
 behavior, the five-field failure artifact, and the reduction wording, is in
-[docs/DDMIN_SHRINK_CONTRACT.md](../../docs/DDMIN_SHRINK_CONTRACT.md);
+[docs/DDMIN_SHRINK_CONTRACT.md](../../docs/CI_AND_GATES.md);
 the implementation and its tests live in `Shrink/`.
 
 ## See also

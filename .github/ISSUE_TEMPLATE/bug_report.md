@@ -8,8 +8,8 @@ assignees: ""
 
 # Bug report
 
-Read the [support guide](../../docs/SUPPORT.md) and the
-[troubleshooting index](../../docs/TROUBLESHOOTING.md) first. Many failures
+Read the [support guide](../../docs/OPERATIONS.md) and the
+[troubleshooting index](../../docs/OPERATIONS.md) first. Many failures
 already have a check that resolves them, and an issue that repeats one of those
 symptoms gets closed as a duplicate.
 

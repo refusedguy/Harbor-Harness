@@ -35,7 +35,7 @@ bash samples/plugins/Harbor.Plugin.TodoWrite/install.sh
 bash samples/plugins/Harbor.Plugin.TodoWrite/demo.sh
 ```
 
-See [../../../docs/PLUGIN_SHOWCASE_TODOWRITE.md](../../../docs/PLUGIN_SHOWCASE_TODOWRITE.md)
+See [../../../docs/PLUGIN_SHOWCASE_TODOWRITE.md](../../../docs/PLUGINS.md)
 for the full showcase walkthrough.
 
 Place the compiled assembly (or the source `.cs` file) under `~/.harbor/plugins/` (or whatever `PluginRoot` is configured to). Harbor will discover and load it on startup.
@@ -55,6 +55,6 @@ The tool takes an `action` (`add` / `update` / `list` / `complete` / `clear` / `
 
 ## See also
 
-- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGIN_SYSTEM.md)
-- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGIN_DEVELOPMENT.md)
+- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGINS.md)
+- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGINS.md)
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)

@@ -43,10 +43,10 @@ The largest trust surfaces are documented, not assumed safe:
 
 - **CS-source plugins** compile via Roslyn and run in-process with full trust.
   Only install plugin source you have reviewed. See
-  [Plugin Development](./docs/PLUGIN_DEVELOPMENT.md).
+  [Plugin Development](./docs/PLUGINS.md).
 - **MCP servers** are untrusted child processes over stdio. See
-  [Tools Catalog](./docs/TOOLS_CATALOG.md).
+  [Tools Catalog](./docs/REFERENCE.md).
 - **Credentials** live in `~/.harbor/config.json` and environment variables
   (for example `ANTHROPIC_API_KEY`, `KILO_API_KEY`). Never paste them into
   issues, logs, or shared sessions.
-- Background analysis: [Security and Sandboxing Analysis](./docs/security-sandboxing-analysis.md).
+- Background analysis: [Security and Sandboxing Analysis](./docs/OPERATIONS.md).

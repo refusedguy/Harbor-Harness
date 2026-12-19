@@ -37,6 +37,6 @@ Tool takes a `query` and an optional `maxResults` (default 5, max 20), GETs `htt
 
 ## See also
 
-- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGIN_SYSTEM.md)
-- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGIN_DEVELOPMENT.md)
+- [../../../docs/PLUGIN_SYSTEM.md](../../../docs/PLUGINS.md)
+- [../../../docs/PLUGIN_DEVELOPMENT.md](../../../docs/PLUGINS.md)
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)

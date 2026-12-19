@@ -838,8 +838,8 @@ that swap requires no call-site changes.
 
 Проведён детальный аудит кодовой базы по принципам OOP/SOLID/GoF/FP/ROP/perf/low-level.
 
-- **New doc:** [docs/CODE_PRINCIPLES_AUDIT.md](./docs/CODE_PRINCIPLES_AUDIT.md) — 41 finding (11 critical), примеры кода, рекомендации, приоритизированный план рефакторинга на 4 спринта.
-- **New doc:** [docs/SPECTRE_TUI_DEEP_DIVE.md](./docs/SPECTRE_TUI_DEEP_DIVE.md) — детальный разбор SpectreTUI-рендерера: архитектура, layout tree, scroll conventions, flow данных, грабли, и рецепты для переноса фич из opencode/kilocode/pi-agent (diff-view, slash-completion, file-tree, LSP-diagnostics, token-breakdown).
+- **New doc:** [docs/CODE_PRINCIPLES_AUDIT.md](./docs/QUALITY_AND_GUARDS.md) — 41 finding (11 critical), примеры кода, рекомендации, приоритизированный план рефакторинга на 4 спринта.
+- **New doc:** [docs/SPECTRE_TUI_DEEP_DIVE.md](./docs/MEASUREMENTS.md) — детальный разбор SpectreTUI-рендерера: архитектура, layout tree, scroll conventions, flow данных, грабли, и рецепты для переноса фич из opencode/kilocode/pi-agent (diff-view, slash-completion, file-tree, LSP-diagnostics, token-breakdown).
 - **TODO-комментарии** расставлены в коде: `// TODO(principles)[CATEGORY]: ...` с обратной ссылкой на раздел аудита. Поиск: `grep -rn "TODO(principles)" src/`.
 - **Updated:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — добавлена секция "Code principles" с краткой сводкой и эталонными реализациями.
 - **Updated:** [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) — добавлен "Principles checklist" для PR (OOP/SOLID/GoF/FP/ROP/perf/low-level/concurrency/AOT).
@@ -852,7 +852,7 @@ that swap requires no call-site changes.
 2. **§OOP-001** — `OpenAiCompatibleLlmClient._toolCallIndexToId` — instance-level mutable state, гонка при параллельных сессиях на одном singleton-клиенте.
 3. **§PERF-005** — `JsonlSessionStore.GetMessagesAsync` — `JsonDocument.Parse` на каждой строке, ~10k аллокаций на длинную сессию.
 
-Полный план рефакторинга — [docs/CODE_PRINCIPLES_AUDIT.md §Prioritized plan](./docs/CODE_PRINCIPLES_AUDIT.md#10-приоритизированный-план-рефакторинга).
+Полный план рефакторинга — [docs/CODE_PRINCIPLES_AUDIT.md §Prioritized plan](./docs/QUALITY_AND_GUARDS.md).
 
 
 

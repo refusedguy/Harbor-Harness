@@ -131,7 +131,7 @@ The header carries the generation in `formatVersion`:
 
 **A file in a generation this build does not read is refused, everywhere it could be read** — the session record, the message history, the feedback records, the checkpoint markers — with the version in the message. The listing is the one path that cannot refuse (one unreadable file must not empty the session picker), so it skips the file and says so in the log.
 
-The full contract, the catalog and the corpus are in [../../docs/SESSION_FORMAT.md](../../docs/SESSION_FORMAT.md). The corpus is one committed fixture per generation under `tests/Harbor.Storage.Jsonl.Tests/fixtures/`, and a test fails when a generation is declared without one.
+The full contract, the catalog and the corpus are in [../../docs/SESSION_FORMAT.md](../../docs/OPERATIONS.md). The corpus is one committed fixture per generation under `tests/Harbor.Storage.Jsonl.Tests/fixtures/`, and a test fails when a generation is declared without one.
 
 ## See also
 

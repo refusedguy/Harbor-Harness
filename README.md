@@ -49,7 +49,7 @@ CI regenerates the GIFs on TUI changes (`.github/workflows/demo.yml`).
   - `Notifications` renderer (desktop OS notifications), Avalonia desktop app (`apps/Harbor.App.Avalonia`)
   - The SharpConsoleUI renderer (`Harbor.Tui.NickConsoleEx`) is **not** part of the product any more. It and the vendored `nickprotop/ConsoleEx` submodule moved to [`contrib/`](./contrib) (unmaintained, not built by CI, not published). `HARBOR_TUI=nickconsoleex` selects nothing. See [ADR-019](./docs/adr/ADR-019-vendored-sharpconsoleui-renderer-leaves-the-product.md).
 - **25 builtin tools** under [`src/Harbor.Tools.Builtin`](./src/Harbor.Tools.Builtin): `read`, `write`, `edit`, `bash`, `glob`, `grep`, `ls`, `skill`, `patch`, `notebook`, `tree`, `lsp`, `task` (sub-agent delegation), `webfetch`, `ripgrep`, `mcp` (plus `read_mcp_resource`, `mcp_prompt`, `session_read`, `session_steer`, `harbor_inspect`, `plugin_manager` — plugin management with a per-change approval gate, `goal` — the agent's verdict on the session's goal, `ask_user_question` — the model asks the human a structured question, `spill_read` — read back a tool output that did not fit the context)
-- **MCP support** — Model Context Protocol servers over stdio in an out-of-process host: registry, JSON-RPC transport, argv parsing, source-generated serialization ([AOT-safe](./docs/BUILD.md)); a single `mcp` tool surface maps any configured server's tools into the agent; server instructions are aggregated into the system prompt
+- **MCP support** — Model Context Protocol servers over stdio in an out-of-process host: registry, JSON-RPC transport, argv parsing, source-generated serialization ([AOT-safe](./docs/DEVELOPMENT.md)); a single `mcp` tool surface maps any configured server's tools into the agent; server instructions are aggregated into the system prompt
 - **Sub-agents** — builtin agents `code`, `plan`, `explore` (own permissions per `PermissionRuleset`); the `task` tool delegates to child agents through `IAgentRegistry`
 - **Plugin hosting** — layered architecture instead of one monolithic loader: `Harbor.Plugins.{Abstractions,Compilation,Instantiation,Registration,Hosting,Runtime,Host,Storage}`; CS-source plugins are compiled in-memory by Roslyn at startup (drop a `.cs` into `~/.harbor/plugins/`)
 - **Event bus** — typed `IEventBus` pub/sub decoupling: renderers, loggers, plugins subscribe to `AgentEvent`s only, never call Core directly
@@ -130,7 +130,7 @@ CLI verbs (see `help`): `ask <prompt> | run | demo | setup | auth | config | pro
 
 > **Env var note**: Kilocode uses `KILO_API_KEY` (not `KILOCODE_API_KEY`). Get a free key at <https://kilo.ai>.
 
-See [docs/GETTING_STARTED.md](./docs/GETTING_STARTED.md) for the full guide and [docs/BUILD.md](./docs/BUILD.md) for build variants (granular feature flags such as `no-plugins` / `no-all-providers` via the build orchestrator).
+See [docs/GETTING_STARTED.md](./docs/OPERATIONS.md) for the full guide and [docs/BUILD.md](./docs/DEVELOPMENT.md) for build variants (granular feature flags such as `no-plugins` / `no-all-providers` via the build orchestrator).
 
 ### Which renderer and storage should I use?
 
@@ -145,7 +145,7 @@ Two environment variables choose the pieces that shape a session. Leave them uns
 | Query sessions through SQL or keep them in one database file | `HARBOR_STORAGE=sqlite` | SQLite store |
 | Ephemeral run where nothing is written to disk | `HARBOR_STORAGE=memory` | Sessions live only in the process |
 
-The full renderer matrix and the build-time caveats are in [docs/ALTERNATIVE_UIS.md](./docs/ALTERNATIVE_UIS.md). The on-disk session format is described in [docs/SESSION_FORMAT.md](./docs/SESSION_FORMAT.md).
+The full renderer matrix and the build-time caveats are in [docs/ALTERNATIVE_UIS.md](./docs/UI_AND_DESIGN.md). The on-disk session format is described in [docs/SESSION_FORMAT.md](./docs/OPERATIONS.md).
 
 ## E2E verified — Kilocode free model
 
@@ -234,7 +234,7 @@ User prompt → IAgent.PromptAsync → AgentLoop.RunAsync → SystemPromptBuilde
 | Plugin | `IPlugin` + `IToolPlugin` / `IProviderPlugin` / `IAgentPlugin` / `ITuiPanelPlugin`; `ITuiPlugin` is a closed seam (#564) |
 | Chain of Responsibility | `AgentLoop`: prompt → LLM stream → tools → next turn → compaction |
 
-Full catalog with real code: [docs/PATTERNS.md](./docs/PATTERNS.md), forbidden practices: [docs/ANTIPATTERNS.md](./docs/ANTIPATTERNS.md).
+Full catalog with real code: [docs/PATTERNS.md](./docs/QUALITY_AND_GUARDS.md), forbidden practices: [docs/ANTIPATTERNS.md](./docs/QUALITY_AND_GUARDS.md).
 
 ## Testing
 
@@ -252,18 +252,18 @@ behaviour here is unverified — see
 ## Documentation
 
 Users:
-- [Getting Started](./docs/GETTING_STARTED.md) — install, configure, first prompt
-- [Build & Publish](./docs/BUILD.md) — build variants, publish, distribute
+- [Getting Started](./docs/OPERATIONS.md) — install, configure, first prompt
+- [Build & Publish](./docs/DEVELOPMENT.md) — build variants, publish, distribute
 - [Examples Cookbook](./docs/EXAMPLES.md) — 40+ "How do I...?" recipes
-- [Tools Catalog](./docs/TOOLS_CATALOG.md) — every builtin tool: schema, examples, decision matrix
+- [Tools Catalog](./docs/REFERENCE.md) — every builtin tool: schema, examples, decision matrix
 
 Developers:
 - [Architecture](./docs/ARCHITECTURE.md) + [Architecture Layers](./docs/ARCHITECTURE_LAYERS.md) + [docs/specs/](./docs/specs/README.md)
 - [Development Guide](./docs/DEVELOPMENT.md) — workflows + principles checklist
-- [Plugin Development](./docs/PLUGIN_DEVELOPMENT.md) / [Plugin System](./docs/PLUGIN_SYSTEM.md)
-- [Component Catalog](./docs/COMPONENT_CATALOG.md) — reusable UI components across Avalonia/Blazor/WPF
-- [Pattern Catalog](./docs/PATTERNS.md) / [Antipatterns](./docs/ANTIPATTERNS.md) / [Code Principles Audit](./docs/CODE_PRINCIPLES_AUDIT.md)
-- [Spectre.Tui Deep Dive](./docs/SPECTRE_TUI_DEEP_DIVE.md) — anatomy of the interactive shell (contrib/tui/Harbor.Tui.SpectreTui)
+- [Plugin Development](./docs/PLUGINS.md) / [Plugin System](./docs/PLUGINS.md)
+- [Component Catalog](./docs/UI_AND_DESIGN.md) — reusable UI components across Avalonia/Blazor/WPF
+- [Pattern Catalog](./docs/QUALITY_AND_GUARDS.md) / [Antipatterns](./docs/QUALITY_AND_GUARDS.md) / [Code Principles Audit](./docs/QUALITY_AND_GUARDS.md)
+- [Spectre.Tui Deep Dive](./docs/MEASUREMENTS.md) — anatomy of the interactive shell (contrib/tui/Harbor.Tui.SpectreTui)
 - For AI agents: [AGENTS.md](./AGENTS.md) (operations) and [CLAUDE.md](./CLAUDE.md) (conventions)
 
 Design specs: 16+ documents in [docs/specs/](./docs/specs/README.md) — architecture, plugins, providers, tools, sessions, MCP, TUI, NativeAOT, benchmarks.

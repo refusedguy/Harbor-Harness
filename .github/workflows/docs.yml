@@ -48,7 +48,7 @@
 #
 #   `--min-files` / `--min-refs` / `--min-lines` make a narrowed scan fail
 #   instead of passing quietly. They are a ratchet set at the measured counts
-#   (555 markdown files, 1200 link refs, 114730 lines): a PR that legitimately
+#   (497 markdown files, 2000 link refs, 83588 lines): a PR that legitimately
 #   removes documents lowers them in the same diff, where a reviewer can see
 #   it. A script that scans zero paths and exits 0 is the same failure mode
 #   this gate exists to end.
@@ -685,7 +685,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every internal link and anchor
-        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 555 --min-refs 1200
+        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 497 --min-refs 2000
 
   # #664. Same reasoning as the two jobs above, third question: not "does the
   # link resolve" and not "is the file shaped right" but "does the `file:line`
@@ -779,7 +779,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check markdown invariants
-        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 555 --min-lines 114730
+        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 497 --min-lines 83588
 
   # #933. Fourth question, and the only one a copy-consistency gate could not
   # answer honestly: not "do the links resolve", not "is the file shaped

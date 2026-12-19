@@ -78,7 +78,7 @@ PR #2300. Единственный PR по номеру #1435 — #2300, еди�
   полный текст с обеими частями.
 - PR [#2300](https://github.com/refusedguy/Harbor-Harness/pull/2300) — влитый
   герметичный тест non-loopback LAN dial.
-- [REMOTE-TAILSCALE.md](../REMOTE-TAILSCALE.md) — задокументированный путь
+- [REMOTE-TAILSCALE.md](../DEVELOPMENT.md) — задокументированный путь
   телефона и второго ноутбука поверх tailnet.
 - [ADR-043](ADR-043-dx-docs-gaps-report-verdict.md) — та же форма вердикта для
   многопунктового отчёта.

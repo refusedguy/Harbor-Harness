@@ -13,7 +13,7 @@ catch a **defect**, which ones only react to the tree **changing shape**, and wh
 against the tree below.
 
 The metric this audit leans on was measured separately and is not repeated here:
-[docs/GUARD_VALUE_MEASUREMENT.md](GUARD_VALUE_MEASUREMENT.md) classified 52 guard firings over
+[docs/GUARD_VALUE_MEASUREMENT.md](QUALITY_AND_GUARDS.md) classified 52 guard firings over
 43 CI runs of 2026-09-26 .. 2026-10-20 as `defect` (28), `style` (8) or `noise` (16), and named
 the run each verdict came from. Every tier in this document that rests on a measured firing
 carries that run id.
@@ -78,7 +78,7 @@ A name-shape count and a rule count are different numbers. The audit uses the se
 
 A rule is B when it has a job AND an instrument bound to form. It is C when it has no job:
 a measurement, a census, or a rule the compiler has taken over. The measurement in
-[GUARD_VALUE_MEASUREMENT.md](GUARD_VALUE_MEASUREMENT.md) draws the same line between `defect`
+[GUARD_VALUE_MEASUREMENT.md](QUALITY_AND_GUARDS.md) draws the same line between `defect`
 and `style`, and this audit adds the third class the measurement could not name: the rules
 that fire only on their own stale table.
 
@@ -425,7 +425,7 @@ survives as the oracle of the differential. That is the shape every conversion e
   `TuiReadLineContractRules`). The class tier is the WORSE of the two, and the JSON names the
   method where the measurement came from.
 - **Nothing here was run.** The tiers come from reading the rule source, from the measured
-  firings in [GUARD_VALUE_MEASUREMENT.md](GUARD_VALUE_MEASUREMENT.md), and from the repository's
+  firings in [GUARD_VALUE_MEASUREMENT.md](QUALITY_AND_GUARDS.md), and from the repository's
   own history. Local `dotnet` is forbidden in this environment, so no rule was re-executed and no
   verdict here rests on a green or a red run of this tree.
 - **The "defect" column is a reading, not a verdict.** For the 35 rules the measurement covered,
@@ -579,7 +579,7 @@ weakened and no C# line was removed in this phase.
 ## Related
 
 - #1724, the epic this audit belongs to.
-- #1726, the measurement this audit leans on: [docs/GUARD_VALUE_MEASUREMENT.md](GUARD_VALUE_MEASUREMENT.md)
+- #1726, the measurement this audit leans on: [docs/GUARD_VALUE_MEASUREMENT.md](QUALITY_AND_GUARDS.md)
   and [`tools/guard-triage-classes.json`](../tools/guard-triage-classes.json).
 - #1727, the Tier C removal. The seven Tier C rules below are its input.
 - #1729, the pilot that turned two text rules into Roslyn analyzers -- the shape the 74

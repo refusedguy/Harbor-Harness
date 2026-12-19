@@ -133,7 +133,7 @@ Enable it persistently with `"tui": "cellforge"` in `~/.harbor/config.json` or
 `{ "defaultTuiRenderer": "cellforge" }` in `~/.harbor/cli.json`. The pre-rename id
 `consoleex` is still accepted as an alias for all three.
 
-See [../../docs/ALTERNATIVE_UIS.md](../../docs/ALTERNATIVE_UIS.md) for the full comparison matrix.
+See [../../docs/ALTERNATIVE_UIS.md](../../docs/UI_AND_DESIGN.md) for the full comparison matrix.
 
 ## Common commands (inside REPL)
 
@@ -228,9 +228,9 @@ Scripting was moved out of the main CLI: `--script` lives in `contrib/scripting`
 
 ## See also
 
-- [../../docs/GETTING_STARTED.md](../../docs/GETTING_STARTED.md)
-- [../../docs/CONFIGURATION.md](../../docs/CONFIGURATION.md)
+- [../../docs/GETTING_STARTED.md](../../docs/OPERATIONS.md)
+- [../../docs/CONFIGURATION.md](../../docs/OPERATIONS.md)
 - [../../docs/DEVELOPMENT.md](../../docs/DEVELOPMENT.md)
-- [../../docs/ALTERNATIVE_UIS.md](../../docs/ALTERNATIVE_UIS.md) — sibling GUI apps
-- [../../docs/PLUGIN_DEVELOPMENT.md](../../docs/PLUGIN_DEVELOPMENT.md)
-- [../../docs/TOOLS_CATALOG.md](../../docs/TOOLS_CATALOG.md)
+- [../../docs/ALTERNATIVE_UIS.md](../../docs/UI_AND_DESIGN.md) — sibling GUI apps
+- [../../docs/PLUGIN_DEVELOPMENT.md](../../docs/PLUGINS.md)
+- [../../docs/TOOLS_CATALOG.md](../../docs/REFERENCE.md)

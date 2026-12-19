@@ -27,7 +27,7 @@ without blocking the build at 0 warnings).
 ## Concept docs
 
 The matching hand-written guides live under `docs/` — start with
-[Getting Started](../docs/GETTING_STARTED.md) and
+[Getting Started](../docs/OPERATIONS.md) and
 [Architecture](../docs/ARCHITECTURE.md).
 
 ## Tool choice

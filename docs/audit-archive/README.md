@@ -27,12 +27,12 @@ original path is recorded below.
 
 | File | Date | What it was | Where the conclusions went |
 |---|---|---|---|
-| `design-system-audit-20260827.json` | 2026-08-27 | Theme-key parity sweep across TUI/Avalonia/Blazor | [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), [DESIGN_SYSTEM_API.md](../DESIGN_SYSTEM_API.md) |
-| `design-system-report-20260827.html` | 2026-08-27 | Interactive HDS v1 report (106 theme keys, 6 themes) | [DESIGN_SYSTEM_API.md](../DESIGN_SYSTEM_API.md) §ChatPalette |
+| `design-system-audit-20260827.json` | 2026-08-27 | Theme-key parity sweep across TUI/Avalonia/Blazor | [DESIGN_SYSTEM.md](../UI_AND_DESIGN.md), [DESIGN_SYSTEM_API.md](../UI_AND_DESIGN.md) |
+| `design-system-report-20260827.html` | 2026-08-27 | Interactive HDS v1 report (106 theme keys, 6 themes) | [DESIGN_SYSTEM_API.md](../UI_AND_DESIGN.md) §ChatPalette |
 | `architecture-code-mismatch-audit.json` | 2026-08-27 | 24 findings: docs claims vs actual `src/` code | All addressed; see [ROADMAP.md](../ROADMAP.md) |
 | `kilocode-cli-ux-analysis-20260827.md` | 2026-08-27 | UX analysis of the Kilocode CLI | [ROADMAP.md](../ROADMAP.md) |
 | `XML_DOC_AUDIT_20260827.md` | 2026-08-27 | 2861 members audited, 70% documented | The per-project expansion of the same sweep is [XML_DOC_AUDIT.md](../XML_DOC_AUDIT.md) — itself a dated record, not a live version (#807) |
-| `release-packaging-report-20260827.html` | 2026-08-27 | Release/packaging state report | [BUILD.md](../BUILD.md) |
+| `release-packaging-report-20260827.html` | 2026-08-27 | Release/packaging state report | [BUILD.md](../DEVELOPMENT.md) |
 | `sprint-report-20260827.html` | 2026-08-27 | Sprint close-out report | [CHANGELOG.md](../../CHANGELOG.md) |
 | `audit-1-desktop-abstractions.html` | 2026-08-27 | First audit of `Harbor.Desktop.*` (was `docs/audits/`) | [ARCHITECTURE_LAYERS.md](../ARCHITECTURE_LAYERS.md) |
 

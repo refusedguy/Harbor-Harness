@@ -7,7 +7,7 @@
 
 - Дата: 2026-11-17
 - Источник: issue [#2194](https://github.com/refusedguy/Harbor-Harness/issues/2194);
-  полное измерение в [WORKFLOW_GENERATION.md](../WORKFLOW_GENERATION.md) §8 и §9.
+  полное измерение в [WORKFLOW_GENERATION.md](../CI_AND_GATES.md) §8 и §9.
 - Затрагивает: только этот ADR и индекс [DECISIONS.md](DECISIONS.md).
 
 ## §1. Вопрос и вердикт
@@ -125,7 +125,7 @@ workflow могут только сужаться. Записи `GITHUB_ENV` в�
 
 ## Ссылки
 
-- Полное измерение, границы GitHub и вердикт: [WORKFLOW_GENERATION.md](../WORKFLOW_GENERATION.md) §8 и §9.
+- Полное измерение, границы GitHub и вердикт: [WORKFLOW_GENERATION.md](../CI_AND_GATES.md) §8 и §9.
 - Перепроверка чисел и три исправления: тот же документ, §9.
 - Документация GitHub:
   [Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
