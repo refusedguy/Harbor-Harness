@@ -128,9 +128,10 @@ public sealed class EventSubscription
         {
             // Client disposal path.
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // A failed event channel ends every active enumeration below.
+            _ = ex.Message;
         }
         finally
         {

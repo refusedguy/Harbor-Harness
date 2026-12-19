@@ -38,7 +38,7 @@ using System.Runtime.Versioning;
 /// </remarks>
 public sealed class ServerPipeTransport : IIpcServerTransport
 {
-    private static Action<string, UnixFileMode>? s_setUnixFileMode;
+    private static Action<string, UnixFileMode>? s_setUnixFileMode = null;
     private readonly Channel<Stream> _acceptChannel;
     private readonly CancellationTokenSource _cts = new();
     private readonly ILogger<ServerPipeTransport> _logger;
