@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Security.Cryptography;
 using System.Text;
 using Harbor.Abstractions.Lsp;
 using Harbor.Abstractions.Tools;
@@ -81,7 +82,12 @@ public sealed partial class ReadTool : ITool
 
         ReadToolLog.Reading(_logger, path, offset, limit);
 
-        var resolvedPath = ToolPaths.Resolve(path);
+        // S2 (#376): relative paths resolve against the context working
+        // directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, path);
         if (resolvedPath.IsFailure)
             return ToolResult.Error(resolvedPath.Error);
         path = resolvedPath.Value;
@@ -154,31 +160,12 @@ public sealed partial class ReadTool : ITool
                 "Use offset/limit on a smaller window, or another tool.");
         }
 
-        // #1757: the version of the file the model is about to see. Taken
-        // BEFORE the text pass, so the token never describes a newer file than
-        // the lines the model received — a stale token is rejected later, a
-        // fresh-looking one would not be. Null when the file vanished between
-        // the existence check and this pass.
+        // #1757: the version of the file the model is about to see. The raw
+        // bytes are hashed in the same streaming pass that delivers the lines,
+        // so the digest and the text come from one snapshot of the file. Null
+        // when the read/digest cannot be completed.
         string? digest = null;
-        try
-        {
-            digest = await FileVersion.ComputeDigestAsync(path, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // The version is an enrichment — a read must not fail because the
-            // digest pass did. The text pass below reports a real read error.
-            ReadToolLog.VersionUnavailable(_logger, path, ex.Message);
-        }
-
-        string? version = null;
-        string annotation = string.Empty;
-        if (digest is not null)
-        {
-            version = FileVersion.Token(digest);
-            annotation = FileVersion.Annotate(digest);
-        }
+        using var digestHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
 
         // ── text, streamed by line ───────────────────────────────
         int startLine = offset ?? 1; // 1-based
@@ -201,8 +188,9 @@ public sealed partial class ReadTool : ITool
                 FileShare.ReadWrite,
                 64 * 1024,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var hashing = new HashingReadStream(stream, digestHash);
 
-            using var reader = new StreamReader(stream, Encoding.UTF8,
+            using var reader = new StreamReader(hashing, Encoding.UTF8,
                 true, 64 * 1024);
 
             while (true)
@@ -242,12 +230,45 @@ public sealed partial class ReadTool : ITool
                 sb.Append(numbered);
                 taken++;
             }
+
+            bool digestReady = true;
+            if (truncatedByLines || truncatedByChars)
+            {
+                // The text window stopped early; hash the rest of the file so
+                // the token still describes the whole bytes on disk.
+                try
+                {
+                    await hashing.DrainAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // The version is an enrichment — a read must not fail
+                    // because finishing the digest did.
+                    digestReady = false;
+                    ReadToolLog.VersionUnavailable(_logger, path, ex.Message);
+                }
+            }
+
+            if (digestReady)
+                digest = FileVersion.ToHex(digestHash.GetHashAndReset());
         }
         catch (Exception ex)
         {
             // ROP-A П.13: boundary message policy lives in one handler.
             ReadToolLog.ReadFailed(_logger, ex, path);
             return ToolResult.Error(ToolErrors.Handler(WellKnownTools.Read, cancellationToken, failurePrefix: "Failed to read: ")(ex));
+        }
+
+        string? version = null;
+        string annotation = string.Empty;
+        if (digest is not null)
+        {
+            version = FileVersion.Token(digest);
+            annotation = FileVersion.Annotate(digest);
         }
 
         if (taken == 0 && skip > 0)
@@ -383,6 +404,87 @@ public sealed partial class ReadTool : ITool
     private static bool IsImageMimeType(string mime)
         => MimeTypes.IsImage(mime) && !mime.Equals("image/svg+xml", StringComparison.OrdinalIgnoreCase);
     // svg — text XML; often better as text. Toggle if you want vision for svg.
+
+    /// <summary>
+    ///     Read-only stream that hashes every byte as it is read, so the text
+    ///     pass and the file-version digest share one snapshot of the file.
+    /// </summary>
+    private sealed class HashingReadStream(Stream inner, IncrementalHash hash) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            int read = inner.Read(buffer, offset, count);
+            if (read > 0)
+                hash.AppendData(buffer, offset, read);
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            int read = inner.Read(buffer);
+            if (read > 0)
+                hash.AppendData(buffer[..read]);
+            return read;
+        }
+
+        public override async Task<int> ReadAsync(
+            byte[] buffer,
+            int offset,
+            int count,
+            CancellationToken cancellationToken)
+        {
+            int read = await inner.ReadAsync(buffer.AsMemory(offset, count), cancellationToken)
+                .ConfigureAwait(false);
+            if (read > 0)
+                hash.AppendData(buffer, offset, read);
+            return read;
+        }
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer,
+            CancellationToken cancellationToken = default)
+        {
+            int read = await inner.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (read > 0)
+                hash.AppendData(buffer.Span[..read]);
+            return read;
+        }
+
+        public async Task DrainAsync(CancellationToken cancellationToken)
+        {
+            byte[] buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+            try
+            {
+                while (await ReadAsync(buffer.AsMemory(), cancellationToken).ConfigureAwait(false) > 0)
+                {
+                }
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
 }
 
 /// <summary>

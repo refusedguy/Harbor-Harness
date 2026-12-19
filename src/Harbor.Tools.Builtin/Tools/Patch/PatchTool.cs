@@ -58,10 +58,23 @@ public sealed partial class PatchTool : ITool
         string rawPath = args.GetProperty("path").GetString()!;
         string patch = args.GetProperty("patch").GetString()!;
 
-        var resolvedPath = ToolPaths.Resolve(rawPath);
+        if (SymlinkGuard.ContainsTraversalSegments(rawPath))
+            return ToolResult.Error(
+                "Path traversal ('..') is not allowed; provide a direct path without '..' segments.");
+
+        // S2 (#376): relative paths resolve against the context working
+        // directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, rawPath);
         if (resolvedPath.IsFailure)
             return ToolResult.Error(resolvedPath.Error);
         string path = resolvedPath.Value;
+
+        var symlinkCheck = SymlinkGuard.Check(path, baseDir);
+        if (symlinkCheck.IsFailure)
+            return ToolResult.Error(symlinkCheck.Error);
 
         // ROP-A Z1 п.3: the six sequential guards became one named railway —
         // a single failure exit instead of six early returns.

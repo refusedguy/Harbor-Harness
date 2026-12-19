@@ -118,14 +118,14 @@ public sealed partial class EditTool : ITool
             return ToolResult.Error(
                 "Path traversal ('..') is not allowed; provide a direct path without '..' segments.");
 
+        // S2 (#376): relative paths resolve against the context working
+        // directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
         string path;
         try
         {
-            // S2 (#376): relative paths resolve against the context working
-            // directory (the isolated worktree for sub-agent runs).
-            string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
-                ? context.WorkingDirectory!
-                : Environment.CurrentDirectory;
             path = Path.IsPathRooted(rawPath)
                 ? Path.GetFullPath(rawPath)
                 : Path.GetFullPath(Path.Combine(baseDir, rawPath));
@@ -141,7 +141,7 @@ public sealed partial class EditTool : ITool
         if (!File.Exists(path))
             return ToolResult.Error($"File not found: {path}");
 
-        var symlinkCheck = SymlinkGuard.Check(path);
+        var symlinkCheck = SymlinkGuard.Check(path, baseDir);
         if (symlinkCheck.IsFailure)
             return ToolResult.Error(symlinkCheck.Error);
 

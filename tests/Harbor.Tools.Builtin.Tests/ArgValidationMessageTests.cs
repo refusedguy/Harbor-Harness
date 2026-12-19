@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Tools;
+using Harbor.TestKit;
 using Harbor.Tools.Mcp;
 using Microsoft.Extensions.Logging.Abstractions;
 using Harbor.Registries.Agents;
@@ -175,6 +176,33 @@ public class ArgValidationMessageTests
         await Assert.That(await Error(tool, """{"action":"diagnostics","path":"f","column":"x"}"""))
             .IsEqualTo("'column' must be an integer.");
         await Ok(tool, """{"action":"diagnostics","path":"f"}""");
+        await Ok(tool, """{"action":"definition","path":"f","line":1.5,"column":2.5}""");
+        await Ok(tool, """{"action":"definition","path":"f","line":1e100,"column":999999999999999999999}""");
+    }
+
+    [Test]
+    public async Task Lsp_ExecuteAsync_FractionalAndHugeLineColumn_UsesDefaultsWithoutThrowing()
+    {
+        foreach (string position in new[]
+                 {
+                     "\"line\":1.5,\"column\":2.5",
+                     "\"line\":1e100,\"column\":999999999999999999999"
+                 })
+        {
+            var lsp = new RecordingLspService();
+            var tool = new LspTool(lsp, NullLogger<LspTool>.Instance);
+
+            var result = await tool.ExecuteAsync(
+                Parse($$"""{"action":"definition","path":"f.cs",{{position}}}"""),
+                TestToolContext.Create());
+
+            await Assert.That(result.IsError).IsFalse();
+            await Assert.That(result.Output).Contains("f.cs:1:0");
+            await Assert.That(lsp.Definitions.Count).IsEqualTo(1);
+            await Assert.That(lsp.Definitions[0].Path).IsEqualTo("f.cs");
+            await Assert.That(lsp.Definitions[0].Line).IsEqualTo(0);
+            await Assert.That(lsp.Definitions[0].Column).IsEqualTo(0);
+        }
     }
 
     [Test]

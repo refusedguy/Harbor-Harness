@@ -56,46 +56,24 @@ internal static class FileVersion
     /// <summary>Text a tool result carries the token in.</summary>
     private const string Annotation = "[file-version: ";
 
-    /// <summary>Streaming buffer for the digest pass.</summary>
-    private const int BufferSize = 64 * 1024;
-
     /// <summary>Characters per chunk when digesting text (keeps the transient byte[] bounded).</summary>
     private const int ChunkChars = 32 * 1024;
 
     /// <summary>
-    ///     Digest of the file's current bytes, or <c>null</c> when the file does
-    ///     not exist. Streamed, so the memory cost does not grow with the file.
+    ///     Reads the file's current bytes once as a snapshot, or <c>null</c> when
+    ///     the file does not exist. Callers digest this snapshot so the CAS decision
+    ///     is made against exactly one read of the file.
     /// </summary>
-    /// <param name="path">The file to digest.</param>
+    /// <param name="path">The file to read.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The lowercase hex digest, or <c>null</c> when the file is absent.</returns>
-    internal static async Task<string?> ComputeDigestAsync(
+    /// <returns>The file bytes, or <c>null</c> when the file is absent.</returns>
+    internal static async Task<byte[]?> ReadSnapshotAsync(
         string path,
         CancellationToken cancellationToken)
     {
         try
         {
-            await using var stream = new FileStream(
-                path,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete,
-                BufferSize,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
-
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            byte[] buffer = new byte[BufferSize];
-            while (true)
-            {
-                int read = await stream.ReadAsync(buffer.AsMemory(), cancellationToken)
-                    .ConfigureAwait(false);
-                if (read <= 0)
-                    break;
-
-                hash.AppendData(buffer, 0, read);
-            }
-
-            return ToHex(hash.GetHashAndReset());
+            return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         }
         catch (FileNotFoundException)
         {
@@ -272,5 +250,5 @@ internal static class FileVersion
         "current state you never saw. Confirm the deletion was intended; if it was, " +
         "re-issue the call without expectedVersion.";
 
-    private static string ToHex(byte[] hash) => Convert.ToHexString(hash).ToLowerInvariant();
+    internal static string ToHex(byte[] hash) => Convert.ToHexString(hash).ToLowerInvariant();
 }

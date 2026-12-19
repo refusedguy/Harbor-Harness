@@ -89,13 +89,18 @@ public sealed partial class GrepTool : ITool
     {
         // Local FS grep is CPU/disk bound — run sync work on threadpool once,
         // not await-per-line (that was the main slowness).
-        return Task.Run(() => ExecuteCore(args, cancellationToken), cancellationToken);
+        return Task.Run(() => ExecuteCore(args, context, cancellationToken), cancellationToken);
     }
 
-    private ToolResult ExecuteCore(JsonElement args, CancellationToken ct)
+    private ToolResult ExecuteCore(JsonElement args, ToolContext context, CancellationToken ct)
     {
         string pattern = args.GetProperty("pattern").GetString()!;
-        string path = JsonArgs.GetString(args, "path") ?? Environment.CurrentDirectory;
+        // S2 (#376): the default root and relative resolution anchor at the
+        // context working directory (the isolated worktree for sub-agent runs).
+        string baseDir = !string.IsNullOrWhiteSpace(context.WorkingDirectory)
+            ? context.WorkingDirectory!
+            : Environment.CurrentDirectory;
+        string path = JsonArgs.GetString(args, "path") ?? baseDir;
         string? include = JsonArgs.GetString(args, "include");
         bool ignoreCase = JsonArgs.GetBool(args, "ignoreCase");
         int maxResults = JsonArgs.GetClampedInt(args, "maxResults", 1, 10_000, 100);
@@ -112,21 +117,32 @@ public sealed partial class GrepTool : ITool
         if (!string.IsNullOrWhiteSpace(include))
             includeRx = GlobToRegex(include!);
 
+        var resolvedPath = ToolPaths.ResolveAgainst(baseDir, path);
+        if (resolvedPath.IsFailure)
+            return ToolResult.Error(resolvedPath.Error);
+        path = resolvedPath.Value;
+
         GrepToolLog.Grepping(_logger, pattern, path);
 
         var results = new List<string>(Math.Min(maxResults, 128));
         bool truncated = false;
+        Action<string, Exception> reportUnreadableFile =
+            (file, ex) => GrepToolLog.SkippingUnreadableFile(_logger, ex, file);
+        Action<string, Exception> reportUnreadableDirectory =
+            (dir, ex) => GrepToolLog.SkippingUnreadableDirectory(_logger, ex, dir);
 
         try
         {
             if (File.Exists(path))
             {
                 if (IsSearchableFile(path, includeRx))
-                    GrepFile(path, regex, results, maxResults, ct);
+                    GrepFile(path, regex, results, maxResults, ct, reportUnreadableFile);
             }
             else if (Directory.Exists(path))
             {
-                truncated = SearchDirectory(path, regex, includeRx, results, maxResults, ct);
+                truncated = SearchDirectory(
+                    path, regex, includeRx, results, maxResults, ct,
+                    reportUnreadableFile, reportUnreadableDirectory);
             }
             else
             {
@@ -160,14 +176,16 @@ public sealed partial class GrepTool : ITool
         Regex? includeRx,
         List<string> results,
         int maxResults,
-        CancellationToken ct)
+        CancellationToken ct,
+        Action<string, Exception> reportUnreadableFile,
+        Action<string, Exception> reportUnreadableDirectory)
     {
         // Parallel over files; shared results list guarded by lock.
         // Early stop via cts when maxResults hit.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var stop = linked.Token;
 
-        var files = EnumerateFilesFast(path, includeRx);
+        var files = EnumerateFilesFast(path, includeRx, reportUnreadableDirectory);
         bool truncated = false;
 
         Parallel.ForEach(
@@ -186,7 +204,7 @@ public sealed partial class GrepTool : ITool
                 }
 
                 var local = new List<string>(4);
-                GrepFile(file, regex, local, maxResults, stop);
+                GrepFile(file, regex, local, maxResults, stop, reportUnreadableFile);
 
                 if (local.Count == 0)
                     return;
@@ -248,7 +266,8 @@ public sealed partial class GrepTool : ITool
         Regex regex,
         List<string> sink,
         int maxResults,
-        CancellationToken ct)
+        CancellationToken ct,
+        Action<string, Exception> reportUnreadable)
     {
         try
         {
@@ -257,7 +276,7 @@ public sealed partial class GrepTool : ITool
                 return;
 
             // Binary probe
-            if (IsBinaryFile(file, info.Length))
+            if (IsBinaryFile(file, info.Length, reportUnreadable))
                 return;
 
             // Sync line scan — orders of magnitude faster than ReadLineAsync per line.
@@ -294,16 +313,22 @@ public sealed partial class GrepTool : ITool
         {
             throw;
         }
-        catch
+        catch (Exception ex)
         {
-            // unreadable / encoding / race — skip
+            // unreadable / encoding / race — skip and say why
+            reportUnreadable(file, ex);
         }
     }
 
     /// <summary>
     ///     Stack-based walk that never enters ignored directories (unlike AllDirectories + filter).
+    ///     Directory levels are materialised inside the guard so an unreadable directory is
+    ///     skipped instead of throwing out of the lazy enumeration.
     /// </summary>
-    private static IEnumerable<string> EnumerateFilesFast(string root, Regex? includeRx)
+    private static IEnumerable<string> EnumerateFilesFast(
+        string root,
+        Regex? includeRx,
+        Action<string, Exception> reportUnreadableDirectory)
     {
         var stack = new Stack<string>();
         stack.Push(root);
@@ -311,13 +336,18 @@ public sealed partial class GrepTool : ITool
         while (stack.Count > 0)
         {
             string dir = stack.Pop();
-            IEnumerable<string> subdirs;
+            string[] subdirs;
             try
             {
-                subdirs = Directory.EnumerateDirectories(dir);
+                subdirs = Directory.GetDirectories(dir);
             }
-            catch
+            catch (OperationCanceledException)
             {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                reportUnreadableDirectory(dir, ex);
                 continue;
             }
 
@@ -329,13 +359,18 @@ public sealed partial class GrepTool : ITool
                 stack.Push(sub);
             }
 
-            IEnumerable<string> files;
+            string[] files;
             try
             {
-                files = Directory.EnumerateFiles(dir);
+                files = Directory.GetFiles(dir);
             }
-            catch
+            catch (OperationCanceledException)
             {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                reportUnreadableDirectory(dir, ex);
                 continue;
             }
 
@@ -360,7 +395,10 @@ public sealed partial class GrepTool : ITool
         return true;
     }
 
-    private static bool IsBinaryFile(string path, long length)
+    private static bool IsBinaryFile(
+        string path,
+        long length,
+        Action<string, Exception> reportProbeFailed)
     {
         try
         {
@@ -380,8 +418,13 @@ public sealed partial class GrepTool : ITool
                 ArrayPool<byte>.Shared.Return(buffer);
             }
         }
-        catch
+        catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            reportProbeFailed(path, ex);
             return true; // treat unreadable as skip
         }
     }
@@ -431,4 +474,10 @@ internal static partial class GrepToolLog
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Debug, Message = "Grep complete: {Count} matches, Truncated={Truncated}")]
     public static partial void GrepComplete(ILogger logger, int count, bool truncated);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Trace, Message = "grep: skipping unreadable file {File}")]
+    public static partial void SkippingUnreadableFile(ILogger logger, Exception ex, string file);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Trace, Message = "grep: skipping unreadable directory {Dir}")]
+    public static partial void SkippingUnreadableDirectory(ILogger logger, Exception ex, string dir);
 }

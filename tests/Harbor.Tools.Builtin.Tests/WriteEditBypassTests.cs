@@ -119,4 +119,60 @@ public class WriteEditBypassTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Test]
+    public async Task Patch_ExecuteAsync_TraversalPathEscapingWorkspace_IsRefusedAndLeavesFileUnchanged()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            string workspace = Directory.CreateDirectory(Path.Combine(root, "ws")).FullName;
+            string victim = Path.Combine(root, "victim.txt");
+            await File.WriteAllTextAsync(victim, "AAA");
+            string traversalPath = Path.Combine(workspace, "sub", "..", "..", "victim.txt");
+            const string patch = "@@ -1,1 +1,1 @@\n-AAA\n+BBB\n";
+
+            var tool = new PatchTool(NullLogger<PatchTool>.Instance);
+            var result = await tool.ExecuteAsync(
+                TestArgs.FromPayload(new ToolPathPatchArgs(traversalPath, patch)),
+                TestToolContext.Create(workingDirectory: workspace));
+
+            await Assert.That(result.IsError).IsTrue();
+            await Assert.That(result.Output).Contains("traversal");
+            await Assert.That(await File.ReadAllTextAsync(victim)).IsEqualTo("AAA");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    [ExcludeOn(OS.Windows | OS.Browser)]
+    public async Task Patch_ExecuteAsync_SymlinkInsideWorkspacePointingOutside_IsRefusedAndLeavesFileUnchanged()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            string workspace = Directory.CreateDirectory(Path.Combine(root, "ws")).FullName;
+            string outside = Directory.CreateDirectory(Path.Combine(root, "outside")).FullName;
+            string victim = Path.Combine(outside, "victim.txt");
+            await File.WriteAllTextAsync(victim, "AAA");
+            _ = Directory.CreateSymbolicLink(Path.Combine(workspace, "link"), outside);
+            string linkRelativePath = Path.Combine("link", "victim.txt");
+            const string patch = "@@ -1,1 +1,1 @@\n-AAA\n+BBB\n";
+
+            var tool = new PatchTool(NullLogger<PatchTool>.Instance);
+            var result = await tool.ExecuteAsync(
+                TestArgs.FromPayload(new ToolPathPatchArgs(linkRelativePath, patch)),
+                TestToolContext.Create(workingDirectory: workspace));
+
+            await Assert.That(result.IsError).IsTrue();
+            await Assert.That(await File.ReadAllTextAsync(victim)).IsEqualTo("AAA");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 
@@ -53,5 +54,21 @@ public class HtmlToMarkdownConverterTests
     public async Task Convert_PlainText_PassesThrough()
     {
         await Assert.That(HtmlToMarkdownConverter.Convert("just text")).IsEqualTo("just text");
+    }
+
+    [Test]
+    public async Task Convert_PathologicalUnclosedTagRun_CompletesWithinBoundAndPreservesTagStrippedText()
+    {
+        // A long run of unclosed '<' is pathological for tag stripping. Under
+        // <[^>]+> an unclosed '<' run is text, not a tag, so both the normal
+        // path and the timeout fallback must keep it and finish within bound.
+        string html = "visible" + new string('<', 100_000);
+        var stopwatch = Stopwatch.StartNew();
+
+        string md = HtmlToMarkdownConverter.Convert(html);
+
+        stopwatch.Stop();
+        await Assert.That(md).IsEqualTo(html);
+        await Assert.That(stopwatch.Elapsed).IsLessThan(TimeSpan.FromSeconds(15));
     }
 }
