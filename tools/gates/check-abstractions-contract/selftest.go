@@ -88,6 +88,16 @@ func hasRule(found []finding, rule string) bool {
 	return false
 }
 
+// hasRuleFor is whether one finding carries a rule for a specific project.
+func hasRuleFor(found []finding, rule string, project string) bool {
+	for _, item := range found {
+		if item.rule == rule && item.project == project {
+			return true
+		}
+	}
+	return false
+}
+
 // shown is the detail of a failed fixture.
 func shown(found []finding) string {
 	parts := make([]string, 0, len(found))
@@ -164,6 +174,58 @@ func selfTestRun() int {
 	})
 	_, found = analyse(root)
 	check("an empty declaration list is BLIND, not green", hasRule(found, "CONTRACT-BLIND"), shown(found))
+	os.RemoveAll(root)
+
+	// 4b. A named declaration-free BCL project is not BLIND; the same project
+	//     with an external namespace still fails, and an unnamed empty project
+	//     is still BLIND.
+	baseProjects := map[string]string{
+		"src/Harbor.Abstractions/Harbor.Abstractions.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions/A.cs": "using CSharpFunctionalExtensions;\n",
+		"src/Harbor.Abstractions.Contracts/Harbor.Abstractions.Contracts.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions.Contracts/B.cs": "using CSharpFunctionalExtensions;\n",
+	}
+
+	declarationFree := map[string]string{
+		"src/Harbor.Extensions/Harbor.Extensions.csproj": csproj(""),
+		"src/Harbor.Extensions/Baseline.cs":              "using System.Buffers;\npublic static class Empty { }\n",
+	}
+	for path, body := range baseProjects {
+		declarationFree[path] = body
+	}
+	root = fixture(declarationFree)
+	_, found = analyse(root)
+	check("the allowlisted declaration-free BCL project is not BLIND",
+		len(found) == 0 && !hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Extensions"), shown(found))
+	os.RemoveAll(root)
+
+	externalFree := map[string]string{
+		"src/Harbor.Extensions/Harbor.Extensions.csproj": csproj(""),
+		"src/Harbor.Extensions/Baseline.cs":              "using Contoso.Numerics;\n",
+	}
+	for path, body := range baseProjects {
+		externalFree[path] = body
+	}
+	root = fixture(externalFree)
+	_, found = analyse(root)
+	check("a declaration-free project with an external namespace still fails",
+		hasFinding(found, "CONTRACT-UNDECLARED-PACKAGE", "Contoso.Numerics") &&
+			hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Extensions"), shown(found))
+	os.RemoveAll(root)
+
+	unnamedEmpty := map[string]string{
+		"src/Harbor.Abstractions/Harbor.Abstractions.csproj": csproj(""),
+		"src/Harbor.Abstractions/A.cs":                       "using System;\n",
+		"src/Harbor.Abstractions.Contracts/Harbor.Abstractions.Contracts.csproj": csproj(
+			"    <PackageReference Include=\"CSharpFunctionalExtensions\"/>\n"),
+		"src/Harbor.Abstractions.Contracts/B.cs": "using CSharpFunctionalExtensions;\n",
+	}
+	root = fixture(unnamedEmpty)
+	_, found = analyse(root)
+	check("an unnamed project with no declarations is still BLIND",
+		hasRuleFor(found, "CONTRACT-BLIND", "src/Harbor.Abstractions"), shown(found))
 	os.RemoveAll(root)
 
 	// 5. A package named only inside an XML doc comment MUST still be

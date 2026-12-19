@@ -215,6 +215,7 @@
       "refactor_signal": "The rule anchors on method names (`ForgetGate`, `TrySetResult`) and on three test-file paths. A rename of the coordinator's methods breaks the anchors.",
       "false_positive_cost": 1,
       "tier": "B",
+      "go_port": "shadow in harbor-gates check-arch-rules",
       "evidence": [
         "measured: no firing in the window"
       ],
@@ -1958,6 +1959,7 @@
       "refactor_signal": "The reachability is measured from the tree, but the test attribution names files; commit a9f77508 had to edit the rule when the overlay moved.",
       "false_positive_cost": 1,
       "tier": "B",
+      "go_port": "shadow in harbor-gates check-arch-rules",
       "evidence": [
         "commit a9f77508 (perf #1140 remove per-frame snapshots) edited PanelKeyRouteReachabilityRule.cs in the same commit"
       ],
@@ -2042,6 +2044,7 @@
       "refactor_signal": "The list of the eleven offending classes is written into the rule; every renamed or moved test class needs an edit. The rule's own cost was 172.7 s until #1791 gave it the shared snapshot.",
       "false_positive_cost": 1,
       "tier": "B",
+      "go_port": "shadow in harbor-gates check-arch-rules",
       "evidence": [
         "measured: no firing in the window"
       ],
@@ -3050,6 +3053,7 @@
       "refactor_signal": "The frozen writer set names twenty-eight real paths; a rename invalidates a row.",
       "false_positive_cost": 2,
       "tier": "B",
+      "go_port": "shadow in harbor-gates check-arch-rules",
       "evidence": [
         "measured: no firing in the window"
       ],
