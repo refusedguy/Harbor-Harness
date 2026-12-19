@@ -388,17 +388,85 @@ public sealed class DynamicModelCatalog : IModelCatalog
         int contextWindow = GetIntField(item, mapping.ContextWindow ?? "context_length") ?? UnknownContextWindow;
         int maxOutput = GetIntField(item, mapping.MaxOutputTokens ?? "max_output_tokens") ?? 4096;
 
+        // Capability mappings are read when declared (direct bool or an array
+        // of capability tokens such as OpenRouter's input_modalities /
+        // supported_parameters). Without a mapping the historical fallbacks
+        // stay: vision off, tool use on, and reasoning on (OpenRouter declares
+        // no supportsReasoning mapping and must not flip to false).
+        bool supportsVision = GetCapabilityField(
+            item, mapping.SupportsVision, fallback: false, VisionTokens);
+        bool supportsToolUse = GetCapabilityField(
+            item, mapping.SupportsToolUse, fallback: true, ToolUseTokens);
+        bool supportsReasoning = GetCapabilityField(
+            item, mapping.SupportsReasoning, fallback: true, ReasoningTokens);
+
         return Result.Success(new ModelInfo(
             id,
             config.Id,
             displayName,
             contextWindow,
             maxOutput,
-            false,
-            false,
-            true,
+            supportsReasoning,
+            supportsVision,
+            supportsToolUse,
             Pricing.Unknown,
             "openai"));
+    }
+
+    private static readonly string[] VisionTokens = ["image", "images", "vision", "image_url"];
+    private static readonly string[] ToolUseTokens =
+        ["tools", "tool", "tool_use", "tool_calls", "tool_call", "functions", "function", "function_calling", "function_call"];
+    private static readonly string[] ReasoningTokens =
+        ["reasoning", "include_reasoning", "reasoning_effort", "thinking", "reasoning_content"];
+
+    private static bool GetCapabilityField(
+        JsonElement item,
+        string? path,
+        bool fallback,
+        string[] arrayTokens)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return fallback;
+        }
+
+        return Navigate(item, path).Match(
+            element => element.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                JsonValueKind.String when bool.TryParse(element.GetString(), out bool parsed) => parsed,
+                JsonValueKind.Array => ContainsCapabilityToken(element, arrayTokens),
+                _ => false,
+            },
+            static () => false);
+    }
+
+    private static bool ContainsCapabilityToken(JsonElement array, string[] tokens)
+    {
+        foreach (JsonElement element in array.EnumerateArray())
+        {
+            if (element.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            string? value = element.GetString();
+            if (value is null)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                if (string.Equals(value, tokens[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static Maybe<JsonElement> Navigate(JsonElement item, string path) =>
