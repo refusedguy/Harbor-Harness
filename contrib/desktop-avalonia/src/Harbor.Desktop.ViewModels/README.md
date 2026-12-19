@@ -20,7 +20,7 @@ In #1899 the assembly was split at the measured dependency seam:
 | `Harbor.Desktop.ViewModels` | this: the concrete view-models and their abstract bases | 8 | 15 |
 
 The decision, the measured cost of each option and the open questions are in
-[ADR-021](../../docs/adr/ADR-021-desktop-abstractions-split.md).
+[ADR-021](../../../../docs/adr/ADR-021-desktop-abstractions-split.md).
 
 ## Public API
 
@@ -104,9 +104,9 @@ public sealed partial class ChatViewModel : ChatViewModelBase
 
 ## See also
 
-- [ADR-021](../../docs/adr/ADR-021-desktop-abstractions-split.md) — the
+- [ADR-021](../../../../docs/adr/ADR-021-desktop-abstractions-split.md) — the
   decision record.
 - [`Harbor.Desktop.Abstractions`](../Harbor.Desktop.Abstractions/README.md) —
   the config-schema leaf.
-- [docs/ARCHITECTURE_LAYERS.md](../../docs/ARCHITECTURE_LAYERS.md) — the layer
+- [docs/ARCHITECTURE_LAYERS.md](../../../../docs/ARCHITECTURE_LAYERS.md) — the layer
   matrix.

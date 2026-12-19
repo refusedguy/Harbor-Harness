@@ -72,8 +72,6 @@
       "projects": [
         "Harbor.Tui.Tests",
         "Harbor.Tui.RendererTests",
-        "Harbor.Tui.CellForge.Tests",
-        "Harbor.Ui.Framework.Tests",
         "Harbor.DesignSystem.Tests",
         "Harbor.Tui.CellForge.PtyTests",
         "Harbor.Terminal.Abstractions.Tests"
@@ -86,7 +84,10 @@
         "Harbor.Tui.E2E.Tests",
         "Harbor.App.Cli.Tests",
         "Harbor.LoadTests",
-        "Harbor.E2E.Framework.Tests"
+        "Harbor.E2E.Framework.Tests",
+        "Harbor.Tui.PerfTests",
+        "Harbor.Tui.CellForge.Tests",
+        "Harbor.Ui.Framework.Tests"
       ],
       "cli": true
     }

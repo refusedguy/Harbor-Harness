@@ -905,6 +905,45 @@ public sealed class DeadPublicInterfaceRule
             + "lifecycle host exists, and in which process, is the open plugin-host ADR (issue #418, a "
             + "slice of #48).",
             "https://github.com/refusedguy/Harbor-Harness/issues/418"),
+        new(
+            "Harbor.Ui.Framework.Navigation.IContentHost",
+            "The only implementor was AvaloniaContentHost, evicted to contrib/desktop-avalonia with "
+            + "the desktop app. The contract stays frozen in Harbor.Ui.Framework.Abstractions until the "
+            + "desktop stack returns or the owner trims the published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Navigation.IShellChrome",
+            "The only implementor was AvaloniaShellChrome, evicted to contrib/desktop-avalonia with "
+            + "the desktop app. The contract stays frozen in Harbor.Ui.Framework.Abstractions until the "
+            + "desktop stack returns or the owner trims the published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Navigation.IWorkspaceCommands",
+            "The only implementor was AvaloniaWorkspaceCommands, evicted to contrib/desktop-avalonia "
+            + "with the desktop app. The contract stays frozen in Harbor.Ui.Framework.Abstractions "
+            + "until the desktop stack returns or the owner trims the published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Services.IDialogService",
+            "The only implementor was the Avalonia desktop DialogService, evicted to "
+            + "contrib/desktop-avalonia with the desktop app. The contract stays frozen in "
+            + "Harbor.Ui.Framework.Services until the desktop stack returns or the owner trims the "
+            + "published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Services.IFilePicker",
+            "The Avalonia desktop file-picker implementation moved to contrib/desktop-avalonia with "
+            + "the desktop app, leaving no in-tree implementor or consumer. The contract stays frozen "
+            + "in Harbor.Ui.Framework.Services until the desktop stack returns or the owner trims the "
+            + "published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Services.IThemeService",
+            "The only implementor was the Avalonia desktop ThemeService, evicted to "
+            + "contrib/desktop-avalonia with the desktop app. The contract stays frozen in "
+            + "Harbor.Ui.Framework.Services until the desktop stack returns or the owner trims the "
+            + "published surface.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
     ];
 
     /// <summary>The live scan of the checkout, computed once.</summary>

@@ -88,7 +88,7 @@ graph LR
 
 Every interface declared under `src/`, ranked by how much of the product touches it. **Implementations** counts the classes that implement it, directly or through a base class; the in-tree ones come first and the out-of-tree ones (doubles, samples) after a `/`. **Consumers** counts the files that name it, excluding the files that only put it in a base list. **Registered** is the container registration, if the seam is resolved from the DI graph. **Bypasses** counts the places that name the concrete type where the interface was the contract.
 
-The table shows the 40 seams with the most in-tree implementations and consumers, out of 223 interfaces declared under `src/`. The rest are in `--report`.
+The table shows the 40 seams with the most in-tree implementations and consumers, out of 218 interfaces declared under `src/`. The rest are in `--report`.
 
 | Seam | Declared in | Implementations | Consumer files | Registered as | Bypasses |
 |---|---|---|---|---|---|
@@ -120,7 +120,7 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `IRendererPipeline` | [`src/Harbor.Hosting/Rendering/IRendererPipeline.cs`](../src/Harbor.Hosting/Rendering/IRendererPipeline.cs) | `RendererPipeline` | 19 | a factory | 1 |
 | `IAuthResolver` | [`src/Harbor.Abstractions/Providers/IAuthResolver.cs`](../src/Harbor.Abstractions/Providers/IAuthResolver.cs) | `CommonConfigAuthResolver`, `ConfigAuthResolver`, `EnvVarAuthResolver` / `StubAuthResolver (Harbor.App.Avalonia.Tests)`, `StubAuthResolver (Harbor.Hosting.Tests)`, `FixedKeyResolver` (+4 more) | 16 | a factory | 4 |
 | `IChatBlock` | [`src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs`](../src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs) | `ColumnsBlock`, `ImageBlock`, `StreamingMarkdownBlock`, `ApprovalGateView`, `ICollapsibleChatBlock` (+5 more) / `WidthBlock`, `FixedBlock`, `StoreBlock` (+3 more) | 9 | none | 22 |
-| `ICommonConfigStore` | [`src/Harbor.Desktop.Abstractions/Configuration/ICommonConfigStore.cs`](../src/Harbor.Desktop.Abstractions/Configuration/ICommonConfigStore.cs) | `JsonCommonConfigStore` / `StubCommonConfigStore`, `TokenWatchingConfigStore`, `RecordingCommonStore` (+3 more) | 17 | a factory, a factory | 4 |
+| `ICommonConfigStore` | [`src/Harbor.PolicyConfig/Configuration/ICommonConfigStore.cs`](../src/Harbor.PolicyConfig/Configuration/ICommonConfigStore.cs) | `JsonCommonConfigStore` / `StubCommonConfigStore`, `TokenWatchingConfigStore`, `RecordingCommonStore` (+3 more) | 17 | a factory, a factory | 4 |
 | `IFocusTarget (Harbor.Tui.CellForge.Engine)` | [`src/Harbor.Tui.CellForge.Engine/Input/IFocusTarget.cs`](../src/Harbor.Tui.CellForge.Engine/Input/IFocusTarget.cs) | `IFocusable` | 16 | none | 0 |
 | `IFocusTarget (Harbor.Ui.Framework.Rendering)` | [`src/Harbor.Ui.Framework.Rendering/Input/IFocusTarget.cs`](../src/Harbor.Ui.Framework.Rendering/Input/IFocusTarget.cs) | `IFocusable` | 16 | none | 0 |
 | `ITuiRendererFactory` | [`src/Harbor.Hosting/Modules/TuiBackendRegistry.cs`](../src/Harbor.Hosting/Modules/TuiBackendRegistry.cs) | `PlainTuiRendererFactory`, `AnsiTuiRendererFactory`, `CellForgeTuiRendererFactory`, `PluginTuiRendererFactory`, `SpectreTuiRendererFactory` (+5 more) | 7 | none | 10 |
@@ -169,7 +169,7 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `RetryLlmClientDecorator`, [`src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs`](../src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs)
   - `InstrumentedLlmClient`, [`src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs`](../src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs)
 - **Out-of-tree implementations** (18):
-  - `FakeClient (Harbor.App.Avalonia.Tests)`, [`tests/Harbor.App.Avalonia.Tests/OnboardingViewModelLiveModelsTests.cs`](../tests/Harbor.App.Avalonia.Tests/OnboardingViewModelLiveModelsTests.cs)
+  - `FakeClient (Harbor.App.Avalonia.Tests)`, [`contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/OnboardingViewModelLiveModelsTests.cs`](../contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/OnboardingViewModelLiveModelsTests.cs)
   - `HangingLlmClient (Harbor.Application.Tests)`, [`tests/Harbor.Application.Tests/ExecutionTreeTests.cs`](../tests/Harbor.Application.Tests/ExecutionTreeTests.cs)
   - `TokenCapturingLlmClient`, [`tests/Harbor.Application.Tests/RunBudgetTests.cs`](../tests/Harbor.Application.Tests/RunBudgetTests.cs)
   - `ScriptedStreamClient`, [`tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs`](../tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs)

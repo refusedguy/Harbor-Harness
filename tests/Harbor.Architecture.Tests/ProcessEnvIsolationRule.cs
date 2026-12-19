@@ -624,8 +624,11 @@ public class ProcessEnvIsolationRule
                 + "only because it sits in the declared process-lifetime table. If that table stopped "
                 + "applying, this goes red and the exemption has become dead weight nobody re-checks.");
 
-        await Assert.That(clean.Any(s => s.Class == "AppHostDiTests")).IsTrue()
-            .Because("The other declared process-lifetime writer, for the same reason.");
+        await Assert.That(clean.Any(s => s.Class == "TuiModeTests")).IsTrue()
+            .Because(
+                "The current in-tree writer that restores its reads: TuiModeTests saves HOME, "
+                + "HARBOR_HOME and HARBOR_TUI and hands the same identifiers back in finally. The "
+                + "former AppHostDiTests process-lifetime writer moved to contrib/desktop-avalonia.");
     }
 
     /// <summary>

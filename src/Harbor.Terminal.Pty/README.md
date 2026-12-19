@@ -123,7 +123,7 @@ to `false` to require an absolute path.
 
 There is **no DI module and no `HARBOR_*` env var** — the desktop app
 constructs this directly. Its single production consumer is
-[`apps/Harbor.App.Avalonia`](../../apps/Harbor.App.Avalonia):
+[`contrib/desktop-avalonia/apps/Harbor.App.Avalonia`](../../contrib/desktop-avalonia/apps/Harbor.App.Avalonia):
 
 ```csharp
 services.AddSingleton<ITerminalPaneLauncher>(sp => new PermissionGatedTerminalPaneLauncher(
@@ -215,6 +215,6 @@ duplication #672 removes.
 
 ## See also
 
-- [`../../apps/Harbor.App.Avalonia`](../../apps/Harbor.App.Avalonia) — the consuming desktop app
-- [`../Harbor.Desktop.Shared/README.md`](../Harbor.Desktop.Shared/README.md) — shared desktop support
+- [`../../contrib/desktop-avalonia/apps/Harbor.App.Avalonia`](../../contrib/desktop-avalonia/apps/Harbor.App.Avalonia) — the consuming desktop app
+- [`../../contrib/desktop-avalonia/src/Harbor.Desktop.Shared/README.md`](../../contrib/desktop-avalonia/src/Harbor.Desktop.Shared/README.md) — shared desktop support
 - [`../Harbor.Tui.CellForge.Engine/README.md`](../Harbor.Tui.CellForge.Engine/README.md) — the terminal input/emulation layer for the TUI side

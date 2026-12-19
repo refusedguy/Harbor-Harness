@@ -1880,7 +1880,7 @@ jobs:
       # The floors are the non-vacuity proof: a gate handed a source with
       # one shard and no projects must not report "clean".
       - name: The CI project lists match their one source
-        run: python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 36
+        run: python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 37
 
       # The gate's own failure path. A gate edited until it never fires is
       # indistinguishable from a gate that found nothing, so the fixture
@@ -2187,14 +2187,6 @@ jobs:
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/*.*
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2245,6 +2237,18 @@ jobs:
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*.*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*.*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*.*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net10.0/*.*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2729,12 +2733,9 @@ jobs:
           - shard: ui
             runner: ubuntu-24.04-arm
             guard: true
-            # PerfTests live in renderer-perf-gate.yml — do not duplicate.
             projects: >-
               Harbor.Tui.Tests
               Harbor.Tui.RendererTests
-              Harbor.Tui.CellForge.Tests
-              Harbor.Ui.Framework.Tests
               Harbor.DesignSystem.Tests
               Harbor.Tui.CellForge.PtyTests
               Harbor.Terminal.Abstractions.Tests
@@ -2767,6 +2768,9 @@ jobs:
               Harbor.App.Cli.Tests
               Harbor.LoadTests
               Harbor.E2E.Framework.Tests
+              Harbor.Tui.PerfTests
+              Harbor.Tui.CellForge.Tests
+              Harbor.Ui.Framework.Tests
           - shard: arch
             runner: ubuntu-24.04-arm
             # The same guard as the four above: the suite discovers 1 094

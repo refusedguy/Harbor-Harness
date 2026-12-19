@@ -3,7 +3,7 @@
 The config schema, the config-store ports, the cross-view-model messages and
 the shared models/enums that every Harbor desktop app (Avalonia, WPF, MAUI,
 Blazor) binds. It is a **Presentation** leaf
-([docs/ARCHITECTURE_LAYERS.md](../../docs/ARCHITECTURE_LAYERS.md) §1), and it
+([docs/ARCHITECTURE_LAYERS.md](../../../../docs/ARCHITECTURE_LAYERS.md) §1), and it
 has exactly one Harbor reference.
 
 ## What is in it
@@ -66,7 +66,7 @@ None of its own: the ports are resolved out of DI by the composition root
 implementations live there too. `Harbor.Ui.Framework.Abstractions`'s
 `ICommonConfigModelRefReader` is the narrow read-only half of the same file and
 is bridged onto `ICommonConfigStore` by a per-platform adapter (see
-[ADR-009](../../docs/adr/DECISIONS.md)).
+[ADR-009](../../../../docs/adr/DECISIONS.md)).
 
 ## Usage
 
@@ -105,8 +105,8 @@ public sealed record CliConfig : AppConfigBase
 
 ## See also
 
-- [ADR-021](../../docs/adr/ADR-021-desktop-abstractions-split.md) — the
+- [ADR-021](../../../../docs/adr/ADR-021-desktop-abstractions-split.md) — the
   decision record for the split.
 - [`Harbor.Desktop.ViewModels`](../Harbor.Desktop.ViewModels/README.md) — the
   view-model layer that used to live here.
-- [docs/CONFIGURATION.md](../../docs/CONFIGURATION.md) — the config guide.
+- [docs/CONFIGURATION.md](../../../../docs/CONFIGURATION.md) — the config guide.

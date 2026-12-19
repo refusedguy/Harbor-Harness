@@ -77,7 +77,7 @@
   «оплачено» и «занято», и разделение намеренное (#623/#630). Сводить её с
   расходом — регресс, и §6 этот запрет повторяет.
 - **Capability модели** — `ModelEntryViewModel.Summary`
-  (`src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs:118-121`).
+  (`contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs:119-122`).
   Это факт каталога, а не измерение. Отдельный вопрос (удалить или
   доиспользовать), не часть нотации.
 
@@ -135,7 +135,7 @@
 5. **`ModelEntryViewModel` мёртв — и это проверяет гейт, а не только `rg`.**
    Формулировка в #788 («`rg ModelEntryViewModel` вне своего файла не даёт
    ничего») неточна: тип используется как тип элемента в
-   `SharedDataModels.cs:81` рядом с объявлением. Точнее так — **ни один другой
+   `contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs:88` рядом с объявлением. Точнее так — **ни один другой
    production-файл в `src/` и `apps/` на него не ссылается** (проверено: в
    `apps/` совпадений нет вообще), а гейт цитат именно это и проверяет:
    `tools/check-doc-cites.py:353-370` штрафует `DOC-TYPE-UNWIRED` за
@@ -144,9 +144,9 @@
    этого документа стоит `allow-unwired`.
 6. **Ни одна существующая тестовая пин-строка не стоит на `k`.** Все они на
    `K`: `StatusBarFactsParityTests.cs:179-180,199`,
-   `StatusProjectionTests.cs:102`, `StatusProjectorPanelTests.cs:74`,
+   `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusProjectionTests.cs:102`, `StatusProjectorPanelTests.cs:74`,
    `StatusSegmentOrderTests.cs:135,162`, `PanelWiringTests.cs:179,190,305`,
-   `CellForgeBuiltinPanelsTests.cs:372`, `StatusMappersTests.cs:219`. На `k`
+   `CellForgeBuiltinPanelsTests.cs:372`, `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusMappersTests.cs:220`. На `k`
    стоит только `SideBarViewTests.cs:51,106-111` (и это тест сайдбара, то есть
    писателя №5). Это важно для цены: чтение тестов уже сказало «`K`», и
    смена нотации на `k` — это изменение **тестовых ожиданий**, а не
