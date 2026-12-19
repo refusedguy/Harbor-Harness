@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Harbor.Abstractions.Permissions;
 using Harbor.Application.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -78,6 +79,32 @@ public sealed class ConfigStorePersistenceTests
             await Assert.That(doc.RootElement.GetProperty("logLevel").GetString()).IsEqualTo("debug");
             await Assert.That(persisted.Contains("\"logLevel\":null", StringComparison.Ordinal)).IsFalse()
                 .Because("the Harbor raw DTO must not own or null out the shared logLevel key");
+        }
+        finally
+        {
+            DeleteTempConfig(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_RefusesProtectedPathPermissionRule()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var config = HarborConfig.Default;
+            config.Permissions["code"] = new List<PermissionRule>
+            {
+                new("write", ".harbor/config.json", PermissionAction.Allow),
+            };
+
+            var saved = await store.SaveAsync(config);
+
+            await Assert.That(saved.IsFailure).IsTrue();
+            await Assert.That(saved.Error).Contains("protected path");
+            await Assert.That(File.Exists(path)).IsFalse()
+                .Because("the refusal must happen before the file is touched");
         }
         finally
         {

@@ -185,6 +185,21 @@ public sealed class JsonConfigStore : IConfigStore
             return validation;
         }
 
+        // #2679 F020: never persist an "always" permission rule for a protected
+        // Harbor settings path. PermissionService refuses at the persist site;
+        // this is the second gate on the config save path itself.
+        foreach (var (_, rules) in config.Permissions)
+        {
+            foreach (var rule in rules)
+            {
+                if (!ConfigPathGuard.IsProtected(rule.Pattern)) continue;
+                string protectedError =
+                    $"permissions: refusing to persist an always rule for protected path '{rule.Pattern}'";
+                if (_logger is not null) JsonConfigStoreLog.SaveConfigFailed(_logger, protectedError);
+                return Result.Failure(protectedError);
+            }
+        }
+
         SemaphoreSlim gate = ConfigFilePersistence.GetPathLock(_configPath);
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
