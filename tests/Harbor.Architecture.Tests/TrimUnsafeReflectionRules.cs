@@ -49,14 +49,15 @@
 //     off"). No trimmer runs.
 //   * `TrimmerRootAssembly` — 0. `ILLink.Descriptors.xml` / `link.xml` /
 //     `rd.xml` — 0 files. There is no root set for a trimmer to be fed.
-//   * `IsAotCompatible=true` — 4 projects: `Harbor.Tui.CellForge`,
-//     `Harbor.Tui.CellForge.Engine`, `Harbor.Ui.Framework.Rendering`,
-//     `Harbor.DesignSystem`. (Two further hits for the string are prose in
-//     comments.) That flag defaults `IsTrimmable`, `EnableTrimAnalyzer`,
-//     `EnableSingleFileAnalyzer` and `EnableAotAnalyzer` to true, so IL2xxx
-//     IS machine-checked — inside those four projects only. Three of them
-//     contain no `JsonSerializer` call at all; `Harbor.DesignSystem` has one
-//     file and it already goes through `ThemeJsonContext`.
+//   * `IsAotCompatible=true` — 7 projects: `Harbor.Tui.CellForge`,
+//     `Harbor.Tui.CellForge.Engine`, `Harbor.Tui.CellForge.Syntax`,
+//     `Harbor.Tui.CellForge.Prompts`, `Harbor.Tui.CellForge.Primitives`,
+//     `Harbor.Ui.Framework.Rendering`, `Harbor.DesignSystem`. (Two further hits
+//     for the string are prose in comments.) That flag defaults `IsTrimmable`,
+//     `EnableTrimAnalyzer`, `EnableSingleFileAnalyzer` and `EnableAotAnalyzer`
+//     to true, so IL2xxx IS machine-checked — inside those seven projects only.
+//     Six of them contain no `JsonSerializer` call at all; `Harbor.DesignSystem`
+//     has one file and it already goes through `ThemeJsonContext`.
 //
 // So the honest count is small, and the guard is sized to the measured count
 // rather than to the size of the fear. Turning the publish on is #413's job and

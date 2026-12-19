@@ -99,7 +99,7 @@ full backlog. Highlights:
 | Storage backends | `src/Harbor.Storage.{Jsonl,Memory,Sqlite}/` |
 | LLM providers | `src/Harbor.Providers.{Anthropic,OpenAI,Ollama,OpenAiCompatible,Shared}/` |
 | Builtin tools (18) | `src/Harbor.Tools.Builtin/Tools/` (read/write/edit/bash/glob/grep/ls/task/webfetch/patch/notebook/ripgrep/tree/mcp/skill/read_mcp_resource/mcp_prompt и др.) |
-| Terminal TUI renderers | in-solution: `src/Harbor.Tui.{AnsiPlain,CellForge(+.Engine/.Syntax/.Prompts),Notifications}/`; optional (`contrib/tui/`): Spectre, Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel. The SharpConsoleUI renderer (`Harbor.Tui.NickConsoleEx`, id `nickconsoleex`) is **not** part of the product any more: it and the vendored `nickprotop/ConsoleEx` submodule moved to `contrib/` (ADR-019) |
+| Terminal TUI renderers | in-solution: `src/Harbor.Tui.{AnsiPlain,CellForge(+.Engine/.Syntax/.Prompts/.Primitives),Notifications}/`; optional (`contrib/tui/`): Spectre, Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel. The SharpConsoleUI renderer (`Harbor.Tui.NickConsoleEx`, id `nickconsoleex`) is **not** part of the product any more: it and the vendored `nickprotop/ConsoleEx` submodule moved to `contrib/` (ADR-019) |
 | Platform apps (composition roots) | `apps/Harbor.App.{Cli,Avalonia}/`; WPF / MAUI / Blazor — `contrib/apps/` |
 | Reusable UI components | `apps/Harbor.App.Avalonia/Views/Components/`, `contrib/apps/Harbor.App.Blazor/Components/Shared/`, `contrib/apps/Harbor.App.Wpf/Controls/` |
 | Tests | `tests/Harbor.*.Tests/`, `tests/Harbor.E2E.*/`, `tests/Harbor.Benchmarks/` (+ contrib-наборы в `contrib/tests/`) |
