@@ -477,7 +477,7 @@ public sealed partial class BashTool : ITool
 
         if (string.Equals(tokens[1], "branch", StringComparison.Ordinal))
         {
-            if (tokens.Count != 3 || tokens[2].StartsWith('-'))
+            if (tokens.Count != 3 || IsGitFlagToken(tokens[2]))
                 return Result.Success(command);
 
             string proposed = tokens[2];
