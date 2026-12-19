@@ -509,6 +509,15 @@ public sealed partial class BashTool : ITool
         return Result.Success(command);
     }
 
+    /// <summary>True for a git option token such as <c>-a</c> or <c>--list</c>.</summary>
+    private static bool IsGitFlagToken(string token)
+    {
+        if (token.Length < 2 || token[0] != '-')
+            return false;
+        int index = token.Length > 2 && token[1] == '-' ? 2 : 1;
+        return index < token.Length && char.IsAsciiLetter(token[index]);
+    }
+
     /// <summary>True when the text is already a safe git ref name that should not be rewritten.</summary>
     private static bool IsValidGitBranchName(string name)
     {
