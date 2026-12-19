@@ -82,7 +82,9 @@
 # never inspected — regeneration happens on merge to dev/master instead). One
 # cheap job does run on a PR that touches `assets/demo/**`: `pr-no-gifs` below,
 # which fails the PR outright, because that path is otherwise invisible — `ci.yml`
-# lists it in BOTH `paths-ignore` blocks.
+# lists it in BOTH `paths-ignore` blocks. The workflow-owned branch
+# `demo-gifs/regenerate` is the one allowed exception, because the recorder
+# publishes its output there for review.
 #
 # MAINTAINER GUIDE: docs/DEMO_GIFS.md — what counts as an intentional update, how
 # to tell it from a foreign re-record, what the drift gate compares, and why a PR
@@ -121,8 +123,10 @@ on:
   # `assets/demo/` on every successful re-record, so adding the path to `push` would
   # make each run retrigger the next one; `[skip ci]` in its commit subject is what
   # prevents that, and that is a suppression rule to depend on only when there is no
-  # alternative. A pull_request trigger cannot loop — the recorder pushes to dev and
-  # never opens a PR — so the guarantee does not rest on a marker in a commit message.
+  # alternative. A pull_request trigger cannot loop — the recorder pushes to the
+  # workflow-owned `demo-gifs/regenerate` branch, never to dev, and a PR opened from
+  # that branch is allowed by `pr-no-gifs` below — so the guarantee does not rest
+  # on a marker in a commit message.
   pull_request:
     paths:
       - "assets/demo/**"
@@ -141,7 +145,7 @@ on:
         type: string
         default: "500"
       record_baseline:
-        description: "Rewrite assets/demo/baseline.json from this run's GIFs (report-only). This dispatch commits the rewritten manifest and GIFs back to the branch."
+        description: "Rewrite assets/demo/baseline.json from this run's GIFs (report-only). This dispatch publishes the rewritten manifest and GIFs to the demo-gifs/regenerate branch for a PR or tracking issue."
         type: boolean
         default: false
       reproducibility:
@@ -150,7 +154,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 # Hourly throttle: with our merge velocity every dev-push would otherwise
 # regenerate GIFs. Manual dispatch always proceeds.
@@ -188,9 +192,13 @@ jobs:
 
   demo-gifs:
     needs: [gate]
-    if: needs.gate.outputs.proceed == 'true'
+    if: github.event_name != 'pull_request' && needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     steps:
       - uses: actions/checkout@v7
 
@@ -654,33 +662,35 @@ jobs:
             assets/demo/baseline.json
           if-no-files-found: warn
 
-      # Commit regenerated GIFs — explicit rather than git-auto-commit-action.
+      # Publish regenerated GIFs — explicit rather than git-auto-commit-action.
       #
-      # That action commits and pushes in one shot, so when dev moves while the
-      # recording is running (it takes minutes) the push is rejected and the job
-      # goes red on a pure race. That is what happened on dev at 09:41.
+      # dev and master are protected by the repository ruleset: a direct push is
+      # rejected with "Changes must be made through a pull request". So the
+      # recorder publishes its commit to a workflow-owned branch and opens or
+      # updates a pull request from that branch. When GITHUB_TOKEN is not allowed
+      # to create a pull request (the repository setting can be off), the branch
+      # and an open tracking issue are the review record instead of a red run
+      # that throws the regenerated output away. The next push that finds drift
+      # updates the same branch and issue or PR — nothing is dropped silently.
       #
-      # The obvious fix — `continue-on-error`, or a `skip` — is the wrong one,
-      # and it is worth being explicit about why. If the GIFs DID change, a
-      # swallowed push means the regeneration is silently dropped: the job
-      # reports success, the README GIFs are stale, and nothing records that
-      # anyone noticed. That is a gate that looks present and does nothing,
-      # which is the failure mode this repo keeps paying for. A red that means
-      # "I could not save the regenerated output" is honest; a green that means
-      # "I threw the regenerated output away" is not.
+      # A failed publish is still a red run: a green that means "I threw the
+      # regenerated output away" is worse than a red that says "I could not save
+      # it". The fixed bot branch is owned by this workflow; its lease-guarded
+      # update refuses if someone else moved it, and neither push targets dev or
+      # master.
       #
-      # So: commit, then rebase onto the current remote and push, with retries.
-      # A race resolves. A genuine problem — an unresolvable conflict, a
-      # rejected permission — still fails, which is correct.
       # A record_baseline dispatch rewrites the manifest, but the next push
       # cannot commit it: that push re-records against the OLD manifest, so the
       # drift gate fails before this step ever runs (issue #2507). The manifest
       # CI just generated must be committed by the run that generated it, or it
       # dies in an artifact and the loop never closes.
-      - name: Commit regenerated GIFs (push, or a re-record dispatch)
+      - name: Publish regenerated GIFs (bot branch, PR or tracking issue)
         if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.record_baseline)
         env:
           DEMO_BRANCH: ${{ github.ref_name }}
+          PR_BRANCH: demo-gifs/regenerate
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -702,29 +712,77 @@ jobs:
 
           git commit -m "chore(demo): regenerate README GIFs [skip ci]"
 
-          # Race-tolerant push. Each attempt re-fetches and rebases onto
-          # whatever dev is now, so a commit that landed while the tape was
-          # recording does not block the regenerated output from landing too.
+          # Race-tolerant publish. Each attempt re-fetches and rebases onto
+          # whatever the source branch is now, then publishes HEAD to the
+          # workflow-owned branch. The lease check keeps an unexpected move of
+          # that branch from being overwritten silently.
           for attempt in 1 2 3 4 5; do
             git fetch origin "$DEMO_BRANCH" --quiet
             if git rebase "origin/$DEMO_BRANCH" 2>/dev/null; then
-              if git push origin "HEAD:$DEMO_BRANCH"; then
-                echo "pushed regenerated GIFs on attempt $attempt"
-                exit 0
+              remote_sha=$(git ls-remote origin "refs/heads/$PR_BRANCH" | sed -n 's/^\([0-9a-f]\{40\}\)[[:space:]].*/\1/p')
+              if [ -n "$remote_sha" ]; then
+                push_cmd=(git push origin "--force-with-lease=refs/heads/$PR_BRANCH:$remote_sha" "HEAD:refs/heads/$PR_BRANCH")
+              else
+                push_cmd=(git push origin "HEAD:refs/heads/$PR_BRANCH")
+              fi
+              if "${push_cmd[@]}"; then
+                echo "published regenerated GIFs to $PR_BRANCH on attempt $attempt"
+                break
               fi
             else
               # A real conflict in the demo assets: abort the rebase and let the
-              # job fail loudly rather than force-push over someone's work.
+              # job fail loudly rather than overwrite someone's work.
               git rebase --abort || true
               echo "::error::rebase onto origin/$DEMO_BRANCH conflicts; regenerated GIFs NOT committed" >&2
               exit 1
             fi
-            echo "push attempt $attempt lost a race with origin/$DEMO_BRANCH; retrying"
+            if [ "$attempt" = 5 ]; then
+              echo "::error::could not publish regenerated GIFs to $PR_BRANCH after 5 attempts; the drift gate above passed, so the recording is newer than assets/demo/ on $DEMO_BRANCH" >&2
+              exit 1
+            fi
+            echo "publish attempt $attempt lost a race with origin/$DEMO_BRANCH or $PR_BRANCH; retrying"
             sleep $((attempt * 5))
           done
 
-          echo "::error::could not push regenerated GIFs after 5 attempts; the drift gate above passed, so the recording is newer than assets/demo/ on $DEMO_BRANCH" >&2
-          exit 1
+          HEAD_SHA=$(git rev-parse HEAD)
+          RUN_URL="https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+
+          EXISTING_PR=$(gh pr list --repo "$GH_REPO" --head "$PR_BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING_PR" ]; then
+            echo "updated existing pull request #$EXISTING_PR for $PR_BRANCH"
+            exit 0
+          fi
+
+          PR_BODY=$(printf '%s\n' \
+            "The \`demo-gifs\` workflow regenerated the README GIFs from run $RUN_URL and published them to the workflow-owned branch \`$PR_BRANCH\` at commit \`$HEAD_SHA\`." \
+            "" \
+            "The branch is the recorder's output; do not hand-edit its GIFs. Review the drift-gate table in the run summary, then merge this pull request to land the regenerated assets." \
+            "" \
+            "Direct pushes to \`$DEMO_BRANCH\` are rejected by the branch ruleset, and \`pr-no-gifs\` allows this bot branch while still rejecting demo-asset changes in every other pull request.")
+          if PR_URL=$(gh pr create --repo "$GH_REPO" --base "$DEMO_BRANCH" --head "$PR_BRANCH" \
+            --title "chore(demo): regenerate README GIFs" --body "$PR_BODY" 2>pr-create.err); then
+            echo "opened pull request for $PR_BRANCH: $PR_URL"
+            exit 0
+          fi
+
+          PR_ERROR=$(tr '\n' ' ' < pr-create.err)
+          echo "::warning::gh pr create failed; recording the regenerated output in a tracking issue instead: $PR_ERROR"
+          ISSUE_TITLE="demo-gifs: regenerated GIFs ready on $PR_BRANCH"
+          ISSUE_BODY=$(printf '%s\n' \
+            "The \`demo-gifs\` workflow regenerated the README GIFs from run $RUN_URL and published them to the workflow-owned branch \`$PR_BRANCH\` at commit \`$HEAD_SHA\`." \
+            "" \
+            "Automated PR creation failed (\`$PR_ERROR\`). Open a pull request from the branch to land the regenerated assets:" \
+            "" \
+            "https://github.com/$GH_REPO/compare/$DEMO_BRANCH...$PR_BRANCH?expand=1" \
+            "" \
+            "\`pr-no-gifs\` allows this branch because the recorder owns it; every other pull request that changes \`assets/demo/\` is still rejected.")
+          EXISTING_ISSUE=$(gh issue list --repo "$GH_REPO" --state open --search "\"$ISSUE_TITLE\" in:title" --json number,title --jq '.[] | select(.title == "'"$ISSUE_TITLE"'") | .number' | sed -n '1p')
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue edit "$EXISTING_ISSUE" --repo "$GH_REPO" --body "$ISSUE_BODY"
+            echo "updated tracking issue #$EXISTING_ISSUE for $PR_BRANCH"
+          else
+            gh issue create --repo "$GH_REPO" --title "$ISSUE_TITLE" --body "$ISSUE_BODY"
+          fi
 
   # A PR must not carry demo GIFs (issue #26). ~20 seconds, no .NET, no encoder —
   # it reads the PR's own file list and fails if the recorded set is in it.
@@ -738,6 +796,11 @@ jobs:
   # Fail-loud on an unreadable diff. If the comparison cannot be made, passing would
   # be indistinguishable from "the PR is clean", and a green that means "I did not
   # look" is the failure this repo keeps paying for.
+  #
+  # The one narrow allowance: a same-repository PR whose head is the exact
+  # workflow-owned branch `demo-gifs/regenerate`. That branch holds the recorder's
+  # output and nothing else; every other PR touching `assets/demo/**` is still
+  # rejected outright.
   pr-no-gifs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -756,8 +819,15 @@ jobs:
       - name: No demo GIFs in a PR
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
+
+          if [ "$PR_HEAD_REF" = "demo-gifs/regenerate" ] && [ "$PR_HEAD_REPO" = "$GITHUB_REPOSITORY" ]; then
+            echo "this PR is from the workflow-owned demo-gifs/regenerate branch — allowed"
+            exit 0
+          fi
 
           if [ -z "$BASE_SHA" ]; then
             echo "::error::no base sha on this event — refusing to report a clean PR"
@@ -773,7 +843,7 @@ jobs:
             echo "::error::this PR changes the recorded demo assets:"
             echo "$changed" | while read -r f; do echo "::error::  $f"; done
             echo "::error::assets/demo/*.gif and baseline.json are written by the"
-            echo "::error::demo-gifs workflow on merge to dev, never by a PR. Regenerate"
+            echo "::error::demo-gifs workflow and land through its demo-gifs/regenerate PR. Regenerate"
             echo "::error::with: gh workflow run demo.yml -f record_baseline=true"
             echo "See docs/DEMO_GIFS.md for what counts as an intentional re-record."
             exit 1
