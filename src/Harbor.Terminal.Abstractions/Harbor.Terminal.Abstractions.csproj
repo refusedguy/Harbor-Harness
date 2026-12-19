@@ -9,8 +9,8 @@
     ITuiPlugin (terminal-side plugin contract), and the GFM table renderer.
 
     Used ONLY by the Harbor.Tui.* terminal renderers (Ansi, Spectre, Plain,
-    TerminalGui, RazorConsole, Termina, Sixel, Notifications, SpectreTui,
-    Spectre.Fullscreen). Desktop GUIs (Avalonia/WPF/MAUI/Blazor) consume
+    TerminalGui, RazorConsole, Termina, Sixel, SpectreTui, Spectre.Fullscreen),
+    and the CLI/plugin hosts. Desktop GUIs (Avalonia/WPF/MAUI/Blazor) consume
     Harbor.Ui.Framework directly and do NOT reference this project.
 
     Dependency policy (Clean Architecture — Domain/Presentation abstraction):

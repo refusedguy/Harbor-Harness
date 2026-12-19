@@ -2,8 +2,7 @@
 // lazygit / navi pattern, from the TUI primitives research catalog).
 //
 // The chat layer owns CommandPaletteView (painting, group headers, drill-down
-// frames) and CellForgeJumpPalettePanel (sessions, worktrees, git status).
-// Both are domain-bound. This type is the primitive underneath them: a command
+// frames). It is domain-bound. This type is the primitive underneath it: a command
 // catalog, an alias table, fuzzy ranking and input history with older/newer
 // navigation. It paints nothing, owns no store, imports no chat/session type,
 // and reuses the engine's own FuzzyMatcher. Any host can drive it and render

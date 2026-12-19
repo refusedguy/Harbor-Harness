@@ -19,15 +19,10 @@ namespace Harbor.App.Cli.Repl.Commands;
 /// <remarks>
 ///     <para>
 ///         <b>Why the palette axis and not the panel plane (issue #857).</b>
-///         The jump palette also exists as
-///         <c>CellForgeJumpPalettePanel</c> — a <c>Center</c>-placed
-///         <c>IPanelProvider</c> whose <c>OnKey</c> no product host can reach,
-///         so Ctrl+J toggled state nobody painted. Reaching it through the
-///         panel plane would mean a third hand-written input path
-///         (<c>OverlayStack.RouteKey</c> and <c>CellScreenPanelDock.RoutePanelKey</c>
-///         are already unreachable for the same reason) and a
-///         <c>Focused</c> precondition the product has no producer for. The
-///         palette route needs neither: the frame stack, the query filter, the
+///         The jump palette used to also exist as a <c>Center</c>-placed
+///         <c>IPanelProvider</c> whose <c>OnKey</c> no product host could reach,
+///         so Ctrl+J toggled state nobody painted; that panel was removed. The
+///         palette route is live: the frame stack, the query filter, the
 ///         ↑↓ selection and the Enter commit are already live, and the rows,
 ///         the fuzzy match and the session merge are already
 ///         <c>WorktreeJumpSeeder</c> / <c>WorktreeJumpPaletteModel</c> with

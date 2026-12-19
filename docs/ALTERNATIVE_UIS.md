@@ -10,8 +10,7 @@ one for your workflow.
 
 > **Расположение проектов:** in-solution рендереры —
 > `src/Harbor.Tui.AnsiPlain/` (`ansi` + `plain`), `src/Harbor.Tui.CellForge/` +
-> `CellForge.Engine/` (`cellforge`, legacy-алиас `consoleex`) и
-> `src/Harbor.Tui.Notifications/` (не скомпонован в CLI). Рендереры семейства Spectre +
+> `CellForge.Engine/` (`cellforge`, legacy-алиас `consoleex`). Рендереры семейства Spectre +
 > TerminalGui/Termina/RazorConsole живут в `contrib/tui/` и комплируются только когда
 > `Harbor.Hosting` собран с `HarborWithSpectreTui=true` (distro-сборки либо
 > `-p:HarborWithSpectreTui=true`; см. `src/Harbor.Hosting/Harbor.Hosting.csproj:169-176`).
@@ -38,8 +37,7 @@ one for your workflow.
 > разработки и CI. Десктопные GUI (WPF ~80 MB / Avalonia ~60 MB) — для Windows
 > или кросс-платформы. MAUI (~90 MB desktop / 30–50 MB mobile) — для телефона
 > и WinUI. Blazor Server (~50 MB) — для браузера и удалённого доступа. Sixel
-> (~1 MB) — для терминалов с поддержкой картинок. Notifications (~2 MB) — для
-> фоновых задач. Раздел "Pros/Cons по-русски" — в конце.
+> (~1 MB) — для терминалов с поддержкой картинок. Раздел "Pros/Cons по-русски" — в конце.
 
 ---
 
@@ -61,7 +59,6 @@ one for your workflow.
 | **`Maui`** ⭐ new        | `maui`           | WinUI / Android / iOS / macOS   | Mobile+Desktop| ~90 MB desktop / 30–50 MB mobile | MAUI workload, platform SDKs | Phone + tablet + Mac Catalyst support. Touch-friendly layout.       |
 | **`Blazor`** ⭐ new      | `blazor`         | Any browser (server runs anywhere) | Web UI     | ~50 MB + ~10 MB / client | ASP.NET Core, Kestrel, SignalR | Run on a server, view from any browser. Remote access, mobile web.   |
 | **`Sixel`** ⭐ new       | `sixel`          | Sixel-capable terminals         | Streaming     | ~1 MB         | (inherits Ansi)                  | Inline image rendering (PNG/JPEG → Sixel) in supported terminals.    |
-| **`Notifications`** ⭐ new | `notifications` | Any (uses OS notif)             | Non-interactive | ~2 MB      | OS notif tool (notify-send etc.)  | Background agents / CI / watch loops — fire-and-forget notifications.|
 
 ---
 
@@ -214,11 +211,8 @@ What do you want?
 ├── Run Harbor on a server / in Docker, view from any browser (incl. phone)
 │   └── HARBOR_TUI=blazor         (Blazor Server; Kestrel on :5000; CSS + accessibility)
 │
-├── View images inline in a Sixel-capable terminal
-│   └── HARBOR_TUI=sixel          (extends Ansi; emits Sixel for image tool results)
-│
-└── Run Harbor in the background / CI and get pinged when done
-    └── HARBOR_TUI=notifications  (fires OS notification on errors, completion, compaction)
+└── View images inline in a Sixel-capable terminal
+    └── HARBOR_TUI=sixel          (extends Ansi; emits Sixel for image tool results)
 ```
 
 ---
@@ -372,30 +366,6 @@ Inside the `MainPage.xaml.cs`, the `OnStoreChanged` handler uses
 `MainThread.BeginInvokeOnMainThread(...)` — MAUI's equivalent of
 `Dispatcher.BeginInvoke`.
 
-### 4.6 Non-interactive (notifications)
-
-```csharp
-public sealed class NotificationTuiRenderer : BaseTuiRenderer
-{
-    public override Task RenderAsync(AgentEvent @event, CancellationToken ct)
-    {
-        switch (@event)
-        {
-            case AgentErrorEvent err:
-                _backend.Notify("Harbor — error", err.Message, isError: true);
-                break;
-            case AgentEndEvent:
-                _backend.Notify("Harbor — done", "Agent finished.", isError: false);
-                break;
-        }
-        return base.RenderAsync(@event, ct);
-    }
-
-    public override Task<Result<string>> ReadLineAsync(string prompt, CancellationToken ct)
-        => Task.FromResult(Result.Success(string.Empty));   // no input
-}
-```
-
 ---
 
 ## 5. Migration path
@@ -436,8 +406,6 @@ Side tracks:
 
 - **Sixel** extends `Ansi` — drop in when your terminal supports Sixel
   and you want inline image rendering. Same memory as Ansi (~1 MB).
-- **Notifications** replaces the renderer entirely — use when you don't
-  want any visible output, just OS notifications on key events.
 
 ---
 
@@ -451,7 +419,6 @@ connected client where applicable. Memory is RSS in MB.
 | Ansi             | ~1 MB      | <100 ms      | ~5 MB (AOT)       |
 | Plain            | ~1 MB      | <100 ms      | ~5 MB (AOT)       |
 | Sixel            | ~1 MB      | <100 ms      | ~5 MB             |
-| Notifications    | ~2 MB      | <200 ms      | ~6 MB             |
 | Spectre          | ~10 MB     | ~200 ms      | ~15 MB            |
 | SpectreTui       | ~50 MB     | ~500 ms      | ~25 MB            |
 | TerminalGui      | ~20 MB     | ~300 ms      | ~20 MB            |
@@ -463,8 +430,8 @@ connected client where applicable. Memory is RSS in MB.
 | MAUI (Android)   | ~30–50 MB  | ~500 ms      | APK ~20 MB        |
 
 Notes:
-- The terminal renderers (`Ansi`, `Plain`, `Sixel`, `Notifications`) keep the
-  total process under 5 MB and are NativeAOT-compatible.
+- The terminal renderers (`Ansi`, `Plain`, `Sixel`) keep the total process
+  under 5 MB and are NativeAOT-compatible.
 - `SpectreTui`'s 50 MB comes from the Spectre.Console + Spectre.Tui widget
   graph; it's the price of full-screen repaint.
 - Desktop GUIs (`WPF`, `Avalonia`, `MAUI`) cannot be NativeAOT-published
@@ -666,34 +633,6 @@ Notes:
 
 ---
 
-### Notifications
-
-**EN pros:**
-- Lowest cognitive load — no terminal output to monitor.
-- Works in the background: CI, dev server, watch loop.
-- ~2 MB RSS — the lightest non-trivial renderer.
-- Cross-platform (Linux notify-send, macOS osascript, Windows msg.exe).
-
-**EN cons:**
-- Cannot display prompts — `ReadLineAsync` returns empty.
-- No transcript — you don't see what the agent did, only that it finished.
-- No notification deduplication yet — a failing loop can spam.
-- Windows backend uses modal `msg.exe`; proper toasts need `snoretoast.exe`.
-
-**RU плюсы:**
-- Минимальная когнитивная нагрузка — не нужно следить за терминалом.
-- Работает в фоне: CI, dev-сервер, watch-цикл.
-- ~2 MB RSS — самый лёгкий нетривиальный рендерер.
-- Кросс-платформенный (Linux notify-send, macOS osascript, Windows msg.exe).
-
-**RU минусы:**
-- Не может показывать промпты — `ReadLineAsync` возвращает пустую строку.
-- Нет транскрипта — вы не видите, что сделал агент, только что закончил.
-- Пока нет дедупликации уведомлений — падающий цикл может спамить.
-- Windows-бэкенд использует модальный `msg.exe`; нормальные тосты требуют `snoretoast.exe`.
-
----
-
 ## 8. How to add another renderer
 
 1. Create `src/Harbor.Tui.<Framework>/` project.
@@ -736,8 +675,6 @@ through `TuiEffect`.
   auth (cookie, OIDC, or mTLS).
 - **Sixel auto-detection.** Send `DA1` (`\x1b[c`), parse the response for
   `;4;`, and only emit Sixel when supported.
-- **Notifications dedup.** Debounce notifications of the same category within
-  a 5-second window.
 - **MAUI manifests.** Add `AndroidManifest.xml`, `Info.plist` so mobile builds
   actually package.
 - **Avalonia 12.1 bring-up (DONE in Task U1).** Upgraded from 11.2.7 → 12.1.0.

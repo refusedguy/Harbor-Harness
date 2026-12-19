@@ -36,7 +36,7 @@
 - **TUI (in `Harbor.slnx`)**: `Harbor.Terminal.Abstractions` (contracts) +
   `Harbor.Tui.AnsiPlain` (ids `plain`, `ansi`), `Harbor.Tui.CellForge` (+`.Engine`,
   `.Syntax`, `.Prompts`; id `cellforge`, legacy alias `consoleex`; alt-screen
-  cell-diff MVP, CE-0…CE-5), `Harbor.Tui.Notifications`. The SharpConsoleUI
+  cell-diff MVP, CE-0…CE-5). The SharpConsoleUI
   renderer (`Harbor.Tui.NickConsoleEx`, id `nickconsoleex`) is **not** in this
   list any more: it moved to `contrib/` (ADR-019), so `HARBOR_TUI=nickconsoleex`
   selects nothing.
@@ -333,7 +333,7 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 - Animated streaming text with typewriter cursor (`TypewriterStreamingText` control — `apps/Harbor.App.Avalonia/Views/Controls/`)
 - Collapsible tool-call cards with status + duration (`ToolCallCardView`)
 - Token-usage sparkline in status bar (`Sparkline` control)
-- Toast notifications with slide-in + auto-dismiss (`ToastService` + `ToastNotificationsView`; `src/Harbor.Tui.Notifications/` for the TUI side)
+- Toast notifications with slide-in + auto-dismiss (`ToastService` + `ToastNotificationsView`)
 - Provider/model picker with search + auth status (`ProviderModelPickerViewModel`, `/model` rebind + provider health check from PROD-UI-0)
 - Onboarding wizard with stepper dots (`OnboardingWindow.axaml`: "Progress stepper: 5 dots")
 - Command palette with fuzzy filter + command/session/file sources (`CommandPaletteViewModelBase.FuzzyScore`, re-verified 2026-08-27)
@@ -371,7 +371,7 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 | E2E tests passing | 12 + CellForge PTY suite |
 | Builtin tools | 25 (`HarborToolSetKind.Full14` — enum name predates the count) |
 | Sample plugins | 4 CS-source + 4 DLL legacy |
-| TUI renderers | 7 projects in src/ (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Syntax, Tui.CellForge.Prompts, Tui.Notifications) → 3 registered backends (`plain`, `ansi`, `cellforge` (alias `consoleex`)) + 8 in contrib/tui |
+| TUI renderers | 6 projects in src/ (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Syntax, Tui.CellForge.Prompts) → 3 registered backends (`plain`, `ansi`, `cellforge` (alias `consoleex`)) + 8 in contrib/tui |
 | Desktop platforms | Avalonia (`apps/`); WPF / MAUI (`contrib/apps/`) |
 | Web platforms | Blazor Server (`contrib/apps/`) |
 | Native LLM providers | 4 |

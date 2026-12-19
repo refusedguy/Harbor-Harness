@@ -49,9 +49,8 @@ public enum KeyModifiers : byte
 /// is the same call — the two are one predicate, and a site that needs Shift
 /// refused is asking for something this type deliberately does not offer.
 /// That is not the same as "no modifiers at all": a widget binding a shifted
-/// rune of its own (<c>DiffViewerOverlay</c> binds <c>G</c>,
-/// <c>ImageViewerOverlay</c> binds <c>_</c>) holds no text buffer and still
-/// admits Shift, because Shift means something AT THAT SITE.
+/// rune of its own (<c>ImageViewerOverlay</c> binds <c>_</c>) holds no text
+/// buffer and still admits Shift, because Shift means something AT THAT SITE.
 /// </para>
 /// </remarks>
 public static class KeyModifierGate

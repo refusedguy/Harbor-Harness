@@ -734,7 +734,7 @@ public sealed partial class DialogOverlay
     /// <summary>
     /// Whether a legacy key press types a character into a buffer. Single gate
     /// for all three editing kinds (#473), and the same expression
-    /// <see cref="DiffViewerOverlay"/> already uses at its own char arm: Ctrl or
+    /// <c>ImageViewerOverlay</c> already uses at its own char arm: Ctrl or
     /// Alt means the gesture is a command, Shift means it is a case.
     /// <para>
     /// This is the modifier half of the rule the kitty overload applies at

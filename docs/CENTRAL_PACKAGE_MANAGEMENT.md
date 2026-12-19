@@ -261,9 +261,8 @@ file's own, recounted; the rows sum to the total at the bottom):
 | Source generators | 2 | `Termina.Generators`, `AutoCtor` |
 | DI analyzers | 3 | `DependencyInjection.Lifetime.Analyzers`, `Excubo.Analyzers.DependencyInjectionValidation`, `Excubo.Analyzers.Annotations` |
 | Serilog | 5 | `Serilog`, `Serilog.Extensions.Hosting`, `Serilog.Sinks.File`, `Serilog.Sinks.Console`, `Serilog.Sinks.Async` |
-| Diff | 1 | `DiffPlex` |
 | Reference hygiene | 1 | `ReferenceTrimmer` (build-time only, #1853) |
-| **Total (at migration time; now 79)** | **79** | |
+| **Total (at migration time; now 78)** | **78** | |
 
 ### 4.4 The build orchestrator project outside CPM
 
@@ -360,8 +359,7 @@ The new `apps/Harbor.App.*` + `desktop/Harbor.Desktop.*` projects (per `docs/aud
 <PackageVersion Include="MudBlazor" Version="8.0.0" />
 <PackageVersion Include="LiveChartsCore.SkiaSharpView.Blazor" Version="2.0.0-rc6" />
 
-<!-- ── Code editor + diff + fuzzy ───────────────────────────────────── -->
-<PackageVersion Include="DiffPlex" Version="1.9.0" />
+<!-- ── Code editor + fuzzy ──────────────────────────────────────────── -->
 <PackageVersion Include="FuzzySharp" Version="2.0.2" />
 <PackageVersion Include="Pty.Net" Version="0.5.81" />
 

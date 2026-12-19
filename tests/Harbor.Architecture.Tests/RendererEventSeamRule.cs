@@ -568,14 +568,12 @@ public sealed class RendererEventSeamRule
 
         // Namespaces are FLAT even where the file sits in a subfolder: the
         // canonical backend lives at src/Harbor.Tui.CellForge/Chat/… but declares
-        // `namespace Harbor.Tui.CellForge`. These four are the ones the
-        // convention is actually written about — the fifth (#575's subject) is
-        // CellForgeTuiRenderer.
+        // `namespace Harbor.Tui.CellForge`. These are the ones the convention is
+        // actually written about — CellForgeTuiRenderer is #575's subject.
         string[] expected =
         [
             "Harbor.Tui.AnsiPlain.AnsiPlainTuiRenderer",
             "Harbor.Tui.CellForge.CellForgeTuiRenderer",
-            "Harbor.Tui.Notifications.NotificationTuiRenderer",
         ];
 
         var missing = expected.Where(name => !names.Contains(name)).ToList();

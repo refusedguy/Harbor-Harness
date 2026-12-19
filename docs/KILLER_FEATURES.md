@@ -771,7 +771,7 @@ Each entry: **Feature / Source path / Description / Why it matters / Implementat
     coverage (`tests/Harbor.Tui.Tests/WorktreeJumpPaletteTests.cs`);
     `ChatAction.JumpPalette` + Ctrl+J mapping in
     SpectreTui/RazorConsole/Termina/TerminalGui; reducer toggles the `"jump"`
-    panel (`OverlayIds.JumpPalette`).
+    panel.
   - **Slice 2** (`feat/jump-palette-panel`): `CellForgeJumpPalettePanel` —
     seeds from `git worktree list --porcelain` + live sessions, renders
     `Results`, Enter switches via `ISessionManager.OpenSessionAsync`, Esc
@@ -789,7 +789,9 @@ Each entry: **Feature / Source path / Description / Why it matters / Implementat
     what the product draws today. #857 gave the same palette a live route —
     the command palette frame, keyed by hand in `ReplInputLoop.HandleKeyAsync`
     — and that is the path a keystroke takes now.
-    Covered by `tests/Harbor.Tui.CellForge.Tests/CellForgeJumpPalettePanelTests.cs`.
+    **Wave 2 removed the unreachable `CellForgeJumpPalettePanel` and
+    `CellForgeJumpPaletteOverlayLayer`; only the `/jump` command-palette frame
+    route remains.**
 
 ---
 

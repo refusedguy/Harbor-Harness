@@ -118,7 +118,6 @@ src/Harbor.Tui.CellForge.Engine/Harbor.Tui.CellForge.Engine.csproj | 0.9 | 91 | 
 src/Harbor.Tui.CellForge.Prompts/Harbor.Tui.CellForge.Prompts.csproj | 0.2 | 3 | 1417
 src/Harbor.Tui.CellForge.Syntax/Harbor.Tui.CellForge.Syntax.csproj | 0.1 | 9 | 1114
 src/Harbor.Tui.CellForge/Harbor.Tui.CellForge.csproj | 3.1 | 112 | 33991
-src/Harbor.Tui.Notifications/Harbor.Tui.Notifications.csproj | 0.1 | 1 | 352
 src/Harbor.Ui.Framework.Abstractions/Harbor.Ui.Framework.Abstractions.csproj | 0.2 | 18 | 1754
 src/Harbor.Ui.Framework.Projection/Harbor.Ui.Framework.Projection.csproj | 0.3 | 19 | 3223
 src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj | 1.0 | 49 | 10656
@@ -224,7 +223,6 @@ src/Harbor.Tui.CellForge.Engine/Harbor.Tui.CellForge.Engine.csproj | 16 | 90.1
 src/Harbor.Tui.CellForge.Prompts/Harbor.Tui.CellForge.Prompts.csproj | 12 | 85.9
 src/Harbor.Tui.CellForge.Syntax/Harbor.Tui.CellForge.Syntax.csproj | 12 | 85.9
 src/Harbor.Tui.CellForge/Harbor.Tui.CellForge.csproj | 11 | 85.8
-src/Harbor.Tui.Notifications/Harbor.Tui.Notifications.csproj | 2 | 29.9
 src/Harbor.Ui.Framework.Abstractions/Harbor.Ui.Framework.Abstractions.csproj | 47 | 112.3
 src/Harbor.Ui.Framework.Projection/Harbor.Ui.Framework.Projection.csproj | 40 | 109.3
 src/Harbor.Ui.Framework.Rendering/Harbor.Ui.Framework.Rendering.csproj | 49 | 113.4

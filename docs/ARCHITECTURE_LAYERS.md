@@ -28,8 +28,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
-│    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts) /      │
-│    Tui.Notifications                                            │
+│    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts)          │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
@@ -384,7 +383,7 @@ duplicate survived.
 flowchart TB
     subgraph Pres["Presentation (UI / CLI)"]
         Cli["Harbor.App.Cli<br/>(Composition Root)"]
-        TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)<br/>/ .Notifications"]
+        TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)"]
         TuiConsoleEx["Harbor.Tui.CellForge (+ .Engine / .Syntax / .Prompts)<br/>(cell-diff backends)"]
         TuiContrib["contrib/tui: Spectre / SpectreTui<br/>/ TerminalGui / Termina / RazorConsole / Sixel"]
         DesktopContrib["contrib/desktop-avalonia:<br/>Harbor.App.Avalonia + Harbor.Desktop.*"]
@@ -513,7 +512,7 @@ The matrix below is a **coarse-grain summary** of allowed `<ProjectReference>` e
 | **Harbor.Storage.Jsonl / Memory / Sqlite**     | ✅  | ❌  | ❌  | —   | ❌  | ❌  | ❌  | ❌  |
 | **Harbor.Providers.OpenAiCompatible / .Anthropic / .OpenAI / .Ollama** | ✅  | ❌  | ❌  | ❌  | —   | ❌  | ❌  | ❌  |
 | **Harbor.Tools.Builtin**                       | ✅  | ❌  | ❌  | ❌  | ❌  | —   | ❌  | ❌  |
-| **Tui renderers (AnsiPlain / CellForge / Notifications; contrib Spectre-family, SharpConsoleUI и др.)** | ✅  | ❌  | ❌  | ❌  | ❌  | ❌  | ❌ (не друг друга) | ❌  |
+| **Tui renderers (AnsiPlain / CellForge; contrib Spectre-family, SharpConsoleUI и др.)** | ✅  | ❌  | ❌  | ❌  | ❌  | ❌  | ❌ (не друг друга) | ❌  |
 | **apps/Harbor.App.Cli**                        | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | —   |
 
 `❌*` Application layer (Core/Application) may not depend on UI vocabulary
@@ -1445,10 +1444,10 @@ second implementation of theme loading beside `ThemeStore`. They read through
 `IThemeStore` now, and `ThemeStoreSeamRules` fails if a second implementation of that
 port appears. #667: the two `CellForgeFileTreePanel` rows — the file tree, described
 below. #666: the last row of all —
-`PRESENTATION-MUST-NOT-SPAWN-SUBPROCESSES` / `CellForgeJumpPalettePanel`, which forked
-`git worktree list --porcelain` from inside a painted frame; the panel now asks the
-Domain `IGitQuery` the branch badge has used since #537, and `ProcessGitQuery` does the
-spawning in Application. All five deletions are forced rather than asserted: the
+`PRESENTATION-MUST-NOT-SPAWN-SUBPROCESSES` on the since-deleted jump palette panel,
+which forked `git worktree list --porcelain` from inside a painted frame; it was moved
+behind the Domain `IGitQuery` the branch badge has used since #537, with
+`ProcessGitQuery` doing the spawning in Application. All five deletions are forced rather than asserted: the
 liveness test fails the build on a row that outlived its violation, and — where the type
 still exists — the resolved-list test fails it if the capability returns.
 
@@ -1513,7 +1512,7 @@ The second is the one worth copying whenever a violation is removed — a remove
 with nothing guarding its removal is indistinguishable from one that was never paid for.
 
 **#538 is closed, and this is the whole of it.** Its "Done when" asked for the seven
-baseline rows across `Harbor.Tui.Notifications`, `Harbor.Tui.CellForge` and
+baseline rows across the notification renderer, `Harbor.Tui.CellForge` and
 `Harbor.Tui.CellForge.Engine` to be deleted, *or* the `TerminalInputStream` row to be
 re-homed under a terminal-specific rule. Both hold, so no product change is outstanding:
 the table above is all zeroes, and the one surviving capability sits in

@@ -8,9 +8,6 @@ using Harbor.Tui.CellForge.Rendering;
 using EngineInput = Harbor.Tui.CellForge.Input;
 using KeyContext = Harbor.Tui.CellForge.Input.KeyContext;
 using KeyGesture = Harbor.Tui.CellForge.Input.KeyGesture;
-using Harbor.Ui.Framework.Navigation;
-using Harbor.Ui.Framework.Overlays;
-
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>One actionable entry of the command palette.</summary>
@@ -727,34 +724,5 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     public void ShowDefaultCatalog(bool useNerdFont = false)
     {
         Show(CommandPaletteCatalog.GetDefaultCatalog(useNerdFont));
-    }
-
-    /// <summary>
-    /// Maps one provider hit to a view item (hit group → section header).
-    /// </summary>
-    public static CommandItem FromHit(CommandHit hit)
-    {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(hit);
-        return new CommandItem(hit.Id, hit.Title, hit.Detail, string.Empty, hit.Group);
-    }
-
-    /// <summary>
-    /// Shows merged provider hits (#1186 T4). Hits arrive pre-ranked from
-    /// <see cref="CommandProviderRegistry" /> — discovery hits in provider
-    /// order, scored hits best-first — so the frame keeps seed order
-    /// (<c>PreserveOrder</c>) instead of the default Group/Title sort.
-    /// Typing still fuzzy-filters via <see cref="FuzzyMatcher" /> like any
-    /// frame; groups still render as section headers.
-    /// </summary>
-    public void ShowFromHits(IReadOnlyList<CommandHit> hits)
-    {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(hits);
-        var items = new List<CommandItem>(hits.Count);
-        for (int i = 0; i < hits.Count; i++)
-        {
-            items.Add(FromHit(hits[i]));
-        }
-
-        PushFrame(new PaletteFrame("Commands", "", items, null, PreserveOrder: true));
     }
 }
