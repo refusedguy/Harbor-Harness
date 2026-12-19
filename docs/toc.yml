@@ -2,8 +2,6 @@
   href: ACCESSIBILITY.md
 - name: Alternative Uis
   href: ALTERNATIVE_UIS.md
-- name: Ambient Mascot Extension Assessment
-  href: AMBIENT_MASCOT_EXTENSION_ASSESSMENT.md
 - name: Analyzers
   href: ANALYZERS.md
 - name: Analyzers Authoring
@@ -14,14 +12,10 @@
   href: AOT_PUBLISH.md
 - name: Architecture
   href: ARCHITECTURE.md
-- name: Architecture Audit V2
-  href: ARCHITECTURE_AUDIT_V2.md
 - name: Architecture Layers
   href: ARCHITECTURE_LAYERS.md
 - name: Architecture Rules
   href: ARCH_RULES.md
-- name: Avalonia Ux Audit
-  href: AVALONIA_UX_AUDIT.md
 - name: Benchmarks
   href: BENCHMARKS.md
 - name: Benchmarks Renderers
@@ -44,16 +38,12 @@
   href: CI_GATES.md
 - name: Ci Ui Tests
   href: CI_UI_TESTS.md
-- name: Claude Code Ui Ux Analysis
-  href: CLAUDE_CODE_UI_UX_ANALYSIS.md
 - name: Client Parity
   href: CLIENT_PARITY.md
 - name: Codegen Boilerplate
   href: CODEGEN_BOILERPLATE.md
 - name: Code Principles Audit
   href: CODE_PRINCIPLES_AUDIT.md
-- name: Competitive Analysis Ui Ux
-  href: COMPETITIVE_ANALYSIS_UI_UX.md
 - name: Component Catalog
   href: COMPONENT_CATALOG.md
 - name: Configuration
@@ -154,12 +144,8 @@
   href: SESSION_FORMAT.md
 - name: Spectre Tui Deep Dive
   href: SPECTRE_TUI_DEEP_DIVE.md
-- name: State Ownership
-  href: STATE_OWNERSHIP.md
 - name: Support
   href: SUPPORT.md
-- name: Task Template
-  href: TASK_TEMPLATE.md
 - name: Test Patterns
   href: TEST_PATTERNS.md
 - name: Tool Error Codes
@@ -168,10 +154,6 @@
   href: TOOLS_CATALOG.md
 - name: Troubleshooting
   href: TROUBLESHOOTING.md
-- name: Tui Ux Plan
-  href: TUI_UX_PLAN.md
-- name: Testkit Expansion Report
-  href: TestKit-Expansion-Report.md
 - name: Upgrade Guide
   href: UPGRADE.md
 - name: Verified Change
@@ -180,13 +162,7 @@
   href: WORKFLOW_GENERATION.md
 - name: Xml Doc Audit
   href: XML_DOC_AUDIT.md
-- name: Hotfix Sprint Prompt
-  href: hotfix-sprint-prompt.md
-- name: Performance Patterns Analysis
-  href: performance-patterns-analysis.md
 - name: Security Sandboxing Analysis
   href: security-sandboxing-analysis.md
-- name: Testing Strategy Analysis
-  href: testing-strategy-analysis.md
 - name: Audit Archive
   href: audit-archive/README.md

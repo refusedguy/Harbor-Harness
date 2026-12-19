@@ -10,8 +10,8 @@
 > §9 "Key Files Examined" have been refreshed (renderer projects were renamed
 > `Harbor.Tui.ConsoleEx` → `Harbor.Tui.CellForge` and split into
 > `.Engine`; `ScreenBuffer` moved to the shared `Harbor.Ui.Framework.Rendering`).
-> For current numbers see [BENCHMARKS.md](./BENCHMARKS.md); for current
-> renderer anatomy see [SPECTRE_TUI_DEEP_DIVE.md](./SPECTRE_TUI_DEEP_DIVE.md).
+> For current numbers see [BENCHMARKS.md](../BENCHMARKS.md); for current
+> renderer anatomy see [SPECTRE_TUI_DEEP_DIVE.md](../SPECTRE_TUI_DEEP_DIVE.md).
 
 ---
 

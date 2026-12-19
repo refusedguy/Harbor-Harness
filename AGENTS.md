@@ -15,7 +15,7 @@ Consult [docs/PATTERNS.md](docs/PATTERNS.md), [docs/ANTIPATTERNS.md](docs/ANTIPA
 ## Repo map
 
 ```
-docs/ — 95 top-level docs (architecture, tools catalog, roadmap, patterns, ...)
+docs/ — 83 top-level docs (architecture, tools catalog, roadmap, patterns, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
 tests/ — 46 test/bench projects, one directory each
