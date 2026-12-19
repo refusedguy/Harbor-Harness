@@ -5,9 +5,8 @@ namespace Harbor.Abstractions.Notifications;
 /// </summary>
 /// <remarks>
 /// <para>
-///     <b>Why this contract exists.</b> The three OS backends in
-///     <c>Harbor.Tui.Notifications</c> each built a
-///     <c>System.Diagnostics.ProcessStartInfo</c> and called
+///     <b>Why this contract exists.</b> The three OS notification backends
+///     each built a <c>System.Diagnostics.ProcessStartInfo</c> and called
 ///     <c>Process.Start</c> — a Presentation assembly forking
 ///     <c>notify-send</c> / <c>osascript</c> / <c>msg</c>, three times over.
 ///     <c>INotificationBackend</c> already sat in the same file and already
@@ -34,9 +33,7 @@ namespace Harbor.Abstractions.Notifications;
 ///     <c>INotificationBackend.Notify</c> is the narrower thing to keep honest:
 ///     it takes a title, a body and a severity — never a command string. There
 ///     is no overload through which a model-authored command could reach this
-///     contract, and
-///     <c>NotificationProcessSeamTests</c> pins the exact argv of each platform
-///     so that stays a property of the code rather than a convention.
+///     contract.
 /// </para>
 /// <para>
 ///     <b>Best effort by contract.</b> A notifier that is missing, times out or

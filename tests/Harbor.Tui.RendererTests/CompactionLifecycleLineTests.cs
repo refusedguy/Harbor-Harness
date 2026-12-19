@@ -2,19 +2,16 @@ namespace Harbor.Tui.RendererTests;
 
 using Harbor.Abstractions.Events;
 using Harbor.Tui.AnsiPlain;
-using Harbor.Tui.Notifications;
 using Harbor.Tui.RendererTests.Support;
 using Harbor.Ui.Framework.State;
-using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using Harbor.TestKit;
 
 /// <summary>
 ///     Issue #840 — the <b>line</b> half of the compaction lifecycle, in the
-///     two renderers that own their own compaction output (AnsiPlain and
-///     Notifications). The third arm this file used to hold belonged to the
-///     vendored NickConsoleEx backend, which left the product.
+///     AnsiPlain renderer. The Notifications arm left with that renderer, and
+///     the NickConsoleEx arm left with the vendored backend.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -151,89 +148,5 @@ public class CompactionLifecycleLineTests
                        + "writes something; an empty writer IS the shape #840 is about, and "
                        + "no assertion reading a status string can see it");
         }
-    }
-
-    // ── Notifications ─────────────────────────────────────────────────────
-
-    /// <summary>
-    ///     NOT the same shape as the three above, and the difference is the
-    ///     point. This renderer has no transcript: its handler toasts on
-    ///     <c>CompactionCompletedEvent</c> and deliberately stays silent for
-    ///     <c>CompactionStartedEvent</c>, because a toast per compaction start
-    ///     is noise and a toast per completed compaction is a milestone. So its
-    ///     missing arm is not an incomplete lifecycle family — it is a
-    ///     <b>policy</b> about which milestones may interrupt the user, and the
-    ///     question "does a degradation deserve a toast?" is answered by the
-    ///     class's own contract rather than by symmetry with the siblings.
-    /// </summary>
-    [Test]
-    public async Task Notifications_CompactionFailed_NotifiesTheDegradation()
-    {
-        var runner = new RecordingNotificationRunner();
-        using var renderer = new NotificationTuiRenderer(
-            NullLogger<NotificationTuiRenderer>.Instance, runner);
-        await renderer.InitializeAsync();
-
-        await renderer.RenderAsync(Failure());
-
-        await Assert.That(runner.Count).IsEqualTo(1)
-            .Because("the class documents its scope as notifying when the agent "
-                   + "\"finishes, errors, or runs into compaction\" — this renderer "
-                   + "exists for a user who is NOT at the terminal, and an "
-                   + "irreversible truncation is precisely what they cannot afford "
-                   + "to discover by looking away");
-        await Assert.That(string.Join(' ', runner.Single.Arguments))
-            .Contains("summarizer timed out")
-            .Because("a toast that says only \"compaction failed\" leaves the user "
-                   + "unable to tell a transient summarizer hiccup from the session "
-                   + "losing its history — the error text is the whole payload");
-    }
-
-    [Test]
-    public async Task Notifications_CompactionFailed_TitleIsNotTheSuccessTitle()
-    {
-        var runner = new RecordingNotificationRunner();
-        using var renderer = new NotificationTuiRenderer(
-            NullLogger<NotificationTuiRenderer>.Instance, runner);
-        await renderer.InitializeAsync();
-
-        await renderer.RenderAsync(
-            TestEvents.CompactionCompleted(prunedMessageCount: 3, tokensSaved: 100));
-        string successNotice = string.Join(' ', runner.Single.Arguments);
-
-        var second = new RecordingNotificationRunner();
-        using var renderer2 = new NotificationTuiRenderer(
-            NullLogger<NotificationTuiRenderer>.Instance, second);
-        await renderer2.InitializeAsync();
-        await renderer2.RenderAsync(Failure());
-        string failureNotice = string.Join(' ', second.Single.Arguments);
-
-        // The whole argv, not Arguments[0]: notify-send takes [title, body],
-        // osascript takes one -e script, msg takes "*" "/TIME:10" "title\nbody".
-        // The title's position is per-platform; its being different is not.
-        await Assert.That(failureNotice).IsNotEqualTo(successNotice)
-            .Because("both arms land in the same notification channel seconds apart; "
-                   + "a shared title is how a user is told their context was cut using "
-                   + "the toast that means it was pruned");
-    }
-
-    [Test]
-    public async Task Notifications_CompactionStarted_StaysSilent()
-    {
-        // Green today, pinned so the fix above cannot be read as licence to toast
-        // on every lifecycle member. The started arm's absence is the deliberate
-        // half of this renderer's policy and the failure arm's presence is not a
-        // precedent against it.
-        var runner = new RecordingNotificationRunner();
-        using var renderer = new NotificationTuiRenderer(
-            NullLogger<NotificationTuiRenderer>.Instance, runner);
-        await renderer.InitializeAsync();
-
-        await renderer.RenderAsync(TestEvents.CompactionStarted());
-
-        await Assert.That(runner.Count).IsEqualTo(0)
-            .Because("compaction starts repeatedly through a long run; toasting each "
-                   + "one is the noise this renderer's completed-only handler exists "
-                   + "to avoid");
     }
 }

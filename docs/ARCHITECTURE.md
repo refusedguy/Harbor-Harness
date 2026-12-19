@@ -37,7 +37,7 @@ Harbor.slnx                          (.sln не существует; есть �
 │   ├── Harbor.Plugins.{Abstractions..Runtime,Host}/  (8 проектов plugin pipeline)
 │   ├── Harbor.Ipc.{Abstractions,Client,Server,InProcess}/
 │   ├── Harbor.Terminal.Abstractions/ (контракты TUI: ITuiRenderer, UiState, AppReducer, ViewRegistry, IPanels, …)
-│   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts,Notifications}/
+│   ├── Harbor.Tui.{AnsiPlain,CellForge(+.Engine),CellForge.Syntax,CellForge.Prompts}/
 │   ├── Harbor.Tools.Builtin/        (25 builtin tools в Tools/)
 │   └── … (Telemetry.*, Logging, Extensions, Hosting, CodeGen и др.)
 ├── contrib/                         (optional components: tui/, apps/, scripting/, tests/;
@@ -70,7 +70,7 @@ the compiled `check-abstractions-contract` gate).
 │  - contrib: App.Wpf / App.Maui / App.Blazor                     │
 │  - In-solution TUI backends: plain, ansi, cellforge (legacy alias consoleex) │
 │    — projects Harbor.Tui.AnsiPlain, Harbor.Tui.CellForge(+.Engine/.Syntax/  │
-│    .Prompts), Harbor.Tui.Notifications; TUI contracts live in                │
+│    .Prompts); TUI contracts live in                                        │
 │    Harbor.Terminal.Abstractions (Presentation)                              │
 │  - contrib/tui (optional, NOT in the default build): Spectre,               │
 │    Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel │

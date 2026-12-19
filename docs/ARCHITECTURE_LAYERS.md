@@ -28,8 +28,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │    moved desktop projects; see the update note below)           │
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
-│    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts) /      │
-│    Tui.Notifications                                            │
+│    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts)          │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
@@ -384,7 +383,7 @@ duplicate survived.
 flowchart TB
     subgraph Pres["Presentation (UI / CLI)"]
         Cli["Harbor.App.Cli<br/>(Composition Root)"]
-        TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)<br/>/ .Notifications"]
+        TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)"]
         TuiConsoleEx["Harbor.Tui.CellForge (+ .Engine / .Syntax / .Prompts)<br/>(cell-diff backends)"]
         TuiContrib["contrib/tui: Spectre / SpectreTui<br/>/ TerminalGui / Termina / RazorConsole / Sixel"]
         DesktopContrib["contrib/desktop-avalonia:<br/>Harbor.App.Avalonia + Harbor.Desktop.*"]
@@ -513,7 +512,7 @@ The matrix below is a **coarse-grain summary** of allowed `<ProjectReference>` e
 | **Harbor.Storage.Jsonl / Memory / Sqlite**     | ✅  | ❌  | ❌  | —   | ❌  | ❌  | ❌  | ❌  |
 | **Harbor.Providers.OpenAiCompatible / .Anthropic / .OpenAI / .Ollama** | ✅  | ❌  | ❌  | ❌  | —   | ❌  | ❌  | ❌  |
 | **Harbor.Tools.Builtin**                       | ✅  | ❌  | ❌  | ❌  | ❌  | —   | ❌  | ❌  |
-| **Tui renderers (AnsiPlain / CellForge / Notifications; contrib Spectre-family, SharpConsoleUI и др.)** | ✅  | ❌  | ❌  | ❌  | ❌  | ❌  | ❌ (не друг друга) | ❌  |
+| **Tui renderers (AnsiPlain / CellForge; contrib Spectre-family, SharpConsoleUI и др.)** | ✅  | ❌  | ❌  | ❌  | ❌  | ❌  | ❌ (не друг друга) | ❌  |
 | **apps/Harbor.App.Cli**                        | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | —   |
 
 `❌*` Application layer (Core/Application) may not depend on UI vocabulary
@@ -1513,7 +1512,7 @@ The second is the one worth copying whenever a violation is removed — a remove
 with nothing guarding its removal is indistinguishable from one that was never paid for.
 
 **#538 is closed, and this is the whole of it.** Its "Done when" asked for the seven
-baseline rows across `Harbor.Tui.Notifications`, `Harbor.Tui.CellForge` and
+baseline rows across the notification renderer, `Harbor.Tui.CellForge` and
 `Harbor.Tui.CellForge.Engine` to be deleted, *or* the `TerminalInputStream` row to be
 re-homed under a terminal-specific rule. Both hold, so no product change is outstanding:
 the table above is all zeroes, and the one surviving capability sits in

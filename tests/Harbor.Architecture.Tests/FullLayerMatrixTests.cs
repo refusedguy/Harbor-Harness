@@ -161,7 +161,6 @@ public class FullLayerMatrixTests
         "Harbor.Ui.Framework.Rendering",
         "Harbor.DesignSystem",
         "Harbor.Ui.Framework.Sessions",
-        "Harbor.Tui.Notifications",
         "Harbor.Tui.AnsiPlain",
         "Harbor.Tui.CellForge.Engine",
         "Harbor.Tui.CellForge",
@@ -420,18 +419,6 @@ public class FullLayerMatrixTests
         // contrib/desktop-avalonia; the config contracts moved into
         // Harbor.PolicyConfig and the view-model bases / animations moved into
         // Harbor.Ui.Framework.ViewModels and Harbor.DesignSystem.
-        // #665: the renderer now binds INotificationProcessRunner out of the
-        // Abstractions facade, so the previously dead (Notifications ->
-        // Harbor.Abstractions) edge is a real one — the same shape #567 recorded
-        // for Ui.Framework.ViewModels and #663 for Ui.Framework.Sessions. The
-        // facade's implicit Harbor.Abstractions.Contracts edge comes with it
-        // (ExpandAllowed), so the contract lives in the facade and NOT in
-        // .Contracts, where it would have needed no matrix change at all: the
-        // facade is where interface contracts belong (see Harbor.Abstractions'
-        // own header), and IGitQuery — the precedent for this exact move — is
-        // there too.
-        ["Harbor.Tui.Notifications"] = new(Layer.Presentation,
-            [ "Harbor.Abstractions", "Harbor.Terminal.Abstractions"]),
         // renderer-unification Phase 4: Ansi + Plain merged into one assembly;
         // styling flows through IEscapeCodeStrategy (Ansi / Null impls).
         // Issue #77: chat writes land in the DI-shared UiStore (Presentation→
