@@ -102,7 +102,7 @@ public class FakeSessionManagerTests
         await Assert.That(fake.GetStatusText("s1")).IsNotNull();
         await Assert.That(fake.GetBranch("s1")).IsNull();
         await Assert.That(fake.GetIsDirty("s1")).IsFalse();
-        await Assert.That(fake.GetIsSubagent("s1")).IsEqualTo(false);
+        await Assert.That(fake.GetIsSubagent("s1")).IsFalse();
     }
 
     [Test]
