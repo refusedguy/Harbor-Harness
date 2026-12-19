@@ -557,15 +557,25 @@ public sealed class DynamicModelCatalog : IModelCatalog
         }
 
         return Navigate(item, path).Match(
-            element => element.ValueKind switch
-            {
-                JsonValueKind.True => true,
-                JsonValueKind.False => false,
-                JsonValueKind.String when bool.TryParse(element.GetString(), out bool parsed) => parsed,
-                JsonValueKind.Array => ContainsCapabilityToken(element, arrayTokens),
-                _ => false,
-            },
+            element => EvaluateCapability(element, arrayTokens),
             static () => false);
+    }
+
+    private static bool EvaluateCapability(JsonElement element, string[] arrayTokens)
+    {
+        if (element.ValueKind == JsonValueKind.True) return true;
+        if (element.ValueKind == JsonValueKind.False) return false;
+        if (element.ValueKind == JsonValueKind.String)
+        {
+            return bool.TryParse(element.GetString(), out bool parsed) && parsed;
+        }
+
+        if (element.ValueKind == JsonValueKind.Array)
+        {
+            return ContainsCapabilityToken(element, arrayTokens);
+        }
+
+        return false;
     }
 
     private static bool ContainsCapabilityToken(JsonElement array, string[] tokens)

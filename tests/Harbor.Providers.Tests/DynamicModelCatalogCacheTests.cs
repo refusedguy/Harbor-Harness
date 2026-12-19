@@ -115,7 +115,7 @@ public class DynamicModelCatalogCacheTests
     public async Task GetModelsAsync_ConcurrentCalls_CoalesceIntoSingleFetch()
     {
         string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-{Guid.NewGuid():N}");
-        using var handler = new GatedHandler(ModelsResponse("m1"));
+        var handler = new GatedHandler(ModelsResponse("m1"));
         using var http = new HttpClient(handler);
         var catalog = new DynamicModelCatalog(http, cacheDir, NullLogger<DynamicModelCatalog>.Instance);
         ProviderConfig config = Config("singleflight");

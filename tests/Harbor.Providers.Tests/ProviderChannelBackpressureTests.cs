@@ -78,9 +78,9 @@ public class ProviderChannelBackpressureTests
         var events = new List<LlmEvent>();
         while (await channel.Reader.WaitToReadAsync().ConfigureAwait(false))
         {
-            while (channel.Reader.TryRead(out LlmEvent? evt))
+            while (channel.Reader.TryRead(out LlmEvent evt))
             {
-                events.Add(evt!);
+                events.Add(evt);
             }
         }
 
