@@ -594,8 +594,22 @@ public sealed class LspServerSession : IAsyncDisposable
 
         string path = FromUri(uriElement.GetString() ?? string.Empty);
         if (string.IsNullOrEmpty(path)) path = fallbackPath;
-        int line = start.TryGetProperty("line", out JsonElement l) && l.ValueKind == JsonValueKind.Number ? l.GetInt32() : 0;
-        int character = start.TryGetProperty("character", out JsonElement c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : 0;
+        int line = 0;
+        if (start.TryGetProperty("line", out JsonElement l)
+            && l.ValueKind == JsonValueKind.Number
+            && !l.TryGetInt32(out line))
+        {
+            return Result.Failure<LspLocation>("invalid-position (line is not an int32)");
+        }
+
+        int character = 0;
+        if (start.TryGetProperty("character", out JsonElement c)
+            && c.ValueKind == JsonValueKind.Number
+            && !c.TryGetInt32(out character))
+        {
+            return Result.Failure<LspLocation>("invalid-position (character is not an int32)");
+        }
+
         return Result.Success(new LspLocation(path, line, character));
     }
 

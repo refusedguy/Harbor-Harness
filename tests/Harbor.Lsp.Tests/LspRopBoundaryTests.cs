@@ -123,6 +123,34 @@ public class LspNormalizeBoundaryTests
     }
 
     [Test]
+    public async Task Location_FractionalPosition_FailsWithReason()
+    {
+        Result<Maybe<LspLocation>> normalized = LspServerSession.TryNormalizeFirstLocation(Parse("""
+            {
+              "uri": "file:///ws/a.ts",
+              "range": { "start": { "line": 1.5, "character": 0 } }
+            }
+            """), "/fallback.ts");
+
+        await Assert.That(normalized.IsFailure).IsTrue();
+        await Assert.That(normalized.Error).Contains("invalid-position");
+    }
+
+    [Test]
+    public async Task Location_HugeCharacter_FailsWithReason()
+    {
+        Result<Maybe<LspLocation>> normalized = LspServerSession.TryNormalizeFirstLocation(Parse("""
+            {
+              "uri": "file:///ws/a.ts",
+              "range": { "start": { "line": 0, "character": 3e9 } }
+            }
+            """), "/fallback.ts");
+
+        await Assert.That(normalized.IsFailure).IsTrue();
+        await Assert.That(normalized.Error).Contains("invalid-position");
+    }
+
+    [Test]
     public async Task Location_NonStringUri_FailsWithReason()
     {
         Result<Maybe<LspLocation>> normalized = LspServerSession.TryNormalizeFirstLocation(Parse("""

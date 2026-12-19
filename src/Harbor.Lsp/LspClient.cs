@@ -242,7 +242,7 @@ public sealed class LspClient : IAsyncDisposable
                 JsonElement? root = await _transport.ReadFrameAsync(ct).ConfigureAwait(false);
                 if (root is null) break;
 
-                HandleFrame(root.Value);
+                await HandleFrameAsync(root.Value, ct).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -318,19 +318,32 @@ public sealed class LspClient : IAsyncDisposable
         }
     }
 
-    private void HandleFrame(JsonElement root)
+    private async Task HandleFrameAsync(JsonElement root, CancellationToken ct)
     {
         if (root.ValueKind != JsonValueKind.Object) return;
         if (root.TryGetProperty("method", out JsonElement methodEl) && methodEl.ValueKind == JsonValueKind.String)
         {
+            // A frame carrying both method and id is a server-to-client
+            // request, not a notification: answer it with a JSON-RPC
+            // method-not-found error instead of swallowing it and letting the
+            // server wait forever. Notifications (no id) keep the event path.
+            if (root.TryGetProperty("id", out JsonElement serverRequestId)
+                && serverRequestId.ValueKind is JsonValueKind.Number or JsonValueKind.String)
+            {
+                await SendMethodNotFoundAsync(serverRequestId, ct).ConfigureAwait(false);
+                return;
+            }
+
             JsonElement paramsElement = root.TryGetProperty("params", out JsonElement p) ? p.Clone() : default;
             RaiseServerNotification(new LspNotificationEventArgs(methodEl.GetString()!, paramsElement));
             return;
         }
 
-        if (root.TryGetProperty("id", out JsonElement idEl) && idEl.ValueKind == JsonValueKind.Number)
+        if (root.TryGetProperty("id", out JsonElement idEl)
+            && idEl.ValueKind == JsonValueKind.Number
+            && idEl.TryGetInt32(out int responseId))
         {
-            if (_pending.TryGetValue(idEl.GetInt32(), out var tcs))
+            if (_pending.TryGetValue(responseId, out var tcs))
             {
                 if (root.TryGetProperty("result", out JsonElement result))
                 {
@@ -338,7 +351,9 @@ public sealed class LspClient : IAsyncDisposable
                 }
                 else if (root.TryGetProperty("error", out JsonElement error))
                 {
-                    string message = error.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String
+                    string message = error.ValueKind == JsonValueKind.Object
+                        && error.TryGetProperty("message", out JsonElement m)
+                        && m.ValueKind == JsonValueKind.String
                         ? m.GetString()!
                         : "LSP request failed";
                     _ = tcs.TrySetException(new LspRequestException(message));
@@ -349,6 +364,25 @@ public sealed class LspClient : IAsyncDisposable
                 }
             }
         }
+    }
+
+    private async Task SendMethodNotFoundAsync(JsonElement id, CancellationToken ct)
+    {
+        var buffer = new ArrayBufferWriter<byte>(128);
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteString("jsonrpc", "2.0");
+            json.WritePropertyName("id");
+            id.WriteTo(json);
+            json.WriteStartObject("error");
+            json.WriteNumber("code", -32601);
+            json.WriteString("message", "Method not found");
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+
+        await _transport.WriteFrameAsync(buffer.WrittenMemory, ct).ConfigureAwait(false);
     }
 
 }
