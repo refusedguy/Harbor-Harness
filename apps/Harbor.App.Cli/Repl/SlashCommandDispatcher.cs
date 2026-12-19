@@ -731,24 +731,6 @@ internal sealed class SlashCommandDispatcher
 }
 
 /// <summary>
-///     Static helper used by Program.cs for non-interactive CLI commands
-///     (<c>harbor ask</c>, <c>harbor setup</c>, etc.).
-/// </summary>
-internal static class SlashCommandDispatcherStatic
-{
-    public static async Task<int?> TryHandleAsync(string commandName, string[] args, ICommand[] commands, CancellationToken ct = default)
-    {
-        Maybe<ICommand> command = commands.TryFirst(c => c.Name.Equals(commandName, StringComparison.OrdinalIgnoreCase));
-        if (command.HasNoValue)
-        {
-            return null;
-        }
-
-        return await command.Value.ExecuteAsync(args, ct).ConfigureAwait(false);
-    }
-}
-
-/// <summary>
 ///     SG9: BCL <c>[LoggerMessage]</c> delegates for <see cref="SlashCommandDispatcher" />.
 ///     Templates, levels and operands are 1-to-1 with the former <c>LogX</c> calls.
 /// </summary>

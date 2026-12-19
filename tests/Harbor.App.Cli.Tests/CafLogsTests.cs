@@ -33,35 +33,35 @@ public class CafLogsTests : CafVerbTestBase
     [Test]
     public async Task Logs_Bare_MatchesManualByteForByte()
     {
-        await AssertMatchesManualByteForByte("logs", [], () => HelpVerbs.RunLogsCommand([]));
+        await AssertMatchesManualByteForByte("logs", [], () => ManualVerbRunners.RunLogsCommand([]));
     }
 
     [Test]
     public async Task Logs_List_MatchesManualByteForByte()
     {
         string[] tail = ["--list"];
-        await AssertMatchesManualByteForByte("logs", tail, () => HelpVerbs.RunLogsCommand(tail));
+        await AssertMatchesManualByteForByte("logs", tail, () => ManualVerbRunners.RunLogsCommand(tail));
     }
 
     [Test]
     public async Task Logs_ShortList_MatchesManualByteForByte()
     {
         string[] tail = ["-l"];
-        await AssertMatchesManualByteForByte("logs", tail, () => HelpVerbs.RunLogsCommand(tail));
+        await AssertMatchesManualByteForByte("logs", tail, () => ManualVerbRunners.RunLogsCommand(tail));
     }
 
     [Test]
     public async Task Logs_Last_MatchesManualByteForByte()
     {
         string[] tail = ["--last"];
-        await AssertMatchesManualByteForByte("logs", tail, () => HelpVerbs.RunLogsCommand(tail));
+        await AssertMatchesManualByteForByte("logs", tail, () => ManualVerbRunners.RunLogsCommand(tail));
     }
 
     [Test]
     public async Task Logs_UnknownSub_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte("logs", tail, () => HelpVerbs.RunLogsCommand(tail), expectedExit: 1);
+        await AssertMatchesManualByteForByte("logs", tail, () => ManualVerbRunners.RunLogsCommand(tail), expectedExit: 1);
     }
 
     [Test]

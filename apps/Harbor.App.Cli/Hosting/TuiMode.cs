@@ -443,16 +443,4 @@ internal static class DiagnosticsSink
         }
     }
 
-    /// <summary>
-    ///     Reset the singleton. Intended for tests; production code never calls
-    ///     this — the panel is process-singleton and self-evicting via its ring
-    ///     buffer.
-    /// </summary>
-    public static void Reset()
-    {
-        lock (InitLock)
-        {
-            Current = null;
-        }
-    }
 }

@@ -36,14 +36,14 @@ public class CafDaemonIpcServeMcpTests : CafVerbTestBase
     [Test]
     public async Task Daemon_Bare_MatchesManualByteForByte()
     {
-        await AssertMatchesManualByteForByte("daemon", [], () => HelpVerbs.RunDaemonCommand([]), expectedExit: 1);
+        await AssertMatchesManualByteForByte("daemon", [], () => ManualVerbRunners.RunDaemonCommand([]), expectedExit: 1);
     }
 
     [Test]
     public async Task Daemon_UnknownSub_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte("daemon", tail, () => HelpVerbs.RunDaemonCommand(tail), expectedExit: 1);
+        await AssertMatchesManualByteForByte("daemon", tail, () => ManualVerbRunners.RunDaemonCommand(tail), expectedExit: 1);
     }
 
     [Test]
@@ -55,7 +55,7 @@ public class CafDaemonIpcServeMcpTests : CafVerbTestBase
     [Test]
     public async Task Status_Bare_MatchesManualByteForByte()
     {
-        await AssertMatchesManualByteForByte("status", [], () => HelpVerbs.RunStatusCommand([]));
+        await AssertMatchesManualByteForByte("status", [], () => ManualVerbRunners.RunStatusCommand([]));
     }
 
     [Test]
@@ -74,7 +74,7 @@ public class CafDaemonIpcServeMcpTests : CafVerbTestBase
     public async Task Mcp_UnknownSub_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte("mcp", tail, () => HelpVerbs.RunMcpCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("mcp", tail, () => ManualVerbRunners.RunMcpCommand(tail), expectedExit: 2);
     }
 
     [Test]

@@ -10,7 +10,7 @@ namespace Harbor.App.Cli.Tests;
 ///     интерактивным asker'ом — иначе Ask-вызовы висят вечно.
 /// </summary>
 /// <remarks>
-///     #823: <c>Program.MarkApproverless</c> sets <c>HARBOR_NO_APPROVER</c> in
+///     #823: <c>CliArgs.MarkApproverless</c> sets <c>HARBOR_NO_APPROVER</c> in
 ///     the process environment and <c>CellForgeModule.IsApprovalPromptAvailable</c>
 ///     reads it back (CellForgeModule.cs:183). The method below is already a
 ///     single one for the same reason — see its own comment — but nothing stopped
@@ -31,7 +31,7 @@ public class CellForgeModuleApproverTests
         string? prev = Environment.GetEnvironmentVariable("HARBOR_NO_APPROVER");
         try
         {
-            global::Harbor.App.Cli.Program.MarkApproverless();
+            global::Harbor.App.Cli.Commands.CliArgs.MarkApproverless();
             await Assert.That(Environment.GetEnvironmentVariable("HARBOR_NO_APPROVER")).IsEqualTo("1");
             await Assert.That(Hosting.CellForgeModule.IsApprovalPromptAvailable()).IsFalse();
 

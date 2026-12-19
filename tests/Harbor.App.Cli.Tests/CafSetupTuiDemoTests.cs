@@ -33,35 +33,35 @@ public class CafSetupTuiDemoTests : CafVerbTestBase
     public async Task Tui_UnknownSub_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte("tui", tail, () => HelpVerbs.RunTuiCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("tui", tail, () => ManualVerbRunners.RunTuiCommand(tail), expectedExit: 2);
     }
 
     [Test]
     public async Task Demo_UnknownPositional_MatchesManualByteForByte()
     {
         string[] tail = ["bogus-sub-xyz"];
-        await AssertMatchesManualByteForByte("demo", tail, () => HelpVerbs.RunDemoCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("demo", tail, () => ManualVerbRunners.RunDemoCommand(tail), expectedExit: 2);
     }
 
     [Test]
     public async Task Demo_BadScene_MatchesManualByteForByte()
     {
         string[] tail = ["--scene", "bogus"];
-        await AssertMatchesManualByteForByte("demo", tail, () => HelpVerbs.RunDemoCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("demo", tail, () => ManualVerbRunners.RunDemoCommand(tail), expectedExit: 2);
     }
 
     [Test]
     public async Task Demo_ShortSceneAlias_MatchesManualByteForByte()
     {
         string[] tail = ["-s", "bogus"];
-        await AssertMatchesManualByteForByte("demo", tail, () => HelpVerbs.RunDemoCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("demo", tail, () => ManualVerbRunners.RunDemoCommand(tail), expectedExit: 2);
     }
 
     [Test]
     public async Task Demo_BadTui_MatchesManualByteForByte()
     {
         string[] tail = ["--tui", "bogus"];
-        await AssertMatchesManualByteForByte("demo", tail, () => HelpVerbs.RunDemoCommand(tail), expectedExit: 2);
+        await AssertMatchesManualByteForByte("demo", tail, () => ManualVerbRunners.RunDemoCommand(tail), expectedExit: 2);
     }
 
     [Test]
