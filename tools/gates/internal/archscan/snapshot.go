@@ -142,6 +142,17 @@ func (s *Snapshot) allFiles() ([]string, error) {
 	return s.files, nil
 }
 
+// AllFiles returns every walked file under src/, apps/ and tests/.
+func (s *Snapshot) AllFiles() ([]string, error) {
+	files, err := s.allFiles()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(files))
+	copy(out, files)
+	return out, nil
+}
+
 // ProductCsFiles are the product .cs files under src/ and apps/, minus the
 // SourceScan.IsBuildOutput filter.
 func (s *Snapshot) ProductCsFiles() ([]string, error) {
