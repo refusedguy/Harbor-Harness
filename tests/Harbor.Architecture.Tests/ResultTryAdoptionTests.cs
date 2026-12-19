@@ -247,7 +247,7 @@ public class ResultTryAdoptionTests
                 continue;
             }
 
-            string[] lines = File.ReadAllLines(full);
+            string[] lines = SharedSourceTreeSnapshot.ReadAllLines(full);
 
             // Locate the catch by its ANCHOR, not by a recorded line number, so
             // that inserting a line anywhere above it cannot re-point the entry
@@ -355,7 +355,7 @@ public class ResultTryAdoptionTests
         string text;
         try
         {
-            text = File.ReadAllText(file);
+            text = SharedSourceTreeSnapshot.ReadText(file);
         }
         catch (IOException)
         {
@@ -378,7 +378,7 @@ public class ResultTryAdoptionTests
             yield break;
         }
 
-        foreach (string path in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
+        foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(src))
         {
             if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))

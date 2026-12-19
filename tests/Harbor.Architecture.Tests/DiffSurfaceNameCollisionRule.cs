@@ -267,12 +267,12 @@ internal static partial class DiffSurfaceNameCollisionProbe
     ///     Directory names never descended into during the scan.
     /// </summary>
     /// <remarks>
-    ///     Internal, and the walk below takes a replacement set, because a second rule
-    ///     (<c>ContribBoundaryNameRule</c>, #843) needs the SAME prune-don't-filter walk over a
-    ///     DIFFERENT root list: it measures the <c>contrib/</c> side of the CI boundary, which is
-    ///     exactly what this list prunes. A copied walk is a walk that drifts from the skip list
-    ///     above it — the reason <c>SourceScan.cs</c> exists — so the walk is shared and only the
-    ///     skip set varies.
+    ///     Internal because the walk accepts a replacement skip set: a walk that needs the SAME
+    ///     prune-don't-filter contract over a DIFFERENT root list carries its own skip set while
+    ///     sharing the walk. A copied walk is a walk that drifts from the skip list above it —
+    ///     the reason <c>SourceScan.cs</c> exists — so the walk is shared and only the skip set
+    ///     varies. (The former second caller, <c>ContribBoundaryNameRule</c>, was a
+    ///     measurement-only census retired under #1727.)
     /// </remarks>
     internal static readonly string[] SkippedDirectories =
         [".git", "bin", "obj", "external", ".worktrees", "node_modules", "contrib"];
@@ -910,10 +910,9 @@ internal static partial class DiffSurfaceNameCollisionProbe
         line.AsSpan(0, at).TrimEnd().EndsWith("enum", StringComparison.Ordinal);
 
     /// <summary>
-    ///     Repo-relative, forward-slashed form of a walked file. Internal because
-    ///     <c>ContribBoundaryNameRule</c> walks the same tree with a different skip set and has to
-    ///     label what it reads the same way, or the two rules would report the same file under two
-    ///     spellings.
+    ///     Repo-relative, forward-slashed form of a walked file. Internal so a walk that reads the
+    ///     same tree with a different skip set can label what it reads the same way, or two rules
+    ///     would report the same file under two spellings.
     /// </summary>
     internal static string MakeRelative(string repoRoot, string path) =>
         Path.GetRelativePath(repoRoot, path).Replace(Path.DirectorySeparatorChar, '/');

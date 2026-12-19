@@ -509,7 +509,7 @@ public sealed class SlashResultChannelTests
                 continue;
             }
 
-            string text = File.ReadAllText(full);
+            string text = SharedSourceTreeSnapshot.ReadText(full);
             bool ruleA = FindUnreadAwaitedLocals(text).Any(h => h.Identifier == identifier);
             bool ruleB = FindSuccessGuardsWithoutFailureArm(text).Any(h => h.Identifier == identifier);
 
@@ -571,7 +571,7 @@ public sealed class SlashResultChannelTests
             yield break;
         }
 
-        foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
         {
             if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                 || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -579,7 +579,7 @@ public sealed class SlashResultChannelTests
                 continue;
             }
 
-            yield return (Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file));
+            yield return (Path.GetRelativePath(root, file).Replace('\\', '/'), SharedSourceTreeSnapshot.ReadText(file));
         }
     }
 

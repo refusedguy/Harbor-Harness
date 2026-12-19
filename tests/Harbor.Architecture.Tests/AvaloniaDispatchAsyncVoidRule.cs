@@ -276,9 +276,7 @@ public sealed class AvaloniaDispatchAsyncVoidRule
     public async Task TheGradedTreeIsNonEmpty()
     {
         string dir = GradedDir();
-        string[] files = System.IO.Directory.Exists(dir)
-            ? System.IO.Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
-            : [];
+        string[] files = [.. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)];
 
         await Assert.That(files.Length)
             .IsGreaterThan(0)
@@ -289,7 +287,7 @@ public sealed class AvaloniaDispatchAsyncVoidRule
                 + files.Length);
 
         int sessions = files
-            .Select(f => System.IO.File.ReadAllText(f))
+            .Select(f => SharedSourceTreeSnapshot.ReadText(f))
             .Count(text => text.Contains("HeadlessUnitTestSession.StartNew", StringComparison.Ordinal));
 
         await Assert.That(sessions)
@@ -409,9 +407,9 @@ public sealed class AvaloniaDispatchAsyncVoidRule
         }
 
         var found = new List<(string File, int Line, string Text)>();
-        foreach (string file in System.IO.Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
         {
-            string[] lines = SourceCommentStripper.StripAll(System.IO.File.ReadAllLines(file));
+            string[] lines = SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file));
             for (int i = 0; i < lines.Length; i++)
             {
                 if (AsyncDispatchArgument(lines[i]))

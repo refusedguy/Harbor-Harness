@@ -53,21 +53,7 @@ public sealed class ToolDispatcherSyncResultRule
         }
 
         string path = Path.Combine(root, "src", "Harbor.AgentRuntime", "Agents", "ToolDispatcher.cs");
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-    }
-
-    private static string[] MethodWindow(string[] lines, int start, int maxLines = 30)
-    {
-        int end = Math.Min(lines.Length, start + maxLines);
-        var window = new string[end - start];
-        Array.Copy(lines, start, window, 0, end - start);
-        return window;
-    }
-
-    private static string StripLineComment(string line)
-    {
-        int at = line.IndexOf("//", StringComparison.Ordinal);
-        return at >= 0 ? line[..at] : line;
+        return File.Exists(path) ? SharedSourceTreeSnapshot.ReadText(path) : string.Empty;
     }
 
     private static int FindMethod(string[] lines)
@@ -247,7 +233,7 @@ public sealed class ToolDispatcherSyncResultRule
         int one = FindMethod(lines);
         if (one >= 0)
         {
-            offenders.AddRange(FindSyncResultLines(lines, one));
+            offenders.AddRange(FindSyncResultLines(lines, one, 30));
         }
 
         int all = FindAwaitAll(lines);
@@ -262,25 +248,8 @@ public sealed class ToolDispatcherSyncResultRule
         return offenders;
     }
 
-    /// <summary>
-    ///     1-based line numbers of the blocking takes inside the abandon path's
-    ///     method window: <c>.Result</c> reads after the <c>//</c>-comment strip.
-    /// </summary>
-    private static List<int> FindSyncResultLines(string[] lines, int start, int maxLines = 30)
-    {
-        var offenders = new List<int>();
-        string[] window = MethodWindow(lines, start, maxLines);
-        for (int k = 0; k < window.Length; k++)
-        {
-            string code = StripLineComment(window[k]);
-            if (code.Contains(".Result", StringComparison.Ordinal))
-            {
-                offenders.Add(start + k + 1);
-            }
-        }
-
-        return offenders;
-    }
+    private static List<int> FindSyncResultLines(string[] lines, int start, int maxLines) =>
+        MethodWindowScan.FindSyncResultLines(lines, start, maxLines);
 
     /// <summary>
     ///     The graded file is readable and contains both graded methods. A gate
@@ -322,7 +291,7 @@ public sealed class ToolDispatcherSyncResultRule
             .Because("AwaitOneWithAbandonAsync must exist in ToolDispatcher.cs; if it "
                    + "was renamed, this rule must be re-pointed");
 
-        List<int> offenders = FindSyncResultLines(lines, start);
+        List<int> offenders = FindSyncResultLines(lines, start, 30);
 
         // The ScanRule half: every blocking take in the slice. No baseline rows
         // and no file hatch — zero blocking takes here is the whole rule (see
@@ -356,7 +325,7 @@ public sealed class ToolDispatcherSyncResultRule
             .Because("AwaitOneWithAbandonAsync must exist in ToolDispatcher.cs; if it "
                    + "was reworked, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 30).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("await pending.ConfigureAwait(false)")
             .Because("the guarded branches must read the finished task with "
                    + "await pending.ConfigureAwait(false), not a blocking take (#1099)");
@@ -404,7 +373,7 @@ public sealed class ToolDispatcherSyncResultRule
             .Because("AwaitAllWithAbandonAsync must exist in ToolDispatcher.cs; if it "
                    + "was reworked, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start, 40).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 40).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("await all.ConfigureAwait(false)")
             .Because("the boundary fast-path must read the finished batch with "
                    + "await all.ConfigureAwait(false), not a blocking take (#1099)");
@@ -468,7 +437,7 @@ public sealed class ToolDispatcherSyncResultRule
             "            return pending.Result;",
             "    }",
         ];
-        await Assert.That(FindSyncResultLines(blockingTake, FindMethod(blockingTake)).Count).IsGreaterThan(0)
+        await Assert.That(FindSyncResultLines(blockingTake, FindMethod(blockingTake), 30).Count).IsGreaterThan(0)
             .Because("a planted blocking take must be detected, or the guard is blind");
 
         string[] blockingTakeTernary =
@@ -479,7 +448,7 @@ public sealed class ToolDispatcherSyncResultRule
             "            ? pending.Result",
             "            : await AbandonLeftoverAsync(pending);}",
         ];
-        await Assert.That(FindSyncResultLines(blockingTakeTernary, FindMethod(blockingTakeTernary)).Count).IsGreaterThan(0)
+        await Assert.That(FindSyncResultLines(blockingTakeTernary, FindMethod(blockingTakeTernary), 30).Count).IsGreaterThan(0)
             .Because("the ternary pre-fix shape must be detected too — it is the second site the fix converted");
 
         string[] asyncRead =
@@ -490,7 +459,7 @@ public sealed class ToolDispatcherSyncResultRule
             "            return await pending.ConfigureAwait(false);",
             "    }",
         ];
-        await Assert.That(FindSyncResultLines(asyncRead, FindMethod(asyncRead)).Count).IsEqualTo(0)
+        await Assert.That(FindSyncResultLines(asyncRead, FindMethod(asyncRead), 30).Count).IsEqualTo(0)
             .Because("the async read is the fix and must not trip the guard, or the guard is noise");
 
         string[] commentedTake =
@@ -501,7 +470,7 @@ public sealed class ToolDispatcherSyncResultRule
             "        return await pending.ConfigureAwait(false);",
             "    }",
         ];
-        await Assert.That(FindSyncResultLines(commentedTake, FindMethod(commentedTake)).Count).IsEqualTo(0)
+        await Assert.That(FindSyncResultLines(commentedTake, FindMethod(commentedTake), 30).Count).IsEqualTo(0)
             .Because("comment lines are prose, not a second take");
 
         string[] siblingMethod =
@@ -511,7 +480,7 @@ public sealed class ToolDispatcherSyncResultRule
             "        resolved[i] = await tasks[i].ConfigureAwait(false);",
             "    }",
         ];
-        await Assert.That(FindSyncResultLines(siblingMethod, FindAwaitAll(siblingMethod)).Count).IsEqualTo(0)
+        await Assert.That(FindSyncResultLines(siblingMethod, FindAwaitAll(siblingMethod), 30).Count).IsEqualTo(0)
             .Because("the fixed sibling shape is the fix and must not trip the guard, or the guard is noise");
 
         string[] blockingTakeAll =
@@ -523,7 +492,7 @@ public sealed class ToolDispatcherSyncResultRule
             "            return all.Result;",
             "    }",
         ];
-        await Assert.That(FindSyncResultLines(blockingTakeAll, FindAwaitAll(blockingTakeAll)).Count).IsGreaterThan(0)
+        await Assert.That(FindSyncResultLines(blockingTakeAll, FindAwaitAll(blockingTakeAll), 30).Count).IsGreaterThan(0)
             .Because("the AwaitAll boundary pre-fix shape must be detected too — it is the third site the fix converted");
 
         string[] blockingTakeAllTernary =
@@ -534,7 +503,7 @@ public sealed class ToolDispatcherSyncResultRule
             "            ? tasks[i].Result",
             "            : await AbandonLeftoverAsync(tasks[i]);}",
         ];
-        await Assert.That(FindSyncResultLines(blockingTakeAllTernary, FindAwaitAll(blockingTakeAllTernary)).Count).IsGreaterThan(0)
+        await Assert.That(FindSyncResultLines(blockingTakeAllTernary, FindAwaitAll(blockingTakeAllTernary), 30).Count).IsGreaterThan(0)
             .Because("the AwaitAll per-call pre-fix shape must be detected too — it is the fourth site the fix converted");
     }
 

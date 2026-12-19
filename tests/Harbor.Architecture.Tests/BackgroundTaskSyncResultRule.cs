@@ -56,21 +56,7 @@ public sealed class BackgroundTaskSyncResultRule
         }
 
         string path = Path.Combine(root, "src", "Harbor.AgentRuntime", "Agents", "BackgroundTaskRegistry.cs");
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-    }
-
-    private static string[] MethodWindow(string[] lines, int start, int maxLines = 40)
-    {
-        int end = Math.Min(lines.Length, start + maxLines);
-        var window = new string[end - start];
-        Array.Copy(lines, start, window, 0, end - start);
-        return window;
-    }
-
-    private static string StripLineComment(string line)
-    {
-        int at = line.IndexOf("//", StringComparison.Ordinal);
-        return at >= 0 ? line[..at] : line;
+        return File.Exists(path) ? SharedSourceTreeSnapshot.ReadText(path) : string.Empty;
     }
 
     private static int FindObserver(string[] lines)
@@ -214,25 +200,8 @@ public sealed class BackgroundTaskSyncResultRule
         }
     }
 
-    /// <summary>
-    ///     1-based line numbers of the blocking takes inside the observer's
-    ///     method window: <c>.Result</c> reads after the <c>//</c>-comment strip.
-    /// </summary>
-    private static List<int> FindSyncResultLines(string[] lines, int start)
-    {
-        var offenders = new List<int>();
-        string[] window = MethodWindow(lines, start);
-        for (int k = 0; k < window.Length; k++)
-        {
-            string code = StripLineComment(window[k]);
-            if (code.Contains(".Result", StringComparison.Ordinal))
-            {
-                offenders.Add(start + k + 1);
-            }
-        }
-
-        return offenders;
-    }
+    private static List<int> FindSyncResultLines(string[] lines, int start) =>
+        MethodWindowScan.FindSyncResultLines(lines, start, 40);
 
     /// <summary>
     ///     The graded file is readable and contains the graded methods. A gate
@@ -308,7 +277,7 @@ public sealed class BackgroundTaskSyncResultRule
             .Because("ObserveAsync must exist in BackgroundTaskRegistry.cs; if it "
                    + "was reworked, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 40).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("await task.ConfigureAwait(false)")
             .Because("the observer must read the finished run with "
                    + "await task.ConfigureAwait(false), not a blocking take (#1099)");

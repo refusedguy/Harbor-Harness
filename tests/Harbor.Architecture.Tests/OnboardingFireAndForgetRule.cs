@@ -56,21 +56,7 @@ public sealed class OnboardingFireAndForgetRule
         }
 
         string path = Path.Combine(root, "src", "Harbor.Desktop.ViewModels", "ViewModels", "OnboardingViewModel.cs");
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-    }
-
-    private static string[] MethodWindow(string[] lines, int start, int maxLines = 60)
-    {
-        int end = Math.Min(lines.Length, start + maxLines);
-        var window = new string[end - start];
-        Array.Copy(lines, start, window, 0, end - start);
-        return window;
-    }
-
-    private static string StripLineComment(string line)
-    {
-        int at = line.IndexOf("//", StringComparison.Ordinal);
-        return at >= 0 ? line[..at] : line;
+        return File.Exists(path) ? SharedSourceTreeSnapshot.ReadText(path) : string.Empty;
     }
 
     private static int FindMethod(string[] lines)
@@ -131,7 +117,7 @@ public sealed class OnboardingFireAndForgetRule
             .Because("Next must exist in OnboardingViewModel.cs; if it "
                    + "was renamed, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 60).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("FinishAsync()")
             .Because("the save detach site must exist in Next; if the "
                    + "completion path was reworked, this rule must be re-pointed");
@@ -167,7 +153,7 @@ public sealed class OnboardingFireAndForgetRule
             .Because("Next must exist in OnboardingViewModel.cs; if it "
                    + "was reworked, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 60).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("LoadModelsAsync()")
             .Because("the catalog-fetch detach site must exist in Next; if the "
                    + "prefetch path was reworked, this rule must be re-pointed");

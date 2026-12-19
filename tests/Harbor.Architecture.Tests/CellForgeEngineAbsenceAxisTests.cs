@@ -444,7 +444,7 @@ public class CellForgeEngineAbsenceAxisTests
     {
         try
         {
-            return File.ReadAllLines(path);
+            return SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {
@@ -481,7 +481,7 @@ public class CellForgeEngineAbsenceAxisTests
             return [];
         }
 
-        return Directory.GetFiles(directory, "*.cs", SearchOption.AllDirectories)
+        return SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(directory)
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
     }

@@ -343,7 +343,7 @@ public class AvaloniaFileTreeWalkRules
             return;
         }
 
-        string source = File.ReadAllText(
+        string source = SharedSourceTreeSnapshot.ReadText(
             Path.Combine(root, "tests", "Harbor.Architecture.Tests", "AvaloniaFileTreeWalkRules.cs"));
 
         // (1) The carve-out still exists and still names the capability, or the
@@ -512,7 +512,7 @@ public class AvaloniaFileTreeWalkRules
         foreach (string file in EnumerateGuardedFiles(root))
         {
             string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            string source = SourceScan.StripComments(File.ReadAllText(file));
+            string source = SourceScan.StripComments(SharedSourceTreeSnapshot.ReadText(file));
             foreach (string line in source.Split('\n'))
             {
                 if (Regex.IsMatch(line, $@":\s*({PolicyContractName}|{ListerContractName})\b", RegexOptions.Compiled)
@@ -547,7 +547,7 @@ public class AvaloniaFileTreeWalkRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
                     file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||

@@ -36,8 +36,8 @@
 //     FullLayerMatrixTests): they measure the partition/build universe and must
 //     not reuse the walk they measure. A former member of this group,
 //     ScanUniverseRule, was removed under #1727 as a one-off measurement.
-//   * contrib/-rooted walks (ContribBoundaryNameRule): SourceScan prunes
-//     contrib/ by construction, so a Trees-based scope cannot see it.
+//   * contrib/-rooted walks (the retired ContribBoundaryNameRule): SourceScan
+//     prunes contrib/ by construction, so a Trees-based scope cannot see it.
 //   * IL-level (Assembly.GetReferencedAssemblies) and csproj-flavored rules:
 //     different input (assemblies, XML), later flavors, not this one.
 //   * Custom strippers with divergent contracts (literal-blankers, masking

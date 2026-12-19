@@ -405,7 +405,7 @@ public sealed class TuiReadLineContractRules
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
                     file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -416,7 +416,7 @@ public sealed class TuiReadLineContractRules
                 string text;
                 try
                 {
-                    text = File.ReadAllText(file);
+                    text = SharedSourceTreeSnapshot.ReadText(file);
                 }
                 catch (IOException)
                 {
@@ -444,7 +444,7 @@ public sealed class TuiReadLineContractRules
         List<(string, IReadOnlyList<string>)> scanned = [];
         foreach (string relative in FindImplementorFiles())
         {
-            string text = File.ReadAllText(Path.Combine(root, relative));
+            string text = SharedSourceTreeSnapshot.ReadText(Path.Combine(root, relative));
 
             // Scope to the method body. A whole-file scan reports unrelated
             // `?? string.Empty` elsewhere in the renderer (Sixel does string

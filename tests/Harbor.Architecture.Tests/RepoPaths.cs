@@ -256,9 +256,7 @@ internal static class RepoPaths
 
         if (Directory.Exists(dir))
         {
-            found.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                            && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)));
+            found.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir));
         }
 
         found.AddRange(EnumerateLinkedSourceFiles(projectDir));

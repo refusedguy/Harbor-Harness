@@ -132,12 +132,13 @@ internal static class CommentStripperOracle
     ///     How many times the quadratic implementation has been called.
     /// </summary>
     /// <remarks>
-    ///     The counter is what makes the budget of
+    ///     The counter was what made the budget of the now-retired
     ///     <c>ParseCostMeasurement</c> checkable: the legacy stripper is
     ///     quadratic, so a file with a 75 497-character comment costs 11.4 GB
-    ///     in ONE call, and the measurement that measures the cost of that
-    ///     implementation must not RUN it on the files it has decided not to
-    ///     count. The number of calls is the evidence that it did not.
+    ///     in ONE call, and the measurement that measured the cost of that
+    ///     implementation must not RUN it on the files it had decided not to
+    ///     count. The number of calls is kept as evidence for the equivalence
+    ///     tests that still read the oracle.
     /// </remarks>
     internal static long LegacyCalls => Interlocked.Read(ref _legacyCalls);
 

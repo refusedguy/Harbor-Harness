@@ -113,9 +113,7 @@ public sealed class AvaloniaHeadlessSessionHelperRule
     public async Task TheGradedTreeIsNonEmpty()
     {
         string dir = GradedDir();
-        string[] files = System.IO.Directory.Exists(dir)
-            ? System.IO.Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
-            : [];
+        string[] files = [.. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)];
 
         await Assert.That(files.Length)
             .IsGreaterThan(0)
@@ -144,7 +142,7 @@ public sealed class AvaloniaHeadlessSessionHelperRule
                 "the rule's subject is " + HelperFile + ". Without it this walk would report 'no offenders' for "
                 + "the wrong reason: the session would have MOVED rather than been fixed.");
 
-        string[] lines = SourceCommentStripper.StripAll(System.IO.File.ReadAllLines(helper!));
+        string[] lines = SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(helper!));
         int opens = lines.Count(line => MentionsSessionOpen(line));
 
         await Assert.That(opens)
@@ -228,7 +226,7 @@ public sealed class AvaloniaHeadlessSessionHelperRule
                 continue;
             }
 
-            string[] lines = SourceCommentStripper.StripAll(System.IO.File.ReadAllLines(file));
+            string[] lines = SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file));
             for (int i = 0; i < lines.Length; i++)
             {
                 if (MentionsSessionOpen(lines[i]))
@@ -246,7 +244,7 @@ public sealed class AvaloniaHeadlessSessionHelperRule
     /// <summary>Every source file under <paramref name="dir" />, build output excluded.</summary>
     private static IEnumerable<string> SourceFiles(string dir)
     {
-        foreach (string file in System.IO.Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
         {
             bool isBuildOutput = NeverWalked.Any(never => file.Contains(
                 $"{Path.DirectorySeparatorChar}{never}{Path.DirectorySeparatorChar}",

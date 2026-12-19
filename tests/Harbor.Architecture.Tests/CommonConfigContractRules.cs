@@ -477,7 +477,7 @@ public sealed class CommonConfigContractRules
                 continue;
             }
 
-            foreach (string path in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string path in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -534,7 +534,7 @@ public sealed class CommonConfigContractRules
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {
@@ -903,7 +903,7 @@ public sealed class CommonConfigContractRules
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(Path.Combine(root, relativePath));
+            lines = SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, relativePath));
         }
         catch (IOException)
         {

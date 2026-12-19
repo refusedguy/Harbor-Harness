@@ -64,7 +64,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
         // code it grades instead of letting it go vacuous on a file that no
         // longer owns the detach.
         string path = Path.Combine(root, "src", "Harbor.Providers.Shared", "ProviderLlmClientBase.cs");
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+        return File.Exists(path) ? SharedSourceTreeSnapshot.ReadText(path) : string.Empty;
     }
 
     private static string CompatClientSource()
@@ -76,21 +76,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
         }
 
         string path = Path.Combine(root, "src", "Harbor.Providers.OpenAiCompatible", "OpenAiCompatibleLlmClient.cs");
-        return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-    }
-
-    private static string[] MethodWindow(string[] lines, int start, int maxLines = 130)
-    {
-        int end = Math.Min(lines.Length, start + maxLines);
-        var window = new string[end - start];
-        Array.Copy(lines, start, window, 0, end - start);
-        return window;
-    }
-
-    private static string StripLineComment(string line)
-    {
-        int at = line.IndexOf("//", StringComparison.Ordinal);
-        return at >= 0 ? line[..at] : line;
+        return File.Exists(path) ? SharedSourceTreeSnapshot.ReadText(path) : string.Empty;
     }
 
     private static int FindMethod(string[] lines)
@@ -229,7 +215,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
         var bare = new List<int>();
         for (int i = 0; i < lines.Count; i++)
         {
-            string stripped = StripLineComment(lines[i]);
+            string stripped = MethodWindowScan.StripLineComment(lines[i]);
             if (!stripped.Contains("_ = Task.Run(", StringComparison.Ordinal))
             {
                 continue;
@@ -242,7 +228,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
             int end = Math.Min(lines.Count, i + 121);
             for (int j = i; j < end; j++)
             {
-                if (StripLineComment(lines[j]).Contains(".ContinueWith(", StringComparison.Ordinal))
+                if (MethodWindowScan.StripLineComment(lines[j]).Contains(".ContinueWith(", StringComparison.Ordinal))
                 {
                     chained = true;
                     break;
@@ -295,7 +281,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
             .Because("StreamAsync must exist in OpenAiCompatibleLlmClient.cs; if it "
                    + "was renamed, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 130).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains("Task.Run(")
             .Because("the pump detach site must exist in StreamAsync; if the "
                    + "scheduling was reworked, this rule must be re-pointed");
@@ -342,7 +328,7 @@ public sealed class OpenAiCompatiblePumpObserveRule
             .Because("StreamAsync must exist in OpenAiCompatibleLlmClient.cs; if it "
                    + "was reworked, this rule must be re-pointed");
 
-        string window = string.Join("\n", MethodWindow(lines, start).Select(StripLineComment));
+        string window = string.Join("\n", MethodWindowScan.MethodWindow(lines, start, 130).Select(MethodWindowScan.StripLineComment));
         await Assert.That(window).Contains(".ContinueWith(")
             .Because("the detach observer must be a chained ContinueWith on the pump "
                    + "task, not a second completion path (#1099)");

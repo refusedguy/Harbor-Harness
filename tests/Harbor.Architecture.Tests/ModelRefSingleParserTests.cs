@@ -613,7 +613,7 @@ public sealed class ModelRefSingleParserTests
             // is out of reach anyway — and matching on it would be actively wrong,
             // because a checkout that ITSELF lives in .worktrees would filter itself
             // out and the scan would find nothing.
-            files.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            files.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !IsBuildOutput(p))
                 .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')));
         }
@@ -634,7 +634,7 @@ public sealed class ModelRefSingleParserTests
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(Path.Combine(root, relativePath));
+            lines = SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, relativePath));
         }
         catch (IOException)
         {
@@ -686,7 +686,7 @@ public sealed class ModelRefSingleParserTests
     ///     its input has no verdict, and the honest report of no verdict is a failure.
     /// </remarks>
     private static int CountDelegations(string root, string relativePath)
-        => CountDelegationsIn(File.ReadAllLines(Path.Combine(root, relativePath))).Count;
+        => CountDelegationsIn(SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, relativePath))).Count;
 
     private static IReadOnlyList<int> CountDelegationsIn(IReadOnlyList<string> lines)
     {

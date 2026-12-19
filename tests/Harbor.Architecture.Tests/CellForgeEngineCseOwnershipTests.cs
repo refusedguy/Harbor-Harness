@@ -151,7 +151,7 @@ public class CellForgeEngineCseOwnershipTests
         }
 
         var hits = new List<string>();
-        foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
         {
             if (IsBuildOutput(file))
             {
@@ -161,7 +161,7 @@ public class CellForgeEngineCseOwnershipTests
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(file);
+                lines = SharedSourceTreeSnapshot.ReadAllLines(file);
             }
             catch (IOException)
             {
@@ -272,7 +272,7 @@ public class CellForgeEngineCseOwnershipTests
         int files = 0;
         if (dir is not null && Directory.Exists(dir))
         {
-            files = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            files = SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Count(f => !IsBuildOutput(f));
         }
 

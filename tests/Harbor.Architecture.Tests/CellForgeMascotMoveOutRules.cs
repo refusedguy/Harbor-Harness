@@ -146,7 +146,7 @@ public sealed class CellForgeMascotMoveOutRules
                 continue;
             }
 
-            string text = File.ReadAllText(newPath);
+            string text = SharedSourceTreeSnapshot.ReadText(newPath);
             if (!text.Contains(MascotNamespace, StringComparison.Ordinal))
             {
                 drift.Add($"{MascotArea}/{fileName} — does not declare `{MascotNamespace}`; "
@@ -181,7 +181,7 @@ public sealed class CellForgeMascotMoveOutRules
                 continue;
             }
 
-            string text = File.ReadAllText(file);
+            string text = SharedSourceTreeSnapshot.ReadText(file);
             foreach ((string fileName, string[] declarations, _) in MovedCluster)
             {
                 foreach (string declaration in declarations)
@@ -237,7 +237,7 @@ public sealed class CellForgeMascotMoveOutRules
                     continue;
                 }
 
-                string[] lines = File.ReadAllLines(file);
+                string[] lines = SharedSourceTreeSnapshot.ReadAllLines(file);
                 string code = string.Join('\n', SourceCommentStripper.StripAll(lines));
                 if (MascotTypeMention.IsMatch(code))
                 {
@@ -288,7 +288,7 @@ public sealed class CellForgeMascotMoveOutRules
         int declaredTypes = 0;
         foreach (string file in EnumerateCsFiles(ChatProject))
         {
-            string text = File.ReadAllText(file);
+            string text = SharedSourceTreeSnapshot.ReadText(file);
             foreach (var cluster in MovedCluster)
             {
                 declaredTypes += cluster.Declarations.Count(d => text.Contains(d, StringComparison.Ordinal));
@@ -311,7 +311,7 @@ public sealed class CellForgeMascotMoveOutRules
                     continue;
                 }
 
-                string code = string.Join('\n', SourceCommentStripper.StripAll(File.ReadAllLines(file)));
+                string code = string.Join('\n', SourceCommentStripper.StripAll(SharedSourceTreeSnapshot.ReadAllLines(file)));
                 if (MascotTypeMention.IsMatch(code))
                 {
                     consumers.Add(relative);
@@ -347,7 +347,7 @@ public sealed class CellForgeMascotMoveOutRules
 
         return
         [
-            .. Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
+            .. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                             && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .OrderBy(p => p, StringComparer.Ordinal)

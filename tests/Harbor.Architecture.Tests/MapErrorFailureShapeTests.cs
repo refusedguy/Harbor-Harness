@@ -451,7 +451,7 @@ public sealed class MapErrorFailureShapeTests
                 continue;
             }
 
-            if (!FindHandBuilt(File.ReadAllText(Path.Combine(RepoPaths.RepoRoot, relative))).Found)
+            if (!FindHandBuilt(SharedSourceTreeSnapshot.ReadText(Path.Combine(RepoPaths.RepoRoot, relative))).Found)
             {
                 stale.Add($"{relative} — exemption no longer matches a hand-built failure message");
             }
@@ -504,7 +504,7 @@ public sealed class MapErrorFailureShapeTests
                 continue;
             }
 
-            List<int> live = AllHandBuiltLines(File.ReadAllText(absolute));
+            List<int> live = AllHandBuiltLines(SharedSourceTreeSnapshot.ReadText(absolute));
             if (live.Count != exemption.Sites)
             {
                 // The reason is echoed back because the count is only half the claim: the
@@ -780,7 +780,7 @@ public sealed class MapErrorFailureShapeTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -788,7 +788,7 @@ public sealed class MapErrorFailureShapeTests
                     continue;
                 }
 
-                yield return (Path.GetRelativePath(root, file).Replace('\\', '/'), File.ReadAllText(file));
+                yield return (Path.GetRelativePath(root, file).Replace('\\', '/'), SharedSourceTreeSnapshot.ReadText(file));
             }
         }
     }

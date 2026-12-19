@@ -128,7 +128,7 @@ public class UiSingletonThreadSafetyRules
         var found = new List<string>();
         foreach (string dir in Directory.GetDirectories(src, "Harbor.Ui.Framework*"))
         {
-            found.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories));
+            found.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir));
         }
 
         return
@@ -161,7 +161,7 @@ public class UiSingletonThreadSafetyRules
         // singleton out of the registration set.
         foreach (string hosting in Directory.GetDirectories(apps, "Hosting", SearchOption.AllDirectories))
         {
-            foreach (string file in Directory.GetFiles(hosting, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(hosting))
             {
                 if (IsBuildOutput(file))
                 {
@@ -188,19 +188,7 @@ public class UiSingletonThreadSafetyRules
         path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
         || path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
 
-    private static string ReadText(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (IOException)
-        {
-            // A published test host may not have the tree at all; degrade to
-            // "nothing to check" rather than failing on an unrelated IO error.
-            return string.Empty;
-        }
-    }
+    private static string ReadText(string path) => SharedSourceTreeSnapshot.ReadText(path);
 
     /// <summary>
     ///     Strips inline XML markup so a <c>&lt;c&gt;…&lt;/c&gt;</c> wrapper

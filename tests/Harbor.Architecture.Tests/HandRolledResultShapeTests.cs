@@ -685,7 +685,7 @@ public sealed class HandRolledResultShapeTests
                 continue;
             }
 
-            files += Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            files += SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Count(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                             && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
         }
@@ -722,7 +722,7 @@ public sealed class HandRolledResultShapeTests
                 continue;
             }
 
-            foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -759,7 +759,7 @@ public sealed class HandRolledResultShapeTests
                 continue;
             }
 
-            foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir).OrderBy(f => f, StringComparer.Ordinal))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -768,7 +768,7 @@ public sealed class HandRolledResultShapeTests
                 }
 
                 string relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-                foreach ((string TypeName, int Line, string Body) hit in ScanText(File.ReadAllText(file)))
+                foreach ((string TypeName, int Line, string Body) hit in ScanText(SharedSourceTreeSnapshot.ReadText(file)))
                 {
                     yield return (relative, hit.Line, hit.TypeName, hit.Body);
                 }
@@ -942,7 +942,7 @@ public sealed class HandRolledResultShapeTests
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {

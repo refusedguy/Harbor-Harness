@@ -72,7 +72,7 @@ internal static class SourceNullabilityScan
         var found = new List<string>();
         foreach (string dir in Directory.GetDirectories(src, directoryGlob))
         {
-            found.AddRange(Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories));
+            found.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir));
         }
 
         // Never descend into build output — a stale obj/ copy would be counted as
@@ -99,7 +99,7 @@ internal static class SourceNullabilityScan
             string source;
             try
             {
-                source = File.ReadAllText(file);
+                source = SharedSourceTreeSnapshot.ReadText(file);
             }
             catch (IOException)
             {

@@ -53,9 +53,9 @@
 // the contract gate (`tools/check-abstractions-contract.py`) freezes that
 // assembly's dependency set, and a test-only cache has no business in it.
 //
-// The one thing TestKit could have carried is the measurement, and that is
-// what `SourceTreeScanMeasurement.cs` is: the numbers, in the project that
-// produces them.
+// The measurement that accompanied #1791 (`SourceTreeScanMeasurement.cs`) was
+// a one-off instrument and has been retired from the default suite; the
+// published numbers remain a dated record in docs/BENCHMARKS.md §6.5.
 //
 // THE `SourceScan.IsBuildOutput` TRAP, AND WHY THE FILTER IS NOT SHARED
 // ---------------------------------------------------------------------
@@ -360,6 +360,11 @@ internal sealed class SharedSourceTreeSnapshot
     /// <param name="absoluteDirectory">The directory to walk.</param>
     internal ImmutableArray<string> EnumerateCsFiles(string absoluteDirectory)
     {
+        if (!IsRepositoryPath(absoluteDirectory))
+        {
+            return WalkCsFilesUncached(absoluteDirectory);
+        }
+
         Lazy<ImmutableArray<string>> lazy = _enumerations.GetOrAdd(
             absoluteDirectory,
             directory => new Lazy<ImmutableArray<string>>(
@@ -384,6 +389,69 @@ internal sealed class SharedSourceTreeSnapshot
                 LazyThreadSafetyMode.ExecutionAndPublication));
 
         return lazy.Value;
+    }
+
+    /// <summary>Reads one repository file's raw text through the snapshot.</summary>
+    /// <param name="absolutePath">Absolute path of the file.</param>
+    /// <returns>The text, or throws when the file does not exist.</returns>
+    internal static string ReadText(string absolutePath)
+    {
+        if (!IsRepositoryPath(absolutePath))
+        {
+            return File.ReadAllText(absolutePath);
+        }
+
+        SourceTreeFile? file = Shared.Get(absolutePath);
+        if (file is null)
+        {
+            throw new FileNotFoundException("Source file not found.", absolutePath);
+        }
+
+        return file.Text;
+    }
+
+    /// <summary>
+    ///     Reads one repository file split the way <c>File.ReadAllLines</c> splits
+    ///     it, through the snapshot's cached view.
+    /// </summary>
+    /// <param name="absolutePath">Absolute path of the file.</param>
+    internal static string[] ReadAllLines(string absolutePath)
+    {
+        if (!IsRepositoryPath(absolutePath))
+        {
+            return File.ReadAllLines(absolutePath);
+        }
+
+        SourceTreeFile? file = Shared.Get(absolutePath);
+        if (file is null)
+        {
+            throw new FileNotFoundException("Source file not found.", absolutePath);
+        }
+
+        return SourceTreeLines.SplitLikeReadLine(file.Text);
+    }
+
+    /// <summary>
+    ///     Whether a path is inside the repository tree. Synthetic probe
+    ///     directories under the temp path are read directly rather than
+    ///     captured: their files are deleted by the probe, and the snapshot
+    ///     invariant is about the repository tree staying stable.
+    /// </summary>
+    private static bool IsRepositoryPath(string absolutePath)
+    {
+        string? root = RepoPaths.RepoRoot;
+        if (root is null)
+        {
+            return false;
+        }
+
+        string fullRoot = Path.GetFullPath(root);
+        string fullPath = Path.GetFullPath(absolutePath);
+        StringComparison comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return fullPath.Equals(fullRoot, comparison)
+            || fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison);
     }
 
     /// <summary>The files this snapshot read, with the size and mtime it saw.</summary>
@@ -474,6 +542,13 @@ internal sealed class SharedSourceTreeSnapshot
     /// <param name="directory">The directory to walk.</param>
     private ImmutableArray<string> WalkCsFiles(string directory)
     {
+        ImmutableArray<string> files = WalkCsFilesUncached(directory);
+        _capturedEnumerations[directory] = new SourceTreeEnumeration(directory, files);
+        return files;
+    }
+
+    private static ImmutableArray<string> WalkCsFilesUncached(string directory)
+    {
         if (!Directory.Exists(directory))
         {
             return [];
@@ -488,9 +563,7 @@ internal sealed class SharedSourceTreeSnapshot
             }
         }
 
-        var files = found.ToImmutableArray();
-        _capturedEnumerations[directory] = new SourceTreeEnumeration(directory, files);
-        return files;
+        return [.. found];
     }
 
     /// <summary>

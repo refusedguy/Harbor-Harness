@@ -335,7 +335,7 @@ public class ResultFailureConversionTests
 
         // 1. It reads a plausible number of files.
         int files = GuardedTrees
-            .SelectMany(tree => Directory.GetFiles(Path.Combine(root, tree), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(tree => SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(Path.Combine(root, tree)))
             .Count(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
         await Assert.That(files).IsGreaterThan(900)
@@ -410,7 +410,7 @@ public class ResultFailureConversionTests
                 continue;
             }
 
-            foreach (string file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir))
             {
                 if (file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     || file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
@@ -436,7 +436,7 @@ public class ResultFailureConversionTests
         string[] lines;
         try
         {
-            lines = File.ReadAllLines(path);
+            lines = SharedSourceTreeSnapshot.ReadAllLines(path);
         }
         catch (IOException)
         {

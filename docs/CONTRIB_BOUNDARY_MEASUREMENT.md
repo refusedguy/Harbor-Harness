@@ -3,6 +3,14 @@
 > Status (2026-10-01): measurement snapshot. A dated record, not a normative
 > claim about the current implementation. Nothing in `contrib/` was modified and
 > nothing in `contrib/` was added to a build, to produce this document.
+>
+> **Addendum (2026-12-19, Wave 1 V12-02):** `ContribBoundaryNameRule` was a
+> measurement-only tier-C census and has been removed from the suite. Its
+> disposition is recorded in `tests/Harbor.Architecture.Tests/rule-tiers.json`
+> removals. The product boundary is still guarded by the tier-A
+> `ContribIsolationRules` (no unconditional `ProjectReference` edge from `src/`
+> or `apps/` into `contrib/`, no solution row, no linked source). References to
+> `ContribBoundaryNameRule` below are kept as the dated measurement record.
 
 Issue #915 asks one question that is an owner decision, not a mechanical one:
 **should `contrib/` join the build?** This document prices that decision. It does

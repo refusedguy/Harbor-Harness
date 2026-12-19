@@ -407,7 +407,7 @@ public class UiConfigDefaultsRule
         // Comment lines never reach the rule, so prose describing a hardcoded
         // default cannot fail the build.
         int commentHits = files
-            .SelectMany(f => File.ReadAllLines(Path.Combine(root, f)))
+            .SelectMany(f => SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, f)))
             .Count(l => l.TrimStart().StartsWith("//", StringComparison.Ordinal)
                         && HardcodedConfigDefault(l) is not null);
 
@@ -689,7 +689,7 @@ public class UiConfigDefaultsRule
             string[] lines;
             try
             {
-                lines = File.ReadAllLines(Path.Combine(root, file));
+                lines = SharedSourceTreeSnapshot.ReadAllLines(Path.Combine(root, file));
             }
             catch (IOException)
             {
@@ -737,7 +737,7 @@ public class UiConfigDefaultsRule
                     continue;
                 }
 
-                files.AddRange(Directory.GetFiles(viewModelDir, "*.cs", SearchOption.AllDirectories)
+                files.AddRange(SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(viewModelDir)
                     .Where(p => !IsBuildOutput(p))
                     .Select(p => Path.GetRelativePath(root, p).Replace('\\', '/')));
             }

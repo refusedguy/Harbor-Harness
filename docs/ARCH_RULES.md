@@ -269,13 +269,12 @@ full text of every cell, and the evidence behind each row, is in the JSON.
 | `UiFrameworkNullabilityRules` | `UiFrameworkNullabilityRules.cs` | Source-scans the nine Ui.Framework assemblies for `null!` and grades each site. | ProjectionCache declared six members non-nullable and initialised them with null!, so the compiler was asked to accept a value nobody assigned. | The nine assembly paths are named; a rename of an assembly needs an edit. | 1 |
 | `VendoredHtmlSurfaceRules` | `VendoredHtmlSurfaceRules.cs` | Compares the two vendored CollapseWhitespace implementations against each other by re-typing both and comparing over an exhaustive alphabet. | #878: the two vendored helpers disagree on 758 of the whitespace cases, so a behaviour that looked like one thing was two. | The rule grades the VENDORED tree, which is not built by CI: a change there is not caught by the compiler, which is the point. | 1 |
 
-### Tier C — does not catch a defect (7 rules)
+### Tier C — does not catch a defect (6 rules after 2026-12-19)
 
 | rule | file | checks | defect signal | refactoring signal | cost |
 |---|---|---|---|---|---:|
 | `AvaloniaFireAndForgetRules` | `AvaloniaFireAndForgetRules.cs` | Regex over the product tree for a discarded call whose NAME looks async-shaped; the file's own header says it no longer decides anything and that HAR… | Nothing: the file is not a gate. Its only role is to be the differential oracle for the analyzer that replaced it. | Every change of the product tree moves the oracle, and the differential test reads both sides; the oracle itself is expected to drift from the analyz… | 0 |
 | `BenchmarkContractTests` | `BenchmarkContractTests.cs` | Enumerates the benchmark sources and requires the seven contract fields (Operation / Payload / StateReset / Drain / RetainedState / AwaitSemantics /… | #408: a number that nobody can attribute cannot answer 'is this faster than before?', and a benchmark that carries state between iterations measures… | A new benchmark class needs its contract; the enumeration re-points itself. | 1 |
-| `ContribBoundaryNameRule` | `ContribBoundaryNameRule.cs` | Walks src/ and contrib/ for type declarations and compares the cross-boundary name set with a written-down baseline. | Nothing by its own header: it is 'a MEASUREMENT, not a prohibition'. | The baseline is a written-down set of names. The renderer move-out (16249cb1) changed the set and the rule fired on the shape change, not on a defect. | 2 |
 | `ExistenceCheckLivenessRule` | `ExistenceCheckLivenessRule.cs` | Reads the existence-check tables of the rules that hold them and asks, for each row, whether the named thing still exists and is still reachable. | Nothing by itself: it is the liveness half of the ledger checks, and it fires on a stale ROW, not on broken code. | Its whole job is to fire when a row goes stale after a rename or a move: this is a rule whose firing IS the refactoring signal. | 2 |
 | `ReadmeCoverageTests` | `ReadmeCoverageTests.cs` | Walks the src/ csproj directories and requires a README.md in each; for a packable project it requires the named sections to be present. | #430: the coverage lived as prose in a document and had already drifted twice (32/51, 45/54, then 48/54 actually measured). | Adding a project needs a README: a chore, not a bug. This is the measured 'style' class: the firing means 'the tree grew', not 'the code is wrong'. | 2 |
 | `ScanVisibilityRule` | `ScanVisibilityRule.cs` | Walks each tree through the shared helper and reports the trees that come back empty. | Nothing by its own header: it is 'a MEASUREMENT, not a fix' -- the first form of 'a measurement that cannot see its subject'. | The invisible-tree set is a written-down list; adding a tree changes the answer. | 2 |
@@ -514,6 +513,49 @@ scan helper's undeclared filter boundary, a live API contract rather than a cens
 prose comparison in `ScanVisibilityRule.cs` and two rows in this document, all updated. Tier C
 8 -> 7, cost-2 21 -> 20, guards 158 -> 157. The reason is recorded in the `removals` array of
 `rule-tiers.json`.
+
+## Wave 1 V12 (2026-12-19): measurement retirement, scanner merges and a derived ledger check
+
+A later cleanup left the dated 2026-10-22 tables above intact and changed the
+live tree:
+
+- **Measurement-only files removed (V12-01).** `AllocationFixMeasurement.cs`,
+  `PanelKeyRouteCostMeasurement.cs`, `ParseCostMeasurement.cs`,
+  `SourceParseCostMeasurement.cs`, `SourceTreeScanMeasurement.cs`,
+  `TestTreeAllocationMeasurement.cs` and `TestTreeAllocationCensus.cs` left the
+  default suite. `Roslyn/ArchAnalyzerSweepMeasurement.cs` stays because its
+  `passes == 1` assertion is the sweep-once performance guard; all parity and
+  equivalence tests stay (`CommentStripperEquivalenceTests`,
+  `SourceParseParityTests`, `ProcessEnvIsolationParityTests`,
+  `ApprovalGateWaiterRaceParityTests`, `PanelKeyRouteEquivalenceTests`).
+  Dispositions are in `rule-tiers.json` removals. `docs/BENCHMARKS.md` keeps
+  the published numbers as dated measurements and no longer cites the files as
+  runnable.
+- **Tier-C census removed (V12-02).** `ContribBoundaryNameRule` is gone; the
+  product edge into `contrib/` remains guarded by the tier-A
+  `ContribIsolationRules`. `docs/CONTRIB_BOUNDARY_MEASUREMENT.md` records the
+  disposition.
+- **Shared helpers (V12-03/V12-04).** `LeafIoScan.cs` carries the one
+  strip-then-match loop for the five leaf-IO `ScanRule` blocks (the stripper
+  stays `SourceCommentStripper`; each rule keeps its own regex, controls and
+  MinHits 5/5/3/3/8). `MethodWindowScan.cs` carries the method-window scanner
+  for the four rules with explicit windows 40/30/130/60 preserved, and
+  `Harbor.TestKit.Support.TestSourceText` carries the simple line-comment strip;
+  `DiagnosticsClassificationRule`'s string-aware stripper stays separate.
+- **Snapshot routing (V12-05/B-27).** Hand-rolled recursive `.cs` walks and
+  their reads route through `SharedSourceTreeSnapshot`; per-rule filters,
+  line-split shapes, one read per file and the `CacheParse` raw paths are
+  unchanged. Non-cs and top-directory walks stay local.
+- **Ledger refresh (V12-06).** `rule-tiers.json` now carries the live census
+  (197 files, 114,264 lines, 253 top-level classes, 174 test-bearing classes,
+  1,142 `[Test]` attributes), classified the previously unledgered parity and
+  Roslyn classes, deduplicated its two duplicate ids, labels guard-only vs
+  all-entry tier counters, and is checked by `RuleTierLedgerFreshnessTests`.
+- **Residual vacuity closed (V12-08/V12-09).** `ReadmeCoverageTests` gained a
+  derived src-inventory floor and a planted synthetic README gap;
+  `FullLayerMatrixTests` gained a planted wrong-edge control through the same
+  matrix checker. The remaining architecture guards without a control or floor
+  are now zero.
 
 ## Related
 

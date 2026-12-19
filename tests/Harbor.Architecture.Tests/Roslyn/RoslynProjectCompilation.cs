@@ -344,7 +344,7 @@ internal static class RoslynProjectCompilation
 
         return
         [
-            .. Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories)
+            .. SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(dir)
                 .Where(static p =>
                     !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                     && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))

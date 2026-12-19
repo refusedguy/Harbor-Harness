@@ -60,6 +60,7 @@
 
 using Avalonia.Media;
 using Harbor.App.Avalonia;
+using Harbor.TestKit;
 using Harbor.App.Avalonia.Tests.Support;
 using Harbor.App.Avalonia.Views;
 using Harbor.App.Avalonia.Views.Controls;
@@ -409,7 +410,7 @@ public class ThemeResourceResolutionTests
             .SelectMany(file => File.ReadAllLines(file)
                 .Select((text, index) => (text, line: index + 1))
                 .SelectMany(entry => IndexerLookup
-                    .Matches(StripLineComment(entry.text))
+                    .Matches(TestSourceText.StripLineComment(entry.text))
                     .Select(_ => $"{Path.GetRelativePath(FindRepoRoot(), file).Replace('\\', '/')}:{entry.line}")))
             .ToList();
 
@@ -423,18 +424,6 @@ public class ThemeResourceResolutionTests
     private static readonly System.Text.RegularExpressions.Regex IndexerLookup =
         new(@"Application\s*\.\s*Current\s*\??\s*\.\s*Resources\s*\[",
             System.Text.RegularExpressions.RegexOptions.Compiled);
-
-    /// <summary>
-    ///     Drops a trailing <c>//</c> comment so a file may NAME the banned form
-    ///     in order to explain why it is banned — <c>ThemeBrushResolver</c> does
-    ///     exactly that. A guard that fails on its own explanatory prose gets
-    ///     muted, and a muted guard catches nothing.
-    /// </summary>
-    private static string StripLineComment(string text)
-    {
-        int comment = text.IndexOf("//", StringComparison.Ordinal);
-        return comment < 0 ? text : text[..comment];
-    }
 
     /// <summary>
     ///     Resolves a brush through the working API and reads its colour, so the

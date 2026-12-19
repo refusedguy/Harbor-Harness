@@ -492,7 +492,7 @@ public sealed class ThemeAxisStaysDataRules
             ? [.. only.Select(rel => Path.Combine(root, rel))]
             : [.. new[] { "src", "apps" }
                 .Where(dir => Directory.Exists(Path.Combine(root, dir)))
-                .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories))
+                .SelectMany(dir => SharedSourceTreeSnapshot.Shared.EnumerateCsFiles(Path.Combine(root, dir)))
                 .Where(static f => !IsExcludedFromProductScope(f))];
 
         var hits = new List<string>();
