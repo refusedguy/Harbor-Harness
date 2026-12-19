@@ -25,7 +25,7 @@ public sealed class RewindJournal
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionRewindDirectory);
         _directory = sessionRewindDirectory;
-        _path = Path.Combine(_directory, JournalFileName);
+        _path = System.IO.Path.Combine(_directory, JournalFileName);
     }
 
     /// <summary>Absolute path of the journal file.</summary>

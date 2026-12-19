@@ -22,17 +22,19 @@ public class BashToolGitAndEnvWiringTests
     }
 
     [Test]
-    public async Task InvalidEnvName_FailsBeforeProcessStarts()
+    [Arguments("""{"command":"echo hi","env":{"BAD-NAME":"x"}}""", "invalid variable name")]
+    [Arguments("""{"command":"git branch \"--- / ... ###\""}""", "Invalid git branch name")]
+    [Arguments("""{"command":"git commit -m \"not conventional\""}""", "Conventional Commits")]
+    public async Task InvalidInput_FailsBeforeProcessStarts(string argsJson, string expectedError)
     {
         (BashTool tool, FakeProcessProxy proxy) = Tool();
-        var args = JsonDocument.Parse(
-            """{"command":"echo hi","env":{"BAD-NAME":"x"}}""").RootElement;
+        var args = JsonDocument.Parse(argsJson).RootElement;
 
         ToolResult result = await tool.ExecuteAsync(args, TestToolContext.Create())
             .WaitAsync(TimeSpan.FromSeconds(15));
 
         await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("invalid variable name");
+        await Assert.That(result.Output).Contains(expectedError);
         await Assert.That(proxy.LastSpec).IsNull();
     }
 
@@ -63,36 +65,6 @@ public class BashToolGitAndEnvWiringTests
 
         await Assert.That(result.IsError).IsFalse();
         await Assert.That(proxy.LastSpec!.Arguments[^1]).IsEqualTo("git branch add-login-flow");
-    }
-
-    [Test]
-    public async Task GitBranch_InvalidName_FailsBeforeProcessStarts()
-    {
-        (BashTool tool, FakeProcessProxy proxy) = Tool();
-        var args = JsonDocument.Parse(
-            """{"command":"git branch \"--- / ... ###\""}""").RootElement;
-
-        ToolResult result = await tool.ExecuteAsync(args, TestToolContext.Create())
-            .WaitAsync(TimeSpan.FromSeconds(15));
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("Invalid git branch name");
-        await Assert.That(proxy.LastSpec).IsNull();
-    }
-
-    [Test]
-    public async Task GitCommit_InvalidMessage_FailsBeforeProcessStarts()
-    {
-        (BashTool tool, FakeProcessProxy proxy) = Tool();
-        var args = JsonDocument.Parse(
-            """{"command":"git commit -m \"not conventional\""}""").RootElement;
-
-        ToolResult result = await tool.ExecuteAsync(args, TestToolContext.Create())
-            .WaitAsync(TimeSpan.FromSeconds(15));
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("Conventional Commits");
-        await Assert.That(proxy.LastSpec).IsNull();
     }
 
     [Test]

@@ -528,7 +528,7 @@ public sealed partial class BashTool : ITool
         foreach (char c in name)
         {
             if (char.IsWhiteSpace(c) || char.IsControl(c)
-                || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\' || c == '\177')
+                || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\' || c == '\u007F')
             {
                 return false;
             }
