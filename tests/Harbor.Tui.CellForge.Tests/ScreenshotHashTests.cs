@@ -18,7 +18,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class ScreenshotHashTests
 {
-    private const string ManifestName = "screenshot-baselines.golden";
+    private const string ManifestName = "screenshot-baselines";
 
     [Test]
     public async Task All_Baseline_Hashes_Match_Manifest()
