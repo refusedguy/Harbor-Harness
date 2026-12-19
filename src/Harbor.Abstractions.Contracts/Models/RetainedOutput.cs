@@ -64,6 +64,32 @@ public sealed record RetainedOutput
     public bool IsTruncated => TotalBytes > _utf8.Length;
 
     /// <summary>
+    ///     Value equality over the public values. The compiler-synthesized
+    ///     record equality compares the private retained byte array by
+    ///     reference, so two instances built from identical arguments would
+    ///     otherwise compare unequal.
+    /// </summary>
+    /// <param name="other">The output to compare against.</param>
+    public bool Equals(RetainedOutput? other)
+    {
+        if (ReferenceEquals(other, null)) return false;
+        if (ReferenceEquals(this, other)) return true;
+        return string.Equals(ToolCallId, other.ToolCallId, StringComparison.Ordinal)
+            && string.Equals(Text, other.Text, StringComparison.Ordinal)
+            && TotalBytes == other.TotalBytes;
+    }
+
+    /// <summary>Content hash over the public values, consistent with <see cref="Equals(RetainedOutput?)" />.</summary>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ToolCallId, StringComparer.Ordinal);
+        hash.Add(Text, StringComparer.Ordinal);
+        hash.Add(TotalBytes);
+        return hash.ToHashCode();
+    }
+
+    /// <summary>
     ///     Retain at most <see cref="MaxRetainedBytes" /> of an output, without
     ///     cutting a multi-byte character in half.
     /// </summary>
@@ -117,6 +143,11 @@ public sealed record RetainedOutput
         if (offsetBytes >= _utf8.Length)
         {
             return string.Empty;
+        }
+
+        if (IsContinuationByte(_utf8[offsetBytes]))
+        {
+            throw new ArgumentOutOfRangeException(nameof(offsetBytes), "Offset lies inside a UTF-8 character.");
         }
 
         int end = (int)Math.Min(_utf8.Length, (long)offsetBytes + countBytes);

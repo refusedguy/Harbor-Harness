@@ -364,7 +364,7 @@ public sealed record ModelRef
         if (string.IsNullOrWhiteSpace(modelId))
             throw new ArgumentException("Model ID cannot be empty", nameof(modelId));
 
-        return new ModelRef(providerId, modelId);
+        return new ModelRef(providerId, modelId.Trim());
     }
 
     /// <summary>

@@ -357,8 +357,8 @@ Harbor.Abstractions.Models.RetainedOutput.IsTruncated.get -> bool
 Harbor.Abstractions.Models.RetainedOutput.ReadChunk(int offsetBytes, int countBytes = 8192) -> string!
 Harbor.Abstractions.Models.RetainedOutput.RetainedBytes.get -> int
 Harbor.Abstractions.Models.RetainedOutput.RetainedOutput(string! toolCallId, string! text, long totalBytes) -> void
-Harbor.Abstractions.Models.RetainedOutput.Text.get -> string!
 Harbor.Abstractions.Models.RetainedOutput.ToolCallId.get -> string!
+Harbor.Abstractions.Models.RetainedOutput.Text.get -> string!
 Harbor.Abstractions.Models.RetainedOutput.TotalBytes.get -> long
 static Harbor.Abstractions.Models.RetainedOutput.Create(string! toolCallId, string! text, long? totalBytes = null) -> Harbor.Abstractions.Models.RetainedOutput!
 override Harbor.Abstractions.Models.RetainedOutput.Equals(object? obj) -> bool

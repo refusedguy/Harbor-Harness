@@ -103,6 +103,10 @@ public static class StringTruncation
     /// <returns>The trimmed text, <c>"(no stderr)"</c> when blank, or head + ellipsis.</returns>
     public static string Clip(string text, int max)
     {
+        if (text is null)
+            return string.Empty;
+        if (max <= 0)
+            return string.Empty;
         string t = text.Trim();
         if (t.Length == 0)
             return "(no stderr)";
