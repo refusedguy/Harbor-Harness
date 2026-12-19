@@ -13,10 +13,87 @@ public class PermissionRulesetTests
     [Arguments("bash", "sudo rm file", PermissionAction.Deny, DisplayName = "Default_Denies_Sudo")]
     [Arguments("bash", "ls -la", PermissionAction.Allow, DisplayName = "Default_Allows_BashLs")]
     [Arguments("write", "src/Program.cs", PermissionAction.Allow, DisplayName = "Default_Allows_SrcWrite")]
+    [Arguments("read", "src/main.cs", PermissionAction.Allow, DisplayName = "Default_Allows_ReadSrcMain")]
+    [Arguments("bash", "cat README.md", PermissionAction.Allow, DisplayName = "Default_Allows_BashCat")]
+    [Arguments("edit", "src/main.cs", PermissionAction.Allow, DisplayName = "Default_Allows_EditSrcMain")]
+    [Arguments("edit", "*.env", PermissionAction.Deny, DisplayName = "Default_Denies_EnvGlob")]
+    [Arguments("bash", "sudo ls", PermissionAction.Deny, DisplayName = "Default_Denies_SudoLs")]
+    [Arguments("write", "src/main.cs", PermissionAction.Allow, DisplayName = "Default_Allows_SrcWriteMain")]
     public async Task Default_Evaluate_MatchesTheExpectedAction(string tool, string argPath, PermissionAction expected)
     {
         var action = PermissionRuleset.Default.Evaluate(tool, argPath);
         await Assert.That(action).IsEqualTo(expected);
+    }
+
+    // The Registries.Tests PermissionRulesetTests methods, unioned here
+    // (V14-03): the drifted default vectors above are the security coverage,
+    // and these methods keep their original names and assertions.
+    [Test]
+    public async Task PermissionRuleset_Empty_Evaluate_ReturnsAsk()
+    {
+        await Assert.That(PermissionRuleset.Empty.Evaluate("read", "any/path")).IsEqualTo(PermissionAction.Ask);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_CustomAllowAll_Evaluate_ReturnsAllow()
+    {
+        var ruleset = new PermissionRuleset(new[]
+        {
+            new PermissionRule("*", "*", PermissionAction.Allow)
+        });
+        // NOTE: destructive bash (rm -rf /) is unconditionally denied by the
+        // A2 guard regardless of Allow rules — assert on a benign command.
+        await Assert.That(ruleset.Evaluate("bash", "ls -la")).IsEqualTo(PermissionAction.Allow);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_DenyBash_Evaluate_ReturnsDeny()
+    {
+        var ruleset = new PermissionRuleset(new[]
+        {
+            new PermissionRule("bash", "*", PermissionAction.Deny)
+        });
+        await Assert.That(ruleset.Evaluate("bash", "ls")).IsEqualTo(PermissionAction.Deny);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_PathSpecificRule_Evaluate_ReturnsCorrectAction()
+    {
+        var ruleset = new PermissionRuleset(new[]
+        {
+            new PermissionRule("read", "src/*", PermissionAction.Allow),
+            new PermissionRule("read", "*", PermissionAction.Deny)
+        });
+        await Assert.That(ruleset.Evaluate("read", "src/main.cs")).IsEqualTo(PermissionAction.Allow);
+        await Assert.That(ruleset.Evaluate("read", "secret.txt")).IsEqualTo(PermissionAction.Deny);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_Merge_CombinesRulesets()
+    {
+        var baseRuleset = new PermissionRuleset(new[]
+        {
+            new PermissionRule("read", "*", PermissionAction.Allow)
+        });
+        var overrideRuleset = new PermissionRuleset(new[]
+        {
+            new PermissionRule("read", "*.secret", PermissionAction.Deny)
+        });
+        var merged = baseRuleset.Merge(overrideRuleset);
+        await Assert.That(merged.Evaluate("read", "*.secret")).IsEqualTo(PermissionAction.Deny);
+        await Assert.That(merged.Evaluate("read", "normal.txt")).IsEqualTo(PermissionAction.Allow);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_Default_ReadAllowed()
+    {
+        await Assert.That(PermissionRuleset.Default.Evaluate("read", "src/main.cs")).IsEqualTo(PermissionAction.Allow);
+    }
+
+    [Test]
+    public async Task PermissionRuleset_Default_TreeAllowed()
+    {
+        await Assert.That(PermissionRuleset.Default.Evaluate("tree", "src")).IsEqualTo(PermissionAction.Allow);
     }
 
     [Test]
