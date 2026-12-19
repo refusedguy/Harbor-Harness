@@ -26,7 +26,7 @@ internal static class CliVerbCatalog
     /// <summary>Top-level verbs and aliases, in the order <c>harbor help</c> advertises them.</summary>
     internal static readonly CliVerb[] Entries =
     [
-        new("ask", []),
+        new("ask", ["-x"]),
         new("run", []),
         new("demo", ["--demo"]),
         new("catalog", []),

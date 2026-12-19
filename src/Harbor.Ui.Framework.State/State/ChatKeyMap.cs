@@ -128,12 +128,11 @@ public sealed class ChatKeyMap
         new(ChatAction.JumpPalette, "jump worktree",
             new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 'j'),
             new Binding(UiKeyCode.Char, KeyModifierSet.None, '\n')),
-        // Ctrl+P / Ctrl+E — host-effect chords (#3615). Listed before the
-        // coarse Ctrl+char tab-slot entry at the end of this table (that entry
-        // matches any Ctrl+char but only claims digits via its guard), so the
-        // central table stays the single source for "which key does what":
-        // no shell adds its own key→action branch for these chords.
-        new(ChatAction.TogglePalette, "palette", new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 'p')),
+        // Ctrl+P / Ctrl+O — host-effect chords (#3615). Ctrl+O is the amp/OpenCode
+        // command-palette reach (#3249); both open the same unified palette.
+        new(ChatAction.TogglePalette, "palette",
+            new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 'p'),
+            new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 'o')),
         new(ChatAction.OpenExternalEditor, "editor", new Binding(UiKeyCode.Char, KeyModifierSet.Ctrl, 'e')),
         // ── tab quick slots (#1173) ────────────────────────────────────────
         // Ctrl+1..Ctrl+9 — focus the Nth tab. The null-character binding

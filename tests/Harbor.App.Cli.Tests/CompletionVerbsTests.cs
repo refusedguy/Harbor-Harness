@@ -101,6 +101,7 @@ public class CompletionVerbsTests : CafVerbTestBase
 
         (string Token, string Expected)[] aliases =
         [
+            ("-x", "ask"),
             ("--demo", "demo"),
             ("--headless", "headless"),
             ("--providers", "providers"),
