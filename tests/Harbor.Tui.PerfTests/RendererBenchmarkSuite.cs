@@ -97,6 +97,13 @@ public static class RendererBenchmarkSuite
         return results;
     }
 
+    /// <summary>
+    ///     Measures the synthetic stream for one backend. The stream awaits
+    ///     <c>RenderAsync</c>, so the allocation side uses the process-wide
+    ///     probe (per-thread counters read across an await undercount, #741)
+    ///     and <see cref="RendererBenchmarkTests" /> runs bare
+    ///     <c>[NotInParallel]</c>.
+    /// </summary>
     private static async Task<RendererBenchmarkResult> MeasureAsync(
         string backendId,
         Func<ITuiRenderer> factory,
@@ -116,11 +123,10 @@ public static class RendererBenchmarkSuite
         ITuiRenderer renderer = factory();
         try
         {
-            long before = GC.GetAllocatedBytesForCurrentThread();
             var sw = Stopwatch.StartNew();
-            List<long> ticks = await StreamAsync(renderer, EventCount, "tok", ct);
+            (List<long> ticks, long allocated) = await AllocationProbe.MeasureProcessAsync(
+                () => StreamAsync(renderer, EventCount, "tok", ct));
             sw.Stop();
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
             ticks.Sort();
             long p99 = ticks[Math.Min(ticks.Count - 1, (int)(ticks.Count * 0.99))];

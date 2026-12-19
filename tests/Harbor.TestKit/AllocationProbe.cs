@@ -100,6 +100,19 @@ public static class AllocationProbe
     }
 
     /// <summary>
+    ///     Measures a known one-shot allocation through the process-wide
+    ///     counter, so a caller can prove the probe is live before trusting a
+    ///     zero-byte result. A working probe reports at least 128 bytes.
+    /// </summary>
+    public static Task<long> MeasureProcessControlAsync() =>
+        MeasureProcessAsync(() =>
+        {
+            var control = new byte[128];
+            GC.KeepAlive(control);
+            return Task.CompletedTask;
+        });
+
+    /// <summary>
     ///     Measures a body that produces a value, and returns that value
     ///     alongside the bytes it allocated.
     /// </summary>

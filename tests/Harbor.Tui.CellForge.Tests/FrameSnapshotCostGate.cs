@@ -56,7 +56,6 @@
 // wall-clock and a neighbour burning cores moves it.
 
 using System.Collections.Immutable;
-using System.Diagnostics;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
@@ -64,6 +63,7 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
+using TUnit.Core;
 
 namespace Harbor.Tui.CellForge.Tests;
 
@@ -167,9 +167,7 @@ public sealed class FrameSnapshotCostGate
     {
         if (!OperatingSystem.IsLinux())
         {
-            // Same guard rationale as the other allocation gates: the
-            // stopwatch and the thread-local allocation counter belong to a
-            // measurement, and this project is not in ci.yml's `test-os` list.
+            Skip.Test("Allocation/timing tripwire is Linux-only; this project is not in ci.yml's test-os list.");
             return;
         }
 
@@ -211,6 +209,7 @@ public sealed class FrameSnapshotCostGate
     {
         if (!OperatingSystem.IsLinux())
         {
+            Skip.Test("Allocation/timing tripwire is Linux-only; this project is not in ci.yml's test-os list.");
             return;
         }
 
@@ -252,6 +251,7 @@ public sealed class FrameSnapshotCostGate
     {
         if (!OperatingSystem.IsLinux())
         {
+            Skip.Test("Allocation/timing tripwire is Linux-only; this project is not in ci.yml's test-os list.");
             return;
         }
 
@@ -360,23 +360,14 @@ public sealed class FrameSnapshotCostGate
     ///     allocation. One shape for every measured window, so the two gates
     ///     below measure the same way.
     /// </summary>
-    private static PerfGateLeg DriveFrameCost(int frames, Action frame)
-    {
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-        GC.Collect();
-
-        var sw = Stopwatch.StartNew();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < frames; i++)
+    private static PerfGateLeg DriveFrameCost(int frames, Action frame) =>
+        AllocationProbe.MeasureThreadLeg(() =>
         {
-            frame();
-        }
-
-        sw.Stop();
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, allocated);
-    }
+            for (int i = 0; i < frames; i++)
+            {
+                frame();
+            }
+        });
 
     /// <summary>
     ///     The same paint, on a frame on which the tab set changed: a fresh

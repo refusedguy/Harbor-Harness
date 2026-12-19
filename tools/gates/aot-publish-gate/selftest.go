@@ -52,7 +52,7 @@ func fixture(rid, recipe, status string, code int, marker string, extraLines []s
 
 // baselineRows is the committed record the fixtures are measured against.
 const baselineRows = "IL2026 | warning | 2 | ACCEPTED | Harbor.Application.Session | " +
-	"first-party site, argument recorded in docs/AOT_PUBLISH.md\n" +
+	"first-party site, argument recorded in docs/DEVELOPMENT.md\n" +
 	"IL3050 | warning | 1 | ACCEPTED | Harbor.Plugins.Compilation.RoslynPluginCompiler | " +
 	"Roslyn needs the JIT; the split point is #419 and the ADR is #418\n" +
 	"IL2070 | error | 1 | REJECTED | Harbor.Plugins.Instantiation.Reflect | " +

@@ -12,6 +12,7 @@ using Harbor.Application.Agents;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
+using TUnit.Core;
 using FakePermissionServiceBase = Harbor.TestKit.Generated.FakePermissionService; // #1769: generated double
 
 using TestSessionContext = Harbor.TestKit.TestSessionContext;
@@ -289,7 +290,10 @@ public class ToolDispatcherResolveOnceTests
     public async Task ExecuteAsync_CostPerToolCall_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes.
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         var registry = new CountingRegistry(new NoopTool("noop", ExecutionMode.Parallel));
         var bus = new FakeEventBus();

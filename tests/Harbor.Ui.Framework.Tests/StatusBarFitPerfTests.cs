@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using TUnit.Core;
 
 namespace Harbor.Ui.Framework.Tests;
 
@@ -17,12 +18,11 @@ namespace Harbor.Ui.Framework.Tests;
 /// the issue was about a per-frame hot path and the lock was a cross-thread
 /// property, and they are shaped like the rest of the repo's tripwires:
 /// Linux-only (GC and scheduler accounting move several-fold across runtimes),
-/// min-of-3 rounds, serialized against the other <c>alloc-tripwire</c> classes
-/// so a neighbour cannot take the machine mid-measurement, and a band wide
-/// enough to survive a shared runner while still failing the shape it was
-/// written to catch.</para>
+/// min-of-3 rounds, serialized with bare <c>[NotInParallel]</c> so a neighbour
+/// cannot take the machine mid-measurement, and a band wide enough to survive
+/// a shared runner while still failing the shape it was written to catch.</para>
 /// </summary>
-[NotInParallel("alloc-tripwire")]
+[NotInParallel]
 public class StatusBarFitPerfTests
 {
     private const int Rounds = 3;
@@ -110,7 +110,8 @@ public class StatusBarFitPerfTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            return; // Tripwire is linux-only: shared-runner scheduling noise dwarfs a 4x segment delta.
+            Skip.Test("Linux-only wall-time tripwire: other platforms' scheduling noise dwarfs the 4x segment delta.");
+            return;
         }
 
         // Calibrate the harness before believing it. The class doc says this
@@ -133,8 +134,8 @@ public class StatusBarFitPerfTests
         double spread = Math.Max(calibA, Math.Max(calibB, calibC)) / Math.Min(calibA, Math.Min(calibB, calibC));
         if (spread > 1.15)
         {
-            Console.WriteLine(
-                $"#487 fit cost: SKIPPED — harness baseline is not reproducible on this runner "
+            Skip.Test(
+                $"harness baseline is not reproducible on this runner "
                 + $"({calibA:F0} / {calibB:F0} / {calibC:F0} ns, spread {spread:F2}x, needs <= 1.15x). "
                 + "The deterministic lookup-count gates still cover the claim.");
             return;
@@ -202,12 +203,14 @@ public class StatusBarFitPerfTests
     {
         if (!OperatingSystem.IsLinux())
         {
+            Skip.Test("Linux-only wall-time tripwire: GC and scheduler accounting vary across runtimes.");
             return;
         }
 
         if (Environment.ProcessorCount < 4)
         {
-            return; // Fewer than four cores: "did it scale" has no answer to check.
+            Skip.Test($"fewer than four cores ({Environment.ProcessorCount}): 'did it scale' has no answer to check.");
+            return;
         }
 
         // A box that cannot run four threads at once cannot answer this question,
@@ -223,8 +226,9 @@ public class StatusBarFitPerfTests
 
         if (spinParallel > spinSerial * 0.5)
         {
-            Console.WriteLine(
-                $"#487 width cache: SKIPPED — runner only scales {spinSerial / spinParallel:F2}x on 4 threads (needs 2x)");
+            Skip.Test(
+                $"runner only scales {spinSerial / spinParallel:F2}x on 4 threads (needs 2x); "
+                + "the width-cache scaling question has no answer on this box.");
             return;
         }
 

@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using Harbor.Abstractions.Permissions;
 using Harbor.TestKit;
+using TUnit.Core;
 
 namespace Harbor.Abstractions.Tests;
 
@@ -53,7 +53,7 @@ namespace Harbor.Abstractions.Tests;
 // minutes earlier. A NAMED key would not have helped — it excludes only
 // same-key peers, and every other class in this assembly still runs
 // alongside — so the only form that delivers "nothing else runs in this
-// window" is the bare one. See docs/TEST_PATTERNS.md §Parallelism.
+// window" is the bare one. See docs/TESTING.md.
 [NotInParallel]
 public sealed class MatchesPatternScalingGates
 {
@@ -128,28 +128,22 @@ public sealed class MatchesPatternScalingGates
     ///     miss-walk allocates nothing, so the measured window must still land
     ///     at exactly 0 B.
     /// </summary>
-    private static PerfGateLeg DriveEvaluates(PermissionRuleset ruleset, int calls)
-    {
-        // Stopwatch first: its own allocation must fall outside the window the
-        // exact-zero alloc leg reads.
-        var sw = Stopwatch.StartNew();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        int bursts = calls / CallsPerWindow;
-        for (int u = 0; u < bursts; u++)
+    private static PerfGateLeg DriveEvaluates(PermissionRuleset ruleset, int calls) =>
+        AllocationProbe.MeasureThreadLeg(() =>
         {
-            for (int i = 0; i < CallsPerWindow; i++)
+            int bursts = calls / CallsPerWindow;
+            for (int u = 0; u < bursts; u++)
             {
-                var action = ruleset.Evaluate("read", ArgPath);
-                if (action != PermissionAction.Ask)
+                for (int i = 0; i < CallsPerWindow; i++)
                 {
-                    throw new InvalidOperationException("Gate measured a match instead of a full miss-walk.");
+                    var action = ruleset.Evaluate("read", ArgPath);
+                    if (action != PermissionAction.Ask)
+                    {
+                        throw new InvalidOperationException("Gate measured a match instead of a full miss-walk.");
+                    }
                 }
             }
-        }
-
-        sw.Stop();
-        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
-    }
+        });
 
     /// <summary>
     ///     THE GATE IS A BUDGET PER UNIT OF WORK (#1948), not a ratio. It used
@@ -221,5 +215,47 @@ public sealed class MatchesPatternScalingGates
                 "a miss-walk over " + Rules + " rules must allocate nothing: the two "
                 + "per-call canonical strings are gone (#1528), but measured "
                 + result.BytesPerUnit + " B per call.");
+    }
+
+    /// <summary>
+    ///     Positive control for the exact-zero budget: the same miss-walk plus
+    ///     the pre-#1528 per-rule canonical strings must be visible to the
+    ///     probe. A dead probe reporting zero would satisfy every ceiling above.
+    /// </summary>
+    [Test]
+    [Timeout(120_000)]
+    public async Task PositiveControl_ProbeSeesTheLegacyPerCallCanonicalisation()
+    {
+        var ruleset = BuildRuleset(MeasuredRules);
+        _ = ruleset.Evaluate("read", ArgPath); // warm the compiled regex cache
+
+        const int controlCalls = 8;
+        long allocated = AllocationProbe.MeasureThread(() =>
+        {
+            for (int call = 0; call < controlCalls; call++)
+            {
+                var action = ruleset.Evaluate("read", ArgPath);
+                if (action != PermissionAction.Ask)
+                {
+                    throw new InvalidOperationException("Control measured a match instead of a full miss-walk.");
+                }
+
+                for (int r = 0; r < ruleset.Rules.Count; r++)
+                {
+                    PermissionRule rule = ruleset.Rules[r];
+                    string canonicalPattern = new string(rule.Pattern.AsSpan());
+                    string canonicalPath = new string(ArgPath.AsSpan());
+                    GC.KeepAlive(canonicalPattern + canonicalPath);
+                }
+            }
+        });
+
+        long bytesPerCall = allocated / controlCalls;
+        TestContext.Current?.Output.WriteLine(
+            $"matches-pattern positive control: {bytesPerCall} B per call with the legacy per-rule canonical strings");
+        await Assert.That(bytesPerCall).IsGreaterThan(0L)
+            .Because(
+                "the exact-zero budget is only meaningful while the allocation probe sees the miss-walk work it "
+                + "replaced; the legacy canonicalisation shape measured " + bytesPerCall + " B per call.");
     }
 }

@@ -3,6 +3,7 @@ extern alias CompatWire;
 using System.Diagnostics;
 using System.Text;
 using TUnit.Assertions;
+using TUnit.Core;
 using Harbor.TestKit;
 using CompatSseLineKind = CompatWire::Harbor.Providers.Internal.SseLineKind;
 using CompatSsePump = CompatWire::Harbor.Providers.Internal.SsePump;
@@ -121,7 +122,10 @@ public class SsePumpScalingGates
     public async Task Pump_CostPerPass_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())
-            return; // GC accounting varies across OS runtimes (SseWireDecodeAllocationTests convention).
+        {
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
+        }
 
         ReplayableStream small = new(BuildBody(SmallDataLines));
         ReplayableStream large = new(BuildBody(MeasuredDataLines));

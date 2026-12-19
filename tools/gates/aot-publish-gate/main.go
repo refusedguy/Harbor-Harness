@@ -303,7 +303,7 @@ func run(logPath, baselinePath, marker string, minBytes int,
 		out("")
 		out("Gate semantics: the pass criterion is NOT 'zero IL2026 warnings'. It is 'the AOT")
 		out("publish's outcome and diagnostics are exactly what the committed record says, and")
-		out("that record was written by a human who read them'. See docs/AOT_PUBLISH.md.")
+		out("that record was written by a human who read them'. See docs/DEVELOPMENT.md.")
 		return gate.Red
 	}
 
@@ -650,7 +650,7 @@ func compare(baseline map[string]row, inv *inventory) ([]string, []string) {
 			"OUTCOME the committed record says the publish reports status=%s, and this run "+
 				"reported %v — %s. That is not something the gate may absorb: if the build now "+
 				"publishes, or now fails differently, the AOT record has to be updated in the same "+
-				"diff by whoever read the new log. See docs/AOT_PUBLISH.md.",
+				"diff by whoever read the new log. See docs/DEVELOPMENT.md.",
 			inv.expectStatus, pycompat.ListRepr(inv.seenStatus), direction))
 	}
 
@@ -773,7 +773,7 @@ func compare(baseline map[string]row, inv *inventory) ([]string, []string) {
 				"present: "+strings.Join(rejected, ", ")+". This run PASSES on them "+
 				"because that is the state the repository is in. The pass is a ratchet, not an "+
 				"endorsement: when one of them stops appearing, the gate goes red and the row has to "+
-				"be promoted or deleted. See docs/AOT_PUBLISH.md.")
+				"be promoted or deleted. See docs/DEVELOPMENT.md.")
 	}
 	return problems, notes
 }

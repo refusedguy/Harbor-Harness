@@ -318,7 +318,8 @@ public class TurnRunnerUpdateCoalescingTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            return; // GC accounting varies across OS runtimes.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
         }
 
         PerfGateResult result = await PerfGate.MeasureAsync(
@@ -346,7 +347,8 @@ public class TurnRunnerUpdateCoalescingTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            return; // GC accounting varies across OS runtimes.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
         }
 
         const int Units = 20;

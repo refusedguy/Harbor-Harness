@@ -8,6 +8,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Registries.Tools;
 using Harbor.TestKit;
 using TUnit.Assertions;
+using TUnit.Core;
 
 namespace Harbor.Registries.Tests;
 
@@ -203,7 +204,8 @@ public class ToolRegistryDescribeOnceTests
     {
         if (!OperatingSystem.IsLinux())
         {
-            return; // GC accounting varies across OS runtimes.
+            Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
+            return;
         }
 
         var registry = CreateFrozenRegistry(ToolCount);

@@ -44,11 +44,12 @@
 // produce are printed for information (they feed docs/BENCHMARKS.md) and are
 // NOT what any gate reads — same non-convention as the #410 rows there.
 //
-// The pre-#1533 shape runs as a REPORT-ONLY companion gate (a private,
-// clearly labelled copy of the original scan code) so the BENCHMARKS.md
-// before/after rows are measured in the SAME CI run on the same machine. It
-// is never asserted: an old shape that a rerun measures at exactly the 3.0
-// linear-history rate is a true statement about history, not a red gate.
+// The pre-#1533 shape runs as an OPT-IN REPORT-ONLY companion gate (a
+// private, clearly labelled copy of the original scan code), enabled with
+// HARBOR_PERF_LEGACY_REPORT=1 so the default CI run does not pay the
+// measurement overhead. It is never asserted: an old shape that a rerun
+// measures at exactly the 3.0 linear-history rate is a true statement about
+// history, not a red gate.
 
 using System.Diagnostics;
 using Harbor.Abstractions.Models;
@@ -60,7 +61,10 @@ using TUnit.Core;
 
 namespace Harbor.Core.Tests;
 
-[NotInParallel("materialize-scale")]
+// [NotInParallel] is bare, not keyed: the wall-time legs are affected by any
+// neighbouring test class, not only peers sharing a key (StorePathScalingGates
+// precedent).
+[NotInParallel]
 public class CompactionPolicyMaterializeScalingTests
 {
     /// <summary>Where the leg-scaling probe starts: a few thousand turn cycles.</summary>
@@ -91,6 +95,9 @@ public class CompactionPolicyMaterializeScalingTests
     /// <summary>Report-only bounds for the fixed-history shape; same reasoning.</summary>
     private const int LegacyInitialSteadyHistory = 512;
     private const int LegacyMaxSteadyHistory = 8_192;
+
+    /// <summary>Opt-in switch for the report-only legacy companions.</summary>
+    private const string LegacyReportEnv = "HARBOR_PERF_LEGACY_REPORT";
 
     /// <summary>
     ///     The dominating real-world shape: a session that has never compacted.
@@ -128,17 +135,26 @@ public class CompactionPolicyMaterializeScalingTests
                 .Because("a no-summary history is the fail-safe arm: the input is returned unchanged");
         }
 
-        TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
-            measureSmallLeg: units => Task.FromResult(MeasureLegacyLeg(units, preGrown: false)),
-            measureLargeLeg: units => Task.FromResult(MeasureLegacyLeg(units, preGrown: true)),
-            initialUnits: LegacyInitialCycles,
-            options: new TestScalingGateOptions
-            {
-                Label = "materialize-turn-cycle#1533-legacy(no-summary)",
-                MaxUnits = LegacyMaxCycles,
-            });
+        if (LegacyReportEnabled())
+        {
+            TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
+                measureSmallLeg: units => Task.FromResult(MeasureLegacyLeg(units, preGrown: false)),
+                measureLargeLeg: units => Task.FromResult(MeasureLegacyLeg(units, preGrown: true)),
+                initialUnits: LegacyInitialCycles,
+                options: new TestScalingGateOptions
+                {
+                    Label = "materialize-turn-cycle#1533-legacy(no-summary)",
+                    MaxUnits = LegacyMaxCycles,
+                });
 
-        TestContext.Current?.Output.WriteLine(legacy.Report);
+            TestContext.Current?.Output.WriteLine(legacy.Report);
+        }
+        else
+        {
+            TestContext.Current?.Output.WriteLine(
+                $"[scaling] materialize-turn-cycle#1533-legacy(no-summary): report-only companion skipped; "
+                + $"set {LegacyReportEnv}=1 to measure it (feeds docs/BENCHMARKS.md, never gates).");
+        }
     }
 
     /// <summary>
@@ -187,20 +203,32 @@ public class CompactionPolicyMaterializeScalingTests
             await Assert.That(view.Count).IsEqualTo(history.Count - 2);
         }
 
-        // REPORT-ONLY: pre-#1533 shape over the same fixed histories. Feeds
-        // docs/BENCHMARKS.md, never gates.
-        TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
-            measureSmallLeg: units => Task.FromResult(MeasureSteadyLegacyLeg(units, doubled: false)),
-            measureLargeLeg: units => Task.FromResult(MeasureSteadyLegacyLeg(units, doubled: true)),
-            initialUnits: LegacyInitialSteadyHistory,
-            options: new TestScalingGateOptions
-            {
-                Label = "materialize-repeat-call#1533-legacy(summarized)",
-                MaxUnits = LegacyMaxSteadyHistory,
-            });
+        // REPORT-ONLY, opt-in: pre-#1533 shape over the same fixed histories.
+        // Feeds docs/BENCHMARKS.md when HARBOR_PERF_LEGACY_REPORT=1, never gates.
+        if (LegacyReportEnabled())
+        {
+            TestScalingGateResult legacy = await TestScalingGate.MeasureAsync(
+                measureSmallLeg: units => Task.FromResult(MeasureSteadyLegacyLeg(units, doubled: false)),
+                measureLargeLeg: units => Task.FromResult(MeasureSteadyLegacyLeg(units, doubled: true)),
+                initialUnits: LegacyInitialSteadyHistory,
+                options: new TestScalingGateOptions
+                {
+                    Label = "materialize-repeat-call#1533-legacy(summarized)",
+                    MaxUnits = LegacyMaxSteadyHistory,
+                });
 
-        TestContext.Current?.Output.WriteLine(legacy.Report);
+            TestContext.Current?.Output.WriteLine(legacy.Report);
+        }
+        else
+        {
+            TestContext.Current?.Output.WriteLine(
+                $"[scaling] materialize-repeat-call#1533-legacy(summarized): report-only companion skipped; "
+                + $"set {LegacyReportEnv}=1 to measure it (feeds docs/BENCHMARKS.md, never gates).");
+        }
     }
+
+    private static bool LegacyReportEnabled() =>
+        Environment.GetEnvironmentVariable(LegacyReportEnv) == "1";
 
     // ---- the legs -----------------------------------------------------
 

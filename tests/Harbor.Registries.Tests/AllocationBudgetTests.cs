@@ -24,6 +24,7 @@ namespace Harbor.Registries.Tests;
 /// <c>SpanParserTests</c> tripwire pattern — they catch pathological
 /// regressions without flaking on timer/pool noise.
 /// </summary>
+[NotInParallel]
 public class EventBusAllocationTests
 {
     private static InMemoryEventBus ZeroScrollbackBus(TimeSpan? handlerBudget = null) => new(
@@ -39,6 +40,9 @@ public class EventBusAllocationTests
         // so the async builder hands back the cached completed task.
         var bus = ZeroScrollbackBus();
         var evt = TestEvents.TurnStart();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
         for (int i = 0; i < 3_000; i++)
         {
@@ -46,16 +50,19 @@ public class EventBusAllocationTests
         }
 
         GC.WaitForPendingFinalizers();
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
         const int publishes = 5_000;
-        for (int i = 0; i < publishes; i++)
+        long allocated = await AllocationProbe.MeasureProcessAsync(() =>
         {
-            await bus.PublishAsync(evt);
-        }
+            for (int i = 0; i < publishes; i++)
+            {
+                bus.PublishAsync(evt).GetAwaiter().GetResult();
+            }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        await Assert.That(allocated).IsEqualTo(0);
+            return Task.CompletedTask;
+        });
+
+        await Assert.That(allocated).IsEqualTo(0L);
     }
 
     [Test]
@@ -65,6 +72,9 @@ public class EventBusAllocationTests
         var bus = ZeroScrollbackBus();
         bus.Subscribe(static (_, _) => ValueTask.CompletedTask);
         var evt = TestEvents.TurnStart();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("the process probe must observe a known allocation before a bounded reading is evidence");
 
         for (int i = 0; i < 1_000; i++)
         {
@@ -72,15 +82,18 @@ public class EventBusAllocationTests
         }
 
         GC.WaitForPendingFinalizers();
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
         const int publishes = 2_000;
-        for (int i = 0; i < publishes; i++)
+        long allocated = await AllocationProbe.MeasureProcessAsync(() =>
         {
-            await bus.PublishAsync(evt);
-        }
+            for (int i = 0; i < publishes; i++)
+            {
+                bus.PublishAsync(evt).GetAwaiter().GetResult();
+            }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            return Task.CompletedTask;
+        });
+
         TestContext.Current?.Output.WriteLine($"eventbus-alloc: 1 subscriber × {publishes} publishes = {allocated} B ({(double)allocated / publishes:F1} B/publish)");
         await Assert.That(allocated).IsLessThanOrEqualTo(publishes * 1_024L)
             .Because(
@@ -98,6 +111,9 @@ public class EventBusAllocationTests
         }
 
         var evt = TestEvents.TurnStart();
+        long control = await AllocationProbe.MeasureProcessControlAsync();
+        await Assert.That(control).IsGreaterThanOrEqualTo(128L)
+            .Because("the process probe must observe a known allocation before a bounded reading is evidence");
 
         for (int i = 0; i < 1_000; i++)
         {
@@ -105,15 +121,18 @@ public class EventBusAllocationTests
         }
 
         GC.WaitForPendingFinalizers();
-        long before = GC.GetAllocatedBytesForCurrentThread();
 
         const int publishes = 2_000;
-        for (int i = 0; i < publishes; i++)
+        long allocated = await AllocationProbe.MeasureProcessAsync(() =>
         {
-            await bus.PublishAsync(evt);
-        }
+            for (int i = 0; i < publishes; i++)
+            {
+                bus.PublishAsync(evt).GetAwaiter().GetResult();
+            }
 
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            return Task.CompletedTask;
+        });
+
         TestContext.Current?.Output.WriteLine($"eventbus-alloc: 10 subscribers × {publishes} publishes = {allocated} B ({(double)allocated / publishes:F1} B/publish)");
         await Assert.That(allocated).IsLessThanOrEqualTo(publishes * 2_048L)
             .Because(

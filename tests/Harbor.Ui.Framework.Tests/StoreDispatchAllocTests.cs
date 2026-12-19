@@ -49,7 +49,10 @@ public class StoreDispatchAllocTests
     public async Task Notification_AddsOneArgsAllocationPerDispatch()
     {
         if (!OperatingSystem.IsLinux())
-            return; // Tripwire is linux-only: GC accounting varies across OS runtimes.
+        {
+            Skip.Test("Tripwire is Linux-only: GC accounting varies across OS runtimes.");
+            return;
+        }
 
         var subscribed = new UiStore();
         subscribed.Changed += static (_, _) => { };
@@ -93,7 +96,10 @@ public class StoreDispatchAllocTests
     public async Task Dispatch_AddsNoStateCopyOverTheReducerFold()
     {
         if (!OperatingSystem.IsLinux())
-            return; // Tripwire is linux-only (see above).
+        {
+            Skip.Test("Tripwire is Linux-only: GC accounting varies across OS runtimes.");
+            return;
+        }
 
         var store = new UiStore(); // no subscriber: Notify allocates nothing
 

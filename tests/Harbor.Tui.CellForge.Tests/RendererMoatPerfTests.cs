@@ -80,7 +80,7 @@ public class RendererMoatPerfTests
     }
 
     [Test]
-    public async Task Diff_Time_500RowTimeline_Hinted_Under_2ms()
+    public async Task Diff_Time_500RowTimeline_Hinted_BeatsFullScanByMargin()
     {
         const int cols = 120;
         const int rows = 500;
@@ -96,6 +96,7 @@ public class RendererMoatPerfTests
         }
 
         const int frames = 500;
+        const int rounds = 3;
         double FullScan()
         {
             var sw = Stopwatch.StartNew();
@@ -118,33 +119,45 @@ public class RendererMoatPerfTests
             return sw.Elapsed.TotalMilliseconds / frames;
         }
 
-        // Interleave order-independence: run full → hinted → full → hinted.
-        double full1 = FullScan();
-        double hinted1 = Hinted();
-        double full2 = FullScan();
-        double hinted2 = Hinted();
-        double fullAvg = Math.Min(full1, full2);
-        double hintedAvg = Math.Min(hinted1, hinted2);
+        // Interleave the two paths across rounds; the median is the deciding
+        // statistic so one descheduled round cannot decide the pairing.
+        double[] fullSamples = new double[rounds];
+        double[] hintedSamples = new double[rounds];
+        for (int round = 0; round < rounds; round++)
+        {
+            fullSamples[round] = FullScan();
+            hintedSamples[round] = Hinted();
+        }
+
+        double fullAvg = Median(fullSamples);
+        double hintedAvg = Median(hintedSamples);
+        double ratio = hintedAvg / fullAvg;
 
         TestContext.Current?.Output.WriteLine(
-            $"renderer-moat diff: full={fullAvg:F3} ms hinted={hintedAvg:F3} ms " +
-            $"(120×500 grid, {frames} frames each, steady spinner tick)");
+            $"renderer-moat diff: full={fullAvg:F3} ms hinted={hintedAvg:F3} ms ratio={ratio:F2} " +
+            $"(120×500 grid, {frames} frames x {rounds} rounds each, steady spinner tick)");
 
         // #996 (paired A/B over identical scripted traffic, the #465 shape in-tree):
         // the SAME 500-row timeline, the SAME 500 frames, two flush paths in one
         // process — the runner's speed is in both operands and cancels. The hinted
-        // path damages only the animated rows, so it must beat the full scan on any
-        // machine; byte counts would say the same thing, but the ordering says it
-        // without naming milliseconds. No absolute ceiling: the 1.43x spread on one
-        // unchanged commit proves no threshold separates code from host pre-emption.
+        // path damages only the animated rows, so it must beat the full scan by a
+        // margin on any machine; a bare `<` can flake when both paths are close.
         // Observed red in commit 3 of 4 (inverted on purpose; CI run 37932073171,
         // test (ui): "Expected to be less than 0.209761 but received 0.3621896" —
         // full 0.36 ms vs hinted 0.21 ms, so the pairing itself is sound).
-        await Assert.That(hintedAvg).IsLessThan(fullAvg)
+        const double MaxHintedToFullRatio = 0.85;
+        await Assert.That(ratio).IsLessThanOrEqualTo(MaxHintedToFullRatio)
             .Because(
-                $"renderer-moat diff: full={fullAvg:F3} ms hinted={hintedAvg:F3} ms "
-                + $"(120×500 grid, {frames} frames each, steady spinner tick). The hinted path has to "
-                + "beat the full scan on the same runner, otherwise the moat is gone.");
+                $"renderer-moat diff: full={fullAvg:F3} ms hinted={hintedAvg:F3} ms ratio={ratio:F2} "
+                + $"(limit {MaxHintedToFullRatio:F2}; 120×500 grid, {frames} frames x {rounds} rounds each). "
+                + "The hinted path has to beat the full scan by a real margin on the same runner, "
+                + "otherwise the moat is gone.");
+    }
+
+    private static double Median(double[] values)
+    {
+        Array.Sort(values);
+        return values[values.Length / 2];
     }
 
     [Test]
@@ -197,7 +210,8 @@ public class RendererMoatPerfTests
         double avg = sw.Elapsed.TotalMilliseconds / frames;
         TestContext.Current?.Output.WriteLine($"renderer-moat frame: {avg:F3} ms average over {frames} hinted frames (budget 16 ms)");
         // #996: reported only — the gates for this path are the hinted-vs-full
-        // pairing in Diff_Time above and the allocation-free counts beside it.
+        // pairing in Diff_Time_500RowTimeline_Hinted_BeatsFullScanByMargin above
+        // and the allocation-free counts beside it.
         return Task.CompletedTask;
     }
 
