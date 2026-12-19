@@ -840,7 +840,7 @@ public sealed class ChatScreenBridge : IDisposable
     }
 
     private void AppendSystem(string text) =>
-        _panel.Timeline.Append(new SystemBlock(text));
+        _panel.Timeline.Append(new SystemBlock(text, SystemBlock.LooksLikeError(text)));
 
     // ── Approval gates ─────────────────────────────────────────────────────
 

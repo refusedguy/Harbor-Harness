@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Generic;
+using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Rendering;
@@ -15,10 +16,23 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class ComposerPanel : Panel
 {
+    private const long TypingWindowMs = 500;
+    private const long BlinkPeriodMs = 140;
+    private const string InsertBadge = " INSERT ";
+    private const string NormalBadge = " NORMAL ";
+    private const string BusyBadge = " ● busy ";
+    private const string QueuedBadge = " ⏳ queued ";
+    private const string DictationListenBadge = " ● dictation ";
+    private const string DictationTranscribeBadge = " ◌ dictating ";
+    private const string DictationErrorBadge = " ✗ dictation ";
+
     private static readonly CellStyle CaretStyle = new(attrs: StyleAttr.Reverse);
     private static readonly CellStyle PlaceholderStyle = ChatPalette.Dim;
     // O7 (#1482): queue depth dock, right-aligned on the prompt rail's top row.
     private static readonly CellStyle QueuedCounterStyle = ChatPalette.ToolRunning;
+
+    private long _lastRevision = -1;
+    private long _typingUntilMs = long.MinValue;
 
     public ComposerPanel(string id, Rendering.ComposerController composer, int minWidth, int minHeight, int priority = 5)
         : base(id, new Size(minWidth, minHeight), priority)
@@ -51,6 +65,31 @@ public sealed class ComposerPanel : Panel
     public override Rect ContentRect =>
         ShowChrome && Rect.Height >= 4 ? PanelChrome.Inset(Rect, 0, 1, 0, 1) : Rect;
 
+    /// <summary>
+    /// Stronger composer feedback (mode badge, prompt glyph, accent caret,
+    /// bounded typing blink). Off by default so legacy goldens stay identical;
+    /// the interactive host enables it beside <see cref="ShowChrome" />.
+    /// </summary>
+    public bool ShowFeedback { get; set; }
+
+    /// <summary>Agent is streaming/running (badge source).</summary>
+    public bool AgentBusy { get; set; }
+
+    /// <summary>Vim editing layer enabled (mode badge source).</summary>
+    public bool VimEnabled { get; set; }
+
+    /// <summary>Vim NORMAL mode active.</summary>
+    public bool VimNormalMode { get; set; }
+
+    /// <summary>Terminal window focus — unfocused windows dim the caret.</summary>
+    public bool WindowFocused { get; set; } = true;
+
+    /// <summary>Monotonic wall-clock ms for the bounded typing window (-1 in tests).</summary>
+    public long NowMs { get; set; } = -1;
+
+    /// <summary>Heartbeat debt: true only while the short post-edit typing window is live.</summary>
+    public bool IsAnimating => ShowFeedback && NowMs >= 0 && NowMs < _typingUntilMs;
+
     public override void Paint(ScreenBuffer buffer)
     {
         if (Rect.Width <= 0 || Rect.Height <= 0)
@@ -64,13 +103,37 @@ public sealed class ComposerPanel : Panel
         // only 1 text row and hide multiline input — KittyShiftEnter etc).
         var content = ContentRect;
 
+        long nowMs = NowMs;
+        if (ShowFeedback)
+        {
+            long revision = Composer.Revision;
+            if (_lastRevision < 0)
+            {
+                _lastRevision = revision;
+            }
+            else if (revision != _lastRevision)
+            {
+                _lastRevision = revision;
+                if (nowMs >= 0)
+                {
+                    _typingUntilMs = nowMs + TypingWindowMs;
+                }
+            }
+        }
+
         if (content.Height != Rect.Height)
         {
             PanelChrome.FillPanelBackground(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1));
             PanelChrome.PaintTitleRow(buffer, Rect.X, Rect.Y, Rect.Width, PanelChrome.ComposerTitle);
+            PaintBadge(buffer, Rect);
             PanelChrome.FillPanelBackground(buffer, new Rect(Rect.X, Rect.Bottom - 1, Rect.Width, 1));
             PanelChrome.PaintBottomRule(buffer, Rect);
         }
+
+        const int gutter = 2;
+        bool feedback = ShowFeedback;
+        int textX = feedback ? content.X + gutter : content.X;
+        int textWidth = Math.Max(0, content.Width - (feedback ? gutter : 0));
 
         // Zero-alloc steady-state paint (renderer-moat): iterate the live
         // buffer span instead of SnapshotText()+Split, which allocated a
@@ -109,17 +172,28 @@ public sealed class ComposerPanel : Panel
         // would otherwise leave ghost characters on the emulated grid.
         buffer.Fill(new Rect(content.X, content.Y, content.Width, Math.Max(0, textRows)), Harbor.Ui.Framework.Rendering.Cell.Blank);
 
+        if (feedback && content.Height > 0)
+        {
+            var glyphStyle = PromptGlyphStyle();
+            buffer.SetText(content.X, content.Y, "❯", glyphStyle);
+        }
+
         int rowStart = 0;
         for (int row = 0; row < textRows; row++)
         {
             int newline = snapshot[rowStart..].IndexOf('\n');
             int lineLen = newline < 0 ? snapshot.Length - rowStart : newline;
             var text = snapshot.Slice(rowStart, lineLen);
-            buffer.SetText(content.X, content.Y + row, text, CellStyle.Plain);
+            if (feedback && text.Length > textWidth)
+            {
+                text = text[..textWidth];
+            }
+
+            buffer.SetText(textX, content.Y + row, text, CellStyle.Plain);
 
             if (text.Length == 0 && snapshot.Length == 0 && !string.IsNullOrEmpty(Placeholder))
             {
-                buffer.SetText(content.X, content.Y, Placeholder, PlaceholderStyle);
+                buffer.SetText(textX, content.Y, Placeholder, PlaceholderStyle);
             }
 
             if (newline < 0)
@@ -130,9 +204,10 @@ public sealed class ComposerPanel : Panel
             rowStart += newline + 1;
         }
 
-        if (caretRow < textRows && textRows > 0 && caretCol <= content.Width)
+        if (caretRow < textRows && textRows > 0 && caretCol <= textWidth)
         {
-            buffer.SetStyleAt(Math.Min(content.X + caretCol, content.Right - 1), content.Y + caretRow, CaretStyle);
+            int caretX = feedback ? Math.Min(textX + caretCol, content.Right - 1) : Math.Min(content.X + caretCol, content.Right - 1);
+            buffer.SetStyleAt(caretX, content.Y + caretRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
         }
 
         // O7 (#1482): visible queue dock in the prompt rail. The composer owns
@@ -146,6 +221,98 @@ public sealed class ComposerPanel : Panel
             int width = PromptBuffer.DisplayCells(counter.AsSpan());
             buffer.SetText(Math.Max(Rect.X, Rect.Right - width), Rect.Y, counter, QueuedCounterStyle);
         }
+    }
+
+    private void PaintBadge(ScreenBuffer buffer, Rect rect)
+    {
+        if (!ShowFeedback || rect.Width <= 9)
+        {
+            return;
+        }
+
+        var badge = BadgeText(out var style);
+        int badgeX = rect.X + 8;
+        int avail = rect.Right - badgeX;
+        if (avail <= 0)
+        {
+            return;
+        }
+
+        var slice = badge.AsSpan(0, Math.Min(avail, badge.Length));
+        buffer.SetText(badgeX, rect.Y, slice, style);
+    }
+
+    private string BadgeText(out CellStyle style)
+    {
+        if (Composer.Dictation.IsActive || Composer.Dictation.Status == DictationStatus.Error)
+        {
+            switch (Composer.Dictation.Status)
+            {
+                case DictationStatus.Listening:
+                    style = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
+                    return DictationListenBadge;
+                case DictationStatus.Error:
+                    style = new CellStyle(ChatPalette.Error, attrs: StyleAttr.Bold);
+                    return DictationErrorBadge;
+                default:
+                    style = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+                    return DictationTranscribeBadge;
+            }
+        }
+
+        if (VimEnabled && VimNormalMode)
+        {
+            style = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
+            return NormalBadge;
+        }
+
+        if (Composer.QueuedCount > 0)
+        {
+            style = ChatPalette.ToolRunning;
+            return QueuedBadge;
+        }
+
+        if (AgentBusy)
+        {
+            style = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+            return BusyBadge;
+        }
+
+        style = ChatPalette.Dim;
+        return InsertBadge;
+    }
+
+    private CellStyle PromptGlyphStyle()
+    {
+        if (Composer.Dictation.IsActive)
+        {
+            return ChatPalette.ToolRunning;
+        }
+
+        if (VimEnabled && VimNormalMode)
+        {
+            return new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
+        }
+
+        return new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    }
+
+    private CellStyle CaretStyleFor(long nowMs)
+    {
+        if (!WindowFocused)
+        {
+            return new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Reverse);
+        }
+
+        if (nowMs >= 0 && nowMs < _typingUntilMs)
+        {
+            long phase = ((nowMs - (_typingUntilMs - TypingWindowMs)) / BlinkPeriodMs) & 1;
+            return phase == 0
+                ? new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Reverse)
+                : new CellStyle(attrs: StyleAttr.Reverse);
+        }
+
+        return new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Reverse);
     }
 }
 
@@ -165,8 +332,11 @@ public sealed class StatusPanel : Panel
 {
     private const int MascotGap = 2;
 
-    /// <summary>Minimum row width for the mascot (frame + gap + usable segments).</summary>
-    public const int MascotMinWidth = 100;
+    /// <summary>Minimum row width for the mascot (frame + gap + usable segments) when chrome is on.</summary>
+    public const int MascotMinWidth = 80;
+
+    /// <summary>Legacy chrome-off width floor — keeps standalone goldens byte-identical.</summary>
+    public const int MascotLegacyMinWidth = 100;
 
     /// <summary>Idle uptime (ms) before the mascot dozes off.</summary>
     public const int MascotSleepAfterMs = 60_000;
@@ -187,7 +357,7 @@ public sealed class StatusPanel : Panel
     private readonly MascotDirector _director;
     private byte _lastMode;
     private bool _modeSeen;
-    private long _modeFlipTick = long.MinValue;
+    private long _modeFlipMs = long.MinValue;
 
     /// <summary>Creates a status footer bound to <paramref name="status"/>.</summary>
     /// <param name="id">Panel id.</param>
@@ -339,6 +509,57 @@ public sealed class StatusPanel : Panel
     /// </summary>
     internal bool IsMascotAnimating => _director.HasActiveAnimation;
 
+    /// <summary>Monotonic wall-clock ms supplied by the host frame loop (-1 in tests).</summary>
+    public long NowMs { get; set; } = -1;
+
+    /// <summary>Terminal window focus — idle micro-motion parks while unfocused.</summary>
+    public bool WindowFocused { get; set; } = true;
+
+    /// <summary>Heartbeat debt from the status-accent mode crossfade.</summary>
+    public bool IsAnimating => _modeFlipMs != long.MinValue;
+
+    /// <summary>
+    /// True when a visible, focused footer mascot is idle and owes its rare
+    /// slow-clock blink. The host arms a slow timer for this instead of keeping
+    /// fast frames alive.
+    /// </summary>
+    public bool WantsIdleMicroMotion
+    {
+        get
+        {
+            if (!MascotEnabled || !FooterMascotEnabled || !ShowChrome || !WindowFocused || Rect.Width < MascotMinWidth)
+            {
+                return false;
+            }
+
+            StatusBarMode mode = ProjectedState is not null
+                ? StatusProjectorPanel.MapMode(ProjectedState.Chat.Status)
+                : Vm.Mode;
+            return mode == StatusBarMode.Idle && !_director.HasActiveAnimation;
+        }
+    }
+
+    /// <summary>
+    /// Milliseconds until the next slow-clock mascot frame boundary (blink
+    /// start or end). Keeps the idle timer asleep between rare blinks.
+    /// </summary>
+    public int IdleMicroMotionDelayMs
+    {
+        get
+        {
+            if (NowMs < 0)
+            {
+                return 500;
+            }
+
+            const int slotMs = 500;
+            long inSlot = NowMs % slotMs;
+            long slot = (NowMs / slotMs) & 7;
+            long slotsUntil = slot == 0 ? 1 : 8 - slot;
+            return (int)Math.Clamp(slotsUntil * slotMs - inSlot, 1, 4 * slotMs);
+        }
+    }
+
     /// <summary>
     /// Panel chrome (input⇄status zone separation): when true, the row sits on
     /// the theme Panel surface so the footer reads as its own zone against the
@@ -385,7 +606,7 @@ public sealed class StatusPanel : Panel
         else if (mode != _lastMode)
         {
             _lastMode = mode;
-            _modeFlipTick = Tick;
+            _modeFlipMs = PanelFx.ResolveNowMs(NowMs, Tick);
         }
 
         int n = projected is not null
@@ -405,7 +626,8 @@ public sealed class StatusPanel : Panel
             _compose[0] = new StatusSeg(SpinnerStrip.FrameString(Tick, rhythm.Value), StatusAccent.Accent, FixedPriority: true);
         }
 
-        bool footerMascot = MascotEnabled && FooterMascotEnabled && Rect.Width >= MascotMinWidth;
+        bool footerMascot = MascotEnabled && FooterMascotEnabled
+            && Rect.Width >= (ShowChrome ? MascotMinWidth : MascotLegacyMinWidth);
         string? mascot = null;
         var mascotStyle = ChatPalette.Dim;
         if (footerMascot)
@@ -423,6 +645,10 @@ public sealed class StatusPanel : Panel
                 mascot = AmbientMascot.ReactionFramesOf(active)[ridx];
                 mascotStyle = MascotDirector.ReactionStyle(active);
             }
+            else if (NowMs >= 0 && ShowChrome && mood == MascotMood.Idle)
+            {
+                mascot = AmbientMascot.IdleMicroFrame(NowMs);
+            }
             else
             {
                 mascot = AmbientMascot.Frame(Tick, mood);
@@ -439,19 +665,23 @@ public sealed class StatusPanel : Panel
             buffer.SetText(Rect.Right - mascot.Length, Rect.Y, mascot, mascotStyle);
         }
 
-        long flip = _modeFlipTick;
+        long flip = _modeFlipMs;
         bool rowCrossfading = false;
         if (flip != long.MinValue)
         {
-            double ramp = PanelFx.AccentRamp(flip, Tick);
-            if (ramp >= 1.0)
+            long nowMs = PanelFx.ResolveNowMs(NowMs, Tick);
+            if (nowMs > flip)
             {
-                _modeFlipTick = long.MinValue;
-            }
-            else
-            {
-                PanelFx.BlendRegion(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), ramp);
-                rowCrossfading = true;
+                double ramp = PanelFx.AccentRampMs(flip, nowMs);
+                if (ramp >= 1.0)
+                {
+                    _modeFlipMs = long.MinValue;
+                }
+                else
+                {
+                    PanelFx.BlendRegion(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), ramp);
+                    rowCrossfading = true;
+                }
             }
         }
 

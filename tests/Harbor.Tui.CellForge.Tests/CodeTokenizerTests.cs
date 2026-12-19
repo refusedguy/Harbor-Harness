@@ -242,7 +242,9 @@ public class CodeTokenizerTests
         {
             for (int x = 0; x < buffer.Cols; x++)
             {
-                if (buffer.Get(x, y).Style == CodeTokenizer.KeywordStyle)
+                var st = buffer.Get(x, y).Style;
+                var kw = CodeTokenizer.KeywordStyle;
+                if (st.Fg == kw.Fg && st.Attrs == kw.Attrs && st.Bg == ChatPalette.Surface)
                 {
                     sawKeyword = true;
                     break;

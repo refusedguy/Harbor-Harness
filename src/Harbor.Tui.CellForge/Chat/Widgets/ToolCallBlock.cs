@@ -1,3 +1,4 @@
+using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ui.Framework;
@@ -95,6 +96,8 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     private string _durationText = string.Empty;
     private string _pillText = string.Empty;
     private string? _outcomeText;
+    private string _diffAddText = string.Empty;
+    private string _diffDelText = string.Empty;
 
     public ToolCallBlock(in ToolCallInfo info)
     {
@@ -317,6 +320,33 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         _durationText = FrameworkStatusMappers.DurationToText(body.Duration);
         _pillText = " [" + StatusPill + "]";
         _outcomeText = OutcomeWord(_status) + " " + ToolResultBody.FormatDuration(body.Duration);
+        if (body.DiffText is { Length: > 0 } diff)
+        {
+            int adds = 0, dels = 0;
+            var rest = diff.AsSpan();
+            while (!rest.IsEmpty)
+            {
+                int nl = rest.IndexOf('\n');
+                var line = nl < 0 ? rest : rest[..nl];
+                rest = nl < 0 ? default : rest[(nl + 1)..];
+                if (line.Length == 0)
+                {
+                    continue;
+                }
+
+                if (line[0] == '+' && !line.StartsWith("+++ "))
+                {
+                    adds++;
+                }
+                else if (line[0] == '-' && !line.StartsWith("--- "))
+                {
+                    dels++;
+                }
+            }
+
+            _diffAddText = adds > 0 ? "+" + adds : string.Empty;
+            _diffDelText = dels > 0 ? "-" + dels : string.Empty;
+        }
     }
 
     /// <summary>
@@ -405,15 +435,31 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         _lastSkipRows = ctx.SkipRows;
 
         var buffer = ctx.Buffer;
-        int y = ctx.Rect.Y;
-        PaintHeader(buffer, ctx.Rect.X, y, ctx.Rect.Width);
+        var area = ctx.Rect;
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        var surface = ChatPalette.Surface;
+        var headerBg = ChatPalette.Surface2;
+        var bodyFill = Cell.From(new Rune(' '), new CellStyle(bg: surface));
+        buffer.Fill(area, in bodyFill);
+        var headerFill = Cell.From(new Rune(' '), new CellStyle(bg: headerBg));
+        buffer.Fill(new Rect(area.X, area.Y, area.Width, 1), in headerFill);
+        PaintRail(buffer, area, headerBg, surface);
+
+        int contentX = area.X + 1;
+        int contentWidth = Math.Max(0, area.Width - 1);
+        int y = area.Y;
+        PaintHeader(buffer, contentX, y, contentWidth, ctx.Tick, ctx.NowMs);
 
         bool showArgs = IsExpanded && !string.IsNullOrEmpty(ArgsFullText);
         if (_body.HasNoValue)
         {
-            if (showArgs && ctx.Rect.Bottom - (y + 1) > 0)
+            if (showArgs && area.Bottom - (y + 1) > 0)
             {
-                PaintArgsRow(buffer, ctx.Rect.X, y + 1, ctx.Rect.Width);
+                PaintArgsRow(buffer, contentX, y + 1, contentWidth);
             }
 
             return;
@@ -422,52 +468,86 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         y++;
         if (showArgs)
         {
-            if (ctx.Rect.Bottom - y <= 0)
+            if (area.Bottom - y <= 0)
             {
                 return;
             }
 
-            PaintArgsRow(buffer, ctx.Rect.X, y, ctx.Rect.Width);
+            PaintArgsRow(buffer, contentX, y, contentWidth);
             y++;
         }
 
-        int rows = ctx.Rect.Bottom - y;
+        int rows = area.Bottom - y;
         if (_body.Value.DiffText is { } diffText)
         {
-            DiffRenderer.RenderPlain(diffText, buffer, ctx.Rect.X, y, rows);
+            DiffRenderer.RenderPlain(diffText, buffer, contentX, y, rows, surface);
             return;
         }
 
-        PaintOutputBody(buffer, ctx.Rect.X, y, rows, IsExpanded ? ExpandedBodyLines : MaxBodyLines, Math.Max(1, ctx.Rect.Width));
+        PaintOutputBody(buffer, contentX, y, rows, IsExpanded ? ExpandedBodyLines : MaxBodyLines, Math.Max(1, contentWidth));
     }
 
-    private void PaintHeader(ScreenBuffer buffer, int x, int y, int width)
+    private void PaintRail(ScreenBuffer buffer, Rect area, PackedColor headerBg, PackedColor bodyBg)
+    {
+        var rail = new Rune('▎');
+        var headStyle = WithBackground(StatusGlyphStyle, headerBg);
+        buffer.SetRune(area.X, area.Y, rail, in headStyle);
+        var bodyStyle = WithBackground(new CellStyle(ChatPalette.Border), bodyBg);
+        for (int r = 1; r < area.Height && area.Y + r < buffer.Rows; r++)
+        {
+            buffer.SetRune(area.X, area.Y + r, rail, in bodyStyle);
+        }
+    }
+
+    private static CellStyle WithBackground(CellStyle style, PackedColor bg) =>
+        new(style.Fg, bg, style.Attrs);
+
+    private CellStyle PillStyle => _status switch
+    {
+        ToolCallState.Pending or ToolCallState.Running => ChatPalette.ToolPillRunning,
+        ToolCallState.Success => ChatPalette.ToolPillOk,
+        ToolCallState.Error or ToolCallState.TimedOut => ChatPalette.ToolPillError,
+        ToolCallState.Cancelled => ChatPalette.Dim,
+        _ => throw ToolCallStateExtensions.Undeclared(_status)
+    };
+
+    private void PaintHeader(ScreenBuffer buffer, int x, int y, int width, long tick, long nowMs)
     {
         if (width <= 0 || y >= buffer.Rows)
         {
             return;
         }
 
-        // Exhaustive switch behind StatusGlyph / StatusGlyphStyle (#567): an unmapped
-        // state throws there instead of falling through to the running glyph and
-        // spinning forever. Cancelled/TimedOut are terminal — they must not
-        // paint as running.
-        char glyph = StatusGlyph;
-        var glyphStyle = StatusGlyphStyle;
+        var headerBg = ChatPalette.Surface2;
 
-        // ENG10 #282: one-shot paint — no per-frame heap objects (stack span, not char[]).
-        Span<char> glyphRun = stackalloc char[1];
-        glyphRun[0] = glyph;
-        buffer.SetText(x, y, glyphRun, glyphStyle);
-        int cursor = x + 1;
+        // Exhaustive switch behind StatusGlyphStyle (#567): an unmapped
+        // state throws there instead of falling through to the running glyph
+        // and spinning forever. Running animates via SpinnerStrip on the real
+        // frame clock; terminal states keep their static glyph.
+        var glyphStyle = WithBackground(StatusGlyphStyle, headerBg);
+        int cursor = x;
+        if (_status == ToolCallState.Running)
+        {
+            long spinnerTick = Math.Max(0, PanelFx.ResolveNowMs(nowMs, tick) / 80);
+            buffer.SetText(cursor, y, SpinnerStrip.FrameString(spinnerTick, SpinnerRhythm.Working), glyphStyle);
+            cursor++;
+        }
+        else
+        {
+            Span<char> glyphRun = stackalloc char[1];
+            glyphRun[0] = StatusGlyph;
+            buffer.SetText(cursor, y, glyphRun, glyphStyle);
+            cursor++;
+        }
+
         if (cursor >= x + width)
         {
             return;
         }
 
-        buffer.SetText(cursor, y, " ", CellStyle.Plain);
+        buffer.SetText(cursor, y, " ", WithBackground(CellStyle.Plain, headerBg));
         cursor++;
-        buffer.SetText(cursor, y, Info.ToolName, ChatPalette.ToolName);
+        buffer.SetText(cursor, y, Info.ToolName, WithBackground(ChatPalette.ToolName, headerBg));
         cursor += Info.ToolName.Length;
 
         if (_body.HasValue)
@@ -481,22 +561,42 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             {
                 // ENG10 #282: segment paints (no $"..." per-frame string) —
                 // identical cells to the former $" ({durationText})" run.
-                buffer.SetText(cursor, y, " (", ChatPalette.Dim);
+                var dimStyle = WithBackground(ChatPalette.Dim, headerBg);
+                buffer.SetText(cursor, y, " (", dimStyle);
                 cursor += 2;
-                buffer.SetText(cursor, y, durationText, ChatPalette.Dim);
+                buffer.SetText(cursor, y, durationText, dimStyle);
                 cursor += durationText.Length;
-                buffer.SetText(cursor, y, ")", ChatPalette.Dim);
+                buffer.SetText(cursor, y, ")", dimStyle);
                 cursor += 1;
             }
 
             // Status pill (CF-E-012): painted only once completed, so the Running
             // header stays byte-identical (pinned by StreamingTests +
             // screenshot baselines). StatusPill still reports "running" pre-flight.
-            // No ChatPalette.ToolPill: ChatPalette lives in Harbor.DesignSystem
-            // (out of scope) — the pill reuses the status glyph style instead.
             // ENG10 #282: transition-cached fragment, span paint, no per-frame $"...".
-            buffer.SetText(cursor, y, _pillText.AsSpan(), glyphStyle);
+            buffer.SetText(cursor, y, _pillText.AsSpan(), WithBackground(PillStyle, headerBg));
             cursor += _pillText.Length;
+
+            if (_diffAddText.Length > 0 || _diffDelText.Length > 0)
+            {
+                int statAvail = (x + width) - cursor - 1;
+                if (statAvail > 0)
+                {
+                    cursor++;
+                    if (_diffAddText.Length > 0 && statAvail >= _diffAddText.Length)
+                    {
+                        buffer.SetText(cursor, y, _diffAddText, WithBackground(ChatPalette.ToolOk, headerBg));
+                        cursor += _diffAddText.Length;
+                        statAvail -= _diffAddText.Length;
+                    }
+
+                    if (_diffDelText.Length > 0 && statAvail > 1)
+                    {
+                        buffer.SetText(cursor + 1, y, _diffDelText, WithBackground(ChatPalette.ToolError, headerBg));
+                        cursor += 1 + _diffDelText.Length;
+                    }
+                }
+            }
         }
 
         if (!string.IsNullOrEmpty(Info.ArgsSummary))
@@ -506,7 +606,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             if (avail > 0)
             {
                 int shown = Math.Min(avail, Info.ArgsSummary.Length);
-                buffer.SetText(cursor + sep.Length, y, Info.ArgsSummary.AsSpan(0, shown), ChatPalette.ToolArgs);
+                buffer.SetText(cursor + sep.Length, y, Info.ArgsSummary.AsSpan(0, shown), WithBackground(ChatPalette.ToolArgs, headerBg));
                 cursor += sep.Length + shown;
             }
         }
@@ -522,7 +622,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             {
                 var slice = LiveSuffix.AsSpan(0, Math.Min(suffixAvail, LiveSuffix.Length));
                 buffer.SetText(cursor + suffixSep.Length, y, slice,
-                    LiveSuffixIsError ? ChatPalette.ToolError : ChatPalette.Dim);
+                    WithBackground(LiveSuffixIsError ? ChatPalette.ToolError : ChatPalette.Dim, headerBg));
             }
         }
     }
@@ -540,7 +640,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         var text = _argsRowText.AsSpan();
         int avail = Math.Max(0, buffer.Cols - x);
         int shown = Math.Min(avail, text.Length);
-        buffer.SetText(x, y, text.Slice(0, shown), ChatPalette.ToolArgs);
+        buffer.SetText(x, y, text.Slice(0, shown), WithBackground(ChatPalette.ToolArgs, ChatPalette.Surface));
     }
 
     /// <summary>
@@ -565,7 +665,9 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         }
 
         ToolResultBody body = _body.Value;
-        var style = body.IsError ? ChatPalette.ToolError : ChatPalette.ToolBody;
+        var surface = ChatPalette.Surface;
+        var style = WithBackground(body.IsError ? ChatPalette.ToolError : ChatPalette.ToolBody, surface);
+        var overflowStyle = WithBackground(ChatPalette.Dim, surface);
         if (!IsExpanded && IsShellTool(Info.ToolName) && UsesShellTailAtWidth(Math.Max(1, width)))
         {
             string tail = ToolOutputCollapse.CollapseTail(
@@ -574,7 +676,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             return;
         }
 
-        ICollapsibleChatBlock.PaintBodyLines(buffer, x, y, rows, body.Output, maxLines, style, ChatPalette.Dim);
+        ICollapsibleChatBlock.PaintBodyLines(buffer, x, y, rows, body.Output, maxLines, style, overflowStyle);
         // Char-only overflow (lines fit, chars bust): PaintBodyLines paints no
         // marker (nothing was line-cut), so append the "…" affordance row here
         // to match BodyLineCount's logical + 1. Line overflow already carries
@@ -587,7 +689,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
                 && ToolOutputCollapse.IsOverflow(trimmed, maxLines, MaxCharsFor(maxLines, width))
                 && logical < rows)
             {
-                buffer.SetText(x, y + logical, "…", ChatPalette.Dim);
+                buffer.SetText(x, y + logical, "…", overflowStyle);
             }
         }
     }
@@ -600,6 +702,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             return;
         }
 
+        var dimStyle = WithBackground(ChatPalette.Dim, ChatPalette.Surface);
         var rest = tail.AsSpan();
         int cursorY = y;
         int shown = 0;
@@ -616,7 +719,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             }
 
             // First row is the "(N earlier lines)" label — dim; tail rows body.
-            buffer.SetText(x, cursorY, line, shown == 0 ? ChatPalette.Dim : bodyStyle);
+            buffer.SetText(x, cursorY, line, shown == 0 ? dimStyle : bodyStyle);
             cursorY++;
             shown++;
         }
@@ -790,7 +893,7 @@ internal static class DiffRenderer
         return count > MaxPreviewLines ? MaxPreviewLines + 1 : count;
     }
 
-    public static void RenderPlain(string diffText, ScreenBuffer buffer, int x, int y, int maxRows)
+    public static void RenderPlain(string diffText, ScreenBuffer buffer, int x, int y, int maxRows, PackedColor background)
     {
         var rest = diffText.AsSpan();
         int row = 0;
@@ -804,10 +907,10 @@ internal static class DiffRenderer
             char sign = line.IsEmpty ? ' ' : line[0];
             var style = sign switch
             {
-                '+' => ChatPalette.ToolOk,
-                '-' => ChatPalette.ToolError,
-                '@' => new CellStyle(PackedColor.Indexed(6)),
-                _ => ChatPalette.ToolBody,
+                '+' => WithBackground(ChatPalette.ToolOk, background),
+                '-' => WithBackground(ChatPalette.ToolError, background),
+                '@' => WithBackground(new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold), background),
+                _ => WithBackground(ChatPalette.ToolBody, background),
             };
 
             int avail = Math.Max(0, buffer.Cols - x);
@@ -825,7 +928,10 @@ internal static class DiffRenderer
         // content — the same trailing row HdsDiffCompact appends past MaxLines.
         if (!rest.IsEmpty && row < maxRows)
         {
-            buffer.SetText(x, y + row, TruncatedMarker, ChatPalette.Dim);
+            buffer.SetText(x, y + row, TruncatedMarker, WithBackground(ChatPalette.Dim, background));
         }
     }
+
+    private static CellStyle WithBackground(CellStyle style, PackedColor bg) =>
+        new(style.Fg, bg, style.Attrs);
 }

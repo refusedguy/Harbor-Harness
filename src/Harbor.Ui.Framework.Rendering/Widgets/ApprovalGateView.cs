@@ -117,12 +117,31 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public long PulseBirthTick { get; private set; } = -1;
 
+    private long _pulseBirthMs = -1;
+
+    /// <summary>Wall-clock birth of the warn pulse (-1 when not armed).</summary>
+    internal long PulseBirthMs => _pulseBirthMs;
+
+    /// <summary>True while a pending gate carries an armed warn-glow pulse.</summary>
+    private bool HasPulse => PulseBirthTick >= 0 || _pulseBirthMs >= 0;
+
     /// <summary>Starts the warn-glow pulse (first call wins); cleared on decision.</summary>
     public void BeginWarnPulse(long birthTick)
     {
-        if (PulseBirthTick < 0 && IsPending)
+        if (!HasPulse && IsPending)
         {
             PulseBirthTick = birthTick;
+            _pulseBirthMs = PanelFx.TicksToMs(birthTick);
+        }
+    }
+
+    /// <summary>Starts the warn-glow pulse on the wall-clock timeline (first call wins).</summary>
+    internal void BeginWarnPulseMs(long birthMs)
+    {
+        if (!HasPulse && IsPending)
+        {
+            PulseBirthTick = 0;
+            _pulseBirthMs = birthMs;
         }
     }
 
@@ -137,6 +156,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     {
         Decision = choice;
         PulseBirthTick = -1; // gate is stamped — glow off
+        _pulseBirthMs = -1;
         DecisionRecorded?.Invoke(this, EventArgs.Empty);
     }
 
@@ -201,11 +221,12 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
         // Header — warning accent until decided, dim once stamped. While the
         // pulse is active, glow amount oscillates the accent between full
-        // warning and a dimmed blend (HDS warn-glow), a pure function of tick.
-        // The tone formula lives in PanelFx.WarnTone — shared with the
+        // warning and a dimmed blend (HDS warn-glow), a pure function of time.
+        // The tone formula lives in PanelFx.WarnToneMs — shared with the
         // post-render glow ledger so the bloom targets exactly this accent.
+        long nowMs = PanelFx.ResolveNowMs(ctx.NowMs, ctx.Tick);
         CellStyle headerStyle = IsPending
-            ? PanelFx.WarnTone(PulseBirthTick, ctx.Tick)
+            ? PanelFx.WarnToneMs(_pulseBirthMs >= 0 ? _pulseBirthMs : PanelFx.TicksToMs(PulseBirthTick), nowMs)
             : ChatPalette.Dim;
 
         // Keyboard-focus rail (HDS §Accessibility): accent caret in column 0
@@ -231,6 +252,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         if (IsPending)
         {
             buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(HintLine, ctx.Rect.Width, string.Empty), ChatPalette.Dim);
+            PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, headerStyle);
             return;
         }
 
@@ -238,9 +260,27 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         {
             ApprovalChoice.Approve => ("✓ approved", ChatPalette.ToolOk),
             ApprovalChoice.Deny => ("✗ denied", ChatPalette.ToolError),
-            _ => ("✓ approved (always)", new CellStyle(PackedColor.Indexed(6))),
+            _ => ("✓ approved (always)", new CellStyle(ChatPalette.SystemToken)),
         };
         buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(stamp, ctx.Rect.Width, string.Empty), style);
+        PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, style);
+    }
+
+    /// <summary>Warning/decision rail on the card's right edge — same height, no layout growth.</summary>
+    private static void PaintRail(ScreenBuffer buffer, Rect rect, int rows, CellStyle style)
+    {
+        if (rect.Width < 2 || rows <= 0)
+        {
+            return;
+        }
+
+        int x = rect.Right - 1;
+        int limit = Math.Min(rows, rect.Height);
+        var rail = new Rune('▎');
+        for (int y = 0; y < limit; y++)
+        {
+            buffer.SetRune(x, rect.Y + y, rail, in style);
+        }
     }
 
     public string RawText()

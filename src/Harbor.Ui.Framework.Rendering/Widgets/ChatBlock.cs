@@ -24,7 +24,7 @@ public readonly record struct BlockMeasure(int MinLines, int MaxLines, bool IsEx
 /// </summary>
 public readonly struct BlockPaintContext
 {
-    public BlockPaintContext(ScreenBuffer buffer, Rect rect, long tick, int skipRows = 0, bool showSeparators = false, IInlineImageSink? inlineImages = null)
+    public BlockPaintContext(ScreenBuffer buffer, Rect rect, long tick, int skipRows = 0, bool showSeparators = false, IInlineImageSink? inlineImages = null, long nowMs = -1)
     {
         Buffer = buffer;
         Rect = rect;
@@ -32,6 +32,7 @@ public readonly struct BlockPaintContext
         SkipRows = Math.Max(0, skipRows);
         ShowSeparators = showSeparators;
         InlineImages = inlineImages;
+        NowMs = nowMs;
     }
 
     public ScreenBuffer Buffer { get; }
@@ -41,6 +42,13 @@ public readonly struct BlockPaintContext
 
     /// <summary>Monotonic frame tick from the render pipeline — no timers.</summary>
     public long Tick { get; }
+
+    /// <summary>
+    /// Monotonic wall-clock milliseconds for this frame, or -1 when the caller
+    /// drives deterministic ticks. Animation blends resolve via
+    /// <c>PanelFx.ResolveNowMs(NowMs, Tick)</c>.
+    /// </summary>
+    public long NowMs { get; }
 
     /// <summary>Rows to skip from the top of the block before painting (partial scroll).</summary>
     public int SkipRows { get; }

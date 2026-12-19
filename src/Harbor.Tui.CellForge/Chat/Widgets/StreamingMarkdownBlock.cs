@@ -1,3 +1,4 @@
+using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Markdown;
 
@@ -67,6 +68,24 @@ public sealed class StreamingMarkdownBlock : IChatBlock
         // mid-draw (Push → RenderTail shifts the frozen/tail split) — re-check
         // the bound per row and hold each MdLine ref (immutable once built).
         int total = _renderer.LineCount;
+        bool inFence = false;
+        if (skip > 0)
+        {
+            int prefix = Math.Min(skip, total);
+            for (int j = 0; j < prefix; j++)
+            {
+                if (j >= _renderer.LineCount)
+                {
+                    break;
+                }
+
+                if (IsFenceMarker(_renderer.LineAt(j)))
+                {
+                    inFence = !inFence;
+                }
+            }
+        }
+
         for (int i = 0; i < rows && (skip + i) < total; i++)
         {
             int idx = skip + i;
@@ -74,9 +93,27 @@ public sealed class StreamingMarkdownBlock : IChatBlock
             {
                 break;
             }
-            AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, ctx.Rect.Y + i, _renderer.LineAt(idx));
+
+            var line = _renderer.LineAt(idx);
+            bool marker = IsFenceMarker(line);
+            if (marker)
+            {
+                inFence = !inFence;
+            }
+
+            bool fenceRow = marker || inFence;
+            if (fenceRow)
+            {
+                var cell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
+                ctx.Buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y + i, ctx.Rect.Width, 1), in cell);
+            }
+
+            AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, ctx.Rect.Y + i, line, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
         }
     }
+
+    private static bool IsFenceMarker(MdLine line) =>
+        line.Spans.Count > 0 && line.Spans[0].Style == MdStyle.Fence;
 
     public string RawText()
     {

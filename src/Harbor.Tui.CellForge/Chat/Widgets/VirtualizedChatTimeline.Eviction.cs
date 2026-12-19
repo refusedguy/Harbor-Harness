@@ -139,10 +139,10 @@ public sealed partial class VirtualizedChatTimeline
             return;
         }
 
-        _entranceStarts[block] = CurrentTick;
+        _entranceStarts[block] = NowMsForFx;
         if (block is ApprovalGateView gate && gate.IsPending)
         {
-            gate.BeginWarnPulse(CurrentTick);
+            gate.BeginWarnPulseMs(NowMsForFx);
         }
     }
 }

@@ -96,6 +96,22 @@ public static class AmbientMascot
     public static string Frame(long monotonicTick, MascotMood mood = MascotMood.Idle) =>
         FramesOf(mood)[FrameIndex(monotonicTick, mood)];
 
+    /// <summary>
+    /// Slow-clock idle frame: an occasional blink (one 500 ms slot in eight)
+    /// otherwise the open-eyed frame. Pure function of wall-clock ms; static
+    /// array only, zero allocations.
+    /// </summary>
+    public static string IdleMicroFrame(long nowMs)
+    {
+        if (nowMs < 0)
+        {
+            return IdleFrames[0];
+        }
+
+        long slot = (nowMs / 500) & 7;
+        return slot == 0 ? IdleFrames[1] : IdleFrames[0];
+    }
+
     /// <summary>Display width of the frame (all frames are single-width runes).</summary>
     public static int Width(string frame) => frame.Length;
 

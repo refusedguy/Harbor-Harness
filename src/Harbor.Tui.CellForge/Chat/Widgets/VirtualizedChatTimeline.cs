@@ -81,8 +81,10 @@ public sealed partial class VirtualizedChatTimeline
     private bool _scrollAnimating;
     private double _visualScrollY;
     private double _scrollFrom;
-    private long _scrollStartTick;
+    private long _scrollStartMs;
     private long _scrollTarget;
+    private bool _pulseActive;
+    private bool _hasRunningTool;
 
     /// <summary>Byte budget for resident history; oldest blocks evict first.</summary>
     public long BudgetBytes { get; set; } = TimelineRing.DefaultBudgetBytes;
@@ -203,6 +205,53 @@ public sealed partial class VirtualizedChatTimeline
     /// <summary>Frame tick handed to block painters.</summary>
     public long CurrentTick { get; set; }
 
+    /// <summary>
+    /// Monotonic wall-clock timestamp for this frame (milliseconds), or -1 for
+    /// deterministic tick-driven hosts/tests. Animation blends use it via
+    /// <see cref="PanelFx.ResolveNowMs" /> so HDS durations run in real time.
+    /// </summary>
+    public long NowMs { get; set; } = -1;
+
+    /// <summary>
+    /// Overlay scrollbar on the feed's right edge (painted only while content
+    /// overflows). Off by default so existing goldens stay byte-identical.
+    /// </summary>
+    public bool ShowScrollbar { get; set; }
+
+    /// <summary>Resolved animation timestamp: host milliseconds, else the 60 fps tick scale.</summary>
+    private long NowMsForFx => PanelFx.ResolveNowMs(NowMs, CurrentTick);
+
+    /// <summary>
+    /// Heartbeat debt: entrance fades/slides, an active smooth scroll, or a
+    /// visible pending approval pulse still owe frames. Allocation-free.
+    /// </summary>
+    public bool HasActiveAnimation
+    {
+        get
+        {
+            if (_scrollAnimating || _pulseActive || _hasRunningTool)
+            {
+                return true;
+            }
+
+            if (_entranceStarts.Count == 0)
+            {
+                return false;
+            }
+
+            long now = NowMsForFx;
+            foreach (long start in _entranceStarts.Values)
+            {
+                if (now - start < PanelFx.SlideMs)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     private bool _hasPaintedFrame;
 
     public IChatBlock BlockAt(int index) => _cache.BlockAt(index);
@@ -300,6 +349,7 @@ public sealed partial class VirtualizedChatTimeline
         FollowTail = true;
         _visualScrollY = 0;
         _scrollAnimating = false;
+        _pulseActive = false;
         _lastScrollY = -1;
         _lastViewportH = -1;
     }
@@ -389,7 +439,7 @@ public sealed partial class VirtualizedChatTimeline
         _scrollFrom = fromVisual;
         _visualScrollY = fromVisual;
         _scrollTarget = ScrollY;
-        _scrollStartTick = CurrentTick;
+        _scrollStartMs = NowMsForFx;
         _scrollAnimating = true;
     }
 
@@ -449,7 +499,8 @@ public sealed partial class VirtualizedChatTimeline
 
         if (_scrollAnimating)
         {
-            double t = Math.Clamp((CurrentTick - _scrollStartTick) / (double)PanelFx.FadeFrames, 0.0, 1.0);
+            long nowMs = NowMsForFx;
+            double t = Math.Clamp((nowMs - _scrollStartMs) / (double)PanelFx.FadeMs, 0.0, 1.0);
             _visualScrollY = _scrollFrom + ((_scrollTarget - _scrollFrom) * PanelFx.EaseOut(t));
             if (t >= 1.0)
             {
@@ -486,6 +537,8 @@ public sealed partial class VirtualizedChatTimeline
         // Any executed paint pass counts as a "visible" frame — appends made
         // afterwards become eligible for entrance motion.
         _hasPaintedFrame = true;
+        _pulseActive = false;
+        _hasRunningTool = false;
 
         if (_dirtyGeometry || _cache.Count == 0 || rect.Width <= 0 || rect.Height <= 0)
         {
@@ -553,9 +606,10 @@ public sealed partial class VirtualizedChatTimeline
             var block = snapshot[i - lo];
             bool entrance = _entranceStarts.TryGetValue(block, out long startTick);
             bool animating = entrance;
+            long nowMs = NowMsForFx;
             if (animating)
             {
-                alpha = PanelFx.Progress(startTick, CurrentTick, PanelFx.FadeFrames);
+                alpha = PanelFx.ProgressMs(startTick, nowMs, PanelFx.FadeMs);
                 if (alpha >= 1.0)
                 {
                     _ = _entranceStarts.Remove(block);
@@ -567,7 +621,7 @@ public sealed partial class VirtualizedChatTimeline
             int paintH = clipped;
             if (animating && alpha < 1.0)
             {
-                double slideP = PanelFx.Progress(startTick, CurrentTick, PanelFx.SlideFrames);
+                double slideP = PanelFx.ProgressMs(startTick, nowMs, PanelFx.SlideMs);
                 int offset = (int)Math.Round((1.0 - slideP) * PanelFx.SlideMaxRows); // slides up into place
                 if (offset > 0)
                 {
@@ -581,7 +635,7 @@ public sealed partial class VirtualizedChatTimeline
                 }
             }
 
-            var ctx = new BlockPaintContext(buffer, new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH)), CurrentTick, skipRows, ShowSeparators, InlineImages);
+            var ctx = new BlockPaintContext(buffer, new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH)), CurrentTick, skipRows, ShowSeparators, InlineImages, nowMs);
             block.Paint(ctx);
 
             // Narrow (per-widget) damage bookkeeping: entrance fades and
@@ -592,9 +646,15 @@ public sealed partial class VirtualizedChatTimeline
             var paintedRect = new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH));
             bool fading = animating && alpha < 1.0;
             bool fx = fading || (entrance && !animating);
-            if (!fx && block is ApprovalGateView { IsPending: true } gate && gate.PulseBirthTick >= 0)
+            if (!fx && block is ToolCallBlock { Status: Harbor.Ui.Framework.ToolCallState.Running })
             {
-                double pulse = PanelFx.WarnPulse(gate.PulseBirthTick, CurrentTick);
+                _hasRunningTool = true;
+                fx = true;
+            }
+            if (!fx && block is ApprovalGateView { IsPending: true } gate && gate.PulseBirthMs >= 0)
+            {
+                double pulse = PanelFx.WarnPulseMs(gate.PulseBirthMs, nowMs);
+                _pulseActive = true;
                 fx = pulse > 0 || EnablePostFx; // post-fx: troughs must repaint too (glow convergence)
                 if (EnablePostFx && _glowCount < MaxFxDamage)
                 {
@@ -604,7 +664,7 @@ public sealed partial class VirtualizedChatTimeline
                     // (rect field-for-field, color through the packed uint).
                     _glowRegions[_glowCount++] = new GlowRegion(
                         new EngineCells.Rect(paintedRect.X, paintedRect.Y, paintedRect.Width, paintedRect.Height),
-                        EngineCells.PackedColor.FromRaw(PanelFx.WarnTone(gate.PulseBirthTick, CurrentTick).Fg.Value),
+                        EngineCells.PackedColor.FromRaw(PanelFx.WarnToneMs(gate.PulseBirthMs, nowMs).Fg.Value),
                         pulse);
                 }
             }
@@ -628,6 +688,11 @@ public sealed partial class VirtualizedChatTimeline
             {
                 PanelFx.BlendRegion(buffer, paintedRect, alpha);
             }
+        }
+
+        if (ShowScrollbar && rect.Width > 0 && Scrollbar.IsVisible(TotalHeight, rect.Height))
+        {
+            _ = Scrollbar.TryPaint(buffer, rect, TotalHeight, EffectiveScrollY, rect.Height);
         }
     }
 

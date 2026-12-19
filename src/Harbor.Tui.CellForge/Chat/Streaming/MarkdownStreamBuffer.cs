@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Harbor.Tui.CellForge.Streaming;
 
 /// <summary>
@@ -17,18 +15,41 @@ namespace Harbor.Tui.CellForge.Streaming;
 /// </remarks>
 public sealed class MarkdownStreamBuffer
 {
-    private readonly StringBuilder _text = new();
+    private char[] _buffer = new char[256];
+    private int _length;
 
     /// <summary>Total characters accumulated, including the held-back tail.</summary>
-    public int Length => _text.Length;
+    public int Length => _length;
+
+    /// <summary>Contiguous view over the accumulated characters (render-thread only).</summary>
+    internal ReadOnlySpan<char> Span => _buffer.AsSpan(0, _length);
 
     /// <summary>Append one streamed delta. Empty deltas are ignored.</summary>
     public void Append(ReadOnlySpan<char> delta)
     {
-        if (!delta.IsEmpty)
+        if (delta.IsEmpty)
         {
-            _text.Append(delta);
+            return;
         }
+
+        EnsureCapacity(_length + delta.Length);
+        delta.CopyTo(_buffer.AsSpan(_length));
+        _length += delta.Length;
+    }
+
+    /// <summary>
+    ///     The longest prefix that contains no unclosed Markdown construct.
+    ///     Everything from the first still-open marker onward is withheld.
+    /// </summary>
+    public int SafePrefixLength()
+    {
+        var text = Span;
+        int cut = text.Length;
+        cut = Math.Min(cut, UnclosedFenceStart(text));
+        cut = Math.Min(cut, UnclosedRunStart(text, "**"));
+        cut = Math.Min(cut, UnclosedRunStart(text, "__"));
+        cut = Math.Min(cut, UnclosedLinkStart(text));
+        return cut;
     }
 
     /// <summary>
@@ -37,27 +58,52 @@ public sealed class MarkdownStreamBuffer
     /// </summary>
     public string SafePrefix()
     {
-        string text = _text.ToString();
-        int cut = text.Length;
-        cut = Math.Min(cut, UnclosedFenceStart(text));
-        cut = Math.Min(cut, UnclosedRunStart(text, "**"));
-        cut = Math.Min(cut, UnclosedRunStart(text, "__"));
-        cut = Math.Min(cut, UnclosedLinkStart(text));
-        return text[..cut];
+        var text = Span;
+        int cut = SafePrefixLength();
+        return cut <= 0 ? string.Empty : new string(text[..cut]);
+    }
+
+    /// <summary>Drops <paramref name="count"/> leading characters already handed to the sink.</summary>
+    internal void RemovePrefix(int count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        if (count >= _length)
+        {
+            _length = 0;
+            return;
+        }
+
+        _buffer.AsSpan(count, _length - count).CopyTo(_buffer);
+        _length -= count;
     }
 
     /// <summary>Return all accumulated text, including the tail, and reset the buffer.</summary>
     public string Flush()
     {
-        string text = _text.ToString();
-        _text.Clear();
+        string text = _length == 0 ? string.Empty : new string(_buffer.AsSpan(0, _length));
+        _length = 0;
         return text;
     }
 
     /// <summary>Discard all accumulated text.</summary>
-    public void Clear() => _text.Clear();
+    public void Clear() => _length = 0;
 
-    private static int UnclosedFenceStart(string text)
+    private void EnsureCapacity(int required)
+    {
+        if (required <= _buffer.Length)
+        {
+            return;
+        }
+
+        int size = Math.Max(required, _buffer.Length * 2);
+        Array.Resize(ref _buffer, size);
+    }
+
+    private static int UnclosedFenceStart(ReadOnlySpan<char> text)
     {
         int lineStart = 0;
         int openStart = -1;
@@ -99,7 +145,7 @@ public sealed class MarkdownStreamBuffer
     }
 
     private static int FenceMarkerAt(
-        string text,
+        ReadOnlySpan<char> text,
         int start,
         int end,
         bool isTailLine,
@@ -140,7 +186,7 @@ public sealed class MarkdownStreamBuffer
         return 0;
     }
 
-    private static int UnclosedRunStart(string text, string marker)
+    private static int UnclosedRunStart(ReadOnlySpan<char> text, ReadOnlySpan<char> marker)
     {
         int count = 0;
         int last = -1;
@@ -174,7 +220,7 @@ public sealed class MarkdownStreamBuffer
         return count % 2 == 1 ? last : text.Length;
     }
 
-    private static int UnclosedLinkStart(string text)
+    private static int UnclosedLinkStart(ReadOnlySpan<char> text)
     {
         int lastOpen = -1;
         for (int i = 0; i < text.Length - 1; i++)
@@ -197,10 +243,10 @@ public sealed class MarkdownStreamBuffer
                 continue;
             }
 
-            int close = text.IndexOf(')', i + 2);
+            int close = text[(i + 2)..].IndexOf(')');
             if (close >= 0)
             {
-                i = close;
+                i = i + 2 + close;
                 lastOpen = -1;
             }
             else

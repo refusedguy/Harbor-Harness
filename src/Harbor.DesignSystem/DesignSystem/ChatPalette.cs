@@ -139,7 +139,7 @@ public static class ChatPalette
     public static PackedColor Surface => C._surface;
     /// <summary>SURFACE2 — hover/active surface (dark: #1A1F2B).</summary>
     public static PackedColor Surface2 => C._surface2;
-    /// <summary>BORDER — hairline separators (dark: #1F2430).</summary>
+    /// <summary>BORDER — hairline separators (dark: #2E3645, raised for zone contrast).</summary>
     public static PackedColor Border => C._border;
 
     // ── Semantic cell styles (HDS v1 §1.3/§4.2 role map) ───────────────────

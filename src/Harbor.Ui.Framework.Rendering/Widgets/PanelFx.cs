@@ -24,10 +24,13 @@ public static class PanelFx
     /// <summary>Standard duration (HDS v1) — 300 ms.</summary>
     public const int SlideMs = AnimationTokens.NormalMs;
 
-    /// <summary>Fade length in frames at 60 fps (9).</summary>
+    /// <summary>Approval warn-glow round trip — 600 ms.</summary>
+    public const int PulseMs = 2 * AnimationTokens.NormalMs;
+
+    /// <summary>Fade length in frames at 60 fps (9). Legacy tick contract.</summary>
     public static readonly int FadeFrames = Frames(FadeMs);
 
-    /// <summary>Slide length in frames at 60 fps (18).</summary>
+    /// <summary>Slide length in frames at 60 fps (18). Legacy tick contract.</summary>
     public static readonly int SlideFrames = Frames(SlideMs);
 
     /// <summary>Rows a block slides up while entering (kept small — cell grid).</summary>
@@ -35,6 +38,15 @@ public static class PanelFx
 
     /// <summary>Approval warn-glow cycle length in frames (≈500 ms round trip).</summary>
     public static readonly int PulseFrames = 2 * Frames(AnimationTokens.NormalMs);
+
+    /// <summary>Converts the legacy 60 fps frame-tick axis to wall-clock milliseconds.</summary>
+    public static long TicksToMs(long ticks) => (long)Math.Round(ticks * MsPerFrame);
+
+    /// <summary>
+    /// Resolves the real monotonic timestamp for a paint: the host's millisecond
+    /// clock when supplied, otherwise the deterministic tick converted at 60 fps.
+    /// </summary>
+    public static long ResolveNowMs(long nowMs, long tick) => nowMs >= 0 ? nowMs : TicksToMs(tick);
 
     private static readonly (byte Index, byte R, byte G, byte B)[] PaletteRgb =
     [
@@ -77,6 +89,17 @@ public static class PanelFx
         return EaseOut((double)(nowTick - startTick) / durationFrames);
     }
 
+    /// <summary>Wall-clock counterpart of <see cref="Progress" /> (elapsed milliseconds).</summary>
+    public static double ProgressMs(long startMs, long nowMs, int durationMs)
+    {
+        if (durationMs <= 0 || nowMs <= startMs)
+        {
+            return 1.0;
+        }
+
+        return EaseOut((double)(nowMs - startMs) / durationMs);
+    }
+
     /// <summary>
     /// Approval warn-glow amount in [0..1] — a sine round-trip over
     /// <see cref="PulseFrames" />; 0 until <paramref name="birthTick" />.
@@ -93,6 +116,19 @@ public static class PanelFx
         return Math.Max(0.0, w);
     }
 
+    /// <summary>Wall-clock counterpart of <see cref="WarnPulse" />.</summary>
+    public static double WarnPulseMs(long birthMs, long nowMs)
+    {
+        if (birthMs < 0 || nowMs <= birthMs)
+        {
+            return 0.0;
+        }
+
+        long phase = (nowMs - birthMs) % PulseMs;
+        double w = Math.Sin((phase / (double)PulseMs) * (Math.PI * 2));
+        return Math.Max(0.0, w);
+    }
+
     /// <summary>
     /// Header tone for a pending gate: full warning, eased toward a dimmed
     /// blend while the warn-glow pulse oscillates. Single source for the gate
@@ -103,6 +139,14 @@ public static class PanelFx
     {
         var warning = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
         double glow = WarnPulse(birthTick, nowTick);
+        return glow > 0 ? WithAlpha(warning, 0.55 + (0.45 * glow)) : warning;
+    }
+
+    /// <summary>Wall-clock counterpart of <see cref="WarnTone" />.</summary>
+    public static CellStyle WarnToneMs(long birthMs, long nowMs)
+    {
+        var warning = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
+        double glow = WarnPulseMs(birthMs, nowMs);
         return glow > 0 ? WithAlpha(warning, 0.55 + (0.45 * glow)) : warning;
     }
 
@@ -142,6 +186,10 @@ public static class PanelFx
     /// <summary>Status-accent crossfade ramp in [0..1] since the mode flip.</summary>
     public static double AccentRamp(long flippedTick, long nowTick) =>
         Progress(flippedTick, nowTick, FadeFrames);
+
+    /// <summary>Wall-clock status-accent crossfade ramp in [0..1].</summary>
+    public static double AccentRampMs(long flippedMs, long nowMs) =>
+        ProgressMs(flippedMs, nowMs, FadeMs);
 
     /// <summary>
     /// Alpha-blends an already-painted buffer region toward the panel surface

@@ -71,6 +71,9 @@ public sealed class ComposerController
     /// <summary>Readline-style submitted-prompt history owned by the composer.</summary>
     public PromptHistory History { get; } = new();
 
+    /// <summary>Monotonic edit revision (typing-feedback window source).</summary>
+    public long Revision { get; private set; }
+
     // ── Queued prompts (opencode steal O7, #1176) ─────────────────────────
     // Submit-while-busy never interrupts the running turn: the payload waits
     // here (oldest-first) until the pipeline drains it when idle. The queue
@@ -174,6 +177,7 @@ public sealed class ComposerController
     public void RestoreToComposer(string text)
     {
         _ = Buffer.InsertText(text);
+        Revision++;
     }
 
     // ── Dictation (#2541) ───────────────────────────────────────────────────
@@ -230,10 +234,28 @@ public sealed class ComposerController
     public void PushSubmitted(string entry) => History.Push(entry);
 
     /// <summary>Routes one decoded key event. Pure state machine over the buffer.</summary>
-    public ComposerAction HandleKey(in KeyEvent key) => HandleKeyCore(ToEngineKey(key));
+    public ComposerAction HandleKey(in KeyEvent key)
+    {
+        var action = HandleKeyCore(ToEngineKey(key));
+        if (action == ComposerAction.Edited)
+        {
+            Revision++;
+        }
+
+        return action;
+    }
 
     /// <summary>Routes one decoded engine key event (same behavior as the UI-framework overload).</summary>
-    public ComposerAction HandleKey(in Engine.KeyEvent key) => HandleKeyCore(key);
+    public ComposerAction HandleKey(in Engine.KeyEvent key)
+    {
+        var action = HandleKeyCore(key);
+        if (action == ComposerAction.Edited)
+        {
+            Revision++;
+        }
+
+        return action;
+    }
 
     private ComposerAction HandleKeyCore(in Engine.KeyEvent key)
     {
@@ -676,5 +698,6 @@ public sealed class ComposerController
         Buffer.Clear();
         _ = Buffer.InsertText(_dictation.Text);
         _ = Buffer.MoveTo(Buffer.Length);
+        Revision++;
     }
 }

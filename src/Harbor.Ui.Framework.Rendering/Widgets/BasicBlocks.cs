@@ -269,9 +269,34 @@ public sealed class SystemBlock : ICollapsibleChatBlock
 {
     private readonly WrappedText _text;
 
-    public SystemBlock(string text) => _text = new WrappedText(text ?? string.Empty);
+    public SystemBlock(string text, bool isError = false)
+    {
+        _text = new WrappedText(text ?? string.Empty);
+        IsError = isError;
+    }
 
     public string Kind => "system";
+
+    /// <summary>True when the notice is an error/failure (error-tinted card).</summary>
+    public bool IsError { get; }
+
+    /// <summary>Heuristic owner for error-styled system notices (prefix-marked failures).</summary>
+    public static bool LooksLikeError(ReadOnlySpan<char> text)
+    {
+        var trimmed = text.TrimStart();
+        if (trimmed.IsEmpty)
+        {
+            return false;
+        }
+
+        char first = trimmed[0];
+        if (first is '!' or '⚠' or '✗' or '✖' or '×')
+        {
+            return true;
+        }
+
+        return trimmed.StartsWith("compaction failed", StringComparison.OrdinalIgnoreCase);
+    }
 
     public bool IsStreamContinuation => false;
 
@@ -352,6 +377,18 @@ public sealed class SystemBlock : ICollapsibleChatBlock
         int total = overflow ? MaxBodyLines + 1 : lines.Length;
         int rows = ctx.Rect.Height;
         int skip = ctx.SkipRows;
+        bool error = IsError;
+        if (error)
+        {
+            var bg = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
+            int shownRows = Math.Min(rows, Math.Max(0, total - skip));
+            if (shownRows > 0)
+            {
+                buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y, ctx.Rect.Width, shownRows), in bg);
+            }
+        }
+
+        var errorStyle = new CellStyle(ChatPalette.ToolError.Fg, ChatPalette.Surface, StyleAttr.Bold);
         for (int i = 0; i < rows && (skip + i) < total; i++)
         {
             int lineIdx = skip + i;
@@ -359,11 +396,22 @@ public sealed class SystemBlock : ICollapsibleChatBlock
             {
                 string tail = ICollapsibleChatBlock.OverflowTail(hidden);
                 buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i,
-                    tail.AsSpan(0, Math.Min(ctx.Rect.Width, tail.Length)), ChatPalette.Dim);
+                    tail.AsSpan(0, Math.Min(ctx.Rect.Width, tail.Length)),
+                    error ? new CellStyle(ChatPalette.Dim.Fg, ChatPalette.Surface, ChatPalette.Dim.Attrs) : ChatPalette.Dim);
                 continue;
             }
 
-            buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, lines.Span[lineIdx], ChatPalette.System);
+            buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, lines.Span[lineIdx], error ? errorStyle : ChatPalette.System);
+        }
+
+        if (error && ctx.Rect.Width >= 2)
+        {
+            int shownRows = Math.Min(rows, Math.Max(0, total - skip));
+            var rail = new Rune('▎');
+            for (int r = 0; r < shownRows; r++)
+            {
+                buffer.SetRune(ctx.Rect.Right - 1, ctx.Rect.Y + r, rail, in errorStyle);
+            }
         }
     }
 

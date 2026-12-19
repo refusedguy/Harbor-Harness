@@ -37,7 +37,8 @@ public sealed partial class VirtualizedChatTimeline : IVirtualListDelegate
             context.Tick,
             context.SkipRows,
             ShowSeparators,
-            InlineImages);
+            InlineImages,
+            NowMsForFx);
         _cache.BlockAt(index).Paint(ctx);
     }
 }

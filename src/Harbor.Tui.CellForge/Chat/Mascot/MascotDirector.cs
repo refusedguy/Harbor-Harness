@@ -166,7 +166,7 @@ public sealed class MascotDirector
         return true;
     }
 
-    public const int ReactionFrameTicks = 3;
+    public const int ReactionFrameTicks = 1;
     public const int ReactionFrames = 3;
 
     private int _reaction;
