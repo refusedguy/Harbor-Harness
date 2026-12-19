@@ -7,8 +7,9 @@ namespace Harbor.Abstractions.Extensions;
 ///     Canonical per-rune terminal display width: 0 for combining/format/control
 ///     runes, 2 for East-Asian Wide/Fullwidth, 1 otherwise. Single owner of the
 ///     width data for the table formatter and the table measurer (issue #2646).
-///     The renderer keeps its own verbatim port; a parity test pins both to the
-///     same answers so the two tables cannot drift silently.
+///     The rendering facade delegates here; the CellForge engine keeps its own
+///     independent BCL-only copy, and a parity test pins all three to the same
+///     answers so the tables cannot drift silently.
 /// </summary>
 /// <remarks>
 ///     Data: UAX #11 EastAsianWidth.txt (W/F) at Unicode 16.0 plus the
