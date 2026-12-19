@@ -1,6 +1,8 @@
 // OperationMarkerStoreTests.cs — the fork/turn crash-marker seam (#2226),
 // held to one contract by every backend the way the compaction seam is.
 
+using System.Collections.Concurrent;
+using System.Reflection;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
@@ -107,6 +109,46 @@ public class OperationMarkerStoreTests
             SqliteConnection.ClearAllPools();
             if (File.Exists(dbPath)) File.Delete(dbPath);
         }
+    }
+
+    [Test]
+    public async Task The_Memory_Store_Delete_Clears_Operation_Markers_For_A_Recreated_Session_Id()
+    {
+        var store = new MemorySessionStore();
+        var session = (await store.CreateAsync("/proj", "code", "test", "test-model")).Value;
+        await store.AppendOperationEventAsync(session.Id, Start("fork-1"));
+        await Assert.That((await store.GetOperationEventsAsync(session.Id)).Value).IsNotEmpty();
+
+        await store.DeleteAsync(session.Id);
+        RecreateSessionWithSameId(store, session);
+
+        IReadOnlyList<SessionOperationEvent> events = (await store.GetOperationEventsAsync(session.Id)).Value;
+        await Assert.That(events).IsEmpty();
+        await Assert.That(SessionOperationMarkers.HasIncompleteFork(events)).IsFalse();
+    }
+
+    [Test]
+    public async Task The_Memory_Store_Clear_Clears_Operation_Markers_For_A_Recreated_Session_Id()
+    {
+        var store = new MemorySessionStore();
+        var session = (await store.CreateAsync("/proj", "code", "test", "test-model")).Value;
+        await store.AppendOperationEventAsync(session.Id, Start("fork-1"));
+        await Assert.That((await store.GetOperationEventsAsync(session.Id)).Value).IsNotEmpty();
+
+        store.Clear();
+        RecreateSessionWithSameId(store, session);
+
+        IReadOnlyList<SessionOperationEvent> events = (await store.GetOperationEventsAsync(session.Id)).Value;
+        await Assert.That(events).IsEmpty();
+        await Assert.That(SessionOperationMarkers.HasIncompleteFork(events)).IsFalse();
+    }
+
+    private static void RecreateSessionWithSameId(MemorySessionStore store, Session session)
+    {
+        var sessionsField = typeof(MemorySessionStore)
+            .GetField("_sessions", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var sessions = (ConcurrentDictionary<string, Session>)sessionsField.GetValue(store)!;
+        sessions[session.Id] = session with { UpdatedAt = DateTimeOffset.UtcNow };
     }
 
     [Test]

@@ -197,6 +197,7 @@ public sealed partial class MemorySessionStore : ISessionStore, ICompactionEvent
         // #1767: the compaction records are part of the session's log — a
         // deleted session leaves none of them behind.
         _compactionEvents.TryRemove(sessionId, out _);
+        _operations.TryRemove(sessionId, out _);
         return Task.FromResult(Result.Success());
     }
 
@@ -355,6 +356,7 @@ public sealed partial class MemorySessionStore : ISessionStore, ICompactionEvent
         _logs.Clear();
         // #1767: the compaction axis is cleared with the rest of the store.
         _compactionEvents.Clear();
+        _operations.Clear();
     }
 
     /// <summary>
