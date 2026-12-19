@@ -579,6 +579,7 @@ public sealed class EventBroadcaster : IAsyncDisposable
                     // the teardown, so a fault here carries no new signal.
                     _ = ex.Message;
                 }
+                _writerTask = null;
             }
 
             if (_writerCts is not null)
