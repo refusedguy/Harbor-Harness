@@ -157,7 +157,7 @@ var registry = []registered{
 	},
 	{
 		name:    "check-arch-rules",
-		summary: "the heavy pure-text architecture rules: key routes, token cells, approval waiters, process env",
+		summary: "the pure-text architecture rules: four heavy scans and the JSON table rules",
 		run:     archrules.Run,
 	},
 	{

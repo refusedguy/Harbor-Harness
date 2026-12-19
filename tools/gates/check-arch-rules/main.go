@@ -1,12 +1,13 @@
-// Package archrules is the Phase 1 Go port of the pure-text architecture
-// rules. It runs the four largest text-scanning architecture guards in shadow
-// mode beside the C# originals: PanelKeyRouteReachabilityRule,
-// TokenCellSingleHomeRules, ApprovalGateWaiterRaceRules and
-// ProcessEnvIsolationRule.
+// Package archrules is the Go home of the pure-text architecture rules. It
+// runs the four heavy text-scanning guards that replaced
+// PanelKeyRouteReachabilityRule, TokenCellSingleHomeRules,
+// ApprovalGateWaiterRaceRules and ProcessEnvIsolationRule, plus the JSON
+// table rules in rules.json.
 //
 // One Snapshot walks src/, apps/ and tests/ once per process and reads each
-// file once. All four rules share that Snapshot, the comment/literal strippers
-// and the ScanRule control/discovery harness.
+// file once. The heavy rules share that Snapshot, the comment/literal
+// strippers and the ScanRule control/discovery harness; the table rules run
+// the same single pass over the Snapshot's cached file views.
 package archrules
 
 import (
@@ -55,8 +56,14 @@ func Run(args []string) int {
 		}
 	}
 
+	tableRules, err := loadTableRules()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cannot load arch rule table:", err)
+		return gate.Broken
+	}
+
 	if selfTest {
-		return selfTestRun()
+		return selfTestRun(tableRules)
 	}
 
 	root, err := gate.RepoRoot()
@@ -82,6 +89,14 @@ func Run(args []string) int {
 		}
 		findings = append(findings, ruleFindings...)
 	}
+	for _, rule := range tableRules {
+		ruleFindings, err := tableRuleFindings(snap, rule)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "cannot run check-arch-rules:", err)
+			return gate.Broken
+		}
+		findings = append(findings, ruleFindings...)
+	}
 
 	if minFiles > 0 && snap.LoadedCount() < minFiles {
 		findings = append(findings, fmt.Sprintf(
@@ -89,7 +104,8 @@ func Run(args []string) int {
 			snap.LoadedCount(), minFiles))
 	}
 
-	fmt.Printf("check-arch-rules: 4 shadow rule(s), %d file(s) read\n", snap.LoadedCount())
+	totalRules := len(checks) + len(tableRules)
+	fmt.Printf("check-arch-rules: %d rule(s), %d file(s) read\n", totalRules, snap.LoadedCount())
 	if len(findings) > 0 {
 		for _, finding := range findings {
 			fmt.Println(finding)
@@ -97,6 +113,6 @@ func Run(args []string) int {
 		fmt.Printf("\nFAIL: %d architecture finding(s)\n", len(findings))
 		return gate.Red
 	}
-	fmt.Println("\nOK: all four shadow architecture rules passed.")
+	fmt.Printf("\nOK: all %d architecture rules passed.\n", totalRules)
 	return gate.Green
 }

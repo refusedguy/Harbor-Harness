@@ -263,7 +263,7 @@
       "ratchet": "keep",
       "evidence": [
         "run 38862719862 (branch fix/1546-webfetch-ssrf-result-railway) — 'src/Harbor.Tools.Builtin/Tools/WebFetch/WebFetchTool.cs:334 - hand-rolled failure r...'",
-        "guard: tests/Harbor.Architecture.Tests/ResultFailureConversionTests.cs:156"
+        "guard: tools/gates/check-arch-rules/rules.json — table rule ResultFailureConversion.HandRolled"
       ]
     },
     {
@@ -272,7 +272,7 @@
       "reason": "`Result<T?>` under src/ hides absence inside success; the rule names the file and line of the banned shape.",
       "ratchet": "keep",
       "evidence": [
-        "guard: tests/Harbor.Architecture.Tests/ResultMaybeSignatureTests.cs:86 — 'src/Harbor.Tools.Builtin/Tools/Mcp/McpSseParser.cs:88: Result<JsonElement?> frame'"
+        "guard: tools/gates/check-arch-rules/rules.json — table rule ResultMaybeSignature; old capture 'src/Harbor.Tools.Builtin/Tools/Mcp/McpSseParser.cs:88: Result<JsonElement?> frame'"
       ]
     },
     {

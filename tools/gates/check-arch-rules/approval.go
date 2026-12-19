@@ -11,8 +11,6 @@ import (
 	"harbor.local/gates/internal/archscan"
 )
 
-const approvalSelfFileName = "ApprovalGateWaiterRaceRules.cs"
-
 var approvalMethodHeader = regexp.MustCompile(
 	`\b(?:public|private|internal|protected)\s+(?:static\s+)?(?:async\s+)?[A-Za-z0-9_<>\[\],.?]+[ \t]+(?P<name>\w+)[ \t]*\(`)
 
@@ -48,7 +46,7 @@ func approvalIsExcluded(file string) bool {
 			return true
 		}
 	}
-	return filepath.Base(forward) == approvalSelfFileName
+	return false
 }
 
 func approvalFindRaces(source string) []waiterRace {
@@ -298,16 +296,6 @@ func evaluateApprovalWaiter(snap *archscan.Snapshot) ([]string, error) {
 			findings = append(findings, fmt.Sprintf(
 				"[approval-gate-waiter] required file %s is not in scan scope", rel))
 		}
-	}
-
-	selfPath := "tests/Harbor.Architecture.Tests/" + approvalSelfFileName
-	if _, ok := snap.File(selfPath); !ok {
-		findings = append(findings, fmt.Sprintf(
-			"[approval-gate-waiter] self-exclusion file %s does not exist", selfPath))
-	}
-	if scopeNames[approvalSelfFileName] {
-		findings = append(findings, fmt.Sprintf(
-			"[approval-gate-waiter] %s must stay excluded from its own scan", approvalSelfFileName))
 	}
 	return findings, nil
 }
