@@ -56,6 +56,45 @@ proper holds only live documentation.
 | [notes-README.md](notes-README.md) | `docs/notes/README.md` | Index of the former `docs/notes/` working notes |
 | [dec1797.md](dec1797.md) | `dec1797.md` (repo root) | Owner decisions recorded 2026-10-20 (instrumentation attribute home, generator home) |
 
+## Archived from docs/ proper, Wave 2 docs sweep (2026-12-19)
+
+Audited against `AGENTS.md`, `CLAUDE.md`, `README.md`, `CONTRIBUTING.md`,
+`SECURITY.md`, `src/`, `apps/`, `tests/`, `tools/` and `.github/`: none of these
+files has an inbound reference from live material, and the thirteen markdown ones
+had already been superseded or had stopped describing the tree. Names are
+preserved; their `toc.yml` entries were dropped and the `../`-relative links
+inside the four documents that carried one were repointed at the archive depth.
+
+| File | Original path | What it was |
+|---|---|---|
+| [ARCHITECTURE_AUDIT_V2.md](ARCHITECTURE_AUDIT_V2.md) | `docs/ARCHITECTURE_AUDIT_V2.md` | 2026-07-19 deep architecture/performance audit (superseded by ARCHITECTURE_LAYERS.md) |
+| [COMPETITIVE_ANALYSIS_UI_UX.md](COMPETITIVE_ANALYSIS_UI_UX.md) | `docs/COMPETITIVE_ANALYSIS_UI_UX.md` | Competitor UI/UX survey (Cursor, Windsurf, Continue, Copilot, Cline) |
+| [TestKit-Expansion-Report.md](TestKit-Expansion-Report.md) | `docs/TestKit-Expansion-Report.md` | 2026-09-05 report from branch `chore/tests-max-perf` |
+| [CLAUDE_CODE_UI_UX_ANALYSIS.md](CLAUDE_CODE_UI_UX_ANALYSIS.md) | `docs/CLAUDE_CODE_UI_UX_ANALYSIS.md` | 2026-08-27 Claude Code terminal UI/UX analysis |
+| [performance-patterns-analysis.md](performance-patterns-analysis.md) | `docs/performance-patterns-analysis.md` | 2026-08-27 performance pattern survey (numbers in BENCHMARKS.md) |
+| [AMBIENT_MASCOT_EXTENSION_ASSESSMENT.md](AMBIENT_MASCOT_EXTENSION_ASSESSMENT.md) | `docs/AMBIENT_MASCOT_EXTENSION_ASSESSMENT.md` | 2025-08-28 one-shot assessment of `AmbientMascot` |
+| [testing-strategy-analysis.md](testing-strategy-analysis.md) | `docs/testing-strategy-analysis.md` | Testing-strategy survey (TUI/desktop/web ecosystems) |
+| [AVALONIA_UX_AUDIT.md](AVALONIA_UX_AUDIT.md) | `docs/AVALONIA_UX_AUDIT.md` | 2026-09-02 UI/UX audit of `apps/Harbor.App.Avalonia/` |
+| [TUI_UX_PLAN.md](TUI_UX_PLAN.md) | `docs/TUI_UX_PLAN.md` | TUI UI/UX improvement plan, partially superseded 2026-10-20 (ADR-019) |
+| [STATE_OWNERSHIP.md](STATE_OWNERSHIP.md) | `docs/STATE_OWNERSHIP.md` | `#27`/`#45` reviewer-facing acceptance evidence tables |
+| [hotfix-sprint-prompt.md](hotfix-sprint-prompt.md) | `docs/hotfix-sprint-prompt.md` | Hotfix sprint prompt; superseded by `.kilo-docs/sprints/ui-v2-hotfix/prompt.md` |
+| [TASK_TEMPLATE.md](TASK_TEMPLATE.md) | `docs/TASK_TEMPLATE.md` | Russian one-shot task-plan template |
+| [CELLFORGE_UI_PRIMITIVES.md](CELLFORGE_UI_PRIMITIVES.md) | `docs/CELLFORGE_UI_PRIMITIVES.md` | Issue #2706 report slice proposing a two-pane explorer primitive; records why it stays open |
+| [future-sprints-roadmap-20260827.html](future-sprints-roadmap-20260827.html) | `docs/future-sprints-roadmap-20260827.html` | 2026-08-27 generated roadmap report |
+| [future-sprints-roadmap-v2-20260827.html](future-sprints-roadmap-v2-20260827.html) | `docs/future-sprints-roadmap-v2-20260827.html` | 2026-08-27 generated research-based roadmap report |
+| [next-sprint-ui-v2-20260827.html](next-sprint-ui-v2-20260827.html) | `docs/next-sprint-ui-v2-20260827.html` | 2026-08-27 generated UI-v2 sprint brief |
+| [mockup-consolex-tui.html](mockup-consolex-tui.html) | `docs/mockup-consolex-tui.html` | Interactive ConsoleEx TUI mockup |
+| [mockup-consolex-tui-terminal.html](mockup-consolex-tui-terminal.html) | `docs/mockup-consolex-tui-terminal.html` | ConsoleEx terminal mockup |
+| [sprint-status-20260827.html](sprint-status-20260827.html) | `docs/sprint-status-20260827.html` | 2026-08-27 sprint status snapshot |
+| [ui-final-prompt-20260827.html](ui-final-prompt-20260827.html) | `docs/ui-final-prompt-20260827.html` | 2026-08-27 UI-FINAL sprint prompt |
+
+Also removed in the same sweep, with no inbound reference anywhere: fourteen
+non-markdown artifacts under `docs/.kilo-docs/` (six byte-identical `queued`
+`gh-issue-*` sprint `status.json` files, `scripts/audit-kilo-dispatch-20260827.json`,
+the four `docs/audit/*.json` measurement dumps, the two HTML reports under
+`docs/.kilo-docs/docs/`, and `.kilo-docs/audit-findings.json`). They were deleted
+rather than archived because they are generator output, not records anyone cites.
+
 ## Rules
 
 1. **Never delete from here.** If a snapshot is superseded, add a row above with

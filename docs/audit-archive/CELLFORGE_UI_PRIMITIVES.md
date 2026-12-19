@@ -8,11 +8,11 @@
 
 The CellForge generic layer already ships single-widget primitives: the fuzzy
 filter list in
-[`FilterListView.cs`](../src/Harbor.Tui.CellForge/Generic/Widgets/FilterListView.cs),
+[`FilterListView.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/FilterListView.cs),
 the sortable table in
-[`SortableTable.cs`](../src/Harbor.Tui.CellForge/Generic/Widgets/SortableTable.cs),
+[`SortableTable.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/SortableTable.cs),
 and the tree in
-[`GenericTreeView.cs`](../src/Harbor.Tui.CellForge/Generic/Widgets/GenericTreeView.cs).
+[`GenericTreeView.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/GenericTreeView.cs).
 Applications compose those widgets into a second, larger pattern: two lists
 side by side, one active at a time, with an explicit action that moves a
 selection from one side to the other. ranger, broot, lazydocker and
@@ -21,7 +21,7 @@ an item.
 
 In this tree the only two-pane examples are the `two-pane-stack` and
 `two-pane-side` gallery seeds in
-[`GenericGallery.cs`](../src/Harbor.Tui.CellForge/Generic/GenericGallery.cs).
+[`GenericGallery.cs`](../../src/Harbor.Tui.CellForge/Generic/GenericGallery.cs).
 They prove the layout composes. They paint two static panes, share no focus,
 and expose no transfer operation. The primitive is the missing layer between
 those seeds and an application.
@@ -88,16 +88,16 @@ key through the existing input path.
 ### Starting point in CellForge
 
 The engine already owns the split geometry in
-[`SplitPane.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/SplitPane.cs)
+[`SplitPane.cs`](../../src/Harbor.Tui.CellForge.Engine/Rendering/SplitPane.cs)
 and the flexible layout in
-[`FlexLayout.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/FlexLayout.cs).
+[`FlexLayout.cs`](../../src/Harbor.Tui.CellForge.Engine/Rendering/FlexLayout.cs).
 Focus routing lives in
-[`FocusRouter.cs`](../src/Harbor.Tui.CellForge.Engine/Input/FocusRouter.cs).
+[`FocusRouter.cs`](../../src/Harbor.Tui.CellForge.Engine/Input/FocusRouter.cs).
 The composition rules are written down in
-[`GENERIC_LAYOUT.md`](./GENERIC_LAYOUT.md), and the chat-owned solver in
-[`LayoutTree.cs`](../src/Harbor.Tui.CellForge/Chat/Rendering/LayoutTree.cs)
+[`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md), and the chat-owned solver in
+[`LayoutTree.cs`](../../src/Harbor.Tui.CellForge/Chat/Rendering/LayoutTree.cs)
 stays out of the primitive. The generic widget catalog is in
-[`COMPONENT_CATALOG.md`](./COMPONENT_CATALOG.md). What is missing is the
+[`COMPONENT_CATALOG.md`](../COMPONENT_CATALOG.md). What is missing is the
 two-collection state and the transfer callback.
 
 ## Proposed contract
@@ -132,7 +132,7 @@ public delegate void TransferSelection(
 The transfer never mutates `TwoPaneState`. It reports a fact to the caller,
 which rebuilds the two collections and hands them back on the next frame.
 That keeps the state pure and fits the measure, arrange, paint sequence in
-[`GENERIC_LAYOUT.md`](./GENERIC_LAYOUT.md).
+[`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md).
 
 ### Input model
 
@@ -141,7 +141,7 @@ pane through the existing focus router. Enter calls the transfer callback with
 the item under the active cursor. A modifier on Enter transfers in the
 opposite direction, so the same widget serves both directions without a
 second binding table. The engine binds keys through
-[`KeyLegend.cs`](../src/Harbor.Tui.CellForge.Engine/Input/KeyLegend.cs), so the
+[`KeyLegend.cs`](../../src/Harbor.Tui.CellForge.Engine/Input/KeyLegend.cs), so the
 hint line comes from the same registry as every other key.
 
 ### Paint model
@@ -155,7 +155,7 @@ of this one.
 ## Composition recipe
 
 1. Build two leaf nodes, one per collection, using the pure measure, arrange,
-   paint phases from [`GENERIC_LAYOUT.md`](./GENERIC_LAYOUT.md).
+   paint phases from [`GENERIC_LAYOUT.md`](../GENERIC_LAYOUT.md).
 2. Wrap them in a horizontal `SplitPane`, giving each side a share of the
    width.
 3. Register both leaves with the focus router and map Tab to the switch
@@ -191,7 +191,7 @@ A pull request that implements P02 should satisfy all of the following:
 ## P05: navigable change blocks (shipped)
 
 P05 is implemented as
-[`NavigableChangeBlocks.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/NavigableChangeBlocks.cs).
+[`NavigableChangeBlocks.cs`](../../src/Harbor.Tui.CellForge.Engine/Rendering/NavigableChangeBlocks.cs).
 The primitive never names a hunk, a stage or a diff: the caller supplies
 prepared `ChangeBlock` records (identity, label and numbered lines), and the
 state owns only two sides, one active side, a block index, a line cursor and an
@@ -204,7 +204,7 @@ application type enters the primitive's public surface.
 
 ## P13: faceted history (shipped)
 
-P13 is implemented as [`FacetedHistory.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/FacetedHistory.cs).
+P13 is implemented as [`FacetedHistory.cs`](../../src/Harbor.Tui.CellForge.Engine/Rendering/FacetedHistory.cs).
 It keeps the primitive domain-free: a caller supplies prepared
 `HistoryEntry` records (identity, search text, detail and named facets), and the
 state owns only the query, the facet selections and the cursor. `Visible()` is a
@@ -217,10 +217,10 @@ session resume stays an application concern.
 
 ## Related documents
 
-- [Component catalog](./COMPONENT_CATALOG.md) for the existing widget inventory.
-- [Generic layout composition](./GENERIC_LAYOUT.md) for the measure, arrange,
+- [Component catalog](../COMPONENT_CATALOG.md) for the existing widget inventory.
+- [Generic layout composition](../GENERIC_LAYOUT.md) for the measure, arrange,
   paint contract.
-- [CellForge deep dive](./SPECTRE_TUI_DEEP_DIVE.md) for the render loop and
+- [CellForge deep dive](../SPECTRE_TUI_DEEP_DIVE.md) for the render loop and
   hot-path rules.
-- [Architecture](./ARCHITECTURE.md) for the layer boundaries the primitive must
+- [Architecture](../ARCHITECTURE.md) for the layer boundaries the primitive must
   respect.

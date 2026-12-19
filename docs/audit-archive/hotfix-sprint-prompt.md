@@ -2,7 +2,7 @@
 
 > **Path note (2026-09-28):** the renderer was renamed after this sprint was
 > written — `src/Harbor.Tui.ConsoleEx/` is now
-> [`src/Harbor.Tui.CellForge/`](../src/Harbor.Tui.CellForge/) (input/PTY
+> [`src/Harbor.Tui.CellForge/`](../../src/Harbor.Tui.CellForge/) (input/PTY
 > helpers split into `src/Harbor.Tui.CellForge.Engine/`), and
 > `tests/Harbor.Tui.ConsoleEx.Tests/` is now
 > `tests/Harbor.Tui.CellForge.Tests/`. File paths below are updated; the prose
