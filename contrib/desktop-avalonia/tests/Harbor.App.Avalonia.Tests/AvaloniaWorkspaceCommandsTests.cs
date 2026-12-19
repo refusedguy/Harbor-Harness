@@ -127,13 +127,6 @@ public class AvaloniaWorkspaceCommandsTests
         public bool ResetAbortSourceCalled { get; private set; }
     }
 
-    private sealed class FakeLogger<T> : ILogger<T>, ILogger
-    {
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) { }
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public IDisposable BeginScope<TState>(TState state) => null!;
-    }
-
     private static ChatViewModel CreateChatViewModel(IToastService? toasts = null, IAgentRunner? agentRunner = null)
     {
         var store = new UiStore();
@@ -141,7 +134,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessionManager = new FakeSessionManager();
         var sessionStore = new FakeSessionStore();
         var dispatcher = new TestDispatcherAdapter();
-        var logger = new FakeLogger<ChatViewModel>();
+        var logger = new CapturingLogger<ChatViewModel>();
         var toastService = toasts ?? new FakeToastService();
         var renderEngine = new UiRenderEngine(new DefaultUiProjector(), new AvaloniaUiViewport(), new ChatStreamingPresenter());
 
@@ -153,7 +146,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessionStore = store ?? new FakeSessionStore();
         var sessionManager = manager ?? new FakeSessionManager();
         var dialogs = new FakeDialogService();
-        var logger = new FakeLogger<SessionListViewModel>();
+        var logger = new CapturingLogger<SessionListViewModel>();
         var toasts = new FakeToastService();
         var dispatcher = new TestDispatcherAdapter();
 
@@ -169,11 +162,11 @@ public class AvaloniaWorkspaceCommandsTests
     /// </summary>
     private static CodeEditorViewModel CreateCodeEditorViewModel(IToastService? toasts = null, AvaloniaFilePicker? picker = null)
     {
-        var filePicker = picker ?? new AvaloniaFilePicker(new FakeLogger<AvaloniaFilePicker>());
-        var logger = new FakeLogger<CodeEditorViewModel>();
+        var filePicker = picker ?? new AvaloniaFilePicker(new CapturingLogger<AvaloniaFilePicker>());
+        var logger = new CapturingLogger<CodeEditorViewModel>();
         var toastService = toasts ?? new FakeToastService();
         var dispatcher = new TestDispatcherAdapter();
-        var files = new SystemTextFileStore(new FakeLogger<SystemTextFileStore>());
+        var files = new SystemTextFileStore(new CapturingLogger<SystemTextFileStore>());
 
         return new CodeEditorViewModel(filePicker, logger, toastService, dispatcher, files);
     }
@@ -195,7 +188,7 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         sessionManager.NewSessionResult = Result.Success(new Session(
             "test-id", "proj", "/tmp", "Test", "agent", "model", "provider",
@@ -216,7 +209,7 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         sessionManager.BranchResult = Result.Success(new Session(
             "branch-id", "proj", "/tmp", "Branch", "agent", "model", "provider",
@@ -236,7 +229,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessions = CreateSessionListViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         await commands.OpenFileAsync();
 
@@ -252,7 +245,7 @@ public class AvaloniaWorkspaceCommandsTests
         var sessions = CreateSessionListViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         var tempPath = Path.Combine(Path.GetTempPath(), $"harbor-test-{Guid.NewGuid()}.txt");
         codeEditor.ActiveTab = new EditorTabViewModel(tempPath, "test.txt", "txt", "hello world");
@@ -274,7 +267,7 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost(agentRunner);
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         commands.StopAgent();
 
@@ -296,7 +289,7 @@ public class AvaloniaWorkspaceCommandsTests
         var codeEditor = CreateCodeEditorViewModel();
         var effects = CreateTuiEffectHost();
 
-        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new FakeLogger<AvaloniaWorkspaceCommands>());
+        var commands = new AvaloniaWorkspaceCommands(chat, sessions, codeEditor, effects, new CapturingLogger<AvaloniaWorkspaceCommands>());
 
         commands.ClearChat();
 

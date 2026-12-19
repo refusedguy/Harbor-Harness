@@ -1,4 +1,5 @@
 using Harbor.App.Avalonia.Services;
+using Harbor.TestKit;
 using Harbor.Ui.Framework.Navigation;
 using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.Services;
@@ -70,13 +71,6 @@ public class AvaloniaShellChromeTests
         public bool PopTopCalled { get; private set; }
     }
 
-    private sealed class FakeLogger<T> : ILogger<T>, ILogger
-    {
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) { }
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public IDisposable BeginScope<TState>(TState state) => null!;
-    }
-
     private static AvaloniaShellChrome CreateChrome(
         IContentHost? contentHost = null,
         OverlayController? overlayController = null,
@@ -87,7 +81,7 @@ public class AvaloniaShellChromeTests
             contentHost ?? new FakeContentHost(),
             overlayController ?? new OverlayController(new FakeOverlayStack()),
             theme ?? new FakeThemeService(),
-            logger ?? new FakeLogger<AvaloniaShellChrome>());
+            logger ?? new CapturingLogger<AvaloniaShellChrome>());
     }
 
     [Test]
