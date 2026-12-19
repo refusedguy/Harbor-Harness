@@ -15,8 +15,10 @@ internal sealed class StubHarborClient : IHarborClient
 {
     private readonly Lock _eventsLock = new();
     private readonly List<Channel<HarborEvent>> _eventSubscriptions = [];
+    private readonly List<(int Count, TaskCompletionSource Waiter)> _subscriptionWaiters = [];
     private readonly TaskCompletionSource _promptSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource _listStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _subscriptionCount;
     private TaskCompletionSource? _promptGate;
     private TaskCompletionSource? _listGate;
     private CancellationTokenSource? _runCts;
@@ -49,6 +51,29 @@ internal sealed class StubHarborClient : IHarborClient
     public Task WaitPromptAsync(TimeSpan timeout) => _promptSignal.Task.WaitAsync(timeout);
 
     public Task WaitListSessionsStartedAsync(TimeSpan timeout) => _listStarted.Task.WaitAsync(timeout);
+
+    /// <summary>
+    ///     Completes once <paramref name="count" /> event subscriptions have
+    ///     registered (including the current one). A pump is only listening
+    ///     after its subscription is registered; publishing before that loses
+    ///     the event.
+    /// </summary>
+    public Task WaitForSubscriptionAsync(int count, TimeSpan timeout)
+    {
+        TaskCompletionSource waiter;
+        lock (_eventsLock)
+        {
+            if (_subscriptionCount >= count)
+            {
+                return Task.CompletedTask;
+            }
+
+            waiter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _subscriptionWaiters.Add((count, waiter));
+        }
+
+        return waiter.Task.WaitAsync(timeout);
+    }
 
     public async ValueTask PublishEventAsync(HarborEvent evt)
     {
@@ -173,9 +198,30 @@ internal sealed class StubHarborClient : IHarborClient
         LastSinceSequence = sinceSequence;
         var channel = Channel.CreateUnbounded<HarborEvent>(
             new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
+        List<TaskCompletionSource>? ready = null;
         lock (_eventsLock)
         {
             _eventSubscriptions.Add(channel);
+            _subscriptionCount++;
+            for (int index = _subscriptionWaiters.Count - 1; index >= 0; index--)
+            {
+                if (_subscriptionCount < _subscriptionWaiters[index].Count)
+                {
+                    continue;
+                }
+
+                ready ??= [];
+                ready.Add(_subscriptionWaiters[index].Waiter);
+                _subscriptionWaiters.RemoveAt(index);
+            }
+        }
+
+        if (ready is not null)
+        {
+            foreach (TaskCompletionSource waiter in ready)
+            {
+                waiter.TrySetResult();
+            }
         }
 
         try
