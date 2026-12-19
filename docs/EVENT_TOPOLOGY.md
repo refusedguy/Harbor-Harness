@@ -61,9 +61,10 @@ subscribers (all in-process, each owns its IDisposable — see §6)
   EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:146
   InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96
   CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:178
-  TUI renderers (ReplRunner ×2, DemoCommand) apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,477 + apps/Harbor.App.Cli/Commands/DemoCommand.cs:238
+  ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:315
+  ReplRunner renderer #2 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:477
+  DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs:238
   CellForge bridges (one owned handle) ...... src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26
-  Avalonia UiEventRouter → UiStore .......... apps/Harbor.App.Avalonia/Hosting/UiEventRouter.cs:61
   DemoCellForgeScreen (demo scene) .......... apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278
   TurnChangeOracle (turn summary) ........... src/Harbor.Application/Observability/TurnChangeOracle.cs:137,138,139,140
 ```
@@ -150,8 +151,9 @@ is the subscriber's business, and the live branches are:
   through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs:175-183`).
   The CellForge REPL takes the same route via its `_events` pump
   (`ReplLifecycle.cs:295-299`).
-- **Avalonia desktop** — `UiEventRouter` resolves the session-scoped store and
-  dispatches there (`apps/Harbor.App.Avalonia/Hosting/UiEventRouter.cs:61-80`).
+- **Avalonia desktop (moved to contrib)** — the desktop event router moved with
+  the application to `contrib/desktop-avalonia`, outside the product tree this
+  document fences.
 - **The flat-`AppState` branch no longer exists.** This document used to carry a
   "dead branch, do not follow it" entry here describing
   `EventBusAppStoreDispatcher` → `AppStore` → `Harbor.Ui.Framework.Reducers.AppReducer`
@@ -244,9 +246,9 @@ is the subscriber's business, and the live branches are:
   a declared in-process guarantee, and `IEventBus` is public in the
   zero-dependency `Harbor.Abstractions` assembly that every plugin references
   (`IPluginLoadHost.EventBus` hands a live bus to out-of-tree plugin code,
-  `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs:71`, and the desktop app
-  declares `[Exposes(typeof(IEventBus))]`
-  (`apps/Harbor.App.Avalonia/AppHost.cs:40`) as a validated DI capability).
+  `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs:71`; the desktop app, now
+  in `contrib/desktop-avalonia`, declares `[Exposes(typeof(IEventBus))]` on its
+  AppHost as a validated DI capability).
   "No production callers" is therefore **not a provable claim**
   here, and the ring was not deleted. What *was* wrong is the cost: arming
   retention by capacity made a ring nobody read cost a slot write under a lock

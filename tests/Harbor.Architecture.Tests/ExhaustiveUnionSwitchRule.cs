@@ -666,26 +666,13 @@ public sealed class ExhaustiveUnionSwitchRule
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
         [new("src/Harbor.Ui.Framework.State/ToolCallKey.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
-        [new("src/Harbor.Desktop.ViewModels/ViewModels/ChatViewModelBase.cs", "ChatRole")] =
+        [new("src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
         [new("src/Harbor.Storage.Jsonl/JsonlLineParser.cs", "ChatRole")] =
             "https://github.com/refusedguy/Harbor-Harness/issues/556",
 
-        // #575 — the canonical renderer. `ChatScreenBridge.HandleEvent` is NOT a
-        // row: its 21-arm switch has no wildcard arm, which is exactly why the
-        // drift there was invisible — `CompactionFailedEvent` fell straight
-        // through and did nothing. A missing arm without a default is the more
-        // dangerous shape, and this file only catches the default kind. The row
-        // below is the Avalonia router, which does carry one.
-        //
-        // #840 added that arm, which makes this comment read as history and
-        // leaves the shape unguarded in the one place it was real: nothing here
-        // would notice the arm being deleted again. The census that does is
-        // `CompactionLifecycleLineTests.AnsiPlain_EveryCompactionMember_NarratesItself`
-        // — a per-family arm census, which is a different instrument from a
-        // scan keyed on the default arm.
-        [new("apps/Harbor.App.Avalonia/Hosting/UiEventRouter.cs", "AgentEvent")] =
-            "https://github.com/refusedguy/Harbor-Harness/issues/575",
+        // #575 — the canonical renderer. The Avalonia router moved to
+        // contrib/desktop-avalonia with the desktop app.
 
         // #485 — `RequestDispatcher.DispatchAsync`, the 14-arm switch over the
         // IPC request union, whose `_ =>` answered a request the server does

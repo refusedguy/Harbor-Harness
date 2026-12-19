@@ -348,13 +348,10 @@ jobs:
               - 'src/Harbor.Ui.Framework*/**'
               - 'src/Harbor.Terminal.*/**'
               - 'src/Harbor.DesignSystem/**'
-              - 'src/Harbor.App.Avalonia/**'
-              - 'apps/Harbor.App.Avalonia/**'
               - 'tests/Harbor.Tui*/**'
               - 'tests/Harbor.Ui.Framework*/**'
               - 'tests/Harbor.Terminal.*/**'
               - 'tests/Harbor.DesignSystem.Tests/**'
-              - 'tests/Harbor.App.Avalonia.Tests/**'
             # The dependency graph, and nothing else. `dotnet package list
             # --vulnerable` reads the RESTORED graph, so its answer can only
             # change when the graph changes: a version bump in
@@ -427,8 +424,6 @@ jobs:
               - 'src/Harbor.ChangeTracking/**'
               - 'src/Harbor.CodeGen/**'
               - 'src/Harbor.DesignSystem/**'
-              - 'src/Harbor.Desktop.Abstractions/**'
-              - 'src/Harbor.Desktop.Animations/**'
               - 'src/Harbor.Diagnostics.Abstractions/**'
               - 'src/Harbor.Extensions/**'
               - 'src/Harbor.Hooks/**'
@@ -2192,14 +2187,6 @@ jobs:
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.Tui.RendererTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/*.*
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2212,10 +2199,6 @@ jobs:
             tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.App.Avalonia.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.App.Avalonia.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.App.Avalonia.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.App.Avalonia.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net10.0/*.*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2238,10 +2221,6 @@ jobs:
             tests/Harbor.E2E.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.E2E.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.E2E.Cli/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.E2E.App.Avalonia/bin/Release/net10.0/*.*
-            tests/Harbor.E2E.App.Avalonia/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.E2E.App.Avalonia/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.E2E.App.Avalonia/bin/Release/net10.0/*/Harbor.*.resources.dll
             tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/*.*
             tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2258,6 +2237,18 @@ jobs:
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
             tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*.*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*.*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*.*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
             apps/Harbor.App.Cli/bin/Release/net10.0/*.*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
             apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
@@ -2742,16 +2733,12 @@ jobs:
           - shard: ui
             runner: ubuntu-24.04-arm
             guard: true
-            # PerfTests live in renderer-perf-gate.yml — do not duplicate.
             projects: >-
               Harbor.Tui.Tests
               Harbor.Tui.RendererTests
-              Harbor.Tui.CellForge.Tests
-              Harbor.Ui.Framework.Tests
               Harbor.DesignSystem.Tests
               Harbor.Tui.CellForge.PtyTests
               Harbor.Terminal.Abstractions.Tests
-              Harbor.App.Avalonia.Tests
           - shard: e2e
             runner: ubuntu-24.04-arm
             # Same guard as the three above, and it was OFF here with nothing
@@ -2777,11 +2764,13 @@ jobs:
             guard: true
             projects: >-
               Harbor.E2E.Cli
-              Harbor.E2E.App.Avalonia
               Harbor.Tui.E2E.Tests
               Harbor.App.Cli.Tests
               Harbor.LoadTests
               Harbor.E2E.Framework.Tests
+              Harbor.Tui.PerfTests
+              Harbor.Tui.CellForge.Tests
+              Harbor.Ui.Framework.Tests
           - shard: arch
             runner: ubuntu-24.04-arm
             # The same guard as the four above: the suite discovers 1 094
@@ -2916,41 +2905,6 @@ jobs:
               echo "Missing $dll — the artifact for this shard does not carry it. If the project was added to this shard's list recently, add it to the matching 'Stash build outputs' step in the build job too (tools/ci-shard-slices.py checks the two lists)."
               status="FAIL"
               rc=1
-            elif [ "$p" = "Harbor.E2E.App.Avalonia" ]; then
-              # The headless Avalonia suite runs as ONE PROCESS PER SHARD, not
-              # as one process for the whole project. The Avalonia Application,
-              # the $HOME the driver sets and the pinned Harbor home are all
-              # process-wide, so two classes cannot drive one window in one
-              # process; a second PROCESS can. The shard list is
-              # tests/Harbor.E2E.App.Avalonia/e2e-shards.json, and the runner
-              # fails loudly when a shard's filter drops a class (a filter that
-              # silently drops tests is worse than the serialisation this
-              # removes).
-              # The compiled gates ship one binary per architecture, and the
-              # test shards run on the ARM64 pool (issue #1919). The binary
-              # has to match the runner: the x64 one on an x64 runner and the
-              # arm64 one on an arm64 one, or the shell says "cannot execute
-              # binary file" and the shard is red for a reason that has
-              # nothing to do with the tests. Both commands are written out,
-              # because the runner is chosen by the shard's label and not by
-              # the pool the whole job happens to be in.
-              if [ "$RUNNER_ARCH" = "ARM64" ]; then
-                if tools/bin/harbor-gates-linux-arm64 run-e2e-avalonia-shards \
-                    --dll "$dll" --results-dir "$trx_dir" --guard "$guard"; then
-                  status="pass"
-                else
-                  status="FAIL"
-                  rc=1
-                fi
-              else
-                if tools/bin/harbor-gates-linux-x64 run-e2e-avalonia-shards \
-                    --dll "$dll" --results-dir "$trx_dir" --guard "$guard"; then
-                  status="pass"
-                else
-                  status="FAIL"
-                  rc=1
-                fi
-              fi
             elif dotnet exec "$dll" $guard --zero-tests-policy strict --report-trx --results-directory "$trx_dir" --report-trx-filename "$p.trx"; then
               status="pass"
             else

@@ -12,7 +12,7 @@
 // carries a duplicate DefaultStorage field.
 
 using System.Collections.Immutable;
-using Harbor.Desktop.Abstractions.Configuration;
+using Harbor.Application.Configuration;
 namespace Harbor.App.Cli.Configuration;
 /// <summary>
 ///     Per-app configuration for the Harbor CLI. Stored at

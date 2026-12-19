@@ -3,7 +3,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.App.Cli.Configuration;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Desktop.Abstractions.Commands;
+using Harbor.Ui.Framework.Commands;
 
 namespace Harbor.App.Cli.Repl.Commands;
 

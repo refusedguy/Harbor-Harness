@@ -4,7 +4,6 @@ using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Demo;
 using Harbor.Application.Configuration;
 using Harbor.Application.Hooks;
-using Harbor.Desktop.Abstractions.Configuration;
 using Harbor.Hosting;
 using Harbor.Telemetry;
 using Harbor.Ui.Framework.Projection;

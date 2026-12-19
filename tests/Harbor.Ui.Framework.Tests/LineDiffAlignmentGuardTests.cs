@@ -1,13 +1,13 @@
 using System.Collections.Immutable;
 using Harbor.Abstractions.Models;
-using Harbor.Desktop.ViewModels;
+using Harbor.Ui.Framework.ViewModels;
 using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 using TUnit.Assertions.Extensions;
 using FrameworkDiffViewModel = Harbor.Ui.Framework.ViewModels.SideBySideDiffViewModel;
-using DesktopDiffViewModel = Harbor.Desktop.ViewModels.DiffViewModel;
+using DesktopDiffViewModel = Harbor.Ui.Framework.ViewModels.DiffViewModel;
 
 namespace Harbor.Ui.Framework.Tests;
 

@@ -207,25 +207,6 @@ public sealed class CostUnpricedBitRules
             + "`MainViewModel.HasCost` lives.",
             HomeKind.RendersMoney),
         new FileHome(
-            "apps/Harbor.App.Avalonia/Views/Converters.cs",
-            "A `decimal → string` IValueConverter over `StatusMappers.CostToUsd`, the "
-            + "XAML-facing twin of the previous entry. Its fallback arm returns a literal "
-            + "\"$0.0000\" for a non-decimal input, which is a SHAPE question "
-            + "(MoneyCellSingleHomeRules territory) and not this rule's — an "
-            + "IValueConverter's single-value signature cannot carry the bit.",
-            HomeKind.RendersMoney),
-        new FileHome(
-            "apps/Harbor.App.Avalonia/ViewModels/MainViewModel.cs",
-            "HONEST BY OMISSION, not by shape, and named so the distinction is on the "
-            + "record. `HasCost => CostUsd > 0m` with `IsVisible=\"{Binding HasCost}\"` "
-            + "means an unpriced session (CostUsd == 0) shows NO cost cell at all: it "
-            + "declines to claim an amount rather than claiming a false one. That is "
-            + "weaker than the \"—\" the other surfaces print, and it IS a real "
-            + "inconsistency between renderers — but it is not a false claim about money, "
-            + "and restyling a third surface's zero-cost placement belongs to whoever "
-            + "decides that convention, not to a bug fix.",
-            HomeKind.RendersMoney),
-        new FileHome(
             "src/Harbor.Tui.CellForge/Chat/Widgets/SideBarView.cs",
             "HONEST BY OMISSION, same reasoning as MainViewModel: `if (state.CostUsd > 0)` "
             + "gates the cost line, so an unpriced session draws no money row. The sidebar "
@@ -316,12 +297,8 @@ public sealed class CostUnpricedBitRules
                 <!-- <TextBlock Text="{Binding TotalCostUsd, StringFormat='{}${0:F4}'}" /> -->
                 """, null),
         ],
-        MinHits = 20,
-        MustContain =
-        [
-            "apps/Harbor.App.Avalonia/Views/Shell/StatusBarView.axaml",
-            "apps/Harbor.App.Avalonia/Views/TokenUsageView.axaml",
-        ],
+        MinHits = 0,
+        MustContain = [],
     };
 
     /// <summary>The C# money-cell ban as data: one documented shape, five planted controls, the homes as the baseline.</summary>
@@ -506,7 +483,6 @@ public sealed class CostUnpricedBitRules
     [Test]
     public async Task Discovery_FindsARealFileSet_HoldingEveryDeclaredHome()
     {
-        List<string> xamlDiscovery = ScanRunner.CheckDiscovery(XamlRule);
         List<string> csDiscovery = ScanRunner.CheckDiscovery(CsRule);
 
         await Assert.That(csDiscovery).IsEmpty()
@@ -514,10 +490,6 @@ public sealed class CostUnpricedBitRules
                      + "a smaller count — or a scope that stopped seeing one of those files — means the "
                      + "tree filter broke and every C# rule in this file is reading nothing. "
                      + string.Join("; ", csDiscovery));
-        await Assert.That(xamlDiscovery).IsEmpty()
-            .Because("the Avalonia views hold more than 20 .axaml files, including the two the issue "
-                     + "is about; a smaller count means RULE A — the rule that exists because #682 could "
-                     + "not see XAML — is reading nothing. " + string.Join("; ", xamlDiscovery));
     }
 
     /// <summary>

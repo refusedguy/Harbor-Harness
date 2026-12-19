@@ -1,10 +1,9 @@
 using Harbor.Abstractions.Env;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Events;
-using Harbor.Desktop.Abstractions.Configuration;
-// #534: the two config STORES moved here from Harbor.Desktop.Abstractions (a
-// published Presentation-labelled package). The ports and DTOs above are still
-// the leaf's; only the persistence came down here.
+// #534: the two config STORES moved here from the desktop abstractions
+// package. The ports and DTOs now live in Harbor.PolicyConfig; only the
+// persistence came down here.
 using Harbor.Hosting.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

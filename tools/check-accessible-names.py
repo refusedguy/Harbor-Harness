@@ -45,7 +45,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
-VIEW_DIR = "apps/Harbor.App.Avalonia/Views"
+VIEW_DIR = "contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Views"
 DEFAULT_BASELINE = "tools/accessible-names-baseline.txt"
 
 # Focusable input controls. A property element such as <Button.Flyout> is

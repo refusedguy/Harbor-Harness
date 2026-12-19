@@ -60,7 +60,7 @@ publish path re-derives it, and no sink type is special-cased by name.
 | 12 | `src/Harbor.Plugins.Host/NullEventBus.cs:11` | no-op bus for the standalone MCP plugin host | **optional (all sinks absent by construction)** | there is no subscriber, no retention and no sink, so every publish is unobservable *by design of the host*, not by accident of a guard |
 | 13 | `contrib/apps/Harbor.App.Wpf/App.xaml.cs:176` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | no scrollback override → library default capacity. Listed for completeness only: `contrib/` is unmaintained and outside CI, so its composition is not exercised by anything in this repo |
 | 14 | `contrib/apps/Harbor.App.Maui/MauiProgram.cs:76` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | same as #13 |
-| 15 | `apps/Harbor.App.Avalonia/AppHost.cs:77` + `src/Harbor.Hosting/Modules/ConfigurationModule.cs:82-86` | desktop preset through `AddHarbor` | **retention, armed by its reader** (#518) | no sink, default capacity → **eligible**, 200/200 (§5) |
+| 15 | `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/AppHost.cs` + `src/Harbor.Hosting/Modules/ConfigurationModule.cs:82-86` | desktop preset through `AddHarbor` (the Avalonia host lives outside the product tree) | **retention, armed by its reader** (#518) | no sink, default capacity → **eligible**, 200/200 (§5) |
 | 16 | `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs:71`, `src/Harbor.Abstractions/Plugins/IPlugin.cs:172`, `src/Harbor.Plugins.Host/McpPluginLoadHost.cs:65` | the bus handed to plugins | **optional** | third-party code: a plugin subscription is an extension point, and it must not be able to defeat the fast path for the host. The host's own state never depends on a plugin observing an event |
 | 17 | `tests/Harbor.Core.Tests/EventBusMiddlewareTests.cs:15,30,45,59,72,94,108` + the stubs themselves at `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs:25-95` | pass-through / drop / transform / throwing / recording fakes | **mandatory (interface default)** | they are the pipeline's own test surface; declaring nothing must keep them on the full path, and the default does exactly that |
 | 18 | `tests/Harbor.App.Cli.Tests/CellForgeReplSmokeTests.cs:51`, `tests/Harbor.Ipc.Tests/TestHost.cs:33`, `tests/Harbor.LoadTests/MultiSessionLoadHarness.cs:125`, `tests/Harbor.Plugins.Runtime.Tests/TestSupport/FakePluginLoadHost.cs:82` | test buses | **mandatory retention / n/a** | constructed with the default capacity; they are not the case under test |
@@ -97,12 +97,14 @@ recorded, because they answer #44's topology question.
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |
 | `apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,477` | mandatory | REPL renderer, live for the session |
 | `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:178` | mandatory | CellForge REPL event pump (`_events` channel → render loop) |
-| `apps/Harbor.App.Avalonia/Hosting/UiEventRouter.cs:61` | mandatory | Avalonia UI state router |
 | `apps/Harbor.App.Cli/Commands/DemoCommand.cs:238` | optional | demo renderer; no state depends on it |
 | `apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278` | optional | the demo scene's own recorder; no state depends on it |
 | `src/Harbor.Application/Observability/TurnChangeOracle.cs:137,138,139,140` | mandatory | the per-turn summary the oracle reports; a dropped turn record is a wrong report |
 | plugin subscriptions (#16 above) | optional | third-party extension point |
 | `src/Harbor.Telemetry.Core/TracingAgentProxy.cs:32` | n/a | the proxy holds no subscription of its own — it forwards to the agent, and since #1561 the agent's subscription IS a bus subscription |
+
+The Avalonia desktop UI-state router moved with the desktop app to
+`contrib/desktop-avalonia`; it is outside the product perimeter this table fences.
 
 `EventBusAppStoreDispatcher` used to sit in this table as "the UI state
 projection — the state the user reads". It was not: no composition root
@@ -142,7 +144,7 @@ row; each row prints its own fraction to stdout):
 | Composition | Sinks | Scrollback | Measured qualifying fraction | Why |
 |---|---|---|---|---|
 | CLI preset (`HostBuilder.CliOptions`) | none (the typeless filter was removed in #478) | 1000, unread | **200 / 200 = 100 %** | no sink (#478), and an unread ring is not maintained (#518) |
-| Desktop preset (`DesktopDefault`, Avalonia host) | none | default (1000), unread | **200 / 200 = 100 %** | no sink, and an unread ring is not maintained — so the publish is unobservable |
+| Desktop preset (`DesktopDefault`) | none | default (1000), unread | **200 / 200 = 100 %** | no sink, and an unread ring is not maintained — so the publish is unobservable |
 | Headless (scrollback off, no sinks) | none | 0 | **200 / 200 = 100 %** | the qualifying case, unchanged |
 | Headless + sampler | `SamplingMiddleware` (optional) | 0 | **200 / 200 = 100 %**, drained 200× | optional sinks do not disqualify |
 | Headless + type filter | `TypeFilterMiddleware` (mandatory) | 0 | **0 / 200 = 0 %** | a mandatory sink alone is enough |

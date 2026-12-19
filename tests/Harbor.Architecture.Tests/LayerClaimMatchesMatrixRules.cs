@@ -258,12 +258,25 @@ public sealed class LayerClaimMatchesMatrixRules
     ///     because the correct fix removes most of the attributions — that is
     ///     the point of it. Shape LIVENESS does not rest on them:
     ///     `Shapes_AreLiveOnTextTheTreeDoesNotContain` plants both shapes.
+    ///     When a legitimate move removes the last live site (the Avalonia desktop
+    ///     eviction removed the three "layer matrix calls" comments), lower the
+    ///     floor in the same diff to the planted control that still proves the
+    ///     shape.
     /// </remarks>
     private const int MinLayerSections = 25;
 
     private const int MinGradedDeclarations = 20;
     private const int MinLabelledClaims = 1;
-    private const int MinMatrixSaysClaims = 3;
+
+    /// <summary>
+    ///     Post-eviction the three live "layer matrix &lt;verb&gt;" sites were all in
+    ///     the Harbor.Desktop.Abstractions README, two store comments and the
+    ///     DesktopAbstractionsLeafTakesNoIoRules guard that left the product tree
+    ///     with the Avalonia desktop stack. The only match left is this file's own
+    ///     planted control, which still proves the shape is live; lowering the
+    ///     floor to 1 records the eviction instead of inventing new claims.
+    /// </summary>
+    private const int MinMatrixSaysClaims = 1;
 
     // ---------------------------------------------------------------------
     // Tests.

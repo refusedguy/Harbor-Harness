@@ -72,23 +72,22 @@
       "projects": [
         "Harbor.Tui.Tests",
         "Harbor.Tui.RendererTests",
-        "Harbor.Tui.CellForge.Tests",
-        "Harbor.Ui.Framework.Tests",
         "Harbor.DesignSystem.Tests",
         "Harbor.Tui.CellForge.PtyTests",
-        "Harbor.Terminal.Abstractions.Tests",
-        "Harbor.App.Avalonia.Tests"
+        "Harbor.Terminal.Abstractions.Tests"
       ],
       "cli": true
     },
     "e2e": {
       "projects": [
         "Harbor.E2E.Cli",
-        "Harbor.E2E.App.Avalonia",
         "Harbor.Tui.E2E.Tests",
         "Harbor.App.Cli.Tests",
         "Harbor.LoadTests",
-        "Harbor.E2E.Framework.Tests"
+        "Harbor.E2E.Framework.Tests",
+        "Harbor.Tui.PerfTests",
+        "Harbor.Tui.CellForge.Tests",
+        "Harbor.Ui.Framework.Tests"
       ],
       "cli": true
     }

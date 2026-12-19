@@ -34,8 +34,6 @@ global using Harbor.Application.Resilience;
 global using Harbor.Application.Sessions;
 global using Harbor.Registries.Tools;
 
-// Desktop config types (CommonConfig / CompositeConfig / stores)
-global using Harbor.Desktop.Abstractions.Configuration;
 
 // Storage / providers / ipc / tools / tui defaults
 global using Harbor.Storage.Jsonl;

@@ -81,8 +81,6 @@ public sealed class EnforcerIntegrityTests
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Hosting", "Harbor.Tui.TerminalGui",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
-        new("Harbor.Tui.CellForge", "Harbor.Desktop.Animations",
-            "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Tui.CellForge.Engine", "Harbor.Abstractions",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         // #665: the (Notifications -> Harbor.Abstractions) exemption is GONE.
@@ -104,8 +102,6 @@ public sealed class EnforcerIntegrityTests
         new("Harbor.Ui.Framework", "Harbor.Ui.Framework.ViewModels",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         new("Harbor.Ui.Framework.Projection", "Harbor.Abstractions",
-            "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
-        new("Harbor.Ui.Framework.Rendering", "Harbor.Desktop.Animations",
             "#450: permitted by the matrix but the compiled assembly emits no AssemblyRef for it (the IL gate proved the edge is dead). The ProjectReference stays declared until the tracked cleanup removes it."),
         // #1186: the (Services → Abstractions) exemption that sat here is GONE —
         // SlashCommandProvider projects SlashCommandCatalog and
@@ -164,8 +160,6 @@ public sealed class EnforcerIntegrityTests
         // FullLayerMatrixTests.Matrix).
         new("Harbor.Hosting", "Harbor.Tui.CellForge.Engine",
             "#450/#546: pre-existing vestigial edge — DI wires the CellForge renderer, not the engine assembly directly. Remove the reference; see issue #546."),
-        new("Harbor.Desktop.Shared", "Harbor.Ui.Framework",
-            "#450/#544: pre-existing vestigial edge — the leaf Ui.Framework.* modules are referenced directly; Harbor.Ui.Framework itself is empty. See issue #544."),
     ];
 
     /// <summary>

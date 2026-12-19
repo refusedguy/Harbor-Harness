@@ -24,7 +24,7 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." &> /dev/null && pwd)"
 
 DOTNET="${DOTNET:-dotnet}"
 SOLUTION="$REPO_ROOT/Harbor.slnx"
-PROJECT="tests/Harbor.App.Avalonia.Tests"
+PROJECT="contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests"
 TIMEOUT="300"
 while [ $# -gt 0 ]; do
     case "$1" in

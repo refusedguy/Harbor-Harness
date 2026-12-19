@@ -5,7 +5,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Harbor.Desktop.Abstractions.Configuration;
+using Harbor.Application.Configuration;
 using Harbor.Hosting.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 

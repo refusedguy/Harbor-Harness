@@ -7,7 +7,6 @@ using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Configuration;
 using Harbor.Application.Configuration;
 using Harbor.Application.Sessions;
-using Harbor.Desktop.Abstractions.Configuration;
 using Harbor.Terminal.Abstractions;
 using Harbor.Ui.Framework.Panels;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,7 +50,7 @@ namespace Harbor.App.Cli.Tests;
 // #823: the Lazy above writes HOME, USERPROFILE and HARBOR_HOME into the
 // process environment and never restores them, and the composition root reads
 // all three back — HARBOR_MCP_CONFIG through ToolsCatalog.CreateMcpRegistry
-// (ToolsCatalog.cs:119), the harbor home through the canonical HarborPaths (HostBuilder.cs:211).
+// (ToolsCatalog.cs:119), the harbor home through the canonical HarborPaths (HostBuilder.cs:210).
 // McpLoginRunnerTests swaps HARBOR_MCP_CONFIG in the same process, and its own
 // line 61 records the resulting flake. Keyed rather than keyless: #700 priced
 // keyless on the twin class and refused it.

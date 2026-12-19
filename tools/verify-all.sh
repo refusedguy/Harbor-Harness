@@ -139,7 +139,7 @@ run "check-test-dup (the gate)"               "$DUPTEST" --min-files 800 --min-m
 run "check-test-dup (the blocking gate)"      "$DUPTEST" -- check-test-dup
 run "check-test-dup (the report)"             "$DUPTEST" --report -- check-test-dup --report
 run "check-test-projects (the self-test)"     "$PROJECTS" --self-test -- check-test-projects --self-test
-run "check-test-projects (the gate)"          "$PROJECTS" --min-projects 43 --min-tested 38 --min-lists 7 --min-claims 37 --min-contexts 41 -- check-test-projects --min-projects 43 --min-tested 38 --min-lists 7 --min-claims 37 --min-contexts 41
+run "check-test-projects (the gate)"          "$PROJECTS" --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41 -- check-test-projects --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41
 run "check-test-projects (the report)"        "$PROJECTS" --report -- check-test-projects --report
 
 if [ "$FAILED" = "0" ]; then

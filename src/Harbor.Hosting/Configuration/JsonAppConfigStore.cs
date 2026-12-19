@@ -1,14 +1,10 @@
 // JsonAppConfigStore.cs — JSON-backed implementation of IAppConfigStore<T>.
 //
-// #534: this type MOVED here from Harbor.Desktop.Abstractions, which is
-// IsPackable / `PackageId: Harbor.Desktop.Abstractions`.
-// The layer matrix calls it Presentation (§2), and has said so since the matrix
-// row was created (5d2df19f). A published Presentation package that writes the
-// user's config is a storage engine that also ships a schema, and
-// PresentationCapabilityRules forbids `System.IO.File*` in every Presentation
-// assembly anyway. The generic port, AppConfigBase and CompositeConfig<T> stayed
-// in the leaf; only the persistence moved. See JsonCommonConfigStore.cs for the
-// full note and DesktopAbstractionsLeafTakesNoIoRules for the guard.
+// #534: this type MOVED here from the desktop abstractions package, which
+// was a published package. A package that writes the user's config is a
+// storage engine that also ships a schema, so the JSON persistence belongs to
+// the composition root. The generic port, AppConfigBase and CompositeConfig<T>
+// live in Harbor.PolicyConfig; only the persistence moved.
 //
 // Persists per-app config to ~/.harbor/<ConfigFileName>.json. Writes are
 // atomic (temp file + File.Move) and serialized via a SemaphoreSlim so
@@ -49,7 +45,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using CSharpFunctionalExtensions;
-using Harbor.Desktop.Abstractions.Configuration;
+using Harbor.Application.Configuration;
 using Harbor.Tools.Builtin;
 namespace Harbor.Hosting.Configuration;
 /// <summary>

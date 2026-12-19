@@ -1,0 +1,3 @@
+# Keep the quarantined contrib trees quiet in casual ripgrep searches.
+# Explicit `rg --no-ignore` still searches them when needed.
+contrib/

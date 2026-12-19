@@ -113,11 +113,11 @@ public sealed class ProviderIdDispatchRule
     private static readonly Dictionary<string, string> DispatchExemptions = new(StringComparer.Ordinal);
 
     /// <summary>
-    ///     The file that used to hold the hand-written table, named so the
-    ///     non-vacuity check can prove discovery still sees it. Not an exemption.
+    ///     A real product file named so the non-vacuity check can prove discovery
+    ///     still sees the catalogue carrier. Not an exemption.
     /// </summary>
-    private const string FormerTableFileRelativePath =
-        "src/Harbor.Desktop.ViewModels/ViewModels/OnboardingViewModel.cs";
+    private const string DiscoveryAnchorRelativePath =
+        "src/Harbor.PolicyConfig/Configuration/ProviderPresets.cs";
 
     /// <summary>
     ///     One C# <c>string</c> literal on a line, captured with its value. Matched
@@ -201,7 +201,7 @@ public sealed class ProviderIdDispatchRule
                 new ScanControl("Other.cs", "        \"not-a-provider\" => \"x\",", null),
             ],
             MinHits = 200,
-            MustContain = [FormerTableFileRelativePath],
+            MustContain = [DiscoveryAnchorRelativePath],
             CustomParse = (path, raw) => ParseArms(path, raw, ids),
         };
     }

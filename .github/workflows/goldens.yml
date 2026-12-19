@@ -1,12 +1,12 @@
 # Regenerate golden baselines on demand and commit them back.
 #
-# Golden tests (the CellForge grid dumps, the Avalonia frame snapshots,
+# Golden tests (the CellForge grid dumps and the cell-diff renderer frames;
 # ScreenshotHashTests, ce3-*) fail when the painted output intentionally
 # changes. Regeneration requires a full test run with HARBOR_UPDATE_GOLDENS=1
 # — agents and reviewers without a local .NET setup use this workflow instead:
 #
 #   gh workflow run goldens.yml --ref <branch>   (-PR branch, not dev)
-#   gh workflow run goldens.yml --ref <branch> -f suites="tests/Harbor.E2E.App.Avalonia"
+#   gh workflow run goldens.yml --ref <branch> -f suites="contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia"
 #
 # The job runs the selected golden suites with the flag set, then runs them
 # AGAIN in verify mode. A baseline the code does not reproduce is a broken
@@ -27,7 +27,6 @@
 #
 #   tests/Harbor.Tui.CellForge.Tests   celldiff + generic-layout baselines
 #   tests/Harbor.Tui.RendererTests      renderer frames (tests/fixtures/renderer-frames)
-#   tests/Harbor.E2E.App.Avalonia      Avalonia component + frame snapshots
 #
 # The PTY lane (tests/Harbor.Tui.CellForge.PtyTests) is NOT in the list: its
 # goldens are opt-in (the scenario only compares when HARBOR_ENFORCE_GOLDEN=1)
@@ -70,7 +69,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ -z "${{ inputs.suites }}" ]; then
-            suites="tests/Harbor.Tui.CellForge.Tests tests/Harbor.Tui.RendererTests tests/Harbor.E2E.App.Avalonia"
+            suites="tests/Harbor.Tui.CellForge.Tests tests/Harbor.Tui.RendererTests"
           else
             suites="${{ inputs.suites }}"
           fi

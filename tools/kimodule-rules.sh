@@ -8,7 +8,7 @@
 #
 # Usage:
 #   ./tools/kimodule-rules.sh
-#   ./tools/kimodule-rules.sh --axaml-dir apps/Harbor.App.Avalonia
+#   ./tools/kimodule-rules.sh --axaml-dir contrib/desktop-avalonia/apps/Harbor.App.Avalonia
 #
 # Exit codes:
 #   0  no bare selectors found
@@ -23,7 +23,7 @@ NC='\033[0m'
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." &> /dev/null && pwd)"
 
-AXAML_DIR="${1:-$REPO_ROOT/apps/Harbor.App.Avalonia}"
+AXAML_DIR="${1:-$REPO_ROOT/contrib/desktop-avalonia/apps/Harbor.App.Avalonia}"
 
 info()  { printf "${GRN}[pass]${NC} %s\n" "$*"; }
 warn()  { printf "${YEL}[warn]${NC} %s\n" "$*"; }

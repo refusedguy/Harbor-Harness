@@ -191,13 +191,6 @@ public class HttpClientReuseRules
             + "carries OLLAMA_HOST as its base address and a 10s timeout, which is why it is not the "
             + "factory's named client. One client for the whole process is not a per-call client."
         ),
-        (
-            "apps/Harbor.App.Avalonia/Hosting/ConfigRegistration.cs",
-            1,
-            "The desktop app's model-catalog client: ONE for the process, built once when the app "
-            + "registers its configuration. The catalog fetches and caches /models for every discovered "
-            + "provider and lives as long as the app does."
-        ),
     ];
 
     /// <summary>

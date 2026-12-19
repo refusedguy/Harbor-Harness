@@ -1078,6 +1078,34 @@ public sealed class DeadPublicMemberRule
             + "still mid-flight (the model's own comment names epic C as pending). The property is the "
             + "model's contract with a renderer that does not exist in this tree.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1879"),
+        new(
+            "Harbor.Terminal.Abstractions.Renderers.TuiColor",
+            "DarkGray",
+            "Its only consumer was the Avalonia desktop renderer, evicted to contrib/desktop-avalonia "
+            + "with the desktop app. The colour constant stays in the frozen public surface until a "
+            + "consumer returns or the owner retires it.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Terminal.Abstractions.Renderers.TuiColor",
+            "FromRgb",
+            "Its only consumer was the Avalonia desktop renderer, evicted to contrib/desktop-avalonia "
+            + "with the desktop app. The helper stays in the frozen public surface until a consumer "
+            + "returns or the owner retires it.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Navigation.OverlayIds",
+            "FocusSession",
+            "Only the evicted Avalonia desktop app consumed this overlay id. It moved to "
+            + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "
+            + "until a consumer returns or the owner retires it.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
+        new(
+            "Harbor.Ui.Framework.Navigation.OverlayIds",
+            "ModelPicker",
+            "Only the evicted Avalonia desktop app consumed this overlay id. It moved to "
+            + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "
+            + "until a consumer returns or the owner retires it.",
+            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
     ];
 
     /// <summary>The live scan of the checkout, computed once.</summary>

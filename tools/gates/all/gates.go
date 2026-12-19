@@ -114,7 +114,7 @@ var treeGates = []treeGate{
 	{
 		name:  "banned-api-exemptions",
 		needs: "the tree and BannedSymbols.txt",
-		args:  []string{"--min-exemptions", "5"},
+		args:  []string{"--min-exemptions", "3"},
 	},
 	{
 		name:  "changelog-assemble",
@@ -215,7 +215,7 @@ var treeGates = []treeGate{
 		name:  "check-test-projects",
 		needs: "the tree and the project lists",
 		args: []string{
-			"--min-projects", "43", "--min-tested", "38", "--min-lists", "7",
+			"--min-projects", "43", "--min-tested", "37", "--min-lists", "7",
 			"--min-claims", "37", "--min-contexts", "41",
 		},
 	},

@@ -67,7 +67,8 @@ M:System.Runtime.CompilerServices.ConfigurableTaskAwaitable`1.ConfigurableTaskAw
 # stale coordinate would be a lie nobody could catch.
 # --- <48>
 # Class 1 — composition-root startup loads (host is built synchronously):
-#   apps/Harbor.App.Avalonia/Program.cs                   BuildAsync().GetAwaiter().GetResult()
+#   The Avalonia Program.cs startup load moved with the desktop app to
+#   contrib/desktop-avalonia and is outside the product perimeter.
 #   apps/Harbor.App.Cli/Hosting/HostBuilder.CliConfig.cs  CliConfig eager load
 #   src/Harbor.Hosting/Modules/ConfigurationModule.cs     Common+Harbor config eager load
 #   src/Harbor.Hosting/Modules/ToolsCatalog.cs            MCP tools/list discovery at composition root
@@ -78,7 +79,7 @@ M:System.Runtime.CompilerServices.ConfigurableTaskAwaitable`1.ConfigurableTaskAw
 #   are ConfigureAwait(false), so no continuation resumes on a blocked context.
 # --- <57>
 # Class 2 — UI-thread marshaling contract:
-#   apps/Harbor.App.Avalonia/Services/AvaloniaDispatcherAdapter.cs Invoke<T>()
-#   Reason: blocking invoke IS the adapter's public contract (WPF
-#   Dispatcher.Invoke semantics); caller is always a non-UI thread.
+#   The one suppression of this class (AvaloniaDispatcherAdapter.Invoke<T>())
+#   moved to contrib/desktop-avalonia with the desktop app, outside the
+#   product-tree perimeter, so no product file carries it today.
 # ============================================================================ <67>

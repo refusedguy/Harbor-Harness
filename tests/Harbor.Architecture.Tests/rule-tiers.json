@@ -4,15 +4,15 @@
   "issue": 1725,
   "population": {
     "tree": "tests/Harbor.Architecture.Tests",
-    "cs_files": 197,
-    "top_level_classes": 253,
-    "classes_with_tests": 174,
-    "guards": 160,
+    "cs_files": 179,
+    "top_level_classes": 235,
+    "classes_with_tests": 157,
+    "guards": 143,
     "instrument_self_tests": 14,
-    "engine_or_probe": 2,
-    "helper_classes_without_tests": 79,
-    "test_attributes": 1142,
-    "tree_lines": 114330,
+    "engine_or_probe": 1,
+    "helper_classes_without_tests": 78,
+    "test_attributes": 1020,
+    "tree_lines": 104903,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -46,34 +46,34 @@
   },
   "tier_counts_scope": "guard entries only; all_entry_tier_counts counts every live entry",
   "tier_counts": {
-    "A": 54,
-    "B": 100,
+    "A": 50,
+    "B": 87,
     "C": 6
   },
   "all_entry_tier_counts": {
-    "A": 69,
-    "B": 101,
+    "A": 65,
+    "B": 87,
     "C": 6
   },
   "false_positive_cost_counts": {
-    "0": 55,
-    "1": 86,
+    "0": 51,
+    "1": 73,
     "2": 19
   },
   "semantic_candidates": {
-    "count": 75,
+    "count": 66,
     "kinds": {
       "derived-value": 3,
-      "roslyn-analyzer": 72
+      "roslyn-analyzer": 63
     },
     "kind_legend": {
       "roslyn-analyzer": "the rule grades source TEXT today; a Roslyn analyzer over the product tree decides the same question by TYPE. This is the #1729 pilot shape.",
       "derived-value": "the rule's instrument is bound to form: it compares a live measurement with a written-down number or list. The repair is to DERIVE the value, so the check survives the change.",
       "il-probe": "the rule already decides by symbol (reflection over the loaded assembly, or Mono.Cecil over the IL). No conversion needed -- it is the shape the others should move to."
     },
-    "already_semantic_rules": 44,
-    "estimated_lines_saved": 17650,
-    "share_of_tree_lines": 0.154
+    "already_semantic_rules": 39,
+    "estimated_lines_saved": 15620,
+    "share_of_tree_lines": 0.149
   },
   "rules": [
     {
@@ -308,69 +308,6 @@
       "estimated_lines_saved": 0
     },
     {
-      "id": "AvaloniaConverterInstanceRules",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaConverterInstanceRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 2,
-      "file_lines": 175,
-      "subject": "A view must not declare its own converter instance.",
-      "checks": "Scans every .axaml under apps/Harbor.App.Avalonia for a converter element declared in a resource dictionary, and cross-checks the view list against the shared OneWayConverterBase singletons.",
-      "defect_signal": "Eight views declared a converter of their own, so every inflation allocated a converter nothing else could see.",
-      "refactor_signal": "The scope is the tree, so a view that is added or moved is picked up automatically. Only the shared-base list needs a hand edit when a converter type is added.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "AvaloniaDispatchAsyncVoidRule",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaDispatchAsyncVoidRule.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 4,
-      "file_lines": 494,
-      "subject": "The Avalonia headless suite must not write session.Dispatch(async () => ...).",
-      "checks": "Source-scans tests/Harbor.App.Avalonia.Tests for the async-lambda Dispatch call and grades the overload it binds to.",
-      "defect_signal": "The lambda binds to Dispatch<Task>(Func<Task>, ct), which returns Task<Task> and does not await what it appears to await: a silent skip, not a flake.",
-      "refactor_signal": "The subject is a tree scan, so moving a test file re-points it. The overload table is written down, so a new Dispatch overload needs a row.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "AvaloniaFileTreeWalkRules",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaFileTreeWalkRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 9,
-      "file_lines": 566,
-      "subject": "The shell view-model must not own a recursive filesystem scanner.",
-      "checks": "Source-scans apps/Harbor.App.Avalonia for Directory.GetDirectories / GetFiles / new DirectoryInfo / a depth cap / an ignore list, and reports each hit with its file.",
-      "defect_signal": "MainViewModel owned a recursive scan, a hardcoded depth cap, a hardcoded ignore list and an extension-to-icon switch.",
-      "refactor_signal": "The scope is the tree; the File.* carve-out names the two files that are tracked elsewhere, so moving one of them invalidates the carve-out.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 250
-    },
-    {
       "id": "AvaloniaFireAndForgetRules",
       "file": "tests/Harbor.Architecture.Tests/AvaloniaFireAndForgetRules.cs",
       "kind": "guard",
@@ -390,90 +327,6 @@
       "semantic_kind": null,
       "already_semantic": false,
       "estimated_lines_saved": 0
-    },
-    {
-      "id": "AvaloniaHeadlessSessionHelperRule",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaHeadlessSessionHelperRule.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 4,
-      "file_lines": 299,
-      "subject": "The Avalonia headless suite opens ONE session, through ONE helper.",
-      "checks": "Source-scans tests/Harbor.App.Avalonia.Tests for HeadlessUnitTestSession.StartNew and for the (System.Action) cast, and compares the count of call sites against the single helper.",
-      "defect_signal": "Twenty-six call sites opened their own session, with three spellings of typeof(App) and a manual cast at every site.",
-      "refactor_signal": "The helper's own path is written into the rule; moving Support/AvaloniaSession.cs invalidates it.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "AvaloniaInitializeComponentShadowRules",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaInitializeComponentShadowRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 8,
-      "file_lines": 453,
-      "subject": "No code-behind may hand-write an InitializeComponent that shadows the generated one.",
-      "checks": "Source-scans apps/Harbor.App.Avalonia for a hand-written InitializeComponent, and reports the file that declares it.",
-      "defect_signal": "The hand-written overload bound first on a parameterless call, so the generated overload that assigns x:Name fields never ran and Dot stayed null: NullReferenceException on every instantiation.",
-      "refactor_signal": "The rule names StatusDot.axaml.cs as the site the defect was found at; a rename of that view invalidates the reference.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 280
-    },
-    {
-      "id": "AvaloniaTerminalPaneSpawnRules",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaTerminalPaneSpawnRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 260,
-      "subject": "A Presentation assembly must not fork an interactive shell.",
-      "checks": "Source-scans apps/Harbor.App.Avalonia for the spawn shapes (Process.Start, posix_spawn, $SHELL -i) and reports the file.",
-      "defect_signal": "TerminalPaneViewModel forked a real interactive shell with the full inherited environment, with no permission gate and no cancellation point.",
-      "refactor_signal": "The scope is the tree; no path is written down, so a move re-points it.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 200
-    },
-    {
-      "id": "AvaloniaTextFileIoRules",
-      "file": "tests/Harbor.Architecture.Tests/AvaloniaTextFileIoRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 10,
-      "file_lines": 827,
-      "subject": "The code editor view-model must not read and write the opened file itself.",
-      "checks": "Source-scans apps/Harbor.App.Avalonia for File.Exists / File.ReadAllTextAsync / File.WriteAllTextAsync in the editor and theme services, and names the seam that must carry the I/O instead.",
-      "defect_signal": "CodeEditorViewModel read and wrote the user's file straight from the view-model, with no seam to fake.",
-      "refactor_signal": "The scope is the tree. The rule's carve-out for File.* names the two sites tracked elsewhere, so moving them invalidates it.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 300
     },
     {
       "id": "BackgroundTaskSyncResultRule",
@@ -1232,48 +1085,6 @@
       "estimated_lines_saved": 200
     },
     {
-      "id": "DesktopAbstractionsLeafTakesNoIoRules",
-      "file": "tests/Harbor.Architecture.Tests/DesktopAbstractionsLeafTakesNoIoRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 511,
-      "subject": "The desktop abstractions leaf performs no I/O.",
-      "checks": "Scans the assembly for the disk-call and environment shapes and grades each site.",
-      "defect_signal": "A leaf assembly that performs I/O cannot be consumed by a host that wants to control its storage.",
-      "refactor_signal": "The scope is the assembly; a rename of the assembly re-points it.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 200
-    },
-    {
-      "id": "DesktopSharedTakesNoIoRules",
-      "file": "tests/Harbor.Architecture.Tests/DesktopSharedTakesNoIoRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 361,
-      "subject": "The desktop shared leaf performs no I/O.",
-      "checks": "Scans the assembly for the disk-call and environment shapes and grades each site.",
-      "defect_signal": "The shared leaf read the disk, so the desktop app's behaviour depended on the file system in a unit test.",
-      "refactor_signal": "The scope is the assembly; two exemption rows name sites.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 200
-    },
-    {
       "id": "DiSeverityDemotionRules",
       "file": "tests/Harbor.Architecture.Tests/DiSeverityDemotionRules.cs",
       "kind": "guard",
@@ -1356,27 +1167,6 @@
       "semantic_kind": "roslyn-analyzer",
       "already_semantic": false,
       "estimated_lines_saved": 300
-    },
-    {
-      "id": "E2eAvaloniaShardCoverageRules",
-      "file": "tests/Harbor.Architecture.Tests/E2eAvaloniaShardCoverageRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 6,
-      "file_lines": 402,
-      "subject": "The Avalonia E2E shard list covers every test file exactly once.",
-      "checks": "Reads tests/Harbor.E2E.App.Avalonia/e2e-shards.json and the test tree, and compares the shard assignment with the files on disk.",
-      "defect_signal": "A test file was in no shard, so it never ran.",
-      "refactor_signal": "The shard list is a written-down JSON; adding a test file needs an edit there and the rule re-points automatically.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": null,
-      "already_semantic": false,
-      "estimated_lines_saved": 0
     },
     {
       "id": "EnforcerIntegrityTests",
@@ -1629,27 +1419,6 @@
       "semantic_kind": "roslyn-analyzer",
       "already_semantic": false,
       "estimated_lines_saved": 350
-    },
-    {
-      "id": "HdsPaletteReachabilityRules",
-      "file": "tests/Harbor.Architecture.Tests/HdsPaletteReachabilityRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 721,
-      "subject": "A palette that is rendered is reachable, and a palette that is wired is bound.",
-      "checks": "Walks the product tree for the palette projection and checks that a view binds it and that a view routes an event to its handler.",
-      "defect_signal": "A palette existed, was rendered, and nothing could reach it: dead chrome that looked alive.",
-      "refactor_signal": "The scope is a tree scan, so a moved view re-points it.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 200
     },
     {
       "id": "HostingCompositionNullabilityRules",
@@ -2009,27 +1778,6 @@
       "estimated_lines_saved": 0
     },
     {
-      "id": "ModelRateLabelRules",
-      "file": "tests/Harbor.Architecture.Tests/ModelRateLabelRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 7,
-      "file_lines": 655,
-      "subject": "A model's rate label has one home.",
-      "checks": "Reads the rate-label model and the two picker view-models and asserts that only the model declares the label.",
-      "defect_signal": "The two model pickers answered the same question about the same model with two different answers.",
-      "refactor_signal": "The four paths are named; a move invalidates a row.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": "il-probe",
-      "already_semantic": true,
-      "estimated_lines_saved": 0
-    },
-    {
       "id": "ModelRefSingleParserTests",
       "file": "tests/Harbor.Architecture.Tests/ModelRefSingleParserTests.cs",
       "kind": "guard",
@@ -2112,27 +1860,6 @@
       "semantic_kind": "il-probe",
       "already_semantic": true,
       "estimated_lines_saved": 0
-    },
-    {
-      "id": "OnboardingFireAndForgetRule",
-      "file": "tests/Harbor.Architecture.Tests/OnboardingFireAndForgetRule.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 3,
-      "file_lines": 173,
-      "subject": "The onboarding wizard's background work stays observed.",
-      "checks": "Source-scans the wizard for the discard-and-forget shapes and grades the class.",
-      "defect_signal": "Next launched its async work with a bare discard, so a fault on the catch path was swallowed.",
-      "refactor_signal": "The class is named; a move invalidates it.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 150
     },
     {
       "id": "OpenAiCompatiblePumpObserveRule",
@@ -2385,48 +2112,6 @@
       "semantic_kind": "roslyn-analyzer",
       "already_semantic": false,
       "estimated_lines_saved": 250
-    },
-    {
-      "id": "ProviderAuthSingleAnswerRules",
-      "file": "tests/Harbor.Architecture.Tests/ProviderAuthSingleAnswerRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 9,
-      "file_lines": 388,
-      "subject": "The question 'is this provider authorized?' has one answer, from one abstraction.",
-      "checks": "Reads the auth abstraction's implementors and the call sites and requires that every answer comes from IAuthResolver.",
-      "defect_signal": "#671: the picker read the config dictionary directly, so it could not see an environment key and painted a wrong answer.",
-      "refactor_signal": "The scope is a tree scan; the exemption is by shape.",
-      "false_positive_cost": 0,
-      "tier": "A",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": true,
-      "semantic_kind": "roslyn-analyzer",
-      "already_semantic": false,
-      "estimated_lines_saved": 250
-    },
-    {
-      "id": "ProviderCatalogueBudgetRules",
-      "file": "tests/Harbor.Architecture.Tests/ProviderCatalogueBudgetRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 9,
-      "file_lines": 489,
-      "subject": "The probe timeout and the catalogue wait are two budgets, and each has one owner.",
-      "checks": "Reads the health-check timeout and the UI feedback budget out of the config and asserts each is declared once.",
-      "defect_signal": "#671 renamed one number into two, and a second copy of the old number survived somewhere.",
-      "refactor_signal": "The config section is named; the member names are read from the assembly.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": "il-probe",
-      "already_semantic": true,
-      "estimated_lines_saved": 0
     },
     {
       "id": "ProviderIdDispatchRule",
@@ -2931,69 +2616,6 @@
       "semantic_kind": "roslyn-analyzer",
       "already_semantic": false,
       "estimated_lines_saved": 200
-    },
-    {
-      "id": "SessionForkPortSeamRules",
-      "file": "tests/Harbor.Architecture.Tests/SessionForkPortSeamRules.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 8,
-      "file_lines": 1070,
-      "subject": "The session forker is bound in every host that needs it.",
-      "checks": "Reads the port's implementors and the composition roots and asserts that every host that constructs a session factory binds the port.",
-      "defect_signal": "#882: the port was bound in exactly one place (ServiceRegistration.RegisterAppServices) and nothing said the next host had to bind it too.",
-      "refactor_signal": "The composition roots are named; a new host needs a row.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": "il-probe",
-      "already_semantic": true,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "SessionStatusFrameReachabilityRules",
-      "file": "tests/Harbor.Architecture.Tests/SessionStatusFrameReachabilityRules.cs",
-      "kind": "probe",
-      "note": "The PROBE for the #861 rule. It holds the records and the reader; the rule class is SessionStatusFrameReachabilityTests in the sibling file. The file names are inverted in this pair.",
-      "tests": 0,
-      "file_lines": 827,
-      "subject": "The frame that publishes a session status is reachable, and the claim in the test that names it is true.",
-      "checks": "Reads the frame's callers through reflection and checks that the frame that publishes the reducer's decision is reached by production code; the companion test file holds the liveness checks.",
-      "defect_signal": "#861: the TEST named after the #687 fix could never have caught its regression -- if the frame inlined a status the presenter died and the suite stayed green.",
-      "refactor_signal": "The reachability is measured from the tree; the claim set is written down.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": "il-probe",
-      "already_semantic": true,
-      "estimated_lines_saved": 0
-    },
-    {
-      "id": "SessionStatusFrameReachabilityTests",
-      "file": "tests/Harbor.Architecture.Tests/SessionStatusFrameReachabilityTests.cs",
-      "kind": "guard",
-      "note": null,
-      "tests": 6,
-      "file_lines": 224,
-      "subject": "The frame that publishes a session status is reachable, and the claim in the test that names it is true.",
-      "checks": "Reads the frame's callers through the probe in SessionStatusFrameReachabilityRules.cs and checks that the frame that publishes the reducer's decision is reached by production code; the other three tests are what make a green from it mean something.",
-      "defect_signal": "#861: the TEST named after the #687 fix could never have caught its regression -- if the frame inlined a status the presenter died and the suite stayed green.",
-      "refactor_signal": "The reachability is measured from the tree; the claim set is written down. NOTE: the file name is inverted here -- the probe lives in SessionStatusFrameReachabilityRules.cs and the rule class lives in this file.",
-      "false_positive_cost": 1,
-      "tier": "B",
-      "evidence": [
-        "measured: no firing in the window"
-      ],
-      "semantic_candidate": false,
-      "semantic_kind": "il-probe",
-      "already_semantic": true,
-      "estimated_lines_saved": 0
     },
     {
       "id": "SessionStatusSourceRule",

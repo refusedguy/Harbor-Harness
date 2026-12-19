@@ -194,7 +194,7 @@ jobs:
   # that stopped being covered, and a row that is no longer needed. It
   # fails on NO number: the numbers stay report-only, and the pull
   # request path has no coverage in it at all since #1923.
-  # Excluded suites: ui (Avalonia-headless flakes amplify under
+  # Excluded suites: ui (Avalonia-headless flakes amplified under
   # instrumentation), e2e/load (slow, need display). Scope is stated in the
   # summary so numbers are never misread as whole-repo coverage.
   #

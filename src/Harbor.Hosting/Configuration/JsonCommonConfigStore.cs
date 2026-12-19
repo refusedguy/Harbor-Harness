@@ -1,25 +1,15 @@
 // JsonCommonConfigStore.cs — JSON-backed implementation of ICommonConfigStore.
 //
-// #534: this type MOVED here from Harbor.Desktop.Abstractions, which is
-// IsPackable / `PackageId: Harbor.Desktop.Abstractions`.
-// The layer matrix calls it Presentation (§2), and has said so since the matrix
-// row was created (5d2df19f). A published Presentation package that stats the
-// file, creates ~/.harbor and writes through a sibling `.tmp` is not a UI
-// contract; it
-// is a storage engine that also ships a schema, and PresentationCapabilityRules
-// forbids `System.IO.File*` in every Presentation assembly anyway. Persistence
-// belongs to the composition root, which already constructed both of these
-// stores.
+// #534: this type MOVED here from the desktop abstractions package, which
+// was a published package. A package that stats the file, creates ~/.harbor
+// and writes through a sibling `.tmp` is not a UI contract; it is a storage
+// engine that also ships a schema. Persistence belongs to the composition root,
+// which already constructed both of these stores.
 //
 // The PORT (ICommonConfigStore), the DTOs (CommonConfig / AppConfigBase) and
-// `CompositeConfig<T>` stayed in the leaf. The contract is the schema's; where the
-// bytes come from is an outer layer's — the same split #742 made for IThemeStore
-// / ThemeStore.
-//
-// Note the direction the matrix forces: Infrastructure may never reference
-// Presentation, and Harbor.Desktop.Abstractions sits in the Presentation band, so
-// "put this in Infrastructure" was never available. See
-// DesktopAbstractionsLeafTakesNoIoRules for the guard that keeps the leaf clean.
+// `CompositeConfig<T>` live in Harbor.PolicyConfig. The contract is the schema's;
+// where the bytes come from is an outer layer's — the same split #742 made for
+// IThemeStore / ThemeStore.
 //
 // Persists the shared CommonConfig to ~/.harbor/config.json. Writes are
 // atomic (temp file + File.Move) and serialized via a SemaphoreSlim so
@@ -48,7 +38,6 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
-using Harbor.Desktop.Abstractions.Configuration;
 namespace Harbor.Hosting.Configuration;
 /// <summary>
 ///     JSON-backed <see cref="ICommonConfigStore" />. Reads and writes the

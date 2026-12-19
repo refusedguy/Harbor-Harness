@@ -13,7 +13,7 @@
 // rather than an exception.
 
 using System.Collections.Immutable;
-using Harbor.Desktop.Abstractions.Configuration;
+using Harbor.Application.Configuration;
 using Harbor.Hosting.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;

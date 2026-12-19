@@ -23,7 +23,7 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." &> /dev/null && pwd)"
 
 DOTNET="${DOTNET:-dotnet}"
-PROJECT="tests/Harbor.App.Avalonia.Tests"
+PROJECT="contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests"
 SOLUTION="$REPO_ROOT/Harbor.slnx"
 NO_BUILD=""
 BUILD_ARGS=()

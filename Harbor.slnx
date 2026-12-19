@@ -37,9 +37,6 @@
         <Project Path="src/Harbor.SessionContext/Harbor.SessionContext.csproj"/>
         <Project Path="src/Harbor.Extensions/Harbor.Extensions.csproj"/>
         <Project Path="src/Harbor.Terminal.Abstractions/Harbor.Terminal.Abstractions.csproj"/>
-        <Project Path="src/Harbor.Desktop.Abstractions/Harbor.Desktop.Abstractions.csproj"/>
-        <!-- #1899: the concrete desktop view-models split out of Harbor.Desktop.Abstractions. -->
-        <Project Path="src/Harbor.Desktop.ViewModels/Harbor.Desktop.ViewModels.csproj"/>
     </Folder>
 
     <Folder Name="/src/Core/">
@@ -118,8 +115,6 @@
 
     <Folder Name="/src/Desktop/">
         <Project Path="src/Harbor.DesignSystem/Harbor.DesignSystem.csproj"/>
-        <Project Path="src/Harbor.Desktop.Shared/Harbor.Desktop.Shared.csproj"/>
-        <Project Path="src/Harbor.Desktop.Animations/Harbor.Desktop.Animations.csproj"/>
     </Folder>
 
     <Folder Name="/tests/Unit/">
@@ -149,7 +144,6 @@
         <Project Path="tests/Harbor.TestKit.Support/Harbor.TestKit.Support.csproj"/>
         <Project Path="tests/Harbor.TestKit.Tui/Harbor.TestKit.Tui.csproj"/>
         <Project Path="tests/Harbor.TestKit.Tests/Harbor.TestKit.Tests.csproj"/>
-        <Project Path="tests/Harbor.App.Avalonia.Tests/Harbor.App.Avalonia.Tests.csproj"/>
         <Project Path="tests/Harbor.App.Cli.Tests/Harbor.App.Cli.Tests.csproj"/>
         <Project Path="tests/Harbor.Application.Tests/Harbor.Application.Tests.csproj"/>
         <!-- #1616: tests for the extracted verified-change pipeline. -->
@@ -200,7 +194,6 @@
              exactly once. -->
         <Project Path="tests/Harbor.E2E.Framework.Tests/Harbor.E2E.Framework.Tests.csproj"/>
         <Project Path="tests/Harbor.E2E.Cli/Harbor.E2E.Cli.csproj"/>
-        <Project Path="tests/Harbor.E2E.App.Avalonia/Harbor.E2E.App.Avalonia.csproj"/>
         <Project Path="tests/Harbor.Tui.CellForge.PtyTests/Harbor.Tui.CellForge.PtyTests.csproj"/>
         <Project Path="tests/Harbor.LoadTests/Harbor.LoadTests.csproj"/>
     </Folder>

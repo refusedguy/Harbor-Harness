@@ -108,9 +108,6 @@ public sealed class ModelRefSingleParserTests
     /// </remarks>
     private static readonly string[] OwnedFiles =
     [
-        // #453: the producer of the shared-config reference, which is where
-        // ModelRef.Qualify is called now that the port carries a ModelRef.
-        "apps/Harbor.App.Avalonia/Services/CommonConfigReaderAdapter.cs",
         "src/Harbor.Tui.CellForge/Chat/Onboarding/OnboardingFlow.cs",
     ];
 
@@ -173,11 +170,6 @@ public sealed class ModelRefSingleParserTests
             + "matcher's spelling ('StartsWith' on a variable named 'prefix') is the same shape "
             + "as the provider/ prefix strip this rule is about. Listed because the matcher is "
             + "textual, not semantic.",
-        ["apps/Harbor.App.Avalonia/ViewModels/BreadcrumbBuilder.cs"] =
-            "NOT A REFERENCE. K24's breadcrumb splitter reads a FILESYSTEM path, which is "
-            + "slash-separated by definition. It splits on '/' to produce crumbs and appends "
-            + "'/' to a Windows drive root; neither operation parses a 'provider/model' "
-            + "reference. Listed because the matcher is textual, not semantic.",
         ["src/Harbor.Tui.CellForge.CodeGen/MarkupModuleResolver.cs"] =
             "NOT A REFERENCE. #3083 normalizes .harbor-ui import paths: it splits a filesystem "
             + "path on '/' to collapse '.' and '..' segments before matching module names. "
@@ -344,34 +336,22 @@ public sealed class ModelRefSingleParserTests
     }
 
     /// <summary>
-    ///     #453: the shared-config seam qualifies through the contract, and the
-    ///     qualification lives at the PRODUCER. The rule above proves an owned file
-    ///     delegates; this one names WHICH file must, so that moving the delegation
-    ///     somewhere the ratchet cannot see fails loudly instead of quietly
-    ///     emptying <see cref="OwnedFiles" />.
+    ///     SessionFactory receives an already-qualified ModelRef and must not
+    ///     qualify it a second time. The producer adapter moved to
+    ///     contrib/desktop-avalonia with the Avalonia app.
     /// </summary>
     [Test]
-    public async Task TheConfigSeam_QualifiesAtTheProducer_NotInTheConsumer()
+    public async Task TheConfigSeam_DoesNotRequalifyInTheConsumer()
     {
         string root = RequireRepoRoot();
-        const string producer = "apps/Harbor.App.Avalonia/Services/CommonConfigReaderAdapter.cs";
         const string consumer = "src/Harbor.Ui.Framework.Sessions/Sessions/SessionFactory.cs";
-
-        await Assert.That(CountDelegations(root, producer)).IsGreaterThan(0)
-            .Because(
-                "CommonConfigReaderAdapter is the one place that turns the config's two raw "
-                + "fields into a ModelRef. It must call ModelRef.Qualify: that is what rejects a "
-                + "blank or invalid provider half and normalizes it, and it is the reason the "
-                + "seam can hand out one value with one absence.");
 
         await Assert.That(CountDelegations(root, consumer)).IsEqualTo(0)
             .Because(
                 "SessionFactory used to call ModelRef.Qualify itself, because the port handed it "
                 + "two raw strings to qualify. It now receives a ModelRef, so a second "
                 + "qualification would be a re-derivation of a question the value has already "
-                + "answered — and the type would stop being the single place the rule lives. If "
-                + "the port's carrier is ever widened back to two strings, this fails and the "
-                + "qualification belongs here again.");
+                + "answered — and the type would stop being the single place the rule lives.");
     }
 
     /// <summary>

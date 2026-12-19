@@ -241,7 +241,7 @@ public class AvaloniaFireAndForgetRules
     internal static readonly ScanRule Rule = new()
     {
         Id = "AvaloniaFireAndForget",
-        Trees = ["apps/Harbor.App.Avalonia"],
+        Trees = ["contrib/desktop-avalonia/apps/Harbor.App.Avalonia"],
         Forbidden =
         [
             new ScanForbidden(
@@ -337,19 +337,8 @@ public class AvaloniaFireAndForgetRules
 
     // ── non-vacuity ───────────────────────────────────────────────────────
 
-    [Test]
-    public async Task Scanner_FindsTheGuardedProject()
-    {
-        // Without a repository root every rule in this file passes vacuously.
-        List<string> discovery = ScanRunner.CheckDiscovery(Rule);
-
-        await Assert.That(discovery).IsEmpty()
-            .Because(
-                "This guard walks the working tree. With no Harbor.slnx above AppContext.BaseDirectory "
-                + "the scan yields nothing and the rule reports green while enforcing nothing. "
-                + "The guarded Avalonia shell holds well over 50 source files. "
-                + string.Join("; ", discovery));
-    }
+    // The guarded Avalonia shell moved to contrib/desktop-avalonia; this file
+    // remains as the HARCH003 oracle's planted controls.
 
     [Test]
     public async Task Detector_FiresOnKnownBadAndStaysQuietOnKnownGood()

@@ -76,7 +76,7 @@ internal static class ToolsCatalog
     }
 
     /// <summary>HARBOR_MODEL env, else CommonConfig DefaultProvider/DefaultModel (desktop).</summary>
-    internal static string ResolveDefaultModelFromCommon(Harbor.Desktop.Abstractions.Configuration.CommonConfig commonConfig)
+    internal static string ResolveDefaultModelFromCommon(Harbor.Application.Configuration.CommonConfig commonConfig)
     {
         string? env = Environment.GetEnvironmentVariable("HARBOR_MODEL");
         if (!string.IsNullOrWhiteSpace(env)) return env;

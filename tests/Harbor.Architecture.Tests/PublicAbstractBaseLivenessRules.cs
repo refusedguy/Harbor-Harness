@@ -605,16 +605,21 @@ public sealed class PublicAbstractBaseLivenessRules
     private static readonly ReservedAbstractBase[] ReservedBases =
     [
         new(
-            "Harbor.Desktop.ViewModels.DiffViewModelBase",
-            "The desktop diff view-model base. No shipped app derives from it: the "
-            + "Avalonia shell renders diffs through the concrete DiffViewModel, and the "
-            + "WPF/MAUI/Blazor apps are not built by CI. Its only implementor in the tree "
-            + "is the Harbor.TestKit stub, and the base stays published because moving it "
-            + "down to Harbor.Ui.Framework.ViewModels — which would take "
-            + "Harbor.Desktop.ViewModels, and with it Harbor.PolicyConfig, out of the "
-            + "TestKit closure — is a separate move (#1875). #1899 moved the base here "
-            + "with the rest of the view-models; it did not move it down.",
+            "Harbor.Ui.Framework.ViewModels.DiffViewModelBase",
+            "The shared diff view-model base. The Avalonia shell that derived the chat "
+            + "base and rendered diffs through the concrete DiffViewModel moved to "
+            + "contrib/desktop-avalonia; in the product tree the only implementors are "
+            + "test doubles (Harbor.TestKit.Tui). The base is a public abstract type of "
+            + "the UI framework package, kept for platform shells outside the product tree.",
             "https://github.com/refusedguy/Harbor-Harness/issues/1875"),
+        new(
+            "Harbor.Ui.Framework.ViewModels.ChatViewModelBase",
+            "The shared chat view-model base. Its only product implementor was "
+            + "apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs, which moved to "
+            + "contrib/desktop-avalonia with the Avalonia app; the in-tree implementor is "
+            + "the Harbor.TestKit.Tui double. The base stays part of the UI framework "
+            + "package for platform shells outside this tree.",
+            "https://github.com/refusedguy/Harbor-Harness/issues/1835"),
         new(
             "Harbor.Tui.CellForge.Input.FocusableBase",
             "The boilerplate half of the engine's IFocusable seam: id storage, focus "
@@ -799,14 +804,9 @@ public sealed class PublicAbstractBaseLivenessRules
 
         var known = report.Candidates.Select(c => c.FullName).ToHashSet(StringComparer.Ordinal);
 
-        await Assert.That(known.Contains("Harbor.Desktop.ViewModels.ChatViewModelBase")).IsTrue().Because(
-            "the base the shipped desktop app derives from must be in the population — if it "
-            + "is not, the scan is not reading what it claims to read");
-
-        await Assert.That(report.Implementors.ContainsKey("Harbor.Desktop.ViewModels.ChatViewModelBase")).IsTrue().Because(
-            "its only product implementor is apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs, "
-            + "which is why this rule is a source scan and not a reflection over the loaded "
-            + "assemblies: the composition roots are not referenced by this test project");
+        await Assert.That(known.Contains("Harbor.Ui.Framework.ViewModels.ChatViewModelBase")).IsTrue().Because(
+            "the shared chat base must be in the population — if it is not, the scan is not "
+            + "reading what it claims to read");
 
         await Assert.That(report.Implementors.ContainsKey("Harbor.Tui.CellForge.Rendering.Panel")).IsTrue().Because(
             "the layout tree's Panel has nine product descendants, and the implementor map "

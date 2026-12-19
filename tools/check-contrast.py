@@ -42,8 +42,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
 
-DARK = "apps/Harbor.App.Avalonia/Themes/Dark.axaml"
-LIGHT = "apps/Harbor.App.Avalonia/Themes/Light.axaml"
+DARK = "contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Themes/Dark.axaml"
+LIGHT = "contrib/desktop-avalonia/apps/Harbor.App.Avalonia/Themes/Light.axaml"
 
 # (theme, foreground, background, threshold, tier, label)
 PAIRS = (

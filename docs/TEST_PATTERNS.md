@@ -974,7 +974,7 @@ has its own statics, its own environment, and its own application instance.
 to build), one `$HOME` and one Harbor home. Re-keying the classes apart would
 not make the suite faster; it would make two of them drive the same window.
 The lever is the process, not the attribute: the shards are defined in
-[`e2e-shards.json`](../tests/Harbor.E2E.App.Avalonia/e2e-shards.json) — a
+[`e2e-shards.json`](../contrib/desktop-avalonia/tests/Harbor.E2E.App.Avalonia/e2e-shards.json) — a
 GENERATED plan, produced by [`harbor-gates gen-e2e-shards`](../tools/gates/gen-e2e-shards)
 from the source tree and from a measured CI run — and CI runs them as one
 `dotnet exec` of the same assembly PER SHARD, each with its own
