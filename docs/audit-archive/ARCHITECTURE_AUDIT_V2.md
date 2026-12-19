@@ -11,7 +11,7 @@
 > Сейчас (2026-08-27): 51 src-проект, `Harbor.Domain` → `Harbor.Abstractions.Contracts`
 > (F1 decoupling, ADR-007), plugin pipeline decomposed into `Harbor.Plugins.*`,
 > появился ConsoleEx; часть renderers/apps/scripting — в `contrib/`. Пути ниже не
-> переписывались — сверяйтесь с [ARCHITECTURE_LAYERS.md](./ARCHITECTURE_LAYERS.md).
+> переписывались — сверяйтесь с [ARCHITECTURE_LAYERS.md](../ARCHITECTURE_LAYERS.md).
 
 **Date:** 2026-07-19 (revised)
 **Auditor:** Subagent A2 (`arch-audit-v2`)

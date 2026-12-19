@@ -4,7 +4,8 @@ The README leads with four animated GIFs. They are not hand-made and they are no
 committed by hand: they are recorded by the `demo-gifs` workflow
 ([`.github/workflows/demo.yml`](../.github/workflows/demo.yml)) from four VHS
 tapes, normalised onto a fixed frame cadence, checked against a numeric baseline
-manifest, and pushed straight back onto `dev`/`master`.
+manifest, and published to the workflow-owned `demo-gifs/regenerate` branch,
+which opens or updates a pull request against `dev`/`master`.
 
 This document is the maintainer guide for **updating them on purpose**. It exists
 because "a regenerated GIF appeared in a commit" is ambiguous: it can mean a
@@ -227,11 +228,16 @@ for it either.
 2. **Change the input, not the artifact.** Edit the tape, the renderer, or the
    `harbor demo` code. Never hand-edit a `.gif`, and never commit a `.gif` that
    your commit does not explain.
-3. **Let the workflow regenerate.** Push to `dev`. If the change is on the
+3. **Let the workflow regenerate.** Merge to `dev`. If the change is on the
    trigger surface the `demo-gifs` workflow records all four tapes, gates the
-   result and commits the GIFs back with the subject
-   `chore(demo): regenerate README GIFs [skip ci]`. **Pull after the run** — the
-   GIFs arrive as a new commit on the branch, not in your working tree.
+   result, commits the GIFs with the subject
+   `chore(demo): regenerate README GIFs [skip ci]`, pushes them to the
+   workflow-owned `demo-gifs/regenerate` branch and opens or updates a pull
+   request from that branch against `dev`. **Merge that pull request** — the
+   GIFs never arrive in your working tree, and a direct push to `dev` is
+   rejected by the branch ruleset. When the token is not allowed to open a pull
+   request, the run records the same branch and commit in a tracking issue
+   instead, and nothing is dropped silently.
 4. **Read the step summary before you read the diff.** The
    `Drift gate (size / frames / duration vs baseline)` step prints one table row
    per GIF and an explicit verdict list. That table is the evidence; the GIF bytes
@@ -244,7 +250,8 @@ for it either.
 
    This forces `enforce=false` for that run, so it can never both bless a change
    and pass on it; it refuses to write a partial manifest (all four GIFs must be
-   present). The rewritten `baseline.json` comes back in the auto-commit.
+   present). The rewritten `baseline.json` is published on the same
+   `demo-gifs/regenerate` branch and arrives through its pull request.
 6. **Say what you did in the PR**, using the two axes a reviewer cannot otherwise
    recover from a diff: which recording input changed, and which GIFs moved and by
    how much.
@@ -266,17 +273,21 @@ The one historical exception is PR #639, which changed the tapes, the toolchain
 and the demo command *and* carried the regenerated GIFs in the same commit. That
 works when the change set and its recording move together, which is exactly the
 case-A shape — but it is a bulk migration, not a routine. For an ordinary
-renderer change, push to `dev` and let the workflow do it.
+renderer change, merge to `dev` and let the workflow do it; the regenerated
+assets land through the pull request the workflow opens from
+`demo-gifs/regenerate`.
 
-**This rule is now a gate, not prose.** `ci.yml` lists `assets/demo/**` in *both*
-of its `paths-ignore` blocks, so a PR that touches nothing but a GIF used to
-trigger no `ci` run at all, and the push filter below does not cover the path
+**This rule is now a gate, not prose.** `ci.yml` lists `assets/demo/**` in its
+`push` `paths-ignore`, so a merge that carries nothing but a GIF never starts
+the heavy lane, and the `dotnet` path filter does not cover `assets/demo/**`
 either — the rule was stated in three documents and enforced by none. The
 `pr-no-gifs` job in [`demo.yml`](../.github/workflows/demo.yml) now runs on any
 `pull_request` touching `assets/demo/**` and fails it outright. It reads the PR's
 own file list (`git diff --name-only "$BASE_SHA" HEAD -- assets/demo/`, at
 `fetch-depth: 0`) and fails loudly if the diff cannot be computed, rather than
-reporting a PR it did not look at.
+reporting a PR it did not look at. The one allowance is a same-repository pull
+request whose head is the workflow-owned `demo-gifs/regenerate` branch — the
+recorder's own output, and nothing else.
 
 It is a `pull_request` trigger rather than another push path on purpose. The
 recorder commits `assets/demo/` on every successful re-record, so adding the path
@@ -516,14 +527,14 @@ evidence.
 | One GIF grew, others flat | that tape's scene outgrew its budget | the `Normalise frame pacing` step's table; `GIF_FRAMES` |
 | Wrong renderer in the output | the tape passes the wrong backend | `run-scene.sh <scene> <backend>` inside the tape |
 | Blank or frozen frames | CellForge path broken — no pipe may sit between it and the tty | the tape header comment and `run-scene.sh`; do not add scrubbing to the CellForge tapes |
-| `could not push regenerated GIFs after 5 attempts` | five lost races against `dev` | re-run; if it persists, the commit probably conflicts on the binaries |
+| `could not publish regenerated GIFs to demo-gifs/regenerate after 5 attempts` | five lost races against the workflow-owned branch | re-run; if it persists, the commit conflicts on the binaries |
 | `rebase onto origin/… conflicts` | two GIF changes raced | a human resolves; re-record rather than force-pushing |
 | Job skipped with `Last success … (<1h) — throttled` | the hourly throttle | wait, or `gh workflow run demo.yml` |
 
 ## Command reference
 
 ```bash
-# CI — the normal route: push to dev and let the workflow regenerate.
+# CI — the normal route: merge to dev and let the workflow regenerate.
 gh workflow run demo.yml
 gh workflow run demo.yml -f enforce=false            # annotate only
 gh workflow run demo.yml -f record_baseline=true     # rewrite baseline.json
@@ -589,7 +600,7 @@ is worse than a short one.
   gate cannot tell "this render regressed" from "this reference was never
   re-declared", and there is no run-history signal to compare against. The repair
   is `gh workflow run demo.yml -f record_baseline=true`, and it needs an owner
-  because it pushes regenerated binaries to `dev` without review. Recorded here
+  because it publishes regenerated binaries through a bot-branch pull request. Recorded here
   because a permanent red that is documented is at least not mistaken for a
   passing gate — see
   [The manifest is currently stale](#the-manifest-is-currently-stale-and-that-is-why-every-run-is-red).
