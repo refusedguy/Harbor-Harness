@@ -257,60 +257,6 @@ public static class WireCodec
         => await ReadFramedAsync<HarborResponse>(reader, ct).ConfigureAwait(false);
 
     /// <summary>
-    ///     Stream-convenience overload. Creates a transient reader over
-    ///     <paramref name="stream" /> for exactly one frame.
-    /// </summary>
-    /// <remarks>
-    ///     Correct only for strict request-response (lock-step) streams with no
-    ///     pipelined data: bytes over-read past the current frame are
-    ///     discarded when the transient reader completes. Multiplexed
-    ///     connections (e.g. the RPC client's interleaved event envelopes)
-    ///     MUST use the <see cref="PipeReader" /> overload with one persistent
-    ///     reader per connection instead.
-    /// </remarks>
-    public static async Task<HarborRequest?> ReadRequestAsync(
-        Stream stream,
-        CancellationToken ct = default)
-    {
-        PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
-        try
-        {
-            return await ReadFramedAsync<HarborRequest>(reader, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            await reader.CompleteAsync().ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
-    ///     Stream-convenience overload. Creates a transient reader over
-    ///     <paramref name="stream" /> for exactly one frame.
-    /// </summary>
-    /// <remarks>
-    ///     Correct only for strict request-response (lock-step) streams with no
-    ///     pipelined data: bytes over-read past the current frame are
-    ///     discarded when the transient reader completes. Multiplexed
-    ///     connections (e.g. the RPC client's interleaved event envelopes)
-    ///     MUST use the <see cref="PipeReader" /> overload with one persistent
-    ///     reader per connection instead.
-    /// </remarks>
-    public static async Task<HarborResponse?> ReadResponseAsync(
-        Stream stream,
-        CancellationToken ct = default)
-    {
-        PipeReader reader = PipeReader.Create(stream, new StreamPipeReaderOptions(leaveOpen: true));
-        try
-        {
-            return await ReadFramedAsync<HarborResponse>(reader, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            await reader.CompleteAsync().ConfigureAwait(false);
-        }
-    }
-
-    /// <summary>
     ///     Read one framed <see cref="HarborRequest" /> /
     ///     <see cref="HarborResponse" /> — the shared framing core: wait for a
     ///     complete frame via <see cref="ReadFrameAsync" />, deserialize
@@ -399,26 +345,6 @@ public static class WireCodec
     {
         if (bytes is null || bytes.Length == 0) return default;
         return MessagePackSerializer.Deserialize<T>(bytes, WireOptions, ct);
-    }
-
-    /// <summary>
-    ///     Non-throwing variant of <see cref="DeserializeDomain{T}" />:
-    ///     returns <see langword="false" /> when the bytes are absent or do
-    ///     not decode into a valid <typeparamref name="T" />.
-    /// </summary>
-    public static bool TryDeserializeDomain<T>(byte[]? bytes, out T? value, CancellationToken ct = default)
-    {
-        value = default;
-        if (bytes is null || bytes.Length == 0) return false;
-        try
-        {
-            value = MessagePackSerializer.Deserialize<T>(bytes, WireOptions, ct);
-            return true;
-        }
-        catch (MessagePackSerializationException)
-        {
-            return false;
-        }
     }
 }
 
@@ -525,19 +451,4 @@ internal sealed class PooledFrameBuffer : IBufferWriter<byte>, IDisposable
         _buffer = bigger;
         return _buffer;
     }
-}
-
-/// <summary>
-///     Convenience logger category name for IPC internals.
-/// </summary>
-public static class IpcLogCategories
-{
-    /// <summary>Logger category for the RPC server.</summary>
-    public const string Server = "Harbor.Ipc.Server";
-
-    /// <summary>Logger category for the RPC client.</summary>
-    public const string Client = "Harbor.Ipc.Client";
-
-    /// <summary>Logger category for the transport-level events.</summary>
-    public const string Transport = "Harbor.Ipc.Transport";
 }
