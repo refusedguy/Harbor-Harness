@@ -17,8 +17,10 @@
 //
 // WHY A BASELINE EXISTS AT ALL
 // ----------------------------
-// MEASURED on this branch (CI, `dotnet build Harbor.slnx -c Release`, analyzer
-// 1.3.0): 192 CFE0001 sites — 18 in production code, 174 under tests/.
+// MEASURED on the first landing (CI, `dotnet build Harbor.slnx -c Release`,
+// analyzer 1.3.0): 192 CFE0001 sites — 18 in production code, 174 under tests/.
+// The current pinned measurement is 207 total: 33 in shipped code and 174 under
+// tests/ (see `MeasuredTotalSites` below).
 //   * 174/174 in tests/ were FALSE POSITIVES of one shape: the guard is a bare
 //     `Assert.That(result.IsSuccess).IsTrue()` statement, and the analyzer's
 //     walker only models `if`-scoped checks, ternaries and switch arms, so it
@@ -26,12 +28,13 @@
 //     the thrown exception IS the failure signal, so these are suppressed
 //     centrally for tests/samples (same condition as the RS0030 exemption in
 //     Directory.Build.props), NOT with 174 call-site pragmas.
-//   * 18 in production: 1 was a REAL defect (HarborConfig.EffectiveModel, an
-//     unchecked .Value in a startup-path property getter) and was FIXED, not
-//     baselined. The other 17 are false positives of the early-return /
-//     early-continue shape, and carry a documented call-site pragma each.
+//   * Production contained REAL defects (HarborConfig.EffectiveModel and the
+//     SettingsViewModel constructor reads), which were FIXED rather than
+//     baselined. The remaining shipped sites are false positives of the
+//     early-return / early-continue shape, and carry a documented call-site
+//     pragma each.
 //
-// The 17 are the rows in `Baseline` below.
+// The false-positive rows are in `Baseline` below.
 //
 // GRANDFATHERING IS TYPE/MEMBER-GRANULAR, NOT LINE-GRANULAR — deliberately,
 // and for the same reason PresentationCapabilityRules is type-granular: adding
@@ -108,15 +111,20 @@ public sealed class CfeValueBaselineTests
     ///         pipeline removed <c>PluginReloadService.ReloadCoreAsync</c> and
     ///         its <c>result.Value</c> read with it (-1 member, -1 site).
     ///     </para>
+    ///     <para>
+    ///         V11-13 fixed the SettingsViewModel constructor reads and removed
+    ///         both CFE0001 pragmas: -2 production sites, so 35 -> 33 shipped and
+    ///         209 -> 207 total (the 174 test-side sites are unchanged).
+    ///     </para>
     /// </remarks>
-    private const int MeasuredTotalSites = 209;
+    private const int MeasuredTotalSites = 207;
 
     /// <summary>
-    ///     Measured CFE0001 sites in shipped code: 1 real defect baselined
-    ///     pending a product decision, plus 34 false positives now carrying a
-    ///     documented pragma.
+    ///     Measured CFE0001 sites in shipped code: 33 false positives now carrying
+    ///     a documented pragma. The real defects were fixed (EffectiveModel and
+    ///     the SettingsViewModel constructor).
     /// </summary>
-    private const int MeasuredProductionSites = 35;
+    private const int MeasuredProductionSites = 33;
 
     /// <summary>Measured CFE0001 sites under tests/, all suppressed centrally.</summary>
     private const int MeasuredTestSites = 174;
@@ -180,8 +188,6 @@ public sealed class CfeValueBaselineTests
             "guarded by a recursive pattern: is { IsSuccess: true } listed"),
         new("apps/Harbor.App.Avalonia/ViewModels/Board/BoardViewModel.cs", "RefreshAsync",
             "if (IsFailure) { log; return; } early return"),
-        new("apps/Harbor.App.Avalonia/ViewModels/SettingsViewModel.cs", "SettingsViewModel",
-            "REAL DEFECT baselined pending a product decision, NOT a false positive"),
     ];
 
     private static string? Root => RepoPaths.RepoRoot;
@@ -406,11 +412,11 @@ public sealed class CfeValueBaselineTests
     {
         await Assert.That(Baseline.Length).IsGreaterThan(0)
             .Because("an empty baseline would mean the backstop is not demonstrably load-bearing; "
-                   + "it is only meaningful because these 17 sites are real and were measured");
+                   + "it is only meaningful because these 26 members are real and were measured");
 
-        await Assert.That(Baseline.Length).IsEqualTo(27)
-            .Because("the shipped-code baseline is pinned at 27 members / 34 sites (CFE0001 counts "
-                   + "sites, this table counts members). It may only shrink: a new row is a new "
+        await Assert.That(Baseline.Length).IsEqualTo(26)
+            .Because("the shipped-code baseline is pinned at 26 members (CFE0001 counts sites, "
+                   + "this table counts members). It may only shrink: a new row is a new "
                    + "false positive claim that must be justified in review, and removing a row is "
                    + "always safe. If this number moved, re-measure and update "
                    + "docs/ROP-API-INVENTORY.md §5 in the same commit. #561 kept the member count "
@@ -421,8 +427,10 @@ public sealed class CfeValueBaselineTests
                    + "auth read took its `cfgResult.Value` site and its pragma with it (-1 member, "
                    + "-1 site). #1055s3 dropped it to 27: deleting the in-process plugin pipeline "
                    + "took `PluginReloadService.ReloadCoreAsync` and its `result.Value` site with "
-                   + "it (-1 member, -1 site), which is the whole point — the baseline only ever "
-                   + "shrinks because the guarded code stopped needing a guard.");
+                   + "it (-1 member, -1 site). V11-13 dropped it to 26: fixing the SettingsViewModel "
+                   + "constructor removed its real-defect row and both pragma sites (-1 member, "
+                   + "-2 sites). The baseline only ever shrinks because the guarded code stopped "
+                   + "needing a guard.");
     }
 
     /// <summary>
@@ -449,9 +457,10 @@ public sealed class CfeValueBaselineTests
         // a baseline test, so the finding is waived at the call site rather
         // than papered over. See the policy in tests/Directory.Build.props.
 #pragma warning disable TUnitAssertions0005 // the measured baseline constants are the subject: the test pins them and checks they reconcile
-        await Assert.That(MeasuredTotalSites).IsEqualTo(209)
-            .Because("209 is the CFE0001 count (35 shipped + 174 tests) on analyzer "
-                   + "1.3.0. It is recorded so that a future package bump which drops the "
+        await Assert.That(MeasuredTotalSites).IsEqualTo(207)
+            .Because("207 is the CFE0001 count (33 shipped + 174 tests) on analyzer "
+                   + "1.3.0 after V11-13 removed the SettingsViewModel defect and its two pragma "
+                   + "sites. It is recorded so that a future package bump which drops the "
                    + "diagnostic to zero shows up as a number to re-verify, not as a silent "
                    + "green build. See docs/ROP-API-INVENTORY.md §5.");
 

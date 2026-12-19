@@ -246,6 +246,11 @@
                                    Foreground="{StaticResource MochaBlue}" />
                         <TextBlock Text="Persists to ~/.harbor/config.json + ~/.harbor/avalonia.json"
                                    FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                        <TextBlock Text="{Binding LoadError}"
+                                   IsVisible="{Binding HasLoadError}"
+                                   FontSize="11" Foreground="{StaticResource ErrorBrush}"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"
+                                   AutomationProperties.Name="Settings load error" />
                     </StackPanel>
                     <Button Grid.Column="1" Classes="Subtle" Content="✕" Padding="10,4"
                             AutomationProperties.Name="Close settings"
