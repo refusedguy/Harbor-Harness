@@ -28,7 +28,7 @@ public class PromptsCommandTests : IDisposable
 
     private PromptsCommand CreateCommand(
         Func<string, Task<int>>? sender = null,
-        Func<string, string?>? getEnv = null,
+        Func<string?, string?>? getEnv = null,
         Func<string, string, int?>? launchEditor = null) =>
         new(_out, _err, globalRoot: _homeRoot, projectRoot: _projectRoot, sender: sender,
             getEnv: getEnv, launchEditor: launchEditor);

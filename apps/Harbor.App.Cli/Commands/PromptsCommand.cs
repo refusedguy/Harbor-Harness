@@ -32,7 +32,7 @@ public sealed partial class PromptsCommand
     private readonly string _globalRoot;
     private readonly string _projectRoot;
     private readonly Func<string, Task<int>> _sender;
-    private readonly Func<string, string?> _getEnv;
+    private readonly Func<string?, string?> _getEnv;
     private readonly Func<string, string, int?> _launchEditor;
     private static readonly StringComparison PathComparison = OperatingSystem.IsWindows()
         ? StringComparison.OrdinalIgnoreCase
@@ -44,7 +44,7 @@ public sealed partial class PromptsCommand
         string? globalRoot = null,
         string? projectRoot = null,
         Func<string, Task<int>>? sender = null,
-        Func<string, string?>? getEnv = null,
+        Func<string?, string?>? getEnv = null,
         Func<string, string, int?>? launchEditor = null)
     {
         _output = output;
