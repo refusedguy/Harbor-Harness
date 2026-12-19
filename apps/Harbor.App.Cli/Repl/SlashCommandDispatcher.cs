@@ -144,15 +144,25 @@ internal sealed class SlashCommandDispatcher
         IConfigStore configStore, AuthStore authStore,
         IProviderRegistry providers, Session session)
     {
-        return await HandleCoreAsync(input,
-            writer: msg => _ = renderer.WriteLineAsync(msg),
-            reader: async prompt =>
-            {
-                var r = await renderer.ReadLineAsync(prompt).ConfigureAwait(false);
-                return r.GetValueOrDefault(string.Empty);
-            },
-            agent, agentRegistry, configStore, authStore, providers, session,
-            onAgentSwitched: name => (renderer as BaseTuiRenderer)?.SetActiveAgent(name)).ConfigureAwait(false);
+        var writer = new ObservedSequentialWriter(
+            msg => renderer.WriteLineAsync(msg),
+            ex => SlashCommandDispatcherLog.WriterFaulted(_logger, ex));
+        try
+        {
+            return await HandleCoreAsync(input,
+                writer: writer.Write,
+                reader: async prompt =>
+                {
+                    var r = await renderer.ReadLineAsync(prompt).ConfigureAwait(false);
+                    return r.GetValueOrDefault(string.Empty);
+                },
+                agent, agentRegistry, configStore, authStore, providers, session,
+                onAgentSwitched: name => (renderer as BaseTuiRenderer)?.SetActiveAgent(name)).ConfigureAwait(false);
+        }
+        finally
+        {
+            await writer.FlushAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -740,4 +750,7 @@ internal static partial class SlashCommandDispatcherLog
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Error, Message = "Error dispatching command /{Command}")]
     public static partial void DispatchFailed(ILogger logger, Exception ex, string command);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Slash command writer failed")]
+    public static partial void WriterFaulted(ILogger logger, Exception ex);
 }

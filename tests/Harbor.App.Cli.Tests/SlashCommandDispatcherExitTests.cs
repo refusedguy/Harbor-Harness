@@ -92,6 +92,45 @@ public class SlashCommandDispatcherExitTests
         await Assert.That(outcome.ShouldQuit).IsFalse();
     }
 
+    [Test]
+    public async Task HandleAsync_FaultingRendererWriter_IsObservedAndLogged()
+    {
+        var logger = new CapturingLogger<SlashCommandDispatcher>();
+        var configStore = new JsonConfigStore();
+        var agents = new FakeAgentRegistry();
+        var dispatcher = new SlashCommandDispatcher(
+            logger,
+            new FakeToolRegistry(),
+            new FakeSessionStore(),
+            new OnboardingWizard(configStore, new AuthStore(configStore)),
+            new PermissionService(agents, NullLogger<PermissionService>.Instance));
+
+        SlashCommandOutcome outcome = await dispatcher.HandleAsync(
+            "/help",
+            new FaultingWriterRenderer(),
+            new FakeAgent(),
+            agents,
+            configStore,
+            new AuthStore(configStore),
+            new FakeProviderRegistry(),
+            Session.Create("/tmp/harbor-tests", "code", "test-provider", "test-model"));
+
+        await Assert.That(outcome.ShouldQuit).IsFalse();
+
+        // TaskFireAndForget's observer runs on the thread pool; wait for it.
+        for (int attempt = 0;
+             attempt < 200 && !logger.Capture.DetailedEntries.Any(static entry => entry.EventId == WriterFaultedEventId);
+             attempt++)
+        {
+            await Task.Delay(10);
+        }
+
+        await Assert.That(logger.Capture.DetailedEntries.Any(static entry => entry.EventId == WriterFaultedEventId)).IsTrue()
+            .Because("the slash writer fault must reach SlashCommandDispatcherLog.WriterFaulted instead of vanishing");
+    }
+
+    private const int WriterFaultedEventId = 7;
+
     // ── Minimal fakes: the quit path touches no dependencies, but the handler
     //    signature requires instances. /help exercises the renderer writer. ──
 
@@ -114,6 +153,31 @@ public class SlashCommandDispatcherExitTests
 
         public Task<Result> WriteLineAsync(string? text = null, CancellationToken ct = default) =>
             Task.FromResult(Result.Success());
+
+        public Task<Result> ClearAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
+
+        public void Dispose() { }
+    }
+
+    private sealed class FaultingWriterRenderer : ITuiRenderer
+    {
+        public ITuiRenderContext Context { get; } = new CaptureRenderContext();
+
+        public ViewRegistry Views { get; } = new();
+
+        public ViewModelRegistry ViewModels { get; } = new();
+
+        public Task<Result> InitializeAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
+
+        public Task RenderAsync(AgentEvent @event, CancellationToken ct = default) => Task.CompletedTask;
+
+        public Task<Maybe<string>> ReadLineAsync(string prompt, CancellationToken ct = default) =>
+            Task.FromResult(Maybe.From(string.Empty));
+
+        public Task<Result> WriteAsync(string text, CancellationToken ct = default) => Task.FromResult(Result.Success());
+
+        public Task<Result> WriteLineAsync(string? text = null, CancellationToken ct = default) =>
+            Task.FromException<Result>(new InvalidOperationException("renderer writer is down"));
 
         public Task<Result> ClearAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
 

@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.App.Cli.Hosting;
+using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Terminal.Abstractions;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,13 +21,16 @@ internal static class SetupVerb
         var wizard = host.Services.GetRequiredService<OnboardingWizard>();
         var renderer = host.Services.GetRequiredService<ITuiRenderer>();
         await renderer.InitializeAsync().ConfigureAwait(false);
-        var writer = (Action<string>)(msg => _ = renderer.WriteLineAsync(msg));
+        var writer = new ObservedSequentialWriter(
+            msg => renderer.WriteLineAsync(msg),
+            ex => SetupVerbLog.WriterFailed(logger, ex));
         var reader = (Func<string, Task<string>>)(async prompt =>
         {
             var r = await renderer.ReadLineAsync(prompt).ConfigureAwait(false);
             return r.GetValueOrDefault(string.Empty);
         });
-        var result = await wizard.RunAsync(reader, writer).ConfigureAwait(false);
+        var result = await wizard.RunAsync(reader, writer.Write).ConfigureAwait(false);
+        await writer.FlushAsync().ConfigureAwait(false);
         SetupVerbLog.SetupFinished(logger, result.IsSuccess);
         return result.IsSuccess ? 0 : 1;
     }
@@ -43,4 +47,7 @@ internal static partial class SetupVerbLog
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Information, Message = "Setup wizard finished with success={Success}")]
     public static partial void SetupFinished(ILogger logger, bool success);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Setup wizard writer failed")]
+    public static partial void WriterFailed(ILogger logger, Exception ex);
 }
