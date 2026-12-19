@@ -435,6 +435,68 @@ public class FileVersionCasTests
         }
     }
 
+    [Test]
+    public async Task Write_ExecuteAsync_FileChangedBetweenWrites_IsRejected_AndTheFileIsLeftAlone()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            string file = Path.Combine(root, "a.txt");
+            await File.WriteAllTextAsync(file, "original");
+
+            var tool = new WriteTool(NullLogger<WriteTool>.Instance);
+            var ctx = TestAgents.CreateToolContext();
+            string version = await ReadVersionAsync(file);
+
+            var first = await tool.ExecuteAsync(
+                TestArgs.FromPayload(new ToolPathContentVersionArgs(file, "first write", version)),
+                ctx);
+            await Assert.That(first.IsError).IsFalse();
+            string writeVersion = ExtractVersion(first.Output);
+
+            // Somebody else changes the file between the write that issued the
+            // token and the next write that presents it.
+            await File.WriteAllTextAsync(file, "changed between writes");
+
+            var second = await tool.ExecuteAsync(
+                TestArgs.FromPayload(new ToolPathContentVersionArgs(file, "second write", writeVersion)),
+                ctx);
+
+            await Assert.That(second.IsError).IsTrue();
+            await Assert.That(second.Output).Contains("changed on disk");
+            await Assert.That(second.Output).Contains(writeVersion);
+            await Assert.That(await File.ReadAllTextAsync(file)).IsEqualTo("changed between writes");
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task Read_ExecuteAsync_TruncatedWindow_ReportsTheFullFileVersion()
+    {
+        string root = NewTempRoot();
+        try
+        {
+            string file = Path.Combine(root, "a.txt");
+            await File.WriteAllTextAsync(file, "one\ntwo\nthree\n");
+
+            string fullVersion = await ReadVersionAsync(file);
+            var tool = new ReadTool(NullLogger<ReadTool>.Instance);
+            var result = await tool.ExecuteAsync(
+                TestArgs.FromPayload(new ToolPathLimitArgs(file, 1)),
+                TestAgents.CreateToolContext());
+
+            await Assert.That(result.IsError).IsFalse();
+            await Assert.That(ExtractVersion(result.Output)).IsEqualTo(fullVersion);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     private static async Task<string> ReadVersionAsync(string path)
     {
         var tool = new ReadTool(NullLogger<ReadTool>.Instance);

@@ -103,17 +103,18 @@ public sealed partial class WriteTool : ITool
 
         // #1757: compare-and-swap. When the caller states which version of the
         // file it observed, a file that moved on in the meantime is rejected
-        // instead of silently overwritten. The digest is taken BEFORE the
-        // write, so a mismatch is reported against the bytes that are on disk
-        // right now.
+        // instead of silently overwritten. The current bytes are read once as
+        // a single snapshot; the digest comes from that same snapshot, so a
+        // mismatch is reported against the bytes that are on disk right now.
         string? expectedVersion = JsonArgs.GetString(args, "expectedVersion");
         if (!string.IsNullOrWhiteSpace(expectedVersion))
         {
             string? currentDigest;
             try
             {
-                currentDigest = await FileVersion.ComputeDigestAsync(path, cancellationToken)
+                byte[]? snapshot = await FileVersion.ReadSnapshotAsync(path, cancellationToken)
                     .ConfigureAwait(false);
+                currentDigest = snapshot is null ? null : FileVersion.ComputeDigest(snapshot);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -136,6 +137,9 @@ public sealed partial class WriteTool : ITool
 
         bool existed = File.Exists(path);
         var encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        // Encode once: the bytes written and the reported version come from
+        // the same snapshot.
+        byte[] payload = encoding.GetBytes(content);
         try
         {
             if (createDirs)
@@ -153,7 +157,7 @@ public sealed partial class WriteTool : ITool
 
             // Explicit UTF-8 no BOM — stable across runtimes
 
-            await File.WriteAllTextAsync(path, content, encoding, cancellationToken)
+            await File.WriteAllBytesAsync(path, payload, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -176,15 +180,12 @@ public sealed partial class WriteTool : ITool
             return ToolResult.Error($"Failed to write: {ex.Message}");
         }
 
-        int byteCount = encoding.GetByteCount(content); // need encoding in scope — fix below
-        // use Encoding.UTF8.GetByteCount(content) instead if encoding local only in try
-
         string action = existed ? "Overwrote" : "Created";
-        int bytes = Encoding.UTF8.GetByteCount(content);
+        int bytes = payload.Length;
 
         // #1757: the version of what was just written, so the model can keep
         // writing against the file it now knows without re-reading it.
-        string digest = FileVersion.ComputeDigest(content.AsSpan(), encoding);
+        string digest = FileVersion.ComputeDigest(payload);
 
         return ToolResult.Success(
             $"{action} {path} ({content.Length} chars, {bytes} bytes) {FileVersion.Annotate(digest)}",
