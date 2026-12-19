@@ -7,11 +7,13 @@ namespace Harbor.App.Cli.Tests;
 ///     TuiMode pre-DI readers and classification.
 /// </summary>
 /// <remarks>
-///     Process-environment mutations (HOME / HARBOR_HOME / HARBOR_TUI) put
-///     this class in the shared <c>process-env</c> bucket; every test
+///     Process-environment mutations (HOME / HARBOR_HOME / HARBOR_TUI) are
+///     process-wide, so this class takes the bare exclusive form rather than a
+///     keyed peer group: it must not overlap any host-building test in this
+///     assembly (for example the CAF console-capturing tests). Every test
 ///     restores the previous values in a finally block.
 /// </remarks>
-[NotInParallel("process-env")]
+[NotInParallel]
 public class TuiModeTests
 {
     [Test]

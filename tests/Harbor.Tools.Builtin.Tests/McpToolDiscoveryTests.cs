@@ -209,6 +209,11 @@ public class McpToolDiscoveryTests
             await Assert.That(first.IsError).IsTrue();
             await Assert.That(first.Output).Contains("flaky");
 
+            // EOF arrives while the shell is still completing its exit; give
+            // the OS a moment to reap the first child so Process.HasExited is
+            // deterministic before the respawn call (#2227).
+            await Task.Delay(250);
+
             ToolResult second = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
             await Assert.That(second.IsError).IsFalse();
             await Assert.That(second.Output).Contains("ok");
