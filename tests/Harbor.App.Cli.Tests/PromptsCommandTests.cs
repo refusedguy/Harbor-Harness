@@ -26,8 +26,12 @@ public class PromptsCommandTests : IDisposable
         catch (UnauthorizedAccessException) { }
     }
 
-    private PromptsCommand CreateCommand(Func<string, Task<int>>? sender = null) =>
-        new(_out, _err, globalRoot: _homeRoot, projectRoot: _projectRoot, sender: sender);
+    private PromptsCommand CreateCommand(
+        Func<string, Task<int>>? sender = null,
+        Func<string?, string?>? getEnv = null,
+        Func<string, string, int?>? launchEditor = null) =>
+        new(_out, _err, globalRoot: _homeRoot, projectRoot: _projectRoot, sender: sender,
+            getEnv: getEnv, launchEditor: launchEditor);
 
     private async Task WritePrompt(string root, string name, string text) =>
         await File.WriteAllTextAsync(Path.Combine(root, name + ".md"), text);
@@ -260,6 +264,55 @@ public class PromptsCommandTests : IDisposable
         int exit = await CreateCommand().ExecuteAsync(["uninstall", "nope"]);
 
         await Assert.That(exit).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Edit_OpensTempFileWithDraft_AndPrintsEditedText()
+    {
+        string? editorSeen = null;
+        string? pathSeen = null;
+        string? initialSeen = null;
+        var cmd = CreateCommand(
+            getEnv: static name => string.Equals(name, "VISUAL", StringComparison.Ordinal) ? "fake-editor --wait" : null,
+            launchEditor: (editor, path) =>
+            {
+                editorSeen = editor;
+                pathSeen = path;
+                initialSeen = File.ReadAllText(path);
+                File.WriteAllText(path, "edited prompt body");
+                return 0;
+            });
+
+        int exit = await cmd.ExecuteAsync(["edit", "draft", "prompt"]);
+
+        await Assert.That(exit).IsEqualTo(0);
+        await Assert.That(editorSeen).IsEqualTo("fake-editor --wait");
+        await Assert.That(initialSeen).IsEqualTo("draft prompt");
+        await Assert.That(_out.ToString()).IsEqualTo("edited prompt body");
+        await Assert.That(pathSeen is not null && File.Exists(pathSeen)).IsFalse();
+    }
+
+    [Test]
+    public async Task Edit_EditorFailure_ReturnsOneAndReportsExitCode()
+    {
+        var cmd = CreateCommand(launchEditor: static (_, _) => 3);
+
+        int exit = await cmd.ExecuteAsync(["edit", "draft"]);
+
+        await Assert.That(exit).IsEqualTo(1);
+        await Assert.That(_err.ToString()).Contains("editor exited with code 3");
+        await Assert.That(_out.ToString()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Edit_EditorCouldNotStart_ReturnsOne()
+    {
+        var cmd = CreateCommand(launchEditor: static (_, _) => null);
+
+        int exit = await cmd.ExecuteAsync(["edit"]);
+
+        await Assert.That(exit).IsEqualTo(1);
+        await Assert.That(_err.ToString()).Contains("could not start editor");
     }
 
     [Test]

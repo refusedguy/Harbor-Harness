@@ -49,6 +49,10 @@ public sealed partial class BashTool : ITool
     // main/master. Resolved from the repository's refs before the command runs.
     private const string GitBaseVariable = "HARBOR_GIT_BASE";
 
+    // #3182: status output is throttled so a chatty command's stdout cannot
+    // trigger one progress publish per line.
+    private const int ProgressReportIntervalMs = 1000;
+
     /// <inheritdoc />
     public ToolSafetyProfile SafetyProfile => ToolSafetyProfile.Command();
 
@@ -77,6 +81,25 @@ public sealed partial class BashTool : ITool
                 p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() ?? "" : p.Value.GetRawText())
             : null;
 
+        // #3112: validate and fold explicit per-call overrides through the
+        // shared environment aggregator before any process is built.
+        Dictionary<string, string>? effectiveEnv = null;
+        if (env is not null)
+        {
+            Result<IReadOnlyDictionary<string, string>> aggregated =
+                ShellEnvironmentAggregator.Aggregate(null, env);
+            if (aggregated.IsFailure)
+                return ToolResult.Error(aggregated.Error);
+            effectiveEnv = new Dictionary<string, string>(aggregated.Value, StringComparer.Ordinal);
+        }
+
+        // #3112: parse proposed git branch/commit text through the shared
+        // pure normalizers before launching the shell.
+        Result<string> normalizedCommand = NormalizeGitCommand(command);
+        if (normalizedCommand.IsFailure)
+            return ToolResult.Error(normalizedCommand.Error);
+        command = normalizedCommand.Value;
+
         // S2 (#376): an explicit `cwd` wins; otherwise the context working
         // directory (the isolated worktree for sub-agent runs), else the
         // process directory. A missing effective directory fails closed.
@@ -92,7 +115,6 @@ public sealed partial class BashTool : ITool
         // command asks for it. The command text is NOT rewritten, so the
         // permission gate still sees exactly the string the caller approved;
         // only the child's environment gains the detected value.
-        var effectiveEnv = env;
         if (command.Contains(GitBaseVariable, StringComparison.Ordinal))
         {
             Result<string> detected = await ResolveGitBaseAsync(cwd ?? baseDir, cancellationToken)
@@ -142,6 +164,13 @@ public sealed partial class BashTool : ITool
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(timeout));
 
+        string? latestProgressLine = null;
+        using var progressCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+        Task progressTask = ReportProgressLoopAsync(
+            context, timeout, () => latestProgressLine, progressCts.Token);
+
+        try
+        {
         BashToolLog.Executing(_logger, command, timeout);
 
         process.StdoutLine += OnStdout;
@@ -246,6 +275,12 @@ public sealed partial class BashTool : ITool
         // still a completed command, so it gets a receipt too.
         await RecordReceiptAsync().ConfigureAwait(false);
         return result;
+        }
+        finally
+        {
+            progressCts.Cancel();
+            await progressTask.ConfigureAwait(false);
+        }
 
         // #3387: a receipt is a side-car observation, not part of the tool's
         // answer. It never changes the result (or a golden frame): a store
@@ -286,6 +321,7 @@ public sealed partial class BashTool : ITool
                 stdoutEof.TrySetResult();
                 return;
             }
+            latestProgressLine = e.Line;
             if (stdout.Builder.Length >= MaxOutputChars)
             {
                 stdoutDropped += e.Line.Length + 1;
@@ -308,6 +344,55 @@ public sealed partial class BashTool : ITool
             }
             stderr.Builder.Append(e.Line).Append('\n');
         }
+    }
+
+    /// <summary>
+    ///     #3182: reports tool progress through the existing
+    ///     <see cref="ToolContext.ReportProgress" /> seam. The first pass reports
+    ///     that the command is running (so even a long silent command is
+    ///     visible); later passes at most once per interval report the latest
+    ///     stdout line. Cancellation ends the pump without touching the result.
+    /// </summary>
+    private async Task ReportProgressLoopAsync(
+        ToolContext context,
+        int timeout,
+        Func<string?> readLatestLine,
+        CancellationToken ct)
+    {
+        string? lastLine = null;
+        bool reportedInitial = false;
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                string? line = readLatestLine();
+                if (!reportedInitial || !string.Equals(line, lastLine, StringComparison.Ordinal))
+                {
+                    string status = string.IsNullOrWhiteSpace(line)
+                        ? $"Running command (timeout {timeout}s)…"
+                        : $"Running: {SummarizeProgressLine(line)}";
+                    lastLine = line;
+                    reportedInitial = true;
+                    await context.ReportProgress(new ToolProgressUpdate(status), ct).ConfigureAwait(false);
+                }
+
+                await Task.Delay(ProgressReportIntervalMs, ct).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Normal end of the progress pump.
+        }
+        catch (Exception ex)
+        {
+            BashToolLog.ProgressReportFailed(_logger, ex);
+        }
+    }
+
+    private static string SummarizeProgressLine(string line)
+    {
+        string trimmed = line.Trim();
+        return trimmed.Length <= 160 ? trimmed : trimmed[..159] + "…";
     }
 
     /// <summary>
@@ -375,6 +460,177 @@ public sealed partial class BashTool : ITool
         }
     }
 
+    /// <summary>
+    ///     #3112: normalizes a simple <c>git branch &lt;name&gt;</c> or
+    ///     <c>git commit -m &lt;message&gt;</c> command through the pure
+    ///     <see cref="BranchNameGenerator" /> / <see cref="ConventionalCommitMessage" />
+    ///     helpers. Complex or unrelated commands pass through untouched.
+    /// </summary>
+    private static Result<string> NormalizeGitCommand(string command)
+    {
+        if (!TryTokenizeSimpleCommand(command, out List<string> tokens)
+            || tokens.Count < 2
+            || !string.Equals(tokens[0], "git", StringComparison.Ordinal))
+        {
+            return Result.Success(command);
+        }
+
+        if (string.Equals(tokens[1], "branch", StringComparison.Ordinal))
+        {
+            if (tokens.Count != 3 || IsGitFlagToken(tokens[2]))
+                return Result.Success(command);
+
+            string proposed = tokens[2];
+            if (IsValidGitBranchName(proposed))
+                return Result.Success(command);
+
+            string? slug = BranchNameGenerator.Parse(proposed);
+            return slug is null
+                ? Result.Failure<string>($"Invalid git branch name '{proposed}'.")
+                : Result.Success("git branch " + slug);
+        }
+
+        if (string.Equals(tokens[1], "commit", StringComparison.Ordinal))
+        {
+            if (tokens.Count != 4 || tokens[2] != "-m")
+                return Result.Success(command);
+
+            string proposed = tokens[3];
+            ConventionalCommitMessage? parsed = ConventionalCommitMessage.Parse(proposed);
+            if (parsed is null)
+            {
+                return Result.Failure<string>(
+                    "Commit message must follow Conventional Commits (type(scope): description).");
+            }
+
+            return Result.Success("git commit -m " + QuoteForShell(parsed.ToString()));
+        }
+
+        return Result.Success(command);
+    }
+
+    /// <summary>True for a git option token such as <c>-a</c> or <c>--list</c>.</summary>
+    private static bool IsGitFlagToken(string token)
+    {
+        if (token.Length < 2 || token[0] != '-')
+            return false;
+        int index = token.Length > 2 && token[1] == '-' ? 2 : 1;
+        return index < token.Length && char.IsAsciiLetter(token[index]);
+    }
+
+    /// <summary>True when the text is already a safe git ref name that should not be rewritten.</summary>
+    private static bool IsValidGitBranchName(string name)
+    {
+        if (name.Length == 0
+            || string.Equals(name, "HEAD", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith('-')
+            || name.StartsWith('.')
+            || name.EndsWith('.')
+            || name.EndsWith('/')
+            || name.Contains("..", StringComparison.Ordinal)
+            || name.Contains("//", StringComparison.Ordinal)
+            || name.Contains("@{", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (char c in name)
+        {
+            if (char.IsWhiteSpace(c) || char.IsControl(c)
+                || c is '~' or '^' or ':' or '?' or '*' or '[' or '\\' || c == '\u007F')
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Splits a simple shell command into unquoted words; rejects scripts
+    ///     with shell operators, expansions or unbalanced quotes so they pass
+    ///     through untouched instead of being rewritten.
+    /// </summary>
+    private static bool TryTokenizeSimpleCommand(string command, out List<string> tokens)
+    {
+        tokens = new List<string>();
+        var current = new System.Text.StringBuilder();
+        char quote = '\0';
+        bool hasToken = false;
+
+        for (int i = 0; i < command.Length; i++)
+        {
+            char c = command[i];
+            if (quote != '\0')
+            {
+                if (c == quote)
+                {
+                    quote = '\0';
+                }
+                else if (c == '\\' && quote == '"' && i + 1 < command.Length)
+                {
+                    current.Append(command[++i]);
+                }
+                else
+                {
+                    current.Append(c);
+                }
+                hasToken = true;
+                continue;
+            }
+
+            if (c is '\'' or '"')
+            {
+                quote = c;
+                hasToken = true;
+                continue;
+            }
+
+            if (c == '\\' && i + 1 < command.Length)
+            {
+                current.Append(command[++i]);
+                hasToken = true;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(c))
+            {
+                if (hasToken)
+                {
+                    tokens.Add(current.ToString());
+                    current.Clear();
+                    hasToken = false;
+                }
+                continue;
+            }
+
+            if (c is ';' or '&' or '|' or '>' or '<' or '$' or '`' or '(' or ')' or '{' or '}'
+                or '*' or '?' or '[' or ']' or '~')
+            {
+                return false;
+            }
+
+            current.Append(c);
+            hasToken = true;
+        }
+
+        if (quote != '\0')
+            return false;
+        if (hasToken)
+            tokens.Add(current.ToString());
+        return true;
+    }
+
+    private static string QuoteForShell(string text)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return "\"" + text.Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
+        }
+
+        return "'" + text.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
+    }
+
     private static string GetShell() =>
         OperatingSystem.IsWindows() ? "cmd.exe" : "/bin/bash";
 }
@@ -405,4 +661,7 @@ internal static partial class BashToolLog
 
     [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Could not record the command receipt for a completed bash command")]
     public static partial void ReceiptWriteFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Bash progress report failed; command continues")]
+    public static partial void ProgressReportFailed(ILogger logger, Exception ex);
 }

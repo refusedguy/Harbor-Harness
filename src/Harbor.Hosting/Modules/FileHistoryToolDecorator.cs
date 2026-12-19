@@ -87,26 +87,29 @@ public sealed class FileHistoryToolDecorator : ITool
         // is the permission system's decision (an out-of-workspace path becomes
         // an approval prompt), not a pre-image side effect. A skipped capture
         // only means that write has no rewind point.
-        CapturePreImage(args, context);
-        return await _preImageTarget.ExecuteAsync(args, context, cancellationToken).ConfigureAwait(false);
+        PendingCapture? capture = CapturePreImage(args, context);
+        ToolResult result = await _preImageTarget.ExecuteAsync(args, context, cancellationToken).ConfigureAwait(false);
+        if (capture is not null && !result.IsError)
+            RecordPostImage(capture);
+        return result;
     }
 
     /// <summary>Captures the target's pre-image when the path is inside the workspace.</summary>
-    private void CapturePreImage(JsonElement args, ToolContext context)
+    private PendingCapture? CapturePreImage(JsonElement args, ToolContext context)
     {
         if (string.IsNullOrWhiteSpace(context.WorkingDirectory)
             || args.ValueKind != JsonValueKind.Object
             || !args.TryGetProperty("path", out JsonElement rawPathElement)
             || rawPathElement.ValueKind != JsonValueKind.String)
         {
-            return;
+            return null;
         }
 
         string rawPath = rawPathElement.GetString()!;
         string workspaceRoot = Path.GetFullPath(context.WorkingDirectory!);
         var resolution = ToolPaths.ResolveAgainst(workspaceRoot, rawPath);
         if (resolution.IsFailure)
-            return;
+            return null;
         string fullPath = resolution.Value;
 
         try
@@ -117,13 +120,51 @@ public sealed class FileHistoryToolDecorator : ITool
             FileHistoryTrackResult track = tracker.TrackBeforeWrite(relative);
 
             if (track.IsRejected)
+            {
                 FileHistoryToolDecoratorLog.FileHistorySkipped(_preImageLog, TargetName(), track.Reason!);
+                return null;
+            }
+
+            return new PendingCapture(
+                workspaceRoot,
+                context.SessionId,
+                relative,
+                fullPath,
+                track.PreImage?.BlobHash);
         }
         catch (Exception ex)
         {
             FileHistoryToolDecoratorLog.FileHistoryCaptureFailed(_preImageLog, ex, TargetName());
+            return null;
         }
     }
+
+    /// <summary>
+    ///     #3108: records the post-write baseline alongside the captured
+    ///     pre-image so <c>sessions rewind --files</c> can restore the file.
+    ///     Best-effort like capture: a journal failure must not fail the write.
+    /// </summary>
+    private void RecordPostImage(PendingCapture capture)
+    {
+        try
+        {
+            FileOriginSnapshot baseline = RewindOriginGuard.Capture(capture.FullPath);
+            string sessionRewind = Path.Combine(capture.WorkspaceRoot, ".rewind", capture.SessionId);
+            new RewindJournal(sessionRewind).Record(
+                new FileRewindEntry(capture.RelativePath, capture.PreImageBlobHash, baseline));
+        }
+        catch (Exception ex)
+        {
+            FileHistoryToolDecoratorLog.RewindJournalFailed(_preImageLog, ex, TargetName());
+        }
+    }
+
+    private sealed record PendingCapture(
+        string WorkspaceRoot,
+        string SessionId,
+        string RelativePath,
+        string FullPath,
+        string? PreImageBlobHash);
 }
 
 /// <summary>SG1-style logging surface for <see cref="FileHistoryToolDecorator" />.</summary>
@@ -136,4 +177,8 @@ internal static partial class FileHistoryToolDecoratorLog
     [LoggerMessage(EventId = 2, Level = LogLevel.Error,
         Message = "Pre-image capture failed for {Tool}; the write was refused")]
     public static partial void FileHistoryCaptureFailed(ILogger logger, Exception ex, string tool);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning,
+        Message = "Rewind journal update failed for {Tool}")]
+    public static partial void RewindJournalFailed(ILogger logger, Exception ex, string tool);
 }

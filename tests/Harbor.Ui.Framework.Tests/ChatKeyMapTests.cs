@@ -127,6 +127,8 @@ public class ChatKeyMapTests
         // (open a palette, hand the terminal to $EDITOR) outside the reducer.
         await Assert.That(Map.Resolve(UiKey.ForChar('p', KeyModifierSet.Ctrl)))
             .IsEqualTo(ChatAction.TogglePalette);
+        await Assert.That(Map.Resolve(UiKey.ForChar('o', KeyModifierSet.Ctrl)))
+            .IsEqualTo(ChatAction.TogglePalette);
         await Assert.That(Map.Resolve(UiKey.ForChar('j', KeyModifierSet.Ctrl)))
             .IsEqualTo(ChatAction.JumpPalette);
         await Assert.That(Map.Resolve(UiKey.ForChar('e', KeyModifierSet.Ctrl)))
