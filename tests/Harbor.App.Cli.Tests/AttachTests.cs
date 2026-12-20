@@ -188,7 +188,7 @@ public class AttachTests
         using var bridge = new ChatScreenBridge(
             eventBus, screen.Timeline, status, autoSubscribe: false);
 
-        var stdin = new MemoryStream(Encoding.UTF8.GetBytes("hello remote\r"));
+        var stdin = new GatedInput(Encoding.UTF8.GetBytes("hello remote\r"));
         using var input = new TerminalInputSource(stdin, new TerminalInputSourceOptions
         {
             SizeProvider = () => (Cols, Rows),
@@ -221,7 +221,14 @@ public class AttachTests
             new NullModeController());
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        int exitCode = await runner.RunAsync(cts.Token);
+        Task<int> run = runner.RunAsync(cts.Token);
+        await AsyncWaits.WaitForAsync(
+            () => Art(screenSession.Back).Contains("Готово: remote-ответ", StringComparison.Ordinal),
+            "remote assistant response painted",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+        stdin.ReleaseEof();
+        int exitCode = await run;
 
         await Assert.That(exitCode).IsEqualTo(0);
         await Assert.That(client.Prompts.Contains("hello remote")).IsTrue();
@@ -437,6 +444,53 @@ public class AttachTests
             await _lastEventRead.Task.WaitAsync(ct);
             return Result.Success();
         }
+    }
+
+    private sealed class GatedInput : Stream
+    {
+        private readonly byte[] _prefix;
+        private readonly TaskCompletionSource<bool> _eof =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _offset;
+
+        public GatedInput(byte[] prefix) => _prefix = prefix;
+
+        public void ReleaseEof() => _eof.TrySetResult(true);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override async ValueTask<int> ReadAsync(
+            Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (_offset < _prefix.Length)
+            {
+                int count = Math.Min(buffer.Length, _prefix.Length - _offset);
+                _prefix.AsSpan(_offset, count).CopyTo(buffer.Span);
+                _offset += count;
+                return count;
+            }
+
+            await _eof.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class StubConfigStore : IConfigStore

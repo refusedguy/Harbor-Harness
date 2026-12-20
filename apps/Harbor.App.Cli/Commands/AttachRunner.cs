@@ -2,26 +2,17 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
-using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
-using Harbor.Abstractions.Sessions;
-using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
-using Harbor.Application.Diagnostics;
-using Harbor.Application.Observability;
-using Harbor.Hosting;
-using Harbor.Hosting.Rendering;
 using Harbor.Ipc;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
-using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,17 +49,22 @@ internal static class AttachRunner
         IConfigStore configStore = services.GetRequiredService<IConfigStore>();
         Result<HarborConfig> configResult = await configStore.LoadAsync(ct).ConfigureAwait(false);
         HarborConfig config = configResult.IsSuccess ? configResult.Value : HarborConfig.Default;
-        string[] modelParts = config.EffectiveModel.Split('/', 2);
-        string provider = modelParts[0];
-        string model = modelParts.Length > 1 ? modelParts[1] : config.EffectiveModel;
+        Result<ModelRef> modelRefResult = ModelRef.TryParse(config.EffectiveModel);
+        if (modelRefResult.IsFailure)
+        {
+            error.WriteLine($"attach: {modelRefResult.Error}");
+            return 1;
+        }
+
+        ModelRef modelRef = modelRefResult.Value;
 
         Result<Session> sessionResult = await ResolveSessionAsync(
             reconnecting,
             options.SessionId,
             Environment.CurrentDirectory,
             config.Agent,
-            provider,
-            model,
+            modelRef.ProviderId.Value,
+            modelRef.ModelId,
             ct).ConfigureAwait(false);
         if (sessionResult.IsFailure)
         {
@@ -119,7 +115,7 @@ internal static class AttachRunner
             remoteAgent.Initialize(session, agentDefinition);
 
             screens = BuildScreens(services, eventBus);
-            LegacySlashRunner legacySlash = BuildLegacySlash(services, sessionStore, loggerFactory);
+            LegacySlashRunner legacySlash = CliInfrastructure.CreateLegacySlashRunner(services, sessionStore);
             var runner = new CellForgeReplRunner(
                 new CellForgeCoreServices(
                     configStore,
@@ -130,18 +126,7 @@ internal static class AttachRunner
                     remoteAgent,
                     legacySlash,
                     loggerFactory.CreateLogger<CellForgeReplRunner>()),
-                new CellForgeOptionalServices(
-                    sessionStore,
-                    services.GetService<IRendererPipeline>(),
-                    services.GetService<ITokenTracker>(),
-                    services.GetService<PluginReloadService>(),
-                    services.GetService<IProviderHealthCheck>(),
-                    services.GetService<IPanelRegistry>(),
-                    services.GetService<DiagnosticsAggregator>(),
-                    services.GetService<IGitQuery>())
-                {
-                    TurnChanges = services.GetService<TurnChangeOracle>(),
-                },
+                CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore),
                 screens,
                 session,
                 TerminalModeControllers.CreateForCurrentPlatform());
@@ -214,9 +199,7 @@ internal static class AttachRunner
         if (!string.IsNullOrWhiteSpace(sessionId))
         {
             Result<Session> existing = await client.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
-            return existing.IsFailure
-                ? Result.Failure<Session>($"session '{sessionId}' not found: {existing.Error}")
-                : existing;
+            return existing.MapError(error => $"session '{sessionId}' not found: {error}");
         }
 
         return await client.CreateSessionAsync(directory, agent, provider, model, ct).ConfigureAwait(false);
@@ -245,27 +228,6 @@ internal static class AttachRunner
             services.GetRequiredService<TerminalInputSource>(),
             services.GetRequiredService<ITerminalBackend>(),
             coordinator);
-    }
-
-    private static LegacySlashRunner BuildLegacySlash(
-        IServiceProvider services, ISessionStore sessionStore, ILoggerFactory loggerFactory)
-    {
-        var slashes = new SlashCommandDispatcher(
-            loggerFactory.CreateLogger<SlashCommandDispatcher>(),
-            services.GetRequiredService<IToolRegistry>(),
-            sessionStore,
-            services.GetRequiredService<OnboardingWizard>(),
-            services.GetRequiredService<IPermissionService>(),
-            services.GetService<PluginReloadService>(),
-            services.GetService<IRendererPipeline>(),
-            SkillFreshnessStartup.RefreshCommand(services),
-            SkillFreshnessStartup.UpdateCommand(services));
-        return new LegacySlashRunner(
-            slashes,
-            services.GetRequiredService<IAgentRegistry>(),
-            services.GetRequiredService<IConfigStore>(),
-            services.GetRequiredService<AuthStore>(),
-            services.GetRequiredService<IProviderRegistry>());
     }
 }
 

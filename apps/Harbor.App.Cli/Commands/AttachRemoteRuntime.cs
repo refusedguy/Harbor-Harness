@@ -383,11 +383,17 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
                     Result<IReadOnlyList<AgentMessage>> messages =
                         await _client.GetMessagesAsync(started.SessionId, ct).ConfigureAwait(false);
                     if (messages.IsSuccess)
+                    {
                         history = messages.Value;
+                    }
+                    else
+                    {
+                        IpcEventBusLog.HistoryFetchFailed(_logger, messages.Error);
+                    }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    IpcEventBusLog.HistoryFetchFailed(_logger, ex);
+                    IpcEventBusLog.HistoryFetchFailed(_logger, ex.Message);
                 }
 
                 return new AgentStartEvent(started.SessionId, history);
@@ -470,8 +476,8 @@ internal static partial class IpcEventBusLog
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "IPC event subscriber failed")]
     public static partial void SubscriberFailed(ILogger logger, Exception ex);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Could not fetch session history for attach replay")]
-    public static partial void HistoryFetchFailed(ILogger logger, Exception ex);
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Could not fetch session history for attach replay: {Error}")]
+    public static partial void HistoryFetchFailed(ILogger logger, string error);
 }
 
 /// <summary>
