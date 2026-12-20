@@ -27,7 +27,7 @@
 
   <!-- NativeAOT publish defaults (per-project opt-in via PublishAot=true) -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true'">
-    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">true</InvariantGlobalization>
     <StackTraceSupport>false</StackTraceSupport>
     <DebuggerSupport>false</DebuggerSupport>
     <EventSourceSupport>false</EventSourceSupport>
