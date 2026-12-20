@@ -18,18 +18,18 @@ public sealed class TokenTracker : ITokenTracker
     private int _totalCacheWriteTokens;
 
     // Running-estimate cache (B3), scoped per session (#80): each entry covers
-    // exactly the leading Count messages of that session's history. Appends
-    // reported through <see cref="RecordAppendedMessage" /> extend the entry
-    // incrementally; any other change to the history (external append,
-    // compaction prune, truncation, or an in-place content rewrite reported
-    // through <see cref="RecordUpdatedMessage" />) desynchronizes the entry and
-    // forces exactly one full rescan on the next ShouldCompact call before O(1)
-    // checks resume. A bare same-count/different-content rewrite without such a
-    // report is invisible to the Count-keyed fast path by construction (#1106).
-    // A single count-keyed cache here used to collide across sessions sharing
-    // this singleton (same message count, different content → wrong estimate →
-    // wrong compaction decision), hence the per-session dictionary. Guarded by
-    // _sync: the tracker is a singleton fed by concurrent session runs.
+    // exactly the leading Count messages of that session's history, identified
+    // by the first and last message ids as well as the count. The ids catch a
+    // same-count content swap (a compaction summary replacing the first message
+    // when tailStart == 1) that a count-only key would answer with the old
+    // estimate. Appends reported through <see cref="RecordAppendedMessage" />
+    // extend the entry incrementally; an in-place content rewrite reported
+    // through <see cref="RecordUpdatedMessage" /> drops the entry and forces
+    // exactly one full rescan on the next ShouldCompact call before O(1) checks
+    // resume. A bare same-count rewrite that keeps the same first/last ids
+    // without such a report is invisible to the fast path by construction
+    // (#1106). Guarded by _sync: the tracker is a singleton fed by concurrent
+    // session runs.
     private readonly Dictionary<string, SessionEstimate> _estimates = new(StringComparer.Ordinal);
 
     private int _reserveTokens = CompactionPolicy.DefaultReserveTokens;
@@ -122,12 +122,13 @@ public sealed class TokenTracker : ITokenTracker
                 _estimates[message.SessionId] = current with
                 {
                     Estimate = current.Estimate + increment,
-                    Count = current.Count + 1
+                    Count = current.Count + 1,
+                    TailId = message.Id
                 };
             }
             else
             {
-                _estimates[message.SessionId] = new SessionEstimate(increment, 1);
+                _estimates[message.SessionId] = new SessionEstimate(increment, 1, message.Id, message.Id);
             }
         }
     }
@@ -198,10 +199,11 @@ public sealed class TokenTracker : ITokenTracker
         {
             if (sessionId is not null
                 && _estimates.TryGetValue(sessionId, out SessionEstimate? cached)
-                && cached.Count == messages.Count)
+                && Matches(cached, messages))
             {
                 // Fast path: the entry covers exactly this session's history
-                // length, so no message can have been appended or pruned since.
+                // shape (count plus first/last ids), so no message can have
+                // been appended, pruned, or replaced at the boundary since.
                 estimated = cached.Estimate;
             }
             else
@@ -212,13 +214,54 @@ public sealed class TokenTracker : ITokenTracker
                 estimated = _estimator.EstimateMessages(messages);
                 if (sessionId is not null)
                 {
-                    _estimates[sessionId] = new SessionEstimate(estimated, messages.Count);
+                    _estimates[sessionId] = new SessionEstimate(
+                        estimated, messages.Count, messages[0].Id, messages[^1].Id);
                 }
             }
         }
 
         return estimated > model.ContextWindow - reserve;
     }
+
+    /// <summary>
+    ///     Returns the cached estimate for <paramref name="messages" /> when the
+    ///     cache matches its shape, otherwise scans once and caches the result.
+    ///     Used by the precompute lead-band check so it does not rescan the whole
+    ///     history on every below-threshold turn.
+    /// </summary>
+    internal int GetOrEstimate(IReadOnlyList<AgentMessage> messages)
+    {
+        Ensure.NotNull(messages);
+        if (messages.Count == 0)
+        {
+            return 0;
+        }
+
+        string? sessionId = messages[0]?.SessionId;
+        lock (_sync)
+        {
+            if (sessionId is not null
+                && _estimates.TryGetValue(sessionId, out SessionEstimate? cached)
+                && Matches(cached, messages))
+            {
+                return cached.Estimate;
+            }
+
+            int estimated = _estimator.EstimateMessages(messages);
+            if (sessionId is not null)
+            {
+                _estimates[sessionId] = new SessionEstimate(
+                    estimated, messages.Count, messages[0].Id, messages[^1].Id);
+            }
+
+            return estimated;
+        }
+    }
+
+    private static bool Matches(SessionEstimate cached, IReadOnlyList<AgentMessage> messages) =>
+        cached.Count == messages.Count
+        && string.Equals(cached.FirstId, messages[0].Id, StringComparison.Ordinal)
+        && string.Equals(cached.TailId, messages[^1].Id, StringComparison.Ordinal);
 
     public TokenStats GetStats()
     {
@@ -247,7 +290,9 @@ public sealed class TokenTracker : ITokenTracker
     /// <summary>Per-session running estimate: token sum over the leading Count messages.</summary>
     /// <param name="Estimate">Cached token estimate.</param>
     /// <param name="Count">History length the estimate covers.</param>
-    private sealed record SessionEstimate(int Estimate, int Count);
+    /// <param name="FirstId">Id of the first message the estimate covers.</param>
+    /// <param name="TailId">Id of the last message the estimate covers.</param>
+    private sealed record SessionEstimate(int Estimate, int Count, string? FirstId, string? TailId);
 }
 
 /// <summary>

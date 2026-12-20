@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Sessions;
 using Harbor.TestKit;
@@ -299,5 +301,79 @@ public class TokenTrackerTests
         var quietTracker = new TokenTracker(new HeuristicTokenEstimator(), quietLogger);
         await Assert.That(quietTracker.ShouldCompact(history, Model(4_096))).IsFalse();
         await Assert.That(quietLogger.Warnings.Count).IsEqualTo(0);
+    }
+
+    /// <summary>
+    ///     A compaction that folds exactly one message replaces the first
+    ///     message with the summary and keeps the same history count. A
+    ///     count-only cache answered the new view with the old over-threshold
+    ///     estimate and re-triggered compaction; the first/last ids in the key
+    ///     force the rescan.
+    /// </summary>
+    [Test]
+    public async Task ShouldCompact_SameCountDifferentFirstMessage_RescansInsteadOfReusingStaleEstimate()
+    {
+        var tracker = new TokenTracker();
+        var tail1 = Msg("s1", new string('t', 100));
+        var tail2 = Msg("s1", new string('u', 100));
+        var oldFirst = Msg("s1", new string('a', 4_000));
+        var oldView = new List<AgentMessage> { oldFirst, tail1, tail2 };
+        int oldEstimate = tracker.EstimateTokens(oldView);
+        var tight = Model(oldEstimate + 16_383);
+        await Assert.That(tracker.ShouldCompact(oldView, tight)).IsTrue();
+
+        var summary = new AssistantMessage(
+            Guid.NewGuid().ToString("N"),
+            "s1",
+            DateTimeOffset.UtcNow,
+            [new TextPart("s")],
+            StopReason.Stop,
+            new Usage(0, 1),
+            "test-model",
+            IsSummary: true);
+        var newView = new List<AgentMessage> { summary, tail1, tail2 };
+        int newEstimate = tracker.EstimateTokens(newView);
+        await Assert.That(newEstimate).IsLessThan(oldEstimate);
+
+        var loose = Model(newEstimate + 16_384);
+        await Assert.That(tracker.ShouldCompact(newView, loose)).IsFalse()
+            .Because("same count, different first message must not reuse the old view's estimate");
+    }
+
+    /// <summary>
+    ///     The tracker bills a tool result on the inline-capped preview the
+    ///     request path sends, not on the full domain output. Counting the raw
+    ///     output made a trimmed tail look over the window and re-triggered
+    ///     compaction every turn.
+    /// </summary>
+    [Test]
+    public async Task EstimateMessage_ToolResult_MatchesTrimmedRequestLength()
+    {
+        var tracker = new TokenTracker();
+        string huge = new string('x', 100_000);
+        var toolResult = new ToolResultMessage(
+            "tr",
+            "s1",
+            DateTimeOffset.UtcNow,
+            [new ToolResultEntry("call-1", "read", huge, false)]);
+        var assistant = new AssistantMessage(
+            "a1",
+            "s1",
+            DateTimeOffset.UtcNow,
+            [new ToolCallPart("call-1", "read", JsonDocument.Parse("{}").RootElement.Clone())],
+            StopReason.ToolUse,
+            new Usage(0, 0),
+            "test-model");
+
+        var converter = new MessageConverter();
+        IReadOnlyList<LlmMessage> converted = converter.ToLlmMessages(new AgentMessage[] { assistant, toolResult });
+        var wire = (LlmToolResultMessage)converted[1];
+        int actual = tracker.Estimate(wire.Output) + 100;
+        int estimated = tracker.EstimateMessage(toolResult);
+
+        await Assert.That(estimated).IsLessThan(2_000)
+            .Because("100k chars of tool output must not be billed as 25k tokens when the request sends ~2k chars");
+        await Assert.That(Math.Abs(estimated - actual)).IsLessThan(100)
+            .Because("the estimate must track the trimmed/spill-preview request path");
     }
 }

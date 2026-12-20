@@ -1,4 +1,5 @@
 #nullable enable
+Harbor.Abstractions.Sessions.HeuristicTokenEstimator.HeuristicTokenEstimator(int maxInlineChars) -> void
 Harbor.Abstractions.Agents.IAgentBoard
 Harbor.Abstractions.Agents.IAgentBoard.Post(string! kind, string! sourceSession, string? targetSession, string! body) -> bool
 Harbor.Abstractions.Plugins.IPlugin.Dependencies.get -> System.Collections.Generic.IReadOnlyList<string!>!

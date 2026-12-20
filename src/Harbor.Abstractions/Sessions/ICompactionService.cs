@@ -96,7 +96,8 @@ public interface ITokenEstimator
 /// <remarks>
 ///     For CJK characters (Han range) uses chars/2 instead of chars/4 to account for the
 ///     higher token density of CJK text. Adds a fixed 100-token per-message overhead for
-///     structural framing.
+///     structural framing. Tool results are billed on the inline-capped preview the
+///     request path sends, not on the full domain output.
 ///     <para>
 ///         Performance: the walk goes through <see cref="AgentMessageVisitor{TResult}" />
 ///         / <see cref="ContentPartVisitor{TResult}" />, whose <c>Walk</c> uses
@@ -114,10 +115,39 @@ public interface ITokenEstimator
 /// </remarks>
 public sealed class HeuristicTokenEstimator : ITokenEstimator
 {
-    /// <inheritdoc />
-    public int Estimate(string text)
+    private const string SpillPrefix = "\n…[spilled: this output is ";
+    private const string SpillMiddle = " chars and did not fit the context. Full output: ";
+    private const string SpillBytesPrefix = " (";
+    private const string SpillBytesSuffix = " bytes). Read it back with spill_read {\"path\": \"";
+    private const string SpillSuffix = "\"}]";
+
+    // The request path's spill note embeds the spill file path. The estimator
+    // does not have the store, so it bills a representative path length; the
+    // difference from the real path is a few dozen tokens at most.
+    private const int EstimatedSpillPathChars = 96;
+
+    private readonly int _maxInlineChars;
+
+    /// <summary>Create an estimator using the default inline tool-result budget.</summary>
+    public HeuristicTokenEstimator()
+        : this(Harbor.Abstractions.Tools.ToolOutputSpillPolicy.DefaultMaxInlineChars)
     {
-        if (string.IsNullOrEmpty(text)) return 0;
+    }
+
+    /// <summary>Create an estimator matching the request path's inline tool-result budget.</summary>
+    /// <param name="maxInlineChars">The inline budget per tool result, in characters.</param>
+    public HeuristicTokenEstimator(int maxInlineChars)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxInlineChars);
+        _maxInlineChars = maxInlineChars;
+    }
+
+    /// <inheritdoc />
+    public int Estimate(string text) => string.IsNullOrEmpty(text) ? 0 : EstimateSpan(text.AsSpan());
+
+    private int EstimateSpan(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty) return 0;
 
         int cjkCount = 0;
         // Index-based loop avoids the `foreach (char c in text)` enumerator allocation
@@ -130,6 +160,57 @@ public sealed class HeuristicTokenEstimator : ITokenEstimator
 
         int otherCount = text.Length - cjkCount;
         return (int)Math.Ceiling(cjkCount / 2.0 + otherCount / 4.0);
+    }
+
+    /// <summary>
+    ///     Estimates one tool-result payload the way the request path sends it:
+    ///     short outputs whole, long outputs as the inline head plus the
+    ///     spill/truncation marker. Counting the raw domain output made the
+    ///     tracker believe a trimmed tail was still over the window.
+    /// </summary>
+    private int EstimateToolResultOutput(string output)
+    {
+        if (string.IsNullOrEmpty(output)) return 0;
+        if (PruneDisabled || output.Length <= _maxInlineChars) return Estimate(output);
+
+        int headChars = _maxInlineChars;
+        int markerChars = EstimateSpillMarkerChars(output.Length);
+        return EstimateSpan(output.AsSpan(0, headChars)) + ((markerChars + 3) / 4);
+    }
+
+    private static int EstimateSpillMarkerChars(int outputLength)
+    {
+        int digits = CountDigits(outputLength);
+        return SpillPrefix.Length
+            + digits
+            + SpillMiddle.Length
+            + EstimatedSpillPathChars
+            + SpillBytesPrefix.Length
+            + digits
+            + SpillBytesSuffix.Length
+            + EstimatedSpillPathChars
+            + SpillSuffix.Length;
+    }
+
+    private static int CountDigits(int value)
+    {
+        int digits = 1;
+        while (value >= 10)
+        {
+            value /= 10;
+            digits++;
+        }
+
+        return digits;
+    }
+
+    private static bool PruneDisabled
+    {
+        get
+        {
+            string? value = Environment.GetEnvironmentVariable("HARBOR_DISABLE_PRUNE");
+            return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <inheritdoc />
@@ -157,9 +238,10 @@ public sealed class HeuristicTokenEstimator : ITokenEstimator
         {
             var results = message.Results;
             int sum = 0;
+            bool hasDeferredContext = false;
             for (int i = 0; i < results.Count; i++)
             {
-                sum += owner.Estimate(results[i].Output);
+                sum += owner.EstimateToolResultOutput(results[i].Output);
 
                 // #1763: a deferred context is part of what the model reads —
                 // the converter puts it in the request right after the
@@ -172,11 +254,14 @@ public sealed class HeuristicTokenEstimator : ITokenEstimator
                     for (int j = 0; j < contexts.Count; j++)
                     {
                         sum += owner.Estimate(contexts[j].Content);
+                        hasDeferredContext = true;
                     }
                 }
             }
 
-            return sum + 100;
+            // The converter packs the deferred contexts into one user-role
+            // message after the results; bill its framing too.
+            return sum + 100 + (hasDeferredContext ? 100 : 0);
         }
     }
 
