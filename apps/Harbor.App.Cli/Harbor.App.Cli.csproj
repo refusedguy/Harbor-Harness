@@ -225,8 +225,10 @@
     <DefineConstants Condition="'$(HarborWithDslDev)' == 'true'">$(DefineConstants);HARBOR_WITH_DSL_DEV</DefineConstants>
   </PropertyGroup>
 
-  <!-- NativeAOT: strip, optimize for speed. StripSymbols/TrimmerRemoveSymbols
-       (drop debug symbols) and TrimMode=full (aggressive) are the size story.
+  <!-- NativeAOT: optimize for speed. StripSymbols/TrimmerRemoveSymbols are
+       on only for release binaries (HarborReleaseSymbols=true); dev/CI AOT
+       publishes keep symbols and stack traces for diagnostics. TrimMode=full
+       is the size story.
 
        This block does NOT mean AOT analysis passes cleanly. It configures the
        opposite, and the previous comment here claimed the former while the
@@ -292,8 +294,10 @@
          on, so this is also the only coherent value here. -->
     <SelfContained>true</SelfContained>
     <InvariantGlobalization>false</InvariantGlobalization>
-    <StripSymbols>true</StripSymbols>
-    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <StripSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</StripSymbols>
+    <StripSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</StripSymbols>
+    <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</TrimmerRemoveSymbols>
+    <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
     <TrimMode>full</TrimMode>
     <UseAppHost>false</UseAppHost>
     <IlcOptimizationPreference>Size</IlcOptimizationPreference>

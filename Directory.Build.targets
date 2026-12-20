@@ -25,19 +25,26 @@
     <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)Generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
 
-  <!-- NativeAOT publish defaults (per-project opt-in via PublishAot=true) -->
+  <!-- NativeAOT publish defaults (per-project opt-in via PublishAot=true).
+       Dev/CI AOT publishes keep stack traces, readable resource messages, and
+       debug symbols so AOT-only failures are diagnosable; release.yml opts into
+       stripped binaries with -p:HarborReleaseSymbols=true. -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true'">
     <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">true</InvariantGlobalization>
-    <StackTraceSupport>false</StackTraceSupport>
+    <StackTraceSupport Condition="'$(HarborReleaseSymbols)' == 'true'">false</StackTraceSupport>
+    <StackTraceSupport Condition="'$(HarborReleaseSymbols)' != 'true'">true</StackTraceSupport>
     <DebuggerSupport>false</DebuggerSupport>
     <EventSourceSupport>false</EventSourceSupport>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
     <MetricsSupport>false</MetricsSupport>
-    <UseSystemResourceKeys>true</UseSystemResourceKeys>
-    <StripSymbols>true</StripSymbols>
+    <UseSystemResourceKeys Condition="'$(HarborReleaseSymbols)' == 'true'">true</UseSystemResourceKeys>
+    <UseSystemResourceKeys Condition="'$(HarborReleaseSymbols)' != 'true'">false</UseSystemResourceKeys>
+    <StripSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</StripSymbols>
+    <StripSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</StripSymbols>
     <IlcTrimMetadata>true</IlcTrimMetadata>
     <IlcOptimizationPreference>Size</IlcOptimizationPreference>
-    <TrimmerRemoveSymbols>true</TrimmerRemoveSymbols>
+    <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</TrimmerRemoveSymbols>
+    <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
   </PropertyGroup>
 
   <!-- Embed provider JSON configs so they ship with the binary -->

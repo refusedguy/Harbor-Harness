@@ -162,8 +162,10 @@ jobs:
           sudo apt-get install -y -qq clang lld binutils zlib1g-dev
 
       # The ci.yml recipe, verbatim (see file header). No PublishSingleFile:
-      # an AOT binary is already a single native file, and csproj's AOT block
-      # sets StripSymbols/TrimMode for the size story. --self-contained true
+      # an AOT binary is already a single native file, and this workflow opts
+      # into stripped release symbols (HarborReleaseSymbols=true) and TrimMode
+      # for the size story; dev/CI AOT keeps stack traces and symbols.
+      # --self-contained true
       # is passed by hand even though the csproj sets it, so this workflow
       # does not silently depend on that block surviving Directory.Build.props's
       # repo-wide SelfContained=false (NETSDK1102 is the failure otherwise —
@@ -174,6 +176,7 @@ jobs:
           dotnet publish apps/Harbor.App.Cli -c Release -r ${{ matrix.rid }}
           --self-contained true
           -p:HarborWithAot=true
+          -p:HarborReleaseSymbols=true
           -p:ContinuousIntegrationBuild=true
           -o publish/${{ matrix.rid }}
 
