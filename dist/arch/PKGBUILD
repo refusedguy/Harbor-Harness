@@ -15,8 +15,7 @@ conflicts=('harbor')
 options=('!strip')
 depends=('glibc' 'gcc-libs')
 source=("harbor-${pkgver}.tar.gz::https://github.com/refusedguy/Harbor-Harness/releases/download/v${pkgver}/harbor-linux-x64.tar.gz")
-# Replace with the hash from the release's SHA256SUMS.txt for the tagged build.
-sha256sums=('SKIP')
+sha256sums=('2fea2dd55d8cab079788b12a45ac91db6a032c2c5f541770e743b150468dd86f')
 
 package() {
     install -Dm755 "${srcdir}/Harbor.App.Cli" "${pkgdir}/usr/lib/harbor/Harbor.App.Cli"
