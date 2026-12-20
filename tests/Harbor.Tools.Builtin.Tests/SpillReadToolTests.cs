@@ -80,6 +80,58 @@ public class SpillReadToolTests
     }
 
     [Test]
+    public async Task ExecuteAsync_Window_ReportsExactRange_AndGrepGuidance()
+    {
+        var store = new FakeSpillStore();
+        store.Files[Path] = "one\ntwo\nthree\nfour\n";
+
+        var result = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 2, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(result.IsError).IsFalse();
+        await Assert.That(result.Output).Contains("lines 2-3 of 4");
+        await Assert.That(result.Output).Contains("offset=4");
+        await Assert.That(result.Output).Contains("grep");
+        await Assert.That(result.Output).Contains(Path);
+    }
+
+    [Test]
+    public async Task ExecuteAsync_LastWindow_HasNoContinuationGuidance()
+    {
+        var store = new FakeSpillStore();
+        store.Files[Path] = "one\ntwo\nthree\n";
+
+        var result = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 3, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(result.IsError).IsFalse();
+        await Assert.That(result.Output).Contains("lines 3-3 of 3");
+        await Assert.That(result.Output).Contains("three");
+        await Assert.That(result.Output.Contains("call spill_read again")).IsFalse();
+    }
+
+    [Test]
+    public async Task ExecuteAsync_OffsetPastEnd_ReportsRangeAndNoContinuation()
+    {
+        var store = new FakeSpillStore();
+        store.Files[Path] = "one\ntwo\n";
+
+        var result = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 5, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(result.IsError).IsFalse();
+        await Assert.That(result.Output).Contains("past the end");
+        await Assert.That(result.Output).Contains("2 line(s)");
+        await Assert.That(result.Output.Contains("call spill_read again")).IsFalse();
+    }
+
+    [Test]
     public async Task ValidateArguments_MissingPath_Fails()
     {
         var tool = Tool(new FakeSpillStore());

@@ -119,15 +119,42 @@ public sealed partial class SpillReadTool : ITool
             return ToolResult.Error(spilled.Error);
         }
 
-        string window = Window(spilled.Value, offset, limit, out int nextOffset, out bool more);
-        var answer = new StringBuilder(window.Length + 128);
-        answer.Append("[spilled output: ").Append(path).AppendLine("]");
-        answer.Append(window);
-        if (more)
+        WindowResult window = Window(spilled.Value, offset, limit);
+        var answer = new StringBuilder(window.Text.Length + 256);
+        answer.Append("[spilled output: ").Append(path);
+        if (window.TotalLines == 0)
         {
-            answer.Append("… more lines — call spill_read again with offset=")
-                .Append(nextOffset)
-                .Append('.');
+            answer.Append(" — empty]");
+        }
+        else if (window.EndLine < window.StartLine)
+        {
+            answer.Append(" — offset ").Append(offset)
+                .Append(" is past the end (").Append(window.TotalLines).Append(" line(s))]");
+        }
+        else
+        {
+            answer.Append(" — lines ").Append(window.StartLine).Append('-').Append(window.EndLine)
+                .Append(" of ").Append(window.TotalLines).Append(']');
+        }
+
+        answer.Append('\n').Append(window.Text);
+        if (window.More)
+        {
+            int remaining = Math.Max(0, window.TotalLines - window.EndLine);
+            answer.Append("… ");
+            if (remaining > 0)
+            {
+                answer.Append(remaining).Append(" more line(s) — ");
+            }
+
+            answer.Append("call spill_read again with offset=").Append(window.NextOffset)
+                .Append(", or grep ").Append(path).Append(" for the part you need.");
+        }
+
+        if (window.CutByChars)
+        {
+            answer.Append("\n…[window cut at ").Append(MaxChars)
+                .Append(" chars — narrow the window with offset/limit or grep the file]");
         }
 
         return ToolResult.Success(answer.ToString());
@@ -135,24 +162,30 @@ public sealed partial class SpillReadTool : ITool
 
     /// <summary>
     ///     The window of <paramref name="text" /> from <paramref name="startLine" />,
-    ///     at most <paramref name="lineLimit" /> lines.
+    ///     at most <paramref name="lineLimit" /> lines and <see cref="MaxChars" /> characters.
     /// </summary>
     /// <param name="text">The full spilled text.</param>
     /// <param name="startLine">The 1-based first line of the window.</param>
     /// <param name="lineLimit">The maximum number of lines.</param>
-    /// <param name="nextOffset">The offset the next window starts at.</param>
-    /// <param name="more">Whether lines remain after the window.</param>
-    /// <returns>The window, newline-terminated.</returns>
-    private static string Window(string text, int startLine, int lineLimit, out int nextOffset, out bool more)
+    /// <returns>The window and the exact line range it covers.</returns>
+    private static WindowResult Window(string text, int startLine, int lineLimit)
     {
+        int totalLines = CountLines(text);
+        if (totalLines == 0 || startLine > totalLines)
+        {
+            return new WindowResult(string.Empty, startLine, startLine - 1, startLine, totalLines, false, false);
+        }
+
         var window = new StringBuilder(Math.Min(text.Length, 16 * 1024));
         int line = 0;
         int index = 0;
         int taken = 0;
-        nextOffset = startLine;
-        more = false;
+        int lastLine = startLine - 1;
+        bool more = false;
+        bool cutByChars = false;
+        int nextOffset = startLine;
 
-        while (index <= text.Length)
+        while (index < text.Length)
         {
             int breakAt = text.IndexOf('\n', index);
             int lineEnd = breakAt < 0 ? text.Length : breakAt;
@@ -166,8 +199,33 @@ public sealed partial class SpillReadTool : ITool
                     break;
                 }
 
-                window.Append(text, index, lineEnd - index).Append('\n');
+                int lineLength = lineEnd - index;
+                int needed = lineLength + 1;
+                if (window.Length + needed > MaxChars)
+                {
+                    if (taken == 0)
+                    {
+                        // A single line longer than the cap still fits a prefix;
+                        // the cut note points the model at grep for the rest.
+                        int keep = Math.Max(0, MaxChars - 1);
+                        window.Append(text, index, Math.Min(lineLength, keep)).Append('\n');
+                        taken = 1;
+                        lastLine = line;
+                        nextOffset = line + 1;
+                        more = line < totalLines;
+                    }
+                    else
+                    {
+                        more = true;
+                    }
+
+                    cutByChars = true;
+                    break;
+                }
+
+                window.Append(text, index, lineLength).Append('\n');
                 taken++;
+                lastLine = line;
                 nextOffset = line + 1;
             }
 
@@ -179,18 +237,36 @@ public sealed partial class SpillReadTool : ITool
             index = breakAt + 1;
         }
 
-        if (window.Length > MaxChars)
+        return new WindowResult(window.ToString(), startLine, lastLine, nextOffset, totalLines, more, cutByChars);
+    }
+
+    private static int CountLines(string text)
+    {
+        if (text.Length == 0)
         {
-            // A window of very long lines still has to fit the context: the
-            // spill exists so the model can read a piece of a huge output, not
-            // so it can take the whole thing back in one call.
-            return string.Concat(
-                window.ToString(0, MaxChars),
-                $"\n…[window cut at {MaxChars} chars — narrow the window with offset/limit]");
+            return 0;
         }
 
-        return window.ToString();
+        int lines = 1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                lines++;
+            }
+        }
+
+        return text[^1] == '\n' ? lines - 1 : lines;
     }
+
+    private readonly record struct WindowResult(
+        string Text,
+        int StartLine,
+        int EndLine,
+        int NextOffset,
+        int TotalLines,
+        bool More,
+        bool CutByChars);
 }
 
 /// <summary>

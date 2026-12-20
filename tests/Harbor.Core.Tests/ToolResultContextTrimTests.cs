@@ -41,6 +41,14 @@ public class ToolResultContextTrimTests
     }
 
     [Test]
+    public async Task IsTrimExempt_OnlySpillRead()
+    {
+        await Assert.That(ToolResultContextTrim.IsTrimExempt("spill_read")).IsTrue();
+        await Assert.That(ToolResultContextTrim.IsTrimExempt("read")).IsFalse();
+        await Assert.That(ToolResultContextTrim.IsTrimExempt(null)).IsFalse();
+    }
+
+    [Test]
     public async Task ToLlmMessages_LongPayload_CappedWithMarker()
     {
         var converter = new MessageConverter();

@@ -34,6 +34,15 @@ public static class ToolResultContextTrim
     public const int MaxToolResultChars = ToolOutputSpillPolicy.DefaultMaxInlineChars;
 
     /// <summary>
+    ///     Whether a tool result bypasses the inline trim. <c>spill_read</c>
+    ///     already pages its own output; trimming it would spill it again.
+    /// </summary>
+    /// <param name="toolName">The tool that produced the result.</param>
+    /// <returns><see langword="true" /> when the result must pass through untrimmed.</returns>
+    public static bool IsTrimExempt(string? toolName) =>
+        string.Equals(toolName, WellKnownTools.SpillRead.Value, StringComparison.Ordinal);
+
+    /// <summary>
     ///     Trims <paramref name="output" /> head-kept / tail-cut: the actionable
     ///     head (status line, first error detail) is preserved verbatim, the tail
     ///     is replaced by a marker carrying the original length. Short payloads
@@ -103,16 +112,42 @@ public static class ToolResultContextTrim
     /// <returns>The preview and the locator.</returns>
     private static string Preview(string output, ToolOutputSpill spill, int maxInlineChars)
     {
+        int lineCount = CountLines(output);
+        string lines = lineCount > 0 ? $" across {lineCount} line(s)" : string.Empty;
         string note =
-            $"\n…[spilled: this output is {spill.CharCount} chars and did not fit the context. "
+            $"\n…[spilled: this output is {spill.CharCount} chars{lines} and did not fit the context. "
             + $"Full output: {spill.Path} ({spill.SizeBytes} bytes). "
-            + $"Read it back with spill_read {{\"path\": \"{spill.Path}\"}}]";
+            + $"Read it back with spill_read {{\"path\": \"{spill.Path}\", \"offset\": 1, \"limit\": 200}}, "
+            + $"or search it with grep {{\"pattern\": \"...\", \"path\": \"{spill.Path}\"}}]";
 
         // The head is concatenated as a SPAN: the preview is a fresh string
         // either way, and slicing the source would allocate a second one.
         return output.Length <= maxInlineChars
             ? string.Concat(output, note)
             : string.Concat(output.AsSpan(0, maxInlineChars), note);
+    }
+
+    /// <summary>
+    ///     Line count matching the spill reader's numbering: a trailing newline
+    ///     terminates the last line instead of opening an empty one.
+    /// </summary>
+    private static int CountLines(string text)
+    {
+        if (text.Length == 0)
+        {
+            return 0;
+        }
+
+        int lines = 1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                lines++;
+            }
+        }
+
+        return text[^1] == '\n' ? lines - 1 : lines;
     }
 
     /// <summary>
