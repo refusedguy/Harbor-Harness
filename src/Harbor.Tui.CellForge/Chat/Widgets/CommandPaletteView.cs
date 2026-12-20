@@ -274,7 +274,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible)
+        if (!Visible || key.EventType == KeyEventType.Release)
         {
             return false;
         }
@@ -602,7 +602,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             queryText = "> " + _query;
         }
 
-        buffer.SetText(rect.X + 1, rect.Y + 1, queryText.AsSpan(0, Math.Min(queryText.Length, innerW)), queryStyle);
+        buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
 
         int listTop = rect.Y + 2;
         int availableRows = rect.Height - 3 - 1; // query row + hint footer
@@ -635,7 +635,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             useExternal = false;
         }
 
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
         var detailStyle = ChatPalette.Dim;
         var headerStyle = new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Bold);
@@ -648,23 +648,24 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             int y = listTop + painted;
             if (isHeader)
             {
-                buffer.SetText(rect.X + 1, y, text.AsSpan(0, Math.Min(text.Length, innerW)), headerStyle);
+                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, innerW), headerStyle);
             }
             else
             {
                 bool isPicked = i == pickedVis;
-                int titleLen = Math.Min(text.Length, innerW);
-                buffer.SetText(rect.X + 1, y, text.AsSpan(0, titleLen),
+                string titleText = PanelChrome.FitOverlayText(text, innerW);
+                int titleCells = UnicodeWidth.Width(titleText);
+                bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
+                buffer.SetText(rect.X + 1, y, titleText,
                     StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
                 // Second plan: the item detail (short id, status, …) dimmed
                 // after the title when space remains. Empty details paint
                 // exactly as before.
-                if (!string.IsNullOrEmpty(detail) && titleLen < innerW)
+                if (!string.IsNullOrEmpty(detail) && !titleCut && titleCells < innerW)
                 {
-                    string suffix = "  " + detail;
-                    int suffixLen = Math.Min(suffix.Length, innerW - titleLen);
-                    buffer.SetText(rect.X + 1 + titleLen, y, suffix.AsSpan(0, suffixLen), detailStyle);
+                    string suffix = PanelChrome.FitOverlayText("  " + detail, innerW - titleCells);
+                    buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
                 }
             }
 
@@ -695,12 +696,12 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         {
             // Empty filter result: say so instead of a dead blank box.
             const string empty = "(no matches)";
-            buffer.SetText(rect.X + 1, listTop, empty.AsSpan(0, Math.Min(empty.Length, innerW)), ChatPalette.Dim);
+            buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, innerW), ChatPalette.Dim);
         }
         else if (selectableCount > availableRows)
         {
             var more = $"… +{selectableCount - availableRows}";
-            buffer.SetText(rect.X + 1, rect.Bottom - 2, more.AsSpan(0, Math.Min(more.Length, innerW)), detailStyle);
+            buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, innerW), detailStyle);
         }
 
         string hints = _frames.Count > 0 && _frames.Peek().IsInput
@@ -708,9 +709,10 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             : _frames.Count > 1
                 ? "↑↓ move · enter run · esc back · ⌫ back"
                 : "↑↓ move · enter run · esc close";
-        if (innerW > hints.Length)
+        int hintCells = UnicodeWidth.Width(hints);
+        if (innerW >= hintCells)
         {
-            int hintX = (rect.X + 1 + innerW) - hints.Length;
+            int hintX = (rect.X + 1 + innerW) - hintCells;
             buffer.SetText(hintX, rect.Bottom - 2, hints, ChatPalette.Dim);
         }
     }

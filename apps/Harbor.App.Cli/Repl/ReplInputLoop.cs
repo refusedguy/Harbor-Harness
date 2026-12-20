@@ -199,6 +199,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                // Modal barrier: while any overlay is up, clicks outside it are
+                // an explicit no-op and never reach approvals, cards, selection
+                // or the sidebar beneath.
+                if (HasModalBarrierForMouse())
+                {
+                    break;
+                }
+
                 // Click-to-decide: pending approval gates get first claim on a
                 // left press; otherwise a press anchors a copy-on-select
                 // selection (P6.4) — a plain click selects nothing on release.
@@ -243,6 +251,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (HasModalBarrierForMouse())
+                {
+                    break;
+                }
+
                 host._selection.OnDrag(evt.Mouse.Column, evt.Mouse.Row);
                 host._wake.Writer.TryWrite(null); // repaint the growing highlight
                 break;
@@ -262,6 +275,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (HasModalBarrierForMouse())
+                {
+                    break;
+                }
+
                 await FinishSelectionAsync(evt.Mouse.Column, evt.Mouse.Row, ct).ConfigureAwait(false);
                 break;
 
@@ -269,6 +287,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // Swallowed while the markup overlay is up: the feed beneath
                 // must not scroll out from under the wireframe.
                 if (host.Screen.Markup.Visible)
+                {
+                    break;
+                }
+
+                if (HasModalBarrierForMouse())
                 {
                     break;
                 }
@@ -284,6 +307,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
             case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.WheelDown:
                 if (host.Screen.Markup.Visible)
+                {
+                    break;
+                }
+
+                if (HasModalBarrierForMouse())
                 {
                     break;
                 }
@@ -480,21 +508,47 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host._palette.Visible && host._palette.HandleKey(key))
+        // The screen dialog is a modal barrier too: route the key to it and
+        // swallow it even when the dialog itself ignores it.
+        if (host.Screen.Dialog.Visible)
         {
-            // Frame-carried continuations: no host-side stacks. Esc/Hide drops
-            // a frame together with its continuation — nothing leaks.
-            if (host._palette.TakePendingCommit() is { } commit)
+            if (host.Screen.Dialog.HandleKey(key))
             {
-                await commit.Handler(commit.Item, ct).ConfigureAwait(false);
-            }
-            else if (host._palette.TakePendingInput() is { } input)
-            {
-                await input.Handler(input.Value, ct).ConfigureAwait(false);
+                host._wake.Writer.TryWrite(null);
             }
 
-            host._wake.Writer.TryWrite(null);
             return;
+        }
+
+        if (host._palette.Visible)
+        {
+            if (host._palette.HandleKey(key))
+            {
+                // Frame-carried continuations: no host-side stacks. Esc/Hide drops
+                // a frame together with its continuation — nothing leaks.
+                if (host._palette.TakePendingCommit() is { } commit)
+                {
+                    await commit.Handler(commit.Item, ct).ConfigureAwait(false);
+                }
+                else if (host._palette.TakePendingInput() is { } input)
+                {
+                    await input.Handler(input.Value, ct).ConfigureAwait(false);
+                }
+
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
+            // Modal barrier: unhandled keys never leak into the composer. The
+            // palette/jump toggle chords stay live so the same shortcut can
+            // close or replace the open palette.
+            bool toggleChord = KeyEventMapper.TryMap(key, out var paletteDto)
+                && (host._keyMap.Resolve(KeyEventAdapter.ToUiKey(paletteDto), host._replStore.State)
+                    is ChatAction.TogglePalette or ChatAction.JumpPalette);
+            if (!toggleChord)
+            {
+                return;
+            }
         }
 
         // Setup checklist (issue #383): the guide is read-only, so it only claims the
@@ -721,6 +775,20 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     /// <summary>Fullscreen viewport the markup overlay maps mouse cells through.</summary>
     private Rect FullViewport() => new(0, 0, host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+
+    /// <summary>
+    /// True while any overlay barrier is up, so pointer input in the mouse
+    /// branches is an explicit no-op instead of reaching panels beneath.
+    /// </summary>
+    private bool HasModalBarrierForMouse() =>
+        host.FloatingTerminal.IsAttached
+        || host.Sheet.IsOpen
+        || host.Screen.Markup.Visible
+        || host.Images.Visible
+        || host.Onboarding.Active
+        || host._palette.Visible
+        || host.Screen.SetupChecklist.Visible
+        || host.Screen.Dialog.Visible;
 
     /// <summary>
     ///     Bakes the store session onto the source pixels and writes the

@@ -304,9 +304,13 @@ public sealed class OverlayStack
     /// <summary>
     /// Top-down hit-test: the topmost visible, non-<see cref="IOverlayLayer.HitTransparent"/>
     /// layer containing (<paramref name="col"/>, <paramref name="row"/>) wins, or null.
+    /// While a modal barrier is active, a point outside the topmost modal returns
+    /// null so the host treats click-outside as an explicit no-op instead of
+    /// reaching the panels beneath.
     /// </summary>
     public IOverlayLayer? HitTest(int col, int row)
     {
+        IOverlayLayer? modal = TopModal;
         for (int i = _layers.Count - 1; i >= 0; i--)
         {
             var layer = _layers[i];
@@ -318,6 +322,11 @@ public sealed class OverlayStack
             if (layer.Bounds.Contains(col, row))
             {
                 return layer;
+            }
+
+            if (modal is not null && ReferenceEquals(layer, modal))
+            {
+                return null;
             }
         }
 
