@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Harbor.Build.Components;
 using Harbor.Build.Extensions;
 using Harbor.Build.Meta;
@@ -48,15 +49,42 @@ public static class PublishTarget
         // identically in dry-run and real mode (honesty requirement).
         var settings = variantBuilder.Configure(
             baseSettings, variant, resolvedFlags, outputDir, fullTree, aotAnalyzer, releaseSymbols);
-        output.Cmd("Publish", DotNetArgv.RenderPublish(settings));
+        var argv = DotNetArgv.RenderPublish(settings);
+        output.Cmd("Publish", argv);
         if (output.IsDryRun)
         {
             output.Artifact("Publish", outputDir.ToString(), bytes: null, planned: true);
             return outputDir;
         }
-        DotNetTasks.DotNetPublish(settings);
+        // Run the printed argv directly so the AOT publish log carries the
+        // compiler's diagnostics once: Fallout's tool logger also replays
+        // warnings as annotations and a summary block, which would multiply
+        // the counts the aot-publish-gate compares with the committed record.
+        if (RunProcess(argv, resolver.RootDirectory.ToString()) != 0)
+        {
+            throw new InvalidOperationException(
+                $"Publish failed: {string.Join(' ', argv)}");
+        }
         long bytes = outputDir.GetDirectorySizeBytes();
         output.Artifact("Publish", outputDir.ToString(), bytes);
         return outputDir;
+    }
+
+    private static int RunProcess(IReadOnlyList<string> argv, string workingDirectory)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = argv[0],
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false
+        };
+        foreach (var argument in argv.Skip(1))
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException($"Failed to start {argv[0]}.");
+        process.WaitForExit();
+        return process.ExitCode;
     }
 }

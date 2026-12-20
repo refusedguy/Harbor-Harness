@@ -21,8 +21,8 @@
 #   pack     — the NuGet packaging, OUT of `build` and in PARALLEL with the
 #              test shards: `dotnet pack`, the package validation, the
 #              determinism gate (two packs of the same tree, compared
-#              entry-by-entry), the clean-room smoke-install, the NuGet
-#              package artifact and the transitive advisory report.
+#              entry-by-entry), the clean-room smoke-install and the NuGet
+#              package artifact.
 #   aot-publish — NativeAOT publish of Harbor.App.Cli (issue #413): the tree is
 #              published with HarborWithAot=true, the trim/AOT diagnostics are
 #              compared against .github/aot-warning-baseline.txt, and the
@@ -653,6 +653,64 @@ jobs:
         run: tools/bin/harbor-gates-linux-x64 check-test-packages --self-test
       - name: Check the resolved package set of every test and sample project
         run: tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 50 --min-packages 1400
+
+      # Advisory report only: surfaces `dotnet package list --vulnerable`
+      # output (NU190x advisories) without failing the job.
+      # continue-on-error is intentional — see "Dependency & advisory policy"
+      # in docs/DEVELOPMENT.md. Failing on advisories is deferred (issue #25).
+      #
+      # It lives here rather than in `pack`: the filter that triggers it
+      # (`deps`) is a subset of this job's `packages` filter, so every run it
+      # needs to happen on has already restored this solution, and keeping it
+      # off `pack` keeps the 20-40 s NuGet advisory round trip from extending
+      # the pack job's wall after the build.
+      #
+      # Three changes, each with its measured size (run 39389070999, job
+      # 118518321386, step "Report vulnerable packages (non-blocking)" = 42 s):
+      #
+      #   * `--no-restore` — the noun-first `dotnet package list` RESTORES
+      #     first as of .NET 10 (learn.microsoft.com/en-us/dotnet/core/
+      #     compatibility/sdk/10.0/dotnet-package-list-restore). The restore
+      #     was 3.6 s of the 42 s ("All projects are up-to-date for
+      #     restore") and the assets it produces are already on disk: the
+      #     restore above produced them.
+      #   * the path filter — the scan is SKIPPED unless the dependency graph
+      #     changed (needs.changes.outputs.deps). The remaining 36.5 s is
+      #     not the restore: it is the NuGet advisory API round trip, which
+      #     is the price of the report, not of the plumbing. A code-only PR
+      #     cannot change one advisory, so it does not pay the 36.5 s.
+      #   * the guard — a report-only step that prints nothing is
+      #     indistinguishable from a clean scan. The check below fails the
+      #     STEP (the job still continues: continue-on-error) when the scan
+      #     did not complete or produced no per-project result.
+      #
+      # The noun-first spelling is the .NET 10 form; `dotnet list package`
+      # is the verb-first alias of the same command and is deprecated in
+      # favour of it. The solution is passed with --project: the noun-first
+      # command takes NO positional argument (`dotnet package list [options]`
+      # in `dotnet package list --help`), and the repo root holds two
+      # solutions, so the implicit search would fail anyway.
+      - name: Report vulnerable packages (non-blocking)
+        if: needs.changes.outputs.deps == 'true' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          out="$(dotnet package list --project Harbor.slnx --vulnerable --include-transitive --no-restore 2>&1)"
+          status=$?
+          printf '%s\n' "$out"
+          # Guard. Both markers are locale-independent ON PURPOSE: the CLI
+          # localises its prose (the runner is en_US today, a guard that
+          # depends on that is a guard that breaks). A project name in
+          # backticks is what a per-project result line looks like, and it
+          # is what proves the scan listed something.
+          if [ "$status" -ne 0 ]; then
+            echo "::error::the advisory scan exited $status — the report above is not a complete scan"
+            exit 1
+          fi
+          if ! grep -q '`Harbor\.' <<<"$out"; then
+            echo "::error::the advisory report contains no per-project result — the report is EMPTY, not clean"
+            exit 1
+          fi
 
   # #1893. The VSTest test host must not come back.
   #
@@ -2400,15 +2458,13 @@ jobs:
   #     apples-to-apples.
   #   * the clean-room smoke-install (a throwaway project that resolves
   #     Harbor.Abstractions + one provider from the local feed),
-  #   * the `nuget-packages` artifact upload,
-  #   * the transitive advisory report (non-blocking, and the only transitive
-  #     advisory signal the repo produces — the NU1902/NU1903 restore
-  #     warnings cover top-level packages only). The scan keeps its
-  #     noun-first `dotnet package list --project Harbor.slnx --vulnerable
-  #     --include-transitive --no-restore`, its `deps` path filter that
-  #     skips the 36.5 s advisory-API round trip on a PR that cannot move an
-  #     advisory, and its empty-report guard; only the scan's POSITION
-  #     changes.
+  #   * the `nuget-packages` artifact upload.
+  #
+  # The transitive advisory report lives in the `test/sample package set` job
+  # instead: its `deps` filter is a subset of that job's `packages` filter,
+  # so the solution is already restored there, and keeping the 20-40 s NuGet
+  # advisory round trip out of `pack` keeps the pack job from becoming the
+  # tail of the lane again.
   #
   # The CHECK ITSELF IS NOT WEAKENED. The packages are still packed from the
   # exact Release outputs the shards ran against (that is what
@@ -2425,6 +2481,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      # Pack must never execute the architecture suite inside a build; the
+      # arch shard is the one execution.
+      HarborArchGate: 'false'
     steps:
       - uses: actions/checkout@v7
 
@@ -2494,8 +2554,14 @@ jobs:
       # under ContinuousIntegrationBuild. Comparing every entry's bytes still
       # catches nondeterministic build inputs (timestamps or dates baked into
       # dlls, generated code, nuspecs).
+      #
+      # `--skip Clean Compile` is what keeps this job off a second full
+      # compile: Pack depends on Compile in the Fallout graph (correct for a
+      # local `./build.sh Pack`), but this job already downloaded the build
+      # job's pack-inputs and owns its own restore. Skipping the dependency
+      # runs only Pack, whose `--no-build` uses the build job's outputs.
       - name: Pack NuGet libraries (Release, deterministic, via Fallout)
-        run: bash build/build.sh Pack --skip Clean --pack-output out/packages --pack-determinism
+        run: bash build/build.sh Pack --skip Clean Compile --pack-output out/packages --pack-determinism
 
       - name: Validate NuGet packages (metadata, README, lib)
         run: tools/bin/harbor-gates-linux-x64 pack-validate out/packages
@@ -2528,59 +2594,6 @@ jobs:
           path: out/packages/*.nupkg
           if-no-files-found: error
           retention-days: 7
-
-      # Advisory report only: surfaces `dotnet package list --vulnerable`
-      # output (NU190x advisories) on every PR without failing the build.
-      # continue-on-error is intentional — see "Dependency & advisory policy"
-      # in docs/DEVELOPMENT.md. Failing on advisories is deferred (issue #25).
-      #
-      # Three changes, each with its measured size (run 39389070999, job
-      # 118518321386, step "Report vulnerable packages (non-blocking)" = 42 s):
-      #
-      #   * `--no-restore` — the noun-first `dotnet package list` RESTORES
-      #     first as of .NET 10 (learn.microsoft.com/en-us/dotnet/core/
-      #     compatibility/sdk/10.0/dotnet-package-list-restore). The restore
-      #     was 3.6 s of the 42 s ("All projects are up-to-date for
-      #     restore") and the assets it produces are already on disk: the
-      #     orchestrator's Compile target restored the solution 370 s earlier.
-      #   * the path filter — the scan is SKIPPED unless the dependency graph
-      #     changed (needs.changes.outputs.deps). The remaining 36.5 s is
-      #     not the restore: it is the NuGet advisory API round trip, which
-      #     is the price of the report, not of the plumbing. A code-only PR
-      #     cannot change one advisory, so it does not pay the 36.5 s.
-      #   * the guard — a report-only step that prints nothing is
-      #     indistinguishable from a clean scan. The check below fails the
-      #     STEP (the job still continues: continue-on-error) when the scan
-      #     did not complete or produced no per-project result.
-      #
-      # The noun-first spelling is the .NET 10 form; `dotnet list package`
-      # is the verb-first alias of the same command and is deprecated in
-      # favour of it. The solution is passed with --project: the noun-first
-      # command takes NO positional argument (`dotnet package list [options]`
-      # in `dotnet package list --help`), and the repo root holds two
-      # solutions, so the implicit search would fail anyway.
-      - name: Report vulnerable packages (non-blocking)
-        if: needs.changes.outputs.deps == 'true' || github.event_name == 'workflow_dispatch'
-        continue-on-error: true
-        run: |
-          set -uo pipefail
-          out="$(dotnet package list --project Harbor.slnx --vulnerable --include-transitive --no-restore 2>&1)"
-          status=$?
-          printf '%s\n' "$out"
-          # Guard. Both markers are locale-independent ON PURPOSE: the CLI
-          # localises its prose (the runner is en_US today, a guard that
-          # depends on that is a guard that breaks). A project name in
-          # backticks is what a per-project result line looks like, and it
-          # is what proves the scan listed something.
-          if [ "$status" -ne 0 ]; then
-            echo "::error::the advisory scan exited $status — the report above is not a complete scan"
-            exit 1
-          fi
-          if ! grep -q '`Harbor\.' <<<"$out"; then
-            echo "::error::the advisory report contains no per-project result — the report is EMPTY, not clean"
-            exit 1
-          fi
-
 
       - name: Queue-wait measurement (#1782 step 4)
         if: always()
@@ -3266,6 +3279,10 @@ jobs:
     permissions:
       contents: read
       actions: read
+    env:
+      # The AOT publish must never execute the architecture suite inside a
+      # build; the arch shard is the one execution.
+      HarborArchGate: 'false'
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
@@ -3356,13 +3373,20 @@ jobs:
           # and an AOT publish must not ask for the bundler.
           # The log is the gate's evidence, so it is captured in full rather
           # than relying on the step's own console scrollback.
-          dotnet publish apps/Harbor.App.Cli \
-            -c Release -r "$RID" \
-            --self-contained true \
-            -p:HarborWithAot=true \
-            -p:EnableSingleFileAnalyzer=true \
-            -p:ContinuousIntegrationBuild=true \
-            -o publish/aot 2>&1 | tee publish/aot-publish.log
+          #
+          # The Fallout Publish target emits the same argv as the literal
+          # step did (-c Release -r <RID> --self-contained true
+          # -p:HarborWithAot=true -p:EnableSingleFileAnalyzer=true
+          # -p:ContinuousIntegrationBuild=true -o <repo>/publish/aot).
+          # --skip Clean Compile keeps it from compiling the solution first:
+          # publish builds its own RID graph from source, as the literal
+          # command did.
+          bash build/build.sh Publish \
+            --variant AOT --aot-full-tree --aot-analyzer \
+            --runtime "$RID" \
+            --publish-output publish/aot \
+            --skip Clean Compile \
+            2>&1 | tee publish/aot-publish.log
           status=${PIPESTATUS[0]}
           # The marker names the OUTCOME, not just success. It is written
           # whatever the publish did, because "the publish failed" is a fact this
