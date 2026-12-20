@@ -1,3 +1,4 @@
+using System.Text;
 using Harbor.DesignSystem;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Mascot;
