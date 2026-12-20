@@ -244,7 +244,7 @@ public class EventBusMiddlewareTests
         ValueTask<bool> first = mw.ProcessAsync(ref evt, CancellationToken.None);
         await Assert.That(first.IsCompletedSuccessfully).IsTrue()
             .Because("ProcessAsync must stay synchronous so the allocation probe needs no thread hop");
-        await Assert.That(first.Result).IsTrue();
+        await Assert.That(await first).IsTrue();
         long control = await AllocationProbe.MeasureProcessControlAsync();
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
@@ -276,7 +276,7 @@ public class EventBusMiddlewareTests
         ValueTask<bool> first = mw.ProcessAsync(ref evt, CancellationToken.None);
         await Assert.That(first.IsCompletedSuccessfully).IsTrue()
             .Because("ProcessAsync must stay synchronous so the allocation probe needs no thread hop");
-        await Assert.That(first.Result).IsTrue();
+        await Assert.That(await first).IsTrue();
         long control = await AllocationProbe.MeasureProcessControlAsync();
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
