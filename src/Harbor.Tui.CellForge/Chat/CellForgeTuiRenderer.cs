@@ -19,6 +19,7 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Abstractions.Models;
+using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Capabilities;
 using Microsoft.Extensions.Logging;
 
@@ -222,6 +223,9 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         SystemThemeProfile theme = SystemThemeProbe.Detect(environmentLookup);
         ThemeProfile = theme;
         Palette = CellForgePalette.Select(theme);
+        // Production stdout path applies the detected colour capability on
+        // InitializeAsync (test/in-process renderers keep palette state local).
+        _applyTerminalColorMode = backend is null;
     }
 
     /// <summary>
@@ -255,6 +259,8 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     /// <summary>Palette selected from <see cref="ThemeProfile"/> at startup (#3106).</summary>
     internal CellForgePalette Palette { get; }
 
+    private readonly bool _applyTerminalColorMode;
+
     // CF-F-001: intentionally no ShouldRenderPlacement override — the base filter
     // already paints the ChatHistory/Input placements, and both builtin views write
     // only through ITuiRenderContext (CellForgeRenderContext/AnsiWriter), so no
@@ -263,6 +269,11 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
     public override Task<Result> InitializeAsync(CancellationToken ct = default)
         => InitializeGuardedAsync(() =>
         {
+            if (_applyTerminalColorMode)
+            {
+                TerminalColorPalette.SetColorMode(CellForgePalette.ToColorOutputMode(ThemeProfile));
+            }
+
             EnsureSubscribedToActiveStore();
             Context.HideCursor();
         }, ct: ct);
@@ -523,6 +534,17 @@ internal readonly record struct CellForgePalette(int ColorCount)
         TerminalColorDepth.Colors256 => Colors256,
         _ => Colors16,
     });
+
+    /// <summary>Maps a detected system theme onto the palette projection target (including NO_COLOR).</summary>
+    internal static ColorOutputMode ToColorOutputMode(SystemThemeProfile profile) =>
+        profile.ColorsDisabled
+            ? ColorOutputMode.NoColor
+            : profile.EffectiveDepth switch
+            {
+                TerminalColorDepth.TrueColor => ColorOutputMode.TrueColor,
+                TerminalColorDepth.Colors256 => ColorOutputMode.Colors256,
+                _ => ColorOutputMode.Colors16,
+            };
 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Tui.CellForge;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
@@ -134,7 +135,7 @@ public sealed partial class VirtualizedChatTimeline
     /// </summary>
     private void MarkEntrance(IChatBlock block)
     {
-        if (!_entranceFx || !_hasPaintedFrame || block.IsStreamContinuation)
+        if (!_entranceFx || !_hasPaintedFrame || block.IsStreamContinuation || MotionPreference.ReducedMotion)
         {
             return;
         }

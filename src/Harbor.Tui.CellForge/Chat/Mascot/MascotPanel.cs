@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
@@ -47,17 +48,21 @@ public sealed class MascotPanel : Panel
     /// Animation debt for the frame-loop heartbeat (#170): a reaction is armed
     /// or the mood latch is live. The bridge polls this (same assembly).
     /// </summary>
-    internal bool IsMascotAnimating => _director.HasActiveAnimation;
+    internal bool IsMascotAnimating => !MotionPreference.ReducedMotion && _director.HasActiveAnimation;
 
     public override void Paint(ScreenBuffer buffer)
     {
         Tick = FixedTick ?? Tick + 1;
 
+        bool reduced = MotionPreference.ReducedMotion;
         if (!_entranceArmed)
         {
             _entranceArmed = true;
-            _entranceSpring.SnapTo(0.0);
-            _entranceSpring.Retarget(1.0);
+            _entranceSpring.SnapTo(reduced ? 1.0 : 0.0);
+            if (!reduced)
+            {
+                _entranceSpring.Retarget(1.0);
+            }
         }
 
         if (Rect.Width <= 0 || Rect.Height <= 0)
@@ -65,34 +70,47 @@ public sealed class MascotPanel : Panel
             return;
         }
 
-        double entrance = _entranceSpring.Step();
-        if (entrance < 1.0)
+        double entrance = reduced ? 1.0 : _entranceSpring.Step();
+        if (!reduced && entrance < 1.0)
         {
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
         }
 
-        MascotReaction signal = Vm.ConsumeMascotSignal();
-        if (signal != MascotReaction.None)
-        {
-            _director.Notify(signal, Tick);
-        }
-
-        MascotMood mood = _director.Advance(Vm, Tick);
+        MascotMood mood;
         string ears, face, paws;
         var style = ChatPalette.Dim;
-        if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
+        if (reduced)
         {
-            face = AmbientMascot.ReactionFramesOf(active)[ridx];
-            ears = AmbientMascot.ReactionEars(active)[ridx];
-            paws = AmbientMascot.ReactionPaws(active)[ridx];
-            style = MascotDirector.ReactionStyle(active);
+            _ = Vm.ConsumeMascotSignal();
+            mood = _director.Advance(Vm, 0);
+            int idx = AmbientMascot.FrameIndex(0, mood);
+            face = AmbientMascot.Frame(0, mood);
+            ears = AmbientMascot.PanelEars(mood)[idx];
+            paws = AmbientMascot.PanelPaws(mood)[idx];
         }
         else
         {
-            int idx = AmbientMascot.FrameIndex(Tick, mood);
-            face = AmbientMascot.Frame(Tick, mood);
-            ears = AmbientMascot.PanelEars(mood)[idx];
-            paws = AmbientMascot.PanelPaws(mood)[idx];
+            MascotReaction signal = Vm.ConsumeMascotSignal();
+            if (signal != MascotReaction.None)
+            {
+                _director.Notify(signal, Tick);
+            }
+
+            mood = _director.Advance(Vm, Tick);
+            if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
+            {
+                face = AmbientMascot.ReactionFramesOf(active)[ridx];
+                ears = AmbientMascot.ReactionEars(active)[ridx];
+                paws = AmbientMascot.ReactionPaws(active)[ridx];
+                style = MascotDirector.ReactionStyle(active);
+            }
+            else
+            {
+                int idx = AmbientMascot.FrameIndex(Tick, mood);
+                face = AmbientMascot.Frame(Tick, mood);
+                ears = AmbientMascot.PanelEars(mood)[idx];
+                paws = AmbientMascot.PanelPaws(mood)[idx];
+            }
         }
 
         PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
@@ -107,12 +125,15 @@ public sealed class MascotPanel : Panel
             buffer.SetText(artX, artY + 2, paws, style);
         }
 
-        if (!_director.BlendReaction(buffer, Rect, Tick))
+        if (!reduced)
         {
-            _ = _director.BlendMoodCrossfade(buffer, Rect, Tick);
+            if (!_director.BlendReaction(buffer, Rect, Tick))
+            {
+                _ = _director.BlendMoodCrossfade(buffer, Rect, Tick);
+            }
         }
 
-        if (entrance >= 1.0)
+        if (!reduced && entrance >= 1.0)
         {
             ApplyPostFx(buffer);
         }

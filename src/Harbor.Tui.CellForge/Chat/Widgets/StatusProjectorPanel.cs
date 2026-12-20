@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 using FrameworkStatusMappers = Harbor.Ui.Framework.Converters.StatusMappers;
@@ -24,8 +25,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public static class StatusProjectorPanel
 {
-    /// <summary>Capacity: chrome, status, agent, retry, skills, scroll, elapsed, tokens, cache, cost.</summary>
-    public const int MaxSegments = 10;
+    /// <summary>Capacity: chrome, status, agent, retry, skills, scroll, elapsed, ctx, tokens, cache, cost, spare.</summary>
+    public const int MaxSegments = 12;
 
     /// <summary>Maps <see cref="UiState.Chat.Status"/> text to the footer machine mode.</summary>
     public static StatusBarMode MapMode(string? status) => status switch
@@ -89,7 +90,9 @@ public static class StatusProjectorPanel
         Span<StatusSeg> workspace,
         string? retryLine = null,
         TimeSpan? elapsed = null,
-        SkillFreshnessSummary? skills = null)
+        SkillFreshnessSummary? skills = null,
+        int contextUsed = 0,
+        int contextWindow = 0)
     {
         // #488: read the cells, don't rebuild them. The footer used to call
         // StatusProjector.ProjectStatusBar, drop the token/cost pair on the
@@ -106,7 +109,7 @@ public static class StatusProjectorPanel
         var segments = StatusProjector.ProjectStatusBar(state).Segments;
 
         string? elapsedText = elapsed.HasValue
-            ? FrameworkStatusMappers.DurationToText(elapsed.Value)
+            ? FormatElapsed(elapsed.Value)
             : null;
         if (string.IsNullOrEmpty(elapsedText))
         {
@@ -185,6 +188,18 @@ public static class StatusProjectorPanel
                 StatusAccent.Dim);
         }
 
+        if (contextWindow > 0 && count < workspace.Length && count < keys.Length)
+        {
+            int pct = ContextUsage.PercentUsed(contextUsed, contextWindow);
+            AddCell(workspace, keys, ref count,
+                new UiStatusSegment(
+                    Text: "ctx " + pct.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%",
+                    Align: Alignment.Right,
+                    Importance: 3,
+                    Style: UiSpanStyle.Dim),
+                StatusAccent.Dim);
+        }
+
         // Sort the row in place with the ONE rule. `StatusSegmentOrdering` sorts
         // `UiStatusSegment`; this is the same three-group comparison over the
         // same coordinates, applied to the cells already in the workspace. A
@@ -192,6 +207,22 @@ public static class StatusProjectorPanel
         // keeps the comparison next to the declaration it implements.
         SortRow(workspace, keys, count);
         return count;
+    }
+
+    /// <summary>Formats run duration compactly: whole seconds as "13s", fractions via DurationToText ("1.5s").</summary>
+    internal static string FormatElapsed(TimeSpan duration)
+    {
+        if (duration.TotalMilliseconds < 1)
+        {
+            return string.Empty;
+        }
+
+        if (duration.TotalSeconds >= 1 && Math.Abs(duration.TotalSeconds - Math.Floor(duration.TotalSeconds)) < 1e-9)
+        {
+            return ((long)Math.Floor(duration.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "s";
+        }
+
+        return FrameworkStatusMappers.DurationToText(duration);
     }
 
     /// <summary>

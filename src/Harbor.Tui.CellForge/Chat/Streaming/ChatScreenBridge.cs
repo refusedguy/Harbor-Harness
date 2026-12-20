@@ -839,8 +839,31 @@ public sealed class ChatScreenBridge : IDisposable
     /// submit errors). Rendered as a system line and flagged dirty.</summary>
     public void AppendSystemLine(string text)
     {
+        // The REPL prints a banner line followed by a "model: ... | help ..."
+        // line at startup. Fold the second into the banner so the welcome is
+        // one quiet line instead of a two-row model/help wall (sidebar and
+        // status already carry the model).
+        var timeline = _panel.Timeline;
+        if (text.StartsWith("model: ", StringComparison.Ordinal)
+            && timeline.Count > 0
+            && timeline.BlockAt(timeline.Count - 1) is SystemBlock last
+            && last.RawText().StartsWith("Harbor — modular AI coding agent", StringComparison.Ordinal))
+        {
+            string banner = last.RawText();
+            string model = text;
+            int separator = model.IndexOf('|');
+            if (separator > 0)
+            {
+                model = model[..separator].TrimEnd();
+            }
+
+            timeline.ReplaceLast(new SystemBlock(banner + " · " + model, isError: false));
+            timeline.MarkLastDirty();
+            return;
+        }
+
         AppendSystem(text);
-        _panel.Timeline.MarkLastDirty();
+        timeline.MarkLastDirty();
     }
 
     private void AppendSystem(string text) =>
