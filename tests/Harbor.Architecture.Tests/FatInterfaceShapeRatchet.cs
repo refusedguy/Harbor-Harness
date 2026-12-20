@@ -352,7 +352,7 @@ public sealed class FatInterfaceShapeRatchet
         new("apps/Harbor.App.Cli/Repl/Commands/TuiCommand.cs",
             ["Bridge", "ConfigStore", "Palette", "WakeUp"]),
         new("apps/Harbor.App.Cli/Repl/PromptPipeline.cs",
-            ["Agent", "Attachments", "Bridge", "Composer", "RequestQuit", "Screen", "SessionModel", "Status", "Timeline", "WakeUp"]),
+            ["Agent", "Attachments", "Bridge", "Composer", "RequestQuit", "Screen", "SessionModel", "Status", "Store", "Timeline", "WakeUp"]),
         new("apps/Harbor.App.Cli/Repl/ReplCommandHost.cs",
             ["Agent", "Bridge", "RequestQuit", "SessionModel"]),
         new("apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs",

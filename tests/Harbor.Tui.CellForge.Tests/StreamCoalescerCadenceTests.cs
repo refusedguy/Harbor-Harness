@@ -42,15 +42,19 @@ public class StreamCoalescerCadenceTests
 
         bridge.Tick(nowMs: 0);
         await Assert.That(LiveText(panel)).IsEqualTo("0123")
-            .Because("the first partial-line slice is the 4-char floor");
+            .Because("the first partial-line slice is max(4, 36/8) = 4 chars");
 
         bridge.Tick(nowMs: 32);
-        await Assert.That(LiveText(panel)).IsEqualTo(answer[..24])
-            .Because("a 32 ms elapsed tick reveals 4 + 16 = 20 chars, still short of the answer");
+        await Assert.That(LiveText(panel)).IsEqualTo(answer[..8])
+            .Because("each tick reveals ~1/8 of the accumulated buffer with a 4-char floor");
 
-        bridge.Tick(nowMs: 64);
+        for (int i = 3; i < 12; i++)
+        {
+            bridge.Tick(nowMs: i * 16);
+        }
+
         await Assert.That(LiveText(panel)).IsEqualTo(answer)
-            .Because("the final tick drains the remaining tail");
+            .Because("repeated ticks drain the proportional tail completely");
 
         await bus.PublishAsync(TestEvents.MessageEnd(AssistantMessage.Empty("s1", "m")));
         var committed = (AssistantMarkdownBlock)panel.Timeline.BlockAt(0);
@@ -108,10 +112,18 @@ public class StreamCoalescerCadenceTests
             .Because("the transition tick into CatchUp still reveals exactly one line");
 
         bridge.Tick(nowMs: 1);
-        string drained = LiveText(panel);
-        await Assert.That(drained).Contains("burst-1");
-        await Assert.That(drained).Contains("burst-12")
-            .Because("CatchUp drains the remaining queue on the following tick per CommitTickPacer semantics");
+        string second = LiveText(panel);
+        await Assert.That(second).Contains("burst-2");
+        await Assert.That(second).DoesNotContain("burst-12")
+            .Because("CatchUp reveals ceil(11/8) = 2 lines per tick, never the whole burst");
+
+        for (int tick = 2; tick < 20 && !LiveText(panel).Contains("burst-12"); tick++)
+        {
+            bridge.Tick(nowMs: tick);
+        }
+
+        await Assert.That(LiveText(panel)).Contains("burst-12")
+            .Because("the bounded catch-up drain still converges to the newest line");
 
         await bus.PublishAsync(TestEvents.MessageEnd(AssistantMessage.Empty("s1", "m")));
     }

@@ -19,6 +19,7 @@ public static class TerminalProtocolProbe
     public const string Osc7Override = "HARBOR_OSC7_CWD";
     public const string DecscusrOverride = "HARBOR_DECSCUSR";
     public const string UnderlineOverride = "HARBOR_UNDERLINE_STYLES";
+    public const string SyncUpdatesOverride = "HARBOR_SYNC_UPDATES";
 
     public static bool DetectOsc7501(Func<string, string?>? lookup = null) =>
         Detect(lookup, Osc7501Override, knownTerminal: true);
@@ -39,6 +40,14 @@ public static class TerminalProtocolProbe
     /// </summary>
     public static bool DetectUnderlineStyles(Func<string, string?>? lookup = null) =>
         Detect(lookup, UnderlineOverride, knownTerminal: true);
+
+    /// <summary>
+    /// Synchronized output (DEC 2026) is standard on the same modern terminal
+    /// family as the other cheap protocols; Ghostty is included explicitly
+    /// because its TERM/TERM_PROGRAM spelling varies by packager.
+    /// </summary>
+    public static bool DetectSyncUpdates(Func<string, string?>? lookup = null) =>
+        Detect(lookup, SyncUpdatesOverride, knownTerminal: true);
 
     /// <summary>
     /// Shared ladder: override → multiplexer guard → known terminal → off.
@@ -75,6 +84,7 @@ public static class TerminalProtocolProbe
         string? termProgram = get("TERM_PROGRAM");
         if (string.Equals(termProgram, "iTerm.app", StringComparison.OrdinalIgnoreCase)
             || string.Equals(termProgram, "WezTerm", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(termProgram, "ghostty", StringComparison.OrdinalIgnoreCase)
             || string.Equals(termProgram, "Apple_Terminal", StringComparison.OrdinalIgnoreCase))
         {
             return true;

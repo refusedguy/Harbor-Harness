@@ -1,3 +1,4 @@
+using System.Linq;
 using Harbor.App.Cli.Repl.Commands;
 using TUnit.Assertions;
 
@@ -64,6 +65,16 @@ public class SlashPanelsCatalogTests
         await Assert.That(aliasFound).IsTrue();
         await Assert.That(alias).IsNotNull();
         await Assert.That(alias!.Id).IsEqualTo("plugins");
+    }
+
+    [Test]
+    public async Task Catalog_PaletteList_HasOneProvidersRow()
+    {
+        var catalog = ReplCommandCatalog.CreateDefault();
+
+        int providers = catalog.GetAll().Count(c => c.Title == "Providers");
+
+        await Assert.That(providers).IsEqualTo(1);
     }
 
     [Test]

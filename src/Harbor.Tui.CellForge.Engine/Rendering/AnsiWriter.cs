@@ -33,6 +33,14 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
 
     private readonly bool _syncUpdates;
 
+    // True between BeginFrame and EndFrame: standalone flushes (inline
+    // streaming / raw protocol writes) wrap themselves in BSU/ESU while
+    // frameful callers own the wrapper at BeginFrame/EndFrame.
+    private bool _frameOpen;
+
+    private static readonly byte[] SyncOn = "\x1B[?2026h"u8.ToArray();
+    private static readonly byte[] SyncOff = "\x1B[?2026l"u8.ToArray();
+
     // Style deltas live in the extracted automaton (#2644); this class keeps
     // the frame buffer, tracked pen position and backend I/O.
     private readonly SgrAutomaton _sgr;
@@ -89,6 +97,7 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         _sgr.Reset();
         _posX = -1;
         _posY = -1;
+        _frameOpen = true;
         if (_syncUpdates)
         {
             AppendAscii("\x1B[?2026h");
@@ -103,6 +112,7 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         if (_len <= wrapperBytes)
         {
             _len = 0;
+            _frameOpen = false;
             return;
         }
 
@@ -116,6 +126,7 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         EngineStageCounters.CountTerminalWrite();
         await _backend.WriteAsync(_buf.AsMemory(0, _len), cancellationToken).ConfigureAwait(false);
         _len = 0;
+        _frameOpen = false;
     }
 
     /// <summary>
@@ -134,6 +145,7 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         if (_len <= wrapperBytes)
         {
             _len = 0;
+            _frameOpen = false;
             return;
         }
 
@@ -150,6 +162,7 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         EngineStageCounters.CountTerminalWrite(); // #409 — same site as the async twin above
         sink.Write(_buf.AsSpan(0, _len));
         _len = 0;
+        _frameOpen = false;
     }
 
     /// <summary>Absolute cursor positioning with elision.</summary>
@@ -421,11 +434,33 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
         _posY = -1;
     }
 
-    /// <summary>Flushes whatever is buffered right now (outside frame pairing).</summary>
+    /// <summary>Flushes whatever is buffered right now (outside frame pairing).
+    /// With synchronized output enabled a standalone flush is wrapped too, so
+    /// inline streaming never paints a half-drawn live region.</summary>
     public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
     {
         if (_len == 0)
         {
+            return;
+        }
+
+        if (_syncUpdates && !_frameOpen)
+        {
+            int total = _len + SyncOn.Length + SyncOff.Length;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(total);
+            try
+            {
+                SyncOn.CopyTo(rented, 0);
+                Buffer.BlockCopy(_buf, 0, rented, SyncOn.Length, _len);
+                SyncOff.CopyTo(rented, SyncOn.Length + _len);
+                await _backend.WriteAsync(rented.AsMemory(0, total), cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+
+            _len = 0;
             return;
         }
 
@@ -446,6 +481,26 @@ public sealed class AnsiWriter : ITerminalControlBackend, ISgrByteSink
     {
         if (_len == 0)
         {
+            return;
+        }
+
+        if (_syncUpdates && !_frameOpen)
+        {
+            int total = _len + SyncOn.Length + SyncOff.Length;
+            byte[] rented = ArrayPool<byte>.Shared.Rent(total);
+            try
+            {
+                SyncOn.CopyTo(rented, 0);
+                Buffer.BlockCopy(_buf, 0, rented, SyncOn.Length, _len);
+                SyncOff.CopyTo(rented, SyncOn.Length + _len);
+                SyncBackend.Write(rented.AsSpan(0, total));
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+
+            _len = 0;
             return;
         }
 

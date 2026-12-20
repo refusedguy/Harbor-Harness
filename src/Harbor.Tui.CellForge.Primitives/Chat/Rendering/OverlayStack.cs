@@ -410,6 +410,6 @@ public static class OverlayPopup
     public static void Clear(UIR.ScreenBuffer buffer, UIR.Rect rect)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        buffer.Fill(rect, UIR.Cell.Blank);
+        buffer.Fill(rect, UIR.Cell.From(new System.Text.Rune(' '), new UIR.CellStyle(bg: GenericPalette.Background)));
     }
 }

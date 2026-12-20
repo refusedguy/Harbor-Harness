@@ -213,7 +213,7 @@ public sealed class ImageViewerOverlay
         // shared PanelChrome painter — this overlay keeps its rectilinear
         // corners (BoxStyle.SquareFrame) and owns the surface blank, which is
         // why the shared painter is told not to fill here.
-        buffer.Fill(box, Cell.Blank);
+        buffer.Fill(box, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
 
         string header = $"{block.Name}  {block.Dimensions ?? block.MimeType}  zoom {_zoom}%";

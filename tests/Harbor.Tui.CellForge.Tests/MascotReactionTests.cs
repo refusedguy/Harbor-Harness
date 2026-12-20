@@ -122,7 +122,8 @@ public class MascotReactionTests
             // The '(' of the blink face sits at the trailing edge of the status row.
             int x = screen.Status.Rect.Right - AmbientMascot.Width(AmbientMascot.ErrorBlinkFrames[0]);
             int y = screen.Status.Rect.Y;
-            await Assert.That(buffer.Get(x, y).Style == ChatPalette.ToolError).IsTrue();
+            await Assert.That(buffer.Get(x, y).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(x, y).Style.Attrs == ChatPalette.ToolError.Attrs).IsTrue();
         }
         finally
         {
@@ -244,7 +245,8 @@ public class MascotReactionTests
 
             int x = mascot.Rect.X + 3;
             int y = mascot.Rect.Y + 1; // face row
-            errorTint = buffer.Get(x, y).Style == ChatPalette.ToolError;
+            errorTint = buffer.Get(x, y).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(x, y).Style.Attrs == ChatPalette.ToolError.Attrs;
         }
         finally
         {
@@ -281,7 +283,8 @@ public class MascotReactionTests
             art = TestRender.Art(buffer);
             int fx = mascot.Rect.X + 3;
             int fy = mascot.Rect.Y + 1; // face row
-            errorTint = buffer.Get(fx, fy).Style == ChatPalette.ToolError;
+            errorTint = buffer.Get(fx, fy).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(fx, fy).Style.Attrs == ChatPalette.ToolError.Attrs;
         }
         finally
         {

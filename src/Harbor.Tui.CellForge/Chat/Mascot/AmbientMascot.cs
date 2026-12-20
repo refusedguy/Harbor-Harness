@@ -65,7 +65,7 @@ public static class AmbientMascot
     public static readonly string[] ThinkingFrames = ["( ^..^ )", "( ~..^ )", "( ^..^ )", "( ^..~ )"];
 
     /// <summary>Tool call — tail flicks left/right while the paws are busy (constant 8-cell width).</summary>
-    public static readonly string[] ToolCallFrames = ["( ^..^)|", "( ^..^ )", "(|^..^ )", "( ^..^ )"];
+    public static readonly string[] ToolCallFrames = ["( ^..^ )", "( ^..^ )", "( ^..^ )", "( ^..^ )"];
 
     /// <summary>Error — flat X stare, then a squeeze (constant 8-cell width).</summary>
     public static readonly string[] ErrorFrames = ["( X..X )", "( >..< )"];

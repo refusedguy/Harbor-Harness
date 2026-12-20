@@ -119,6 +119,8 @@ internal sealed class NewSessionCommand : IReplCommand
                 TokensIn = 0,
                 TokensOut = 0,
                 CostUsd = 0,
+                TokensCacheRead = 0,
+                TokensCacheWrite = 0,
             };
         }
 

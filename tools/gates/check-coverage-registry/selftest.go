@@ -233,6 +233,39 @@ func selfTestRun() int {
 			"hide a row that has to go")
 	}
 
+	// (f) A PARTIAL measurement at the Run level: even when the comparison
+	//     finds nothing, Run must not report green. The nightly lane pins
+	//     --strict; both the pinned and the bare invocation are broken.
+	runStatus := filepath.Join(root, "run-status.tsv")
+	writeFile(runStatus, "Harbor.Foo.Tests\tFAIL\n")
+	baseArgs := []string{
+		"--coverage-dir", clean.coverage,
+		"--source-root", clean.sourceRoot,
+		"--registry", clean.registry,
+		"--status", runStatus,
+		"--min-files", "3",
+		"--min-covered", "1",
+	}
+	if got := Run(append([]string{"--strict"}, baseArgs...)); got != gate.Broken {
+		fail(fmt.Sprintf("a partial measurement with --strict returned %d, want %d", got, gate.Broken))
+	}
+	if got := Run(baseArgs); got != gate.Broken {
+		fail(fmt.Sprintf("a partial measurement without --strict returned %d, want %d", got, gate.Broken))
+	}
+	cleanStatus := filepath.Join(root, "clean-status.tsv")
+	writeFile(cleanStatus, "Harbor.Foo.Tests\tpass\n")
+	cleanArgs := []string{
+		"--coverage-dir", clean.coverage,
+		"--source-root", clean.sourceRoot,
+		"--registry", clean.registry,
+		"--status", cleanStatus,
+		"--min-files", "3",
+		"--min-covered", "1",
+	}
+	if got := Run(cleanArgs); got != gate.Green {
+		fail(fmt.Sprintf("the clean fixture returned %d, want %d", got, gate.Green))
+	}
+
 	if len(failures) > 0 {
 		for _, failure := range failures {
 			fmt.Fprintf(os.Stderr, "self-test FAILED: %s\n", failure)
@@ -243,7 +276,7 @@ func selfTestRun() int {
 		"registry row that is no longer needed, an empty measurement and a row " +
 		"for a file that is gone — the clean fixture stays clean, and a " +
 		"partial measurement (a failed suite, an unreadable report) compares " +
-		"only the direction it supports")
+		"only the direction it supports and exits broken at the Run level")
 	return gate.Green
 }
 

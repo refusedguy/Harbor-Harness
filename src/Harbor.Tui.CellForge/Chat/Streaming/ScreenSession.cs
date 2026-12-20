@@ -457,6 +457,7 @@ public sealed class ScreenSession
         try
         {
             ArmEffects();
+            NormalizeCanvasBackground();
             CopyPaintToBack();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
@@ -513,6 +514,7 @@ public sealed class ScreenSession
             }
 
             ArmEffects();
+            NormalizeCanvasBackground();
             CopyPaintToBack();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
@@ -580,6 +582,31 @@ public sealed class ScreenSession
         }
 
         return cursor;
+    }
+
+    /// <summary>
+    /// Replaces any cell that still carries the terminal-default background
+    /// with the active theme canvas background. This is the last line of
+    /// defense behind per-panel fills: a widget that writes a foreground-only
+    /// style, a gap column, or an erased cell can never punch a transparent
+    /// hole through the frame.
+    /// </summary>
+    private void NormalizeCanvasBackground()
+    {
+        var canvas = ChatPalette.Bg;
+        for (int y = 0; y < _paint.Rows; y++)
+        {
+            for (int x = 0; x < _paint.Cols; x++)
+            {
+                Cell cell = _paint.Get(x, y);
+                if (!cell.Style.Bg.IsDefault)
+                {
+                    continue;
+                }
+
+                _paint.At(x, y) = Cell.FromRaw(cell.Rune, cell.Fg, canvas.Value, cell.Flags, cell.Width);
+            }
+        }
     }
 
     /// <summary>

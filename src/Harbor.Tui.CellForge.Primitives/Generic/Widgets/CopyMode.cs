@@ -208,7 +208,8 @@ public sealed class CopyMode
         }
 
         int releaseX = _kind == CopySelectionKind.Line ? Math.Max(0, cols - 1) : _cursor.X;
-        string? text = _selection.OnRelease(releaseX, _cursor.Y, cols, rows, cellAt);
+        string? text = _selection.OnRelease(
+            releaseX, _cursor.Y, cols, rows, cellAt, requireDeliberateDrag: false);
         Exit();
         return string.IsNullOrEmpty(text) ? null : Osc52Clipboard.Encode(text);
     }

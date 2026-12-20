@@ -77,7 +77,7 @@ public class PanelFxWiringTests
         tl.ScrollToEnd(6);
 
         ScreenBuffer animating = PaintTimeline(tl, 40, 6, tick: 1);
-        bool sawSurface = false;
+        bool sawCanvas = false;
         var wrongBackgrounds = new List<string>();
         for (int y = 0; y < animating.Rows; y++)
         {
@@ -89,9 +89,9 @@ public class PanelFxWiringTests
                     continue;
                 }
 
-                if (bg == ChatPalette.Surface)
+                if (bg == ChatPalette.Bg)
                 {
-                    sawSurface = true;
+                    sawCanvas = true;
                     continue;
                 }
 
@@ -99,7 +99,7 @@ public class PanelFxWiringTests
             }
         }
 
-        await Assert.That(sawSurface).IsTrue();
+        await Assert.That(sawCanvas).IsTrue();
         await Assert.That(string.Join(" ", wrongBackgrounds)).IsEqualTo(string.Empty);
     }
 

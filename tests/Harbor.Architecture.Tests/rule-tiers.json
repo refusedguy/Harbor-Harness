@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96809,
+    "tree_lines": 96792,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -2812,7 +2812,7 @@
       "kind": "guard",
       "note": null,
       "tests": 10,
-      "file_lines": 900,
+      "file_lines": 883,
       "subject": "The token tracker keeps a measured split, and the split may not regress.",
       "checks": "Measures the tracked members of ITokenTracker and compares the split against a written-down baseline; the control asserts that a known improvement is reported as progress.",
       "defect_signal": "#471: the first version of this file was a gate that demanded a refactor nobody had done, and was landed red on purpose -- which is how a team learns to reach for --no-verify. It is a ratchet, not a gate.",

@@ -126,14 +126,14 @@ public sealed class DialogToastSeatingTests
         await Assert.That(toast.Opaque).IsFalse();
         await Assert.That(toast.HitTransparent).IsTrue();
 
-        // Toast strip overlaps the centered dialog box here: the transparent
-        // toast falls through to the dialog beneath it.
+        // Toast strip sits bottom-right, away from the sidebar's SESSION
+        // block, and never captures input (hit-transparent).
         var strip = screen.Toasts.ComputeBounds(viewport);
-        await Assert.That(dialog.Bounds.Contains(strip.X + 1, strip.Y)).IsTrue();
-        await Assert.That(screen.Tree.Overlays.HitTest(strip.X + 1, strip.Y)!.Id)
-            .IsEqualTo(DialogOverlayLayer.LayerId);
+        await Assert.That(strip.Bottom).IsLessThanOrEqualTo(viewport.Bottom);
+        await Assert.That(screen.Tree.Overlays.HitTest(strip.X + 1, strip.Y)?.Id)
+            .IsNotEqualTo(ToastOverlayLayer.LayerId);
 
-        // Dialog center (below the strip) is captured by the dialog.
+        // Dialog center is captured by the dialog.
         int cx = dialog.Bounds.X + dialog.Bounds.Width / 2;
         int cy = dialog.Bounds.Y + dialog.Bounds.Height / 2;
         await Assert.That(screen.Tree.Overlays.HitTest(cx, cy)!.Id)

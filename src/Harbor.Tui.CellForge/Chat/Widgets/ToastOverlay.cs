@@ -122,7 +122,13 @@ public sealed class ToastOverlay
         {
             x = viewport.X;
         }
-        int y = viewport.Y + 1;
+        // Anchor the strip to the bottom-right, above the footer row, so it
+        // never covers the sidebar's SESSION block at the top-right.
+        int y = viewport.Bottom - count - 1;
+        if (y < viewport.Y)
+        {
+            y = viewport.Y;
+        }
         return new Rect(x, y, totalW, count);
     }
 
@@ -191,17 +197,17 @@ public sealed class ToastOverlay
             ToastKind.Error => ChatPalette.Error,
             _ => ChatPalette.Accent,
         };
-        var accentStyle = new CellStyle(accentColor);
-        var fillStyle = new CellStyle(ChatPalette.Panel);
-        var textStyle = new CellStyle(ChatPalette.Accent);
+        var accentStyle = new CellStyle(accentColor, ChatPalette.Panel);
+        var fillStyle = new CellStyle(ChatPalette.Text, ChatPalette.Panel);
+        var textStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Panel);
 
         for (int x = left; x <= right; x++)
         {
             buffer.At(x, top) = Cell.From(new Rune(' '), fillStyle);
         }
-        for (int dy = 0; dy < AccentWidth && top + dy < buffer.Rows; dy++)
+        for (int dx = 0; dx < AccentWidth && left + dx <= right; dx++)
         {
-            buffer.At(left, top + dy) = Cell.From(new Rune('█'), accentStyle);
+            buffer.At(left + dx, top) = Cell.From(new Rune('█'), accentStyle);
         }
         int textX = left + AccentWidth;
         int textW = right - textX + 1;
