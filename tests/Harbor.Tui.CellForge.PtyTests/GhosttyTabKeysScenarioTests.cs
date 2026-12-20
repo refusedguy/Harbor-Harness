@@ -36,7 +36,8 @@ public sealed class GhosttyTabKeysScenarioTests : CellForgePtyScenarioBase
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
         // Alt+1 jumps back to the first tab; its transcript is replayed.
-        Session.SendKey("\x1b1");
+        // Keep the ESC byte separate: C# `\x1b1` is the single rune U+01B1.
+        Session.SendKey("\u001b1");
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains(FirstAnswer, StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
