@@ -9,6 +9,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.App.Cli.Hosting;
+using Harbor.App.Cli.Repl;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Permissions;

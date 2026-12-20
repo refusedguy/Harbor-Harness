@@ -155,7 +155,7 @@ Declared in [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abs
 - **Named by** 44 file(s) in 15 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Hosting, Harbor.Hosting.Tests, Harbor.Ipc.InProcess, Harbor.Ipc.Server
 - **Registered in the container**: `IToolRegistry` → a factory (Singleton, [`src/Harbor.Hosting/Modules/RegistryFacade.cs`](../src/Harbor.Hosting/Modules/RegistryFacade.cs))
 - **Bypassed**: 3 direct construction(s) of the concrete type, 3 signature(s) naming the concrete type where the interface was the contract:
-  - `ClientToolRegistry` instead of `IToolRegistry`, construction at [`apps/Harbor.App.Cli/Commands/AttachRunner.cs`](../apps/Harbor.App.Cli/Commands/AttachRunner.cs):80
+  - `ClientToolRegistry` instead of `IToolRegistry`, construction at [`apps/Harbor.App.Cli/Commands/AttachRunner.cs`](../apps/Harbor.App.Cli/Commands/AttachRunner.cs):81
   - `InstrumentedToolRegistry` instead of `IToolRegistry`, construction at [`src/Harbor.Hosting/Modules/RegistryFacade.cs`](../src/Harbor.Hosting/Modules/RegistryFacade.cs):204
   - `ToolRegistry` instead of `IToolRegistry`, construction at [`src/Harbor.Hosting/Modules/ToolsCatalog.cs`](../src/Harbor.Hosting/Modules/ToolsCatalog.cs):202
   - `ToolRegistry` instead of `IToolRegistry`, signature at [`src/Harbor.Hosting/HarborCompositionContext.cs`](../src/Harbor.Hosting/HarborCompositionContext.cs):199

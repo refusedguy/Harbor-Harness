@@ -158,7 +158,7 @@ internal static class CliInfrastructure
         IPermissionService permissions,
         Harbor.Hosting.PluginReloadService? pluginReload,
         Harbor.Hosting.Rendering.IRendererPipeline? rendererPipeline,
-        Func<IReadOnlyList<Harbor.Application.Skills.SkillFreshnessEntry>>? skillRefresh,
+        Func<IReadOnlyList<Harbor.Ui.Framework.Projection.SkillFreshnessEntry>>? skillRefresh,
         Func<IReadOnlyList<string>, Task<Harbor.Application.Skills.SkillUpdateReport>>? skillUpdate) =>
         new SlashCommandDispatcher(
             logger,
