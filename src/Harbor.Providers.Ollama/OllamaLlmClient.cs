@@ -216,7 +216,16 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
 
         if (!string.IsNullOrEmpty(request.SystemPrompt))
         {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
+            ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+            if (staticPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+            }
+
+            if (dynamicPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+            }
         }
 
         for (int i = 0; i < request.Messages.Count; i++)

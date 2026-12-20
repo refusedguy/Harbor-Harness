@@ -24,6 +24,13 @@ namespace Harbor.Providers.Internal;
 internal static class ProviderHttp
 {
     /// <summary>
+    ///     Matches <c>SystemPromptBuilder.DynamicContextSeparator</c>: separates
+    ///     the stable static prompt prefix from the trailing dynamic project
+    ///     context so providers can keep them in separate cacheable blocks.
+    /// </summary>
+    public const char DynamicContextSeparator = '\u001E';
+
+    /// <summary>
     ///     Wraps a pre-rendered JSON body in a POST request. The content type is
     ///     set on <c>Content.Headers</c>, never on the request headers, matching
     ///     the wire shape the builders produced before #3773 byte-for-byte.
@@ -36,5 +43,31 @@ internal static class ProviderHttp
         };
         message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         return message;
+    }
+
+    /// <summary>
+    ///     Splits a system prompt at <see cref="DynamicContextSeparator" /> when
+    ///     the builder emitted a dynamic project-context tail.
+    /// </summary>
+    public static bool TrySplitSystemPrompt(string? systemPrompt, out string staticPart, out string dynamicPart)
+    {
+        if (string.IsNullOrEmpty(systemPrompt))
+        {
+            staticPart = string.Empty;
+            dynamicPart = string.Empty;
+            return false;
+        }
+
+        int index = systemPrompt.IndexOf(DynamicContextSeparator);
+        if (index < 0)
+        {
+            staticPart = systemPrompt;
+            dynamicPart = string.Empty;
+            return false;
+        }
+
+        staticPart = systemPrompt[..index];
+        dynamicPart = systemPrompt[(index + 1)..];
+        return true;
     }
 }

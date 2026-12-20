@@ -218,7 +218,16 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
         if (!string.IsNullOrEmpty(request.SystemPrompt))
         {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
+            ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+            if (staticPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+            }
+
+            if (dynamicPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+            }
         }
 
         foreach (var msg in request.Messages)

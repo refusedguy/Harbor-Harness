@@ -121,10 +121,7 @@ internal static class OpenAiRequestBuilder
     {
         writer.WriteStartArray("messages");
 
-        if (!string.IsNullOrEmpty(request.SystemPrompt))
-        {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
-        }
+        WriteSystemMessages(writer, request.SystemPrompt);
 
         for (int i = 0; i < request.Messages.Count; i++)
         {
@@ -327,10 +324,7 @@ internal static class OpenAiRequestBuilder
     {
         writer.WriteStartArray("input");
 
-        if (!string.IsNullOrEmpty(request.SystemPrompt))
-        {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
-        }
+        WriteSystemMessages(writer, request.SystemPrompt);
 
         for (int i = 0; i < request.Messages.Count; i++)
         {
@@ -441,6 +435,25 @@ internal static class OpenAiRequestBuilder
     // ---------------------------------------------------------------------
     // shared
     // ---------------------------------------------------------------------
+
+    private static void WriteSystemMessages(Utf8JsonWriter writer, string systemPrompt)
+    {
+        if (string.IsNullOrEmpty(systemPrompt))
+        {
+            return;
+        }
+
+        ProviderHttp.TrySplitSystemPrompt(systemPrompt, out string staticPart, out string dynamicPart);
+        if (staticPart.Length > 0)
+        {
+            ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+        }
+
+        if (dynamicPart.Length > 0)
+        {
+            ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+        }
+    }
 
     /// <summary>
     ///     The first text block's text, or <see langword="null" /> when the turn

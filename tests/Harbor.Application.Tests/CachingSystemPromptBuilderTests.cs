@@ -346,4 +346,53 @@ public class CachingSystemPromptBuilderTests
             .Because("the previous environment line surviving into the next prompt IS the defect; "
                    + "asserting only that the new one is present would pass a prompt carrying both");
     }
+
+    [Test]
+    public async Task BuildAsync_ContextEdit_KeepsStaticPrefixAndRebuildsOnlyDynamicBlock()
+    {
+        var caching = new CachingSystemPromptBuilder(new SystemPromptBuilder());
+        var agent = TestAgents.AllowAll();
+        SystemPromptContext WithRule(string rule) => new(
+            agent,
+            TestModel,
+            Array.Empty<ToolDescriptor>(),
+            [new ContextFile("AGENTS.md", rule)],
+            Array.Empty<SkillDescriptor>(),
+            null,
+            WorkDir);
+
+        string first = await caching.BuildAsync(WithRule("rule one"));
+        string second = await caching.BuildAsync(WithRule("rule two"));
+
+        int firstSplit = first.IndexOf(SystemPromptBuilder.DynamicContextSeparator);
+        int secondSplit = second.IndexOf(SystemPromptBuilder.DynamicContextSeparator);
+
+        await Assert.That(firstSplit).IsGreaterThan(-1);
+        await Assert.That(secondSplit).IsEqualTo(firstSplit);
+        await Assert.That(first[..firstSplit]).IsEqualTo(second[..secondSplit]);
+        await Assert.That(first[(firstSplit + 1)..]).Contains("rule one");
+        await Assert.That(second[(secondSplit + 1)..]).Contains("rule two");
+    }
+
+    [Test]
+    public async Task BuildAsync_UnchangedContextWithFiles_ServesOneBuild()
+    {
+        var caching = new CachingSystemPromptBuilder(new SystemPromptBuilder());
+        var agent = TestAgents.AllowAll();
+        var context = new SystemPromptContext(
+            agent,
+            TestModel,
+            Array.Empty<ToolDescriptor>(),
+            [new ContextFile("AGENTS.md", "rule one")],
+            Array.Empty<SkillDescriptor>(),
+            null,
+            WorkDir);
+
+        string first = await caching.BuildAsync(context);
+        string second = await caching.BuildAsync(context);
+
+        await Assert.That(second).IsEqualTo(first);
+        await Assert.That(caching.Misses).IsEqualTo(1);
+        await Assert.That(caching.CacheHits).IsEqualTo(1);
+    }
 }

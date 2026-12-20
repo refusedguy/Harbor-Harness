@@ -108,9 +108,10 @@ internal static class AnthropicRequestBuilder
     }
 
     /// <summary>
-    ///     The <c>system</c> field. Plain string without caching; an ephemeral
-    ///     cache breakpoint turns it into a one-block array carrying
-    ///     <c>cache_control</c>.
+    ///     The <c>system</c> field. Plain string without caching or a dynamic
+    ///     tail; an ephemeral cache breakpoint or a split static/dynamic prompt
+    ///     turns it into a block array. The static block carries the breakpoint
+    ///     so a context-file edit does not invalidate it.
     /// </summary>
     private static void WriteSystem(Utf8JsonWriter writer, LlmRequest request)
     {
@@ -119,20 +120,37 @@ internal static class AnthropicRequestBuilder
             return;
         }
 
-        if (request.CacheStrategy != CacheStrategy.Ephemeral)
+        ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+        bool cache = request.CacheStrategy == CacheStrategy.Ephemeral;
+        if (!cache && dynamicPart.Length == 0)
         {
             writer.WriteString("system", request.SystemPrompt);
             return;
         }
 
         writer.WriteStartArray("system");
-        writer.WriteStartObject();
-        writer.WriteString("type", "text");
-        writer.WriteString("text", request.SystemPrompt);
-        writer.WriteStartObject("cache_control");
-        writer.WriteString("type", "ephemeral");
-        writer.WriteEndObject();
-        writer.WriteEndObject();
+        if (staticPart.Length > 0)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("type", "text");
+            writer.WriteString("text", staticPart);
+            if (cache)
+            {
+                writer.WriteStartObject("cache_control");
+                writer.WriteString("type", "ephemeral");
+                writer.WriteEndObject();
+            }
+            writer.WriteEndObject();
+        }
+
+        if (dynamicPart.Length > 0)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("type", "text");
+            writer.WriteString("text", dynamicPart);
+            writer.WriteEndObject();
+        }
+
         writer.WriteEndArray();
     }
 

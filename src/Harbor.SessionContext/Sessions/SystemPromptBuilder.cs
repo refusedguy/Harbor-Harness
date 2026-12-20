@@ -92,6 +92,17 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
                                                    Rules: never steer yourself or your own supervisor (the session that steered you);
                                                    one level only. Reads are snapshots — re-read a working session before acting.
                                                    """;
+
+    /// <summary>
+    ///     Separates the stable static prompt prefix from the trailing dynamic
+    ///     project-context block. Providers split on this character so a context
+    ///     edit does not invalidate the cached static prefix.
+    /// </summary>
+    public const char DynamicContextSeparator = '\u001E';
+
+    /// <summary>String form of <see cref="DynamicContextSeparator" /> for concatenation.</summary>
+    public const string DynamicContextSeparatorText = "\u001E";
+
     private readonly ILogger<SystemPromptBuilder> _logger;
 
     public SystemPromptBuilder() : this(NullLogger<SystemPromptBuilder>.Instance) { }
@@ -244,25 +255,44 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
             builder.AppendLine();
         }
 
-        // 8. Project context (last — long, lower priority for attention)
+        // 8. Project context (dynamic tail — kept after the separator so the
+        //    static prefix stays byte-identical when a context file changes).
         if (context.ContextFiles.Count > 0)
         {
-            builder.AppendLine("## Project Context");
-            builder.AppendLine();
-            builder.AppendLine("<project_context>");
-            foreach (var file in context.ContextFiles)
-            {
-                builder.Append("<file path=\"").Append(file.Path).AppendLine("\">");
-                builder.AppendLine(file.Content);
-                builder.AppendLine("</file>");
-            }
-            builder.AppendLine("</project_context>");
-            builder.AppendLine();
+            builder.Append(DynamicContextSeparator).Append(BuildDynamicContextBlock(context.ContextFiles));
         }
 
         SystemPromptBuilderLog.SystemPromptBuilt(_logger, builder.Length, context.Tools.Count, context.Skills.Count, context.ContextFiles.Count);
 
         return Task.FromResult(builder.ToString());
+    }
+
+    /// <summary>
+    ///     Renders the dynamic project-context section. Kept separate from the
+    ///     static prompt so a context-file edit changes only this trailing block.
+    /// </summary>
+    internal string BuildDynamicContextBlock(IReadOnlyList<ContextFile> files)
+    {
+        if (files.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        using var sb = StringBuilderPool.Rent(1024);
+        var builder = sb.Builder;
+        builder.AppendLine("## Project Context");
+        builder.AppendLine();
+        builder.AppendLine("<project_context>");
+        for (int i = 0; i < files.Count; i++)
+        {
+            ContextFile file = files[i];
+            builder.Append("<file path=\"").Append(file.Path).AppendLine("\">");
+            builder.AppendLine(file.Content);
+            builder.AppendLine("</file>");
+        }
+        builder.AppendLine("</project_context>");
+        builder.AppendLine();
+        return builder.ToString();
     }
 
     /// <summary>
