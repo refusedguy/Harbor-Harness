@@ -35,6 +35,7 @@ public static class ConfigNormalizer
             .Map(() =>
             {
                 ApplyPresentation(config, raw);
+                if (raw.Settings is not null) config.Settings = raw.Settings;
                 ApplyTooling(config, raw);
                 ApplyLimits(config, raw);
                 ApplyPlugins(config, raw);

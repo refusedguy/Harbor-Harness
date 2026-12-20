@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Results;
 using Harbor.Abstractions.Sessions;
 using Microsoft.Extensions.Logging;
@@ -177,6 +178,17 @@ public sealed partial class SkillTool : ITool
         if (body is null && (scope is "any" or "global") && roots.Global is not null
             && TryLoadFromRoot(roots.Global, name, out body, out foundPath))
             foundScope = "global";
+        if (body is null && (scope is "any" or "global"))
+        {
+            for (int i = 0; i < roots.ExtraGlobal.Count; i++)
+            {
+                if (TryLoadFromRoot(roots.ExtraGlobal[i], name, out body, out foundPath))
+                {
+                    foundScope = "global";
+                    break;
+                }
+            }
+        }
 
         if (body is null)
         {
@@ -199,7 +211,8 @@ public sealed partial class SkillTool : ITool
         ToolContext context, CancellationToken cancellationToken)
     {
         if (_projectSkillsDir is not null || _globalSkillsDir is not null)
-            return new SkillRoots(_projectSkillsDir, _globalSkillsDir, WorkingDirectoryOf(_projectSkillsDir));
+            return new SkillRoots(
+                _projectSkillsDir, _globalSkillsDir, WorkingDirectoryOf(_projectSkillsDir), []);
 
         string? projectDir = null;
         // #470: injected by the composition root. The per-call lookup on the
@@ -215,11 +228,20 @@ public sealed partial class SkillTool : ITool
 
         projectDir ??= Environment.CurrentDirectory;
         string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string? globalDir = string.IsNullOrEmpty(userProfile) ? null : userProfile;
+        bool hasHarborHome = !string.IsNullOrEmpty(userProfile)
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable));
+        string? globalDir = hasHarborHome ? HarborPaths.GetHarborHome() : null;
+        var extraGlobal = new List<string>(2);
+        if (!string.IsNullOrEmpty(userProfile))
+        {
+            extraGlobal.Add(Path.Combine(userProfile, ".config", "opencode", SkillsDirName));
+            extraGlobal.Add(Path.Combine(userProfile, ".agents", SkillsDirName));
+        }
         return new SkillRoots(
             Path.Combine(projectDir, ".harbor", SkillsDirName),
-            globalDir is null ? null : Path.Combine(globalDir, ".harbor", SkillsDirName),
-            projectDir);
+            globalDir is null ? null : Path.Combine(globalDir, SkillsDirName),
+            projectDir,
+            extraGlobal);
     }
 
     /// <summary>
@@ -251,7 +273,11 @@ public sealed partial class SkillTool : ITool
     ///     to. The working directory is null when the roots are pinned in a
     ///     shape the registry cannot be asked about.
     /// </summary>
-    private sealed record SkillRoots(string? Project, string? Global, string? WorkingDirectory);
+    private sealed record SkillRoots(
+        string? Project,
+        string? Global,
+        string? WorkingDirectory,
+        IReadOnlyList<string> ExtraGlobal);
 
     /// <summary>
     ///     Load <c>&lt;root&gt;/&lt;name&gt;/SKILL.md</c> (preferred) or the legacy

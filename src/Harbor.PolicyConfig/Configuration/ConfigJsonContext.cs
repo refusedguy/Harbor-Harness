@@ -12,6 +12,7 @@ namespace Harbor.Application.Configuration;
 ///     the trimmer keeps them and NativeAOT pre-generates the serialization code.
 /// </summary>
 [JsonSerializable(typeof(RawConfigDto))]
+[JsonSerializable(typeof(UserSettings))]
 [JsonSerializable(typeof(CompactionConfig))]
 [JsonSerializable(typeof(ToolOutputConfig))]
 [JsonSerializable(typeof(ProviderConfigEntry))]
