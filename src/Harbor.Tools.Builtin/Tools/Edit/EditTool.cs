@@ -279,7 +279,8 @@ public sealed partial class EditTool : ITool
         if (diff.Length > 0)
             msg.Builder.Append("\n\n").Append(diff);
 
-        msg.Builder.Append(await DiagnosticsNoteAsync(path, content, cancellationToken).ConfigureAwait(false));
+        msg.Builder.Append(await LspDiagnosticsFeedback.BuildAsync(
+            _lsp, path, content, _logger, cancellationToken).ConfigureAwait(false));
 
         return ToolResult.Success(
             msg.ToString(),
@@ -304,45 +305,6 @@ public sealed partial class EditTool : ITool
             detectEncodingFromByteOrderMarks: true,
             bufferSize: 64 * 1024);
         return reader.ReadToEnd();
-    }
-
-    /// <summary>
-    ///     LSP-aware edit: push the new content to the language server and
-    ///     summarize fresh diagnostics. Best-effort — LSP must never break an
-    ///     edit. Returns "" when no service, unsupported file, or no diagnostics.
-    /// </summary>
-    private async Task<string> DiagnosticsNoteAsync(
-        string path, string content, CancellationToken cancellationToken)
-    {
-        try
-        {
-            // #470: injected by the composition root; an absent language server
-            // degrades to no diagnostics note instead of a per-call lookup the
-            // agent loop could only ever satisfy with a null provider.
-            if (_lsp is not { } lsp)
-                return string.Empty;
-            if (!lsp.SupportsFile(path))
-                return string.Empty;
-            await lsp.NotifyChangeAsync(path, content, cancellationToken).ConfigureAwait(false);
-            var diagnostics = await lsp.GetDiagnosticsAsync(path, cancellationToken).ConfigureAwait(false);
-            if (diagnostics.Count == 0)
-                return string.Empty;
-
-            int errors = 0;
-            int warnings = 0;
-            foreach (var d in diagnostics)
-            {
-                if (d.Severity == LspSeverity.Error) errors++;
-                else if (d.Severity == LspSeverity.Warning) warnings++;
-            }
-
-            return $"\n\nLSP: {diagnostics.Count} diagnostic(s) ({errors} error(s), {warnings} warning(s)) — use the lsp tool for details.";
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            EditToolLog.LspDiagnosticsNoteFailed(_logger, ex, path);
-            return string.Empty;
-        }
     }
 
     /// <summary>
@@ -517,9 +479,6 @@ internal static partial class EditToolLog
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Edit not found: {Snippet}")]
     public static partial void EditNotFound(ILogger logger, string snippet);
-
-    [LoggerMessage(EventId = 3, Level = LogLevel.Debug, Message = "LSP diagnostics note failed for {Path}")]
-    public static partial void LspDiagnosticsNoteFailed(ILogger logger, Exception ex, string path);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Edit rejected — file version changed: {Path}: {Reason}")]
     public static partial void VersionMismatch(ILogger logger, string path, string reason);

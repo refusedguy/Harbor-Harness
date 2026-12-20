@@ -220,7 +220,7 @@ internal static class ToolsCatalog
         // decorator lives here (the composition root) because it is the only
         // layer allowed to name both the tools and the rewind store.
         tb.AddTool(lf => new FileHistoryToolDecorator(
-            new WriteTool(lf.CreateLogger<WriteTool>()),
+            new WriteTool(lf.CreateLogger<WriteTool>(), lspService),
             lf.CreateLogger<FileHistoryToolDecorator>()));
         tb.AddTool(lf => new FileHistoryToolDecorator(
             new EditTool(lf.CreateLogger<EditTool>(), lspService),
@@ -292,7 +292,7 @@ internal static class ToolsCatalog
         // is not there.
         tb.AddTool(lf => new GoalTool(
             sessionStore as ISessionGoalStore, lf.CreateLogger<GoalTool>()));
-        tb.AddTool(lf => new PatchTool(lf.CreateLogger<PatchTool>()));
+        tb.AddTool(lf => new PatchTool(lf.CreateLogger<PatchTool>(), lspService));
         tb.AddTool(lf => new NotebookTool(lf.CreateLogger<NotebookTool>()));
         // #1748: the way back to a tool output that did not fit the context.
         // The tool is registered whenever a spill store is wired; without one
