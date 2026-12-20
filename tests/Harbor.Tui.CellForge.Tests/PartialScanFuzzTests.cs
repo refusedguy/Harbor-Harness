@@ -183,7 +183,7 @@ public class PartialScanFuzzTests
             {
                 foreach (var s in sessions)
                 {
-                    s.Chat.Composer.Buffer.InsertText("draft ");
+                    s.Chat.Composer.Composer.Buffer.InsertText("draft ");
                 }
 
                 broad = true;
@@ -192,7 +192,7 @@ public class PartialScanFuzzTests
             {
                 foreach (var s in sessions)
                 {
-                    s.Chat.Composer.Buffer.Clear();
+                    s.Chat.Composer.Composer.Buffer.Clear();
                 }
 
                 broad = true;
