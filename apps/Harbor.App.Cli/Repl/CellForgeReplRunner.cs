@@ -500,7 +500,7 @@ internal sealed class CellForgeReplRunner(
 
                 sidebar.State = sidebar.State with
                 {
-                    MessageCount = Timeline.Count,
+                    MessageCount = _timeline.Count,
                     TokensIn = tokensIn,
                     TokensOut = tokensOut,
                 };
