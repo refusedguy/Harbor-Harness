@@ -314,9 +314,11 @@ jobs:
             echo "### Commits"
             echo
             if [ -n "$PREV" ]; then
-              git log --oneline --no-decorate "${PREV}..${TAG}"
+              git log --oneline --no-decorate -n 200 "${PREV}..${TAG}"
             else
-              git log --oneline --no-decorate "${TAG}"
+              git log --oneline --no-decorate -n 200 "${TAG}"
+              echo
+              echo "(first release: newest 200 commits shown)"
             fi
           } > notes.md
 
