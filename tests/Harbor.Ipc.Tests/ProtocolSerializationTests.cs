@@ -1,8 +1,10 @@
 using System.Text.Json;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using Harbor.Ipc.Protocol;
+using Harbor.TestKit;
 using MessagePack;
 using MessagePack.Formatters;
 using MessagePack.Resolvers;
@@ -155,7 +157,10 @@ namespace Harbor.Ipc.Tests;
             new HarborEventAgentEnded("s1"),
             new HarborEventAgentError("boom"),
             new HarborEventCompactionStarted("s1"),
-            new HarborEventCompactionCompleted("s1", 5, 1000)
+            new HarborEventCompactionCompleted("s1", 5, 1000),
+            new HarborEventSessionStats("s1", null),
+            new HarborEventToolUpdate("tc1", "partial", 1, 3, 0.5),
+            new HarborEventCompactionFailed("s1", "tokenizer blew up")
         ];
 
         foreach (var sample in samples)
@@ -165,7 +170,79 @@ namespace Harbor.Ipc.Tests;
 
             await Assert.That(deserialized).IsNotNull();
             await Assert.That(deserialized.GetType()).IsEqualTo(sample.GetType());
+
+            byte[] explicitBytes = WireCodec.SerializeEventData(sample);
+            HarborEventData? explicitBack = WireCodec.DeserializeEventData(explicitBytes);
+            await Assert.That(explicitBack).IsNotNull();
+            await Assert.That(explicitBack!.GetType()).IsEqualTo(sample.GetType());
         }
+    }
+
+    /// <summary>
+    ///     The explicit event formatter preserves every appended field of the
+    ///     event DTOs (nullable enums, lists and null values included) without
+    ///     the reflection fallback resolver.
+    /// </summary>
+    [Test]
+    public async Task EventData_Explicit_Codec_RoundTrips_All_Fields()
+    {
+        var stats = new HarborEventSessionStats("s1", new byte[] { 1, 2, 3 });
+        var messageUpdate = new HarborEventMessageUpdate(
+            new byte[] { 4, 5 },
+            "delta",
+            new byte[] { 6, 7 });
+        var turnEnd = new HarborEventTurnEnd(2, new byte[] { 8 }, new byte[] { 9 }, 123_456, "s1");
+        var toolUpdate = new HarborEventToolUpdate("tc1", "retrying…", 2, 5, 1.5);
+        var ended = new HarborEventAgentEnded("s1", Cancelled: true, Limit: (int)RunLimitKind.Timeout);
+        var compacted = new HarborEventCompactionCompleted("s1", 3, 50, "summary", 5000);
+        var failed = new HarborEventCompactionFailed("s1", "boom");
+
+        HarborEventSessionStats statsBack = (HarborEventSessionStats)WireCodec.DeserializeEventData(
+            WireCodec.SerializeEventData(stats))!;
+        await Assert.That(statsBack.SessionId).IsEqualTo("s1");
+        await Assert.That(statsBack.MetadataBytes).IsEquivalentTo(new byte[] { 1, 2, 3 });
+
+        HarborEventMessageUpdate updateBack = (HarborEventMessageUpdate)WireCodec.DeserializeEventData(
+            WireCodec.SerializeEventData(messageUpdate))!;
+        await Assert.That(updateBack.PartialBytes).IsEquivalentTo(new byte[] { 4, 5 });
+        await Assert.That(updateBack.Delta).IsEqualTo("delta");
+        await Assert.That(updateBack.LlmEventBytes).IsEquivalentTo(new byte[] { 6, 7 });
+
+        HarborEventTurnEnd turnBack = (HarborEventTurnEnd)WireCodec.DeserializeEventData(
+            WireCodec.SerializeEventData(turnEnd))!;
+        await Assert.That(turnBack.Turn).IsEqualTo(2);
+        await Assert.That(turnBack.AssistantBytes).IsEquivalentTo(new byte[] { 8 });
+        await Assert.That(turnBack.ToolResultsBytes).IsEquivalentTo(new byte[] { 9 });
+        await Assert.That(turnBack.DurationTicks).IsEqualTo(123_456);
+        await Assert.That(turnBack.SessionId).IsEqualTo("s1");
+
+        HarborEventToolUpdate toolBack = (HarborEventToolUpdate)WireCodec.DeserializeEventData(
+            WireCodec.SerializeEventData(toolUpdate))!;
+        await Assert.That(toolBack.ToolCallId).IsEqualTo("tc1");
+        await Assert.That(toolBack.PartialResult).IsEqualTo("retrying…");
+        await Assert.That(toolBack.RetryAttempt).IsEqualTo(2);
+        await Assert.That(toolBack.RetryMaxAttempts).IsEqualTo(5);
+        await Assert.That(toolBack.RetryBackoffSeconds).IsEqualTo(1.5);
+
+        HarborEventAgentEnded endedBack = (HarborEventAgentEnded)WireCodec.DeserializeEventData(
+            WireCodec.SerializeEventData(ended))!;
+        await Assert.That(endedBack.Cancelled).IsTrue();
+        await Assert.That(endedBack.Limit).IsEqualTo((int)RunLimitKind.Timeout);
+
+        HarborEventCompactionCompleted compactedBack =
+            (HarborEventCompactionCompleted)WireCodec.DeserializeEventData(
+                WireCodec.SerializeEventData(compacted))!;
+        await Assert.That(compactedBack.Summary).IsEqualTo("summary");
+        await Assert.That(compactedBack.DurationTicks).IsEqualTo(5000);
+
+        HarborEventCompactionFailed failedBack =
+            (HarborEventCompactionFailed)WireCodec.DeserializeEventData(
+                WireCodec.SerializeEventData(failed))!;
+        await Assert.That(failedBack.SessionId).IsEqualTo("s1");
+        await Assert.That(failedBack.Error).IsEqualTo("boom");
+
+        HarborEventData? nullBack = WireCodec.DeserializeEventData(null);
+        await Assert.That(nullBack).IsNull();
     }
 
     /// <summary>
@@ -277,6 +354,31 @@ namespace Harbor.Ipc.Tests;
         await Assert.That(back.Metadata.Cost).IsEqualTo(1.25m);
         await Assert.That(back.Metadata.TimeCompacting).IsEqualTo(TimeSpan.FromMilliseconds(1234));
         await Assert.That(back.Metadata.IsCostKnown).IsFalse();
+    }
+
+    [Test]
+    public async Task WireCodec_SerializeDomain_RoundTrips_AllSessionStatuses_And_NullableMetadata()
+    {
+        foreach (SessionStatus status in Enum.GetValues<SessionStatus>())
+        {
+            var metadata = new SessionMetadata(
+                0.5m, 10, 20, 30, 40, 50, 6, null, IsCostKnown: true);
+            var session = Harbor.Abstractions.Models.Session.Create(
+                "/tmp/statuses", "code", "deepseek", "deepseek-chat") with
+            {
+                Status = status,
+                Metadata = metadata
+            };
+
+            Session? back = WireCodec.DeserializeDomain<Session>(
+                WireCodec.SerializeDomain(session));
+
+            await Assert.That(back).IsNotNull();
+            await Assert.That(back!.Status).IsEqualTo(status);
+            await Assert.That(back.Metadata.TimeCompacting).IsNull();
+            await Assert.That(back.Metadata.TokensCacheWrite).IsEqualTo(50);
+            await Assert.That(back.Metadata.IsCostKnown).IsTrue();
+        }
     }
 
     [Test]
@@ -393,7 +495,9 @@ namespace Harbor.Ipc.Tests;
             new ToolDescriptorMessagePackFormatter(),
             new AgentMessageMessagePackFormatter(),
             new AssistantMessageMessagePackFormatter(),
+            new ToolResultMessageMessagePackFormatter(),
             new ToolResultMessagePackFormatter(),
+            new LlmEventMessagePackFormatter(),
             new ModelInfoMessagePackFormatter()
         ];
         var options = MessagePackSerializerOptions.Standard.WithResolver(
@@ -412,5 +516,74 @@ namespace Harbor.Ipc.Tests;
         ToolResult? toolBack = MessagePackSerializer.Deserialize<ToolResult>(
             MessagePackSerializer.Serialize(SampleToolResult(), options), options);
         await Assert.That(toolBack!.Effect).IsEqualTo(ToolResultEffect.FileChange);
+
+        var metadata = new SessionMetadata(
+            0.0123m, 10_000, 500, 25, 5_000, 5_000, 2, TimeSpan.FromSeconds(3), IsCostKnown: false);
+        SessionMetadata? metadataBack = MessagePackSerializer.Deserialize<SessionMetadata>(
+            MessagePackSerializer.Serialize(metadata, options), options);
+        await Assert.That(metadataBack!.Cost).IsEqualTo(0.0123m);
+        await Assert.That(metadataBack.TokensCacheRead).IsEqualTo(5_000);
+        await Assert.That(metadataBack.IsCostKnown).IsFalse();
+
+        ModelInfo? modelBack = MessagePackSerializer.Deserialize<ModelInfo>(
+            MessagePackSerializer.Serialize(
+                new ModelInfo("m1", "p1", "Model", 100_000, 8_000, true, false, true,
+                    new Pricing(1m, 2m, 0.25m, 0.5m), "openai"),
+                options),
+            options);
+        await Assert.That(modelBack!.Pricing.CacheWritePerMillion).IsEqualTo(0.5m);
+
+        LlmEvent[] llmEvents =
+        [
+            TestEvents.TextStart("t1"),
+            TestEvents.TextDelta("t1", "tok"),
+            TestEvents.TextEnd("t1", "final"),
+            TestEvents.ThinkingStart("h1"),
+            TestEvents.ThinkingDelta("h1", "think"),
+            TestEvents.ThinkingEnd("h1", "thought"),
+            TestEvents.ToolCallStart("c1", "read"),
+            TestEvents.ToolCallDelta("c1", "{\"path\":"),
+            ToolCallEndEvent.Create("c1", "read", OwnedArgs("""{"path":"a.cs"}""")),
+            TestEvents.StepStart(3),
+            TestEvents.StepFinish(3, "tool_use", new Usage(11, 22, 3, 4, 5), "provider-model"),
+            TestEvents.StepFinish(4, "stop", usage: null, providerModelId: null),
+            TestEvents.LlmFinish(),
+            (TestEvents.LlmError("rate limited", "trace", ProviderErrorKind.RateLimit, 429)
+                with { RetryAfter = TimeSpan.FromSeconds(7) })
+        ];
+
+        foreach (LlmEvent llmEvent in llmEvents)
+        {
+            LlmEvent? back = MessagePackSerializer.Deserialize<LlmEvent>(
+                MessagePackSerializer.Serialize<LlmEvent>(llmEvent, options), options);
+            await Assert.That(back).IsNotNull();
+            await Assert.That(back!.GetType()).IsEqualTo(llmEvent.GetType());
+            if (llmEvent is ToolCallEndEvent call && back is ToolCallEndEvent callBack)
+            {
+                await Assert.That(callBack.Args.GetRawText()).IsEqualTo(call.Args.GetRawText());
+            }
+            else if (llmEvent is StepFinishEvent step && back is StepFinishEvent stepBack)
+            {
+                await Assert.That(stepBack.Usage).IsEqualTo(step.Usage);
+                await Assert.That(stepBack.ProviderModelId).IsEqualTo(step.ProviderModelId);
+            }
+            else if (llmEvent is ErrorEvent err && back is ErrorEvent errBack)
+            {
+                await Assert.That(errBack.Kind).IsEqualTo(err.Kind);
+                await Assert.That(errBack.StatusCode).IsEqualTo(err.StatusCode);
+                await Assert.That(errBack.RetryAfter).IsEqualTo(err.RetryAfter);
+                await Assert.That(errBack.Exception).IsEqualTo(err.Exception);
+            }
+        }
+
+        ToolResultMessage? toolMessageBack = MessagePackSerializer.Deserialize<ToolResultMessage>(
+            MessagePackSerializer.Serialize(
+                new ToolResultMessage("t1", "s1", FixedWhen, new[]
+                {
+                    new ToolResultEntry("tc1", "read", "ok", false)
+                }),
+                options),
+            options);
+        await Assert.That(toolMessageBack!.Results[0].Output).IsEqualTo("ok");
     }
 }

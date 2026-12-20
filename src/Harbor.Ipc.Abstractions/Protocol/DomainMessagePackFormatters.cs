@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Globalization;
 using System.Text.Json;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
@@ -104,6 +105,23 @@ internal static class DomainWire
     public static long? ReadNullableLong(ref MessagePackReader reader)
     {
         return reader.TryReadNil() ? null : reader.ReadInt64();
+    }
+
+    public static void WriteNullableDouble(ref MessagePackWriter writer, double? value)
+    {
+        if (value.HasValue)
+        {
+            writer.Write(value.Value);
+        }
+        else
+        {
+            writer.WriteNil();
+        }
+    }
+
+    public static double? ReadNullableDouble(ref MessagePackReader reader)
+    {
+        return reader.TryReadNil() ? null : reader.ReadDouble();
     }
 
     public static void WriteBytes(ref MessagePackWriter writer, byte[]? value)
@@ -279,6 +297,273 @@ public sealed class ToolResultMessagePackFormatter : IMessagePackFormatter<ToolR
         finally
         {
             reader.Depth--;
+        }
+    }
+}
+
+/// <summary>AOT-safe wire formatter for concrete <see cref="ToolResultMessage" /> events.</summary>
+public sealed class ToolResultMessageMessagePackFormatter : IMessagePackFormatter<ToolResultMessage?>
+{
+    public void Serialize(ref MessagePackWriter writer, ToolResultMessage? value, MessagePackSerializerOptions options)
+    {
+        if (value is null)
+        {
+            writer.WriteNil();
+            return;
+        }
+
+        DomainMessageBodies.WriteToolResultMessage(ref writer, value);
+    }
+
+    public ToolResultMessage? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    {
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        options.Security.DepthStep(ref reader);
+        try
+        {
+            return DomainMessageBodies.ReadToolResultMessage(ref reader);
+        }
+        finally
+        {
+            reader.Depth--;
+        }
+    }
+}
+
+/// <summary>
+///     AOT-safe wire formatter for the polymorphic <see cref="LlmEvent" /> hierarchy.
+///     Every subtype carries an explicit tag and explicit field list; no enum
+///     or object resolver is consulted.
+/// </summary>
+public sealed class LlmEventMessagePackFormatter : IMessagePackFormatter<LlmEvent?>
+{
+    private const int TextStartTag = 0;
+    private const int TextDeltaTag = 1;
+    private const int TextEndTag = 2;
+    private const int ThinkingStartTag = 3;
+    private const int ThinkingDeltaTag = 4;
+    private const int ThinkingEndTag = 5;
+    private const int ToolCallStartTag = 6;
+    private const int ToolCallDeltaTag = 7;
+    private const int ToolCallEndTag = 8;
+    private const int StepStartTag = 9;
+    private const int StepFinishTag = 10;
+    private const int FinishTag = 11;
+    private const int ErrorTag = 12;
+
+    public void Serialize(ref MessagePackWriter writer, LlmEvent? value, MessagePackSerializerOptions options)
+    {
+        if (value is null)
+        {
+            writer.WriteNil();
+            return;
+        }
+
+        writer.WriteArrayHeader(2);
+        switch (value)
+        {
+            case TextStartEvent e:
+                writer.Write(TextStartTag);
+                writer.WriteArrayHeader(1);
+                DomainWire.WriteString(ref writer, e.Id);
+                return;
+            case TextDeltaEvent e:
+                writer.Write(TextDeltaTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.Delta);
+                return;
+            case TextEndEvent e:
+                writer.Write(TextEndTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.FinalText);
+                return;
+            case ThinkingStartEvent e:
+                writer.Write(ThinkingStartTag);
+                writer.WriteArrayHeader(1);
+                DomainWire.WriteString(ref writer, e.Id);
+                return;
+            case ThinkingDeltaEvent e:
+                writer.Write(ThinkingDeltaTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.Delta);
+                return;
+            case ThinkingEndEvent e:
+                writer.Write(ThinkingEndTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.FinalText);
+                return;
+            case ToolCallStartEvent e:
+                writer.Write(ToolCallStartTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.ToolName);
+                return;
+            case ToolCallDeltaEvent e:
+                writer.Write(ToolCallDeltaTag);
+                writer.WriteArrayHeader(2);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.ArgsDelta);
+                return;
+            case ToolCallEndEvent e:
+                writer.Write(ToolCallEndTag);
+                writer.WriteArrayHeader(3);
+                DomainWire.WriteString(ref writer, e.Id);
+                DomainWire.WriteString(ref writer, e.ToolName);
+                DomainWire.WriteJsonElement(ref writer, e.Args);
+                return;
+            case StepStartEvent e:
+                writer.Write(StepStartTag);
+                writer.WriteArrayHeader(1);
+                writer.Write(e.Index);
+                return;
+            case StepFinishEvent e:
+                writer.Write(StepFinishTag);
+                writer.WriteArrayHeader(4);
+                writer.Write(e.Index);
+                DomainWire.WriteString(ref writer, e.FinishReason);
+                if (e.Usage is null)
+                {
+                    writer.WriteNil();
+                }
+                else
+                {
+                    DomainMessageBodies.WriteUsage(ref writer, e.Usage);
+                }
+
+                DomainWire.WriteString(ref writer, e.ProviderModelId);
+                return;
+            case FinishEvent:
+                writer.Write(FinishTag);
+                writer.WriteArrayHeader(0);
+                return;
+            case ErrorEvent e:
+                writer.Write(ErrorTag);
+                writer.WriteArrayHeader(5);
+                DomainWire.WriteString(ref writer, e.Message);
+                DomainWire.WriteString(ref writer, e.Exception);
+                writer.Write((int)e.Kind);
+                DomainWire.WriteNullableInt(ref writer, e.StatusCode);
+                DomainWire.WriteNullableLong(ref writer, e.RetryAfter?.Ticks);
+                return;
+        }
+
+        throw new MessagePackSerializationException(
+            $"Unsupported LlmEvent subtype {value.GetType().Name}.");
+    }
+
+    public LlmEvent? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    {
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        options.Security.DepthStep(ref reader);
+        try
+        {
+            int outer = reader.ReadArrayHeader();
+            if (outer != 2)
+            {
+                throw new MessagePackSerializationException(
+                    $"LlmEvent payload expects 2 fields, found {outer}.");
+            }
+
+            int tag = reader.ReadInt32();
+            int fieldCount = reader.ReadArrayHeader();
+            switch (tag)
+            {
+                case TextStartTag:
+                    RequireFields(fieldCount, 1, "TextStartEvent");
+                    return new TextStartEvent(DomainWire.ReadString(ref reader)!);
+                case TextDeltaTag:
+                    RequireFields(fieldCount, 2, "TextDeltaEvent");
+                    return new TextDeltaEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case TextEndTag:
+                    RequireFields(fieldCount, 2, "TextEndEvent");
+                    return new TextEndEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case ThinkingStartTag:
+                    RequireFields(fieldCount, 1, "ThinkingStartEvent");
+                    return new ThinkingStartEvent(DomainWire.ReadString(ref reader)!);
+                case ThinkingDeltaTag:
+                    RequireFields(fieldCount, 2, "ThinkingDeltaEvent");
+                    return new ThinkingDeltaEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case ThinkingEndTag:
+                    RequireFields(fieldCount, 2, "ThinkingEndEvent");
+                    return new ThinkingEndEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case ToolCallStartTag:
+                    RequireFields(fieldCount, 2, "ToolCallStartEvent");
+                    return new ToolCallStartEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case ToolCallDeltaTag:
+                    RequireFields(fieldCount, 2, "ToolCallDeltaEvent");
+                    return new ToolCallDeltaEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!);
+                case ToolCallEndTag:
+                    RequireFields(fieldCount, 3, "ToolCallEndEvent");
+                    return new ToolCallEndEvent(
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadString(ref reader)!,
+                        DomainWire.ReadJsonElement(ref reader));
+                case StepStartTag:
+                    RequireFields(fieldCount, 1, "StepStartEvent");
+                    return new StepStartEvent(reader.ReadInt32());
+                case StepFinishTag:
+                    RequireFields(fieldCount, 4, "StepFinishEvent");
+                    return new StepFinishEvent(
+                        reader.ReadInt32(),
+                        DomainWire.ReadString(ref reader)!,
+                        reader.TryReadNil() ? null : DomainMessageBodies.ReadUsage(ref reader),
+                        DomainWire.ReadString(ref reader));
+                case FinishTag:
+                    RequireFields(fieldCount, 0, "FinishEvent");
+                    return new FinishEvent();
+                case ErrorTag:
+                    RequireFields(fieldCount, 5, "ErrorEvent");
+                    {
+                        string message = DomainWire.ReadString(ref reader)!;
+                        string? exception = DomainWire.ReadString(ref reader);
+                        var kind = (ProviderErrorKind)reader.ReadInt32();
+                        int? statusCode = DomainWire.ReadNullableInt(ref reader);
+                        long? retryAfterTicks = DomainWire.ReadNullableLong(ref reader);
+                        TimeSpan? retryAfter = retryAfterTicks.HasValue
+                            ? TimeSpan.FromTicks(retryAfterTicks.Value)
+                            : null;
+                        return new ErrorEvent(message, exception, kind, statusCode, retryAfter);
+                    }
+                default:
+                    throw new MessagePackSerializationException($"Unknown LlmEvent tag {tag}.");
+            }
+        }
+        finally
+        {
+            reader.Depth--;
+        }
+    }
+
+    private static void RequireFields(int actual, int expected, string type)
+    {
+        if (actual != expected)
+        {
+            throw new MessagePackSerializationException(
+                $"{type} payload expects {expected} fields, found {actual}.");
         }
     }
 }
@@ -586,7 +871,7 @@ internal static class DomainMessageBodies
         }
     }
 
-    private static void WriteUsage(ref MessagePackWriter writer, Usage value)
+    public static void WriteUsage(ref MessagePackWriter writer, Usage value)
     {
         writer.WriteArrayHeader(5);
         writer.Write(value.InputTokens);
@@ -596,7 +881,7 @@ internal static class DomainMessageBodies
         DomainWire.WriteNullableInt(ref writer, value.CacheWriteTokens);
     }
 
-    private static Usage ReadUsage(ref MessagePackReader reader)
+    public static Usage ReadUsage(ref MessagePackReader reader)
     {
         int fieldCount = reader.ReadArrayHeader();
         if (fieldCount != 5)

@@ -351,7 +351,8 @@ public sealed class MessagePackRpcClient : IRpcClient
 
         try
         {
-            var data = MessagePackSerializer.Deserialize<HarborEventData>(envelope.EventBytes);
+            HarborEventData? data = WireCodec.DeserializeEventData(envelope.EventBytes);
+            if (data is null) return;
             var evt = HarborEventMapping.FromData(data);
             // Honestly bounded (A4): DropOldest keeps memory flat when a UI
             // consumer stalls — the old "channel full" branch was dead code

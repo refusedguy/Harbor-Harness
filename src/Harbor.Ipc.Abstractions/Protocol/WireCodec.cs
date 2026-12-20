@@ -91,7 +91,9 @@ public static class WireCodec
                     new ToolDescriptorMessagePackFormatter(),
                     new AgentMessageMessagePackFormatter(),
                     new AssistantMessageMessagePackFormatter(),
+                    new ToolResultMessageMessagePackFormatter(),
                     new ToolResultMessagePackFormatter(),
+                    new LlmEventMessagePackFormatter(),
                     new ModelInfoMessagePackFormatter()
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
@@ -349,6 +351,12 @@ public static class WireCodec
                 (IReadOnlyList<AgentMessage>?)(object?)value, new AgentMessageMessagePackFormatter(), ct);
         }
 
+        if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<ToolResultMessage>?)(object?)value, new ToolResultMessageMessagePackFormatter(), ct);
+        }
+
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
             return SerializeReadOnlyList(
@@ -368,6 +376,38 @@ public static class WireCodec
         }
 
         return MessagePackSerializer.Serialize(value, WireOptions, ct);
+    }
+
+    /// <summary>
+    ///     Serialize a <see cref="HarborEventData" /> wire DTO using the explicit
+    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
+    /// </summary>
+    public static byte[] SerializeEventData(HarborEventData value, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ct.ThrowIfCancellationRequested();
+
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
+        HarborEventDataCodec.Serialize(ref writer, value);
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    /// <summary>
+    ///     Deserialize a <see cref="HarborEventData" /> wire DTO using the explicit
+    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
+    /// </summary>
+    public static HarborEventData? DeserializeEventData(byte[]? bytes, CancellationToken ct = default)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            return default;
+        }
+
+        ct.ThrowIfCancellationRequested();
+        var reader = new MessagePackReader(bytes);
+        return HarborEventDataCodec.Deserialize(ref reader);
     }
 
     /// <summary>
@@ -394,6 +434,12 @@ public static class WireCodec
         {
             return (T?)(object?)DeserializeReadOnlyList(
                 bytes, new AgentMessageMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new ToolResultMessageMessagePackFormatter(), ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
