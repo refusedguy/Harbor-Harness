@@ -102,8 +102,10 @@ public class SqliteSessionStorePragmaTests
             for (int round = 0; round < rounds; round++)
             {
                 // Another connection changes only its own per-connection PRAGMAs.
-                // These must never leak into the store's pooled handles.
-                using (var external = new SqliteConnection($"Data Source={dbPath}"))
+                // These must never leak into the store's pooled handles; Pooling=False
+                // keeps this probe on a separate native handle so it cannot share the
+                // store's pooled connection.
+                using (var external = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
                 {
                     external.Open();
                     using var change = external.CreateCommand();
