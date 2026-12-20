@@ -56,6 +56,16 @@ public static class TargetCatalog
             [new TargetOutput("none", null)],
             ["./build.sh Test", "./build.sh Test --configuration Debug"],
             ["does not compile; run ./build.sh Compile first or rely on DependsOn"]),
+        new("TestOs", "Compile and run the OS matrix's test project subset with TRX and zero-test guards.",
+            [], [],
+            [
+                new TargetParam("--projects", "string", "(required)", "whitespace-separated test project names from the matrix"),
+                new TargetParam("--results-dir", "string", "TestResults/os", "absolute TRX output directory")
+            ],
+            [new TargetOutput("dir", "TestResults/<os>/*.trx")],
+            ["./build.sh TestOs --projects \"Harbor.Core.Tests Harbor.Storage.Tests\" --results-dir \"$PWD/TestResults/linux\""],
+            ["keeps the project lists in YAML so ci-shard-slices.py and check-test-projects can read them",
+             "runs each project with --minimum-expected-tests 1 --zero-tests-policy strict --report-trx and aggregates failures"]),
         new("ArchitectureTests",
             "Run only tests/Harbor.Architecture.Tests to validate layer dependencies.",
             ["Compile"], [],
@@ -76,11 +86,31 @@ public static class TargetCatalog
                 new TargetParam("--with-all-providers", "bool", "true", "all LLM providers instead of Ollama only"),
                 new TargetParam("--with-all-tools", "bool", "true", "all builtin tools instead of core six"),
                 new TargetParam("--with-renderer", "enum[All|CellForge|AnsiPlain]", "all", "renderer backends to compose"),
-                new TargetParam("--with-daemon", "bool", "true", "include the daemon IPC layer (false = single-process, no PublishIpc*)")
+                new TargetParam("--with-daemon", "bool", "true", "include the daemon IPC layer (false = single-process, no PublishIpc*)"),
+                new TargetParam("--publish-output", "string", "artifacts/publish/<app>/<variant>", "publish output directory (relative to repo root)"),
+                new TargetParam("--aot-full-tree", "bool", "false", "use the full-tree AOT recipe (HarborWithAot=true, explicit self-contained)"),
+                new TargetParam("--aot-analyzer", "bool", "false", "enable EnableSingleFileAnalyzer=true for AOT (CI recipe)"),
+                new TargetParam("--release-symbols", "bool", "false", "set HarborReleaseSymbols=true for AOT (release recipe)")
             ],
             [new TargetOutput("dir", "artifacts/publish/<app>/<variant>")],
             ["./build.sh Publish --variant SingleFileSelfContained", "./build.sh Publish --variant AOT --minimal"],
-            ["AOT/Trimmed require --minimal or equivalent explicit flags (validated before anything executes)"]),
+            ["AOT/Trimmed require --minimal or AOT-compatible flags unless --aot-full-tree is set (validated before anything executes)",
+             "full-tree AOT argv matches ci.yml with --aot-analyzer and release.yml with --release-symbols"]),
+        new("PublishBundle", "Publish single-file self-contained CLI, stage providers/, archive tar.gz, and write SHA256SUMS.txt.",
+            [], [],
+            [
+                new TargetParam("--app-name", "string", "Harbor.App.Cli", "app project to publish"),
+                new TargetParam("--runtime", "string", "linux-x64", "target runtime identifier"),
+                new TargetParam("--bundle-archive-name", "string", "harbor-cli-<runtime>.tar.gz", "exact archive filename at repo root"),
+                new TargetParam("--bundle-publish-dir", "string", "publish/<runtime>", "publish output directory relative to repo root")
+            ],
+            [
+                new TargetOutput("file", "harbor-cli-*.tar.gz"),
+                new TargetOutput("file", "SHA256SUMS.txt")
+            ],
+            ["./build.sh PublishBundle --bundle-archive-name harbor-cli-dev-local-linux-x64.tar.gz"],
+            ["publishes with ContinuousIntegrationBuild=true and stages providers/*.json beside the binary",
+             "the beta workflow uploads the archive and SHA256SUMS.txt from YAML"]),
         new("PublishArchive", "Publish an app and wrap the output into tar.gz or zip.",
             ["Compile"], [],
             [
@@ -105,10 +135,12 @@ public static class TargetCatalog
             "dotnet pack the solution into artifacts/packages (tag versions it when given).",
             ["Compile"], [],
             [
-                new TargetParam("--release-tag", "string", "(none)", "git tag (vX.Y.Z) overriding the package Version")
+                new TargetParam("--release-tag", "string", "(none)", "git tag (vX.Y.Z) overriding the package Version"),
+                new TargetParam("--pack-output", "string", "artifacts/packages", "package output directory (CI uses out/packages)"),
+                new TargetParam("--pack-determinism", "bool", "false", "pack twice and compare every .nupkg entry payload")
             ],
             [new TargetOutput("dir", "artifacts/packages/*.nupkg")],
-            ["./build.sh Pack", "./build.sh Pack --release-tag v0.7.0"],
+            ["./build.sh Pack", "./build.sh Pack --release-tag v0.7.0", "./build.sh Pack --pack-output out/packages --pack-determinism"],
             ["packs every project with IsPackable=true; CI validates with the pack-validate gate"]),
         new("PublishIpcServer",
             "Publish the CLI as ipc-server host (HarborMode=ipc-server) into artifacts/ipc-server.",

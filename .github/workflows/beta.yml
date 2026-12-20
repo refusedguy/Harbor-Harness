@@ -77,24 +77,15 @@ jobs:
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
-      - name: Publish Harbor.App.Cli (linux-x64)
-        run: >-
-          dotnet publish apps/Harbor.App.Cli -c Release -r linux-x64
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:IncludeAllContentForSelfExtract=true
-          -p:ContinuousIntegrationBuild=true
-          -o publish/linux-x64
-
       # Provider registration walks from the executable for a sibling
-      # providers/ dir; a single-file publish does not copy the repo's JSON
-      # catalogue there by itself. Ship it before smoke and archive.
-      - name: Ship providers/ next to the single-file binary
-        run: |
-          set -euo pipefail
-          mkdir -p publish/linux-x64/providers
-          cp providers/*.json publish/linux-x64/providers/
+      # providers/ dir; the single-file publish does not copy the repo's JSON
+      # catalogue there by itself. PublishBundle stages providers/*.json,
+      # writes the exact harbor-cli-*.tar.gz archive, and records SHA256SUMS.txt.
+      - name: Publish and bundle Harbor.App.Cli (linux-x64, via Fallout)
+        run: >-
+          bash build/build.sh PublishBundle
+          --bundle-archive-name "harbor-cli-dev-${{ github.sha }}-linux-x64.tar.gz"
+          --bundle-publish-dir publish/linux-x64
 
       - name: Smoke — published binary runs and registers sibling providers
         run: |
@@ -105,16 +96,6 @@ jobs:
             grep -q -i "$p" publish/providers-smoke.txt \
               || { echo "::error::--providers is missing '$p' — providers/ did not survive the beta publish"; cat publish/providers-smoke.txt; exit 1; }
           done
-
-      - name: Archive (tar.gz)
-        run: >-
-          tar -czf "harbor-cli-dev-${{ github.sha }}-linux-x64.tar.gz"
-          -C publish/linux-x64 .
-
-      - name: Generate Checksums
-        run: |
-          sha256sum harbor-cli-*.tar.gz > SHA256SUMS.txt
-          cat SHA256SUMS.txt
 
       - name: Upload beta artifact
         uses: actions/upload-artifact@v7

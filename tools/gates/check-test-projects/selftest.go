@@ -13,7 +13,8 @@ package testprojects
 // reference that costs nothing not being reported; a build-time reference
 // duplicating nothing; a helper library with no tests not being a hole, and
 // a test project with no tests that NOTHING consumes being one; a treenode
-// partition that no list applies, and one that a list does apply; a
+// partition that no list applies, and one that a list does apply; the
+// Fallout Test target fixture is parsed by exact project name; a
 // baseline row that matches nothing; a baseline row with no reason; a
 // finding the baseline does not carry failing; a scan floor firing on a
 // truncated list; a list that names nothing; a workflow with no primary
@@ -139,25 +140,27 @@ const testsPropsFixture = `<Project>
 </Project>
 `
 
-const nukeFixture = `namespace Harbor.Build.Targets;
+const falloutFixture = `namespace Harbor.Build.Targets;
 
 public static class TestTarget
 {
-    private static readonly string[] ExcludedSubstrings =
+    private static readonly string[] ExcludedProjects =
     [
-        "E2E",
-        "LoadTests",
-        "PerfTests",
-        "Benchmarks",
-        "TestKit",
-        "PtyTests",
+        "Harbor.Benchmarks",
+        "Harbor.E2E.Cli",
+        "Harbor.LoadTests",
+        "Harbor.Terminal.Pty.Tests",
+        "Harbor.Tui.E2E.Tests",
+        "Harbor.Tui.PerfTests",
     ];
 
     public static void Execute()
     {
         var projects = solution.AllProjects
             .Where(p => p.Name.EndsWith("Tests", StringComparison.Ordinal)
-                && !ExcludedSubstrings.Any(s => p.Name.Contains(s, StringComparison.Ordinal)));
+                && !ExcludedProjects.Contains(p.Name, StringComparer.Ordinal))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)
+            .ToArray();
     }
 }
 `
@@ -317,7 +320,7 @@ func baseFixture(files map[string]string) string {
 		testsProps:                             testsPropsFixture,
 		ciWorkflow:                             ciWorkflowFixture(map[string][]string{"core": {"Clean.Tests"}}, nil, nil, "", "", "", "", ""),
 		osWorkflow:                             osWorkflowFixture([]string{"Clean.Tests"}),
-		nukeTargetPath:                         nukeFixture,
+		falloutTargetPath:                      falloutFixture,
 		baselineFile:                           baselineClean,
 		"tests/Clean.Tests/Clean.Tests.csproj": csproj,
 		"tests/Clean.Tests/Clean.Tests.cs":     testSource,
@@ -535,6 +538,27 @@ func selfTestRun() int {
 	_, found = analyse(root)
 	check("a project with IsTestProject=false is not a test project",
 		!hasSubject(found, "Harness"), shown(found))
+	os.RemoveAll(root)
+
+	// 13b. The local Fallout `Test` target's fixture is parsed by exact name.
+	falloutSolution := solutionFixture([]string{
+		"tests/Clean.Tests/Clean.Tests.csproj",
+		"tests/Excluded.Tests/Excluded.Tests.csproj",
+	})
+	root = baseFixture(map[string]string{
+		solutionFile:      falloutSolution,
+		ciWorkflow:        ciWorkflowFixture(map[string][]string{"core": {"Clean.Tests", "Excluded.Tests"}}, nil, nil, "", "", "", "", ""),
+		falloutTargetPath: strings.Replace(falloutFixture, `"Harbor.Benchmarks"`, `"Excluded.Tests"`, 1),
+		"tests/Excluded.Tests/Excluded.Tests.csproj": csproj,
+		"tests/Excluded.Tests/Excluded.Tests.cs":     testSource,
+	})
+	parsed, found := analyse(root)
+	check("the Fallout Test target parses its ExcludedProjects list",
+		parsed.falloutTarget != nil && containsString(parsed.falloutTarget.excluded, "Excluded.Tests"),
+		fmt.Sprintf("%+v", parsed.falloutTarget))
+	check("a Fallout Test target exclusion is removed by exact name",
+		containsString(parsed.falloutRuns, "Clean.Tests") && !containsString(parsed.falloutRuns, "Excluded.Tests"),
+		fmt.Sprintf("runs=%v findings=%s", parsed.falloutRuns, shown(found)))
 	os.RemoveAll(root)
 
 	// 14. A [Test] in a comment or a string is not a test.

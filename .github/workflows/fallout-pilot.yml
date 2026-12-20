@@ -2,7 +2,7 @@ name: fallout pilot
 
 # ADR-023 steps 0, 1 and 4. The build orchestrator is now the single Fallout
 # path (build/_build.fallout/); the retired second orchestrator was removed in
-# #2183 step 4. This lane BUILDS that orchestrator and proves its 15 targets
+# #2183 step 4. This lane BUILDS that orchestrator and proves its 17 targets
 # render the expected argv and exit codes, that restore is free of NU1605,
 # and that PublishVariant.AOT produces a working native binary (risk R9).
 #
@@ -36,10 +36,8 @@ env:
   NUGET_PACKAGES: /home/runner/.nuget/packages
 
 jobs:
-  # The display names of pack-parity and full-parity are kept verbatim: branch
-  # protection keys required checks by the name GitHub reports.
   pack-parity:
-    name: Pack parity (NUKE vs Fallout)
+    name: Pack parity (Fallout)
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -59,10 +57,7 @@ jobs:
           test ! -e build/_build.csproj
           test ! -e build/_build
           test ! -e .nuke
-          if grep -rni 'nuke' build/; then
-            echo '::error::a legacy build reference survived in build/'
-            exit 1
-          fi
+          tools/bin/harbor-gates-linux-x64 check-no-nuke
           echo 'single build path: build/_build.fallout/; no legacy path or references'
 
       - name: Build the Fallout orchestrator
@@ -122,8 +117,8 @@ jobs:
               raise SystemExit(f'::error::expected one list document, got {len(docs)}')
           targets = docs[0]['targets']
           print(f'targets: {len(targets)}')
-          if len(targets) < 15:
-              raise SystemExit(f'::error::expected at least 15 targets, got {len(targets)}')
+          if len(targets) < 17:
+              raise SystemExit(f'::error::expected at least 17 targets, got {len(targets)}')
           print('catalog: OK (full target set present)')
           PY
 
@@ -166,7 +161,7 @@ jobs:
           echo 'packages:    see the "Verify the package set" step'
 
   full-parity:
-    name: Full parity (15 targets + restore)
+    name: Full parity (17 targets + restore)
     runs-on: ubuntu-latest
     timeout-minutes: 60
 
@@ -179,20 +174,17 @@ jobs:
         with:
           dotnet-version: '10.0.402'
 
-      - name: Guardrails — single path, no legacy references, .fallout/ added
+      - name: Guardrails — single path, no retired references, .fallout/ added
         run: |
           set -euo pipefail
           test -f build/_build.fallout/_build.fallout.csproj
           test ! -e build/_build.csproj
           test ! -e build/_build
           test ! -e .nuke
-          if grep -rni 'nuke' build/; then
-            echo '::error::a legacy build reference survived in build/'
-            exit 1
-          fi
+          tools/bin/harbor-gates-linux-x64 check-no-nuke
           test -f .fallout/build.schema.json
           test -f .fallout/parameters.json
-          echo 'single build path; no legacy references; .fallout/ marker present'
+          echo 'single build path; no retired references; .fallout/ marker present'
 
       - name: Restore the Fallout build project (no NU1605)
         run: |
@@ -217,16 +209,18 @@ jobs:
           test -n "$FALLOUT_DLL"
           echo "FALLOUT_DLL=$FALLOUT_DLL" >> "$GITHUB_ENV"
 
-      - name: argv + exit code for all 15 targets
+      - name: argv + exit code for all 17 targets
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/parity"
-          TARGETS="Clean Restore Compile Test ArchitectureTests Publish PublishArchive Release Pack PublishIpcServer PublishIpcClient List Help Doctor What"
+          TARGETS="Clean Restore Compile Test TestOs ArchitectureTests Publish PublishBundle PublishArchive Release Pack PublishIpcServer PublishIpcClient List Help Doctor What"
           for target in $TARGETS; do
             extra=()
             case "$target" in
               What) extra=(--path README.md) ;;
               Release) extra=(--release-tag v0.0.0-parity) ;;
+              TestOs) extra=(--projects Harbor.Core.Tests) ;;
+              PublishBundle) extra=(--bundle-archive-name harbor-cli-dev-parity-linux-x64.tar.gz) ;;
             esac
             set +e
             dotnet "$FALLOUT_DLL" "$target" --dry-run --format json "${extra[@]}" \
@@ -246,28 +240,36 @@ jobs:
             fi
           done
 
-          # AOT variant: the argv plan must render without error. Explicit
-          # feature flags keep the legacy Resolved() no-op out of the picture.
-          set +e
-          dotnet "$FALLOUT_DLL" Publish --variant AOT --with-plugins false \
-            --with-scripting false --with-spectre-tui false \
-            --dry-run --format json \
-            > "$RUNNER_TEMP/parity/fallout.aot.out" 2> "$RUNNER_TEMP/parity/fallout.aot.err"
-          aot_rc=$?
-          set -e
-          echo "AOT argv plan: rc=$aot_rc"
-          if [ "$aot_rc" -ne 0 ]; then
-            echo '::error::AOT dry-run failed'
-            cat "$RUNNER_TEMP/parity/fallout.aot.err" || true
-            exit 1
-          fi
+          # Full-tree AOT recipes: the argv plans must match the CI and
+          # release publish commands, including HarborWithAot, explicit
+          # self-contained, the CI analyzer, and optional release symbols.
+          for recipe in aot aot-release; do
+            extra=()
+            if [ "$recipe" = "aot" ]; then
+              extra=(--aot-analyzer --publish-output publish/aot)
+            else
+              extra=(--release-symbols --publish-output publish/linux-x64)
+            fi
+            set +e
+            dotnet "$FALLOUT_DLL" Publish --variant AOT --aot-full-tree \
+              "${extra[@]}" --dry-run --format json \
+              > "$RUNNER_TEMP/parity/fallout.$recipe.out" 2> "$RUNNER_TEMP/parity/fallout.$recipe.err"
+            recipe_rc=$?
+            set -e
+            echo "AOT $recipe argv plan: rc=$recipe_rc"
+            if [ "$recipe_rc" -ne 0 ]; then
+              echo "::error::$recipe dry-run failed"
+              cat "$RUNNER_TEMP/parity/fallout.$recipe.err" || true
+              exit 1
+            fi
+          done
 
           python3 - "$RUNNER_TEMP/parity" "$TARGETS" <<'PY'
           import json, pathlib, sys
 
           root = pathlib.Path(sys.argv[1])
           targets = sys.argv[2].split()
-          keys = targets + ['aot']
+          keys = targets + ['aot', 'aot-release']
 
           def cmds(path):
               out = []
@@ -283,14 +285,44 @@ jobs:
           for name in keys:
               events = cmds(root / f'fallout.{name}.out')
               print(f'{name:20s} cmds={len(events)}')
-          print(f'argv + exit-code checks: OK ({len(targets)}/15 targets + AOT plan)')
+
+          def publish_argv(name):
+              found = [argv for target, argv in cmds(root / f'fallout.{name}.out')
+                       if target == 'Publish']
+              if len(found) != 1:
+                  raise SystemExit(f'::error::expected one Publish cmd for {name}, got {len(found)}')
+              return found[0]
+
+          ci_argv = publish_argv('aot')
+          for token in ('-c', 'Release', '-r', 'linux-x64', '--self-contained', 'true',
+                        '-p:HarborWithAot=true', '-p:EnableSingleFileAnalyzer=true',
+                        '-p:ContinuousIntegrationBuild=true'):
+              if token not in ci_argv:
+                  raise SystemExit(f'::error::CI AOT argv missing {token}: {ci_argv}')
+          if len(ci_argv) < 2 or ci_argv[-2] != '-o' or not ci_argv[-1].replace('\\', '/').endswith('/publish/aot'):
+              raise SystemExit(f'::error::CI AOT output mismatch: {ci_argv}')
+          if '-p:HarborReleaseSymbols=true' in ci_argv:
+              raise SystemExit(f'::error::CI AOT argv carried release symbols: {ci_argv}')
+
+          release_argv = publish_argv('aot-release')
+          for token in ('-c', 'Release', '-r', 'linux-x64', '--self-contained', 'true',
+                        '-p:HarborWithAot=true', '-p:HarborReleaseSymbols=true',
+                        '-p:ContinuousIntegrationBuild=true'):
+              if token not in release_argv:
+                  raise SystemExit(f'::error::release AOT argv missing {token}: {release_argv}')
+          if len(release_argv) < 2 or release_argv[-2] != '-o' or not release_argv[-1].replace('\\', '/').endswith('/publish/linux-x64'):
+              raise SystemExit(f'::error::release AOT output mismatch: {release_argv}')
+          if '-p:EnableSingleFileAnalyzer=true' in release_argv:
+              raise SystemExit(f'::error::release AOT argv carried the CI analyzer: {release_argv}')
+          print('AOT recipe parity: OK (CI analyzer + release symbols argv)')
+          print(f'argv + exit-code checks: OK ({len(targets)}/17 targets + AOT plans)')
           PY
 
       - name: Summary
         if: always()
         run: |
           echo '--- full orchestrator verification (step 4) ---'
-          echo 'targets: 15/15 dry-run argv + exit code checked'
+          echo 'targets: 17/17 dry-run argv + exit code checked'
           echo 'restore: no NU1605 on the Fallout build project'
 
   aot-r9:
@@ -325,15 +357,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/aot"
-          # PublishVariant.AOT is validated and its argv rendered by the
-          # primary Fallout orchestrator. The real publish is exercised in the
-          # next step: the --minimal profile is known not to compile (the
+          # PublishVariant.AOT is validated and its full-tree argv rendered by
+          # the primary Fallout orchestrator. The real publish is exercised in
+          # the next step: the --minimal profile is known not to compile (the
           # plugin-hosting assembly is excluded while Harbor.Hosting still
-          # consumes it), so the tree's working fulltree recipe is used there.
+          # consumes it), so the tree's working full-tree recipe is used there.
           dotnet "$FALLOUT_DLL" Publish \
-            --variant AOT --with-plugins false \
-            --with-scripting false --with-spectre-tui false \
-            --dry-run --format json > "$RUNNER_TEMP/aot/plan.json"
+            --variant AOT --aot-full-tree --aot-analyzer \
+            --publish-output publish/aot --dry-run --format json > "$RUNNER_TEMP/aot/plan.json"
           python3 - "$RUNNER_TEMP/aot/plan.json" <<'PY'
           import json, sys
 
@@ -349,10 +380,12 @@ jobs:
               raise SystemExit(f'::error::expected one Publish cmd, got {len(cmds)}')
           argv = cmds[0]
           print('AOT publish argv:', ' '.join(argv))
-          for required in ('-p:PublishAot=true', '-r', 'linux-x64'):
+          for required in ('-p:HarborWithAot=true', '--self-contained', 'true',
+                           '-p:EnableSingleFileAnalyzer=true',
+                           '-p:ContinuousIntegrationBuild=true', '-r', 'linux-x64'):
               if required not in argv:
                   raise SystemExit(f'::error::AOT argv missing {required}: {argv}')
-          print('AOT plan: OK (PublishVariant.AOT renders PublishAot=true)')
+          print('AOT plan: OK (PublishVariant.AOT renders the full-tree recipe)')
           PY
 
       - name: Publish NativeAOT (fulltree recipe) and smoke the binary
@@ -382,8 +415,8 @@ jobs:
           {
             echo '### R9 / NativeAOT (#2180 step 1)'
             echo
-            echo '- Fallout orchestrator: `Publish --variant AOT` dry-run emits `-p:PublishAot=true` (verified above and in full-parity).'
-            echo '- Real publish: fulltree recipe (`-p:HarborWithAot=true`), the only evaluator of the csproj AOT block.'
+            echo '- Fallout orchestrator: `Publish --variant AOT --aot-full-tree` dry-run emits `-p:HarborWithAot=true`, `--self-contained true`, and the CI/release flags (verified above and in full-parity).'
+            echo '- Real publish: full-tree recipe (`-p:HarborWithAot=true`), the only evaluator of the csproj AOT block.'
             echo '- Smoke: native binary exists and runs `--version` / `--help`.'
             echo '- Known blocker: the orchestrator `--minimal` AOT recipe does not compile (CS0234 `Harbor.Plugins.Hosting`); pre-existing product issue, not Fallout.'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -25,7 +25,7 @@ or any gate binary locally, and commits from agent streams use
 
 ```bash
 # Restore and build the solution in Release
-dotnet build -c Release
+./build.sh Compile
 
 # Build one project
 dotnet build -c Release src/Harbor.Application
@@ -33,6 +33,10 @@ dotnet build -c Release src/Harbor.Application
 # The CLI, one-shot prompt
 dotnet run --project apps/Harbor.App.Cli -c Release -- ask "Print hello world"
 ```
+
+`./build.sh list --format json`, `./build.sh doctor --format json`, and
+`./build.sh what --path <path>` report the targets, environment checks, and
+affected projects. `build/build.ps1` is the Windows entry point.
 
 Contrib projects under `contrib/` are not part of the product build and CI
 does not compile them. Build-time switches exist for the optional renderer
@@ -46,10 +50,10 @@ Tests run as plain executables, one project at a time. Never use
 `dotnet test`. No CI job runs it, so its behavior here is unverified.
 
 ```bash
-# Build first. Tests below use --no-build.
-dotnet build -c Release
+# Run the test target (compiles first through its Compile dependency)
+./build.sh Test
 
-# One test project
+# One test project after ./build.sh Compile
 dotnet run --project tests/Harbor.Tools.Builtin.Tests -c Release --no-build -- --minimum-expected-tests 1
 
 # One test class. TUnit uses --treenode-filter, not --filter. Filters go after --.
@@ -137,14 +141,15 @@ overlay tool's own status command from both ends before you debug Harbor.
 
 ## The build system is Fallout
 
-The NUKE build project is retired. The build orchestrator lives in
-`build/_build.fallout/` and drives the same targets CI calls. Treat that
-tree as generated build logic: edit the model, not the output. The YAML
-boundary stays YAML. Job skeletons, triggers, and permissions stay in
-`.github/workflows/`. The generated workflow files come from the Go model
-under `tools/gates/gen-workflows/workflows/`, and a gate refuses a committed
-file the model does not produce. The full verdict and the per-file table
-live in [CI and gates](./CI_AND_GATES.md).
+The NUKE build project is retired history. The build orchestrator lives in
+`build/_build.fallout/` and drives the same targets CI calls. Use
+`./build.sh Compile`, `./build.sh Test`, and the other targets listed by
+`./build.sh list`. Treat that tree as build logic: edit the model, not the
+output. The YAML boundary stays YAML. Job skeletons, triggers, and
+permissions stay in `.github/workflows/`. The generated workflow files come
+from the Go model under `tools/gates/gen-workflows/workflows/`, and a gate
+refuses a committed file the model does not produce. The full verdict and
+the per-file table live in [CI and gates](./CI_AND_GATES.md).
 
 ## How CI checks read
 

@@ -17,10 +17,11 @@ namespace Harbor.Build;
 ///     </para>
 ///     <para>
 ///         <b>Targets</b> (run via <c>./build.sh &lt;Target&gt;</c>): Clean,
-///         Restore, Compile (default), Test, ArchitectureTests, Publish,
-///         PublishArchive, Release, Pack, PublishIpcServer, PublishIpcClient — plus
-///         the meta commands List, Help, Doctor, What (machine-readable
-///         catalog, environment checks, change-impact mapping).
+///         Restore, Compile (default), Test, TestOs, ArchitectureTests,
+///         Publish, PublishBundle, PublishArchive, Release, Pack,
+///         PublishIpcServer, PublishIpcClient — plus the meta commands List,
+///         Help, Doctor, What (machine-readable catalog, environment checks,
+///         change-impact mapping).
 ///     </para>
 ///     <para>
 ///         <b>Agent interface</b>: never invent build commands — ask the
@@ -42,6 +43,16 @@ internal class Build : FalloutBuild
     [Parameter("GitHub repo (owner/name) for the Release target")] private readonly string ReleaseRepo = "harbor-sh/harbor";
     [Parameter("Release tag (e.g. v0.7.0) for the Release/Pack targets")] private readonly string ReleaseTag = string.Empty;
     [Parameter("Runtime identifier (default linux-x64)")] private readonly string Runtime = "linux-x64";
+    [Parameter("Output directory for Pack (default artifacts/packages)")] private readonly string? PackOutput;
+    [Parameter("Pack twice and compare .nupkg payloads for determinism")] private readonly bool PackDeterminism;
+    [Parameter("Bundle archive filename for PublishBundle (default harbor-cli-<runtime>.tar.gz)")] private readonly string BundleArchiveName = string.Empty;
+    [Parameter("Bundle publish directory (default publish/<runtime>)")] private readonly string BundlePublishDir = string.Empty;
+    [Parameter("Whitespace-separated test project names for TestOs")] private readonly string Projects = string.Empty;
+    [Parameter("TRX output directory for TestOs (default TestResults/os)")] private readonly string ResultsDir = string.Empty;
+    [Parameter("Publish output directory (default artifacts/publish/<app>/<variant>)")] private readonly string? PublishOutput;
+    [Parameter("AOT publish uses the full-tree recipe (HarborWithAot=true, self-contained)")] private readonly bool AotFullTree;
+    [Parameter("AOT publish enables the ILLink single-file analyzer (CI recipe)")] private readonly bool AotAnalyzer;
+    [Parameter("AOT publish strips release symbols (HarborReleaseSymbols=true)")] private readonly bool ReleaseSymbols;
 
     // ── Solution / paths ────────────────────────────────────────────────────
     [Solution("Harbor.slnx")] private readonly Solution Solution;
@@ -220,13 +231,33 @@ internal class Build : FalloutBuild
     private Target Test => _ => _.DependsOn(Compile)
         .Executes(() => Run("Test", () => TestTarget.Execute(Solution, Settings, Output)));
 
+    /// <summary>
+    ///     Compile and run the OS matrix's project list as plain executables
+    ///     with TRX and zero-test guards. The matrix list stays in YAML.
+    /// </summary>
+    private Target TestOs => _ => _
+        .Executes(() => Run("TestOs", () =>
+            TestOsTarget.Execute(Resolver, Settings, Projects, ResultsDir, Output)));
+
     private Target ArchitectureTests => _ => _.DependsOn(Compile)
         .Executes(() => Run("ArchitectureTests", () =>
             ArchitectureTestTarget.Execute(Resolver, Settings, Output)));
 
     private Target Publish => _ => _.DependsOn(Compile)
         .Executes(() => Run("Publish", () =>
-            PublishTarget.Execute(Resolver, VariantBuilder, AppName, Variant, Flags, Output)));
+            PublishTarget.Execute(
+                Resolver, VariantBuilder, AppName, Variant, Flags, Output,
+                PublishOutput, AotFullTree, AotAnalyzer, ReleaseSymbols)));
+
+    /// <summary>
+    ///     Publish the beta single-file self-contained bundle, stage
+    ///     providers/, archive it as harbor-cli-*.tar.gz, and write
+    ///     SHA256SUMS.txt at the repository root.
+    /// </summary>
+    private Target PublishBundle => _ => _
+        .Executes(() => Run("PublishBundle", () =>
+            PublishBundleTarget.Execute(
+                Resolver, Settings, AppName, Runtime, BundleArchiveName, BundlePublishDir, Output)));
 
     private Target PublishArchive => _ => _.DependsOn(Compile)
         .Executes(() => Run("PublishArchive", () =>
@@ -252,7 +283,9 @@ internal class Build : FalloutBuild
     /// </summary>
     private Target Pack => _ => _.DependsOn(Compile)
         .Executes(() => Run("Pack", () =>
-            PackTarget.Execute(Resolver, Solution, Settings, ReleaseTag, Output)));
+            PackTarget.Execute(
+                Resolver, Solution, Settings, ReleaseTag,
+                PackOutput ?? string.Empty, PackDeterminism, Output)));
 
     /// <summary>
     ///     Publish the <c>ipc-server</c> variant of the CLI. The resulting

@@ -237,13 +237,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        # ONE declaration of the suites this shard runs, read by BOTH steps
-        # below: the build step compiles exactly these projects (and their
-        # transitive dependency closure), the test step runs exactly these
-        # projects. Before #1787 the list lived only in the test step, so the
-        # build step had no way to know what it actually needed and compiled
-        # the entire solution instead. A project added here is now built AND
-        # run; there is no second list to keep in sync.
+        # ONE declaration of the suites this shard runs, read by the Fallout
+        # TestOs target below: it compiles exactly these projects (and their
+        # transitive dependency closure), then runs exactly these projects.
+        # Before #1787 the list lived only in the test step, so the build step
+        # had no way to know what it actually needed and compiled the entire
+        # solution instead. A project added here is now built AND run; there
+        # is no second list to keep in sync.
         #
         # The list is the OS-SENSITIVE half of what the ubuntu shards already
         # run. What was dropped (issue #1787, the owner's decision) is the
@@ -341,66 +341,29 @@ jobs:
       # switched the build-time gate off on the pull-request path and #1923
       # moved the coverage collection to the nightly lane (issue #1920; the
       # count is held by the compiled `check-arch-suite-once` gate).
-      - name: Build OS-shard projects on ${{ matrix.os }} (local, no Linux artifact)
-        shell: bash
-        run: |
-          set -euo pipefail
-          # shellcheck disable=SC2086
-          set -- ${{ matrix.projects }}
-          if [ "$#" -eq 0 ]; then
-            echo "::error::The OS-shard project list is empty — refusing to build an empty solution."
-            exit 1
-          fi
-          {
-            echo '<Solution>'
-            for p in "$@"; do
-              echo "  <Project Path=\"tests/$p/$p.csproj\"/>"
-            done
-            echo '</Solution>'
-          } > ci-os-shard.slnx
-          echo "Building $# OS-shard projects and their dependency closure:"
-          cat ci-os-shard.slnx
-          dotnet build ci-os-shard.slnx -c Release \
-            -p:ContinuousIntegrationBuild=true \
-            -p:GenerateDocumentationFile=false
-
-      - name: Test critical suites on ${{ matrix.os }}
-        timeout-minutes: 15
+      # Fallout compiles the generated subset solution and runs every project
+      # in the matrix list with --minimum-expected-tests 1, --zero-tests-policy
+      # strict, and --report-trx. The list stays in YAML above so
+      # ci-shard-slices.py and check-test-projects keep reading the same source.
+      #
+      # --report-trx (issue #618): TRX is written to the runner's disk and
+      # consumed by the next step — nothing is uploaded, so this adds no
+      # artifact and no retention cost. The results directory is ABSOLUTE on
+      # purpose (#1884): after the TUnit 1.75 upgrade the runner resolved a
+      # relative --results-directory against the test app's output folder.
+      - name: Build and test OS-shard projects on ${{ matrix.os }} (Fallout)
+        timeout-minutes: 30
         shell: pwsh
         run: |
-          # Same list the build step above compiled (matrix.projects) — one
-          # declaration, so the two cannot drift apart (#1787).
-          $projects = @("${{ matrix.projects }}" -split '\s+' | Where-Object { $_ -ne '' })
-          if ($projects.Count -eq 0) {
-            Write-Host "::error::The OS-shard project list resolved to zero entries - refusing to report green."
-            exit 1
+          $projects = (("${{ matrix.projects }}") -split '\s+' | Where-Object { $_ -ne '' }) -join ','
+          $results = "${{ github.workspace }}/TestResults/${{ matrix.os }}"
+          if ($IsWindows) {
+            & pwsh -NoProfile -ExecutionPolicy Bypass -File build/build.ps1 TestOs `
+              --projects $projects --results-dir $results
+          } else {
+            & bash build/build.sh TestOs --projects $projects --results-dir $results
           }
-          $failed = @()
-          # --report-trx (issue #618): this job produced no TRX at all, so a
-          # measurement a test printed was unrecoverable here. TRX is written to
-          # the runner's disk and consumed by the next step — nothing is
-          # uploaded, so this adds no artifact and no retention cost.
-          #
-          # #1884: the results directory is ABSOLUTE on purpose. After the
-          # TUnit 1.75 upgrade (b6fcc333) the runner resolves a relative
-          # --results-directory against the test app's own working directory
-          # (the assembly's output folder), so the TRX landed in
-          # tests/<project>/bin/Release/net10.0/TestResults/<os>/ and the
-          # step below found nothing. An absolute path is unambiguous.
-          $trxDir = "$env:GITHUB_WORKSPACE/TestResults/${{ matrix.os }}"
-          New-Item -ItemType Directory -Force -Path $trxDir | Out-Null
-          foreach ($p in $projects) {
-            Write-Host "::group::dotnet exec $p"
-            $dll = "tests/$p/bin/Release/net10.0/$p.dll"
-            dotnet exec $dll --minimum-expected-tests 1 --zero-tests-policy strict --report-trx `
-              --results-directory $trxDir --report-trx-filename "$p.trx"
-            if ($LASTEXITCODE -ne 0) { $failed += $p }
-            Write-Host "::endgroup::"
-          }
-          if ($failed.Count -gt 0) {
-            Write-Host "Failed on ${{ matrix.os }}: $($failed -join ', ')"
-            exit 1
-          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # The per-OS measurement reports (#618) and the skipped-test report
       # (#1795) used to run HERE, on windows-latest and macos-latest. They

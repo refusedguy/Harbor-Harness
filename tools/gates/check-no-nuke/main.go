@@ -27,7 +27,7 @@
 //
 // # THE EXCLUSIONS ARE HERE, NOT IN A CONFIG FILE
 //
-// The three historical documents that quote the old build on purpose are
+// The historical ADR document that quotes the old build on purpose is
 // named below, in code, with the reason. The gate's own source is excluded
 // too: a detector that flagged the strings naming what it forbids would be
 // turned off within a week. Compiled binaries under tools/bin/ are excluded

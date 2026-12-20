@@ -218,8 +218,8 @@ type census struct {
 	incoming      map[string][]string
 	notes         []string
 	inherited     bool
-	nukeTarget    *nukeTarget
-	nukeRuns      []string
+	falloutTarget *falloutTarget
+	falloutRuns   []string
 	solutionTests []string
 	totals        map[string]int
 }
@@ -607,23 +607,23 @@ func analyse(root string) (census, []finding) {
 		}
 	}
 
-	// The census of the local NUKE gate, which is derived and therefore
-	// reported rather than enforced.
-	target := nukeTestTarget(root)
-	result.nukeTarget = target
+	// The census of the local Fallout `Test` target, which is derived and
+	// therefore reported rather than enforced.
+	target := falloutTestTarget(root)
+	result.falloutTarget = target
 	if target == nil {
-		result.notes = append(result.notes, nukeTargetPath+" could not be read, so the local NUKE `Test` target's coverage was not seen.")
+		result.notes = append(result.notes, falloutTargetPath+" could not be read, so the local Fallout `Test` target's coverage was not seen.")
 	} else {
-		result.nukeRuns = nukeSelected(universe, target)
+		result.falloutRuns = falloutSelected(universe, target)
 		var missed []string
 		for _, name := range universeNames {
-			if universe[name].tests > 0 && !containsString(result.nukeRuns, name) {
+			if universe[name].tests > 0 && !containsString(result.falloutRuns, name) {
 				missed = append(missed, name)
 			}
 		}
 		if len(missed) > 0 {
 			result.notes = append(result.notes, fmt.Sprintf(
-				"the local NUKE `Test` target does not run %d project(s) that carry tests (%s); it "+
+				"the local Fallout `Test` target does not run %d project(s) that carry tests (%s); it "+
 					"selects by name suffix minus %s.", len(missed), strings.Join(missed, ", "),
 				strings.Join(target.excluded, ", ")))
 		}
@@ -694,7 +694,7 @@ func analyse(root string) (census, []finding) {
 		"lists":         len(lists),
 		"claims":        claimed,
 		"contexts":      contextsFound,
-		"nuke_runs":     len(result.nukeRuns),
+		"fallout_runs":  len(result.falloutRuns),
 	}
 	return result, findings
 }

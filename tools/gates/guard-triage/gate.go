@@ -62,8 +62,8 @@ var barePath = regexp.MustCompile(
 // failedTest is the test platform's failure block.
 var failedTest = regexp.MustCompile(`failed\s+([A-Za-z0-9_.\-]+)\s+\(([^)]*)\)`)
 
-// nukePrefix is the build tool's logger prefix: `05:15:38 [DBG] `.
-var nukePrefix = regexp.MustCompile(`^(?:\d{2}:\d{2}:\d{2}\s+)?\[(?:DBG|INF|WRN|ERR)\]\s*`)
+// loggerPrefix is the build tool's logger prefix: `05:15:38 [DBG] `.
+var loggerPrefix = regexp.MustCompile(`^(?:\d{2}:\d{2}:\d{2}\s+)?\[(?:DBG|INF|WRN|ERR)\]\s*`)
 
 // stackFrame is the stack frame that names the rule.
 var stackFrame = regexp.MustCompile(
