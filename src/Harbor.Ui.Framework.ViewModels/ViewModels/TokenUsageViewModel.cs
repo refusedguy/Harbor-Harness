@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Harbor.Ui.Framework.State;
@@ -68,6 +69,21 @@ public sealed partial class TokenUsageViewModel : ObservableObject
 
     [ObservableProperty]
     private long _totalTokensOut;
+
+    [ObservableProperty]
+    private long _totalTokensCacheRead;
+
+    [ObservableProperty]
+    private long _totalTokensCacheWrite;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CacheHitRateText))]
+    private double _cacheHitRate;
+
+    /// <summary>Prompt-cache hit rate rendered as a percentage.</summary>
+    public string CacheHitRateText =>
+        (CacheHitRate * 100d).ToString("0.0", CultureInfo.InvariantCulture) + "%";
+
     private int _turnIndex;
 
     /// <summary>Construct the chart view-model.</summary>
@@ -104,22 +120,26 @@ public sealed partial class TokenUsageViewModel : ObservableObject
         // tokens and flips when it flips, and a session whose first stats frame
         // is already unpriced would otherwise keep the default (priced) bit and
         // paint "$0.0000" for a model that has no rate table at all.
-        TotalCostUsd = state.Chat.Cost.CostUsd;
-        IsCostUnpriced = state.Chat.Cost.IsCostUnpriced;
+        CostSnapshot cost = state.Chat.Cost;
+        TotalCostUsd = cost.CostUsd;
+        IsCostUnpriced = cost.IsCostUnpriced;
+        TotalTokensCacheRead = cost.TokensCacheRead;
+        TotalTokensCacheWrite = cost.TokensCacheWrite;
+        CacheHitRate = cost.CacheHitRate;
 
-        if (state.Chat.Cost.TokensIn == _lastTokensIn && state.Chat.Cost.TokensOut == _lastTokensOut) return;
-        long deltaIn = state.Chat.Cost.TokensIn - _lastTokensIn;
-        long deltaOut = state.Chat.Cost.TokensOut - _lastTokensOut;
+        if (cost.TokensIn == _lastTokensIn && cost.TokensOut == _lastTokensOut) return;
+        long deltaIn = cost.TokensIn - _lastTokensIn;
+        long deltaOut = cost.TokensOut - _lastTokensOut;
         if (deltaIn < 0 || deltaOut < 0)
         {
             // Session reset — start fresh.
-            _lastTokensIn = state.Chat.Cost.TokensIn;
-            _lastTokensOut = state.Chat.Cost.TokensOut;
+            _lastTokensIn = cost.TokensIn;
+            _lastTokensOut = cost.TokensOut;
             return;
         }
         _turnIndex++;
 
-        Bars.Add(new TokenUsageBarViewModel(_turnIndex, deltaIn, deltaOut, state.Chat.Cost.CostUsd));
+        Bars.Add(new TokenUsageBarViewModel(_turnIndex, deltaIn, deltaOut, cost.CostUsd));
         // Cap the chart to last 50 turns.
         while (Bars.Count > 50)
         {
@@ -133,11 +153,11 @@ public sealed partial class TokenUsageViewModel : ObservableObject
             RecentOutputTokens.RemoveAt(0);
         }
 
-        TotalTokensIn = state.Chat.Cost.TokensIn;
-        TotalTokensOut = state.Chat.Cost.TokensOut;
+        TotalTokensIn = cost.TokensIn;
+        TotalTokensOut = cost.TokensOut;
 
-        _lastTokensIn = state.Chat.Cost.TokensIn;
-        _lastTokensOut = state.Chat.Cost.TokensOut;
+        _lastTokensIn = cost.TokensIn;
+        _lastTokensOut = cost.TokensOut;
     }
 
     /// <summary>
@@ -167,6 +187,9 @@ public sealed partial class TokenUsageViewModel : ObservableObject
         _lastTokensOut = 0;
         TotalTokensIn = 0;
         TotalTokensOut = 0;
+        TotalTokensCacheRead = 0;
+        TotalTokensCacheWrite = 0;
+        CacheHitRate = 0;
         TotalCostUsd = 0;
         IsCostUnpriced = false;
     }

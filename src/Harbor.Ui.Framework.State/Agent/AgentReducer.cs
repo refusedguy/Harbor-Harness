@@ -234,7 +234,12 @@ public static class AgentReducer
             {
                 Chat = state.Chat with
                 {
-                    Cost = state.Chat.Cost with { ContextTokens = usage.InputTokens }
+                    Cost = state.Chat.Cost with
+                    {
+                        ContextTokens = usage.InputTokens
+                            + (usage.CacheReadTokens ?? 0)
+                            + (usage.CacheWriteTokens ?? 0)
+                    }
                 }
             };
 
@@ -350,7 +355,9 @@ public static class AgentReducer
                 stats.Metadata.TokensOutput,
                 stats.Metadata.Cost,
                 !stats.Metadata.IsCostKnown,
-                state.Chat.Cost.ContextTokens)
+                state.Chat.Cost.ContextTokens,
+                stats.Metadata.TokensCacheRead,
+                stats.Metadata.TokensCacheWrite)
         }
     };
 
