@@ -694,9 +694,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
 
     private async Task PrintWelcomeAsync()
     {
-        var configResult = await host.ConfigStore
-            .LoadAsync().ConfigureAwait(false);
-        string model = configResult.IsSuccess ? configResult.Value.EffectiveModel : "?";
+        string model = $"{host.SessionModel.ProviderId}/{host.SessionModel.Model}";
         host.Bridge.AppendSystemLine(
             $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]");
         host.Bridge.AppendSystemLine($"model: {model} | ввод — текст, /help — команды, Ctrl+C×2 — выход");
