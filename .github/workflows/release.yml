@@ -225,6 +225,15 @@ jobs:
           grep -qi kilocode ext/providers-smoke.txt \
             || { echo "::error::providers/ did not survive into the archive — kilocode is not registered"; cat ext/providers-smoke.txt; exit 1; }
 
+      # Headless IPC round-trip on the extracted package, using the sibling
+      # providers/ dir and an isolated temp HARBOR_HOME with no credentials.
+      - name: Smoke — headless IPC round-trip (linux-x64)
+        if: matrix.rid == 'linux-x64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout --kill-after=10 300 bash tools/aot-ipc-smoke.sh ext/Harbor.App.Cli | tee ext/ipc-smoke.txt
+
       - name: Smoke — extracted package runs (win-x64)
         if: matrix.rid == 'win-x64'
         shell: pwsh

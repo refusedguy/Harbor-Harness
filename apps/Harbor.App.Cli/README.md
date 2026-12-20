@@ -51,7 +51,7 @@ Local Ollama needs no key (`HARBOR_PROVIDER=ollama`, `OLLAMA_HOST=http://localho
 ## Run
 
 ```bash
-harbor [ask <prompt>|run|demo|setup|auth|config|providers|models|sessions|mcp|serve|tui|events|storage|logs|daemon|plugins|skills|headless|help|version] [--script <path>] [--loglevel <lvl>]
+harbor [ask <prompt>|run|demo|setup|auth|config|providers|models|sessions|mcp|serve|tui|events|storage|logs|daemon|plugins|skills|headless|help|version|ipc-smoke] [--script <path>] [--loglevel <lvl>]
 ```
 
 | Command          | Description                                                                  |
@@ -72,6 +72,7 @@ harbor [ask <prompt>|run|demo|setup|auth|config|providers|models|sessions|mcp|se
 | `events`         | Watch the agent event stream.                                                |
 | `daemon`         | Start/stop the background headless daemon (`start\|stop\|status`).           |
 | `status`         | Show daemon/host status (daemon builds only).                                |
+| `ipc-smoke`      | Internal headless IPC round-trip smoke for published binaries (CI/release only). |
 | `logs`           | Manage per-run log files (`--list`, `--last`, `--follow`, `--clean`).        |
 | `plugins`        | List loaded plugins.                                                         |
 | `skills`         | List available skills.                                                       |

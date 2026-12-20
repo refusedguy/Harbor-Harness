@@ -87,8 +87,24 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           -o publish/linux-x64
 
-      - name: Smoke — published binary runs
-        run: ./publish/linux-x64/Harbor.App.Cli --version
+      # Provider registration walks from the executable for a sibling
+      # providers/ dir; a single-file publish does not copy the repo's JSON
+      # catalogue there by itself. Ship it before smoke and archive.
+      - name: Ship providers/ next to the single-file binary
+        run: |
+          set -euo pipefail
+          mkdir -p publish/linux-x64/providers
+          cp providers/*.json publish/linux-x64/providers/
+
+      - name: Smoke — published binary runs and registers sibling providers
+        run: |
+          set -euo pipefail
+          ./publish/linux-x64/Harbor.App.Cli --version
+          ./publish/linux-x64/Harbor.App.Cli --providers | tee publish/providers-smoke.txt
+          for p in ollama kilocode openrouter; do
+            grep -q -i "$p" publish/providers-smoke.txt \
+              || { echo "::error::--providers is missing '$p' — providers/ did not survive the beta publish"; cat publish/providers-smoke.txt; exit 1; }
+          done
 
       - name: Archive (tar.gz)
         run: >-

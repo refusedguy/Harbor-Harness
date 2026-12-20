@@ -85,6 +85,26 @@ public static class ProviderPresetCatalog
             yield return Path.Combine(current, "providers");
             current = Path.GetDirectoryName(current);
         }
+
+        // 4. A single-file bundle with IncludeAllContentForSelfExtract runs from
+        //    an extraction directory under the user profile, so AppContext.BaseDirectory
+        //    is not the executable's directory. Also look beside Environment.ProcessPath
+        //    (where the user extracts the shipped binary + providers/ sibling).
+        string? processDir = Path.GetDirectoryName(Environment.ProcessPath);
+        if (processDir is { Length: > 0 }
+            && !string.Equals(
+                Path.TrimEndingDirectorySeparator(processDir),
+                Path.TrimEndingDirectorySeparator(exeDir),
+                StringComparison.Ordinal))
+        {
+            yield return Path.Combine(processDir, "providers");
+            string? processCurrent = processDir;
+            for (int i = 0; i < MaxAncestorDepth && processCurrent is not null; i++)
+            {
+                yield return Path.Combine(processCurrent, "providers");
+                processCurrent = Path.GetDirectoryName(processCurrent);
+            }
+        }
     }
 
     /// <summary>
