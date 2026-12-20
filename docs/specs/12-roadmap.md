@@ -2,15 +2,48 @@
 
 > Документ: план разработки. MVP → v1 → v2. Конкретные milestones, что в каком релизе, оценки времени, приоритеты.
 >
-> **CURRENT STATE (v0.4.0-alpha, R31):** MVP done, v0.2 done, v0.3 done (plugins + scripting), v0.4 in progress (UI decomposition + concurrent agents). See [docs/ROADMAP.md](../ROADMAP.md) for the live status board with checkboxes; this spec is the original design intent. Major delta from original plan: v0.4 scope expanded to include cross-platform UI components (Avalonia/Blazor/WPF) + god-object decomposition work that wasn't originally planned.
+> **How to read this file (updated 2026-12-20).** Everything below this note,
+> sections 1 to 17, is the original design intent, kept word for word as the
+> historical plan. It is not current status. In particular, the version
+> numbers below (v0.5 skills, v0.6 LSP, v0.9 client-server, v1.0 production)
+> do not match the shipped release numbering. The current-status summary is
+> this note plus [docs/ROADMAP.md](../ROADMAP.md); the sections below say what
+> was originally planned.
 >
-> **Drift note (2026-09-26, verified against `origin/dev` HEAD `b0d92c1`; version still `0.4.0-alpha` per `Directory.Build.props`).** Shipped deltas vs the plan below (§§2–4 state original intent, kept as-is):
-> - Builtin tools: **18** `ITool` classes shipped (`src/Harbor.Tools.Builtin/Tools/`: read, write, edit, bash, glob, grep, ls, task, webfetch, patch, notebook, ripgrep, tree, lsp, skill + 3 MCP tools) — §§2–4 list 5 + 5.
-> - Providers: 4 native (`Anthropic`, `OpenAI`, `Ollama`, `OpenAiCompatible`) + **13** JSON configs in `providers/` (was "2 providers" in §2.1).
-> - Storage: JSONL-first (`Jsonl` default + `Memory` + `Sqlite`) — §2.1 says SQLite-first.
-> - Solutions are `.slnx` (`Harbor.slnx` + `Harbor.Samples.slnx`); entry point `apps/Harbor.App.Cli/`; `tests/` holds 35 `Harbor*` projects.
-> - Open tracking issues (all OPEN as of 2026-09-26): #27 CellForge feature-rich TUI, #33 CellForge + Ui.Framework refactor, #40 Evals v0 harness, #41 run lifecycle, #42 Verified Change Workflow v1.
-> - Note: `docs/ROADMAP.md` itself (last updated 2026-08-27) still cites the old TUI names (`Harbor.Tui.ConsoleEx/Ansi/Plain`) — shipped names are `Harbor.Tui.CellForge(+Engine)/AnsiPlain/NickConsoleEx` (see spec 07 drift note).
+> **Current status (2026-12-20, verified on `dev` at `ddda4183`).**
+> - Releases **v0.4.0 through v0.4.6 have shipped**. v0.4.6 is the current
+>   installed release on the owner's Arch/EndeavourOS host: a rootless
+>   NativeAOT install with `harbor.service` running `harbor serve`
+>   (`dist/systemd/harbor.service`, `dist/arch/PKGBUILD` at `pkgver=0.4.6`).
+>   The in-tree version string still reads `0.4.0-alpha` in
+>   `Directory.Build.props`; aligning it with the release tags is Wave 7 work.
+> - Wave 6 landed on `dev`: prompt-cache handling, compaction rework,
+>   `spill_read` and LSP feedback fixes, packaging with `harbor attach`,
+>   opt-in hashline anchors (`HARBOR_HASHLINE=1`, legacy matching stays the
+>   default), and the CellForge visual QA and polish pass.
+> - CellForge ships in three layers: `Harbor.Tui.CellForge.Engine` (BCL-only
+>   terminal engine leaf), `Harbor.Tui.CellForge.Primitives` (generic widgets,
+>   no chat or LLM dependency), and `Harbor.Tui.CellForge` (the chat shell).
+>   `Harbor.Logging` hosts the JSONL flight recorder read by `harbor trace`.
+> - **Wave 7 targets v0.5.0 and has not shipped.** Its scope is a daily-driver
+>   TUI, IPC parity for `harbor attach`, a NativeAOT IPC smoke gate, leaner
+>   memory and boot, debug diagnostics, and polish. See
+>   [docs/ROADMAP.md](../ROADMAP.md) for the live Wave 7 list. Do not read any
+>   Wave 7 item below as merged before its pull request merges.
+> - Tree counts measured 2026-12-20: 60 csproj files under `src/`, 46 under
+>   `tests/`, 13 provider JSON files under `providers/` (4 native providers:
+>   `Anthropic`, `OpenAI`, `Ollama`, `OpenAiCompatible`), and one product app
+>   (`apps/Harbor.App.Cli`). The Avalonia desktop app is no longer a product
+>   app: it lives in `contrib/desktop-avalonia/`. Storage is JSONL-first
+>   (`Jsonl` default, plus `Memory` and `Sqlite`), not SQLite-first as §2.1
+>   planned.
+>
+> **Superseded drift notes.** The September 2026 drift note that stood here
+> (18 builtin tools, 35 test projects, open issues #27/#33/#40/#41/#42, old
+> TUI names in `docs/ROADMAP.md`) described the tree at `b0d92c1`. Those
+> counts and names are stale on the December 2026 tree. `docs/ROADMAP.md` was
+> refreshed in the same change as this note. Builtin tool counts are not
+> restated here because this refresh did not re-count them from a build.
 
 ## 1. Принципы
 
