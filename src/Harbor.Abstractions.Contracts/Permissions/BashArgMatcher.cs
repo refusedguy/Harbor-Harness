@@ -349,40 +349,42 @@ public static class BashArgMatcher
 
             bool recursive = false;
             bool force = false;
-            ReadOnlySpan<char> firstTarget = default;
-            bool hasFirstTarget = false;
+            bool flagsDone = false;
             while (NextToken(segment, ref tokenPos, out var token))
             {
-                if (token[0] != '-')
+                if (!flagsDone && token[0] == '-')
                 {
-                    firstTarget = token;
-                    hasFirstTarget = true;
-                    break;
-                }
+                    if (token.Length == 1) continue;
+                    if (token[1] == '-')
+                    {
+                        if (token.Length == 2)
+                        {
+                            flagsDone = true;
+                            continue;
+                        }
 
-                if (token.Length == 1) continue;
-                if (token[1] == '-')
-                {
-                    if (token.Length == 2) break;
-                    if (token.SequenceEqual("--recursive")) recursive = true;
-                    else if (token.SequenceEqual("--force")) force = true;
+                        if (token.SequenceEqual("--recursive")) recursive = true;
+                        else if (token.SequenceEqual("--force")) force = true;
+                        continue;
+                    }
+
+                    for (int k = 1; k < token.Length; k++)
+                    {
+                        char flag = token[k];
+                        if (flag == 'r' || flag == 'R') recursive = true;
+                        else if (flag == 'f' || flag == 'F') force = true;
+                    }
                     continue;
                 }
 
-                for (int k = 1; k < token.Length; k++)
+                flagsDone = true;
+                if (!recursive || !force) break;
+                if (IsDangerousTarget(token)) return true;
+                while (NextToken(segment, ref tokenPos, out var target))
                 {
-                    char flag = token[k];
-                    if (flag == 'r' || flag == 'R') recursive = true;
-                    else if (flag == 'f' || flag == 'F') force = true;
+                    if (IsDangerousTarget(target)) return true;
                 }
-            }
-
-            if (!recursive || !force) continue;
-
-            if (hasFirstTarget && IsDangerousTarget(firstTarget)) return true;
-            while (NextToken(segment, ref tokenPos, out var target))
-            {
-                if (IsDangerousTarget(target)) return true;
+                break;
             }
         }
 
