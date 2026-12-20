@@ -6,6 +6,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Hosting;
+using Harbor.Application.Configuration;
 using Harbor.Ipc;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -54,8 +55,7 @@ internal static class CafIpcSmokeCommands
 internal static class IpcSmokeRunner
 {
     private const string Agent = "code";
-    private const string Provider = "kilocode";
-    private const string Model = "tencent/hy3:free";
+    private const string Provider = "openai";
 
     internal static async Task<int> RunAsync(
         TextWriter output,
@@ -86,11 +86,12 @@ internal static class IpcSmokeRunner
             return Fail(error, "Connect", "client did not report connected");
         Pass(output, "Connect ok");
 
+        string model = ProviderPresets.Find(Provider)?.DefaultModel ?? string.Empty;
         Result<Session> created;
         try
         {
             created = await client.CreateSessionAsync(
-                Environment.CurrentDirectory, Agent, Provider, Model, ct).ConfigureAwait(false);
+                Environment.CurrentDirectory, Agent, Provider, model, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -146,14 +147,14 @@ internal static class IpcSmokeRunner
 
         if (listed.IsFailure)
             return Fail(error, "ListSessions", listed.Error);
-        Session? listedSession = listed.Value.FirstOrDefault(s => s.Id == session.Id);
-        if (listedSession is null)
+        Maybe<Session> listedSession = listed.Value.TryFirst(s => s.Id == session.Id);
+        if (listedSession.HasNoValue)
             return Fail(error, "ListSessions", $"created session {session.Id} missing from list");
-        if (listedSession.Status != SessionStatus.Working)
+        if (listedSession.Value.Status != SessionStatus.Working)
             return Fail(error, "ListSessions",
-                $"expected non-Idle status Working, got {listedSession.Status}");
+                $"expected non-Idle status Working, got {listedSession.Value.Status}");
         Pass(output,
-            $"ListSessions ok (count={listed.Value.Count}, id={session.Id}, status={listedSession.Status})");
+            $"ListSessions ok (count={listed.Value.Count}, id={session.Id}, status={listedSession.Value.Status})");
 
         Result started;
         try
@@ -178,10 +179,7 @@ internal static class IpcSmokeRunner
         else
         {
             Pass(output, "StartAgent ok (agent=code bound)");
-        }
 
-        if (started.IsSuccess)
-        {
             Result prompt;
             try
             {
@@ -273,6 +271,7 @@ internal static class IpcSmokeRunner
         || message.Contains("Auth failed", StringComparison.OrdinalIgnoreCase)
         || message.Contains("credential", StringComparison.OrdinalIgnoreCase)
         || message.Contains("unauthorized", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("not found in provider", StringComparison.OrdinalIgnoreCase)
         || (message.Contains("Provider", StringComparison.OrdinalIgnoreCase)
             && message.Contains("not registered", StringComparison.OrdinalIgnoreCase));
 

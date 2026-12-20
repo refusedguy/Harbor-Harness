@@ -29,9 +29,16 @@ public class IpcSmokeVerbTests : CafVerbTestBase
     [Test]
     public async Task IpcSmoke_UnexpectedArgument_FailsClosed()
     {
-        var (exit, _, error) = await RunCafAsync("ipc-smoke", ["bogus"]);
-        await Assert.That(exit).IsEqualTo(2);
-        await Assert.That(error).Contains("unexpected argument");
+        try
+        {
+            var (exit, _, error) = await RunCafAsync("ipc-smoke", ["bogus"]);
+            await Assert.That(exit).IsEqualTo(2);
+            await Assert.That(error).Contains("unexpected argument");
+        }
+        finally
+        {
+            Environment.ExitCode = 0;
+        }
     }
 
     [Test]
@@ -137,7 +144,7 @@ public class IpcSmokeVerbTests : CafVerbTestBase
 
         public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
             Task.FromResult(PromptResult
-                ?? Result.Failure("Auth failed: No API key for 'kilocode'."));
+                ?? Result.Failure("Provider 'openai' is not registered."));
 
         public Task<Result<Session>> CreateSessionAsync(
             string dir, string agent, string provider, string model, CancellationToken ct = default)

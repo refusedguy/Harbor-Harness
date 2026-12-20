@@ -125,6 +125,18 @@ public class ProviderPresetsTests
     }
 
     [Test]
+    public async Task FindProvidersDirectories_IncludesProcessExecutableSibling()
+    {
+        string processDir = Path.GetDirectoryName(Environment.ProcessPath ?? string.Empty) ?? string.Empty;
+        await Assert.That(processDir).IsNotEmpty();
+
+        IReadOnlyList<string> directories = [.. ProviderPresetCatalog.FindProvidersDirectories()];
+
+        await Assert.That(directories).Contains(Path.Combine(processDir, "providers"))
+            .Because("a single-file bundle with IncludeAllContentForSelfExtract runs from an extraction directory, so the shipped sibling providers/ directory must be found beside Environment.ProcessPath");
+    }
+
+    [Test]
     public async Task All_DefaultModels_AreNonEmpty()
     {
         foreach (var p in ProviderPresets.All)
