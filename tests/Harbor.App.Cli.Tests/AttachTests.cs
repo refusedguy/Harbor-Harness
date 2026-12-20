@@ -55,6 +55,20 @@ public class AttachTests
     }
 
     [Test]
+    public async Task AttachRunner_ApplyModelOverride_UsesHarborModelAndRejectsInvalid()
+    {
+        HarborConfig config = HarborConfig.Default;
+        Result applied = AttachRunner.ApplyModelOverride(
+            config, "openrouter/deepseek/deepseek-v4.1-flash-1214", NullLogger.Instance);
+        await Assert.That(applied.IsSuccess).IsTrue();
+        await Assert.That(config.EffectiveModel)
+            .IsEqualTo("openrouter/deepseek/deepseek-v4.1-flash-1214");
+
+        Result rejected = AttachRunner.ApplyModelOverride(config, "not-a-model-ref", NullLogger.Instance);
+        await Assert.That(rejected.IsFailure).IsTrue();
+    }
+
+    [Test]
     public async Task AttachRunner_ConnectAsync_AuthFailure_ReportsAuthenticationFailure()
     {
         var client = new FakeClient

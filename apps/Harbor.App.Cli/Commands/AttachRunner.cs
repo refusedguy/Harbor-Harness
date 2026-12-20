@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
@@ -50,6 +51,7 @@ internal static class AttachRunner
         IConfigStore configStore = services.GetRequiredService<IConfigStore>();
         Result<HarborConfig> configResult = await configStore.LoadAsync(ct).ConfigureAwait(false);
         HarborConfig config = configResult.IsSuccess ? configResult.Value : HarborConfig.Default;
+        ApplyModelOverride(config, HarborEnv.Get(HarborEnv.Model), logger);
         Result<ModelRef> modelRefResult = ModelRef.TryParse(config.EffectiveModel);
         if (modelRefResult.IsFailure)
         {
@@ -206,6 +208,22 @@ internal static class AttachRunner
         return await client.CreateSessionAsync(directory, agent, provider, model, ct).ConfigureAwait(false);
     }
 
+    internal static Result ApplyModelOverride(HarborConfig config, string? envModel, ILogger logger)
+    {
+        if (string.IsNullOrEmpty(envModel))
+        {
+            return Result.Success();
+        }
+
+        Result result = config.TrySetModel(envModel);
+        if (result.IsFailure)
+        {
+            AttachRunnerLog.ModelOverrideRejected(logger, envModel, result.Error);
+        }
+
+        return result;
+    }
+
     private static bool IsAuthenticationFailure(Exception ex) =>
         ex.Message.Contains("PSK", StringComparison.OrdinalIgnoreCase)
         || ex.Message.Contains("authentication", StringComparison.OrdinalIgnoreCase);
@@ -236,4 +254,7 @@ internal static partial class AttachRunnerLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Attached to daemon session {SessionId} (agent {Agent})")]
     public static partial void Attached(ILogger logger, string sessionId, string agent);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "HARBOR_MODEL '{Model}' was rejected: {Reason}. Using the configured model instead.")]
+    public static partial void ModelOverrideRejected(ILogger logger, string model, string reason);
 }
