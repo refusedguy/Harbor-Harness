@@ -345,7 +345,7 @@ public sealed class StatusPanel : Panel
     /// HARBOR_MASCOT=off disables the ambient cat (accessibility, CI determinism);
     /// resolved once via <see cref="MascotModeEnv" />, never per-frame.
     /// </summary>
-    private static readonly bool MascotEnabled = MascotModeEnv.Value is not MascotMode.Off;
+    private static bool MascotEnabled => MascotModeEnv.Current is not MascotMode.Off;
 
     /// <summary>
     /// Footer-cat gate — <see cref="ChatScreen.Build" /> clears it when the
@@ -492,6 +492,9 @@ public sealed class StatusPanel : Panel
     /// <summary>Frame tick source — incremented once per paint by the pipeline.</summary>
     public long Tick { get; private set; }
 
+    /// <summary>Deterministic test seam: when set, every paint reads this tick instead of advancing.</summary>
+    internal long? FixedTick { get; set; }
+
     /// <summary>
     /// ENG5 background animation clock (issue #276): when set, paints read the
     /// clock's wall-clock tick (~10 Hz) instead of incrementing per paint, so
@@ -579,7 +582,7 @@ public sealed class StatusPanel : Panel
     {
         // ENG5: a background AnimationClock (when attached) owns the tick, so
         // animation timing survives skipped frames; otherwise legacy per-paint.
-        Tick = AnimationClock?.Tick ?? Tick + 1;
+        Tick = FixedTick ?? AnimationClock?.Tick ?? Tick + 1;
         if (Rect.Width <= 2 || Rect.Height <= 0)
         {
             return;
@@ -874,7 +877,9 @@ public sealed record ChatScreen(
         bool includeSidebar = true,
         MascotMode? mascotMode = null,
         bool includeTabStrip = true,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        bool enableEntranceFx = true,
+        long? fixedTick = null)
     {
         var tree = new LayoutTree();
         // Pin the auto-show policy (SideBarLayout.AutoShowMinWidth = 120):
@@ -888,7 +893,20 @@ public sealed record ChatScreen(
         var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: 10);
         var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50);
         var statusRow = new StatusPanel(StatusId, status, minWidth: 10, minHeight: 1, priority: int.MaxValue, timeProvider: timeProvider);
-        timeline.Timeline.EnableEntranceFx();
+        if (enableEntranceFx)
+        {
+            timeline.Timeline.EnableEntranceFx();
+        }
+        else
+        {
+            timeline.Timeline.DisableEntranceFx();
+        }
+
+        if (fixedTick is { } tick)
+        {
+            timeline.FixedTick = tick;
+            statusRow.FixedTick = tick;
+        }
 
         SideBarPanel? sidebar = includeSidebar
             ? new SideBarPanel(SidebarId, minWidth: SideBarLayout.DefaultWidth, priority: 5)
@@ -929,10 +947,15 @@ public sealed record ChatScreen(
         // The status row spans both because the horizontal split nests INSIDE
         // the composer branch, below the composer⇄status vertical split.
         MascotPanel? mascotPanel = null;
-        MascotMode resolved = mascotMode ?? MascotModeEnv.Value;
-        if (resolved is MascotMode.Panel && MascotModeEnv.Value is not MascotMode.Off)
+        MascotMode resolved = mascotMode ?? MascotModeEnv.Current;
+        if (resolved is MascotMode.Panel && MascotModeEnv.Current is not MascotMode.Off)
         {
             mascotPanel = new MascotPanel(MascotId, status, priority: 4, timeProvider: timeProvider);
+            if (fixedTick is { } mascotTick)
+            {
+                mascotPanel.FixedTick = mascotTick;
+            }
+
             statusRow.FooterMascotEnabled = false;
             tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 1);
         }

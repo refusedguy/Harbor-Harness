@@ -236,16 +236,30 @@ public class ScreenBufferHashTests
     public async Task Fill_RespectsClipping_AndInvalidates()
     {
         var buf = TestRender.Buffer(10, 4);
-        buf.Fill(new Rect(-5, -5, 20, 20), Cell.From(new Rune('#'), CellStyle.Plain));
+        var fill = Cell.From(new Rune('#'), CellStyle.Plain);
+        _ = buf.RowHashCode(0);
+
+        // Rect (-2,-1,5,3) intersects the buffer at x 0..2, y 0..1.
+        buf.Fill(new Rect(-2, -1, 5, 3), fill);
 
         for (int y = 0; y < 4; y++)
         {
             for (int x = 0; x < 10; x++)
             {
-                if (!buf.Get(x, y).Equals(Cell.Blank))
-                {
-                    return; // found filled cell
-                }
+                bool inside = x >= 0 && x < 3 && y >= 0 && y < 2;
+                await Assert.That(buf.Get(x, y)).IsEqualTo(inside ? fill : Cell.Blank);
+            }
+        }
+
+        await Assert.That(buf.IsRowHashValid(0)).IsFalse();
+
+        // A rect larger than the buffer fills every cell without spilling.
+        buf.Fill(new Rect(-50, -50, 200, 200), fill);
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 10; x++)
+            {
+                await Assert.That(buf.Get(x, y)).IsEqualTo(fill);
             }
         }
     }

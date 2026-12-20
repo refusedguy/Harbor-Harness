@@ -1,0 +1,160 @@
+# Zero-PTY screen preview for UI pull requests.
+#
+# Renders the deterministic ScreenPreviewHarness scenarios on the merge base
+# and on the PR head, writes base/, after/ and an index.html gallery, uploads
+# them as one artifact, and updates a sticky PR comment with the verdicts.
+# A changed golden fixture without a rendered preview entry fails the job.
+name: screen-preview
+
+on:
+  pull_request:
+    paths:
+      - 'src/Harbor.Tui.CellForge/**'
+      - 'src/Harbor.Tui.CellForge.Engine/**'
+      - 'src/Harbor.Ui.Framework.Rendering/**'
+      - 'tests/Harbor.Tui.CellForge.Tests/**'
+      - 'tests/fixtures/**'
+      - '.github/workflows/screen-preview.yml'
+
+permissions: {}
+
+concurrency:
+  group: screen-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: false
+  NUGET_CERT_REVOCATION_MODE: offline
+  MSBuildEnableWorkloadResolver: false
+  # Pin the environment probes and mascot mode for both worktrees.
+  HARBOR_MASCOT: footer
+  HARBOR_MASCOT_MODE: footer
+  HARBOR_OSC8_LINKS: off
+  HARBOR_OSC7501: off
+  HARBOR_OSC94_PROGRESS: off
+  HARBOR_OSC7_CWD: off
+  HARBOR_DECSCUSR: off
+  HARBOR_UNDERLINE_STYLES: off
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Setup .NET 10
+        uses: ./.github/actions/setup-dotnet
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Resolve base revision and changed fixtures
+        id: base
+        run: |
+          set -euo pipefail
+          base_sha="${{ github.event.pull_request.base.sha }}"
+          head_sha="${{ github.event.pull_request.head.sha }}"
+          git fetch --no-tags origin "$base_sha" "$head_sha" || true
+          merge_base=$(git merge-base "$base_sha" "$head_sha" || echo "$base_sha")
+          echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/preview/base" "$RUNNER_TEMP/preview/after"
+          git diff --name-only "$merge_base" "$head_sha" -- tests/fixtures > "$RUNNER_TEMP/preview/changed-goldens.txt" || true
+
+      - name: Create base worktree with the preview harness
+        run: |
+          set -euo pipefail
+          base_worktree="$RUNNER_TEMP/base-worktree"
+          git worktree add --detach "$base_worktree" "${{ steps.base.outputs.sha }}"
+          cp tests/Harbor.Tui.CellForge.Tests/GridDump.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/GridDump.cs"
+          cp tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarness.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarness.cs"
+          cp tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarnessTests.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarnessTests.cs"
+
+      - name: Render base preview
+        env:
+          HARBOR_PREVIEW_OUT: ${{ runner.temp }}/preview/base
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/base-worktree"
+          dotnet run --project tests/Harbor.Tui.CellForge.Tests -c Release -- \
+            --minimum-expected-tests 1 --treenode-filter "/*/*/ScreenPreviewHarnessTests/*"
+
+      - name: Render after preview and gallery
+        env:
+          HARBOR_PREVIEW_OUT: ${{ runner.temp }}/preview/after
+          HARBOR_PREVIEW_GALLERY: ${{ runner.temp }}/preview
+          HARBOR_PREVIEW_CHANGED_GOLDENS: ${{ runner.temp }}/preview/changed-goldens.txt
+          HARBOR_PREVIEW_ARTIFACT: screen-preview-${{ github.event.pull_request.number }}
+          HARBOR_PREVIEW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          dotnet run --project tests/Harbor.Tui.CellForge.Tests -c Release -- \
+            --minimum-expected-tests 1 --treenode-filter "/*/*/ScreenPreviewHarnessTests/*"
+
+      - name: Rasterize SVG previews to PNG (best effort)
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/preview"
+          tool=""
+          if command -v rsvg-convert >/dev/null 2>&1; then
+            tool="rsvg-convert"
+          elif command -v magick >/dev/null 2>&1; then
+            tool="magick"
+          elif command -v convert >/dev/null 2>&1; then
+            tool="convert"
+          fi
+          if [ -z "$tool" ]; then
+            echo "::notice::No SVG rasterizer available; PNG preview skipped."
+            exit 0
+          fi
+          converted=0
+          for svg in "$root"/base/*.svg "$root"/after/*.svg; do
+            [ -e "$svg" ] || continue
+            png="${svg%.svg}.png"
+            case "$tool" in
+              rsvg-convert) rsvg-convert -o "$png" "$svg" ;;
+              magick) magick "$svg" "$png" ;;
+              convert) convert "$svg" "$png" ;;
+            esac
+            converted=$((converted + 1))
+          done
+          echo "Rasterized $converted SVG previews with $tool."
+
+      - name: Upload screen preview artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-preview-${{ github.event.pull_request.number }}
+          path: ${{ runner.temp }}/preview
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Publish preview summary
+        id: summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/preview/comment.md" ]; then
+            cat "$RUNNER_TEMP/preview/comment.md" >> "$GITHUB_STEP_SUMMARY"
+            echo "has_comment=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Screen preview did not produce a comment (see failed step)." >> "$GITHUB_STEP_SUMMARY"
+            echo "has_comment=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Sticky PR comment
+        if: always() && steps.summary.outputs.has_comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          header: screen-preview
+          path: ${{ runner.temp }}/preview/comment.md

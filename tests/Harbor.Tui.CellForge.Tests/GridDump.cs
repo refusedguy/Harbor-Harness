@@ -146,43 +146,77 @@ internal static class GridDump
 
     /// <summary>
     /// Human-viewable projection (PR review aid only — never asserted):
-    /// monospace grid with palette-index hues and bold weight mapping.
+    /// monospace grid with palette-index hues, cell backgrounds, reverse
+    /// style, and XML-escaped text.
     /// </summary>
     public static string ToSvg(ScreenBuffer buffer)
     {
         const int cw = 12;
         const int ch = 20;
+        const string defaultFg = "#CCCCCC";
+        const string defaultBg = "#101018";
         var sb = new StringBuilder();
         sb.Append(CultureInfo.InvariantCulture,
             $"<svg xmlns='http://www.w3.org/2000/svg' width='{buffer.Cols * cw}' height='{buffer.Rows * ch}' font-family='monospace' font-size='{ch - 5}'>\n");
-        sb.Append("<rect width='100%' height='100%' fill='#101018'/>\n");
+        sb.Append(CultureInfo.InvariantCulture,
+            $"<rect width='100%' height='100%' fill='{defaultBg}'/>\n");
 
-        var body = new StringBuilder();
+        var backgrounds = new StringBuilder();
+        var text = new StringBuilder();
         for (int y = 0; y < buffer.Rows; y++)
         {
             for (int x = 0; x < buffer.Cols; x++)
             {
                 var cell = buffer.Get(x, y);
-                if (cell.IsBlankSpace || cell.Width == Cell.WSkip || cell.Rune < 0x20)
+                if (cell.Width == Cell.WSkip)
                 {
                     continue;
                 }
 
-                string fg = SvgColor(cell.Style.Fg);
+                string fg = SvgColor(cell.Style.Fg, defaultFg);
+                string bg = SvgColor(cell.Style.Bg, defaultBg);
+                if ((cell.Style.Attrs & StyleAttr.Reverse) != 0)
+                {
+                    (fg, bg) = (bg, fg);
+                }
+
+                int cellWidth = cell.Width == Cell.Wide ? cw * 2 : cw;
+                if (!string.Equals(bg, defaultBg, StringComparison.Ordinal))
+                {
+                    backgrounds.Append(CultureInfo.InvariantCulture,
+                        $"<rect x='{x * cw}' y='{y * ch}' width='{cellWidth}' height='{ch}' fill='{bg}'/>\n");
+                }
+
+                if (cell.Rune == ' ' || cell.Rune < 0x20)
+                {
+                    continue;
+                }
+
                 string weight = (cell.Style.Attrs & StyleAttr.Bold) != 0 ? " font-weight='bold'" : "";
                 string deco = (cell.Style.Attrs & StyleAttr.Underline) != 0 ? " text-decoration='underline'" : "";
-                body.Append(CultureInfo.InvariantCulture,
-                    $"<text x='{x * cw}' y='{y * ch + ch - 6}' fill='{fg}' xml:space='preserve'{weight}{deco}>{RuneToken(cell.Rune).Trim('\'')}</text>\n");
+                text.Append(CultureInfo.InvariantCulture,
+                    $"<text x='{x * cw}' y='{y * ch + ch - 6}' fill='{fg}' xml:space='preserve'{weight}{deco}>{XmlEscape(RuneText(cell.Rune))}</text>\n");
             }
         }
 
-        sb.Append(body);
+        sb.Append(backgrounds);
+        sb.Append(text);
         sb.Append("</svg>\n");
         return sb.ToString();
     }
 
-    private static string SvgColor(PackedColor color) => color.IsDefault
-        ? "#CCCCCC"
+    private static string RuneText(int rune) =>
+        rune >= 0x20 && rune != 0x7F && rune <= 0xFFFF && !char.IsSurrogate((char)rune)
+            ? ((char)rune).ToString()
+            : $"U+{rune:X4}";
+
+    private static string XmlEscape(string value) => value
+        .Replace("&", "&amp;", StringComparison.Ordinal)
+        .Replace("<", "&lt;", StringComparison.Ordinal)
+        .Replace(">", "&gt;", StringComparison.Ordinal);
+
+    private static string SvgColor(PackedColor color, string defaultColor) => color.IsDefault
+        ? defaultColor
         : color.IsRgb
             ? Rgb(color.RgbChannels.R, color.RgbChannels.G, color.RgbChannels.B)
             : $"hsl({color.Index * 47 % 360},70%,70%)";

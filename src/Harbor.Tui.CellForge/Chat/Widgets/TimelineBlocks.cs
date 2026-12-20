@@ -13,9 +13,12 @@ public sealed class ChatTimelinePanel : Rendering.Panel
 
     public VirtualizedChatTimeline Timeline { get; } = new();
 
+    /// <summary>Deterministic test seam: when set, every paint reads this tick instead of advancing.</summary>
+    internal long? FixedTick { get; set; }
+
     public override void Paint(ScreenBuffer buffer)
     {
-        Timeline.CurrentTick++;
+        Timeline.CurrentTick = FixedTick ?? Timeline.CurrentTick + 1;
         Timeline.Paint(buffer, Rect);
     }
 }

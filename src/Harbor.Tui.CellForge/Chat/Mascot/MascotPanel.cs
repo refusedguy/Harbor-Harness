@@ -39,6 +39,9 @@ public sealed class MascotPanel : Panel
 
     public long Tick { get; private set; }
 
+    /// <summary>Deterministic test seam: when set, every paint reads this tick instead of advancing.</summary>
+    internal long? FixedTick { get; set; }
+
     /// <summary>
     /// Animation debt for the frame-loop heartbeat (#170): a reaction is armed
     /// or the mood latch is live. The bridge polls this (same assembly).
@@ -47,7 +50,7 @@ public sealed class MascotPanel : Panel
 
     public override void Paint(ScreenBuffer buffer)
     {
-        Tick++;
+        Tick = FixedTick ?? Tick + 1;
 
         if (!_entranceArmed)
         {

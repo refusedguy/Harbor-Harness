@@ -73,7 +73,7 @@ public sealed class MascotDirector
 
     public MascotMood Advance(StatusViewModel vm, long tick)
     {
-        if (MascotModeEnv.Value == MascotMode.Off)
+        if (MascotModeEnv.Current == MascotMode.Off)
         {
             return MascotMood.Idle;
         }
@@ -133,7 +133,7 @@ public sealed class MascotDirector
     {
         get
         {
-            if (MascotModeEnv.Value == MascotMode.Off)
+            if (MascotModeEnv.Current == MascotMode.Off)
             {
                 return false;
             }

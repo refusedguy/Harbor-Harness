@@ -60,6 +60,17 @@ public sealed class ScreenSession
     private bool _frameInFlight;
 
     public ScreenSession(AnsiWriter writer, int cols, int rows, Func<(int Cols, int Rows)>? sizeSource = null)
+        : this(writer, cols, rows, sizeSource, ScreenCapabilities.Detect())
+    {
+    }
+
+    /// <summary>Deterministic constructor seam: callers pass the exact probe verdicts.</summary>
+    internal ScreenSession(
+        AnsiWriter writer,
+        int cols,
+        int rows,
+        Func<(int Cols, int Rows)>? sizeSource,
+        ScreenCapabilities capabilities)
     {
         _writer = writer;
         _back = new EngineCells.ScreenBuffer(cols, rows);
@@ -68,19 +79,41 @@ public sealed class ScreenSession
         _sizeSource = sizeSource;
         CurrentCols = cols;
         CurrentRows = rows;
-        Hyperlinks = new HyperlinkTable(cols, rows) { Enabled = Osc8HyperlinkProbe.Detect() };
+        Hyperlinks = new HyperlinkTable(cols, rows) { Enabled = capabilities.Hyperlinks };
 
         // Issue #2219: every cheap protocol gets its own capability-gated
         // emitter. All default to inert, so an unprobed/CI terminal gets the
         // exact classic frame. Probes are environmental (no safe wire query).
         UnderlineColors = new UnderlineColorTable(cols, rows)
         {
-            Enabled = TerminalProtocolProbe.DetectUnderlineStyles(),
+            Enabled = capabilities.UnderlineColors,
         };
-        ProgramStatus = new ProgramStatusEmitter { Enabled = TerminalProtocolProbe.DetectOsc7501() };
-        Progress = new ProgressEmitter { Enabled = TerminalProtocolProbe.DetectOsc94Progress() };
-        WorkingDirectory = new WorkingDirectoryEmitter { Enabled = TerminalProtocolProbe.DetectOsc7Cwd() };
-        CursorShape = new CursorShapeEmitter { Enabled = TerminalProtocolProbe.DetectDecscusr() };
+        ProgramStatus = new ProgramStatusEmitter { Enabled = capabilities.ProgramStatus };
+        Progress = new ProgressEmitter { Enabled = capabilities.Progress };
+        WorkingDirectory = new WorkingDirectoryEmitter { Enabled = capabilities.WorkingDirectory };
+        CursorShape = new CursorShapeEmitter { Enabled = capabilities.CursorShape };
+    }
+
+    /// <summary>Environment-probe verdicts captured once per session.</summary>
+    internal readonly record struct ScreenCapabilities(
+        bool Hyperlinks,
+        bool UnderlineColors,
+        bool ProgramStatus,
+        bool Progress,
+        bool WorkingDirectory,
+        bool CursorShape)
+    {
+        /// <summary>All optional protocol emitters off — the classic frame.</summary>
+        public static ScreenCapabilities None => default;
+
+        /// <summary>Reads the process environment once, matching production.</summary>
+        public static ScreenCapabilities Detect() => new(
+            Osc8HyperlinkProbe.Detect(),
+            TerminalProtocolProbe.DetectUnderlineStyles(),
+            TerminalProtocolProbe.DetectOsc7501(),
+            TerminalProtocolProbe.DetectOsc94Progress(),
+            TerminalProtocolProbe.DetectOsc7Cwd(),
+            TerminalProtocolProbe.DetectDecscusr());
     }
 
     /// <summary>
