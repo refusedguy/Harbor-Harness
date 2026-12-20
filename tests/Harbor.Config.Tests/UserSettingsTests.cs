@@ -135,6 +135,8 @@ public class UserSettingsTests
             await Assert.That(loaded.Value.Settings.Mascot).IsEqualTo(MascotDisplay.Off);
             await Assert.That(loaded.Value.Settings.Theme).IsEqualTo(UserSettings.Default.Theme);
             await Assert.That(loaded.Value.Settings.ShowSidebar).IsTrue();
+            await Assert.That(loaded.Value.Settings.SidebarMode).IsEqualTo("auto");
+            await Assert.That(loaded.Value.Settings.AutoReloadPlugins).IsTrue();
         }
         finally
         {

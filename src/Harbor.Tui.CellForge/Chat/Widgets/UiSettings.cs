@@ -138,8 +138,8 @@ public sealed class SettingsController
     /// <summary>Last load/save error, or empty when the store is healthy.</summary>
     public string LastError { get; private set; }
 
-    /// <summary>Raised after a successful persisted change.</summary>
-    public event Action<UiSettings>? Changed;
+    /// <summary>Raised after a successful persisted change with the previous and next snapshots.</summary>
+    public event Action<UiSettings, UiSettings>? Changed;
 
     /// <summary>Persists a new snapshot immediately and applies side effects.</summary>
     public bool Update(UiSettings next)
@@ -166,7 +166,7 @@ public sealed class SettingsController
             Harbor.DesignSystem.TerminalColorPalette.Apply(Harbor.DesignSystem.HarborTheme.ByName(next.Theme));
         }
 
-        Changed?.Invoke(next);
+        Changed?.Invoke(previous, next);
         return true;
     }
 }

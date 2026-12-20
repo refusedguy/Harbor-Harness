@@ -474,7 +474,7 @@ internal sealed class CellForgeReplRunner(
         }
     }
 
-    private void ApplySettingsChanged(UiSettings next)
+    private void ApplySettingsChanged(UiSettings previous, UiSettings next)
     {
         if (!next.VimEnabled && _vim.Enabled)
         {
@@ -487,6 +487,7 @@ internal sealed class CellForgeReplRunner(
         }
 
         UpdateSidebarTokenMode(next.TokenMode);
+        Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
@@ -719,6 +720,7 @@ internal sealed class CellForgeReplRunner(
     /// spring resize): 0 until the first frame so cold start snaps instead
     /// of replaying the static geometry as motion.</summary>
     internal int _sidebarPolicyCols;
+    internal SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
 
     /// <summary>False until the first policy application — cold start snaps
     /// (static solve already matches the targets), only real width changes

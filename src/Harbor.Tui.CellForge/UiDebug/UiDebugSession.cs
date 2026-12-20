@@ -2478,7 +2478,7 @@ public sealed partial class UiDebugSession : IDisposable
         return new SettingsPanel(
             "ui-debug.settings",
             pages,
-            entry => _settingsValues.TryGetValue(entry.Id, out string value) ? value : string.Empty,
+            entry => _settingsValues.TryGetValue(entry.Id, out string? value) ? value : string.Empty,
             (entry, value) =>
             {
                 _settingsValues[entry.Id] = value;

@@ -561,27 +561,40 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// </summary>
     internal void ApplySidebarResizePolicy(int cols)
     {
-        if (host.Screen.Sidebar is null || cols == host._sidebarPolicyCols)
+        if (host.Screen.Sidebar is null)
+        {
+            return;
+        }
+
+        SidebarMode mode = host.Settings.Controller.Current.Sidebar;
+        if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode)
         {
             return;
         }
 
         host._sidebarPolicyCols = cols;
-        if (host._sidebarPolicyWasApplied)
+        host._sidebarPolicyMode = mode;
+        if (host._sidebarPolicyWasApplied || mode != SidebarMode.Auto)
         {
-            AnimateSidebarPolicy(cols);
+            AnimateSidebarPolicy(cols, mode);
         }
 
         host._sidebarPolicyWasApplied = true;
     }
 
     /// <summary>Drives the springs toward the policy targets for
-    /// <paramref name="cols" />. Cold start skips this: the static solve
-    /// already produces the target geometry (collapse below the threshold,
-    /// clamp-pinned 42 columns above), so springs would only replay it.</summary>
-    private void AnimateSidebarPolicy(int cols)
+    /// <paramref name="cols" />. Cold start skips this unless an explicit
+    /// sidebar setting overrides the auto rule: the static solve already
+    /// produces the auto geometry (collapse below the threshold, clamp-pinned
+    /// 42 columns above), so springs would only replay it.</summary>
+    private void AnimateSidebarPolicy(int cols, SidebarMode mode)
     {
-        bool shown = cols >= SideBarLayout.AutoShowMinWidth;
+        bool shown = mode switch
+        {
+            SidebarMode.Always => true,
+            SidebarMode.Hidden => false,
+            _ => cols >= SideBarLayout.AutoShowMinWidth,
+        };
         int usable = Math.Max(1, cols - 1); // split gap 1
         if (shown)
         {
