@@ -24,6 +24,11 @@ REPO="refusedguy/Harbor-Harness"
 # them, so a red docs gate reported as 0/0/0 and the PR looked READY. A gate
 # that the triage tool cannot see is the same failure as a gate that does not
 # run, and this file had just been written to argue against exactly that.
+#
+# The optional `preview` check from screen-preview.yml is counted by this
+# generic sweep. It is not required by .github/rulesets/dev.json: that
+# workflow is path-filtered, so making it required needs an always-running
+# no-op job (or dropping the path filter) first.
 CHECKS_RE='.'
 
 cmd_sweep() {

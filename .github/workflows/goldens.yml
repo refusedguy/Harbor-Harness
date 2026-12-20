@@ -1,4 +1,4 @@
-# Regenerate golden baselines on demand and commit them back.
+# Regenerate golden baselines on demand and upload them as a read-only artifact.
 #
 # Golden tests (the CellForge grid dumps and the cell-diff renderer frames;
 # ScreenshotHashTests, ce3-*) fail when the painted output intentionally
@@ -10,29 +10,27 @@
 #
 # The job runs the selected golden suites with the flag set, then runs them
 # AGAIN in verify mode. A baseline the code does not reproduce is a broken
-# regeneration, and the job says so instead of committing it — the old
+# regeneration, and the job says so instead of uploading it — the old
 # version swallowed every failure with `|| true` and could commit nothing at
 # all while reporting success.
 #
-# It then commits the changed baselines straight back to the same branch, so
-# the PR's CI re-runs green. Only baseline files (*.golden.txt, *.verified.*)
-# are committed — never source changes. Manual dispatch only; the CHECK is
-# the test job in ci.yml, which compares the committed baseline on EVERY run:
-# a frame that changed without its baseline changing in the same PR fails the
-# build, and a baseline that changed without the frame is where the reviewer
-# looks.
+# This workflow is READ-ONLY: it never commits or pushes. It uploads the
+# regenerated baselines, generated SVG sidecars, and a diff as an artifact.
+# An author or agent reviews that artifact and commits intentional baseline
+# changes explicitly, with the rendered preview attached to the PR.
 #
 # THE SUITE LIST (#1776) — one list for every lane, mirroring the table in
 # docs/DEVELOPMENT.md §Golden baselines:
 #
 #   tests/Harbor.Tui.CellForge.Tests   celldiff + generic-layout baselines
 #   tests/Harbor.Tui.RendererTests      renderer frames (tests/fixtures/renderer-frames)
+#   tests/Harbor.App.Cli.Tests          CellForgeReplSmokeTests ce4-consoleex-repl
 #
 # The PTY lane (tests/Harbor.Tui.CellForge.PtyTests) is NOT in the list: its
 # goldens are opt-in (the scenario only compares when HARBOR_ENFORCE_GOLDEN=1)
-# and its test methods do not carry "Golden" in their names, so the filter
-# below would discover nothing there and the verify pass would fail the job
-# on an empty run.
+# and its test methods do not carry "Golden" in their names, so a name filter
+# would discover nothing there and the verify pass would fail the job on an
+# empty run.
 name: goldens
 
 on:
@@ -44,7 +42,7 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   regenerate:
@@ -69,7 +67,7 @@ jobs:
         run: |
           set -uo pipefail
           if [ -z "${{ inputs.suites }}" ]; then
-            suites="tests/Harbor.Tui.CellForge.Tests tests/Harbor.Tui.RendererTests"
+            suites="tests/Harbor.Tui.CellForge.Tests tests/Harbor.Tui.RendererTests tests/Harbor.App.Cli.Tests"
           else
             suites="${{ inputs.suites }}"
           fi
@@ -82,18 +80,31 @@ jobs:
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
           set -euo pipefail
-          for p in ${{ steps.suites.outputs.suites }}; do
-            echo "::group::goldens $p"
-            # TUnit treenode filters are /assembly/namespace/class/method paths;
-            # a bare "*Golden*" glob matches nothing and silently regenerates
-            # zero baselines (see docs/DEVELOPMENT.md §filtering). The minimum-test
-            # guard turns a filter that discovers nothing into a failure.
-            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*Golden*/*"
-            case "$p" in
+          golden_filter() {
+            case "$1" in
               */Harbor.Tui.CellForge.Tests)
-                dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*ScreenshotHash*/*"
+                echo "/*/*/(AlertTests)|(AttachmentCardTests)|(CellChartGoldenTests)|(CompactLabelTests)|(ContentStateTests)|(GoldenDiffBlockTests)|(GenericGalleryGoldenTests)|(GoldenChatScreenTests)|(GoldenChatWidgetsTests)|(GoldenGridDumpTests)|(GoldenMarkdownBlockTests)|(GoldenStatusSegmentBarTests)|(RatingGoldenTests)|(ScreenshotHashTests)|(SheetOverlayTests)|(SpecTreeDebugTreeTests)|(StarNagCardTests)/*"
+                ;;
+              */Harbor.Tui.RendererTests)
+                echo "/*/*/(AnsiPlainGoldenFrameTests)|(CellForgeGoldenFrameTests)/*"
+                ;;
+              */Harbor.App.Cli.Tests)
+                echo "/*/*/CellForgeReplSmokeTests/*"
+                ;;
+              *)
+                echo "/*/*/*Golden*/*"
                 ;;
             esac
+          }
+          for p in ${{ steps.suites.outputs.suites }}; do
+            echo "::group::goldens $p"
+            # TUnit treenode filters are /assembly/namespace/class/method paths.
+            # The OR list names every class that calls a Golden helper, including
+            # classes whose names do not contain Golden or ScreenshotHash. The
+            # minimum-test guard turns a filter that discovers nothing into a
+            # failure.
+            filter="$(golden_filter "$p")"
+            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "$filter"
             echo "::endgroup::"
           done
 
@@ -102,10 +113,10 @@ jobs:
       # "regenerated -> committed -> never checked" possible — the committed
       # baseline was never compared with anything. This pass compares: the
       # suites run WITHOUT the update flag, so the baseline the job is about
-      # to commit has to match what the code renders right now. A failure
+      # to upload has to match what the code renders right now. A failure
       # here means the regeneration produced a baseline the code does not
       # reproduce (a path bug, a half-written file), and the job fails
-      # instead of committing it.
+      # instead of uploading it.
       - name: Verify the regenerated baselines
         env:
           HARBOR_UPDATE_GOLDENS: 0
@@ -113,34 +124,83 @@ jobs:
           DOTNET_CLI_TELEMETRY_OPTOUT: true
         run: |
           set -euo pipefail
-          for p in ${{ steps.suites.outputs.suites }}; do
-            echo "::group::verify goldens $p"
-            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*Golden*/*"
-            case "$p" in
+          golden_filter() {
+            case "$1" in
               */Harbor.Tui.CellForge.Tests)
-                dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "/*/*/*ScreenshotHash*/*"
+                echo "/*/*/(AlertTests)|(AttachmentCardTests)|(CellChartGoldenTests)|(CompactLabelTests)|(ContentStateTests)|(GoldenDiffBlockTests)|(GenericGalleryGoldenTests)|(GoldenChatScreenTests)|(GoldenChatWidgetsTests)|(GoldenGridDumpTests)|(GoldenMarkdownBlockTests)|(GoldenStatusSegmentBarTests)|(RatingGoldenTests)|(ScreenshotHashTests)|(SheetOverlayTests)|(SpecTreeDebugTreeTests)|(StarNagCardTests)/*"
+                ;;
+              */Harbor.Tui.RendererTests)
+                echo "/*/*/(AnsiPlainGoldenFrameTests)|(CellForgeGoldenFrameTests)/*"
+                ;;
+              */Harbor.App.Cli.Tests)
+                echo "/*/*/CellForgeReplSmokeTests/*"
+                ;;
+              *)
+                echo "/*/*/*Golden*/*"
                 ;;
             esac
+          }
+          for p in ${{ steps.suites.outputs.suites }}; do
+            echo "::group::verify goldens $p"
+            filter="$(golden_filter "$p")"
+            dotnet run --project "$p" -c Release -- --minimum-expected-tests 1 --treenode-filter "$filter"
             echo "::endgroup::"
           done
 
-      - name: Commit baselines back
+      - name: Collect regenerated baselines and previews
         run: |
-          git config user.name "harbor-goldens"
-          git config user.email "harbor-goldens@users.noreply.github.com"
-          # `git add` aborts the WHOLE invocation when one pathspec matches
-          # nothing, so a repo with no *.verified.* files staged nothing at
-          # all and every dispatch reported "No baseline changes". Add each
-          # pattern on its own so a missing family cannot swallow the rest.
-          # The Avalonia frame snapshots (*.golden.txt) live under
-          # tests/fixtures/golden and tests/fixtures/avalonia/frames — the
-          # *.golden.txt pathspec covers both, at any depth.
-          for pattern in '*.golden.txt' '*.verified.*'; do
-            git add -A -- "$pattern" || true
-          done
-          if git diff --cached --quiet; then
-            echo "No baseline changes."
-          else
-            git commit -m "chore(goldens): regenerate baselines via workflow dispatch" --no-verify
-            git push origin "HEAD:${{ github.ref_name }}"
-          fi
+          set -euo pipefail
+          out="$RUNNER_TEMP/goldens-artifacts"
+          mkdir -p "$out"
+          git status --porcelain --untracked-files=all > "$out/status.txt" || true
+          git diff --binary > "$out/changed.patch" || true
+
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              *.golden.txt|*.verified.*|tests/fixtures/celldiff/screenshot-baselines.txt)
+                mkdir -p "$out/$(dirname "$f")"
+                cp "$f" "$out/$f"
+                ;;
+            esac
+          done < <(git diff --name-only)
+
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              *.golden.txt|*.verified.*|tests/fixtures/celldiff/screenshot-baselines.txt|*.svg)
+                mkdir -p "$out/$(dirname "$f")"
+                cp "$f" "$out/$f"
+                ;;
+            esac
+          done < <(git ls-files --others --exclude-standard -- tests/fixtures)
+
+          while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            case "$f" in
+              *.svg)
+                mkdir -p "$out/$(dirname "$f")"
+                cp "$f" "$out/$f"
+                ;;
+            esac
+          done < <(git diff --name-only -- '*.svg')
+
+          {
+            echo "## Regenerated goldens (read-only artifact)"
+            echo
+            echo "No baselines were committed by this workflow. Review the artifact and commit intentional changes yourself."
+            echo
+            echo "Changed files:"
+            echo
+            git status --porcelain --untracked-files=all || true
+          } > "$out/summary.md"
+          cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload regenerated goldens artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: goldens-regenerated-${{ github.run_id }}
+          path: ${{ runner.temp }}/goldens-artifacts
+          if-no-files-found: warn
+          retention-days: 14
