@@ -73,9 +73,14 @@ public sealed class CompactionValidationTests : CompactionTestBase
         await Assert.That(bus.Events.OfType<CompactionFailedEvent>()).IsEmpty();
     }
 
-    private sealed class ScriptedSummaryClient(params string[] replies) : ILlmClient
+    private sealed class ScriptedSummaryClient : ILlmClient
     {
-        private readonly Queue<string> _replies = new(replies);
+        private readonly Queue<string> _replies;
+
+        public ScriptedSummaryClient(params string[] replies)
+        {
+            _replies = new Queue<string>(replies);
+        }
 
         public int Calls { get; private set; }
 

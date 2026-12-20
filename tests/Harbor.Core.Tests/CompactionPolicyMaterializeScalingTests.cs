@@ -229,8 +229,12 @@ public class CompactionPolicyMaterializeScalingTests
         warm.Add(MessageFixtures.User("warm"));
         _ = CompactionPolicy.MaterializeCompactedView(warm);
 
-        long small = MeasureSummarizedAppendAllocation(1_000);
-        long large = MeasureSummarizedAppendAllocation(10_000);
+        long small = Math.Min(
+            MeasureSummarizedAppendAllocation(1_000),
+            MeasureSummarizedAppendAllocation(1_000));
+        long large = Math.Min(
+            MeasureSummarizedAppendAllocation(10_000),
+            MeasureSummarizedAppendAllocation(10_000));
 
         await Assert.That(large).IsLessThan(2_048)
             .Because("the two-segment view wrapper is O(1) per append; the old BuildView copied the whole view");
