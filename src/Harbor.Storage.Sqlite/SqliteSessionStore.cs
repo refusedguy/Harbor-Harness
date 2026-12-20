@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
@@ -38,6 +39,13 @@ public sealed partial class SqliteSessionStore : ISessionStore, ISessionCheckpoi
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _sessionLocks = new();
     private readonly ILogger<SqliteSessionStore> _logger;
     private volatile bool _initialized;
+
+    // Per physical pooled connection: the per-connection PRAGMAs persist for the
+    // lifetime of the native handle, so they are applied once when a handle is
+    // first seen. The weak table drops entries with the handle; a fresh handle
+    // (after pool clear/eviction) is initialized again.
+    private static readonly object PragmaInitialized = new();
+    private static readonly ConditionalWeakTable<object, object> PragmaInitializedHandles = new();
 
     // #1831 (#95 slice): the checkpoint/rewind axis lives in
     // SqliteCheckpointStore (verbatim move); this store keeps thin forwarders
@@ -696,6 +704,12 @@ public sealed partial class SqliteSessionStore : ISessionStore, ISessionCheckpoi
                 Directory.CreateDirectory(dir);
 
             using var conn = OpenConnection();
+            using (var wal = conn.CreateCommand())
+            {
+                wal.CommandText = "PRAGMA journal_mode = WAL;";
+                wal.ExecuteNonQuery();
+            }
+
             using var cmd = conn.CreateCommand();
             cmd.CommandText = SqliteSchema.Schema;
             cmd.ExecuteNonQuery();
@@ -758,17 +772,26 @@ public sealed partial class SqliteSessionStore : ISessionStore, ISessionCheckpoi
         var conn = new SqliteConnection(_connectionString);
         conn.Open();
 
-        // Recommended PRAGMAs for performance and concurrency
-        using (var pragma = conn.CreateCommand())
+        object? handle = conn.Handle;
+        bool alreadyInitialized = handle is not null
+            && PragmaInitializedHandles.TryGetValue(handle, out _);
+        if (!alreadyInitialized)
         {
+            // Recommended per-connection PRAGMAs. journal_mode=WAL is persistent
+            // per database file and is set once in EnsureInitialized.
+            using var pragma = conn.CreateCommand();
             pragma.CommandText = """
-                                 PRAGMA journal_mode = WAL;
                                  PRAGMA synchronous = NORMAL;
                                  PRAGMA busy_timeout = 5000;
                                  PRAGMA cache_size = -8000;  -- 8 MB (default 2 MB)
                                  PRAGMA foreign_keys = ON;
                                  """;
             pragma.ExecuteNonQuery();
+
+            if (handle is not null)
+            {
+                _ = PragmaInitializedHandles.GetValue(handle, static _ => PragmaInitialized);
+            }
         }
 
         return conn;

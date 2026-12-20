@@ -184,11 +184,107 @@ public class AttachWireParityTests
         await Assert.That(sidebar).Contains("ctx 10%");
     }
 
+    private static async Task<AgentEvent> NextAcceptedAsync(ChannelReader<AgentEvent> reader)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        return await reader.ReadAsync(cts.Token).ConfigureAwait(false);
+    }
+
+    private static string LiveText(ChatTimelinePanel panel) =>
+        ((StreamingMarkdownBlock)panel.Timeline.BlockAt(0)).RawText().TrimEnd('\n');
+
+    [Test]
+    public async Task AttachEventBus_SlowRemoteProvider_RevealsPartialTailProgressively()
+    {
+        const string sessionId = "attach-cadence-slow";
+        var client = new StubWireClient();
+        using var eventBus = new IpcEventBus(client, sessionId, NullLogger<IpcEventBus>.Instance);
+        var panel = new ChatTimelinePanel("chat", 60, 8);
+        using var bridge = new ChatScreenBridge(
+            eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
+        var accepted = Channel.CreateUnbounded<AgentEvent>();
+        using var subscription = eventBus.Subscribe(async (evt, ct) =>
+        {
+            await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
+            accepted.Writer.TryWrite(evt);
+        });
+
+        var partial = AssistantMessage.Empty(sessionId, "remote-model");
+        client.Publish(new HarborEvent.AgentStarted(sessionId));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<AgentStartEvent>();
+
+        const string answer = "0123456789abcdefghijklmnopqrstuvwxyz";
+        client.Publish(new HarborEvent.MessageUpdate(
+            partial, answer[..16], new TextDeltaEvent("t1", answer[..16])));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<MessageUpdateEvent>();
+
+        await Assert.That(LiveText(panel)).IsEqualTo(string.Empty);
+        bridge.Tick(nowMs: 0);
+        await Assert.That(LiveText(panel)).IsEqualTo("0123");
+
+        client.Publish(new HarborEvent.MessageUpdate(
+            partial, answer[16..], new TextDeltaEvent("t1", answer[16..])));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<MessageUpdateEvent>();
+
+        bridge.Tick(nowMs: 32);
+        await Assert.That(LiveText(panel)).IsEqualTo(answer[..24])
+            .Because("remote MessageUpdate deltas must flow through the same pacer, not bypass it");
+
+        bridge.Tick(nowMs: 64);
+        await Assert.That(LiveText(panel)).IsEqualTo(answer);
+
+        client.Publish(new HarborEvent.MessageEnd(partial));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<MessageEndEvent>();
+        var committed = (AssistantMarkdownBlock)panel.Timeline.BlockAt(0);
+        await Assert.That(committed.RawText()).IsEqualTo(answer);
+    }
+
+    [Test]
+    public async Task AttachEventBus_BurstOfRemoteLines_DoesNotDumpEntireAnswerInOneFrame()
+    {
+        const string sessionId = "attach-cadence-burst";
+        var client = new StubWireClient();
+        using var eventBus = new IpcEventBus(client, sessionId, NullLogger<IpcEventBus>.Instance);
+        var panel = new ChatTimelinePanel("chat", 60, 8);
+        using var bridge = new ChatScreenBridge(
+            eventBus, panel, new StatusViewModel { Model = "remote/model" }, autoSubscribe: false);
+        var accepted = Channel.CreateUnbounded<AgentEvent>();
+        using var subscription = eventBus.Subscribe(async (evt, ct) =>
+        {
+            await bridge.AcceptAsync(evt, ct).ConfigureAwait(false);
+            accepted.Writer.TryWrite(evt);
+        });
+
+        client.Publish(new HarborEvent.AgentStarted(sessionId));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<AgentStartEvent>();
+
+        var partial = AssistantMessage.Empty(sessionId, "remote-model");
+        client.Publish(new HarborEvent.MessageUpdate(
+            partial,
+            "remote-1\nremote-2\nremote-3\nremote-4\n",
+            new TextDeltaEvent("t1", "remote-1\nremote-2\nremote-3\nremote-4\n")));
+        await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<MessageUpdateEvent>();
+
+        await Assert.That(LiveText(panel)).IsEqualTo(string.Empty);
+        bridge.Tick(nowMs: 0);
+        await Assert.That(LiveText(panel)).IsEqualTo("remote-1")
+            .Because("a remote delta burst is queued and revealed one line at a time");
+
+        bridge.Tick(nowMs: 16);
+        string two = LiveText(panel);
+        await Assert.That(two).IsEqualTo("remote-1\nremote-2");
+        await Assert.That(two).DoesNotContain("remote-4");
+
+        bridge.Tick(nowMs: 32);
+        bridge.Tick(nowMs: 48);
+        await Assert.That(LiveText(panel)).Contains("remote-4");
+    }
+
     private sealed class StubWireClient : IHarborClient
     {
         private readonly Channel<HarborEvent> _events = Channel.CreateUnbounded<HarborEvent>();
 
-        public void Enqueue(params HarborEvent[] events)
+        public void Publish(params HarborEvent[] events)
         {
             foreach (HarborEvent evt in events)
             {
@@ -196,7 +292,11 @@ public class AttachWireParityTests
                 HarborEventData? decodedData = WireCodec.DeserializeEventData(bytes);
                 _events.Writer.TryWrite(HarborEventMapping.FromData(decodedData!));
             }
+        }
 
+        public void Enqueue(params HarborEvent[] events)
+        {
+            Publish(events);
             _events.Writer.TryComplete();
         }
 

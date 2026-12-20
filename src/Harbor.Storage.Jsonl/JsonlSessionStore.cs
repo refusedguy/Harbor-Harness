@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using Harbor.Storage.Shared;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Storage.Jsonl;
@@ -62,15 +63,22 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         The cache is unbounded; a long-running process with many sessions
-    ///         would accumulate entries. In practice the typical session count is
-    ///         1-5 per process, so an LRU cap is deferred until measured. The
-    ///         <see cref="ConcurrentDictionary{TKey,TValue}" /> is safe for
+    ///         The cache is bounded to <see cref="MessageCacheCapacity" /> entries;
+    ///         eviction drops an arbitrary other session when the cap is exceeded.
+    ///         The <see cref="ConcurrentDictionary{TKey,TValue}" /> is safe for
     ///         concurrent readers — the value is an immutable record, so a
     ///         half-published update is impossible.
     ///     </para>
     /// </remarks>
     private readonly ConcurrentDictionary<string, SessionCacheEntry> _messageCache = new();
+
+    /// <summary>Upper bound on cached session entries in one store instance.</summary>
+    internal const int MessageCacheCapacity = 32;
+
+    private readonly object _cacheGate = new();
+
+    /// <summary>Number of cached session entries (internal seam for the bounded-cache test).</summary>
+    internal int CachedSessionCount => _messageCache.Count;
 
     private readonly string _rootDirectory;
 
@@ -397,6 +405,11 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             {
                 ct.ThrowIfCancellationRequested();
 
+                _messageCache.TryGetValue(sessionId, out var cached);
+                SessionFileStat preStat = default;
+                if (cached is not null)
+                    preStat = SessionFileStat.Read(sessionFile);
+
                 var entry = new MessageEntry(
                     "message",
                     message.Id,
@@ -409,13 +422,20 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 // append — no intermediate string, no Serialize + concat.
                 byte[] line = SessionFileIO.EncodeLine(entry, JsonlCodecContext.Default.MessageEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
+
+                if (cached is not null
+                    && TryUpdateMessageCacheAfterAppend(
+                        sessionId, sessionFile, cached, preStat, message, line.Length))
+                {
+                    return;
+                }
+
+                _messageCache.TryRemove(sessionId, out _);
             }
             finally
             {
                 semaphore.Release();
             }
-
-            _messageCache.TryRemove(sessionId, out _);
         }, ResultErrors.Message)
             .TapError(e => JsonlSessionStoreLog.AppendMessageFailed(_logger, sessionId, e));
     }
@@ -755,8 +775,23 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 // cache value is an immutable record, so concurrent readers see
                 // either the old entry or the new entry but never a half-built
                 // one.
-                _messageCache[sessionId] = new SessionCacheEntry(
-                    snapshot.Stat.LastWriteUtc, snapshot.Stat.Length, surface, transcript, log);
+                bool hasRewinds = false;
+                for (int i = 0; i < log.Count; i++)
+                {
+                    if (log[i].Kind == SessionLogEntryKind.Rewind)
+                    {
+                        hasRewinds = true;
+                        break;
+                    }
+                }
+
+                StoreMessageCacheEntry(sessionId, new SessionCacheEntry(
+                    snapshot.Stat.LastWriteUtc,
+                    snapshot.Stat.Length,
+                    ImmutableList.CreateRange(surface),
+                    transcript,
+                    ImmutableList.CreateRange(log),
+                    hasRewinds));
             }
             else
             {
@@ -1306,6 +1341,139 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 : Result.Failure($"Session '{session.Id}' is empty: {sessionFile}."))
             .Tap(() => _messageCache.TryRemove(session.Id, out _))
             .TapError(e => JsonlSessionStoreLog.UpdateSessionFailed(_logger, session.Id, e));
+    }
+
+    private void StoreMessageCacheEntry(string sessionId, SessionCacheEntry entry)
+    {
+        lock (_cacheGate)
+        {
+            _messageCache[sessionId] = entry;
+            while (_messageCache.Count > MessageCacheCapacity)
+            {
+                string? victim = null;
+                foreach (var pair in _messageCache)
+                {
+                    if (!string.Equals(pair.Key, sessionId, StringComparison.Ordinal))
+                    {
+                        victim = pair.Key;
+                        break;
+                    }
+                }
+
+                if (victim is null) break;
+                _messageCache.TryRemove(victim, out _);
+            }
+        }
+    }
+
+    private bool TryUpdateMessageCacheAfterAppend(
+        string sessionId,
+        string sessionFile,
+        SessionCacheEntry cached,
+        SessionFileStat preStat,
+        AgentMessage message,
+        int appendedBytes)
+    {
+        if (!cached.IsFreshFor(preStat)) return false;
+        if (cached.HasRewinds) return false;
+        if (cached.Transcript.Integrity.UnreadableRecordCount != 0
+            || cached.Transcript.Integrity.IsTailTruncated)
+        {
+            return false;
+        }
+
+        SessionFileStat postStat = SessionFileStat.Read(sessionFile);
+        if (postStat.Length != preStat.Length + appendedBytes) return false;
+
+        AgentMessage stored = ForWrite(message);
+        int existingIndex = -1;
+        for (int i = 0; i < cached.Surface.Count; i++)
+        {
+            if (string.Equals(cached.Surface[i].Id, stored.Id, StringComparison.Ordinal))
+            {
+                existingIndex = i;
+                break;
+            }
+        }
+
+        ImmutableList<AgentMessage> surface;
+        if (existingIndex >= 0)
+        {
+            if (existingIndex > 0 && cached.Surface[existingIndex - 1].CreatedAt > stored.CreatedAt)
+                return false;
+            if (existingIndex + 1 < cached.Surface.Count
+                && stored.CreatedAt > cached.Surface[existingIndex + 1].CreatedAt)
+            {
+                return false;
+            }
+
+            surface = cached.Surface.SetItem(existingIndex, stored);
+        }
+        else
+        {
+            if (cached.Surface.Count > 0
+                && cached.Surface[cached.Surface.Count - 1].CreatedAt > stored.CreatedAt)
+            {
+                return false;
+            }
+
+            surface = cached.Surface.Add(stored);
+        }
+
+        ImmutableList<SessionLogEntry> log = cached.Log.Add(new SessionLogEntry
+        {
+            Kind = SessionLogEntryKind.Message,
+            Id = stored.Id,
+            Position = cached.Log.Count,
+            Message = stored,
+        });
+
+        SessionTranscript transcript = UpdateTranscriptForAppend(cached.Transcript, surface, stored);
+        var updated = new SessionCacheEntry(
+            postStat.LastWriteUtc,
+            postStat.Length,
+            surface,
+            transcript,
+            log,
+            HasRewinds: false);
+
+        lock (_cacheGate)
+        {
+            _messageCache[sessionId] = updated;
+        }
+
+        return true;
+    }
+
+    private static SessionTranscript UpdateTranscriptForAppend(
+        SessionTranscript existing,
+        ImmutableList<AgentMessage> surface,
+        AgentMessage appended)
+    {
+        bool hadUnclosed = existing.Integrity.UnclosedToolCalls.Count > 0;
+        bool addsToolCall = appended is AssistantMessage assistant && HasToolCallPart(assistant);
+        if (!hadUnclosed && !addsToolCall)
+        {
+            return new SessionTranscript(surface, existing.Integrity);
+        }
+
+        var unclosed = TranscriptInspector.FindUnclosedToolCalls(surface);
+        var integrity = new TranscriptIntegrity(
+            existing.Integrity.UnreadableRecordCount,
+            existing.Integrity.IsTailTruncated,
+            unclosed);
+        var balanced = TranscriptInspector.CloseUnclosedToolCalls(surface);
+        return new SessionTranscript(balanced, integrity);
+    }
+
+    private static bool HasToolCallPart(AssistantMessage assistant)
+    {
+        for (int i = 0; i < assistant.Parts.Count; i++)
+        {
+            if (assistant.Parts[i] is ToolCallPart) return true;
+        }
+
+        return false;
     }
 }
 

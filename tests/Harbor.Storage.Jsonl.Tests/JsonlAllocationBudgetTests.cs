@@ -118,4 +118,86 @@ public class JsonlAllocationBudgetTests
             if (Directory.Exists(store.GetRootDirectory())) Directory.Delete(store.GetRootDirectory(), true);
         }
     }
+
+    [Test]
+    public async Task AppendThenRead_CostPerPair_StaysWithinBudget()
+    {
+        if (!OperatingSystem.IsLinux())
+            return; // Tripwire is linux-only: GC accounting varies across OS runtimes.
+
+        const int seedMessages = 200;
+        const int pairsPerWindow = 16;
+        const int windows = 3;
+        const long maxBytesPerPair = 32 * 1024;
+        long maxTotalBytes = pairsPerWindow * maxBytesPerPair;
+        var epoch = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var store = CreateStore();
+        try
+        {
+            var sessionResult = await store.CreateAsync("/test", "code", "anthropic", "claude-opus-4");
+            await Assert.That(sessionResult).IsSuccessful();
+            string sessionId = sessionResult.Value.Id;
+
+            for (int i = 0; i < seedMessages; i++)
+            {
+                var append = await store.AppendMessageAsync(
+                    sessionId,
+                    TestMessages.User($"seed {i}", id: $"seed-{i}", sessionId: sessionId, createdAt: epoch.AddSeconds(i + 1)));
+                await Assert.That(append).IsSuccessful();
+            }
+
+            var warm = await store.GetMessagesAsync(sessionId);
+            await Assert.That(warm).IsSuccessful();
+            await Assert.That(warm.Value.Count).IsEqualTo(seedMessages);
+
+            long best = long.MaxValue;
+            int nextId = 0;
+            for (int window = 0; window < windows; window++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                int startCount = seedMessages + nextId;
+                (int pairs, long allocated) = await AllocationProbe.MeasureProcessAsync(async () =>
+                {
+                    int completed = 0;
+                    for (int i = 0; i < pairsPerWindow; i++)
+                    {
+                        int id = nextId++;
+                        var append = await store.AppendMessageAsync(
+                            sessionId,
+                            TestMessages.User($"tail {id}", id: $"tail-{id}", sessionId: sessionId, createdAt: epoch.AddSeconds(10_000 + id)));
+                        if (append.IsFailure)
+                            throw new InvalidOperationException(append.Error);
+
+                        var read = await store.GetMessagesAsync(sessionId);
+                        if (read.IsFailure || read.Value.Count != startCount + completed + 1)
+                            throw new InvalidOperationException("Append+read did not observe the appended message.");
+                        completed++;
+                    }
+
+                    return completed;
+                });
+
+                await Assert.That(pairs).IsEqualTo(pairsPerWindow);
+                if (allocated < best) best = allocated;
+            }
+
+            TestContext.Current?.Output.WriteLine(
+                $"jsonl-alloc: append+read over {seedMessages}-message session = {best / pairsPerWindow} B per pair "
+                + $"(min of {windows}; budget {maxBytesPerPair} B per pair)");
+            await Assert.That(best).IsGreaterThan(0L)
+                .Because("a zero-byte append+read measurement would satisfy the ceiling without measuring the work");
+            await Assert.That(best).IsLessThanOrEqualTo(maxTotalBytes)
+                .Because(
+                    $"jsonl-alloc: append+read after append must hit the updated parse cache instead of reparsing "
+                    + $"{seedMessages}+ messages: {best / pairsPerWindow} B per pair (budget {maxBytesPerPair} B/pair)");
+        }
+        finally
+        {
+            if (Directory.Exists(store.GetRootDirectory())) Directory.Delete(store.GetRootDirectory(), true);
+        }
+    }
 }

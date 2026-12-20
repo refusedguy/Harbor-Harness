@@ -298,18 +298,23 @@ public sealed record PermissionRuleset
         // Hoist per-call policy work out of the rule loop: run pre-walk short-circuits,
         // collect extra deny targets once, and record which policies apply. The rule
         // loop reuses that set instead of dispatching AppliesTo again per Allow rule.
-        // No applicable policy means no list allocation (the common case for policies
-        // that guard only a few tools).
+        // One inline slot covers the common single-policy case without allocation;
+        // only a second applicable policy allocates the overflow list.
         IReadOnlyList<string>? extraDenyTargets = null;
-        List<IArgSafetyPolicy>? applicablePolicies = null;
+        IArgSafetyPolicy? firstApplicable = null;
+        List<IArgSafetyPolicy>? moreApplicable = null;
         for (int p = 0; p < effectivePolicies.Count; p++)
         {
             var policy = effectivePolicies[p];
             if (!policy.AppliesTo(permission)) continue;
-            (applicablePolicies ??= new List<IArgSafetyPolicy>()).Add(policy);
 
             var pre = policy.PreEvaluate(argPath);
             if (pre.HasValue) return pre.Value;
+
+            if (firstApplicable is null)
+                firstApplicable = policy;
+            else
+                (moreApplicable ??= new List<IArgSafetyPolicy>(2)).Add(policy);
 
             var targets = policy.GetExtraDenyTargets(argPath);
             if (targets is not null && targets.Count > 0)
@@ -329,8 +334,8 @@ public sealed record PermissionRuleset
             }
 
             if (rule.Action == PermissionAction.Allow
-                && applicablePolicies is not null
-                && SuppressAllow(applicablePolicies, rule.Pattern, argPath))
+                && firstApplicable is not null
+                && SuppressAllow(firstApplicable, moreApplicable, rule.Pattern, argPath))
             {
                 continue; // Allow must not match; anything else falls through to Ask.
             }
@@ -389,14 +394,20 @@ public sealed record PermissionRuleset
     ///     runs once per evaluation instead of once per Allow rule.
     /// </summary>
     private static bool SuppressAllow(
-        IReadOnlyList<IArgSafetyPolicy> applicablePolicies,
+        IArgSafetyPolicy firstApplicable,
+        List<IArgSafetyPolicy>? moreApplicable,
         string rulePattern,
         string argPath)
     {
-        for (int p = 0; p < applicablePolicies.Count; p++)
+        if (firstApplicable.SuppressAllow(rulePattern, argPath))
+            return true;
+        if (moreApplicable is not null)
         {
-            if (applicablePolicies[p].SuppressAllow(rulePattern, argPath))
-                return true;
+            for (int p = 0; p < moreApplicable.Count; p++)
+            {
+                if (moreApplicable[p].SuppressAllow(rulePattern, argPath))
+                    return true;
+            }
         }
 
         return false;
