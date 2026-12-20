@@ -54,6 +54,7 @@ internal readonly record struct SessionFileStat(DateTimeOffset LastWriteUtc, lon
 /// <param name="Log">
 ///     The whole log: every record the file holds, in write order (#1752).
 /// </param>
+/// <param name="HasRewinds">Whether the log holds a rewind event (append refresh falls back to invalidation).</param>
 internal sealed record SessionCacheEntry(
     DateTimeOffset FileLastWriteUtc,
     long FileLength,
