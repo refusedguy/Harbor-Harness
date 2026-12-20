@@ -546,9 +546,9 @@ func selfTestRun() int {
 		"tests/Excluded.Tests/Excluded.Tests.csproj",
 	})
 	root = baseFixture(map[string]string{
-		solutionFile:                                 falloutSolution,
-		ciWorkflow:                                   ciWorkflowFixture(map[string][]string{"core": {"Clean.Tests", "Excluded.Tests"}}, nil, nil, "", "", "", "", ""),
-		falloutTargetPath:                            strings.Replace(falloutFixture, `"Harbor.Benchmarks"`, `"Excluded.Tests"`, 1),
+		solutionFile:      falloutSolution,
+		ciWorkflow:        ciWorkflowFixture(map[string][]string{"core": {"Clean.Tests", "Excluded.Tests"}}, nil, nil, "", "", "", "", ""),
+		falloutTargetPath: strings.Replace(falloutFixture, `"Harbor.Benchmarks"`, `"Excluded.Tests"`, 1),
 		"tests/Excluded.Tests/Excluded.Tests.csproj": csproj,
 		"tests/Excluded.Tests/Excluded.Tests.cs":     testSource,
 	})
