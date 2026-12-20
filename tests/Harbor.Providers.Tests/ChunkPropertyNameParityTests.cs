@@ -87,13 +87,14 @@ public class ChunkPropertyNameParityTests
             new Dictionary<int, string>());
         await Assert.That(finish.OfType<StepFinishEvent>().Single().FinishReason).IsEqualTo("stop");
 
-        // usage + prompt_tokens + completion_tokens
+        // usage + prompt_tokens + completion_tokens + prompt_tokens_details + cached_tokens
         var usage = CompatOpenAiWire.ParseChatChunk(
-            Utf8("""{"usage":{"prompt_tokens":7,"completion_tokens":3}}"""),
+            Utf8("""{"usage":{"prompt_tokens":7,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":2}}}"""),
             new Dictionary<int, string>());
         var step = usage.OfType<StepFinishEvent>().Single();
-        await Assert.That(step.Usage!.InputTokens).IsEqualTo(7);
+        await Assert.That(step.Usage!.InputTokens).IsEqualTo(5);
         await Assert.That(step.Usage.OutputTokens).IsEqualTo(3);
+        await Assert.That(step.Usage.CacheReadTokens).IsEqualTo(2);
     }
 
     /// <summary>
@@ -242,12 +243,14 @@ public class ChunkPropertyNameParityTests
         await Assert.That(args.OfType<ToolCallDeltaEvent>().Single().Id).IsEqualTo("2");
 
         // response + usage + input_tokens + output_tokens + output_tokens_details + reasoning_tokens
+        // + input_tokens_details + cached_tokens
         var done = OpenAiResponsesMapper.MapResponsesChunk(
-            Utf8("""{"type":"response.completed","response":{"usage":{"input_tokens":5,"output_tokens":6,"output_tokens_details":{"reasoning_tokens":1}}}}"""));
+            Utf8("""{"type":"response.completed","response":{"usage":{"input_tokens":5,"output_tokens":6,"output_tokens_details":{"reasoning_tokens":1},"input_tokens_details":{"cached_tokens":2}}}}"""));
         var finish = done.OfType<StepFinishEvent>().Single();
-        await Assert.That(finish.Usage!.InputTokens).IsEqualTo(5);
+        await Assert.That(finish.Usage!.InputTokens).IsEqualTo(3);
         await Assert.That(finish.Usage.OutputTokens).IsEqualTo(6);
         await Assert.That(finish.Usage.ReasoningTokens).IsEqualTo(1);
+        await Assert.That(finish.Usage.CacheReadTokens).IsEqualTo(2);
     }
 
     [Test]

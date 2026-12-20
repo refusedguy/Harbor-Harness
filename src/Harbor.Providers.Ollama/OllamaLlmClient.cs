@@ -158,7 +158,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     internal HttpRequestMessage BuildRequest(LlmRequest request)
     {
         string url = string.Concat(_baseUrl, "/api/chat");
-        return ProviderHttp.PostJson(url, WritePayload(request, _logger));
+        return ProviderHttp.PostJson(url, WritePayload(request, _logger), request.ExtraHeaders);
     }
 
     /// <summary>

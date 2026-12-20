@@ -35,14 +35,51 @@ internal static class ProviderHttp
     ///     set on <c>Content.Headers</c>, never on the request headers, matching
     ///     the wire shape the builders produced before #3773 byte-for-byte.
     /// </summary>
-    public static HttpRequestMessage PostJson(string url, byte[] body)
+    public static HttpRequestMessage PostJson(
+        string url,
+        byte[] body,
+        IReadOnlyDictionary<string, string>? headers = null)
     {
         var message = new HttpRequestMessage(HttpMethod.Post, url)
         {
             Content = new ByteArrayContent(body)
         };
         message.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        ApplyHeaders(message, headers);
         return message;
+    }
+
+    /// <summary>Adds request headers without validation; later values replace earlier ones.</summary>
+    public static void ApplyHeaders(HttpRequestMessage message, IReadOnlyDictionary<string, string>? headers)
+    {
+        if (headers is null)
+        {
+            return;
+        }
+
+        foreach ((string name, string value) in headers)
+        {
+            message.Headers.Remove(name);
+            message.Headers.TryAddWithoutValidation(name, value);
+        }
+    }
+
+    /// <summary>
+    ///     Adds sticky-routing headers for OpenAI-compatible gateways. The session
+    ///     id is the cache affinity key, so requests in one session keep hitting
+    ///     the same upstream cache.
+    /// </summary>
+    public static void ApplySessionAffinity(HttpRequestMessage message, string? sessionAffinity)
+    {
+        if (string.IsNullOrEmpty(sessionAffinity))
+        {
+            return;
+        }
+
+        message.Headers.Remove("X-Session-Id");
+        message.Headers.TryAddWithoutValidation("X-Session-Id", sessionAffinity);
+        message.Headers.Remove("x-session-affinity");
+        message.Headers.TryAddWithoutValidation("x-session-affinity", sessionAffinity);
     }
 
     /// <summary>

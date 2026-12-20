@@ -128,7 +128,7 @@ public class ProviderPayloadWireTests
             "https://api.anthropic.com/v1", "key", null, null));
 
         await Assert.That(body).IsEqualTo(
-            """{"model":"gpt-4o","messages":[],"stream":true,"max_tokens":8192,"system":[{"type":"text","text":"be brief","cache_control":{"type":"ephemeral"}}]}""");
+            """{"model":"gpt-4o","messages":[],"stream":true,"max_tokens":8192,"system":[{"type":"text","text":"be brief","cache_control":{"type":"ephemeral","ttl":"1h"}}]}""");
     }
 
     [Test]

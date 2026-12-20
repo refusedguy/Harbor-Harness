@@ -195,9 +195,14 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
         var msg = ProviderHttp.PostJson(url, body);
 
-        foreach ((string k, string v) in _config.Headers ?? new Dictionary<string, string>())
-            msg.Headers.TryAddWithoutValidation(k, v);
+        if (_config.Headers is { } configHeaders)
+        {
+            foreach ((string k, string v) in configHeaders)
+                msg.Headers.TryAddWithoutValidation(k, v);
+        }
 
+        ProviderHttp.ApplySessionAffinity(msg, request.SessionAffinity);
+        ProviderHttp.ApplyHeaders(msg, request.ExtraHeaders);
         msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
         return msg;

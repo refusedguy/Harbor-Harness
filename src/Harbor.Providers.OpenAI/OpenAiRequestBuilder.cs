@@ -53,16 +53,19 @@ internal static class OpenAiRequestBuilder
     /// </summary>
     private const int InitialPayloadCapacity = 1024;
 
+    /// <summary>OpenAI prompt_cache_key maximum length.</summary>
+    private const int MaxPromptCacheKeyLength = 64;
+
     public static HttpRequestMessage BuildChatCompletionsRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/chat/completions");
-        return ProviderHttp.PostJson(url, WriteChatCompletions(request, logger));
+        return ProviderHttp.PostJson(url, WriteChatCompletions(request, logger), request.ExtraHeaders);
     }
 
     public static HttpRequestMessage BuildResponsesRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/responses");
-        return ProviderHttp.PostJson(url, WriteResponses(request, logger));
+        return ProviderHttp.PostJson(url, WriteResponses(request, logger), request.ExtraHeaders);
     }
 
     public static void AddBearerAuth(HttpRequestMessage msg, string apiKey)
@@ -84,6 +87,7 @@ internal static class OpenAiRequestBuilder
             writer.WriteStartObject();
 
             writer.WriteString("model", request.Model);
+            WritePromptCacheKey(writer, request.SessionAffinity);
             WriteChatMessages(writer, request, logger);
             writer.WriteBoolean("stream", true);
 
@@ -294,6 +298,7 @@ internal static class OpenAiRequestBuilder
             writer.WriteStartObject();
 
             writer.WriteString("model", request.Model);
+            WritePromptCacheKey(writer, request.SessionAffinity);
             WriteResponsesInput(writer, request, logger);
             writer.WriteBoolean("stream", true);
 
@@ -435,6 +440,19 @@ internal static class OpenAiRequestBuilder
     // ---------------------------------------------------------------------
     // shared
     // ---------------------------------------------------------------------
+
+    private static void WritePromptCacheKey(Utf8JsonWriter writer, string? sessionAffinity)
+    {
+        if (string.IsNullOrEmpty(sessionAffinity))
+        {
+            return;
+        }
+
+        string key = sessionAffinity.Length > MaxPromptCacheKeyLength
+            ? sessionAffinity[..MaxPromptCacheKeyLength]
+            : sessionAffinity;
+        writer.WriteString("prompt_cache_key", key);
+    }
 
     private static void WriteSystemMessages(Utf8JsonWriter writer, string systemPrompt)
     {
