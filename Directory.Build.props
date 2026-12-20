@@ -20,11 +20,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
-    <!-- Versioning: one source for the release tag, assembly and file versions. -->
-    <HarborVersion Condition="'$(HarborVersion)' == ''">0.5.0</HarborVersion>
-    <Version>$(HarborVersion)</Version>
-    <AssemblyVersion>$(HarborVersion).0</AssemblyVersion>
-    <FileVersion>$(HarborVersion).0</FileVersion>
+    <!-- Versioning: <Version> is the single source; assembly and file versions derive from it. -->
+    <Version>0.5.0</Version>
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
     <Authors>Harbor Contributors</Authors>
     <Company>Harbor</Company>
     <Product>Harbor</Product>
@@ -73,7 +72,7 @@
           is newer than output file "obj/.../Harbor.Abstractions.Contracts.xml".
 
       WHAT IT COSTS. The assemblies' informational version is the product
-      version instead of `$(HarborVersion)+<sha>`. Nothing in this repository
+      version instead of `$(Version)+<sha>`. Nothing in this repository
       reads it (no source file mentions InformationalVersion), and a released
       binary naming a commit it was not built from is a worse property than
       one that names no commit. The file version and the assembly version are

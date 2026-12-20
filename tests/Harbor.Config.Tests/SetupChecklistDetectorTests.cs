@@ -16,7 +16,7 @@ namespace Harbor.Config.Tests;
 /// #823: this class writes nothing, which is exactly why it is easy to miss. It
 /// constructs an <see cref="AuthStore" />, and
 /// <c>SetupChecklistDetector.DetectAsync</c> calls
-/// <c>AuthStore.ListApiKeysAsync</c> (SetupChecklistDetector.cs:175,
+/// <c>AuthStore.ListApiKeysAsync</c> (SetupChecklistDetector.cs:183,
 /// re-anchored after the #1614 extraction to Harbor.Onboarding), which
 /// enumerates the ENTIRE process environment (AuthStore.cs:167, re-anchored after
 /// the #1625 extraction to Harbor.PolicyConfig) and synthesises a
