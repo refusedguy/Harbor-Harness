@@ -35,7 +35,7 @@ an agent loop, not an exception. The `Result` rail keeps those outcomes in the
 type and lets callers compose them with `Bind`/`Map` instead of try/catch
 ladders. The audit records the failure modes this replaced: masking an error
 as null and calling `.Value` without checking `IsSuccess` are both crash
-paths. See [code principles audit](./CODE_PRINCIPLES_AUDIT.md) and the
+paths. See [quality and guards](./QUALITY_AND_GUARDS.md) and the
 `Result<T>` section of [AGENTS.md](../AGENTS.md).
 
 ## Why are plugins compiled from `.cs` source, and why does that fail under AOT?

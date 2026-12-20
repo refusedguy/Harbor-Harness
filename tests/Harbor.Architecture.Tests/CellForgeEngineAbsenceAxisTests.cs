@@ -3,17 +3,18 @@
 //
 // #591 named four sites in this project and asked for the split to be judged,
 // not just applied. The judgement is the whole content of this file: the
-// project's public surface is measured, each member is classified by the rule
-// in docs/ROP-API-INVENTORY.md §4.6, and the classification is compared against
+// project's public surface is measured, each member is classified by the
+// two-axis rule (Result for a failure with a reason, Maybe for genuine
+// optionality), and the classification is compared against
 // what the issue proposed. Three rules, three questions:
 //
 //   1. AXIS_MEMBERS_ARE_ON_THE_AXIS_THE_ISSUE_PROPOSED — every public member
-//      the issue named is present, on the axis §4.6 assigns it. This is the
+//      the issue named is present, on the axis the rule assigns it. This is the
 //      "2 places = 2 decisions or 2 manifestations of one" question, answered as
 //      a count rather than a sentence.
 //
 //   2. NO_MAYBE_MEMBER_IS_READ_WITH_A_STRUCT_UNAWARE_FORM — CSE's Maybe<T> is a
-//      STRUCT (docs/ROP-API-INVENTORY.md line 8; §4 gotcha 7), so `?.`,
+//      STRUCT, so `?.`,
 //      `is { }` / `is not { }` and `== null` do not test it: they bind the
 //      wrapper, or are always false. §4 gotcha 7's rule is "test HasNoValue /
 //      HasValue". The answer is measured, so it is "no Maybe here yet" by
@@ -201,7 +202,7 @@ public class CellForgeEngineAbsenceAxisTests
         await Assert.That(missing).IsEmpty()
             .Because(
                 "Every member #591 named must still be present and still be the kind of absence its axis "
-                + "describes. docs/ROP-API-INVENTORY.md §4.6 splits them on one question — 'can fail with a "
+                + "describes. The two axes split them on one question — 'can fail with a "
                 + "reason the user must see' is Result, 'genuinely optional, absence is not an error' is "
                 + "Maybe — and here the two axes do not collapse into each other. BufferSwapChain.TryTake and "
                 + "AnsiWriter.SyncBackend carry no reason at all: TryTake already folds 'nothing pending' and "
@@ -286,8 +287,8 @@ public class CellForgeEngineAbsenceAxisTests
 
         await Assert.That(violations).IsEmpty()
             .Because(
-                "CSharpFunctionalExtensions' Maybe<T> is a STRUCT (docs/ROP-API-INVENTORY.md line 8, §4 gotcha "
-                + "7). `x is not { }` ALWAYS matches it and binds the wrapper; `x is { }` is always true; `x?.` "
+                "CSharpFunctionalExtensions' Maybe<T> is a STRUCT. "
+                + "`x is not { }` ALWAYS matches it and binds the wrapper; `x is { }` is always true; `x?.` "
                 + "never inspects the value; `x == null` is always false. None of them fail to compile, so the "
                 + "mistake is invisible. The measured answer is zero hits, and every repo-wide candidate found "
                 + "while building this rule was a NAME COLLISION rather than a violation — SelectedProvider is "

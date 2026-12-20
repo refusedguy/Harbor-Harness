@@ -719,7 +719,7 @@ dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*RunBudget*
 The hunt verdict on #1239 was **TAKE only via bench**: three renters
 (`SystemPromptBuilder:110`, `CompactionService:359/475`, `ProcessGitQuery:205`) share one global
 `ConcurrentBag<StringBuilder>`, so whichever caller left a 16 KiB builder in it decided the
-capacity of every later rent — the `PLAN.md` memory-efficiency bug. `src/Harbor.Extensions/PLAN.md`
+capacity of every later rent — the memory-efficiency bug recorded for #1239. The issue
 demanded proof the pool beats `new StringBuilder()` on a ~10 KiB prompt *before* shipping a
 bucketed rewrite, and demanded a `DictionaryPool` counterpart.
 
@@ -737,13 +737,13 @@ What landed in #1239:
   Microsoft type as one option; `src/Harbor.Extensions` is one of the four projects
   the compiled `check-abstractions-contract` gate guards, and a `Microsoft.Extensions.ObjectPool`
   `<PackageReference>` there is a dependency every consumer inherits. The hand-written pool is
-  AOT-safe, needs no package, and is the direction `PLAN.md` already specified.
+  AOT-safe, needs no package, and is the direction the #1239 design already specified.
 
 Rows (measurement contract in each class doc, per #408):
 
 | Benchmark | Class | What it answers |
 |---|---|---|
-| `Pooled 10KB prompt assembly` vs `new StringBuilder 10KB prompt assembly` | `StringBuilderPoolBenchmark` (#1239 rows) | does the pool beat `new` on the ~10 KiB system-prompt shape — the question `PLAN.md` asked |
+| `Pooled 10KB prompt assembly` vs `new StringBuilder 10KB prompt assembly` | `StringBuilderPoolBenchmark` (#1239 rows) | does the pool beat `new` on the ~10 KiB system-prompt shape — the question #1239 asked |
 | `Pooled Rent/Append/Return 1KB` / `16KB` vs the raw baselines | `StringBuilderPoolBenchmark` | the existing rent/return cycle at both ends of the retain range |
 | `Pooled 8-entry dictionary` / `256-entry` vs `new Dictionary` | `DictionaryPoolBenchmark` (new in #1239) | does pooling pay for a cheap-to-construct dictionary, or only for rent/return |
 | `Pooled rent/return only (no entries)` | `DictionaryPoolBenchmark` | the pool's own cost, isolated — the floor the reuse rows have to clear |
@@ -4810,4 +4810,3 @@ dotnet run --project tests/Harbor.Core.Tests -c Release --no-build -- --minimum-
 - [Architecture layers](./ARCHITECTURE_LAYERS.md) — why the project is split this way
 - [Code principles audit](./QUALITY_AND_GUARDS.md) — performance findings and fixes
 - [Plugin system](./PLUGINS.md) — why Roslyn is in-process today (and the plan to move it out)
-- [Desktop app plan](./audit-archive/DESKTOP_APP_PLAN.md) — desktop app size + perf targets (archived snapshot)

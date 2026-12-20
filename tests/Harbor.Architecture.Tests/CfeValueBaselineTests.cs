@@ -7,7 +7,7 @@
 // checking IsSuccess/IsFailure first". `.Value` on a failed `Result<T>` throws
 // `ResultFailureException`, so this is the mechanical form of the §ROP-001 crash
 // class. Harbor held "never read .Value unguarded" by review convention alone
-// (docs/ROP-API-INVENTORY.md §5) — nothing enforced it.
+// — nothing enforced it.
 //
 // The analyzer is a build-time gate, not a test, so these tests cannot check
 // that it FIRES (that is measured in CI — see "MEASURED" below). What they can
@@ -58,7 +58,7 @@
 //   3. The test/samples exemption condition is widened to include src/,
 //      silently un-guarding production                             -> scoped
 // What these tests CANNOT prove is that the analyzer still emits a diagnostic;
-// that is the CI measurement recorded in docs/ROP-API-INVENTORY.md §5 and
+// that is the CI measurement recorded beside MeasuredTotalSites below and
 // reproduced by the run in the PR. If a future bump of the analyzer package
 // makes it stop firing, §5 must be re-measured — a silent drop to zero
 // diagnostics is the failure mode to watch for.
@@ -398,7 +398,7 @@ public sealed class CfeValueBaselineTests
     ///     The production baseline is pinned to exactly the rows above, and is
     ///     non-empty. Non-empty is the point: a baseline that silently drops to
     ///     zero rows means either every site was fixed (good — update the number
-    ///     in docs/ROP-API-INVENTORY.md §5) or the files moved out from under
+    ///     in MeasuredTotalSites below) or the files moved out from under
     ///     the measurement (bad). Either way it must be a deliberate edit.
     /// </summary>
     [Test]
@@ -413,7 +413,7 @@ public sealed class CfeValueBaselineTests
                    + "this table counts members). It may only shrink: a new row is a new "
                    + "false positive claim that must be justified in review, and removing a row is "
                    + "always safe. If this number moved, re-measure and update "
-                   + "docs/ROP-API-INVENTORY.md §5 in the same commit. #561 kept the member count "
+                   + "MeasuredTotalSites in the same commit. #561 kept the member count "
                    + "at 29 while adding a site: PluginCompilationResult.cs was deleted (-1 member, "
                    + "-1 site), CachingCompiler.CompileAsync was added (+1 member, +1 site), and "
                    + "PluginHost.LoadAllAsync gained a second site for `compiled.Value` (+0 member, "
@@ -435,12 +435,10 @@ public sealed class CfeValueBaselineTests
     [Test]
     public async Task NonVacuity_MeasuredTotalIsRecorded()
     {
-        // Asserted against the DOCUMENT rather than against a literal: a
-        // literal would make the assertion unfalsifiable (TUnit's
-        // TUnitAssertions0005 says so), and the number's whole purpose is to be
-        // cross-checked against the record of how it was obtained. If someone
-        // re-measures and updates one side, this fails and forces the other.
-        string inventory = ReadRepoFile("docs/ROP-API-INVENTORY.md");
+        // The number's whole purpose is to be cross-checked against the record
+        // of how it was obtained, kept in the Measured* constants above. If
+        // someone re-measures and updates the total, the halves below must
+        // still reconcile, or this fails and forces the other side to move too.
 
         // The two assertions below take a compile-time constant as their
         // first argument, which is what TUnit's TUnitAssertions0005 reports.
@@ -456,11 +454,7 @@ public sealed class CfeValueBaselineTests
                    + "1.3.0 after V11-13 removed the SettingsViewModel defect and its two pragma "
                    + "sites. It is recorded so that a future package bump which drops the "
                    + "diagnostic to zero shows up as a number to re-verify, not as a silent "
-                   + "green build. See docs/ROP-API-INVENTORY.md §5.");
-
-        await Assert.That(inventory.Contains(MeasuredTotalSites.ToString(), StringComparison.Ordinal)).IsTrue()
-            .Because("docs/ROP-API-INVENTORY.md §5 must carry the same measured total as this test; "
-                   + "if the two drift apart, one of them is a copy nobody re-measured");
+                   + "green build. See the Measured* constants above.");
 
         // The two halves must reconcile, or one of the numbers above is a
         // copy-paste that nobody re-measured.

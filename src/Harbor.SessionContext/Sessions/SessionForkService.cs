@@ -80,7 +80,7 @@ public sealed class SessionForkService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             count = msgsRes.Value.Count;
             #pragma warning restore CFE0001
         }
@@ -91,7 +91,7 @@ public sealed class SessionForkService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             IReadOnlyList<AgentMessage> source = msgsRes.Value;
             #pragma warning restore CFE0001
             for (int i = 0; i < source.Count; i++)
@@ -167,7 +167,7 @@ public sealed class SessionForkService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return above, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             copies[i] = msgsRes.Value[i].CloneForSession(child.Id);
             #pragma warning restore CFE0001
         }

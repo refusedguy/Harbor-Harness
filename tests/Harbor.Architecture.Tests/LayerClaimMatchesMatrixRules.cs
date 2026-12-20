@@ -125,7 +125,7 @@
 //     and the other projects a stale plan names. They are not matrix rows, so
 //     there is no layer to disagree with; a rule that judged a name the matrix
 //     does not have would be inventing one.
-//   * `docs/audit-archive/shell-recon-specs.md:227` — "Add `Harbor.Desktop.Abstractions` to
+//   * The deleted shell-recon audit snapshot — "Add `Harbor.Desktop.Abstractions` to
 //     the Domain layer". A 2025 recon to-do list; out of both shapes by grammar
 //     (an instruction, not an attribution), and a historical record is not made
 //     current by editing it. Named so the omission is a decision with a reason

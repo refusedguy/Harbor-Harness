@@ -102,7 +102,7 @@ internal static class IpcModule
             var transport = new TcpServerTransport(bindText, port,
                 loggerFactory.CreateLogger<TcpServerTransport>());
             #pragma warning disable CFE0001
-            // CFE0001 false positive. Baseline: docs/ROP-API-INVENTORY.md 5.
+            // CFE0001 false positive. Baseline: the CFE0001 census in CfeValueBaselineTests.
             // psk is guarded by a fail-fast: if (psk.IsFailure) throw ... at the top of this method,
             // so reaching line 86 implies success. A throwing guard, not an early return.
             return new HarborIpcServer(sp, transport, loggerFactory, psk.Value);
