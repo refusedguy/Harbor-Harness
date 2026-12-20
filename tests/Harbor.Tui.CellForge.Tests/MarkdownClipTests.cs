@@ -126,7 +126,14 @@ public class MarkdownClipTests
 
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("ok");
-        await Assert.That(art.Contains("😀", StringComparison.Ordinal)).IsFalse();
+        for (int y = 0; y < buffer.Rows; y++)
+        {
+            for (int x = 0; x < buffer.Cols; x++)
+            {
+                await Assert.That(buffer.Get(x, y).Rune).IsNotEqualTo(0x1F600);
+            }
+        }
+
         await AssertNoOrphanWideTails(buffer);
     }
 
@@ -166,7 +173,7 @@ public class MarkdownClipTests
             await Assert.That(buffer.Get(4 + i, 1).Rune).IsEqualTo((int)('a' + i));
         }
 
-        await Assert.That(buffer.Get(11, 1).Rune).IsNotEqualTo('\uFFFD');
+        await Assert.That(buffer.Get(11, 1).Rune).IsNotEqualTo((int)'\uFFFD');
         await AssertUntouchedOutside(buffer, rect);
     }
 

@@ -128,7 +128,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.Blank);
             if (headerRows == 1 && lineIdx == 0)
             {
-                _ = PaintTextClamped(buffer, ctx.Rect.X, paintY, _header!.AsSpan(), ctx.Rect.Width, ChatPalette.Dim);
+                _ = PaintTextClamped(buffer, ctx.Rect.X, paintY, _header!.AsSpan(), ctx.Rect.Width, ChatPalette.Dim, out _);
                 continue;
             }
 
