@@ -84,21 +84,22 @@ public class JsonProviderDropInTests
     }
 
     [Test]
-    public async Task EmbeddedProviders_SkipIdsAlreadyFoundOnDisk()
+    public async Task EmbeddedProviderNames_SkipIdsAlreadyFoundOnDisk()
     {
-        System.Reflection.Assembly providersAssembly =
-            typeof(Harbor.Application.Configuration.CommonConfig).Assembly;
-        (string Name, string Content)[] all =
-            JsonProviderDiscovery.LoadEmbeddedProviders(providersAssembly).ToArray();
-        await Assert.That(all.Length).IsGreaterThan(1);
+        string[] names =
+        [
+            "Harbor.PolicyConfig.providers.openai.json",
+            "Harbor.PolicyConfig.providers.anthropic.json",
+            "Harbor.PolicyConfig.other.txt",
+        ];
 
-        string firstId = Path.GetFileNameWithoutExtension(all[0].Name);
-        (string Name, string Content)[] filtered = JsonProviderDiscovery.LoadEmbeddedProviders(
-            providersAssembly, skipIds: new HashSet<string>(StringComparer.Ordinal) { firstId }).ToArray();
+        string[] filtered = JsonProviderDiscovery.FilterEmbeddedProviderNames(
+            names, new HashSet<string>(StringComparer.Ordinal) { "openai" }).ToArray();
 
-        await Assert.That(filtered.Any(p => p.Name == all[0].Name)).IsFalse();
-        await Assert.That(filtered.Length).IsEqualTo(all.Length - 1);
-        await Assert.That(filtered.Any(p => p.Name == all[^1].Name)).IsTrue();
+        await Assert.That(filtered.Length).IsEqualTo(1);
+        await Assert.That(filtered[0]).IsEqualTo("Harbor.PolicyConfig.providers.anthropic.json");
+        await Assert.That(JsonProviderDiscovery.FilterEmbeddedProviderNames(names, skipIds: null).Count())
+            .IsEqualTo(2);
     }
 
     // ── the promise ───────────────────────────────────────────────────────

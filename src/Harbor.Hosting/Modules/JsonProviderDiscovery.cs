@@ -20,9 +20,29 @@ internal static class JsonProviderDiscovery
         ISet<string>? skipIds = null)
     {
         assembly ??= typeof(JsonProviderDiscovery).Assembly;
-        foreach (string name in assembly.GetManifestResourceNames()
-                     .Where(n => n.Contains("providers.") && n.EndsWith(".json")))
+        foreach (string name in FilterEmbeddedProviderNames(assembly.GetManifestResourceNames(), skipIds))
         {
+            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
+            using var stream = assembly.GetManifestResourceStream(name);
+            if (stream is null) continue;
+            using var reader = new StreamReader(stream);
+            string content = reader.ReadToEnd();
+            yield return (shortName, content);
+        }
+    }
+
+    internal static IEnumerable<string> FilterEmbeddedProviderNames(
+        IEnumerable<string> resourceNames,
+        ISet<string>? skipIds)
+    {
+        foreach (string name in resourceNames)
+        {
+            if (!name.Contains("providers.", StringComparison.Ordinal)
+                || !name.EndsWith(".json", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
             if (skipIds is not null
                 && skipIds.Contains(Path.GetFileNameWithoutExtension(shortName)))
@@ -30,11 +50,7 @@ internal static class JsonProviderDiscovery
                 continue;
             }
 
-            using var stream = assembly.GetManifestResourceStream(name);
-            if (stream is null) continue;
-            using var reader = new StreamReader(stream);
-            string content = reader.ReadToEnd();
-            yield return (shortName, content);
+            yield return name;
         }
     }
 
