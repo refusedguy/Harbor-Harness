@@ -1,5 +1,5 @@
 using System.Text;
-using AutoCtor;
+using Harbor.Abstractions.Lsp;
 using Microsoft.Extensions.Logging;
 using Result = CSharpFunctionalExtensions.Result;
 
@@ -21,7 +21,6 @@ namespace Harbor.Tools.Builtin;
         "Paths are absolute or relative to the working directory",
         "Pass expectedVersion (the [file-version: …] token from your last read/write/edit) so an external change is rejected instead of overwritten"
     })]
-[AutoConstruct]
 [ToolSchema]
 [ToolParam("path", "string", Description = "File path to write", Required = true)]
 [ToolParam("content", "string", Description = "Full file content", Required = true)]
@@ -32,6 +31,18 @@ public sealed partial class WriteTool : ITool
 
     private const int MaxContentChars = 5_000_000; // hard safety vs runaway model output
     private readonly ILogger<WriteTool> _logger;
+
+    /// <summary>Language server used for the diagnostics note; null when the host wired no LSP.</summary>
+    private readonly ILspService? _lsp;
+
+    /// <summary>Construct a write tool, optionally with a language server.</summary>
+    /// <param name="logger">Logger for diagnostics.</param>
+    /// <param name="lsp">Optional language server for post-write diagnostics.</param>
+    public WriteTool(ILogger<WriteTool> logger, ILspService? lsp = null)
+    {
+        _logger = logger;
+        _lsp = lsp;
+    }
 
     /// <inheritdoc />
     public ToolSafetyProfile SafetyProfile => ToolSafetyProfile.Path();
@@ -186,9 +197,11 @@ public sealed partial class WriteTool : ITool
         // #1757: the version of what was just written, so the model can keep
         // writing against the file it now knows without re-reading it.
         string digest = FileVersion.ComputeDigest(payload);
+        string note = await LspDiagnosticsFeedback.BuildAsync(
+            _lsp, path, content, _logger, cancellationToken).ConfigureAwait(false);
 
         return ToolResult.Success(
-            $"{action} {path} ({content.Length} chars, {bytes} bytes) {FileVersion.Annotate(digest)}",
+            $"{action} {path} ({content.Length} chars, {bytes} bytes) {FileVersion.Annotate(digest)}{note}",
             new
             {
                 path,

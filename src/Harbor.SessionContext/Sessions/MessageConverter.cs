@@ -500,13 +500,18 @@ public sealed class MessageConverter
                 // #1748: the cut is now a SPILL — the full text goes to a file
                 // and the model gets a preview plus the locator to read it
                 // back. Without a store wired, the historical marker stands.
+                // spill_read already pages its own output; trimming it would
+                // spill it again to a second file.
+                string output = ToolResultContextTrim.IsTrimExempt(r.ToolName)
+                    ? r.Output
+                    : ToolResultContextTrim.Trim(
+                        r.Output,
+                        SpillRequest(message.SessionId, r),
+                        maxInlineChars);
                 sink.Add(new LlmToolResultMessage(
                     r.ToolCallId,
                     r.ToolName,
-                    ToolResultContextTrim.Trim(
-                        r.Output,
-                        SpillRequest(message.SessionId, r),
-                        maxInlineChars),
+                    output,
                     r.IsError));
             }
 

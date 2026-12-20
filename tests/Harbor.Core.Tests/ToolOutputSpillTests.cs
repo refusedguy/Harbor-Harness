@@ -99,6 +99,45 @@ public class ToolOutputSpillTests
     }
 
     [Test]
+    public async Task ToLlmMessages_OverBudget_MarkerNamesLineCountAndGrep()
+    {
+        var converter = new MessageConverter(Store(TempRoot()), ToolResultContextTrim.MaxToolResultChars);
+        string payload = string.Join('\n', Enumerable.Repeat("line", 600));
+
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "bash", payload, false)));
+
+        var llm = (LlmToolResultMessage)result[1];
+        await Assert.That(llm.Output).Contains("600 line(s)");
+        await Assert.That(llm.Output).Contains("grep");
+        await Assert.That(llm.Output).Contains("\"offset\": 1");
+    }
+
+    [Test]
+    public async Task ToLlmMessages_SpillReadOverBudget_IsNotTrimmedOrRespilled()
+    {
+        var store = new RecordingStore();
+        var converter = new MessageConverter(store, 100);
+        string payload = new string('s', 500);
+
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "spill_read", payload, false)));
+
+        var llm = (LlmToolResultMessage)result[1];
+        await Assert.That(llm.Output).IsEqualTo(payload);
+        await Assert.That(store.SpillCount).IsEqualTo(0);
+
+        var cachedStore = new RecordingStore();
+        var cachedConverter = new MessageConverter(cachedStore, 100);
+        var cached = cachedConverter.ToLlmMessagesCached(
+            History(new ToolResultEntry("call-2", "spill_read", payload, false)));
+
+        var cachedLlm = (LlmToolResultMessage)cached[1];
+        await Assert.That(cachedLlm.Output).IsEqualTo(payload);
+        await Assert.That(cachedStore.SpillCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task ToLlmMessages_OverBudget_KeepsTheFullTextInTheDomainMessage()
     {
         var converter = new MessageConverter(Store(TempRoot()), ToolResultContextTrim.MaxToolResultChars);

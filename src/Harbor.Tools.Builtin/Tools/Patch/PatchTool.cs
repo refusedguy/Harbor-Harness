@@ -1,6 +1,6 @@
 using System.Text;
-using AutoCtor;
 using Harbor.Abstractions.Extensions;
+using Harbor.Abstractions.Lsp;
 using Microsoft.Extensions.Logging;
 using Result = CSharpFunctionalExtensions.Result;
 
@@ -24,7 +24,6 @@ namespace Harbor.Tools.Builtin;
         "Patch must include 3 lines of context around each change (unified diff convention)",
         "Hunks with mismatched context are rejected — the file is left untouched"
     })]
-[AutoConstruct]
 [ToolSchema]
 [ToolParam("path", "string", Description = "File to patch", Required = true)]
 [ToolParam("patch", "string", Description = "Unified diff (one or more hunks starting with @@ ... @@)", Required = true)]
@@ -35,6 +34,18 @@ public sealed partial class PatchTool : ITool
     private const int MaxDiffPreviewLines = 80;
 
     private readonly ILogger<PatchTool> _logger;
+
+    /// <summary>Language server used for the diagnostics note; null when the host wired no LSP.</summary>
+    private readonly ILspService? _lsp;
+
+    /// <summary>Construct a patch tool, optionally with a language server.</summary>
+    /// <param name="logger">Logger for diagnostics.</param>
+    /// <param name="lsp">Optional language server for post-patch diagnostics.</param>
+    public PatchTool(ILogger<PatchTool> logger, ILspService? lsp = null)
+    {
+        _logger = logger;
+        _lsp = lsp;
+    }
 
     /// <inheritdoc />
     public ToolSafetyProfile SafetyProfile => ToolSafetyProfile.Path();
@@ -158,9 +169,36 @@ public sealed partial class PatchTool : ITool
         if (preview.Length > 0)
             msg.Append("\n\n").Append(preview);
 
+        string note = await DiagnosticsNoteAsync(path, cancellationToken).ConfigureAwait(false);
+        msg.Append(note);
+
         return ToolResult.Success(
             msg.ToString(),
             new { path, hunks = hunks.Count });
+    }
+
+    private async Task<string> DiagnosticsNoteAsync(string path, CancellationToken cancellationToken)
+    {
+        if (_lsp is null || !_lsp.SupportsFile(path))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            string patchedContent = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            return await LspDiagnosticsFeedback.BuildAsync(
+                _lsp, path, patchedContent, _logger, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            PatchToolLog.DiagnosticsReadBackFailed(_logger, ex, path);
+            return string.Empty;
+        }
     }
 
     /// <summary>
@@ -489,4 +527,7 @@ internal static partial class PatchToolLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Information, Message = "Patched {Path} ({Hunks} hunks)")]
     public static partial void Patched(ILogger logger, string path, int hunks);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Debug, Message = "Could not read back patched {Path} for LSP diagnostics")]
+    public static partial void DiagnosticsReadBackFailed(ILogger logger, Exception ex, string path);
 }

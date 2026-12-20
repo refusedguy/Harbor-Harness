@@ -80,6 +80,51 @@ public class SpillReadToolTests
     }
 
     [Test]
+    public async Task ExecuteAsync_Window_ReportsExactRange_AndGrepGuidance()
+    {
+        var store = new FakeSpillStore();
+        store.Files[Path] = "one\ntwo\nthree\nfour\n";
+
+        var result = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 2, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(result.IsError).IsFalse();
+        await Assert.That(result.Output).Contains("lines 2-3 of 4");
+        await Assert.That(result.Output).Contains("offset=4");
+        await Assert.That(result.Output).Contains("grep");
+        await Assert.That(result.Output).Contains(Path);
+    }
+
+    [Test]
+    public async Task ExecuteAsync_NoMoreLines_OmitsContinuationGuidance()
+    {
+        var store = new FakeSpillStore();
+        store.Files[Path] = "one\ntwo\nthree\n";
+
+        var last = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 3, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(last.IsError).IsFalse();
+        await Assert.That(last.Output).Contains("lines 3-3 of 3");
+        await Assert.That(last.Output).Contains("three");
+        await Assert.That(last.Output.Contains("call spill_read again")).IsFalse();
+
+        var pastEnd = await Tool(store).ExecuteAsync(
+            Args($$"""{"path": "{{Path}}", "offset": 5, "limit": 2}"""),
+            TestToolContext.Create(sessionId: "session-spill"),
+            CancellationToken.None);
+
+        await Assert.That(pastEnd.IsError).IsFalse();
+        await Assert.That(pastEnd.Output).Contains("past the end");
+        await Assert.That(pastEnd.Output).Contains("3 line(s)");
+        await Assert.That(pastEnd.Output.Contains("call spill_read again")).IsFalse();
+    }
+
+    [Test]
     public async Task ValidateArguments_MissingPath_Fails()
     {
         var tool = Tool(new FakeSpillStore());
