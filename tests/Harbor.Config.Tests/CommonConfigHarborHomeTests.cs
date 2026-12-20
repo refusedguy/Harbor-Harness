@@ -7,13 +7,13 @@ namespace Harbor.Config.Tests;
 ///     HARBOR_HOME must isolate every config file, including the per-app
 ///     <see cref="AppConfigBase.ConfigFilePath" /> that CliConfig reads.
 /// </summary>
-[NotInParallel("process-env")]
+[NotInParallel]
 public class CommonConfigHarborHomeTests
 {
     [Test]
     public async Task HarborHome_HonorsHarborHomeEnvironmentOverride()
     {
-        string temp = Path.Combine(Path.GetTempPath(), $"harbor-home-env-{Guid.NewGuid():N}");
+        string temp = Path.Combine(Path.GetTempPath(), $"harbor-home-env-{Guid.NewGuid():N}", ".harbor");
         string? previous = Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable);
         try
         {

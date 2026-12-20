@@ -86,12 +86,15 @@ public class JsonProviderDropInTests
     [Test]
     public async Task EmbeddedProviders_SkipIdsAlreadyFoundOnDisk()
     {
-        (string Name, string Content)[] all = JsonProviderDiscovery.LoadEmbeddedProviders().ToArray();
+        System.Reflection.Assembly providersAssembly =
+            typeof(Harbor.Application.Configuration.CommonConfig).Assembly;
+        (string Name, string Content)[] all =
+            JsonProviderDiscovery.LoadEmbeddedProviders(providersAssembly).ToArray();
         await Assert.That(all.Length).IsGreaterThan(1);
 
         string firstId = Path.GetFileNameWithoutExtension(all[0].Name);
         (string Name, string Content)[] filtered = JsonProviderDiscovery.LoadEmbeddedProviders(
-            skipIds: new HashSet<string>(StringComparer.Ordinal) { firstId }).ToArray();
+            providersAssembly, skipIds: new HashSet<string>(StringComparer.Ordinal) { firstId }).ToArray();
 
         await Assert.That(filtered.Any(p => p.Name == all[0].Name)).IsFalse();
         await Assert.That(filtered.Length).IsEqualTo(all.Length - 1);
