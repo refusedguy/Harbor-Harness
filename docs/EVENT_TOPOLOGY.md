@@ -60,7 +60,7 @@ subscribers (all in-process, each owns its IDisposable — see §6)
   DiagnosticsAggregator (tool/agent errors) . src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107
   EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:152
   InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96
-  CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:181
+  CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:225
   ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:315
   ReplRunner renderer #2 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:477
   DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs:238
@@ -134,7 +134,7 @@ the list is now complete because there is nothing left off it.
 | Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:533-539` | replay-before-live per client; writer never silently drops |
 | RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs:40-46` | wire frames arriving from the server; not a bus subscriber |
 | In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:97-102` | latest-events-visible TUI semantics |
-| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:92`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:183`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:301` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
+| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:92`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:227`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:346` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
 | Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs:13-18` (held by `DefaultAgent.cs:72`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs:179` | agent steering messages, unrelated to the bus |
 | Provider LLM stream channels | `src/Harbor.Providers.*/…LlmClient.cs` | raw LLM deltas before they become `MessageUpdateEvent`s |
 
@@ -150,7 +150,7 @@ is the subscriber's business, and the live branches are:
   `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs:351`), which reduces it
   through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs:175-183`).
   The CellForge REPL takes the same route via its `_events` pump
-  (`ReplLifecycle.cs:301-305`).
+  (`ReplLifecycle.cs:346-350`).
 - **Avalonia desktop (moved to contrib)** — the desktop event router moved with
   the application to `contrib/desktop-avalonia`, outside the product tree this
   document fences.
@@ -305,7 +305,7 @@ is the subscriber's business, and the live branches are:
   `InMemoryEventBus.cs:1145-1159`).
 - Holders responsible for disposal: `EventBroadcaster.DisposeAsync`,
   `InProcessHarborClient`, the CellForge REPL pump (`using var busPump`,
-  `ReplLifecycle.cs:180-186`), CellForge bridges
+  `ReplLifecycle.cs:224-230`), CellForge bridges
   (`Subscription` property, `ChatScreenBridge.cs:108,110`),
   `DiagnosticsAggregator`, and the REPL runners / `DemoCommand`
   (process-lifetime, never disposed — acceptable, bus is process-lifetime too).
