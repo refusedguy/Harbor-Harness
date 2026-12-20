@@ -31,6 +31,22 @@ public class StatusSegmentBarTests
     }
 
     [Test]
+    public async Task BuildSegments_Cache_SitsBetweenTokensAndCost()
+    {
+        var vm = Vm();
+        vm.SetUsage(12_000, 4_500, 0.0031m);
+        vm.SetCache(paidInputTokens: 500, cacheReadTokens: 500, cacheWriteTokens: 0);
+
+        var ws = new StatusSeg[8];
+        int n = vm.BuildSegments(ws);
+
+        await Assert.That(n).IsEqualTo(4);
+        await Assert.That(ws[1].Text).IsEqualTo("12k↑ 4.5k↓");
+        await Assert.That(ws[2].Text).IsEqualTo("cache 50%");
+        await Assert.That(ws[3].Text).IsEqualTo("$0.0031");
+    }
+
+    [Test]
     public async Task Context_None_Semantics_SegmentAbsentNotZero()
     {
         var vm = Vm(); // no SetContext

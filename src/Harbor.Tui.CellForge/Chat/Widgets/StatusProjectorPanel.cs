@@ -24,8 +24,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public static class StatusProjectorPanel
 {
-    /// <summary>Capacity: chrome, status, agent, retry, skills, scroll, elapsed, tokens, cost.</summary>
-    public const int MaxSegments = 9;
+    /// <summary>Capacity: chrome, status, agent, retry, skills, scroll, elapsed, tokens, cache, cost.</summary>
+    public const int MaxSegments = 10;
 
     /// <summary>Maps <see cref="UiState.Chat.Status"/> text to the footer machine mode.</summary>
     public static StatusBarMode MapMode(string? status) => status switch

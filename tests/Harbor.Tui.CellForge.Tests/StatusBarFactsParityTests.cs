@@ -173,6 +173,26 @@ public class StatusBarFactsParityTests
     }
 
     [Test]
+    public async Task CacheHitRate_IsTheSameCellOnBothSurfaces()
+    {
+        var state = new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Status = "running",
+                Provider = "prov",
+                Model = "m",
+                Cost = new CostSnapshot(500, 100, 0.0042m, false, 0, 500, 0),
+            },
+        };
+
+        await Assert.That(string.Join(" | ", Footer(state))).Contains("cache 50%");
+        await Assert.That(string.Join(" | ", Projected(state))).Contains("cache 50%");
+        await Assert.That(StatusBarText.CacheCell(state.Chat.Cost)).IsEqualTo("cache 50%");
+        await Assert.That(StatusBarText.CacheCell(new CostSnapshot(500, 100, 0.0042m))).IsNull();
+    }
+
+    [Test]
     public async Task SpentTokens_ShowTheSameCompactCellOnBothSurfaces()
     {
         var state = State("running", tokensIn: 1234, tokensOut: 5678, costUsd: 0m);

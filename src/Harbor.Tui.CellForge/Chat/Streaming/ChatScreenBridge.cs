@@ -526,6 +526,10 @@ public sealed class ChatScreenBridge : IDisposable
                     stats.Metadata.TokensInput),
                 stats.Metadata.TokensOutput,
                 stats.Metadata.IsCostKnown ? stats.Metadata.Cost : null);
+            bridge._status.SetCache(
+                stats.Metadata.TokensInput,
+                stats.Metadata.TokensCacheRead,
+                stats.Metadata.TokensCacheWrite);
         }
 
         public override void Visit(SessionChangedEvent changed)

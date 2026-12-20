@@ -28,6 +28,9 @@ public sealed class StatusViewModel
     /// </summary>
     public string? Tokens { get; set; }
 
+    /// <summary>Prompt-cache hit-rate cell ("cache 42%") — right-aligned between tokens and cost; null when no cache activity.</summary>
+    public string? Cache { get; private set; }
+
     /// <summary>Retry countdown line ("retry 2/3 in 4s") — a fixed-priority
     /// Warning segment while the host feeds it; null when no retry is pending.
     /// Set once per change (precomputed via <see cref="RetryCountdown.Line" />),
@@ -111,6 +114,18 @@ public sealed class StatusViewModel
             : "$" + costUsd.Value.ToString("0.####", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// Formats the prompt-cache hit-rate cell once per change. Hidden when the
+    /// session has recorded neither a cache read nor a cache write.
+    /// </summary>
+    public void SetCache(long paidInputTokens, long cacheReadTokens, long cacheWriteTokens)
+    {
+        long totalPrompt = paidInputTokens + cacheReadTokens + cacheWriteTokens;
+        Cache = cacheReadTokens + cacheWriteTokens <= 0 || totalPrompt <= 0
+            ? null
+            : "cache " + ((cacheReadTokens * 100d / totalPrompt).ToString("0", CultureInfo.InvariantCulture)) + "%";
+    }
+
     /// <summary>Token-only pull feed (host polling <c>ITokenTracker.GetStats()</c>):
     /// refreshes the token segment and PRESERVES any cost a richer source
     /// already reported — pull feeds must never erase event-pushed cost. A
@@ -157,6 +172,11 @@ public sealed class StatusViewModel
         if (!string.IsNullOrEmpty(Tokens))
         {
             workspace[n++] = new StatusSeg(Tokens!, StatusAccent.Dim, FixedPriority: false);
+        }
+
+        if (!string.IsNullOrEmpty(Cache))
+        {
+            workspace[n++] = new StatusSeg(Cache!, StatusAccent.Dim, FixedPriority: false);
         }
 
         if (!string.IsNullOrEmpty(Cost))
