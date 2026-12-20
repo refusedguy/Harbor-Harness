@@ -79,7 +79,6 @@ internal sealed class SessionSwitchManager(
         string previousSessionId = host.SessionModel.Id;
         rememberScroll?.Invoke(previousSessionId, host.Store.State.Ui.ScrollOffset);
         host.Selection.Clear();
-        host.Composer.Buffer.Clear();
         _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
         _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(loaded.Id)));
 
@@ -272,6 +271,7 @@ internal sealed class SessionSwitchManager(
             host.Bridge.ResetMessageTracking();
             host.Timeline.Clear();
             host.Selection.Clear();
+            host.ScrollTimelineToEnd();
 
             IReadOnlyList<AgentMessage>? messages = null;
             if (host.SessionStore is { } store)
@@ -308,13 +308,7 @@ internal sealed class SessionSwitchManager(
             var lines = messages is null
                 ? ImmutableArray<ChatLine>.Empty
                 : ToChatLines(messages);
-            _ = host.Store.Dispatch(new ChatAppMsg.HydrateSession(
-                session.Model,
-                session.ProviderId,
-                session.Agent,
-                lines,
-                session.Status,
-                Math.Max(0, restoreScrollOffset)));
+            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset);
             return messages;
         }
 

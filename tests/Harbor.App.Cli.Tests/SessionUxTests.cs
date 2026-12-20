@@ -51,7 +51,7 @@ public class SessionUxTests
 
         rig.Backend.Reset();
         rig.ScreenSession.BeginFrame();
-        rig.ScreenSession.FlushFrame();
+        await rig.ScreenSession.FlushFrameAsync();
         await Assert.That(rig.Backend.Text).Contains("Beta");
         await Assert.That(rig.Backend.Text).Contains("○ idle");
 
@@ -77,7 +77,7 @@ public class SessionUxTests
 
         rig.Backend.Reset();
         rig.ScreenSession.BeginFrame();
-        rig.ScreenSession.FlushFrame();
+        await rig.ScreenSession.FlushFrameAsync();
         await Assert.That(rig.Backend.Text).Contains("Alpha");
 
         Measure(rig, viewport: 5, total: 100);
@@ -137,7 +137,7 @@ public class SessionUxTests
         string newTitle = rig.Runner.SessionModel.Title;
         rig.Backend.Reset();
         rig.ScreenSession.BeginFrame();
-        rig.ScreenSession.FlushFrame();
+        await rig.ScreenSession.FlushFrameAsync();
         await Assert.That(rig.Backend.Text).Contains("○ idle");
         await Assert.That(rig.Backend.Text).Contains(newTitle);
     }
@@ -175,7 +175,7 @@ public class SessionUxTests
 
         ReplLifecycle.SetSessionTitle(session, model, TerminalActivityState.Idle);
         session.BeginFrame();
-        session.FlushFrame();
+        await session.FlushFrameAsync();
 
         await Assert.That(backend.Text).Contains("○ idle");
         await Assert.That(backend.Text).Contains("📐");

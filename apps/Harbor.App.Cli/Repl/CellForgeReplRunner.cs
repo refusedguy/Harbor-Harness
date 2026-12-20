@@ -229,7 +229,11 @@ internal sealed class CellForgeReplRunner(
     private SessionSwitchManager? _sessions;
     internal SessionSwitchManager Sessions => _sessions ??= new SessionSwitchManager(
         this,
-        Pipeline.ClearQueue,
+        () =>
+        {
+            Pipeline.ClearQueue();
+            _composer.Buffer.Clear();
+        },
         RecallSessionScroll,
         RememberSessionScroll,
         ApplySessionTitle);
