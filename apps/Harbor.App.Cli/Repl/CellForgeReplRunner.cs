@@ -474,8 +474,9 @@ internal sealed class CellForgeReplRunner(
         }
     }
 
-    private void ApplySettingsChanged(UiSettings previous, UiSettings next)
+    private void ApplySettingsChanged(object? sender, UiSettingsChangedEventArgs e)
     {
+        UiSettings next = e.Current;
         if (!next.VimEnabled && _vim.Enabled)
         {
             _vim.Enabled = false;

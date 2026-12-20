@@ -103,6 +103,16 @@ public interface ISettingsStore
 /// <summary>Read-only context shown on the Model settings page.</summary>
 public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "");
 
+/// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>
+public sealed class UiSettingsChangedEventArgs(UiSettings previous, UiSettings current) : EventArgs
+{
+    /// <summary>Snapshot before the edit.</summary>
+    public UiSettings Previous { get; } = previous;
+
+    /// <summary>Snapshot after the edit.</summary>
+    public UiSettings Current { get; } = current;
+}
+
 /// <summary>
 /// State owner for the settings window: loads preferences once, validates and
 /// persists every edit immediately through <see cref="ISettingsStore"/>, and
@@ -139,7 +149,7 @@ public sealed class SettingsController
     public string LastError { get; private set; }
 
     /// <summary>Raised after a successful persisted change with the previous and next snapshots.</summary>
-    public event Action<UiSettings, UiSettings>? Changed;
+    public event EventHandler<UiSettingsChangedEventArgs>? Changed;
 
     /// <summary>Persists a new snapshot immediately and applies side effects.</summary>
     public bool Update(UiSettings next)
@@ -166,7 +176,7 @@ public sealed class SettingsController
             Harbor.DesignSystem.TerminalColorPalette.Apply(Harbor.DesignSystem.HarborTheme.ByName(next.Theme));
         }
 
-        Changed?.Invoke(previous, next);
+        Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, next));
         return true;
     }
 }
