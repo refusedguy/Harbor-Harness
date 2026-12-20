@@ -70,6 +70,12 @@ jobs:
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
+      - name: Install SVG rasterizer
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq librsvg2-bin
+
       - name: Resolve base revision and changed fixtures
         id: base
         run: |
