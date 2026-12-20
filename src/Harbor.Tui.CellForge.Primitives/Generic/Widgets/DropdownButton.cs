@@ -179,7 +179,7 @@ public sealed class DropdownButton : IFocusTarget
         ArgumentNullException.ThrowIfNull(buffer);
         if (ButtonRect.Width > 0 && ButtonRect.Height > 0)
         {
-            buffer.Fill(ButtonRect, Cell.Blank);
+            buffer.Fill(ButtonRect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: GenericPalette.Background)));
             string text = "[ " + _label + " " + Caret + " ]";
             buffer.SetText(ButtonRect.X, ButtonRect.Y, text.AsSpan(0, Math.Min(text.Length, ButtonRect.Width)),
                 Focused ? ButtonStyle : CellStyle.Plain);

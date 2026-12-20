@@ -71,7 +71,7 @@ public class ToolRetryProjectionTests
 
     private static PromptPipeline NewPipeline(StatusViewModel status) =>
         new(new StubHost(status, new RunningAgent()), new ReplCommandCatalog(), NullLogger.Instance,
-            null, new Lazy<LegacySlashRunner>(static () => null!));
+            new Lazy<LegacySlashRunner>(static () => null!));
 
     private sealed class RunningAgent : FakeAgentBase
     {

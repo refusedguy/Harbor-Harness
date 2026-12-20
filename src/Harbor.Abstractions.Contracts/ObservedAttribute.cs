@@ -18,7 +18,7 @@ namespace Harbor.Abstractions.Contracts;
 ///         Which statement governs a given seam member is decided by the policy order
 ///         (attribute, then type, then namespace, then assembly); exactly one statement
 ///         wins and nothing is merged across levels. See
-///         <c>docs/MEASUREMENTS.md</c> for the full contract, the derived
+///         <c>ObservedGenerator</c> in Harbor.CodeGen for the emitter contract, the derived
 ///         span and instrument names, and the switch that turns the whole mechanism off
 ///         at compile time.
 ///     </para>

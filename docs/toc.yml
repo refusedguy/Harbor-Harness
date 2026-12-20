@@ -12,8 +12,6 @@
   href: CI_AND_GATES.md
 - name: Ci gates
   href: CI_GATES.md
-- name: Code principles audit
-  href: CODE_PRINCIPLES_AUDIT.md
 - name: Ddmin shrink contract
   href: DDMIN_SHRINK_CONTRACT.md
 - name: Demo gifs
@@ -30,8 +28,6 @@
   href: EXAMPLES.md
 - name: Howto package plugin
   href: HOWTO_PACKAGE_PLUGIN.md
-- name: Measurements
-  href: MEASUREMENTS.md
 - name: Operations
   href: OPERATIONS.md
 - name: Patterns
@@ -42,29 +38,19 @@
   href: PLUGIN_SYSTEM.md
 - name: Plugins
   href: PLUGINS.md
-- name: Project status
-  href: PROJECT_STATUS.md
 - name: Quality and guards
   href: QUALITY_AND_GUARDS.md
 - name: Reference
   href: REFERENCE.md
 - name: Roadmap
   href: ROADMAP.md
-- name: Rop api inventory
-  href: ROP-API-INVENTORY.md
 - name: Scripting
   href: SCRIPTING.md
 - name: Seam graph
   href: SEAM_GRAPH.md
-- name: Security audit
-  href: SECURITY_AUDIT.md
 - name: Testing
   href: TESTING.md
 - name: Ui and design
   href: UI_AND_DESIGN.md
 - name: Ui debug
   href: UI_DEBUG.md
-- name: Xml doc audit
-  href: XML_DOC_AUDIT.md
-- name: Audit archive
-  href: audit-archive/README.md

@@ -210,7 +210,16 @@ public static class PanelFx
                     continue;
                 }
 
-                var faded = WithAlpha(cell.Style, alpha);
+                var cellStyle = cell.Style;
+                var faded = WithAlpha(cellStyle, alpha);
+                if (faded.Bg.IsDefault)
+                {
+                    // Faded cells always carry an explicit surface background:
+                    // the cell's own when it has one, otherwise the canvas.
+                    var surface = cellStyle.Bg.IsDefault ? ChatPalette.Bg : cellStyle.Bg;
+                    faded = new CellStyle(faded.Fg, surface, faded.Attrs);
+                }
+
                 buffer.SetStyleAt(x, y, in faded);
             }
         }

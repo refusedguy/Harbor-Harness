@@ -132,6 +132,29 @@ public class PluginGracefulAbsenceTests : PluginAbsenceTestBase
         await Assert.That(pluginLines[0].Message).Contains("harbor-plugins-host");
     }
 
+    [Test]
+    public async Task ManyPluginScripts_StartupLogIsBoundedAndCountsAtLeastTheCap()
+    {
+        string harborDir = TempHarborDir();
+        string pluginsDir = Path.Combine(harborDir, "plugins");
+        Directory.CreateDirectory(pluginsDir);
+        for (int i = 0; i < RegistriesModule.MaxStartupPluginScripts + 5; i++)
+        {
+            File.WriteAllText(Path.Combine(pluginsDir, $"bulk-{i:000}.cs"), "// bulk");
+        }
+
+        var capture = new CapturingLoggerFactory();
+        using var _cwd = WithTempCwd();
+        using ServiceProvider sp = Compose(harborDir, capture);
+
+        var pluginLines = capture.Entries
+            .Where(e => e.Message.Contains("plugins:", StringComparison.Ordinal))
+            .ToArray();
+        await Assert.That(pluginLines.Length).IsEqualTo(1);
+        await Assert.That(pluginLines[0].Message)
+            .Contains($"{RegistriesModule.MaxStartupPluginScripts}+ script(s)");
+    }
+
     private const string GoodSource = """
         using System;
         using System.Collections.Generic;

@@ -107,7 +107,7 @@ public sealed class GenericContentPanel : Panel
             return;
         }
 
-        buffer.Fill(Rect, Cell.Blank);
+        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: GenericPalette.Background)));
 
         // Title row is container chrome; children paint from ContentRect.
         var content = ContentRect;

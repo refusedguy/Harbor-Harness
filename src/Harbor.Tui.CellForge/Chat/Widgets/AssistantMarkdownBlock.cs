@@ -155,7 +155,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         {
             int lineIdx = skip + i;
             int paintY = ctx.Rect.Y + i;
-            buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.Blank);
+            buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), CanvasCell());
             if (headerRows == 1 && lineIdx == 0)
             {
                 _ = PaintTextClamped(buffer, ctx.Rect.X, paintY, _header!.AsSpan(), ctx.Rect.Width, ChatPalette.Dim, out _);
@@ -193,17 +193,36 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
             byte markerKind = _fenceMarker is { } markers && contentIdx < markers.Length ? markers[contentIdx] : (byte)0;
             PackedColor? fenceBg = fenceRow ? (PackedColor?)ChatPalette.Surface : null;
-            if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
+            if (markerKind == FenceClose)
             {
-                PaintCodeSpans(buffer, ctx.Rect.X, paintY, codeSpans, ctx.Rect.Width, fenceBg);
+                continue; // fence markers are chrome, not code: the closing row stays padding
             }
-            else if (markerKind == FenceOpen)
+
+            if (markerKind == FenceOpen)
             {
                 PaintFenceOpen(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
             }
+            else if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
+            {
+                int indent = fenceRow ? FenceIndent : 0;
+                PaintCodeSpans(
+                    buffer,
+                    ctx.Rect.X + indent,
+                    paintY,
+                    codeSpans,
+                    Math.Max(0, ctx.Rect.Width - indent),
+                    fenceBg);
+            }
             else
             {
-                PaintLine(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
+                int indent = fenceRow ? FenceIndent : 0;
+                PaintLine(
+                    buffer,
+                    ctx.Rect.X + indent,
+                    paintY,
+                    _lines[contentIdx],
+                    Math.Max(0, ctx.Rect.Width - indent),
+                    fenceBg);
             }
         }
     }
@@ -211,6 +230,10 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private const byte FenceNone = 0;
     private const byte FenceOpen = 1;
     private const byte FenceClose = 2;
+    private const int FenceIndent = 2;
+
+    private static Cell CanvasCell() =>
+        Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
 
     internal static void PaintFenceOpen(
         ScreenBuffer buffer,
@@ -220,28 +243,24 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         int width,
         PackedColor? background = null)
     {
-        if (width <= 0 || line.Spans.Count == 0)
+        if (width <= 0 || line.Spans.Count == 0 || y < 0 || y >= buffer.Rows)
         {
             return;
         }
 
         string text = line.Spans[0].Text;
-        if (text.Length == 0 || text[0] != '`')
+        int langStart = 0;
+        if (text.Length > 0 && text[0] == '`')
         {
-            PaintLine(buffer, x, y, line, width, background);
-            return;
-        }
+            while (langStart < text.Length && text[langStart] == '`')
+            {
+                langStart++;
+            }
 
-        int ticks = 0;
-        while (ticks < text.Length && text[ticks] == '`')
-        {
-            ticks++;
-        }
-
-        int langStart = ticks;
-        while (langStart < text.Length && char.IsWhiteSpace(text[langStart]))
-        {
-            langStart++;
+            while (langStart < text.Length && char.IsWhiteSpace(text[langStart]))
+            {
+                langStart++;
+            }
         }
 
         int langEnd = text.Length;
@@ -250,21 +269,17 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             langEnd--;
         }
 
-        var markerStyle = WithBackground(ChatPalette.Dim, background);
-        if (langStart >= langEnd || langStart >= width)
-        {
-            PaintLine(buffer, x, y, line, width, background);
-            return;
-        }
+        ReadOnlySpan<char> lang = langEnd > langStart
+            ? text.AsSpan(langStart, langEnd - langStart)
+            : "code";
 
-        int used = PaintTextClamped(buffer, x, y, text.AsSpan(0, langStart), width, markerStyle, out bool complete);
-        if (!complete || used >= width)
+        int startX = x + FenceIndent;
+        int remaining = width - FenceIndent;
+        if (remaining <= 0)
         {
             return;
         }
 
-        var lang = text.AsSpan(langStart, langEnd - langStart);
-        int remaining = width - used;
         int pillWidth = Math.Min(remaining, UnicodeWidth.Width(lang) + 2);
         if (pillWidth <= 0)
         {
@@ -272,13 +287,29 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         }
 
         var pillCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface2));
-        buffer.Fill(new Rect(x + used, y, pillWidth, 1), in pillCell);
+        buffer.Fill(new Rect(startX, y, pillWidth, 1), in pillCell);
         if (pillWidth >= 2)
         {
             var pillStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
             int textBudget = Math.Max(0, pillWidth - 2);
-            _ = PaintTextClamped(buffer, x + used + 1, y, lang, textBudget, pillStyle, out _);
+            _ = PaintTextClamped(buffer, startX + 1, y, lang, textBudget, pillStyle, out _);
         }
+    }
+
+    internal static void PaintFenceBody(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        MdLine line,
+        int width,
+        PackedColor? background = null)
+    {
+        if (width <= FenceIndent)
+        {
+            return;
+        }
+
+        PaintLine(buffer, x + FenceIndent, y, line, width - FenceIndent, background);
     }
 
     /// <summary>Paints one styled line, adding quiet blockquote rails and table pipe styling.</summary>

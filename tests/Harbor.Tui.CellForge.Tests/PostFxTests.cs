@@ -232,6 +232,10 @@ public class PostFxTests
         // PanelFxTests.BlendRegion_WideChar idiom. Belt to the braces of the
         // bare [NotInParallel] now on the palette-mutating classes: their old
         // ("pty") key excluded only other "pty" tests, never a reader.
+        int peakCount, troughCount, decidedCount;
+        double peakIntensity, troughIntensity;
+        int peakHeight;
+        uint peakAccent, expectedAccent;
         ChatPalette.PinFrame();
         try
         {
@@ -251,34 +255,39 @@ public class PostFxTests
             // Resolved under the pin, before any await: the ledger captures
             // WarnTone(PulseBirthTick, CurrentTick) during the paint below, so
             // this must be derived from the same catalog, not a later one.
-            EngineCells.PackedColor expectedAccent = EngineCells.PackedColor.FromRaw(PanelFx.WarnTone(100, peakTick).Fg.Value);
+            expectedAccent = PanelFx.WarnTone(100, peakTick).Fg.Value;
 
             timeline.Paint(TestRender.Buffer(60, 10), new Rect(0, 0, 60, 10));
-            int count = timeline.ConsumeGlowRegions(regions);
-            await Assert.That(count).IsEqualTo(1);
-            await Assert.That(regions[0].Intensity).IsGreaterThan(0.0);
-            await Assert.That(regions[0].Bounds.Height).IsGreaterThan(0);
-            await Assert.That(regions[0].Accent.Value).IsEqualTo(expectedAccent.Value);
+            peakCount = timeline.ConsumeGlowRegions(regions);
+            peakIntensity = regions[0].Intensity;
+            peakHeight = regions[0].Bounds.Height;
+            peakAccent = regions[0].Accent.Value;
 
             // Pulse trough (¾ cycle — sine negative → clamped 0): the region is
             // STILL published at zero so the glow can be cleared on the terminal.
             timeline.CurrentTick = 100 + PanelFx.PulseFrames + ((PanelFx.PulseFrames * 3) / 4);
             timeline.Paint(TestRender.Buffer(60, 10), new Rect(0, 0, 60, 10));
-            count = timeline.ConsumeGlowRegions(regions);
-            await Assert.That(count).IsEqualTo(1);
-            await Assert.That(regions[0].Intensity).IsEqualTo(0.0);
+            troughCount = timeline.ConsumeGlowRegions(regions);
+            troughIntensity = regions[0].Intensity;
 
             // Decision kills the glow feed.
             _ = gate.TryDecide(ApprovalChoice.Deny);
             timeline.CurrentTick++;
             timeline.Paint(TestRender.Buffer(60, 10), new Rect(0, 0, 60, 10));
-            count = timeline.ConsumeGlowRegions(regions);
-            await Assert.That(count).IsEqualTo(0);
+            decidedCount = timeline.ConsumeGlowRegions(regions);
         }
         finally
         {
             ChatPalette.UnpinFrame();
         }
+
+        await Assert.That(peakCount).IsEqualTo(1);
+        await Assert.That(peakIntensity).IsGreaterThan(0.0);
+        await Assert.That(peakHeight).IsGreaterThan(0);
+        await Assert.That(peakAccent).IsEqualTo(expectedAccent);
+        await Assert.That(troughCount).IsEqualTo(1);
+        await Assert.That(troughIntensity).IsEqualTo(0.0);
+        await Assert.That(decidedCount).IsEqualTo(0);
     }
 
     [Test]

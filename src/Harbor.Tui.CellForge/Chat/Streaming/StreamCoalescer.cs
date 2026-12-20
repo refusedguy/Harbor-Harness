@@ -38,9 +38,6 @@ internal sealed class StreamCoalescer
     // (opencode part.time completed − created, one-line summary + duration).
     private long? _thinkStartMs;
 
-    // Partial-line reveal budget: time-proportional slice per animation frame.
-    private long _lastRevealMs;
-
     /// <summary>Last frame-loop tick (mirrors the bridge clock).</summary>
     public long NowMs { get; set; }
 
@@ -82,9 +79,14 @@ internal sealed class StreamCoalescer
 
     private readonly record struct PendingLine(string Text, long AtMs);
 
+    /// <summary>Minimum characters a partial-tail slice reveals per tick.</summary>
+    internal const int MinTailReveal = 4;
+
     /// <summary>Pacer-gated reveal of queued source lines (Smooth = one line per
-    /// tick, CatchUp = batch drain), plus a time/char-budgeted slice of the
-    /// in-progress partial tail each animation frame.</summary>
+    /// tick, CatchUp = proportional ~1/8 batch, never all-at-once), plus a
+    /// proportional slice (~1/8 of the accumulated tail, minimum
+    /// <see cref="MinTailReveal"/> chars) of the in-progress partial line each
+    /// animation frame.</summary>
     public void DrainPaced(long nowMs)
     {
         NowMs = nowMs;
@@ -99,7 +101,7 @@ internal sealed class StreamCoalescer
         {
             var oldestAge = TimeSpan.FromMilliseconds(nowMs - _pending.Peek().AtMs);
             var plan = _pacer.Decide(new QueueSnapshot(_pending.Count, oldestAge), nowMs);
-            int take = plan == DrainPlanKind.BatchAll ? _pending.Count : Math.Min(1, _pending.Count);
+            int take = CommitTickPacer.TakeCount(plan, _pending.Count);
 
             while (take-- > 0)
             {
@@ -109,12 +111,13 @@ internal sealed class StreamCoalescer
         }
 
         // Only reveal the partial tail once every earlier complete line is out,
-        // so source order never inverts. Budget grows with elapsed time (4..24
-        // chars) and stays allocation-free via span slices.
+        // so source order never inverts. The slice scales with the accumulated
+        // answer (~1/8 per tick) with a small floor, staying allocation-free
+        // via span slices.
         if (_pending.Count == 0 && _incoming.Length > 0)
         {
-            long elapsed = Math.Max(0, nowMs - _lastRevealMs);
-            int budget = Math.Clamp(4 + (int)(elapsed / 2), 4, 24);
+            int accumulated = _streamSource.Length + _incoming.Length;
+            int budget = Math.Max(MinTailReveal, accumulated / 8);
             var pending = _incoming.Span;
             int take = Math.Min(budget, pending.Length);
             if (take < pending.Length && take > 0 && char.IsHighSurrogate(pending[take - 1]))
@@ -129,8 +132,6 @@ internal sealed class StreamCoalescer
                 revealed = true;
             }
         }
-
-        _lastRevealMs = nowMs;
 
         // #465: name the block that actually grew. MarkLastDirty() forced a
         // viewport-wide full scan on EVERY paced tick — the single largest
@@ -173,7 +174,6 @@ internal sealed class StreamCoalescer
         _streamSource.Clear();
         _pending.Clear();
         NewlineScanChars = 0;
-        _lastRevealMs = NowMs;
         _msgStartTick = NowMs;
         _msgTokensIn = 0;
         _msgTokensOut = 0;

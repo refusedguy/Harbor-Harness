@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Ui.Framework.State;
 
@@ -10,7 +11,8 @@ internal static class SessionStoreHydration
         UiStore store,
         Session session,
         ImmutableArray<ChatLine> lines,
-        int scrollOffset)
+        int scrollOffset,
+        IReadOnlyList<AgentMessage>? history = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(session);
@@ -21,5 +23,7 @@ internal static class SessionStoreHydration
             lines,
             session.Status,
             Math.Max(0, scrollOffset)));
+        SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+        _ = store.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(session.Id, seed)));
     }
 }

@@ -47,7 +47,7 @@
 //
 // The expected number is exactly 0 rather than merely small because
 // `Result<CompactionConfig>` is a `readonly struct` in the pinned
-// CSharpFunctionalExtensions 3.7.0 (docs/ROP-API-INVENTORY.md §2, verified
+// CSharpFunctionalExtensions 3.7.0 (verified
 // against the v3.7.0 tag), so `Result.Success(this)` is a struct copy and costs
 // nothing either.
 //

@@ -152,7 +152,8 @@ public sealed class StreamBlock
     // ── Tick side ──────────────────────────────────────────────────────────
 
     /// <summary>Advances time and reveals queued lines according to the pacer
-    /// plan (Single = one per tick, BatchAll = everything held).</summary>
+    /// plan (Single = one per tick, CatchUp = proportional ~1/8 batch,
+    /// BatchAll = everything held on the finalized flush).</summary>
     public IReadOnlyList<string> Tick(long nowMs)
     {
         _nowMs = nowMs;
@@ -170,7 +171,7 @@ public sealed class StreamBlock
             var oldest = _queue.Peek().EnqueuedAtMs;
             var snapshot = new QueueSnapshot(_queue.Count, TimeSpan.FromMilliseconds(nowMs - oldest));
             var plan = IsFinalized ? DrainPlanKind.BatchAll : _pacer.Decide(snapshot, nowMs);
-            int take = plan == DrainPlanKind.BatchAll ? _queue.Count : 1;
+            int take = CommitTickPacer.TakeCount(plan, _queue.Count);
             for (int i = 0; i < take; i++)
             {
                 var line = _queue.Dequeue();

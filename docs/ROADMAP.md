@@ -1,8 +1,8 @@
 # Roadmap
 
-> Harbor development roadmap. Last updated: 2026-12-20, on `dev` at `ddda4183`
-> (post-v0.4.6, Wave 6 merged). Current shipped release: **v0.4.6**. Wave 7 is in
-> progress and targets **v0.5.0**; no Wave 7 release has shipped yet.
+> Harbor development roadmap. Last updated: 2026-12-20, on `dev` at `efcf1b95`
+> (post-v0.5.0). Current shipped release: **v0.5.0** (tag `v0.5.0` on `ac0a30de`,
+> with the Arch PKGBUILD pin at `efcf1b95`). Wave 7 has shipped as v0.5.0.
 > See [CHANGELOG.md](../CHANGELOG.md) for the per-release change history.
 >
 > **Contrib note:** optional UI/scripting components live in [`contrib/`](../contrib/)
@@ -10,21 +10,19 @@
 > `contrib/desktop-avalonia/`; build via `contrib/Contrib.slnx`). The desktop
 > Avalonia app moved there in December 2026 and is not part of the product build.
 
-## Current State: v0.4.6 shipped, Wave 7 in progress (2026-12-20)
+## Current State: v0.5.0 shipped (2026-12-20)
 
 ### Shipped releases
 
-- **v0.4.0 through v0.4.6 have shipped** (Git tags `v0.4.0` to `v0.4.6` on
-  `dev`). v0.4.1 to v0.4.5 were NativeAOT and attach hotfixes. v0.4.6 added the
-  attach resize, scroll, and `AgentEnded` status fixes.
-- **v0.4.6 is the current installed release** on the owner's Arch/EndeavourOS
-  host: a rootless NativeAOT install with `harbor.service` running
-  `harbor serve`. The Arch package pins `pkgver=0.4.6`
-  (`dist/arch/PKGBUILD`), and the user unit lives in
+- **v0.4.0 through v0.5.0 have shipped** (Git tags `v0.4.0` to `v0.5.0` on
+  `dev`; `v0.5.0` points at `ac0a30de`). v0.4.1 to v0.4.5 were NativeAOT and
+  attach hotfixes. v0.4.6 added the attach resize, scroll, and `AgentEnded`
+  status fixes. v0.5.0 is the Wave 7 daily-driver release.
+- **v0.5.0 is the current release**. The Arch package pins `pkgver=0.5.0`
+  (`dist/arch/PKGBUILD` at `efcf1b95`), and the user unit lives in
   `dist/systemd/harbor.service`.
-- The binary version string still reports `0.4.0-alpha`
-  (`Directory.Build.props`), while the release tags are v0.4.x. Aligning the
-  version to a single source of truth is Wave 7 work, not done yet.
+- The binary version string now reports `0.5.0` (`Directory.Build.props`
+  `<Version>`), matching the release tag.
 
 ### Wave 6 landed (merged to `dev`)
 
@@ -47,9 +45,10 @@
   incremental `DefaultUiProjector.ProjectHistory`, and a tightened
   per-pair allocation budget (see [BENCHMARKS.md](./BENCHMARKS.md)).
 
-### Wave 7 target: v0.5.0 (not shipped)
+### Wave 7: shipped as v0.5.0
 
-Wave 7 is the daily-driver wave. The target list is:
+Wave 7 was the daily-driver wave and shipped as v0.5.0 (tag `v0.5.0` on
+`ac0a30de`). The target list as written is:
 
 - [ ] True daily-driver TUI polish: chat feed, composer, status bar, sidebar,
       overlays, motion, and accessibility.
@@ -62,8 +61,8 @@ Wave 7 is the daily-driver wave. The target list is:
 - [ ] Polish and hygiene: version single source of truth, docs refresh (this
       file included), and packaging fixes.
 
-Nothing in this list is shipped until it merges and a v0.5.0 release is cut.
-Parallel Wave 7 pull requests are work in progress, not merged features.
+The v0.5.0 release was cut from this wave. Individual boxes below were not
+re-audited in this refresh.
 
 ### ✅ Completed — Core
 
@@ -185,8 +184,8 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ### ✅ Completed — Tests
 
-- 46 test and benchmark projects in `tests/` (counted 2026-12-20 with
-  `rg --files tests -g '*.csproj'`). Pass counts are not quoted here: they come
+- 46 test and benchmark projects in `tests/` (re-counted 2026-12-20 at
+  `efcf1b95` with `rg --files tests -g '*.csproj'`). Pass counts are not quoted here: they come
   from CI runs, not from a tree count. See [TESTING.md](./TESTING.md).
 - E2E, PTY, and headless suites run in CI shards; the August 2026 pass counts
   that stood here were removed because they no longer describe the tree.
@@ -446,7 +445,7 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ## 📊 Metrics
 
-> Counts re-measured 2026-12-20 on `dev` at `ddda4183` — see the measuring
+> Counts re-measured 2026-12-20 on `dev` at `efcf1b95` — see the measuring
 > commands in the footnote. Re-measure before quoting. Rows that need a CI run
 > to count (passing tests, warnings) are not quoted here.
 

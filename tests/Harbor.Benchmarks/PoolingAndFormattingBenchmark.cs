@@ -13,7 +13,7 @@ namespace Harbor.Benchmarks;
 ///     <see cref="StringBuilder"/> allocations. Validates that pooling is a
 ///     win for the system-prompt / streaming-coalescer / tool-output paths
 ///     where builders of 1 KiB–16 KiB are rented on every turn.
-///     See <c>src/Harbor.Extensions/PLAN.md</c> P2.
+///     See the #1239 pool design notes in docs/BENCHMARKS.md §5.8.
 /// </summary>
 /// <para><b>Measurement contract (#408)</b> — what this number includes:</para>
 /// <list type="bullet">

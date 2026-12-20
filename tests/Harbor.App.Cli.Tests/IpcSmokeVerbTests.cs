@@ -118,10 +118,52 @@ public class IpcSmokeVerbTests : CafVerbTestBase
         await Assert.That(error.ToString()).Contains("expected missing-key/provider failure");
     }
 
+    [Test]
+    public async Task Runner_RegisteredProviderBranch_UsesRegisteredProviderWithoutPrompt()
+    {
+        var store = new MemorySessionStore();
+        var client = new SmokeClient(store)
+        {
+            Providers = [ProviderId.Create("ollama")],
+        };
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        int exit = await IpcSmokeRunner.RunAsync(
+            output, error, client, store, registeredProviderOnly: true);
+
+        await Assert.That(exit).IsEqualTo(0);
+        string text = output.ToString();
+        await Assert.That(text).Contains("RegisteredProviders ok (count=1, provider=ollama)");
+        await Assert.That(text).Contains("RegisteredProviderCreateSession ok");
+        await Assert.That(text).Contains("registered provider no-network branch passed");
+        await Assert.That(client.PromptCalls).IsEqualTo(0);
+        await Assert.That(client.DeletedSessions).IsEqualTo(1);
+        await Assert.That(error.ToString()).IsEmpty();
+    }
+
+    [Test]
+    public async Task Runner_RegisteredProviderBranch_NoProviders_FailsLoudly()
+    {
+        var store = new MemorySessionStore();
+        var client = new SmokeClient(store);
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        int exit = await IpcSmokeRunner.RunAsync(
+            output, error, client, store, registeredProviderOnly: true);
+
+        await Assert.That(exit).IsEqualTo(1);
+        await Assert.That(error.ToString()).Contains("ipc-smoke: FAIL ListProviders");
+    }
+
     private sealed class SmokeClient(MemorySessionStore store) : IHarborClient
     {
         public Exception? CreateFailure { get; init; }
         public Result? PromptResult { get; init; }
+        public IReadOnlyList<ProviderId> Providers { get; init; } = [];
+        public int PromptCalls { get; private set; }
+        public int DeletedSessions { get; private set; }
         public bool IsConnected { get; private set; }
 
         public Task ConnectAsync(CancellationToken ct = default)
@@ -142,9 +184,12 @@ public class IpcSmokeVerbTests : CafVerbTestBase
         public Task<Result> AbortAgentAsync(CancellationToken ct = default) =>
             Task.FromResult(Result.Success());
 
-        public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
-            Task.FromResult(PromptResult
+        public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default)
+        {
+            PromptCalls++;
+            return Task.FromResult(PromptResult
                 ?? Result.Failure("Provider 'openai' is not registered."));
+        }
 
         public Task<Result<Session>> CreateSessionAsync(
             string dir, string agent, string provider, string model, CancellationToken ct = default)
@@ -160,15 +205,18 @@ public class IpcSmokeVerbTests : CafVerbTestBase
         public Task<Result<Session>> GetSessionAsync(string sessionId, CancellationToken ct = default) =>
             store.GetAsync(sessionId, ct);
 
-        public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
-            store.DeleteAsync(sessionId, ct);
+        public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default)
+        {
+            DeletedSessions++;
+            return store.DeleteAsync(sessionId, ct);
+        }
 
         public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
             string sessionId, CancellationToken ct = default) =>
             store.GetMessagesAsync(sessionId, ct);
 
         public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
-            Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>([]));
+            Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>(Providers));
 
         public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
             string? providerId = null, CancellationToken ct = default) =>

@@ -3729,6 +3729,15 @@ jobs:
   # excludes dependabot), so the gate reports that case instead of failing
   # it. The ruleset's bypass actor is what lets a hotfix through, not this
   # job.
+  # Cancelled lanes are cancellation accounting, not a lane failure. A run
+  # cancelled because a newer push superseded it (the concurrency group
+  # above) leaves lane results of "cancelled", and the gate used to fail
+  # those runs as if a lane had finished badly (runs 50578536115 and
+  # 50601281845). When at least one lane is cancelled and no lane failed,
+  # the gate warns, names the cancelled lanes, and passes: the run itself
+  # still concludes as cancelled, and the superseding run on the new head
+  # is the signal. A lane that failed before the cancellation still fails
+  # the gate, with the failed lane named.
   #
   # The job results are read through `toJSON(needs)` rather than
   # `needs.<id>.result` because two of the job ids contain a hyphen, which
@@ -3755,6 +3764,7 @@ jobs:
           ui="$(output changes ui)"
           aot_lane="$(output changes aot)"
           event="${GITHUB_EVENT_NAME:-}"
+          changes_result="$(result changes)"
           build="$(result build)"
           shards="$(result test)"
           aot="$(result 'aot-publish')"
@@ -3764,7 +3774,33 @@ jobs:
           echo "gate: changes.dotnet=$dotnet changes.packages=$packages changes.ui=$ui changes.aot=$aot_lane"
           echo "gate: build=$build test=$shards aot-publish=$aot test/sample package set=$package_gate perf-gate=$perf"
 
-          [ "$(result changes)" = "success" ] || fail "the path filter failed, so no lane ran at all."
+          # Cancellation accounting, before the lane assertions below. A
+          # cancelled lane means the run was cancelled (a newer push
+          # superseded it, or it was cancelled by hand), not that the lane
+          # finished badly. If no lane failed, warn and pass: the run
+          # still concludes as cancelled. If a lane did fail before the
+          # cancellation, that failure is real, so fail and name it.
+          cancelled_lanes=""
+          failed_lanes=""
+          for spec in "changes=$changes_result" "build=$build" "test=$shards" "aot-publish=$aot" "test-packages=$package_gate" "perf-gate=$perf"; do
+            lane_name="${spec%%=*}"
+            lane_result="${spec#*=}"
+            if [ "$lane_result" = "cancelled" ]; then
+              cancelled_lanes="$cancelled_lanes $lane_name"
+            fi
+            if [ "$lane_result" = "failure" ]; then
+              failed_lanes="$failed_lanes$lane_name "
+            fi
+          done
+          if [ -n "$cancelled_lanes" ]; then
+            if [ -n "$failed_lanes" ]; then
+              fail "lane(s) ${failed_lanes}finished as failure before the run was cancelled (cancelled:$cancelled_lanes); the failure is real and its lane log is the cause."
+            fi
+            echo "::warning::gate: lane(s)$cancelled_lanes finished as cancelled. The run was cancelled (superseded by a newer push or cancelled by hand), so this is cancellation accounting, not a code failure. No lane reported a failure."
+            exit 0
+          fi
+
+          [ "$changes_result" = "success" ] || fail "the path filter failed, so no lane ran at all."
 
           if [ "$dotnet" = "true" ] || [ "$packages" = "true" ] || [ "$ui" = "true" ]; then
             if [ "$GITHUB_ACTOR" = "dependabot[bot]" ]; then

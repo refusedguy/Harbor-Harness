@@ -61,7 +61,7 @@ public class RendererBenchmarkTests
         double p99BudgetMs = contract.Latency.P99Budget.TotalMilliseconds * WallTimeVarianceHeadroom;
 
         // Always print the measured metrics — the CI job greps them into
-        // MEASUREMENTS.md diffs and the run log.
+        // the run log and the BENCHMARKS.md record.
         Console.Out.WriteLine(
             $"[perf] {backendId}: {result.EventsPerSec:F0} ev/s | p99 {result.P99Latency.TotalMilliseconds:F3} ms | {result.AllocatedMbPerThousandEvents:F4} MB/1k ev");
 

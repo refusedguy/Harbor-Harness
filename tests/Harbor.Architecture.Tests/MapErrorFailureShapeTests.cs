@@ -45,7 +45,7 @@
 //      4  type-preserving, therefore the only `MapError`-expressible ones (this wave)
 //     13  re-type the success value, so `MapError` cannot express them (allow-listed)
 //
-// docs/ROP-API-INVENTORY.md row 11 counts "40" sites for the bare
+// The census that prompted this guard counted "40" sites for the bare
 // `Result.Failure(<x>.Error)` spelling and routes them to `MapError`. That count was
 // taken against the bare re-type form, every member of which changes `T`, so none of
 // them is a `MapError` candidate. The row is corrected in the same PR.
@@ -261,8 +261,8 @@ public sealed class MapErrorFailureShapeTests
     ///     converted by the earlier wave; the remaining two are re-types
     ///     (<c>Result&lt;IReadOnlyList&lt;AgentMessage&gt;&gt;</c> and <c>Result</c> both
     ///     have to arrive as <c>Result&lt;Session&gt;</c>). The inventory's own verdict
-    ///     on a re-type is a <c>ConvertFailure</c> wave, not an exemption — see
-    ///     <c>docs/ROP-API-INVENTORY.md</c> §3 row 11 and §4 item 12 — and
+    ///     on a re-type is a <c>ConvertFailure</c> wave, not an exemption — the
+    ///     census row 11 and item 12 said as much — and
     ///     <c>ConvertFailure&lt;T&gt;()</c> composes with <c>MapError</c>, so the prefix
     ///     can still be a function of <c>e</c> rather than a string that merely
     ///     interpolates <c>x.Error</c>.

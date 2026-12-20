@@ -117,8 +117,8 @@ public sealed class SessionArchiveReader
     ///     Read the three parts of an archive.
     /// </summary>
     /// <remarks>
-    ///     Three links, so a chain and not a ladder: docs/ROP-API-INVENTORY.md
-    ///     §3.1 puts the ladder at one or two links and the chain at three up.
+    ///     Three links, so a chain and not a ladder: the convention puts the
+    ///     ladder at one or two links and the chain at three up.
     ///     The manifest, the session and the log each travel through the rail
     ///     instead of being unwrapped beside a guard.
     /// </remarks>

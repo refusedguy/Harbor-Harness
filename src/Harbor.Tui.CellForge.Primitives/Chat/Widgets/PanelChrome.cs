@@ -469,7 +469,7 @@ public static class PanelChrome
             return;
         }
 
-        var cell = Cell.From(new Rune(' '), new CellStyle(PanelBackground));
+        var cell = Cell.From(new Rune(' '), new CellStyle(bg: PanelBackground));
         buffer.Fill(rect, in cell);
     }
 
