@@ -480,6 +480,7 @@ public sealed class CompactionService(
         // A warm entry that still covers this history is enough; a stale one
         // must not block a refresh.
         if (_precomputed.TryGetValue(sessionId, out PrecomputedSummary? existing)
+            && existing is not null
             && existing.MatchesPrefix(messages)
             && ReusingSummaryFits(messages, existing, model))
         {
@@ -558,6 +559,7 @@ public sealed class CompactionService(
                 // summarization under pressure. A stale entry is dropped and
                 // recomputed.
                 if (_precomputed.TryRemove(sessionId, out PrecomputedSummary? cached)
+                    && cached is not null
                     && cached.MatchesPrefix(messages)
                     && ReusingSummaryFits(messages, cached, model))
                 {

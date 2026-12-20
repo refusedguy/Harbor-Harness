@@ -100,7 +100,8 @@ public sealed class MessageConverter
                         return entry.Messages;
                     }
 
-                    if (TryIncremental(source, entry, out ConversionEntry? updated))
+                    if (TryIncremental(source, entry, out ConversionEntry? updated)
+                        && updated is not null)
                     {
                         cache.Compacted = updated;
                         return updated.Messages;
@@ -131,7 +132,8 @@ public sealed class MessageConverter
                     return entry.Messages;
                 }
 
-                if (TryIncremental(raw, entry, out ConversionEntry? updated))
+                if (TryIncremental(raw, entry, out ConversionEntry? updated)
+                    && updated is not null)
                 {
                     rawCache.Raw = updated;
                     return updated.Messages;

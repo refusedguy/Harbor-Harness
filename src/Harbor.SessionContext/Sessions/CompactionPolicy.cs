@@ -670,8 +670,11 @@ public static class CompactionPolicy
 
         internal int RawCount => _rawCount;
 
+        /// <summary>Number of messages in the compacted view.</summary>
         public int Count => _rawCount - _keptStart;
 
+        /// <summary>Message at <paramref name="index" /> in compacted-view order.</summary>
+        /// <param name="index">Zero-based view index.</param>
         public AgentMessage this[int index]
         {
             get
@@ -696,6 +699,7 @@ public static class CompactionPolicy
             }
         }
 
+        /// <summary>Enumerate the view in compacted order: summary, kept tail, appended messages.</summary>
         public IEnumerator<AgentMessage> GetEnumerator()
         {
             yield return _source[_summaryIndex];
