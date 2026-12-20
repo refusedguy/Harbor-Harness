@@ -149,9 +149,10 @@ internal static class AttachRunner
             statusHandler = (_, args) => runner.ApplyConnectionStatus(args.Status);
             runtime.Reconnecting.StatusChanged += statusHandler;
 
-            runTask = runner.RunAsync(linkedCts.Token);
+            Task<int> activeRunTask = runner.RunAsync(linkedCts.Token);
+            runTask = activeRunTask;
             Task firstFrameTask = StartupProbe.WaitForFirstFrameAsync(linkedCts.Token);
-            Task completed = await Task.WhenAny(runTask, firstFrameTask).ConfigureAwait(false);
+            Task completed = await Task.WhenAny(activeRunTask, firstFrameTask).ConfigureAwait(false);
             if (completed == firstFrameTask)
             {
                 await firstFrameTask.ConfigureAwait(false);
@@ -169,7 +170,7 @@ internal static class AttachRunner
                     linkedCts.Token);
             }
 
-            return await runTask.ConfigureAwait(false);
+            return await activeRunTask.ConfigureAwait(false);
         }
         finally
         {

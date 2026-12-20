@@ -172,8 +172,9 @@ internal static class StartupProbe
         Task task;
         lock (Gate)
         {
-            _firstFrame ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            task = _firstFrame.Task;
+            TaskCompletionSource<bool> firstFrame = _firstFrame
+                ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            task = firstFrame.Task;
         }
 
         return task.WaitAsync(ct);
