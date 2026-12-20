@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
@@ -179,8 +180,14 @@ internal sealed class SessionSwitchManager(
         }
 
         await SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
-        _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
-            new SessionTab(SessionId.Create(host.SessionModel.Id), host.SessionModel.Title)));
+        // Attach's synthetic "connecting" row is replaced by the real session
+        // tab once bootstrap resolves it; it is not a tab the user can switch
+        // back to.
+        if (!string.Equals(host.SessionModel.Id, AttachRunner.PlaceholderSessionId, StringComparison.Ordinal))
+        {
+            _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+                new SessionTab(SessionId.Create(host.SessionModel.Id), host.SessionModel.Title)));
+        }
 
         if (host.SessionStore is { } store
             && await store.ListAsync(ct: ct).ConfigureAwait(false) is { IsSuccess: true } listed)

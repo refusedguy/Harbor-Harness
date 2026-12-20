@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
@@ -220,6 +221,63 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
+    public async Task SlashPalette_TypedSettings_OpensWindow()
+    {
+        using var rig = ReplTestRig.Create();
+        await TypeLineAsync(rig, "/settings");
+
+        await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SlashPalette_TypedCdWithPath_UpdatesSessionDirectory()
+    {
+        var store = new MemorySessionStore();
+        Session created = (await store.CreateAsync(Directory.GetCurrentDirectory(), "code", "test", "test-model")).Value;
+        using var rig = ReplTestRig.Create(sessionStore: store, session: created);
+        string target = Path.Combine(Path.GetTempPath(), "harbor-cd-slash-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(target);
+        try
+        {
+            await TypeLineAsync(rig, "/cd " + target);
+
+            await Assert.That(rig.Runner.SessionModel.Directory)
+                .IsEqualTo(Path.TrimEndingDirectorySeparator(Path.GetFullPath(target)));
+            await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        }
+        finally
+        {
+            Directory.Delete(target, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task SlashPalette_ListsLocalCommands_AndBareCdOpensPathInput()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Runner.Commands.OpenSlashPalette();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "settings")).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "cd")).IsTrue();
+        rig.Runner._palette.Hide();
+
+        await TypeLineAsync(rig, "/cd");
+        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("cd");
+    }
+
+    [Test]
+    public async Task AttachPlaceholder_DoesNotLeaveConnectingTabBehind()
+    {
+        Session placeholder = ReplTestRig.MakeSession(AttachRunner.PlaceholderSessionId, "Connecting…");
+        using var rig = ReplTestRig.Create(session: placeholder);
+
+        await rig.Runner.Sessions.SeedWelcomeChromeAsync("test/test-model");
+
+        await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Tabs.Length).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task ConfigSettingsStore_RoundTripsAllUiSettingsThroughConfigJson()
     {
         string dir = Path.Combine(Path.GetTempPath(), "harbor-ui-settings-" + Guid.NewGuid().ToString("N"));
@@ -321,6 +379,18 @@ public class SessionDirectoryAndTabsTests
 
     private static RenderKeyEvent Char(char c) =>
         new(KeyCode.Char, new Rune(c), RenderKeyModifiers.None, RenderKeyEventType.Press, false);
+
+    private static async Task TypeLineAsync(ReplTestRig rig, string text)
+    {
+        foreach (char c in text)
+        {
+            await rig.Runner.Input.HandleKeyAsync(Char(c), CancellationToken.None);
+        }
+
+        await rig.Runner.Input.HandleKeyAsync(
+            new RenderKeyEvent(KeyCode.Enter, default, RenderKeyModifiers.None, KeyEventType.Press, false),
+            CancellationToken.None);
+    }
 
     private static int FindRow(Harbor.Ui.Framework.Rendering.ScreenBuffer buffer, Rect rect, string text)
     {

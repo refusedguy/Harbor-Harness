@@ -56,6 +56,15 @@ internal static class SessionStatsAggregator
             }
         }
 
+        // A history with no token usage has spent nothing: zero is known, not
+        // an unpriced floor. Only real usage loses its price when history alone
+        // cannot recompute the bill.
+        bool hasUsage = inputTokens != 0
+            || outputTokens != 0
+            || reasoningTokens != 0
+            || cacheRead != 0
+            || cacheWrite != 0;
+
         return new SessionMetadata(
             cost,
             inputTokens,
@@ -65,6 +74,6 @@ internal static class SessionStatsAggregator
             cacheWrite,
             count,
             null,
-            IsCostKnown: false);
+            IsCostKnown: !hasUsage);
     }
 }

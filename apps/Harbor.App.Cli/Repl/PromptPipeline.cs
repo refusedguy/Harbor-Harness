@@ -132,39 +132,48 @@ internal sealed class PromptPipeline(
 
         if (text.StartsWith('/'))
         {
-            string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
-
-            // Same catalog as palette commits — one resolution point.
-            // The full slash line travels in RawInput (info commands need args).
-            if (catalog.TryResolve(cmd, out var slashCmd) && slashCmd is not null)
-            {
-                await slashCmd.ExecuteAsync(new ReplCommandContext(host, cmd, text), ct).ConfigureAwait(false);
-                return;
-            }
-
-            // Uncatalogued slash text falls through to the legacy dispatcher.
-            var outcome = await legacy.Value.RunAsync(
-                text,
-                line => { host.Bridge.AppendSystemLine(line); host.WakeUp(); },
-                prompt =>
-                {
-                    host.Bridge.AppendSystemLine($"{prompt} — интерактивный ввод недоступен в consoleex, используйте legacy TUI (/exit)");
-                    host.WakeUp();
-                    return Task.FromResult(string.Empty);
-                },
-                host.Agent, host.SessionModel).ConfigureAwait(false);
-
-            if (outcome.ShouldQuit)
-            {
-                host.RequestQuit(outcome.ExitCode);
-            }
-
+            await SubmitSlashAsync(text, ct).ConfigureAwait(false);
             return;
         }
 
         // Fresh abort token per prompt (no-op guard while a run is active).
         StartPromptRun(text, ct);
+    }
+
+    /// <summary>
+    ///     Resolve and execute one complete slash line through the same catalog
+    ///     first / legacy fallback path as composer submit. Shared with the
+    ///     slash palette when the typed query carries arguments.
+    /// </summary>
+    internal async Task SubmitSlashAsync(string text, CancellationToken ct)
+    {
+        string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
+
+        // Same catalog as palette commits — one resolution point.
+        // The full slash line travels in RawInput (info commands need args).
+        if (catalog.TryResolve(cmd, out var slashCmd) && slashCmd is not null)
+        {
+            await slashCmd.ExecuteAsync(new ReplCommandContext(host, cmd, text), ct).ConfigureAwait(false);
+            return;
+        }
+
+        // Uncatalogued slash text falls through to the legacy dispatcher.
+        var outcome = await legacy.Value.RunAsync(
+            text,
+            line => { host.Bridge.AppendSystemLine(line); host.WakeUp(); },
+            prompt =>
+            {
+                host.Bridge.AppendSystemLine($"{prompt} — интерактивный ввод недоступен в consoleex, используйте legacy TUI (/exit)");
+                host.WakeUp();
+                return Task.FromResult(string.Empty);
+            },
+            host.Agent, host.SessionModel).ConfigureAwait(false);
+
+        if (outcome.ShouldQuit)
+        {
+            host.RequestQuit(outcome.ExitCode);
+        }
     }
 
     /// <summary>Begin a model turn for already-extracted text (submit + queue drain share it).</summary>

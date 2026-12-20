@@ -410,6 +410,34 @@ public class JsonlSessionStoreCancellationTests
     }
 
     [Test]
+    public async Task GetStatsAsync_EmptyHistory_ReportsKnownZeroCost()
+    {
+        var store = CreateStore();
+        try
+        {
+            var created = await store.CreateAsync("/test", "code", "anthropic", "claude-opus-4");
+            await Assert.That(created).IsSuccessful();
+
+            var empty = await store.GetStatsAsync(created.Value.Id);
+            await Assert.That(empty.IsSuccess).IsTrue();
+            await Assert.That(empty.Value.IsCostKnown).IsTrue();
+            await Assert.That(empty.Value.Cost).IsEqualTo(0m);
+
+            await store.AppendMessageAsync(
+                created.Value.Id,
+                TestMessages.Assistant("hi", id: "a1", sessionId: created.Value.Id, usage: new Usage(10, 5), model: "claude-opus-4"));
+
+            var used = await store.GetStatsAsync(created.Value.Id);
+            await Assert.That(used.IsSuccess).IsTrue();
+            await Assert.That(used.Value.IsCostKnown).IsFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(store.GetRootDirectory())) Directory.Delete(store.GetRootDirectory(), true);
+        }
+    }
+
+    [Test]
     public async Task GetStatsAsync_PreCancelledToken_ExistingFile_PropagatesCancellation()
     {
         string tempDir = Path.Combine(Path.GetTempPath(), $"harbor-test-{Guid.NewGuid():N}");

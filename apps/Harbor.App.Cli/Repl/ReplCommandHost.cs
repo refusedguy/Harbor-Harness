@@ -51,26 +51,55 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     internal void OpenSlashPalette()
     {
         var commands = GetDispatcher().GetRegisteredCommands();
-        var items = commands.Select(cmd => new CommandItem(
-            Id: cmd.Name,
-            Title: CommandNameHumanizer.Humanize(cmd.Name),
-            Detail: cmd.Description,
-            Shortcut: cmd.Usage,
-            // #462: the group comes from the shared registry, so this list cannot
-            // drift from the commands it groups.
-            Group: SlashCommandCatalog.Find(cmd.Name)?.Group ?? SlashCommandCatalog.GroupOther
-        )).ToArray();
+        var localCommands = host._catalog.GetAll();
+        var items = new List<CommandItem>(commands.Count + localCommands.Count);
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         // #3629: the same aliases the slash dispatcher accepts now resolve in
         // the palette, so typing "quit" finds the /exit row instead of nothing.
         host._palette.ClearAliases();
         foreach (var cmd in commands)
         {
+            items.Add(new CommandItem(
+                Id: cmd.Name,
+                Title: CommandNameHumanizer.Humanize(cmd.Name),
+                Detail: cmd.Description,
+                Shortcut: cmd.Usage,
+                // #462: the group comes from the shared registry, so this list cannot
+                // drift from the commands it groups.
+                Group: SlashCommandCatalog.Find(cmd.Name)?.Group ?? SlashCommandCatalog.GroupOther));
+            known.Add(cmd.Name);
             foreach (var alias in cmd.Aliases)
             {
                 if (!string.IsNullOrWhiteSpace(alias))
                 {
                     host._palette.AddAlias(alias, cmd.Name);
+                }
+            }
+        }
+
+        // CellForge-local commands (/settings, /cd, /attach, …) live in
+        // ReplCommandCatalog and run on submit, so the palette must advertise
+        // them too; otherwise / on an empty composer opens a frontier that
+        // cannot reach the local commands.
+        foreach (var command in localCommands)
+        {
+            if (!known.Add(command.Id))
+            {
+                continue;
+            }
+
+            items.Add(new CommandItem(
+                Id: command.Id,
+                Title: command.Title,
+                Detail: command.Description,
+                Shortcut: command.Shortcut ?? string.Empty,
+                Group: command.Group));
+            foreach (var alias in command.Aliases)
+            {
+                if (!string.IsNullOrWhiteSpace(alias))
+                {
+                    host._palette.AddAlias(alias, command.Id);
                 }
             }
         }
