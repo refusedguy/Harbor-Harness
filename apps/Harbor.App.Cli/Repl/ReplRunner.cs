@@ -166,7 +166,7 @@ internal sealed class ReplRunner
 
         // Read through the IsSuccess ternary rather than a bare `.Value`. CFE0001
         // models this shape and does NOT model the early-return guard above —
-        // docs/ROP-API-INVENTORY.md §5.4 lists that shape among the false
+        // the CfeValueBaselineTests census lists that shape among the false
         // positives that need a pragma — and a guard this file would then depend
         // on is not a guard. The default arm is unreachable in practice: the
         // failure already returned above. It exists to satisfy the analyzer, NOT
@@ -290,7 +290,7 @@ internal sealed class ReplRunner
             {
                 SlashCommandOutcome outcome = await _slashes.HandleAsync(
                     #pragma warning disable CFE0001
-                    // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+                    // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
                     // Guard upstream is an early-return guard..
                     // The .Value is read inside a slash-handler lambda, further from the guard than the
                     // analyzer's body walk models.

@@ -111,7 +111,7 @@ internal static class JsonProviderDiscovery
                         continue;
                     }
                     #pragma warning disable CFE0001
-                    // CFE0001 false positive. Baseline: docs/ROP-API-INVENTORY.md 5.
+                    // CFE0001 false positive. Baseline: the CFE0001 census in CfeValueBaselineTests.
                     // Guard upstream is an loop-continue guard.
                     var config = result.Value;
                     #pragma warning restore CFE0001
@@ -198,7 +198,7 @@ public static void RegisterJsonProviders(
                 }
 
                 #pragma warning disable CFE0001
-                // CFE0001 false positive. Baseline: docs/ROP-API-INVENTORY.md 5.
+                // CFE0001 false positive. Baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an loop-continue guard.
                 var config = loaded.Value;
                 #pragma warning restore CFE0001

@@ -834,7 +834,6 @@ dotnet_diagnostic.ADP0001.severity = suggestion
 #      new'd only in HostBuilder.cs").
 #
 # Canonical reference: docs/ARCHITECTURE_LAYERS.md
-# Audit history:       docs/CODE_PRINCIPLES_AUDIT.md §15
 #
 # Before adding a <ProjectReference> to any .csproj, check the allowed /
 # forbidden matrix in docs/ARCHITECTURE_LAYERS.md §2. If you violate a rule,

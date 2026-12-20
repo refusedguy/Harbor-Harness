@@ -168,7 +168,7 @@ Post-R31 tech-debt backlog still has several large classes that mix concerns.
 
 ## References
 - ROADMAP.md → Tech Debt — God-objects still pending decomposition
-- PROJECT_STATUS.md → Top 3 next steps
+- ROADMAP.md → Top 3 next steps
 EOF
 )" \
   "priority: high" "type: tech-debt" "area: architecture" "area: providers"
@@ -195,10 +195,10 @@ Likely Avalonia.Headless issue, but needs confirmation + mitigation.
 - [ ] Root-cause investigation documented
 - [ ] Tests either fixed or explicitly marked as known-flaky with retry/skip policy
 - [ ] CI does not report them as hard failures without a clear label
-- [ ] PROJECT_STATUS.md / ROADMAP.md updated
+- [ ] ROADMAP.md updated
 
 ## References
-- docs/PROJECT_STATUS.md → Known broken / pre-existing
+- docs/ROADMAP.md → Known broken / pre-existing
 - docs/ROADMAP.md → Testing debt
 EOF
 )" \
@@ -310,7 +310,7 @@ create_issue \
 - [ ] Better coverage of ConsoleEx PTY + Avalonia headless paths
 
 ## Acceptance criteria
-- [ ] Coverage numbers updated in PROJECT_STATUS / ROADMAP
+- [ ] Coverage numbers updated in ROADMAP
 - [ ] New tests are stable in CI
 EOF
 )" \

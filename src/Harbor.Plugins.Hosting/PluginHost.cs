@@ -206,7 +206,7 @@ public sealed class PluginHost
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             foreach (var plugin in instantiated.Value)
             #pragma warning restore CFE0001
             {
