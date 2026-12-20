@@ -62,11 +62,14 @@ public class CompactionServiceTests
             tailTurns: tailTurns);
     }
 
-    private static ToolResultMessage ToolResult(string toolName, string output) => new(
+    private static ToolResultMessage ToolResult(string toolName, string output) =>
+        ToolResultFor("call-1", toolName, output);
+
+    private static ToolResultMessage ToolResultFor(string callId, string toolName, string output) => new(
         Guid.NewGuid().ToString("N"),
         "session-1",
         DateTimeOffset.UtcNow,
-        new[] { new ToolResultEntry("call-1", toolName, output, false) });
+        new[] { new ToolResultEntry(callId, toolName, output, false) });
 
     [Test]
     public async Task ShouldCompact_ReturnsFalse_WhenUnderReserve()
@@ -389,13 +392,16 @@ public class CompactionServiceTests
         // window compaction is freeing. The prompt now keeps the newest head
         // messages inside ContextWindow − output − reserve.
         var capturing = new CapturingSummaryClient("capped summary");
-        var tracker = new TokenTracker { ReserveTokens = 100 };
-        // Each message is ~200 tokens: tailStart == Count.
-        var svc = CreateService(capturing, tracker, keepRecentTokens: 1, tailTurns: 0);
+        var tracker = new TokenTracker { ReserveTokens = 2_000 };
+        // The newest message is an assistant oversized for the tail budget, so
+        // the whole history folds into the head while the newest user message
+        // fits the budget and is not pinned out of it.
+        var svc = CreateService(capturing, tracker, keepRecentTokens: 300, tailTurns: 0);
 
         var messages = new List<AgentMessage>();
         for (int i = 0; i < 10; i++)
             messages.Add(MessageFixtures.User($"captest-{i:D2}-" + new string('x', 400)));
+        messages.Add(MessageFixtures.Assistant(new string('z', 2_000)));
 
         int headEstimate = new TokenTracker().EstimateTokens(messages);
         // Budget lands mid-head: the full head does not fit, one message does.
@@ -431,9 +437,14 @@ public class CompactionServiceTests
     {
         // Companion: a head inside the budget is pasted whole, with no marker.
         var capturing = new CapturingSummaryClient("full summary");
-        var svc = CreateService(capturing, keepRecentTokens: 1, tailTurns: 0);
+        var svc = CreateService(capturing, keepRecentTokens: 300, tailTurns: 0);
 
-        var messages = new List<AgentMessage> { MessageFixtures.User("fit-aa"), MessageFixtures.User("fit-bb") };
+        var messages = new List<AgentMessage>
+        {
+            MessageFixtures.User("fit-aa"),
+            MessageFixtures.Assistant("fit-bb"),
+            MessageFixtures.Assistant(new string('z', 2_000))
+        };
 
         var result = await svc.CompactAsync("session-1", messages, HugeModel);
 
@@ -555,6 +566,156 @@ public class CompactionServiceTests
         {
             await Assert.That(afterView[i].Id).IsEqualTo(beforeView[i].Id);
         }
+    }
+
+    [Test]
+    public async Task CompactAsync_NewestUserMessage_IsPinnedWhenItAloneExceedsBudget()
+    {
+        var svc = CreateService(new SummaryLlmClient("summary"), keepRecentTokens: 100, tailTurns: 0);
+        var newest = MessageFixtures.User(new string('u', 20_000));
+        var messages = new List<AgentMessage>
+        {
+            MessageFixtures.User("old request"),
+            MessageFixtures.Assistant("old answer"),
+            newest
+        };
+
+        var result = await svc.CompactAsync("session-1", messages, HugeModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.PrunedMessageCount).IsEqualTo(2);
+        var summary = (AssistantMessage)result.Value.SummaryMessage;
+        await Assert.That(summary.SummaryFirstKeptId).IsEqualTo(newest.Id);
+        var raw = new List<AgentMessage>(messages) { result.Value.SummaryMessage };
+        var view = CompactionPolicy.MaterializeCompactedView(raw);
+        await Assert.That(view.Any(m => ReferenceEquals(m, newest))).IsTrue()
+            .Because("the newest user request must survive verbatim even when it alone exceeds the tail budget");
+    }
+
+    [Test]
+    public async Task CompactAsync_RepeatedCompaction_KeepsPreviousSummaryInPrompt()
+    {
+        var capturing = new CapturingSummaryClient("second summary");
+        var tracker = new TokenTracker { ReserveTokens = 2_000 };
+        const int summaryOutputTokens = 8192;
+        var tight = new ModelInfo(
+            "test-model", "test", "Test Model", summaryOutputTokens + 2_000 + 500, 1_024,
+            false, false, true, Pricing.Unknown, "openai");
+        var svc = CreateService(capturing, tracker, keepRecentTokens: 1, tailTurns: 0);
+
+        var previous = new AssistantMessage(
+            Guid.NewGuid().ToString("N"),
+            "session-1",
+            DateTimeOffset.UtcNow,
+            [new TextPart("PREVIOUS-SUMMARY-MARKER")],
+            StopReason.Stop,
+            new Usage(0, 10),
+            "test-model",
+            IsSummary: true,
+            SummaryFirstKeptId: null);
+        var messages = new List<AgentMessage> { previous };
+        for (int i = 0; i < 10; i++)
+            messages.Add(MessageFixtures.User($"follow-{i:D2}-" + new string('x', 400)));
+
+        var result = await svc.CompactAsync("session-1", messages, tight);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        string prompt = PromptText(capturing);
+        await Assert.That(prompt.Contains("<previous_summary>")).IsTrue();
+        await Assert.That(prompt.Contains("PREVIOUS-SUMMARY-MARKER")).IsTrue()
+            .Because("a prior summary dropped by the prompt cap must still reach the next summarization");
+    }
+
+    [Test]
+    public async Task CompactAsync_HugeToolOutputInHead_IsTrimmedInSummaryPrompt()
+    {
+        var capturing = new CapturingSummaryClient("summary");
+        var tracker = new TokenTracker { ReserveTokens = 2_000 };
+        const int summaryOutputTokens = 8192;
+        var tight = new ModelInfo(
+            "test-model", "test", "Test Model", summaryOutputTokens + 2_000 + 1_500, 1_024,
+            false, false, true, Pricing.Unknown, "openai");
+        var svc = CreateService(capturing, tracker, keepRecentTokens: 1, tailTurns: 0);
+        string huge = new string('q', 50_000);
+        var messages = new List<AgentMessage>
+        {
+            MessageFixtures.User("start"),
+            AssistantWithToolCall("call-1", "read"),
+            ToolResult("read", huge),
+            MessageFixtures.User("final request")
+        };
+
+        var result = await svc.CompactAsync("session-1", messages, tight);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        string prompt = PromptText(capturing);
+        await Assert.That(prompt.Contains("[tool:read]")).IsTrue();
+        await Assert.That(prompt.Contains("truncated")).IsTrue();
+        await Assert.That(prompt.Contains(huge)).IsFalse();
+        await Assert.That(prompt.Length).IsLessThan(10_000)
+            .Because("the summary request must not overflow a small summary model with raw tool output");
+    }
+
+    [Test]
+    public async Task CompactAsync_OversizedNewestHeadMessage_IsOmittedFromSummaryPrompt()
+    {
+        var capturing = new CapturingSummaryClient("summary");
+        var tracker = new TokenTracker { ReserveTokens = 2_000 };
+        const int summaryOutputTokens = 8192;
+        var tight = new ModelInfo(
+            "test-model", "test", "Test Model", summaryOutputTokens + 2_000 + 500, 1_024,
+            false, false, true, Pricing.Unknown, "openai");
+        var svc = CreateService(capturing, tracker, keepRecentTokens: 1, tailTurns: 0);
+        string huge = new string('h', 50_000);
+        var messages = new List<AgentMessage>
+        {
+            MessageFixtures.User("old request"),
+            MessageFixtures.Assistant(huge),
+            MessageFixtures.User("tail request")
+        };
+
+        var result = await svc.CompactAsync("session-1", messages, tight);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        string prompt = PromptText(capturing);
+        await Assert.That(prompt.Contains("omitted to fit context")).IsTrue();
+        await Assert.That(prompt.Contains(huge)).IsFalse();
+        await Assert.That(prompt.Length).IsLessThan(10_000)
+            .Because("a single oversized head message must not be forced into the summary request");
+    }
+
+    [Test]
+    public async Task CompactAsync_HugeToolOutputsInTail_DoNotRetriggerCompaction()
+    {
+        const int window = 32_000;
+        var tracker = new TokenTracker();
+        var model = new ModelInfo(
+            "test-model", "test", "Test Model", window, 1_024,
+            false, false, true, Pricing.Unknown, "openai");
+        var svc = CreateService(new SummaryLlmClient("summary"), tracker,
+            keepRecentTokens: 20_000, tailTurns: 2);
+
+        var messages = new List<AgentMessage>();
+        for (int i = 0; i < 20; i++)
+            messages.Add(MessageFixtures.User(new string('x', 3_000) + $"-{i}"));
+        for (int i = 0; i < 4; i++)
+        {
+            messages.Add(AssistantWithToolCall($"call-{i}", "read"));
+            messages.Add(ToolResultFor($"call-{i}", "read",
+                i < 2 ? new string('q', 100_000) : "small output"));
+        }
+
+        await Assert.That(tracker.ShouldCompact(messages, model)).IsTrue();
+
+        var result = await svc.CompactAsync("session-huge-tail", messages, model);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        var raw = new List<AgentMessage>(messages) { result.Value.SummaryMessage };
+        var view = CompactionPolicy.MaterializeCompactedView(raw);
+        await Assert.That(tracker.EstimateTokens(view))
+            .IsLessThan(window - tracker.EffectiveReserveTokens(model));
+        await Assert.That(tracker.ShouldCompact(view, model)).IsFalse()
+            .Because("trimmed tool outputs in the kept tail must not keep the compacted view over threshold");
     }
 
     /// <summary>#1101: service thresholds refuse non-positive values; TailTurns=0 disables the floor.</summary>

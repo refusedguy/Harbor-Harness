@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Application.Sessions;
+using Harbor.TestKit;
 namespace Harbor.Core.Tests;
 /// <summary>
 ///     Tests for the #235 model-context cap on the tool-result → LLM path:
@@ -17,19 +19,38 @@ public class ToolResultContextTrimTests
     private static ToolResultMessage Results(params ToolResultEntry[] entries) =>
         new("m-trim", SessionId, Ts, entries);
 
+    private static AgentMessage[] History(params ToolResultEntry[] entries) =>
+        History(Results(entries));
+
+    private static AgentMessage[] History(ToolResultMessage result)
+    {
+        var entries = result.Results;
+        var parts = new ContentPart[entries.Count];
+        for (int i = 0; i < entries.Count; i++)
+        {
+            parts[i] = new ToolCallPart(
+                entries[i].ToolCallId,
+                entries[i].ToolName,
+                JsonDocument.Parse("{}").RootElement.Clone());
+        }
+
+        var assistant = TestMessages.AssistantParts(
+            parts, id: "a-trim", sessionId: SessionId, createdAt: Ts,
+            stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
+        return new AgentMessage[] { assistant, result };
+    }
+
     [Test]
     public async Task ToLlmMessages_LongPayload_CappedWithMarker()
     {
         var converter = new MessageConverter();
         string payload = new string('x', ToolResultContextTrim.MaxToolResultChars + 500);
 
-        var result = converter.ToLlmMessages(new AgentMessage[]
-        {
-            Results(new ToolResultEntry("call-1", "bash", payload, true))
-        });
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "bash", payload, true)));
 
-        await Assert.That(result.Count).IsEqualTo(1);
-        var llm = (LlmToolResultMessage)result[0];
+        await Assert.That(result.Count).IsEqualTo(2);
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.IsError).IsTrue();
         await Assert.That(llm.Output.Length).IsLessThan(payload.Length);
         await Assert.That(llm.Output).Contains("truncated");
@@ -43,12 +64,10 @@ public class ToolResultContextTrimTests
         string head = "Error: 429 Too Many Requests — retry after 30s. ";
         string payload = head + new string('m', ToolResultContextTrim.MaxToolResultChars);
 
-        var result = converter.ToLlmMessages(new AgentMessage[]
-        {
-            Results(new ToolResultEntry("call-1", "webfetch", payload, true))
-        });
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "webfetch", payload, true)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output.StartsWith(head)).IsTrue();
         await Assert.That(llm.Output.StartsWith(payload.Substring(0, ToolResultContextTrim.MaxToolResultChars))).IsTrue();
     }
@@ -59,12 +78,10 @@ public class ToolResultContextTrimTests
         var converter = new MessageConverter();
         const string payload = "file contents here";
 
-        var result = converter.ToLlmMessages(new AgentMessage[]
-        {
-            Results(new ToolResultEntry("call-1", "read", payload, false))
-        });
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "read", payload, false)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output).IsEqualTo(payload);
         await Assert.That(llm.IsError).IsFalse();
     }
@@ -75,12 +92,10 @@ public class ToolResultContextTrimTests
         var converter = new MessageConverter();
         string payload = new string('y', ToolResultContextTrim.MaxToolResultChars);
 
-        var result = converter.ToLlmMessages(new AgentMessage[]
-        {
-            Results(new ToolResultEntry("call-1", "read", payload, false))
-        });
+        var result = converter.ToLlmMessages(
+            History(new ToolResultEntry("call-1", "read", payload, false)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output).IsEqualTo(payload);
     }
 
@@ -91,7 +106,7 @@ public class ToolResultContextTrimTests
         string payload = new string('z', ToolResultContextTrim.MaxToolResultChars + 100);
         var domain = Results(new ToolResultEntry("call-1", "bash", payload, true));
 
-        _ = converter.ToLlmMessages(new AgentMessage[] { domain });
+        _ = converter.ToLlmMessages(History(domain));
 
         await Assert.That(domain.Results[0].Output).IsEqualTo(payload);
         await Assert.That(domain.Results[0].Output.Length).IsEqualTo(payload.Length);

@@ -148,7 +148,7 @@
 //
 //   1. NonVacuity_TheScanFindsTheAggregateAndItsRealCallSites — the live
 //      detector is exercised against real source: it must find the holders, it
-//      must find CompactionService's three real calls, and it must report
+//      must find CompactionService's four real calls, and it must report
 //      AgentLoop's field as calling nothing.
 //   2. Control_* (four of them) — synthetic WORSE states are fed through the
 //      SAME comparison functions the real tests use, and each must be reported
@@ -299,8 +299,9 @@ public sealed class TokenTrackingRatchet
         new("src/Harbor.AgentRuntime/Agents/BackgroundDrain.cs", ["RecordAppendedMessage"],
             "appends drained background output to the running estimate", false),
         new("src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs",
-            ["EstimateTokens", "ShouldCompact"],
-            "asks whether to compact, and sizes the histogram it logs either way", false),
+            ["EstimateTokens", "RecordAppendedMessage", "ShouldCompact"],
+            "asks whether to compact, sizes the histogram it logs either way, and records "
+            + "the summary message it appends to the session", false),
         new("src/Harbor.AgentRuntime/Agents/Pipeline/SteeringDrainBehavior.cs",
             ["RecordAppendedMessage"],
             "records the steer message that was appended to the history", false),
@@ -319,10 +320,10 @@ public sealed class TokenTrackingRatchet
         new("src/Harbor.SessionContext/Sessions/CompactionView.cs", [],
             "the seam's forwarder (#1612): hands the tracker to the CompactionPolicy statics, calls no member itself", true),
         new("src/Harbor.SessionContext/Sessions/CompactionService.cs",
-            ["Estimate", "EstimateMessage", "ShouldCompact"],
-            "counts text and history and asks the tracker for the budget verdict "
+            ["Estimate", "EstimateMessage", "RecordTurnUsage", "ShouldCompact"],
+            "counts text and history, asks the tracker for the budget verdict "
             + "(#1106: ShouldCompact delegates instead of scanning past the O(1) "
-            + "cache); never records", false),
+            + "cache), and records the summarizer call's usage", false),
         new("src/Harbor.SessionContext/Sessions/TokenTracker.cs", ["Estimate", "EstimateMessage"],
             "the sole implementor. KNOWN OVER-ATTRIBUTION: these two are its own delegations "
             + "to the ITokenEstimator it holds, not calls on the aggregate — a "
@@ -352,8 +353,10 @@ public sealed class TokenTrackingRatchet
         new("IUsageRecorder", ["RecordAppendedMessage", "RecordTurnUsage", "RecordUpdatedMessage"],
         [
             "src/Harbor.AgentRuntime/Agents/BackgroundDrain.cs",
+            "src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs",
             "src/Harbor.AgentRuntime/Agents/Pipeline/SteeringDrainBehavior.cs",
             "src/Harbor.AgentRuntime/Agents/TurnRunner.cs",
+            "src/Harbor.SessionContext/Sessions/CompactionService.cs",
         ]),
         new("ICompactionHeuristic", ["ShouldCompact"],
         ["src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs",
@@ -582,7 +585,7 @@ public sealed class TokenTrackingRatchet
 
     /// <summary>
     ///     The scan is proven against real source, not against a synthetic string: it must
-    ///     find the aggregate, find <c>CompactionService</c>'s three genuine calls, and
+    ///     find the aggregate, find <c>CompactionService</c>'s four genuine calls, and
     ///     report <c>AgentLoop</c>'s field as calling nothing. A detector that silently
     ///     stopped matching would leave every test above green.
     /// </summary>
@@ -604,8 +607,8 @@ public sealed class TokenTrackingRatchet
                    + "rather than letting a ratchet quietly stop watching it");
 
         await Assert.That(measured["src/Harbor.SessionContext/Sessions/CompactionService.cs"].ToList())
-            .IsEquivalentTo(new[] { "Estimate", "EstimateMessage", "ShouldCompact" })
-            .Because("this is the detector proving it fires on real code — three real member calls "
+            .IsEquivalentTo(new[] { "Estimate", "EstimateMessage", "RecordTurnUsage", "ShouldCompact" })
+            .Because("this is the detector proving it fires on real code — four real member calls "
                    + "in a real product file, found by the same receiver-agnostic pattern the "
                    + "ratchet above grades with (#1106: verdict via tracker, no own scan)");
 

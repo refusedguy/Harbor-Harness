@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
@@ -44,6 +45,27 @@ public class ToolOutputSpillTests
     private static ToolResultMessage Results(ToolResultEntry entry) =>
         new("m-spill", SessionId, Ts, [entry]);
 
+    private static AgentMessage[] History(ToolResultEntry entry) =>
+        History(Results(entry));
+
+    private static AgentMessage[] History(ToolResultMessage result)
+    {
+        var entries = result.Results;
+        var parts = new ContentPart[entries.Count];
+        for (int i = 0; i < entries.Count; i++)
+        {
+            parts[i] = new ToolCallPart(
+                entries[i].ToolCallId,
+                entries[i].ToolName,
+                JsonDocument.Parse("{}").RootElement.Clone());
+        }
+
+        var assistant = TestMessages.AssistantParts(
+            parts, id: "a-spill", sessionId: SessionId, createdAt: Ts,
+            stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
+        return [assistant, result];
+    }
+
     // ── the overflow case ────────────────────────────────────────────────
 
     [Test]
@@ -58,9 +80,9 @@ public class ToolOutputSpillTests
         string payload = new string('x', ToolResultContextTrim.MaxToolResultChars + 2000);
 
         var result = converter.ToLlmMessages(
-            [Results(new ToolResultEntry("call-1", "bash", payload, false))]);
+            History(new ToolResultEntry("call-1", "bash", payload, false)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output).Contains("[spilled:");
         await Assert.That(llm.Output.Length).IsLessThan(payload.Length);
 
@@ -83,7 +105,7 @@ public class ToolOutputSpillTests
         string payload = new string('x', ToolResultContextTrim.MaxToolResultChars + 2000);
         var domain = Results(new ToolResultEntry("call-1", "bash", payload, false));
 
-        _ = converter.ToLlmMessages([domain]);
+        _ = converter.ToLlmMessages(History(domain));
 
         // The session log, the event bus and the TUI still see everything the
         // tool produced; only the provider-bound copy is shortened.
@@ -98,9 +120,9 @@ public class ToolOutputSpillTests
         const string payload = "small enough";
 
         var result = converter.ToLlmMessages(
-            [Results(new ToolResultEntry("call-1", "read", payload, false))]);
+            History(new ToolResultEntry("call-1", "read", payload, false)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output).IsEqualTo(payload);
         await Assert.That(store.SpillCount).IsEqualTo(0);
     }
@@ -115,9 +137,9 @@ public class ToolOutputSpillTests
         string payload = new string('z', 500);
 
         var result = converter.ToLlmMessages(
-            [Results(new ToolResultEntry("call-1", "bash", payload, false))]);
+            History(new ToolResultEntry("call-1", "bash", payload, false)));
 
-        var llm = (LlmToolResultMessage)result[0];
+        var llm = (LlmToolResultMessage)result[1];
         await Assert.That(llm.Output).IsEqualTo(payload);
     }
 

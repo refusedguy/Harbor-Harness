@@ -16,13 +16,28 @@ internal static class SummarizationPromptBuilder
     ///     summarization prompt. A non-zero <paramref name="start" /> means the
     ///     oldest head messages were dropped by the prompt cap, so a marker
     ///     says so instead of letting the summary read as the whole history.
+    ///     A prior compaction summary that fell outside the slice is rendered
+    ///     explicitly as <c>&lt;previous_summary&gt;</c> so repeated compactions
+    ///     never lose the accumulated context.
     /// </summary>
-    internal static string Build(IReadOnlyList<AgentMessage> messages, int start, int count)
+    internal static string Build(
+        IReadOnlyList<AgentMessage> messages,
+        int start,
+        int count,
+        AssistantMessage? previousSummary = null)
     {
         using var sb = StringBuilderPool.Rent(4096);
         var builder = sb.Builder;
         builder.AppendLine("Summarize the following conversation, preserving all important details:");
         builder.AppendLine();
+        if (previousSummary is not null)
+        {
+            builder.AppendLine("<previous_summary>");
+            AppendSummaryText(builder, previousSummary);
+            builder.AppendLine();
+            builder.AppendLine("</previous_summary>");
+            builder.AppendLine();
+        }
         builder.AppendLine("<conversation>");
         if (start > 0)
         {
@@ -39,6 +54,19 @@ internal static class SummarizationPromptBuilder
         }
         builder.AppendLine("</conversation>");
         return builder.ToString();
+    }
+
+    private static void AppendSummaryText(StringBuilder builder, AssistantMessage summary)
+    {
+        var parts = summary.Parts;
+        bool first = true;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i] is not TextPart text) continue;
+            if (!first) builder.Append('\n');
+            builder.Append(text.Text);
+            first = false;
+        }
     }
 
     /// <summary>
@@ -83,7 +111,8 @@ internal static class SummarizationPromptBuilder
             {
                 if (i > 0) builder.Append('\n');
                 var r = results[i];
-                builder.Append("[tool:").Append(r.ToolName).Append("] ").Append(r.Output);
+                builder.Append("[tool:").Append(r.ToolName).Append("] ")
+                    .Append(ToolResultContextTrim.Trim(r.Output));
             }
 
             return this;

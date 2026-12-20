@@ -80,19 +80,69 @@ public class BackgroundPrecompactionTests
     }
 
     [Test]
-    public async Task CompactAsync_StalePrecomputedSummary_IsRecomputed()
+    public async Task CompactAsync_AppendedTurn_ReusesWarmedSummary()
     {
         var (service, client) = CreateService();
         var history = History(140);
         await Assert.That(await service.TryPrecomputeAsync("s2", history, WideModel)).IsTrue();
 
-        // An append behind the warm-up's back invalidates its fingerprint.
+        // The next turn appends after the warmed tail; the summarized prefix is
+        // unchanged, so the warmed summary still covers it and the appended
+        // message stays verbatim after the anchor.
         history.Add(MessageFixtures.User("a message appended after the warm-up"));
         var result = await service.CompactAsync("s2", history, WideModel);
 
         await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Summary).IsEqualTo("warmed summary");
+        await Assert.That(client.Calls).IsEqualTo(1)
+            .Because("an append after the warm-up tail must not discard the paid summary");
+    }
+
+    [Test]
+    public async Task CompactAsync_ChangedPrefix_Recomputes()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s3", history, WideModel)).IsTrue();
+
+        history[0] = MessageFixtures.User(new string('z', 4_000) + "-changed");
+        var result = await service.CompactAsync("s3", history, WideModel);
+
+        await Assert.That(result.IsSuccess).IsTrue();
         await Assert.That(client.Calls).IsEqualTo(2)
-            .Because("a stale cache must not replace a changed history's summary");
+            .Because("a changed summarized prefix must not reuse the stale summary");
+    }
+
+    [Test]
+    public async Task TryPrecomputeAsync_StaleEntry_RefreshesInsteadOfBlocking()
+    {
+        var (service, client) = CreateService();
+        var history = History(140);
+        await Assert.That(await service.TryPrecomputeAsync("s4", history, WideModel)).IsTrue();
+
+        history[0] = MessageFixtures.User(new string('z', 4_000) + "-replaced");
+        bool refreshed = await service.TryPrecomputeAsync("s4", history, WideModel);
+
+        await Assert.That(refreshed).IsTrue()
+            .Because("a stale precomputed entry must be replaced, not block every later warm-up");
+        await Assert.That(client.Calls).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task ShouldPrecompute_UsesCachedEstimate_InsteadOfRescanningHistory()
+    {
+        var (service, _) = CreateService();
+        var history = History(140);
+        await Assert.That(service.ShouldPrecompute(history, WideModel)).IsTrue();
+
+        // Replace a middle message without reporting the rewrite. The tracker
+        // cache is keyed by count + first/last id and is blind to this rewrite;
+        // ShouldPrecompute must answer from that cache, not walk every character
+        // of the history again.
+        history[70] = MessageFixtures.User(new string('y', 400_000));
+
+        await Assert.That(service.ShouldPrecompute(history, WideModel)).IsTrue()
+            .Because("the lead-band check must reuse the tracker's cached estimate");
     }
 
     /// <summary>Counts summarization calls and returns a fixed summary.</summary>

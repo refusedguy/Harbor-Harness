@@ -19,22 +19,22 @@
 // The four rules, each quoted from the code that claims it
 // ---------------------------------------------------------
 //   1. NEITHER TRUNCATION MAY OPEN THE KEPT SLICE ON AN ORPHAN TOOL RESULT.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:60-62 ("The cut point never lands on a ToolResultMessage:
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:71-74 ("The cut point never lands on a ToolResultMessage:
 //      orphan tool results whose assistant tool_call was dropped would be rejected by
-//      providers") and :149-150 (the same claim in TruncateToFitStrict).
+//      providers") and :160-161 (the same claim in TruncateToFitStrict).
 //   2. TruncateToFitStrict ALWAYS REDUCES STRICTLY ABOVE THE KEEP FLOOR.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:146-148 ("Whenever total > 4 the target is strictly below
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:160-161 ("Whenever total > 4 the target is strictly below
 //      total, so reduction is guaranteed even when the whole history would trivially
 //      fit"). 4 is a real threshold in the code, not one invented here: it is
-//      `MinimumKeptMessages` at :170.
+//      `MinimumKeptMessages` at :183.
 //   3. MaterializeCompactedView IS IDEMPOTENT.
 //      The compacted view is recomputed from the raw append-only history on every turn
 //      (src/Harbor.AgentRuntime/Agents/TurnRunner.cs:592,
-//       src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:306). Materializing a view that has
+//       src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:307). Materializing a view that has
 //      already been materialized must not shrink it again, or the session bleeds one
 //      turn at a time.
 //   4. MaterializeCompactedView FAILS SAFE.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:230-232 ("when no summary exists, or the anchor id cannot be
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:244-246 ("when no summary exists, or the anchor id cannot be
 //      resolved, the input instance is returned unchanged rather than risking silent
 //      history loss"). Silent history loss is the worst outcome this subsystem has.
 //
@@ -154,7 +154,7 @@ public class CompactionPolicyInvariantTests
         }
 
         await Assert.That(violations).IsEmpty()
-            .Because("CompactionPolicy.TruncateToFit documents at CompactionPolicy.cs:60 "
+            .Because("CompactionPolicy.TruncateToFit documents at CompactionPolicy.cs:71 "
                    + "that the cut point never lands on a ToolResultMessage, because an orphan "
                    + "result whose assistant tool_call was dropped is rejected by the "
                    + "provider. These histories broke that: "
@@ -266,11 +266,57 @@ public class CompactionPolicyInvariantTests
                    + string.Join(" | ", nonReductions));
     }
 
+    [Test]
+    public async Task TruncateToFitStrict_UsesTrackerEffectiveReserve()
+    {
+        const int window = 120_000;
+        var model = new ModelInfo(
+            "test-model", "test", "Test Model", window, 1_024,
+            false, false, true, Pricing.Unknown, "openai");
+        var tracker = new TokenTracker();
+        int effectiveReserve = tracker.EffectiveReserveTokens(model);
+        await Assert.That(effectiveReserve).IsGreaterThan(CompactionPolicy.DefaultReserveTokens);
+        int effectiveBudget = window - effectiveReserve - model.MaxOutputTokens;
+
+        var messages = new List<AgentMessage>();
+        for (int i = 0; i < 250; i++)
+        {
+            messages.Add(MessageFixtures.User(new string('x', 4_000) + $"-{i}"));
+        }
+
+        IReadOnlyList<AgentMessage> kept =
+            CompactionPolicy.TruncateToFitStrict(messages, model, tracker);
+        int keptTokens = tracker.EstimateTokens(kept);
+
+        await Assert.That(keptTokens).IsLessThanOrEqualTo(effectiveBudget)
+            .Because("the strict fallback must budget against the tracker's effective reserve, not the 16384 constant");
+    }
+
+    [Test]
+    public async Task TruncateToFitStrict_PinsNewestUserMessageWhenItAloneExceedsBudget()
+    {
+        var hugeUser = MessageFixtures.User(new string('u', 20_000));
+        AgentMessage[] history =
+        [
+            MessageFixtures.User("old"),
+            MessageFixtures.Assistant("a"),
+            MessageFixtures.User("b"),
+            hugeUser,
+            MessageFixtures.Assistant("tail")
+        ];
+
+        IReadOnlyList<AgentMessage> kept =
+            CompactionPolicy.TruncateToFitStrict(history, Budgeted, Tracker);
+
+        await Assert.That(kept.Any(m => ReferenceEquals(m, hugeUser))).IsTrue()
+            .Because("the newest user request must survive strict truncation even when it alone exceeds the budget");
+    }
+
     /// <summary>
     ///     Rule 3: materializing an already-materialized view changes nothing. The view
     ///     is rebuilt from the raw append-only history on every single turn
     ///     (<c>src/Harbor.AgentRuntime/Agents/TurnRunner.cs:592</c>,
-    ///      <c>src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:306</c>), so a second pass
+    ///      <c>src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:307</c>), so a second pass
     ///     over an already-folded view is a guaranteed code path, not a hypothetical.
     /// </summary>
     [Test]

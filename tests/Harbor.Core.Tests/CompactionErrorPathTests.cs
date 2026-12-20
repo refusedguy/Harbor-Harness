@@ -55,19 +55,21 @@ public class CompactionErrorPathTests : CompactionTestBase
     [Test]
     public async Task CompactionBehavior_TruncatedSummary_RefusesSnapshotAndPublishesFailure()
     {
-        var client = new CapturingLlmClient("## Progress\nStill editing the reade...", [TestModel()]);
+        var client = new CapturingLlmClient("## Progress\n```csharp\nStill editing the reader", [TestModel()]);
         var service = CreateService(client, keepRecentTokens: 60);
         var session = new TestSessionContext(
             Session.Create("/tmp/harbor-3391", "code", "test", "test-model"),
             FourLongMessages());
         var bus = new FakeEventBus();
         var behavior = new CompactionBehavior(
-            service, new FakeTokenTracker(shouldCompact: true), bus,
+            service, new ForcedCompactTracker(new TokenTracker()), bus,
             NullMetrics.Instance, NullLogger.Instance);
 
         CompactionOutcome outcome = await behavior.BeforeTurnAsync(
             session, session.Messages, TestModel(), truncationFallback: false, CancellationToken.None);
 
+        await Assert.That(client.Requests.Count).IsEqualTo(2)
+            .Because("a truncated summary is retried once before refusing");
         await Assert.That(bus.Events.OfType<CompactionFailedEvent>()).Count().IsEqualTo(1);
         await Assert.That(bus.Events.OfType<CompactionCompletedEvent>()).IsEmpty();
         await Assert.That(session.Messages.OfType<AssistantMessage>().Any(m => m.IsSummary)).IsFalse();

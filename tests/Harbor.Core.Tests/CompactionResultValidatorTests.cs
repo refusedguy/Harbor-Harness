@@ -60,12 +60,12 @@ public sealed class CompactionResultValidatorTests
     }
 
     [Test]
-    public async Task Classify_TrailingEllipsis_IsTruncated()
+    public async Task Classify_TrailingEllipsis_IsValid()
     {
         await Assert.That(CompactionResultValidator.Classify("The user was working on the reade..."))
-            .IsEqualTo(CompactionResultKind.Truncated);
+            .IsEqualTo(CompactionResultKind.Valid);
         await Assert.That(CompactionResultValidator.Classify("Still pending\u2026"))
-            .IsEqualTo(CompactionResultKind.Truncated);
+            .IsEqualTo(CompactionResultKind.Valid);
     }
 
     [Test]
@@ -87,14 +87,28 @@ public sealed class CompactionResultValidatorTests
     }
 
     [Test]
-    public async Task Classify_TrailingContinuationPunctuation_IsTruncated()
+    public async Task Classify_TrailingContinuationPunctuation_IsValid()
     {
         await Assert.That(CompactionResultValidator.Classify("Pending tasks: run CI,"))
-            .IsEqualTo(CompactionResultKind.Truncated);
+            .IsEqualTo(CompactionResultKind.Valid);
         await Assert.That(CompactionResultValidator.Classify("Next steps;"))
-            .IsEqualTo(CompactionResultKind.Truncated);
+            .IsEqualTo(CompactionResultKind.Valid);
         await Assert.That(CompactionResultValidator.Classify("Current work:"))
-            .IsEqualTo(CompactionResultKind.Truncated);
+            .IsEqualTo(CompactionResultKind.Valid);
+    }
+
+    [Test]
+    public async Task Classify_InlineTripleBackticks_AreNotAFence()
+    {
+        await Assert.That(CompactionResultValidator.Classify("Use ``` to fence code in Markdown."))
+            .IsEqualTo(CompactionResultKind.Valid);
+    }
+
+    [Test]
+    public async Task Classify_JsonWithBracesInsideStrings_IsBalanced()
+    {
+        await Assert.That(CompactionResultValidator.Classify("{\"goal\":\"ship {this} [now]\"}"))
+            .IsEqualTo(CompactionResultKind.Valid);
     }
 
     [Test]

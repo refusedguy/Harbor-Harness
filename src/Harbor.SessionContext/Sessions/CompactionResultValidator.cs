@@ -28,19 +28,19 @@ public enum CompactionResultKind
 /// </summary>
 /// <remarks>
 ///     <para>
-///         This is deliberately a shallow, deterministic check, not a parser. A
-///         structured reply is still parsed by <see cref="CompactionSummary.Parse" />;
-///         this validator runs first and only answers the question "would feeding
-///         this text back into history be worse than retrying?". It never rewrites
-///         the reply, so a caller that accepts it stays lossless.
+///         This is deliberately a shallow, deterministic check, not a parser.
+///         It only answers the question "would feeding this text back into
+///         history be worse than retrying?". It never rewrites the reply, so a
+///         caller that accepts it stays lossless.
 ///     </para>
 ///     <para>
 ///         Empty detection covers whitespace and the short sentinels a model uses
 ///         when it decides there is nothing to summarize (<c>null</c>, <c>[]</c>,
-///         <c>{}</c>, <c>(empty)</c> and friends). Truncation detection covers the
-///         observable shapes of a cut-off reply: a trailing ellipsis, an unclosed
-///         Markdown fence, unbalanced JSON braces/brackets on a JSON-looking
-///         reply, and a trailing continuation punctuation.
+///         <c>{}</c>, <c>(empty)</c> and friends). Truncation detection covers
+///         structural shapes of a cut-off reply: an unclosed Markdown fence line
+///         and unbalanced JSON braces/brackets on a JSON-looking reply. Trailing
+///         ellipsis and continuation punctuation are deliberately not signals:
+///         a complete summary may end with them.
 ///     </para>
 ///     <para>
 ///         All comparisons are ordinal and culture-invariant. No reflection, no
@@ -101,24 +101,22 @@ public static class CompactionResultValidator
 
     private static bool HasTruncationSignal(string text)
     {
-        if (EndsWithEllipsis(text)) return true;
-        if (HasOddFenceCount(text)) return true;
+        if (HasUnclosedFence(text)) return true;
         if (LooksLikeJson(text) && !BalancesJson(text)) return true;
-        return EndsWithContinuation(text);
+        return false;
     }
 
-    private static bool EndsWithEllipsis(string text) =>
-        text.EndsWith("...", StringComparison.Ordinal) ||
-        text.EndsWith('\u2026');
-
-    private static bool HasOddFenceCount(string text)
+    private static bool HasUnclosedFence(string text)
     {
         int fences = 0;
-        int index = 0;
-        while ((index = text.IndexOf("```", index, StringComparison.Ordinal)) >= 0)
+        int lineStart = 0;
+        while (lineStart < text.Length)
         {
-            fences++;
-            index += 3;
+            int lineEnd = text.IndexOf('\n', lineStart);
+            if (lineEnd < 0) lineEnd = text.Length;
+            ReadOnlySpan<char> line = text.AsSpan(lineStart, lineEnd - lineStart).Trim();
+            if (line.StartsWith("```")) fences++;
+            lineStart = lineEnd + 1;
         }
 
         return (fences & 1) == 1;
@@ -131,10 +129,25 @@ public static class CompactionResultValidator
     {
         int braces = 0;
         int brackets = 0;
+        bool inString = false;
         for (int i = 0; i < text.Length; i++)
         {
-            switch (text[i])
+            char c = text[i];
+            if (inString)
             {
+                if (c == '\\')
+                {
+                    i++;
+                    continue;
+                }
+
+                if (c == '"') inString = false;
+                continue;
+            }
+
+            switch (c)
+            {
+                case '"': inString = true; break;
                 case '{': braces++; break;
                 case '}': braces--; break;
                 case '[': brackets++; break;
@@ -144,12 +157,6 @@ public static class CompactionResultValidator
             if (braces < 0 || brackets < 0) return false;
         }
 
-        return braces == 0 && brackets == 0;
-    }
-
-    private static bool EndsWithContinuation(string text)
-    {
-        char last = text[^1];
-        return last is ',' or ';' or ':';
+        return !inString && braces == 0 && brackets == 0;
     }
 }

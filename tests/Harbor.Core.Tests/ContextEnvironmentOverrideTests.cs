@@ -61,6 +61,10 @@ public class ContextEnvironmentOverrideTests
     {
         var converter = new MessageConverter();
         string payload = new string('x', ToolResultContextTrim.MaxToolResultChars + 500);
+        var assistant = TestMessages.AssistantParts(
+            [new ToolCallPart("call-1", "bash", TestArgs.Empty())],
+            id: "a-trim", sessionId: "session-trim", createdAt: DateTimeOffset.UtcNow,
+            stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
         var message = new ToolResultMessage(
             "m-trim",
             "session-trim",
@@ -71,11 +75,11 @@ public class ContextEnvironmentOverrideTests
         try
         {
             Environment.SetEnvironmentVariable(PruneFlag, "0");
-            var capped = (LlmToolResultMessage)converter.ToLlmMessages(new AgentMessage[] { message })[0];
+            var capped = (LlmToolResultMessage)converter.ToLlmMessages(new AgentMessage[] { assistant, message })[1];
             await Assert.That(capped.Output.Length).IsLessThan(payload.Length);
 
             Environment.SetEnvironmentVariable(PruneFlag, "1");
-            var full = (LlmToolResultMessage)converter.ToLlmMessages(new AgentMessage[] { message })[0];
+            var full = (LlmToolResultMessage)converter.ToLlmMessages(new AgentMessage[] { assistant, message })[1];
             await Assert.That(full.Output).IsEqualTo(payload);
         }
         finally
