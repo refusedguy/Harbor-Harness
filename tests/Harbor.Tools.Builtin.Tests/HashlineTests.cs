@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Tools;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -102,6 +103,54 @@ public class HashlineTests : IDisposable
         return anchors.ToArray();
     }
 
+    private static Task<ToolResult> RunReadAsync(string path, bool hashline) =>
+        (hashline ? (ITool)HashReadTool() : new ReadTool(NullLogger<ReadTool>.Instance))
+            .ExecuteAsync(ReadArgs(path), TestAgents.CreateToolContext());
+
+    private static Task<ToolResult> RunEditAsync(string path, string oldString, string newString) =>
+        HashEditTool().ExecuteAsync(EditArgs(path, oldString, newString), TestAgents.CreateToolContext());
+
+    private static Task<ToolResult> RunMultiEditAsync(
+        string path, params (string OldString, string NewString)[] edits) =>
+        HashEditTool().ExecuteAsync(MultiEditArgs(path, edits), TestAgents.CreateToolContext());
+
+    private static Task<ToolResult> AssertRejectedAsync(
+        Task<ToolResult> pendingEdit,
+        string path,
+        string expectedOutput,
+        string expectedContent) =>
+        AssertOutcomeAsync(pendingEdit, path, expectedContent, expectedOutput, expectFileChange: false);
+
+    private static Task<ToolResult> AssertEditedAsync(
+        Task<ToolResult> pendingEdit,
+        string path,
+        string expectedContent,
+        bool expectFileChange = false) =>
+        AssertOutcomeAsync(pendingEdit, path, expectedContent, expectedOutput: null, expectFileChange);
+
+    private static async Task<ToolResult> AssertOutcomeAsync(
+        Task<ToolResult> pendingEdit,
+        string path,
+        string expectedContent,
+        string? expectedOutput,
+        bool expectFileChange)
+    {
+        ToolResult result = await pendingEdit;
+        await Assert.That(result.IsError).IsEqualTo(expectedOutput is not null);
+        if (expectedOutput is not null)
+            await Assert.That(result.Output).Contains(expectedOutput);
+        if (expectFileChange)
+            await Assert.That(result.Effect).IsEqualTo(ToolResultEffect.FileChange);
+        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo(expectedContent);
+        return result;
+    }
+
+    private static async Task AssertContainsAsync(ToolResult result, params string[] parts)
+    {
+        foreach (string part in parts)
+            await Assert.That(result.Output).Contains(part);
+    }
+
     private static string HashPart(string anchor) => anchor[(anchor.IndexOf('#') + 1)..];
 
     // ── read rendering ───────────────────────────────────────────────
@@ -110,22 +159,16 @@ public class HashlineTests : IDisposable
     public async Task Read_HashlineMode_RendersAnchors_WhileLegacyRenderIsDefault()
     {
         string path = WriteFile("lines.txt", "alpha\nbeta\n");
+        ToolResult legacy = await RunReadAsync(path, hashline: false);
+        ToolResult hashed = await RunReadAsync(path, hashline: true);
+        string[] anchors = await ReadAnchorsAsync(path);
 
-        ToolResult legacy = await new ReadTool(NullLogger<ReadTool>.Instance).ExecuteAsync(
-            ReadArgs(path), TestAgents.CreateToolContext());
-        await Assert.That(legacy.IsError).IsFalse();
         await Assert.That(legacy.Output).Contains("[0001] alpha");
         await Assert.That(legacy.Output).DoesNotContain("#");
-
-        ToolResult hashed = await HashReadTool().ExecuteAsync(
-            ReadArgs(path), TestAgents.CreateToolContext());
-        await Assert.That(hashed.IsError).IsFalse();
         await Assert.That(hashed.Output).Contains("[0001#");
         await Assert.That(hashed.Output).Contains("] alpha");
         await Assert.That(hashed.Output).Contains("[0002#");
         await Assert.That(hashed.Output).Contains("] beta");
-
-        string[] anchors = await ReadAnchorsAsync(path);
         await Assert.That(anchors.Length).IsEqualTo(2);
         await Assert.That(anchors[0]).StartsWith("@0001#");
         await Assert.That(anchors[1]).StartsWith("@0002#");
@@ -137,7 +180,6 @@ public class HashlineTests : IDisposable
     {
         string lf = WriteFile("lf.txt", "alpha\nbeta\n");
         string crlf = WriteFile("crlf.txt", "alpha\r\nbeta\r\n");
-
         string[] lfAnchors = await ReadAnchorsAsync(lf);
         string[] crlfAnchors = await ReadAnchorsAsync(crlf);
 
@@ -152,18 +194,13 @@ public class HashlineTests : IDisposable
             .Select(i => $"line {i:D4} " + new string('x', 55)));
         string path = WriteFile("cap.txt", body + "\n");
 
-        ToolResult legacy = await new ReadTool(NullLogger<ReadTool>.Instance).ExecuteAsync(
-            ReadArgs(path), TestAgents.CreateToolContext());
-        ToolResult hashed = await HashReadTool().ExecuteAsync(
-            ReadArgs(path), TestAgents.CreateToolContext());
-
-        await Assert.That(legacy.IsError).IsFalse();
-        await Assert.That(hashed.IsError).IsFalse();
-        await Assert.That(legacy.Output).Contains("truncated at 100000 chars");
-        await Assert.That(hashed.Output).Contains("truncated at 100000 chars");
-
+        ToolResult legacy = await RunReadAsync(path, hashline: false);
+        ToolResult hashed = await RunReadAsync(path, hashline: true);
         int legacyLines = legacy.Output.Split('\n').Count(l => l.StartsWith('['));
         int hashedLines = hashed.Output.Split('\n').Count(l => l.StartsWith('['));
+
+        await Assert.That(legacy.Output).Contains("truncated at 100000 chars");
+        await Assert.That(hashed.Output).Contains("truncated at 100000 chars");
         await Assert.That(hashedLines).IsLessThan(legacyLines);
     }
 
@@ -174,14 +211,9 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("dupes.txt", "same\nsame\nsame\n");
         string[] anchors = await ReadAnchorsAsync(path);
+        await AssertEditedAsync(RunEditAsync(path, anchors[1], "second"), path, "same\nsecond\nsame\n", expectFileChange: true);
+
         await Assert.That(HashPart(anchors[0])).IsEqualTo(HashPart(anchors[1]));
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, anchors[1], "second"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(result.Effect).IsEqualTo(ToolResultEffect.FileChange);
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("same\nsecond\nsame\n");
     }
 
     [Test]
@@ -189,13 +221,7 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("nested.py", "if x:\n\tvalue = 1\n    value = 2\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, anchors[1], "\tvalue = 10"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path))
-            .IsEqualTo("if x:\n\tvalue = 10\n    value = 2\n");
+        await AssertEditedAsync(RunEditAsync(path, anchors[1], "\tvalue = 10"), path, "if x:\n\tvalue = 10\n    value = 2\n");
     }
 
     [Test]
@@ -203,15 +229,11 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("block.txt", "one\ntwo\nthree\nfour\nfive\n");
         string[] anchors = await ReadAnchorsAsync(path);
+        ToolResult result = await AssertEditedAsync(
+            RunEditAsync(path, $"{anchors[1]}..{anchors[3]}", "TWO\nTHREE\nFOUR"),
+            path, "one\nTWO\nTHREE\nFOUR\nfive\n");
 
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, $"{anchors[1]}..{anchors[3]}", "TWO\nTHREE\nFOUR"),
-            TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
         await Assert.That(result.Output).Contains("replacement(s)");
-        await Assert.That(await File.ReadAllTextAsync(path))
-            .IsEqualTo("one\nTWO\nTHREE\nFOUR\nfive\n");
     }
 
     [Test]
@@ -219,12 +241,7 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("delete.txt", "one\ntwo\nthree\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, anchors[1], string.Empty), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\nthree\n");
+        await AssertEditedAsync(RunEditAsync(path, anchors[1], string.Empty), path, "one\nthree\n");
     }
 
     [Test]
@@ -232,17 +249,9 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("insert.txt", "one\ntwo\nthree\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            MultiEditArgs(
-                path,
-                ($"{anchors[1]}-", "before"),
-                ($"{anchors[1]}+", "after")),
-            TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path))
-            .IsEqualTo("one\nbefore\ntwo\nafter\nthree\n");
+        await AssertEditedAsync(
+            RunMultiEditAsync(path, ($"{anchors[1]}-", "before"), ($"{anchors[1]}+", "after")),
+            path, "one\nbefore\ntwo\nafter\nthree\n");
     }
 
     [Test]
@@ -250,17 +259,8 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("mismatch.txt", "alpha\nbeta\ngamma\n");
         string[] anchors = await ReadAnchorsAsync(path);
-        string wrongAtLine1 = "@0001#" + HashPart(anchors[2]);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, wrongAtLine1, "A"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("hash mismatch");
-        await Assert.That(result.Output).Contains("#" + HashPart(anchors[0]));
-        await Assert.That(result.Output).Contains("#" + HashPart(anchors[2]));
-        await Assert.That(result.Output).Contains(anchors[2]);
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("alpha\nbeta\ngamma\n");
+        ToolResult result = await AssertRejectedAsync(RunEditAsync(path, "@0001#" + HashPart(anchors[2]), "A"), path, "hash mismatch", "alpha\nbeta\ngamma\n");
+        await AssertContainsAsync(result, "#" + HashPart(anchors[0]), "#" + HashPart(anchors[2]), anchors[2]);
     }
 
     [Test]
@@ -268,25 +268,8 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("mismatch-none.txt", "alpha\nbeta\n");
         string[] anchors = await ReadAnchorsAsync(path);
-        string unused = "0000";
-        for (int i = 0; i < 10000; i++)
-        {
-            string candidate = i.ToString("x4");
-            if (anchors.All(a => !HashPart(a).StartsWith(candidate, StringComparison.Ordinal)))
-            {
-                unused = candidate;
-                break;
-            }
-        }
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, $"@0001#{unused}", "A"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("hash mismatch");
-        await Assert.That(result.Output).Contains("#" + HashPart(anchors[0]));
-        await Assert.That(result.Output).Contains("no line has hash");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("alpha\nbeta\n");
+        ToolResult result = await AssertRejectedAsync(RunEditAsync(path, $"@0001#{FindUnusedHash(anchors)}", "A"), path, "hash mismatch", "alpha\nbeta\n");
+        await AssertContainsAsync(result, "#" + HashPart(anchors[0]), "no line has hash");
     }
 
     [Test]
@@ -294,14 +277,8 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("missing.txt", "alpha\nbeta\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, $"@0099#{HashPart(anchors[0])}", "X"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("missing");
+        ToolResult result = await AssertRejectedAsync(RunEditAsync(path, $"@0099#{HashPart(anchors[0])}", "X"), path, "missing", "alpha\nbeta\n");
         await Assert.That(result.Output).Contains("snapshot");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("alpha\nbeta\n");
     }
 
     [Test]
@@ -309,13 +286,7 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("reversed.txt", "one\ntwo\nthree\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, $"{anchors[2]}..{anchors[0]}", "X"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("reversed");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\ntwo\nthree\n");
+        await AssertRejectedAsync(RunEditAsync(path, $"{anchors[2]}..{anchors[0]}", "X"), path, "reversed", "one\ntwo\nthree\n");
     }
 
     [Test]
@@ -323,17 +294,7 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("overlap.txt", "one\ntwo\nthree\nfour\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            MultiEditArgs(
-                path,
-                ($"{anchors[0]}..{anchors[1]}", "X"),
-                ($"{anchors[1]}..{anchors[2]}", "Y")),
-            TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("overlap");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\ntwo\nthree\nfour\n");
+        await AssertRejectedAsync(RunMultiEditAsync(path, ($"{anchors[0]}..{anchors[1]}", "X"), ($"{anchors[1]}..{anchors[2]}", "Y")), path, "overlap", "one\ntwo\nthree\nfour\n");
     }
 
     [Test]
@@ -341,17 +302,7 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("atomic.txt", "one\ntwo\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            MultiEditArgs(
-                path,
-                (anchors[0], "X"),
-                ("@0099#" + HashPart(anchors[1]), "Y")),
-            TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsTrue();
-        await Assert.That(result.Output).Contains("missing");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\ntwo\n");
+        await AssertRejectedAsync(RunMultiEditAsync(path, (anchors[0], "X"), ("@0099#" + HashPart(anchors[1]), "Y")), path, "missing", "one\ntwo\n");
     }
 
     [Test]
@@ -359,21 +310,10 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("drift.txt", "one\ntwo\nthree\n");
         string[] stale = await ReadAnchorsAsync(path);
-
         await File.WriteAllTextAsync(path, "one\nchanged\nthree\n", new UTF8Encoding(false));
-
-        ToolResult rejected = await HashEditTool().ExecuteAsync(
-            EditArgs(path, stale[1], "TWO"), TestAgents.CreateToolContext());
-        await Assert.That(rejected.IsError).IsTrue();
-        await Assert.That(rejected.Output).Contains("hash mismatch");
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\nchanged\nthree\n");
-
+        await AssertRejectedAsync(RunEditAsync(path, stale[1], "TWO"), path, "hash mismatch", "one\nchanged\nthree\n");
         string[] fresh = await ReadAnchorsAsync(path);
-        ToolResult retried = await HashEditTool().ExecuteAsync(
-            EditArgs(path, fresh[1], "TWO"), TestAgents.CreateToolContext());
-
-        await Assert.That(retried.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\nTWO\nthree\n");
+        await AssertEditedAsync(RunEditAsync(path, fresh[1], "TWO"), path, "one\nTWO\nthree\n");
     }
 
     [Test]
@@ -381,13 +321,8 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("crlf.txt", "alpha\r\nbeta\r\ngamma\r\n");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult result = await HashEditTool().ExecuteAsync(
-            EditArgs(path, anchors[1], "BETA\nmore"), TestAgents.CreateToolContext());
-
-        await Assert.That(result.IsError).IsFalse();
-        byte[] bytes = await File.ReadAllBytesAsync(path);
-        await Assert.That(bytes).IsEquivalentTo(Encoding.UTF8.GetBytes("alpha\r\nBETA\r\nmore\r\ngamma\r\n"));
+        await RunEditAsync(path, anchors[1], "BETA\nmore");
+        await Assert.That(await File.ReadAllBytesAsync(path)).IsEquivalentTo(Encoding.UTF8.GetBytes("alpha\r\nBETA\r\nmore\r\ngamma\r\n"));
     }
 
     [Test]
@@ -395,46 +330,41 @@ public class HashlineTests : IDisposable
     {
         string path = WriteFile("no-newline.txt", "one\ntwo\nthree");
         string[] anchors = await ReadAnchorsAsync(path);
-
-        ToolResult replaced = await HashEditTool().ExecuteAsync(
-            EditArgs(path, anchors[2], "THREE"), TestAgents.CreateToolContext());
-        await Assert.That(replaced.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\ntwo\nTHREE");
-
+        await AssertEditedAsync(RunEditAsync(path, anchors[2], "THREE"), path, "one\ntwo\nTHREE");
         string[] fresh = await ReadAnchorsAsync(path);
-        ToolResult inserted = await HashEditTool().ExecuteAsync(
-            EditArgs(path, $"{fresh[2]}+", "FOUR"), TestAgents.CreateToolContext());
-        await Assert.That(inserted.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("one\ntwo\nTHREE\nFOUR");
+        await AssertEditedAsync(RunEditAsync(path, $"{fresh[2]}+", "FOUR"), path, "one\ntwo\nTHREE\nFOUR");
     }
 
     [Test]
     public async Task Edit_HashlineMode_LegacyExactMatchingStillWorks()
     {
         string path = WriteFile("legacy.txt", "alpha beta alpha\n");
-
-        ToolResult single = await HashEditTool().ExecuteAsync(
-            EditArgs(path, "beta", "BETA"), TestAgents.CreateToolContext());
-        await Assert.That(single.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("alpha BETA alpha\n");
-
-        ToolResult all = await HashEditTool().ExecuteAsync(
-            EditArgs(path, "alpha", "A", replaceAll: true), TestAgents.CreateToolContext());
-        await Assert.That(all.IsError).IsFalse();
-        await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("A BETA A\n");
+        await AssertEditedAsync(RunEditAsync(path, "beta", "BETA"), path, "alpha BETA alpha\n");
+        await AssertEditedAsync(HashEditTool().ExecuteAsync(EditArgs(path, "alpha", "A", replaceAll: true), TestAgents.CreateToolContext()), path, "A BETA A\n");
     }
 
     [Test]
     public async Task Edit_WithoutHashlineMode_AnchorShapeIsNotReserved()
     {
         string path = WriteFile("off.txt", "alpha\n");
-
         ToolResult result = await new EditTool(NullLogger<EditTool>.Instance).ExecuteAsync(
             EditArgs(path, "@0001#0000", "beta"), TestAgents.CreateToolContext());
 
         await Assert.That(result.IsError).IsTrue();
         await Assert.That(result.Output).Contains("not found");
         await Assert.That(await File.ReadAllTextAsync(path)).IsEqualTo("alpha\n");
+    }
+
+    private static string FindUnusedHash(string[] anchors)
+    {
+        for (int i = 0; i < 10000; i++)
+        {
+            string candidate = i.ToString("x4");
+            if (anchors.All(a => !HashPart(a).StartsWith(candidate, StringComparison.Ordinal)))
+                return candidate;
+        }
+
+        return "0000";
     }
 
     // ── prompt decorator ─────────────────────────────────────────────

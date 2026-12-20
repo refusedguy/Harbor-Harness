@@ -369,13 +369,14 @@ internal static class Hashline
         int number = 1;
         while (start < content.Length)
         {
-            int nl = content.IndexOfAny('\r', '\n', start);
-            if (nl < 0)
+            int relative = content.AsSpan(start).IndexOfAny('\r', '\n');
+            if (relative < 0)
             {
                 lines.Add(new LineRecord(number, start, content.Length, content[start..], string.Empty));
                 break;
             }
 
+            int nl = start + relative;
             string terminator;
             int end;
             if (content[nl] == '\r' && nl + 1 < content.Length && content[nl + 1] == '\n')

@@ -385,7 +385,7 @@ public sealed partial class EditTool : ITool
 
         Result<string> result = Hashline.ApplyAnchorEdits(content, anchored, multi);
         if (result.IsFailure)
-            return Result.Failure<(string Text, int Count, int Steps)>(result.Error);
+            return result.ConvertFailure<(string Text, int Count, int Steps)>();
 
         return Result.Success((result.Value, requests.Count, requests.Count));
     }
