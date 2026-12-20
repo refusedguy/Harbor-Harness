@@ -84,7 +84,7 @@ internal static class AnthropicRequestBuilder
     /// <summary>Renders the whole <c>/messages</c> body as UTF-8 JSON.</summary>
     private static byte[] WritePayload(LlmRequest request, string? cacheTtl)
     {
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
         bool cache = request.CacheStrategy == CacheStrategy.Ephemeral;
         string ttl = string.IsNullOrEmpty(cacheTtl) ? DefaultCacheTtl : cacheTtl;
         int cacheMarkers = 0;

@@ -81,7 +81,7 @@ internal static class OpenAiRequestBuilder
     {
         bool isReasoning = ReasoningModelStrategies.IsReasoningModel(request.Model);
 
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
@@ -292,7 +292,7 @@ internal static class OpenAiRequestBuilder
 
     private static byte[] WriteResponses(LlmRequest request, ILogger logger)
     {
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();

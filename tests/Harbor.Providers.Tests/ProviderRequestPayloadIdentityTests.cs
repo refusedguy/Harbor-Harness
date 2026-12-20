@@ -33,6 +33,7 @@ using System.Text.Json;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
 using Harbor.Providers.Anthropic;
+using Harbor.Providers.Ollama;
 using Harbor.Providers.OpenAI;
 using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
@@ -143,6 +144,41 @@ public sealed class ProviderRequestPayloadIdentityTests
         await Assert.That(document.RootElement.GetProperty("model").GetString()).IsEqualTo("kilocode/kilo-auto/free");
     }
 
+    [Test]
+    public async Task OpenAiResponses_RendersTheSameBytesTwice_AndNoTailAfterABigBody()
+    {
+        LlmRequest request = new(
+            Model: "kilocode/kilo-auto/free",
+            Messages: [LlmUserMessage.Text("hello")],
+            SystemPrompt: "sys",
+            Tools: []);
+        LlmRequest bigRequest = new(
+            Model: "kilocode/kilo-auto/free",
+            Messages: [LlmUserMessage.Text(new string('x', 8192))],
+            SystemPrompt: "sys",
+            Tools: []);
+
+        using HttpRequestMessage first = OpenAiRequestBuilder.BuildResponsesRequest(
+            request, "http://stub", NullLogger.Instance);
+        byte[] firstBytes = await BodyOfAsync(first);
+
+        using (HttpRequestMessage big = OpenAiRequestBuilder.BuildResponsesRequest(
+                   bigRequest, "http://stub", NullLogger.Instance))
+        {
+            await Assert.That((await BodyOfAsync(big)).Length).IsGreaterThan(firstBytes.Length);
+        }
+
+        using HttpRequestMessage again = OpenAiRequestBuilder.BuildResponsesRequest(
+            request, "http://stub", NullLogger.Instance);
+        byte[] againBytes = await BodyOfAsync(again);
+
+        await Assert.That(againBytes.Length).IsEqualTo(firstBytes.Length);
+        await Assert.That(againBytes).IsEquivalentTo(firstBytes);
+
+        using JsonDocument document = JsonDocument.Parse(againBytes);
+        await Assert.That(document.RootElement.GetProperty("model").GetString()).IsEqualTo("kilocode/kilo-auto/free");
+    }
+
     // ── The native Anthropic builder ────────────────────────────────────────
 
     [Test]
@@ -162,6 +198,33 @@ public sealed class ProviderRequestPayloadIdentityTests
 
         using HttpRequestMessage again = AnthropicRequestBuilder.BuildRequest(
             request, "http://stub", "test-key", null, null);
+        byte[] againBytes = await BodyOfAsync(again);
+
+        await Assert.That(againBytes.Length).IsEqualTo(firstBytes.Length);
+        await Assert.That(againBytes).IsEquivalentTo(firstBytes);
+
+        using JsonDocument document = JsonDocument.Parse(againBytes);
+        await Assert.That(document.RootElement.GetProperty("model").GetString()).IsEqualTo("kilocode/kilo-auto/free");
+    }
+
+    // ── The Ollama builder ──────────────────────────────────────────────────
+
+    [Test]
+    public async Task Ollama_RendersTheSameBytesTwice_AndNoTailAfterABigBody()
+    {
+        var client = new OllamaLlmClient(
+            new HttpClient(), new OllamaConfig(), NullLogger<OllamaLlmClient>.Instance);
+        LlmRequest request = Request(3);
+
+        using HttpRequestMessage first = client.BuildRequest(request);
+        byte[] firstBytes = await BodyOfAsync(first);
+
+        using (HttpRequestMessage big = client.BuildRequest(Request(64)))
+        {
+            await Assert.That((await BodyOfAsync(big)).Length).IsGreaterThan(firstBytes.Length);
+        }
+
+        using HttpRequestMessage again = client.BuildRequest(request);
         byte[] againBytes = await BodyOfAsync(again);
 
         await Assert.That(againBytes.Length).IsEqualTo(firstBytes.Length);

@@ -174,7 +174,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     /// </remarks>
     private byte[] WritePayload(LlmRequest request, ILogger logger)
     {
-        var buffer = new ArrayBufferWriter<byte>(1024);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(1024);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();

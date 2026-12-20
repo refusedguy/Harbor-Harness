@@ -10,6 +10,7 @@
 // them in the HTTP envelope. No HttpClient is constructed here — the client owns
 // the one injected into it (HttpClientReuseRules).
 
+using System.Buffers;
 using System.Net.Http;
 using System.Net.Http.Headers;
 
@@ -29,6 +30,25 @@ internal static class ProviderHttp
     ///     context so providers can keep them in separate cacheable blocks.
     /// </summary>
     public const char DynamicContextSeparator = '\u001E';
+
+    /// <summary>
+    ///     Per-thread request payload scratch buffer, retained at the high-water
+    ///     mark of the largest body that thread rendered. Request building is
+    ///     fully synchronous, so no await sits between rent and copy-out.
+    /// </summary>
+    [ThreadStatic]
+    private static ArrayBufferWriter<byte>? t_payloadBuffer;
+
+    /// <summary>
+    ///     Returns this thread's cleared payload buffer, allocating it on first
+    ///     use. The caller writes the body and copies the bytes out once.
+    /// </summary>
+    public static ArrayBufferWriter<byte> RentPayloadBuffer(int initialCapacity)
+    {
+        ArrayBufferWriter<byte> buffer = t_payloadBuffer ??= new ArrayBufferWriter<byte>(initialCapacity);
+        buffer.Clear();
+        return buffer;
+    }
 
     /// <summary>
     ///     Wraps a pre-rendered JSON body in a POST request. The content type is

@@ -110,7 +110,7 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
     {
         string url = $"{_config.BaseUrl.TrimEnd('/')}/chat/completions";
 
-        var bufferWriter = new ArrayBufferWriter<byte>(initialCapacity: 4096);
+        ArrayBufferWriter<byte> bufferWriter = ProviderHttp.RentPayloadBuffer(4096);
         using var writer = new Utf8JsonWriter(bufferWriter);
 
         writer.WriteStartObject();
