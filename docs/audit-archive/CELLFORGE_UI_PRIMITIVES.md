@@ -8,11 +8,11 @@
 
 The CellForge generic layer already ships single-widget primitives: the fuzzy
 filter list in
-[`FilterListView.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/FilterListView.cs),
+[`FilterListView.cs`](../../src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/FilterListView.cs),
 the sortable table in
-[`SortableTable.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/SortableTable.cs),
+[`SortableTable.cs`](../../src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SortableTable.cs),
 and the tree in
-[`GenericTreeView.cs`](../../src/Harbor.Tui.CellForge/Generic/Widgets/GenericTreeView.cs).
+[`GenericTreeView.cs`](../../src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/GenericTreeView.cs).
 Applications compose those widgets into a second, larger pattern: two lists
 side by side, one active at a time, with an explicit action that moves a
 selection from one side to the other. ranger, broot, lazydocker and
@@ -21,7 +21,7 @@ an item.
 
 In this tree the only two-pane examples are the `two-pane-stack` and
 `two-pane-side` gallery seeds in
-[`GenericGallery.cs`](../../src/Harbor.Tui.CellForge/Generic/GenericGallery.cs).
+[`GenericGallery.cs`](../../src/Harbor.Tui.CellForge.Primitives/Generic/GenericGallery.cs).
 They prove the layout composes. They paint two static panes, share no focus,
 and expose no transfer operation. The primitive is the missing layer between
 those seeds and an application.
@@ -95,7 +95,7 @@ Focus routing lives in
 [`FocusRouter.cs`](../../src/Harbor.Tui.CellForge.Engine/Input/FocusRouter.cs).
 The composition rules are written down in
 [`GENERIC_LAYOUT.md`](../UI_AND_DESIGN.md), and the chat-owned solver in
-[`LayoutTree.cs`](../../src/Harbor.Tui.CellForge/Chat/Rendering/LayoutTree.cs)
+[`LayoutTree.cs`](../../src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/LayoutTree.cs)
 stays out of the primitive. The generic widget catalog is in
 [`COMPONENT_CATALOG.md`](../UI_AND_DESIGN.md). What is missing is the
 two-collection state and the transfer callback.
