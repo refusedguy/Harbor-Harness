@@ -194,6 +194,36 @@ public class LayoutTreeSpringTests
     }
 
     [Test]
+    public async Task SettleFrame_StaysAnimatingForDamageHints_ThenClears()
+    {
+        (var tree, var a, _) = BuildSplit(0.5f);
+
+        var probe = new SpringFx(0.5);
+        probe.Retarget(0.8);
+        int steps = 0;
+        while (!probe.Settled)
+        {
+            _ = probe.Step();
+            steps++;
+        }
+
+        tree.AnimateRatio("a", 0.8f);
+        for (int frame = 0; frame < steps; frame++)
+        {
+            tree.Solve(40, 20);
+        }
+
+        // The solve that settled the spring still moved the rects; keeping
+        // IsAnimating true here makes the host widen damage for THAT frame.
+        await Assert.That(probe.Settled).IsTrue();
+        await Assert.That(tree.IsAnimating).IsTrue();
+        await Assert.That(a.Rect.Height).IsEqualTo(15);
+
+        tree.Solve(40, 20);
+        await Assert.That(tree.IsAnimating).IsFalse();
+    }
+
+    [Test]
     public async Task IsAnimating_TracksSpringFlight()
     {
         (var tree, _, _) = BuildSidebar(40);

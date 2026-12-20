@@ -289,6 +289,7 @@ public sealed class LayoutTree
     private readonly PanelIndex _panels = new();
     private readonly Dictionary<string, SpringFx> _ratioSprings = [];
     private readonly Dictionary<string, SpringFx> _minWidthSprings = [];
+    private bool _movedOnLastSolve;
     private SplitNode? _root;
     private uint _capsVer = 1;
 
@@ -660,12 +661,20 @@ public sealed class LayoutTree
 
     /// <summary>
     /// True while any spring (ratio or min-width) is still in flight — hosts
-    /// use it to keep frames flowing until the resize motion settles.
+    /// use it to keep frames flowing until the resize motion settles. Also
+    /// stays true for the solve on which a spring reached rest, because that
+    /// solve still moved the rects and its frame must not take the narrow
+    /// damage path; the next <see cref="Solve"/> clears the flag.
     /// </summary>
     public bool IsAnimating
     {
         get
         {
+            if (_movedOnLastSolve)
+            {
+                return true;
+            }
+
             foreach (var spring in _ratioSprings.Values)
             {
                 if (!spring.Settled)
@@ -692,7 +701,23 @@ public sealed class LayoutTree
         ArgumentOutOfRangeException.ThrowIfNegative(width);
         ArgumentOutOfRangeException.ThrowIfNegative(height);
 
+        bool springsWereActive = false;
+        foreach (var spring in _ratioSprings.Values)
+        {
+            springsWereActive |= !spring.Settled;
+        }
+
+        foreach (var spring in _minWidthSprings.Values)
+        {
+            springsWereActive |= !spring.Settled;
+        }
+
+        _movedOnLastSolve = false;
         bool animating = AdvanceSprings();
+        if (springsWereActive)
+        {
+            _movedOnLastSolve = true;
+        }
         var key = (width, height, _capsVer);
         if (!animating && _layoutCache.TryGetValue(key, out var hit))
         {

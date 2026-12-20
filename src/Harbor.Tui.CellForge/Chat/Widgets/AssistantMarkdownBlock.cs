@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Markdown;
@@ -123,9 +124,11 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         for (int i = 0; i < rows && (skip + i) < totalRows; i++)
         {
             int lineIdx = skip + i;
+            int paintY = ctx.Rect.Y + i;
+            buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.Blank);
             if (headerRows == 1 && lineIdx == 0)
             {
-                buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, _header!, ChatPalette.Dim);
+                _ = PaintTextClamped(buffer, ctx.Rect.X, paintY, _header!.AsSpan(), ctx.Rect.Width, ChatPalette.Dim);
                 continue;
             }
 
@@ -137,7 +140,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
                 // direct block paints stay byte-identical, goldens unaffected).
                 if (ctx.ShowSeparators)
                 {
-                    PanelChrome.PaintMessageSeparator(buffer, ctx.SeparatorX, ctx.Rect.Y + i, ctx.SeparatorWidth);
+                    PanelChrome.PaintMessageSeparator(buffer, ctx.SeparatorX, paintY, ctx.SeparatorWidth);
                 }
 
                 continue; // trailing gap row: breathing room between bubbles
@@ -145,7 +148,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
             if (collapsedOverflow && lineIdx == markerLineIdx)
             {
-                buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, "…", ChatPalette.Dim);
+                buffer.SetText(ctx.Rect.X, paintY, "…", ChatPalette.Dim);
                 continue;
             }
 
@@ -154,44 +157,107 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             if (fenceRow)
             {
                 var cell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
-                buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y + i, ctx.Rect.Width, 1), in cell);
+                buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), in cell);
             }
 
             if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
             {
-                PaintCodeSpans(buffer, ctx.Rect.X, ctx.Rect.Y + i, codeSpans, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+                PaintCodeSpans(buffer, ctx.Rect.X, paintY, codeSpans, ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
             }
             else
             {
-                PaintLine(buffer, ctx.Rect.X, ctx.Rect.Y + i, _lines[contentIdx], fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+                PaintLine(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
             }
         }
     }
 
     public string RawText() => _source;
 
-    internal static void PaintLine(ScreenBuffer buffer, int x, int y, MdLine line, PackedColor? background = null)
+    internal static void PaintLine(ScreenBuffer buffer, int x, int y, MdLine line, int width, PackedColor? background = null)
     {
         int cursor = x;
-        for (int s = 0; s < line.Spans.Count; s++)
+        int remaining = Math.Max(0, width);
+        for (int s = 0; s < line.Spans.Count && remaining > 0; s++)
         {
             var span = line.Spans[s];
             var style = WithBackground(StyleFor(span.Style), background);
-            buffer.SetText(cursor, y, span.Text, style);
-            cursor += UnicodeWidth.Width(span.Text);
+            int used = PaintTextClamped(buffer, cursor, y, span.Text.AsSpan(), remaining, style, out bool complete);
+            cursor += used;
+            remaining -= used;
+            if (!complete)
+            {
+                break;
+            }
         }
     }
 
-    internal static void PaintCodeSpans(ScreenBuffer buffer, int x, int y, List<CodeSpan> spans, PackedColor? background = null)
+    internal static void PaintCodeSpans(ScreenBuffer buffer, int x, int y, List<CodeSpan> spans, int width, PackedColor? background = null)
     {
         int cursor = x;
-        for (int s = 0; s < spans.Count; s++)
+        int remaining = Math.Max(0, width);
+        for (int s = 0; s < spans.Count && remaining > 0; s++)
         {
             var span = spans[s];
             var style = WithBackground(span.Style, background);
-            buffer.SetText(cursor, y, span.Text, style);
-            cursor += UnicodeWidth.Width(span.Text);
+            int used = PaintTextClamped(buffer, cursor, y, span.Text.AsSpan(), remaining, style, out bool complete);
+            cursor += used;
+            remaining -= used;
+            if (!complete)
+            {
+                break;
+            }
         }
+    }
+
+    /// <summary>
+    /// Paints the prefix of <paramref name="text"/> that fits in
+    /// <paramref name="maxCells"/> without splitting a wide rune, and reports
+    /// whether the whole span was drawn. Never writes past the content width.
+    /// </summary>
+    internal static int PaintTextClamped(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        ReadOnlySpan<char> text,
+        int maxCells,
+        in CellStyle style,
+        out bool complete)
+    {
+        complete = true;
+        if (maxCells <= 0 || text.IsEmpty)
+        {
+            return 0;
+        }
+
+        int used = 0;
+        int consumed = 0;
+        var rest = text;
+        while (!rest.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+            {
+                rune = Rune.ReplacementChar;
+                size = 1;
+            }
+
+            int w = UnicodeWidth.Width(rune);
+            if (used + w > maxCells)
+            {
+                complete = false;
+                break;
+            }
+
+            used += w;
+            consumed += size;
+            rest = rest[size..];
+        }
+
+        if (consumed > 0)
+        {
+            buffer.SetText(x, y, text[..consumed], style);
+        }
+
+        return used;
     }
 
     private static CellStyle WithBackground(CellStyle style, PackedColor? background) =>

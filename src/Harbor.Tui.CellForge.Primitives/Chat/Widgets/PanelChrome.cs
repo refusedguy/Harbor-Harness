@@ -196,13 +196,34 @@ public static class PanelChrome
         buffer.SetRune(x, y, rule, in ruleStyle);
         buffer.SetRune(x + 1, y, new Rune(' '), in ruleStyle);
 
-        // … title (truncated to the available width) …
+        // … title (display-cell truncated to the available width) …
         int titleAvail = Math.Max(0, width - 3);
-        var text = title.AsSpan(0, Math.Min(title.Length, titleAvail));
-        buffer.SetText(x + 2, y, text, in titleStyle);
+        int titleCells = 0;
+        int titleChars = 0;
+        var titleSpan = title.AsSpan();
+        while (!titleSpan.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(titleSpan, out var rune, out int consumed) != System.Buffers.OperationStatus.Done)
+            {
+                rune = Rune.ReplacementChar;
+                consumed = 1;
+            }
+
+            int w = UnicodeWidth.Width(rune);
+            if (titleCells + w > titleAvail)
+            {
+                break;
+            }
+
+            titleCells += w;
+            titleChars += consumed;
+            titleSpan = titleSpan[consumed..];
+        }
+
+        buffer.SetText(x + 2, y, title.AsSpan(0, titleChars), in titleStyle);
 
         // … trailing rule to the right edge.
-        int fillFrom = x + 2 + text.Length + 1;
+        int fillFrom = x + 2 + titleCells + 1;
         int fillTo = x + width;
         for (int cx = fillFrom; cx < fillTo; cx++)
         {

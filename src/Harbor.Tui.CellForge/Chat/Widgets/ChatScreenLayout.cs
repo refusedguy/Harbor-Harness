@@ -1,3 +1,5 @@
+using System.Buffers;
+using System.Text;
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Mascot;
@@ -97,6 +99,11 @@ public sealed class ComposerPanel : Panel
             return;
         }
 
+        // Clear the whole composer rect first so every row (chrome and
+        // content) shares one width and no stale cell survives a shrink or a
+        // layout change outside the text rows.
+        buffer.Fill(Rect, Harbor.Ui.Framework.Rendering.Cell.Blank);
+
         // Chrome discipline (#1203): chrome paints on the outer rows; the
         // text/caret below live in ContentRect — rects too short to keep 2
         // text rows fall back to legacy (a 3-row composer would otherwise show
@@ -188,17 +195,20 @@ public sealed class ComposerPanel : Panel
         }
 
         int rowStart = 0;
+        int caretCells = 0;
         for (int row = 0; row < textRows; row++)
         {
             int newline = snapshot[rowStart..].IndexOf('\n');
             int lineLen = newline < 0 ? snapshot.Length - rowStart : newline;
             var text = snapshot.Slice(rowStart, lineLen);
-            if (text.Length > textWidth)
-            {
-                text = text[..textWidth];
-            }
+            int shownChars = FitDisplayCells(text, textWidth, out _);
+            buffer.SetText(textX, content.Y + row, text[..shownChars], CellStyle.Plain);
 
-            buffer.SetText(textX, content.Y + row, text, CellStyle.Plain);
+            if (row == caretRow)
+            {
+                int caretInLine = Math.Clamp(caretCol, 0, lineLen);
+                caretCells = PromptBuffer.DisplayCells(text[..caretInLine]);
+            }
 
             if (text.Length == 0 && snapshot.Length == 0 && !string.IsNullOrEmpty(Placeholder))
             {
@@ -213,9 +223,9 @@ public sealed class ComposerPanel : Panel
             rowStart += newline + 1;
         }
 
-        if (caretRow < textRows && textRows > 0 && caretCol <= textWidth)
+        if (caretRow < textRows && textRows > 0 && caretCells <= textWidth)
         {
-            int caretX = Math.Min(textX + caretCol, content.Right - 1);
+            int caretX = Math.Min(textX + caretCells, content.Right - 1);
             buffer.SetStyleAt(caretX, content.Y + caretRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
         }
 
@@ -230,6 +240,38 @@ public sealed class ComposerPanel : Panel
             int width = PromptBuffer.DisplayCells(counter.AsSpan());
             buffer.SetText(Math.Max(Rect.X, Rect.Right - width), Rect.Y, counter, QueuedCounterStyle);
         }
+    }
+
+    private static int FitDisplayCells(ReadOnlySpan<char> text, int maxCells, out int cells)
+    {
+        cells = 0;
+        if (maxCells <= 0 || text.IsEmpty)
+        {
+            return 0;
+        }
+
+        int consumed = 0;
+        var rest = text;
+        while (!rest.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+            {
+                rune = Rune.ReplacementChar;
+                size = 1;
+            }
+
+            int w = UnicodeWidth.Width(rune);
+            if (cells + w > maxCells)
+            {
+                break;
+            }
+
+            cells += w;
+            consumed += size;
+            rest = rest[size..];
+        }
+
+        return consumed;
     }
 
     private void PaintBadge(ScreenBuffer buffer, Rect rect)
@@ -597,9 +639,13 @@ public sealed class StatusPanel : Panel
             return;
         }
 
+        // Clear the whole rect (every row) before painting: a status panel
+        // taller than one row must not leave stale caller/panel cells under
+        // the single status line.
+        buffer.Fill(Rect, Cell.Blank);
         if (ShowChrome)
         {
-            PanelChrome.FillPanelBackground(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1));
+            PanelChrome.FillPanelBackground(buffer, Rect);
         }
 
         // Smooth state transition: on a mode flip (running ⇄ approval-wait ⇄

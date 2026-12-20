@@ -68,6 +68,42 @@ public class PanelFxWiringTests
     }
 
     [Test]
+    public async Task RunningEntranceFade_DoesNotPaintPanelBackgroundRectangles()
+    {
+        var tl = new VirtualizedChatTimeline();
+        tl.EnableEntranceFx();
+        _ = PaintTimeline(tl, 40, 6, tick: 0);
+        tl.Append(new UserBlock("late arrival"));
+        tl.ScrollToEnd(6);
+
+        ScreenBuffer animating = PaintTimeline(tl, 40, 6, tick: 1);
+        bool sawSurface = false;
+        var wrongBackgrounds = new List<string>();
+        for (int y = 0; y < animating.Rows; y++)
+        {
+            for (int x = 0; x < animating.Cols; x++)
+            {
+                var bg = animating.Get(x, y).Style.Bg;
+                if (bg.IsDefault)
+                {
+                    continue;
+                }
+
+                if (bg == ChatPalette.Surface)
+                {
+                    sawSurface = true;
+                    continue;
+                }
+
+                wrongBackgrounds.Add($"({x},{y})={bg}");
+            }
+        }
+
+        await Assert.That(sawSurface).IsTrue();
+        await Assert.That(string.Join(" ", wrongBackgrounds)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
     public async Task Replace_DropsOldEntranceTracking()
     {
         // #1110 pool-leak row: _entranceStarts is keyed by block reference, so

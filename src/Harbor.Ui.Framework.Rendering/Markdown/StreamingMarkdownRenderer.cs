@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using Harbor.Ui.Framework.Rendering.PerformanceContracts;
 
@@ -33,9 +34,10 @@ public readonly record struct MdCheckpoint(int OutputLines, int SourceChars);
 /// lines identical to a one-shot render of the final document.
 ///
 /// Width changes invalidate frozen geometry (grok set_max_table_width
-/// policy): the next render rebuilds everything from source. Wrapping is a
-/// greedy hard cut at the width cell — wide-rune safe; word-boundary
-/// preference stays in <c>TextWrap</c> for plain-text paths.
+/// policy): the next render rebuilds everything from source. Wrapping prefers
+/// word boundaries across styled spans and inline code (same whitespace/ZWSP
+/// rule as <c>TextWrap</c>); unbreakable words and wide runes still hard-cut
+/// at the width cell without splitting a rune.
 /// </summary>
 public sealed class StreamingMarkdownRenderer
 {
@@ -631,9 +633,12 @@ public sealed class StreamingMarkdownRenderer
     }
 
     /// <summary>
-    /// Greedy hard wrap of styled spans to <paramref name="width"/> cells.
-    /// Wide runes never split; zero-width runes attach forward. An empty span
-    /// list yields one empty line (keeps blank paragraphs representable).
+    /// Greedy word-boundary wrap of styled spans to <paramref name="width"/>
+    /// cells. Break opportunities are Unicode whitespace except NBSP plus
+    /// ZWSP (the same rule as <c>TextWrap</c>); continuation lines shed
+    /// leading break characters. Unbreakable words still hard-cut at the
+    /// width cell; wide runes never split; zero-width runes attach forward.
+    /// An empty span list yields one empty line (blank paragraphs).
     /// </summary>
     private static void AddWrapped(List<MdLine> output, List<MdSpan> spans, int width, MdScratch scratch)
     {
@@ -643,8 +648,12 @@ public sealed class StreamingMarkdownRenderer
             return;
         }
 
-        var state = new WrapState { Line = new List<MdSpan>(4), Work = scratch.Wrap };
-        state.Work.Clear();
+        var cells = scratch.WrapCells;
+        var carry = scratch.WrapCarry;
+        cells.Clear();
+        carry.Clear();
+        int used = 0;
+        bool emitted = false;
 
         for (int i = 0; i < spans.Count; i++)
         {
@@ -652,62 +661,161 @@ public sealed class StreamingMarkdownRenderer
             var rest = s.Text.AsSpan();
             while (!rest.IsEmpty)
             {
-                Rune.DecodeFromUtf16(rest, out var rune, out int size);
+                OperationStatus status = Rune.DecodeFromUtf16(rest, out Rune rune, out int size);
+                if (status != OperationStatus.Done)
+                {
+                    rune = Rune.ReplacementChar;
+                    size = 1;
+                }
+
                 int rw = Rendering.UnicodeWidth.Width(rune);
-                if (state.Cells > 0 && state.Cells + rw > width)
+                bool isBreak = IsBreakOpportunity(rune);
+                if (cells.Count == 0 && emitted && isBreak)
                 {
-                    FlushLine(output, ref state);
+                    rest = rest[size..];
+                    continue;
                 }
 
-                if (state.HasWork && state.Style != s.Style)
+                if (cells.Count > 0 && used + rw > width && isBreak)
                 {
-                    // Style boundary: commit the accumulated run first.
-                    state.Line.Add(new MdSpan(state.Work.ToString(), state.Style));
-                    state.Work.Clear();
-                    state.HasWork = false;
+                    // The wrap point is the break character itself: keep the
+                    // current line intact and shed the separator.
+                    emitted |= EmitCells(output, cells, cells.Count, scratch);
+                    cells.Clear();
+                    used = 0;
+                    rest = rest[size..];
+                    continue;
                 }
 
-                if (!state.HasWork)
+                while (cells.Count > 0 && used + rw > width)
                 {
-                    state.Style = s.Style;
-                    state.HasWork = true;
+                    emitted |= FlushOverflowingLine(output, cells, carry, ref used, scratch);
                 }
 
-                state.Work.Append(rest[..size]);
-                state.Cells += rw;
+                if (cells.Count == 0 && emitted && isBreak)
+                {
+                    rest = rest[size..];
+                    continue;
+                }
+
+                cells.Add(new WrapCell(rune, s.Style, rw));
+                used += rw;
                 rest = rest[size..];
             }
         }
 
-        FlushLine(output, ref state);
+        if (cells.Count > 0)
+        {
+            _ = EmitCells(output, cells, cells.Count, scratch);
+            cells.Clear();
+        }
     }
 
-    /// <summary>Wrap accumulator passed by ref — keeps the flush path closure-free.</summary>
-    private struct WrapState
+    private readonly struct WrapCell(Rune rune, MdStyle style, int width)
     {
-        public List<MdSpan> Line;
-        public StringBuilder Work;
-        public MdStyle Style;
-        public bool HasWork;
-        public int Cells;
+        public Rune Rune { get; } = rune;
+        public MdStyle Style { get; } = style;
+        public int Width { get; } = width;
     }
 
-    private static void FlushLine(List<MdLine> output, ref WrapState state)
+    private static bool IsBreakOpportunity(Rune rune)
     {
-        if (state.HasWork)
+        int v = rune.Value;
+        return v == 0x200B || (v != 0x00A0 && v <= 0xFFFF && char.IsWhiteSpace((char)v));
+    }
+
+    private static int LastBreakIndex(List<WrapCell> cells)
+    {
+        for (int i = cells.Count - 1; i > 0; i--)
         {
-            state.Line.Add(new MdSpan(state.Work.ToString(), state.Style));
-            state.Work.Clear();
-            state.HasWork = false;
+            if (IsBreakOpportunity(cells[i].Rune))
+            {
+                return i;
+            }
         }
 
-        if (state.Line.Count > 0)
+        return -1;
+    }
+
+    /// <summary>
+    /// Emits the current line (at the last break opportunity when one exists,
+    /// otherwise as a hard cut) and carries the suffix after the break into
+    /// the next line. Returns true when a line was added.
+    /// </summary>
+    private static bool FlushOverflowingLine(
+        List<MdLine> output,
+        List<WrapCell> cells,
+        List<WrapCell> carry,
+        ref int used,
+        MdScratch scratch)
+    {
+        int breakIdx = LastBreakIndex(cells);
+        bool added;
+        if (breakIdx > 0)
         {
-            output.Add(new MdLine(state.Line));
-            state.Line = [];
+            added = EmitCells(output, cells, breakIdx, scratch);
+            carry.Clear();
+            int start = breakIdx + 1;
+            while (start < cells.Count && IsBreakOpportunity(cells[start].Rune))
+            {
+                start++;
+            }
+
+            for (int k = start; k < cells.Count; k++)
+            {
+                carry.Add(cells[k]);
+            }
+
+            cells.Clear();
+            used = 0;
+            for (int k = 0; k < carry.Count; k++)
+            {
+                cells.Add(carry[k]);
+                used += carry[k].Width;
+            }
+
+            carry.Clear();
+            return added;
         }
 
-        state.Cells = 0;
+        added = EmitCells(output, cells, cells.Count, scratch);
+        cells.Clear();
+        used = 0;
+        return added;
+    }
+
+    private static bool EmitCells(List<MdLine> output, List<WrapCell> cells, int end, MdScratch scratch)
+    {
+        int endTrim = end;
+        while (endTrim > 0 && IsBreakOpportunity(cells[endTrim - 1].Rune))
+        {
+            endTrim--;
+        }
+
+        if (endTrim <= 0)
+        {
+            return false;
+        }
+
+        var spans = new List<MdSpan>(4);
+        Span<char> buffer = stackalloc char[2];
+        int i = 0;
+        while (i < endTrim)
+        {
+            MdStyle style = cells[i].Style;
+            scratch.Wrap.Clear();
+            while (i < endTrim && cells[i].Style == style)
+            {
+                int len = cells[i].Rune.EncodeToUtf16(buffer);
+                scratch.Wrap.Append(buffer[..len]);
+                i++;
+            }
+
+            spans.Add(new MdSpan(scratch.Wrap.ToString(), style));
+        }
+
+        output.Add(new MdLine(spans));
+        return true;
     }
 
     /// <summary>
@@ -726,5 +834,9 @@ public sealed class StreamingMarkdownRenderer
         public StringBuilder Scan { get; } = new();
 
         public StringBuilder Wrap { get; } = new(64);
+
+        public List<WrapCell> WrapCells { get; } = new(64);
+
+        public List<WrapCell> WrapCarry { get; } = new(64);
     }
 }

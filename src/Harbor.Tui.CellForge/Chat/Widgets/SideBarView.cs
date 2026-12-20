@@ -141,7 +141,7 @@ public static class SideBarView
     public static void Paint(ScreenBuffer buffer, Rect rect, SideBarState state, IReadOnlyList<SideBarSlot>? extraSlots = null)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(state);
-        if (rect.Width < 12 || rect.Height < 6 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
+        if (rect.Width <= 0 || rect.Height <= 0 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
         {
             return;
         }
@@ -149,6 +149,13 @@ public static class SideBarView
         rect = ClampTo(buffer, rect);
         var fillStyle = new CellStyle(ChatPalette.Panel);
         buffer.Fill(rect, Cell.From(new Rune(' '), fillStyle));
+
+        // Small rects during the sidebar show/hide glide still get the panel
+        // fill above; skip the section chrome until enough room for a title.
+        if (rect.Width < 12 || rect.Height < 6)
+        {
+            return;
+        }
 
         // Left hairline — the sidebar's separator from the chat column.
         var borderStyle = new CellStyle(ChatPalette.Border);

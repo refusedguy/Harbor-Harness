@@ -165,9 +165,12 @@ public static class PanelFx
     }
 
     /// <summary>
-    /// Alpha-blended copy of a cell style for entrance fades: foreground and
-    /// background both ease in from the panel surface. Styles pass through
-    /// unchanged at α ≥ 1 (bit-identical, keeping settled frames diff-free).
+    /// Alpha-blended copy of a cell style for entrance fades: the foreground
+    /// eases in from the cell's own background (or the panel surface when the
+    /// background is the terminal default). Explicit backgrounds stay put, so
+    /// a fading card never paints a panel-colored rectangle over the feed.
+    /// Styles pass through unchanged at α ≥ 1 (bit-identical, keeping settled
+    /// frames diff-free).
     /// </summary>
     public static CellStyle WithAlpha(CellStyle style, double alpha)
     {
@@ -177,10 +180,9 @@ public static class PanelFx
         }
 
         double a = Math.Clamp(alpha, 0.0, 1.0);
-        var surface = ChatPalette.Panel;
-        var fg = Lerp(surface, style.Fg, a);
-        var bg = style.Bg.IsDefault ? style.Bg : Lerp(surface, style.Bg, a);
-        return new CellStyle(fg, bg, style.Attrs);
+        var baseColor = style.Bg.IsDefault ? ChatPalette.Panel : style.Bg;
+        var fg = Lerp(baseColor, style.Fg, a);
+        return new CellStyle(fg, style.Bg, style.Attrs);
     }
 
     /// <summary>Status-accent crossfade ramp in [0..1] since the mode flip.</summary>
