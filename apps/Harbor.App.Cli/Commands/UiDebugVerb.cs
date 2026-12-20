@@ -32,18 +32,18 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
-        UiDebugScenario scenario = parsed.Value;
-        if (string.IsNullOrWhiteSpace(scenario.Model))
+        UiDebugScenario debug = parsed.Value;
+        if (string.IsNullOrWhiteSpace(debug.Model))
         {
             ModelRef fallback = IdentityConfig.FallbackModelRef;
-            string provider = string.IsNullOrWhiteSpace(scenario.Provider)
+            string provider = string.IsNullOrWhiteSpace(debug.Provider)
                 ? fallback.ProviderId.Value
-                : scenario.Provider;
+                : debug.Provider;
             string model = ProviderPresets.Find(provider)?.DefaultModel ?? fallback.ModelId;
-            scenario = scenario with { Provider = provider, Model = model };
+            debug = debug with { Provider = provider, Model = model };
         }
 
-        using var session = new UiDebugSession(scenario);
+        using var session = new UiDebugSession(debug);
         var result = session.Run();
         if (result.IsFailure)
         {
