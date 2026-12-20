@@ -624,7 +624,7 @@ The concrete cost, all visible in the current tree:
    `_runHadError`, `_errorCardSeq`, `_toolRetryShown`, `_displayedMessageIds` and
    everything inside `_cards` / `_streams` / `_gates` survive the switch.
 2. The cleanup that does exist lives in a **caller**:
-   `apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs:245-247`
+   `apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs:320-322`
    (`host.Bridge.ResetMessageTracking(); host.Timeline.Clear(); host.Selection.Clear();`)
    — the contract is "whoever switches sessions must remember to poke three
    internals", enforced by nothing and documented nowhere in the interface. The
@@ -741,7 +741,7 @@ the result failed.*
 | Visitor as the UI event mechanism | `ChatScreenBridge.cs:131` (21-arm switch) | Use store + reducer (§1) |
 | Third mechanism for one event stream | handler registry + switch + store, all at once | Pick one of the two seams (§1) |
 | Lifecycle promised ≠ lifecycle provided | `CellForgeModule.cs:32` vs `:125` | Doc comment promising an unprovided lifetime is a defect (§8) |
-| Cleanup as a caller convention | `SessionSwitchManager.cs:245-247` | The state object resets itself (§8) |
+| Cleanup as a caller convention | `SessionSwitchManager.cs:320-322` | The state object resets itself (§8) |
 | Extension by mutating a concrete registry | `PluginRegistrar.cs:75-87` | Interface + a list of them (§5) |
 | Policy bolted onto an adapter | `SandboxedPluginTool` wraps tools only (`PluginRegistrar.cs:231`); the provider and agent paths get none | Policy at the extension point (§5) |
 | Permissive DIM | `IThemeWatcher.cs:31`, `src/Harbor.Abstractions/Tools/ITool.cs:150`, `ITuiView.cs:32` | Fail towards loudly-wrong (§6) |

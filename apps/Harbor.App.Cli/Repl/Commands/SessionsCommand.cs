@@ -11,8 +11,9 @@ internal sealed class SessionsCommand : IReplCommand
     public string Id => "sessions";
     public IReadOnlyList<string> Aliases => [];
     public string Title => "Sessions";
-    public string Description => "list stored sessions";
+    public string Description => "list stored sessions · Alt+1..9 / Alt+←→ switch tabs";
     public string Group => "Sessions";
+    public string? Shortcut => "Ctrl+X s";
 
     public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
@@ -97,6 +98,12 @@ internal sealed class SessionsCommand : IReplCommand
             host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
             host.Palette.Hide();
             host.WakeUp();
+            return;
+        }
+
+        if (host is ISessionPickerHost pickerHost
+            && await pickerHost.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
+        {
             return;
         }
 

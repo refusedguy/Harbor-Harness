@@ -1,0 +1,22 @@
+namespace Harbor.App.Cli.Repl.Commands;
+
+/// <summary>Host capability behind the <c>/settings</c> surface.</summary>
+internal interface ISettingsOverlayHost
+{
+    /// <summary>Opens the settings window (hides any palette first).</summary>
+    void OpenSettings();
+
+    /// <summary>Toggles the settings window open or closed.</summary>
+    void ToggleSettings();
+}
+
+/// <summary>Host capability behind the grouped session picker.</summary>
+internal interface ISessionPickerHost
+{
+    /// <summary>
+    ///     Loads sessions and opens the grouped picker overlay. Returns false
+    ///     when this host has no picker and the caller should fall back to the
+    ///     palette list.
+    /// </summary>
+    Task<bool> TryOpenSessionPickerAsync(CancellationToken ct);
+}

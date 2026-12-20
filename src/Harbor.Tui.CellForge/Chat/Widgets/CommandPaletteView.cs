@@ -126,8 +126,10 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     private IReadOnlyList<CommandItem> _commands = [];
     private List<CommandItem> _results = [];
-    private List<(bool IsHeader, string Text, string Detail)> _flatView = new();
+    private List<(bool IsHeader, string Text, string Detail, string Shortcut)> _flatView = new();
     private List<int> _selectableIndices = new();
+    private readonly List<CommandItem> _recent = new();
+    private bool _launcherMode;
     private string _query = string.Empty;
     private int _selected;
 
@@ -188,6 +190,12 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// <summary>Current filtered+ranked result set (all suggestions when the query is empty).</summary>
     public IReadOnlyList<CommandItem> Results => _results;
 
+    /// <summary>Recently committed launcher items, most recent first.</summary>
+    public IReadOnlyList<CommandItem> RecentItems => _recent;
+
+    /// <summary>True when the palette is acting as the fast action launcher.</summary>
+    public bool IsLauncher => _launcherMode;
+
     /// <summary>Queries committed through this palette, oldest first (#2682 Z01).</summary>
     public IReadOnlyList<string> RecentQueries => _policies.RecentQueries;
 
@@ -212,9 +220,26 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     public void Show(IReadOnlyList<CommandItem> commands)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(commands);
+        _launcherMode = false;
         _frames.Clear();
         PushFrame(new PaletteFrame("Commands", "", commands, null));
     }
+
+    /// <summary>
+    /// Shows the fast action launcher: live fuzzy search, a Recent section
+    /// when the query is empty, and shortcut hints painted at the right edge.
+    /// </summary>
+    public void ShowLauncher(IReadOnlyList<CommandItem> actions)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(actions);
+        _launcherMode = true;
+        _frames.Clear();
+        PushFrame(new PaletteFrame("Actions", "", actions, null));
+    }
+
+    /// <summary>Shows the default action launcher catalog.</summary>
+    public void ShowLauncherDefault(bool useNerdFont = false) =>
+        ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog(useNerdFont));
 
     public void Hide()
     {
@@ -438,6 +463,32 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     {
         _policies.NoteQuery(_query);
         _policies.NoteInvocation(item.Group, item.Title);
+        if (_launcherMode)
+        {
+            CommandItem original = item;
+            for (int i = 0; i < _commands.Count; i++)
+            {
+                if (string.Equals(_commands[i].Id, item.Id, StringComparison.Ordinal))
+                {
+                    original = _commands[i];
+                    break;
+                }
+            }
+
+            for (int i = _recent.Count - 1; i >= 0; i--)
+            {
+                if (string.Equals(_recent[i].Id, original.Id, StringComparison.Ordinal))
+                {
+                    _recent.RemoveAt(i);
+                }
+            }
+
+            _recent.Insert(0, original);
+            if (_recent.Count > 5)
+            {
+                _recent.RemoveRange(5, _recent.Count - 5);
+            }
+        }
     }
 
     /// <summary>Adapts the engine-local scorer to the shared policy's (text, query) shape.</summary>
@@ -498,7 +549,29 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             }
         }
 
-        _flatView = new List<(bool, string, string)>(_results.Count + 8);
+        if (_launcherMode && _frames.Count <= 1 && query.Length == 0 && _recent.Count > 0)
+        {
+            var withRecent = new List<CommandItem>(_results.Count + _recent.Count);
+            var recentIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < _recent.Count; i++)
+            {
+                CommandItem item = _recent[i];
+                recentIds.Add(item.Id);
+                withRecent.Add(item with { Group = "Recent" });
+            }
+
+            for (int i = 0; i < _results.Count; i++)
+            {
+                if (!recentIds.Contains(_results[i].Id))
+                {
+                    withRecent.Add(_results[i]);
+                }
+            }
+
+            _results = withRecent;
+        }
+
+        _flatView = new List<(bool, string, string, string)>(_results.Count + 8);
         _selectableIndices = new List<int>(_results.Count);
 
         string? lastGroup = null;
@@ -507,12 +580,12 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             string? group = string.IsNullOrEmpty(item.Group) ? null : item.Group;
             if (group is not null && group != lastGroup)
             {
-                _flatView.Add((true, group, string.Empty));
+                _flatView.Add((true, group, string.Empty, string.Empty));
                 lastGroup = group;
             }
 
             _selectableIndices.Add(_flatView.Count);
-            _flatView.Add((false, item.Title, item.Detail));
+            _flatView.Add((false, item.Title, item.Detail, item.Shortcut));
         }
 
         _selected = 0;
@@ -644,7 +717,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         int painted = 0;
         for (int i = firstVis; i < _flatView.Count && painted < availableRows; i++)
         {
-            var (isHeader, text, detail) = _flatView[i];
+            var (isHeader, text, detail, shortcut) = _flatView[i];
             int y = listTop + painted;
             if (isHeader)
             {
@@ -666,6 +739,20 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 {
                     string suffix = PanelChrome.FitOverlayText("  " + detail, innerW - titleCells);
                     buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
+                }
+
+                if (!string.IsNullOrEmpty(shortcut) && !titleCut)
+                {
+                    int shortcutCells = UnicodeWidth.Width(shortcut);
+                    if (shortcutCells > 0 && titleCells + shortcutCells + 1 <= innerW)
+                    {
+                        int shortcutX = (rect.X + 1 + innerW) - shortcutCells;
+                        if (shortcutX > rect.X + 1 + titleCells)
+                        {
+                            buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(shortcut, shortcutCells),
+                                detailStyle);
+                        }
+                    }
                 }
             }
 

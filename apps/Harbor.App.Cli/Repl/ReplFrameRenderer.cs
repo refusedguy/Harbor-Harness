@@ -192,6 +192,14 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Composer.VimNormalMode = host._vim.NormalMode;
         host.Screen.Composer.WindowFocused = host._windowFocused;
         host.Screen.Status.WindowFocused = host._windowFocused;
+        if (host.Screen.Sidebar is { } sidebar)
+        {
+            TokenDetailMode tokenMode = host.Settings.Controller.Current.TokenMode;
+            if (sidebar.State.TokenDetail != tokenMode)
+            {
+                sidebar.State = sidebar.State with { TokenDetail = tokenMode };
+            }
+        }
 
         int cols = host.ScreenSession.CurrentCols;
         int rows = host.ScreenSession.CurrentRows;
@@ -299,7 +307,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             : DecscusrCursorShape.Shape.SteadyBar);
         // PRIM2c: dialog/toast paint through LayoutTree.Overlays (hidden layers
         // stay off the stack, so quiet frames are byte-identical to panels-only).
-        host.Screen.SyncOverlays(new Rect(0, 0, cols, rows));
+        Rect overlayViewport = OverlayViewport(cols, rows);
+        host.Screen.SyncOverlays(overlayViewport);
+        SyncHostOverlays(overlayViewport);
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the
@@ -325,6 +335,37 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ArmGateGlow();
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
+    }
+
+    private Rect OverlayViewport(int cols, int rows)
+    {
+        Rect timeline = host.Screen.Timeline.Rect;
+        return timeline.Width > 0 && timeline.Height > 0
+            ? timeline
+            : new Rect(0, 0, cols, Math.Max(1, rows - 1));
+    }
+
+    private void SyncHostOverlays(Rect viewport)
+    {
+        if (host.Settings.Visible)
+        {
+            host.SettingsLayer.Sync(viewport);
+            host.Screen.Tree.Overlays.Push(host.SettingsLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(SettingsWindowLayer.LayerId);
+        }
+
+        if (host.SessionPicker.Visible)
+        {
+            host.SessionPickerLayer.Sync(viewport);
+            host.Screen.Tree.Overlays.Push(host.SessionPickerLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(SessionPickerOverlayLayer.LayerId);
+        }
     }
 
     /// <summary>

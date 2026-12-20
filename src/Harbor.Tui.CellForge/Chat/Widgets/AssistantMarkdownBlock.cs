@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using Harbor.Terminal.Abstractions.Rendering;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering.Markdown;
 using Harbor.Ui.Framework.Rendering.PerformanceContracts;
@@ -23,7 +24,10 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private readonly string _source;
     private readonly string? _header;
     private List<MdLine> _lines = [];
+    private readonly List<TablePlacement> _tables = new();
+    private readonly List<CopyHit> _copyHits = new();
     private Dictionary<int, List<CodeSpan>>? _code;
+    private Dictionary<int, string>? _fenceSnippets;
     private bool[]? _fenceMask;
     private byte[]? _fenceMarker;
     private int _width = -1;
@@ -31,6 +35,10 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private int _lastHitWidth;
     private int _lastHeaderHitY = -1;
     private int _lastHintHitY = -1;
+
+    private readonly record struct TablePlacement(int BodyStart, int RowCount, TableBlock Block);
+
+    private readonly record struct CopyHit(int X, int Y, int Width, int LineIndex);
 
     public AssistantMarkdownBlock(string source, string? header = null)
     {
@@ -41,6 +49,9 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     }
 
     public string Kind => "assistant";
+
+    /// <summary>First embedded GFM table, for the headless debug projection.</summary>
+    internal TableBlock? DebugTable => _tables.Count > 0 ? _tables[0].Block : null;
 
     public bool IsStreamContinuation => false;
 
@@ -92,6 +103,27 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         return col >= _lastHitX && col < _lastHitX + _lastHitWidth;
     }
 
+    /// <summary>
+    /// Hit-test for a code block's <c>[copy]</c> button painted in the last
+    /// frame; returns the fenced snippet on a hit.
+    /// </summary>
+    public bool TryHitCodeCopy(int col, int row, out string snippet)
+    {
+        for (int i = _copyHits.Count - 1; i >= 0; i--)
+        {
+            CopyHit hit = _copyHits[i];
+            if (row == hit.Y && col >= hit.X && col < hit.X + hit.Width
+                && _fenceSnippets is not null && _fenceSnippets.TryGetValue(hit.LineIndex, out string? found))
+            {
+                snippet = found;
+                return true;
+            }
+        }
+
+        snippet = string.Empty;
+        return false;
+    }
+
     public BlockMeasure Measure(int width)
     {
         EnsureRendered(width);
@@ -122,6 +154,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         int headerRows = _header is null ? 0 : 1;
         int bodyRows = IsExpanded ? _lines.Count : CollapsedBodyLineCount();
         int totalRows = bodyRows + headerRows + 1;
+        _copyHits.Clear();
 
         // Collapsed overflow marker row (mixin geometry, styled paint stays
         // local): when the collapse budget cuts styled body rows, the row
@@ -183,6 +216,28 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
                 continue;
             }
 
+            if (FindTable(bodyIdx) is { } placement)
+            {
+                int limitRow = collapsedOverflow ? budget : bodyRows;
+                int sliceRows = Math.Min(placement.BodyStart + placement.RowCount, Math.Min(limitRow, bodyIdx + (rows - i))) - bodyIdx;
+                if (sliceRows > 0)
+                {
+                    buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, sliceRows), CanvasCell());
+                    var tableCtx = new BlockPaintContext(
+                        buffer,
+                        new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, sliceRows),
+                        ctx.Tick,
+                        skipRows: bodyIdx - placement.BodyStart,
+                        showSeparators: false,
+                        inlineImages: ctx.InlineImages,
+                        nowMs: ctx.NowMs);
+                    placement.Block.Paint(tableCtx);
+                    i += sliceRows - 1;
+                }
+
+                continue;
+            }
+
             int contentIdx = bodyIdx;
             bool fenceRow = _fenceMask is { } mask && contentIdx < mask.Length && mask[contentIdx];
             if (fenceRow)
@@ -200,7 +255,11 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
             if (markerKind == FenceOpen)
             {
-                PaintFenceOpen(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
+                Rect copyRect = PaintFenceOpen(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
+                if (copyRect.Width > 0)
+                {
+                    _copyHits.Add(new CopyHit(copyRect.X, copyRect.Y, copyRect.Width, contentIdx));
+                }
             }
             else if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
             {
@@ -235,7 +294,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private static Cell CanvasCell() =>
         Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
 
-    internal static void PaintFenceOpen(
+    internal static Rect PaintFenceOpen(
         ScreenBuffer buffer,
         int x,
         int y,
@@ -245,7 +304,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     {
         if (width <= 0 || line.Spans.Count == 0 || y < 0 || y >= buffer.Rows)
         {
-            return;
+            return default;
         }
 
         string text = line.Spans[0].Text;
@@ -277,13 +336,24 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
         int remaining = width - FenceIndent;
         if (remaining <= 0)
         {
-            return;
+            return default;
         }
 
-        int pillWidth = Math.Min(remaining, UnicodeWidth.Width(lang) + 2);
+        Rect copyRect = default;
+        const string copyLabel = "[copy]";
+        const int copyWidth = 6;
+        if (remaining >= copyWidth + 4)
+        {
+            int copyX = startX + remaining - copyWidth;
+            buffer.SetText(copyX, y, copyLabel.AsSpan(), WithBackground(new CellStyle(ChatPalette.Accent), background));
+            copyRect = new Rect(copyX, y, copyWidth, 1);
+        }
+
+        int pillBudget = copyRect.Width > 0 ? remaining - copyWidth - 1 : remaining;
+        int pillWidth = Math.Min(pillBudget, UnicodeWidth.Width(lang) + 2);
         if (pillWidth <= 0)
         {
-            return;
+            return copyRect;
         }
 
         var pillCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface2));
@@ -294,6 +364,8 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             int textBudget = Math.Max(0, pillWidth - 2);
             _ = PaintTextClamped(buffer, startX + 1, y, lang, textBudget, pillStyle, out _);
         }
+
+        return copyRect;
     }
 
     internal static void PaintFenceBody(
@@ -580,10 +652,155 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             // and Paint both call this every frame; counting at entry would
             // report the pair twice and inflate the stage that layout drives.
             UiStageCounters.CountMaterialization();
-            _lines = StreamingMarkdownRenderer.RenderRange(_source, 0, _source.Length, Math.Max(1, width));
+            RenderWithTables(Math.Max(1, width));
             _code = CodeTokenizer.HighlightFenceBodies(_lines);
-            _fenceMask = BuildFenceMask(_lines, out _fenceMarker);
+            _fenceMask = BuildFenceMask(_lines, out byte[] markers);
+            _fenceMarker = markers;
+            _fenceSnippets = BuildFenceSnippets(_lines, markers);
         }
+    }
+
+    private TablePlacement? FindTable(int bodyRow)
+    {
+        for (int i = 0; i < _tables.Count; i++)
+        {
+            var placement = _tables[i];
+            if (bodyRow >= placement.BodyStart && bodyRow < placement.BodyStart + placement.RowCount)
+            {
+                return placement;
+            }
+        }
+
+        return null;
+    }
+
+    private void RenderWithTables(int width)
+    {
+        _lines = new List<MdLine>();
+        _tables.Clear();
+        if (_source.Length == 0)
+        {
+            return;
+        }
+
+        var lines = new List<string>();
+        var starts = new List<int>();
+        int pos = 0;
+        while (pos <= _source.Length)
+        {
+            int nl = _source.IndexOf('\n', pos);
+            int end = nl < 0 ? _source.Length : nl;
+            string line = _source[pos..end];
+            if (line.Length > 0 && line[^1] == '\r')
+            {
+                line = line[..^1];
+            }
+
+            lines.Add(line);
+            starts.Add(pos);
+            if (nl < 0)
+            {
+                break;
+            }
+
+            pos = nl + 1;
+        }
+
+        string[] lineTexts = lines.ToArray();
+        int lineCount = lineTexts.Length;
+        int chunkStart = 0;
+        bool inFence = false;
+        int i = 0;
+        while (i < lineCount)
+        {
+            string trimmed = lineTexts[i].TrimStart(' ');
+            if (trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                i++;
+                continue;
+            }
+
+            if (!inFence && GfmTableParser.IsTableStart(lineTexts, i)
+                && GfmTableParser.TryParse(lineTexts, i, out GfmTable table, out int next))
+            {
+                if (starts[i] > chunkStart)
+                {
+                    AddMarkdownRange(chunkStart, starts[i], width);
+                }
+
+                var block = new TableBlock(table);
+                block.SetExpanded(true);
+                int rows = block.Measure(width).MinLines;
+                int bodyStart = _lines.Count;
+                for (int r = 0; r < rows; r++)
+                {
+                    _lines.Add(MdLine.Empty);
+                }
+
+                _tables.Add(new TablePlacement(bodyStart, rows, block));
+                i = next;
+                chunkStart = i < lineCount ? starts[i] : _source.Length;
+                continue;
+            }
+
+            i++;
+        }
+
+        if (chunkStart < _source.Length)
+        {
+            AddMarkdownRange(chunkStart, _source.Length, width);
+        }
+    }
+
+    private void AddMarkdownRange(int start, int end, int width)
+    {
+        if (end <= start)
+        {
+            return;
+        }
+
+        _lines.AddRange(StreamingMarkdownRenderer.RenderRange(_source, start, end, width));
+    }
+
+    private static Dictionary<int, string> BuildFenceSnippets(List<MdLine> lines, byte[] markers)
+    {
+        var snippets = new Dictionary<int, string>();
+        int i = 0;
+        while (i < lines.Count)
+        {
+            if (markers[i] != FenceOpen)
+            {
+                i++;
+                continue;
+            }
+
+            int opener = i;
+            i++;
+            var sb = new StringBuilder();
+            bool first = true;
+            while (i < lines.Count && markers[i] != FenceClose)
+            {
+                if (!first)
+                {
+                    sb.Append('\n');
+                }
+
+                first = false;
+                var spans = lines[i].Spans;
+                for (int s = 0; s < spans.Count; s++)
+                {
+                    sb.Append(spans[s].Text);
+                }
+
+                i++;
+            }
+
+            snippets[opener] = sb.ToString();
+            i++;
+        }
+
+        return snippets;
     }
 
     private static bool[] BuildFenceMask(List<MdLine> lines, out byte[] markers)

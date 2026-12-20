@@ -160,7 +160,7 @@ public class AttachWireParityTests
         await Assert.That(status.ContextWindow).IsEqualTo(100_000);
 
         string footer = StatusProjector.ProjectFooter(store.State);
-        await Assert.That(footer).Contains("30.0K↑ 500↓");
+        await Assert.That(footer).Contains("10.0K↑ 500↓");
         await Assert.That(footer).Contains("cache 25%");
         await Assert.That(footer).Contains("$0.0123");
 
@@ -181,7 +181,7 @@ public class AttachWireParityTests
         await Assert.That(sidebar).Contains("500");
         await Assert.That(sidebar).Contains("$0.0123");
         await Assert.That(sidebar).Contains("cache 25%");
-        await Assert.That(sidebar).Contains("ctx 10%");
+        await Assert.That(sidebar).Contains("ctx 30%");
     }
 
     private static async Task<AgentEvent> NextAcceptedAsync(ChannelReader<AgentEvent> reader)

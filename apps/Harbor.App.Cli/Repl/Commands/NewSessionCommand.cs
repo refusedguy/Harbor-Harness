@@ -7,6 +7,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -19,6 +20,7 @@ internal sealed class NewSessionCommand : IReplCommand
     public string Title => "New Session";
     public string Description => "start a fresh chat session";
     public string Group => "Sessions";
+    public string? Shortcut => "Ctrl+X n";
 
     public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
@@ -92,6 +94,11 @@ internal sealed class NewSessionCommand : IReplCommand
             ImmutableArray<ChatLine>.Empty,
             newSession.Value.Status));
         host.ScrollTimelineToEnd();
+        #pragma warning disable CFE0001
+        // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
+        // Guard upstream is an early return.
+        string newDirectory = newSession.Value.Directory;
+        #pragma warning restore CFE0001
         if (host.Screen.Sidebar is { } sb)
         {
             sb.State = sb.State with
@@ -114,6 +121,9 @@ internal sealed class NewSessionCommand : IReplCommand
                 #pragma warning restore CFE0001
                 MessageCount = 0,
                 ContextWindow = await host.ResolveContextWindowAsync(provider, model, ct).ConfigureAwait(false),
+                Directory = newDirectory,
+                DirectoryDisplay = SideBarDirectory.TailTruncate(newDirectory),
+                ContextTokens = 0,
                 // Fresh session starts counting from zero — otherwise the
                 // previous session's totals linger in the sidebar.
                 TokensIn = 0,

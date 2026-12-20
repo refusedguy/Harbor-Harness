@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -33,6 +34,21 @@ public class UserSettingsTests
         await Assert.That(settings.LastSettingsCategory).IsEqualTo("general");
         await Assert.That(settings.ShowTimestamps).IsFalse();
         await Assert.That(settings.CompactToolOutput).IsFalse();
+        await Assert.That(settings.SidebarMode).IsEqualTo("auto");
+        await Assert.That(settings.AutoReloadPlugins).IsTrue();
+        await Assert.That(settings.PluginsEnabled).IsTrue();
+        await Assert.That(settings.SkillFreshnessPill).IsTrue();
+        await Assert.That(settings.ShowDiagnostics).IsTrue();
+        await Assert.That(settings.ShowTrace).IsTrue();
+    }
+
+    [Test]
+    public async Task Validate_UnknownSidebarMode_IsRefused()
+    {
+        Result<UserSettings> result = new UserSettings { SidebarMode = "floating" }.Validate();
+
+        await Assert.That(result.IsFailure).IsTrue();
+        await Assert.That(result.Error).Contains("settings.sidebarMode");
     }
 
     [Test]
@@ -119,6 +135,8 @@ public class UserSettingsTests
             await Assert.That(loaded.Value.Settings.Mascot).IsEqualTo(MascotDisplay.Off);
             await Assert.That(loaded.Value.Settings.Theme).IsEqualTo(UserSettings.Default.Theme);
             await Assert.That(loaded.Value.Settings.ShowSidebar).IsTrue();
+            await Assert.That(loaded.Value.Settings.SidebarMode).IsEqualTo("auto");
+            await Assert.That(loaded.Value.Settings.AutoReloadPlugins).IsTrue();
         }
         finally
         {

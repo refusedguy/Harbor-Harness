@@ -410,7 +410,7 @@ internal sealed class PromptPipeline(
         _lastUsage = cost;
         _lastMessageCount = messageCount;
         SideBarUsageSync.ApplyToStatus(host.Status, cost);
-        SideBarUsageSync.ApplyToSidebar(host.Screen.Sidebar, cost, messageCount);
+        SideBarUsageSync.ApplyToSidebar(host.Screen.Sidebar, cost, messageCount, host.SessionModel.Directory);
         return true;
     }
 

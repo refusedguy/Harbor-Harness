@@ -80,9 +80,12 @@ public sealed partial class VirtualizedChatTimeline
                 approvalDecision = gate.Decision.ToString();
             }
 
+            string kind = block is AssistantMarkdownBlock assistant && assistant.DebugTable is not null
+                ? "table"
+                : block.Kind;
             blocks.Add(new UiDebugTimelineBlock(
                 i,
-                block.Kind,
+                kind,
                 blockTop,
                 height,
                 expanded,

@@ -1,0 +1,290 @@
+using System.Text;
+using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Widgets;
+
+namespace Harbor.Tui.CellForge.Tests;
+
+[NotInParallel]
+public class SettingsAndOverlayTests
+{
+    private sealed class MemorySettingsStore : ISettingsStore
+    {
+        public UiSettings Value { get; set; } = UiSettings.Default;
+        public int Saves { get; private set; }
+        public bool FailNext { get; set; }
+
+        public Result<UiSettings> Load() => Result.Success(Value);
+
+        public Result Save(UiSettings settings)
+        {
+            Saves++;
+            if (FailNext)
+            {
+                return Result.Failure("disk full");
+            }
+
+            Value = settings;
+            return Result.Success();
+        }
+    }
+
+    private static CommandPaletteView OpenLauncher()
+    {
+        var palette = new CommandPaletteView();
+        palette.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        return palette;
+    }
+
+    [Test]
+    public async Task SettingsController_PersistsEveryEditImmediately()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+
+        await Assert.That(controller.Update(controller.Current with { TokenMode = TokenDetailMode.Detailed })).IsTrue();
+        await Assert.That(store.Saves).IsEqualTo(1);
+        await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+
+        controller.Update(controller.Current with { ResumeCwd = true });
+        await Assert.That(store.Saves).IsEqualTo(2);
+        await Assert.That(store.Value.ResumeCwd).IsTrue();
+    }
+
+    [Test]
+    public async Task SettingsController_ReportsSaveFailure_AndKeepsCurrent()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        store.FailNext = true;
+
+        bool saved = controller.Update(controller.Current with { VimEnabled = true });
+
+        await Assert.That(saved).IsFalse();
+        await Assert.That(controller.Current.VimEnabled).IsFalse();
+        await Assert.That(controller.LastError).IsEqualTo("disk full");
+    }
+
+    [Test]
+    public async Task SettingsWindow_HasCategoriesAndRealControls_WithImmediatePersistence()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, new SettingsContext("kilocode/hy3", "kilocode", "code"));
+        window.Open();
+
+        await Assert.That(window.CategoryTitle).IsEqualTo("Model");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        await Assert.That(window.FocusOnControls).IsTrue();
+
+        // Theme is the first Appearance control: Right cycles it and saves immediately.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        await Assert.That(controller.Current.Theme).IsNotEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(1);
+
+        // Down to token mode and cycle to detailed.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
+        await Assert.That(store.Saves).IsEqualTo(2);
+
+        // Down to toggle and flip it.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.ResumeCwd).IsTrue();
+        await Assert.That(store.Saves).IsEqualTo(3);
+
+        var buffer = TestRender.Buffer(100, 30);
+        window.Paint(buffer, new Rect(0, 0, 100, 30));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("SETTINGS");
+        await Assert.That(art).Contains("Appearance");
+        await Assert.That(art).Contains("[x]");
+        await Assert.That(art).Contains("detailed");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(window.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SettingsWindow_TogglesAndChoicesRenderAllFiveCategories()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        string[] expected = ["Model", "Appearance", "Input & Keys", "Skills & Plugins", "Diagnostics"];
+        var buffer = TestRender.Buffer(100, 30);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            window.Paint(buffer, new Rect(0, 0, 100, 30));
+            string art = TestRender.Art(buffer);
+            await Assert.That(art).Contains(expected[i]);
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+    }
+
+    [Test]
+    public async Task SessionPicker_GroupsByProject_AndInvokesCallback()
+    {
+        var picker = new SessionPickerOverlay();
+        SessionPickerEntry? opened = null;
+        picker.OnOpen = entry => opened = entry;
+        picker.Show([
+            new SessionPickerEntry("s1", "First", "/repo/a", "code", IsActive: true, LastActivityAt: new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero)),
+            new SessionPickerEntry("s2", "Second", "/repo/b", "m", false, LastActivityAt: new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)),
+            new SessionPickerEntry("s3", "Third", "/repo/a", "m", false, LastActivityAt: new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero)),
+        ]);
+
+        await Assert.That(picker.TryGetSelected(out SessionPickerEntry first)).IsTrue();
+        await Assert.That(first.Title).IsEqualTo("Third");
+
+        var buffer = TestRender.Buffer(90, 20);
+        picker.Paint(buffer, new Rect(0, 0, 90, 20));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("/repo/a");
+        await Assert.That(art).Contains("/repo/b");
+        await Assert.That(art).Contains("Third");
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(opened!.SessionId).IsEqualTo("s3");
+        await Assert.That(picker.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SessionPicker_SidebarHeaderClickPath()
+    {
+        var sidebar = new Rect(78, 0, 42, 23);
+        await Assert.That(SideBarView.TryHitHeader(sidebar, 80, 0)).IsTrue();
+        await Assert.That(SideBarView.TryHitHeader(sidebar, 80, 1)).IsFalse();
+        await Assert.That(SideBarView.TryHitHeader(sidebar, 20, 0)).IsFalse();
+    }
+
+    [Test]
+    public async Task OverlayBackdrop_DimsCanvasOutsideBox_AndIsStaticUnderReducedMotion()
+    {
+        ChatPalette.PinFrame();
+        try
+        {
+            var buffer = TestRender.Buffer(30, 10);
+            var fill = Cell.From(new Rune('x'), new CellStyle(ChatPalette.Text, ChatPalette.Bg));
+            buffer.Fill(new Rect(0, 0, 30, 10), in fill);
+            MotionPreference.SetOverrideForTests(true);
+            OverlayBackdrop.DimOutside(buffer, new Rect(0, 0, 30, 10), new Rect(10, 2, 10, 4));
+            var dimmed = buffer.Get(0, 0);
+            var untouched = buffer.Get(12, 3);
+            await Assert.That(dimmed.Rune).IsEqualTo((int)'x');
+            await Assert.That(dimmed.Style.Fg).IsNotEqualTo(ChatPalette.Text);
+            await Assert.That(untouched.Style.Fg).IsEqualTo(ChatPalette.Text);
+        }
+        finally
+        {
+            MotionPreference.SetOverrideForTests(null);
+            ChatPalette.UnpinFrame();
+        }
+    }
+
+    [Test]
+    public async Task CommandLauncher_HasShortcutHints_LiveSearchAndRecent()
+    {
+        var palette = OpenLauncher();
+        var buffer = TestRender.Buffer(60, 16);
+        palette.Paint(buffer, new Rect(2, 1, 56, 15));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Ctrl+,");
+        await Assert.That(art).Contains("Ctrl+T");
+
+        foreach (char c in "settings")
+        {
+            _ = palette.HandleKey(KeyEvent.Char(new Rune(c)));
+        }
+
+        await Assert.That(palette.Results.Count).IsGreaterThanOrEqualTo(1);
+        await Assert.That(palette.Results[0].Id).IsEqualTo("settings");
+
+        CommandItem? committed = null;
+        palette.OnCommit = item => committed = item;
+        _ = palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(committed!.Id).IsEqualTo("settings");
+        await Assert.That(palette.RecentItems.Count).IsEqualTo(1);
+
+        palette.ShowLauncher(CommandPaletteCatalog.GetLauncherCatalog());
+        string recentArt = TestRender.Art(Paint(palette, 60, 14));
+        await Assert.That(recentArt).Contains("Recent");
+        await Assert.That(recentArt).Contains("Settings");
+    }
+
+    private static ScreenBuffer Paint(CommandPaletteView palette, int width, int height)
+    {
+        var buffer = TestRender.Buffer(width, height);
+        palette.Paint(buffer, new Rect(0, 0, width, height));
+        return buffer;
+    }
+
+    [Test]
+    public async Task ComposerBadge_ShowsVimModesOnlyWhenVimEnabled_OtherwiseReadiness()
+    {
+        var composer = new ComposerController();
+        var panel = new ComposerPanel("c", composer, 10, 4)
+        {
+            ShowChrome = true,
+            ShowFeedback = true,
+            AgentBusy = false,
+            VimEnabled = false,
+        };
+        panel.Rect = new Rect(0, 0, 40, 4);
+        var buffer = TestRender.Buffer(40, 4);
+        panel.Paint(buffer);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("READY");
+        await Assert.That(art).DoesNotContain("INSERT");
+        await Assert.That(art).DoesNotContain("VIM:");
+
+        panel.AgentBusy = true;
+        panel.Paint(buffer);
+        await Assert.That(TestRender.Art(buffer)).Contains("BUSY");
+
+        panel.VimEnabled = true;
+        panel.VimNormalMode = false;
+        panel.Paint(buffer);
+        await Assert.That(TestRender.Art(buffer)).Contains("VIM:INSERT");
+
+        panel.VimNormalMode = true;
+        panel.Paint(buffer);
+        await Assert.That(TestRender.Art(buffer)).Contains("VIM:NORMAL");
+
+        panel.VimEnabled = false;
+        panel.AgentBusy = false;
+        composer.EnqueueQueued("queued prompt");
+        panel.Paint(buffer);
+        await Assert.That(TestRender.Art(buffer)).Contains("QUEUED");
+    }
+
+    [Test]
+    public async Task SystemBlock_ErrorNotice_HasNoOrphanRightRail()
+    {
+        var block = new SystemBlock("⚠ connection lost — reconnecting…", isError: true);
+        var buffer = TestRender.Buffer(60, 1);
+        block.Paint(TestRender.Ctx(buffer, 60, 1));
+        await Assert.That(buffer.Get(59, 0).Rune).IsNotEqualTo((int)'▎');
+        await Assert.That(TestRender.Art(buffer)).Contains("connection lost");
+    }
+
+    [Test]
+    public async Task StatusViewModel_HidesEmptyPriceSegment()
+    {
+        var vm = new StatusViewModel { Model = "m", Mode = StatusBarMode.Idle };
+        vm.SetUsage(100, 20, costUsd: null);
+        var ws = new StatusSeg[8];
+        int n = vm.BuildSegments(ws);
+        string row = string.Join(" | ", ws.Take(n).Select(s => s.Text));
+        await Assert.That(row).DoesNotContain("—");
+        await Assert.That(row).DoesNotContain("$");
+    }
+}

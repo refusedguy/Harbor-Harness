@@ -9,6 +9,7 @@ internal sealed class HelpCommand : IReplCommand
     public string Title => "Help";
     public string Description => "slash commands reference";
     public string Group => "General";
+    public string? Shortcut => "Ctrl+X h";
 
     public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {

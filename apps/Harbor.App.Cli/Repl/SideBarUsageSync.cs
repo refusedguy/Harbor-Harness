@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 
@@ -68,14 +69,20 @@ internal static class SideBarUsageSync
 
     internal static void ApplyToStatus(StatusViewModel status, CostSnapshot cost)
     {
+        // Cumulative input keeps the footer aligned with the sidebar's TokensIn;
+        // current context occupancy is rendered separately as ctx N%.
         status.SetUsage(
-            ContextUsage.DisplayedInputTokens(cost.ContextTokens, cost.TokensIn),
+            cost.TokensIn,
             cost.TokensOut,
             cost.IsCostUnpriced ? null : cost.CostUsd);
         status.SetCache(cost.TokensIn, cost.TokensCacheRead, cost.TokensCacheWrite);
     }
 
-    internal static void ApplyToSidebar(SideBarPanel? sidebar, CostSnapshot cost, int messageCount)
+    internal static void ApplyToSidebar(
+        SideBarPanel? sidebar,
+        CostSnapshot cost,
+        int messageCount,
+        string? directory = null)
     {
         if (sidebar is null)
         {
@@ -90,6 +97,11 @@ internal static class SideBarUsageSync
             TokensCacheRead = cost.TokensCacheRead,
             TokensCacheWrite = cost.TokensCacheWrite,
             MessageCount = messageCount,
+            ContextTokens = cost.ContextTokens,
+            Directory = directory ?? sidebar.State.Directory,
+            DirectoryDisplay = directory is null
+                ? sidebar.State.DirectoryDisplay
+                : SideBarDirectory.TailTruncate(directory),
         };
     }
 

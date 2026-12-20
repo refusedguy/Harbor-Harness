@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Models.Identifiers;
 
 namespace Harbor.Tui.CellForge.UiDebug;
 
@@ -41,7 +42,12 @@ public sealed record UiDebugStep(
     bool? Value = null,
     bool? IsError = null,
     bool? Cancelled = null,
-    IReadOnlyList<UiDebugMessage>? Messages = null);
+    IReadOnlyList<UiDebugMessage>? Messages = null,
+    IReadOnlyList<string>? Options = null,
+    bool? Active = null,
+    bool? Pinned = null,
+    bool? Dirty = null,
+    int? Ms = null);
 
 /// <summary>Declarative headless UI scenario: initial viewport/flags plus an ordered step list.</summary>
 public sealed record UiDebugScenario(
@@ -55,9 +61,10 @@ public sealed record UiDebugScenario(
     bool IncludeTabStrip = true,
     string Mascot = "off",
     bool Grid = false,
+    bool CellGrid = false,
     string Model = "",
-    string Provider = "kilocode",
-    string Agent = "code",
+    string Provider = "",
+    string Agent = AgentName.Fallback,
     string SessionId = "s1",
     string SessionTitle = "headless session",
     int ContextWindow = 0,
@@ -124,9 +131,10 @@ public static class UiDebugScenarioParser
         bool tabs = true;
         string mascot = "off";
         bool grid = false;
-        string model = "";
-        string provider = "kilocode";
-        string agent = "code";
+        bool cellGrid = false;
+        string model = string.Empty;
+        string provider = string.Empty;
+        string agent = AgentName.Fallback;
         string sessionId = "s1";
         string sessionTitle = "headless session";
         int contextWindow = 0;
@@ -142,7 +150,7 @@ public static class UiDebugScenarioParser
                 }
 
                 return Result.Success(new UiDebugScenario(
-                    name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid,
+                    name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps));
             }
 
@@ -238,6 +246,14 @@ public static class UiDebugScenarioParser
                     }
 
                     grid = gridValue;
+                    break;
+                case "cellGrid":
+                    if (!TryBool(ref reader, out bool cellGridValue, out string? cellGridError))
+                    {
+                        return Result.Failure<UiDebugScenario>(cellGridError!);
+                    }
+
+                    cellGrid = cellGridValue;
                     break;
                 case "model":
                     if (!TryString(ref reader, out string? modelValue, out string? modelError))
@@ -358,6 +374,11 @@ public static class UiDebugScenarioParser
         bool? isError = null;
         bool? cancelled = null;
         List<UiDebugMessage>? messages = null;
+        List<string>? options = null;
+        bool? active = null;
+        bool? pinned = null;
+        bool? dirty = null;
+        int? ms = null;
 
         while (reader.Read())
         {
@@ -369,7 +390,7 @@ public static class UiDebugScenarioParser
                         op!, key, text, name, title, message, detail, id, tool, args, output, kind,
                         sessionId, theme, button, type, x, y, cols, rows, count, delta, inputTokens,
                         outputTokens, cacheRead, cacheWrite, costUsd, contextTokens, contextWindow,
-                        value, isError, cancelled, messages));
+                        value, isError, cancelled, messages, options, active, pinned, dirty, ms));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -638,6 +659,60 @@ public static class UiDebugScenarioParser
                         }
 
                         messages.Add(messageResult.Value);
+                    }
+
+                    break;
+                case "options":
+                    if (reader.TokenType != JsonTokenType.StartArray)
+                    {
+                        return Result.Failure<UiDebugStep>("'options' must be an array");
+                    }
+
+                    options = [];
+                    while (reader.Read())
+                    {
+                        if (reader.TokenType == JsonTokenType.EndArray)
+                        {
+                            break;
+                        }
+
+                        if (!TryString(ref reader, out string? optionValue, out string? optionError))
+                        {
+                            return Result.Failure<UiDebugStep>(optionError!);
+                        }
+
+                        options.Add(optionValue ?? string.Empty);
+                    }
+
+                    break;
+                case "active":
+                    if (!TryBool(ref reader, out bool activeValue, out string? activeError))
+                    {
+                        return Result.Failure<UiDebugStep>(activeError!);
+                    }
+
+                    active = activeValue;
+                    break;
+                case "pinned":
+                    if (!TryBool(ref reader, out bool pinnedValue, out string? pinnedError))
+                    {
+                        return Result.Failure<UiDebugStep>(pinnedError!);
+                    }
+
+                    pinned = pinnedValue;
+                    break;
+                case "dirty":
+                    if (!TryBool(ref reader, out bool dirtyValue, out string? dirtyError))
+                    {
+                        return Result.Failure<UiDebugStep>(dirtyError!);
+                    }
+
+                    dirty = dirtyValue;
+                    break;
+                case "ms":
+                    if (!TryNullableInt(ref reader, out ms, out string? msError))
+                    {
+                        return Result.Failure<UiDebugStep>(msError!);
                     }
 
                     break;

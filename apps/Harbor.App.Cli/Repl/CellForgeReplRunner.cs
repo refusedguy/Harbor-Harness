@@ -11,6 +11,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Attachments;
@@ -72,7 +73,7 @@ internal sealed class CellForgeReplRunner(
     CellForgeScreens screens,
     Session sessionModel,
     ITerminalModeController modeController)
-    : IReplHost
+    : IReplHost, ISettingsOverlayHost, ISessionPickerHost
 {
     /// <summary>
     /// Interactive enter/leave sequences (issue #36, decision: full grab).
@@ -145,6 +146,50 @@ internal sealed class CellForgeReplRunner(
         id => Sessions.SwitchToSessionAsync(id, CancellationToken.None),
         () => Sessions.OpenSessionsPalette(),
         ex => CellForgeReplRunnerLog.TabStripEffectFailed(core.Logger, ex));
+
+    /// <summary>Wire the tab strip's click sink; idempotent per runner.</summary>
+    internal void WireScreenActions()
+    {
+        SessionTabStripPanel? tabs = screens.Screen.Tabs;
+        if (tabs is not null)
+        {
+            tabs.Dispatch = DispatchTabMessage;
+        }
+    }
+
+    /// <summary>Dispatch a tab/session message and run any session-switch effect it emits.</summary>
+    internal void DispatchTabMessage(AppMsg msg)
+    {
+        TuiEffect effect = _replStore.Dispatch(msg);
+        RunTabEffect(effect);
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void RunTabEffect(TuiEffect effect)
+    {
+        if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
+        {
+            Effects.Run(effect);
+        }
+    }
+
+    /// <summary>Close the focused tab (leader chord / command path).</summary>
+    internal void CloseFocusedTab()
+    {
+        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
+        {
+            DispatchTabMessage(new ChatAppMsg.CloseTab(active));
+        }
+    }
+
+    /// <summary>Close every tab except the focused one (leader chord path).</summary>
+    internal void CloseOtherTabs()
+    {
+        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
+        {
+            DispatchTabMessage(new ChatAppMsg.CloseOtherTabs(active));
+        }
+    }
 
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
@@ -336,6 +381,130 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal ImageViewerOverlay Images => Screen.ImageViewer;
 
+    private SettingsWindow? _settingsWindow;
+    private SettingsWindowLayer? _settingsLayer;
+    private SessionPickerOverlay? _sessionPicker;
+    private SessionPickerOverlayLayer? _sessionPickerLayer;
+
+    /// <summary>Interactive settings window (Ctrl+, / /settings).</summary>
+    internal SettingsWindow Settings => _settingsWindow ??= CreateSettingsWindow();
+
+    /// <summary>Overlay layer that paints and hit-tests the settings window.</summary>
+    internal SettingsWindowLayer SettingsLayer => _settingsLayer ??= new SettingsWindowLayer(Settings);
+
+    /// <summary>Grouped-by-project session picker overlay.</summary>
+    internal SessionPickerOverlay SessionPicker => _sessionPicker ??= CreateSessionPicker();
+
+    /// <summary>Overlay layer that paints the session picker.</summary>
+    internal SessionPickerOverlayLayer SessionPickerLayer =>
+        _sessionPickerLayer ??= new SessionPickerOverlayLayer(SessionPicker);
+
+    private SettingsWindow CreateSettingsWindow()
+    {
+        var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
+        var window = new SettingsWindow(
+            controller,
+            new SettingsContext(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
+        controller.Changed += ApplySettingsChanged;
+        return window;
+    }
+
+    private SessionPickerOverlay CreateSessionPicker()
+    {
+        var picker = new SessionPickerOverlay();
+        picker.OnOpen = entry => TaskFireAndForget.Forget(
+            Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        return picker;
+    }
+
+    internal void OpenSettings()
+    {
+        _palette.Hide();
+        if (SessionPicker.Visible)
+        {
+            SessionPicker.Hide();
+        }
+
+        Settings.Open();
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void ToggleSettings()
+    {
+        if (Settings.Visible)
+        {
+            Settings.Close();
+        }
+        else
+        {
+            OpenSettings();
+            return;
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    void ISettingsOverlayHost.OpenSettings() => OpenSettings();
+    void ISettingsOverlayHost.ToggleSettings() => ToggleSettings();
+
+    Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
+        Sessions.TryOpenSessionPickerAsync(ct);
+
+    internal void ShowSessionPicker(IReadOnlyList<SessionPickerEntry> entries)
+    {
+        _palette.Hide();
+        SessionPicker.Show(entries);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>Applies persisted settings once before the first frame paints.</summary>
+    internal void ApplyStartupSettings()
+    {
+        UiSettings current = Settings.Controller.Current;
+        _vim.Enabled = current.VimEnabled;
+        UpdateSidebarTokenMode(current.TokenMode);
+        if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
+        {
+            TerminalColorPalette.Apply(HarborTheme.ByName(current.Theme));
+            _settingsThemeApplied = true;
+        }
+    }
+
+    private void ApplySettingsChanged(object? sender, UiSettingsChangedEventArgs e)
+    {
+        UiSettings next = e.Current;
+        if (!next.VimEnabled && _vim.Enabled)
+        {
+            _vim.Enabled = false;
+            _vim.Reset();
+        }
+        else
+        {
+            _vim.Enabled = next.VimEnabled;
+        }
+
+        UpdateSidebarTokenMode(next.TokenMode);
+        Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void UpdateSidebarTokenMode(TokenDetailMode mode)
+    {
+        if (Screen.Sidebar is { } sidebar && sidebar.State.TokenDetail != mode)
+        {
+            sidebar.State = sidebar.State with { TokenDetail = mode };
+        }
+    }
+
+    /// <summary>True when the selected settings theme owns the palette and
+    /// the OSC 11 auto-detect must not override it.</summary>
+    internal bool _settingsThemeApplied;
+
     /// <summary>True when a custom theme file exists — it owns the palette and
     /// the OSC 11 auto-detect must not override it (file wins, P3.2 > P3.3).</summary>
     internal bool _themeFileApplied;
@@ -494,7 +663,7 @@ internal sealed class CellForgeReplRunner(
             SessionMetadata seed = SideBarUsageSync.SeedMetadata(sessionModel, messages);
             CostSnapshot cost = SideBarUsageSync.CostFromMetadata(seed);
             _ = _replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
-            SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count);
+            SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count, sessionModel.Directory);
             SideBarUsageSync.ApplyToStatus(_status, cost);
             _lastStatusSnapshot = null;
             _replStore.DamageAll();
@@ -552,6 +721,7 @@ internal sealed class CellForgeReplRunner(
     /// spring resize): 0 until the first frame so cold start snaps instead
     /// of replaying the static geometry as motion.</summary>
     internal int _sidebarPolicyCols;
+    internal SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
 
     /// <summary>False until the first policy application — cold start snaps
     /// (static solve already matches the targets), only real width changes
@@ -580,6 +750,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     public Task<int> RunAsync(CancellationToken ct = default)
     {
+        WireScreenActions();
         // Seeded here rather than in a field initializer: a field initializer may
         // not read another instance field, and DiagnosticsSync needs the store
         // that this class owns. RunAsync is the first point where the object is
@@ -661,4 +832,7 @@ internal static partial class CellForgeReplRunnerLog
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Session history load faulted on start")]
     public static partial void HistoryLoadFaulted(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Session picker open failed")]
+    public static partial void SessionPickerOpenFailed(ILogger logger, Exception ex);
 }

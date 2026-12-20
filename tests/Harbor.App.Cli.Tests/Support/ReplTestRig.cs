@@ -138,7 +138,9 @@ internal sealed class ReplTestRig : IDisposable
         ISessionStore? sessionStore = null,
         Session? session = null,
         IEventBus? eventBus = null,
-        IAgent? agent = null)
+        IAgent? agent = null,
+        int cols = Cols,
+        int rows = Rows)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -148,7 +150,7 @@ internal sealed class ReplTestRig : IDisposable
         var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
         var backend = new AsyncOnlyBackend();
         var writer = new AnsiWriter(backend, syncUpdates: true);
-        var screenSession = new ScreenSession(writer, Cols, Rows, sizeSource: () => (Cols, Rows));
+        var screenSession = new ScreenSession(writer, cols, rows, sizeSource: () => (cols, rows));
         var composer = new ComposerController();
         var status = new StatusViewModel { Model = $"{sessionModel.ProviderId}/{sessionModel.Model}" };
         ChatScreen screen = ChatScreen.Build(composer, status);
@@ -157,7 +159,7 @@ internal sealed class ReplTestRig : IDisposable
         var bridge = new ChatScreenBridge(bus, screen.Timeline, status, autoSubscribe: false);
         var input = new TerminalInputSource(
             inputStream ?? new MemoryStream(Encoding.UTF8.GetBytes(string.Empty)),
-            new TerminalInputSourceOptions { SizeProvider = () => (Cols, Rows) });
+            new TerminalInputSourceOptions { SizeProvider = () => (cols, rows) });
 
         var rig = new ReplTestRig(
             bus,

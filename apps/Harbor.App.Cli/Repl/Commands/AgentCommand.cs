@@ -16,6 +16,7 @@ internal sealed class AgentCommand : IReplCommand
     public string Title => "Agent";
     public string Description => "switch active agent";
     public string Group => "Runtime";
+    public string? Shortcut => "Ctrl+X a";
 
     public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {

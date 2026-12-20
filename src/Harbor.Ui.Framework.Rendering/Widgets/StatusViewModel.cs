@@ -98,19 +98,14 @@ public sealed class StatusViewModel
     /// <param name="outputTokens">Cumulative output tokens.</param>
     /// <param name="costUsd">
     ///     Cumulative cost as the core priced it, or <see langword="null" /> when
-    ///     the core could not price this session (a model with no published
-    ///     rates). The cell then reads "—": a "$0.0000" there claims the session
-    ///     was free, which is false for a paid provider and true for Ollama, and
-    ///     nothing downstream can tell those apart. Same glyph as
-    ///     <c>StatusBarText.UnknownCostCell</c> — spelled out rather than shared
-    ///     because this assembly is a BCL-only leaf that must not reference
-    ///     Harbor.Ui.Framework.State (that edge would be circular).
+    ///     the core could not price this session. The cell is omitted instead of
+    ///     leaving a dangling placeholder at the right edge.
     /// </param>
     public void SetUsage(long inputTokens, long outputTokens, decimal? costUsd)
     {
         Tokens = FormatCount(inputTokens) + "↑ " + FormatCount(outputTokens) + "↓";
-        Cost = costUsd is null
-            ? "—"
+        Cost = costUsd is null || costUsd.Value <= 0m
+            ? null
             : "$" + costUsd.Value.ToString("0.####", CultureInfo.InvariantCulture);
     }
 

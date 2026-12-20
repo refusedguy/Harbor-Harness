@@ -34,6 +34,7 @@ public sealed class UiDebugSnapshotTests
               "cols": 100,
               "rows": 30,
               "grid": true,
+              "cellGrid": true,
               "sidebar": false,
               "steps": [
                 { "op": "frame" },
@@ -65,7 +66,14 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(line).Contains("\"text\":\"hello\"");
         await Assert.That(line).Contains("\"panels\"");
         await Assert.That(line).Contains("\"timeline\"");
-        await Assert.That(line).Contains("\"grid\"");
+        await Assert.That(line).Contains("\"tree\"");
+        await Assert.That(line).Contains("\"cellGrid\"");
+        await Assert.That(line).Contains("\"nodePath\"");
+        await Assert.That(line).Contains("\"tabs\"");
+        await Assert.That(line).Contains("\"clipboard\"");
+        await Assert.That(line).Contains("\"settings\"");
+        await Assert.That(frames[0].Tree.Kind).IsEqualTo("screen");
+        await Assert.That(frames[0].CellGrid!.Count).IsEqualTo(100 * 30);
         await Assert.That(line).DoesNotContain("\n");
     }
 
@@ -263,19 +271,28 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(statusTexts.Any(text => text.Contains("ctx 43%"))).IsTrue();
         await Assert.That(statusTexts.Any(text => text.Contains("cache 41%"))).IsTrue();
         await Assert.That(statusTexts.Any(text => text.Contains("$0.0021"))).IsTrue();
-        await Assert.That(statusTexts.Any(text => text.Contains("4.3K↑ 5.2K↓"))).IsTrue();
+        await Assert.That(snapshot.Status.TokensIn).IsEqualTo(snapshot.Sidebar.TokensIn);
+        await Assert.That(snapshot.Status.TokensOut).IsEqualTo(snapshot.Sidebar.TokensOut);
+        await Assert.That(snapshot.Status.CachePercent).IsEqualTo(snapshot.Sidebar.CacheHitPercent);
+        await Assert.That(snapshot.Status.CostUsd).IsEqualTo(snapshot.Sidebar.CostUsd);
 
         UiDebugSidebarSection tokens = snapshot.Sidebar.Sections
             .Single(section => section.Title == "TOKENS & CACHE");
-        await Assert.That(tokens.Lines.Any(line => line.Contains("12.4k↑ 5.2k↓"))).IsTrue();
+        await Assert.That(tokens.Lines.Any(line => line.Contains("↑") && line.Contains("↓"))).IsTrue();
         await Assert.That(tokens.Lines.Any(line => line.Contains("$0.0021"))).IsTrue();
         await Assert.That(tokens.Lines.Any(line => line.Contains("cache 41%"))).IsTrue();
-        await Assert.That(tokens.Lines.Any(line => line.Contains("ctx 100%"))).IsTrue();
+        await Assert.That(tokens.Lines.Any(line => line.Contains("ctx 43%"))).IsTrue();
         await Assert.That(snapshot.Sidebar.TokensIn).IsEqualTo(12400);
         await Assert.That(snapshot.Sidebar.CostUsd).IsEqualTo(0.0021);
         await Assert.That(snapshot.Sidebar.CacheHitPercent).IsEqualTo(41);
-        await Assert.That(snapshot.Sidebar.ContextPercent).IsEqualTo(100);
+        await Assert.That(snapshot.Sidebar.ContextPercent).IsEqualTo(43);
         await Assert.That(snapshot.Sidebar.ContextWindow).IsEqualTo(10000);
+        UiDebugTokensCache breakdown = snapshot.Sidebar.TokensCache!;
+        await Assert.That(breakdown.Present).IsTrue();
+        await Assert.That(breakdown.TokensLine).IsNotNull();
+        await Assert.That(breakdown.PromptTokens).IsEqualTo(12400 + 9300 + 1200);
+        await Assert.That(breakdown.CacheHitPercent).IsEqualTo(41);
+        await Assert.That(breakdown.CostUsd).IsEqualTo(0.0021);
     }
 
     [Test]

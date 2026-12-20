@@ -1,0 +1,182 @@
+using CSharpFunctionalExtensions;
+
+namespace Harbor.Tui.CellForge.Widgets;
+
+/// <summary>How the sidebar presents token usage.</summary>
+public enum TokenDetailMode : byte
+{
+    Compact = 0,
+    Detailed = 1,
+}
+
+/// <summary>Sidebar visibility preference.</summary>
+public enum SidebarMode : byte
+{
+    Auto = 0,
+    Always = 1,
+    Hidden = 2,
+}
+
+/// <summary>
+/// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
+/// The presentation layer owns the model; the host owns the bytes through
+/// <see cref="ISettingsStore"/>.
+/// </summary>
+public sealed record UiSettings(
+    string Theme = "system",
+    TokenDetailMode TokenMode = TokenDetailMode.Compact,
+    SidebarMode Sidebar = SidebarMode.Auto,
+    MascotMode Mascot = MascotMode.Footer,
+    bool ResumeCwd = false,
+    bool VimEnabled = false,
+    bool AutoReloadPlugins = true,
+    bool PluginsEnabled = true,
+    bool SkillFreshnessPill = true,
+    bool ShowDiagnostics = true,
+    bool ShowTrace = true)
+{
+    /// <summary>Default preferences.</summary>
+    public static UiSettings Default => new();
+
+    /// <summary>Theme choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> ThemeChoices =
+        ["system", "harbor-dark", "harbor-light", "harbor-warm", "harbor-cool"];
+
+    /// <summary>Token detail choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> TokenModeChoices = ["compact", "detailed"];
+
+    /// <summary>Sidebar choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
+
+    /// <summary>Mascot choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> MascotChoices = ["footer", "panel", "off"];
+
+    /// <summary>Wire spelling of <see cref="TokenMode"/>.</summary>
+    public static string ToWire(TokenDetailMode mode) =>
+        mode == TokenDetailMode.Detailed ? "detailed" : "compact";
+
+    /// <summary>Parses a persisted token-mode value; unknown values fall back to compact.</summary>
+    public static TokenDetailMode ParseTokenMode(string? value) =>
+        string.Equals(value, "detailed", StringComparison.OrdinalIgnoreCase)
+            ? TokenDetailMode.Detailed
+            : TokenDetailMode.Compact;
+
+    /// <summary>Wire spelling of <see cref="Sidebar"/>.</summary>
+    public static string ToWire(SidebarMode mode) => mode switch
+    {
+        SidebarMode.Always => "always",
+        SidebarMode.Hidden => "hidden",
+        _ => "auto",
+    };
+
+    /// <summary>Parses a persisted sidebar value; unknown values fall back to auto.</summary>
+    public static SidebarMode ParseSidebar(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "always" => SidebarMode.Always,
+        "hidden" => SidebarMode.Hidden,
+        _ => SidebarMode.Auto,
+    };
+
+    /// <summary>Parses a persisted mascot value; unknown values fall back to footer.</summary>
+    public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "panel" => MascotMode.Panel,
+        "off" => MascotMode.Off,
+        _ => MascotMode.Footer,
+    };
+}
+
+/// <summary>
+/// Storage port for <see cref="UiSettings"/>. Implementations live in the
+/// composition root, where the config file or existing config stores are
+/// reachable; Presentation never touches disk.
+/// </summary>
+public interface ISettingsStore
+{
+    /// <summary>Loads the current preferences.</summary>
+    Result<UiSettings> Load();
+
+    /// <summary>Persists preferences immediately.</summary>
+    Result Save(UiSettings settings);
+}
+
+/// <summary>Read-only context shown on the Model settings page.</summary>
+public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "");
+
+/// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>
+public sealed class UiSettingsChangedEventArgs(UiSettings previous, UiSettings current) : EventArgs
+{
+    /// <summary>Snapshot before the edit.</summary>
+    public UiSettings Previous { get; } = previous;
+
+    /// <summary>Snapshot after the edit.</summary>
+    public UiSettings Current { get; } = current;
+}
+
+/// <summary>
+/// State owner for the settings window: loads preferences once, validates and
+/// persists every edit immediately through <see cref="ISettingsStore"/>, and
+/// applies the selected theme when it changes.
+/// </summary>
+public sealed class SettingsController
+{
+    private readonly ISettingsStore _store;
+    private readonly bool _applyTheme;
+
+    /// <summary>Creates a controller and loads the initial preferences.</summary>
+    public SettingsController(ISettingsStore store, bool applyTheme = true)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        _store = store;
+        _applyTheme = applyTheme;
+        Result<UiSettings> loaded = store.Load();
+        if (loaded.IsSuccess)
+        {
+            Current = loaded.Value;
+            LastError = string.Empty;
+        }
+        else
+        {
+            Current = UiSettings.Default;
+            LastError = loaded.Error;
+        }
+    }
+
+    /// <summary>Current preferences.</summary>
+    public UiSettings Current { get; private set; }
+
+    /// <summary>Last load/save error, or empty when the store is healthy.</summary>
+    public string LastError { get; private set; }
+
+    /// <summary>Raised after a successful persisted change with the previous and next snapshots.</summary>
+    public event EventHandler<UiSettingsChangedEventArgs>? Changed;
+
+    /// <summary>Persists a new snapshot immediately and applies side effects.</summary>
+    public bool Update(UiSettings next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        if (next == Current)
+        {
+            return true;
+        }
+
+        Result saved = _store.Save(next);
+        if (saved.IsFailure)
+        {
+            LastError = saved.Error;
+            return false;
+        }
+
+        UiSettings previous = Current;
+        Current = next;
+        LastError = string.Empty;
+        if (_applyTheme && !string.Equals(previous.Theme, next.Theme, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(next.Theme, "system", StringComparison.OrdinalIgnoreCase))
+        {
+            Harbor.DesignSystem.TerminalColorPalette.Apply(Harbor.DesignSystem.HarborTheme.ByName(next.Theme));
+        }
+
+        Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, next));
+        return true;
+    }
+}

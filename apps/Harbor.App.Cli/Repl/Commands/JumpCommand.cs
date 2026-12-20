@@ -69,6 +69,7 @@ internal sealed class JumpCommand : IReplCommand
     public string Title => "Jump";
     public string Description => "jump to a worktree or session";
     public string Group => "Sessions";
+    public string? Shortcut => "Ctrl+J";
 
     public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {

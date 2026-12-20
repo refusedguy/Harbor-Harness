@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.State;
 
@@ -34,6 +35,14 @@ public readonly record struct TabCell(
     /// <summary>Left cell of the title text (after pin marker, dot and gap).</summary>
     public int TitleX =>
         X + SessionTabStripPanel.PinWidth + SessionTabStripPanel.DotWidth + SessionTabStripPanel.GapWidth;
+
+    /// <summary>Rightmost cell of the tab, where the close glyph paints when it fits.</summary>
+    public int CloseX => Width > 0 ? X + Width - 1 : -1;
+
+    /// <summary>True when the tab has a free trailing cell after its title and markers.</summary>
+    public bool HasCloseGlyph =>
+        CloseX >= 0
+        && CloseX >= TitleX + TitleCells + (HasDirtyMarker ? SessionTabStripPanel.DirtyWidth : 0);
 }
 
 /// <summary>
@@ -49,6 +58,7 @@ public readonly record struct TabCell(
 /// <param name="HiddenRight">Tabs scrolled off the right edge.</param>
 /// <param name="OverflowX">Absolute x of the trailing <c>+N</c> indicator, or -1 when there is none.</param>
 /// <param name="MoreLeft">Whether tabs are hidden left of the window (drives the <c>&lt;</c> hint).</param>
+/// <param name="NewSessionX">Strip-relative x of the trailing <c>+</c> new-session button, or -1 when it does not fit.</param>
 public readonly record struct TabStripPlan(
     bool IsVisible,
     int FirstVisible,
@@ -56,7 +66,8 @@ public readonly record struct TabStripPlan(
     int HiddenLeft,
     int HiddenRight,
     int OverflowX,
-    bool MoreLeft)
+    bool MoreLeft,
+    int NewSessionX = -1)
 {
     /// <summary>Empty plan: nothing to paint.</summary>
     public static readonly TabStripPlan Hidden = new(false, 0, ImmutableArray<TabCell>.Empty, 0, 0, -1, false);
@@ -168,6 +179,15 @@ public sealed class SessionTabStripPanel : Panel
     /// <summary>"tabs hidden on the left" hint.</summary>
     private const string MoreLeftGlyph = "<";
 
+    /// <summary>Per-tab close glyph (hit-tested inside the tab's own span).</summary>
+    private const string CloseGlyph = "×";
+
+    /// <summary>Trailing new-session button.</summary>
+    private const string NewSessionGlyph = "+";
+
+    /// <summary>Cells reserved after the last tab for the gap and new-session button.</summary>
+    private const int NewSessionReserve = 2;
+
     /// <summary>Focused-tab underline.</summary>
     private const char UnderlineGlyph = '▁';
 
@@ -179,6 +199,10 @@ public sealed class SessionTabStripPanel : Panel
     private static readonly CellStyle DirtyStyle = new(ChatPalette.Warning);
     private static readonly CellStyle ErrorMarkerStyle = new(ChatPalette.Error);
     private static readonly CellStyle OverflowStyle = ChatPalette.Dim;
+    private static readonly CellStyle CloseStyle = new(ChatPalette.Muted);
+    private static readonly CellStyle HoverTitleStyle = new(ChatPalette.Text);
+    private static readonly CellStyle HoverCloseStyle = new(ChatPalette.Error, attrs: StyleAttr.Bold);
+    private static readonly CellStyle HoverNewSessionStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
 
     /// <summary>
     ///     Painted frames a just-cleared unread marker lingers for (#1173).
@@ -242,6 +266,19 @@ public sealed class SessionTabStripPanel : Panel
 
     /// <summary>Plan produced by the last <see cref="Layout" /> call (test seam).</summary>
     public TabStripPlan LastPlan { get; private set; } = TabStripPlan.Hidden;
+
+    private int _hoverTab = -1;
+    private bool _hoverClose;
+    private bool _hoverNewSession;
+
+    /// <summary>Index of the tab under the pointer, or -1 when none (static hover state).</summary>
+    public int HoveredTabIndex => _hoverTab;
+
+    /// <summary>Whether the pointer is over the hovered tab's close glyph.</summary>
+    public bool IsCloseHovered => _hoverClose;
+
+    /// <summary>Whether the pointer is over the trailing new-session button.</summary>
+    public bool IsNewSessionHovered => _hoverNewSession;
 
     public SessionTabStripPanel(string id = DefaultId, int priority = 20)
         // Min 0x0: the strip is chrome, so it must be the first thing the solver
@@ -307,9 +344,9 @@ public sealed class SessionTabStripPanel : Panel
             // filled up, which is exactly the case that still has room on the
             // other — the strip would then waste the row it was given.
             bool rightFits = hi + 1 < tabs.Length
-                             && spent + SeparatorWidth + minima[hi + 1] <= width;
+                             && spent + SeparatorWidth + minima[hi + 1] + NewSessionReserve <= width;
             bool leftFits = lo > 0
-                            && spent + SeparatorWidth + minima[lo - 1] <= width;
+                            && spent + SeparatorWidth + minima[lo - 1] + NewSessionReserve <= width;
 
             int step;
             if (rightFits && (leftFits == growRight || !leftFits))
@@ -340,7 +377,8 @@ public sealed class SessionTabStripPanel : Panel
         int hiddenRight = tabs.Length - 1 - hi;
         while (lo < active || hi > active)
         {
-            int reserve = MoreLeftCells(hiddenLeft) + OverflowCells(hiddenRight, overflowLabel);
+            int reserve = MoreLeftCells(hiddenLeft) + OverflowCells(hiddenRight, overflowLabel)
+                + NewSessionReserve + (hiddenRight > 0 ? SeparatorWidth : 0);
             if (spent + reserve <= width)
                 break;
 
@@ -360,7 +398,8 @@ public sealed class SessionTabStripPanel : Panel
 
         int moreIndicator = MoreLeftCells(hiddenLeft);
         int overflowCells = OverflowCells(hiddenRight, overflowLabel);
-        int available = width - moreIndicator - overflowCells;
+        int overflowGap = hiddenRight > 0 ? SeparatorWidth : 0;
+        int available = width - moreIndicator - overflowCells - NewSessionReserve - overflowGap;
 
         // Hand the slack back as title width, one cell at a time. The focused tab
         // is served first (a focused tab you cannot read is the one failure that
@@ -422,25 +461,44 @@ public sealed class SessionTabStripPanel : Panel
         }
 
         // The focus is guaranteed a window but not necessarily a whole one, so
-        // the summary is positioned by hand rather than trusted to the cell
-        // walk: it starts in the separator slot after the last visible tab, and
-        // is pulled back to whatever still fits. Without the pull-back a strip
-        // narrower than its own "+N" would report an x past the row.
+        // the trailing chrome is positioned by hand rather than trusted to the
+        // cell walk: "+" follows the last visible tab, then "+N" after it.
+        // Without the guards a strip narrower than its own chrome would report
+        // an x past the row.
+        ImmutableArray<TabCell> laidOut = ClampToWidth(cells.ToImmutable(), width);
+        int lastEnd = laidOut.Length > 0 ? laidOut[^1].X + laidOut[^1].Width : moreIndicator;
+        lastEnd = Math.Min(lastEnd, width);
+        int newSessionX = -1;
         int overflowX = -1;
         if (overflowCells > 0)
         {
-            int limit = Math.Max(0, width - overflowCells);
-            overflowX = Math.Min(Math.Max(moreIndicator, x - SeparatorWidth), limit);
+            int plusX = lastEnd + SeparatorWidth;
+            if (plusX + NewSessionReserve - SeparatorWidth + overflowGap + overflowCells <= width)
+            {
+                newSessionX = plusX;
+                overflowX = newSessionX + 1 + overflowGap;
+            }
+            else if (lastEnd + overflowCells <= width)
+            {
+                overflowX = lastEnd;
+            }
+        }
+        else
+        {
+            int plusX = lastEnd + SeparatorWidth;
+            if (plusX < width)
+                newSessionX = plusX;
         }
 
         var plan = new TabStripPlan(
             IsVisible: true,
             FirstVisible: lo,
-            Cells: ClampToWidth(cells.ToImmutable(), width),
+            Cells: laidOut,
             HiddenLeft: hiddenLeft,
             HiddenRight: hiddenRight,
             OverflowX: overflowX,
-            MoreLeft: hiddenLeft > 0);
+            MoreLeft: hiddenLeft > 0,
+            NewSessionX: newSessionX);
 
         _planStrip = strip;
         _planWidth = width;
@@ -536,8 +594,66 @@ public sealed class SessionTabStripPanel : Panel
                 OverflowStyle);
         }
 
+        if (plan.NewSessionX >= 0)
+        {
+            bool hovered = _hoverNewSession && !MotionPreference.ReducedMotion;
+            buffer.SetText(
+                rect.X + plan.NewSessionX,
+                rect.Y,
+                NewSessionGlyph,
+                hovered ? HoverNewSessionStyle : OverflowStyle);
+        }
+
         if (rect.Height >= PreferredRows)
             PaintUnderline(buffer, rect, plan);
+    }
+
+    // ── hover seam: static state, no timers or transitions ──────────────────
+
+    /// <summary>
+    ///     Points the hover state at strip-relative <paramref name="x" />.
+    ///     Returns true when an interactive target (tab, close glyph or
+    ///     new-session button) is under the pointer. The paint is a static
+    ///     style swap suppressed under <c>HARBOR_REDUCED_MOTION=1</c>.
+    /// </summary>
+    public bool HoverAt(int x)
+    {
+        ClearHover();
+        TabStripPlan plan = LastPlan;
+        if (!plan.IsVisible)
+            return false;
+
+        if (plan.NewSessionX >= 0 && x == plan.NewSessionX)
+        {
+            _hoverNewSession = true;
+            return true;
+        }
+
+        int index = HitTest(x);
+        if (index < 0)
+            return false;
+
+        _hoverTab = index;
+        var cells = plan.Cells;
+        for (int i = 0; i < cells.Length; i++)
+        {
+            var cell = cells[i];
+            if (cell.Index == index)
+            {
+                _hoverClose = cell.HasCloseGlyph && x == cell.CloseX;
+                break;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Clears the hover target (pointer left the strip).</summary>
+    public void ClearHover()
+    {
+        _hoverTab = -1;
+        _hoverClose = false;
+        _hoverNewSession = false;
     }
 
     // ── interactions: dispatch only, never mutate ───────────────────────────
@@ -703,11 +819,20 @@ public sealed class SessionTabStripPanel : Panel
             StatusGlyph,
             StatusStyle(cell.Status));
 
+        bool hoverEnabled = !MotionPreference.ReducedMotion;
+        bool hoverTab = hoverEnabled && _hoverTab == cell.Index;
+        bool hoverClose = hoverTab && _hoverClose;
+
+        CellStyle titleStyle = cell.IsActive
+            ? StylePriority.Resolve(TitleCatalog, VisualState.Active, disabled: false)
+            : hoverTab && !hoverClose
+                ? HoverTitleStyle
+                : StylePriority.Resolve(TitleCatalog, VisualState.None, disabled: false);
         buffer.SetText(
             rect.X + cell.TitleX,
             y,
             cell.Title.AsSpan(),
-            StylePriority.Resolve(TitleCatalog, cell.IsActive ? VisualState.Active : VisualState.None, disabled: false));
+            titleStyle);
 
         // The marker: full colour while unread (error-red wins over amber),
         // a dimming linger for a few frames after the signal clears. A
@@ -724,6 +849,17 @@ public sealed class SessionTabStripPanel : Panel
                 y,
                 DirtyGlyph,
                 style);
+        }
+
+        int markerCell = rect.X + cell.TitleX + cell.TitleCells;
+        if (cell.HasCloseGlyph
+            && (!showMarker || rect.X + cell.CloseX != markerCell))
+        {
+            buffer.SetText(
+                rect.X + cell.CloseX,
+                y,
+                CloseGlyph,
+                hoverClose ? HoverCloseStyle : CloseStyle);
         }
     }
 

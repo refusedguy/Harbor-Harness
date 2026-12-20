@@ -332,6 +332,7 @@ public class UiGlowupTests
             ],
             Agent: "code",
             MessageCount: 12,
+            ContextTokens: 8100,
             ContextWindow: 10_000,
             TokensCacheRead: 500,
             TokensCacheWrite: 0,
@@ -350,7 +351,7 @@ public class UiGlowupTests
         await Assert.That(dump).Contains("TOKENS & CACHE");
         await Assert.That(dump).Contains("cache ");
         await Assert.That(dump).Contains("ctx 81%");
-        await Assert.That(dump).Contains("▰");
+        await Assert.That(dump).Contains("█");
         await Assert.That(dump).Contains("FILES (2)");
         await Assert.That(dump).Contains("LSP");
         await Assert.That(dump).Contains("2 errors");
@@ -443,7 +444,8 @@ public class UiGlowupTests
         await Assert.That(art).Contains("▎");
         await Assert.That(art).Contains("quoted line");
         await Assert.That(art).Contains("csharp");
-        await Assert.That(art).Contains("|");
+        await Assert.That(art).Contains("┌");
+        await Assert.That(art).Contains("│");
 
         bool sawPill = false;
         bool sawQuoteRail = false;

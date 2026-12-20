@@ -5,8 +5,11 @@ using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.DesignSystem;
+using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
@@ -24,8 +27,11 @@ namespace Harbor.Tui.CellForge.UiDebug;
 ///     ScreenSession + ChatScreenBridge + UiStore) from a declarative scenario
 ///     and returns structured JSONL-rendered snapshots per rendered frame.
 /// </summary>
-public sealed class UiDebugSession : IDisposable
+public sealed partial class UiDebugSession : IDisposable
 {
+    private const char ArrowUpChar = '\u2191';
+    private const char ArrowDownChar = '\u2193';
+
     private readonly UiDebugScenario _scenario;
     private readonly HarborTheme _previousTheme;
     private readonly DebugRecordingBackend _backend = new();
@@ -42,6 +48,13 @@ public sealed class UiDebugSession : IDisposable
     private readonly List<Rect> _damageRects = [];
     private readonly Rect[] _fxScratch = new Rect[VirtualizedChatTimeline.MaxFxDamage];
     private readonly StringBuilder _streamText = new();
+    private readonly CommandPaletteView _palette = new();
+    private readonly DebugPaletteLayer _paletteLayer;
+    private readonly SettingsPanel _settings;
+    private readonly DebugSettingsLayer _settingsLayer;
+    private readonly Dictionary<string, string> _settingsValues = new(StringComparer.Ordinal);
+    private readonly DebugClock _clock = new();
+    private readonly List<CopyHit> _copyHits = [];
 
     private int _cols;
     private int _rows;
@@ -51,13 +64,17 @@ public sealed class UiDebugSession : IDisposable
     private long _nowMs;
     private long _frameIndex;
     private int _contextWindow;
-    private int _lastRequestTokens;
-    private bool _hasRequestUsage;
+    private int _contextUsed;
+    private bool _hasContextUsage;
     private int _streamGeneration;
     private string _activeSessionId;
     private string _streamId = "stream-0";
     private int _lastTotal = -1;
     private int _lastViewport = -1;
+    private bool _settingsOpen;
+    private string? _clipboardText;
+    private string? _clipboardSource;
+    private int _copyCount;
 
     public UiDebugSession(UiDebugScenario scenario)
     {
@@ -65,10 +82,15 @@ public sealed class UiDebugSession : IDisposable
         _cols = scenario.Cols;
         _rows = scenario.Rows;
         _themeName = scenario.Theme;
-        _modelLabel = string.IsNullOrWhiteSpace(scenario.Model)
-            ? scenario.Provider
-            : scenario.Provider + "/" + scenario.Model;
+        _modelLabel = string.IsNullOrEmpty(scenario.Provider)
+            ? scenario.Model
+            : string.IsNullOrEmpty(scenario.Model)
+                ? scenario.Provider
+                : scenario.Provider + "/" + scenario.Model;
+        _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
+        _settings = CreateSettingsPanel();
+        _settingsLayer = new DebugSettingsLayer(_settings);
         _contextWindow = scenario.ContextWindow;
         _activeSessionId = scenario.SessionId;
 
@@ -76,6 +98,7 @@ public sealed class UiDebugSession : IDisposable
         TerminalColorPalette.Apply(HarborTheme.ByName(_themeName));
         MotionPreference.SetOverrideForTests(_reducedMotion);
         MascotMode mascot = ParseMascot(scenario.Mascot);
+        MascotModeEnv.SetOverrideForTests(mascot);
 
         _writer = new AnsiWriter(_backend, syncUpdates: true);
         _session = new ScreenSession(
@@ -96,6 +119,7 @@ public sealed class UiDebugSession : IDisposable
             includeSidebar: scenario.IncludeSidebar,
             mascotMode: mascot,
             includeTabStrip: scenario.IncludeTabStrip,
+            timeProvider: _clock,
             enableEntranceFx: false,
             fixedTick: 0);
         _screen.Composer.ShowChrome = scenario.Chrome;
@@ -112,6 +136,11 @@ public sealed class UiDebugSession : IDisposable
             _screen.Timeline,
             _statusVm,
             autoSubscribe: false);
+        if (_screen.Tabs is { } tabs)
+        {
+            tabs.Dispatch = msg => _ = DispatchMessage(msg);
+        }
+
         _ = _store.Dispatch(new ChatAppMsg.ConfigureRuntime(
             scenario.Model,
             scenario.Provider,
@@ -154,6 +183,7 @@ public sealed class UiDebugSession : IDisposable
     public void Dispose()
     {
         _bridge.Dispose();
+        MascotModeEnv.SetOverrideForTests(null);
         MotionPreference.SetOverrideForTests(null);
         TerminalColorPalette.Apply(_previousTheme);
     }
@@ -164,7 +194,10 @@ public sealed class UiDebugSession : IDisposable
         if (op is "key" or "text" or "paste" or "mouse" or "resize" or "theme" or "reducedmotion"
             or "reconnect" or "collapseall" or "expandall" or "toggletool" or "toggletoolcard"
             or "scroll" or "scrolltop" or "scrollend" or "toast" or "copy" or "toasttick"
-            or "opendialog" or "closedialog" or "focuspanel" or "panelvisible" or "stats")
+            or "opendialog" or "closedialog" or "focuspanel" or "panelvisible" or "stats"
+            or "palette" or "openpalette" or "closepalette" or "opentab" or "closetab"
+            or "activatetab" or "selecttab" or "system" or "mode" or "status"
+            or "settings" or "opensettings" or "closesettings")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
             // the conservative full-scan path; pure timeline events let the
@@ -188,9 +221,11 @@ public sealed class UiDebugSession : IDisposable
             case "tick":
             {
                 int count = Math.Max(1, step.Count ?? 1);
+                long stepMs = Math.Max(1, step.Ms ?? 16);
                 for (int i = 0; i < count; i++)
                 {
-                    _nowMs += 16;
+                    _nowMs += stepMs;
+                    _clock.AdvanceMs(stepMs);
                     _bridge.Tick(_nowMs);
                 }
 
@@ -364,9 +399,13 @@ public sealed class UiDebugSession : IDisposable
                 var usage = new Usage(input, output, null, cacheRead, cacheWrite);
                 AssistantMessage partial = AssistantMessage.Empty(_activeSessionId, _scenario.Model);
                 FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial));
-                _lastRequestTokens = input;
-                _hasRequestUsage = true;
-                ApplyContextSegment();
+                _contextUsed = input;
+                _hasContextUsage = true;
+                if (_contextWindow > 0)
+                {
+                    _statusVm.SetContext(_contextUsed, _contextWindow);
+                }
+
                 return Result.Success();
             }
 
@@ -431,9 +470,7 @@ public sealed class UiDebugSession : IDisposable
                 }
                 else
                 {
-                    _screen.Toasts.Show(
-                        "⧉ скопировано " + step.Text.Length.ToString(CultureInfo.InvariantCulture) + " симв.",
-                        ToastKind.Success);
+                    CopyText(step.Text!, "scenario");
                 }
 
                 return Result.Success();
@@ -459,6 +496,130 @@ public sealed class UiDebugSession : IDisposable
 
             case "closedialog":
                 _screen.Dialog.Dismiss();
+                return Result.Success();
+
+            case "palette":
+            case "openpalette":
+            {
+                if (step.Options is { Count: > 0 } items)
+                {
+                    var commands = new List<CommandItem>(items.Count);
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        commands.Add(new CommandItem("cmd-" + i.ToString(CultureInfo.InvariantCulture), items[i]));
+                    }
+
+                    _palette.Show(commands);
+                }
+                else
+                {
+                    _palette.ShowDefaultCatalog();
+                }
+
+                return Result.Success();
+            }
+
+            case "closepalette":
+                _palette.Hide();
+                return Result.Success();
+
+            case "opentab":
+            {
+                string rawId = string.IsNullOrWhiteSpace(step.SessionId)
+                    ? string.IsNullOrWhiteSpace(step.Id) ? "tab-" + (_store.State.Chat.TabStrip.Tabs.Length + 1).ToString(CultureInfo.InvariantCulture) : step.Id!
+                    : step.SessionId!;
+                Result<SessionId> sessionId = SessionId.TryCreate(rawId);
+                if (sessionId.IsSuccess)
+                {
+                    SessionId id = sessionId.Value;
+                    SessionId? previous = _store.State.Chat.TabStrip.ActiveTabId;
+                    string title = string.IsNullOrWhiteSpace(step.Title) ? rawId : step.Title!;
+                    var tab = new SessionTab(
+                        id,
+                        title,
+                        WorkingDirectory: step.Detail ?? string.Empty,
+                        ShortStatus: step.Kind ?? "idle",
+                        IsDirty: step.Dirty ?? false,
+                        IsPinned: step.Pinned ?? false,
+                        HasError: step.IsError ?? false);
+                    _ = DispatchMessage(new ChatAppMsg.OpenTab(tab));
+                    if (!(step.Active ?? true) && previous is { } restore)
+                    {
+                        _ = DispatchMessage(new ChatAppMsg.ActivateTab(restore));
+                    }
+                    else if ((step.Active ?? true) && !string.Equals(_activeSessionId, id.Value, StringComparison.Ordinal))
+                    {
+                        SetActiveSession(id.Value);
+                    }
+
+                    return Result.Success();
+                }
+
+                return sessionId.ConvertFailure();
+            }
+
+            case "closetab":
+            {
+                string rawId = string.IsNullOrWhiteSpace(step.SessionId) ? step.Id ?? string.Empty : step.SessionId!;
+                Result<SessionId> sessionId = SessionId.TryCreate(rawId);
+                if (sessionId.IsSuccess)
+                {
+                    _ = DispatchMessage(new ChatAppMsg.CloseTab(sessionId.Value));
+                    return Result.Success();
+                }
+
+                return sessionId.ConvertFailure();
+            }
+
+            case "activatetab":
+            case "selecttab":
+            {
+                string rawId = string.IsNullOrWhiteSpace(step.SessionId) ? step.Id ?? string.Empty : step.SessionId!;
+                Result<SessionId> sessionId = SessionId.TryCreate(rawId);
+                if (sessionId.IsSuccess)
+                {
+                    _ = DispatchMessage(new ChatAppMsg.ActivateTab(sessionId.Value));
+                    return Result.Success();
+                }
+
+                return sessionId.ConvertFailure();
+            }
+
+            case "system":
+                _bridge.AppendSystemLine(step.Text ?? string.Empty);
+                return Result.Success();
+
+            case "mode":
+            {
+                _statusVm.Mode = ParseStatusBarMode(step.Text ?? step.Kind ?? step.Name);
+                if (!string.IsNullOrWhiteSpace(step.Detail))
+                {
+                    _statusVm.Phase = ParseAgentPhase(step.Detail);
+                }
+
+                _ = _store.Dispatch(new ChatAppMsg.StatusChanged(NormalizeStatusName(_statusVm.Mode)));
+                return Result.Success();
+            }
+
+            case "status":
+            {
+                string status = NormalizeStatusName(step.Text ?? step.Kind ?? step.Name ?? "idle");
+                _ = _store.Dispatch(new ChatAppMsg.StatusChanged(status));
+                if (_statusVm.Phase is AgentPhase.Succeeded or AgentPhase.Errored or AgentPhase.Thinking or AgentPhase.ToolCall)
+                {
+                    _statusVm.Phase = AgentPhase.Auto;
+                }
+
+                return Result.Success();
+            }
+
+            case "settings":
+            case "opensettings":
+                _settingsOpen = true;
+                return Result.Success();
+
+            case "closesettings":
+                _settingsOpen = false;
                 return Result.Success();
 
             case "focuspanel":
@@ -506,6 +667,7 @@ public sealed class UiDebugSession : IDisposable
     {
         _frameIndex++;
         _nowMs += 16;
+        _clock.AdvanceMs(16);
         _bridge.Tick(_nowMs);
 
         _screen.Composer.AgentBusy = _bridge.IsStreaming || _statusVm.Mode == StatusBarMode.Running;
@@ -546,7 +708,29 @@ public sealed class UiDebugSession : IDisposable
         UiDebugDamage damage;
         using (ScreenSession.FrameScope frame = _session.BeginFrameScope())
         {
-            _screen.SyncOverlays(new Rect(0, 0, _cols, _rows));
+            Rect viewport = OverlayViewport();
+            _screen.SyncOverlays(viewport);
+            if (_palette.Visible)
+            {
+                _paletteLayer.Sync(viewport);
+                _screen.Tree.Overlays.Push(_paletteLayer);
+            }
+            else
+            {
+                _screen.Tree.Overlays.Remove(DebugPaletteLayer.LayerId);
+            }
+
+            if (_settingsOpen)
+            {
+                _settingsLayer.Sync(viewport, viewport);
+                _screen.Tree.Overlays.Push(_settingsLayer);
+            }
+            else
+            {
+                _screen.Tree.Overlays.Remove(DebugSettingsLayer.LayerId);
+            }
+
+            _copyHits.Clear();
             _screen.Tree.PaintAll(_session.PaintBuffer);
             changedCells = CountChangedCells(_session.PaintBuffer, _session.Back, _cols, _rows);
             damage = CaptureDamage();
@@ -570,10 +754,23 @@ public sealed class UiDebugSession : IDisposable
         if (_screen.Sidebar is { } sidebar)
         {
             SideBarState projected = SideBarView.Project(state, _sidebarCache);
+            string? activeTitle = null;
+            string? activeId = _activeSessionId;
+            for (int i = 0; i < state.Chat.TabStrip.Tabs.Length; i++)
+            {
+                SessionTab tab = state.Chat.TabStrip.Tabs[i];
+                if (string.Equals(tab.SessionId.Value, _activeSessionId, StringComparison.Ordinal))
+                {
+                    activeTitle = tab.Title;
+                    activeId = tab.SessionId.Value;
+                    break;
+                }
+            }
+
             sidebar.State = projected with
             {
-                SessionTitle = _scenario.SessionTitle,
-                SessionId = _scenario.SessionId,
+                SessionTitle = activeTitle ?? _scenario.SessionTitle,
+                SessionId = activeId,
                 Model = _modelLabel,
                 Agent = _scenario.Agent,
                 ContextWindow = _contextWindow,
@@ -751,7 +948,7 @@ public sealed class UiDebugSession : IDisposable
                 toast.Kind.ToString()));
         }
 
-        Rect viewport = new(0, 0, _cols, _rows);
+        Rect viewport = OverlayViewport();
         Rect toastBounds = _screen.Toasts.ComputeBounds(viewport);
         var toasts = new UiDebugToasts(
             _screen.Toasts.Count,
@@ -762,6 +959,20 @@ public sealed class UiDebugSession : IDisposable
 
         var blocks = new List<UiDebugTimelineBlock>();
         _screen.Timeline.Timeline.CaptureDebugTimeline(_screen.Timeline.Rect, blocks, out UiDebugScroll scroll);
+        VirtualizedChatTimeline debugTimeline = _screen.Timeline.Timeline;
+        for (int i = 0; i < blocks.Count; i++)
+        {
+            UiDebugTimelineBlock block = blocks[i];
+            if (block.Index >= 0
+                && block.Index < debugTimeline.Count
+                && block.Kind == "table"
+                && (debugTimeline.BlockAt(block.Index) as TableBlock
+                    ?? (debugTimeline.BlockAt(block.Index) as AssistantMarkdownBlock)?.DebugTable) is { } tableBlock)
+            {
+                blocks[i] = block with { Table = CaptureTable(tableBlock) };
+            }
+        }
+
         var timeline = new UiDebugTimelineView(
             _screen.Timeline.Timeline.Count,
             blocks,
@@ -786,10 +997,20 @@ public sealed class UiDebugSession : IDisposable
             _screen.Status.Rect.X,
             _screen.Status.Rect.Width,
             _screen.Status.Rect.Y);
-        var status = new UiDebugStatus(statusMode, statusRow, statusSegments);
+        UiDebugStatus status = CaptureStatus(statusMode, statusRow, statusSegments);
 
         UiDebugSidebar sidebar = CaptureSidebar();
+        UiDebugTabs tabs = CaptureTabs();
+        UiDebugSettings settings = CaptureSettings();
         IReadOnlyList<string>? grid = _scenario.Grid ? CaptureGrid() : null;
+        UiDebugNode tree = CaptureTree(
+            damage,
+            timeline,
+            status,
+            sidebar,
+            composer,
+            out IReadOnlyList<UiDebugCell>? cellGrid);
+        var clipboard = new UiDebugClipboard(_clipboardText, _clipboardSource, _copyCount);
 
         return new UiDebugSnapshot(
             _frameIndex,
@@ -807,7 +1028,20 @@ public sealed class UiDebugSession : IDisposable
             status,
             sidebar,
             renderer,
-            grid);
+            tree,
+            grid,
+            cellGrid,
+            tabs,
+            clipboard,
+            settings);
+    }
+
+    private Rect OverlayViewport()
+    {
+        Rect timeline = _screen.Timeline.Rect;
+        return timeline.Width > 0 && timeline.Height > 0
+            ? timeline
+            : new Rect(0, 0, _cols, Math.Max(1, _rows - 1));
     }
 
     private List<UiDebugStatusSegment> BuildStatusSegments()
@@ -895,9 +1129,7 @@ public sealed class UiDebugSession : IDisposable
             : (int)Math.Round(
                 state.TokensCacheRead * 100.0 / promptTotal,
                 MidpointRounding.AwayFromZero);
-        int contextPercent = state.ContextWindow > 0
-            ? ContextUsage.PercentUsed(state.TokensIn, state.TokensOut, state.ContextWindow)
-            : 0;
+        int contextPercent = state.ContextPercent;
         int mcpConnected = 0;
         if (state.McpServers is { } servers)
         {
@@ -914,6 +1146,12 @@ public sealed class UiDebugSession : IDisposable
         List<UiDebugSidebarSection> sections = visible
             ? ExtractSidebarSections(_session.PaintBuffer, rect)
             : [];
+        UiDebugTokensCache tokensCache = CaptureTokensCache(
+            sections,
+            state,
+            cacheHit,
+            contextPercent,
+            promptTotal);
 
         return new UiDebugSidebar(
             true,
@@ -934,7 +1172,506 @@ public sealed class UiDebugSession : IDisposable
             state.LspErrors,
             state.LspWarnings,
             mcpConnected,
-            sections);
+            sections,
+            state.SessionId,
+            tokensCache);
+    }
+
+    private static UiDebugTokensCache CaptureTokensCache(
+        IReadOnlyList<UiDebugSidebarSection> sections,
+        SideBarState state,
+        int cacheHit,
+        int contextPercent,
+        long promptTotal)
+    {
+        string? tokensLine = null;
+        string? costLine = null;
+        string? cacheLine = null;
+        string? contextLine = null;
+        for (int i = 0; i < sections.Count; i++)
+        {
+            UiDebugSidebarSection section = sections[i];
+            if (!string.Equals(section.Title, "TOKENS & CACHE", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            for (int line = 0; line < section.Lines.Count; line++)
+            {
+                string text = section.Lines[line];
+                if (tokensLine is null && text.Contains(ArrowUpChar))
+                {
+                    tokensLine = text;
+                }
+                else if (costLine is null && text.StartsWith('$'))
+                {
+                    costLine = text;
+                }
+                else if (cacheLine is null && text.StartsWith("cache ", StringComparison.Ordinal))
+                {
+                    cacheLine = text;
+                }
+                else if (contextLine is null && text.StartsWith("ctx ", StringComparison.Ordinal))
+                {
+                    contextLine = text;
+                }
+            }
+
+            return new UiDebugTokensCache(
+                true,
+                tokensLine,
+                costLine,
+                cacheLine,
+                contextLine,
+                promptTotal,
+                state.TokensCacheRead,
+                state.TokensCacheWrite,
+                cacheHit,
+                state.CostUsd,
+                contextPercent,
+                state.ContextWindow);
+        }
+
+        return new UiDebugTokensCache(
+            false,
+            null,
+            null,
+            null,
+            null,
+            promptTotal,
+            state.TokensCacheRead,
+            state.TokensCacheWrite,
+            cacheHit,
+            state.CostUsd,
+            contextPercent,
+            state.ContextWindow);
+    }
+
+    private static UiDebugTable CaptureTable(TableBlock block)
+    {
+        var table = block.Table;
+        var alignments = new List<string>(table.Alignments.Count);
+        for (int i = 0; i < table.Alignments.Count; i++)
+        {
+            alignments.Add(table.Alignments[i].ToString());
+        }
+
+        return new UiDebugTable(
+            block.RawText(),
+            table.Headers.Count,
+            table.Rows.Count,
+            table.Headers,
+            table.Rows,
+            alignments);
+    }
+
+    internal static bool TryFindGlyph(
+        ScreenBuffer buffer,
+        Rect area,
+        char glyph,
+        char alternate,
+        out Rect found)
+    {
+        int left = Math.Max(0, area.X);
+        int right = Math.Min(buffer.Cols, area.Right);
+        int top = Math.Max(0, area.Y);
+        int bottom = Math.Min(buffer.Rows, area.Bottom);
+        for (int y = top; y < bottom; y++)
+        {
+            for (int x = left; x < right; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Width == Cell.WSkip)
+                {
+                    continue;
+                }
+
+                int rune = cell.Rune;
+                if (rune == glyph || (alternate != '\0' && rune == alternate))
+                {
+                    found = new Rect(x, y, 1, 1);
+                    return true;
+                }
+            }
+        }
+
+        found = default;
+        return false;
+    }
+
+    internal static bool TryFindText(
+        ScreenBuffer buffer,
+        Rect area,
+        string text,
+        out Rect found)
+    {
+        found = default;
+        if (text.Length == 0)
+        {
+            return false;
+        }
+
+        int left = Math.Max(0, area.X);
+        int right = Math.Min(buffer.Cols, area.Right);
+        int top = Math.Max(0, area.Y);
+        int bottom = Math.Min(buffer.Rows, area.Bottom);
+        for (int y = top; y < bottom; y++)
+        {
+            for (int x = left; x <= right - text.Length; x++)
+            {
+                bool match = true;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    Cell cell = buffer.Get(x + i, y);
+                    if (cell.Width == Cell.WSkip || cell.Rune != text[i])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    found = new Rect(x, y, text.Length, 1);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private UiDebugStatus CaptureStatus(
+        string mode,
+        string rowText,
+        IReadOnlyList<UiDebugStatusSegment> segments)
+    {
+        string? tokensText = null;
+        long? tokensIn = null;
+        long? tokensOut = null;
+        int? cachePercent = null;
+        string? cacheText = null;
+        double? costUsd = null;
+        string? costText = null;
+        int? contextPercent = null;
+
+        for (int i = 0; i < segments.Count; i++)
+        {
+            string text = segments[i].Text;
+            if (tokensText is null && text.Contains(ArrowUpChar) && text.Contains(ArrowDownChar))
+            {
+                tokensText = text;
+                int up = text.IndexOf(ArrowUpChar);
+                int down = text.IndexOf(ArrowDownChar);
+                if (up > 0 && down > up)
+                {
+                    tokensIn = ParseCompactTokens(text[..up]);
+                    tokensOut = ParseCompactTokens(text[(up + 1)..down]);
+                }
+            }
+            else if (cacheText is null && text.StartsWith("cache ", StringComparison.Ordinal) && text.EndsWith('%'))
+            {
+                cacheText = text;
+                if (int.TryParse(
+                        text.AsSpan(6, text.Length - 7),
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out int hit))
+                {
+                    cachePercent = hit;
+                }
+            }
+            else if (costText is null && (text.StartsWith('$') || text == "—"))
+            {
+                costText = text;
+                if (text.StartsWith('$')
+                    && double.TryParse(
+                        text.AsSpan(1),
+                        NumberStyles.Float,
+                        CultureInfo.InvariantCulture,
+                        out double parsed))
+                {
+                    costUsd = parsed;
+                }
+            }
+            else if (contextPercent is null && text.StartsWith("ctx ", StringComparison.Ordinal) && text.EndsWith('%'))
+            {
+                if (int.TryParse(
+                        text.AsSpan(4, text.Length - 5),
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out int pct))
+                {
+                    contextPercent = pct;
+                }
+            }
+        }
+
+        UiDebugMascot mascot = CaptureMascot(mode, rowText);
+        return new UiDebugStatus(
+            mode,
+            rowText,
+            segments,
+            _statusVm.Mode.ToString(),
+            _statusVm.Phase.ToString(),
+            tokensIn,
+            tokensOut,
+            cachePercent,
+            costUsd,
+            contextPercent,
+            tokensText,
+            cacheText,
+            costText,
+            mascot);
+    }
+
+    private UiDebugMascot CaptureMascot(string statusMode, string statusRow)
+    {
+        string? art = null;
+        if (_screen.Mascot is { } panel && panel.Rect.Width > 0 && panel.Rect.Height > 0)
+        {
+            var rect = new Rect(panel.Rect.X, panel.Rect.Y, panel.Rect.Width, panel.Rect.Height);
+            int left = Math.Max(0, rect.X);
+            int right = Math.Min(_session.PaintBuffer.Cols, rect.Right);
+            int top = Math.Max(0, rect.Y);
+            int bottom = Math.Min(_session.PaintBuffer.Rows, rect.Bottom);
+            for (int y = top; y < bottom && art is null; y++)
+            {
+                string row = ReadRow(_session.PaintBuffer, left, right - left, y);
+                art = MatchMascotArt(row);
+            }
+        }
+        else if (MascotModeEnv.Current != MascotMode.Off)
+        {
+            art = MatchMascotArt(statusRow);
+        }
+
+        if (art is null)
+        {
+            return new UiDebugMascot(
+                false,
+                null,
+                null,
+                false,
+                _statusVm.Mode.ToString(),
+                _statusVm.Phase.ToString());
+        }
+
+        bool sleeping = ContainsMascotFrame(AmbientMascot.SleepingFrames, art);
+        string mood;
+        if (sleeping)
+        {
+            mood = nameof(MascotMood.Sleeping);
+        }
+        else if (ContainsMascotFrame(AmbientMascot.ErrorFrames, art)
+                 || ContainsMascotFrame(AmbientMascot.ErrorBlinkFrames, art))
+        {
+            mood = nameof(MascotMood.Error);
+        }
+        else if (ContainsMascotFrame(AmbientMascot.SuccessFrames, art)
+                 || ContainsMascotFrame(AmbientMascot.SuccessBounceFrames, art))
+        {
+            mood = nameof(MascotMood.Success);
+        }
+        else if (ContainsMascotFrame(AmbientMascot.AwaitingFrames, art)
+                 || ContainsMascotFrame(AmbientMascot.ApprovalWiggleFrames, art))
+        {
+            mood = nameof(MascotMood.Awaiting);
+        }
+        else if (string.Equals(statusMode, nameof(StatusBarMode.Running), StringComparison.Ordinal)
+                 || _statusVm.Mode == StatusBarMode.Running)
+        {
+            mood = nameof(MascotMood.Working);
+        }
+        else
+        {
+            mood = nameof(MascotMood.Idle);
+        }
+
+        return new UiDebugMascot(
+            true,
+            mood,
+            art,
+            sleeping,
+            _statusVm.Mode.ToString(),
+            _statusVm.Phase.ToString());
+    }
+
+    private static string? MatchMascotArt(string row)
+    {
+        MascotMood[] moods =
+        [
+            MascotMood.Idle,
+            MascotMood.Working,
+            MascotMood.Awaiting,
+            MascotMood.Sleeping,
+            MascotMood.Thinking,
+            MascotMood.ToolCall,
+            MascotMood.Error,
+            MascotMood.Success,
+        ];
+        for (int m = 0; m < moods.Length; m++)
+        {
+            string[] frames = AmbientMascot.FramesOf(moods[m]);
+            for (int i = 0; i < frames.Length; i++)
+            {
+                if (row.EndsWith(frames[i], StringComparison.Ordinal)
+                    || row.Contains(frames[i], StringComparison.Ordinal))
+                {
+                    return frames[i];
+                }
+            }
+        }
+
+        string[] reactions =
+        [
+            .. AmbientMascot.ErrorBlinkFrames,
+            .. AmbientMascot.SuccessBounceFrames,
+            .. AmbientMascot.ApprovalWiggleFrames,
+        ];
+        for (int i = 0; i < reactions.Length; i++)
+        {
+            if (row.Contains(reactions[i], StringComparison.Ordinal))
+            {
+                return reactions[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static bool ContainsMascotFrame(string[] frames, string art)
+    {
+        for (int i = 0; i < frames.Length; i++)
+        {
+            if (string.Equals(frames[i], art, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static long? ParseCompactTokens(string raw)
+    {
+        ReadOnlySpan<char> span = raw.AsSpan().Trim();
+        if (span.IsEmpty)
+        {
+            return null;
+        }
+
+        double multiplier = 1;
+        char suffix = span[^1];
+        if (suffix is 'K' or 'k')
+        {
+            multiplier = 1_000;
+            span = span[..^1];
+        }
+        else if (suffix is 'M' or 'm')
+        {
+            multiplier = 1_000_000;
+            span = span[..^1];
+        }
+
+        return double.TryParse(span, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
+            ? (long?)Math.Round(value * multiplier, MidpointRounding.AwayFromZero)
+            : null;
+    }
+
+    private UiDebugTabs CaptureTabs()
+    {
+        SessionTabStripPanel? panel = _screen.Tabs;
+        TabStripState strip = _store.State.Chat.TabStrip;
+        var items = new List<UiDebugTab>(strip.Tabs.Length);
+        Rect panelRect = panel?.Rect ?? default;
+        TabStripPlan plan = panel?.LastPlan ?? TabStripPlan.Hidden;
+        bool present = panel is not null;
+        bool visible = panel is not null
+            && panel.IsVisible
+            && panelRect.Width > 0
+            && panelRect.Height > 0
+            && plan.IsVisible;
+
+        for (int i = 0; i < strip.Tabs.Length; i++)
+        {
+            SessionTab tab = strip.Tabs[i];
+            bool active = strip.ActiveTabId is { } activeId
+                && string.Equals(activeId.Value, tab.SessionId.Value, StringComparison.Ordinal);
+            UiDebugRect? rect = null;
+            UiDebugRect? closeRect = null;
+            if (visible)
+            {
+                for (int c = 0; c < plan.Cells.Length; c++)
+                {
+                    TabCell cell = plan.Cells[c];
+                    if (cell.Index != i)
+                    {
+                        continue;
+                    }
+
+                    var tabRect = new Rect(panelRect.X + cell.X, panelRect.Y, cell.Width, 1);
+                    rect = ToDebugRect(tabRect);
+                    if (TryFindGlyph(_session.PaintBuffer, tabRect, '×', '✕', out Rect close))
+                    {
+                        closeRect = ToDebugRect(close);
+                    }
+
+                    break;
+                }
+            }
+
+            items.Add(new UiDebugTab(
+                i,
+                tab.SessionId.Value,
+                tab.Title,
+                active,
+                tab.IsPinned,
+                tab.IsDirty,
+                tab.HasError,
+                tab.ShortStatus,
+                rect,
+                closeRect));
+        }
+
+        return new UiDebugTabs(
+            present,
+            visible,
+            ToDebugRect(panelRect),
+            strip.ActiveTabId?.Value,
+            _activeSessionId,
+            strip.Tabs.Length,
+            items);
+    }
+
+    private UiDebugSettings CaptureSettings()
+    {
+        if (!_settingsOpen)
+        {
+            return new UiDebugSettings(
+                false,
+                _settings.Page?.Title,
+                _settings.PageIndex,
+                _settings.PageCount,
+                _settings.CurrentEntry?.Label,
+                _settings.Index,
+                _settings.Entries.Count,
+                _settings.CurrentValue,
+                _settings.Error,
+                _settings.IsEditing);
+        }
+
+        return new UiDebugSettings(
+            true,
+            _settings.Page?.Title,
+            _settings.PageIndex,
+            _settings.PageCount,
+            _settings.CurrentEntry?.Label,
+            _settings.Index,
+            _settings.Entries.Count,
+            _settings.CurrentValue,
+            _settings.Error,
+            _settings.IsEditing);
     }
 
     private static List<UiDebugSidebarSection> ExtractSidebarSections(ScreenBuffer buffer, Rect rect)
@@ -1100,20 +1837,15 @@ public sealed class UiDebugSession : IDisposable
         if (contextWindow is > 0)
         {
             _contextWindow = contextWindow.Value;
-            ApplyContextSegment();
         }
 
         string sid = string.IsNullOrWhiteSpace(sessionId) ? _scenario.SessionId : sessionId!;
         _activeSessionId = sid;
         IReadOnlyList<AgentMessage> history = BuildMessages(messages, sid);
         FeedSync(new AgentStartEvent(sid, history));
-    }
-
-    private void ApplyContextSegment()
-    {
-        if (_contextWindow > 0 && _hasRequestUsage)
+        if (_contextWindow > 0 && _hasContextUsage)
         {
-            _statusVm.SetContext(_lastRequestTokens, _contextWindow);
+            _statusVm.SetContext(_contextUsed, _contextWindow);
         }
     }
 
@@ -1175,6 +1907,24 @@ public sealed class UiDebugSession : IDisposable
     {
         // The live host routes modal overlay keys directly (ReplInputLoop);
         // OverlayStack.RouteKey is the dead plane this host does not call.
+        if (_settingsOpen)
+        {
+            if (key.Key == KeyCode.Escape && !_settings.IsEditing)
+            {
+                _settingsOpen = false;
+                return;
+            }
+
+            _ = _settings.HandleKey(key);
+            return;
+        }
+
+        if (_palette.Visible)
+        {
+            _ = _palette.HandleKey(key);
+            return;
+        }
+
         if (_screen.Dialog.Visible)
         {
             _ = _screen.Dialog.HandleKey(key);
@@ -1204,6 +1954,31 @@ public sealed class UiDebugSession : IDisposable
             return;
         }
 
+        if (_screen.Tabs is { } tabs && (key.Modifiers & KeyModifiers.Ctrl) != 0)
+        {
+            if (key.Key == KeyCode.Tab)
+            {
+                if ((key.Modifiers & KeyModifiers.Shift) != 0)
+                {
+                    _ = tabs.Previous();
+                }
+                else
+                {
+                    _ = tabs.Next();
+                }
+
+                return;
+            }
+
+            if (key.Key == KeyCode.Char
+                && key.Character.Value >= '1'
+                && key.Character.Value <= '9')
+            {
+                _ = tabs.ActivateSlot(key.Character.Value - '0');
+                return;
+            }
+        }
+
         if (_bridge.TryRouteApprovalKey(key))
         {
             return;
@@ -1214,7 +1989,13 @@ public sealed class UiDebugSession : IDisposable
             return;
         }
 
-        _ = _composer.HandleKey(key);
+        ComposerAction action = _composer.HandleKey(key);
+        if (action == ComposerAction.Submitted
+            && string.Equals(_composer.Buffer.SnapshotText().Trim(), "/settings", StringComparison.Ordinal))
+        {
+            _composer.Buffer.Clear();
+            _settingsOpen = true;
+        }
     }
 
     private void SendText(string text)
@@ -1234,11 +2015,13 @@ public sealed class UiDebugSession : IDisposable
     {
         Input.MouseEventType type = ParseMouseType(step.Type);
         Input.MouseButton button = ParseMouseButton(step.Button);
+        int x = step.X ?? 0;
+        int y = step.Y ?? 0;
         var mouse = new Input.MouseEvent(
             type,
             button,
-            step.X ?? 0,
-            step.Y ?? 0,
+            x,
+            y,
             Input.KeyModifiers.None);
         if (_bridge.TryRouteApprovalClick(mouse))
         {
@@ -1247,6 +2030,40 @@ public sealed class UiDebugSession : IDisposable
 
         if (_bridge.TryRouteToolCardClick(mouse))
         {
+            return;
+        }
+
+        if (type is Input.MouseEventType.Press or Input.MouseEventType.Click
+            && button == Input.MouseButton.Left)
+        {
+            if (_screen.Tabs is { } tabs
+                && tabs.IsVisible
+                && tabs.Rect.Width > 0
+                && tabs.Rect.Contains(x, y))
+            {
+                Cell cell = _session.PaintBuffer.Get(x, y);
+                if (cell.Width != Cell.WSkip && (cell.Rune == '×' || cell.Rune == '✕'))
+                {
+                    _ = tabs.CloseAt(x - tabs.Rect.X);
+                }
+                else
+                {
+                    _ = tabs.ActivateAt(x - tabs.Rect.X);
+                }
+
+                return;
+            }
+
+            for (int i = 0; i < _copyHits.Count; i++)
+            {
+                CopyHit hit = _copyHits[i];
+                if (hit.Rect.Contains(x, y))
+                {
+                    CopyCodeBlock(hit.BlockIndex);
+                    return;
+                }
+            }
+
             return;
         }
 
@@ -1293,6 +2110,41 @@ public sealed class UiDebugSession : IDisposable
             "right" => Input.MouseButton.Right,
             "none" => Input.MouseButton.None,
             _ => Input.MouseButton.Left,
+        };
+
+    private static StatusBarMode ParseStatusBarMode(string? raw) =>
+        Normalize(raw ?? string.Empty) switch
+        {
+            "running" => StatusBarMode.Running,
+            "compacting" => StatusBarMode.Compacting,
+            "awaitingapproval" => StatusBarMode.AwaitingApproval,
+            _ => StatusBarMode.Idle,
+        };
+
+    private static AgentPhase ParseAgentPhase(string? raw) =>
+        Normalize(raw ?? string.Empty) switch
+        {
+            "thinking" => AgentPhase.Thinking,
+            "toolcall" => AgentPhase.ToolCall,
+            "errored" => AgentPhase.Errored,
+            "succeeded" => AgentPhase.Succeeded,
+            _ => AgentPhase.Auto,
+        };
+
+    private static string NormalizeStatusName(StatusBarMode mode) => mode switch
+    {
+        StatusBarMode.Running => "running",
+        StatusBarMode.Compacting => "compacting",
+        _ => "idle",
+    };
+
+    private static string NormalizeStatusName(string raw) =>
+        Normalize(raw) switch
+        {
+            "running" => "running",
+            "compacting" => "compacting",
+            "error" => "error",
+            _ => "idle",
         };
 
     private static ToastKind ParseToastKind(string? raw) =>
@@ -1498,6 +2350,225 @@ public sealed class UiDebugSession : IDisposable
             .Replace("_", string.Empty, StringComparison.Ordinal)
             .ToLowerInvariant();
 
+    private TuiEffect DispatchMessage(AppMsg msg)
+    {
+        TuiEffect effect = _store.Dispatch(msg);
+        ApplyEffect(effect);
+        return effect;
+    }
+
+    private void ApplyEffect(TuiEffect effect)
+    {
+        if (effect is TuiEffect.ActivateSession activate)
+        {
+            SetActiveSession(activate.SessionId.Value);
+        }
+    }
+
+    private void SetActiveSession(string sessionId)
+    {
+        _activeSessionId = sessionId;
+        Result<SessionId> parsed = SessionId.TryCreate(sessionId);
+        if (parsed.IsSuccess
+            && !string.Equals(_store.State.Chat.ActiveSessionId?.Value, sessionId, StringComparison.Ordinal))
+        {
+            _ = _store.Dispatch(new ChatAppMsg.SyncSessions(
+                _store.State.Chat.Sessions,
+                parsed.Value));
+        }
+    }
+
+    private void CopyText(string text, string source)
+    {
+        _clipboardText = text;
+        _clipboardSource = source;
+        _copyCount++;
+        _screen.Toasts.Show(
+            "⧉ скопировано " + text.Length.ToString(CultureInfo.InvariantCulture) + " симв.",
+            ToastKind.Success);
+    }
+
+    private void CopyCodeBlock(int blockIndex)
+    {
+        VirtualizedChatTimeline timeline = _screen.Timeline.Timeline;
+        if (blockIndex < 0 || blockIndex >= timeline.Count)
+        {
+            return;
+        }
+
+        string code = ExtractCodeBlock(timeline.BlockAt(blockIndex).RawText());
+        if (code.Length == 0)
+        {
+            _screen.Toasts.Show("⧉ нечего копировать", ToastKind.Warning);
+            return;
+        }
+
+        CopyText(code, "code-block");
+    }
+
+    private static string ExtractCodeBlock(string raw)
+    {
+        string normalized = raw.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] lines = normalized.Split('\n');
+        bool inFence = false;
+        var builder = new StringBuilder();
+        for (int i = 0; i < lines.Length; i++)
+        {
+            string line = lines[i];
+            string trimmed = line.TrimStart();
+            if (!inFence && trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = true;
+                continue;
+            }
+
+            if (inFence && trimmed.StartsWith("```", StringComparison.Ordinal))
+            {
+                break;
+            }
+
+            if (inFence)
+            {
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                builder.Append(line);
+            }
+        }
+
+        return inFence ? builder.ToString().TrimEnd('\n') : raw.Trim();
+    }
+
+    private void RegisterCopyHit(int blockIndex, Rect rect) =>
+        _copyHits.Add(new CopyHit(blockIndex, ToDebugRect(rect)));
+
+    private SettingsPanel CreateSettingsPanel()
+    {
+        _settingsValues["theme"] = _themeName;
+        _settingsValues["reducedMotion"] = _reducedMotion ? "1" : "0";
+        _settingsValues["model"] = _modelLabel;
+        _settingsValues["showTimestamps"] = "1";
+        _settingsValues["mascot"] = _scenario.Mascot;
+
+        SettingsPage[] pages =
+        [
+            new SettingsPage(
+                "general",
+                "General",
+                [
+                    new SettingsGroup(
+                        "Appearance",
+                        [
+                            SettingEntry.Choice("theme", "Theme", ["harbor-dark", "harbor-light"]),
+                            SettingEntry.Toggle("reducedMotion", "Reduced motion"),
+                        ]),
+                    new SettingsGroup(
+                        "Model",
+                        [
+                            SettingEntry.Text("model", "Model"),
+                        ]),
+                ]),
+            new SettingsPage(
+                "session",
+                "Session",
+                [
+                    new SettingsGroup(
+                        "Display",
+                        [
+                            SettingEntry.Toggle("showTimestamps", "Show timestamps"),
+                            SettingEntry.Choice("mascot", "Mascot", ["off", "footer", "panel"]),
+                        ]),
+                ]),
+        ];
+
+        return new SettingsPanel(
+            "ui-debug.settings",
+            pages,
+            entry => _settingsValues.TryGetValue(entry.Id, out string? value) ? value : string.Empty,
+            (entry, value) =>
+            {
+                _settingsValues[entry.Id] = value;
+            });
+    }
+
+    private readonly record struct CopyHit(int BlockIndex, UiDebugRect Rect);
+
+    private sealed class DebugClock : TimeProvider
+    {
+        private long _elapsedMs;
+
+        public override long TimestampFrequency => 1_000;
+
+        public override long GetTimestamp() => _elapsedMs;
+
+        public override DateTimeOffset GetUtcNow() =>
+            DateTimeOffset.UnixEpoch.AddMilliseconds(_elapsedMs);
+
+        public void AdvanceMs(long milliseconds)
+        {
+            if (milliseconds > 0)
+            {
+                _elapsedMs += milliseconds;
+            }
+        }
+    }
+
+    private sealed class DebugSettingsLayer : IOverlayLayer
+    {
+        public const string LayerId = "settings";
+        private readonly SettingsPanel _panel;
+
+        public DebugSettingsLayer(SettingsPanel panel)
+        {
+            _panel = panel;
+        }
+
+        public string Id => LayerId;
+
+        public Rect Bounds { get; private set; }
+
+        public bool Visible => Bounds.Width > 0 && Bounds.Height > 0;
+
+        public bool Opaque => true;
+
+        public bool HitTransparent => false;
+
+        public bool IsModal => true;
+
+        public void Sync(Rect viewport, Rect safeArea)
+        {
+            Rect area = safeArea.Width > 8 && safeArea.Height > 4 ? safeArea : viewport;
+            int width = Math.Min(64, Math.Max(20, area.Width - 4));
+            int height = Math.Min(16, Math.Max(5, area.Height - 2));
+            width = Math.Min(width, Math.Max(1, area.Width));
+            height = Math.Min(height, Math.Max(1, area.Height));
+            int x = area.X + Math.Max(0, (area.Width - width) / 2);
+            int y = area.Y + Math.Max(0, (area.Height - height) / 2);
+            Bounds = new Rect(x, y, width, height);
+        }
+
+        public bool OnKey(in KeyEvent key) => _panel.HandleKey(key);
+
+        public void Paint(ScreenBuffer buffer, Rect clip)
+        {
+            if (!Visible)
+            {
+                return;
+            }
+
+            Rect box = Bounds.Intersect(clip);
+            if (box.Width != Bounds.Width || box.Height != Bounds.Height)
+            {
+                return;
+            }
+
+            buffer.Fill(Bounds, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
+            _panel.Paint(buffer, Bounds);
+        }
+    }
+
     private sealed class DebugRecordingBackend : ISyncTerminalBackend
     {
         public int Writes { get; private set; }
@@ -1538,6 +2609,64 @@ public sealed class UiDebugSession : IDisposable
             public void Dispose()
             {
             }
+        }
+    }
+
+    private sealed class DebugPaletteLayer : IOverlayLayer
+    {
+        public const string LayerId = "palette";
+        private readonly CommandPaletteView _palette;
+
+        public DebugPaletteLayer(CommandPaletteView palette)
+        {
+            _palette = palette;
+        }
+
+        public string Id => LayerId;
+
+        public Rect Bounds { get; private set; }
+
+        public bool Visible => _palette.Visible && Bounds.Width > 0 && Bounds.Height > 0;
+
+        public bool Opaque => true;
+
+        public bool HitTransparent => false;
+
+        public bool IsModal => true;
+
+        public void Sync(Rect viewport)
+        {
+            int cols = viewport.Width;
+            int rows = viewport.Height;
+            if (!_palette.Visible || cols <= 0 || rows <= 0)
+            {
+                Bounds = default;
+                return;
+            }
+
+            int width = Math.Clamp(cols - 8, 20, 56);
+            int height = Math.Min(_palette.Results.Count + 5, Math.Max(5, rows - 4));
+            int x = viewport.X + Math.Max(0, (cols - width) / 2);
+            int y = viewport.Y + Math.Max(0, (rows - height) / 3);
+            Bounds = new Rect(x, y, Math.Min(width, cols), Math.Min(height, rows));
+        }
+
+        public bool OnKey(in KeyEvent key) => _palette.HandleKey(key);
+
+        public void Paint(ScreenBuffer buffer, Rect clip)
+        {
+            if (!Visible)
+            {
+                return;
+            }
+
+            Rect box = Bounds.Intersect(clip);
+            if (box.Width <= 0 || box.Height <= 0)
+            {
+                return;
+            }
+
+            _palette.Paint(buffer, Bounds);
         }
     }
 }
