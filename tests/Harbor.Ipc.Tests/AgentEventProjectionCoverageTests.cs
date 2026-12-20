@@ -145,6 +145,19 @@ public class AgentEventProjectionCoverageTests
             .Because($"add a sample to AgentEventSamples so the type is actually projected in a test. Missing: {string.Join(", ", missing)}");
     }
 
+    [Test]
+    public async Task AgentEndEvent_ProjectsToWireAgentEnded()
+    {
+        var state = new ProjectionState();
+        _ = AgentEventProjector.Project(TestEvents.AgentStart("s1"), state);
+
+        var projection = AgentEventProjector.Project(TestEvents.AgentEnd(), state);
+
+        await Assert.That(projection.Outcome).IsEqualTo(EventProjectionOutcome.Emitted);
+        await Assert.That(projection.Event).IsTypeOf<HarborEvent.AgentEnded>();
+        await Assert.That(((HarborEvent.AgentEnded)projection.Event!).SessionId).IsEqualTo("s1");
+    }
+
     /// <summary>
     ///     Projecting any known event type never reports
     ///     <see cref="EventProjectionOutcome.Unmapped" />, and an emitted one always

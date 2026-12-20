@@ -52,6 +52,7 @@ public static class AgentEventProjector
             [typeof(ToolExecutionEndEvent)] = ProjectToolEnd,
             [typeof(TurnStartEvent)] = ProjectTurnStart,
             [typeof(TurnEndEvent)] = ProjectTurnEnd,
+            [typeof(AgentEndEvent)] = ProjectAgentEnd,
             [typeof(AgentErrorEvent)] = ProjectAgentError,
             [typeof(CompactionStartedEvent)] = ProjectCompactionStarted,
             [typeof(CompactionCompletedEvent)] = ProjectCompactionCompleted
@@ -68,8 +69,6 @@ public static class AgentEventProjector
         {
             [typeof(MessageStartEvent)] =
                 "start is implied by the first MessageUpdate; the wire union has no separate case",
-            [typeof(AgentEndEvent)] =
-                "HarborEvent.AgentEnded is emitted by the agent runner hook, not by the projection",
             [typeof(ToolExecutionUpdateEvent)] =
                 "tool progress is render-only; ToolStart/ToolEnd bracket it on the wire",
             [typeof(CompactionFailedEvent)] =
@@ -204,6 +203,16 @@ public static class AgentEventProjector
     {
         var e = (TurnEndEvent)evt;
         return new HarborEvent.TurnEnd(state.ResolveTurn(e.SessionId));
+    }
+
+    private static HarborEvent? ProjectAgentEnd(AgentEvent evt, ProjectionState state)
+    {
+        var e = (AgentEndEvent)evt;
+        string? fallback = e.NewMessages.Count > 0
+            ? e.NewMessages[e.NewMessages.Count - 1].SessionId
+            : null;
+        string sessionId = state.ActiveSessionId ?? fallback ?? string.Empty;
+        return new HarborEvent.AgentEnded(sessionId);
     }
 
     private static HarborEvent? ProjectAgentError(AgentEvent evt, ProjectionState _)
