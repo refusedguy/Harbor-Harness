@@ -202,6 +202,7 @@ internal static class ToolsCatalog
         var registry = new ToolRegistry();
         var tb = new ToolRegistryBuilder(registry, ctx.LoggerFactory);
         bool full = ctx.Options.ToolSet == HarborToolSetKind.Full14;
+        bool hashline = HashlineMode.FromEnvironment();
 
         // P.2: logger-aware lambdas replaced 14 IToolFactory ceremony classes.
         // #470: every tool dependency is constructor-injected here — ToolContext
@@ -212,9 +213,13 @@ internal static class ToolsCatalog
         // #1587: the generation-point tools (Read/Bash/Grep/WebFetch/Tree) pass
         // through the output-limit decorator — unified char cap + marker applied
         // at the composition root; each tool's own caps stay intact beneath it.
-        tb.AddTool(lf => new OutputLimitToolDecorator(
-            new ReadTool(lf.CreateLogger<ReadTool>(), lspService),
-            lf.CreateLogger<OutputLimitToolDecorator>()));
+        tb.AddTool(lf =>
+        {
+            ITool read = new ReadTool(lf.CreateLogger<ReadTool>(), lspService, hashline);
+            if (hashline)
+                read = HashlinePromptToolDecorator.ForRead(read);
+            return new OutputLimitToolDecorator(read, lf.CreateLogger<OutputLimitToolDecorator>());
+        });
         // #3107: wrap the two filesystem-writing tools so the current file
         // bytes are captured as a rewind pre-image BEFORE each write. The
         // decorator lives here (the composition root) because it is the only
@@ -222,9 +227,13 @@ internal static class ToolsCatalog
         tb.AddTool(lf => new FileHistoryToolDecorator(
             new WriteTool(lf.CreateLogger<WriteTool>(), lspService),
             lf.CreateLogger<FileHistoryToolDecorator>()));
-        tb.AddTool(lf => new FileHistoryToolDecorator(
-            new EditTool(lf.CreateLogger<EditTool>(), lspService),
-            lf.CreateLogger<FileHistoryToolDecorator>()));
+        tb.AddTool(lf =>
+        {
+            ITool edit = new EditTool(lf.CreateLogger<EditTool>(), lspService, hashline);
+            if (hashline)
+                edit = HashlinePromptToolDecorator.ForEdit(edit);
+            return new FileHistoryToolDecorator(edit, lf.CreateLogger<FileHistoryToolDecorator>());
+        });
         // #1590: BashTool доходит до OS-процессов только через Proxy-шов — здесь
         // production SystemProcessProxy; тесты подменяют его сценарием.
         tb.AddTool(lf =>
