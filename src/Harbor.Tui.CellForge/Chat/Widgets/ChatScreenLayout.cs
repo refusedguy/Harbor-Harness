@@ -821,7 +821,7 @@ public sealed class StatusPanel : Panel
 
                 if (!string.IsNullOrEmpty(elapsedText) && n < _compose.Length - 2)
                 {
-                    _compose[1 + n] = new StatusSeg(elapsedText, StatusAccent.Dim);
+                    _compose[1 + n] = new StatusSeg(elapsedText, StatusAccent.Dim, FixedPriority: false);
                     n++;
                 }
             }
@@ -835,7 +835,7 @@ public sealed class StatusPanel : Panel
                     _ctxPctCache = pct;
                 }
 
-                _compose[1 + n] = new StatusSeg(_ctxPctText, StatusAccent.Dim);
+                _compose[1 + n] = new StatusSeg(_ctxPctText, StatusAccent.Dim, FixedPriority: false);
                 n++;
             }
         }
