@@ -152,7 +152,8 @@ internal sealed class BorderTitlePart
         }
 
         int x1 = rect.X, x2 = rect.Right - 1;
-        if (x2 - x1 <= Text.Length + 1)
+        int maxCells = x2 - x1 - 2;
+        if (maxCells <= 0 || UIR.UnicodeWidth.Width(Text.AsSpan()) > maxCells)
         {
             return;
         }

@@ -95,6 +95,8 @@ public sealed class StreamingMarkdownBlock : IChatBlock
             }
 
             var line = _renderer.LineAt(idx);
+            int paintY = ctx.Rect.Y + i;
+            ctx.Buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.Blank);
             bool marker = IsFenceMarker(line);
             if (marker)
             {
@@ -105,10 +107,10 @@ public sealed class StreamingMarkdownBlock : IChatBlock
             if (fenceRow)
             {
                 var cell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
-                ctx.Buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y + i, ctx.Rect.Width, 1), in cell);
+                ctx.Buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), in cell);
             }
 
-            AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, ctx.Rect.Y + i, line, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+            AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
         }
     }
 

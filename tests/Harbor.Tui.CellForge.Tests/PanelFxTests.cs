@@ -84,6 +84,16 @@ public class PanelFxTests
     }
 
     [Test]
+    public async Task WithAlpha_FadingCard_KeepsItsExplicitBackground()
+    {
+        var card = new CellStyle(ChatPalette.Text, ChatPalette.Surface);
+        var faded = PanelFx.WithAlpha(card, 0.0);
+
+        await Assert.That(faded.Bg).IsEqualTo(ChatPalette.Surface);
+        await Assert.That(faded.Fg).IsEqualTo(ChatPalette.Surface);
+    }
+
+    [Test]
     public async Task BlendRegion_WideChar_PreservesStyleAcrossLeadAndTail()
     {
         ChatPalette.PinFrame();

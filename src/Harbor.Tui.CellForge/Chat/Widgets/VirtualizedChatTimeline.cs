@@ -121,6 +121,12 @@ public sealed partial class VirtualizedChatTimeline
     private long _scrollTarget;
     private bool _pulseActive;
     private bool _hasRunningTool;
+    private bool _lastScrollbarVisible;
+    private int _lastScrollbarStart = -1;
+    private int _lastScrollbarLength;
+    private int _lastScrollbarX = -1;
+    private int _lastScrollbarY = -1;
+    private int _lastScrollbarTrackH;
 
     /// <summary>Byte budget for resident history; oldest blocks evict first.</summary>
     public long BudgetBytes { get; set; } = TimelineRing.DefaultBudgetBytes;
@@ -580,9 +586,17 @@ public sealed partial class VirtualizedChatTimeline
         _pulseActive = false;
         _hasRunningTool = false;
 
-        if (_dirtyGeometry || rect.Width <= 0 || rect.Height <= 0)
+        if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
+        }
+
+        // An append/clear between the host's PrepareFrame and Paint must not
+        // leave the whole timeline unpainted (stale panel rectangles/ghosts):
+        // lay out from the paint rect before blanking and drawing.
+        if (_dirtyGeometry)
+        {
+            _ = PrepareFrame(rect.Width, rect.Height);
         }
 
         // Erase the previous frame's timeline content first: scroll glides
@@ -735,26 +749,85 @@ public sealed partial class VirtualizedChatTimeline
             }
         }
 
-        if ((ShowScrollbar || ShowSeparators) && rect.Width > 0 && Scrollbar.IsVisible(TotalHeight, rect.Height))
-        {
-            PaintScrollbarThumb(buffer, rect);
-        }
+        PaintScrollbar(buffer, rect);
     }
 
-    private void PaintScrollbarThumb(ScreenBuffer buffer, Rect rect)
+    /// <summary>
+    /// Paints the overlay thumb and records the scrollbar column in the
+    /// damage ledger whenever its geometry changes. The thumb spans the whole
+    /// timeline track, so a stream/scroll that moves it outside a narrow
+    /// dirty-block suffix would otherwise leave stale block glyphs behind.
+    /// </summary>
+    private void PaintScrollbar(ScreenBuffer buffer, Rect rect)
     {
-        var (thumbStart, thumbLength, _) = Scrollbar.ThumbGeometry(TotalHeight, EffectiveScrollY, rect.Height, rect.Height);
-        if (thumbLength <= 0)
+        bool visible = (ShowScrollbar || ShowSeparators)
+            && Scrollbar.IsVisible(TotalHeight, rect.Height);
+        int thumbStart = 0;
+        int thumbLength = 0;
+        if (visible)
+        {
+            (thumbStart, thumbLength, _) = Scrollbar.ThumbGeometry(
+                TotalHeight, EffectiveScrollY, rect.Height, rect.Height);
+            if (thumbLength <= 0)
+            {
+                visible = false;
+            }
+        }
+
+        int x = rect.Right - 1;
+        bool moved = visible != _lastScrollbarVisible
+            || thumbStart != _lastScrollbarStart
+            || thumbLength != _lastScrollbarLength
+            || x != _lastScrollbarX
+            || rect.Y != _lastScrollbarY
+            || rect.Height != _lastScrollbarTrackH;
+        if (moved)
+        {
+            if (_lastScrollbarVisible)
+            {
+                AddFxDamage(new Rect(_lastScrollbarX, _lastScrollbarY, 1, _lastScrollbarTrackH));
+            }
+
+            if (visible)
+            {
+                AddFxDamage(new Rect(x, rect.Y, 1, rect.Height));
+            }
+
+            _lastScrollbarVisible = visible;
+            _lastScrollbarStart = visible ? thumbStart : -1;
+            _lastScrollbarLength = visible ? thumbLength : 0;
+            _lastScrollbarX = x;
+            _lastScrollbarY = rect.Y;
+            _lastScrollbarTrackH = rect.Height;
+        }
+
+        if (!visible)
         {
             return;
         }
 
         var style = Scrollbar.ThumbStyle;
         var glyph = new Rune(Scrollbar.ThumbGlyph);
-        int x = rect.Right - 1;
         for (int i = 0; i < thumbLength; i++)
         {
             buffer.SetRune(x, rect.Y + thumbStart + i, glyph, in style);
+        }
+    }
+
+    private void AddFxDamage(Rect rect)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0)
+        {
+            return;
+        }
+
+        if (_fxDamageCount < MaxFxDamage)
+        {
+            _fxDamage[_fxDamageCount++] = rect;
+        }
+        else
+        {
+            _broadDamage = true;
         }
     }
 

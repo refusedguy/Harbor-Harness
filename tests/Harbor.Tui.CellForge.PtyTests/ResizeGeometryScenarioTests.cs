@@ -47,6 +47,35 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
 
     [Test]
     [Timeout(30_000)]
+    public async Task RowsOnlyGrow_OldStatusRowDoesNotSurvive()
+    {
+        Server.SetResponse("test-model", "ok");
+        await StartAppAsync(100, 24, screenRows: 32).ConfigureAwait(false);
+        _ = await WaitForScreenAsync(
+            l => l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1).ConfigureAwait(false);
+
+        string[] before = NormalizedLines();
+        int oldStatusRow = Array.FindIndex(before, x => x.Contains("○ idle", StringComparison.Ordinal));
+        await Assert.That(oldStatusRow).IsGreaterThanOrEqualTo(0);
+
+        await Session.ResizeAsync(100, 32).ConfigureAwait(false);
+        string[] grown = await WaitForScreenAsync(
+            l => l.Length >= 25
+                && l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1
+                && l[^1].Contains("○ idle", StringComparison.Ordinal),
+            TimeSpan.FromSeconds(10)).ConfigureAwait(false);
+
+        await Assert.That(grown.Count(x => x.Contains("○ idle", StringComparison.Ordinal))).IsEqualTo(1);
+        await Assert.That(grown[^1].Contains("○ idle", StringComparison.Ordinal)).IsTrue().Because($"screen:\n{ScreenText}");
+        if (oldStatusRow < grown.Length)
+        {
+            await Assert.That(grown[oldStatusRow].Contains("○ idle", StringComparison.Ordinal)).IsFalse()
+                .Because($"old status row {oldStatusRow} survived the grow:\n{ScreenText}");
+        }
+    }
+
+    [Test]
+    [Timeout(30_000)]
     public async Task ExtremeAspectMismatch_SurvivesBothDirections()
     {
         Server.SetResponse("test-model", "ok");

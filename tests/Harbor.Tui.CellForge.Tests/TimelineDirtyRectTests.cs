@@ -62,12 +62,18 @@ public class TimelineDirtyRectTests
 
         public VirtualizedChatTimeline Timeline => Chat.Timeline.Timeline;
 
-        public static Session Create(int cols, int rows)
+        public static Session Create(int cols, int rows, bool chrome = false)
         {
             var backend = new RecordingBackend();
             var screen = new ScreenSession(new AnsiWriter(backend, syncUpdates: true), cols, rows);
             var chat = ChatScreen.Build(new ComposerController(), new StatusViewModel { Model = "kilocode/hy3" });
             chat.Status.Vm.Mode = StatusBarMode.Running; // spinner animates every frame
+            if (chrome)
+            {
+                chat.Timeline.Timeline.ShowSeparators = true;
+                chat.Timeline.Timeline.ShowScrollbar = true;
+            }
+
             return new Session(screen, chat, backend);
         }
 
@@ -325,6 +331,43 @@ public class TimelineDirtyRectTests
         await Assert.That(hinted.Backend.Text).IsEqualTo(full.Backend.Text);
         await Assert.That(hinted.Screen.Engine.FrontMatches(hinted.Screen.Back)).IsTrue();
         await Assert.That(full.Screen.Engine.FrontMatches(full.Screen.Back)).IsTrue();
+    }
+
+    /// <summary>
+    /// A scrolled-up feed with the overlay scrollbar enabled: the total height
+    /// grows with every streamed line, so the thumb moves across rows that sit
+    /// above the dirty block suffix. The hinted path must damage the scrollbar
+    /// column or stale block glyphs survive the partial scan.
+    /// </summary>
+    [Test]
+    public async Task Stream_Tail_Below_Viewport_WithScrollbar_StaysByteIdenticalUnderHints()
+    {
+        var full = Session.Create(Cols, Rows, chrome: true);
+        var hinted = Session.Create(Cols, Rows, chrome: true);
+        var fullStream = full.PopulateAndStream(Cols, Rows);
+        var hintedStream = hinted.PopulateAndStream(Cols, Rows);
+
+        _ = full.Frame(Cols, Rows, fx: false);
+        _ = hinted.Frame(Cols, Rows, fx: false);
+        full.Timeline.ScrollToTop();
+        hinted.Timeline.ScrollToTop();
+        _ = full.Frame(Cols, Rows, fx: false);
+        _ = hinted.Frame(Cols, Rows, fx: false);
+
+        for (int tick = 0; tick < 10; tick++)
+        {
+            string chunk = $"streamed line {tick} with enough words to wrap on the narrow feed\n";
+            full.StreamTick(fullStream, chunk);
+            hinted.StreamTick(hintedStream, chunk);
+
+            _ = full.Frame(Cols, Rows, fx: false);
+            var frame = hinted.Frame(Cols, Rows, fx: true);
+
+            await Assert.That(frame.FullScan).IsFalse();
+            await Assert.That(hinted.Screen.Engine.FrontMatches(hinted.Screen.Back)).IsTrue();
+            await Assert.That(hinted.Backend.Text).IsEqualTo(full.Backend.Text);
+            await Assert.That(frame.HasDirtyRect).IsFalse();
+        }
     }
 
     /// <summary>

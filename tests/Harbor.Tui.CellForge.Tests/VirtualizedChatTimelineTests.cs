@@ -129,6 +129,60 @@ public class VirtualizedChatTimelineTests
     }
 
     [Test]
+    public async Task Clear_ThenPaint_WithoutPrepareFrame_BlanksTheTimelineRect()
+    {
+        var buffer = TestRender.Buffer(40, 8);
+        buffer.FillAll(Cell.From(new Rune('.'), CellStyle.Plain));
+
+        var tl = new VirtualizedChatTimeline();
+        tl.Append(new FixedBlock("hello", 1));
+        _ = tl.PrepareFrame(40, 4);
+        var rect = new Rect(2, 1, 30, 4);
+        tl.Paint(buffer, rect);
+        await Assert.That(TestRender.Art(buffer)).Contains("hello");
+
+        tl.Clear();
+        tl.Paint(buffer, rect);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).DoesNotContain("hello");
+        await Assert.That(art.Split('\n')[1].Substring(2, 30)).IsEqualTo(new string(' ', 30));
+    }
+
+    [Test]
+    public async Task EmptyTimeline_PaintWithoutPrepare_BlanksRect()
+    {
+        var buffer = TestRender.Buffer(24, 5);
+        buffer.FillAll(Cell.From(new Rune('.'), CellStyle.Plain));
+        var tl = new VirtualizedChatTimeline();
+        var rect = new Rect(1, 1, 20, 3);
+
+        tl.Paint(buffer, rect);
+
+        string[] rows = TestRender.Art(buffer).Split('\n');
+        for (int y = 1; y <= 3; y++)
+        {
+            await Assert.That(rows[y].Substring(1, 20)).IsEqualTo(new string(' ', 20));
+        }
+    }
+
+    [Test]
+    public async Task AppendBeforePaint_WithoutPrepare_PaintsTheNewBlock()
+    {
+        var buffer = TestRender.Buffer(40, 6);
+        var tl = new VirtualizedChatTimeline();
+        tl.Append(new FixedBlock("first", 1));
+        _ = tl.PrepareFrame(40, 4);
+        var rect = new Rect(0, 0, 40, 4);
+        tl.Paint(buffer, rect);
+
+        tl.Append(new FixedBlock("second", 1));
+        tl.Paint(buffer, rect);
+
+        await Assert.That(TestRender.Art(buffer)).Contains("second");
+    }
+
+    [Test]
     public async Task WidthChange_KeepsAnchorBlockStable()
     {
         var tl = new VirtualizedChatTimeline();
