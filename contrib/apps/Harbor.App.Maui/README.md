@@ -92,5 +92,5 @@ dotnet run --project apps/Harbor.App.Maui -f net10.0-maccatalyst
 ## See also
 
 - [../../../docs/ALTERNATIVE_UIS.md](../../../docs/UI_AND_DESIGN.md)
-- [../../../docs/audit-archive/DESKTOP_APP_PLAN.md](../../../docs/audit-archive/DESKTOP_APP_PLAN.md)
+- [../../../docs/UI_AND_DESIGN.md](../../../docs/UI_AND_DESIGN.md)
 - [../../desktop-avalonia/apps/Harbor.App.Avalonia/README.md](../../desktop-avalonia/apps/Harbor.App.Avalonia/README.md) — recommended cross-platform desktop GUI

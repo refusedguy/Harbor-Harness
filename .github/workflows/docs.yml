@@ -704,12 +704,11 @@ jobs:
   # Deleting the marker from a document shrinks the scanned set, which the floors
   # then catch.
   #
-  # --min-counts 1 is the floor for DOC-COUNT-STALE, which is NOT opt-in: it
-  # asks every document that has a `| path | line |` table whether its stated
-  # total matches its own rows. Measured, exactly one document in the tree is
-  # in that shape, so the rule is exception-free today; the floor is what keeps
-  # it that way, since a COUNT_TOTAL matcher that quietly stopped matching would
-  # be indistinguishable from a tree with nothing to ask.
+  # DOC-COUNT-STALE is NOT opt-in: it asks every document that has a
+  # `| path | line |` table whether its stated total matches its own rows. The
+  # Wave 8 cleanup removed the only document in that shape (the stale XML doc
+  # audit), so the --min-counts floor is dropped from the invocation; the rule
+  # and its self-test stay, and will run on any future `| path | line |` table.
   cites:
     name: normative citations
     runs-on: ubuntu-latest
@@ -738,7 +737,7 @@ jobs:
       # The numbers are the tree's, measured not guessed: 3 guides / 37 `using`
       # lines and 2 base lists on dev@7aff0c87.
       - name: Check every normative file:line and named type
-        run: python3 tools/check-doc-cites.py --min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-counts 1 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2
+        run: python3 tools/check-doc-cites.py --min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2
 
   # #1728. Eleventh question, and the only one about the ANCHORS the
   # architecture rule tree uses: may an architecture rule point at a LINE
