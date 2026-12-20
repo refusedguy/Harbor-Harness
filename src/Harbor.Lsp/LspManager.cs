@@ -136,7 +136,7 @@ public sealed class LspManager : ILspService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             session = resolved.Value;
             sequence = session.GetDiagnosticsSequence(fullPath);
             notifyDebug = StartLspDebug("notify", sessionId, fullPath, null);
@@ -217,7 +217,7 @@ public sealed class LspManager : ILspService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             Result closed = await resolved.Value.CloseAsync(Path.GetFullPath(filePath)).ConfigureAwait(false);
             #pragma warning restore CFE0001
             if (closed.IsFailure)
@@ -266,7 +266,7 @@ public sealed class LspManager : ILspService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             Result<Maybe<LspLocation>> found = await resolved.Value.FindDefinitionAsync(Path.GetFullPath(filePath), line, column, cts.Token).ConfigureAwait(false);
             #pragma warning restore CFE0001
             // The session reports a timeout or a malformed payload as a
@@ -316,7 +316,7 @@ public sealed class LspManager : ILspService
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             Result<IReadOnlyList<LspLocation>> found = await resolved.Value.FindReferencesAsync(Path.GetFullPath(filePath), line, column, cts.Token).ConfigureAwait(false);
             #pragma warning restore CFE0001
             if (found.IsFailure)

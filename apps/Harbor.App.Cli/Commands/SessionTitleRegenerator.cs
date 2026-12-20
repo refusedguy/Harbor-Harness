@@ -28,7 +28,7 @@ namespace Harbor.App.Cli.Commands;
 ///         copied through unchanged, which is why this writes
 ///         <c>session with { Title = ... }</c> instead of reconstructing a
 ///         session from scratch. The four fallible reads and writes travel on
-///         one Result rail rather than a ladder of guards (docs/ROP-API-INVENTORY.md §3.1).
+///         one Result rail rather than a ladder of guards.
 ///     </para>
 /// </remarks>
 public static class SessionTitleRegenerator

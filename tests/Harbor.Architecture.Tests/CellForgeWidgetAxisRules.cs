@@ -117,7 +117,7 @@
 // proves the two together are exactly the set of files that name the seam. The
 // walk is deliberately BOUNDED — the repository root, `docs/`, `src/*/README.md`
 // and `samples/plugins/*/README.md` — because an unbounded walk of this
-// repository finds the same 15 files about 30 more times inside `.worktrees/`,
+// repository finds the same 12 files about 30 more times inside `.worktrees/`,
 // `graft/`, `.serena/` and `.ai-factory/`, none of which is the product. The
 // perimeter is the reader-facing surface, and the settlement rule is what makes
 // declaring it safe: a new document that teaches the seam fails rule 6 until
@@ -132,17 +132,17 @@
 // mechanical part — the file must still name the seam, so an entry cannot go
 // stale — holds either way.
 //
-// `docs/specs/`, `docs/adr/`, `docs/.kilo-docs/` and `CHANGELOG.md` are OUTSIDE
+// `docs/specs/`, `docs/adr/` and `CHANGELOG.md` are OUTSIDE
 // the walk, not inside a judgement: a spec is the design as it was decided and
 // an ADR is a record of a past decision, and demanding that history keep
 // agreeing with today is how a changelog becomes a thing to fix. `docs/*.md` is
-// walked non-recursively, so those three directories are excluded by geometry
+// walked non-recursively, so those two directories are excluded by geometry
 // rather than by an exception list that could be widened to hide a live file.
 //
 // NON-VACUITY
 // -----------
 //   * `PerimeterSettlement` is itself a non-vacuity control: the walk is
-//     compared against 15 declared entries, so a broken path or a matcher that
+//     compared against 12 declared entries, so a broken path or a matcher that
 //     stopped matching reports an EMPTY derived set and goes red — the opposite
 //     of a silent pass.
 //   * `Perimeter_IsLive_AndTheSeamMatcher_StillDiscriminates` additionally
@@ -215,7 +215,7 @@ internal static partial class CellForgeSeamProbe
     /// <summary>
     ///     Bounded markdown perimeter, part one: the repository root and
     ///     <c>docs/</c>, non-recursively. Non-recursion is what excludes
-    ///     <c>specs/</c>, <c>adr/</c> and <c>.kilo-docs/</c> by geometry rather
+    ///     <c>specs/</c> and <c>adr/</c> by geometry rather
     ///     than by an exclusion list that could later be widened.
     /// </summary>
     private static readonly string[] TopLevelMarkdownRoots = ["", "docs"];
@@ -670,8 +670,6 @@ public sealed class CellForgeWidgetAxisRules
             "docs/ARCHITECTURE.md",
             // The layer-permitted-dependencies table, one row.
             "docs/ARCHITECTURE_LAYERS.md",
-            // One §ARCH row about which project a plugin assembly may reference.
-            "docs/CODE_PRINCIPLES_AUDIT.md",
             // An entry in the sourced design FAQ answers why the seam is closed
             // but does not carry the canonical closure token a teaching doc must
             // state on the line that names the marker.
@@ -689,10 +687,6 @@ public sealed class CellForgeWidgetAxisRules
             "docs/HOWTO_PACKAGE_PLUGIN.md",
             // A delivered-checklist row for the contract, not an instruction.
             "docs/ROADMAP.md",
-            // A historical note about a freeze test that once overrode a member.
-            "docs/ROP-API-INVENTORY.md",
-            // Generated coverage table listing documented public members.
-            "docs/XML_DOC_AUDIT.md",
             // The out-of-process plugin packaging HOWTO names ITuiPlugin once to
             // say the TUI axis is refused "everywhere"; it carries neither the
             // canonical closure token nor teaching intent, so it only describes
@@ -1225,7 +1219,7 @@ public sealed class CellForgeWidgetAxisRules
     ///         <c>graft/</c>, <c>.serena/</c> and <c>.ai-factory/</c>, none of
     ///         which is the product, and an unbounded walk would report ~30×
     ///         the real set. <c>docs/</c> is walked non-recursively, so
-    ///         <c>specs/</c>, <c>adr/</c> and <c>.kilo-docs/</c> fall outside by
+    ///         <c>specs/</c> and <c>adr/</c> fall outside by
     ///         geometry rather than by an exclusion list that could later be
     ///         widened to hide a live file.
     ///     </para>

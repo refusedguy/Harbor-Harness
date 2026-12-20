@@ -15,7 +15,7 @@
 // WHY A NEW FILE, GIVEN CFE0001 EXISTS
 // ------------------------------------
 // `CSharpFunctionalExtensions.Analyzers` CFE0001 is adopted repo-wide
-// (docs/ROP-API-INVENTORY.md §5) and it did NOT catch either site. That is not
+// (the CfeValueBaselineTests census) and it did NOT catch either site. That is not
 // noise suppression, it is a hole in the rule, and the hole is structural:
 //
 //   CFE0001 registers on `SimpleMemberAccessExpression` and resolves the

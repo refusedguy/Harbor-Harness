@@ -213,7 +213,7 @@ public sealed class JsonlSessionPorter : ISessionPorter
                 #pragma warning disable CFE0001
                 // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
                 // return or continue, a control-flow shape the analyzer does not model.
-                // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+                // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
                 var appended = await store.AppendMessageAsync(target.Id, decode.Value, ct).ConfigureAwait(false);
                 #pragma warning restore CFE0001
                 if (appended.IsFailure)
@@ -224,7 +224,7 @@ public sealed class JsonlSessionPorter : ISessionPorter
                         #pragma warning disable CFE0001
                         // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
                         // return or continue, a control-flow shape the analyzer does not model.
-                        // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+                        // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
                         decode.Value.Id,
                         #pragma warning restore CFE0001
                         appended.Error);

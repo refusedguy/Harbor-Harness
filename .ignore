@@ -13,7 +13,7 @@
 # `.cache/` and `.graph/` stay excluded — they are the index/cache internals,
 # not documentation.
 #
-# See AGENTS.md §Graft and docs/PROJECT_STATUS.md.
+# See AGENTS.md §Graft.
 
 # graft's cards are gitignored but should stay greppable.
 !graft/
