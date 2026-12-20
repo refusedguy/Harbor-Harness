@@ -21,13 +21,41 @@ public sealed partial class SkillsCommand : ICommand
     private readonly TextWriter _error;
     private readonly string _globalRoot;
     private readonly string _projectRoot;
+    private readonly IReadOnlyList<SkillRoot> _roots;
 
-    public SkillsCommand(TextWriter output, TextWriter error, string? globalRoot = null, string? projectRoot = null)
+    public SkillsCommand(
+        TextWriter output,
+        TextWriter error,
+        string? globalRoot = null,
+        string? projectRoot = null,
+        string? opencodeRoot = null,
+        string? agentsRoot = null)
     {
         _output = output;
         _error = error;
+        string cwd = Directory.GetCurrentDirectory();
+        bool injected = globalRoot is not null || projectRoot is not null
+            || opencodeRoot is not null || agentsRoot is not null;
+        if (!injected)
+        {
+            _projectRoot = Path.Combine(cwd, ".harbor", "skills");
+            _globalRoot = Path.Combine(HarborPaths.GetHarborHome(), "skills");
+            _roots = SkillRootCatalog.Default(cwd);
+            return;
+        }
+
         _globalRoot = globalRoot ?? Path.Combine(HarborPaths.GetHarborHome(), "skills");
-        _projectRoot = projectRoot ?? Path.Combine(Directory.GetCurrentDirectory(), ".harbor", "skills");
+        _projectRoot = projectRoot ?? Path.Combine(cwd, ".harbor", "skills");
+        var roots = new List<SkillRoot>
+        {
+            new(_projectRoot, SkillRootCatalog.ProjectSource),
+            new(_globalRoot, SkillRootCatalog.HarborSource),
+        };
+        if (!string.IsNullOrEmpty(opencodeRoot))
+            roots.Add(new SkillRoot(opencodeRoot, SkillRootCatalog.OpencodeSource));
+        if (!string.IsNullOrEmpty(agentsRoot))
+            roots.Add(new SkillRoot(agentsRoot, SkillRootCatalog.AgentsSource));
+        _roots = roots;
     }
 
     public string Name => "skill";
@@ -46,7 +74,7 @@ public sealed partial class SkillsCommand : ICommand
 
     private Task<int> ListAsync()
     {
-        var skills = WorkspaceContextSource.LoadSkillsFromRoots(_projectRoot, _globalRoot);
+        var skills = WorkspaceContextSource.Instance.LoadSkillsFromRoots(_roots);
         if (skills.Count == 0)
         {
             _output.WriteLine("(no skills installed)");
@@ -55,11 +83,7 @@ public sealed partial class SkillsCommand : ICommand
 
         foreach (var skill in skills)
         {
-            string scope = skill.FilePath.StartsWith(
-                Path.GetFullPath(_projectRoot),
-                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
-                ? "project"
-                : "global";
+            string scope = SkillRootCatalog.SourceOf(skill.FilePath, _roots) ?? "global";
             _output.WriteLine($"{skill.Name} [{scope}] — {skill.Description}");
         }
 
@@ -200,7 +224,7 @@ public sealed partial class SkillsCommand : ICommand
     {
         _error.WriteLine("""
                          Usage: harbor skill [list|install|uninstall]
-                           skill list                        show global + project skills (project shadows global)
+                           skill list                        show skills from project, global, opencode, and agents roots
                            skill install <SKILL.md|dir>       copy into ~/.harbor/skills (--project targets <cwd>/.harbor/skills)
                            skill uninstall <name>            remove from either scope
                          """);

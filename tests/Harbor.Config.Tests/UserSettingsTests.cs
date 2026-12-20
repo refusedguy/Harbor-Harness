@@ -1,0 +1,169 @@
+using Harbor.Application.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Harbor.Config.Tests;
+
+/// <summary>
+///     Compact typed UI settings persisted under <c>settings</c> in
+///     <c>~/.harbor/config.json</c>.
+/// </summary>
+public class UserSettingsTests
+{
+    private static string NewTempConfigPath() =>
+        Path.Combine(Path.GetTempPath(), $"harbor-settings-{Guid.NewGuid():N}", "config.json");
+
+    private static void Cleanup(string path)
+    {
+        if (File.Exists(path)) File.Delete(path);
+        string? dir = Path.GetDirectoryName(path);
+        if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, true);
+    }
+
+    [Test]
+    public async Task Default_HasExplicitValues()
+    {
+        UserSettings settings = UserSettings.Default;
+
+        await Assert.That(settings.Theme).IsEqualTo("system");
+        await Assert.That(settings.TokenDisplay).IsEqualTo(TokenDisplayMode.Compact);
+        await Assert.That(settings.ShowSidebar).IsTrue();
+        await Assert.That(settings.Mascot).IsEqualTo(MascotDisplay.Footer);
+        await Assert.That(settings.ResumeByCwd).IsFalse();
+        await Assert.That(settings.VimMode).IsFalse();
+        await Assert.That(settings.LastSettingsCategory).IsEqualTo("general");
+        await Assert.That(settings.ShowTimestamps).IsFalse();
+        await Assert.That(settings.CompactToolOutput).IsFalse();
+    }
+
+    [Test]
+    public async Task Normalize_AbsentSettings_KeepsDefaults()
+    {
+        var result = ConfigNormalizer.Normalize(new RawConfigDto());
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Settings).IsEqualTo(UserSettings.Default);
+    }
+
+    [Test]
+    public async Task SaveAsync_DefaultSettings_WritesNoSettingsSection()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+
+            var saved = await store.SaveAsync(HarborConfig.Default);
+
+            await Assert.That(saved.IsSuccess).IsTrue();
+            string text = await File.ReadAllTextAsync(path);
+            await Assert.That(text).DoesNotContain("\"settings\"");
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_LoadAsync_RoundTripsSettingsAsStrings()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var settings = new UserSettings
+            {
+                Theme = "dark",
+                TokenDisplay = TokenDisplayMode.Detailed,
+                ShowSidebar = false,
+                Mascot = MascotDisplay.Panel,
+                ResumeByCwd = true,
+                VimMode = true,
+                LastSettingsCategory = "display",
+                ShowTimestamps = true,
+                CompactToolOutput = true,
+            };
+            var config = new HarborConfig { Settings = settings };
+
+            var saved = await store.SaveAsync(config);
+            await Assert.That(saved.IsSuccess).IsTrue();
+
+            string text = await File.ReadAllTextAsync(path);
+            await Assert.That(text).Contains("\"tokenDisplayMode\":\"detailed\"");
+            await Assert.That(text).Contains("\"mascot\":\"panel\"");
+
+            var loaded = await store.LoadAsync();
+            await Assert.That(loaded.IsSuccess).IsTrue();
+            await Assert.That(loaded.Value.Settings).IsEqualTo(settings);
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    [Test]
+    public async Task LoadAsync_PartialSettings_FillsDefaults()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, """{"settings":{"vimMode":true,"mascot":"off"}}""");
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+
+            var loaded = await store.LoadAsync();
+
+            await Assert.That(loaded.IsSuccess).IsTrue();
+            await Assert.That(loaded.Value.Settings.VimMode).IsTrue();
+            await Assert.That(loaded.Value.Settings.Mascot).IsEqualTo(MascotDisplay.Off);
+            await Assert.That(loaded.Value.Settings.Theme).IsEqualTo(UserSettings.Default.Theme);
+            await Assert.That(loaded.Value.Settings.ShowSidebar).IsTrue();
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_EmptyTheme_IsRefusedBeforeWriting()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var config = new HarborConfig { Settings = new UserSettings { Theme = " " } };
+
+            var saved = await store.SaveAsync(config);
+
+            await Assert.That(saved.IsFailure).IsTrue();
+            await Assert.That(saved.Error).Contains("settings.theme");
+            await Assert.That(File.Exists(path)).IsFalse();
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    [Test]
+    public async Task LoadAsync_UnknownMascot_IsRefused()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, """{"settings":{"mascot":"giant"}}""");
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+
+            var loaded = await store.LoadAsync();
+
+            await Assert.That(loaded.IsFailure).IsTrue();
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+}
