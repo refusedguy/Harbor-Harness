@@ -235,11 +235,13 @@ public class SyncBackendCapabilityTests
         // catalog.
         var session = new ScreenSession(new AnsiWriter(new AsyncOnlyBackend()), 20, 5);
         session.BeginFrame();
-        await Assert.That(ChatPalette.IsFramePinned).IsTrue();
+        bool pinnedBeforeFlush = ChatPalette.IsFramePinned;
 
         Assert.Throws<InvalidOperationException>(session.FlushFrame);
+        bool pinnedAfterFlush = ChatPalette.IsFramePinned;
 
-        await Assert.That(ChatPalette.IsFramePinned).IsFalse();
+        await Assert.That(pinnedBeforeFlush).IsTrue();
+        await Assert.That(pinnedAfterFlush).IsFalse();
     }
 
     [Test]

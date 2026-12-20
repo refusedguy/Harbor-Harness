@@ -47,44 +47,68 @@ public abstract class CafVerbTestBase
         @"^\d{2}:\d{2}:\d{2} ",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.Multiline);
 
+    // Console is process-wide; the runner may run other captures (or background
+    // logger processors) at the same time. Serialize every swap and make the
+    // captured writers safe against a logger thread still draining to Console.
+    private static readonly SemaphoreSlim ConsoleCaptureGate = new(1, 1);
+
     /// <summary>
     ///     Runs <paramref name="run" /> with the process console swapped for
     ///     string writers and restores the original streams afterwards.
     /// </summary>
     protected static async Task<(int Exit, string Out, string Err)> CaptureAsync(Func<Task<int>> run)
     {
-        var originalOut = Console.Out;
-        var originalErr = Console.Error;
+        await ConsoleCaptureGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var swOut = new StringWriter();
-            var swErr = new StringWriter();
+            var originalOut = Console.Out;
+            var originalErr = Console.Error;
+            var swOut = new SynchronizedStringWriter();
+            var swErr = new SynchronizedStringWriter();
             Console.SetOut(swOut);
             Console.SetError(swErr);
-            int exit = await run().ConfigureAwait(false);
+            int exit;
+            try
+            {
+                exit = await run().ConfigureAwait(false);
+            }
+            finally
+            {
+                Console.SetOut(originalOut);
+                Console.SetError(originalErr);
+            }
+
             return (exit, swOut.ToString(), swErr.ToString());
         }
         finally
         {
-            Console.SetOut(originalOut);
-            Console.SetError(originalErr);
+            ConsoleCaptureGate.Release();
         }
     }
 
     /// <summary>Synchronous flavour of <see cref="CaptureAsync" /> — stdout only.</summary>
     protected static string CaptureOut(Func<int> run)
     {
-        var original = Console.Out;
+        ConsoleCaptureGate.Wait();
         try
         {
-            var sw = new StringWriter();
+            var original = Console.Out;
+            var sw = new SynchronizedStringWriter();
             Console.SetOut(sw);
-            run();
+            try
+            {
+                run();
+            }
+            finally
+            {
+                Console.SetOut(original);
+            }
+
             return sw.ToString();
         }
         finally
         {
-            Console.SetOut(original);
+            ConsoleCaptureGate.Release();
         }
     }
 
@@ -105,18 +129,28 @@ public abstract class CafVerbTestBase
     /// <summary>Stdout-only flavour of <see cref="RunCafAsync" />.</summary>
     protected static async Task<(int Exit, string Output)> RunCafOutAsync(string verb, string[] rest)
     {
-        Environment.ExitCode = 0;
-        var original = Console.Out;
+        await ConsoleCaptureGate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var sw = new StringWriter();
+            Environment.ExitCode = 0;
+            var original = Console.Out;
+            var sw = new SynchronizedStringWriter();
             Console.SetOut(sw);
-            int exit = await CafPilotVerbs.RunAsync(verb, rest).ConfigureAwait(false);
+            int exit;
+            try
+            {
+                exit = await CafPilotVerbs.RunAsync(verb, rest).ConfigureAwait(false);
+            }
+            finally
+            {
+                Console.SetOut(original);
+            }
+
             return (exit, sw.ToString());
         }
         finally
         {
-            Console.SetOut(original);
+            ConsoleCaptureGate.Release();
         }
     }
 
@@ -155,4 +189,38 @@ public abstract class CafVerbTestBase
     }
 
     private static string WithoutClock(string text) => LeadingClock.Replace(text, string.Empty);
+
+    /// <summary>
+    ///     <see cref="StringWriter" /> whose buffer can be written by a
+    ///     background console-logger thread while the test snapshots it.
+    /// </summary>
+    private sealed class SynchronizedStringWriter : StringWriter
+    {
+        private readonly Lock _gate = new();
+
+        public override void Write(char value)
+        {
+            lock (_gate) base.Write(value);
+        }
+
+        public override void Write(string? value)
+        {
+            lock (_gate) base.Write(value);
+        }
+
+        public override void Write(char[] buffer, int index, int count)
+        {
+            lock (_gate) base.Write(buffer, index, count);
+        }
+
+        public override void Write(ReadOnlySpan<char> buffer)
+        {
+            lock (_gate) base.Write(buffer);
+        }
+
+        public override string ToString()
+        {
+            lock (_gate) return base.ToString();
+        }
+    }
 }

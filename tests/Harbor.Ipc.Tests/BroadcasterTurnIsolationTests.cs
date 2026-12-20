@@ -39,8 +39,9 @@ public class BroadcasterTurnIsolationTests
             var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>());
             await client.ConnectAsync();
 
+            Task subscriptionReady = server.SubscriptionReady;
             _ = Task.Run(async () => await client.SendAsync(new SubscribeToEventsRequest(), cancellationToken));
-            await server.SubscriptionReady;
+            await subscriptionReady;
 
             const string runA = "session-a";
             const string runB = "session-b";
@@ -92,8 +93,9 @@ public class BroadcasterTurnIsolationTests
             var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>());
             await client.ConnectAsync();
 
+            Task subscriptionReady = server.SubscriptionReady;
             _ = Task.Run(async () => await client.SendAsync(new SubscribeToEventsRequest(), cancellationToken));
-            await server.SubscriptionReady;
+            await subscriptionReady;
 
             const string session = "session-reset";
 

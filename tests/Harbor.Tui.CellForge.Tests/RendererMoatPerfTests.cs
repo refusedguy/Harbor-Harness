@@ -17,6 +17,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// wall-clock ceilings in this file (a 1.43x spread on one unchanged commit proves
 /// no threshold separates code from host pre-emption).
 /// </summary>
+[NotInParallel]
 public class RendererMoatPerfTests
 {
     private sealed class Probe
@@ -96,7 +97,7 @@ public class RendererMoatPerfTests
         }
 
         const int frames = 500;
-        const int rounds = 3;
+        const int rounds = 4;
         double FullScan()
         {
             var sw = Stopwatch.StartNew();
@@ -119,14 +120,22 @@ public class RendererMoatPerfTests
             return sw.Elapsed.TotalMilliseconds / frames;
         }
 
-        // Interleave the two paths across rounds; the median is the deciding
-        // statistic so one descheduled round cannot decide the pairing.
+        // Alternate which path runs first and take the median pair so neither
+        // order bias nor one descheduled round decides the result.
         double[] fullSamples = new double[rounds];
         double[] hintedSamples = new double[rounds];
         for (int round = 0; round < rounds; round++)
         {
-            fullSamples[round] = FullScan();
-            hintedSamples[round] = Hinted();
+            if ((round & 1) == 0)
+            {
+                fullSamples[round] = FullScan();
+                hintedSamples[round] = Hinted();
+            }
+            else
+            {
+                hintedSamples[round] = Hinted();
+                fullSamples[round] = FullScan();
+            }
         }
 
         double fullAvg = Median(fullSamples);
@@ -157,7 +166,10 @@ public class RendererMoatPerfTests
     private static double Median(double[] values)
     {
         Array.Sort(values);
-        return values[values.Length / 2];
+        int mid = values.Length / 2;
+        return values.Length % 2 == 1
+            ? values[mid]
+            : (values[mid - 1] + values[mid]) / 2.0;
     }
 
     [Test]

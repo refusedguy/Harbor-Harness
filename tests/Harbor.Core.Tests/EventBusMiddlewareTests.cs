@@ -241,16 +241,27 @@ public class EventBusMiddlewareTests
     {
         var mw = new SamplingMiddleware(NullLogger<SamplingMiddleware>.Instance, rate: 1.0);
         AgentEvent evt = TestEvents.TextDeltaUpdate("id", "delta", AssistantMessage.Empty("s", "m"));
-        await Assert.That(await mw.ProcessAsync(ref evt, CancellationToken.None)).IsTrue();
+        ValueTask<bool> first = mw.ProcessAsync(ref evt, CancellationToken.None);
+        await Assert.That(first.IsCompletedSuccessfully).IsTrue()
+            .Because("ProcessAsync must stay synchronous so the allocation probe needs no thread hop");
+        await Assert.That(first.Result).IsTrue();
         long control = await AllocationProbe.MeasureProcessControlAsync();
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
         bool result = false;
-        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
+        Action invoke = () =>
         {
-            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
-        });
+            ValueTask<bool> pending = mw.ProcessAsync(ref evt, CancellationToken.None);
+            result = pending.IsCompletedSuccessfully && pending.Result;
+        };
+
+        // Warm the exact delegate and JIT path before sampling; first-call
+        // runtime work is not part of the middleware's steady-state cost.
+        invoke();
+        await Assert.That(result).IsTrue();
+
+        long allocated = AllocationProbe.MeasureThread(invoke);
 
         await Assert.That(result).IsTrue();
         await Assert.That(allocated).IsEqualTo(0L);
@@ -262,16 +273,27 @@ public class EventBusMiddlewareTests
         var mw = new TypeFilterMiddleware(
             NullLogger<TypeFilterMiddleware>.Instance, typeof(TurnStartEvent));
         AgentEvent evt = TestEvents.TurnStart();
-        await Assert.That(await mw.ProcessAsync(ref evt, CancellationToken.None)).IsTrue();
+        ValueTask<bool> first = mw.ProcessAsync(ref evt, CancellationToken.None);
+        await Assert.That(first.IsCompletedSuccessfully).IsTrue()
+            .Because("ProcessAsync must stay synchronous so the allocation probe needs no thread hop");
+        await Assert.That(first.Result).IsTrue();
         long control = await AllocationProbe.MeasureProcessControlAsync();
         await Assert.That(control).IsGreaterThanOrEqualTo(128L)
             .Because("the process probe must observe a known allocation before a zero reading is evidence");
 
         bool result = false;
-        long allocated = await AllocationProbe.MeasureProcessAsync(async () =>
+        Action invoke = () =>
         {
-            result = await mw.ProcessAsync(ref evt, CancellationToken.None);
-        });
+            ValueTask<bool> pending = mw.ProcessAsync(ref evt, CancellationToken.None);
+            result = pending.IsCompletedSuccessfully && pending.Result;
+        };
+
+        // Warm the exact delegate and JIT path before sampling; first-call
+        // runtime work is not part of the middleware's steady-state cost.
+        invoke();
+        await Assert.That(result).IsTrue();
+
+        long allocated = AllocationProbe.MeasureThread(invoke);
 
         await Assert.That(result).IsTrue();
         await Assert.That(allocated).IsEqualTo(0L);
