@@ -7,9 +7,11 @@ using Harbor.Abstractions.Models;
 using Harbor.DesignSystem;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.StarNag;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Tests;
@@ -26,6 +28,15 @@ internal enum PreviewKind
     MarkdownBlock,
     Overlay,
     Scrollbar,
+    Alert,
+    BorderPanel,
+    ResizeShrink,
+    StarNag,
+    CommandPalette,
+    FilePicker,
+    PanelChrome,
+    StreamingMarkdown,
+    ToastOverlay,
 }
 
 internal sealed record PreviewScenario(
@@ -83,6 +94,15 @@ internal static class ScreenPreviewHarness
         new("t3-user-block", 40, 3, false, MascotMode.Off, Kind: PreviewKind.UserBlock),
         new("overlay-dialog-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "dialog"),
         new("overlay-palette-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "palette"),
+        new("alert-inline", 20, 3, false, MascotMode.Off, Kind: PreviewKind.Alert),
+        new("border-panel", 24, 8, false, MascotMode.Off, Kind: PreviewKind.BorderPanel),
+        new("resize-shrink", 15, 8, false, MascotMode.Off, Kind: PreviewKind.ResizeShrink),
+        new("starnag-card", 48, 14, false, MascotMode.Off, Kind: PreviewKind.StarNag),
+        new("t3-command-palette", 40, 12, false, MascotMode.Off, Kind: PreviewKind.CommandPalette),
+        new("t3-file-picker", 32, 8, false, MascotMode.Off, Kind: PreviewKind.FilePicker),
+        new("t3-panel-chrome", 24, 6, false, MascotMode.Off, Kind: PreviewKind.PanelChrome),
+        new("t3-streaming-markdown", 40, 8, false, MascotMode.Off, Kind: PreviewKind.StreamingMarkdown),
+        new("t3-toast-overlay", 40, 6, false, MascotMode.Off, Kind: PreviewKind.ToastOverlay),
     ];
 
     private static ScreenBuffer NewBuffer(int cols, int rows)
@@ -110,6 +130,15 @@ internal static class ScreenPreviewHarness
                 PreviewKind.MarkdownBlock => RenderMarkdownBlock(scenario),
                 PreviewKind.Overlay => RenderOverlay(scenario),
                 PreviewKind.Scrollbar => RenderScrollbar(scenario),
+                PreviewKind.Alert => RenderAlert(scenario),
+                PreviewKind.BorderPanel => RenderBorderPanel(scenario),
+                PreviewKind.ResizeShrink => RenderResizeShrink(scenario),
+                PreviewKind.StarNag => RenderStarNag(scenario),
+                PreviewKind.CommandPalette => RenderCommandPalette(scenario),
+                PreviewKind.FilePicker => RenderFilePicker(scenario),
+                PreviewKind.PanelChrome => RenderPanelChrome(scenario),
+                PreviewKind.StreamingMarkdown => RenderStreamingMarkdown(scenario),
+                PreviewKind.ToastOverlay => RenderToastOverlay(scenario),
                 _ => RenderChat(scenario),
             };
         }
@@ -269,6 +298,106 @@ internal static class ScreenPreviewHarness
         _ = tl.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
         var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(buffer);
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderAlert(PreviewScenario scenario)
+    {
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        new Alert(ToastKind.Error, "disk full").Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderBorderPanel(PreviewScenario scenario)
+    {
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        var tree = new LayoutTree();
+        var chat = new BorderPanel("chat", 4, 3, priority: 5, title: "Chat");
+        var status = new BorderPanel("status", 4, 1, priority: int.MaxValue, title: "ready");
+        tree.AddRoot(chat);
+        tree.Split("chat", SplitDir.Vertical, 0.7f, status, gap: 1);
+        tree.Solve(scenario.Cols, scenario.Rows);
+        chat.Focused = true;
+        foreach (var panel in tree.Panels)
+        {
+            panel.Paint(buffer);
+        }
+
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderResizeShrink(PreviewScenario scenario)
+    {
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        buffer.Fill(new Rect(0, 0, scenario.Cols, scenario.Rows), Cell.From(new Rune('#'), CellStyle.Plain));
+        buffer.SetText(1, 0, "harbor15", CellStyle.Plain);
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderStarNag(PreviewScenario scenario)
+    {
+        var toasts = new ToastOverlay();
+        var card = new StarNagCard(3);
+        _ = card.TryShow(toasts, enabled: true);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        Rect box = toasts.ComputeBounds(new Rect(0, 0, scenario.Cols, scenario.Rows));
+        toasts.Paint(buffer, box);
+        toasts.Paint(buffer, box);
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderCommandPalette(PreviewScenario scenario)
+    {
+        var palette = new CommandPaletteView();
+        palette.Show([
+            new CommandItem("clear", "Clear session", "wipe the visible transcript"),
+            new CommandItem("fork", "Fork session", "branch from a message"),
+            new CommandItem("model", "Switch model", "pick another provider model", "ctrl+m"),
+            new CommandItem("quit", "Quit", "leave harbor"),
+            new CommandItem("help", "Help", "list commands"),
+        ]);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        palette.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderFilePicker(PreviewScenario scenario)
+    {
+        var picker = new FilePickerView();
+        picker.Show([
+            new FilePickerItem("src/a.cs", "2 lines", PreviewLines: ["line one", "line two"]),
+            new FilePickerItem("README.md", "docs"),
+        ]);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        picker.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderPanelChrome(PreviewScenario scenario)
+    {
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        PanelChrome.PaintBorderBox(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderStreamingMarkdown(PreviewScenario scenario)
+    {
+        var stream = new StreamingMarkdownBlock();
+        stream.Push("Ship **fast**.\n- one\n");
+        int height = Math.Min(scenario.Rows, stream.Measure(scenario.Cols).MinLines);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        stream.Paint(TestRender.Ctx(buffer, scenario.Cols, height));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderToastOverlay(PreviewScenario scenario)
+    {
+        var overlay = new ToastOverlay();
+        overlay.Show("saved", ToastKind.Success);
+        overlay.Show("disk full", ToastKind.Error);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        overlay.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
+        overlay.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows));
         return buffer;
     }
 
