@@ -263,7 +263,7 @@ internal static class AttachRunner
 
                 Session session = sessionResult.Value;
                 clientAgents.SetSession(session);
-                AgentDefinition agentDefinition = ResolveAgentDefinition(session, clientAgents);
+                AgentDefinition agentDefinition = ResolveAgentDefinition(session, clientAgents, logger);
                 Result bind = await runtime.Reconnecting
                     .StartAgentAsync(session.Id, agentDefinition.Name.Value, ct)
                     .ConfigureAwait(false);
@@ -342,7 +342,8 @@ internal static class AttachRunner
             PermissionRuleset.Default);
     }
 
-    private static AgentDefinition ResolveAgentDefinition(Session session, ClientAgentRegistry clientAgents)
+    private static AgentDefinition ResolveAgentDefinition(
+        Session session, ClientAgentRegistry clientAgents, ILogger logger)
     {
         Result<AgentName> parsed = AgentName.TryCreate(session.Agent);
         if (parsed.IsSuccess)
@@ -352,6 +353,8 @@ internal static class AttachRunner
             {
                 return resolved.Value;
             }
+
+            AttachRunnerLog.AgentResolveFailed(logger, session.Agent, resolved.Error);
         }
 
         AgentName name = parsed.IsSuccess ? parsed.Value : AgentName.Create(IdentityConfig.FallbackAgent);
@@ -497,4 +500,7 @@ internal static partial class AttachRunnerLog
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Error, Message = "Attach bootstrap failed")]
     public static partial void BootstrapFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Warning, Message = "Attach agent '{Agent}' could not be resolved: {Error}. Using the placeholder definition.")]
+    public static partial void AgentResolveFailed(ILogger logger, string agent, string error);
 }
