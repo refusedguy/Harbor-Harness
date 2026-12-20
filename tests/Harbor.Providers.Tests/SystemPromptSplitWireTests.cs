@@ -50,35 +50,28 @@ public class SystemPromptSplitWireTests
     }
 
     [Test]
-    public async Task OpenAiChat_SplitSystem_EmitsTwoSystemMessages()
+    public async Task OpenAiChatAndResponses_SplitSystem_EmitsTwoSystemMessages()
     {
-        string body = Body(OpenAiRequestBuilder.BuildChatCompletionsRequest(
+        string chatBody = Body(OpenAiRequestBuilder.BuildChatCompletionsRequest(
+            Request(), "https://api.openai.com/v1", NullLogger.Instance));
+        string responsesBody = Body(OpenAiRequestBuilder.BuildResponsesRequest(
             Request(), "https://api.openai.com/v1", NullLogger.Instance));
 
-        using JsonDocument parsed = JsonDocument.Parse(body);
-        JsonElement[] messages = [.. parsed.RootElement.GetProperty("messages").EnumerateArray()];
+        using JsonDocument chatParsed = JsonDocument.Parse(chatBody);
+        JsonElement[] chatMessages = [.. chatParsed.RootElement.GetProperty("messages").EnumerateArray()];
+        using JsonDocument responsesParsed = JsonDocument.Parse(responsesBody);
+        JsonElement[] responsesInput = [.. responsesParsed.RootElement.GetProperty("input").EnumerateArray()];
 
-        await Assert.That(messages[0].GetProperty("role").GetString()).IsEqualTo("system");
-        await Assert.That(messages[0].GetProperty("content").GetString()).IsEqualTo("static prefix");
-        await Assert.That(messages[1].GetProperty("role").GetString()).IsEqualTo("system");
-        await Assert.That(messages[1].GetProperty("content").GetString()).Contains("## Project Context");
-        await Assert.That(body.Contains(Separator)).IsFalse();
-    }
-
-    [Test]
-    public async Task OpenAiResponses_SplitSystem_EmitsTwoSystemInputs()
-    {
-        string body = Body(OpenAiRequestBuilder.BuildResponsesRequest(
-            Request(), "https://api.openai.com/v1", NullLogger.Instance));
-
-        using JsonDocument parsed = JsonDocument.Parse(body);
-        JsonElement[] input = [.. parsed.RootElement.GetProperty("input").EnumerateArray()];
-
-        await Assert.That(input[0].GetProperty("role").GetString()).IsEqualTo("system");
-        await Assert.That(input[0].GetProperty("content").GetString()).IsEqualTo("static prefix");
-        await Assert.That(input[1].GetProperty("role").GetString()).IsEqualTo("system");
-        await Assert.That(input[1].GetProperty("content").GetString()).Contains("## Project Context");
-        await Assert.That(body.Contains(Separator)).IsFalse();
+        await Assert.That(chatMessages[0].GetProperty("role").GetString()).IsEqualTo("system");
+        await Assert.That(chatMessages[0].GetProperty("content").GetString()).IsEqualTo("static prefix");
+        await Assert.That(chatMessages[1].GetProperty("role").GetString()).IsEqualTo("system");
+        await Assert.That(chatMessages[1].GetProperty("content").GetString()).Contains("## Project Context");
+        await Assert.That(responsesInput[0].GetProperty("role").GetString()).IsEqualTo("system");
+        await Assert.That(responsesInput[0].GetProperty("content").GetString()).IsEqualTo("static prefix");
+        await Assert.That(responsesInput[1].GetProperty("role").GetString()).IsEqualTo("system");
+        await Assert.That(responsesInput[1].GetProperty("content").GetString()).Contains("## Project Context");
+        await Assert.That(chatBody.Contains(Separator)).IsFalse();
+        await Assert.That(responsesBody.Contains(Separator)).IsFalse();
     }
 
     [Test]

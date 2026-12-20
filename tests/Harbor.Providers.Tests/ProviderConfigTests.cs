@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
+using static Harbor.Providers.Tests.DynamicCatalogTestSupport;
 namespace Harbor.Providers.Tests;
 /// <summary>
 ///     Tests for ProviderConfig.LoadFromFile — JSON parsing and validation.
@@ -394,9 +395,6 @@ public class EnvVarAuthResolverTests
 /// </summary>
 public class DynamicModelCatalogTests
 {
-    private static string NewCacheDir() =>
-        Path.Combine(Path.GetTempPath(), $"harbor-catalog-{Guid.NewGuid():N}");
-
     [Test]
     public async Task GetModelsAsync_HardcodedModels_ReturnedDirectly()
     {
@@ -496,29 +494,6 @@ public class DynamicModelCatalogTests
             await Assert.That(result.Value[0].DisplayName).IsEqualTo("GPT-4o");
             await Assert.That(result.Value[0].ContextWindow).IsEqualTo(128_000);
             await Assert.That(result.Value[1].Id).IsEqualTo("gpt-4o-mini");
-        }
-        finally
-        {
-            if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
-        }
-    }
-
-    /// <summary>
-    ///     One catalog fetch, with the HTTP stub and the throwaway cache the
-    ///     /models tests all need. Only the wire JSON and the config vary.
-    /// </summary>
-    private static async Task<Result<IReadOnlyList<ModelInfo>>> FetchModels(string json, ProviderConfig config)
-    {
-        var handler = new StubHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        });
-        var http = new HttpClient(handler);
-        string cacheDir = NewCacheDir();
-        try
-        {
-            var catalog = new DynamicModelCatalog(http, cacheDir, NullLogger<DynamicModelCatalog>.Instance);
-            return await catalog.GetModelsAsync(config);
         }
         finally
         {
