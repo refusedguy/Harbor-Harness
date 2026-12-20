@@ -325,15 +325,30 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                UpdateTabHover(evt.Mouse);
+
                 // Click-to-decide: pending approval gates get first claim on a
                 // left press; otherwise a press anchors a copy-on-select
                 // selection (P6.4) — a plain click selects nothing on release.
+                string? clipboardSequence = null;
                 if (host.Bridge.TryRouteApprovalClick(evt.Mouse))
                 {
                     host._selection.Clear();
                 }
                 else if (host.Bridge.TryRouteToolCardClick(evt.Mouse))
                 {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                }
+                else if (host.Bridge.TryRouteCodeCopyClick(
+                             evt.Mouse, host.Screen.Toasts, osc52 => clipboardSequence = osc52))
+                {
+                    if (clipboardSequence is not null)
+                    {
+                        await host.Backend.WriteAsync(
+                            ReplLifecycle.Utf8(clipboardSequence), ct).ConfigureAwait(false);
+                    }
+
                     host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
                 }
@@ -403,6 +418,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                host.Screen.Tabs?.ClearHover();
                 await FinishSelectionAsync(evt.Mouse.Column, evt.Mouse.Row, ct).ConfigureAwait(false);
                 break;
 
@@ -512,11 +528,44 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         return null;
     }
 
+    private static bool IsSettingsChord(in KeyEvent key) =>
+        key.EventType == KeyEventType.Press
+        && key.Key == KeyCode.Char
+        && key.Character.Value == ','
+        && (key.Modifiers & KeyModifiers.Ctrl) != 0
+        && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+
     internal async Task HandleKeyAsync(KeyEvent key, CancellationToken ct)
     {
         // Key routing can mutate gates, palette, vim state or the composer —
         // the next frame takes the conservative full-scan path.
         host._replStore.DamageAll();
+
+        if (IsSettingsChord(key))
+        {
+            host.ToggleSettings();
+            return;
+        }
+
+        if (host.SessionPicker.Visible)
+        {
+            if (host.SessionPicker.HandleKey(key))
+            {
+                host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
+
+        if (host.Settings.Visible)
+        {
+            if (host.Settings.HandleKey(key))
+            {
+                host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
 
         // #3617: modal barriers are declarative key contexts. The active
         // context is selected in the SAME order as the barrier chain below
@@ -942,6 +991,25 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// <summary>Fullscreen viewport the markup overlay maps mouse cells through.</summary>
     private Rect FullViewport() => new(0, 0, host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
 
+    private void UpdateTabHover(in MouseEvent mouse)
+    {
+        SessionTabStripPanel? tabs = host.Screen.Tabs;
+        if (tabs is null)
+        {
+            return;
+        }
+
+        Rect rect = tabs.Rect;
+        if (rect.Width > 0 && rect.Height > 0 && rect.Contains(mouse.Column, mouse.Row))
+        {
+            _ = tabs.HoverAt(mouse.Column - rect.X);
+        }
+        else
+        {
+            tabs.ClearHover();
+        }
+    }
+
     /// <summary>
     /// True while any overlay barrier is up, so pointer input in the mouse
     /// branches is an explicit no-op instead of reaching panels beneath.
@@ -954,7 +1022,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         || host.Onboarding.Active
         || host._palette.Visible
         || host.Screen.SetupChecklist.Visible
-        || host.Screen.Dialog.Visible;
+        || host.Screen.Dialog.Visible
+        || host.Settings.Visible
+        || host.SessionPicker.Visible;
 
     /// <summary>
     ///     Bakes the store session onto the source pixels and writes the

@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 
@@ -77,7 +78,11 @@ internal static class SideBarUsageSync
         status.SetCache(cost.TokensIn, cost.TokensCacheRead, cost.TokensCacheWrite);
     }
 
-    internal static void ApplyToSidebar(SideBarPanel? sidebar, CostSnapshot cost, int messageCount)
+    internal static void ApplyToSidebar(
+        SideBarPanel? sidebar,
+        CostSnapshot cost,
+        int messageCount,
+        string? directory = null)
     {
         if (sidebar is null)
         {
@@ -92,6 +97,11 @@ internal static class SideBarUsageSync
             TokensCacheRead = cost.TokensCacheRead,
             TokensCacheWrite = cost.TokensCacheWrite,
             MessageCount = messageCount,
+            ContextTokens = cost.ContextTokens,
+            Directory = directory ?? sidebar.State.Directory,
+            DirectoryDisplay = directory is null
+                ? sidebar.State.DirectoryDisplay
+                : SideBarDirectory.TailTruncate(directory),
         };
     }
 

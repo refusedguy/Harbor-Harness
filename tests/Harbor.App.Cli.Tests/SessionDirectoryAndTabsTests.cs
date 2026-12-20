@@ -3,8 +3,10 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -192,8 +194,70 @@ public class SessionDirectoryAndTabsTests
             EngineInput.InputEvent.FromMouse(new EngineInput.MouseEvent(
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, sessionRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("sessions / switch");
+        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.SessionPicker.Entries.Count).IsGreaterThanOrEqualTo(1);
+        await Assert.That(rig.Runner.SessionPicker.Entries.Any(
+            e => e.SessionId == created.Id && e.IsActive)).IsTrue();
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SettingsCommand_AndCtrlComma_OpenTheSettingsWindow()
+    {
+        using var rig = ReplTestRig.Create();
+        await new SettingsCommand().ExecuteAsync(
+            new ReplCommandContext(rig.Runner, "settings"),
+            CancellationToken.None);
+        await Assert.That(rig.Runner.Settings.Visible).IsTrue();
+
+        await rig.Runner.Input.HandleKeyAsync(
+            new RenderKeyEvent(KeyCode.Char, new Rune(','), RenderKeyModifiers.Ctrl, RenderKeyEventType.Press, false),
+            CancellationToken.None);
+        await Assert.That(rig.Runner.Settings.Visible).IsFalse();
+
+        var catalog = ReplCommandCatalog.CreateDefault();
+        await Assert.That(catalog.TryResolve("settings", out _)).IsTrue();
+    }
+
+    [Test]
+    public async Task ConfigSettingsStore_RoundTripsAllUiSettingsThroughConfigJson()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "harbor-ui-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "config.json");
+        try
+        {
+            var store = new ConfigSettingsStore(new JsonConfigStore(path));
+            await Assert.That(store.Load().IsSuccess).IsTrue();
+            await Assert.That(store.Load().Value).IsEqualTo(UiSettings.Default);
+
+            var settings = new UiSettings(
+                Theme: "harbor-light",
+                TokenMode: TokenDetailMode.Detailed,
+                Sidebar: SidebarMode.Always,
+                Mascot: MascotMode.Panel,
+                ResumeCwd: true,
+                VimEnabled: true,
+                AutoReloadPlugins: false,
+                PluginsEnabled: false,
+                SkillFreshnessPill: false,
+                ShowDiagnostics: false,
+                ShowTrace: false);
+
+            await Assert.That(store.Save(settings).IsSuccess).IsTrue();
+            await Assert.That(store.Load().Value).IsEqualTo(settings);
+
+            var config = await new JsonConfigStore(path).LoadAsync();
+            await Assert.That(config.IsSuccess).IsTrue();
+            await Assert.That(config.Value.Settings.SidebarMode).IsEqualTo("always");
+            await Assert.That(config.Value.Settings.ShowSidebar).IsTrue();
+            await Assert.That(config.Value.Settings.VimMode).IsTrue();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Test]

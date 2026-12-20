@@ -5,6 +5,8 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
@@ -170,6 +172,9 @@ internal sealed class SessionSwitchManager(
                 Agent = host.SessionModel.Agent,
                 MessageCount = 0,
                 ContextWindow = window,
+                Directory = host.SessionModel.Directory,
+                DirectoryDisplay = SideBarDirectory.TailTruncate(host.SessionModel.Directory),
+                ContextTokens = 0,
             };
         }
 
@@ -203,6 +208,44 @@ internal sealed class SessionSwitchManager(
     public void OpenSessionsPalette() =>
         TaskFireAndForget.Forget(
             SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None));
+
+    /// <summary>
+    ///     Loads stored sessions and opens the grouped picker overlay. Returns
+    ///     false when the host has no CellForge picker so the command keeps its
+    ///     palette fallback.
+    /// </summary>
+    public async Task<bool> TryOpenSessionPickerAsync(CancellationToken ct)
+    {
+        if (host is not CellForgeReplRunner runner || host.SessionStore is not { } store)
+        {
+            return false;
+        }
+
+        var listed = await store.ListAsync(ct: ct).ConfigureAwait(false);
+        if (listed.IsFailure)
+        {
+            host.Bridge.AppendSystemLine($"! {listed.Error}");
+            runner.WakeUp();
+            return true;
+        }
+
+        string activeId = host.SessionModel.Id;
+        var entries = new List<SessionPickerEntry>(listed.Value.Count);
+        foreach (Session session in listed.Value)
+        {
+            string shortId = session.Id[..Math.Min(8, session.Id.Length)];
+            entries.Add(new SessionPickerEntry(
+                session.Id,
+                session.Title,
+                session.Directory,
+                $"{session.ProviderId}/{session.Model} · {shortId}",
+                string.Equals(session.Id, activeId, StringComparison.Ordinal),
+                session.UpdatedAt));
+        }
+
+        runner.ShowSessionPicker(entries);
+        return true;
+    }
 
     /// <summary>Refresh sidebar identity/usage for <paramref name="session" />.</summary>
     public Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct) =>
@@ -333,12 +376,15 @@ internal sealed class SessionSwitchManager(
                 Agent = session.Agent,
                 MessageCount = host.Timeline.Count,
                 ContextWindow = window,
+                Directory = session.Directory,
+                DirectoryDisplay = SideBarDirectory.TailTruncate(session.Directory),
             };
             SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
             SideBarUsageSync.ApplyToSidebar(
                 sidebar,
                 SideBarUsageSync.CostFromMetadata(seed),
-                host.Timeline.Count);
+                host.Timeline.Count,
+                session.Directory);
         }
 
         public void Announce(string line) => host.Bridge.AppendSystemLine(line);

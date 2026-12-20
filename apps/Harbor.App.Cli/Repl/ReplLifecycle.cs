@@ -140,6 +140,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         // the env-detected fallback at fire time.
         await host.Backend.WriteAsync(Utf8(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
 
+        host.ApplyStartupSettings();
         await PrintWelcomeAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
         await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);
@@ -789,9 +790,9 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// theme file applies, so an explicit theme always wins.</summary>
     internal void ApplyAutoTheme(CapabilityEvent report)
     {
-        if (host._themeFileApplied)
+        if (host._themeFileApplied || host._settingsThemeApplied)
         {
-            return; // custom JSON owns the palette — auto-detect stands down
+            return; // custom JSON or an explicit settings theme owns the palette
         }
 
         var background = new DsRgb(

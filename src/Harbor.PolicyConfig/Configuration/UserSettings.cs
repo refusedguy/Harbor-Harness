@@ -49,6 +49,10 @@ public sealed record UserSettings
     [JsonPropertyName("showSidebar")]
     public bool ShowSidebar { get; init; } = true;
 
+    /// <summary>Sidebar visibility mode: <c>auto</c>, <c>always</c> or <c>hidden</c>.</summary>
+    [JsonPropertyName("sidebarMode")]
+    public string SidebarMode { get; init; } = "auto";
+
     /// <summary>Footer, panel, or off.</summary>
     [JsonPropertyName("mascot")]
     public MascotDisplay Mascot { get; init; } = MascotDisplay.Footer;
@@ -73,6 +77,26 @@ public sealed record UserSettings
     [JsonPropertyName("compactToolOutput")]
     public bool CompactToolOutput { get; init; }
 
+    /// <summary>Auto-reload changed plugins in the REPL.</summary>
+    [JsonPropertyName("autoReloadPlugins")]
+    public bool AutoReloadPlugins { get; init; } = true;
+
+    /// <summary>Enable plugin loading for new sessions.</summary>
+    [JsonPropertyName("pluginsEnabled")]
+    public bool PluginsEnabled { get; init; } = true;
+
+    /// <summary>Show the skill freshness pill.</summary>
+    [JsonPropertyName("skillFreshnessPill")]
+    public bool SkillFreshnessPill { get; init; } = true;
+
+    /// <summary>Show diagnostics panel entries.</summary>
+    [JsonPropertyName("showDiagnostics")]
+    public bool ShowDiagnostics { get; init; } = true;
+
+    /// <summary>Show the trace section.</summary>
+    [JsonPropertyName("showTrace")]
+    public bool ShowTrace { get; init; } = true;
+
     /// <summary>A fresh default settings snapshot.</summary>
     public static UserSettings Default => new();
 
@@ -86,6 +110,8 @@ public sealed record UserSettings
             (errors ??= new List<string>(2)).Add("settings.tokenDisplayMode must be compact or detailed");
         if (!Enum.IsDefined(Mascot))
             (errors ??= new List<string>(2)).Add("settings.mascot must be footer, panel or off");
+        if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
+            (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
@@ -110,6 +136,9 @@ public sealed class UserSettingsRaw
     /// <summary>Whether the session sidebar is painted.</summary>
     [JsonPropertyName("showSidebar")] public bool? ShowSidebar { get; set; }
 
+    /// <summary>Sidebar visibility mode.</summary>
+    [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
+
     /// <summary>Footer, panel, or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
 
@@ -128,6 +157,21 @@ public sealed class UserSettingsRaw
     /// <summary>Collapse long tool output in the transcript.</summary>
     [JsonPropertyName("compactToolOutput")] public bool? CompactToolOutput { get; set; }
 
+    /// <summary>Auto-reload changed plugins in the REPL.</summary>
+    [JsonPropertyName("autoReloadPlugins")] public bool? AutoReloadPlugins { get; set; }
+
+    /// <summary>Enable plugin loading for new sessions.</summary>
+    [JsonPropertyName("pluginsEnabled")] public bool? PluginsEnabled { get; set; }
+
+    /// <summary>Show the skill freshness pill.</summary>
+    [JsonPropertyName("skillFreshnessPill")] public bool? SkillFreshnessPill { get; set; }
+
+    /// <summary>Show diagnostics panel entries.</summary>
+    [JsonPropertyName("showDiagnostics")] public bool? ShowDiagnostics { get; set; }
+
+    /// <summary>Show the trace section.</summary>
+    [JsonPropertyName("showTrace")] public bool? ShowTrace { get; set; }
+
     /// <summary>Build the canonical settings snapshot, filling absent fields from defaults.</summary>
     public UserSettings ToSettings()
     {
@@ -137,12 +181,18 @@ public sealed class UserSettingsRaw
             Theme = Theme ?? defaults.Theme,
             TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
+            SidebarMode = SidebarMode ?? defaults.SidebarMode,
             Mascot = Mascot ?? defaults.Mascot,
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
             ShowTimestamps = ShowTimestamps ?? defaults.ShowTimestamps,
             CompactToolOutput = CompactToolOutput ?? defaults.CompactToolOutput,
+            AutoReloadPlugins = AutoReloadPlugins ?? defaults.AutoReloadPlugins,
+            PluginsEnabled = PluginsEnabled ?? defaults.PluginsEnabled,
+            SkillFreshnessPill = SkillFreshnessPill ?? defaults.SkillFreshnessPill,
+            ShowDiagnostics = ShowDiagnostics ?? defaults.ShowDiagnostics,
+            ShowTrace = ShowTrace ?? defaults.ShowTrace,
         };
     }
 
@@ -152,11 +202,17 @@ public sealed class UserSettingsRaw
         Theme = settings.Theme,
         TokenDisplayMode = settings.TokenDisplay,
         ShowSidebar = settings.ShowSidebar,
+        SidebarMode = settings.SidebarMode,
         Mascot = settings.Mascot,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,
         ShowTimestamps = settings.ShowTimestamps,
         CompactToolOutput = settings.CompactToolOutput,
+        AutoReloadPlugins = settings.AutoReloadPlugins,
+        PluginsEnabled = settings.PluginsEnabled,
+        SkillFreshnessPill = settings.SkillFreshnessPill,
+        ShowDiagnostics = settings.ShowDiagnostics,
+        ShowTrace = settings.ShowTrace,
     };
 }

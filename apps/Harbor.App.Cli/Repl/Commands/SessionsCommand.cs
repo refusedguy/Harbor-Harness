@@ -101,6 +101,12 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
+        if (host is ISessionPickerHost pickerHost
+            && await pickerHost.TryOpenSessionPickerAsync(ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
         var result = await store.ListAsync().ConfigureAwait(false);
         if (result.IsFailure)
         {

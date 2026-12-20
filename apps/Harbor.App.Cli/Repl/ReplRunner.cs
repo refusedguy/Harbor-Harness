@@ -341,6 +341,7 @@ internal sealed class ReplRunner
         }
 
         var modeController = CreateModeController();
+        ApplyConfiguredMascot(config);
         // Deferred: screens/stdin resolve only on the CellForge path so the
         // legacy path never pays for (or disturbs) stdin ownership.
         var screens = _cellForgeScreens();
@@ -430,6 +431,20 @@ internal sealed class ReplRunner
     ///     handed; the composition root stays the only place that constructs
     ///     one.
     /// </summary>
+    private static void ApplyConfiguredMascot(HarborConfig config)
+    {
+        // Explicit environment overrides win; settings only fill the default.
+        if (Environment.GetEnvironmentVariable("HARBOR_MASCOT") is not null
+            || Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE") is not null
+            || config.Settings.Mascot == MascotDisplay.Footer)
+        {
+            return;
+        }
+
+        string mode = config.Settings.Mascot == MascotDisplay.Panel ? "panel" : "off";
+        Environment.SetEnvironmentVariable("HARBOR_MASCOT_MODE", mode);
+    }
+
     private static ITerminalModeController CreateModeController() =>
         TerminalModeControllers.CreateForCurrentPlatform();
 

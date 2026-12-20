@@ -7,6 +7,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
+using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -115,6 +116,9 @@ internal sealed class NewSessionCommand : IReplCommand
                 #pragma warning restore CFE0001
                 MessageCount = 0,
                 ContextWindow = await host.ResolveContextWindowAsync(provider, model, ct).ConfigureAwait(false),
+                Directory = newSession.Value.Directory,
+                DirectoryDisplay = SideBarDirectory.TailTruncate(newSession.Value.Directory),
+                ContextTokens = 0,
                 // Fresh session starts counting from zero — otherwise the
                 // previous session's totals linger in the sidebar.
                 TokensIn = 0,

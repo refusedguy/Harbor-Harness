@@ -99,6 +99,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new PanelsCommand());
         catalog.Register(new AuthCommand());
         catalog.Register(new ConfigCommand());
+        catalog.Register(new SettingsCommand());
         catalog.Register(new RendererCommand());
         catalog.Register(new TuiCommand());
         catalog.Register(new StorageCommand());
