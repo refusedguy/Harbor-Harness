@@ -470,7 +470,7 @@
       CSharpFunctionalExtensions.Analyzers ships CFE0001 ("check IsSuccess or
       IsFailure before accessing Value from result object"), a mechanical guard
       for the §ROP-001 crash class that Harbor otherwise holds by review
-      convention only (docs/ROP-API-INVENTORY.md §5).
+      convention only (the CfeValueBaselineTests census).
 
       VERSION NOTE — this is NOT versioned in lockstep with the library. The
       analyzer lives in a separate repository
@@ -498,7 +498,7 @@
       repository's `TreatWarningsAsErrors=true` those projects then FAIL TO
       COMPILE — which means they emit no CFE0001 diagnostics at all, so the
       §ROP-001 guard would go blind exactly where the crash class lives.
-      See docs/ROP-API-INVENTORY.md §5.1 for the measurement.
+      See docs/ANALYZERS.md for the measurement.
 
       There is no intermediate version that dodges the rewrite: the
       `ResultValueWalker` is already in 1.4.0 (read out of that package's

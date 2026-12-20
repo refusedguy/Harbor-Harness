@@ -75,5 +75,4 @@ The legacy `TerminalGuiScreen` keeps its own `_chat` list / `_streamBuffer` / `_
 
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)
 - [../../../docs/ALTERNATIVE_UIS.md](../../../docs/UI_AND_DESIGN.md) — full 4-way TUI/GUI comparison
-- [../../../docs/SPECTRE_TUI_DEEP_DIVE.md](../../../docs/MEASUREMENTS.md)
-- [PLAN.md](PLAN.md) — what's done, what's TODO
+- [../../../docs/UI_AND_DESIGN.md](../../../docs/UI_AND_DESIGN.md)

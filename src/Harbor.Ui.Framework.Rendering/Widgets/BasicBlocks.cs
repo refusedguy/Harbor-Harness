@@ -183,10 +183,10 @@ public sealed class UserBlock : ICollapsibleChatBlock
             return;
         }
 
-        var headerStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var barStyle = new CellStyle(ChatPalette.Accent);
-        var bodyStyle = new CellStyle(ChatPalette.UserText.Fg, ChatPalette.Surface, ChatPalette.UserText.Attrs);
-        var bgCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
+        var headerStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Bg, StyleAttr.Bold);
+        var barStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Bg);
+        var bodyStyle = new CellStyle(ChatPalette.UserText.Fg, ChatPalette.Bg, ChatPalette.UserText.Attrs);
+        var bgCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
 
         var lines = _text.GetLines(bodyWidth);
         bool overflow = !IsExpanded && MaxBodyLines > 0 && lines.Length > MaxBodyLines;

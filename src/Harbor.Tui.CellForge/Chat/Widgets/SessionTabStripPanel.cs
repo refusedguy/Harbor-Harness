@@ -508,7 +508,7 @@ public sealed class SessionTabStripPanel : Panel
 
         // The back buffer persists across frames, so a strip that shrinks must
         // erase the row it no longer uses before anything is drawn.
-        buffer.Fill(rect, Cell.Blank);
+        buffer.Fill(rect, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
 
         TrackSettle();
 

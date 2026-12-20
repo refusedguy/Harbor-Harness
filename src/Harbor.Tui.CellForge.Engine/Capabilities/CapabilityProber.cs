@@ -117,5 +117,6 @@ public sealed class CapabilityProber
         Osc7Cwd = TerminalProtocolProbe.DetectOsc7Cwd(_environmentLookup),
         Decscusr = TerminalProtocolProbe.DetectDecscusr(_environmentLookup),
         UnderlineStyles = TerminalProtocolProbe.DetectUnderlineStyles(_environmentLookup),
+        SyncUpdates = caps.SyncUpdates || TerminalProtocolProbe.DetectSyncUpdates(_environmentLookup),
     };
 }

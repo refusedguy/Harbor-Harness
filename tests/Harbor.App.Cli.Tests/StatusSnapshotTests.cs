@@ -41,7 +41,7 @@ public class StatusSnapshotTests
         _ = store.Dispatch(new ChatAppMsg.ConfigureRuntime("kilo-auto/free", "kilocode", "code"));
         StatsPublished(store, OneStepCost, 1_000, 500);
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, 1_000, 500, Rows, Total);
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
 
         await Assert.That(snapshot.Chat.Cost.CostUsd).IsEqualTo(OneStepCost);
         await Assert.That(Footer(snapshot)).Contains("0.0105");
@@ -51,7 +51,7 @@ public class StatusSnapshotTests
     public async Task CostOnlyChange_RebuildsPastTheStaleSnapshot()
     {
         var store = new UiStore();
-        var before = ReplLifecycle.BuildStatusSnapshot(null, store.State, 1_000, 500, Rows, Total);
+        var before = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
         await Assert.That(before.Chat.Cost.CostUsd).IsEqualTo(0m);
 
         // Same chrome, same token counts, same geometry — the cost total is the
@@ -59,7 +59,7 @@ public class StatusSnapshotTests
         // compared the snapshot's 0 against a hardcoded 0, never rebuilt, and the
         // footer kept painting the stale $0.0000 segment.
         StatsPublished(store, OneStepCost, 1_000, 500);
-        var after = ReplLifecycle.BuildStatusSnapshot(before, store.State, 1_000, 500, Rows, Total);
+        var after = ReplLifecycle.BuildStatusSnapshot(before, store.State, Rows, Total);
 
         await Assert.That(ReferenceEquals(before, after)).IsFalse();
         await Assert.That(after.Chat.Cost.CostUsd).IsEqualTo(OneStepCost);
@@ -71,7 +71,7 @@ public class StatusSnapshotTests
     {
         var store = new UiStore();
         StatsPublished(store, OneStepCost, 1_000, 500);
-        var afterOne = ReplLifecycle.BuildStatusSnapshot(null, store.State, 1_000, 500, Rows, Total);
+        var afterOne = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
         await Assert.That(afterOne.Chat.Cost.CostUsd).IsEqualTo(OneStepCost);
 
         // The core publishes ABSOLUTE session totals, so the footer follows it to
@@ -80,7 +80,7 @@ public class StatusSnapshotTests
         StatsPublished(store, TwoStepCost, 2_000, 1_000);
         var storeState = store.State;
         var second = ReplLifecycle.BuildStatusSnapshot(
-            afterOne, storeState, storeState.Chat.Cost.TokensIn, storeState.Chat.Cost.TokensOut, Rows, Total);
+            afterOne, storeState, Rows, Total);
 
         await Assert.That(ReferenceEquals(afterOne, second)).IsFalse();
         await Assert.That(second.Chat.Cost.CostUsd).IsEqualTo(TwoStepCost);
@@ -98,7 +98,7 @@ public class StatusSnapshotTests
         var store = new UiStore();
         _ = store.Dispatch(new ChatAppMsg.Agent(TestEvents.SessionStats(metadata: new SessionMetadata(0m, 61_600, 196, 0, 0, 0, 1, null, IsCostKnown: false))));
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, 61_600, 196, Rows, Total);
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
 
         await Assert.That(snapshot.Chat.Cost.IsCostUnpriced).IsTrue();
         await Assert.That(StatusBarText.CostCell(snapshot.Chat.Cost.CostUsd, snapshot.Chat.Cost.IsCostUnpriced))
@@ -113,8 +113,8 @@ public class StatusSnapshotTests
         var store = new UiStore();
         StatsPublished(store, OneStepCost, 1_000, 500);
 
-        var first = ReplLifecycle.BuildStatusSnapshot(null, store.State, 1_000, 500, Rows, Total);
-        var second = ReplLifecycle.BuildStatusSnapshot(first, store.State, 1_000, 500, Rows, Total);
+        var first = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
+        var second = ReplLifecycle.BuildStatusSnapshot(first, store.State, Rows, Total);
 
         await Assert.That(ReferenceEquals(first, second)).IsTrue();
     }
@@ -122,9 +122,9 @@ public class StatusSnapshotTests
     /// <summary>
     ///     #653, end to end through the real store: the LLM's own step-finish
     ///     event moves no money. 61.6k in + 196 out is the exact pair that used
-    ///     to print $0.1878 on a free model. (The REPL's token CELL comes from
-    ///     the tracker's pull feed, which BuildStatusSnapshot takes as an
-    ///     argument — the claim under test is the reducer's own state.)
+    ///     to print $0.1878 on a free model. The snapshot projects the store's
+    ///     usage state only; step-finish contributes context occupancy, never a
+    ///     price.
     /// </summary>
     [Test]
     public async Task StepFinishAlone_MovesNoCost()
@@ -132,11 +132,29 @@ public class StatusSnapshotTests
         var store = new UiStore();
         StepFinished(store, 61_600, 196);
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, 61_600, 196, Rows, Total);
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
 
         await Assert.That(store.State.Chat.Cost.CostUsd).IsEqualTo(0m);
         await Assert.That(snapshot.Chat.Cost.CostUsd).IsEqualTo(0m);
         await Assert.That(Footer(snapshot)).DoesNotContain("$0.1878");
+    }
+
+    [Test]
+    public async Task CacheTokensAndContext_FromStatsAndStepFinish_ReachFooter()
+    {
+        var store = new UiStore();
+        Apply(store, new ChatAppMsg.Agent(TestEvents.SessionStats(
+            "s", new SessionMetadata(0.0123m, 10_000, 500, 0, 5_000, 5_000, 2, null, IsCostKnown: true))));
+        Apply(store, new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+            usage: new Usage(4_000, 500, 0, 6_000, 0),
+            partial: AssistantMessage.Empty("s", "m"))));
+
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
+        string footer = Footer(snapshot);
+
+        await Assert.That(footer).Contains("10.0K↑ 500↓");
+        await Assert.That(footer).Contains("cache 25%");
+        await Assert.That(footer).Contains("$0.0123");
     }
 
     [Test]
@@ -146,7 +164,7 @@ public class StatusSnapshotTests
         Measure(store, Rows, Total);
 
         // Offset 0 = live tail ⇒ the bottom of the range, not its start.
-        var atTail = ReplLifecycle.BuildStatusSnapshot(null, store.State, 0, 0, Rows, Total);
+        var atTail = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
         await Assert.That(atTail.Ui.ScrollOffset).IsEqualTo(Total - Rows);
         await Assert.That(Footer(atTail)).Contains("scroll 100%");
 
@@ -156,7 +174,7 @@ public class StatusSnapshotTests
         }
 
         // 4 of 16 rows lifted off the tail ⇒ 12/16 through the range.
-        var lifted = ReplLifecycle.BuildStatusSnapshot(atTail, store.State, 0, 0, Rows, Total);
+        var lifted = ReplLifecycle.BuildStatusSnapshot(atTail, store.State, Rows, Total);
         await Assert.That(ReferenceEquals(atTail, lifted)).IsFalse();
         await Assert.That(lifted.Ui.ScrollOffset).IsEqualTo(Total - Rows - 4);
         await Assert.That(Footer(lifted)).Contains("scroll 75%");
@@ -168,7 +186,7 @@ public class StatusSnapshotTests
         var store = new UiStore();
         Measure(store, Rows, Rows);
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, 0, 0, Rows, Rows);
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Rows);
 
         await Assert.That(snapshot.Ui.ScrollOffset).IsEqualTo(0);
         await Assert.That(Footer(snapshot)).Contains("live");
@@ -180,7 +198,7 @@ public class StatusSnapshotTests
         var store = new UiStore();
         _ = store.Dispatch(new ChatAppMsg.ConfigureRuntime("kilo-auto/free", "kilocode", "code"));
 
-        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, 0, 0, Rows, Total);
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, store.State, Rows, Total);
 
         await Assert.That(snapshot.Chat.Provider).IsEqualTo("kilocode");
         await Assert.That(snapshot.Chat.Model).IsEqualTo("kilo-auto/free");

@@ -379,6 +379,55 @@ public static class WireCodec
     }
 
     /// <summary>
+    ///     Serialize the daemon liveness handshake attached to a
+    ///     <see cref="ConnectRequest" /> reply using explicit AOT-safe MessagePack
+    ///     encoding. Never consults <c>StandardResolver</c>.
+    /// </summary>
+    public static byte[] SerializeDaemonHandshake(DaemonHandshakeInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
+        writer.WriteArrayHeader(3);
+        writer.Write(info.Pid);
+        DomainWire.WriteString(ref writer, info.Version);
+        writer.Write(info.StartedUnixMs);
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    /// <summary>
+    ///     Decode a daemon handshake payload produced by
+    ///     <see cref="SerializeDaemonHandshake" />. Returns <see langword="null" />
+    ///     for a missing payload or a pre-handshake server that returned none.
+    /// </summary>
+    public static DaemonHandshakeInfo? DeserializeDaemonHandshake(byte[]? payload)
+    {
+        if (payload is null || payload.Length == 0)
+        {
+            return null;
+        }
+
+        var reader = new MessagePackReader(payload);
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        int count = reader.ReadArrayHeader();
+        if (count < 2)
+        {
+            throw new MessagePackSerializationException(
+                $"Daemon handshake payload expects at least 2 fields, found {count}.");
+        }
+
+        int pid = reader.ReadInt32();
+        string version = DomainWire.ReadString(ref reader) ?? string.Empty;
+        long startedUnixMs = count > 2 ? reader.ReadInt64() : 0;
+        return new DaemonHandshakeInfo(pid, version, startedUnixMs);
+    }
+
+    /// <summary>
     ///     Serialize a <see cref="HarborEventData" /> wire DTO using the explicit
     ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
     /// </summary>

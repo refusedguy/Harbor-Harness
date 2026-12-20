@@ -128,6 +128,23 @@
 # nightly run can only be settled by re-measuring on the next nightly run,
 # which is still required.
 #
+# Re-measured on run 50626012804, on dev at ac0a30de (the tree Wave 8 starts
+# from, plus one packaging-only commit): 1549 product files, 673 covered,
+# 683 uncovered, 661 in the registry, 483 rows, 22 findings. Every finding
+# was a NEVER-RAN file with no row: seven retained-tree DSL files, three
+# DesignSystem animation files, the terminal colour output enum, the
+# policy composite config, the CellForge element state store, generic
+# palette and tree snapshot adapter, the motion preference, the diff
+# viewer line record, the command name humanizer, the worktree jump
+# palette row, and three Ui.Framework view-model files. The suites that
+# drive them are the ui shard, the e2e shard, or the Avalonia desktop
+# surfaces, all excluded from this lane, so the measurement saw each file
+# and ran none of its lines. The 22 rows at the end of this file close
+# those findings; the rows now number 505. Run 50628989503 on efcf1b95
+# measured the same tree counts but reported success on a PARTIAL
+# measurement (Harbor.Core.Tests did not pass), which is the false-green
+# case the nightly step now guards against with --strict.
+#
 apps/Harbor.App.Cli/ | NOT-MEASURED | The CLI has no unit test project of its own: the end-to-end suite that drives it is not part of the nightly coverage lane, so no file of it is measured. | @refusedguy
 src/Harbor.Abstractions.Contracts/Models/UsdCell.cs | NEVER-RAN | The record is a value carrier of the cell-diff protocol; no suite of the lane constructs one, so its constructor never runs. | @refusedguy
 src/Harbor.Abstractions.Contracts/MoodFrameAttribute.cs | NEVER-RAN | Nothing in the tree applies the attribute with an argument, so the constructor the engine reports never runs. | @refusedguy
@@ -611,3 +628,25 @@ src/Harbor.Ui.Framework.Projection/Projection/PanelDescriptorChain.cs | NEVER-RA
 src/Harbor.Ui.Framework.Projection/Projection/UiRevisionFingerprint.cs | NEVER-RAN | The ui-shard tests that drive this file are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
 src/Harbor.Ui.Framework.Services/Services/Notification.cs | NEVER-RAN | The ui-shard tests that drive this file are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
 src/Harbor.Ui.Framework.State/State/KeyActionRegistry.cs | NEVER-RAN | The ui-shard tests that drive this file are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/ApplyOutcome.cs | NEVER-RAN | The retained-tree DSL pipeline is driven by the CellForge mutation and code-generation tests in the ui shard, which the nightly coverage lane excludes, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/MutationBatch.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/MutationBatchApplier.cs | NEVER-RAN | The retained-tree DSL pipeline is driven by the CellForge mutation and code-generation tests in the ui shard, which the nightly coverage lane excludes, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/MutationCommand.cs | NEVER-RAN | The retained-tree DSL pipeline is driven by the CellForge mutation and code-generation tests in the ui shard, which the nightly coverage lane excludes, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/MutationStyle.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/RetainedElementTree.cs | NEVER-RAN | The retained-tree DSL pipeline is driven by the CellForge mutation and code-generation tests in the ui shard, which the nightly coverage lane excludes, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Abstractions.Contracts/Dsl/StyleTable.cs | NEVER-RAN | The retained-tree DSL pipeline is driven by the CellForge mutation and code-generation tests in the ui shard, which the nightly coverage lane excludes, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.DesignSystem/DesignSystem/Animations/AnimationDurations.cs | NEVER-RAN | The shared animation durations are consumed by the desktop and Avalonia application surfaces; no suite of the nightly coverage lane starts those apps, so no line of it runs there. | @refusedguy
+src/Harbor.DesignSystem/DesignSystem/Animations/EasingFunctions.cs | NEVER-RAN | The easing functions are consumed by the desktop and Avalonia animation surfaces; no suite of the nightly coverage lane starts those apps, so no line of it runs there. | @refusedguy
+src/Harbor.DesignSystem/DesignSystem/Animations/Transitions.cs | NEVER-RAN | The fade transitions are consumed by the desktop and Avalonia toast, palette and dialog surfaces; no suite of the nightly coverage lane starts those apps, so no line of it runs there. | @refusedguy
+src/Harbor.DesignSystem/DesignSystem/TerminalColorOutput.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.PolicyConfig/Configuration/CompositeConfig.cs | NEVER-RAN | The CLI composition tests that drive this file (tests/Harbor.App.Cli.Tests) live in the e2e shard, which the nightly coverage lane does not run, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Tui.CellForge.Engine/Rendering/ElementStateStore.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Tui.CellForge.Primitives/Generic/GenericPalette.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Tui.CellForge/Chat/Adapters/GenericTreeSnapshotAdapter.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Tui.CellForge/Chat/MotionPreference.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Tui.CellForge/Chat/Widgets/DiffViewerLine.cs | NEVER-RAN | The diff viewer widgets that parse these lines are driven by the ui and end-to-end suites, neither of which the nightly coverage lane runs, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Ui.Framework.Abstractions/Commands/CommandNameHumanizer.cs | NEVER-RAN | The CLI command tests that drive this file (tests/Harbor.App.Cli.Tests) live in the e2e shard, which the nightly coverage lane does not run, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Ui.Framework.Services/Palettes/WorktreeJumpPalette.cs | NEVER-RAN | The worktree jump palette is presented by the application hosts and driven by the ui and end-to-end suites, neither of which the nightly coverage lane runs, so no suite of the lane runs a line of it. | @refusedguy
+src/Harbor.Ui.Framework.ViewModels/ViewModels/ChatViewModelBase.cs | NEVER-RAN | The ui-shard tests that drive this file (tests/Harbor.Ui.Framework.Tests) are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Ui.Framework.ViewModels/ViewModels/DiffViewModel.cs | NEVER-RAN | The ui-shard tests that drive this file (tests/Harbor.Ui.Framework.Tests) are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
+src/Harbor.Ui.Framework.ViewModels/ViewModels/DiffViewModelBase.cs | NEVER-RAN | The ui-shard tests that drive this file (tests/Harbor.Ui.Framework.Tests) are excluded from the nightly coverage lane for their Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy

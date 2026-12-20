@@ -23,7 +23,7 @@ namespace Harbor.Application.Attachments;
 ///     <para>
 ///         Expected failures never throw: <see cref="Result" /> is the
 ///         contract, exceptions are reserved for genuinely unexpected faults
-///         (see §ROP in <c>docs/CODE_PRINCIPLES_AUDIT.md</c>).
+///         (Result<T> is the contract; see the Rules section of AGENTS.md).
 ///     </para>
 /// </remarks>
 public sealed class ImageAttachmentReader
@@ -180,14 +180,14 @@ public sealed class ImageAttachmentReader
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             if (string.Equals(models.Value[i].Id, modelId, StringComparison.OrdinalIgnoreCase))
             #pragma warning restore CFE0001
             {
                 #pragma warning disable CFE0001
                 // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
                 // return or continue, a control-flow shape the analyzer does not model.
-                // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+                // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
                 info = models.Value[i];
                 #pragma warning restore CFE0001
                 break;

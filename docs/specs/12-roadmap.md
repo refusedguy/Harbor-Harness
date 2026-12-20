@@ -10,13 +10,11 @@
 > this note plus [docs/ROADMAP.md](../ROADMAP.md); the sections below say what
 > was originally planned.
 >
-> **Current status (2026-12-20, verified on `dev` at `ddda4183`).**
-> - Releases **v0.4.0 through v0.4.6 have shipped**. v0.4.6 is the current
->   installed release on the owner's Arch/EndeavourOS host: a rootless
->   NativeAOT install with `harbor.service` running `harbor serve`
->   (`dist/systemd/harbor.service`, `dist/arch/PKGBUILD` at `pkgver=0.4.6`).
->   The in-tree version string still reads `0.4.0-alpha` in
->   `Directory.Build.props`; aligning it with the release tags is Wave 7 work.
+> **Current status (2026-12-20, verified on `dev` at `efcf1b95`).**
+> - Releases **v0.4.0 through v0.5.0 have shipped**; the `v0.5.0` tag points
+>   at `ac0a30de` and `dist/arch/PKGBUILD` pins `pkgver=0.5.0` at `efcf1b95`.
+>   The in-tree version string reads `0.5.0` in `Directory.Build.props`,
+>   matching the release tag.
 > - Wave 6 landed on `dev`: prompt-cache handling, compaction rework,
 >   `spill_read` and LSP feedback fixes, packaging with `harbor attach`,
 >   opt-in hashline anchors (`HARBOR_HASHLINE=1`, legacy matching stays the
@@ -25,12 +23,11 @@
 >   terminal engine leaf), `Harbor.Tui.CellForge.Primitives` (generic widgets,
 >   no chat or LLM dependency), and `Harbor.Tui.CellForge` (the chat shell).
 >   `Harbor.Logging` hosts the JSONL flight recorder read by `harbor trace`.
-> - **Wave 7 targets v0.5.0 and has not shipped.** Its scope is a daily-driver
->   TUI, IPC parity for `harbor attach`, a NativeAOT IPC smoke gate, leaner
->   memory and boot, debug diagnostics, and polish. See
->   [docs/ROADMAP.md](../ROADMAP.md) for the live Wave 7 list. Do not read any
->   Wave 7 item below as merged before its pull request merges.
-> - Tree counts measured 2026-12-20: 60 csproj files under `src/`, 46 under
+> - **Wave 7 shipped as v0.5.0.** Its scope was a daily-driver TUI, IPC parity
+>   for `harbor attach`, a NativeAOT IPC smoke gate, leaner memory and boot,
+>   debug diagnostics, and polish. See [docs/ROADMAP.md](../ROADMAP.md) for
+>   the current-state summary.
+> - Tree counts measured 2026-12-20 at `efcf1b95`: 60 csproj files under `src/`, 46 under
 >   `tests/`, 13 provider JSON files under `providers/` (4 native providers:
 >   `Anthropic`, `OpenAI`, `Ollama`, `OpenAiCompatible`), and one product app
 >   (`apps/Harbor.App.Cli`). The Avalonia desktop app is no longer a product

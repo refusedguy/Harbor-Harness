@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -84,6 +85,15 @@ public class StartupProbeTests
             Report("serve", StartupProbe.HostMaxTotalMs + 1, 50 * 1024 * 1024));
 
         await Assert.That(summary).Contains("budget=over");
+    }
+
+    [Test]
+    public async Task SummaryLogLevel_IsInfoOnlyWhenTraceIsEnabled()
+    {
+        await Assert.That(StartupProbe.SummaryLogLevel(traceEnabled: true))
+            .IsEqualTo(LogLevel.Information);
+        await Assert.That(StartupProbe.SummaryLogLevel(traceEnabled: false))
+            .IsEqualTo(LogLevel.Debug);
     }
 
     [Test]

@@ -551,7 +551,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         bool fxDebt = host._timeline.HasActiveAnimation
             || host.Screen.Status.IsAnimating
-            || host.Screen.Composer.IsAnimating;
+            || host.Screen.Composer.IsAnimating
+            || !host.Screen.Toasts.IsEmpty;
         bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
         bool mascot = host.Bridge.IsMascotAnimating;
         bool reconnecting = host.ConnectionStatus.IsReconnecting;
@@ -671,11 +672,9 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     internal static UiState BuildStatusSnapshot(
         UiState? prev,
         UiState storeState,
-        long tokensIn,
-        long tokensOut,
         int viewportLines,
         int totalLines) =>
-        ReplFrameRenderer.BuildStatusSnapshot(prev, storeState, tokensIn, tokensOut, viewportLines, totalLines);
+        ReplFrameRenderer.BuildStatusSnapshot(prev, storeState, viewportLines, totalLines);
 
     /// <summary>Forwarder — the frame solve/paint/flush lives on <see cref="ReplFrameRenderer"/>.</summary>
     private ValueTask RenderFrameAsync(CancellationToken ct) => _frames.RenderFrameAsync(ct);

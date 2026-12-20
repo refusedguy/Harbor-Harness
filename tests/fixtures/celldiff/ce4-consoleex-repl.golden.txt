@@ -21,4 +21,4 @@ YOU
                                                                                 
                                                                                 
                                                                                 
-mock/mock-model ○ idle agent code live $0.0001                                  
+mock/mock-model ○ idle agent code live 12↑ 5↓ $0.0001                           

@@ -637,7 +637,7 @@ public sealed partial class VirtualizedChatTimeline
         // and appends shift blocks row-by-row, and without a rect-level blank
         // every vacated row keeps its stale cells as ghost trails (same class
         // of bug as the composer's SetText("") no-op erase).
-        buffer.Fill(rect, Cell.Blank);
+        buffer.Fill(rect, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
 
         // ENG8 #279 (btea viewport pattern): the paint window comes from the
         // viewport — offset clamped to the settled total, rows clipped to the

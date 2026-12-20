@@ -66,13 +66,10 @@ var (
 )
 
 // excludedPrefixes is the exclusion list, in the gate and not in a config
-// file. The first three are the historical documents that mention NUKE on
-// purpose (the issue names them); then this gate's own rule text, the
-// compiled artifacts, and the vendored submodule, none of which can be a
-// source of a reintroduction.
+// file. The historical ADR mentions NUKE on purpose (the issue names it);
+// then this gate's own rule text, the compiled artifacts, and the vendored
+// submodule, none of which can be a source of a reintroduction.
 var excludedPrefixes = []string{
-	"docs/.kilo-docs/",
-	"docs/audit-archive/",
 	"docs/adr/ADR-023-",
 	"tools/bin/",
 	"tools/gates/check-no-nuke/",

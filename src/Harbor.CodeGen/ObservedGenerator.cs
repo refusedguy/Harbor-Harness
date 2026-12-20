@@ -27,8 +27,8 @@ namespace Harbor.CodeGen;
 ///         <c>ToolGlueGenerator</c> uses for <c>ToolInfoAttribute</c>.
 ///     </para>
 ///     <para>
-///         The policy order is the contract in
-///         <c>docs/MEASUREMENTS.md</c>: the member's own marker
+///         The policy order is the contract defined here:
+///         the member's own marker
 ///         wins, then the declaring type's, then the nearest namespace policy,
 ///         then the assembly policy. Exactly one statement governs a member and
 ///         nothing is merged across levels, so what a seam emits is readable

@@ -39,4 +39,4 @@ This is what `harbor` boots into when stdout is a TTY and no `HARBOR_TUI` env va
 
 - [../../../docs/ARCHITECTURE_LAYERS.md](../../../docs/ARCHITECTURE_LAYERS.md)
 - [../../../docs/ALTERNATIVE_UIS.md](../../../docs/UI_AND_DESIGN.md) — full TUI/GUI renderer comparison
-- [../../../docs/SPECTRE_TUI_DEEP_DIVE.md](../../../docs/MEASUREMENTS.md)
+- [../../../docs/UI_AND_DESIGN.md](../../../docs/UI_AND_DESIGN.md)

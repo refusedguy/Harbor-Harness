@@ -15,7 +15,7 @@
 //   2. a NoWarn swallows every diagnostic,
 //   3. .editorconfig sets the severity to none,
 //   4. the analyzer throws on every input (this repo's actual experience with
-//      CSharpFunctionalExtensions.Analyzers 1.4.1 — see docs/ROP-API-INVENTORY.md §5,
+//      CSharpFunctionalExtensions.Analyzers 1.4.1 — see CfeValueBaselineTests,
 //      where AD0001 masked the real counts and made the guard look clean).
 //
 // CfeValueBaselineTests guards the WIRING. This file guards the BEHAVIOUR, by

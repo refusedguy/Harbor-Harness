@@ -122,7 +122,8 @@ public class MascotReactionTests
             // The '(' of the blink face sits at the trailing edge of the status row.
             int x = screen.Status.Rect.Right - AmbientMascot.Width(AmbientMascot.ErrorBlinkFrames[0]);
             int y = screen.Status.Rect.Y;
-            await Assert.That(buffer.Get(x, y).Style == ChatPalette.ToolError).IsTrue();
+            await Assert.That(buffer.Get(x, y).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(x, y).Style.Attrs == ChatPalette.ToolError.Attrs).IsTrue();
         }
         finally
         {
@@ -230,6 +231,7 @@ public class MascotReactionTests
         screen.Tree.Solve(120, 24);
         var mascot = screen.Mascot!;
 
+        bool errorTint;
         ChatPalette.PinFrame();
         try
         {
@@ -243,13 +245,16 @@ public class MascotReactionTests
 
             int x = mascot.Rect.X + 3;
             int y = mascot.Rect.Y + 1; // face row
-            await Assert.That(buffer.Get(x, y).Style == ChatPalette.ToolError).IsTrue();
+            errorTint = buffer.Get(x, y).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(x, y).Style.Attrs == ChatPalette.ToolError.Attrs;
         }
         finally
         {
             ChatPalette.UnpinFrame();
             TerminalColorPalette.Apply(HarborTheme.HarborDark);
         }
+
+        await Assert.That(errorTint).IsTrue();
     }
 
     [Test]
@@ -265,6 +270,8 @@ public class MascotReactionTests
         // #891: same pin as Blink_TintsMascot_WithEventAccent — the style
         // equality at the end compares a painted cell against the global
         // catalog, so both sides must come from one projection.
+        string art;
+        bool errorTint;
         ChatPalette.PinFrame();
         try
         {
@@ -273,18 +280,20 @@ public class MascotReactionTests
             status.SignalMascot(MascotReaction.ErrorBlink);
             mascot.Paint(buffer); // notify paint — frame 0, settled tint
 
-            string art = TestRender.Art(buffer);
-            await Assert.That(art).Contains(AmbientMascot.ErrorBlinkFrames[0]);
-            await Assert.That(art).Contains(AmbientMascot.ReactionEars(MascotReaction.ErrorBlink)[0]);
-
+            art = TestRender.Art(buffer);
             int fx = mascot.Rect.X + 3;
             int fy = mascot.Rect.Y + 1; // face row
-            await Assert.That(buffer.Get(fx, fy).Style == ChatPalette.ToolError).IsTrue();
+            errorTint = buffer.Get(fx, fy).Style.Fg == ChatPalette.ToolError.Fg
+                && buffer.Get(fx, fy).Style.Attrs == ChatPalette.ToolError.Attrs;
         }
         finally
         {
             ChatPalette.UnpinFrame();
         }
+
+        await Assert.That(art).Contains(AmbientMascot.ErrorBlinkFrames[0]);
+        await Assert.That(art).Contains(AmbientMascot.ReactionEars(MascotReaction.ErrorBlink)[0]);
+        await Assert.That(errorTint).IsTrue();
     }
 
     [Test]

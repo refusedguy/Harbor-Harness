@@ -83,6 +83,25 @@ public class JsonProviderDropInTests
         await Assert.That(modelIds).Contains(modelId);
     }
 
+    [Test]
+    public async Task EmbeddedProviderNames_SkipIdsAlreadyFoundOnDisk()
+    {
+        string[] names =
+        [
+            "Harbor.PolicyConfig.providers.openai.json",
+            "Harbor.PolicyConfig.providers.anthropic.json",
+            "Harbor.PolicyConfig.other.txt",
+        ];
+
+        string[] filtered = JsonProviderDiscovery.FilterEmbeddedProviderNames(
+            names, new HashSet<string>(StringComparer.Ordinal) { "openai" }).ToArray();
+
+        await Assert.That(filtered.Length).IsEqualTo(1);
+        await Assert.That(filtered[0]).IsEqualTo("Harbor.PolicyConfig.providers.anthropic.json");
+        await Assert.That(JsonProviderDiscovery.FilterEmbeddedProviderNames(names, skipIds: null).Count())
+            .IsEqualTo(2);
+    }
+
     // ── the promise ───────────────────────────────────────────────────────
 
     [Test]

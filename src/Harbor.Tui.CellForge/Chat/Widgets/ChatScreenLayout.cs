@@ -30,7 +30,7 @@ public sealed class ComposerPanel : Panel
     private const string DictationTranscribeBadge = " ◌ dictating ";
     private const string DictationErrorBadge = " ✗ dictation ";
 
-    private static readonly CellStyle CaretStyle = new(attrs: StyleAttr.Reverse);
+    private static readonly CellStyle CaretStyle = new(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse);
     private static readonly CellStyle PlaceholderStyle = ChatPalette.Dim;
     // O7 (#1482): queue depth dock, right-aligned on the prompt rail's top row.
     private static readonly CellStyle QueuedCounterStyle = ChatPalette.ToolRunning;
@@ -106,7 +106,8 @@ public sealed class ComposerPanel : Panel
         // Clear the whole composer rect first so every row (chrome and
         // content) shares one width and no stale cell survives a shrink or a
         // layout change outside the text rows.
-        buffer.Fill(Rect, Harbor.Ui.Framework.Rendering.Cell.Blank);
+        var surfaceCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface));
+        buffer.Fill(Rect, CanvasCell());
 
         // Chrome discipline (#1203): chrome paints on the outer rows; the
         // text/caret below live in ContentRect — rects too short to keep 2
@@ -160,7 +161,11 @@ public sealed class ComposerPanel : Panel
         // persists across frames and SetText("") is a no-op, so any shrink
         // (Ctrl+C clear, Ctrl+U/K kill, backspace, shorter history recall)
         // would otherwise leave ghost characters on the emulated grid.
-        buffer.Fill(new Rect(content.X, content.Y, content.Width, textRows), Cell.Blank);
+        // Chromed input rides a single elevated card surface with the accent
+        // focus rail on the left; legacy mode keeps the plain canvas.
+        buffer.Fill(
+            new Rect(content.X, content.Y, content.Width, textRows),
+            chrome ? surfaceCell : CanvasCell());
 
         if (chrome && textRows > 0)
         {
@@ -465,19 +470,22 @@ public sealed class ComposerPanel : Panel
     {
         if (!WindowFocused)
         {
-            return new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Reverse);
+            return new CellStyle(ChatPalette.Muted, ChatPalette.Surface, StyleAttr.Reverse);
         }
 
         if (!MotionPreference.ReducedMotion && nowMs >= 0 && nowMs < _typingUntilMs)
         {
             long phase = ((nowMs - (_typingUntilMs - TypingWindowMs)) / BlinkPeriodMs) & 1;
             return phase == 0
-                ? new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Reverse)
-                : new CellStyle(attrs: StyleAttr.Reverse);
+                ? new CellStyle(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse)
+                : new CellStyle(ChatPalette.Border, ChatPalette.Surface, StyleAttr.Reverse);
         }
 
-        return new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Reverse);
+        return new CellStyle(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse);
     }
+
+    internal static Cell CanvasCell() =>
+        Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
 }
 
 /// <summary>
@@ -773,7 +781,7 @@ public sealed class StatusPanel : Panel
         // Clear the whole rect (every row) before painting: a status panel
         // taller than one row must not leave stale caller/panel cells under
         // the single status line.
-        buffer.Fill(Rect, Cell.Blank);
+        buffer.Fill(Rect, ComposerPanel.CanvasCell());
         if (ShowChrome)
         {
             PanelChrome.FillPanelBackground(buffer, Rect);
@@ -1490,7 +1498,7 @@ public sealed class CellForgeDockPanel : Panel
 
         // Erase first: the back buffer persists across frames, so a shrinking
         // panel (toggle-off, resize, shorter rows) must not leave ghosts.
-        buffer.Fill(Rect, Harbor.Ui.Framework.Rendering.Cell.Blank);
+        buffer.Fill(Rect, ComposerPanel.CanvasCell());
 
         if (Placement is TuiPanelPlacement.Left or TuiPanelPlacement.Right)
         {
@@ -1915,7 +1923,7 @@ public static class ChatScreenPanelDock
             return 0;
         }
 
-        buffer.Fill(new Rect(timelineRect.X, y, timelineRect.Width, h), Harbor.Ui.Framework.Rendering.Cell.Blank);
+        buffer.Fill(new Rect(timelineRect.X, y, timelineRect.Width, h), ComposerPanel.CanvasCell());
         var rows = CellForgePanelAdapter.RenderToRows(active, state, timelineRect.Width, h, services);
         int n = Math.Min(rows.Count, h);
         for (int r = 0; r < n; r++)

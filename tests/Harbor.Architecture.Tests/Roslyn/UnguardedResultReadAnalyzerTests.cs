@@ -28,7 +28,7 @@
 //
 //   * the early-return guard — `if (r.IsFailure) return; … r.Value` — which
 //     CFE0001 does NOT model (that is 14 of its 33 production false
-//     positives, docs/ROP-API-INVENTORY.md §5.4);
+//     positives in the CfeValueBaselineTests census);
 //   * the if-branch, the ternary, the `&&` short circuit and the property
 //     pattern guard;
 //   * a guard that DOMINATES a read inside a lambda;
@@ -293,7 +293,7 @@ public sealed class UnguardedResultReadAnalyzerTests
     /// </summary>
     /// <remarks>
     ///     CFE0001 measures 33 production <c>.Value</c> reads
-    ///     (docs/ROP-API-INVENTORY.md §5.2), all false positives carrying a
+    ///     (the CfeValueBaselineTests census), all false positives carrying a
     ///     pragma, because its model is COARSER than this analyzer's: it does
     ///     not model the early-return, early-continue, fail-fast-throw,
     ///     <c>&amp;&amp;</c>-short-circuit or property-pattern guards. A

@@ -84,7 +84,7 @@ public static class ArrayPoolExtensions
 ///         <c>ConcurrentBag</c>, so one renter that left a 16 KiB builder in it made
 ///         every later renter — including a caller that asked for 256 characters —
 ///         walk away with 16 KiB of <c>char[]</c>. That was the memory-efficiency bug
-///         recorded under "Known issues" in <c>PLAN.md</c>, and it is what made
+///         recorded as a known issue for #1239, and it is what made
 ///         "pool vs new" a question that had to be measured rather than assumed.
 ///         The bag is now an array of bags indexed by <c>ceil(log2(capacity))</c>: a
 ///         rent is served from the smallest bucket that can satisfy it, and a

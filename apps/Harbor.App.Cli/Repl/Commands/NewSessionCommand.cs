@@ -97,18 +97,18 @@ internal sealed class NewSessionCommand : IReplCommand
             sb.State = sb.State with
             {
                 #pragma warning disable CFE0001
-                // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+                // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an early return.
                 SessionId = newSession.Value.Id,
                 #pragma warning restore CFE0001
                 #pragma warning disable CFE0001
-                // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+                // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an early return.
                 SessionTitle = newSession.Value.Title,
                 #pragma warning restore CFE0001
                 Model = $"{provider}/{model}",
                 #pragma warning disable CFE0001
-                // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+                // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an early return.
                 Agent = newSession.Value.Agent,
                 #pragma warning restore CFE0001
@@ -119,6 +119,8 @@ internal sealed class NewSessionCommand : IReplCommand
                 TokensIn = 0,
                 TokensOut = 0,
                 CostUsd = 0,
+                TokensCacheRead = 0,
+                TokensCacheWrite = 0,
             };
         }
 

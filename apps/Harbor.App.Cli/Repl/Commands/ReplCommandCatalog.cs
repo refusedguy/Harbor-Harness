@@ -41,7 +41,30 @@ internal sealed class ReplCommandCatalog
         return _byId.TryGetValue(id, out command);
     }
 
-    public IReadOnlyCollection<IReplCommand> GetAll() => _byId.Values.Distinct().ToArray();
+    public IReadOnlyCollection<IReplCommand> GetAll()
+    {
+        // A command whose canonical id was overwritten by a later registration
+        // only survives through an alias (InfoCommand's providers row behind
+        // ProvidersCommand): keep it resolvable but out of the palette list.
+        var result = new List<IReplCommand>(_byId.Count);
+        var seen = new HashSet<IReplCommand>();
+        foreach (IReplCommand command in _byId.Values)
+        {
+            if (!seen.Add(command))
+            {
+                continue;
+            }
+
+            if (_byId.TryGetValue(command.Id, out IReplCommand? primary) && !ReferenceEquals(primary, command))
+            {
+                continue;
+            }
+
+            result.Add(command);
+        }
+
+        return result;
+    }
 
     /// <summary>All palette/slash commands: one registration point (OCP).</summary>
     /// <param name="attachmentReader">

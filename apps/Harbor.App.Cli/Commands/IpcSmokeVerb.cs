@@ -4,6 +4,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Hosting;
 using Harbor.Application.Configuration;
@@ -23,8 +24,15 @@ internal static class IpcSmokeVerb
     internal static async Task<int> RunAsync(string[] args)
     {
         Ensure.NotNull(args);
-        if (args.Length > 0)
+        bool registeredProviderOnly = false;
+        foreach (string arg in args)
         {
+            if (string.Equals(arg, "registered-provider", StringComparison.Ordinal))
+            {
+                registeredProviderOnly = true;
+                continue;
+            }
+
             Console.Error.WriteLine($"ipc-smoke: unexpected argument(s): {string.Join(' ', args)}");
             return 2;
         }
@@ -35,7 +43,8 @@ internal static class IpcSmokeVerb
         using var host = HostBuilder.Build([]);
         var client = host.Services.GetRequiredService<IHarborClient>();
         var store = host.Services.GetRequiredService<ISessionStore>();
-        return await IpcSmokeRunner.RunAsync(Console.Out, Console.Error, client, store)
+        return await IpcSmokeRunner.RunAsync(
+                Console.Out, Console.Error, client, store, registeredProviderOnly: registeredProviderOnly)
             .ConfigureAwait(false);
     }
 }
@@ -62,7 +71,8 @@ internal static class IpcSmokeRunner
         TextWriter error,
         IHarborClient client,
         ISessionStore localStore,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool registeredProviderOnly = false)
     {
         Ensure.NotNull(output);
         Ensure.NotNull(error);
@@ -85,6 +95,9 @@ internal static class IpcSmokeRunner
         if (!client.IsConnected)
             return Fail(error, "Connect", "client did not report connected");
         Pass(output, "Connect ok");
+
+        if (registeredProviderOnly)
+            return await RunRegisteredProviderBranchAsync(output, error, client, ct).ConfigureAwait(false);
 
         string model = ProviderPresets.Find(Provider)?.DefaultModel ?? string.Empty;
         Result<Session> created;
@@ -252,6 +265,124 @@ internal static class IpcSmokeRunner
 
         Pass(output, "Disconnect ok");
         Pass(output, "all operations passed");
+        return 0;
+    }
+
+    /// <summary>
+    ///     No-network IPC branch that selects a provider the daemon actually
+    ///     registered (preferring the always-present local <c>ollama</c>),
+    ///     creates a session bound to it and exercises the wire round-trips
+    ///     without issuing a prompt or touching the network.
+    /// </summary>
+    private static async Task<int> RunRegisteredProviderBranchAsync(
+        TextWriter output, TextWriter error, IHarborClient client, CancellationToken ct)
+    {
+        Result<IReadOnlyList<ProviderId>> listed;
+        try
+        {
+            listed = await client.ListProvidersAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, "ListProviders", $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (listed.IsFailure)
+            return Fail(error, "ListProviders", listed.Error);
+        IReadOnlyList<ProviderId> providers = listed.Value;
+        if (providers.Count == 0)
+            return Fail(error, "ListProviders", "no provider is registered");
+
+        string provider = providers[0].Value;
+        for (int i = 0; i < providers.Count; i++)
+        {
+            if (string.Equals(providers[i].Value, "ollama", StringComparison.OrdinalIgnoreCase))
+            {
+                provider = providers[i].Value;
+                break;
+            }
+        }
+
+        Pass(output, $"RegisteredProviders ok (count={providers.Count}, provider={provider})");
+
+        string model = ProviderPresets.Find(provider)?.DefaultModel ?? string.Empty;
+        Result<Session> created;
+        try
+        {
+            created = await client.CreateSessionAsync(
+                Environment.CurrentDirectory, Agent, provider, model, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, "CreateSession", $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (created.IsFailure)
+            return Fail(error, "CreateSession", created.Error);
+        Session session = created.Value;
+        if (string.IsNullOrEmpty(session.Id))
+            return Fail(error, "CreateSession", "empty session id");
+        Pass(output, $"RegisteredProviderCreateSession ok (id={session.Id}, provider={provider}, status={session.Status})");
+
+        Result started;
+        try
+        {
+            started = await client.StartAgentAsync(session.Id, Agent, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, "StartAgent", $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (started.IsFailure)
+            return Fail(error, "StartAgent", started.Error);
+        Pass(output, $"StartAgent ok (agent={Agent}, provider={provider})");
+
+        Result deleted;
+        try
+        {
+            deleted = await client.DeleteSessionAsync(session.Id, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, "DeleteSession", $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        if (deleted.IsFailure)
+            return Fail(error, "DeleteSession", deleted.Error);
+        Pass(output, $"DeleteSession ok (id={session.Id})");
+
+        try
+        {
+            await client.DisconnectAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return Fail(error, "Disconnect", $"{ex.GetType().Name}: {ex.Message}");
+        }
+
+        Pass(output, "Disconnect ok");
+        Pass(output, "registered provider no-network branch passed");
         return 0;
     }
 
