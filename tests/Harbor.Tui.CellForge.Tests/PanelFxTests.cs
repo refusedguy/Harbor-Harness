@@ -96,6 +96,9 @@ public class PanelFxTests
     [Test]
     public async Task BlendRegion_WideChar_PreservesStyleAcrossLeadAndTail()
     {
+        PackedColor expectedFg;
+        PackedColor leadFg;
+        PackedColor tailFg;
         ChatPalette.PinFrame();
         try
         {
@@ -104,19 +107,19 @@ public class PanelFxTests
 
             buffer.SetRune(5, 0, new Rune('語'), accentStyle);
 
-            var expectedFg = PanelFx.WithAlpha(accentStyle, 0.5).Fg;
+            expectedFg = PanelFx.WithAlpha(accentStyle, 0.5).Fg;
 
             PanelFx.BlendRegion(buffer, new Rect(4, 0, 4, 1), 0.5);
 
-            var leadFg = buffer.Get(5, 0).Style.Fg;
-            var tailFg = buffer.Get(6, 0).Style.Fg;
-
-            await Assert.That(leadFg).IsEqualTo(expectedFg);
-            await Assert.That(tailFg).IsEqualTo(leadFg);
+            leadFg = buffer.Get(5, 0).Style.Fg;
+            tailFg = buffer.Get(6, 0).Style.Fg;
         }
         finally
         {
             ChatPalette.UnpinFrame();
         }
+
+        await Assert.That(leadFg).IsEqualTo(expectedFg);
+        await Assert.That(tailFg).IsEqualTo(leadFg);
     }
 }

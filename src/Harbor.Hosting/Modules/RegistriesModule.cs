@@ -1,4 +1,5 @@
 #if HARBOR_WITH_PLUGINS
+using System.Globalization;
 using Harbor.Abstractions.Plugins;
 using Harbor.Plugins.Hosting;
 #endif
@@ -59,6 +60,9 @@ internal static class RegistriesModule
     }
 
 #if HARBOR_WITH_PLUGINS
+    /// <summary>Upper bound on plugin files counted synchronously at startup.</summary>
+    internal const int MaxStartupPluginScripts = 100;
+
     /// <summary>
     ///     Startup plugin pipeline (#1055, slice 3): the default route is the
     ///     out-of-process host over MCP. The CLI process itself never compiles
@@ -78,8 +82,13 @@ internal static class RegistriesModule
         // #1055 slice 1 (graceful absence): no scripts anywhere — nothing to
         // serve. Report the absence in exactly one line. Startup stays fast,
         // the registries stay full, the exit stays normal.
-        int scriptCount = CountPluginScripts(globalPluginsDir, ctx.Logger)
-                          + CountPluginScripts(projectPluginsDir, ctx.Logger);
+        (int globalCount, bool globalTruncated) = CountPluginScripts(
+            globalPluginsDir, MaxStartupPluginScripts, ctx.Logger);
+        (int projectCount, bool projectTruncated) = globalTruncated
+            ? (0, false)
+            : CountPluginScripts(projectPluginsDir, MaxStartupPluginScripts - globalCount, ctx.Logger);
+        int scriptCount = globalCount + projectCount;
+        bool truncated = globalTruncated || projectTruncated;
         if (scriptCount == 0)
             return ReportPluginAbsence(ctx);
 
@@ -88,10 +97,13 @@ internal static class RegistriesModule
         // already picked it up; when it is missing there is nowhere to
         // compile them — the in-process Roslyn path is removed, not kept as
         // a fallback — so skip with one honest line either way.
+        string countLabel = truncated
+            ? scriptCount.ToString(CultureInfo.InvariantCulture) + "+"
+            : scriptCount.ToString(CultureInfo.InvariantCulture);
         if (PluginHostLocator.IsHostAvailable())
-            RegistriesModuleLog.PluginsViaHost(ctx.Logger, scriptCount);
+            RegistriesModuleLog.PluginsViaHost(ctx.Logger, countLabel);
         else
-            RegistriesModuleLog.PluginsHostMissing(ctx.Logger, scriptCount);
+            RegistriesModuleLog.PluginsHostMissing(ctx.Logger, countLabel);
         return StartupPluginLoad.Empty();
     }
 
@@ -112,18 +124,31 @@ internal static class RegistriesModule
         return StartupPluginLoad.Empty();
     }
 
-    private static int CountPluginScripts(string dir, ILogger logger)
+    private static (int Count, bool Truncated) CountPluginScripts(string dir, int remaining, ILogger logger)
     {
         try
         {
-            return Directory.Exists(dir) ? Directory.GetFiles(dir, "*.cs").Length : 0;
+            if (!Directory.Exists(dir))
+                return (0, false);
+
+            int count = 0;
+            using IEnumerator<string> files = Directory.EnumerateFiles(
+                dir, "*.cs", SearchOption.TopDirectoryOnly).GetEnumerator();
+            while (files.MoveNext())
+            {
+                if (count >= remaining)
+                    return (count, true);
+                count++;
+            }
+
+            return (count, false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // Unreadable directory reads as absent. The host would skip it too,
             // but a plugin scope that cannot be enumerated is worth one line.
             RegistriesModuleLog.PluginDirectoryUnreadable(logger, ex, dir);
-            return 0;
+            return (0, false);
         }
     }
 #endif
@@ -145,10 +170,10 @@ internal static partial class RegistriesModuleLog
     public static partial void PluginRuntimeDisabled(ILogger logger);
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "plugins: via host (out-of-proc, {Count} script(s) — tools arrive over MCP 'harbor-csharp-plugins')")]
-    public static partial void PluginsViaHost(ILogger logger, int count);
+    public static partial void PluginsViaHost(ILogger logger, string count);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "plugins: {Count} script(s) need harbor-plugins-host (missing) — out-of-proc route unavailable, in-process compile removed (#1055s3), skipping")]
-    public static partial void PluginsHostMissing(ILogger logger, int count);
+    public static partial void PluginsHostMissing(ILogger logger, string count);
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "plugins: off (no scripts)")]
     public static partial void PluginsOffNoScripts(ILogger logger);

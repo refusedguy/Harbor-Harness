@@ -134,7 +134,7 @@
 //
 // Measured over the tree: **2 files, 10 declaration rows, 79 graded (project, layer)
 // claims.** Both surviving documents are graded, so this is not a one-file rule; and
-// `docs/XML_DOC_AUDIT.md`, which a looser pattern matched 138 times, is matched zero
+// a dated audit snapshot, which a looser pattern matched 138 times, is matched zero
 // times by this one.
 //
 // DELIBERATELY NOT GRADED
@@ -276,7 +276,7 @@ public sealed class LayerTableDocAgreementRules
     ///     SHAPE TABLE — a markdown table row whose FIRST cell is a layer name.
     ///     <c>\|</c>-anchored on the left so a path that merely CONTAINS a layer word
     ///     (<c>| Harbor.Application/Agents/AgentLoop.cs | 25 | …</c>) cannot match, which
-    ///     is how a first draft of the survey matched <c>docs/XML_DOC_AUDIT.md</c> 138
+    ///     is how a first draft of the survey matched a dated audit snapshot 138
     ///     times and produced nothing but noise.
     /// </summary>
     private static readonly Regex TableRow = new(

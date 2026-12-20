@@ -116,8 +116,7 @@ dotnet run --project tests/Harbor.App.Cli.Tests -c Release --no-build         # 
 HARBOR_UPDATE_GOLDENS=1 dotnet exec <test.dll>        # пересев golden-фикстур
 ```
 
-Golden-фикстуры: `tests/fixtures/celldiff/*.golden.txt`. Спецификации:
-`docs/.kilo-docs/consoleex-{design,celldiff,widgets,perf}.md`.
+Golden-фикстуры: `tests/fixtures/celldiff/*.golden.txt`.
 
 ## Dependencies
 

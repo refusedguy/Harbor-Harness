@@ -14,6 +14,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// boundary, and <see cref="ChatScreenBridge.IsMascotAnimating"/> keeps the
 /// heartbeat alive until the sequence plays out.
 /// </summary>
+[NotInParallel]
 public class MascotReviveTests
 {
     private static StatusViewModel IdleStatus(AgentPhase phase = AgentPhase.Auto) =>

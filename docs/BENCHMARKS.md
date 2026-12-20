@@ -719,7 +719,7 @@ dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*RunBudget*
 The hunt verdict on #1239 was **TAKE only via bench**: three renters
 (`SystemPromptBuilder:110`, `CompactionService:359/475`, `ProcessGitQuery:205`) share one global
 `ConcurrentBag<StringBuilder>`, so whichever caller left a 16 KiB builder in it decided the
-capacity of every later rent — the `PLAN.md` memory-efficiency bug. `src/Harbor.Extensions/PLAN.md`
+capacity of every later rent — the memory-efficiency bug recorded for #1239. The issue
 demanded proof the pool beats `new StringBuilder()` on a ~10 KiB prompt *before* shipping a
 bucketed rewrite, and demanded a `DictionaryPool` counterpart.
 
@@ -737,13 +737,13 @@ What landed in #1239:
   Microsoft type as one option; `src/Harbor.Extensions` is one of the four projects
   the compiled `check-abstractions-contract` gate guards, and a `Microsoft.Extensions.ObjectPool`
   `<PackageReference>` there is a dependency every consumer inherits. The hand-written pool is
-  AOT-safe, needs no package, and is the direction `PLAN.md` already specified.
+  AOT-safe, needs no package, and is the direction the #1239 design already specified.
 
 Rows (measurement contract in each class doc, per #408):
 
 | Benchmark | Class | What it answers |
 |---|---|---|
-| `Pooled 10KB prompt assembly` vs `new StringBuilder 10KB prompt assembly` | `StringBuilderPoolBenchmark` (#1239 rows) | does the pool beat `new` on the ~10 KiB system-prompt shape — the question `PLAN.md` asked |
+| `Pooled 10KB prompt assembly` vs `new StringBuilder 10KB prompt assembly` | `StringBuilderPoolBenchmark` (#1239 rows) | does the pool beat `new` on the ~10 KiB system-prompt shape — the question #1239 asked |
 | `Pooled Rent/Append/Return 1KB` / `16KB` vs the raw baselines | `StringBuilderPoolBenchmark` | the existing rent/return cycle at both ends of the retain range |
 | `Pooled 8-entry dictionary` / `256-entry` vs `new Dictionary` | `DictionaryPoolBenchmark` (new in #1239) | does pooling pay for a cheap-to-construct dictionary, or only for rent/return |
 | `Pooled rent/return only (no entries)` | `DictionaryPoolBenchmark` | the pool's own cost, isolated — the floor the reuse rows have to clear |
@@ -1058,7 +1058,7 @@ with the ratio above, not with those absolute numbers.
 
 ### ProjectHistory first-occurrence map (#1535) — **PER-UNIT BUDGET**, CI merge gate
 
-`Harbor.Ui.Framework.Tests.ProjectHistoryScalingGates`, in the `test (ui)` merge-gate shard.
+`Harbor.Ui.Framework.Tests.ProjectHistoryScalingGates`, in the `test (e2e)` merge-gate shard.
 
 The slice: `DefaultUiProjector.ProjectHistory` rebuilt a
 `Dictionary<ChatLine,int>` over the WHOLE transcript on every history change —
@@ -1088,28 +1088,30 @@ by whole multiples, and its base is not a fixed amount of work.
 
 | Test | Claim | Gate | Measured |
 |---|---|---|---|
-| `AppendOnly_CostPerChange_StaysWithinBudget` | allocation per append+`Project` pair at 1024 transcript lines — the size where a per-change cost that grows with the transcript shows up | ≤ 128 KiB per pair at the time of this measurement (machine-independent, HARD); tightened to 52 KiB in Wave 6, see the note below | **98 547 B** per pair (run 39372950798, PR #1807) — the same number the pre-#1747 ratio gate measured (12 318.3 KiB over 128 pairs); historical value, not a fresh Wave 6 measurement |
-| `AppendOnly_CostPerChange_StaysWithinBudget` | time per append+`Project` pair, in **probe units** — the cost of one pair divided by the cost of one unit of the fixed calibration probe measured on the same runner in the same run | ≤ 1200 probe units per pair (machine-scaled, SOFT — stands down when the measurement is not trusted) | **297** probe units per pair — 0.118 ms/unit against a probe that costs 0.000398 ms/unit (run 39372950798) |
+| `AppendOnly_CostPerChange_StaysWithinBudget` | allocation per append+`Project` pair at 1024 transcript lines — the size where a per-change cost that grows with the transcript shows up | ≤ 128 KiB per pair at the time of this measurement (machine-independent, HARD); tightened to 52 KiB in Wave 6, see the note below | **46 620.8 B** per pair (run 50628989675, dev `efcf1b95`, 2026-12-20) — 45.5 KiB against the 52 KiB gate; historical pre-Wave-6 value **98 547 B** (run 39372950798, PR #1807) |
+| `AppendOnly_CostPerChange_StaysWithinBudget` | time per append+`Project` pair, in **probe units** — the cost of one pair divided by the cost of one unit of the fixed calibration probe measured on the same runner in the same run | ≤ 1200 probe units per pair (machine-scaled, SOFT — stands down when the measurement is not trusted) | **303.4** probe units per pair — 0.1029 ms/unit against a probe that costs 0.000339 ms/unit, spread 1.00x, trusted (run 50628989675, dev `efcf1b95`, 2026-12-20) |
 
-The byte budget is **pinned from the CI measurement** — 98 547 B per pair at
-1024 transcript lines, which is the same number the pre-#1747 ratio gate
-measured (12 318.3 KiB over 128 pairs) — so the budget leaves ~1.33× headroom,
-and a per-append full-map rebuild (the regression this gate exists for) lands
-several times above it.
+The current byte budget is the Wave 6 constant **52 KiB** (53 248 B) per pair;
+the fresh Wave 8 measurement is 46 620.8 B per pair (45.5 KiB), which leaves
+~1.14× headroom and stays below the gate. The pre-Wave-6 budget was pinned
+from 98 547 B per pair (the same number the pre-#1747 ratio gate measured,
+12 318.3 KiB over 128 pairs); a per-append full-map rebuild (the regression
+this gate exists for) still lands several times above the current budget.
 
 > **Wave 6 tightening (2026-12-20).** Wave 6 replaced the per-append rebuild in
 > `DefaultUiProjector.ProjectHistory` with persistent chunked row lists and a
 > zero-copy tail view, and tightened the gate constant
 > `ProjectHistoryScalingGates.MaxBytesPerPair` in
 > `tests/Harbor.Ui.Framework.Tests/ProjectHistoryScalingGates.cs` from 128 KiB
-> to 52 KiB. CI `test (ui)` passed with the tightened budget. The 98 547 B
-> value in the table above is the historical pre-tightening measurement and
-> stays as the historical record. The exact new per-pair byte count was not
-> surfaced in the CI logs, so no fresh value is quoted here. Do not read the
-> tightened budget as a measured 52 KiB result.
+> to 52 KiB. The 98 547 B value remains the historical pre-tightening record.
+> Wave 8 surfaced the fresh measurement from the CI TRX artifact of run
+> `50628989675` (2026-12-20, dev `efcf1b95`): `[perf-gate] project-history-cost`
+> measured **46 620.8 B/unit** (45.5 KiB) and 303.4 probe units/unit with
+> spread 1.00x, trusted; the budget is `≤ 53248 B/unit`, `≤ 1500.0 probe
+> units/unit`. Exact report line and provenance are in §12.1.
 
 > The `[perf-gate] project-history-cost: measured 128 unit(s) …` report line
-> prints into the `test (ui)` job log on every run — cite THAT run's values
+> prints into the `test (e2e)` TRX log on every run — cite THAT run's values
 > when filling the Measured column, never the local absolute milliseconds.
 
 ### Sqlite append cost gate (#1534) — **PER-UNIT BUDGET**, CI merge gate
@@ -4769,7 +4771,170 @@ and a file with both measures the pull request. The `created_at` of the run
 is what the "wait before the first job" column reads, so the recipe fetches
 it from the run itself.
 
-## 12. How to reproduce
+## 12. Startup and memory forensics (Wave 8, 2026-12-20)
+
+This section records the Wave 8 investigation of the real-home startup anomaly
+(`serve` `total_ms=55045`, `read_bytes` ~703-721 MB, cgroup `MemoryPeak`
+790,835,200 B ≈ 754.2 MiB, and `--providers` 7.8 s against a 328 ms clean
+temporary-home probe). All times below are UTC unless marked local (host local
+time is UTC+05:00). Measurements were taken on the installed AOT `v0.5.0`
+binary (`/home/nbook/.local/bin/harbor`, 27,451,136 bytes) on the owner host
+while no local build, restore, or test ran.
+
+### 12.1 Fresh CI allocation gates (#97 and ProjectHistory)
+
+Source: `ci` run [50628989675](https://github.com/refusedguy/Harbor-Harness/actions/runs/50628989675)
+on dev `efcf1b95` (push, 2026-12-20T13:06:07Z to 13:14:55Z). The report lines
+were read from the downloaded `test-results-e2e`, `test-results-core`, and
+`test-results-platform` artifacts (TRX `<StdOut>`), not from a local run and
+not from the developer console. `gh run download 50628989675 -n
+test-results-e2e -D /tmp/opencode/w8-perf-logs/trx-e2e` (and `-core`,
+`-platform`) followed by `rg` over the TRX files.
+
+| Gate / test | Unit | Measured | Budget | Verdict |
+|---|---|---:|---:|---|
+| `permission-evaluate-bash-deny` | bytes per `Evaluate` call | 0.0 B/unit | ≤ 0 B/unit | bytes PASS |
+| `permission-evaluate-read-allow` | bytes per `Evaluate` call | 0.0 B/unit | ≤ 0 B/unit | bytes PASS |
+| `permission-evaluate-bash-allow` | bytes per `Evaluate` call | 248.0 B/unit | ≤ 400 B/unit | bytes PASS |
+| `bash-unquoted-matcher-fast-paths` | bytes per call | 0.0 B/unit | ≤ 0 B/unit | bytes PASS |
+| `bash-deny-targets-unquoted` | bytes per 16-token call | 448.0 B/unit | ≤ 768 B/unit | bytes PASS |
+| `bash-argv-cost` | bytes per `SplitArgv` | 38 000.0 B/unit | ≤ 56 000 B/unit | bytes PASS |
+| `jsonl-alloc: append+read` | bytes per append+read pair (200-message session, min of 3) | 5 614 B/pair | ≤ 32 768 B/pair | PASS |
+| `jsonl-alloc: GetMessages(100 msgs)` | bytes per read over 20 reads | 1 364 B/read | ≤ 512 KiB/read | PASS |
+| `jsonl-alloc: Parse` | bytes per user line over 1 000 lines | 232 B/line | ≤ 8 KiB/line | PASS |
+| `sqlite-append-cost` | bytes per appended message | 6 248.1 B/unit | ≤ 16 384 B/unit | bytes PASS, time PASS |
+| `project-history-cost` | bytes per append+`Project` pair at 1 024 lines / 128 pairs | **46 620.8 B/unit** | ≤ 53 248 B/unit (52 KiB) | bytes PASS, time PASS |
+
+The exact ProjectHistory line from `test-results-e2e/e2e/Harbor.Ui.Framework.Tests.trx`
+(run 50628989675):
+
+```text
+[perf-gate] project-history-cost: measured 128 unit(s) over 5 round(s) — time 0.1029 ms/unit = 303.4 probe units/unit, bytes 46620.8 B/unit | budget: ≤ 53248 B/unit, ≤ 1500.0 probe units/unit (1200.0 x 1.25 headroom) | probe 0.000339 ms/unit (calibrated), spread 1.00x, trusted | verdict: bytes PASS, time PASS
+```
+
+The exact #97 permission and matcher lines from `test-results-core/core/Harbor.Abstractions.Tests.trx`
+and `test-results-core/core/Harbor.Domain.Tests.trx` (same run):
+
+```text
+[perf-gate] permission-evaluate-bash-deny: measured 100000 unit(s) over 5 round(s) — time 0.0004 ms/unit = 7.7 probe units/unit, bytes 0.0 B/unit | budget: ≤ 0 B/unit, no time budget | probe 0.000046 ms/unit (NOT calibrated), spread 9.61x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+[perf-gate] permission-evaluate-read-allow: measured 100000 unit(s) over 5 round(s) — time 0.0003 ms/unit = 7.2 probe units/unit, bytes 0.0 B/unit | budget: ≤ 0 B/unit, no time budget | probe 0.000046 ms/unit (NOT calibrated), spread 1.93x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+[perf-gate] permission-evaluate-bash-allow: measured 100000 unit(s) over 5 round(s) — time 0.0013 ms/unit = 27.5 probe units/unit, bytes 248.0 B/unit | budget: ≤ 400 B/unit, no time budget | probe 0.000046 ms/unit (NOT calibrated), spread 1.03x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+[perf-gate] bash-unquoted-matcher-fast-paths: measured 100000 unit(s) over 5 round(s) — time 0.0002 ms/unit = 5.3 probe units/unit, bytes 0.0 B/unit | budget: ≤ 0 B/unit, no time budget | probe 0.000046 ms/unit (NOT calibrated), spread 2.40x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+[perf-gate] bash-deny-targets-unquoted: measured 20000 unit(s) over 5 round(s) — time 0.0019 ms/unit = 7.0 probe units/unit, bytes 448.0 B/unit | budget: ≤ 768 B/unit, no time budget | probe 0.000276 ms/unit (calibrated), spread 1.74x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+[perf-gate] bash-argv-cost: measured 20000 unit(s) over 5 round(s) — time 0.0084 ms/unit = 183.5 probe units/unit, bytes 38000.0 B/unit | budget: ≤ 56000 B/unit, ≤ 312500.0 probe units/unit (250000.0 x 1.25 headroom) | probe 0.000046 ms/unit (NOT calibrated), spread 1.02x, NOT trusted | verdict: bytes PASS, time REPORTED ONLY
+```
+
+Time branches mark `NOT calibrated` and `REPORTED ONLY` on this arm64 runner
+where the probe yardstick fell outside the calibration band; the allocation
+branches are hard and passed. `jsonl-alloc:` lines came from the
+`test-results-platform/platform/Harbor.Storage.Jsonl.Tests.trx` `StdOut`
+(200-message seeded session: 5 614 B per append+read pair, min of 3 windows,
+budget 32 768 B/pair).
+
+### 12.2 Cold/warm and idle/load measurements
+
+Host state during the session (measured, not estimated): 7.8 GiB RAM,
+~6.1 GiB used, 6.5 GiB swap used (`/dev/zram0` 3.8 GiB full + `/dev/sdb3`
+2.6 GiB), load1 8.1-12.4 on 8 CPUs, `/proc/pressure/io` `some avg60` 65-73
+and `full avg60` 42-49. `/home` is btrfs `compress=zstd:3`; `/mnt/projects`
+is btrfs on a rotational disk (`/dev/sda1`).
+
+| When (UTC) | Condition | Probe / source | Result |
+|---|---|---|---|
+| 13:20-13:23 | load 4.4-7.2, swap 6.5 GiB used, io `some avg60` 67.68; Step 0 (`W8-STEP0.md`) | `HARBOR_STARTUP_TRACE=1 harbor --providers`, real home vs fresh temp `HARBOR_HOME` run in parallel | real `total_ms=1801`, `create-builder` 1436.5 ms, rss 48.7 MB; temp `total_ms=1809`, `create-builder` 1444.0 ms, rss 48.0 MB |
+| 13:22:26-13:22:33 | same host pressure; real home `--providers` under IO/swap pressure (log `harbor-cli-2026-12-20_13-22-26.log`) | `HARBOR_STARTUP_TRACE=1 harbor --providers` | `total_ms=6900`, `pre_main_ms=64`, `create-builder` 6498.4 ms, `provider-discovery` 23.0 ms, `registries` 12.3 ms, `host-build` 40.5 ms, `gc_mb=4.6`, `rss_mb=52.4`, `cpu_ms=1681`, `budget=over` |
+| 13:22:33 (immediate temp run after the above) | warm binary pages, same pressure; Step 0 | temp home `--providers` | `total_ms=1071`, `create-builder` 731.2 ms, rss 52.7 MB |
+| 13:20-13:23 | alternating warm pairs temp then real; Step 0 | three `--providers` pairs | temp 760 / 876 / 868 ms; real 836 / 842 / 851 ms; `create-builder` 526-590 / 533-561 ms |
+| 12:52:04-12:52:59 | owner `harbor.service` v0.5.0 `serve` start under heavy swap/IO; log `harbor-cli-2026-12-20_12-52-04.log` + WAVE7 report | daemon `startup summary` and log gap | `Command: serve` 12:52:04.231 → `Building host` 12:52:58.969 = 54.738 s; `Building host` → `Transport bound` 12:52:59.021 = 52 ms; `total_ms=55045 pre_main_ms=89 gc_mb=22.9 rss_mb=76.9 peak_rss_mb=76.9 cpu_ms=20145 threads=14 budget=over`; process D-state `read_extent_buffer_pages`; `read_bytes` ~703 MB at gap, ~721 MB later; cgroup `MemoryPeak` 790,835,200 B |
+| 13:28:28-13:28:29 | first probe after idle, temp `HARBOR_HOME`, load1 8.60, io `some avg60` ~65; live probe | `HARBOR_STARTUP_TRACE=1 harbor serve` with temp home + unique IPC pipe | `total_ms=1402`, `pre_main_ms=74`, `create-builder` 1100.0 ms, `logging-init` 33.6 ms, `arg-parse` 116.1 ms, `provider-discovery` 21.1 ms, `registries` 4.4 ms, `host-build` 5.4 ms, `host-warmup` 25.1 ms; `/proc/<pid>/io` `rchar=129940`, `read_bytes=5402624`, `majflt=6`; `VmHWM=54020 kB`, `VmRSS=54020 kB`, `RssAnon=21432`, `RssFile=32588`, `Threads=14`, `VmSwap=0`; state `D` at 329/816/1255 ms |
+| 13:28:36-13:28:37 | simultaneous temp2 + real probes (both cached; load1 8.13; one host, two processes) | `HARBOR_STARTUP_TRACE=1 harbor serve`, temp home and real `~/.harbor`, unique IPC pipes | temp2 `total_ms=1354`, `create-builder` 910.2 ms, `rchar=130690`, `read_bytes=0`, `VmHWM=53792 kB`; real `total_ms=1347`, `create-builder` 883.7 ms, `rchar=134024`, `read_bytes=0`, `VmHWM=54256 kB`; both state `R` samples |
+| 13:30-13:31 | idle owner daemon (PID 2738343, running since 12:52:03 UTC; not restarted) | systemd cgroup + `/proc/2738343/io`, `status`, `memory.stat` | `MemoryCurrent=78,426,112 B`, `MemoryPeak=790,835,200 B`, `MemorySwapCurrent=70,533,120 B`, `TasksCurrent=14`; `/proc` `VmRSS=22220 kB`, `VmHWM=130320 kB`, `RssAnon=6912 kB`, `RssFile=15308 kB`; `read_bytes=721,547,264`, `rchar=82,799,834`, `write_bytes=593,920`; cgroup `memory.stat` anon 7,077,888, file 0, kernel 70,533,120, slab_reclaimable 58,239,168, `workingset_refault_file=477`; `CPUUsageNSec=30,863,662,000` (~30.9 s over ~39 min) |
+| 13:33 | loaded host, `--enforce`, installed v0.5.0 binary (`tools/startup-budget.sh --binary /home/nbook/.local/bin/harbor --enforce`) | version / providers / serve | version `total_ms=254`, 39.2 MiB; providers `total_ms=331`, 48.3 MiB; serve `total_ms=359`, 48.2 MiB; all `budget=ok`, exit 0 (load1 10.49, io `some avg60` 64.58) |
+
+**What the numbers show, and what remains unattributed.**
+
+- The dominant phase in every slow run is `create-builder`, which is literally
+  `Host.CreateApplicationBuilder()` in `HostBuilder.Build` (before Harbor
+  config, providers, or registries run). It is ~0.5-1.4 s on a warm/loaded
+  host and 6.5-10.7 s under thrash. An empty `HARBOR_HOME` and the real
+  `~/.harbor` produce the same number (real 883.7 ms vs temp 910.2 ms in the
+  same 1-second window; earlier parallel pair 1436.5 vs 1444.0 ms), so home
+  contents are not the cause. `~/.harbor` is only 6.2 MB total: sessions
+  2.1 MB / 207 files, cache 1.6 MB, logs 544 KB, traces 52 KB, plugins 20 KB
+  (one `.cs` file), config 813 B. No startup phase enumerates sessions, logs,
+  traces, or model caches; config reads are 4.8-11.8 ms, provider discovery
+  21-27 ms, registries 4.4-14.6 ms, host build 5.4-63.6 ms, warmup 11.8-56.4 ms.
+- The 54.7 s gap is the same mechanism at extreme host swap/IO pressure.
+  `read_bytes` ~703-721 MB while `rchar` is only ~80-83 MB means block I/O
+  driven by mmap page faults/readahead, not by Harbor syscalls. The cold probe
+  shows the same pattern at small scale: `read_bytes=5,402,624` against
+  `rchar=129,940` (41.6x) with `majflt=6` and `D` state samples during
+  `create-builder`, on a 27,451,136-byte binary stored on btrfs `zstd:3`.
+  cgroup `memory.stat` records `workingset_refault_file=477` at idle; file
+  cache is 0 after reclaim. The daemon's `VmHWM` is 130,320 kB while cgroup
+  `MemoryPeak` is 790,835,200 B (~754 MiB), so ~660 MiB of the cgroup peak is
+  not process RSS; the best-supported explanation is transient kernel page
+  cache/readahead charged to the cgroup during the 721 MB of block reads and
+  later reclaimed. The exact split of `MemoryPeak` is not independently
+  reproducible after the fact (the high-water mark is not decomposable); no
+  managed-heap growth is present (`gc_mb=22.9` at the 55 s run, `rss_mb=76.9`).
+- The `--providers` 7.8 s case is the same pre-`Building host` gap
+  (7.1 s between `Command: providers` and `Building host` in the Wave 7
+  handoff log; 6.5 s `create-builder` in the 13:22:26 log), not a provider
+  network or home-data cost. The 328 ms comparison was an isolated clean
+  temporary-home run at low load; the same temporary-home path took 1.07 s
+  immediately after a 6.9 s run and 1.35-1.40 s in the 13:28 probes while the
+  host was at load 8-12 with 6.5 GiB swap in use. The difference tracks host
+  page-cache/swap/IO pressure, not `HARBOR_HOME`; this is a host/kernel limit
+  outside Harbor's control.
+- No owner service restart was performed; the before/after daemon figures
+  above are from the unchanged v0.5.0 service started at 17:52:03 local
+  (12:52:03 UTC).
+
+### 12.3 Harbor-side changes from this investigation
+
+- `CommonConfig.HarborHome` now resolves through `HarborPaths.GetHarborHome()`,
+  so `HARBOR_HOME` isolates `CliConfig` too. Before the fix, a temporary-home
+  probe still logged `App config file not found at /home/nbook/.harbor/cli.json`
+  and probed the real user's per-app config (missing on this host, so it was
+  not the latency source). Covered by `CommonConfigHarborHomeTests`.
+- `RegistriesModule` bounds the startup plugin-script count to 100 top-level
+  `.cs` files per scope (`MaxStartupPluginScripts`) and enumerates lazily
+  instead of materialising `Directory.GetFiles` arrays; logs `100+` beyond the
+  bound. Covered by `ManyPluginScripts_StartupLogIsBoundedAndCountsAtLeastTheCap`.
+- `JsonProviderDiscovery` skips reading an embedded provider resource when
+  that provider id was already discovered from a `providers/` directory.
+  Covered by `EmbeddedProviders_SkipIdsAlreadyFoundOnDisk`.
+- `StartupProbe` now logs the summary at **Debug** (the file log keeps Debug,
+  so post-mortem summaries remain) unless `HARBOR_STARTUP_TRACE` is truthy, in
+  which case the summary and per-phase trace are **Info**. This keeps default
+  one-shot stdout clean; `tools/startup-budget.sh` sets
+  `HARBOR_STARTUP_TRACE=1` for its probes. Covered by
+  `SummaryLogLevel_IsInfoOnlyWhenTraceIsEnabled`.
+- Not changed here: `RollingLogCleaner` still enumerates at most 50 log files
+  once per CLI start (bounded, measured `logging-init` 33.6-75.3 ms under
+  load); `McpToolDiscovery.RegisterAsync` still discovers configured MCP
+  servers synchronously at composition (no MCP servers on this host; it is
+  outside this stream's file scope and is recorded as a follow-up).
+
+### 12.4 Startup budget thresholds
+
+`tools/startup-budget.sh` now carries the stable thresholds directly, with
+the measured rationale in its header:
+
+| Probe | Max total | Max peak RSS | Measured basis |
+|---|---:|---:|---|
+| `version` | 1 500 ms | 96 MiB | 199-449 ms loaded / 243 ms clean; 39.2-39.5 MiB peak |
+| `providers` | 3 000 ms | 128 MiB | 272-370 ms in the 13:32-13:33 runs, 0.76-1.81 s warm under load; 48.0-52.7 MiB peak |
+| `serve` | 10 000 ms | 160 MiB | 262-1 402 ms loaded on this host; 47.9-53.0 MiB peak |
+
+The script stays report-only (exit 0) when `load1 > 0.75 * CPUs` **or**
+`/proc/pressure/io` `some avg60 > 50`, because the measurements above show
+wall time tracks those host signals rather than Harbor data; `--enforce`
+forces the bounds on a loaded host. `--version`, `providers`, and `serve` all
+run with isolated temporary `HARBOR_HOME` and IPC pipe.
+
+## 13. How to reproduce
 
 All numbers in this doc are reproducible from the repo:
 
@@ -4805,9 +4970,8 @@ dotnet build -c Release
 dotnet run --project tests/Harbor.Core.Tests -c Release --no-build -- --minimum-expected-tests 1
 ```
 
-## 13. See also
+## 14. See also
 
 - [Architecture layers](./ARCHITECTURE_LAYERS.md) — why the project is split this way
 - [Code principles audit](./QUALITY_AND_GUARDS.md) — performance findings and fixes
 - [Plugin system](./PLUGINS.md) — why Roslyn is in-process today (and the plan to move it out)
-- [Desktop app plan](./audit-archive/DESKTOP_APP_PLAN.md) — desktop app size + perf targets (archived snapshot)

@@ -7,8 +7,9 @@ namespace Harbor.App.Cli.Hosting;
 
 /// <summary>
 ///     Phase timing and footprint probe for one CLI process startup.
-///     One Info summary line is emitted at the end of startup; phase-by-phase
-///     data is emitted only when <c>HARBOR_STARTUP_TRACE</c> is truthy.
+///     The summary is logged at Debug (file logs) by default; with
+///     <c>HARBOR_STARTUP_TRACE</c> truthy the summary and phase lines are
+///     emitted at Info so one-shot console output stays clean otherwise.
 /// </summary>
 internal static class StartupProbe
 {
@@ -292,7 +293,10 @@ internal static class StartupProbe
     {
         lock (Gate)
         {
-            if (_active)
+            // Program's logger is created first with file-Debug and the console
+            // filter; keep it so the Debug summary still reaches the file log
+            // when the host logging level is Information.
+            if (_active && _logger is null)
             {
                 _logger = logger;
             }
@@ -384,6 +388,9 @@ internal static class StartupProbe
             : BudgetVerdict.WithinBudget;
     }
 
+    internal static LogLevel SummaryLogLevel(bool traceEnabled) =>
+        traceEnabled ? LogLevel.Information : LogLevel.Debug;
+
     internal static string FormatSummary(StartupReport report)
     {
         BudgetVerdict verdict = ClassifyBudget(report.Command, report.TotalMs, report.PeakRssBytes);
@@ -421,13 +428,18 @@ internal static class StartupProbe
     {
         if (logger is not null)
         {
-            logger.LogInformation("{Line}", summary);
-            if (trace)
+            if (SummaryLogLevel(trace) == LogLevel.Information)
             {
+                logger.LogInformation("{Line}", summary);
                 foreach (string line in traceLines)
                 {
                     logger.LogInformation("{Line}", line);
                 }
+            }
+            else
+            {
+                // The file log keeps Debug; default one-shot stdout stays clean.
+                logger.LogDebug("{Line}", summary);
             }
 
             return;

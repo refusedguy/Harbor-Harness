@@ -146,8 +146,8 @@ SCOPE — WHY THIS IS NOT A GLOBAL SCAN
   a list here. The alternative — scanning all tracked .md files — is not
   available at this strength: measured over the whole tree on dev at 787c777d,
   the fence rules find 85 pre-existing violations in 24 non-normative documents,
-  most of them in archived material under docs/.kilo-docs/ and in PLAN.md files
-  that describe an intention rather than the tree. A gate red on 85 unrelated
+  most of them in archived material and per-project plan files that
+  described an intention rather than the tree. A gate red on 85 unrelated
   findings on day one is a gate that gets switched off, which is the exact
   failure md_gate.require_non_vacuous exists to prevent.
 
@@ -212,7 +212,7 @@ AND THE ONE THING A `file:line` FENCE CANNOT SEE AT ALL (#807)
   DOC-COUNT-STALE asks the other question: does the number agree with the rows
   next to it. Measured, this is real and it is not one document's problem:
 
-      docs/XML_DOC_AUDIT.md  states 2861, ships 2842 rows  — 19 short
+      a dated audit snapshot  states 2861, ships 2842 rows  — 19 short
 
   and the 19 decomposes exactly, because every deleted row had an XML doc:
 
@@ -406,9 +406,9 @@ THE FIFTH SHAPE — MARKDOWN THAT ONLY LOOKS COMPILABLE (#853)
   this section is about, in the section that catalogs the disease. Re-measured on
   dev at 787c777d: 812 of 3353 fail (85 of 511 prose citations, 672 of 2842
   table rows). The conclusion is unchanged and is the reason the fence stays
-  opt-in: two thirds of the failures are the XML_DOC_AUDIT rows a dated record
-  is allowed to have, and of the 85 prose failures a large share are archived
-  sprint notes under docs/.kilo-docs/. Widening would still be red on day one.
+  opt-in: two thirds of the failures are the rows of a dated audit record,
+  which is allowed to have them, and of the 85 prose failures a large share
+  were archived sprint notes. Widening would still be red on day one.
 
   Narrowing it by making the rule accurate instead: see `resolve_citation`.
   Those 85 were 140 before, and the 55 that went away were citations that were
@@ -436,8 +436,8 @@ THE SIXTH SHAPE — A `file:line` IN A TEST'S PROSE (#947)
   The two figures are on different trees and both are stated with their commit,
   because this file is where `DOC-COUNT-STALE` was written and the discipline
   applies to it first: a measurement that does not say which tree it measured is
-  a measurement that will be wrong silently. docs/MEASUREMENTS.md
-  is the full write-up, with every table pinned the same way.
+  a measurement that will be wrong silently, and every table in this file
+  is pinned the same way.
 
   So the rule is anchored on HISTORY. `git blame` the citing line, read the
   target at that commit and at HEAD, and ask whether line N still names what its
@@ -483,13 +483,13 @@ WHAT THE RULE DOES WITH WHAT IT FINDS — A DISJUNCTION, NOT A RED QUEUE
   fingerprint is load-bearing: a record keyed on the site alone survives a line
   being inserted above it, and would go on excusing a divergence nobody has
   looked at since. Five one-sided changes against a green head are the
-  self-test; the proof against the real tree is in
-  docs/MEASUREMENTS.md.
+  self-test; the proof against the real tree was recorded in the
+  measurements write-up that has since been removed.
 
   What this does NOT do is make the 87 less true. Every one is still computed,
   still printable with the same message, and still greppable — and one of them
-  (`docs/MEASUREMENTS.md`) is the reason a reader can still find
-  out what they are without running anything.
+  is the reason a reader can still find out what they are without running
+  anything.
 
 THREE DELIMITER BUGS, ONE CLASS
 
@@ -538,7 +538,7 @@ import md_gate
 #
 # ANCHORED TO THE STATUS BANNER, not a bare substring (#807). A plain
 # `"Status: normative" in text` test means a document that merely MENTIONS the
-# marker opts itself in: docs/XML_DOC_AUDIT.md says in prose "this file is not
+# marker opts itself in: a dated audit document said in prose "this file is not
 # marked `Status: normative`", and the substring check read that sentence as
 # consent, pulling all 2842 of its table rows into the fence and turning the
 # gate red on 672 historical rows. Self-selection that can be triggered by
@@ -819,10 +819,10 @@ SECTION_END = re.compile(r"^##[ \t]+", re.M)
 # `contrib/` is absent for the reason index_sources gives.
 DECLARATION_SCOPE = ("src/", "apps/", "samples/")
 
-# A dated record: the `> **Status (2026-08-27):**` banner that
-# docs/audit-archive/README.md already prescribes for "a snapshot" kept in
-# docs/ proper. Two spellings are accepted — the parenthetical form the archive
-# rule documents, and `Status: as-of <date>` — so a document can declare
+# A dated record: the `> **Status (2026-08-27):**` banner the snapshot
+# convention prescribes for "a snapshot" kept in docs/ proper. Two spellings
+# are accepted — the parenthetical form, and `Status: as-of <date>` — so a
+# document can declare
 # itself in whichever reads better. A DATE is required, not just the word
 # "Status": a table of pointers labelled only "Status: draft" is exactly the
 # undeclared middle this rule exists to close.
@@ -1983,7 +1983,7 @@ def index_sources(repo: str) -> tuple[list[str], dict[str, list[str]], set[str]]
     DOC-CITE-MISSING for a file sitting in the tree:
 
         apps/Harbor.App.Cli/README.md:197  Harbor.App.Cli.csproj:145-224
-        apps/Harbor.App.Cli/PLAN.md:14     Harbor.App.Cli.csproj:216-224
+        apps/Harbor.App.Cli/README.md:14   Harbor.App.Cli.csproj:216-224
 
     Sixteen live claims across the tree were that shape. This is #905's lesson
     one level up: the rule both works and lies, and here it lied by being
@@ -3154,7 +3154,7 @@ def self_test() -> int:
     # ---- THE THIRD SHAPE (#807) ------------------------------------------------
     # The shape the prose fence cannot see: `| path/File.cs | 12 |`. Every case
     # below is a document with NO `Status: normative` marker, which is the
-    # state XML_DOC_AUDIT.md was in for a month.
+    # state a dated audit snapshot was in for a month.
     table_row = "| Demo/Live.cs | 4 | public sealed class LiveThing | YES | HIGH |\n"
 
     code, out = run(
