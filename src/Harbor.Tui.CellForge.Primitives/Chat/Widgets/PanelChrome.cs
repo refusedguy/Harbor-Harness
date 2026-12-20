@@ -66,6 +66,96 @@ public static class PanelChrome
     /// <summary>Panel title style — accent + bold (sidebar SECTION pattern).</summary>
     public static CellStyle TitleStyle => new(GenericPalette.Accent, attrs: StyleAttr.Bold);
 
+    /// <summary>Overlay focus ring style — accent + bold, shared by every modal control.</summary>
+    public static CellStyle FocusRingStyle => new(GenericPalette.Accent, attrs: StyleAttr.Bold);
+
+    /// <summary>
+    /// Fits overlay text into <paramref name="cells"/> terminal cells without
+    /// splitting a wide rune. Adds an ellipsis only when the text is cut.
+    /// </summary>
+    public static string FitOverlayText(string? text, int cells, bool ellipsis = true) =>
+        UnicodeTruncation.Truncate(text, cells, ellipsis ? UnicodeTruncation.Ellipsis : string.Empty);
+
+    /// <summary>
+    /// Word-aware display-cell wrap for overlay message bodies: newlines are
+    /// preserved, spaces are the break points, and a word wider than the line
+    /// is truncated with an ellipsis rather than split mid-word.
+    /// </summary>
+    public static string[] WrapOverlayText(string? text, int cells)
+    {
+        if (string.IsNullOrEmpty(text) || cells <= 0)
+        {
+            return [string.Empty];
+        }
+
+        var lines = new List<string>();
+        string normalized = text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+        string[] paragraphs = normalized.Split('\n');
+        for (int p = 0; p < paragraphs.Length; p++)
+        {
+            WrapParagraph(paragraphs[p], cells, lines);
+        }
+
+        return lines.Count == 0 ? [string.Empty] : lines.ToArray();
+    }
+
+    private static void WrapParagraph(string paragraph, int cells, List<string> lines)
+    {
+        string remaining = paragraph;
+        if (remaining.Length == 0)
+        {
+            lines.Add(string.Empty);
+            return;
+        }
+
+        while (remaining.Length > 0)
+        {
+            if (UnicodeWidth.Width(remaining.AsSpan()) <= cells)
+            {
+                lines.Add(remaining);
+                return;
+            }
+
+            ReadOnlySpan<char> span = remaining.AsSpan();
+            int fitEnd = 0;
+            int lastSpace = -1;
+            int width = 0;
+            while (fitEnd < span.Length
+                   && Rune.DecodeFromUtf16(span[fitEnd..], out Rune rune, out int consumed) == System.Buffers.OperationStatus.Done)
+            {
+                int w = UnicodeWidth.Width(rune);
+                if (width + w > cells)
+                {
+                    break;
+                }
+
+                if (rune.Value == ' ')
+                {
+                    lastSpace = fitEnd;
+                }
+
+                width += w;
+                fitEnd += consumed;
+            }
+
+            if (lastSpace > 0)
+            {
+                lines.Add(remaining[..lastSpace]);
+                remaining = remaining[(lastSpace + 1)..];
+                continue;
+            }
+
+            int wordEnd = fitEnd;
+            while (wordEnd < remaining.Length && remaining[wordEnd] != ' ')
+            {
+                wordEnd++;
+            }
+
+            lines.Add(UnicodeTruncation.Truncate(remaining[..wordEnd], cells, UnicodeTruncation.Ellipsis));
+            remaining = wordEnd < remaining.Length ? remaining[(wordEnd + 1)..] : string.Empty;
+        }
+    }
+
     /// <summary>Chrome row background — theme Panel slot.</summary>
     public static PackedColor PanelBackground => GenericPalette.Panel;
 

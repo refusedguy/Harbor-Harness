@@ -115,7 +115,7 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible)
+        if (!Visible || key.EventType == KeyEventType.Release)
         {
             return false;
         }
@@ -213,7 +213,7 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
 
         var queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
         string queryText = "> " + _query;
-        buffer.SetText(rect.X + 1, rect.Y + 1, queryText.AsSpan(0, Math.Min(queryText.Length, innerW)), queryStyle);
+        buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
 
         int listTop = rect.Y + 2;
         int availableRows = rect.Height - 3 - 1; // query row + hint footer
@@ -245,7 +245,7 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
             previewW = innerW - listW - 1;
         }
 
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
         var detailStyle = ChatPalette.Dim;
         // Item priority (ordinary title → picked) lives in StylePriority.
@@ -264,15 +264,16 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
             bool isPicked = i == selIdx;
             string glyph = item.IsDirectory ? "▸ " : "· ";
             string text = glyph + item.Path;
-            int titleLen = Math.Min(text.Length, listW);
-            buffer.SetText(rect.X + 1, y, text.AsSpan(0, titleLen),
+            string titleText = PanelChrome.FitOverlayText(text, listW);
+            int titleCells = UnicodeWidth.Width(titleText);
+            bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
+            buffer.SetText(rect.X + 1, y, titleText,
                 StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
-            if (!string.IsNullOrEmpty(item.Detail) && titleLen < listW)
+            if (!string.IsNullOrEmpty(item.Detail) && !titleCut && titleCells < listW)
             {
-                string suffix = "  " + item.Detail;
-                int suffixLen = Math.Min(suffix.Length, listW - titleLen);
-                buffer.SetText(rect.X + 1 + titleLen, y, suffix.AsSpan(0, suffixLen), detailStyle);
+                string suffix = PanelChrome.FitOverlayText("  " + item.Detail, listW - titleCells);
+                buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
             }
 
             painted++;
@@ -282,12 +283,12 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         {
             // Empty filter result: say so instead of a dead blank box.
             const string empty = "(no matches)";
-            buffer.SetText(rect.X + 1, listTop, empty.AsSpan(0, Math.Min(empty.Length, listW)), ChatPalette.Dim);
+            buffer.SetText(rect.X + 1, listTop, PanelChrome.FitOverlayText(empty, listW), ChatPalette.Dim);
         }
         else if (_results.Count - visOff > availableRows)
         {
             var more = $"… +{_results.Count - visOff - availableRows}";
-            buffer.SetText(rect.X + 1, rect.Bottom - 2, more.AsSpan(0, Math.Min(more.Length, listW)), detailStyle);
+            buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, listW), detailStyle);
         }
 
         if (split)
@@ -299,9 +300,10 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         }
 
         const string hints = "↑↓ move · enter pick · esc close";
-        if (innerW > hints.Length)
+        int hintCells = UnicodeWidth.Width(hints);
+        if (innerW >= hintCells)
         {
-            int hintX = (rect.X + 1 + innerW) - hints.Length;
+            int hintX = (rect.X + 1 + innerW) - hintCells;
             buffer.SetText(hintX, rect.Bottom - 2, hints, ChatPalette.Dim);
         }
     }
@@ -363,7 +365,7 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         }
 
         string header = previewSel.HasNoValue ? "(no preview)" : TruncateMiddle(previewSel.Value.Path, width);
-        buffer.SetText(x, top, header.AsSpan(0, Math.Min(header.Length, width)), ChatPalette.Dim);
+        buffer.SetText(x, top, PanelChrome.FitOverlayText(header, width, ellipsis: false), ChatPalette.Dim);
 
         if (rows < 3)
         {
@@ -379,7 +381,7 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
             const string empty = "(no preview)";
             if (rows > 2)
             {
-                buffer.SetText(x, top + 2, empty.AsSpan(0, Math.Min(empty.Length, width)), ChatPalette.Dim);
+                buffer.SetText(x, top + 2, PanelChrome.FitOverlayText(empty, width), ChatPalette.Dim);
             }
 
             return;
@@ -388,11 +390,10 @@ public sealed class FilePickerView : IStatefulGenericWidget<GenericNavState>
         int bodyRows = rows - 2;
         for (int i = 0; i < lines.Count && i < bodyRows; i++)
         {
-            string line = lines[i] ?? string.Empty;
-            int len = Math.Min(line.Length, width);
-            if (len > 0)
+            string line = PanelChrome.FitOverlayText(lines[i] ?? string.Empty, width);
+            if (line.Length > 0)
             {
-                buffer.SetText(x, top + 2 + i, line.AsSpan(0, len), ChatPalette.ToolArgs);
+                buffer.SetText(x, top + 2 + i, line, ChatPalette.ToolArgs);
             }
         }
     }

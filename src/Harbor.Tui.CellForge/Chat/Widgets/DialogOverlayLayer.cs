@@ -17,9 +17,12 @@ public sealed class DialogOverlayLayer : OverlayLayerBase<DialogOverlay>
     public const string LayerId = "dialog";
 
     public DialogOverlayLayer(DialogOverlay overlay)
-        : base(overlay, LayerId, opaque: true, hitTransparent: false)
+        : base(overlay, LayerId, opaque: true, hitTransparent: false, isModal: true)
     {
     }
+
+    /// <summary>Routes a decoded key to the dialog while the modal barrier is active.</summary>
+    public override bool OnKey(in KeyEvent key) => Overlay.HandleKey(key);
 
     /// <summary>The centred box is computed from the pushed viewport.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) => Overlay.ComputeBox(viewport);

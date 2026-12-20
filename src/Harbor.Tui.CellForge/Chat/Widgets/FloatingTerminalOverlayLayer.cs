@@ -74,8 +74,7 @@ internal static class FloatingTerminalPanePainter
         int innerW = Math.Max(0, box.Width - 2);
         if (innerW > 0)
         {
-            string header = Header.Length <= innerW ? Header : Header[..innerW];
-            buffer.SetText(box.X + 1, box.Y, header, CellStyle.Plain);
+            buffer.SetText(box.X + 1, box.Y, UnicodeTruncation.Truncate(Header, innerW, UnicodeTruncation.Ellipsis), CellStyle.Plain);
         }
 
         // Newest lines at the bottom, like a terminal viewport.

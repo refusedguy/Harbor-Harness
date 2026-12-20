@@ -20,6 +20,7 @@ internal enum PreviewKind
     ScreenshotBaselines,
     Ce3ChatScreen,
     Ce4Repl,
+    Overlay,
 }
 
 internal sealed record PreviewScenario(
@@ -30,7 +31,8 @@ internal sealed record PreviewScenario(
     MascotMode MascotMode,
     bool ScrollTop = false,
     PreviewKind Kind = PreviewKind.Chat,
-    bool ProjectedStatus = false);
+    bool ProjectedStatus = false,
+    string OverlayKind = "");
 
 /// <summary>
 /// Deterministic fixture screens shared by the preview workflow and tests.
@@ -55,6 +57,8 @@ internal static class ScreenPreviewHarness
         new("t3-sidebar", 30, 8, false, MascotMode.Off, Kind: PreviewKind.Sidebar),
         new("t3-toolcall-block", 48, 3, false, MascotMode.Off, Kind: PreviewKind.ToolCallBlock),
         new("t3-user-block", 40, 3, false, MascotMode.Off, Kind: PreviewKind.UserBlock),
+        new("overlay-dialog-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "dialog"),
+        new("overlay-palette-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "palette"),
     ];
 
     internal static ScreenBuffer Render(PreviewScenario scenario)
@@ -72,6 +76,7 @@ internal static class ScreenPreviewHarness
                 PreviewKind.ScreenshotBaselines => RenderScreenshotBaselines(scenario),
                 PreviewKind.Ce3ChatScreen => RenderCe3ChatScreen(scenario),
                 PreviewKind.Ce4Repl => RenderCe4Repl(scenario),
+                PreviewKind.Overlay => RenderOverlay(scenario),
                 _ => RenderChat(scenario),
             };
         }
@@ -177,6 +182,48 @@ internal static class ScreenPreviewHarness
         var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(buffer);
         return buffer;
+    }
+
+    private static ScreenBuffer RenderOverlay(PreviewScenario scenario)
+    {
+        if (string.Equals(scenario.OverlayKind, "palette", StringComparison.Ordinal))
+        {
+            var palette = new CommandPaletteView();
+            palette.Show([
+                new CommandItem("model", "Переключить модель и провайдера", "long command detail"),
+                new CommandItem("agent", "Long English command title that overflows"),
+                new CommandItem("quit", "Quit"),
+            ]);
+            var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+            int w = Math.Clamp(scenario.Cols - 8, 20, 56);
+            int h = Math.Min(palette.Results.Count + 5, Math.Max(5, scenario.Rows - 4));
+            int x = Math.Max(0, (scenario.Cols - w) / 2);
+            int y = Math.Max(0, (scenario.Rows - h) / 3);
+            palette.Paint(buffer, new Rect(x, y, w, h));
+            return buffer;
+        }
+
+        var composer = new ComposerController();
+        var status = new StatusViewModel { Model = "mock/mock-model" };
+        var screen = ChatScreen.Build(
+            composer,
+            status,
+            includeSidebar: false,
+            includeTabStrip: false,
+            mascotMode: MascotMode.Off,
+            enableEntranceFx: false,
+            fixedTick: 0);
+        screen.Dialog.ShowPrompt(
+            "Подтвердите действие — permission required",
+            "Очень длинное сообщение для проверки переноса на узком экране вместе с long-english-word-that-must-not-split.",
+            "draft",
+            "Применить изменения",
+            "Отмена");
+        screen.Tree.Solve(scenario.Cols, scenario.Rows);
+        screen.SyncOverlays(new Rect(0, 0, scenario.Cols, scenario.Rows));
+        var overlayBuffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        screen.Tree.PaintAll(overlayBuffer);
+        return overlayBuffer;
     }
 
     private static ScreenBuffer RenderChat(PreviewScenario scenario)

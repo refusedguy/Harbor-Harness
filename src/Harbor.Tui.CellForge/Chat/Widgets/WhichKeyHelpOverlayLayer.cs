@@ -18,9 +18,12 @@ public sealed class WhichKeyHelpOverlayLayer : OverlayLayerBase<WhichKeyHelpOver
     public const string LayerId = "whichkey";
 
     public WhichKeyHelpOverlayLayer(WhichKeyHelpOverlay overlay)
-        : base(overlay, LayerId, opaque: true, hitTransparent: false)
+        : base(overlay, LayerId, opaque: true, hitTransparent: false, isModal: true)
     {
     }
+
+    /// <summary>Routes decoded keys to the overlay so Esc/? dismiss it through the barrier.</summary>
+    public override bool OnKey(in KeyEvent key) => Overlay.HandleKey(key);
 
     /// <summary>The centered box is computed from the pushed viewport.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) => Overlay.ComputeBox(viewport);
