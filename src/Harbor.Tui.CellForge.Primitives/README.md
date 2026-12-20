@@ -21,8 +21,7 @@ change their usings when the files moved here in Wave 5.
   `LayoutTree`/`Panel`, `OverlayStack`, `ScreenBuilder`, `BorderPanel`,
   `ChildContainer`, `PanelChrome`, `GaugeBar`, `CalendarView`, `Scrollbar`,
   `SelectionEngine`, `ImageBlock`/`PngProbe`, `RuleView`, `BreakdownStrip`,
-  `CellChart`, `SheetOverlay`/`SheetOverlayLayer`, `OverlayLayerBase`, `Slider`
-  and `SequenceNav`.
+  `CellChart`, `SheetOverlay`/`SheetOverlayLayer`, `OverlayLayerBase`.
 - **Neutral palette**: public `GenericPalette` with the HDS v1 token
   projections and the panel/surface slots the generic widgets paint from.
 
@@ -65,9 +64,10 @@ type from it.
 
 ## Known limitations
 
-- **No chat shell.** Chat-only widgets, `Generic/ChatLeaves/`, the host
-  projector/renderer adapters and the `DocumentView`/`DocumentAdapters`
-  Syntax-backed adapter remain in `Harbor.Tui.CellForge`.
+-s+**No chat shell.** Chat-only widgets, `Generic/ChatLeaves/`, the host
+  projector/renderer adapters, the `DocumentView`/`DocumentAdapters`
+  Syntax-backed adapter, and the UI-key-driven `Slider`/`SequenceNav` widgets
+  remain in `Harbor.Tui.CellForge`.
 - **Host-side projection adapter.** Mapping `FileTreeSnapshot` to
   `GenericTreeView` lives in `GenericTreeSnapshotAdapter` in the chat shell so
   this project stays free of `Harbor.Ui.Framework.State`.
