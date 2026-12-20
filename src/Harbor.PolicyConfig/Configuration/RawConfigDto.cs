@@ -28,7 +28,7 @@ public sealed class RawConfigDto
     /// <summary>Compact typed UI settings; absent when every field is at its default.</summary>
     [JsonPropertyName("settings")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public UserSettings? Settings { get; set; }
+    public UserSettingsRaw? Settings { get; set; }
 
     /// <summary>Legacy root-level alias for <c>ui.consoleEx</c> — still read, no longer written.</summary>
     [JsonPropertyName("consoleEx")]

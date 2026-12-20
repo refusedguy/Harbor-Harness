@@ -13,6 +13,7 @@ namespace Harbor.Application.Configuration;
 /// </summary>
 [JsonSerializable(typeof(RawConfigDto))]
 [JsonSerializable(typeof(UserSettings))]
+[JsonSerializable(typeof(UserSettingsRaw))]
 [JsonSerializable(typeof(CompactionConfig))]
 [JsonSerializable(typeof(ToolOutputConfig))]
 [JsonSerializable(typeof(ProviderConfigEntry))]

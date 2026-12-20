@@ -358,7 +358,7 @@ public sealed class HarborConfig
         // diverges from defaults — keeps config.json free of knob noise for
         // users who never touched it.
         Ui = Ui.CellForge == CellForgeUiConfig.Default ? null : new UiRawDto { CellForge = Ui.CellForge },
-        Settings = Settings == UserSettings.Default ? null : Settings,
+        Settings = Settings == UserSettings.Default ? null : UserSettingsRaw.FromSettings(Settings),
         DefaultProvider = Identity.Provider?.Value,
         DefaultModel = Identity.Model?.ToString(),
         OnboardingCompleted = Ui.Onboarded,

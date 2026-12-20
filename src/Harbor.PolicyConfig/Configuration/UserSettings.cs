@@ -93,3 +93,70 @@ public sealed record UserSettings
             : Result.Failure<UserSettings>(string.Join("; ", errors));
     }
 }
+
+/// <summary>
+///     Wire shape of the <c>settings</c> section. Every field is nullable so
+///     a partial object merges onto <see cref="UserSettings.Default" /> rather
+///     than replacing an absent field with CLR zero/null.
+/// </summary>
+public sealed class UserSettingsRaw
+{
+    /// <summary>Theme name or palette.</summary>
+    [JsonPropertyName("theme")] public string? Theme { get; set; }
+
+    /// <summary>Compact or detailed token counters.</summary>
+    [JsonPropertyName("tokenDisplayMode")] public TokenDisplayMode? TokenDisplayMode { get; set; }
+
+    /// <summary>Whether the session sidebar is painted.</summary>
+    [JsonPropertyName("showSidebar")] public bool? ShowSidebar { get; set; }
+
+    /// <summary>Footer, panel, or off.</summary>
+    [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
+
+    /// <summary>Reopen the latest session for the current working directory.</summary>
+    [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
+
+    /// <summary>Start the composer in vim mode.</summary>
+    [JsonPropertyName("vimMode")] public bool? VimMode { get; set; }
+
+    /// <summary>The settings category restored on the next open.</summary>
+    [JsonPropertyName("lastSettingsCategory")] public string? LastSettingsCategory { get; set; }
+
+    /// <summary>Show message timestamps in the transcript.</summary>
+    [JsonPropertyName("showTimestamps")] public bool? ShowTimestamps { get; set; }
+
+    /// <summary>Collapse long tool output in the transcript.</summary>
+    [JsonPropertyName("compactToolOutput")] public bool? CompactToolOutput { get; set; }
+
+    /// <summary>Build the canonical settings snapshot, filling absent fields from defaults.</summary>
+    public UserSettings ToSettings()
+    {
+        UserSettings defaults = UserSettings.Default;
+        return new UserSettings
+        {
+            Theme = Theme ?? defaults.Theme,
+            TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
+            ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
+            Mascot = Mascot ?? defaults.Mascot,
+            ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
+            VimMode = VimMode ?? defaults.VimMode,
+            LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
+            ShowTimestamps = ShowTimestamps ?? defaults.ShowTimestamps,
+            CompactToolOutput = CompactToolOutput ?? defaults.CompactToolOutput,
+        };
+    }
+
+    /// <summary>Project a settings snapshot onto the wire shape.</summary>
+    public static UserSettingsRaw FromSettings(UserSettings settings) => new()
+    {
+        Theme = settings.Theme,
+        TokenDisplayMode = settings.TokenDisplay,
+        ShowSidebar = settings.ShowSidebar,
+        Mascot = settings.Mascot,
+        ResumeByCwd = settings.ResumeByCwd,
+        VimMode = settings.VimMode,
+        LastSettingsCategory = settings.LastSettingsCategory,
+        ShowTimestamps = settings.ShowTimestamps,
+        CompactToolOutput = settings.CompactToolOutput,
+    };
+}
