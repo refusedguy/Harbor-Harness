@@ -554,6 +554,29 @@ public sealed partial class VirtualizedChatTimeline
             }
         }
 
+        // Settle blocks exposed by the post-layout tail/scroll shift in the
+        // same frame. Measuring one estimated block shorter can pull further
+        // blocks into view; leaving them estimated makes the next frame reflow
+        // rows outside the previous dirty rect (or cancel the tail growth so
+        // the scroll appears unchanged).
+        for (int pass = 0; pass < 16; pass++)
+        {
+            if (_cache.PrepareLayout(layoutWidth, viewportH, ScrollY) == LayoutOutcome.Unchanged)
+            {
+                break;
+            }
+
+            if (FollowTail)
+            {
+                ScrollY = TotalHeightAfter(viewportH);
+                if (_scrollAnimating)
+                {
+                    _scrollAnimating = false;
+                    _visualScrollY = ScrollY;
+                }
+            }
+        }
+
         if (_scrollAnimating)
         {
             long nowMs = NowMsForFx;
