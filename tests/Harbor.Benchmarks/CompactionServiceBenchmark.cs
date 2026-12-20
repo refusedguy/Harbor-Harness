@@ -25,26 +25,28 @@ namespace Harbor.Benchmarks;
 /// <para><b>Measurement contract (#408)</b> — what this number includes:</para>
 /// <list type="bullet">
 ///          <item><c>Operation:</c> <c>ShouldCompact</c> called 100x (first call scans,
-///          the next 99 ride the tracker's O(1) cache — #1106 single estimate), or one
+///          the next 99 ride the tracker's O(1) cache — #1106 single estimate), or
+///          <c>ShouldPrecompute</c> called 100x over a lead-band history (first call
+///          scans and caches, the next 99 read the cached estimate), or one
 ///          <c>CompactAsync</c> against a stub client that returns a canned
 ///          summary.</item>
 ///          <item><c>Payload:</c> <c>MessageCount</c> × 4 messages (user / assistant+tool_call
-///          / tool_result / assistant) against a 200 000-token window — the same synthetic
-///          history for every row.</item>
+///          / tool_result / assistant) against a 200 000-token window, plus a fixed
+///          140-message lead-band history for the precompute row.</item>
 ///          <item><c>StateReset:</c> none — the history, model and service are built once in
-///          <c>Setup</c> and are not mutated by either row (<c>CompactAsync</c> returns a new
+///          <c>Setup</c> and are not mutated by any row (<c>CompactAsync</c> returns a new
 ///          result; the input list is untouched).</item>
 ///          <item><c>Drain:</c> none — the summarization LLM round-trip is replaced by an
 ///          instant stub, so no queue is involved.</item>
 ///          <item><c>RetainedState:</c> the <see cref="TokenTracker" /> inside the service
-///          (the decision row warms its per-session estimate entry — one O(n) scan,
-///          then O(1) hits; <c>CompactAsync</c> accounts the summary, it
+///          (the decision and precompute rows warm their per-session estimate entry — one
+///          O(n) scan, then O(1) hits; <c>CompactAsync</c> accounts the summary, it
 ///          does not log turns).</item>
 ///          <item><c>AwaitSemantics:</c> the compaction row awaits the full
-///          <c>CompactAsync</c>; the decision row is synchronous (100 calls inside one op, so
-///          the reported mean is per-call ÷ 100).</item>
-///          <item><c>AllocAttribution:</c> the decision row pays one integer scan on the
-///          first call, then runs allocation-free on the tracker's cache hits;
+///          <c>CompactAsync</c>; the decision and precompute rows are synchronous (100 calls
+///          inside one op, so the reported mean is per-call ÷ 100).</item>
+///          <item><c>AllocAttribution:</c> the decision and precompute rows pay one integer
+///          scan on the first call, then run allocation-free on the tracker's cache hits;
 ///          the compaction row allocates the cut point, the summarization prompt string and
 ///          the summary message.</item>
 /// </list>
@@ -53,6 +55,7 @@ namespace Harbor.Benchmarks;
 public class CompactionServiceBenchmark
 {
     private IReadOnlyList<AgentMessage> _messages = null!;
+    private IReadOnlyList<AgentMessage> _precomputeMessages = null!;
     private ModelInfo _model = null!;
     private IProviderRegistry _registry = null!;
     private CompactionService _service = null!;
@@ -95,6 +98,21 @@ public class CompactionServiceBenchmark
             NullLogger<CompactionService>.Instance);
 
         _messages = BuildMessages(MessageCount);
+        _precomputeMessages = BuildPrecomputeMessages(140);
+    }
+
+    /// <summary>
+    ///     Benchmarks the lead-band precompute decision over a warmed history:
+    ///     the tracker's cached estimate makes it O(1) instead of walking every
+    ///     character of the history on each below-threshold turn.
+    /// </summary>
+    [Benchmark(Description = "ShouldPrecompute (cached estimate)")]
+    public bool ShouldPrecompute()
+    {
+        bool result = false;
+        for (int i = 0; i < 100; i++)
+            result = _service.ShouldPrecompute(_precomputeMessages, _model);
+        return result;
     }
 
     /// <summary>
@@ -142,6 +160,22 @@ public class CompactionServiceBenchmark
             list.Add(TestMessages.ToolResult(new[] {new ToolResultEntry($"tc_{i}", "read", $"namespace Sample;\npublic class Module{i} {{\n  public void ProcessAsync() {{ /* body of module {i} */ }}\n}}", false)}, sessionId: sessionId, createdAt: now.AddSeconds(i).AddMilliseconds(2)));
 
             list.Add(TestMessages.Assistant($"Refactored Module{i}.ProcessAsync to return Task and await internally. (turn {i})", sessionId: sessionId, createdAt: now.AddSeconds(i).AddMilliseconds(3), usage: new Usage(200, 60), model: "stub-1"));
+        }
+
+        return list;
+    }
+
+    private static IReadOnlyList<AgentMessage> BuildPrecomputeMessages(int count)
+    {
+        var list = new List<AgentMessage>(count);
+        var now = DateTimeOffset.UtcNow;
+        for (int i = 0; i < count; i++)
+        {
+            list.Add(TestMessages.User(
+                new string('x', 4_000) + $"-{i}",
+                sessionId: "session-1",
+                createdAt: now.AddSeconds(i),
+                model: "stub-1"));
         }
 
         return list;

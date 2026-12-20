@@ -21,7 +21,9 @@ internal static class IntelligenceModule
             sp.GetRequiredService<Harbor.Abstractions.Providers.IProviderRegistry>(),
             sp.GetRequiredService<ILogger<CompactionService>>(),
             ctx.Harbor.SecondaryModel,
-            sp.GetRequiredService<IRetryPolicy>()));
+            sp.GetRequiredService<IRetryPolicy>(),
+            ctx.Common.CompactionKeepRecentTokens,
+            ctx.Common.CompactionTailTurns));
         // #1612: history-shaping seam for the turn pipeline — a stateless
         // forwarder, shared process-wide like the extraction policies below.
         services.AddSingleton<ICompactionView>(CompactionView.Instance);

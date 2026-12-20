@@ -43,7 +43,7 @@ public abstract class CompactionTestBase
     ///     The model every suite compacts against: a huge context window, so
     ///     the head cut is deterministic and nothing else interferes.
     /// </summary>
-    protected static ModelInfo TestModel(
+    protected internal static ModelInfo TestModel(
         string id = "test-model",
         string provider = "test",
         string displayName = "Test Model") =>
@@ -113,6 +113,30 @@ public abstract class CompactionTestBase
             keepRecentTokens: keepRecentTokens,
             tailTurns: tailTurns);
     }
+    /// <summary>
+    ///     A tracker that delegates estimates to a real tracker but always says
+    ///     "compact". Lets a behavior test drive the real cut-point and
+    ///     summarizer paths without sizing a model window around the fixture.
+    /// </summary>
+    protected sealed class ForcedCompactTracker(ITokenTracker inner) : ITokenTracker
+    {
+        public void RecordTurnUsage(Usage usage) => inner.RecordTurnUsage(usage);
+
+        public void RecordAppendedMessage(AgentMessage message) => inner.RecordAppendedMessage(message);
+
+        public void RecordUpdatedMessage(AgentMessage message) => inner.RecordUpdatedMessage(message);
+
+        public int Estimate(string text) => inner.Estimate(text);
+
+        public int EstimateMessage(AgentMessage message) => inner.EstimateMessage(message);
+
+        public int EstimateTokens(IReadOnlyList<AgentMessage> messages) => inner.EstimateTokens(messages);
+
+        public bool ShouldCompact(IReadOnlyList<AgentMessage> messages, ModelInfo model) => true;
+
+        public TokenStats GetStats() => inner.GetStats();
+    }
+
     /// <summary>Capturing client bound to a fixed provider id and catalog.</summary>
     protected sealed class CapturingLlmClient(string summary, ModelInfo[] catalog) : ILlmClient
     {

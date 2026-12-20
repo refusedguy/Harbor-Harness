@@ -20,6 +20,9 @@ public sealed class MessageConverter
 {
     private readonly IToolOutputSpillStore? _spillStore;
     private readonly int _maxInlineChars;
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<
+        IReadOnlyList<AgentMessage>,
+        HistoryConversionCache> _conversionCaches = new();
 
     /// <summary>
     ///     Construct a converter.
@@ -47,61 +50,283 @@ public sealed class MessageConverter
     /// <returns>An ordered list of <see cref="LlmMessage" /> instances.</returns>
     public IReadOnlyList<LlmMessage> ToLlmMessages(IReadOnlyList<AgentMessage> messages)
     {
-        // #1751: the ids of the tool calls the history already answers. A
-        // tool_use without a tool_result is a provider 400 (Anthropic wants
-        // every tool_use answered in the next message, OpenAI wants a `tool`
-        // role message with the same id), so the conversion closes the gap
-        // instead of shipping an invalid transcript. The set is built only
-        // when the history holds a tool call at all — a text-only
-        // conversation pays nothing for the repair.
-        HashSet<string>? answeredCallIds = CollectAnsweredCallIds(messages);
-
-        // First pass: count the maximum number of LlmMessages we may produce.
-        // Each AssistantMessage / UserMessage yields exactly 1 LlmMessage, but a
-        // ToolResultMessage expands to one LlmMessage per ToolResultEntry —
-        // and an assistant message with unanswered calls yields one more per
-        // such call (#1751).
-        int capacity = 0;
-        for (int i = 0; i < messages.Count; i++)
+        if (messages.Count == 0)
         {
-            if (messages[i] is ToolResultMessage tr)
+            return new List<LlmMessage>(0);
+        }
+
+        return ConvertView(messages, out _);
+    }
+
+    /// <summary>
+    ///     Incremental variant of <see cref="ToLlmMessages" /> for the per-turn
+    ///     request path: caches the converted prefix per history instance and
+    ///     converts only messages appended since the last call. The returned
+    ///     list is a snapshot; the cached prefix messages are shared.
+    /// </summary>
+    /// <param name="messages">The domain messages to convert.</param>
+    /// <returns>An ordered list of <see cref="LlmMessage" /> instances.</returns>
+    public IReadOnlyList<LlmMessage> ToLlmMessagesCached(IReadOnlyList<AgentMessage> messages)
+    {
+        if (messages.Count == 0)
+        {
+            return Array.Empty<LlmMessage>();
+        }
+
+        if (messages is CompactionPolicy.CompactedView view)
+        {
+            IReadOnlyList<AgentMessage> source = view.Source;
+            if (view.RawCount != source.Count)
             {
-                capacity += tr.Results.Count;
+                return ToLlmMessages(messages);
             }
-            else
+
+            HistoryConversionCache cache = _conversionCaches.GetValue(
+                source, static _ => new HistoryConversionCache());
+            lock (cache.Gate)
             {
-                capacity++;
-                if (messages[i] is AssistantMessage assistant)
+                ConversionEntry? entry = cache.Compacted;
+                if (entry is not null
+                    && entry.SourceCount > 0
+                    && entry.SummaryIndex == view.SummaryIndex
+                    && entry.KeptStart == view.KeptStart
+                    && entry.SourceCount <= source.Count
+                    && ReferenceEquals(source[entry.SourceCount - 1], entry.TailRef)
+                    && ReferenceEquals(source[view.SummaryIndex], entry.SummaryRef)
+                    && ReferenceEquals(source[view.KeptStart], entry.KeptRef))
                 {
-                    capacity += CountUnansweredCalls(assistant, answeredCallIds);
+                    if (entry.SourceCount == source.Count)
+                    {
+                        return entry.Messages;
+                    }
+
+                    if (TryIncremental(source, entry, out ConversionEntry? updated)
+                        && updated is not null)
+                    {
+                        cache.Compacted = updated;
+                        return updated.Messages;
+                    }
+                }
+
+                ConversionEntry fresh = BuildEntry(
+                    source, view, view.SummaryIndex, view.KeptStart, source.Count);
+                cache.Compacted = fresh;
+                return fresh.Messages;
+            }
+        }
+
+        IReadOnlyList<AgentMessage> raw = messages;
+        HistoryConversionCache rawCache = _conversionCaches.GetValue(
+            raw, static _ => new HistoryConversionCache());
+        lock (rawCache.Gate)
+        {
+            ConversionEntry? entry = rawCache.Raw;
+            if (entry is not null
+                && entry.SourceCount > 0
+                && entry.SourceCount <= raw.Count
+                && ReferenceEquals(raw[entry.SourceCount - 1], entry.TailRef)
+                && ReferenceEquals(raw[0], entry.FirstRef))
+            {
+                if (entry.SourceCount == raw.Count)
+                {
+                    return entry.Messages;
+                }
+
+                if (TryIncremental(raw, entry, out ConversionEntry? updated)
+                    && updated is not null)
+                {
+                    rawCache.Raw = updated;
+                    return updated.Messages;
+                }
+            }
+
+            ConversionEntry fresh = BuildEntry(raw, raw, -1, 0, raw.Count);
+            rawCache.Raw = fresh;
+            return fresh.Messages;
+        }
+    }
+
+    private ConversionEntry BuildEntry(
+        IReadOnlyList<AgentMessage> source,
+        IReadOnlyList<AgentMessage> view,
+        int summaryIndex,
+        int keptStart,
+        int sourceCount)
+    {
+        List<LlmMessage> messages = ConvertView(view, out ConversionState state);
+        return new ConversionEntry(
+            sourceCount,
+            source[0],
+            source[sourceCount - 1],
+            summaryIndex,
+            keptStart,
+            summaryIndex >= 0 ? source[summaryIndex] : null,
+            summaryIndex >= 0 ? source[keptStart] : null,
+            messages,
+            state.AnsweredCallIds,
+            state.SeenCallIds,
+            state.UnansweredCallIds);
+    }
+
+    private List<LlmMessage> ConvertView(IReadOnlyList<AgentMessage> view, out ConversionState state)
+    {
+        bool hasToolCall = HasToolCall(view, 0, view.Count);
+        HashSet<string>? answered = hasToolCall ? new HashSet<string>(StringComparer.Ordinal) : null;
+        HashSet<string>? seen = hasToolCall ? new HashSet<string>(StringComparer.Ordinal) : null;
+        HashSet<string>? unanswered = hasToolCall ? new HashSet<string>(StringComparer.Ordinal) : null;
+        if (hasToolCall)
+        {
+            var preSeen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < view.Count; i++)
+            {
+                AgentMessage message = view[i];
+                if (message is AssistantMessage assistant)
+                {
+                    for (int p = 0; p < assistant.Parts.Count; p++)
+                    {
+                        if (assistant.Parts[p] is ToolCallPart call)
+                        {
+                            preSeen.Add(call.Id);
+                        }
+                    }
+                }
+                else if (message is ToolResultMessage tr)
+                {
+                    for (int j = 0; j < tr.Results.Count; j++)
+                    {
+                        string id = tr.Results[j].ToolCallId;
+                        if (preSeen.Contains(id))
+                        {
+                            answered!.Add(id);
+                        }
+                    }
                 }
             }
         }
 
+        int capacity = CountCapacity(view, 0, view.Count, answered);
         var result = new List<LlmMessage>(capacity);
+        var visitor = new ToLlmMessagesVisitor(
+            result, answered, seen, unanswered, _spillStore, _maxInlineChars);
+        for (int i = 0; i < view.Count; i++)
+        {
+            visitor.Accept(view[i]);
+        }
 
-        // #461: the per-kind dispatch lives in the visitor, not in a switch that
-        // every consumer had to re-type. An unhandled message kind now throws
-        // instead of silently vanishing from the model context.
-        new ToLlmMessagesVisitor(result, answeredCallIds, _spillStore, _maxInlineChars).Walk(messages);
-
+        state = new ConversionState(answered, seen, unanswered);
         return result;
     }
 
-    /// <summary>
-    ///     The ids of the tool calls that already have a result (#1751), or
-    ///     <see langword="null" /> when the history holds no tool call at all.
-    /// </summary>
-    /// <param name="messages">The domain messages to inspect.</param>
-    /// <returns>
-    ///     The answered call ids, or <see langword="null" /> for a history with
-    ///     no tool call — the case where the repair has nothing to do and the
-    ///     set would be a pure allocation.
-    /// </returns>
-    private static HashSet<string>? CollectAnsweredCallIds(IReadOnlyList<AgentMessage> messages)
+    private bool TryIncremental(
+        IReadOnlyList<AgentMessage> source,
+        ConversionEntry entry,
+        out ConversionEntry? updated)
     {
-        bool hasToolCall = false;
-        for (int i = 0; i < messages.Count && !hasToolCall; i++)
+        updated = null;
+        int oldCount = entry.SourceCount;
+        int newCount = source.Count;
+        if (newCount <= oldCount)
+        {
+            return false;
+        }
+
+        if (entry.UnansweredCallIds is { Count: > 0 } unansweredPrefix)
+        {
+            for (int i = oldCount; i < newCount; i++)
+            {
+                if (source[i] is not ToolResultMessage tr)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < tr.Results.Count; j++)
+                {
+                    if (unansweredPrefix.Contains(tr.Results[j].ToolCallId))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        bool hasNewToolCall = HasToolCall(source, oldCount, newCount - oldCount);
+        HashSet<string>? seen = entry.SeenCallIds is null
+            ? null
+            : new HashSet<string>(entry.SeenCallIds, StringComparer.Ordinal);
+        HashSet<string>? answered = entry.AnsweredCallIds is null
+            ? null
+            : new HashSet<string>(entry.AnsweredCallIds, StringComparer.Ordinal);
+        HashSet<string>? unanswered = entry.UnansweredCallIds is null
+            ? null
+            : new HashSet<string>(entry.UnansweredCallIds, StringComparer.Ordinal);
+
+        if (hasNewToolCall)
+        {
+            seen ??= new HashSet<string>(StringComparer.Ordinal);
+            answered ??= new HashSet<string>(StringComparer.Ordinal);
+            unanswered ??= new HashSet<string>(StringComparer.Ordinal);
+        }
+
+        HashSet<string>? preSeen = seen is null
+            ? null
+            : new HashSet<string>(seen, StringComparer.Ordinal);
+        for (int i = oldCount; i < newCount; i++)
+        {
+            AgentMessage message = source[i];
+            if (message is AssistantMessage assistant)
+            {
+                for (int p = 0; p < assistant.Parts.Count; p++)
+                {
+                    if (assistant.Parts[p] is ToolCallPart call)
+                    {
+                        preSeen ??= new HashSet<string>(StringComparer.Ordinal);
+                        preSeen.Add(call.Id);
+                    }
+                }
+            }
+            else if (message is ToolResultMessage tr)
+            {
+                for (int j = 0; j < tr.Results.Count; j++)
+                {
+                    string id = tr.Results[j].ToolCallId;
+                    if (preSeen is not null && preSeen.Contains(id))
+                    {
+                        answered ??= new HashSet<string>(StringComparer.Ordinal);
+                        answered.Add(id);
+                    }
+                }
+            }
+        }
+
+        int capacity = CountCapacity(source, oldCount, newCount - oldCount, answered);
+        var result = new List<LlmMessage>(entry.Messages.Count + capacity);
+        result.AddRange(entry.Messages);
+        var visitor = new ToLlmMessagesVisitor(
+            result, answered, seen, unanswered, _spillStore, _maxInlineChars);
+        for (int i = oldCount; i < newCount; i++)
+        {
+            visitor.Accept(source[i]);
+        }
+
+        updated = new ConversionEntry(
+            newCount,
+            entry.FirstRef,
+            source[newCount - 1],
+            entry.SummaryIndex,
+            entry.KeptStart,
+            entry.SummaryRef,
+            entry.KeptRef,
+            result,
+            answered,
+            seen,
+            unanswered);
+        return true;
+    }
+
+    private static bool HasToolCall(IReadOnlyList<AgentMessage> messages, int start, int count)
+    {
+        int end = start + count;
+        for (int i = start; i < end; i++)
         {
             if (messages[i] is AssistantMessage assistant)
             {
@@ -109,31 +334,41 @@ public sealed class MessageConverter
                 {
                     if (assistant.Parts[p] is ToolCallPart)
                     {
-                        hasToolCall = true;
-                        break;
+                        return true;
                     }
                 }
             }
         }
 
-        if (!hasToolCall)
-        {
-            return null;
-        }
+        return false;
+    }
 
-        var answered = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < messages.Count; i++)
+    private static int CountCapacity(
+        IReadOnlyList<AgentMessage> messages,
+        int start,
+        int count,
+        HashSet<string>? answeredCallIds)
+    {
+        int capacity = 0;
+        int end = start + count;
+        for (int i = start; i < end; i++)
         {
-            if (messages[i] is ToolResultMessage tr)
+            AgentMessage message = messages[i];
+            if (message is ToolResultMessage tr)
             {
-                for (int j = 0; j < tr.Results.Count; j++)
+                capacity += tr.Results.Count;
+            }
+            else
+            {
+                capacity++;
+                if (message is AssistantMessage assistant)
                 {
-                    answered.Add(tr.Results[j].ToolCallId);
+                    capacity += CountUnansweredCalls(assistant, answeredCallIds);
                 }
             }
         }
 
-        return answered;
+        return capacity;
     }
 
     /// <summary>
@@ -165,10 +400,15 @@ public sealed class MessageConverter
     private sealed class ToLlmMessagesVisitor(
         List<LlmMessage> sink,
         HashSet<string>? answeredCallIds,
+        HashSet<string>? seenCallIds,
+        HashSet<string>? unansweredCallIds,
         IToolOutputSpillStore? spillStore,
         int maxInlineChars)
         : AgentMessageVisitor<ToLlmMessagesVisitor>
     {
+        private const string SummaryHandoffPrefix =
+            "[Compaction summary: earlier conversation folded into this handoff]\n\n";
+
         public override ToLlmMessagesVisitor Visit(UserMessage message)
         {
             sink.Add(ConvertUser(message));
@@ -177,9 +417,16 @@ public sealed class MessageConverter
 
         public override ToLlmMessagesVisitor Visit(AssistantMessage message)
         {
+            if (message.IsSummary)
+            {
+                sink.Add(ConvertSummary(message));
+                return this;
+            }
+
             sink.Add(new LlmAssistantMessage(
                 ConvertParts(message.Parts),
                 StopReasonToLower(message.StopReason)));
+            RecordToolCalls(message);
             // #1751: every tool_use needs a tool_result. A call the history
             // never answered gets one here, so the request stays valid for the
             // provider even when the transcript was cut short — a killed
@@ -188,6 +435,22 @@ public sealed class MessageConverter
             // outcome is unknown, so a blind retry is not safe.
             AppendUnansweredResults(message);
             return this;
+        }
+
+        private void RecordToolCalls(AssistantMessage message)
+        {
+            if (seenCallIds is null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < message.Parts.Count; i++)
+            {
+                if (message.Parts[i] is ToolCallPart call)
+                {
+                    seenCallIds.Add(call.Id);
+                }
+            }
         }
 
         /// <summary>
@@ -214,6 +477,7 @@ public sealed class MessageConverter
                     call.ToolName,
                     UnresolvedToolCallRepair.OutcomeUnknownText(call.ToolName),
                     true));
+                unansweredCallIds?.Add(call.Id);
             }
         }
 
@@ -223,6 +487,13 @@ public sealed class MessageConverter
             for (int j = 0; j < results.Count; j++)
             {
                 var r = results[j];
+                if (!IsPaired(r.ToolCallId))
+                {
+                    // An orphan result has no tool_use before it; providers
+                    // reject the pair outright, so it is dropped.
+                    continue;
+                }
+
                 // #235: cap giant payloads before they enter model context.
                 // Stores, events and TUI keep the full Output — only the
                 // provider-bound copy is trimmed (head kept, tail cut).
@@ -250,6 +521,9 @@ public sealed class MessageConverter
 
             return this;
         }
+
+        private bool IsPaired(string callId) =>
+            seenCallIds is not null && seenCallIds.Contains(callId);
 
         /// <summary>
         ///     Where this result would be spilled, or <see langword="null" />
@@ -288,6 +562,11 @@ public sealed class MessageConverter
             var text = new StringBuilder();
             for (int i = 0; i < results.Count; i++)
             {
+                if (!IsPaired(results[i].ToolCallId))
+                {
+                    continue;
+                }
+
                 IReadOnlyList<DeferredToolContext>? contexts = results[i].DeferredContexts;
                 if (contexts is null)
                 {
@@ -333,6 +612,38 @@ public sealed class MessageConverter
             }
 
             text.Append('\n').Append(context.Content).Append('\n');
+        }
+
+        private static LlmUserMessage ConvertSummary(AssistantMessage message)
+        {
+            string text = ExtractSummaryText(message.Parts);
+            return LlmUserMessage.Text(SummaryHandoffPrefix + text);
+        }
+
+        private static string ExtractSummaryText(IReadOnlyList<ContentPart> parts)
+        {
+            if (parts.Count == 1 && parts[0] is TextPart single)
+            {
+                return single.Text;
+            }
+
+            var text = new StringBuilder();
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i] is not TextPart part)
+                {
+                    continue;
+                }
+
+                if (text.Length > 0)
+                {
+                    text.Append('\n');
+                }
+
+                text.Append(part.Text);
+            }
+
+            return text.ToString();
         }
 
         /// <summary>
@@ -419,4 +730,28 @@ public sealed class MessageConverter
         public override PartsToLlmBlocks Visit(FilePart part) => this;
     }
 
+    private readonly record struct ConversionState(
+        HashSet<string>? AnsweredCallIds,
+        HashSet<string>? SeenCallIds,
+        HashSet<string>? UnansweredCallIds);
+
+    private sealed record ConversionEntry(
+        int SourceCount,
+        AgentMessage FirstRef,
+        AgentMessage TailRef,
+        int SummaryIndex,
+        int KeptStart,
+        AgentMessage? SummaryRef,
+        AgentMessage? KeptRef,
+        List<LlmMessage> Messages,
+        HashSet<string>? AnsweredCallIds,
+        HashSet<string>? SeenCallIds,
+        HashSet<string>? UnansweredCallIds);
+
+    private sealed class HistoryConversionCache
+    {
+        internal readonly object Gate = new();
+        internal ConversionEntry? Raw;
+        internal ConversionEntry? Compacted;
+    }
 }

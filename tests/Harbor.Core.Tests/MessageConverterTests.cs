@@ -88,21 +88,30 @@ public class MessageConverterTests
     public async Task ToLlmMessages_ToolResultMessage_ConvertsToLlmToolResultMessage()
     {
         var converter = new MessageConverter();
+        var assistant = TestMessages.AssistantParts(
+            new ContentPart[]
+            {
+                new ToolCallPart("call-1", "read", ParseJson("{}")),
+                new ToolCallPart("call-2", "bash", ParseJson("{}"))
+            },
+            id: "a1", sessionId: SessionId, createdAt: Ts,
+            stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
         var toolResult = TestMessages.ToolResult(new[] {new ToolResultEntry("call-1", "read", "file contents here", false), new ToolResultEntry("call-2", "bash", "command failed", true)}, id: "m3", sessionId: SessionId, createdAt: Ts);
 
-        var result = converter.ToLlmMessages(new AgentMessage[] { toolResult });
+        var result = converter.ToLlmMessages(new AgentMessage[] { assistant, toolResult });
 
-        await Assert.That(result.Count).IsEqualTo(2);
-        await Assert.That(result[0]).IsTypeOf<LlmToolResultMessage>();
+        await Assert.That(result.Count).IsEqualTo(3);
+        await Assert.That(result[0]).IsTypeOf<LlmAssistantMessage>();
         await Assert.That(result[1]).IsTypeOf<LlmToolResultMessage>();
+        await Assert.That(result[2]).IsTypeOf<LlmToolResultMessage>();
 
-        var first = (LlmToolResultMessage)result[0];
+        var first = (LlmToolResultMessage)result[1];
         await Assert.That(first.ToolCallId).IsEqualTo("call-1");
         await Assert.That(first.ToolName).IsEqualTo("read");
         await Assert.That(first.Output).IsEqualTo("file contents here");
         await Assert.That(first.IsError).IsFalse();
 
-        var second = (LlmToolResultMessage)result[1];
+        var second = (LlmToolResultMessage)result[2];
         await Assert.That(second.ToolCallId).IsEqualTo("call-2");
         await Assert.That(second.ToolName).IsEqualTo("bash");
         await Assert.That(second.Output).IsEqualTo("command failed");
@@ -159,6 +168,137 @@ public class MessageConverterTests
         var result = converter.ToLlmMessages(new AgentMessage[] { empty });
 
         await Assert.That(result.Count).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ToLlmMessages_OrphanToolResult_IsDropped()
+    {
+        var converter = new MessageConverter();
+        var user = TestMessages.User("hi", id: "u1", sessionId: SessionId, createdAt: Ts);
+        var orphan = TestMessages.ToolResult(
+            [new ToolResultEntry("call-missing", "read", "orphan output", false)],
+            id: "r1", sessionId: SessionId, createdAt: Ts);
+
+        var result = converter.ToLlmMessages(new AgentMessage[] { user, orphan });
+
+        await Assert.That(result.Count).IsEqualTo(1);
+        await Assert.That(result[0]).IsTypeOf<LlmUserMessage>();
+    }
+
+    [Test]
+    public async Task ToLlmMessages_OrphanResultBeforeCall_DoesNotSuppressSynthesis()
+    {
+        var converter = new MessageConverter();
+        var orphan = TestMessages.ToolResult(
+            [new ToolResultEntry("call-1", "read", "early result", false)],
+            id: "r1", sessionId: SessionId, createdAt: Ts);
+        var assistant = TestMessages.AssistantParts(
+            [new ToolCallPart("call-1", "read", ParseJson("{}"))],
+            id: "a1", sessionId: SessionId, createdAt: Ts,
+            stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
+
+        var result = converter.ToLlmMessages(new AgentMessage[] { orphan, assistant });
+
+        await Assert.That(result.Count).IsEqualTo(2);
+        await Assert.That(result[0]).IsTypeOf<LlmAssistantMessage>();
+        await Assert.That(result[1]).IsTypeOf<LlmToolResultMessage>();
+        var closure = (LlmToolResultMessage)result[1];
+        await Assert.That(closure.ToolCallId).IsEqualTo("call-1");
+        await Assert.That(closure.IsError).IsTrue();
+        await Assert.That(closure.Output).Contains(UnresolvedToolCall.OutcomeUnknownCode);
+    }
+
+    [Test]
+    public async Task ToLlmMessages_SummaryAnchor_ConvertsToUserHandoff()
+    {
+        var converter = new MessageConverter();
+        var summary = MessageFixtures.Summary("folded head", firstKeptId: null);
+        var user = MessageFixtures.User("next request");
+
+        var result = converter.ToLlmMessages(new AgentMessage[] { summary, user });
+
+        await Assert.That(result.Count).IsEqualTo(2);
+        await Assert.That(result[0]).IsTypeOf<LlmUserMessage>()
+            .Because("Anthropic requires the conversation to start with a user role");
+        var handoff = (LlmUserMessage)result[0];
+        await Assert.That(handoff.Role).IsEqualTo("user");
+        var text = (LlmTextBlock)handoff.Content[0];
+        await Assert.That(text.Text).Contains("Compaction summary");
+        await Assert.That(text.Text).Contains("folded head");
+    }
+
+    [Test]
+    public async Task ToLlmMessagesCached_Append_ReusesPrefixAndConvertsNewMessages()
+    {
+        var converter = new MessageConverter();
+        var history = new List<AgentMessage>
+        {
+            TestMessages.User("first", id: "u1", sessionId: SessionId, createdAt: Ts),
+            TestMessages.Assistant("answer", id: "a1", sessionId: SessionId, createdAt: Ts)
+        };
+
+        IReadOnlyList<LlmMessage> first = converter.ToLlmMessagesCached(history);
+        history.Add(TestMessages.User("second", id: "u2", sessionId: SessionId, createdAt: Ts));
+        IReadOnlyList<LlmMessage> second = converter.ToLlmMessagesCached(history);
+
+        await Assert.That(second.Count).IsEqualTo(3);
+        await Assert.That(ReferenceEquals(second[0], first[0])).IsTrue();
+        await Assert.That(ReferenceEquals(second[1], first[1])).IsTrue();
+        await Assert.That(((LlmTextBlock)((LlmUserMessage)second[2]).Content[0]).Text).IsEqualTo("second");
+    }
+
+    [Test]
+    public async Task ToLlmMessagesCached_NewResultForPreviouslyUnansweredCall_Rebuilds()
+    {
+        var converter = new MessageConverter();
+        var history = new List<AgentMessage>
+        {
+            TestMessages.AssistantParts(
+                [new ToolCallPart("call-1", "read", ParseJson("{}"))],
+                id: "a1", sessionId: SessionId, createdAt: Ts,
+                stopReason: StopReason.ToolUse, usage: new Usage(0, 0))
+        };
+
+        IReadOnlyList<LlmMessage> first = converter.ToLlmMessagesCached(history);
+        await Assert.That(first.Count).IsEqualTo(2);
+        await Assert.That(((LlmToolResultMessage)first[1]).IsError).IsTrue();
+
+        history.Add(TestMessages.ToolResult(
+            [new ToolResultEntry("call-1", "read", "real output", false)],
+            id: "r1", sessionId: SessionId, createdAt: Ts));
+        IReadOnlyList<LlmMessage> second = converter.ToLlmMessagesCached(history);
+
+        await Assert.That(second.Count).IsEqualTo(2);
+        var result = (LlmToolResultMessage)second[1];
+        await Assert.That(result.Output).IsEqualTo("real output");
+        await Assert.That(result.IsError).IsFalse();
+    }
+
+    [Test]
+    public async Task ToLlmMessagesCached_CompactedView_StartsWithUserHandoff()
+    {
+        var converter = new MessageConverter();
+        var u0 = MessageFixtures.User("old");
+        var u1 = MessageFixtures.User("kept");
+        var summary = MessageFixtures.Summary("folded head", u1.Id);
+        var raw = new List<AgentMessage> { u0, u1, summary };
+
+        IReadOnlyList<AgentMessage> view = CompactionPolicy.MaterializeCompactedView(raw);
+        IReadOnlyList<LlmMessage> converted = converter.ToLlmMessagesCached(view);
+
+        await Assert.That(converted.Count).IsEqualTo(2);
+        await Assert.That(converted[0]).IsTypeOf<LlmUserMessage>();
+        await Assert.That(converted[0].Role).IsEqualTo("user");
+        await Assert.That(((LlmTextBlock)((LlmUserMessage)converted[0]).Content[0]).Text)
+            .Contains("folded head");
+
+        raw.Add(MessageFixtures.User("appended"));
+        IReadOnlyList<AgentMessage> nextView = CompactionPolicy.MaterializeCompactedView(raw);
+        IReadOnlyList<LlmMessage> nextConverted = converter.ToLlmMessagesCached(nextView);
+
+        await Assert.That(nextConverted.Count).IsEqualTo(3);
+        await Assert.That(ReferenceEquals(nextConverted[0], converted[0])).IsTrue();
+        await Assert.That(ReferenceEquals(nextConverted[1], converted[1])).IsTrue();
     }
 
     // ---------------------------------------------------------------------

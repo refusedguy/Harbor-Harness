@@ -45,6 +45,17 @@ public static class CompactionPolicy
     public const int DefaultReserveTokens = ICompactionView.DefaultReserveTokens;
 
     /// <summary>
+    ///     The reserve the tracker's compaction verdict uses: the configured
+    ///     floor raised to the window share for large contexts. The truncation
+    ///     budget never uses less than this, so the fallback and the verdict
+    ///     cannot drift apart.
+    /// </summary>
+    internal static int EffectiveReserveTokens(ITokenTracker tokenTracker, ModelInfo model) =>
+        tokenTracker is TokenTracker tracker
+            ? tracker.EffectiveReserveTokens(model)
+            : Math.Max(DefaultReserveTokens, (int)(model.ContextWindow * TokenTracker.ContextReserveShare));
+
+    /// <summary>
     ///     Floor for the truncation budget so very small context windows still
     ///     keep a usable slice of history instead of an effectively empty one.
     /// </summary>
@@ -96,7 +107,7 @@ public static class CompactionPolicy
             return messages;
         }
 
-        int budget = ComputeTruncationBudget(model, reserveTokens);
+        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens);
 
         // Walk backwards accumulating the newest messages until the budget is hit.
         int tailTokens = 0;
@@ -112,6 +123,8 @@ public static class CompactionPolicy
             tailTokens += msgTokens;
             tailStart = i;
         }
+
+        tailStart = ApplyNewestUserPin(messages, tailStart, budget, tokenTracker);
 
         // Never open the kept slice with an orphan tool_result — its assistant
         // tool_call is in the dropped head and providers reject the pair.
@@ -172,7 +185,7 @@ public static class CompactionPolicy
 
         // Budget-fit ceiling: size of the newest run that fits the token
         // budget; at least one message is always kept.
-        int budget = ComputeTruncationBudget(model, reserveTokens);
+        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens);
         int budgetFit = 0;
         int tailTokens = 0;
         for (int i = total - 1; i >= 0; i--)
@@ -194,6 +207,7 @@ public static class CompactionPolicy
         int keep = Math.Min(Math.Max(MinimumKeptMessages, total / 2), budgetFit);
 
         int tailStart = total - keep;
+        tailStart = ApplyNewestUserPin(messages, tailStart, budget, tokenTracker);
 
         // Never open the kept slice with an orphan tool_result — its assistant
         // tool_call is in the dropped head and providers reject the pair.
@@ -301,10 +315,16 @@ public static class CompactionPolicy
                     return messages;
                 }
 
-                var reJoined = BuildView(messages, prior.SummaryIndex, prior.KeptStart);
-                Volatile.Write(ref cache.State, AnchorState.WithResolvedSummary(
-                    messages, count, prior.SummaryIndex, prior.KeptStart, reJoined));
-                return reJoined;
+                if (prior.View is not null)
+                {
+                    var reJoined = new CompactedView(messages, prior.SummaryIndex, prior.KeptStart, count);
+                    Volatile.Write(ref cache.State, AnchorState.WithResolvedSummary(
+                        messages, count, prior.SummaryIndex, prior.KeptStart, reJoined));
+                    return reJoined;
+                }
+
+                // Unresolved anchor: fail safe through the full pass rather
+                // than materializing a view that would drop the head.
             }
 
             // A newer summary landed in the window — it is at a higher index
@@ -358,7 +378,7 @@ public static class CompactionPolicy
             }
         }
 
-        var view = BuildView(messages, summaryIndex, keptStart);
+        var view = new CompactedView(messages, summaryIndex, keptStart, count);
         Volatile.Write(ref cache.State, AnchorState.WithResolvedSummary(
             messages, count, summaryIndex, keptStart, view));
         return view;
@@ -366,18 +386,55 @@ public static class CompactionPolicy
 
     /// <summary>
     ///     Shared token budget for <see cref="TruncateToFit" /> and
-    ///     <see cref="TruncateToFitStrict" />: context window minus reserve and
-    ///     max output tokens, floored so tiny windows still keep a usable slice.
+    ///     <see cref="TruncateToFitStrict" />: context window minus the
+    ///     effective reserve and max output tokens, floored so tiny windows
+    ///     still keep a usable slice. The reserve never drops below the
+    ///     tracker's own compaction reserve.
     /// </summary>
-    private static int ComputeTruncationBudget(ModelInfo model, int reserveTokens)
+    private static int ComputeTruncationBudget(ModelInfo model, ITokenTracker tokenTracker, int reserveTokens)
     {
-        int budget = model.ContextWindow - reserveTokens - model.MaxOutputTokens;
+        int effectiveReserve = Math.Max(reserveTokens, EffectiveReserveTokens(tokenTracker, model));
+        int budget = model.ContextWindow - effectiveReserve - model.MaxOutputTokens;
         if (budget < MinimumTruncationBudget)
         {
             budget = Math.Max(MinimumTruncationBudget, model.ContextWindow / 2);
         }
 
         return budget;
+    }
+
+    /// <summary>
+    ///     Keeps the newest user request verbatim when it alone exceeds the
+    ///     truncation budget. Dropping it replaces the user's words with the
+    ///     model's paraphrase or removes the request outright.
+    /// </summary>
+    private static int ApplyNewestUserPin(
+        IReadOnlyList<AgentMessage> messages,
+        int tailStart,
+        int budget,
+        ITokenTracker tokenTracker)
+    {
+        int newestUserIndex = -1;
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            if (messages[i] is UserMessage)
+            {
+                newestUserIndex = i;
+                break;
+            }
+        }
+
+        if (newestUserIndex < 0 || tailStart <= newestUserIndex)
+        {
+            return tailStart;
+        }
+
+        if (tokenTracker.EstimateMessage(messages[newestUserIndex]) <= budget)
+        {
+            return tailStart;
+        }
+
+        return newestUserIndex;
     }
 
     /// <summary>
@@ -433,8 +490,8 @@ public static class CompactionPolicy
     //
     // Everything below is appended at the END of the class on purpose: the
     // invariant guards (CompactionPolicyInvariantTests) cite the truncation
-    // methods ABOVE by exact line (CompactionPolicy.cs:58-60, :144-146,
-    // :147-148, :168, :228-230), and a field or using added before them would
+    // methods ABOVE by exact line (CompactionPolicy.cs:71-74, :160-161,
+    // :183, :244-246), and a field or using added before them would
     // silently invalidate those citations without touching a rule. The
     // ConditionalWeakTable is therefore spelled fully qualified instead of
     // growing a using at the top of the file.
@@ -581,27 +638,82 @@ public static class CompactionPolicy
     }
 
     /// <summary>
-    ///     The materialized view: <c>[summary] + kept tail + everything
-    ///     appended after the summary</c> — the assembly the method has always
-    ///     produced, now the one shared builder.
+    ///     O(1) read-only view over the raw history: <c>[summary] + kept tail +
+    ///     everything appended after the summary</c>. The raw list is
+    ///     append-only, so the wrapper snapshots the raw count and indices
+    ///     instead of copying the whole view on every turn.
     /// </summary>
-    private static List<AgentMessage> BuildView(
-        IReadOnlyList<AgentMessage> messages,
-        int summaryIndex,
-        int keptStart)
+    internal sealed class CompactedView : IReadOnlyList<AgentMessage>
     {
-        int count = messages.Count;
-        var view = new List<AgentMessage>(1 + summaryIndex - keptStart + (count - summaryIndex - 1));
-        view.Add(messages[summaryIndex]);
-        for (int i = keptStart; i < summaryIndex; i++)
+        private readonly IReadOnlyList<AgentMessage> _source;
+        private readonly int _summaryIndex;
+        private readonly int _keptStart;
+        private readonly int _rawCount;
+
+        internal CompactedView(
+            IReadOnlyList<AgentMessage> source,
+            int summaryIndex,
+            int keptStart,
+            int rawCount)
         {
-            view.Add(messages[i]);
-        }
-        for (int i = summaryIndex + 1; i < count; i++)
-        {
-            view.Add(messages[i]);
+            _source = source;
+            _summaryIndex = summaryIndex;
+            _keptStart = keptStart;
+            _rawCount = rawCount;
         }
 
-        return view;
+        internal IReadOnlyList<AgentMessage> Source => _source;
+
+        internal int SummaryIndex => _summaryIndex;
+
+        internal int KeptStart => _keptStart;
+
+        internal int RawCount => _rawCount;
+
+        /// <summary>Number of messages in the compacted view.</summary>
+        public int Count => _rawCount - _keptStart;
+
+        /// <summary>Message at <paramref name="index" /> in compacted-view order.</summary>
+        /// <param name="index">Zero-based view index.</param>
+        public AgentMessage this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                if (index == 0)
+                {
+                    return _source[_summaryIndex];
+                }
+
+                int keptLength = _summaryIndex - _keptStart;
+                if (index <= keptLength)
+                {
+                    return _source[_keptStart + index - 1];
+                }
+
+                return _source[_summaryIndex + (index - keptLength)];
+            }
+        }
+
+        /// <summary>Enumerate the view in compacted order: summary, kept tail, appended messages.</summary>
+        public IEnumerator<AgentMessage> GetEnumerator()
+        {
+            yield return _source[_summaryIndex];
+            for (int i = _keptStart; i < _summaryIndex; i++)
+            {
+                yield return _source[i];
+            }
+
+            for (int i = _summaryIndex + 1; i < _rawCount; i++)
+            {
+                yield return _source[i];
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

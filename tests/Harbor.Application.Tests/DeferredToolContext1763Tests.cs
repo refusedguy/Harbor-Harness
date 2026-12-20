@@ -375,14 +375,18 @@ public class DeferredToolContext1763Tests
             }
         };
         var message = TestMessages.ToolResult([entry]);
+        var assistant = TestMessages.AssistantParts(
+            [new ToolCallPart("call-1", "linter", TestArgs.Empty())],
+            id: "a-linter", stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
 
-        var converted = converter.ToLlmMessages([message]);
+        var converted = converter.ToLlmMessages([assistant, message]);
 
-        await Assert.That(converted.Count).IsEqualTo(2);
-        await Assert.That(converted[0]).IsTypeOf<LlmToolResultMessage>();
-        await Assert.That(converted[1]).IsTypeOf<LlmUserMessage>();
+        await Assert.That(converted.Count).IsEqualTo(3);
+        await Assert.That(converted[0]).IsTypeOf<LlmAssistantMessage>();
+        await Assert.That(converted[1]).IsTypeOf<LlmToolResultMessage>();
+        await Assert.That(converted[2]).IsTypeOf<LlmUserMessage>();
 
-        var user = (LlmUserMessage)converted[1];
+        var user = (LlmUserMessage)converted[2];
         var text = (LlmTextBlock)user.Content[0];
         await Assert.That(text.Text).Contains(DeferredToolContext.Marker);
         await Assert.That(text.Text).Contains("source=linter");
@@ -398,10 +402,14 @@ public class DeferredToolContext1763Tests
         var converter = new MessageConverter();
         var entry = new ToolResultEntry("call-1", "linter", "3 warnings", false);
         var message = TestMessages.ToolResult([entry]);
+        var assistant = TestMessages.AssistantParts(
+            [new ToolCallPart("call-1", "linter", TestArgs.Empty())],
+            id: "a-linter", stopReason: StopReason.ToolUse, usage: new Usage(0, 0));
 
-        var converted = converter.ToLlmMessages([message]);
+        var converted = converter.ToLlmMessages([assistant, message]);
 
-        await Assert.That(converted.Count).IsEqualTo(1);
-        await Assert.That(converted[0]).IsTypeOf<LlmToolResultMessage>();
+        await Assert.That(converted.Count).IsEqualTo(2);
+        await Assert.That(converted[0]).IsTypeOf<LlmAssistantMessage>();
+        await Assert.That(converted[1]).IsTypeOf<LlmToolResultMessage>();
     }
 }

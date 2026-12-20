@@ -647,7 +647,7 @@ internal sealed class TurnRunner(
         // prompt and the tool table do not change, only the history does.
         LlmRequest RebuildRequest(IReadOnlyList<AgentMessage> history)
         {
-            var historyMessages = messageConverter.ToLlmMessages(history);
+            var historyMessages = messageConverter.ToLlmMessagesCached(history);
             return LlmRequestBuilder.ForTurn(
                 agent.Model,
                 historyMessages,

@@ -292,6 +292,7 @@ public sealed class CompactionBehavior(
             async result =>
             {
                 await session.AppendMessageAsync(result.SummaryMessage, ct).ConfigureAwait(false);
+                tokenTracker.RecordAppendedMessage(result.SummaryMessage);
                 // The lock is released AFTER the summary landed: the end
                 // record is the last thing the compaction writes, so a crash
                 // between the two leaves an unmatched start — the detectable

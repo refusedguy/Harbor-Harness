@@ -337,12 +337,23 @@ public sealed class CompactionService(
     /// </summary>
     private readonly ConcurrentDictionary<string, byte> _activePrecomputes = new();
 
-    /// <summary>A warmed summary and the exact history shape it was built from.</summary>
-    private sealed record PrecomputedSummary(int MessageCount, int EstimatedTokens, CompactionResult Result)
+    /// <summary>A warmed summary and the prefix shape it was built from.</summary>
+    private sealed record PrecomputedSummary(
+        int MessageCount,
+        AgentMessage FirstRef,
+        AgentMessage TailRef,
+        CompactionResult Result)
     {
-        /// <summary>The cache is only reusable while the summarized history is unchanged.</summary>
-        public bool Matches(IReadOnlyList<AgentMessage> messages, ITokenTracker tracker) =>
-            MessageCount == messages.Count && EstimatedTokens == EstimateFrom(messages, 0, tracker);
+        /// <summary>
+        ///     The warmed summary still covers the same prefix when the history
+        ///     only grew after the old tail. Appends after the warm-up do not
+        ///     invalidate the summary; they are kept verbatim after the anchor.
+        /// </summary>
+        public bool MatchesPrefix(IReadOnlyList<AgentMessage> messages) =>
+            MessageCount > 0
+            && messages.Count >= MessageCount
+            && ReferenceEquals(messages[0], FirstRef)
+            && ReferenceEquals(messages[MessageCount - 1], TailRef);
     }
 
     /// <summary>
@@ -401,8 +412,53 @@ public sealed class CompactionService(
             return false;
         }
 
-        int estimated = EstimateFrom(messages, 0, tokenTracker);
+        int estimated = EstimateCached(messages);
         return estimated >= (int)(threshold * PrecomputeTriggerShare) && estimated < threshold;
+    }
+
+    /// <summary>
+    ///     The tracker's cached estimate when available, so the lead-band check
+    ///     does not walk every character of the history on every turn.
+    /// </summary>
+    private int EstimateCached(IReadOnlyList<AgentMessage> messages) =>
+        tokenTracker is TokenTracker tracker
+            ? tracker.GetOrEstimate(messages)
+            : EstimateFrom(messages, 0, tokenTracker);
+
+    /// <summary>
+    ///     Whether a warmed summary can be reused for <paramref name="messages" />:
+    ///     the prefix it summarized is unchanged and the resulting compacted view
+    ///     still fits below the compaction threshold. Appended turns after the
+    ///     warm-up tail stay verbatim after the summary anchor.
+    /// </summary>
+    private bool ReusingSummaryFits(
+        IReadOnlyList<AgentMessage> messages,
+        PrecomputedSummary cached,
+        ModelInfo model)
+    {
+        int tailStart = cached.Result.PrunedMessageCount;
+        if (tailStart < 0 || tailStart > cached.MessageCount || tailStart > messages.Count)
+        {
+            return false;
+        }
+
+        for (int i = cached.MessageCount; i < messages.Count; i++)
+        {
+            if (messages[i] is AssistantMessage { IsSummary: true })
+            {
+                return false;
+            }
+        }
+
+        int threshold = model.ContextWindow - ReserveTokensFor(model);
+        if (threshold <= 0)
+        {
+            return false;
+        }
+
+        int summaryTokens = tokenTracker.EstimateMessage(cached.Result.SummaryMessage);
+        int tailTokens = EstimateFrom(messages, tailStart, tokenTracker);
+        return summaryTokens + tailTokens <= threshold;
     }
 
     /// <summary>
@@ -416,9 +472,17 @@ public sealed class CompactionService(
         ModelInfo model,
         CancellationToken ct = default)
     {
-        // One warm summary per session is enough; a second one would only race
-        // the first for the same cache slot.
-        if (_precomputed.ContainsKey(sessionId) || !ShouldPrecompute(messages, model))
+        if (!ShouldPrecompute(messages, model))
+        {
+            return false;
+        }
+
+        // A warm entry that still covers this history is enough; a stale one
+        // must not block a refresh.
+        if (_precomputed.TryGetValue(sessionId, out PrecomputedSummary? existing)
+            && existing is not null
+            && existing.MatchesPrefix(messages)
+            && ReusingSummaryFits(messages, existing, model))
         {
             return false;
         }
@@ -433,6 +497,7 @@ public sealed class CompactionService(
 
         try
         {
+            _precomputed.TryRemove(sessionId, out _);
             int tailStart = FindCutPoint(messages, model, KeepRecentTokens, TailTurns);
             if (tailStart == 0)
             {
@@ -450,7 +515,7 @@ public sealed class CompactionService(
             }
 
             _precomputed[sessionId] = new PrecomputedSummary(
-                messages.Count, EstimateFrom(messages, 0, tokenTracker), outcome.Value);
+                messages.Count, messages[0], messages[^1], outcome.Value);
             CompactionServiceLog.SummaryPrecomputed(logger, sessionId);
             return true;
         }
@@ -489,11 +554,14 @@ public sealed class CompactionService(
         {
             try
             {
-                // #2225: a background-warmed summary for this exact history
-                // frees the window without paying for another summarization
-                // under pressure. A stale entry is dropped and recomputed.
+                // #2225: a background-warmed summary whose prefix is still
+                // intact frees the window without paying for another
+                // summarization under pressure. A stale entry is dropped and
+                // recomputed.
                 if (_precomputed.TryRemove(sessionId, out PrecomputedSummary? cached)
-                    && cached.Matches(messages, tokenTracker))
+                    && cached is not null
+                    && cached.MatchesPrefix(messages)
+                    && ReusingSummaryFits(messages, cached, model))
                 {
                     CompactionServiceLog.PrecomputedSummaryReused(logger, sessionId);
                     return Result.Success(cached.Result);
@@ -545,29 +613,40 @@ public sealed class CompactionService(
             (ILlmClient summaryClient, ModelInfo summaryModel) =
                 await ResolveSummaryTargetAsync(client, model, ct).ConfigureAwait(false);
 
-            string prompt = SummarizationPromptBuilder.Build(messages, FindPromptStartByBudget(messages, tailStart, summaryModel), tailStart);
+            int promptStart = FindPromptStartByBudget(messages, tailStart, summaryModel);
+            AssistantMessage? previousSummary = FindPreviousSummary(messages, tailStart, promptStart);
+            string prompt = SummarizationPromptBuilder.Build(messages, promptStart, tailStart, previousSummary);
             LlmRequest request = BuildSummaryRequest(summaryModel, prompt);
 
-            Result<string> summaryOutcome =
-                await CollectSummaryAsync(summaryClient, request, ct).ConfigureAwait(false);
-            if (summaryOutcome.IsFailure)
-                return summaryOutcome.ConvertFailure<CompactionResult>();
-
-            stopwatch.Stop();
-
-            string summary = summaryOutcome.Value;
-
             // #3391: this is the single gate between a raw summarizer reply and
-            // the session's summary anchor. The previously-dead
-            // CompactionResultValidator classifies blank/no-content and visibly
-            // truncated replies BEFORE any CompactionResult (and therefore any
-            // snapshot) is built. Refusing here makes the caller publish
-            // CompactionFailedEvent instead of appending a broken anchor that
-            // would silently discard the whole compressed head. F19's empty
-            // case is a subset of this check; its text and log event stay intact.
-            CompactionResultKind kind = CompactionResultValidator.Classify(summary);
-            if (CompactionResultValidator.ShouldRetry(kind))
+            // the session's summary anchor. The validator classifies blank/
+            // no-content and structurally truncated replies BEFORE any
+            // CompactionResult (and therefore any snapshot) is built. A bad
+            // reply is retried once so a transient refusal does not engage the
+            // sticky truncation fallback; a second refusal still fails closed.
+            string summary = string.Empty;
+            for (int attempt = 0; attempt < 2; attempt++)
             {
+                Result<string> summaryOutcome =
+                    await CollectSummaryAsync(summaryClient, request, ct).ConfigureAwait(false);
+                if (summaryOutcome.IsFailure)
+                    return summaryOutcome.ConvertFailure<CompactionResult>();
+
+                string candidate = summaryOutcome.Value;
+                CompactionResultKind kind = CompactionResultValidator.Classify(candidate);
+                if (!CompactionResultValidator.ShouldRetry(kind))
+                {
+                    summary = candidate;
+                    break;
+                }
+
+                if (attempt == 0)
+                {
+                    CompactionServiceLog.SummaryValidationRetry(
+                        logger, sessionId, CompactionResultValidator.Describe(kind));
+                    continue;
+                }
+
                 if (kind == CompactionResultKind.Empty)
                 {
                     CompactionServiceLog.EmptySummaryRefused(logger, sessionId);
@@ -578,6 +657,8 @@ public sealed class CompactionService(
                 CompactionServiceLog.TruncatedSummaryRefused(logger, sessionId, reason);
                 return Result.Failure<CompactionResult>($"Compaction refused: {reason}");
             }
+
+            stopwatch.Stop();
 
             int summaryTokens = tokenTracker.Estimate(summary);
             int tokensSaved = ComputeTokensSaved(messages, tailStart, summaryTokens);
@@ -698,7 +779,7 @@ public sealed class CompactionService(
     }
 
     /// <summary>One summarization streaming attempt: transient error events throw so the retry policy can replay them.</summary>
-    private static async Task<Result<string>> StreamSummaryOnceAsync(
+    private async Task<Result<string>> StreamSummaryOnceAsync(
         ILlmClient summaryClient,
         LlmRequest request,
         CancellationToken ct)
@@ -710,6 +791,12 @@ public sealed class CompactionService(
             if (evt is TextDeltaEvent td)
             {
                 summaryBuilder.Builder.Append(td.Delta);
+            }
+            if (evt is StepFinishEvent { Usage: { } usage })
+            {
+                // Summary spend is real provider spend; record it so session
+                // stats and budgets see it.
+                tokenTracker.RecordTurnUsage(usage);
             }
             if (evt is ErrorEvent err)
             {
@@ -811,12 +898,44 @@ public sealed class CompactionService(
         return tailStart;
     }
 
-    /// <summary>Budget cut, tail-turns floor and orphan skip in one place so the shrink ladder reuses them.</summary>
+    /// <summary>Budget cut, tail-turns floor, newest-user pin and orphan skip in one place so the shrink ladder reuses them.</summary>
     private int ComputeCut(IReadOnlyList<AgentMessage> messages, int budget, int tailTurns)
     {
         int tailStart = FindTailStartByBudget(messages, budget);
         tailStart = ApplyTailTurnsMinimum(messages, tailStart, tailTurns);
+        tailStart = ApplyNewestUserPin(messages, tailStart, budget);
         return SkipOrphanToolResults(messages, tailStart);
+    }
+
+    /// <summary>
+    ///     Keeps the newest user request verbatim when it alone exceeds the tail
+    ///     budget. Without this, a single oversized request breaks the backward
+    ///     walk with <c>tailStart == Count</c> and the whole history folds into
+    ///     the summary, replacing the user's words with the model's paraphrase.
+    /// </summary>
+    private int ApplyNewestUserPin(IReadOnlyList<AgentMessage> messages, int tailStart, int budget)
+    {
+        int newestUserIndex = -1;
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            if (messages[i] is UserMessage)
+            {
+                newestUserIndex = i;
+                break;
+            }
+        }
+
+        if (newestUserIndex < 0 || tailStart <= newestUserIndex)
+        {
+            return tailStart;
+        }
+
+        if (tokenTracker.EstimateMessage(messages[newestUserIndex]) <= budget)
+        {
+            return tailStart;
+        }
+
+        return newestUserIndex;
     }
 
     /// <summary>Estimated tokens of the kept tail <c>messages[tailStart..]</c>.</summary>
@@ -881,8 +1000,7 @@ public sealed class CompactionService(
     ///     double) gets the same derivation against the configured floor.
     /// </summary>
     private int ReserveTokensFor(ModelInfo model) =>
-        (tokenTracker as TokenTracker)?.EffectiveReserveTokens(model)
-        ?? Math.Max(CompactionPolicy.DefaultReserveTokens, (int)(model.ContextWindow * TokenTracker.ContextReserveShare));
+        CompactionPolicy.EffectiveReserveTokens(tokenTracker, model);
 
     /// <summary>
     ///     The cut point never opens the kept tail on an orphan tool result
@@ -969,8 +1087,9 @@ public sealed class CompactionService(
     ///     head back into a model with <c>ContextWindow</c> input tokens, so an
     ///     uncapped paste re-overfills the very window compaction is freeing
     ///     (#1106 row 6). Walks back from the tail keeping the newest head
-    ///     messages inside <c>ContextWindow − output − reserve</c>; at least
-    ///     the newest head message is always kept.
+    ///     messages inside <c>ContextWindow − output − reserve</c>. A single
+    ///     message that alone exceeds the budget is omitted rather than forced
+    ///     in, so the summary request cannot overflow a small summary model.
     /// </summary>
     /// <remarks>
     ///     #1106 (divergent reserves): the subtracted reserve is the tracker's
@@ -988,10 +1107,10 @@ public sealed class CompactionService(
         // is the only one that applies (#1106 divergent reserves).
         int reserveTokens = ReserveTokensFor(summaryModel);
         int budget = summaryModel.ContextWindow - SummaryMaxOutputTokens - reserveTokens;
-        int start = tailStart - 1;
-        if (budget <= 0 || start < 0)
+        int start = tailStart;
+        if (budget <= 0)
         {
-            return Math.Max(0, start);
+            return start;
         }
 
         int promptTokens = 0;
@@ -1008,6 +1127,27 @@ public sealed class CompactionService(
         }
 
         return start;
+    }
+
+    /// <summary>
+    ///     The newest compaction summary in the head when the prompt cap dropped
+    ///     it from the rendered slice; null when it is already inside the slice
+    ///     or there is no prior summary.
+    /// </summary>
+    private static AssistantMessage? FindPreviousSummary(
+        IReadOnlyList<AgentMessage> messages,
+        int tailStart,
+        int promptStart)
+    {
+        for (int i = tailStart - 1; i >= 0; i--)
+        {
+            if (messages[i] is AssistantMessage { IsSummary: true } summary)
+            {
+                return i < promptStart ? summary : null;
+            }
+        }
+
+        return null;
     }
 
 }
@@ -1056,5 +1196,8 @@ internal static partial class CompactionServiceLog
 
     [LoggerMessage(EventId = 13, Level = LogLevel.Warning, Message = "Compaction summary for session {SessionId} failed validation ({Reason}); refusing to persist a broken anchor")]
     public static partial void TruncatedSummaryRefused(ILogger logger, string sessionId, string reason);
+
+    [LoggerMessage(EventId = 14, Level = LogLevel.Information, Message = "Compaction summary for session {SessionId} failed validation ({Reason}); retrying once")]
+    public static partial void SummaryValidationRetry(ILogger logger, string sessionId, string reason);
 
 }

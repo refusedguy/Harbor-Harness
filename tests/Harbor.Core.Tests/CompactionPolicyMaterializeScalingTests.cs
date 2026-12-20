@@ -5,7 +5,7 @@
 // TWO O(history) scans on every turn — the reverse scan for the newest summary
 // plus the forward anchor walk, twice per turn — even when NOTHING was
 // compacted (#1533: TurnRunner.cs:592 for the reverse scan and
-// CompactionBehavior.cs:306 after a fresh compaction). Both files moved to
+// CompactionBehavior.cs:307 after a fresh compaction). Both files moved to
 // Harbor.AgentRuntime by #1623. After #1533 the anchor is remembered per input list: an
 // unchanged history returns the remembered answer with zero rescans and zero
 // allocations (still the input instance itself when there is no summary, so
@@ -25,15 +25,14 @@
 //    linear in the live history, so its whole run was quadratic: ratio 3.00.
 //    The cached shape rescans only the appended window: linear, ratio 2.00.
 //
-//  - SUMMARY-ANCHORED history: the materialize view is REBUILT per turn (the
-//    per-turn copy is the historical cost, kept — ownership of a shared
-//    mutable view list would trade the scan for a race, §OOP-001), so a
-//    growing-legs shape cannot separate the scan from the copy. This shape
-//    is measured at a FIXED history instead: the small leg materializes an
-//    N-message summarized history N times, the large leg a 2N-message one.
-//    That is exactly the within-turn repeat call (#97: "O(n) twice per
-//    turn"): the FIRST call of each leg pays the full scan + view, every
-//    subsequent call rides the anchor cache.
+//  - SUMMARY-ANCHORED history: the materialize view is an O(1) read-only
+//    wrapper over the raw list (summary + kept range + post-summary range),
+//    so appends no longer copy the whole view. This shape is measured at a
+//    FIXED history: the small leg materializes an N-message summarized
+//    history N times, the large leg a 2N-message one. That is the within-turn
+//    repeat call (#97: "O(n) twice per turn"): the FIRST call of each leg
+//    pays the scan + wrapper, every subsequent call rides the anchor cache.
+//    The append-materialize allocation probe below pins the O(1) wrapper.
 //
 //     t(2N) <= 3 * t(N)     (time, plus the #1652 1.05 band)
 //     alloc(2N) <= 3 * alloc(N)   (allocations, strict)
@@ -163,12 +162,8 @@ public class CompactionPolicyMaterializeScalingTests
     ///     leg a 2N-message history the same number of times — exactly the
     ///     within-turn repeat call (TurnRunner's materialize, then
     ///     CompactionBehavior's). The first call of each leg pays the scan plus
-    ///     the view build; every later call rides the anchor cache and must be
-    ///     independent of the history length. The growing shape deliberately
-    ///     has no gate here: the per-turn view REBUILD is history-linear even
-    ///     after #1533 (the old scan cost removed, the copy kept), which would
-    ///     pin the ratio at the 3.0 boundary — a fair statement about history,
-    ///     not a usable gate.
+    ///     the O(1) view wrapper; every later call rides the anchor cache and
+    ///     is independent of the history length.
     /// </summary>
     [Test]
     [Timeout(240_000)]
@@ -225,6 +220,37 @@ public class CompactionPolicyMaterializeScalingTests
                 $"[scaling] materialize-repeat-call#1533-legacy(summarized): report-only companion skipped; "
                 + $"set {LegacyReportEnv}=1 to measure it (feeds docs/BENCHMARKS.md, never gates).");
         }
+    }
+
+    [Test]
+    public async Task SummarizedHistory_AppendMaterialize_AllocationDoesNotScaleWithHistory()
+    {
+        var warm = BuildSummarizedHistory(3).History;
+        warm.Add(MessageFixtures.User("warm"));
+        _ = CompactionPolicy.MaterializeCompactedView(warm);
+
+        long small = Math.Min(
+            MeasureSummarizedAppendAllocation(1_000),
+            MeasureSummarizedAppendAllocation(1_000));
+        long large = Math.Min(
+            MeasureSummarizedAppendAllocation(10_000),
+            MeasureSummarizedAppendAllocation(10_000));
+
+        await Assert.That(large).IsLessThan(2_048)
+            .Because("the two-segment view wrapper is O(1) per append; the old BuildView copied the whole view");
+        await Assert.That(large).IsLessThanOrEqualTo(small + 512);
+    }
+
+    private static long MeasureSummarizedAppendAllocation(int seedCount)
+    {
+        var (history, _) = BuildSummarizedHistory(seedCount);
+        var next = MessageFixtures.User("next");
+        _ = CompactionPolicy.MaterializeCompactedView(history);
+        return AllocationProbe.MeasureThread(() =>
+        {
+            history.Add(next);
+            _ = CompactionPolicy.MaterializeCompactedView(history);
+        });
     }
 
     private static bool LegacyReportEnabled() =>
@@ -432,7 +458,9 @@ public class CompactionPolicyMaterializeScalingTests
     /// </summary>
     private static (List<AgentMessage> History, AgentMessage Summary) BuildSummarizedHistory(int count)
     {
-        var history = new List<AgentMessage>(count + 1);
+        // One spare slot so the append-materialize probe measures the view
+        // wrapper, not a List growth.
+        var history = new List<AgentMessage>(count + 2);
         string anchorId = string.Empty;
         for (int i = 0; i < count; i++)
         {

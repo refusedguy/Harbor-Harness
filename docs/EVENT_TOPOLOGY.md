@@ -36,7 +36,7 @@ producers (await PublishAsync directly)
   AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs:356,520,573,598,616,631,642
   ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:594,666,766,785,802,924
   ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:145
-  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:275,311,604
+  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:275,312,605
   SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs:214
   TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:263,291,327,338,353,497,825,946,1003,1039,1289,1437
   ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs:131,215,262,287,307,329
