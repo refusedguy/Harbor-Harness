@@ -34,11 +34,11 @@ snapshot of subscribers in the publisher's own call stack**.
 ```
 producers (await PublishAsync directly)
   AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs:356,520,573,598,616,631,642
-  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:594,666,766,785,802,924
+  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:595,672,772,791,808,948
   ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:145
-  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:275,312,605
+  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:281,318,625
   SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs:214
-  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:263,291,327,338,353,497,825,946,1003,1039,1289,1437
+  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:265,293,329,340,355,499,861,982,1039,1075,1325,1473
   ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs:131,215,262,287,307,329
   UpdateCoalescer ............... src/Harbor.AgentRuntime/Agents/UpdateCoalescer.cs:238
   DefaultSessionContext ......... src/Harbor.AgentRuntime/Agents/DefaultSessionContext.cs:253
@@ -58,7 +58,7 @@ InMemoryEventBus.PublishAsync ... src/Harbor.Registries/Events/InMemoryEventBus.
 subscribers (all in-process, each owns its IDisposable — see §6)
   DefaultAgent listeners (per caller) ....... src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:374-378
   DiagnosticsAggregator (tool/agent errors) . src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107
-  EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:146
+  EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:150
   InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96
   CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:178
   ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:315
@@ -131,8 +131,8 @@ the list is now complete because there is nothing left off it.
 
 | Channel | Location | Role |
 |---|---|---|
-| Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:446-451` | replay-before-live per client; writer never silently drops |
-| RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs:36-41` | wire frames arriving from the server; not a bus subscriber |
+| Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:532-537` | replay-before-live per client; writer never silently drops |
+| RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs:39-45` | wire frames arriving from the server; not a bus subscriber |
 | In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:97-102` | latest-events-visible TUI semantics |
 | CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:92`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:180`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:295` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
 | Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs:13-18` (held by `DefaultAgent.cs:72`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs:179` | agent steering messages, unrelated to the bus |
@@ -204,7 +204,7 @@ is the subscriber's business, and the live branches are:
   interleave arbitrarily; "channel-acceptance order" is just whichever
   `PublishAsync` body runs first — there is no sequence number on `AgentEvent`
   (contrast `EventEnvelope.Sequence` at the IPC edge,
-  `EventBroadcaster.cs:263`). Subscribers attached mid-flight may miss earlier
+  `EventBroadcaster.cs:327`). Subscribers attached mid-flight may miss earlier
   events of a concurrent burst.
 - **G4 — no order across parallel callbacks, by construction.** Callbacks run
   sequentially in subscription order, but a slow subscriber is orphaned after
@@ -228,7 +228,7 @@ is the subscriber's business, and the live branches are:
   (`src/Harbor.Abstractions/Events/IEventBus.cs:21-`) and `InMemoryEventBus`
   implements neither. Shutdown hygiene lives in subscribers:
   `EventBroadcaster.DisposeAsync` unsubscribes and stops per-client writers
-  (`EventBroadcaster.cs:110-126`), `InProcessHarborClient` unsubscribes and
+  (`EventBroadcaster.cs:116-132`), `InProcessHarborClient` unsubscribes and
   completes its channel (`InProcessHarborClient.cs:246-255`). In-flight
   `PublishAsync` calls honour the caller's `CancellationToken` — cancellation
   abandons the remaining fan-out (tail loss by design).
@@ -239,7 +239,7 @@ is the subscriber's business, and the live branches are:
   `EventTopologySemanticsTests.LateSubscriber_SeesFutureOnly_ScrollbackIsSnapshot`.
   Cross-process reconnect replay exists **only** at the IPC edge via
   `lastSequence` cursor against the 1000-envelope server ring
-  (`EventBroadcaster.cs:51,159-206`); a gap older than the ring
+  (`EventBroadcaster.cs:55,185-268`); a gap older than the ring
   requires full resync (no in-bus cursor/dedup primitive).
 - **The scrollback ring is armed by its first reader (#518).** The topology
   answer to "is retention part of the bus contract?" is *yes* — the pull above is
@@ -382,7 +382,7 @@ is the subscriber's business, and the live branches are:
    which is also why an interface change there would have gone unverified, CI
    does not compile it. Of the 393 sites, 362 are awaited, 26 hand the `Task`
    to a caller that awaits it (25 of them in `tests/`, and one product site,
-   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs:1039`, an expression-bodied
+   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs:1075`, an expression-bodied
    helper whose callers all await), and 5 are sync-waited in the benchmarks. All
    40 product sites await exactly once, so the `Task`→`ValueTask` single-await
    hazard would not have broken anything today, and would still be a hazard,

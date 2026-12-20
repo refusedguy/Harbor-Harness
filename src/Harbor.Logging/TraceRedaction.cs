@@ -53,6 +53,8 @@ internal static class TraceRedaction
         };
     }
 
+    internal static string? RedactText(string? text) => text is null ? null : RedactString(text);
+
     internal static string Cap(string text, int maxLength) =>
         text.Length <= maxLength
             ? text

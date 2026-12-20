@@ -13,6 +13,7 @@ namespace Harbor.Telemetry.Tests;
 public class TraceRecorderTests
 {
     private static readonly ActivitySource TestSource = new("Harbor");
+    private static readonly ActivitySource DebugTestSource = new(TraceRecorder.DebugSourceName);
 
     [Test]
     public async Task Recorder_WritesOnlyFourCoarseKinds_AndCapturesFields()
@@ -276,6 +277,285 @@ public class TraceRecorderTests
         {
             DeleteRoot(root);
         }
+    }
+
+    [Test]
+    public async Task DebugFlag_ParsesOnlyTruthyValues()
+    {
+        await Assert.That(TraceRecorder.IsEnabledValue("1")).IsTrue();
+        await Assert.That(TraceRecorder.IsEnabledValue("true")).IsTrue();
+        await Assert.That(TraceRecorder.IsEnabledValue("YES")).IsTrue();
+        await Assert.That(TraceRecorder.IsEnabledValue("On")).IsTrue();
+        foreach (string? value in new string?[] { null, "", "0", "false", "no", "off", "2", "enabled" })
+        {
+            await Assert.That(TraceRecorder.IsEnabledValue(value)).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task DebugDisabled_DebugSourceIsNotListenedTo_AndNoStartupRecordIsWritten()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            StartupDebug.ResetForTests(false);
+            using (var recorder = new TraceRecorder(Path.Combine(root, "traces"), capacity: 8, debug: false))
+            {
+                await Assert.That(DebugTestSource.HasListeners()).IsFalse();
+                for (int i = 0; i < 5; i++) EmitDebug("ipc", "off-session");
+                Emit("Turn", "off-session");
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "off-session.jsonl"));
+            await Assert.That(events.Count).IsEqualTo(1);
+            await Assert.That(events[0].GetProperty("kind").GetString()).IsEqualTo("turn");
+            await Assert.That(File.Exists(Path.Combine(root, "traces", "startup.jsonl"))).IsFalse();
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
+    public async Task DebugEnabled_EmitsKindsFieldsStartupAndRedactsPlantedSecrets()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            const string secretProvider = "sk-debug-secret-0123456789";
+            const string secretBearer = "Bearer tok-debug-secret-abcdef";
+            StartupDebug.ResetForTests(true);
+            StartupDebug.Mark("entry");
+            StartupDebug.Mark("host-built");
+            using (var recorder = new TraceRecorder(Path.Combine(root, "traces"), capacity: 64, debug: true))
+            {
+                Emit("Turn", "sess-debug", activity =>
+                {
+                    activity.SetTag("turn.id", 1);
+                    activity.SetTag("turn.cost_usd", 0.25);
+                    activity.SetTag("tokens.in", 75);
+                    activity.SetTag("tokens.out", 10);
+                    activity.SetTag("tokens.cache_read", 25);
+                });
+                Emit("LLM.Call", "sess-debug", activity =>
+                {
+                    activity.SetTag("gen_ai.provider.name", "openai");
+                    activity.SetTag("gen_ai.request.model", "gpt-test");
+                    activity.SetTag("gen_ai.prompt.tokens", 75);
+                    activity.SetTag("gen_ai.completion.tokens", 10);
+                    activity.SetTag("gen_ai.cache_read.tokens", 25);
+                    activity.SetTag("llm.ttft_ms", 42.5);
+                    activity.SetTag("llm.retries", 1);
+                    activity.SetTag("http.status_code", 429);
+                    activity.SetTag("llm.error_kind", "RateLimit");
+                    activity.SetTag("error", "api_key=" + secretProvider);
+                });
+                Emit("Tool.Execute", "sess-debug", activity =>
+                {
+                    activity.SetTag("gen_ai.tool.name", "bash");
+                    activity.SetTag("gen_ai.tool.call.id", "call-1");
+                    activity.SetTag("tool.args", Json("{\"command\":\"ls\",\"password\":\"hunter2\"}"));
+                    activity.SetTag("tool.outcome", "ok");
+                    activity.SetTag("tool.exit_code", 7);
+                });
+                EmitDebug("ipc", "sess-debug", activity =>
+                {
+                    activity.SetTag("ipc.op", "request");
+                    activity.SetTag("ipc.side", "client");
+                    activity.SetTag("ipc.request_type", "SendPromptRequest");
+                    activity.SetTag("ipc.response_type", "OkResponse");
+                    activity.SetTag("error", "Authorization: " + secretBearer);
+                });
+                EmitDebug("provider", "sess-debug", activity =>
+                {
+                    activity.SetTag("provider.op", "retry");
+                    activity.SetTag("gen_ai.provider.name", "openai");
+                    activity.SetTag("gen_ai.request.model", "gpt-test");
+                    activity.SetTag("provider.attempt", 2);
+                    activity.SetTag("provider.error_kind", "RateLimit");
+                });
+                EmitDebug("lsp", "sess-debug", activity =>
+                {
+                    activity.SetTag("lsp.op", "diagnostics");
+                    activity.SetTag("lsp.file", "/tmp/plant.cs");
+                    activity.SetTag("lsp.server", "csharp");
+                    activity.SetTag("lsp.diagnostic_count", 3);
+                });
+                EmitDebug("compaction", "sess-debug", activity =>
+                {
+                    activity.SetTag("compaction.op", "result");
+                    activity.SetTag("compaction.estimate_tokens", 1000);
+                    activity.SetTag("compaction.actual_tokens", 200);
+                    activity.SetTag("compaction.savings", 800);
+                    activity.SetTag("compaction.pruned_messages", 5);
+                    activity.SetTag("compaction.retries", 1);
+                });
+                EmitDebug("memory", "sess-debug", activity =>
+                {
+                    activity.SetTag("heap_bytes", 1_048_576L);
+                    activity.SetTag("working_set_bytes", 2_097_152L);
+                    activity.SetTag("threads", 12);
+                });
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "sess-debug.jsonl"));
+            string[] kinds = events.Select(e => e.GetProperty("kind").GetString()!).ToArray();
+            await Assert.That(kinds).Contains("turn");
+            await Assert.That(kinds).Contains("llm");
+            await Assert.That(kinds).Contains("tool");
+            await Assert.That(kinds).Contains("provider");
+            await Assert.That(kinds).Contains("ipc");
+            await Assert.That(kinds).Contains("lsp");
+            await Assert.That(kinds).Contains("compaction");
+            await Assert.That(kinds).Contains("memory");
+
+            JsonElement llm = events.First(e => e.GetProperty("kind").GetString() == "llm");
+            await Assert.That(llm.GetProperty("error_kind").GetString()).IsEqualTo("RateLimit");
+            JsonElement providerCall = events.First(e =>
+                e.GetProperty("kind").GetString() == "provider" && e.TryGetProperty("op", out JsonElement op) && op.GetString() == "call");
+            await Assert.That(providerCall.GetProperty("cache_hit_pct").GetDouble()).IsEqualTo(25.0);
+            await Assert.That(providerCall.GetProperty("http_status").GetInt32()).IsEqualTo(429);
+            JsonElement tool = events.First(e => e.GetProperty("kind").GetString() == "tool");
+            await Assert.That(tool.GetProperty("exit_code").GetInt32()).IsEqualTo(7);
+            await Assert.That(tool.GetProperty("call_id").GetString()).IsEqualTo("call-1");
+            await Assert.That(tool.GetProperty("args").GetString()).Contains("[redacted]");
+            JsonElement compaction = events.First(e => e.GetProperty("kind").GetString() == "compaction");
+            await Assert.That(compaction.GetProperty("savings").GetInt64()).IsEqualTo(800L);
+            await Assert.That(compaction.GetProperty("actual_tokens").GetInt64()).IsEqualTo(200L);
+            JsonElement memory = events.First(e => e.GetProperty("kind").GetString() == "memory");
+            await Assert.That(memory.GetProperty("heap_bytes").GetInt64()).IsEqualTo(1_048_576L);
+            await Assert.That(memory.GetProperty("threads").GetInt32()).IsEqualTo(12);
+            JsonElement lsp = events.First(e => e.GetProperty("kind").GetString() == "lsp");
+            await Assert.That(lsp.GetProperty("diagnostic_count").GetInt32()).IsEqualTo(3);
+
+            string allText = string.Join('\n', events.Select(e => e.GetRawText()));
+            await Assert.That(allText).DoesNotContain(secretProvider);
+            await Assert.That(allText).DoesNotContain("tok-debug-secret-abcdef");
+            await Assert.That(allText).DoesNotContain("hunter2");
+            await Assert.That(allText).Contains("[redacted]");
+
+            List<JsonElement> startup = await ReadEventsAsync(Path.Combine(root, "traces", "startup.jsonl"));
+            await Assert.That(startup.Count).IsEqualTo(1);
+            JsonElement startupRecord = startup[0];
+            await Assert.That(startupRecord.GetProperty("kind").GetString()).IsEqualTo("startup");
+            await Assert.That(startupRecord.GetProperty("phases").GetArrayLength()).IsEqualTo(2);
+            await Assert.That(startupRecord.GetProperty("total_ms").GetDouble()).IsGreaterThanOrEqualTo(0.0);
+            await Assert.That(startupRecord.TryGetProperty("heap_bytes", out _)).IsTrue();
+            await Assert.That(startupRecord.TryGetProperty("working_set_bytes", out _)).IsTrue();
+            await Assert.That(startupRecord.TryGetProperty("threads", out _)).IsTrue();
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
+    public async Task DebugBoundedQueue_DropsAndCountsDebugRecordsToo()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            StartupDebug.ResetForTests(false);
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var recorder = new TraceRecorder(
+                Path.Combine(root, "traces"),
+                capacity: 2,
+                openStream: path => new BlockingStream(gate, path),
+                debug: true);
+            try
+            {
+                for (int i = 0; i < 20; i++) EmitDebug("ipc", "bounded-debug", activity => activity.SetTag("ipc.op", "request"));
+                await Assert.That(recorder.DroppedCount).IsGreaterThan(0);
+            }
+            finally
+            {
+                gate.TrySetResult();
+                recorder.Dispose();
+            }
+
+            await Assert.That(recorder.WrittenCount + recorder.DroppedCount).IsEqualTo(20);
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "bounded-debug.jsonl"));
+            await Assert.That(events.Count).IsEqualTo(recorder.WrittenCount);
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
+    public async Task DebugFailIsolation_UnwritableDirectoryAndThrowingStreamNeverThrow()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            StartupDebug.ResetForTests(false);
+            File.WriteAllText(Path.Combine(root, "traces"), "not a directory");
+            using (var recorder = new TraceRecorder(Path.Combine(root, "traces"), capacity: 4, debug: true))
+            {
+                await Assert.That(recorder.IsDisabled).IsTrue();
+                EmitDebug("memory", "debug-unwritable", activity => activity.SetTag("heap_bytes", 1L));
+                EmitDebug("lsp", "debug-unwritable", activity => activity.SetTag("lsp.op", "notify"));
+            }
+
+            using (var recorder = new TraceRecorder(
+                       Path.Combine(root, "sink-debug"),
+                       capacity: 4,
+                       openStream: _ => new ThrowingStream(),
+                       debug: true))
+            {
+                EmitDebug("compaction", "debug-failing", activity => activity.SetTag("compaction.op", "trigger"));
+                recorder.Dispose();
+                await Assert.That(recorder.IsDisabled).IsTrue();
+            }
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
+    public async Task Start_ReadsHarborDebugEnvironmentFlag()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            using (var env = new EnvScope("HARBOR_DEBUG"))
+            {
+                env.Set("HARBOR_DEBUG", "yes");
+                StartupDebug.ResetForTests();
+                using (var recorder = TraceRecorder.Start(root))
+                {
+                    await Assert.That(DebugTestSource.HasListeners()).IsTrue();
+                    Emit("Turn", "env-debug");
+                    EmitDebug("provider", "env-debug", activity => activity.SetTag("provider.op", "retry"));
+                }
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "env-debug.jsonl"));
+            await Assert.That(events.Select(e => e.GetProperty("kind").GetString()!).ToArray())
+                .IsEquivalentTo(["turn", "provider"]);
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    private static void EmitDebug(string kind, string sessionId, Action<Activity>? tag = null)
+    {
+        using Activity? activity = DebugTestSource.StartActivity(kind);
+        if (activity is null) return;
+        activity.SetTag("session.id", sessionId);
+        tag?.Invoke(activity);
     }
 
     private static void Emit(string operation, string sessionId, Action<Activity>? tag = null)

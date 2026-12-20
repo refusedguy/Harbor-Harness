@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 using Harbor.Abstractions.Lsp;
 using Microsoft.Extensions.Logging;
@@ -28,6 +29,7 @@ namespace Harbor.Lsp;
 /// </remarks>
 internal sealed class LspDiagnosticSink
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private readonly ConcurrentDictionary<string, List<LspDiagnostic>> _diagnostics = new();
     private readonly ConcurrentDictionary<string, long> _sequences = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _waiters = new();
@@ -140,6 +142,20 @@ internal sealed class LspDiagnosticSink
             if (_waiters.TryRemove(filePath, out TaskCompletionSource? waiter))
             {
                 waiter.TrySetResult();
+            }
+
+            if (DebugSource.HasListeners())
+            {
+                string? sessionId = Activity.Current?.GetTagItem("session.id") as string;
+                using Activity? activity = DebugSource.StartActivity("lsp");
+                if (activity is not null)
+                {
+                    activity.SetTag("session.id", sessionId ?? "default");
+                    activity.SetTag("lsp.op", "diagnostics");
+                    activity.SetTag("lsp.server", _serverId);
+                    activity.SetTag("lsp.file", filePath);
+                    activity.SetTag("lsp.diagnostic_count", list.Count);
+                }
             }
 
             Published?.Invoke(this, new LspDiagnosticsChangedEventArgs(filePath));

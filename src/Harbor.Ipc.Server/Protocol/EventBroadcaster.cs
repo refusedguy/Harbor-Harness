@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Harbor.Ipc.Protocol;
 /// <summary>
 ///     Broadcasts <see cref="HarborEvent" />s to all connected client streams.
@@ -47,6 +49,8 @@ namespace Harbor.Ipc.Protocol;
 /// </remarks>
 public sealed class EventBroadcaster : IAsyncDisposable
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+
     /// <summary>Reconnect replay window (A1 MAX_GAP): envelopes retained server-side.</summary>
     public const int MaxReplayEnvelopes = 1000;
 
@@ -359,10 +363,23 @@ public sealed class EventBroadcaster : IAsyncDisposable
         {
             if (!alive[i])
             {
+                EmitOverflowDebug(snapshot[i].ClientId);
                 EventBroadcasterLog.EvictingFullClient(_logger);
                 await EvictAsync(snapshot[i]).ConfigureAwait(false);
             }
         }
+    }
+
+    private static void EmitOverflowDebug(string clientId)
+    {
+        if (!DebugSource.HasListeners()) return;
+        using Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return;
+        activity.SetTag("session.id", "default");
+        activity.SetTag("ipc.op", "overflow");
+        activity.SetTag("ipc.side", "server");
+        activity.SetTag("ipc.request_type", clientId);
+        activity.SetTag("error", "client outbound queue full");
     }
 
     /// <summary>

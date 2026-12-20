@@ -281,7 +281,8 @@ internal static class SsePump
         Action<HttpResponseMessage>? onResponse = null,
         Func<Exception, CancellationToken, ErrorEvent>? mapSendFailure = null,
         Action<Exception>? onTransportError = null,
-        Action? onComplete = null)
+        Action? onComplete = null,
+        Action<ProviderErrorKind>? onErrorKind = null)
     {
         // #1526: the spread of one whole-line `string` per raw line from the
         // old StreamReader loop stops at the NDJSON seam. The core pump hands
@@ -291,7 +292,7 @@ internal static class SsePump
         var handler = new NdjsonLineHandler(onLine);
         return RunCoreAsync(
             writer, http, request, handler.HandleAsync, apiErrorLabel, logger, ct,
-            onResponse, mapSendFailure, onTransportError, onComplete);
+            onResponse, mapSendFailure, onTransportError, onComplete, onErrorKind);
     }
 
     /// <summary>
@@ -314,7 +315,8 @@ internal static class SsePump
         Action<HttpResponseMessage>? onResponse = null,
         Func<Exception, CancellationToken, ErrorEvent>? mapSendFailure = null,
         Action<Exception>? onTransportError = null,
-        Action? onComplete = null)
+        Action? onComplete = null,
+        Action<ProviderErrorKind>? onErrorKind = null)
     {
         try
         {
@@ -331,9 +333,10 @@ internal static class SsePump
             }
             catch (Exception ex)
             {
-                await writer.WriteAsync(
-                    mapSendFailure?.Invoke(ex, ct)
-                    ?? ProviderErrors.HttpSendFailure(ex, ct), ct).ConfigureAwait(false);
+                ErrorEvent sendFailure = mapSendFailure?.Invoke(ex, ct)
+                    ?? ProviderErrors.HttpSendFailure(ex, ct);
+                onErrorKind?.Invoke(sendFailure.Kind);
+                await writer.WriteAsync(sendFailure, ct).ConfigureAwait(false);
                 return;
             }
             finally
@@ -361,6 +364,8 @@ internal static class SsePump
                     // retry side-channel and sleeps it (clamped to the budget)
                     // instead of burning attempts on a fixed backoff.
                     TryParseRetryAfter(response, out TimeSpan? retryAfter);
+                    ProviderErrorKind errorKind = ProviderErrors.ClassifyResponse(response.StatusCode, errorBody);
+                    onErrorKind?.Invoke(errorKind);
                     await writer.WriteAsync(new ErrorEvent(
                         bounded,
                         errorBody.Length > ProviderErrors.MaxProviderErrorBodyChars ? errorBody : null,
@@ -371,7 +376,7 @@ internal static class SsePump
                         // exceeds the context window"). The body is therefore
                         // what classifies it, and the agent loop compacts and
                         // retries on that kind.
-                        Kind: ProviderErrors.ClassifyResponse(response.StatusCode, errorBody),
+                        Kind: errorKind,
                         StatusCode: (int)response.StatusCode,
                         RetryAfter: retryAfter), ct).ConfigureAwait(false);
                     return;
@@ -402,9 +407,11 @@ internal static class SsePump
             // perspective — the terminal ErrorEvent reaches the consumer,
             // but without a log line the failure is invisible in traces.
             SsePumpLog.StreamFailed(logger, ex, apiErrorLabel, ex.Message);
+            ProviderErrorKind errorKind = ProviderErrors.FromException(ex, ct);
+            onErrorKind?.Invoke(errorKind);
             await writer.WriteAsync(new ErrorEvent(
                 $"Stream failed: {ex.Message}", ex.ToString(),
-                ProviderErrors.FromException(ex, ct)), ct).ConfigureAwait(false);
+                errorKind), ct).ConfigureAwait(false);
         }
     }
 
@@ -767,7 +774,8 @@ internal static class SsePump
         Action<HttpResponseMessage>? onResponse = null,
         Func<Exception, CancellationToken, ErrorEvent>? mapSendFailure = null,
         Action<Exception>? onTransportError = null,
-        Action? onComplete = null)
+        Action? onComplete = null,
+        Action<ProviderErrorKind>? onErrorKind = null)
     {
         // #467: one handler + one delegate per stream. This used to be an
         // `async (line, token) => …` lambda, whose per-call state machine
@@ -776,7 +784,7 @@ internal static class SsePump
         var handler = new SseLineHandler(onData);
         return RunCoreAsync(
             writer, http, request, handler.HandleAsync, apiErrorLabel, logger, ct,
-            onResponse, mapSendFailure, onTransportError, onComplete);
+            onResponse, mapSendFailure, onTransportError, onComplete, onErrorKind);
     }
 
     /// <summary>

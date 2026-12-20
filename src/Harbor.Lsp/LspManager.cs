@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Lsp;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,7 @@ namespace Harbor.Lsp;
 /// </remarks>
 public sealed class LspManager : ILspService
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
@@ -121,6 +123,9 @@ public sealed class LspManager : ILspService
         }
 
         string fullPath = Path.GetFullPath(filePath);
+        string? sessionId = Activity.Current?.GetTagItem("session.id") as string;
+        Activity? notifyDebug = null;
+        Activity? waitDebug = null;
         try
         {
             LspServerSession session;
@@ -132,23 +137,37 @@ public sealed class LspManager : ILspService
             // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
             session = resolved.Value;
             sequence = session.GetDiagnosticsSequence(fullPath);
+            notifyDebug = StartLspDebug("notify", sessionId, fullPath, null);
             changed = await session.ChangeAsync(fullPath, newText, ct).ConfigureAwait(false);
             #pragma warning restore CFE0001
             if (changed.IsFailure)
             {
+                notifyDebug?.SetTag("error", changed.Error);
+                notifyDebug?.Dispose();
+                notifyDebug = null;
                 LspManagerLog.ChangeDegraded(_logger, filePath, changed.Error);
                 return;
             }
+            notifyDebug?.Dispose();
+            notifyDebug = null;
 
             // The read loop updates the sink asynchronously: wait briefly for
             // the publishDiagnostics that answers this didChange.
+            waitDebug = StartLspDebug("wait", sessionId, fullPath, null);
             bool published = await session
                 .WaitForDiagnosticsAsync(fullPath, sequence, DiagnosticsWaitTimeout, ct)
                 .ConfigureAwait(false);
+            if (waitDebug is not null)
+            {
+                waitDebug.SetTag("lsp.op", published ? "wait" : "timeout");
+                waitDebug.SetTag("lsp.timed_out", published ? 0 : 1);
+            }
             if (!published)
             {
                 LspManagerLog.DiagnosticsWaitTimedOut(_logger, fullPath, DiagnosticsWaitTimeout);
             }
+            waitDebug?.Dispose();
+            waitDebug = null;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -156,8 +175,27 @@ public sealed class LspManager : ILspService
         }
         catch (Exception ex)
         {
+            notifyDebug?.SetTag("error", ex.Message);
+            waitDebug?.SetTag("error", ex.Message);
             LspManagerLog.ChangeFailed(_logger, ex, filePath, ex.Message);
         }
+        finally
+        {
+            notifyDebug?.Dispose();
+            waitDebug?.Dispose();
+        }
+    }
+
+    private static Activity? StartLspDebug(string op, string? sessionId, string? filePath, string? server)
+    {
+        if (!DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("lsp");
+        if (activity is null) return null;
+        activity.SetTag("session.id", sessionId ?? "default");
+        activity.SetTag("lsp.op", op);
+        if (filePath is not null) activity.SetTag("lsp.file", filePath);
+        if (server is not null) activity.SetTag("lsp.server", server);
+        return activity;
     }
 
     /// <inheritdoc />

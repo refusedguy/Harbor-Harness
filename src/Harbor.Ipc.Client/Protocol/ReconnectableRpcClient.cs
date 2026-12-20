@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Harbor.Abstractions.Resilience;
 
@@ -56,6 +57,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     // Boundaries for the shared backoff ladder. The formula, the shift clamp and
     // the jitter factor live in TransientFailurePolicy; the reconnect path only
     // supplies its own 0.5 s → 30 s shape (#2600).
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private static readonly TimeSpan ReconnectBaseDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ReconnectMaxDelay = TimeSpan.FromMilliseconds(30_000);
 
@@ -138,8 +140,28 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     /// <summary>Send a request over the current connection (dialing if needed).</summary>
     public async Task<HarborResponse> SendAsync(HarborRequest request, CancellationToken ct = default)
     {
-        var (inner, _) = await DialAsync(ct).ConfigureAwait(false);
-        return await inner.SendAsync(request, ct).ConfigureAwait(false);
+        using Activity? debug = StartIpcDebug("request", request.GetType().Name);
+        try
+        {
+            var (inner, _) = await DialAsync(ct).ConfigureAwait(false);
+            HarborResponse response = await inner.SendAsync(request, ct).ConfigureAwait(false);
+            if (debug is not null)
+            {
+                debug.SetTag("ipc.response_type", response.GetType().Name);
+                if (response is ErrorResponse error) debug.SetTag("error", error.Message);
+            }
+
+            return response;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            debug?.SetTag("error", ex.Message);
+            throw;
+        }
     }
 
     /// <summary>
@@ -363,6 +385,13 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     private async Task DelayBackoffAsync(CancellationToken ct)
     {
         TimeSpan delay = NextBackoffDelay();
+        if (DebugSource.HasListeners())
+        {
+            using Activity? activity = StartIpcDebug("reconnect", requestType: null, sessionId: "default");
+            activity?.SetTag("ipc.attempt", _attempt);
+            activity?.SetTag("ipc.delay_ms", delay.TotalMilliseconds);
+        }
+
         ReconnectableRpcClientLog.ReconnectingIn(_logger, delay.TotalMilliseconds);
         try
         {
@@ -383,6 +412,18 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
         // The disposed inner's read loop dies → the pump treats this
         // generation as dead → backoff → re-dial → re-subscribe.
         await DropConnectionAsync().ConfigureAwait(false);
+    }
+
+    private static Activity? StartIpcDebug(string op, string? requestType, string sessionId = "default")
+    {
+        if (!DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return null;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("ipc.op", op);
+        activity.SetTag("ipc.side", "client");
+        if (requestType is not null) activity.SetTag("ipc.request_type", requestType);
+        return activity;
     }
 
     private static IDisposable RegisterLost(IRpcClient inner, Action onLost)

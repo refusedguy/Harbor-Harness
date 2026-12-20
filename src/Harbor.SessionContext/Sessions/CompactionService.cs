@@ -33,6 +33,8 @@ public sealed class CompactionService(
     int keepRecentTokens = 20000,
     int tailTurns = 2) : ICompactionService
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+
     // #1106 (no-retry summary): the summarization stream rides the same retry
     // budget as the main-loop turn stream (TurnRunner.StreamRetryOptions) —
     // general transients on a seconds budget, 429s on a separate minutes-scale
@@ -608,6 +610,8 @@ public sealed class CompactionService(
         CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
+        using Activity? debug = StartResultDebug(sessionId, messages);
+        int validationRetries = 0;
         try
             {
             (ILlmClient summaryClient, ModelInfo summaryModel) =
@@ -628,9 +632,12 @@ public sealed class CompactionService(
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 Result<string> summaryOutcome =
-                    await CollectSummaryAsync(summaryClient, request, ct).ConfigureAwait(false);
+                    await CollectSummaryAsync(summaryClient, request, sessionId, ct).ConfigureAwait(false);
                 if (summaryOutcome.IsFailure)
+                {
+                    debug?.SetTag("error", summaryOutcome.Error);
                     return summaryOutcome.ConvertFailure<CompactionResult>();
+                }
 
                 string candidate = summaryOutcome.Value;
                 CompactionResultKind kind = CompactionResultValidator.Classify(candidate);
@@ -642,19 +649,25 @@ public sealed class CompactionService(
 
                 if (attempt == 0)
                 {
+                    validationRetries++;
+                    string validationReason = CompactionResultValidator.Describe(kind);
+                    EmitRetryDebug(sessionId, "validation", attempt + 1, validationReason);
+                    debug?.SetTag("compaction.retries", validationRetries);
                     CompactionServiceLog.SummaryValidationRetry(
-                        logger, sessionId, CompactionResultValidator.Describe(kind));
+                        logger, sessionId, validationReason);
                     continue;
                 }
 
                 if (kind == CompactionResultKind.Empty)
                 {
                     CompactionServiceLog.EmptySummaryRefused(logger, sessionId);
+                    debug?.SetTag("error", "Compaction produced an empty summary.");
                     return Result.Failure<CompactionResult>("Compaction produced an empty summary.");
                 }
 
                 string reason = CompactionResultValidator.Describe(kind);
                 CompactionServiceLog.TruncatedSummaryRefused(logger, sessionId, reason);
+                debug?.SetTag("error", "Compaction refused: " + reason);
                 return Result.Failure<CompactionResult>($"Compaction refused: {reason}");
             }
 
@@ -678,6 +691,14 @@ public sealed class CompactionService(
                 summaryModel.Id,
                 summaryFirstKeptId);
 
+            if (debug is not null)
+            {
+                debug.SetTag("compaction.actual_tokens", summaryTokens);
+                debug.SetTag("compaction.savings", tokensSaved);
+                debug.SetTag("compaction.pruned_messages", tailStart);
+                debug.SetTag("compaction.retries", validationRetries);
+            }
+
             return Result.Success(new CompactionResult(
                 summary,
                 tailStart,
@@ -698,9 +719,33 @@ public sealed class CompactionService(
         catch (Exception ex)
         {
             stopwatch.Stop();
+            debug?.SetTag("error", ex.Message);
             CompactionServiceLog.CompactionRunFailed(logger, ex, sessionId);
             return Result.Failure<CompactionResult>($"Compaction failed: {ex.Message}");
         }
+    }
+
+    private Activity? StartResultDebug(string sessionId, IReadOnlyList<AgentMessage> messages)
+    {
+        if (!DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("compaction");
+        if (activity is null) return null;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("compaction.op", "result");
+        activity.SetTag("compaction.estimate_tokens", tokenTracker.EstimateTokens(messages));
+        return activity;
+    }
+
+    private static void EmitRetryDebug(string sessionId, string retryKind, int attempt, string? error)
+    {
+        if (!DebugSource.HasListeners()) return;
+        using Activity? activity = DebugSource.StartActivity("compaction");
+        if (activity is null) return;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("compaction.op", "retry");
+        activity.SetTag("compaction.retry_kind", retryKind);
+        activity.SetTag("compaction.attempt", attempt);
+        if (error is not null) activity.SetTag("error", error);
     }
 
     /// <summary>
@@ -751,6 +796,7 @@ public sealed class CompactionService(
     private async Task<Result<string>> CollectSummaryAsync(
         ILlmClient summaryClient,
         LlmRequest request,
+        string sessionId,
         CancellationToken ct)
     {
         if (retryPolicy is null)
@@ -763,7 +809,11 @@ public sealed class CompactionService(
             return await retryPolicy.ExecuteAsync(
                 attemptCt => StreamSummaryOnceAsync(summaryClient, request, attemptCt),
                 SummaryRetryOptions,
-                (ex, attempt) => CompactionServiceLog.SummaryTransientRetry(logger, attempt, ex.Message),
+                (ex, attempt) =>
+                {
+                    CompactionServiceLog.SummaryTransientRetry(logger, attempt, ex.Message);
+                    EmitRetryDebug(sessionId, "transient", attempt, ex.Message);
+                },
                 ct).ConfigureAwait(false);
         }
         catch (LlmStreamErrorException lex)

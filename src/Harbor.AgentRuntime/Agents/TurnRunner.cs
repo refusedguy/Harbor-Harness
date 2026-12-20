@@ -98,6 +98,7 @@ internal sealed class TurnRunner(
     // published until a host opts in. The loop owns the guard per run.
     bool hardStopOnLoop = false)
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private readonly bool _hardStopOnLoop = hardStopOnLoop;
 
     // #1735: the registry the model-facing catalog comes from. Null keeps the
@@ -254,6 +255,7 @@ internal sealed class TurnRunner(
         activity?.SetTag("session.id", session.Session.Id);
         activity?.SetTag("turn.id", turn);
         activity?.SetTag("gen_ai.request.model", model.Id);
+        EmitMemoryDebug(session.Session.Id, turn);
 
         TurnRunnerLog.TurnStart(logger, turn, agent.Name.Value, agent.Model);
         // #1103: the turn boundary is a fact, not work — it rides None so a
@@ -704,6 +706,7 @@ internal sealed class TurnRunner(
                     retries++;
                     Activity.Current?.SetTag("llm.retries", retries);
                     TurnRunnerLog.TransientStreamFailure(logger, streamFailure.Message, attempt);
+                    EmitProviderRetryDebug(session.Session.Id, model, attempt, streamFailure.Kind);
                 },
                 ct).ConfigureAwait(false);
         }
@@ -760,6 +763,39 @@ internal sealed class TurnRunner(
         }
 
         return new TurnStreamAttempt(outcome, overflowNote, lastPartial);
+    }
+
+    private static void EmitMemoryDebug(string sessionId, int turn)
+    {
+        if (!DebugSource.HasListeners()) return;
+        using Activity? activity = DebugSource.StartActivity("memory");
+        if (activity is null) return;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("turn.id", turn);
+        try
+        {
+            activity.SetTag("heap_bytes", GC.GetTotalMemory(forceFullCollection: false));
+            using Process process = Process.GetCurrentProcess();
+            activity.SetTag("working_set_bytes", process.WorkingSet64);
+            activity.SetTag("threads", process.Threads.Count);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+        {
+            // Snapshot fields are best-effort; the turn must never fail on diagnostics.
+        }
+    }
+
+    private static void EmitProviderRetryDebug(string sessionId, ModelInfo model, int attempt, ProviderErrorKind kind)
+    {
+        if (!DebugSource.HasListeners()) return;
+        using Activity? activity = DebugSource.StartActivity("provider");
+        if (activity is null) return;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("provider.op", "retry");
+        activity.SetTag("gen_ai.provider.name", model.ProviderId);
+        activity.SetTag("gen_ai.request.model", model.Id);
+        activity.SetTag("provider.attempt", attempt);
+        activity.SetTag("provider.error_kind", kind.ToString());
     }
 
     /// <summary>

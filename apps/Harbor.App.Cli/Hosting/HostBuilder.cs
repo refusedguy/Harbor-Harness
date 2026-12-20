@@ -32,10 +32,13 @@ internal static partial class HostBuilder
     {
         string harborDir = EnsureHarborLayout();
         StartupProbe.Checkpoint("ensure-layout");
+        StartupDebug.Mark("harbor-layout");
         var builder = Host.CreateApplicationBuilder();
         StartupProbe.Checkpoint("create-builder");
+        StartupDebug.Mark("host-builder");
         ConfigureLogging(builder, args);
         StartupProbe.Checkpoint("configure-logging");
+        StartupDebug.Mark("configure-logging");
 
         // The bootstrap provider carries the console logger the host is
         // configured through. Its queue is written by a background thread, so
@@ -45,6 +48,7 @@ internal static partial class HostBuilder
         // and disposed with it, which drains the queue before the host's
         // Dispose returns (determinism for the CAF parity captures).
         ServiceProvider bootstrap = builder.Services.BuildServiceProvider();
+        StartupDebug.Mark("bootstrap-provider");
         _loggerFactory = bootstrap.GetRequiredService<ILoggerFactory>();
         _logger = _loggerFactory.CreateLogger(typeof(HostBuilder).FullName ?? "HostBuilder");
         StartupProbe.BindLogger(_logger);
@@ -90,6 +94,7 @@ internal static partial class HostBuilder
 
         var host = builder.Build();
         StartupProbe.Checkpoint("host-build");
+        StartupDebug.Mark("host-built");
 
         // TaskTool holds a DeferredSubAgentRunner forwarder (built eagerly in
         // RegistriesModule, before ISessionStore/IAgentLoop exist). Its Attach

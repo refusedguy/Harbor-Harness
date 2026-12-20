@@ -1,6 +1,7 @@
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Logging;
+using Harbor.Logging;
 using Harbor.Ui.Framework.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Console;
@@ -20,6 +21,7 @@ public static class Program
     public static async Task<int> Main(string[] args)
     {
         StartupProbe.Begin(args);
+        StartupDebug.Mark("entry");
         // Extract --script <path> (or --script=<path>) from args before dispatch.
         // The script is run after the host is built but before the REPL/ask loop
         // starts — so script-registered tools are available to the agent.
@@ -52,11 +54,13 @@ public static class Program
         // --log-level/-ll/--loglevel= form cannot become the dispatch token.
         args = CliArgs.StripLogArgs(args);
         StartupProbe.Checkpoint("arg-parse");
+        StartupDebug.Mark("arg-parse");
         // Shared file logger — also used by HostBuilder. The file ALWAYS captures
         // down to Debug so post-mortem has the full picture. Per-run timestamped
         // file (harbor-cli-{timestamp}.log), FileMode.Append — never overwrites
         // a previous run. Rolling cleanup keeps the last 50 files.
         var fileProvider = HarborLogManager.Initialize("cli", LogLevel.Debug);
+        StartupDebug.Mark("log-init");
 
         // Interactive TUI detection: when the user is about to enter an
         // interactive TUI session (SpectreTUI / Termina / Terminal.Gui /
@@ -160,6 +164,7 @@ public static class Program
         ProgramLog.DispatchingCommand(_logger, verbName);
         StartupProbe.SetCommand(verbName);
         StartupProbe.Checkpoint("dispatch");
+        StartupDebug.Mark("dispatch");
         return await CafPilotVerbs.RunAsync(
             verbName,
             verbName == "ask" && scriptPath is not null ? ["--script", scriptPath, ..tail] : tail);

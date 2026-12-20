@@ -43,6 +43,7 @@
 // through untouched; whether those get retried remains the decision of the
 // caller above (the agent turn path does so in TurnRunner, #270/C7).
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
@@ -112,6 +113,7 @@ public sealed class RetryLlmClientDecorator : ILlmClient
         MaxRetryAfter: TimeSpan.FromMinutes(5));
 
     private static readonly Preflight Empty = new(Enumerator: null, First: null);
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
 
     private readonly ILlmClient _inner;
     private readonly IRetryPolicy _retryPolicy;
@@ -155,8 +157,12 @@ public sealed class RetryLlmClientDecorator : ILlmClient
             preflight = await _retryPolicy.ExecuteAsync(
                 attemptCt => PreflightFirstAsync(request, attemptCt),
                 _options,
-                (ex, attempt) => RetryLlmClientLog.TransientStreamRetry(
-                    _logger, _inner.ProviderId.Value, attempt, ex.Message),
+                (ex, attempt) =>
+                {
+                    RetryLlmClientLog.TransientStreamRetry(
+                        _logger, _inner.ProviderId.Value, attempt, ex.Message);
+                    EmitRetryDebug(request.Model, attempt, ex);
+                },
                 cancellationToken).ConfigureAwait(false);
         }
         catch (LlmStreamErrorException lex)
@@ -249,6 +255,23 @@ public sealed class RetryLlmClientDecorator : ILlmClient
         // enumerator travels out of the policy — the remaining stream continues
         // from this same enumeration, mid-stream errors and all.
         return new Preflight(source, source.Current);
+    }
+
+    private void EmitRetryDebug(string model, int attempt, Exception ex)
+    {
+        if (!DebugSource.HasListeners()) return;
+        string? sessionId = Activity.Current?.GetTagItem("session.id") as string;
+        using Activity? activity = DebugSource.StartActivity("provider");
+        if (activity is null) return;
+        activity.SetTag("session.id", sessionId ?? "default");
+        activity.SetTag("provider.op", "retry");
+        activity.SetTag("gen_ai.provider.name", _inner.ProviderId.Value);
+        activity.SetTag("gen_ai.request.model", model);
+        activity.SetTag("provider.attempt", attempt);
+        ProviderErrorKind kind = ex is LlmStreamErrorException streamError
+            ? streamError.Kind
+            : ProviderErrorKind.Unknown;
+        activity.SetTag("provider.error_kind", kind.ToString());
     }
 
     /// <summary>Outcome of one preflight attempt travelling out of the retry policy.</summary>

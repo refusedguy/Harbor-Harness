@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Pipelines;
 
 namespace Harbor.Ipc.Protocol;
@@ -32,6 +33,7 @@ namespace Harbor.Ipc.Protocol;
 /// </remarks>
 public sealed class MessagePackRpcClient : IRpcClient
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private readonly CancellationTokenSource _cts = new();
     private readonly Channel<EventFrame> _frameChannel =
         Channel.CreateBounded<EventFrame>(new BoundedChannelOptions(4096)
@@ -223,51 +225,83 @@ public sealed class MessagePackRpcClient : IRpcClient
     /// <inheritdoc />
     public async Task<HarborResponse> SendAsync(HarborRequest request, CancellationToken ct = default)
     {
-        if (_stream is null)
-            throw new InvalidOperationException("Client is not connected. Call ConnectAsync first.");
-
-        var tcs = new TaskCompletionSource<HarborResponse>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (_pendingLock)
-        {
-            _pending[request.RequestId] = tcs;
-        }
-
-        bool written = false;
+        using Activity? debug = StartIpcDebug(request.GetType().Name);
         try
         {
-            await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+            if (_stream is null)
+                throw new InvalidOperationException("Client is not connected. Call ConnectAsync first.");
+
+            var tcs = new TaskCompletionSource<HarborResponse>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (_pendingLock)
+            {
+                _pending[request.RequestId] = tcs;
+            }
+
+            bool written = false;
             try
             {
-                await WireCodec.WriteRequestAsync(_stream, request, ct).ConfigureAwait(false);
-                written = true;
+                await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await WireCodec.WriteRequestAsync(_stream, request, ct).ConfigureAwait(false);
+                    written = true;
+                }
+                finally
+                {
+                    _writeLock.Release();
+                }
             }
-            finally
+            catch
             {
-                _writeLock.Release();
-            }
-        }
-        catch
-        {
-            if (!written)
-            {
-                // The request never made it to the wire — remove the TCS NOW,
-                // otherwise it leaks in _pending forever (ipc-deep §2).
-                lock (_pendingLock) { _pending.Remove(request.RequestId); }
+                if (!written)
+                {
+                    // The request never made it to the wire — remove the TCS NOW,
+                    // otherwise it leaks in _pending forever (ipc-deep §2).
+                    lock (_pendingLock) { _pending.Remove(request.RequestId); }
+                }
+
+                throw;
             }
 
+            // Unregister the TCS on cancellation so the read loop doesn't try
+            // to complete a dead TCS later.
+            using var registration = ct.Register(() =>
+            {
+                lock (_pendingLock) { _pending.Remove(request.RequestId); }
+                tcs.TrySetCanceled(ct);
+            });
+
+            HarborResponse response = await tcs.Task.ConfigureAwait(false);
+            if (debug is not null)
+            {
+                debug.SetTag("ipc.response_type", response.GetType().Name);
+                if (response is ErrorResponse error) debug.SetTag("error", error.Message);
+            }
+
+            return response;
+        }
+        catch (OperationCanceledException)
+        {
             throw;
         }
-
-        // Unregister the TCS on cancellation so the read loop doesn't try
-        // to complete a dead TCS later.
-        using var registration = ct.Register(() =>
+        catch (Exception ex)
         {
-            lock (_pendingLock) { _pending.Remove(request.RequestId); }
-            tcs.TrySetCanceled(ct);
-        });
+            debug?.SetTag("error", ex.Message);
+            throw;
+        }
+    }
 
-        return await tcs.Task.ConfigureAwait(false);
+    private static Activity? StartIpcDebug(string requestType)
+    {
+        if (!DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return null;
+        activity.SetTag("session.id", "default");
+        activity.SetTag("ipc.op", "request");
+        activity.SetTag("ipc.side", "client");
+        activity.SetTag("ipc.request_type", requestType);
+        return activity;
     }
 
     // ── Read loop ──────────────────────────────────────────────────────────

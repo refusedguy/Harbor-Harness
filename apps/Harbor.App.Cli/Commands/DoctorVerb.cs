@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
 using ConsoleAppFramework;
 using Harbor.Abstractions.Filesystem;
@@ -41,8 +43,10 @@ internal static class DoctorRunner
     internal static DoctorInputs Collect()
     {
         string harborDir = HarborPaths.GetHarborHome();
+        bool fromEnvironment = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable));
         string configPath = JsonConfigStore.GetDefaultPath();
-        (bool configExists, string? configProblem) = ReadConfig(configPath);
+        DoctorConfigRead config = ReadConfig(configPath);
+        var configuredKeys = new HashSet<string>(config.ApiKeyProviders, StringComparer.OrdinalIgnoreCase);
 
         string backend = Environment.GetEnvironmentVariable("HARBOR_STORAGE") ?? "jsonl";
         string[] renderers = TuiBackendRegistry.Build().Values
@@ -53,7 +57,8 @@ internal static class DoctorRunner
 
         DoctorCredential[] credentials = ProviderPresets.All
             .Where(static preset => preset.RequiresApiKey && !string.IsNullOrWhiteSpace(preset.EnvVarName))
-            .Select(static preset => new DoctorCredential(preset.Id, preset.EnvVarName!, preset.SetupHint))
+            .Select(preset => new DoctorCredential(
+                preset.Id, preset.EnvVarName!, preset.SetupHint, configuredKeys.Contains(preset.Id)))
             .ToArray();
 
         string pluginDir = Path.Combine(harborDir, "plugins");
@@ -63,27 +68,250 @@ internal static class DoctorRunner
         return new DoctorInputs(
             Environment.Version.ToString(),
             configPath,
-            configExists,
-            configProblem,
+            config.Exists,
+            config.Problem,
             backend,
             harborDir,
             renderers,
             credentials,
             sources,
-            plugins);
+            plugins,
+            HarborHomePath: harborDir,
+            HarborHomeFromEnvironment: fromEnvironment,
+            Daemon: CollectDaemon(harborDir),
+            Providers: CollectProviders(),
+            Systemd: CollectSystemd());
     }
 
-    private static (bool Exists, string? Problem) ReadConfig(string path)
+    internal sealed record DoctorConfigRead(bool Exists, string? Problem, IReadOnlyList<string> ApiKeyProviders);
+
+    internal static DoctorConfigRead ReadConfig(string path)
     {
         try
         {
-            if (!File.Exists(path)) return (false, null);
-            _ = File.ReadAllText(path);
-            return (true, null);
+            if (!File.Exists(path)) return new DoctorConfigRead(false, null, []);
+            string text = File.ReadAllText(path);
+            using JsonDocument document = JsonDocument.Parse(text);
+            var keys = new List<string>();
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("apiKeys", out JsonElement apiKeys)
+                && apiKeys.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty property in apiKeys.EnumerateObject())
+                {
+                    if (property.Value.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(property.Value.GetString()))
+                    {
+                        keys.Add(property.Name);
+                    }
+                }
+            }
+
+            return new DoctorConfigRead(true, null, keys);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (true, ex.Message);
+            return new DoctorConfigRead(true, ex.Message, []);
+        }
+        catch (JsonException ex)
+        {
+            return new DoctorConfigRead(true, "invalid JSON: " + ex.Message, []);
+        }
+    }
+
+    private static DoctorDaemonInfo CollectDaemon(string harborDir)
+    {
+        string endpoint = ResolveIpcEndpoint();
+        string runningVersion = typeof(DoctorRunner).Assembly.GetName().Version?.ToString() ?? "unknown";
+        string pidPath = Path.Combine(harborDir, "daemon.pid");
+        if (!File.Exists(pidPath))
+        {
+            return new DoctorDaemonInfo(false, Endpoint: endpoint, RunningVersion: runningVersion);
+        }
+
+        try
+        {
+            string pidText = File.ReadAllText(pidPath).Trim();
+            if (!int.TryParse(pidText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int pid))
+            {
+                return new DoctorDaemonInfo(
+                    false, Endpoint: endpoint, RunningVersion: runningVersion,
+                    Problem: $"invalid PID file: {pidPath}");
+            }
+
+            try
+            {
+                using Process process = Process.GetProcessById(pid);
+                if (process.HasExited)
+                {
+                    return new DoctorDaemonInfo(
+                        false, pid, Endpoint: endpoint, RunningVersion: runningVersion,
+                        Problem: $"stale daemon PID {pid} in {pidPath}");
+                }
+
+                TimeSpan? uptime = null;
+                long? rssBytes = null;
+                int? threads = null;
+                bool? sameExecutable = null;
+                try { uptime = DateTime.Now - process.StartTime; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                try { rssBytes = process.WorkingSet64; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                try { threads = process.Threads.Count; }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                try
+                {
+                    string? executable = process.MainModule?.FileName;
+                    string? self = Environment.ProcessPath;
+                    if (!string.IsNullOrEmpty(executable) && !string.IsNullOrEmpty(self))
+                    {
+                        sameExecutable = string.Equals(
+                            Path.GetFullPath(executable), Path.GetFullPath(self), StringComparison.Ordinal);
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+
+                return new DoctorDaemonInfo(
+                    true, pid, uptime, endpoint, rssBytes, threads,
+                    DaemonVersion: null, RunningVersion: runningVersion, SameExecutable: sameExecutable);
+            }
+            catch (ArgumentException)
+            {
+                return new DoctorDaemonInfo(
+                    false, pid, Endpoint: endpoint, RunningVersion: runningVersion,
+                    Problem: $"stale daemon PID {pid} in {pidPath}");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DoctorDaemonInfo(
+                false, Endpoint: endpoint, RunningVersion: runningVersion,
+                Problem: $"cannot read {pidPath}: {ex.Message}");
+        }
+    }
+
+    private static string ResolveIpcEndpoint()
+    {
+        string pipeName = Environment.GetEnvironmentVariable("HARBOR_IPC_PIPE") ?? "harbor-ipc";
+        return OperatingSystem.IsWindows()
+            ? pipeName
+            : Path.Combine(Path.GetTempPath(), pipeName + ".sock");
+    }
+
+    private static DoctorProvidersInfo CollectProviders()
+    {
+        int loaded = ProviderPresets.All.Count;
+        var files = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            foreach (string directory in ProviderPresetCatalog.FindProvidersDirectories())
+            {
+                if (!Directory.Exists(directory)) continue;
+                foreach (string file in Directory.EnumerateFiles(directory, "*.json"))
+                {
+                    files.Add(Path.GetFileName(file));
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DoctorProvidersInfo(loaded, files.Count, ex.Message);
+        }
+
+        return new DoctorProvidersInfo(
+            loaded, files.Count,
+            loaded == 0 ? "no provider JSON config could be loaded" : null);
+    }
+
+    private static DoctorSystemdInfo CollectSystemd()
+    {
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        string[] candidates =
+        [
+            Path.Combine(home, ".config", "systemd", "user", "harbor.service"),
+            "/etc/systemd/user/harbor.service",
+            "/usr/lib/systemd/user/harbor.service",
+        ];
+        bool unitExists = false;
+        try
+        {
+            foreach (string candidate in candidates)
+            {
+                if (File.Exists(candidate))
+                {
+                    unitExists = true;
+                    break;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new DoctorSystemdInfo(false, false, Problem: ex.Message);
+        }
+
+        if (!unitExists)
+        {
+            return new DoctorSystemdInfo(false, false, Problem: "harbor.service unit not installed; skipped");
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo("systemctl")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            psi.ArgumentList.Add("--user");
+            psi.ArgumentList.Add("show");
+            psi.ArgumentList.Add("harbor.service");
+            psi.ArgumentList.Add("--property=LoadState");
+            psi.ArgumentList.Add("--property=ActiveState");
+            psi.ArgumentList.Add("--no-pager");
+            using Process? process = Process.Start(psi);
+            if (process is null)
+            {
+                return new DoctorSystemdInfo(false, true, Problem: "could not start systemctl --user; skipped");
+            }
+
+            if (!process.WaitForExit(500))
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                return new DoctorSystemdInfo(false, true, Problem: "systemctl --user timed out; skipped");
+            }
+
+            if (process.ExitCode != 0)
+            {
+                return new DoctorSystemdInfo(false, true, Problem: "systemctl --user unavailable; skipped");
+            }
+
+            string? loadState = null;
+            string? activeState = null;
+            foreach (string line in process.StandardOutput.ReadToEnd().Split('\n'))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("LoadState=", StringComparison.Ordinal))
+                {
+                    loadState = trimmed["LoadState=".Length..];
+                }
+                else if (trimmed.StartsWith("ActiveState=", StringComparison.Ordinal))
+                {
+                    activeState = trimmed["ActiveState=".Length..];
+                }
+            }
+
+            if (string.Equals(loadState, "not-found", StringComparison.OrdinalIgnoreCase))
+            {
+                return new DoctorSystemdInfo(true, false, null, "harbor.service unit not found by systemd; skipped");
+            }
+
+            return new DoctorSystemdInfo(true, true, activeState);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return new DoctorSystemdInfo(false, true, Problem: "systemctl --user unavailable; skipped");
         }
     }
 
