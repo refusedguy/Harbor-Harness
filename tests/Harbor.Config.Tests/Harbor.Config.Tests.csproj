@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
+    <!-- Compatible skill root discovery is tested through WorkspaceContextService. -->
+    <ProjectReference Include="..\..\src\Harbor.Application\Harbor.Application.csproj"/>
     <!-- #1625: the configuration family moved here (verbatim, namespace kept) —
          the config store / auth store / preset catalogue tests bind it directly.
          The Harbor.Application reference went with it: the reference-trimmer

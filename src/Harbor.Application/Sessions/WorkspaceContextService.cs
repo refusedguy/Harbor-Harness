@@ -31,7 +31,8 @@ namespace Harbor.Application.Sessions;
 ///         a legacy flat <c>&lt;name&gt;.md</c> file. The description comes
 ///         from a front-matter <c>description:</c> line when present, otherwise
 ///         from the first non-empty line stripped of Markdown markers.
-///         Project-local skills shadow global ones with the same name.
+///         Skills are discovered from project, Harbor global, OpenCode global
+///         and agents global roots; earlier roots shadow later ones by name.
 ///     </para>
 ///     <para>
 ///         Per-turn cost is bounded: two directory enumerations, a content
@@ -178,14 +179,10 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
                 hash.AppendData(Separator); // record separator
             }
 
-            string projectSkillsDir = Path.Combine(workingDirectory, ProjectSkillsDir);
-            if (Directory.Exists(projectSkillsDir))
-                AppendLong(hash, new DirectoryInfo(projectSkillsDir).LastWriteTimeUtc.Ticks, scratch);
-            if (!string.IsNullOrEmpty(home))
+            foreach (SkillRoot root in SkillRootCatalog.Default(workingDirectory))
             {
-                string globalSkillsDir = Path.Combine(home, ProjectSkillsDir);
-                if (Directory.Exists(globalSkillsDir))
-                    AppendLong(hash, new DirectoryInfo(globalSkillsDir).LastWriteTimeUtc.Ticks, scratch);
+                if (Directory.Exists(root.Directory))
+                    AppendLong(hash, new DirectoryInfo(root.Directory).LastWriteTimeUtc.Ticks, scratch);
             }
         }
         catch (Exception ex)
@@ -351,17 +348,12 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     }
 
     /// <summary>
-    ///     Load available skills from the project-local and global skill
-    ///     directories. Project-local entries win on name collisions.
+    ///     Load available skills from every default root: project-local,
+    ///     Harbor global, OpenCode global, and agents global. Earlier roots win
+    ///     on name collisions; missing roots contribute nothing.
     /// </summary>
-    public IReadOnlyList<SkillDescriptor> LoadSkills(string workingDirectory)
-    {
-        string userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        string? globalSkillsDir = string.IsNullOrEmpty(userProfile)
-            ? null
-            : Path.Combine(userProfile, ProjectSkillsDir);
-        return LoadSkills(workingDirectory, globalSkillsDir);
-    }
+    public IReadOnlyList<SkillDescriptor> LoadSkills(string workingDirectory) =>
+        LoadSkillsFromRoots(SkillRootCatalog.Default(workingDirectory));
 
     /// <summary>
     ///     Testable core: the global skill directory is injected instead of
@@ -376,6 +368,8 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     /// <summary>
     ///     Load skills from explicit skills roots (e.g. CLI <c>skill list</c>
     ///     with injected roots). Project root wins on name collisions.
+    ///     Does not add the OpenCode or agents roots; use the overload that
+    ///     takes <see cref="SkillRoot" /> entries when those are wanted.
     /// </summary>
     /// <remarks>
     ///     #1240: the returned array is sorted by name (ordinal) — a frozen
@@ -388,12 +382,29 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     /// </remarks>
     public IReadOnlyList<SkillDescriptor> LoadSkillsFromRoots(string? projectSkillsDir, string? globalSkillsDir)
     {
-        var skills = new List<SkillDescriptor>();
-        var seenNames = new HashSet<string>(StringComparer.Ordinal);
+        var roots = new List<SkillRoot>(2);
+        if (!string.IsNullOrEmpty(projectSkillsDir))
+            roots.Add(new SkillRoot(projectSkillsDir, SkillRootCatalog.ProjectSource));
+        if (!string.IsNullOrEmpty(globalSkillsDir))
+            roots.Add(new SkillRoot(globalSkillsDir, SkillRootCatalog.HarborSource));
+        return LoadSkillsFromRoots(roots);
+    }
 
-        // Project first so it shadows same-named global skills.
-        CollectSkills(projectSkillsDir, skills, seenNames);
-        CollectSkills(globalSkillsDir, skills, seenNames);
+    /// <summary>
+    ///     Load skills from an ordered root list. The first root to offer a
+    ///     skill name (case-insensitive identity) keeps it; the returned
+    ///     snapshot is sorted ordinal by name.
+    /// </summary>
+    public IReadOnlyList<SkillDescriptor> LoadSkillsFromRoots(IReadOnlyList<SkillRoot> roots)
+    {
+        var skills = new List<SkillDescriptor>();
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (roots is null)
+            return [];
+
+        for (int i = 0; i < roots.Count; i++)
+            CollectSkills(roots[i].Directory, skills, seenNames);
+
         skills.Sort(CompareSkillsByName);
         return skills.ToArray();
     }

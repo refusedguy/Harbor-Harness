@@ -34,6 +34,9 @@ public sealed class HarborConfig
     /// <summary>UI + storage presentation preferences.</summary>
     public PresentationConfig Ui { get; set; } = PresentationConfig.Default;
 
+    /// <summary>Compact typed UI settings (<c>settings</c> in config.json).</summary>
+    public UserSettings Settings { get; set; } = UserSettings.Default;
+
     /// <summary>Plugin + builtin-tool toggles.</summary>
     public ToolingConfig Tooling { get; set; } = ToolingConfig.Default;
 
@@ -355,6 +358,7 @@ public sealed class HarborConfig
         // diverges from defaults — keeps config.json free of knob noise for
         // users who never touched it.
         Ui = Ui.CellForge == CellForgeUiConfig.Default ? null : new UiRawDto { CellForge = Ui.CellForge },
+        Settings = Settings == UserSettings.Default ? null : UserSettingsRaw.FromSettings(Settings),
         DefaultProvider = Identity.Provider?.Value,
         DefaultModel = Identity.Model?.ToString(),
         OnboardingCompleted = Ui.Onboarded,
@@ -407,13 +411,14 @@ public sealed class HarborConfig
     /// </remarks>
     public Result<HarborConfig> Validate()
     {
-        var sections = new List<Result>(capacity: 7 + Providers.Count)
+        var sections = new List<Result>(capacity: 8 + Providers.Count)
         {
             Identity.EffectiveModel(),
             Tooling.Validate(),
             Cost.Validate(),
             Compaction.Validate(),
             Ui.Validate(),
+            ValidateSettings(),
             Run.Validate(),
             ToolOutput.Validate()
         };
@@ -445,6 +450,9 @@ public sealed class HarborConfig
 
         return Result.Combine(sections).Map(() => this);
     }
+
+    private Result ValidateSettings() =>
+        Settings is null ? Result.Failure("settings must not be null") : Settings.Validate();
 
     /// <summary>
     ///     Check that a plugin id can be used as a path segment.

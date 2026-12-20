@@ -132,6 +132,10 @@ public sealed class ModelRefSingleParserTests
         ["src/Harbor.Permissions/PermissionPathNormalizer.cs"] =
             "NOT A REFERENCE. A filesystem path prefix. Listed because the matcher is textual, "
             + "not semantic.",
+        ["src/Harbor.Application/Sessions/SkillRootCatalog.cs"] =
+            "NOT A REFERENCE. A filesystem path prefix: SourceOf compares an absolute skill "
+            + "file path against a root directory prefix to label its source. Nothing is cut "
+            + "apart, and the matcher is textual, not semantic.",
         ["src/Harbor.Application/Skills/SkillUpdater.cs"] =
             "NOT A REFERENCE. A skill NAME may be slash-namespaced.",
         ["src/Harbor.DesignSystem/DesignSystem/TerminalBackgroundProbe.cs"] =
