@@ -3,6 +3,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
