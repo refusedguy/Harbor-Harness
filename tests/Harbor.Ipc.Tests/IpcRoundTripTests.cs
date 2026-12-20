@@ -192,10 +192,14 @@ namespace Harbor.Ipc.Tests;
                 client.SubscribeToEventsAsync(cts.Token).GetAsyncEnumerator(cts.Token);
             try
             {
+                // Materialize the readiness task before any subscription can
+                // register server-side; the broadcaster only completes an
+                // already-read task and cannot create one after the fact.
+                Task subscriptionReady = server.SubscriptionReady;
                 Task<bool> moveFirst = first.MoveNextAsync().AsTask();
                 Task<bool> moveSecond = second.MoveNextAsync().AsTask();
 
-                await server.SubscriptionReady;
+                await subscriptionReady;
                 await bus.PublishAsync(TestEvents.TurnStart(77), cancellationToken);
 
                 await Assert.That(await moveFirst).IsTrue();

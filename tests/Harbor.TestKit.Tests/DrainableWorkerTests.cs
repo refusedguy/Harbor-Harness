@@ -34,8 +34,8 @@ public class DrainableWorkerTests
         });
         worker.Enqueue(async () =>
         {
-            secondStarted.SetResult();
             order.Add("second-start");
+            secondStarted.SetResult();
             await secondGate.Task;
             order.Add("second-done");
         });

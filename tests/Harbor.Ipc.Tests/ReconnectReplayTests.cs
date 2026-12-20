@@ -178,8 +178,9 @@ public class ReconnectReplayTests
         var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>());
         await client.ConnectAsync();
 
+        Task subscriptionReady = server.SubscriptionReady;
         _ = Task.Run(async () => await client.SendAsync(new SubscribeToEventsRequest(), cancellationToken));
-        await server.SubscriptionReady;
+        await subscriptionReady;
 
         await bus.PublishAsync(TestEvents.TurnStart());
         List<EventFrame> frames = await FrameCollector.CollectFramesAsync(client, 1, cancellationToken);
