@@ -16,6 +16,8 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.Services;
 using Microsoft.Extensions.Logging.Abstractions;
+using AnsiWriter = Harbor.Tui.CellForge.Rendering.AnsiWriter;
+using ComposerController = Harbor.Tui.CellForge.Rendering.ComposerController;
 
 namespace Harbor.App.Cli.Tests;
 
