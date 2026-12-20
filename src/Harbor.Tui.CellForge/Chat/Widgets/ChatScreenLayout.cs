@@ -749,9 +749,12 @@ public sealed class SideBarPanel : Panel
     private volatile SideBarState _state = SideBarState.Empty;
 
     public SideBarPanel(string id, int minWidth = SideBarLayout.DefaultWidth, int priority = 5)
-        : base(id, new Size(minWidth, SideBarLayout.AutoShowMinHeight), priority)
+        : base(id, new Size(minWidth, 1), priority)
     {
     }
+
+    /// <summary>Compact chrome hides the sidebar below the 120×30 breakpoint.</summary>
+    public override int CollapseBelowHeight => SideBarLayout.AutoShowMinHeight;
 
     /// <summary>Latest sidebar snapshot — replaced wholesale by the host.</summary>
     public SideBarState State
