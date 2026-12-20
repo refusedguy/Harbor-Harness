@@ -33,7 +33,13 @@ internal sealed class StartAgentRequestHandler(
             };
         }
 
-        agent.Initialize(sessionResult.Value, agentDefResult.Value);
+        var session = sessionResult.Value;
+        var boundAgent = agentDefResult.Value with
+        {
+            Model = session.Model,
+            ProviderId = session.ProviderId
+        };
+        agent.Initialize(session, boundAgent);
         return new OkResponse { RequestId = request.RequestId };
     }
 }

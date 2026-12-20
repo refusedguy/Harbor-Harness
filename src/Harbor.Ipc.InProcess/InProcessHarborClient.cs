@@ -133,7 +133,13 @@ public sealed class InProcessHarborClient : IHarborClient
         if (sessionResult.IsFailure)
             return sessionResult.ConvertFailure();
 
-        _agent.Initialize(sessionResult.Value, agentDefResult.Value);
+        var session = sessionResult.Value;
+        var boundAgent = agentDefResult.Value with
+        {
+            Model = session.Model,
+            ProviderId = session.ProviderId
+        };
+        _agent.Initialize(session, boundAgent);
         InProcessHarborClientLog.AgentStarted(_logger, sessionId, agentName);
         return Result.Success();
     }

@@ -163,6 +163,44 @@ public class MultiClientIsolationTests
         }
     }
 
+    [Test]
+    public async Task StartAgent_BindsSessionModelAndProvider_NotRegistryDefaults()
+    {
+        var sp = TestHost.Build();
+        sp.GetRequiredService<IAgentRegistry>().Register(Definition());
+        string pipe = TestHost.UniquePipeName("harbor-ipc-model");
+        var server = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server.StartAsync();
+        try
+        {
+            var lf = sp.GetRequiredService<ILoggerFactory>();
+            var client = new MessagePackRpcClient(
+                new ClientPipeTransport(pipe, lf.CreateLogger<ClientPipeTransport>()),
+                lf.CreateLogger<MessagePackRpcClient>());
+            await client.ConnectAsync();
+            await using (client.ConfigureAwait(false))
+            {
+                HarborResponse created = await client.SendAsync(
+                    new CreateSessionRequest(
+                        "/tmp/test", "code", "openrouter", "deepseek/deepseek-v4.1-flash-1214"));
+                await Assert.That(created).IsTypeOf<OkResponse>();
+                Session session = WireCodec.DeserializeDomain<Session>(((OkResponse)created).Payload)!;
+
+                HarborResponse started = await client.SendAsync(new StartAgentRequest(session.Id, "code"));
+                await Assert.That(started).IsTypeOf<OkResponse>();
+
+                var stub = (StubAgent)sp.GetRequiredService<IAgent>();
+                AgentState state = stub.State.Value;
+                await Assert.That(state.Agent.Model).IsEqualTo("deepseek/deepseek-v4.1-flash-1214");
+                await Assert.That(state.Agent.ProviderId).IsEqualTo("openrouter");
+            }
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
     private static async Task<bool> ReadOneFrameWithin(MessagePackRpcClient client, TimeSpan window)
     {
         using var timeout = new CancellationTokenSource(window);
