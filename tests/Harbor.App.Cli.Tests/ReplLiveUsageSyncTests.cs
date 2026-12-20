@@ -56,6 +56,28 @@ public class ReplLiveUsageSyncTests
     }
 
     [Test]
+    public async Task StepFinish_ContextTokens_DoesNotOverrideCumulativeFooterInput()
+    {
+        using var rig = ReplTestRig.Create();
+        string sessionId = rig.SessionModel.Id;
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionId, PersistedUsage)));
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(TestEvents.StepFinishUpdate(
+            usage: new Usage(1_000, 500, 0, 0, 0),
+            partial: AssistantMessage.Empty(sessionId, rig.SessionModel.Model))));
+        _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
+
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        string footer = StatusProjector.ProjectFooter(snapshot);
+        SideBarState side = rig.Screen.Sidebar!.State;
+
+        await Assert.That(rig.Runner._replStore.State.Chat.Cost.ContextTokens).IsEqualTo(1_000);
+        await Assert.That(footer).Contains("10.0K↑ 500↓");
+        await Assert.That(side.TokensIn).IsEqualTo(10_000);
+        await Assert.That(StatusBarText.TokensCell(side.TokensIn, side.TokensOut))
+            .IsEqualTo("10.0K↑ 500↓");
+    }
+
+    [Test]
     public async Task Reattach_LoadsPersistedSessionMetadata_IntoFooterAndSidebar()
     {
         var store = new MemorySessionStore();

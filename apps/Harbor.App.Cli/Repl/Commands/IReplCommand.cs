@@ -13,5 +13,8 @@ internal interface IReplCommand
     string Description { get; }
     string Group { get; }
 
+    /// <summary>Optional working shortcut hint shown in the command palette.</summary>
+    string? Shortcut => null;
+
     Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct);
 }

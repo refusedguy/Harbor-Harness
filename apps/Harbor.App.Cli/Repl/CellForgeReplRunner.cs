@@ -11,6 +11,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Attachments;
@@ -145,6 +146,50 @@ internal sealed class CellForgeReplRunner(
         id => Sessions.SwitchToSessionAsync(id, CancellationToken.None),
         () => Sessions.OpenSessionsPalette(),
         ex => CellForgeReplRunnerLog.TabStripEffectFailed(core.Logger, ex));
+
+    /// <summary>Wire the tab strip's click sink; idempotent per runner.</summary>
+    internal void WireScreenActions()
+    {
+        SessionTabStripPanel? tabs = screens.Screen.Tabs;
+        if (tabs is not null)
+        {
+            tabs.Dispatch = DispatchTabMessage;
+        }
+    }
+
+    /// <summary>Dispatch a tab/session message and run any session-switch effect it emits.</summary>
+    internal void DispatchTabMessage(AppMsg msg)
+    {
+        TuiEffect effect = _replStore.Dispatch(msg);
+        RunTabEffect(effect);
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void RunTabEffect(TuiEffect effect)
+    {
+        if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
+        {
+            Effects.Run(effect);
+        }
+    }
+
+    /// <summary>Close the focused tab (leader chord / command path).</summary>
+    internal void CloseFocusedTab()
+    {
+        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
+        {
+            DispatchTabMessage(new ChatAppMsg.CloseTab(active));
+        }
+    }
+
+    /// <summary>Close every tab except the focused one (leader chord path).</summary>
+    internal void CloseOtherTabs()
+    {
+        if (_replStore.State.Chat.TabStrip.ActiveTabId is { } active)
+        {
+            DispatchTabMessage(new ChatAppMsg.CloseOtherTabs(active));
+        }
+    }
 
     // ── IReplHost (Command pattern seam; transitional, see IReplHost.cs) ──
     IAgent IReplHost.Agent => core.Agent;
@@ -580,6 +625,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     public Task<int> RunAsync(CancellationToken ct = default)
     {
+        WireScreenActions();
         // Seeded here rather than in a field initializer: a field initializer may
         // not read another instance field, and DiagnosticsSync needs the store
         // that this class owns. RunAsync is the first point where the object is

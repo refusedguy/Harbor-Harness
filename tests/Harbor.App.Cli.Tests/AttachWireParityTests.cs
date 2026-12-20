@@ -160,7 +160,7 @@ public class AttachWireParityTests
         await Assert.That(status.ContextWindow).IsEqualTo(100_000);
 
         string footer = StatusProjector.ProjectFooter(store.State);
-        await Assert.That(footer).Contains("30.0K↑ 500↓");
+        await Assert.That(footer).Contains("10.0K↑ 500↓");
         await Assert.That(footer).Contains("cache 25%");
         await Assert.That(footer).Contains("$0.0123");
 

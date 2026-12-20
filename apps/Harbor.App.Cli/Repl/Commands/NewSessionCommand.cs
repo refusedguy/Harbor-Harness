@@ -19,6 +19,7 @@ internal sealed class NewSessionCommand : IReplCommand
     public string Title => "New Session";
     public string Description => "start a fresh chat session";
     public string Group => "Sessions";
+    public string? Shortcut => "Ctrl+X n";
 
     public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
