@@ -230,11 +230,34 @@ internal sealed class SubscribeToEventsRequestHandler(EventBroadcaster broadcast
 
 // ── Handshake ─────────────────────────────────────────────────────────────────
 
-/// <summary>Handles <see cref="ConnectRequest" /> — the ack only; the transport owns the connection.</summary>
+/// <summary>Handles <see cref="ConnectRequest" /> — the ack plus the daemon liveness handshake payload.</summary>
 internal sealed class ConnectRequestHandler : IRequestHandler<ConnectRequest>
 {
+    private static readonly DaemonHandshakeInfo Handshake = CreateHandshake();
+
     public Task<HarborResponse> HandleAsync(ConnectRequest request, RequestContext context, CancellationToken ct)
-        => Task.FromResult<HarborResponse>(new OkResponse { RequestId = request.RequestId });
+        => Task.FromResult<HarborResponse>(new OkResponse
+        {
+            RequestId = request.RequestId,
+            Payload = WireCodec.SerializeDaemonHandshake(Handshake)
+        });
+
+    private static DaemonHandshakeInfo CreateHandshake()
+    {
+        long startedUnixMs = 0;
+        try
+        {
+            startedUnixMs = new DateTimeOffset(
+                System.Diagnostics.Process.GetCurrentProcess().StartTime.ToUniversalTime())
+                .ToUnixTimeMilliseconds();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+        }
+
+        string version = typeof(ConnectRequestHandler).Assembly.GetName().Version?.ToString() ?? "unknown";
+        return new DaemonHandshakeInfo(Environment.ProcessId, version, startedUnixMs);
+    }
 }
 
 /// <summary>Handles <see cref="DisconnectRequest" /> — the ack only; teardown is the RPC server's.</summary>

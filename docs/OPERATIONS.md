@@ -256,8 +256,8 @@ approaches (runtimes that jail the whole process, OS-level sandboxes,
 network registries) concluded Harbor should keep the ruleset model and
 record decisions, rather than bolt on a second execution boundary it
 cannot inspect. The flight recorder now records each decision with the
-exact rule that fired. The full audit lives in
-[Security audit](./SECURITY_AUDIT.md).
+exact rule that fired. The decisions are recorded in
+[SECURITY.md](../SECURITY.md).
 
 ## Design FAQ
 

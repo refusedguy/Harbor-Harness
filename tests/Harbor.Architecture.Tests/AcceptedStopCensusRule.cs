@@ -7,8 +7,8 @@
 // new action may start, and an in-flight call that outlives the boundary must
 // read Abandoned, never success.
 //
-// The full 53-site audit lives in census401.py at the repo root, shipped in
-// number 997. This rule does not re-list it. It pins the two load-bearing
+// The 53-site census was taken for number 997 and shipped with it. This rule
+// does not re-list it. It pins the two load-bearing
 // properties of that list plus the missing one, namely the dispatch gates,
 // the terminal token, and the Abandoned visibility.
 
@@ -80,7 +80,7 @@ public sealed class AcceptedStopCensusRule
         await Assert.That(Count(source, "ct.IsCancellationRequested")).IsGreaterThanOrEqualTo(2)
             .Because("the sequential and the parallel dispatch loops each gate on "
                    + "ct.IsCancellationRequested before starting a call (#997 fix #1); "
-                   + "losing either re-opens post-Stop starts. Full site list: census401.py");
+                   + "losing either re-opens post-Stop starts.");
     }
 
     /// <summary>

@@ -48,7 +48,10 @@
 #
 #   `--min-files` / `--min-refs` / `--min-lines` make a narrowed scan fail
 #   instead of passing quietly. They are a ratchet set at the measured counts
-#   (506 markdown files, 2000 link refs, 90550 lines): a PR that legitimately
+#   (measured at efcf1b95 after the Wave 8 cleanup removed the sprint
+#   snapshots, audit archive, per-project plans and stale audit docs:
+#   388 markdown files, 1989 link refs, 62258 lines; floors set just below
+#   those counts): a PR that legitimately
 #   removes documents lowers them in the same diff, where a reviewer can see
 #   it. A script that scans zero paths and exits 0 is the same failure mode
 #   this gate exists to end.
@@ -685,7 +688,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check every internal link and anchor
-        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 506 --min-refs 2000
+        run: tools/bin/harbor-gates-linux-x64 check-md-links --min-files 380 --min-refs 1800
 
   # #664. Same reasoning as the two jobs above, third question: not "does the
   # link resolve" and not "is the file shaped right" but "does the `file:line`
@@ -695,18 +698,17 @@ jobs:
   # citations, 68 backticked type names) and are a ratchet, like the ones above.
   # Scope is the `Status: normative` marker rather than every .md: measured over
   # the whole tree the same rules find 85 pre-existing violations in 24
-  # non-normative documents, most of them archived sprint notes under
-  # docs/.kilo-docs/ and PLAN.md files that state an intention, and a gate that
+  # non-normative documents, most of them archived sprint notes and per-project
+  # plan files that stated an intention (removed in the Wave 8 cleanup), and a gate that
   # is red on 85 unrelated findings on day one is a gate that gets switched off.
   # Deleting the marker from a document shrinks the scanned set, which the floors
   # then catch.
   #
-  # --min-counts 1 is the floor for DOC-COUNT-STALE, which is NOT opt-in: it
-  # asks every document that has a `| path | line |` table whether its stated
-  # total matches its own rows. Measured, exactly one document in the tree is
-  # in that shape, so the rule is exception-free today; the floor is what keeps
-  # it that way, since a COUNT_TOTAL matcher that quietly stopped matching would
-  # be indistinguishable from a tree with nothing to ask.
+  # DOC-COUNT-STALE is NOT opt-in: it asks every document that has a
+  # `| path | line |` table whether its stated total matches its own rows. The
+  # Wave 8 cleanup removed the only document in that shape (the stale XML doc
+  # audit), so the --min-counts floor is dropped from the invocation; the rule
+  # and its self-test stay, and will run on any future `| path | line |` table.
   cites:
     name: normative citations
     runs-on: ubuntu-latest
@@ -735,7 +737,7 @@ jobs:
       # The numbers are the tree's, measured not guessed: 3 guides / 37 `using`
       # lines and 2 base lists on dev@7aff0c87.
       - name: Check every normative file:line and named type
-        run: python3 tools/check-doc-cites.py --min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-counts 1 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2
+        run: python3 tools/check-doc-cites.py --min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2
 
   # #1728. Eleventh question, and the only one about the ANCHORS the
   # architecture rule tree uses: may an architecture rule point at a LINE
@@ -779,7 +781,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Check markdown invariants
-        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 506 --min-lines 90550
+        run: tools/bin/harbor-gates-linux-x64 md-lint --min-files 380 --min-lines 61700
 
   # #933. Fourth question, and the only one a copy-consistency gate could not
   # answer honestly: not "do the links resolve", not "is the file shaped
@@ -1647,16 +1649,15 @@ jobs:
               for pattern in group:
                   if pattern in generated:
                       continue
-                  # include_hidden: docs/.kilo-docs/ holds 48 tracked md files
-                  # and a glob that silently skips a dot-directory is the #509
-                  # shape (green by never scanning). Measured with it: 210 pages.
+                  # include_hidden: a glob that silently skips a dot-directory
+                  # is the #509 shape (green by never scanning). Measured: 197 pages.
                   hits = [p for p in glob.glob(pattern, recursive=True,
                                                include_hidden=True)
                           if os.path.isfile(p)]
                   assert hits, f'content glob resolves to nothing: {pattern}'
                   pages.update(hits)
           md = sorted(p for p in pages if p.endswith('.md'))
-          # Floor (~20% below the 205 pages measured on dev@b7fb67c): a glob
+          # Floor (~20% below the 197 pages measured at efcf1b95 after the Wave 8 cleanup): a glob
           # that silently stops matching must go red, not quiet (the #509 shape).
           assert len(md) >= 160, f'site covers only {len(md)} md pages'
           import re

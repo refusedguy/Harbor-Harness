@@ -218,9 +218,12 @@ internal sealed class CellForgeReplRunner(
     internal LegacySlashRunner LegacySlash => core.LegacySlash;
     private PromptPipeline? _pipeline;
     internal PromptPipeline Pipeline => _pipeline ??= new PromptPipeline(
-        this, _catalog, core.Logger, Tokens, new Lazy<LegacySlashRunner>(() => LegacySlash), Setup,
+        this, _catalog, core.Logger, new Lazy<LegacySlashRunner>(() => LegacySlash), Setup,
         optional.TurnChanges);
     internal void DisposePipeline() => _pipeline?.Dispose();
+    // In-memory per-session scroll offsets only: rows are terminal-geometry
+    // dependent and meaningless across a fresh terminal/reattach, so persistence
+    // across process restarts is intentionally out of scope (decision for #37).
     private readonly Dictionary<string, int> _sessionScrollOffsets = new(StringComparer.Ordinal);
     private readonly Lock _connectionLock = new();
     private ReconnectStatus _connectionStatus = ReconnectStatus.Connected;
@@ -293,7 +296,6 @@ internal sealed class CellForgeReplRunner(
     internal Session SessionModel => sessionModel;
     internal IConfigStore ConfigStore => core.ConfigStore;
     internal IProviderRegistry ProviderRegistry => core.ProviderRegistry;
-    internal ITokenTracker? Tokens => optional.Tokens;
     ImageAttachmentStash? IReplHost.Attachments => _attachments;
 
     /// <summary>Leader chord hand-off for async slash commands: the chord resolves
@@ -476,40 +478,25 @@ internal sealed class CellForgeReplRunner(
             }
 
             IReadOnlyList<AgentMessage> messages = loaded.Value;
-            if (messages.Count == 0)
+            if (messages.Count > 0)
             {
-                return;
+                Bridge.ResetMessageTracking();
+                Bridge.ReplayHistory(messages);
+                var lines = SessionSwitchManager.ToChatLines(messages);
+                _ = _replStore.Dispatch(new ChatAppMsg.HydrateSession(
+                    sessionModel.Model,
+                    sessionModel.ProviderId,
+                    sessionModel.Agent,
+                    lines,
+                    sessionModel.Status));
             }
 
-            Bridge.ResetMessageTracking();
-            Bridge.ReplayHistory(messages);
-            var lines = SessionSwitchManager.ToChatLines(messages);
-            _ = _replStore.Dispatch(new ChatAppMsg.HydrateSession(
-                sessionModel.Model,
-                sessionModel.ProviderId,
-                sessionModel.Agent,
-                lines,
-                sessionModel.Status));
-            if (Screen.Sidebar is { } sidebar)
-            {
-                long tokensIn = 0, tokensOut = 0;
-                foreach (AgentMessage message in messages)
-                {
-                    if (message is AssistantMessage assistant)
-                    {
-                        tokensIn += assistant.Usage.InputTokens;
-                        tokensOut += assistant.Usage.OutputTokens;
-                    }
-                }
-
-                sidebar.State = sidebar.State with
-                {
-                    MessageCount = _timeline.Count,
-                    TokensIn = tokensIn,
-                    TokensOut = tokensOut,
-                };
-            }
-
+            SessionMetadata seed = SideBarUsageSync.SeedMetadata(sessionModel, messages);
+            CostSnapshot cost = SideBarUsageSync.CostFromMetadata(seed);
+            _ = _replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(sessionModel.Id, seed)));
+            SideBarUsageSync.ApplyToSidebar(Screen.Sidebar, cost, _timeline.Count);
+            SideBarUsageSync.ApplyToStatus(_status, cost);
+            _lastStatusSnapshot = null;
             _replStore.DamageAll();
             _frameDirtySeq++;
         }

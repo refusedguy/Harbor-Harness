@@ -1,9 +1,6 @@
 # golden: starnag-card
 ## art (48x14)
                                                 
-                █  ! Star Harbor on GitHub? s/n 
-                █                               
-                █                               
                                                 
                                                 
                                                 
@@ -13,4 +10,7 @@
                                                 
                                                 
                                                 
+                                                
+                                                
+                ███! Star Harbor on GitHub? s/n 
                                                 

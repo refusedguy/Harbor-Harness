@@ -70,6 +70,8 @@ public sealed class MascotPanel : Panel
             return;
         }
 
+        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+
         double entrance = reduced ? 1.0 : _entranceSpring.Step();
         if (!reduced && entrance < 1.0)
         {

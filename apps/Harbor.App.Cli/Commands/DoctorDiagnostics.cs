@@ -31,6 +31,14 @@ internal sealed record DoctorCheck(string Name, DoctorStatus Status, string Deta
 /// <param name="ConfiguredInConfig">Whether the provider key is already present in config.json.</param>
 internal sealed record DoctorCredential(string ProviderId, string EnvVarName, string? SetupHint, bool ConfiguredInConfig = false);
 
+/// <summary>Result of probing the live IPC endpoint with the ConnectRequest handshake.</summary>
+internal sealed record DoctorDaemonProbe(
+    bool Reachable,
+    int? Pid,
+    string? DaemonVersion,
+    long? StartedUnixMs,
+    string? Problem);
+
 /// <summary>Observed daemon state from the PID/socket seam, with no secrets or payloads.</summary>
 internal sealed record DoctorDaemonInfo(
     bool Running,

@@ -62,9 +62,9 @@ func countMatching(pattern string) func([]string) int {
 // topLevelDocs counts the markdown files sitting DIRECTLY in docs/.
 //
 // The distinction is the whole rule. `docs/` also holds adr/, specs/,
-// standards/, ui/, themes/, notes/ and .kilo-docs/, so a recursive count is
-// far above a top-level count on this tree, and a gate that picked the
-// wrong one would be red on a correct document.
+// standards/, ui/, themes/ and notes/, so a recursive count is far above a
+// top-level count on this tree, and a gate that picked the wrong one would
+// be red on a correct document.
 func topLevelDocs(tracked []string) int {
 	return countMatching(`^docs/[^/]+\.md$`)(tracked)
 }

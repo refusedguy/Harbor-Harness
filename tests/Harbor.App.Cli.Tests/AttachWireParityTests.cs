@@ -227,10 +227,14 @@ public class AttachWireParityTests
         await Assert.That(await NextAcceptedAsync(accepted.Reader)).IsTypeOf<MessageUpdateEvent>();
 
         bridge.Tick(nowMs: 32);
-        await Assert.That(LiveText(panel)).IsEqualTo(answer[..24])
-            .Because("remote MessageUpdate deltas must flow through the same pacer, not bypass it");
+        await Assert.That(LiveText(panel)).IsEqualTo(answer[..8])
+            .Because("remote MessageUpdate deltas use the same proportional ~1/8 tail reveal per tick");
 
-        bridge.Tick(nowMs: 64);
+        for (int i = 3; i < 12; i++)
+        {
+            bridge.Tick(nowMs: i * 16);
+        }
+
         await Assert.That(LiveText(panel)).IsEqualTo(answer);
 
         client.Publish(new HarborEvent.MessageEnd(partial));

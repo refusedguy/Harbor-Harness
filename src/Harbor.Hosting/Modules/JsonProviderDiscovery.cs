@@ -15,18 +15,42 @@ namespace Harbor.Hosting;
 /// </summary>
 internal static class JsonProviderDiscovery
 {
-    private static IEnumerable<(string Name, string Content)> LoadEmbeddedProviders(Assembly? assembly = null)
+    internal static IEnumerable<(string Name, string Content)> LoadEmbeddedProviders(
+        Assembly? assembly = null,
+        ISet<string>? skipIds = null)
     {
         assembly ??= typeof(JsonProviderDiscovery).Assembly;
-        foreach (string name in assembly.GetManifestResourceNames()
-                     .Where(n => n.Contains("providers.") && n.EndsWith(".json")))
+        foreach (string name in FilterEmbeddedProviderNames(assembly.GetManifestResourceNames(), skipIds))
         {
+            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
             using var stream = assembly.GetManifestResourceStream(name);
             if (stream is null) continue;
             using var reader = new StreamReader(stream);
             string content = reader.ReadToEnd();
-            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
             yield return (shortName, content);
+        }
+    }
+
+    internal static IEnumerable<string> FilterEmbeddedProviderNames(
+        IEnumerable<string> resourceNames,
+        ISet<string>? skipIds)
+    {
+        foreach (string name in resourceNames)
+        {
+            if (!name.Contains("providers.", StringComparison.Ordinal)
+                || !name.EndsWith(".json", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
+            if (skipIds is not null
+                && skipIds.Contains(Path.GetFileNameWithoutExtension(shortName)))
+            {
+                continue;
+            }
+
+            yield return name;
         }
     }
 
@@ -111,7 +135,7 @@ internal static class JsonProviderDiscovery
                         continue;
                     }
                     #pragma warning disable CFE0001
-                    // CFE0001 false positive. Baseline: docs/ROP-API-INVENTORY.md 5.
+                    // CFE0001 false positive. Baseline: the CFE0001 census in CfeValueBaselineTests.
                     // Guard upstream is an loop-continue guard.
                     var config = result.Value;
                     #pragma warning restore CFE0001
@@ -181,8 +205,9 @@ public static void RegisterJsonProviders(
                 RegisterOne(file, builder, httpClientFactory, authStore, modelCatalog, loggerFactory, seenIds);
         }
 
-        // Embedded providers
-        foreach ((string name, string content) in LoadEmbeddedProviders())
+        // Embedded providers — skip reading a resource whose id was already
+        // discovered from a providers/ directory (the installed layout).
+        foreach ((string name, string content) in LoadEmbeddedProviders(skipIds: seenIds))
         {
             try
             {
@@ -198,7 +223,7 @@ public static void RegisterJsonProviders(
                 }
 
                 #pragma warning disable CFE0001
-                // CFE0001 false positive. Baseline: docs/ROP-API-INVENTORY.md 5.
+                // CFE0001 false positive. Baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an loop-continue guard.
                 var config = loaded.Value;
                 #pragma warning restore CFE0001

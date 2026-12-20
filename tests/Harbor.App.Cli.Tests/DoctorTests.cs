@@ -1,4 +1,6 @@
 using Harbor.App.Cli.Commands;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -351,6 +353,133 @@ public class DoctorDiagnosticsTests
             new DoctorSystemdInfo(true, true, "active", Problem: "timed out"));
         await Assert.That(problem.Status).IsEqualTo(DoctorStatus.Warn);
         await Assert.That(problem.Detail).Contains("timed out");
+    }
+}
+
+/// <summary>
+///     Live daemon probe: the IPC Connect handshake must report the serving
+///     process PID/version and CollectDaemonAsync must prefer it over a stale or
+///     missing PID file.
+/// </summary>
+[NotInParallel]
+public class DoctorIpcProbeTests
+{
+    private static async Task<(Harbor.Ipc.HarborIpcServer Server, string Pipe)> StartServerAsync()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<Harbor.Abstractions.Sessions.ISessionStore, Harbor.Storage.Memory.MemorySessionStore>();
+        services.AddSingleton<Harbor.Abstractions.Events.IEventBus>(
+            new Harbor.Registries.Events.InMemoryEventBus());
+        services.AddSingleton<Harbor.Abstractions.Agents.IAgentRegistry>(
+            new Harbor.TestKit.FakeAgentRegistry());
+        services.AddSingleton<Harbor.Abstractions.Tools.IToolRegistry>(
+            new Harbor.TestKit.FakeToolRegistry());
+        services.AddSingleton<Harbor.Abstractions.Providers.IProviderRegistry>(
+            new Harbor.TestKit.FakeProviderRegistry(new Harbor.TestKit.ScriptedLlmClient()));
+        services.AddSingleton<Harbor.Abstractions.Agents.IAgent>(new Harbor.TestKit.FakeAgent());
+        IServiceProvider provider = services.BuildServiceProvider();
+        string pipe = "doctor-probe-" + Guid.NewGuid().ToString("N")[..8];
+        var server = new Harbor.Ipc.HarborIpcServer(
+            provider, pipe, provider.GetService<ILoggerFactory>());
+        await server.StartAsync();
+        return (server, pipe);
+    }
+
+    [Test]
+    public async Task ProbeDaemon_LiveIpcServer_ReportsPidVersionAndStartTime()
+    {
+        (Harbor.Ipc.HarborIpcServer server, string pipe) = await StartServerAsync();
+        try
+        {
+            DoctorDaemonProbe probe = await DoctorRunner.ProbeDaemonAsync(pipe, TimeSpan.FromSeconds(3));
+
+            await Assert.That(probe.Reachable).IsTrue();
+            await Assert.That(probe.Pid).IsEqualTo(Environment.ProcessId);
+            await Assert.That(probe.DaemonVersion)
+                .IsEqualTo(typeof(DoctorRunner).Assembly.GetName().Version!.ToString());
+            await Assert.That(probe.StartedUnixMs).IsNotNull();
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Test]
+    public async Task CollectDaemon_LiveIpcServer_IgnoresInvalidPidFile_AndReportsRealProcess()
+    {
+        string harborDir = Path.Combine(Path.GetTempPath(), "harbor-doctor-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(harborDir);
+        (Harbor.Ipc.HarborIpcServer server, string pipe) = await StartServerAsync();
+        try
+        {
+            await File.WriteAllTextAsync(DaemonPidFile.PathFor(harborDir), "not-a-pid");
+
+            DoctorDaemonInfo info = await DoctorRunner.CollectDaemonAsync(harborDir, pipe);
+
+            await Assert.That(info.Running).IsTrue();
+            await Assert.That(info.Pid).IsEqualTo(Environment.ProcessId);
+            await Assert.That(info.DaemonVersion)
+                .IsEqualTo(typeof(DoctorRunner).Assembly.GetName().Version!.ToString());
+            await Assert.That(info.RssBytes).IsNotNull();
+            await Assert.That(info.Problem).IsNull();
+        }
+        finally
+        {
+            await server.StopAsync();
+            Directory.Delete(harborDir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task CollectDaemon_NoListener_InvalidPidFile_ReportsProblemHonestly()
+    {
+        string harborDir = Path.Combine(Path.GetTempPath(), "harbor-doctor-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(harborDir);
+        try
+        {
+            await File.WriteAllTextAsync(DaemonPidFile.PathFor(harborDir), "not-a-pid");
+            string pipe = "doctor-absent-" + Guid.NewGuid().ToString("N")[..8];
+
+            DoctorDaemonInfo info = await DoctorRunner.CollectDaemonAsync(harborDir, pipe);
+
+            await Assert.That(info.Running).IsFalse();
+            await Assert.That(info.Problem).Contains("invalid PID file");
+        }
+        finally
+        {
+            Directory.Delete(harborDir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task DaemonPidFile_WritesReadsAndDeletesOnlyOwnedPid()
+    {
+        string harborDir = Path.Combine(Path.GetTempPath(), "harbor-pid-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            await Assert.That(DaemonPidFile.TryWrite(harborDir)).IsTrue();
+            (bool exists, int? pid, string? problem) = DaemonPidFile.Read(harborDir);
+            await Assert.That(exists).IsTrue();
+            await Assert.That(pid).IsEqualTo(Environment.ProcessId);
+            await Assert.That(problem).IsNull();
+
+            await File.WriteAllTextAsync(DaemonPidFile.PathFor(harborDir), "424242");
+            DaemonPidFile.TryDeleteOwned(harborDir);
+            await Assert.That(File.Exists(DaemonPidFile.PathFor(harborDir))).IsTrue()
+                .Because("a PID file owned by another process must not be deleted");
+
+            await File.WriteAllTextAsync(
+                DaemonPidFile.PathFor(harborDir),
+                Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            DaemonPidFile.TryDeleteOwned(harborDir);
+            await Assert.That(File.Exists(DaemonPidFile.PathFor(harborDir))).IsFalse();
+        }
+        finally
+        {
+            if (Directory.Exists(harborDir)) Directory.Delete(harborDir, recursive: true);
+        }
     }
 }
 

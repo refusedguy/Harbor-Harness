@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "description": "Independent non-.NET wire fixture for the explicit HarborEventData codec. Each event is MessagePack [tag, [fields...]] using the tags in HarborEventData.cs.",
+  "events": [
+    {
+      "type": "HarborEventAgentStarted",
+      "tag": 0,
+      "hex": "920093a27331c402010200"
+    },
+    {
+      "type": "HarborEventMessageUpdate",
+      "tag": 1,
+      "hex": "920193c4020405a564656c7461c4020607"
+    },
+    {
+      "type": "HarborEventMessageEnd",
+      "tag": 2,
+      "hex": "920291c40108"
+    },
+    {
+      "type": "HarborEventToolStart",
+      "tag": 3,
+      "hex": "920392a3746331a472656164"
+    },
+    {
+      "type": "HarborEventToolEnd",
+      "tag": 4,
+      "hex": "920492a3746331c0"
+    },
+    {
+      "type": "HarborEventTurnStart",
+      "tag": 5,
+      "hex": "92059101"
+    },
+    {
+      "type": "HarborEventTurnEnd",
+      "tag": 6,
+      "hex": "92069502c40108c40109c0a27331"
+    },
+    {
+      "type": "HarborEventAgentEnded",
+      "tag": 7,
+      "hex": "920793a27331c3c0"
+    },
+    {
+      "type": "HarborEventAgentError",
+      "tag": 8,
+      "hex": "920892a4626f6f6dc0"
+    },
+    {
+      "type": "HarborEventCompactionStarted",
+      "tag": 9,
+      "hex": "920991a27331"
+    },
+    {
+      "type": "HarborEventCompactionCompleted",
+      "tag": 10,
+      "hex": "920a95a273310203a373756dc0"
+    },
+    {
+      "type": "HarborEventSessionStats",
+      "tag": 11,
+      "hex": "920b92a27331c403010203"
+    },
+    {
+      "type": "HarborEventToolUpdate",
+      "tag": 12,
+      "hex": "920c95a3746331a77061727469616c0103cb3fe0000000000000"
+    },
+    {
+      "type": "HarborEventCompactionFailed",
+      "tag": 13,
+      "hex": "920d92a27331a4626f6f6d"
+    }
+  ]
+}

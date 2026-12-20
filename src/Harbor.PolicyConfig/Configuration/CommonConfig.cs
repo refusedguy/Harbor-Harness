@@ -72,13 +72,7 @@ public sealed record CommonConfig
         => _harborHomeOverride = harborDirectory;
 
     private static string ComputeDefaultHarborHome() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) is { Length: > 0 } profile
-                ? profile
-                : Environment.GetEnvironmentVariable("HOME") is { Length: > 0 } homeEnv
-                    ? homeEnv
-                    : AppContext.BaseDirectory,
-            ".harbor");
+        Harbor.Abstractions.Filesystem.HarborPaths.GetHarborHome();
 
     /// <summary>
     ///     Schema version of the common config file. Bumped whenever the JSON

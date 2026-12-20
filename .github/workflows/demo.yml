@@ -70,13 +70,21 @@
 # `framesSha256` in the manifest is an identity for one accepted render, never an
 # expectation for the next one.
 #
-# The manifest currently records hero at 216/18000 — the 2-in-25 minority sample.
-# Because the gate fails on any *negative* frame delta and on duration outside
-# +/-500 ms, that single stale entry turns ~92 % of runs red, and a red run skips
-# the commit step below, so the README GIFs cannot refresh either. This workflow
-# has been red on every run since 2026-09-29. The fix is the documented one —
-# `gh workflow run demo.yml -f record_baseline=true` — and it is an owner action,
-# not a code change; see docs/DEMO_GIFS.md.
+# Re-measured on dev from 2026-12-20 (14 failing runs plus run 50626012768
+# on ac0a30de): approval recorded 324 frames / 27000 ms in 15/15 runs
+# against a 312/26000 baseline entry, hero recorded its modal 192/16000
+# in 11/14 runs and 204/17000 in 3/14, and markdown and plain stayed
+# constant. One screen run in the normalised output is GIF_STATE_FRAMES
+# frames at GIF_FPS, which is 6 frames at 12 fps = 500 ms, so both
+# deltas are exactly two screen runs. The approval delta is a scene
+# that gained two runs since the baseline was recorded, so this change
+# re-records the manifest from run 50626012768 (see docs/DEMO_GIFS.md).
+# The hero delta is capture noise: an extra transient screen enters
+# the raw capture on some runs and the normaliser holds it for a full
+# screen run. The duration tolerance therefore moves from 500 ms (one
+# screen run) to 1000 ms (two screen runs). A lost screen still fails
+# on the frames check, which allows no negative delta at all, so a
+# truncated recording cannot pass on the wider duration tolerance.
 #
 # PRs: the recording does NOT run (saves 8-14 min per PR; GIF review artifacts were
 # never inspected — regeneration happens on merge to dev/master instead). One
@@ -141,9 +149,9 @@ on:
         type: string
         default: "20"
       duration_tolerance_ms:
-        description: "Allowed absolute duration deviation from baseline, in milliseconds."
+        description: "Allowed absolute duration deviation from baseline, in milliseconds. The default 1000 spans two normalised screen runs (2 x 6 frames at 12 fps); see the header note on the measured hero and approval distributions."
         type: string
-        default: "500"
+        default: "1000"
       record_baseline:
         description: "Rewrite assets/demo/baseline.json from this run's GIFs (report-only). This dispatch publishes the rewritten manifest and GIFs to the demo-gifs/regenerate branch for a PR or tracking issue."
         type: boolean
@@ -331,7 +339,7 @@ jobs:
         env:
           ENFORCE: ${{ inputs.enforce }}
           SIZE_THRESHOLD_PCT: ${{ inputs.size_threshold_pct || '20' }}
-          DURATION_TOLERANCE_MS: ${{ inputs.duration_tolerance_ms || '500' }}
+          DURATION_TOLERANCE_MS: ${{ inputs.duration_tolerance_ms || '1000' }}
           RECORD_BASELINE: ${{ inputs.record_baseline }}
           BASELINE_STAMP: ${{ github.run_id }}
         run: |
@@ -475,7 +483,7 @@ jobs:
           # gate behaving identically whether it was triggered by a push or by a
           # workflow_dispatch that left the inputs alone.
           SIZE_PCT = _threshold("SIZE_THRESHOLD_PCT", 20)
-          DURATION_TOL = _threshold("DURATION_TOLERANCE_MS", 500)
+          DURATION_TOL = _threshold("DURATION_TOLERANCE_MS", 1000)
           RECORD = (os.environ.get("RECORD_BASELINE") or "").strip().lower() in ("true", "1", "yes")
           ENFORCE = (os.environ.get("ENFORCE") or "").strip().lower() not in ("false", "0", "no")
           if RECORD:

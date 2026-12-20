@@ -70,9 +70,9 @@
 //      arguments of an attribute out of the syntax tree, so there is no C#
 //      reference to find by construction. The repository already has four
 //      such markers (`MoodFrameAttribute`, `TerminalEscapeAttribute`,
-//      `TuiRendererAttribute` and `ObservedAttribute`), and
-//      `docs/MEASUREMENTS.md` states the mechanism: "the
-//      generator — a Roslyn source generator that reads the attribute".
+//      `TuiRendererAttribute` and `ObservedAttribute`), and the mechanism
+//      is a Roslyn source generator that reads the attribute out of the
+//      syntax tree.
 //
 //   4. A PUBLIC PROPERTY OF A TYPE THE JSON SERIALIZER WRITES. The
 //      serializer writes properties by convention and reads them back by

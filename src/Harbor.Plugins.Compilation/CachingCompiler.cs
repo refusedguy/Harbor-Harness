@@ -102,7 +102,7 @@ public sealed class CachingCompiler : IPluginCompiler
 #pragma warning disable CFE0001
         // CFE0001: false positive — the `if (inner.IsFailure) return inner;` guard is an
         // early return, a control-flow shape the analyzer does not model. The .Value is
-        // safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+        // safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
         if (inner.Value.AssemblyBytes is { } bytes)
         {
             try

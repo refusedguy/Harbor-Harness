@@ -246,6 +246,54 @@ namespace Harbor.Ipc.Tests;
     }
 
     /// <summary>
+    ///     Non-.NET wire fixture: static MessagePack bytes for every
+    ///     <see cref="HarborEventData" /> tag must decode and re-encode
+    ///     byte-identically through the explicit AOT-safe codec.
+    /// </summary>
+    [Test]
+    public async Task EventData_NonDotNetWireFixture_DecodesAndReencodesExactly()
+    {
+        string path = Path.Combine(
+            Golden.FixtureDir("ipc"), "harbor-event-data-wire-v1.json");
+        using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(path));
+        JsonElement entries = document.RootElement.GetProperty("events");
+
+        int count = 0;
+        foreach (JsonElement entry in entries.EnumerateArray())
+        {
+            string type = entry.GetProperty("type").GetString()!;
+            byte[] bytes = Convert.FromHexString(entry.GetProperty("hex").GetString()!);
+
+            HarborEventData? decoded = WireCodec.DeserializeEventData(bytes);
+            await Assert.That(decoded).IsNotNull()
+                .Because($"fixture entry {type} must decode through the explicit codec");
+            await Assert.That(decoded!.GetType().Name).IsEqualTo(type);
+
+            byte[] reencoded = WireCodec.SerializeEventData(decoded);
+            await Assert.That(Convert.ToHexString(reencoded).ToLowerInvariant())
+                .IsEqualTo(Convert.ToHexString(bytes).ToLowerInvariant())
+                .Because($"fixture entry {type} must re-encode to the exact non-.NET bytes");
+            count++;
+        }
+
+        await Assert.That(count).IsEqualTo(14)
+            .Because("the fixture covers every HarborEventData union tag 0..13");
+    }
+
+    [Test]
+    public async Task DaemonHandshake_RoundTrips_ExplicitAotSafeMessagePack()
+    {
+        var handshake = new DaemonHandshakeInfo(4242, "0.5.0.0", 1_765_000_000_000L);
+
+        byte[] bytes = WireCodec.SerializeDaemonHandshake(handshake);
+        DaemonHandshakeInfo? back = WireCodec.DeserializeDaemonHandshake(bytes);
+
+        await Assert.That(back).IsEqualTo(handshake);
+        await Assert.That(WireCodec.DeserializeDaemonHandshake(null)).IsNull();
+        await Assert.That(WireCodec.DeserializeDaemonHandshake([])).IsNull();
+    }
+
+    /// <summary>
     ///     The <see cref="WireCodec" /> domain-type serializer/deserializer
     ///     must round-trip a Session instance.
     /// </summary>

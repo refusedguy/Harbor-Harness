@@ -119,18 +119,18 @@ public sealed class Alert
             ToastKind.Error => ChatPalette.Error,
             _ => ChatPalette.Accent,
         };
-        var accentStyle = new CellStyle(accentColor);
-        var fillStyle = new CellStyle(ChatPalette.Panel);
-        var textStyle = new CellStyle(ChatPalette.Accent);
+        var accentStyle = new CellStyle(accentColor, ChatPalette.Panel);
+        var fillStyle = new CellStyle(ChatPalette.Text, ChatPalette.Panel);
+        var textStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Panel);
 
         int right = Math.Min(rect.X + rect.Width - 1, buffer.Cols - 1);
         for (int x = rect.X; x <= right; x++)
         {
             buffer.At(x, rect.Y) = Cell.From(new Rune(' '), fillStyle);
         }
-        for (int dy = 0; dy < AccentWidth && rect.Y + dy < buffer.Rows; dy++)
+        for (int dx = 0; dx < AccentWidth && rect.X + dx <= right; dx++)
         {
-            buffer.At(rect.X, rect.Y + dy) = Cell.From(new Rune('█'), accentStyle);
+            buffer.At(rect.X + dx, rect.Y) = Cell.From(new Rune('█'), accentStyle);
         }
 
         int textX = rect.X + AccentWidth;

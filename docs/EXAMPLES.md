@@ -1093,4 +1093,4 @@ var list = new List<ToolDescriptor>(capacity: frozen.Count);
 - [ANTIPATTERNS.md](./QUALITY_AND_GUARDS.md) — 30+ "не делайте так" с примерами.
 - [PLUGIN_DEVELOPMENT.md](./PLUGINS.md) — глубокий разбор плагинов.
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — workflow add-feature / debug / profile.
-- [CODE_PRINCIPLES_AUDIT.md](./QUALITY_AND_GUARDS.md) — 45 known violations.
+- [QUALITY_AND_GUARDS.md](./QUALITY_AND_GUARDS.md) — 45 known violations.

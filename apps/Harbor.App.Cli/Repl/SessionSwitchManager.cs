@@ -179,7 +179,7 @@ internal sealed class SessionSwitchManager(
             && await store.ListAsync(ct: ct).ConfigureAwait(false) is { IsSuccess: true } listed)
         {
             #pragma warning disable CFE0001
-            // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+            // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
             // Guarded by a RECURSIVE PATTERN: 'is { IsSuccess: true } listed' -- the guard is a
             // property pattern on the result, which the analyzer does not model.
             var recent = listed.Value;
@@ -308,7 +308,7 @@ internal sealed class SessionSwitchManager(
             var lines = messages is null
                 ? ImmutableArray<ChatLine>.Empty
                 : ToChatLines(messages);
-            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset);
+            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset, messages);
             return messages;
         }
 
@@ -317,23 +317,6 @@ internal sealed class SessionSwitchManager(
             if (host.Screen.Sidebar is not { } sidebar)
             {
                 return;
-            }
-
-            // Token totals belong to the target session: recompute from its
-            // persisted history instead of keeping the previous session's.
-            // (Inline recount stays here with the sidebar it feeds — moving it
-            // out would split one write across two owners.)
-            long tokensIn = 0, tokensOut = 0;
-            if (history is not null)
-            {
-                foreach (var message in history)
-                {
-                    if (message is AssistantMessage assistant)
-                    {
-                        tokensIn += assistant.Usage.InputTokens;
-                        tokensOut += assistant.Usage.OutputTokens;
-                    }
-                }
             }
 
             int window = await host.ResolveContextWindowAsync(
@@ -346,9 +329,12 @@ internal sealed class SessionSwitchManager(
                 Agent = session.Agent,
                 MessageCount = host.Timeline.Count,
                 ContextWindow = window,
-                TokensIn = tokensIn,
-                TokensOut = tokensOut,
             };
+            SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+            SideBarUsageSync.ApplyToSidebar(
+                sidebar,
+                SideBarUsageSync.CostFromMetadata(seed),
+                host.Timeline.Count);
         }
 
         public void Announce(string line) => host.Bridge.AppendSystemLine(line);

@@ -191,7 +191,7 @@ public sealed class VirtualListLayout
             return;
         }
 
-        buffer.Fill(rect, Cell.Blank);
+        buffer.Fill(rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: GenericPalette.Background)));
 
         long top = ClampScroll(scrollY, rect.Height);
         var (first, last) = VisibleRange(top, rect.Height);

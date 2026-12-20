@@ -5,7 +5,8 @@
 #
 # Starts `harbor serve` on an isolated temp HARBOR_HOME and TMPDIR with every
 # provider credential removed, waits for the Unix socket, runs the real
-# `harbor ipc-smoke` client over that socket, then stops the daemon and deletes
+# `harbor ipc-smoke` client over that socket (full probe plus the
+# registered-provider, no-network branch), then stops the daemon and deletes
 # the temp tree. Any failure prints the daemon log and exits non-zero.
 set -euo pipefail
 
@@ -99,6 +100,22 @@ if [ "$client_status" -ne 0 ]; then
   echo "::error::aot-ipc-smoke: ipc-smoke client failed (exit $client_status)" >&2
   sed -n '1,200p' "$daemon_log" >&2 || true
   exit "$client_status"
+fi
+
+# Registered-provider, no-network branch: pick a provider the daemon really
+# registered (preferring local ollama) and exercise providers/session/start-agent
+# over IPC without sending a prompt. This keeps the smoke independent of the
+# unregistered-openai expected-failure path above.
+echo "aot-ipc-smoke: running registered-provider no-network branch"
+set +e
+timeout --signal=TERM --kill-after=10 180 env HARBOR_MODE=ipc-client "$bin" ipc-smoke registered-provider
+registered_status=$?
+set -e
+
+if [ "$registered_status" -ne 0 ]; then
+  echo "::error::aot-ipc-smoke: registered-provider smoke failed (exit $registered_status)" >&2
+  sed -n '1,200p' "$daemon_log" >&2 || true
+  exit "$registered_status"
 fi
 
 if grep -Eqi 'FormatterNotRegistered|GenericEnumFormatter|MessagePackSerializationException|UnhandledException' "$daemon_log"; then
