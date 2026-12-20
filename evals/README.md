@@ -103,7 +103,58 @@ The two OpenRouter profiles differ only by `HARBOR_HASHLINE=1` in the
 treatment profile `harbor.env`. The model is deliberately not the OpenRouter
 provider default (`anthropic/claude-3.5-sonnet` in `providers/openrouter.json`);
 `DefaultModelDocClaimTests` records that divergence for both fields of both
-profiles so a one-sided edit cannot pass quietly.
+profiles so a one-sided edit cannot pass quietly. All eval profiles set
+`PYTHONDONTWRITEBYTECODE=1` so Python test runs do not create `__pycache__`,
+which the fixtures forbid.
+
+### CI dispatch
+
+The `evals` workflow accepts a `profile` input (one path, or a comma-separated
+list for paired arms), plus `attempts`, `tasks`, and an optional `batch` prefix.
+It derives the required secret name from each profile's provider `authEnvVar`
+in `providers/<provider>.json` and checks that secret in the runner
+environment. The known secrets are `KILO_API_KEY`, `DEEPSEEK_API_KEY`, and
+`OPENROUTER_API_KEY`; none are written to profiles or artifacts.
+
+```bash
+gh workflow run evals.yml --ref <branch> \
+  -f profile=evals/profiles/openrouter-baseline.json,evals/profiles/openrouter-hashline.json \
+  -f attempts=3 \
+  -f batch=hashline-openrouter
+```
+
+The run uploads `evals-results-<sha>`. With the command above, the two arms use
+batches `hashline-openrouter-openrouter-baseline` and
+`hashline-openrouter-openrouter-hashline`. A single-profile dispatch uses the
+`batch` value unchanged; separate dispatches with distinct `batch` values run
+in parallel.
+
+### Live A/B result (2026-12-20)
+
+Runs `50640343408` (baseline) and `50640350533` (hashline) executed the two
+OpenRouter profiles at commit `f84bf380` on 16 tasks with 3 attempts per arm.
+Both runs are green; the artifacts are `evals-results-f84bf380...` for each
+run. Cost is computed from session token usage and the OpenRouter catalog rates
+in the archived attempt HOME (`prompt` 0.000000034, `completion` 0.0000006,
+`input_cache_read` 0.0000000165 USD per token).
+
+| Metric | Baseline | HARBOR_HASHLINE=1 |
+|---|---:|---:|
+| Solved | 48/48 (100%) | 48/48 (100%) |
+| Cost (USD, 48 attempts) | 0.076724 | 0.077810 |
+| Input tokens | 746,274 | 714,204 |
+| Output tokens | 27,586 | 26,979 |
+| Cache read tokens | 2,109,056 | 2,262,998 |
+| Cache hit rate | 73.86% | 76.01% |
+| Mean duration (s) | 6.39 | 8.52 |
+| Median duration (s) | 5.39 | 6.84 |
+
+Cache hit rate is `cache_read / (input + cache_read)`. Both arms solved every
+attempt, so this sample gives no pass-rate evidence for promotion. The
+hashline arm used 1.4% more cost and 33% more mean wall time while reading
+fewer uncached input tokens; the 3-attempt sample is small and both runs ran
+concurrently. Decision: keep `HARBOR_HASHLINE=1` opt-in; do not change the
+default.
 
 ## Manual agent-claim annotation (v0)
 
