@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Text;
+using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Mascot;
@@ -90,7 +92,9 @@ public sealed class ComposerPanel : Panel
     public long NowMs { get; set; } = -1;
 
     /// <summary>Heartbeat debt: true only while the short post-edit typing window is live.</summary>
-    public bool IsAnimating => ShowFeedback && NowMs >= 0 && NowMs < _typingUntilMs;
+    public bool IsAnimating =>
+        WindowFocused && !MotionPreference.ReducedMotion && ShowFeedback && NowMs >= 0 && NowMs < _typingUntilMs;
+
 
     public override void Paint(ScreenBuffer buffer)
     {
@@ -146,87 +150,72 @@ public sealed class ComposerPanel : Panel
         int textX = feedback ? textBaseX + gutter : textBaseX;
         int textWidth = Math.Max(0, content.Width - pad - (feedback ? gutter : 0));
 
-        // Zero-alloc steady-state paint (renderer-moat): iterate the live
-        // buffer span instead of SnapshotText()+Split, which allocated a
-        // string plus an array every frame.
+        // Zero-alloc steady-state paint (renderer-moat): wrap and scroll the
+        // live char span directly; no SnapshotText(), Split or per-frame string.
         ReadOnlySpan<char> snapshot = Composer.Buffer.AsSpan();
         int caret = Composer.Buffer.Cursor;
-
-        int textRows = content.Height;
-
-        // Locate the caret row/col inside the logical lines.
-        int caretRow = 0, caretCol = 0, seen = 0;
-        while (true)
-        {
-            int newline = snapshot[seen..].IndexOf('\n');
-            int len = newline < 0 ? snapshot.Length - seen : newline;
-            if (caret <= seen + len)
-            {
-                caretCol = caret - seen;
-                break;
-            }
-
-            if (newline < 0)
-            {
-                caretCol = snapshot.Length - seen;
-                break;
-            }
-
-            seen += newline + 1; // '\n'
-            caretRow = Math.Min(caretRow + 1, textRows - 1);
-            caretCol = 0;
-        }
+        int textRows = Math.Max(0, content.Height);
 
         // Erase the previous frame's composer content first: the back buffer
         // persists across frames and SetText("") is a no-op, so any shrink
         // (Ctrl+C clear, Ctrl+U/K kill, backspace, shorter history recall)
         // would otherwise leave ghost characters on the emulated grid.
-        buffer.Fill(new Rect(content.X, content.Y, content.Width, Math.Max(0, textRows)), Harbor.Ui.Framework.Rendering.Cell.Blank);
+        buffer.Fill(new Rect(content.X, content.Y, content.Width, textRows), Cell.Blank);
 
-        if (chrome && content.Height > 0)
+        if (chrome && textRows > 0)
         {
-            PanelChrome.PaintFocusBar(buffer, content.X, content.Y, content.Height, WindowFocused);
+            PanelChrome.PaintFocusBar(buffer, content.X, content.Y, textRows, WindowFocused);
         }
 
-        if (feedback && content.Height > 0)
+        if (feedback && textRows > 0)
         {
-            var glyphStyle = PromptGlyphStyle();
-            buffer.SetText(textBaseX, content.Y, "❯", glyphStyle);
+            buffer.SetText(textBaseX, content.Y, "❯", PromptGlyphStyle());
         }
 
-        int rowStart = 0;
-        int caretCells = 0;
-        for (int row = 0; row < textRows; row++)
+        int caretVisualRow = 0;
+        int caretCol = 0;
+        bool showCaret = false;
+        if (textRows > 0 && textWidth > 0)
         {
-            int newline = snapshot[rowStart..].IndexOf('\n');
-            int lineLen = newline < 0 ? snapshot.Length - rowStart : newline;
-            var text = snapshot.Slice(rowStart, lineLen);
-            int shownChars = FitDisplayCells(text, textWidth, out _);
-            buffer.SetText(textX, content.Y + row, text[..shownChars], CellStyle.Plain);
-
-            if (row == caretRow)
+            if (snapshot.IsEmpty)
             {
-                int caretInLine = Math.Clamp(caretCol, 0, lineLen);
-                caretCells = PromptBuffer.DisplayCells(text[..caretInLine]);
+                if (!string.IsNullOrEmpty(Placeholder))
+                {
+                    buffer.SetText(textX, content.Y, Placeholder, PlaceholderStyle);
+                }
+
+                showCaret = true;
+            }
+            else if (snapshot.IndexOf('\n') < 0)
+            {
+                // Single logical line: keep the legacy head-clipped view so a
+                // long pasted prompt shows its start, never a scrolled tail.
+                int shownChars = FitDisplayCells(snapshot, textWidth, out _);
+                buffer.SetText(textX, content.Y, snapshot[..shownChars], CellStyle.Plain);
+                if (caret <= shownChars)
+                {
+                    caretCol = PromptBuffer.DisplayCells(snapshot[..Math.Clamp(caret, 0, shownChars)]);
+                    showCaret = caretCol <= textWidth;
+                }
+            }
+            else
+            {
+                int totalRows = MeasureWrappedCaret(
+                    snapshot, caret, textWidth, out caretVisualRow, out caretCol);
+                int scrollTop = totalRows > textRows
+                    ? Math.Clamp(caretVisualRow - textRows + 1, 0, totalRows - textRows)
+                    : 0;
+
+                PaintWrappedText(buffer, snapshot, textX, content.Y, textWidth, textRows, scrollTop);
+                caretVisualRow -= scrollTop;
+                showCaret = true;
             }
 
-            if (text.Length == 0 && snapshot.Length == 0 && !string.IsNullOrEmpty(Placeholder))
+            if (showCaret && caretVisualRow >= 0 && caretVisualRow < textRows)
             {
-                buffer.SetText(textX, content.Y, Placeholder, PlaceholderStyle);
+                int caretX = Math.Clamp(textX + caretCol, textX, Math.Max(textX, content.Right - 1));
+                buffer.SetStyleAt(caretX, content.Y + caretVisualRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
             }
-
-            if (newline < 0)
-            {
-                break;
-            }
-
-            rowStart += newline + 1;
-        }
-
-        if (caretRow < textRows && textRows > 0 && caretCells <= textWidth)
-        {
-            int caretX = Math.Min(textX + caretCells, content.Right - 1);
-            buffer.SetStyleAt(caretX, content.Y + caretRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
         }
 
         // O7 (#1482): visible queue dock in the prompt rail. The composer owns
@@ -272,6 +261,130 @@ public sealed class ComposerPanel : Panel
         }
 
         return consumed;
+    }
+
+    /// <summary>Wraps the prompt into visual rows and reports the caret's row/cell plus total rows.</summary>
+    private static int MeasureWrappedCaret(
+        ReadOnlySpan<char> snapshot, int caret, int width, out int caretRow, out int caretCol)
+    {
+        caretRow = 0;
+        caretCol = 0;
+        int row = 0;
+        bool caretPlaced = false;
+        int lineStart = 0;
+        while (true)
+        {
+            int nl = snapshot[lineStart..].IndexOf('\n');
+            int lineEnd = nl < 0 ? snapshot.Length : lineStart + nl;
+            int segStart = lineStart;
+            while (true)
+            {
+                int pos = segStart;
+                int cells = 0;
+                while (pos < lineEnd)
+                {
+                    var rest = snapshot[pos..lineEnd];
+                    if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+                    {
+                        rune = Rune.ReplacementChar;
+                        size = 1;
+                    }
+
+                    int w = UnicodeWidth.Width(rune);
+                    if (cells + w > width && pos > segStart)
+                    {
+                        break;
+                    }
+
+                    cells += w;
+                    pos += size;
+                }
+
+                int segEnd = pos;
+                if (!caretPlaced && caret >= segStart && caret <= lineEnd
+                    && (caret < segEnd || segEnd == lineEnd || segEnd == segStart))
+                {
+                    caretRow = row;
+                    caretCol = PromptBuffer.DisplayCells(snapshot[segStart..Math.Clamp(caret, segStart, segEnd)]);
+                    caretPlaced = true;
+                }
+
+                row++;
+                if (segEnd >= lineEnd)
+                {
+                    break;
+                }
+
+                segStart = segEnd;
+            }
+
+            if (nl < 0)
+            {
+                break;
+            }
+
+            lineStart = lineEnd + 1;
+        }
+
+        return Math.Max(1, row);
+    }
+
+    /// <summary>Paints the visible slice of wrapped prompt rows without allocating per frame.</summary>
+    private static void PaintWrappedText(
+        ScreenBuffer buffer, ReadOnlySpan<char> snapshot, int x, int y, int width, int rows, int scrollTop)
+    {
+        int row = 0;
+        int endRow = scrollTop + rows;
+        int lineStart = 0;
+        while (row < endRow)
+        {
+            int nl = snapshot[lineStart..].IndexOf('\n');
+            int lineEnd = nl < 0 ? snapshot.Length : lineStart + nl;
+            int segStart = lineStart;
+            while (true)
+            {
+                int pos = segStart;
+                int cells = 0;
+                while (pos < lineEnd)
+                {
+                    var rest = snapshot[pos..lineEnd];
+                    if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+                    {
+                        rune = Rune.ReplacementChar;
+                        size = 1;
+                    }
+
+                    int w = UnicodeWidth.Width(rune);
+                    if (cells + w > width && pos > segStart)
+                    {
+                        break;
+                    }
+
+                    cells += w;
+                    pos += size;
+                }
+
+                if (row >= scrollTop)
+                {
+                    buffer.SetText(x, y + (row - scrollTop), snapshot[segStart..pos], CellStyle.Plain);
+                }
+
+                row++;
+                if (pos >= lineEnd || row >= endRow)
+                {
+                    break;
+                }
+
+                segStart = pos;
+            }
+
+            if (nl < 0 || row >= endRow)
+            {
+                break;
+            }
+
+            lineStart = lineEnd + 1;
+        }
     }
 
     private void PaintBadge(ScreenBuffer buffer, Rect rect)
@@ -355,7 +468,7 @@ public sealed class ComposerPanel : Panel
             return new CellStyle(ChatPalette.Muted, attrs: StyleAttr.Reverse);
         }
 
-        if (nowMs >= 0 && nowMs < _typingUntilMs)
+        if (!MotionPreference.ReducedMotion && nowMs >= 0 && nowMs < _typingUntilMs)
         {
             long phase = ((nowMs - (_typingUntilMs - TypingWindowMs)) / BlinkPeriodMs) & 1;
             return phase == 0
@@ -404,11 +517,20 @@ public sealed class StatusPanel : Panel
     /// </summary>
     public bool FooterMascotEnabled { get; set; } = true;
 
-    private readonly StatusSeg[] _compose = new StatusSeg[12];
+    private readonly StatusSeg[] _compose = new StatusSeg[14];
     private readonly MascotDirector _director;
     private byte _lastMode;
     private bool _modeSeen;
     private long _modeFlipMs = long.MinValue;
+    private StatusBarMode _lastElapsedMode = StatusBarMode.Idle;
+    private long _runStartedMs = long.MinValue;
+    private string? _modelTruncSource;
+    private int _modelTruncMaxCells = -1;
+    private string? _modelTruncResult;
+    private int _ctxPctCache = -1;
+    private string? _ctxPctText;
+    private long _elapsedTicksCache = long.MinValue;
+    private string? _elapsedTextCache;
 
     /// <summary>Creates a status footer bound to <paramref name="status"/>.</summary>
     /// <param name="id">Panel id.</param>
@@ -487,6 +609,8 @@ public sealed class StatusPanel : Panel
     private string? _projectedCacheRetry;
     private TimeSpan? _projectedCacheElapsed;
     private SkillFreshnessSummary? _projectedCacheSkills;
+    private int _projectedCacheContextUsed;
+    private int _projectedCacheContextWindow;
     private readonly StatusSeg[] _projectedCache = new StatusSeg[StatusProjectorPanel.MaxSegments];
     private int _projectedCacheCount;
 
@@ -519,21 +643,27 @@ public sealed class StatusPanel : Panel
     /// above it is tick-dependent. Invalidated on snapshot/retry/elapsed/skills
     /// change.
     /// </summary>
-    private int ProjectProjected(UiState state, Span<StatusSeg> target)
+    private int ProjectProjected(
+        UiState state, Span<StatusSeg> target, TimeSpan? elapsedOverride = null, int contextUsed = 0, int contextWindow = 0)
     {
         string? retry = ProjectedRetry;
-        TimeSpan? elapsed = ProjectedElapsed;
+        TimeSpan? elapsed = elapsedOverride ?? ProjectedElapsed;
         var skills = SkillsSummary();
         if (!ReferenceEquals(_projectedCacheState, state)
             || _projectedCacheRetry != retry
             || _projectedCacheElapsed != elapsed
-            || !ReferenceEquals(_projectedCacheSkills, skills))
+            || !ReferenceEquals(_projectedCacheSkills, skills)
+            || _projectedCacheContextUsed != contextUsed
+            || _projectedCacheContextWindow != contextWindow)
         {
-            _projectedCacheCount = StatusProjectorPanel.BuildSegments(state, _projectedCache, retry, elapsed, skills);
+            _projectedCacheCount = StatusProjectorPanel.BuildSegments(
+                state, _projectedCache, retry, elapsed, skills, contextUsed, contextWindow);
             _projectedCacheState = state;
             _projectedCacheRetry = retry;
             _projectedCacheElapsed = elapsed;
             _projectedCacheSkills = skills;
+            _projectedCacheContextUsed = contextUsed;
+            _projectedCacheContextWindow = contextWindow;
         }
 
         _projectedCache.AsSpan(0, _projectedCacheCount).CopyTo(target);
@@ -561,7 +691,8 @@ public sealed class StatusPanel : Panel
     /// or the mood latch is live. The bridge polls this (same assembly).
     /// A footer that never paints stays quiet — its director never arms.
     /// </summary>
-    internal bool IsMascotAnimating => _director.HasActiveAnimation;
+    internal bool IsMascotAnimating =>
+        WindowFocused && !MotionPreference.ReducedMotion && _director.HasActiveAnimation;
 
     /// <summary>Monotonic wall-clock ms supplied by the host frame loop (-1 in tests).</summary>
     public long NowMs { get; set; } = -1;
@@ -570,7 +701,7 @@ public sealed class StatusPanel : Panel
     public bool WindowFocused { get; set; } = true;
 
     /// <summary>Heartbeat debt from the status-accent mode crossfade.</summary>
-    public bool IsAnimating => _modeFlipMs != long.MinValue;
+    public bool IsAnimating => WindowFocused && !MotionPreference.ReducedMotion && _modeFlipMs != long.MinValue;
 
     /// <summary>
     /// True when a visible, focused footer mascot is idle and owes its rare
@@ -581,7 +712,7 @@ public sealed class StatusPanel : Panel
     {
         get
         {
-            if (!MascotEnabled || !FooterMascotEnabled || !ShowChrome || !WindowFocused || Rect.Width < MascotMinWidth)
+            if (!MascotEnabled || !FooterMascotEnabled || !ShowChrome || !WindowFocused || MotionPreference.ReducedMotion || Rect.Width < MascotMinWidth)
             {
                 return false;
             }
@@ -651,6 +782,7 @@ public sealed class StatusPanel : Panel
         // Smooth state transition: on a mode flip (running ⇄ approval-wait ⇄
         // compaction …) crossfade the whole row in over the HDS micro fade.
         // CF-D-002: the projected path derives the mode from UiState.Chat.Status.
+        bool reduced = MotionPreference.ReducedMotion;
         UiState? projected = ProjectedState;
         StatusBarMode effectiveMode = projected is not null
             ? StatusProjectorPanel.MapMode(projected.Chat.Status)
@@ -664,12 +796,98 @@ public sealed class StatusPanel : Panel
         else if (mode != _lastMode)
         {
             _lastMode = mode;
-            _modeFlipMs = PanelFx.ResolveNowMs(NowMs, Tick);
+            _modeFlipMs = reduced || !WindowFocused
+                ? long.MinValue
+                : PanelFx.ResolveNowMs(NowMs, Tick);
         }
 
-        int n = projected is not null
-            ? ProjectProjected(projected, _compose.AsSpan(1))
-            : Vm.BuildSegments(_compose.AsSpan(1));
+        TimeSpan? elapsed = ProjectedElapsed;
+        if (effectiveMode is StatusBarMode.Running or StatusBarMode.Compacting or StatusBarMode.AwaitingApproval)
+        {
+            if (NowMs >= 0)
+            {
+                if (_lastElapsedMode == StatusBarMode.Idle || _runStartedMs == long.MinValue)
+                {
+                    _runStartedMs = NowMs;
+                }
+
+                long elapsedSeconds = Math.Max(0, (NowMs - _runStartedMs) / 1000);
+                elapsed ??= TimeSpan.FromSeconds(elapsedSeconds);
+            }
+        }
+        else
+        {
+            _runStartedMs = long.MinValue;
+        }
+
+        _lastElapsedMode = effectiveMode;
+
+        int contextUsed = 0;
+        int contextWindow = 0;
+        if (Vm.TryGetContextTokens(out int usedTokens) && Vm.ContextWindow > 0)
+        {
+            contextUsed = usedTokens;
+            contextWindow = Vm.ContextWindow;
+        }
+
+        int n;
+        if (projected is not null)
+        {
+            n = ProjectProjected(projected, _compose.AsSpan(1), elapsed, contextUsed, contextWindow);
+        }
+        else
+        {
+            n = Vm.BuildSegments(_compose.AsSpan(1));
+            if (n > 0 && Vm.Mode is StatusBarMode.Running or StatusBarMode.Idle)
+            {
+                for (int i = n; i >= 2; i--)
+                {
+                    _compose[i + 1] = _compose[i];
+                }
+
+                _compose[2] = new StatusSeg(
+                    Vm.Mode == StatusBarMode.Running ? "running" : "idle",
+                    Vm.Mode == StatusBarMode.Running ? StatusAccent.Accent : StatusAccent.Dim,
+                    FixedPriority: true);
+                n++;
+            }
+
+            if (elapsed.HasValue)
+            {
+                long ticks = elapsed.Value.Ticks;
+                string elapsedText;
+                if (_elapsedTicksCache != ticks)
+                {
+                    elapsedText = StatusProjectorPanel.FormatElapsed(elapsed.Value);
+                    _elapsedTicksCache = ticks;
+                    _elapsedTextCache = elapsedText;
+                }
+                else
+                {
+                    elapsedText = _elapsedTextCache ?? string.Empty;
+                }
+
+                if (!string.IsNullOrEmpty(elapsedText) && n < _compose.Length - 2)
+                {
+                    _compose[1 + n] = new StatusSeg(elapsedText, StatusAccent.Dim, FixedPriority: false);
+                    n++;
+                }
+            }
+
+            if (contextWindow > 0 && n < _compose.Length - 2)
+            {
+                int pct = ContextUsage.PercentUsed(contextUsed, contextWindow);
+                if (_ctxPctCache != pct || _ctxPctText is null)
+                {
+                    _ctxPctText = "ctx " + pct.ToString(System.Globalization.CultureInfo.InvariantCulture) + "%";
+                    _ctxPctCache = pct;
+                }
+
+                _compose[1 + n] = new StatusSeg(_ctxPctText, StatusAccent.Dim, FixedPriority: false);
+                n++;
+            }
+        }
+
         int total = n + 1;
 
         SpinnerRhythm? rhythm = StatusProjectorPanel.MapRhythm(effectiveMode);
@@ -681,7 +899,8 @@ public sealed class StatusPanel : Panel
         }
         else
         {
-            _compose[0] = new StatusSeg(SpinnerStrip.FrameString(Tick, rhythm.Value), StatusAccent.Accent, FixedPriority: true);
+            long spinTick = reduced ? 0 : Tick;
+            _compose[0] = new StatusSeg(SpinnerStrip.FrameString(spinTick, rhythm.Value), StatusAccent.Accent, FixedPriority: true);
         }
 
         bool footerMascot = MascotEnabled && FooterMascotEnabled
@@ -692,29 +911,38 @@ public sealed class StatusPanel : Panel
         {
             // Footer mode: the footer owns the one-shot event signal.
             MascotReaction signal = Vm.ConsumeMascotSignal();
-            if (signal != MascotReaction.None)
+            if (reduced)
             {
-                _director.Notify(signal, Tick);
-            }
-
-            MascotMood mood = _director.Advance(Vm, Tick);
-            if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
-            {
-                mascot = AmbientMascot.ReactionFramesOf(active)[ridx];
-                mascotStyle = MascotDirector.ReactionStyle(active);
-            }
-            else if (NowMs >= 0 && ShowChrome && mood == MascotMood.Idle)
-            {
-                mascot = AmbientMascot.IdleMicroFrame(NowMs);
+                MascotMood mood = _director.Advance(Vm, 0);
+                mascot = AmbientMascot.Frame(0, mood);
             }
             else
             {
-                mascot = AmbientMascot.Frame(Tick, mood);
+                if (signal != MascotReaction.None)
+                {
+                    _director.Notify(signal, Tick);
+                }
+
+                MascotMood mood = _director.Advance(Vm, Tick);
+                if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
+                {
+                    mascot = AmbientMascot.ReactionFramesOf(active)[ridx];
+                    mascotStyle = MascotDirector.ReactionStyle(active);
+                }
+                else if (NowMs >= 0 && ShowChrome && mood == MascotMood.Idle)
+                {
+                    mascot = AmbientMascot.IdleMicroFrame(NowMs);
+                }
+                else
+                {
+                    mascot = AmbientMascot.Frame(Tick, mood);
+                }
             }
         }
 
         Span<StatusSeg> span = _compose;
         int budget = Rect.Width - 1 - (mascot is null ? 0 : AmbientMascot.Width(mascot) + MascotGap);
+        TruncateModelSegment(span[..total], rhythm is null ? 0 : 1, budget);
         int kept = StatusBarLayout.Fit(span[..total], budget);
         StatusBarWidget.Paint(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), span[..kept]);
 
@@ -744,18 +972,25 @@ public sealed class StatusPanel : Panel
         bool rowCrossfading = false;
         if (flip != long.MinValue)
         {
-            long nowMs = PanelFx.ResolveNowMs(NowMs, Tick);
-            if (nowMs > flip)
+            if (reduced || !WindowFocused)
             {
-                double ramp = PanelFx.AccentRampMs(flip, nowMs);
-                if (ramp >= 1.0)
+                _modeFlipMs = long.MinValue;
+            }
+            else
+            {
+                long nowMs = PanelFx.ResolveNowMs(NowMs, Tick);
+                if (nowMs > flip)
                 {
-                    _modeFlipMs = long.MinValue;
-                }
-                else
-                {
-                    PanelFx.BlendRegion(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), ramp);
-                    rowCrossfading = true;
+                    double ramp = PanelFx.AccentRampMs(flip, nowMs);
+                    if (ramp >= 1.0)
+                    {
+                        _modeFlipMs = long.MinValue;
+                    }
+                    else
+                    {
+                        PanelFx.BlendRegion(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1), ramp);
+                        rowCrossfading = true;
+                    }
                 }
             }
         }
@@ -763,13 +998,63 @@ public sealed class StatusPanel : Panel
         // Mascot-region crossfades (mascot-brand T1/T3) — skipped while the
         // whole-row mode crossfade already covers them; the reaction overlay
         // wins over the mood crossfade while it owns the cells.
-        if (!rowCrossfading && mascot is not null)
+        if (!rowCrossfading && mascot is not null && !reduced)
         {
             var mascotRect = new Rect(Rect.Right - mascot.Length, Rect.Y, mascot.Length, 1);
             if (!_director.BlendReaction(buffer, mascotRect, Tick))
             {
                 _ = _director.BlendMoodCrossfade(buffer, mascotRect, Tick);
             }
+        }
+    }
+
+    private void TruncateModelSegment(Span<StatusSeg> segments, int modelIndex, int budget)
+    {
+        if ((uint)modelIndex >= (uint)segments.Length || budget <= 0)
+        {
+            return;
+        }
+
+        string model = segments[modelIndex].Text;
+        if (string.IsNullOrEmpty(model))
+        {
+            return;
+        }
+
+        int modelWidth = UnicodeWidth.Width(model.AsSpan());
+        if (modelWidth <= 1)
+        {
+            return;
+        }
+
+        int total = StatusBarLayout.TotalWidth(segments);
+        if (total <= budget)
+        {
+            return;
+        }
+
+        int maxModel = Math.Max(1, budget - (total - modelWidth));
+        if (maxModel >= modelWidth)
+        {
+            return;
+        }
+
+        string cut;
+        if (_modelTruncMaxCells != maxModel || !string.Equals(_modelTruncSource, model, StringComparison.Ordinal))
+        {
+            cut = UnicodeTruncation.Truncate(model, maxModel, UnicodeTruncation.Ellipsis);
+            _modelTruncSource = model;
+            _modelTruncMaxCells = maxModel;
+            _modelTruncResult = cut;
+        }
+        else
+        {
+            cut = _modelTruncResult ?? string.Empty;
+        }
+
+        if (cut.Length > 0)
+        {
+            segments[modelIndex] = new StatusSeg(cut, segments[modelIndex].Accent, segments[modelIndex].FixedPriority);
         }
     }
 
@@ -854,7 +1139,7 @@ public sealed record ChatScreen(
     ///     recompute the band from the viewport, so the tab strip needs no
     ///     knowledge of the solver's internals beyond the ratio itself.
     /// </summary>
-    public double TimelineRatio { get; init; } = 0.82;
+    public double TimelineRatio { get; init; } = 0.89;
 
     /// <summary>
     ///     Rows the transcript refuses to give up. The tab strip may only claim
@@ -947,7 +1232,7 @@ public sealed record ChatScreen(
     public static ChatScreen Build(
         Rendering.ComposerController composer,
         StatusViewModel status,
-        float timelineRatio = 0.82f,
+        float timelineRatio = 0.89f,
         int minComposerRows = 3,
         bool includeSidebar = true,
         MascotMode? mascotMode = null,
@@ -992,6 +1277,9 @@ public sealed record ChatScreen(
         tree.AddRoot(timeline);
         tree.Split(TimelineId, SplitDir.Vertical, timelineRatio, composerPanel, gap: 0);
         tree.Split(ComposerId, SplitDir.Vertical, ratio: 1f - (1f / Math.Max(2, minComposerRows)), statusRow, gap: 0);
+        // Flush single-row footer: the status row never grows into dead panel
+        // rows below the status line; the extra rows stay in the transcript.
+        tree.SetFixedSize(StatusId, 1);
 
         // Issue #389 — the session strip, split off the timeline leaf AFTER the
         // composer and status splits, so it lands inside the band the transcript

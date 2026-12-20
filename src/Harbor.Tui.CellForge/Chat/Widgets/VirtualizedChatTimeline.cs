@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Tui.CellForge;
 using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
@@ -33,6 +34,11 @@ public sealed partial class VirtualizedChatTimeline
 
     /// <summary>Right breathing room for chromed feeds (keeps the overlay scrollbar off text).</summary>
     public const int FeedRightPadding = 1;
+
+    /// <summary>Thin half-cell overlay scrollbar thumb used by the feed.</summary>
+    public const char ScrollbarThumbGlyph = '▐';
+
+    private bool ChromeLayout => ShowSeparators || ShowScrollbar;
 
     /// <summary>Content column width for a feed rect: chromed padding plus the reading cap.</summary>
     private static int ContentWidth(int rectWidth, bool chrome)
@@ -271,6 +277,11 @@ public sealed partial class VirtualizedChatTimeline
     {
         get
         {
+            if (MotionPreference.ReducedMotion)
+            {
+                return false;
+            }
+
             if (_scrollAnimating || _pulseActive || _hasRunningTool)
             {
                 return true;
@@ -476,7 +487,7 @@ public sealed partial class VirtualizedChatTimeline
     /// </summary>
     private void BeginScrollAnimation(long fromVisual)
     {
-        if (!_smoothScroll || FollowTail || ScrollY == fromVisual)
+        if (!_smoothScroll || MotionPreference.ReducedMotion || FollowTail || ScrollY == fromVisual)
         {
             return;
         }
@@ -500,7 +511,7 @@ public sealed partial class VirtualizedChatTimeline
         ArgumentOutOfRangeException.ThrowIfNegative(viewportH);
 
         _lastViewportH = viewportH;
-        int layoutWidth = ContentWidth(width, ShowSeparators);
+        int layoutWidth = ContentWidth(width, ChromeLayout);
 
         if (_lastWidth != layoutWidth && _cache.Count > 0)
         {
@@ -540,6 +551,29 @@ public sealed partial class VirtualizedChatTimeline
             {
                 _scrollAnimating = false;
                 _visualScrollY = ScrollY;
+            }
+        }
+
+        // Settle blocks exposed by the post-layout tail/scroll shift in the
+        // same frame. Measuring one estimated block shorter can pull further
+        // blocks into view; leaving them estimated makes the next frame reflow
+        // rows outside the previous dirty rect (or cancel the tail growth so
+        // the scroll appears unchanged).
+        for (int pass = 0; pass < 16; pass++)
+        {
+            if (_cache.PrepareLayout(layoutWidth, viewportH, ScrollY) == LayoutOutcome.Unchanged)
+            {
+                break;
+            }
+
+            if (FollowTail)
+            {
+                ScrollY = TotalHeightAfter(viewportH);
+                if (_scrollAnimating)
+                {
+                    _scrollAnimating = false;
+                    _visualScrollY = ScrollY;
+                }
             }
         }
 
@@ -659,7 +693,8 @@ public sealed partial class VirtualizedChatTimeline
             double alpha = 1.0;
             var block = snapshot[i - lo];
             bool entrance = _entranceStarts.TryGetValue(block, out long startTick);
-            bool animating = entrance;
+            bool reduced = MotionPreference.ReducedMotion;
+            bool animating = entrance && !reduced;
             long nowMs = NowMsForFx;
             if (animating)
             {
@@ -689,28 +724,38 @@ public sealed partial class VirtualizedChatTimeline
                 }
             }
 
-            int contentX = ContentX(rect.X, rect.Width, ShowSeparators);
-            int contentWidth = Math.Max(1, ContentWidth(rect.Width, ShowSeparators));
+            int contentX = ContentX(rect.X, rect.Width, ChromeLayout);
+            int contentWidth = Math.Max(1, ContentWidth(rect.Width, ChromeLayout));
             var paintedRect = new Rect(contentX, paintY, contentWidth, Math.Max(1, paintH));
             var ctx = new BlockPaintContext(
                 buffer,
                 paintedRect,
                 CurrentTick,
                 skipRows,
-                ShowSeparators,
-                InlineImages,
-                nowMs,
+                showSeparators: false,
+                inlineImages: InlineImages,
+                nowMs: nowMs,
                 separatorX: rect.X,
                 separatorWidth: rect.Width);
             block.Paint(ctx);
+            if (ShowSeparators && (block.Kind is "user" or "assistant"))
+            {
+                long gapRel = blockTop + h - 1 - top;
+                if (gapRel >= 0 && gapRel < rect.Height)
+                {
+                    PanelChrome.PaintMessageSeparator(
+                        buffer, contentX, rect.Y + (int)gapRel, contentWidth);
+                }
+            }
+
             bool fading = animating && alpha < 1.0;
-            bool fx = fading || (entrance && !animating);
-            if (!fx && block is ToolCallBlock { Status: Harbor.Ui.Framework.ToolCallState.Running })
+            bool fx = fading || (entrance && !animating && !reduced);
+            if (!fx && !reduced && block is ToolCallBlock { Status: Harbor.Ui.Framework.ToolCallState.Running })
             {
                 _hasRunningTool = true;
                 fx = true;
             }
-            if (!fx && block is ApprovalGateView { IsPending: true } gate && gate.PulseBirthMs >= 0)
+            if (!fx && !reduced && block is ApprovalGateView { IsPending: true } gate && gate.PulseBirthMs >= 0)
             {
                 double pulse = PanelFx.WarnPulseMs(gate.PulseBirthMs, nowMs);
                 _pulseActive = true;
@@ -806,8 +851,8 @@ public sealed partial class VirtualizedChatTimeline
             return;
         }
 
-        var style = Scrollbar.ThumbStyle;
-        var glyph = new Rune(Scrollbar.ThumbGlyph);
+        var style = new CellStyle(ChatPalette.Muted);
+        var glyph = new Rune(ScrollbarThumbGlyph);
         for (int i = 0; i < thumbLength; i++)
         {
             buffer.SetRune(x, rect.Y + thumbStart + i, glyph, in style);

@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 // #1619: the mascot's own area. StatusPanel (the chat's status row) and the
 // engine-hosted MascotMode/MascotModeEnv (#1620) still live in the Widgets
@@ -133,7 +134,7 @@ public sealed class MascotDirector
     {
         get
         {
-            if (MascotModeEnv.Current == MascotMode.Off)
+            if (MascotModeEnv.Current == MascotMode.Off || MotionPreference.ReducedMotion)
             {
                 return false;
             }
@@ -150,7 +151,7 @@ public sealed class MascotDirector
     public bool BlendMoodCrossfade(ScreenBuffer buffer, Rect region, long tick)
     {
         long flip = _moodFlipTick;
-        if (flip == long.MinValue || tick <= flip)
+        if (MotionPreference.ReducedMotion || flip == long.MinValue || tick <= flip)
         {
             return false;
         }
@@ -210,7 +211,7 @@ public sealed class MascotDirector
     public bool BlendReaction(ScreenBuffer buffer, Rect region, long tick)
     {
         int armed = _reaction;
-        if (armed == 0)
+        if (armed == 0 || MotionPreference.ReducedMotion)
         {
             return false;
         }

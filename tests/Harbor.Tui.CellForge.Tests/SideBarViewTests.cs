@@ -51,7 +51,7 @@ public class SideBarViewTests
         await Assert.That(dump).Contains("12.3k");
         await Assert.That(dump).Contains("678");
         await Assert.That(dump).Contains("$0.0123");
-        await Assert.That(dump).Contains("MODIFIED (2)");
+        await Assert.That(dump).Contains("FILES (2)");
         await Assert.That(dump).Contains("src/A.cs");
         await Assert.That(dump).Contains("2 errors");
         await Assert.That(dump).Contains("5 warnings");
@@ -367,7 +367,7 @@ public class SideBarViewTests
         for (int y = rect.Y; y < System.Math.Min(rect.Bottom, buffer.Rows); y++)
         {
             char c = (char)buffer.Get(rect.Right - 1, y).Rune;
-            if (c == '█' || c == '│')
+            if (c == Scrollbar.ThinThumbGlyph || c == '┃')
             {
                 scrollbarSeen = true;
                 break;
@@ -389,7 +389,7 @@ public class SideBarViewTests
         for (int y = rect.Y; y < System.Math.Min(rect.Bottom, buffer.Rows); y++)
         {
             char c = (char)buffer.Get(rect.Right - 1, y).Rune;
-            if (c == '█' || c == '│')
+            if (c == Scrollbar.ThinThumbGlyph || c == '┃' || c == Scrollbar.ThumbGlyph)
             {
                 markSeen = true;
                 break;

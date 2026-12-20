@@ -144,6 +144,15 @@ public static class Scrollbar
     /// <summary>Thumb glyph — full block for max contrast in a single cell (ratatui DOUBLE_VERTICAL thumb).</summary>
     public const char ThumbGlyph = '█';
 
+    /// <summary>Thin half-cell thumb for quiet overlay scrollbars.</summary>
+    public const char ThinThumbGlyph = '▐';
+
+    /// <summary>Trackless thin vertical preset: only the half-cell thumb is visible.</summary>
+    public static ScrollbarSymbols ThinVertical => new(' ', ThinThumbGlyph, null, null);
+
+    /// <summary>Thin overlay thumb style — Muted (quiet, still theme-derived).</summary>
+    public static CellStyle ThinThumbStyle => new(GenericPalette.Muted);
+
     /// <summary>Track style — theme Border slot, like every other side rule.</summary>
     public static CellStyle TrackStyle => PanelChrome.BorderStyle;
 

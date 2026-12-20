@@ -25,6 +25,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private List<MdLine> _lines = [];
     private Dictionary<int, List<CodeSpan>>? _code;
     private bool[]? _fenceMask;
+    private byte[]? _fenceMarker;
     private int _width = -1;
     private int _lastHitX;
     private int _lastHitWidth;
@@ -190,28 +191,141 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
                 buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), in cell);
             }
 
+            byte markerKind = _fenceMarker is { } markers && contentIdx < markers.Length ? markers[contentIdx] : (byte)0;
+            PackedColor? fenceBg = fenceRow ? (PackedColor?)ChatPalette.Surface : null;
             if (_code is not null && _code.TryGetValue(contentIdx, out var codeSpans))
             {
-                PaintCodeSpans(buffer, ctx.Rect.X, paintY, codeSpans, ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+                PaintCodeSpans(buffer, ctx.Rect.X, paintY, codeSpans, ctx.Rect.Width, fenceBg);
+            }
+            else if (markerKind == FenceOpen)
+            {
+                PaintFenceOpen(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
             }
             else
             {
-                PaintLine(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+                PaintLine(buffer, ctx.Rect.X, paintY, _lines[contentIdx], ctx.Rect.Width, fenceBg);
             }
         }
     }
 
-    public string RawText() => _source;
+    private const byte FenceNone = 0;
+    private const byte FenceOpen = 1;
+    private const byte FenceClose = 2;
 
+    internal static void PaintFenceOpen(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        MdLine line,
+        int width,
+        PackedColor? background = null)
+    {
+        if (width <= 0 || line.Spans.Count == 0)
+        {
+            return;
+        }
+
+        string text = line.Spans[0].Text;
+        if (text.Length == 0 || text[0] != '`')
+        {
+            PaintLine(buffer, x, y, line, width, background);
+            return;
+        }
+
+        int ticks = 0;
+        while (ticks < text.Length && text[ticks] == '`')
+        {
+            ticks++;
+        }
+
+        int langStart = ticks;
+        while (langStart < text.Length && char.IsWhiteSpace(text[langStart]))
+        {
+            langStart++;
+        }
+
+        int langEnd = text.Length;
+        while (langEnd > langStart && char.IsWhiteSpace(text[langEnd - 1]))
+        {
+            langEnd--;
+        }
+
+        var markerStyle = WithBackground(ChatPalette.Dim, background);
+        if (langStart >= langEnd || langStart >= width)
+        {
+            PaintLine(buffer, x, y, line, width, background);
+            return;
+        }
+
+        int used = PaintTextClamped(buffer, x, y, text.AsSpan(0, langStart), width, markerStyle, out bool complete);
+        if (!complete || used >= width)
+        {
+            return;
+        }
+
+        var lang = text.AsSpan(langStart, langEnd - langStart);
+        int remaining = width - used;
+        int pillWidth = Math.Min(remaining, UnicodeWidth.Width(lang) + 2);
+        if (pillWidth <= 0)
+        {
+            return;
+        }
+
+        var pillCell = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Surface2));
+        buffer.Fill(new Rect(x + used, y, pillWidth, 1), in pillCell);
+        if (pillWidth >= 2)
+        {
+            var pillStyle = new CellStyle(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
+            int textBudget = Math.Max(0, pillWidth - 2);
+            _ = PaintTextClamped(buffer, x + used + 1, y, lang, textBudget, pillStyle, out _);
+        }
+    }
+
+    /// <summary>Paints one styled line, adding quiet blockquote rails and table pipe styling.</summary>
     internal static void PaintLine(ScreenBuffer buffer, int x, int y, MdLine line, int width, PackedColor? background = null)
     {
-        int cursor = x;
-        int remaining = Math.Max(0, width);
-        for (int s = 0; s < line.Spans.Count && remaining > 0; s++)
+        if (width <= 0 || line.Spans.Count == 0)
         {
-            var span = line.Spans[s];
-            var style = WithBackground(StyleFor(span.Style), background);
-            int used = PaintTextClamped(buffer, cursor, y, span.Text.AsSpan(), remaining, style, out bool complete);
+            return;
+        }
+
+        string first = line.Spans[0].Text;
+        if (first.StartsWith('>'))
+        {
+            PaintQuoteLine(buffer, x, y, line, width, background);
+            return;
+        }
+
+        if (first.StartsWith('|'))
+        {
+            PaintTableLine(buffer, x, y, line, width, background);
+            return;
+        }
+
+        PaintSpans(buffer, x, y, line, width, background, 0, 0);
+    }
+
+    private static void PaintQuoteLine(ScreenBuffer buffer, int x, int y, MdLine line, int width, PackedColor? background)
+    {
+        var railStyle = WithBackground(new CellStyle(ChatPalette.Accent), background);
+        buffer.SetRune(x, y, new Rune('▎'), in railStyle);
+        string first = line.Spans[0].Text;
+        int skip = first.StartsWith("> ", StringComparison.Ordinal) ? 2 : 1;
+        var rest = line.Spans;
+        int cursor = x + 1;
+        int remaining = width - 1;
+        for (int s = 0; s < rest.Count && remaining > 0; s++)
+        {
+            string text = rest[s].Text;
+            int start = s == 0 ? Math.Min(skip, text.Length) : 0;
+            if (start >= text.Length)
+            {
+                continue;
+            }
+
+            MdStyle styleTag = rest[s].Style == MdStyle.Normal ? MdStyle.Italic : rest[s].Style;
+            var style = WithBackground(StyleFor(styleTag), background);
+            int used = PaintTextClamped(buffer, cursor, y, text.AsSpan(start), remaining, style, out bool complete);
             cursor += used;
             remaining -= used;
             if (!complete)
@@ -220,6 +334,107 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             }
         }
     }
+
+    private static void PaintTableLine(ScreenBuffer buffer, int x, int y, MdLine line, int width, PackedColor? background)
+    {
+        bool separator = true;
+        for (int s = 0; s < line.Spans.Count; s++)
+        {
+            string spanText = line.Spans[s].Text;
+            for (int i = 0; i < spanText.Length; i++)
+            {
+                char c = spanText[i];
+                if (!char.IsWhiteSpace(c) && c is not ('|' or '-' or ':'))
+                {
+                    separator = false;
+                    break;
+                }
+            }
+
+            if (!separator)
+            {
+                break;
+            }
+        }
+
+        var pipeStyle = WithBackground(new CellStyle(ChatPalette.Border), background);
+        var contentOverride = separator ? MdStyle.Fence : (MdStyle?)null;
+        int cursor = x;
+        int remaining = width;
+        for (int s = 0; s < line.Spans.Count && remaining > 0; s++)
+        {
+            string text = line.Spans[s].Text;
+            int runStart = 0;
+            MdStyle spanStyle = contentOverride ?? line.Spans[s].Style;
+            var style = WithBackground(StyleFor(spanStyle), background);
+            for (int i = 0; i <= text.Length && remaining > 0; i++)
+            {
+                bool boundary = i == text.Length || text[i] == '|';
+                if (!boundary)
+                {
+                    continue;
+                }
+
+                if (i > runStart)
+                {
+                    int used = PaintTextClamped(buffer, cursor, y, text.AsSpan(runStart, i - runStart), remaining, style, out bool complete);
+                    cursor += used;
+                    remaining -= used;
+                    if (!complete)
+                    {
+                        return;
+                    }
+                }
+
+                if (i < text.Length && remaining > 0)
+                {
+                    int used = PaintTextClamped(buffer, cursor, y, text.AsSpan(i, 1), remaining, pipeStyle, out bool complete);
+                    cursor += used;
+                    remaining -= used;
+                    if (!complete)
+                    {
+                        return;
+                    }
+                }
+
+                runStart = i + 1;
+            }
+        }
+    }
+
+    private static void PaintSpans(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        MdLine line,
+        int width,
+        PackedColor? background,
+        int firstSpan,
+        int firstStart)
+    {
+        int cursor = x;
+        int remaining = Math.Max(0, width);
+        for (int s = firstSpan; s < line.Spans.Count && remaining > 0; s++)
+        {
+            var span = line.Spans[s];
+            int start = s == firstSpan ? firstStart : 0;
+            if (start >= span.Text.Length)
+            {
+                continue;
+            }
+
+            var style = WithBackground(StyleFor(span.Style), background);
+            int used = PaintTextClamped(buffer, cursor, y, span.Text.AsSpan(start), remaining, style, out bool complete);
+            cursor += used;
+            remaining -= used;
+            if (!complete)
+            {
+                break;
+            }
+        }
+    }
+
+    public string RawText() => _source;
 
     internal static void PaintCodeSpans(ScreenBuffer buffer, int x, int y, List<CodeSpan> spans, int width, PackedColor? background = null)
     {
@@ -336,13 +551,14 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             UiStageCounters.CountMaterialization();
             _lines = StreamingMarkdownRenderer.RenderRange(_source, 0, _source.Length, Math.Max(1, width));
             _code = CodeTokenizer.HighlightFenceBodies(_lines);
-            _fenceMask = BuildFenceMask(_lines);
+            _fenceMask = BuildFenceMask(_lines, out _fenceMarker);
         }
     }
 
-    private static bool[] BuildFenceMask(List<MdLine> lines)
+    private static bool[] BuildFenceMask(List<MdLine> lines, out byte[] markers)
     {
         var mask = new bool[lines.Count];
+        markers = new byte[lines.Count];
         bool inFence = false;
         for (int i = 0; i < lines.Count; i++)
         {
@@ -352,6 +568,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
             {
                 inFence = !inFence;
                 mask[i] = true;
+                markers[i] = inFence ? FenceOpen : FenceClose;
             }
             else
             {

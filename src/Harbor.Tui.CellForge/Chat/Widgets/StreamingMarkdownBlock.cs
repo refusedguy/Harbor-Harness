@@ -110,7 +110,15 @@ public sealed class StreamingMarkdownBlock : IChatBlock
                 ctx.Buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), in cell);
             }
 
-            AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceRow ? (PackedColor?)ChatPalette.Surface : null);
+            PackedColor? fenceBg = fenceRow ? (PackedColor?)ChatPalette.Surface : null;
+            if (marker && inFence)
+            {
+                AssistantMarkdownBlock.PaintFenceOpen(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
+            }
+            else
+            {
+                AssistantMarkdownBlock.PaintLine(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
+            }
         }
     }
 

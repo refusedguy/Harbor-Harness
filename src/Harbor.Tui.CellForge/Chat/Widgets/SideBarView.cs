@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -84,7 +85,9 @@ public sealed record SideBarState(
     int MessageCount = 0,
     int ContextWindow = 0,
     long TokensCacheRead = 0,
-    long TokensCacheWrite = 0)
+    long TokensCacheWrite = 0,
+    int TraceErrors = 0,
+    int TraceDebug = 0)
 {
     /// <summary>Static «nothing to show» snapshot.</summary>
     public static readonly SideBarState Empty = new();
@@ -197,6 +200,8 @@ public static class SideBarView
 
         painter.PaintMcp(state);
 
+        painter.PaintTrace(state);
+
         // O12 steal (epic #1155, opencode sidebar.tsx): named slot points —
         // content sections flow, the footer winner pins to the bottom, and an
         // overlay scrollbar marks clipped content without shifting layout.
@@ -238,10 +243,15 @@ public static class SideBarView
             // ── Session ────────────────────────────────────────────────────────
             Y = Section(buffer, rect, labelX, Y, "SESSION", headingStyle);
             Y = ValueLine(buffer, rect, labelX, Y, innerW, (state.SessionTitle ?? "(no session)").AsSpan(), valueStyle);
-            Y = ValueLine(buffer, rect, labelX, Y, innerW, ShortId(state.SessionId), labelStyle);
+            ReadOnlySpan<char> shortId = ShortId(state.SessionId);
+            if (!shortId.IsEmpty)
+            {
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, shortId, labelStyle);
+            }
+
             if (state.MessageCount > 0)
             {
-                Span<char> msgBuf = stackalloc char[16];
+                Span<char> msgBuf = stackalloc char[24];
                 int msgLen = FormatWithSuffix(state.MessageCount, " msgs", msgBuf);
                 Y = ValueLine(buffer, rect, labelX, Y, innerW, msgBuf[..msgLen], labelStyle);
             }
@@ -257,17 +267,14 @@ public static class SideBarView
         public void PaintAgent(SideBarState state)
         {
             // ── Agent ──────────────────────────────────────────────────────────
-            if (!string.IsNullOrEmpty(state.Agent))
-            {
-                Y = Section(buffer, rect, labelX, Y, "AGENT", headingStyle);
-                Y = ValueLine(buffer, rect, labelX, Y, innerW, state.Agent.AsSpan(), valueStyle);
-            }
+            Y = Section(buffer, rect, labelX, Y, "AGENT", headingStyle);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, (state.Agent ?? "—").AsSpan(), valueStyle);
         }
 
         public void PaintTokens(SideBarState state)
         {
-            // ── Tokens ─────────────────────────────────────────────────────────
-            Y = Section(buffer, rect, labelX, Y, "TOKENS", headingStyle);
+            // ── Tokens & cache ─────────────────────────────────────────────────
+            Y = Section(buffer, rect, labelX, Y, "TOKENS & CACHE", headingStyle);
             var tokenStyle = new CellStyle(ChatPalette.Muted);
             Span<char> tokenBuf = stackalloc char[24];
             int tokenLen = FormatTokensLine(state.TokensIn, state.TokensOut, tokenBuf);
@@ -301,7 +308,7 @@ public static class SideBarView
             {
                 // Canonical #75 definition: accumulated input+output over the window.
                 int pct = ContextUsage.PercentUsed(state.TokensIn, state.TokensOut, state.ContextWindow);
-                Span<char> ctxBuf = stackalloc char[16];
+                Span<char> ctxBuf = stackalloc char[32];
                 int ctxLen = 0;
                 "ctx ".AsSpan().CopyTo(ctxBuf);
                 ctxLen += 4;
@@ -311,18 +318,29 @@ public static class SideBarView
                     ctxBuf[ctxLen++] = '%';
                 }
 
+                if (ctxLen < ctxBuf.Length)
+                {
+                    ctxBuf[ctxLen++] = ' ';
+                }
+
+                int filled = Math.Clamp(((Math.Clamp(pct, 0, 100) * 6) + 50) / 100, 0, 6);
+                for (int i = 0; i < 6 && ctxLen < ctxBuf.Length; i++)
+                {
+                    ctxBuf[ctxLen++] = i < filled ? '▰' : '▱';
+                }
+
                 Y = ValueLine(buffer, rect, labelX, Y, innerW, ctxBuf[..ctxLen], tokenStyle);
             }
         }
 
         public void PaintModifiedFiles(SideBarState state)
         {
-            // ── Modified files ─────────────────────────────────────────────────
+            // ── Files modified in this session ─────────────────────────────────
             var files = state.ModifiedFiles;
+            Span<char> modBuf = stackalloc char[32];
             if (files is { Count: > 0 })
             {
-                Span<char> modBuf = stackalloc char[32];
-                int modLen = FormatSectionTitle("MODIFIED (", files.Count, ')', modBuf);
+                int modLen = FormatSectionTitle("FILES (", files.Count, ')', modBuf);
                 Y = SectionSpan(buffer, rect, labelX, Y, modBuf[..modLen], headingStyle);
                 int fileRows = Math.Min(files.Count, Math.Max(0, rect.Bottom - 2 - Y));
                 for (int i = 0; i < fileRows; i++)
@@ -332,31 +350,49 @@ public static class SideBarView
 
                 Clipped += files.Count - fileRows;
             }
+            else
+            {
+                Y = Section(buffer, rect, labelX, Y, "FILES", headingStyle);
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, "(none)".AsSpan(), labelStyle);
+            }
         }
 
         public void PaintDiagnostics(SideBarState state)
         {
             // ── LSP ────────────────────────────────────────────────────────────
-            if (state.LspErrors > 0 || state.LspWarnings > 0)
-            {
-                Y = Section(buffer, rect, labelX, Y, "DIAGNOSTICS", headingStyle);
-                var errStyle = new CellStyle(state.LspErrors > 0 ? ChatPalette.Error : ChatPalette.Muted);
-                var warnStyle = new CellStyle(state.LspWarnings > 0 ? ChatPalette.Warning : ChatPalette.Muted);
-                Span<char> diagBuf = stackalloc char[24];
-                int errLen = FormatWithSuffix(state.LspErrors, " errors", diagBuf);
-                Y = ValueLine(buffer, rect, labelX, Y, innerW, diagBuf[..errLen], errStyle);
-                int warnLen = FormatWithSuffix(state.LspWarnings, " warnings", diagBuf);
-                Y = ValueLine(buffer, rect, labelX, Y, innerW, diagBuf[..warnLen], warnStyle);
-            }
+            Y = Section(buffer, rect, labelX, Y, "LSP", headingStyle);
+            var errStyle = new CellStyle(state.LspErrors > 0 ? ChatPalette.Error : ChatPalette.Muted);
+            var warnStyle = new CellStyle(state.LspWarnings > 0 ? ChatPalette.Warning : ChatPalette.Muted);
+            Span<char> diagBuf = stackalloc char[24];
+            int errLen = FormatWithSuffix(state.LspErrors, " errors", diagBuf);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, diagBuf[..errLen], errStyle);
+            int warnLen = FormatWithSuffix(state.LspWarnings, " warnings", diagBuf);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, diagBuf[..warnLen], warnStyle);
         }
 
         public void PaintMcp(SideBarState state)
         {
             // ── MCP ────────────────────────────────────────────────────────────
             var servers = state.McpServers;
+            Y = Section(buffer, rect, labelX, Y, "MCP", headingStyle);
+            int connected = 0;
+            if (servers is not null)
+            {
+                for (int i = 0; i < servers.Count; i++)
+                {
+                    if (servers[i].State == McpServerState.Connected)
+                    {
+                        connected++;
+                    }
+                }
+            }
+
+            Span<char> countBuf = stackalloc char[32];
+            int countLen = FormatWithSuffix(connected, " connected", countBuf);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, countBuf[..countLen], labelStyle);
+
             if (servers is { Count: > 0 })
             {
-                Y = Section(buffer, rect, labelX, Y, "MCP", headingStyle);
                 int serverRows = Math.Min(servers.Count, Math.Max(0, rect.Bottom - 2 - Y));
                 Span<char> glyphBuf = stackalloc char[2];
                 for (int i = 0; i < serverRows; i++)
@@ -378,6 +414,29 @@ public static class SideBarView
                 }
 
                 Clipped += servers.Count - serverRows;
+            }
+        }
+
+        public void PaintTrace(SideBarState state)
+        {
+            // ── Trace indicator (tool-output errors / debug lines) ─────────────
+            if (state.TraceErrors <= 0 && state.TraceDebug <= 0)
+            {
+                return;
+            }
+
+            Y = Section(buffer, rect, labelX, Y, "TRACE", headingStyle);
+            Span<char> traceBuf = stackalloc char[24];
+            if (state.TraceErrors > 0)
+            {
+                int len = FormatWithSuffix(state.TraceErrors, " errors", traceBuf);
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, traceBuf[..len], new CellStyle(ChatPalette.Error));
+            }
+
+            if (state.TraceDebug > 0)
+            {
+                int len = FormatWithSuffix(state.TraceDebug, " debug", traceBuf);
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, traceBuf[..len], labelStyle);
             }
         }
 
@@ -449,20 +508,28 @@ public static class SideBarView
         {
             int top = Math.Max(contentStart, rect.Y);
             int bottom = Math.Min(footerTop, rect.Bottom - 1);
-            int height = bottom - top;
-            if (height <= 0)
+            int viewport = bottom - top;
+            if (viewport <= 0)
             {
                 return;
             }
 
-            long painted = Math.Max(0, contentEnd - contentStart);
-            long total = painted + Math.Max(0, Clipped);
-            if (!Scrollbar.IsVisible(total, (int)painted))
+            long desired = Math.Max(0, contentEnd - contentStart);
+            long total = desired + Math.Max(0, Clipped);
+            if (!Scrollbar.IsVisible(total, viewport))
             {
                 return;
             }
 
-            _ = Scrollbar.TryPaint(buffer, new Rect(rect.Right - 1, top, 1, height), total, 0, (int)painted);
+            _ = Scrollbar.TryPaint(
+                buffer,
+                new Rect(rect.Right - 1, top, 1, viewport),
+                total,
+                0,
+                viewport,
+                symbols: Scrollbar.ThinVertical,
+                trackStyle: new CellStyle(ChatPalette.Border, ChatPalette.Panel),
+                thumbStyle: new CellStyle(ChatPalette.Muted, ChatPalette.Panel));
         }
 
         private void PaintSlotSection(SideBarState state, SideBarSlot slot)
@@ -533,7 +600,7 @@ public static class SideBarView
         {
             if (y >= rect.Bottom - 1)
             {
-                return y;
+                return y + 1;
             }
 
             // Glyph + literal written as two spans — an interpolated string here
@@ -549,7 +616,7 @@ public static class SideBarView
         {
             if (y >= rect.Bottom - 1)
             {
-                return y;
+                return y + 1;
             }
 
             int innerW = rect.Width - 3;
@@ -563,11 +630,55 @@ public static class SideBarView
         {
             if (y >= rect.Bottom - 1)
             {
-                return y;
+                return y + 1;
             }
 
-            buffer.SetText(x + 1, y, value[..Math.Min(value.Length, Math.Max(0, innerW - 1))], style);
+            PaintClamped(buffer, x + 1, y, value, Math.Max(0, innerW - 1), style);
             return y + 1;
+        }
+
+        private static void PaintClamped(ScreenBuffer buffer, int x, int y, ReadOnlySpan<char> text, int maxCells, CellStyle style)
+        {
+            if (maxCells <= 0 || text.IsEmpty)
+            {
+                return;
+            }
+
+            if (UnicodeWidth.Width(text) <= maxCells)
+            {
+                buffer.SetText(x, y, text, style);
+                return;
+            }
+
+            int budget = Math.Max(0, maxCells - 1);
+            int used = 0;
+            int consumed = 0;
+            var rest = text;
+            while (!rest.IsEmpty)
+            {
+                if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+                {
+                    rune = Rune.ReplacementChar;
+                    size = 1;
+                }
+
+                int w = UnicodeWidth.Width(rune);
+                if (used + w > budget)
+                {
+                    break;
+                }
+
+                used += w;
+                consumed += size;
+                rest = rest[size..];
+            }
+
+            if (consumed > 0)
+            {
+                buffer.SetText(x, y, text[..consumed], style);
+            }
+
+            buffer.SetText(x + used, y, "…".AsSpan(), style);
         }
 
         private static ReadOnlySpan<char> ShortId(string? id)
@@ -796,6 +907,21 @@ public static class SideBarView
         // struct instead of copying N elements on every cache miss.
         IReadOnlyList<SessionInfo>? sessions =
             state.Chat.Sessions.Length == 0 ? null : state.Chat.Sessions;
+        List<string>? modifiedFiles = null;
+        if (state.Chat.ToolCalls.Length > 0)
+        {
+            var seenFiles = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < state.Chat.ToolCalls.Length; i++)
+            {
+                string? file = state.Chat.ToolCalls[i].DiffFilePath;
+                if (!string.IsNullOrEmpty(file) && seenFiles.Add(file))
+                {
+                    modifiedFiles ??= new List<string>();
+                    modifiedFiles.Add(file);
+                }
+            }
+        }
+
         var projected = new SideBarState(
             SessionTitle: active?.Title,
             SessionId: active?.SessionId?.Value,
@@ -803,14 +929,18 @@ public static class SideBarView
             TokensIn: state.Chat.Cost.TokensIn,
             TokensOut: state.Chat.Cost.TokensOut,
             CostUsd: (double)state.Chat.Cost.CostUsd,
-            ModifiedFiles: null,
+            ModifiedFiles: modifiedFiles,
             LspErrors: CountLanguageServer(state.Chat.Diagnostics, DiagnosticIssueSeverity.Error),
             LspWarnings: CountLanguageServer(state.Chat.Diagnostics, DiagnosticIssueSeverity.Warning),
             McpServers: null,
             ActiveSessionId: state.Chat.ActiveSessionId,
             Sessions: sessions,
+            Agent: string.IsNullOrEmpty(state.Chat.AgentName) ? null : state.Chat.AgentName,
+            MessageCount: state.Chat.Lines.Length,
             TokensCacheRead: state.Chat.Cost.TokensCacheRead,
-            TokensCacheWrite: state.Chat.Cost.TokensCacheWrite);
+            TokensCacheWrite: state.Chat.Cost.TokensCacheWrite,
+            TraceErrors: CountToolOutput(state.Chat.Diagnostics, errorsOnly: true),
+            TraceDebug: CountToolOutput(state.Chat.Diagnostics, errorsOnly: false));
 
         cache?.Store(state, projected);
         return projected;
@@ -841,6 +971,28 @@ public static class SideBarView
         {
             DiagnosticIssue issue = issues[i];
             if (issue.Source == DiagnosticIssueSource.LanguageServer && issue.Severity == severity)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
+    /// <summary>Counts tool-output rows: errors when <paramref name="errorsOnly" />, debug/warnings otherwise.</summary>
+    internal static int CountToolOutput(ImmutableArray<DiagnosticIssue> issues, bool errorsOnly)
+    {
+        var count = 0;
+        for (int i = 0; i < issues.Length; i++)
+        {
+            DiagnosticIssue issue = issues[i];
+            if (issue.Source != DiagnosticIssueSource.ToolOutput)
+            {
+                continue;
+            }
+
+            bool error = issue.Severity == DiagnosticIssueSeverity.Error;
+            if (errorsOnly == error)
             {
                 count++;
             }
@@ -903,6 +1055,9 @@ public sealed class SideBarProjectionCache
     private ImmutableArray<SessionInfo> _sessions;
     private SessionId? _activeSessionId;
     private string? _model;
+    private string? _agent;
+    private ImmutableArray<ChatLine> _lines;
+    private ImmutableArray<ToolCallSnapshot> _toolCalls;
     private CostSnapshot _cost;
     private ImmutableArray<DiagnosticIssue> _diagnostics;
     private SideBarState? _state;
@@ -939,6 +1094,9 @@ public sealed class SideBarProjectionCache
             && _sessions.Equals(state.Chat.Sessions)
             && SameId(_activeSessionId, state.Chat.ActiveSessionId)
             && SameText(_model, state.Chat.Model)
+            && SameText(_agent, state.Chat.AgentName)
+            && _lines.Equals(state.Chat.Lines)
+            && _toolCalls.Equals(state.Chat.ToolCalls)
             && _cost == state.Chat.Cost
             && _diagnostics.Equals(state.Chat.Diagnostics))
         {
@@ -957,6 +1115,9 @@ public sealed class SideBarProjectionCache
         _sessions = state.Chat.Sessions;
         _activeSessionId = state.Chat.ActiveSessionId;
         _model = state.Chat.Model;
+        _agent = state.Chat.AgentName;
+        _lines = state.Chat.Lines;
+        _toolCalls = state.Chat.ToolCalls;
         _cost = state.Chat.Cost;
         _diagnostics = state.Chat.Diagnostics;
         _state = projected;
