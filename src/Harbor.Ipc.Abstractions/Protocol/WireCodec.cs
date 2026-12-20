@@ -1,6 +1,9 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Pipelines;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Tools;
 using MessagePack;
 using MessagePack.Formatters;
 namespace Harbor.Ipc.Protocol;
@@ -85,7 +88,16 @@ public static class WireCodec
                     new SessionMessagePackFormatter(),
                     new SessionMetadataMessagePackFormatter(),
                     new ProviderIdMessagePackFormatter(),
-                    new ToolDescriptorMessagePackFormatter()
+                    new ToolDescriptorMessagePackFormatter(),
+                    new AgentMessageMessagePackFormatter(),
+                    new AssistantMessageMessagePackFormatter(),
+                    new ToolResultMessagePackFormatter(),
+                    new ModelInfoMessagePackFormatter(),
+                    new ReadOnlyListMessagePackFormatter<Session>(new SessionMessagePackFormatter()),
+                    new ReadOnlyListMessagePackFormatter<AgentMessage>(new AgentMessageMessagePackFormatter()),
+                    new ReadOnlyListMessagePackFormatter<ProviderId>(new ProviderIdMessagePackFormatter()),
+                    new ReadOnlyListMessagePackFormatter<ModelInfo>(new ModelInfoMessagePackFormatter()),
+                    new ReadOnlyListMessagePackFormatter<ToolDescriptor>(new ToolDescriptorMessagePackFormatter())
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
 

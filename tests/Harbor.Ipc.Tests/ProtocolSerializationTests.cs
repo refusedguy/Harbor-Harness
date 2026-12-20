@@ -1,5 +1,11 @@
+using System.Text.Json;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Tools;
 using Harbor.Ipc.Protocol;
 using MessagePack;
+using MessagePack.Formatters;
+using MessagePack.Resolvers;
 
 namespace Harbor.Ipc.Tests;
 
@@ -201,4 +207,216 @@ namespace Harbor.Ipc.Tests;
         await Assert.That(restored[0].Id).IsEqualTo(sessions[0].Id);
     }
 
+    private static readonly DateTimeOffset FixedWhen =
+        new(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
+
+    private static JsonElement OwnedArgs(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return document.RootElement.Clone();
+    }
+
+    private static AssistantMessage SampleAssistant() => new(
+        "a1",
+        "s1",
+        FixedWhen,
+        new ContentPart[]
+        {
+            new TextPart("hello"),
+            new ThinkingPart("plan"),
+            ToolCallPart.Create("tc1", "read", OwnedArgs("""{"path":"src/app.cs"}""")),
+            new FilePart("a.txt", "text/plain", 3, new byte[] { 1, 2, 3 })
+        },
+        StopReason.ToolUse,
+        new Usage(10, 20, 3, 4, 5),
+        "deepseek/deepseek-chat",
+        "u1",
+        false,
+        "keep-1");
+
+    private static ToolResult SampleToolResult() => new("failed body", true)
+    {
+        Attachments = new[] { new FileAttachment("out.txt", "text/plain", new byte[] { 7, 8 }) },
+        DeferredContexts = new[]
+        {
+            new DeferredToolContext("ctx", "read", new[] { new DeferredContextMetadata("k", "v") })
+        },
+        ErrorInfo = new ToolErrorInfo("ToolTimeoutError", "TOOL_TIMEOUT", "deadline"),
+        Effect = ToolResultEffect.FileChange
+    };
+
+    [Test]
+    public async Task WireCodec_SerializeDomain_RoundTrips_Session_Status_And_Metadata()
+    {
+        var metadata = new SessionMetadata(
+            1.25m, 100, 50, 10, 20, 30, 7, TimeSpan.FromMilliseconds(1234), false);
+        var session = Harbor.Abstractions.Models.Session.Rehydrate(
+            id: "s1",
+            projectId: "p1",
+            directory: "/tmp/work",
+            title: "Title",
+            agent: "code",
+            model: "deepseek/deepseek-chat",
+            providerId: "deepseek",
+            createdAt: FixedWhen,
+            updatedAt: FixedWhen.AddMinutes(5),
+            metadata: metadata,
+            parentSessionId: "parent",
+            status: SessionStatus.Working,
+            gitBranch: "main",
+            gitIsDirty: true,
+            kind: SessionKind.User);
+
+        byte[] bytes = WireCodec.SerializeDomain(session);
+        Session? back = WireCodec.DeserializeDomain<Session>(bytes);
+
+        await Assert.That(back).IsNotNull();
+        await Assert.That(back!.Status).IsEqualTo(SessionStatus.Working);
+        await Assert.That(back.GitBranch).IsEqualTo("main");
+        await Assert.That(back.GitIsDirty).IsTrue();
+        await Assert.That(back.Metadata.Cost).IsEqualTo(1.25m);
+        await Assert.That(back.Metadata.TimeCompacting).IsEqualTo(TimeSpan.FromMilliseconds(1234));
+        await Assert.That(back.Metadata.IsCostKnown).IsFalse();
+    }
+
+    [Test]
+    public async Task WireCodec_SerializeDomain_RoundTrips_AgentMessage_List()
+    {
+        var user = new UserMessage(
+            "u1",
+            "s1",
+            FixedWhen,
+            "hi",
+            "code",
+            "deepseek/deepseek-chat",
+            null,
+            new[] { new ImageAttachment("img.png", "image/png", 10, 20, new byte[] { 9, 8 }) });
+        AssistantMessage assistant = SampleAssistant();
+        var entry = new ToolResultEntry("tc1", "read", "ok", false)
+        {
+            DeferredContexts = new[]
+            {
+                new DeferredToolContext("ctx", "read", new[] { new DeferredContextMetadata("k", "v") })
+            },
+            ErrorInfo = new ToolErrorInfo("ToolError", "CODE", "why")
+        };
+        var toolMessage = new ToolResultMessage("t1", "s1", FixedWhen, new[] { entry }, "a1");
+        IReadOnlyList<AgentMessage> messages = new AgentMessage[] { user, assistant, toolMessage };
+
+        byte[] bytes = WireCodec.SerializeDomain(messages);
+        IReadOnlyList<AgentMessage>? back = WireCodec.DeserializeDomain<IReadOnlyList<AgentMessage>>(bytes);
+
+        await Assert.That(back).IsNotNull();
+        await Assert.That(back!.Count).IsEqualTo(3);
+        var userBack = (UserMessage)back[0];
+        await Assert.That(userBack.Attachments![0].Width).IsEqualTo(10);
+        await Assert.That(userBack.Attachments![0].Data).IsEquivalentTo(new byte[] { 9, 8 });
+        var assistantBack = (AssistantMessage)back[1];
+        await Assert.That(assistantBack.Parts.Count).IsEqualTo(4);
+        await Assert.That(assistantBack.StopReason).IsEqualTo(StopReason.ToolUse);
+        await Assert.That(assistantBack.Usage).IsEqualTo(new Usage(10, 20, 3, 4, 5));
+        var call = (ToolCallPart)assistantBack.Parts[2];
+        await Assert.That(call.Args.GetRawText()).IsEqualTo("""{"path":"src/app.cs"}""");
+        var file = (FilePart)assistantBack.Parts[3];
+        await Assert.That(file.Data).IsEquivalentTo(new byte[] { 1, 2, 3 });
+        var toolBack = (ToolResultMessage)back[2];
+        await Assert.That(toolBack.Results[0].DeferredContexts![0].Metadata![0].Value).IsEqualTo("v");
+        await Assert.That(toolBack.Results[0].ErrorInfo!.Code).IsEqualTo("CODE");
+    }
+
+    [Test]
+    public async Task WireCodec_SerializeDomain_RoundTrips_Assistant_And_ToolResult()
+    {
+        AssistantMessage assistant = SampleAssistant();
+        AssistantMessage? assistantBack =
+            WireCodec.DeserializeDomain<AssistantMessage>(WireCodec.SerializeDomain(assistant));
+        await Assert.That(assistantBack).IsNotNull();
+        await Assert.That(assistantBack!.Id).IsEqualTo("a1");
+        await Assert.That(assistantBack.Parts.Count).IsEqualTo(4);
+
+        ToolResult toolResult = SampleToolResult();
+        ToolResult? resultBack =
+            WireCodec.DeserializeDomain<ToolResult>(WireCodec.SerializeDomain(toolResult));
+        await Assert.That(resultBack).IsNotNull();
+        await Assert.That(resultBack!.Effect).IsEqualTo(ToolResultEffect.FileChange);
+        await Assert.That(resultBack.ErrorInfo!.Code).IsEqualTo("TOOL_TIMEOUT");
+        await Assert.That(resultBack.DeferredContexts![0].Metadata![0].Key).IsEqualTo("k");
+        await Assert.That(resultBack.Attachments![0].Data).IsEquivalentTo(new byte[] { 7, 8 });
+    }
+
+    [Test]
+    public async Task WireCodec_SerializeDomain_RoundTrips_ModelInfo_Providers_And_Tools()
+    {
+        var models = new ModelInfo[]
+        {
+            new("m1", "deepseek", "DeepSeek Chat", 64_000, 8_000, true, false, true,
+                new Pricing(0.27m, 1.10m, 0.07m, null), "deepseek")
+        };
+        IReadOnlyList<ModelInfo>? modelsBack = WireCodec.DeserializeDomain<IReadOnlyList<ModelInfo>>(
+            WireCodec.SerializeDomain<IReadOnlyList<ModelInfo>>(models));
+        await Assert.That(modelsBack).IsNotNull();
+        await Assert.That(modelsBack![0].Pricing.InputPerMillion).IsEqualTo(0.27m);
+        await Assert.That(modelsBack[0].Pricing.CacheWritePerMillion).IsNull();
+
+        IReadOnlyList<ProviderId> providers = new[] { ProviderId.Create("openrouter"), ProviderId.Create("deepseek") };
+        IReadOnlyList<ProviderId>? providersBack = WireCodec.DeserializeDomain<IReadOnlyList<ProviderId>>(
+            WireCodec.SerializeDomain(providers));
+        await Assert.That(providersBack![1].Value).IsEqualTo("deepseek");
+
+        using JsonDocument schema = JsonDocument.Parse("""{"type":"object"}""");
+        IReadOnlyList<ToolDescriptor> tools = new[]
+        {
+            new ToolDescriptor(
+                ToolName.Create("read"),
+                "Read",
+                "Read a file",
+                schema,
+                ExecutionMode.Parallel,
+                "read snippet",
+                new[] { "guideline one" })
+        };
+        IReadOnlyList<ToolDescriptor>? toolsBack = WireCodec.DeserializeDomain<IReadOnlyList<ToolDescriptor>>(
+            WireCodec.SerializeDomain(tools));
+        await Assert.That(toolsBack![0].Name.Value).IsEqualTo("read");
+        await Assert.That(toolsBack[0].Schema.RootElement.GetRawText()).IsEqualTo("""{"type":"object"}""");
+        await Assert.That(toolsBack[0].PromptGuidelines[0]).IsEqualTo("guideline one");
+    }
+
+    [Test]
+    public async Task Domain_Formatters_Work_Without_StandardResolver()
+    {
+        IMessagePackFormatter[] formatters =
+        [
+            new SessionMessagePackFormatter(),
+            new SessionMetadataMessagePackFormatter(),
+            new ProviderIdMessagePackFormatter(),
+            new ToolDescriptorMessagePackFormatter(),
+            new AgentMessageMessagePackFormatter(),
+            new AssistantMessageMessagePackFormatter(),
+            new ToolResultMessagePackFormatter(),
+            new ModelInfoMessagePackFormatter(),
+            new ReadOnlyListMessagePackFormatter<Session>(new SessionMessagePackFormatter()),
+            new ReadOnlyListMessagePackFormatter<AgentMessage>(new AgentMessageMessagePackFormatter()),
+            new ReadOnlyListMessagePackFormatter<ProviderId>(new ProviderIdMessagePackFormatter()),
+            new ReadOnlyListMessagePackFormatter<ModelInfo>(new ModelInfoMessagePackFormatter()),
+            new ReadOnlyListMessagePackFormatter<ToolDescriptor>(new ToolDescriptorMessagePackFormatter())
+        ];
+        var options = MessagePackSerializerOptions.Standard.WithResolver(
+            CompositeResolver.Create(formatters, Array.Empty<IFormatterResolver>()));
+
+        var session = Harbor.Abstractions.Models.Session.Create("/tmp", "code", "deepseek", "m1")
+            with { Status = SessionStatus.Done };
+        Session? sessionBack = MessagePackSerializer.Deserialize<Session>(
+            MessagePackSerializer.Serialize(session, options), options);
+        await Assert.That(sessionBack!.Status).IsEqualTo(SessionStatus.Done);
+
+        IReadOnlyList<AgentMessage> messages = new AgentMessage[] { SampleAssistant() };
+        IReadOnlyList<AgentMessage>? messagesBack = MessagePackSerializer.Deserialize<IReadOnlyList<AgentMessage>>(
+            MessagePackSerializer.Serialize(messages, options), options);
+        await Assert.That(messagesBack!.Count).IsEqualTo(1);
+
+        ToolResult? toolBack = MessagePackSerializer.Deserialize<ToolResult>(
+            MessagePackSerializer.Serialize(SampleToolResult(), options), options);
+        await Assert.That(toolBack!.Effect).IsEqualTo(ToolResultEffect.FileChange);
+    }
 }
