@@ -94,7 +94,7 @@ public class ChatScreenBridgeTests
         // …the next tick drains a bounded CatchUp batch, never all at once.
         bridge.Tick(nowMs: 201);
         _ = panel.Timeline.PrepareFrame(40, 200);
-        int afterSecondTick = panel.Timeline.TotalHeight;
+        long afterSecondTick = panel.Timeline.TotalHeight;
         await Assert.That(afterSecondTick).IsGreaterThanOrEqualTo(1);
         await Assert.That(afterSecondTick).IsLessThan(CommitTickPacer.EnterDepth + 1)
             .Because("CatchUp reveals ~1/8 of the queue per tick instead of teleporting to the end");

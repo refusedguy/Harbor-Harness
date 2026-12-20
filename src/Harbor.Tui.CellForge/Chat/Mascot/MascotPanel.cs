@@ -1,4 +1,3 @@
-using System.Text;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
@@ -71,7 +70,7 @@ public sealed class MascotPanel : Panel
             return;
         }
 
-        buffer.Fill(Rect, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
 
         double entrance = reduced ? 1.0 : _entranceSpring.Step();
         if (!reduced && entrance < 1.0)

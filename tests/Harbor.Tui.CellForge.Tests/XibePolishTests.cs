@@ -141,7 +141,7 @@ public class XibePolishTests
         Rect painted = overlay.ComputeBounds(viewport);
         await Assert.That(painted.Height).IsEqualTo(1);
 
-        int accentColor = buffer.Get(painted.X, painted.Y).Style.Fg.Value;
+        uint accentColor = buffer.Get(painted.X, painted.Y).Style.Fg.Value;
         for (int dx = 0; dx < 3; dx++)
         {
             await Assert.That(buffer.Get(painted.X + dx, painted.Y).Rune).IsEqualTo((int)'█');
