@@ -5,7 +5,11 @@ using System.Text.Json;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>Screen-space rectangle in cells.</summary>
-public readonly record struct UiDebugRect(int X, int Y, int Width, int Height);
+public readonly record struct UiDebugRect(int X, int Y, int Width, int Height)
+{
+    public bool Contains(int x, int y) =>
+        x >= X && x < X + Width && y >= Y && y < Y + Height;
+}
 
 /// <summary>One panel resolved by the real layout tree.</summary>
 public sealed record UiDebugPanel(
@@ -46,6 +50,15 @@ public sealed record UiDebugToasts(
     UiDebugRect Bounds,
     IReadOnlyList<UiDebugToast> Items);
 
+/// <summary>Structured GFM table details when a timeline block is a TableBlock.</summary>
+public sealed record UiDebugTable(
+    string RawText,
+    int Columns,
+    int BodyRows,
+    IReadOnlyList<string> Headers,
+    IReadOnlyList<IReadOnlyList<string>> Rows,
+    IReadOnlyList<string> Alignments);
+
 /// <summary>One timeline block with its layout geometry and collapse/tool/approval state.</summary>
 public sealed record UiDebugTimelineBlock(
     int Index,
@@ -60,7 +73,8 @@ public sealed record UiDebugTimelineBlock(
     UiDebugRect? HeaderHit,
     string? ToolName,
     string? ToolStatus,
-    string? ApprovalDecision);
+    string? ApprovalDecision,
+    UiDebugTable? Table = null);
 
 /// <summary>Scroll position, viewport window and scrollbar geometry.</summary>
 public sealed record UiDebugScroll(
@@ -107,14 +121,49 @@ public sealed record UiDebugComposer(
 /// <summary>One footer segment after projection.</summary>
 public sealed record UiDebugStatusSegment(string Text, string Accent, bool FixedPriority);
 
-/// <summary>Footer mode, painted row text and segments.</summary>
+/// <summary>Painted mascot state plus the StatusViewModel mode/phase behind it.</summary>
+public sealed record UiDebugMascot(
+    bool Present,
+    string? Mood,
+    string? Art,
+    bool Sleeping,
+    string? Mode,
+    string? Phase);
+
+/// <summary>Footer mode, painted row text, segments, parsed facts and mascot state.</summary>
 public sealed record UiDebugStatus(
     string Mode,
     string RowText,
-    IReadOnlyList<UiDebugStatusSegment> Segments);
+    IReadOnlyList<UiDebugStatusSegment> Segments,
+    string? VmMode = null,
+    string? VmPhase = null,
+    long? TokensIn = null,
+    long? TokensOut = null,
+    int? CachePercent = null,
+    double? CostUsd = null,
+    int? ContextPercent = null,
+    string? TokensText = null,
+    string? CacheText = null,
+    string? CostText = null,
+    UiDebugMascot? Mascot = null);
 
 /// <summary>One sidebar section extracted from the painted sidebar cells.</summary>
 public sealed record UiDebugSidebarSection(string Title, IReadOnlyList<string> Lines);
+
+/// <summary>Structured breakdown of the sidebar's TOKENS &amp; CACHE section.</summary>
+public sealed record UiDebugTokensCache(
+    bool Present,
+    string? TokensLine,
+    string? CostLine,
+    string? CacheLine,
+    string? ContextLine,
+    long PromptTokens,
+    long CacheRead,
+    long CacheWrite,
+    int CacheHitPercent,
+    double CostUsd,
+    int ContextPercent,
+    int ContextWindow);
 
 /// <summary>Sidebar visibility, projection fields and rendered sections.</summary>
 public sealed record UiDebugSidebar(
@@ -136,7 +185,48 @@ public sealed record UiDebugSidebar(
     int LspErrors,
     int LspWarnings,
     int McpConnected,
-    IReadOnlyList<UiDebugSidebarSection> Sections);
+    IReadOnlyList<UiDebugSidebarSection> Sections,
+    string? SessionId = null,
+    UiDebugTokensCache? TokensCache = null);
+
+/// <summary>One open session tab with its layout and active state.</summary>
+public sealed record UiDebugTab(
+    int Index,
+    string SessionId,
+    string Title,
+    bool Active,
+    bool Pinned,
+    bool Dirty,
+    bool HasError,
+    string Status,
+    UiDebugRect? Rect,
+    UiDebugRect? CloseRect);
+
+/// <summary>Tab-strip geometry and active session identity.</summary>
+public sealed record UiDebugTabs(
+    bool Present,
+    bool Visible,
+    UiDebugRect Rect,
+    string? ActiveTabId,
+    string? ActiveSessionId,
+    int Count,
+    IReadOnlyList<UiDebugTab> Items);
+
+/// <summary>Last text written to the clipboard by the debug session.</summary>
+public sealed record UiDebugClipboard(string? Text, string? Source, int Count);
+
+/// <summary>Settings overlay state opened by /settings or the settings op.</summary>
+public sealed record UiDebugSettings(
+    bool Open,
+    string? PageTitle,
+    int PageIndex,
+    int PageCount,
+    string? EntryLabel,
+    int EntryIndex,
+    int EntryCount,
+    string? Value,
+    string? Error,
+    bool Editing);
 
 /// <summary>Per-frame renderer measurements.</summary>
 public sealed record UiDebugRendererStats(
@@ -145,6 +235,51 @@ public sealed record UiDebugRendererStats(
     int ChangedCells,
     int BytesWritten,
     int BackendWrites);
+
+/// <summary>Resolved cell style plus its theme-role fingerprint.</summary>
+public sealed record UiDebugStyle(
+    string Role,
+    string Fg,
+    string Bg,
+    string Attrs);
+
+/// <summary>
+///     One node of the canonical UI debug tree. Every visible terminal element
+///     is represented: screen, panels, overlays, toasts, tabs, timeline
+///     blocks/cards, rows, text spans/segments, composer, sidebar, status bar,
+///     scrollbars, dialogs, hit regions and style/theme roles.
+/// </summary>
+public sealed record UiDebugNode(
+    string Id,
+    string Path,
+    string Kind,
+    string? Role,
+    UiDebugRect Rect,
+    UiDebugRect? ClipRect,
+    UiDebugRect? ContentRect,
+    bool Visible,
+    bool Focused,
+    int ZOrder,
+    bool Modal,
+    bool Opaque,
+    bool HitTransparent,
+    string? HitRegion,
+    string? Text,
+    UiDebugStyle? Style,
+    bool Damaged,
+    IReadOnlyList<UiDebugNode> Children);
+
+/// <summary>One painted cell in the optional cell-grid dump.</summary>
+public sealed record UiDebugCell(
+    int X,
+    int Y,
+    string Rune,
+    int Width,
+    string Fg,
+    string Bg,
+    string Attrs,
+    string StyleRole,
+    string NodePath);
 
 /// <summary>One complete headless UI snapshot (one JSONL line).</summary>
 public sealed record UiDebugSnapshot(
@@ -163,7 +298,12 @@ public sealed record UiDebugSnapshot(
     UiDebugStatus Status,
     UiDebugSidebar Sidebar,
     UiDebugRendererStats Renderer,
-    IReadOnlyList<string>? Grid);
+    UiDebugNode Tree,
+    IReadOnlyList<string>? Grid,
+    IReadOnlyList<UiDebugCell>? CellGrid,
+    UiDebugTabs? Tabs = null,
+    UiDebugClipboard? Clipboard = null,
+    UiDebugSettings? Settings = null);
 
 /// <summary>
 ///     Deterministic JSON writer for <see cref="UiDebugSnapshot" />. Uses
@@ -295,6 +435,11 @@ public static class UiDebugSnapshotJson
             WriteNullableString(writer, "toolName", block.ToolName);
             WriteNullableString(writer, "toolStatus", block.ToolStatus);
             WriteNullableString(writer, "approvalDecision", block.ApprovalDecision);
+            if (block.Table is { } table)
+            {
+                WriteTable(writer, table);
+            }
+
             writer.WriteEndObject();
         }
 
@@ -334,13 +479,41 @@ public static class UiDebugSnapshotJson
 
         writer.WritePropertyName("status");
         writer.WriteStartObject();
-        writer.WriteString("mode", snapshot.Status.Mode);
-        writer.WriteString("rowText", snapshot.Status.RowText);
+        UiDebugStatus status = snapshot.Status;
+        writer.WriteString("mode", status.Mode);
+        writer.WriteString("rowText", status.RowText);
+        WriteNullableString(writer, "vmMode", status.VmMode);
+        WriteNullableString(writer, "vmPhase", status.VmPhase);
+        WriteNullableNumber(writer, "tokensIn", status.TokensIn);
+        WriteNullableNumber(writer, "tokensOut", status.TokensOut);
+        WriteNullableNumber(writer, "cachePercent", status.CachePercent);
+        WriteNullableNumber(writer, "costUsd", status.CostUsd);
+        WriteNullableNumber(writer, "contextPercent", status.ContextPercent);
+        WriteNullableString(writer, "tokensText", status.TokensText);
+        WriteNullableString(writer, "cacheText", status.CacheText);
+        WriteNullableString(writer, "costText", status.CostText);
+        if (status.Mascot is { } mascot)
+        {
+            writer.WritePropertyName("mascot");
+            writer.WriteStartObject();
+            writer.WriteBoolean("present", mascot.Present);
+            WriteNullableString(writer, "mood", mascot.Mood);
+            WriteNullableString(writer, "art", mascot.Art);
+            writer.WriteBoolean("sleeping", mascot.Sleeping);
+            WriteNullableString(writer, "mode", mascot.Mode);
+            WriteNullableString(writer, "phase", mascot.Phase);
+            writer.WriteEndObject();
+        }
+        else
+        {
+            writer.WriteNull("mascot");
+        }
+
         writer.WritePropertyName("segments");
         writer.WriteStartArray();
-        for (int i = 0; i < snapshot.Status.Segments.Count; i++)
+        for (int i = 0; i < status.Segments.Count; i++)
         {
-            UiDebugStatusSegment segment = snapshot.Status.Segments[i];
+            UiDebugStatusSegment segment = status.Segments[i];
             writer.WriteStartObject();
             writer.WriteString("text", segment.Text);
             writer.WriteString("accent", segment.Accent);
@@ -358,6 +531,7 @@ public static class UiDebugSnapshotJson
         writer.WriteBoolean("visible", sidebar.Visible);
         WriteRect(writer, "rect", sidebar.Rect);
         WriteNullableString(writer, "sessionTitle", sidebar.SessionTitle);
+        WriteNullableString(writer, "sessionId", sidebar.SessionId);
         WriteNullableString(writer, "model", sidebar.Model);
         WriteNullableString(writer, "agent", sidebar.Agent);
         writer.WriteNumber("tokensIn", sidebar.TokensIn);
@@ -398,6 +572,29 @@ public static class UiDebugSnapshotJson
         }
 
         writer.WriteEndArray();
+        if (sidebar.TokensCache is { } tokensCache)
+        {
+            writer.WritePropertyName("tokensCache");
+            writer.WriteStartObject();
+            writer.WriteBoolean("present", tokensCache.Present);
+            WriteNullableString(writer, "tokensLine", tokensCache.TokensLine);
+            WriteNullableString(writer, "costLine", tokensCache.CostLine);
+            WriteNullableString(writer, "cacheLine", tokensCache.CacheLine);
+            WriteNullableString(writer, "contextLine", tokensCache.ContextLine);
+            writer.WriteNumber("promptTokens", tokensCache.PromptTokens);
+            writer.WriteNumber("cacheRead", tokensCache.CacheRead);
+            writer.WriteNumber("cacheWrite", tokensCache.CacheWrite);
+            writer.WriteNumber("cacheHitPercent", tokensCache.CacheHitPercent);
+            writer.WriteNumber("costUsd", tokensCache.CostUsd);
+            writer.WriteNumber("contextPercent", tokensCache.ContextPercent);
+            writer.WriteNumber("contextWindow", tokensCache.ContextWindow);
+            writer.WriteEndObject();
+        }
+        else
+        {
+            writer.WriteNull("tokensCache");
+        }
+
         writer.WriteEndObject();
 
         writer.WritePropertyName("renderer");
@@ -409,6 +606,69 @@ public static class UiDebugSnapshotJson
         writer.WriteNumber("bytesWritten", renderer.BytesWritten);
         writer.WriteNumber("backendWrites", renderer.BackendWrites);
         writer.WriteEndObject();
+
+        writer.WritePropertyName("tree");
+        WriteNode(writer, snapshot.Tree);
+
+        if (snapshot.Tabs is { } tabs)
+        {
+            writer.WritePropertyName("tabs");
+            writer.WriteStartObject();
+            writer.WriteBoolean("present", tabs.Present);
+            writer.WriteBoolean("visible", tabs.Visible);
+            WriteRect(writer, "rect", tabs.Rect);
+            WriteNullableString(writer, "activeTabId", tabs.ActiveTabId);
+            WriteNullableString(writer, "activeSessionId", tabs.ActiveSessionId);
+            writer.WriteNumber("count", tabs.Count);
+            writer.WritePropertyName("items");
+            writer.WriteStartArray();
+            for (int i = 0; i < tabs.Items.Count; i++)
+            {
+                UiDebugTab tab = tabs.Items[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("index", tab.Index);
+                writer.WriteString("sessionId", tab.SessionId);
+                writer.WriteString("title", tab.Title);
+                writer.WriteBoolean("active", tab.Active);
+                writer.WriteBoolean("pinned", tab.Pinned);
+                writer.WriteBoolean("dirty", tab.Dirty);
+                writer.WriteBoolean("hasError", tab.HasError);
+                writer.WriteString("status", tab.Status);
+                WriteNullableRect(writer, "rect", tab.Rect);
+                WriteNullableRect(writer, "closeRect", tab.CloseRect);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        if (snapshot.Clipboard is { } clipboard)
+        {
+            writer.WritePropertyName("clipboard");
+            writer.WriteStartObject();
+            WriteNullableString(writer, "text", clipboard.Text);
+            WriteNullableString(writer, "source", clipboard.Source);
+            writer.WriteNumber("count", clipboard.Count);
+            writer.WriteEndObject();
+        }
+
+        if (snapshot.Settings is { } settings)
+        {
+            writer.WritePropertyName("settings");
+            writer.WriteStartObject();
+            writer.WriteBoolean("open", settings.Open);
+            WriteNullableString(writer, "pageTitle", settings.PageTitle);
+            writer.WriteNumber("pageIndex", settings.PageIndex);
+            writer.WriteNumber("pageCount", settings.PageCount);
+            WriteNullableString(writer, "entryLabel", settings.EntryLabel);
+            writer.WriteNumber("entryIndex", settings.EntryIndex);
+            writer.WriteNumber("entryCount", settings.EntryCount);
+            WriteNullableString(writer, "value", settings.Value);
+            WriteNullableString(writer, "error", settings.Error);
+            writer.WriteBoolean("editing", settings.Editing);
+            writer.WriteEndObject();
+        }
 
         if (snapshot.Grid is not null)
         {
@@ -422,7 +682,152 @@ public static class UiDebugSnapshotJson
             writer.WriteEndArray();
         }
 
+        if (snapshot.CellGrid is not null)
+        {
+            writer.WritePropertyName("cellGrid");
+            writer.WriteStartArray();
+            for (int i = 0; i < snapshot.CellGrid.Count; i++)
+            {
+                UiDebugCell cell = snapshot.CellGrid[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("x", cell.X);
+                writer.WriteNumber("y", cell.Y);
+                writer.WriteString("rune", cell.Rune);
+                writer.WriteNumber("width", cell.Width);
+                writer.WriteString("fg", cell.Fg);
+                writer.WriteString("bg", cell.Bg);
+                writer.WriteString("attrs", cell.Attrs);
+                writer.WriteString("styleRole", cell.StyleRole);
+                writer.WriteString("nodePath", cell.NodePath);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
         writer.WriteEndObject();
+    }
+
+    private static void WriteNode(Utf8JsonWriter writer, UiDebugNode node)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("id", node.Id);
+        writer.WriteString("path", node.Path);
+        writer.WriteString("kind", node.Kind);
+        WriteNullableString(writer, "role", node.Role);
+        WriteRect(writer, "rect", node.Rect);
+        WriteNullableRect(writer, "clipRect", node.ClipRect);
+        WriteNullableRect(writer, "contentRect", node.ContentRect);
+        writer.WriteBoolean("visible", node.Visible);
+        writer.WriteBoolean("focused", node.Focused);
+        writer.WriteNumber("zOrder", node.ZOrder);
+        writer.WriteBoolean("modal", node.Modal);
+        writer.WriteBoolean("opaque", node.Opaque);
+        writer.WriteBoolean("hitTransparent", node.HitTransparent);
+        WriteNullableString(writer, "hitRegion", node.HitRegion);
+        WriteNullableString(writer, "text", node.Text);
+        if (node.Style is { } style)
+        {
+            writer.WritePropertyName("style");
+            writer.WriteStartObject();
+            writer.WriteString("role", style.Role);
+            writer.WriteString("fg", style.Fg);
+            writer.WriteString("bg", style.Bg);
+            writer.WriteString("attrs", style.Attrs);
+            writer.WriteEndObject();
+        }
+        else
+        {
+            writer.WriteNull("style");
+        }
+
+        writer.WriteBoolean("damaged", node.Damaged);
+        writer.WritePropertyName("children");
+        writer.WriteStartArray();
+        for (int i = 0; i < node.Children.Count; i++)
+        {
+            WriteNode(writer, node.Children[i]);
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteTable(Utf8JsonWriter writer, UiDebugTable table)
+    {
+        writer.WritePropertyName("table");
+        writer.WriteStartObject();
+        writer.WriteString("rawText", table.RawText);
+        writer.WriteNumber("columns", table.Columns);
+        writer.WriteNumber("bodyRows", table.BodyRows);
+        writer.WritePropertyName("headers");
+        writer.WriteStartArray();
+        for (int i = 0; i < table.Headers.Count; i++)
+        {
+            writer.WriteStringValue(table.Headers[i]);
+        }
+
+        writer.WriteEndArray();
+        writer.WritePropertyName("rows");
+        writer.WriteStartArray();
+        for (int r = 0; r < table.Rows.Count; r++)
+        {
+            writer.WriteStartArray();
+            IReadOnlyList<string> row = table.Rows[r];
+            for (int c = 0; c < row.Count; c++)
+            {
+                writer.WriteStringValue(row[c]);
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndArray();
+        writer.WritePropertyName("alignments");
+        writer.WriteStartArray();
+        for (int i = 0; i < table.Alignments.Count; i++)
+        {
+            writer.WriteStringValue(table.Alignments[i]);
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter writer, string name, long? value)
+    {
+        if (value is { } number)
+        {
+            writer.WriteNumber(name, number);
+        }
+        else
+        {
+            writer.WriteNull(name);
+        }
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter writer, string name, int? value)
+    {
+        if (value is { } number)
+        {
+            writer.WriteNumber(name, number);
+        }
+        else
+        {
+            writer.WriteNull(name);
+        }
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter writer, string name, double? value)
+    {
+        if (value is { } number)
+        {
+            writer.WriteNumber(name, number);
+        }
+        else
+        {
+            writer.WriteNull(name);
+        }
     }
 
     private static void WriteRect(Utf8JsonWriter writer, string name, UiDebugRect rect)

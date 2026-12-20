@@ -1,7 +1,6 @@
 using System.IO;
 using System.Text;
 using ConsoleAppFramework;
-using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.UiDebug;
 
@@ -32,18 +31,23 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
-        UiDebugScenario debug = parsed.Value;
-        if (string.IsNullOrWhiteSpace(debug.Model))
+        UiDebugScenario resolved = parsed.Value;
+        if (string.IsNullOrWhiteSpace(resolved.Provider) || string.IsNullOrWhiteSpace(resolved.Model))
         {
-            ModelRef fallback = IdentityConfig.FallbackModelRef;
-            string provider = string.IsNullOrWhiteSpace(debug.Provider)
-                ? fallback.ProviderId.Value
-                : debug.Provider;
-            string model = ProviderPresets.Find(provider)?.DefaultModel ?? fallback.ModelId;
-            debug = debug with { Provider = provider, Model = model };
+            string provider = string.IsNullOrWhiteSpace(resolved.Provider)
+                ? IdentityConfig.FallbackProvider
+                : resolved.Provider;
+            string model = resolved.Model;
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                model = ProviderPresets.Find(provider)?.DefaultModel
+                    ?? IdentityConfig.FallbackModelRef.ModelId;
+            }
+
+            resolved = resolved with { Provider = provider, Model = model };
         }
 
-        using var session = new UiDebugSession(debug);
+        using var session = new UiDebugSession(resolved);
         var result = session.Run();
         if (result.IsFailure)
         {
