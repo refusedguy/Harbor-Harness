@@ -228,6 +228,16 @@ public sealed class IpcHarborClient : IHarborClient
     }
 
     /// <inheritdoc />
+    public async Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default)
+    {
+        byte[] payload = WireCodec.SerializeDomain(session, ct);
+        var resp = await _rpc.SendAsync(new UpdateSessionRequest(payload), ct).ConfigureAwait(false);
+        return resp is ErrorResponse err
+            ? Result.Failure(err.Message)
+            : Result.Success();
+    }
+
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default)
     {

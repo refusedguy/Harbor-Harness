@@ -320,6 +320,9 @@ public class ThinAttachTests
         public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success());
 
+        public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success());
+
         public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
             string sessionId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success(_history));

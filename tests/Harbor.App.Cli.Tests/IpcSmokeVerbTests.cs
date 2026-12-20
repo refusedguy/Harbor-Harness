@@ -211,6 +211,9 @@ public class IpcSmokeVerbTests : CafVerbTestBase
             return store.DeleteAsync(sessionId, ct);
         }
 
+        public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) =>
+            store.UpdateAsync(session, ct);
+
         public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
             string sessionId, CancellationToken ct = default) =>
             store.GetMessagesAsync(sessionId, ct);

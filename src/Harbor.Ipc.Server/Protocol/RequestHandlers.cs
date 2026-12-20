@@ -130,6 +130,22 @@ internal sealed class DeleteSessionRequestHandler(ISessionStore sessions) : IReq
     }
 }
 
+/// <summary>Handles <see cref="UpdateSessionRequest" />.</summary>
+internal sealed class UpdateSessionRequestHandler(ISessionStore sessions) : IRequestHandler<UpdateSessionRequest>
+{
+    public async Task<HarborResponse> HandleAsync(UpdateSessionRequest request, RequestContext context, CancellationToken ct)
+    {
+        Session? session = WireCodec.DeserializeDomain<Session>(request.Session, ct);
+        if (session is null)
+            return new ErrorResponse { RequestId = request.RequestId, Message = "Invalid session payload." };
+
+        var result = await sessions.UpdateAsync(session, ct).ConfigureAwait(false);
+        return result.IsSuccess
+            ? new OkResponse { RequestId = request.RequestId }
+            : new ErrorResponse { RequestId = request.RequestId, Message = result.Error };
+    }
+}
+
 /// <summary>Handles <see cref="GetMessagesRequest" />.</summary>
 internal sealed class GetMessagesRequestHandler(ISessionStore sessions) : IRequestHandler<GetMessagesRequest>
 {

@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
 using Harbor.Ipc.Client;
 using Harbor.Ipc.Server;
 using Harbor.TestKit;
@@ -162,6 +163,38 @@ namespace Harbor.Ipc.Tests;
             var create = await client.CreateSessionAsync("/tmp/test", "code", "ollama", "qwen2.5-coder:7b");
             var delete = await client.DeleteSessionAsync(create.Value.Id);
             await Assert.That(delete.IsSuccess).IsTrue();
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [Test]
+    public async Task Ipc_UpdateSession_PersistsDirectory()
+    {
+        var sp = TestHost.Build();
+        string pipe = TestHost.UniquePipeName("harbor-ipc-test-update");
+        await using var server = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server.StartAsync();
+        try
+        {
+            await using var client = new IpcHarborClient(pipe,
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
+            await client.ConnectAsync();
+
+            var create = await client.CreateSessionAsync("/tmp/test", "code", "ollama", "qwen2.5-coder:7b");
+            var updated = create.Value with
+            {
+                Directory = "/tmp/updated",
+                ProjectId = Session.ProjectIdFor("/tmp/updated"),
+            };
+            var update = await client.UpdateSessionAsync(updated);
+            await Assert.That(update.IsSuccess).IsTrue();
+
+            var get = await client.GetSessionAsync(create.Value.Id);
+            await Assert.That(get.IsSuccess).IsTrue();
+            await Assert.That(get.Value.Directory).IsEqualTo("/tmp/updated");
         }
         finally
         {
