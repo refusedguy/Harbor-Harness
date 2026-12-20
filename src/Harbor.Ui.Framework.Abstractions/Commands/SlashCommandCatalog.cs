@@ -104,6 +104,9 @@ public static class SlashCommandCatalog
         new("storage", "Show the session storage backend", [], ["jsonl", "memory", "sqlite"], Group: GroupRuntime),
         new("renderer", "Show or switch the renderer backend", [], Group: GroupRuntime),
         new("skills", "Check skill freshness", ["skill"], ["refresh", "update"], Group: GroupRuntime),
+        new("copy", "Copy the last assistant answer to the clipboard", ["copy-last"], Group: "Context"),
+        new("expand-all", "Expand all collapsible blocks in the feed", ["expand"], Group: GroupRuntime),
+        new("collapse-all", "Collapse all collapsible blocks in the feed", ["collapse"], Group: GroupRuntime),
     ];
 
     private static readonly FrozenDictionary<string, SlashCommandDefinition> ByName = BuildLookup();

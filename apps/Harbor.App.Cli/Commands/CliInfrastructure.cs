@@ -111,7 +111,7 @@ internal static class CliInfrastructure
     /// </summary>
     internal static LegacySlashRunner CreateLegacySlashRunner(IServiceProvider services, ISessionStore sessionStore)
     {
-        var slashes = new SlashCommandDispatcher(
+        SlashCommandDispatcher slashes = CreateSlashDispatcher(
             services.GetRequiredService<ILogger<SlashCommandDispatcher>>(),
             services.GetRequiredService<IToolRegistry>(),
             sessionStore,
@@ -121,13 +121,63 @@ internal static class CliInfrastructure
             services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
             SkillFreshnessStartup.RefreshCommand(services),
             SkillFreshnessStartup.UpdateCommand(services));
-        return new LegacySlashRunner(
+        return CreateLegacySlashRunner(
             slashes,
             services.GetRequiredService<IAgentRegistry>(),
             services.GetRequiredService<IConfigStore>(),
             services.GetRequiredService<AuthStore>(),
             services.GetRequiredService<IProviderRegistry>());
     }
+
+    /// <summary>
+    ///     Thin attach composition: the same slash layer over client-side
+    ///     adapters, without registering daemon registries in the container.
+    /// </summary>
+    internal static LegacySlashRunner CreateThinClientLegacySlashRunner(
+        ILogger<SlashCommandDispatcher> logger,
+        IToolRegistry tools,
+        ISessionStore sessionStore,
+        OnboardingWizard wizard,
+        IPermissionService permissions,
+        IAgentRegistry agents,
+        IConfigStore config,
+        AuthStore auth,
+        IProviderRegistry providers)
+    {
+        SlashCommandDispatcher slashes = CreateSlashDispatcher(
+            logger, tools, sessionStore, wizard, permissions,
+            pluginReload: null, rendererPipeline: null, skillRefresh: null, skillUpdate: null);
+        return CreateLegacySlashRunner(slashes, agents, config, auth, providers);
+    }
+
+    private static SlashCommandDispatcher CreateSlashDispatcher(
+        ILogger<SlashCommandDispatcher> logger,
+        IToolRegistry tools,
+        ISessionStore sessionStore,
+        OnboardingWizard wizard,
+        IPermissionService permissions,
+        Harbor.Hosting.PluginReloadService? pluginReload,
+        Harbor.Hosting.Rendering.IRendererPipeline? rendererPipeline,
+        Func<IReadOnlyList<Harbor.Ui.Framework.Projection.SkillFreshnessEntry>>? skillRefresh,
+        Func<IReadOnlyList<string>, Task<Harbor.Application.Skills.SkillUpdateReport>>? skillUpdate) =>
+        new SlashCommandDispatcher(
+            logger,
+            tools,
+            sessionStore,
+            wizard,
+            permissions,
+            pluginReload,
+            rendererPipeline,
+            skillRefresh,
+            skillUpdate);
+
+    private static LegacySlashRunner CreateLegacySlashRunner(
+        SlashCommandDispatcher slashes,
+        IAgentRegistry agents,
+        IConfigStore config,
+        AuthStore auth,
+        IProviderRegistry providers) =>
+        new LegacySlashRunner(slashes, agents, config, auth, providers);
 
     /// <summary>
     ///     Build the optional CellForge services bundle from the host container.

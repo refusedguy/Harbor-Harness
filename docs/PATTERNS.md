@@ -159,7 +159,7 @@ objects across 5 renderer families, one hand-written 21-arm
 at `:174-189`) receives events through its **own** subscription
 (`src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:18`), not the base class's dispatcher, and
 is registered as a **singleton** with `autoSubscribe: false`
-(`apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:102-107`).
+(`apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:125-130`).
 
 > The counts in this paragraph were `18` / `:129-314` / `4` until #840 touched
 > the arm set and forced a recount — 18 was 14 outer + 4 nested, i.e. the total,
@@ -604,8 +604,8 @@ is on screen for the current session") with two owners:
   `:68` `_parentSessionId`, `:72` `_runHadError`, `:74` `_errorCardSeq` —
   **~11 pieces of mutable state**;
 - the transition: `HandleEvent` at `:129`, 21 arms mutating those fields directly;
-- the lifetime: `apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:102` registers it
-  `AddSingleton`, over a per-process `ChatScreen` (`:77-79`, also a singleton).
+- the lifetime: `apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:125` registers it
+  `AddSingleton`, over a per-process `ChatScreen` (`:95-115`, also a singleton).
 
 Meanwhile the reducer side *is* per session: `CellForgeTuiRenderer.cs:226`
 (`ActiveStore => _sessions?.ActiveContext?.Store ?? _store`) and `:236-258`
@@ -740,7 +740,7 @@ the result failed.*
 |---|---|---|
 | Visitor as the UI event mechanism | `ChatScreenBridge.cs:131` (21-arm switch) | Use store + reducer (§1) |
 | Third mechanism for one event stream | handler registry + switch + store, all at once | Pick one of the two seams (§1) |
-| Lifecycle promised ≠ lifecycle provided | `CellForgeModule.cs:32` vs `:101` | Doc comment promising an unprovided lifetime is a defect (§8) |
+| Lifecycle promised ≠ lifecycle provided | `CellForgeModule.cs:32` vs `:125` | Doc comment promising an unprovided lifetime is a defect (§8) |
 | Cleanup as a caller convention | `SessionSwitchManager.cs:245-247` | The state object resets itself (§8) |
 | Extension by mutating a concrete registry | `PluginRegistrar.cs:75-87` | Interface + a list of them (§5) |
 | Policy bolted onto an adapter | `SandboxedPluginTool` wraps tools only (`PluginRegistrar.cs:231`); the provider and agent paths get none | Policy at the extension point (§5) |
