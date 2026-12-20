@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96803,
+    "tree_lines": 96805,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
