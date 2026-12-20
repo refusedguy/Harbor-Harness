@@ -84,6 +84,21 @@ public class PricingTests
     }
 
     [Test]
+    public async Task CalculateCost_OpenAiBillableInputPlusCacheRead_DoesNotDoubleBill()
+    {
+        var pricing = new Pricing(3m, 15m, CacheReadPerMillion: 0.30m);
+
+        // 1000 prompt tokens reported as 400 billable + 600 cached.
+        decimal cost = pricing.CalculateCost(new Usage(
+            InputTokens: 400,
+            OutputTokens: 100,
+            CacheReadTokens: 600));
+
+        // in $0.0012 + out $0.0015 + read $0.00018 = $0.00288.
+        await Assert.That(cost).IsEqualTo(0.00288m);
+    }
+
+    [Test]
     public async Task CalculateCost_SingleToken_NoFloatingPointDrift()
     {
         // Double math would produce binary artifacts here; decimal must be

@@ -101,7 +101,7 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
     public const char DynamicContextSeparator = '\u001E';
 
     /// <summary>String form of <see cref="DynamicContextSeparator" /> for concatenation.</summary>
-    public const string DynamicContextSeparatorText = "\u001E";
+    internal const string DynamicContextSeparatorText = "\u001E";
 
     private readonly ILogger<SystemPromptBuilder> _logger;
 
