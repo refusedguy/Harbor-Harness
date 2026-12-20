@@ -553,7 +553,7 @@ not produce a switch with every arm named — it produced no switch at all:
 | the composition boundary | `RequestDispatcher`'s constructor | **throws**, naming the missing types, if a member has no handler — a new request type without one is a startup failure |
 | the upstream exception | `HarborRequestTypes.HandledBeforeDispatch` | `PskAuthRequest` is consumed by `MessagePackRpcServer.ApplyPskGateAsync` before dispatch, and is **named** rather than special-cased, so a second such seam must be declared too |
 | the wire boundary | `RequestDispatcher.Unhandled` | a request outside the tagged union is logged, counted on `UnhandledRequestCount`, and refused with `NO_HANDLER:<Type>: …` echoing the request id — rule 2, not silence |
-| the table test | `tests/Harbor.Ipc.Tests/RequestHandlerCoverageTests.cs` | 15 members = 14 handlers + 1 upstream, asserted rather than assumed, plus both boundaries exercised |
+| the table test | `tests/Harbor.Ipc.Tests/RequestHandlerCoverageTests.cs` | 16 members = 15 handlers + 1 upstream, asserted rather than assumed, plus both boundaries exercised |
 
 The lesson generalises past IPC. For a union that crosses a **process**
 boundary, a wildcard arm is the smaller half of the problem: the check that

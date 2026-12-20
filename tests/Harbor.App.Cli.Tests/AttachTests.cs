@@ -392,6 +392,13 @@ public class AttachTests
         public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success());
 
+        public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default)
+        {
+            int index = Sessions.FindIndex(s => s.Id == session.Id);
+            if (index >= 0) Sessions[index] = session;
+            return Task.FromResult(Result.Success());
+        }
+
         public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
             string sessionId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success<IReadOnlyList<AgentMessage>>([]));

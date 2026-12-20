@@ -33,6 +33,7 @@ namespace Harbor.Ipc.Tests;
     [Arguments(typeof(ListSessionsRequest))]
     [Arguments(typeof(GetSessionRequest))]
     [Arguments(typeof(DeleteSessionRequest))]
+    [Arguments(typeof(UpdateSessionRequest))]
     [Arguments(typeof(GetMessagesRequest))]
     [Arguments(typeof(ListProvidersRequest))]
     [Arguments(typeof(ListModelsRequest))]

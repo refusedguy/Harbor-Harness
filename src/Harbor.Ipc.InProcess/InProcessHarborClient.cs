@@ -180,6 +180,9 @@ public sealed class InProcessHarborClient : IHarborClient
     public async Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) => await _sessionStore.DeleteAsync(sessionId, ct).ConfigureAwait(false);
 
     /// <inheritdoc />
+    public async Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) => await _sessionStore.UpdateAsync(session, ct).ConfigureAwait(false);
+
+    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default) => await _sessionStore.GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
 

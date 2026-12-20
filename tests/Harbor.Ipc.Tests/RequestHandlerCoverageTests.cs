@@ -100,14 +100,14 @@ public class RequestHandlerCoverageTests
             "RequestDispatcher's constructor throws on a non-empty list, so a non-empty result "
             + "here means the shipped registry is incomplete");
 
-        // The equation, asserted rather than assumed: 15 members, 14 handlers,
+        // The equation, asserted rather than assumed: 16 members, 15 handlers,
         // 1 consumed by the PSK gate before dispatch ever reaches the dispatcher.
-        await Assert.That(HarborRequestTypes.All.Count).IsEqualTo(15).Because(
-            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 15 [Union(n, typeof(T))] "
-            + "tags, 0..14. If this count moved, the union moved, and the registry plus "
+        await Assert.That(HarborRequestTypes.All.Count).IsEqualTo(16).Because(
+            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 16 [Union(n, typeof(T))] "
+            + "tags, 0..15. If this count moved, the union moved, and the registry plus "
             + "HarborRequestTypes.HandledBeforeDispatch must move with it");
 
-        await Assert.That(registry.HandledRequestTypes.Count).IsEqualTo(14);
+        await Assert.That(registry.HandledRequestTypes.Count).IsEqualTo(15);
 
         await Assert.That(HarborRequestTypes.HandledBeforeDispatch.ToArray())
             .IsEquivalentTo([typeof(PskAuthRequest)]).Because(

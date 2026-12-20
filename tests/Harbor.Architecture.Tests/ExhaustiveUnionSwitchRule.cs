@@ -755,9 +755,8 @@ public sealed class ExhaustiveUnionSwitchRule
             // #485. The 14 the dispatch switch named, plus the one it did NOT:
             // `PskAuthRequest` is `[Union(14, ...)]` and is consumed by the PSK
             // gate in `MessagePackRpcServer.ApplyPskGateAsync` before dispatch,
-            // which is why it never needed an arm. Naming it here is what makes
-            // that an explained exception rather than an invisible one — a 15th
-            // member added later shows up here as "missing".
+            // which is why it never needed an arm. `UpdateSessionRequest` is
+            // `[Union(15, ...)]`, appended for /cd over IPC attach.
             ["HarborRequest"] =
             [
                 "StartAgentRequest", "AbortAgentRequest", "SendPromptRequest",
@@ -765,6 +764,7 @@ public sealed class ExhaustiveUnionSwitchRule
                 "DeleteSessionRequest", "GetMessagesRequest", "ListProvidersRequest",
                 "ListModelsRequest", "ListToolsRequest", "SubscribeToEventsRequest",
                 "ConnectRequest", "DisconnectRequest", "PskAuthRequest",
+                "UpdateSessionRequest",
             ],
         };
 

@@ -107,6 +107,9 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.DeleteSessionAsync(sessionId, token), retry: true, ct);
 
+    public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.UpdateSessionAsync(session, token), retry: true, ct);
+
     public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.GetMessagesAsync(sessionId, token), retry: true, ct);
@@ -823,7 +826,7 @@ internal sealed class RemoteSessionStore : ISessionStore
         _client.DeleteSessionAsync(sessionId, ct);
 
     public Task<Result> UpdateAsync(Session session, CancellationToken ct = default) =>
-        Task.FromResult(Result.Failure("Updating session metadata is not supported over IPC attach."));
+        _client.UpdateSessionAsync(session, ct);
 
     public async Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default)
     {

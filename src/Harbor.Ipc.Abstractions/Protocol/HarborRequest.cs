@@ -47,6 +47,7 @@ namespace Harbor.Ipc.Protocol;
 [Union(12, typeof(ConnectRequest))]
 [Union(13, typeof(DisconnectRequest))]
 [Union(14, typeof(PskAuthRequest))]
+[Union(15, typeof(UpdateSessionRequest))]
 public abstract record HarborRequest
 {
     /// <summary>
@@ -133,6 +134,15 @@ public sealed record GetMessagesRequest(
 {
     /// <summary>Parameterless ctor for MessagePack deserialization.</summary>
     public GetMessagesRequest() : this(string.Empty) { }
+}
+
+/// <summary>Update stored session metadata (directory, title, agent, model).</summary>
+[MessagePackObject]
+public sealed record UpdateSessionRequest(
+    [property: Key(1)] byte[] Session) : HarborRequest
+{
+    /// <summary>Parameterless ctor for MessagePack deserialization.</summary>
+    public UpdateSessionRequest() : this(Array.Empty<byte>()) { }
 }
 
 // ── Providers ──────────────────────────────────────────────────────────────

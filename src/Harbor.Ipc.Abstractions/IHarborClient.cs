@@ -94,6 +94,11 @@ public interface IHarborClient : IAsyncDisposable
     /// <summary>Delete a session and all of its messages.</summary>
     public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default);
 
+    /// <summary>Persist updated metadata for an existing session.</summary>
+    /// <param name="session">The updated session record.</param>
+    /// <param name="ct">Cancellation token.</param>
+    public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default);
+
     /// <summary>Get all messages for a session in chronological order.</summary>
     public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(string sessionId, CancellationToken ct = default);
 
