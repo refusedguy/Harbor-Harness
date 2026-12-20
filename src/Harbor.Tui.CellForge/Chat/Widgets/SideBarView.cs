@@ -87,10 +87,17 @@ public sealed record SideBarState(
     long TokensCacheRead = 0,
     long TokensCacheWrite = 0,
     int TraceErrors = 0,
-    int TraceDebug = 0)
+    int TraceDebug = 0,
+    string? Directory = null,
+    string? DirectoryDisplay = null,
+    long ContextTokens = 0,
+    TokenDetailMode TokenDetail = TokenDetailMode.Compact)
 {
     /// <summary>Static «nothing to show» snapshot.</summary>
     public static readonly SideBarState Empty = new();
+
+    /// <summary>Current context occupancy percent; never derived from cumulative totals.</summary>
+    public int ContextPercent => ContextWindow > 0 ? ContextUsage.PercentUsed(ContextTokens, ContextWindow) : 0;
 }
 
 /// <summary>One plugin-contributed sidebar line (title row → value row).</summary>
@@ -139,6 +146,12 @@ public sealed record SideBarSlot(
 public static class SideBarView
 {
     private const char SectionDot = '●';
+    private const int ContextBarCells = 6;
+    private const string FractionBlocks = "▏▎▍▌▋▊▉█";
+
+    /// <summary>True when (col, row) lands on the sidebar header/title row.</summary>
+    public static bool TryHitHeader(Rect rect, int col, int row) =>
+        rect.Width > 0 && rect.Height > 0 && row == rect.Y && col >= rect.X && col < rect.Right;
 
     /// <summary>Paints the sidebar into <paramref name="rect" />. Tiny rects are skipped.</summary>
     public static void Paint(ScreenBuffer buffer, Rect rect, SideBarState state, IReadOnlyList<SideBarSlot>? extraSlots = null)
@@ -187,6 +200,8 @@ public static class SideBarView
         var painter = new SidebarPainter(buffer, rect, labelX, innerW, labelStyle, valueStyle, headingStyle) { Y = y };
 
         painter.PaintSession(state);
+
+        painter.PaintDirectory(state);
 
         painter.PaintModel(state);
 
@@ -257,6 +272,20 @@ public static class SideBarView
             }
         }
 
+        public void PaintDirectory(SideBarState state)
+        {
+            string? display = !string.IsNullOrWhiteSpace(state.DirectoryDisplay)
+                ? state.DirectoryDisplay
+                : TailTruncateDirectory(state.Directory, 36);
+            if (string.IsNullOrWhiteSpace(display))
+            {
+                return;
+            }
+
+            Y = Section(buffer, rect, labelX, Y, "DIRECTORY", headingStyle);
+            Y = TailValueLine(buffer, rect, labelX, Y, innerW, display.AsSpan(), valueStyle);
+        }
+
         public void PaintModel(SideBarState state)
         {
             // ── Model ──────────────────────────────────────────────────────────
@@ -276,6 +305,12 @@ public static class SideBarView
             // ── Tokens & cache ─────────────────────────────────────────────────
             Y = Section(buffer, rect, labelX, Y, "TOKENS & CACHE", headingStyle);
             var tokenStyle = new CellStyle(ChatPalette.Muted);
+            if (state.TokenDetail == TokenDetailMode.Detailed)
+            {
+                PaintTokensDetailed(state, tokenStyle);
+                return;
+            }
+
             Span<char> tokenBuf = stackalloc char[24];
             int tokenLen = FormatTokensLine(state.TokensIn, state.TokensOut, tokenBuf);
             Y = ValueLine(buffer, rect, labelX, Y, innerW, tokenBuf[..tokenLen], tokenStyle);
@@ -306,31 +341,139 @@ public static class SideBarView
 
             if (state.ContextWindow > 0)
             {
-                // Canonical #75 definition: accumulated input+output over the window.
-                int pct = ContextUsage.PercentUsed(state.TokensIn, state.TokensOut, state.ContextWindow);
-                Span<char> ctxBuf = stackalloc char[32];
-                int ctxLen = 0;
-                "ctx ".AsSpan().CopyTo(ctxBuf);
-                ctxLen += 4;
-                ctxLen += AppendDigits(pct, ctxBuf[ctxLen..]);
-                if (ctxLen < ctxBuf.Length)
-                {
-                    ctxBuf[ctxLen++] = '%';
-                }
-
-                if (ctxLen < ctxBuf.Length)
-                {
-                    ctxBuf[ctxLen++] = ' ';
-                }
-
-                int filled = Math.Clamp(((Math.Clamp(pct, 0, 100) * 6) + 50) / 100, 0, 6);
-                for (int i = 0; i < 6 && ctxLen < ctxBuf.Length; i++)
-                {
-                    ctxBuf[ctxLen++] = i < filled ? '▰' : '▱';
-                }
-
-                Y = ValueLine(buffer, rect, labelX, Y, innerW, ctxBuf[..ctxLen], tokenStyle);
+                // Current context occupancy (the sidebar matches the footer's ctx cell).
+                PaintContextPercent(state.ContextPercent, tokenStyle);
             }
+        }
+
+        private void PaintTokensDetailed(SideBarState state, CellStyle tokenStyle)
+        {
+            Span<char> line = stackalloc char[48];
+            int len = AppendLabeledCount("in ", state.TokensIn, line);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, line[..len], tokenStyle);
+            len = AppendLabeledCount("out ", state.TokensOut, line);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, line[..len], tokenStyle);
+            len = AppendLabeledCount("cache read ", state.TokensCacheRead, line);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, line[..len], tokenStyle);
+            len = AppendLabeledCount("cache write ", state.TokensCacheWrite, line);
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, line[..len], tokenStyle);
+
+            long totalPrompt = state.TokensIn + state.TokensCacheRead + state.TokensCacheWrite;
+            int hit = totalPrompt <= 0
+                ? 0
+                : (int)Math.Round(state.TokensCacheRead * 100.0 / totalPrompt, MidpointRounding.AwayFromZero);
+            "cache hit ".AsSpan().CopyTo(line);
+            len = 10;
+            len += AppendDigits(hit, line[len..]);
+            if (len < line.Length)
+            {
+                line[len++] = '%';
+            }
+
+            Y = ValueLine(buffer, rect, labelX, Y, innerW, line[..len], tokenStyle);
+
+            if (state.ContextWindow > 0)
+            {
+                PaintContextPercent(state.ContextPercent, tokenStyle);
+            }
+
+            if (state.CostUsd > 0)
+            {
+                Span<char> costBuf = stackalloc char[16];
+                int costLen = FormatCostUsd(state.CostUsd, costBuf);
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, costBuf[..costLen], tokenStyle);
+            }
+        }
+
+        private void PaintContextPercent(int pct, CellStyle tokenStyle)
+        {
+            if (Y >= rect.Bottom - 1)
+            {
+                Y++;
+                return;
+            }
+
+            Span<char> head = stackalloc char[24];
+            "ctx ".AsSpan().CopyTo(head);
+            int len = 4;
+            len += AppendDigits(pct, head[len..]);
+            if (len < head.Length)
+            {
+                head[len++] = '%';
+            }
+
+            if (len < head.Length)
+            {
+                head[len++] = ' ';
+            }
+
+            int headX = labelX + 1;
+            buffer.SetText(headX, Y, head[..len], tokenStyle);
+            int barX = headX + UnicodeWidth.Width(head[..len]);
+            int maxCells = Math.Max(0, innerW - 1 - len);
+            int cells = Math.Min(ContextBarCells, maxCells);
+            int eighths = Math.Clamp(
+                (int)Math.Round(Math.Clamp(pct, 0, 100) * (ContextBarCells * 8) / 100.0, MidpointRounding.AwayFromZero),
+                0,
+                ContextBarCells * 8);
+            var barStyle = new CellStyle(ContextGaugeColor(pct));
+            Span<char> glyph = stackalloc char[1];
+            for (int i = 0; i < cells; i++)
+            {
+                int part = Math.Clamp(eighths - (i * 8), 0, 8);
+                glyph[0] = part == 0 ? ' ' : FractionBlocks[part - 1];
+                buffer.SetText(barX + i, Y, glyph, barStyle);
+            }
+
+            Y++;
+        }
+
+        private static PackedColor ContextGaugeColor(int pct)
+        {
+            double ratio = pct / 100.0;
+            return ratio >= ContextUsage.DangerThreshold ? ChatPalette.Error
+                : ratio >= ContextUsage.WarnThreshold ? ChatPalette.Warning
+                : ChatPalette.Accent;
+        }
+
+        private static int AppendLabeledCount(string label, long tokens, Span<char> into)
+        {
+            label.AsSpan().CopyTo(into);
+            int len = label.Length;
+            len += FormatTokensTo(tokens, into[len..]);
+            return Math.Min(len, into.Length);
+        }
+
+        private static string? TailTruncateDirectory(string? path, int maxCells)
+        {
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return null;
+            }
+
+            if (maxCells <= 0)
+            {
+                return string.Empty;
+            }
+
+            if (path.Length <= maxCells)
+            {
+                return path;
+            }
+
+            if (maxCells == 1)
+            {
+                return "…";
+            }
+
+            int keep = maxCells - 1;
+            string tail = path[^keep..];
+            if (tail.Length > 1 && char.IsLowSurrogate(tail[0]))
+            {
+                tail = tail[1..];
+            }
+
+            return "…" + tail;
         }
 
         public void PaintModifiedFiles(SideBarState state)
@@ -637,6 +780,70 @@ public static class SideBarView
             return y + 1;
         }
 
+        private static int TailValueLine(ScreenBuffer buffer, Rect rect, int x, int y, int innerW, ReadOnlySpan<char> value, CellStyle style)
+        {
+            if (y >= rect.Bottom - 1)
+            {
+                return y + 1;
+            }
+
+            PaintTailClamped(buffer, x + 1, y, value, Math.Max(0, innerW - 1), style);
+            return y + 1;
+        }
+
+        private static void PaintTailClamped(ScreenBuffer buffer, int x, int y, ReadOnlySpan<char> text, int maxCells, CellStyle style)
+        {
+            if (maxCells <= 0 || text.IsEmpty)
+            {
+                return;
+            }
+
+            if (UnicodeWidth.Width(text) <= maxCells)
+            {
+                buffer.SetText(x, y, text, style);
+                return;
+            }
+
+            if (maxCells == 1)
+            {
+                buffer.SetText(x, y, "…".AsSpan(), style);
+                return;
+            }
+
+            int budget = maxCells - 1;
+            int used = 0;
+            int start = text.Length;
+            while (start > 0)
+            {
+                int index = start - 1;
+                if (index > 0 && char.IsLowSurrogate(text[index]) && char.IsHighSurrogate(text[index - 1]))
+                {
+                    index--;
+                }
+
+                var slice = text[index..start];
+                if (Rune.DecodeFromUtf16(slice, out Rune rune, out _) != OperationStatus.Done)
+                {
+                    rune = Rune.ReplacementChar;
+                }
+
+                int width = UnicodeWidth.Width(rune);
+                if (used + width > budget)
+                {
+                    break;
+                }
+
+                used += width;
+                start = index;
+            }
+
+            buffer.SetText(x, y, "…".AsSpan(), style);
+            if (start < text.Length)
+            {
+                buffer.SetText(x + 1, y, text[start..], style);
+            }
+        }
+
         private static void PaintClamped(ScreenBuffer buffer, int x, int y, ReadOnlySpan<char> text, int maxCells, CellStyle style)
         {
             if (maxCells <= 0 || text.IsEmpty)
@@ -940,7 +1147,8 @@ public static class SideBarView
             TokensCacheRead: state.Chat.Cost.TokensCacheRead,
             TokensCacheWrite: state.Chat.Cost.TokensCacheWrite,
             TraceErrors: CountToolOutput(state.Chat.Diagnostics, errorsOnly: true),
-            TraceDebug: CountToolOutput(state.Chat.Diagnostics, errorsOnly: false));
+            TraceDebug: CountToolOutput(state.Chat.Diagnostics, errorsOnly: false),
+            ContextTokens: state.Chat.Cost.ContextTokens);
 
         cache?.Store(state, projected);
         return projected;

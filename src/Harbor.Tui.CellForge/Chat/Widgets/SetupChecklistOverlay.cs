@@ -191,6 +191,7 @@ public sealed class SetupChecklistOverlay
             return;
         }
 
+        OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
 
         SetupChecklistModel model = Model;

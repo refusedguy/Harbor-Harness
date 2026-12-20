@@ -4,7 +4,7 @@ Release notes
 The renderer is fast and safe: zero allocs.                     
 - item one                                                      
 - item two                                                      
-   code                                                         
+   code                                                   [copy]
   literal fence body                                            
                                                                 
                                                                 
@@ -325,12 +325,12 @@ The renderer is fast and safe: zero allocs.
 55,4: ' ' d/rgb(19,24,32)/- w1
 56,4: ' ' d/rgb(19,24,32)/- w1
 57,4: ' ' d/rgb(19,24,32)/- w1
-58,4: ' ' d/rgb(19,24,32)/- w1
-59,4: ' ' d/rgb(19,24,32)/- w1
-60,4: ' ' d/rgb(19,24,32)/- w1
-61,4: ' ' d/rgb(19,24,32)/- w1
-62,4: ' ' d/rgb(19,24,32)/- w1
-63,4: ' ' d/rgb(19,24,32)/- w1
+58,4: '[' rgb(57,186,230)/rgb(19,24,32)/- w1
+59,4: 'c' rgb(57,186,230)/rgb(19,24,32)/- w1
+60,4: 'o' rgb(57,186,230)/rgb(19,24,32)/- w1
+61,4: 'p' rgb(57,186,230)/rgb(19,24,32)/- w1
+62,4: 'y' rgb(57,186,230)/rgb(19,24,32)/- w1
+63,4: ']' rgb(57,186,230)/rgb(19,24,32)/- w1
 0,5: ' ' d/rgb(19,24,32)/- w1
 1,5: ' ' d/rgb(19,24,32)/- w1
 2,5: 'l' d/rgb(19,24,32)/- w1
@@ -524,5 +524,5 @@ The renderer is fast and safe: zero allocs.
 62,7: ' ' d/rgb(10,14,20)/- w1
 63,7: ' ' d/rgb(10,14,20)/- w1
 ## frames
-## frame 1 (851 bytes)
-\e[?2026h\e[1;1H\e[0m\e[1m\e[4m\e[38;2;57;186;230m\e[48;2;10;14;20mRelease notes\e[22;24m\e[39m                                                   \e[2;1HThe renderer is \e[1mfast\e[22m and \e[3msafe\e[23m: \e[38;2;210;166;255m\e[48;2;26;31;43mzero\e[39m\e[48;2;10;14;20m allocs.                     \e[3;1H\e[38;2;57;186;230m- \e[39mitem one                                                      \e[4;1H\e[38;2;57;186;230m- \e[39mitem two                                                      \e[5;1H\e[48;2;19;24;32m  \e[48;2;26;31;43m \e[1m\e[38;2;57;186;230mcode\e[22m\e[39m \e[48;2;19;24;32m                                                        \e[6;1H  literal fence body                                            \e[7;1H                                                                \e[8;1H\e[48;2;10;14;20m                                                                \e[?2026l
+## frame 1 (874 bytes)
+\e[?2026h\e[1;1H\e[0m\e[1m\e[4m\e[38;2;57;186;230m\e[48;2;10;14;20mRelease notes\e[22;24m\e[39m                                                   \e[2;1HThe renderer is \e[1mfast\e[22m and \e[3msafe\e[23m: \e[38;2;210;166;255m\e[48;2;26;31;43mzero\e[39m\e[48;2;10;14;20m allocs.                     \e[3;1H\e[38;2;57;186;230m- \e[39mitem one                                                      \e[4;1H\e[38;2;57;186;230m- \e[39mitem two                                                      \e[5;1H\e[48;2;19;24;32m  \e[48;2;26;31;43m \e[1m\e[38;2;57;186;230mcode\e[22m\e[39m \e[48;2;19;24;32m                                                  \e[38;2;57;186;230m[copy]\e[6;1H\e[39m  literal fence body                                            \e[7;1H                                                                \e[8;1H\e[48;2;10;14;20m                                                                \e[?2026l

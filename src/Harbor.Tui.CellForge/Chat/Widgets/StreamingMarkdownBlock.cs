@@ -13,7 +13,10 @@ namespace Harbor.Tui.CellForge.Widgets;
 public sealed class StreamingMarkdownBlock : IChatBlock
 {
     private readonly StreamingMarkdownRenderer _renderer = new();
+    private readonly List<CopyHit> _copyHits = new();
     private int _lastRenderWidth;
+
+    private readonly record struct CopyHit(int X, int Y, int Width, int LineIndex);
 
     public StreamingMarkdownBlock() { }
 
@@ -68,6 +71,7 @@ public sealed class StreamingMarkdownBlock : IChatBlock
         // mid-draw (Push → RenderTail shifts the frozen/tail split) — re-check
         // the bound per row and hold each MdLine ref (immutable once built).
         int total = _renderer.LineCount;
+        _copyHits.Clear();
         bool inFence = false;
         if (skip > 0)
         {
@@ -120,7 +124,11 @@ public sealed class StreamingMarkdownBlock : IChatBlock
 
             if (opening)
             {
-                AssistantMarkdownBlock.PaintFenceOpen(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
+                Rect copyRect = AssistantMarkdownBlock.PaintFenceOpen(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
+                if (copyRect.Width > 0)
+                {
+                    _copyHits.Add(new CopyHit(copyRect.X, copyRect.Y, copyRect.Width, idx));
+                }
             }
             else if (fenceRow)
             {
@@ -135,6 +143,51 @@ public sealed class StreamingMarkdownBlock : IChatBlock
 
     private static bool IsFenceMarker(MdLine line) =>
         line.Spans.Count > 0 && line.Spans[0].Style == MdStyle.Fence;
+
+    /// <summary>Hit-test for a code block's <c>[copy]</c> button painted in the last frame.</summary>
+    public bool TryHitCodeCopy(int col, int row, out string snippet)
+    {
+        for (int i = _copyHits.Count - 1; i >= 0; i--)
+        {
+            CopyHit hit = _copyHits[i];
+            if (row == hit.Y && col >= hit.X && col < hit.X + hit.Width)
+            {
+                snippet = SnippetAt(hit.LineIndex);
+                return true;
+            }
+        }
+
+        snippet = string.Empty;
+        return false;
+    }
+
+    private string SnippetAt(int openerIndex)
+    {
+        var sb = new StringBuilder();
+        bool first = true;
+        int total = _renderer.LineCount;
+        for (int i = openerIndex + 1; i < total; i++)
+        {
+            MdLine line = _renderer.LineAt(i);
+            if (IsFenceMarker(line))
+            {
+                break;
+            }
+
+            if (!first)
+            {
+                sb.Append('\n');
+            }
+
+            first = false;
+            for (int s = 0; s < line.Spans.Count; s++)
+            {
+                sb.Append(line.Spans[s].Text);
+            }
+        }
+
+        return sb.ToString();
+    }
 
     public string RawText()
     {

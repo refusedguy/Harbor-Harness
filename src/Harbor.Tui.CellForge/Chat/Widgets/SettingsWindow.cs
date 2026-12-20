@@ -1,0 +1,431 @@
+using System.Text;
+
+namespace Harbor.Tui.CellForge.Widgets;
+
+/// <summary>
+/// Two-column Settings window: categories on the left, real controls on the
+/// right. Every edit goes through <see cref="SettingsController"/> and is
+/// persisted immediately through the host's <see cref="ISettingsStore"/>.
+/// </summary>
+public sealed class SettingsWindow
+{
+    public const int MinWidth = 48;
+    public const int MaxWidth = 84;
+    public const int MinHeight = 10;
+    public const int MaxHeight = 22;
+    public const string Shortcut = "Ctrl+,";
+    public const string SlashCommand = "/settings";
+
+    private const int LeftWidth = 19;
+    private const int Padding = 1;
+
+    private enum ControlKind : byte
+    {
+        Value,
+        Toggle,
+        Choice,
+    }
+
+    private sealed record Control(
+        string Id,
+        string Label,
+        ControlKind Kind,
+        IReadOnlyList<string>? Options = null);
+
+    private static readonly string[] Categories =
+    [
+        "Model",
+        "Appearance",
+        "Input & Keys",
+        "Skills & Plugins",
+        "Diagnostics",
+    ];
+
+    private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
+    private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
+    private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
+    private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
+
+    private static readonly Control[][] ControlsByCategory =
+    [
+        [
+            new("model", "Model", ControlKind.Value),
+            new("provider", "Provider", ControlKind.Value),
+            new("agent", "Agent", ControlKind.Value),
+        ],
+        [
+            new("theme", "Theme", ControlKind.Choice, ThemeChoices),
+            new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
+            new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
+            new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
+            new("resumeCwd", "Resume working directory", ControlKind.Toggle),
+        ],
+        [
+            new("vim", "Vim mode", ControlKind.Toggle),
+        ],
+        [
+            new("autoReloadPlugins", "Auto-reload plugins", ControlKind.Toggle),
+            new("pluginsEnabled", "Plugins enabled", ControlKind.Toggle),
+            new("skillFreshness", "Skill freshness pill", ControlKind.Toggle),
+        ],
+        [
+            new("showDiagnostics", "Show diagnostics", ControlKind.Toggle),
+            new("showTrace", "Show trace section", ControlKind.Toggle),
+        ],
+    ];
+
+    private readonly SettingsController _controller;
+    private readonly SettingsContext _context;
+    private int _categoryIndex;
+    private int _controlIndex;
+    private bool _focusControls;
+
+    /// <summary>Creates the window over a controller.</summary>
+    public SettingsWindow(SettingsController controller, SettingsContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        _controller = controller;
+        _context = context ?? new SettingsContext();
+    }
+
+    /// <summary>True while the window is up.</summary>
+    public bool Visible { get; private set; }
+
+    /// <summary>Selected category index.</summary>
+    public int CategoryIndex => _categoryIndex;
+
+    /// <summary>Selected category title.</summary>
+    public string CategoryTitle => Categories[_categoryIndex];
+
+    /// <summary>Selected control index within the category.</summary>
+    public int ControlIndex => _controlIndex;
+
+    /// <summary>True when keyboard focus is in the right-hand controls.</summary>
+    public bool FocusOnControls => _focusControls;
+
+    /// <summary>Settings controller backing the window.</summary>
+    public SettingsController Controller => _controller;
+
+    /// <summary>Opens the window.</summary>
+    public void Open()
+    {
+        Visible = true;
+        _focusControls = false;
+        _controlIndex = 0;
+    }
+
+    /// <summary>Closes the window.</summary>
+    public void Close() => Visible = false;
+
+    /// <summary>Routes one key while the window owns focus.</summary>
+    public bool HandleKey(in KeyEvent key)
+    {
+        if (!Visible || key.EventType == KeyEventType.Release)
+        {
+            return false;
+        }
+
+        if (key.Modifiers.IsCommandModifier())
+        {
+            return false;
+        }
+
+        Control[] controls = ControlsByCategory[_categoryIndex];
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                Close();
+                return true;
+
+            case KeyCode.Tab:
+                _focusControls = !_focusControls;
+                return true;
+
+            case KeyCode.Up:
+                if (_focusControls)
+                {
+                    _controlIndex = Math.Clamp(_controlIndex - 1, 0, controls.Length - 1);
+                }
+                else
+                {
+                    SetCategory(_categoryIndex - 1);
+                }
+
+                return true;
+
+            case KeyCode.Down:
+                if (_focusControls)
+                {
+                    _controlIndex = Math.Clamp(_controlIndex + 1, 0, controls.Length - 1);
+                }
+                else
+                {
+                    SetCategory(_categoryIndex + 1);
+                }
+
+                return true;
+
+            case KeyCode.Left:
+                if (!_focusControls)
+                {
+                    SetCategory(_categoryIndex - 1);
+                    return true;
+                }
+
+                return Cycle(controls[_controlIndex], -1);
+
+            case KeyCode.Right:
+                if (!_focusControls)
+                {
+                    _focusControls = true;
+                    return true;
+                }
+
+                return Cycle(controls[_controlIndex], 1);
+
+            case KeyCode.Enter:
+                if (!_focusControls)
+                {
+                    _focusControls = true;
+                    return true;
+                }
+
+                return Activate(controls[_controlIndex]);
+
+            case KeyCode.Backspace when _focusControls:
+                _focusControls = false;
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    private void SetCategory(int next)
+    {
+        _categoryIndex = Math.Clamp(next, 0, Categories.Length - 1);
+        _controlIndex = 0;
+    }
+
+    private bool Activate(Control control)
+    {
+        UiSettings current = _controller.Current;
+        if (control.Kind == ControlKind.Value)
+        {
+            return false;
+        }
+
+        if (control.Kind == ControlKind.Toggle)
+        {
+            return SetValue(control, ValueOf(current, control.Id, _context) == "1" ? "0" : "1");
+        }
+
+        return Cycle(control, 1);
+    }
+
+    private bool Cycle(Control control, int delta)
+    {
+        if (control.Kind != ControlKind.Choice)
+        {
+            return false;
+        }
+
+        IReadOnlyList<string>? options = control.Options;
+        if (options is null || options.Count == 0)
+        {
+            return false;
+        }
+
+        string current = ValueOf(_controller.Current, control.Id, _context);
+        int index = -1;
+        for (int i = 0; i < options.Count; i++)
+        {
+            if (string.Equals(options[i], current, StringComparison.OrdinalIgnoreCase))
+            {
+                index = i;
+                break;
+            }
+        }
+
+        int next = index < 0 ? 0 : ((index + delta) % options.Count + options.Count) % options.Count;
+        return SetValue(control, options[next]);
+    }
+
+    private bool SetValue(Control control, string value)
+    {
+        UiSettings current = _controller.Current;
+        UiSettings next = control.Id switch
+        {
+            "theme" => current with { Theme = value },
+            "tokenDetail" => current with { TokenMode = UiSettings.ParseTokenMode(value) },
+            "sidebar" => current with { Sidebar = UiSettings.ParseSidebar(value) },
+            "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
+            "resumeCwd" => current with { ResumeCwd = value == "1" },
+            "vim" => current with { VimEnabled = value == "1" },
+            "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
+            "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
+            "skillFreshness" => current with { SkillFreshnessPill = value == "1" },
+            "showDiagnostics" => current with { ShowDiagnostics = value == "1" },
+            "showTrace" => current with { ShowTrace = value == "1" },
+            _ => current,
+        };
+        return _controller.Update(next);
+    }
+
+    private static string ValueOf(UiSettings settings, string id, SettingsContext context) => id switch
+    {
+        "model" => string.IsNullOrEmpty(context.Model) ? "(not set)" : context.Model,
+        "provider" => string.IsNullOrEmpty(context.Provider) ? "(not set)" : context.Provider,
+        "agent" => string.IsNullOrEmpty(context.Agent) ? "(not set)" : context.Agent,
+        "theme" => settings.Theme,
+        "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
+        "sidebar" => UiSettings.ToWire(settings.Sidebar),
+        "mascot" => settings.Mascot switch
+        {
+            MascotMode.Panel => "panel",
+            MascotMode.Off => "off",
+            _ => "footer",
+        },
+        "resumeCwd" => settings.ResumeCwd ? "1" : "0",
+        "vim" => settings.VimEnabled ? "1" : "0",
+        "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
+        "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
+        "skillFreshness" => settings.SkillFreshnessPill ? "1" : "0",
+        "showDiagnostics" => settings.ShowDiagnostics ? "1" : "0",
+        "showTrace" => settings.ShowTrace ? "1" : "0",
+        _ => string.Empty,
+    };
+
+    /// <summary>Centered box for <paramref name="viewport"/>; default when too small.</summary>
+    public Rect ComputeBox(Rect viewport)
+    {
+        if (viewport.Width < MinWidth || viewport.Height < MinHeight)
+        {
+            return default;
+        }
+
+        Control[] controls = ControlsByCategory[_categoryIndex];
+        int rows = Math.Max(controls.Length, Categories.Length) + 7;
+        int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 4));
+        int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, rows)));
+        int x = viewport.X + Math.Max(0, (viewport.Width - width) / 2);
+        int y = viewport.Y + Math.Max(0, (viewport.Height - height) / 2);
+        return new Rect(x, y, width, height);
+    }
+
+    /// <summary>Paints the settings window centered in <paramref name="viewport"/>.</summary>
+    public void Paint(ScreenBuffer buffer, Rect viewport)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (!Visible)
+        {
+            return;
+        }
+
+        Rect box = ComputeBox(viewport);
+        if (box.Width <= 0 || box.Height <= 0 || box.X >= buffer.Cols || box.Y >= buffer.Rows)
+        {
+            return;
+        }
+
+        OverlayBackdrop.DimOutside(buffer, viewport, box);
+        PanelChrome.PaintBorderBox(buffer, box);
+
+        int contentX = box.X + Padding + 1;
+        int contentY = box.Y + Padding;
+        int innerW = Math.Max(0, box.Width - (2 * (Padding + 1)));
+        int separatorX = contentX + LeftWidth;
+        if (innerW < LeftWidth + 8)
+        {
+            return;
+        }
+
+        int contentBottom = box.Bottom - 2;
+        var vertical = new CellStyle(ChatPalette.Border, ChatPalette.Panel);
+        for (int y = contentY; y <= contentBottom; y++)
+        {
+            buffer.SetRune(separatorX, y, new Rune('│'), in vertical);
+        }
+
+        buffer.SetText(contentX, contentY, PanelChrome.FitOverlayText("SETTINGS", innerW), PanelChrome.TitleStyle);
+        for (int i = 0; i < Categories.Length && contentY + 1 + i <= contentBottom; i++)
+        {
+            bool active = i == _categoryIndex;
+            bool focused = active && !_focusControls;
+            string text = (active ? "› " : "  ") + Categories[i];
+            CellStyle style = focused
+                ? PanelChrome.FocusRingStyle
+                : active ? new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold) : ChatPalette.Dim;
+            buffer.SetText(contentX, contentY + 1 + i, PanelChrome.FitOverlayText(text, LeftWidth - 1), style);
+        }
+
+        int rightX = separatorX + 2;
+        int rightW = Math.Max(0, box.Right - Padding - 1 - rightX);
+        if (rightW <= 0)
+        {
+            return;
+        }
+
+        buffer.SetText(rightX, contentY, PanelChrome.FitOverlayText(Categories[_categoryIndex], rightW),
+            new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+
+        Control[] controls = ControlsByCategory[_categoryIndex];
+        UiSettings settings = _controller.Current;
+        int listTop = contentY + 2;
+        for (int i = 0; i < controls.Length && listTop + i <= contentBottom; i++)
+        {
+            Control control = controls[i];
+            bool selected = _focusControls && i == _controlIndex;
+            string marker = selected ? "› " : "  ";
+            string label = FormatControl(control, settings);
+            string row = PanelChrome.FitOverlayText(marker + label, rightW);
+            CellStyle style = selected
+                ? PanelChrome.FocusRingStyle
+                : control.Kind == ControlKind.Value ? ChatPalette.Dim : ChatPalette.ToolArgs;
+            buffer.SetText(rightX, listTop + i, row, style);
+        }
+
+        string hints = "Tab column · ↑↓ move · ←→ change · Esc close";
+        string footer = string.IsNullOrEmpty(_controller.LastError)
+            ? hints
+            : _controller.LastError + " · " + hints;
+        buffer.SetText(contentX, box.Bottom - 2, PanelChrome.FitOverlayText(footer, innerW),
+            string.IsNullOrEmpty(_controller.LastError) ? ChatPalette.Dim : new CellStyle(ChatPalette.Error));
+    }
+
+    private string FormatControl(Control control, UiSettings settings)
+    {
+        string value = ValueOf(settings, control.Id, _context);
+        return control.Kind switch
+        {
+            ControlKind.Toggle => (value == "1" ? "[x] " : "[ ] ") + control.Label,
+            ControlKind.Choice => control.Label + ": < " + value + " >",
+            _ => control.Label + ": " + value,
+        };
+    }
+}
+
+/// <summary>Seats <see cref="SettingsWindow"/> on the overlay stack as a modal.</summary>
+public sealed class SettingsWindowLayer : OverlayLayerBase<SettingsWindow>
+{
+    /// <summary>Stable layer id.</summary>
+    public const string LayerId = "settings";
+
+    /// <summary>Wraps a settings window.</summary>
+    public SettingsWindowLayer(SettingsWindow window)
+        : base(window, LayerId, opaque: true, hitTransparent: false, isModal: true)
+    {
+    }
+
+    /// <inheritdoc />
+    public override bool OnKey(in KeyEvent key) => Overlay.HandleKey(key);
+
+    /// <inheritdoc />
+    protected override Rect ComputeBoundsCore(Rect viewport) => Overlay.ComputeBox(viewport);
+
+    /// <inheritdoc />
+    protected override bool IsShownCore => Overlay.Visible;
+
+    /// <inheritdoc />
+    protected override void PaintCore(ScreenBuffer buffer, Rect box) => Overlay.Paint(buffer, Viewport);
+}

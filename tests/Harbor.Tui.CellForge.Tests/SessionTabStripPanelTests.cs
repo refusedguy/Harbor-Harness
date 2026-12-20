@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.State;
@@ -200,6 +201,8 @@ public class SessionTabStripPanelTests
 
             if (plan.OverflowX >= 0)
                 await Assert.That(plan.OverflowX).IsLessThanOrEqualTo(width);
+            if (plan.NewSessionX >= 0)
+                await Assert.That(plan.NewSessionX).IsLessThan(width);
         }
     }
 
@@ -382,5 +385,110 @@ public class SessionTabStripPanelTests
         _ = Painted(panel, 40, 2);
         var beyond = panel.LastPlan.Cells[^1].X + panel.LastPlan.Cells[^1].Width;
         await Assert.That(panel.HitTest(beyond + 5)).IsEqualTo(-1);
+    }
+
+    // ── mouse click chrome: close per tab and trailing new-session ──────────
+
+    [Test]
+    public async Task EachTab_PaintsCloseGlyph_InsideItsHitArea_AndClickRoutesToClose()
+    {
+        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta")));
+        var seen = new List<AppMsg>();
+        panel.Dispatch = seen.Add;
+        var buffer = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+        string row = ScreenFixtures.Row(buffer, 0, 60);
+
+        foreach (var cell in panel.LastPlan.Cells)
+        {
+            await Assert.That(cell.HasCloseGlyph).IsTrue();
+            await Assert.That(row[cell.CloseX]).IsEqualTo('×');
+            await Assert.That(panel.HitTest(cell.CloseX)).IsEqualTo(cell.Index);
+        }
+
+        var first = panel.LastPlan.Cells[0];
+        await Assert.That(panel.CloseAt(first.CloseX)).IsTrue();
+        await Assert.That(seen.Single()).IsTypeOf<ChatAppMsg.CloseTab>();
+    }
+
+    [Test]
+    public async Task TrailingPlus_IsOutsideTabHitAreas_AndDoesNotLookLikeOverflowDigits()
+    {
+        var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, Tab("a", "alpha"), Tab("b", "beta")));
+        var buffer = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+        string row = ScreenFixtures.Row(buffer, 0, 60);
+        int plusX = panel.LastPlan.NewSessionX;
+
+        await Assert.That(plusX).IsGreaterThanOrEqualTo(0);
+        await Assert.That(row[plusX]).IsEqualTo('+');
+        await Assert.That(panel.HitTest(plusX)).IsEqualTo(-1);
+        if (plusX + 1 < row.Length)
+            await Assert.That(char.IsDigit(row[plusX + 1])).IsFalse();
+
+        var many = Enumerable.Range(0, 12)
+            .Select(i => Tab($"s{i}", $"session-number-{i}"))
+            .ToArray();
+        var overflowPanel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(0, many));
+        var overflowBuffer = Painted(overflowPanel, 40, SessionTabStripPanel.PreferredRows);
+        string overflowRow = ScreenFixtures.Row(overflowBuffer, 0, 40);
+        TabStripPlan plan = overflowPanel.LastPlan;
+
+        await Assert.That(plan.NewSessionX).IsGreaterThanOrEqualTo(0);
+        await Assert.That(plan.OverflowX).IsGreaterThan(plan.NewSessionX);
+        await Assert.That(overflowRow[plan.NewSessionX]).IsEqualTo('+');
+        await Assert.That(char.IsDigit(overflowRow[plan.NewSessionX + 1])).IsFalse();
+        await Assert.That(overflowRow[plan.OverflowX]).IsEqualTo('+');
+        await Assert.That(char.IsDigit(overflowRow[plan.OverflowX + 1])).IsTrue();
+        await Assert.That(overflowPanel.HitTest(plan.NewSessionX)).IsEqualTo(-1);
+    }
+
+    [Test]
+    public async Task Hover_IsStaticStyleSwap_AndNoOpUnderReducedMotion()
+    {
+        MotionPreference.SetOverrideForTests(false);
+        try
+        {
+            var panel = WidgetFixtures.StripPanel(WidgetFixtures.Strip(1, Tab("a", "alpha"), Tab("b", "beta")));
+            var baseline = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            var first = panel.LastPlan.Cells[0];
+            int titleX = first.TitleX;
+            int plusX = panel.LastPlan.NewSessionX;
+            CellStyle baseTitle = baseline.Get(titleX, 0).Style;
+            CellStyle baseClose = baseline.Get(first.CloseX, 0).Style;
+            CellStyle basePlus = baseline.Get(plusX, 0).Style;
+
+            await Assert.That(panel.HoverAt(first.CloseX)).IsTrue();
+            await Assert.That(panel.HoveredTabIndex).IsEqualTo(first.Index);
+            await Assert.That(panel.IsCloseHovered).IsTrue();
+            var hoverClose = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            await Assert.That(hoverClose.Get(first.CloseX, 0).Style.Fg).IsEqualTo(ChatPalette.Error);
+            await Assert.That(hoverClose.Get(first.CloseX, 0).Style).IsNotEqualTo(baseClose);
+
+            await Assert.That(panel.HoverAt(titleX)).IsTrue();
+            await Assert.That(panel.IsCloseHovered).IsFalse();
+            var hoverTitle = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            await Assert.That(hoverTitle.Get(titleX, 0).Style).IsNotEqualTo(baseTitle);
+
+            await Assert.That(panel.HoverAt(plusX)).IsTrue();
+            await Assert.That(panel.HoveredTabIndex).IsEqualTo(-1);
+            await Assert.That(panel.IsNewSessionHovered).IsTrue();
+            var hoverPlus = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            await Assert.That(hoverPlus.Get(plusX, 0).Style.Fg).IsEqualTo(ChatPalette.Accent);
+            await Assert.That(hoverPlus.Get(plusX, 0).Style).IsNotEqualTo(basePlus);
+
+            panel.ClearHover();
+            await Assert.That(panel.HoveredTabIndex).IsEqualTo(-1);
+            await Assert.That(panel.IsNewSessionHovered).IsFalse();
+            var cleared = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            await Assert.That(cleared.Get(plusX, 0).Style).IsEqualTo(basePlus);
+
+            MotionPreference.SetOverrideForTests(true);
+            await Assert.That(panel.HoverAt(plusX)).IsTrue();
+            var reduced = Painted(panel, 60, SessionTabStripPanel.PreferredRows);
+            await Assert.That(reduced.Get(plusX, 0).Style).IsEqualTo(basePlus);
+        }
+        finally
+        {
+            MotionPreference.SetOverrideForTests(null);
+        }
     }
 }

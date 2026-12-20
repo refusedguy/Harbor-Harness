@@ -48,6 +48,7 @@ public sealed partial class DialogOverlay
         {
             return;
         }
+        OverlayBackdrop.DimOutside(buffer, rect, box);
         PanelChrome.PaintBorderBox(buffer, box);
 
         int textX = box.X + Padding;

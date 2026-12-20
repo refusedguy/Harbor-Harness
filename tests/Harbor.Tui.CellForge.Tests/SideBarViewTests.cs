@@ -112,16 +112,17 @@ public class SideBarViewTests
     }
 
     [Test]
-    public async Task Paint_ContextPercent_Uses_Accumulated_Totals()
+    public async Task Paint_ContextPercent_Uses_Current_Occupancy()
     {
-        // #75 convergence pin: (7400+700)/10000 = 81%, same canonical
-        // definition as the status-bar VM and the status bar ratio.
+        // Current context occupancy (8100/10000 = 81%), independent of the
+        // cumulative input/output totals shown in the token cell.
         var (buffer, rect) = MakeBuffer(cols: 80, rows: 30);
         var state = new SideBarState(
             SessionTitle: "s",
             Model: "m",
             TokensIn: 7400,
             TokensOut: 700,
+            ContextTokens: 8100,
             ContextWindow: 10_000);
         SideBarView.Paint(buffer, rect, state);
         string dump = Dump(buffer, rect);
