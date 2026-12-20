@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Models;
 using Harbor.Storage.Sqlite;
 using Harbor.TestKit;
 using Microsoft.Data.Sqlite;
@@ -71,6 +72,109 @@ public class SqliteSessionStorePragmaTests
                 independent.Open();
                 await Assert.That(Scalar(independent, "PRAGMA journal_mode")).IsEqualTo("wal");
             }
+        }
+        finally
+        {
+            Cleanup(dbPath);
+        }
+    }
+
+    /// <summary>
+    ///     Documents and stress-tests the per-handle PRAGMA cache assumption:
+    ///     synchronous/busy_timeout/cache_size/foreign_keys are connection-local
+    ///     and stay attached to the pooled native handle; deactivating the pool
+    ///     re-applies them on the next fresh handle; another connection changing
+    ///     its own PRAGMAs cannot affect the store's handles. WAL is file-level
+    ///     and is set once during initialization, so an external actor flipping
+    ///     it is outside this cache's contract.
+    /// </summary>
+    [Test]
+    public async Task PragmaCache_Stress_SurvivesPoolDeactivation_AndExternalPragmaChanges()
+    {
+        var store = Create(out string dbPath);
+        try
+        {
+            Session created = (await store.CreateAsync("/proj", "code", "p", "m")).Value;
+            const int rounds = 6;
+            const int workers = 4;
+            const int messagesPerWorker = 4;
+
+            for (int round = 0; round < rounds; round++)
+            {
+                // Another connection changes only its own per-connection PRAGMAs.
+                // These must never leak into the store's pooled handles.
+                using (var external = new SqliteConnection($"Data Source={dbPath}"))
+                {
+                    external.Open();
+                    using var change = external.CreateCommand();
+                    change.CommandText = """
+                        PRAGMA cache_size = -1234;
+                        PRAGMA busy_timeout = 17;
+                        PRAGMA foreign_keys = OFF;
+                        PRAGMA synchronous = OFF;
+                        """;
+                    change.ExecuteNonQuery();
+                    await Assert.That(Scalar(external, "PRAGMA cache_size")).IsEqualTo("-1234");
+                }
+
+                Task[] tasks = new Task[workers];
+                for (int w = 0; w < workers; w++)
+                {
+                    int worker = w;
+                    tasks[w] = Task.Run(async () =>
+                    {
+                        for (int m = 0; m < messagesPerWorker; m++)
+                        {
+                            var appended = await store.AppendMessageAsync(
+                                created.Id,
+                                TestMessages.User(
+                                    $"round {round} worker {worker} msg {m}",
+                                    id: $"r{round}-w{worker}-m{m}",
+                                    sessionId: created.Id));
+                            await Assert.That(appended).IsSuccessful();
+                        }
+                    });
+                }
+
+                await Task.WhenAll(tasks);
+                await AssertStorePragmasAsync(store);
+
+                // Handle deactivation: the next physical handle must re-apply all
+                // per-connection PRAGMAs through the cache's first-use path.
+                SqliteConnection.ClearAllPools();
+                await AssertStorePragmasAsync(store);
+            }
+
+            // Several store connections alive together each carry the PRAGMAs.
+            SqliteConnection[] connections =
+            [
+                store.OpenConnection(),
+                store.OpenConnection(),
+                store.OpenConnection(),
+                store.OpenConnection(),
+            ];
+            try
+            {
+                foreach (SqliteConnection connection in connections)
+                {
+                    await Assert.That(Scalar(connection, "PRAGMA journal_mode")).IsEqualTo("wal");
+                    await Assert.That(Scalar(connection, "PRAGMA synchronous")).IsEqualTo("1");
+                    await Assert.That(Scalar(connection, "PRAGMA busy_timeout")).IsEqualTo("5000");
+                    await Assert.That(Scalar(connection, "PRAGMA cache_size")).IsEqualTo("-8000");
+                    await Assert.That(Scalar(connection, "PRAGMA foreign_keys")).IsEqualTo("1");
+                }
+            }
+            finally
+            {
+                foreach (SqliteConnection connection in connections)
+                {
+                    connection.Dispose();
+                }
+            }
+
+            var read = await store.GetMessagesAsync(created.Id);
+            await Assert.That(read).IsSuccessful();
+            await Assert.That(read.Value.Count).IsEqualTo(rounds * workers * messagesPerWorker);
         }
         finally
         {
