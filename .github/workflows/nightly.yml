@@ -463,11 +463,20 @@ jobs:
       # measurement PARTIAL: the stale rows are still compared (that holds
       # under a partial measurement), the uncovered files are not (a suite
       # that died reports nothing, and its files would look like holes).
+      # --strict is load-bearing. Without it a PARTIAL measurement can exit
+      # 0 with "0 finding(s)" and the job goes green on a comparison that
+      # never happened (runs 50620389149 and 50628989503, where
+      # Harbor.Core.Tests did not pass). With --strict the gate exits 2
+      # and names the partial measurement, so the job fails explicitly
+      # instead of reporting a false green. A flaky suite can still turn
+      # this job red; that is the honest signal, because a registry that
+      # was not compared proves nothing.
       - name: The coverage registry against the measurement
         if: always()
         shell: bash
         run: |
           tools/bin/harbor-gates-linux-x64 check-coverage-registry \
+            --strict \
             --coverage-dir Coverage \
             --source-root . \
             --registry tools/coverage-registry.txt \
