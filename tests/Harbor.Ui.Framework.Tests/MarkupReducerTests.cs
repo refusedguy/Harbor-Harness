@@ -38,6 +38,22 @@ public class MarkupReducerTests
     }
 
     [Test]
+    public async Task Close_RestoresSavedScrollOffset()
+    {
+        var opened = ChatAppReducer.Update(
+            new UiState
+            {
+                Ui = TerminalUiState.Empty with { ViewportLines = 10, TotalLines = 50, ScrollOffset = 12 }
+            },
+            new ChatAppMsg.OpenMarkup("/shots/broken.png", "broken.png", 800, 600, ScrollOffset: 12)).State;
+        var drifted = opened with { Ui = opened.Ui.SetScroll(30) };
+
+        var closed = ChatAppReducer.Update(drifted, new ChatAppMsg.CloseMarkup()).State;
+
+        await Assert.That(closed.Ui.ScrollOffset).IsEqualTo(12);
+    }
+
+    [Test]
     public async Task Place_AddsActiveTool_AtCursor()
     {
         var state = ChatAppReducer.Update(Open(), new ChatAppMsg.MarkupPlace()).State;

@@ -107,6 +107,28 @@ public class VirtualizedChatTimelineTests
     }
 
     [Test]
+    public async Task Clear_ThenPaint_BlanksTheTimelineRect()
+    {
+        var buffer = TestRender.Buffer(40, 8);
+        buffer.FillAll(Cell.From(new Rune('.'), CellStyle.Plain));
+
+        var tl = new VirtualizedChatTimeline();
+        tl.Append(new FixedBlock("hello", 1));
+        _ = tl.PrepareFrame(40, 4);
+        var rect = new Rect(2, 1, 30, 4);
+        tl.Paint(buffer, rect);
+        await Assert.That(TestRender.Art(buffer)).Contains("hello");
+
+        tl.Clear();
+        _ = tl.PrepareFrame(40, 4);
+        tl.Paint(buffer, rect);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).DoesNotContain("hello");
+        await Assert.That(art.Split('\n')[1].Substring(2, 30)).IsEqualTo(new string(' ', 30));
+    }
+
+    [Test]
     public async Task WidthChange_KeepsAnchorBlockStable()
     {
         var tl = new VirtualizedChatTimeline();
