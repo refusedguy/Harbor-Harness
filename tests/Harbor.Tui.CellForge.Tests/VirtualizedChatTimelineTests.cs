@@ -10,14 +10,22 @@ public class VirtualizedChatTimelineTests
     {
         public FixedBlock(string text, int lines) => Text = text;
         public string Text { get; }
+        public int MeasuredWidth { get; private set; } = -1;
+        public Rect PaintedRect { get; private set; }
         public string Kind => "fixed";
         public bool IsStreamContinuation => false;
         public int BudgetBytes => 64;
-        public BlockMeasure Measure(int width) => BlockMeasure.Exact(1);
+        public BlockMeasure Measure(int width)
+        {
+            MeasuredWidth = width;
+            return BlockMeasure.Exact(1);
+        }
+
         public int CheapEstimate(int width) => 1;
 
         public void Paint(in BlockPaintContext ctx)
         {
+            PaintedRect = ctx.Rect;
             ctx.Buffer.SetText(ctx.Rect.X, ctx.Rect.Y, Text, CellStyle.Plain);
         }
 
@@ -201,28 +209,10 @@ public class VirtualizedChatTimelineTests
         await Assert.That(tl.FollowTail).IsFalse();
     }
 
-    private sealed class WidthProbeBlock : IChatBlock
-    {
-        public int MeasuredWidth { get; private set; } = -1;
-        public Rect PaintedRect { get; private set; }
-        public string Kind => "probe";
-        public bool IsStreamContinuation => false;
-        public int BudgetBytes => 64;
-        public BlockMeasure Measure(int width)
-        {
-            MeasuredWidth = width;
-            return BlockMeasure.Exact(1);
-        }
-
-        public int CheapEstimate(int width) => 1;
-        public void Paint(in BlockPaintContext ctx) => PaintedRect = ctx.Rect;
-        public string RawText() => string.Empty;
-    }
-
     [Test]
     public async Task ReadingMeasure_CapsAt120_AndChromePadsContent()
     {
-        var probe = new WidthProbeBlock();
+        var probe = new FixedBlock("probe", 1);
         var tl = new VirtualizedChatTimeline { ShowSeparators = true };
         tl.Append(probe);
         _ = tl.PrepareFrame(200, 8);
@@ -234,7 +224,7 @@ public class VirtualizedChatTimelineTests
         await Assert.That(probe.PaintedRect.Width).IsEqualTo(VirtualizedChatTimeline.MaxReadingWidth);
 
         var legacy = new VirtualizedChatTimeline();
-        var legacyProbe = new WidthProbeBlock();
+        var legacyProbe = new FixedBlock("legacy", 1);
         legacy.Append(legacyProbe);
         _ = legacy.PrepareFrame(200, 8);
         legacy.Paint(TestRender.Buffer(200, 8), new Rect(0, 0, 200, 8));
