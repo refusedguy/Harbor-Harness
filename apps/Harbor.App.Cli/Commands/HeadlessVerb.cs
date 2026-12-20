@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Harbor.Abstractions.Env;
+using Harbor.Abstractions.Filesystem;
 using Harbor.App.Cli.Hosting;
 using Harbor.Ipc;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,8 @@ internal static class HeadlessVerb
         }
 
         await CliInfrastructure.StartIpcAsync(host.Services, logger).ConfigureAwait(false);
+        string harborHome = HarborPaths.GetHarborHome();
+        _ = DaemonPidFile.TryWrite(harborHome);
         // #2676 item 133: an operator running several daemons needs to see which
         // one this is. The id is set by --runner-id in Program.Main; without the
         // flag the line is byte-identical to before.
@@ -79,7 +82,14 @@ internal static class HeadlessVerb
         }
 
         HeadlessVerbLog.ShutdownRequested(logger);
-        await CliInfrastructure.StopIpcAsync(host.Services, logger).ConfigureAwait(false);
+        try
+        {
+            await CliInfrastructure.StopIpcAsync(host.Services, logger).ConfigureAwait(false);
+        }
+        finally
+        {
+            DaemonPidFile.TryDeleteOwned(harborHome);
+        }
         return 0;
     }
 

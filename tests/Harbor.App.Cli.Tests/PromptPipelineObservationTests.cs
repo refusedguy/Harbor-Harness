@@ -88,7 +88,6 @@ public sealed class PromptPipelineObservationTests
             host,
             new ReplCommandCatalog(),
             logger,
-            null,
             new Lazy<LegacySlashRunner>(static () => null!));
 
         host.Composer.Buffer.InsertText("hello");

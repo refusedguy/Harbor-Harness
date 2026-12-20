@@ -308,7 +308,7 @@ internal sealed class SessionSwitchManager(
             var lines = messages is null
                 ? ImmutableArray<ChatLine>.Empty
                 : ToChatLines(messages);
-            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset);
+            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset, messages);
             return messages;
         }
 
@@ -317,23 +317,6 @@ internal sealed class SessionSwitchManager(
             if (host.Screen.Sidebar is not { } sidebar)
             {
                 return;
-            }
-
-            // Token totals belong to the target session: recompute from its
-            // persisted history instead of keeping the previous session's.
-            // (Inline recount stays here with the sidebar it feeds — moving it
-            // out would split one write across two owners.)
-            long tokensIn = 0, tokensOut = 0;
-            if (history is not null)
-            {
-                foreach (var message in history)
-                {
-                    if (message is AssistantMessage assistant)
-                    {
-                        tokensIn += assistant.Usage.InputTokens;
-                        tokensOut += assistant.Usage.OutputTokens;
-                    }
-                }
             }
 
             int window = await host.ResolveContextWindowAsync(
@@ -346,9 +329,12 @@ internal sealed class SessionSwitchManager(
                 Agent = session.Agent,
                 MessageCount = host.Timeline.Count,
                 ContextWindow = window,
-                TokensIn = tokensIn,
-                TokensOut = tokensOut,
             };
+            SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+            SideBarUsageSync.ApplyToSidebar(
+                sidebar,
+                SideBarUsageSync.CostFromMetadata(seed),
+                host.Timeline.Count);
         }
 
         public void Announce(string line) => host.Bridge.AppendSystemLine(line);

@@ -119,18 +119,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     ///     Internal for the status-projection unit tests (InternalsVisibleTo).
     /// </summary>
     /// <param name="prev">Last projected snapshot (<c>null</c> on the first frame).</param>
-    /// <param name="storeState">Live TEA store state — chrome, accumulated cost, scroll.</param>
-    /// <param name="tokensIn">Cumulative input tokens from the token tracker.</param>
-    /// <param name="tokensOut">Cumulative output tokens from the token tracker.</param>
+    /// <param name="storeState">Live TEA store state — chrome, usage snapshot, scroll.</param>
     /// <param name="viewportLines">Rows the terminal can show.</param>
     /// <param name="totalLines">Measured timeline extent for the scroll range.</param>
     /// <remarks>
-    ///     Cost rides the store, not a local zero (#457): <see cref="ChatAppReducer" />
-    ///     accumulates <c>CostUsd</c> per finished step, so the reducer's value is
-    ///     the only one that moves. Scroll likewise: the store counts rows
-    ///     <em>lifted from the tail</em> (0 = live tail, reset on every new
-    ///     message) while the projector reports the position from the top of the
-    ///     range, so the offset is mapped here — the same
+    ///     The store's <see cref="CostSnapshot" /> is the one usage stream for the
+    ///     footer: tokens, cache read/write, cost and context all ride it, so the
+    ///     local and IPC-attach paths paint the same numbers. Scroll likewise:
+    ///     the store counts rows <em>lifted from the tail</em> (0 = live tail,
+    ///     reset on every new message) while the projector reports the position
+    ///     from the top of the range, so the offset is mapped here — the same
     ///     <c>ScrollY = max - offset</c> convention
     ///     <see cref="VirtualizedChatTimeline" /> uses in
     ///     <c>ApplyStoreState</c>.
@@ -138,25 +136,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal static UiState BuildStatusSnapshot(
         UiState? prev,
         UiState storeState,
-        long tokensIn,
-        long tokensOut,
         int viewportLines,
         int totalLines)
     {
         var storeChat = storeState.Chat;
-        decimal costUsd = storeChat.Cost.CostUsd;
-        // #653: the "the core could not price this" bit rides along with the
-        // number, or an unpriced model would render a bare 0 here while the
-        // reducer's own state says otherwise.
-        bool costUnpriced = storeChat.Cost.IsCostUnpriced;
-
-        // #651: the occupied context rides in from the store, where the reducer
-        // took it from the last step-finish. The tracker's pull feed has no
-        // request size to offer — it only ever accumulates — so the synthetic
-        // snapshot would otherwise be the one surface still printing the paid
-        // total. It is part of the memo: a snapshot that kept a stale context
-        // figure would paint a number nobody asked for.
-        long contextTokens = storeChat.Cost.ContextTokens;
 
         // Same range the projector derives from the snapshot it is handed, so
         // the memo key and the painted text can never disagree.
@@ -168,11 +151,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             && prev.Chat.Model == storeChat.Model
             && prev.Chat.Provider == storeChat.Provider
             && prev.Chat.AgentName == storeChat.AgentName
-            && prev.Chat.Cost.TokensIn == tokensIn
-            && prev.Chat.Cost.TokensOut == tokensOut
-            && prev.Chat.Cost.ContextTokens == contextTokens
-            && prev.Chat.Cost.CostUsd == costUsd
-            && prev.Chat.Cost.IsCostUnpriced == costUnpriced
+            && prev.Chat.Cost == storeChat.Cost
             && prev.Ui.ScrollOffset == scrollOffset
             && prev.Ui.ViewportLines == viewportLines
             && prev.Ui.TotalLines == totalLines)
@@ -188,7 +167,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
                 Model = storeChat.Model,
                 Provider = storeChat.Provider,
                 AgentName = storeChat.AgentName,
-                Cost = new CostSnapshot(tokensIn, tokensOut, costUsd, costUnpriced, contextTokens)
+                Cost = storeChat.Cost,
             },
             Ui = new TerminalUiState
             {
@@ -242,12 +221,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         {
             host.Screen.Status.ProjectedRetry = null;
         }
-        long tokensIn = 0;
-        long tokensOut = 0;
-        if (host.Tokens?.GetStats() is { } stats)
+
+        CostSnapshot storeCost = host._replStore.State.Chat.Cost;
+        int contextWindow = host._status.ContextWindow > 0
+            ? host._status.ContextWindow
+            : host.Screen.Sidebar?.State.ContextWindow ?? 0;
+        if (storeCost.ContextTokens > 0 && contextWindow > 0)
         {
-            tokensIn = stats.TotalInputTokens;
-            tokensOut = stats.TotalOutputTokens;
+            host._status.SetContext(
+                (int)Math.Min(storeCost.ContextTokens, int.MaxValue),
+                contextWindow);
         }
 
         // Spring resize (P1.6): while a layout spring is in flight the rects
@@ -283,18 +266,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         // Read-switching step 4a: chrome identity (status/model/provider/agent)
-        // comes from the TEA store (seeded + dual-written); token counts stay on
-        // ITokenTracker and geometry stays measured (unified under goldens).
-        // Memoized: identical inputs reuse the instance so the projector's
-        // reference-equality fast path skips re-projection on quiet frames.
-        // #457: cost and scroll come from the store snapshot; the scroll range
-        // is the settled timeline geometry above.
+        // and the usage snapshot (tokens/cache/cost/context) come from the TEA
+        // store (seeded + dual-written on local and attach paths); geometry
+        // stays measured (unified under goldens). Memoized: identical inputs
+        // reuse the instance so the projector's reference-equality fast path
+        // skips re-projection on quiet frames. The scroll range is the settled
+        // timeline geometry above.
         var storeState = host._replStore.State;
         var prev = BuildStatusSnapshot(
             host._lastStatusSnapshot,
             storeState,
-            tokensIn,
-            tokensOut,
             host._timelineViewportH,
             frameTotal);
         host._lastStatusSnapshot = prev;

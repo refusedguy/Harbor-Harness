@@ -671,11 +671,9 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     internal static UiState BuildStatusSnapshot(
         UiState? prev,
         UiState storeState,
-        long tokensIn,
-        long tokensOut,
         int viewportLines,
         int totalLines) =>
-        ReplFrameRenderer.BuildStatusSnapshot(prev, storeState, tokensIn, tokensOut, viewportLines, totalLines);
+        ReplFrameRenderer.BuildStatusSnapshot(prev, storeState, viewportLines, totalLines);
 
     /// <summary>Forwarder — the frame solve/paint/flush lives on <see cref="ReplFrameRenderer"/>.</summary>
     private ValueTask RenderFrameAsync(CancellationToken ct) => _frames.RenderFrameAsync(ct);

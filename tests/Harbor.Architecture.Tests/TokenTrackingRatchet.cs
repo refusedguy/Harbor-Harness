@@ -54,21 +54,13 @@
 //
 // A DOCUMENTED GAP: THE REPL STATUS POLLERS
 // -----------------------------------------
-// The frame-render path really is a GetStats consumer — `host.Tokens?.GetStats()`
-// at ReplFrameRenderer.RenderFrameAsync (its #1506 extract; ReplLifecycle forwarders to
-// it) — and it is deliberately NOT a row in the table below. The only place its
-// text names the aggregate is a `//` comment at
-// ReplFrameRenderer.RenderFrameAsync, so the name-based holder scan strips it and it never
-// enters the measurement. Its twin PromptPipeline is a row because it takes an
-// `ITokenTracker?` parameter directly.
-//
-// So the IUsageStats slice lists ONE scan-proven consumer where there are two
-// real ones, and the split author must not read that as "only PromptPipeline
-// needs it". This is the same shape of bounded gap CfeValueBaselineTests
-// documents for its own type/member-granular baseline: the alternative is
-// trusting a hand-maintained claim the scan cannot check, which is strictly
-// worse. A fix would be to have ReplLifecycle name the type, or to grade by
-// resolved field type rather than by name — split-time work, not ratchet work.
+// Wave 8 replaced the dual tracker/projection pull with the TEA store's
+// CostSnapshot as the single UI usage stream (SessionStatsEvent feeds both the
+// local and attach paths), so no product file calls GetStats right now. The
+// IUsageStats slice stays in the plan with an empty measured consumer list —
+// the split still needs the role, and a future consumer will be caught by the
+// ratchet. This keeps the table aligned with the tree rather than with a
+// removed consumer.
 //
 // TWO FACTS A READER SHOULD NOT HAVE TO RE-DERIVE
 // ------------------------------------------------
@@ -232,13 +224,13 @@ public sealed class TokenTrackingRatchet
     private const int MeasuredMemberCount = 8;
 
     /// <summary>How many product files held it when this table was measured.</summary>
-    private const int MeasuredHolderCount = 18;
+    private const int MeasuredHolderCount = 16;
 
     /// <summary>
-    ///     How many holders call at least one member: the seven leaf consumers, plus the
+    ///     How many holders call at least one member: the six leaf consumers, plus the
     ///     implementor row that is over-attributed (see the header).
     /// </summary>
-    private const int MeasuredFilesCallingSomething = 8;
+    private const int MeasuredFilesCallingSomething = 7;
 
     /// <summary>The aggregate's full name, resolved by name rather than by <c>typeof</c>.</summary>
     private const string AggregateFullName = "Harbor.Abstractions.Sessions." + AggregateName;
@@ -268,22 +260,17 @@ public sealed class TokenTrackingRatchet
 
     /// <summary>
     ///     Every product file that holds the aggregate, with the members it calls.
-    ///     Twelve composition roots, seven leaf consumers.
+    ///     Ten composition roots, six leaf consumers.
     /// </summary>
     private static readonly TokenHolderBaseline[] BaselineHolders =
     [
         new("apps/Harbor.App.Cli/Commands/CliInfrastructure.cs", [],
             "resolves it once out of the container and hands it to the REPL",
             true),
-        new("apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs", [],
-            "holds it so the REPL surface can offer it; calls nothing itself",
-            true),
         new("apps/Harbor.App.Cli/Repl/CellForgeServiceBundles.cs", [],
             "carries it inside the core bundle the split introduced (#486 finding 3); "
             + "calls nothing itself",
             true),
-        new("apps/Harbor.App.Cli/Repl/PromptPipeline.cs", ["GetStats"],
-            "CLI status line: reads the totals and nothing else", false),
         new("apps/Harbor.App.Cli/Repl/ReplRunner.cs", [],
             "holds it to pass down to the behaviours; calls nothing itself",
             true),
@@ -361,13 +348,9 @@ public sealed class TokenTrackingRatchet
         new("ICompactionHeuristic", ["ShouldCompact"],
         ["src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs",
          "src/Harbor.SessionContext/Sessions/CompactionService.cs"]),
-        // ReplLifecycle is NOT a row here even though it is a real GetStats consumer: it
-        // reaches the aggregate through the host's Tokens property and never names the
-        // type, so the scan cannot see it. See the header — a bounded, documented gap.
-        new("IUsageStats", ["GetStats"],
-        [
-            "apps/Harbor.App.Cli/Repl/PromptPipeline.cs",
-        ]),
+        // No product consumer calls GetStats after the Wave 8 store-projection
+        // unification; the role and its member remain in the plan.
+        new("IUsageStats", ["GetStats"], []),
     ];
 
     /// <summary>

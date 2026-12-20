@@ -3,13 +3,13 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
-using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Observability;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.Framework.State;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Repl;
@@ -30,7 +30,6 @@ internal sealed class PromptPipeline(
     IReplHost host,
     ReplCommandCatalog catalog,
     ILogger logger,
-    ITokenTracker? tokens,
     Lazy<LegacySlashRunner> legacy,
     SetupChecklistController? setupChecklist = null,
     TurnChangeOracle? turnChanges = null) : IDisposable
@@ -57,7 +56,9 @@ internal sealed class PromptPipeline(
     private volatile string? _pendingNotifySequence;
     private Timer? _notifyTimer;
 
-    private volatile bool _usageDirty;
+    private CostSnapshot _lastUsage;
+    private bool _hasUsageProjection;
+    private int _lastMessageCount = -1;
 
     /// <summary>True while a turn runs or a queued prompt waits on the latch.</summary>
     public bool IsBusy => _promptInFlight || host.Agent.IsRunning();
@@ -343,7 +344,6 @@ internal sealed class PromptPipeline(
                 host.Bridge.AppendSystemLine(line);
             }
 
-            _usageDirty = true;
             DrainPromptQueue(ct);
             host.WakeUp();
         }
@@ -392,34 +392,25 @@ internal sealed class PromptPipeline(
         }
     }
 
-    /// <summary>Token/cost footer + sidebar mirror (sprint UI-V2 P6.2/P4):
-    /// pulls cumulative usage from the tracker on the render thread. Cost is
-    /// preserved when a richer source already reported it.
-    /// Returns true when the dirty flag drained (caller repaints chrome).</summary>
+    /// <summary>Token/cache/cost footer + sidebar mirror (sprint UI-V2 P6.2/P4):
+    /// projects the TEA store's usage snapshot onto both surfaces on the render
+    /// thread. Local and attach paths share this read, so a reattach seeded from
+    /// session metadata renders the same numbers as the live stream.
+    /// Returns true when the projection changed (caller repaints chrome).</summary>
     public bool RefreshUsageIfDirty()
     {
-        if (!_usageDirty)
+        CostSnapshot cost = host.Store.State.Chat.Cost;
+        int messageCount = host.Timeline.Count;
+        if (_hasUsageProjection && _lastUsage == cost && _lastMessageCount == messageCount)
         {
             return false;
         }
 
-        _usageDirty = false;
-        if (tokens?.GetStats() is not { } stats)
-        {
-            return true;
-        }
-
-        host.Status.SetUsage(stats.TotalInputTokens, stats.TotalOutputTokens);
-        if (host.Screen.Sidebar is { } sidebar)
-        {
-            sidebar.State = sidebar.State with
-            {
-                TokensIn = stats.TotalInputTokens,
-                TokensOut = stats.TotalOutputTokens,
-                MessageCount = host.Timeline.Count,
-            };
-        }
-
+        _hasUsageProjection = true;
+        _lastUsage = cost;
+        _lastMessageCount = messageCount;
+        SideBarUsageSync.ApplyToStatus(host.Status, cost);
+        SideBarUsageSync.ApplyToSidebar(host.Screen.Sidebar, cost, messageCount);
         return true;
     }
 
