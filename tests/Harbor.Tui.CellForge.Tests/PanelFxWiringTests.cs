@@ -29,8 +29,8 @@ public class PanelFxWiringTests
         var buffer = PaintTimeline(tl, 40, 4, tick: 0);
 
         await Assert.That(TestRender.Art(buffer)).Contains("hello");
-        // v2 YOU header sits at col 1 with the accent — no blending on cold screens.
-        await Assert.That(buffer.Get(1, 0).Style.Fg).IsEqualTo(ChatPalette.Accent);
+        // v2 YOU header sits at col 0 with the accent — no blending on cold screens.
+        await Assert.That(buffer.Get(0, 0).Style.Fg).IsEqualTo(ChatPalette.Accent);
     }
 
     [Test]

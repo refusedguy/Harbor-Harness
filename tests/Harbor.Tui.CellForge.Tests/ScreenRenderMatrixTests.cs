@@ -216,8 +216,8 @@ public class ScreenRenderMatrixTests
                 await Assert.That(screen.Sidebar).IsNotNull();
                 await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(SideBarLayout.DefaultWidth);
                 await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(cols);
-                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(timeline.Right + 1);
-                await Assert.That(timeline.Width + 1 + screen.Sidebar.Rect.Width).IsEqualTo(cols);
+                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(timeline.Right);
+                await Assert.That(timeline.Width + screen.Sidebar.Rect.Width).IsEqualTo(cols);
             }
             else
             {

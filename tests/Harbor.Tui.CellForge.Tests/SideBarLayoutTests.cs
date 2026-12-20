@@ -48,7 +48,20 @@ public class SideBarLayoutTests
 
         await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(42);
         await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(160);
-        await Assert.That(screen.Timeline.Rect.Width).IsEqualTo(160 - 42 - 1);
+        await Assert.That(screen.Timeline.Rect.Width).IsEqualTo(160 - 42);
+        await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(screen.Timeline.Rect.Right);
+    }
+
+    [Test]
+    public async Task Solve_CompactHeight_CollapsesSidebarBelowThirtyRows()
+    {
+        var screen = Build();
+        screen.Tree.Solve(120, 29);
+        await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(0);
+        await Assert.That(screen.Timeline.Rect.Width).IsEqualTo(120);
+
+        screen.Tree.Solve(120, 30);
+        await Assert.That(screen.Sidebar.Rect.Width).IsEqualTo(42);
     }
 
     [Test]

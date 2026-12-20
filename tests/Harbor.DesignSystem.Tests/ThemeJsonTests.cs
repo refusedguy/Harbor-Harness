@@ -132,6 +132,28 @@ public class ThemeJsonTests
     }
 
     [Test]
+    public async Task Parse_LowContrastOnPanelAndStatusSurfaces_LintsWarnings()
+    {
+        string json = """
+            {
+              "name": "seams",
+              "text": "#151515",
+              "panel": "#141414",
+              "accent": "#141414",
+              "surface": "#141414",
+              "error": "#131313"
+            }
+            """;
+
+        var result = ThemeJson.Parse(json, HarborTheme.HarborDark);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Warnings).Any(w => w.Contains("contrast") && w.Contains("text/panel"));
+        await Assert.That(result.Warnings).Any(w => w.Contains("contrast") && w.Contains("accent/background"));
+        await Assert.That(result.Warnings).Any(w => w.Contains("contrast") && w.Contains("error/surface"));
+    }
+
+    [Test]
     public async Task Write_Parse_RoundTripsTheme()
     {
         string json = ThemeJson.Write(HarborTheme.HarborWarm);

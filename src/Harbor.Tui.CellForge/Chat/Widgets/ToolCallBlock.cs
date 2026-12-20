@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Ui.Framework;
@@ -81,6 +82,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     private const char ErrorGlyph = '✖';
     private const char CancelledGlyph = '⊘';
     private const char TimedOutGlyph = '⧗';
+    private static readonly string[] PathArgKeys = ["path", "file_path", "filePath", "file"];
 
     private ToolCallState _status;
     // The block has no body until Complete() — a state, not a missing value. It was
@@ -93,6 +95,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     // per-frame heap objects. Assigned once at construction or first
     // completion; Paint only slices spans over them.
     private readonly string _argsRowText;
+    private readonly string _headerArgsText;
     private string _durationText = string.Empty;
     private string _pillText = string.Empty;
     private string? _outcomeText;
@@ -105,6 +108,40 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         _status = ToolCallState.Running;
         MaxBodyLines = ICollapsibleChatBlock.DefaultCollapsedBodyLines;
         _argsRowText = "  args: " + ArgsFullText;
+        _headerArgsText = FormatHeaderArgs(info.ArgsSummary);
+    }
+
+    private static string FormatHeaderArgs(string raw)
+    {
+        if (string.IsNullOrEmpty(raw) || raw[0] != '{')
+        {
+            return raw;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return raw;
+            }
+
+            foreach (string key in PathArgKeys)
+            {
+                if (doc.RootElement.TryGetProperty(key, out JsonElement value)
+                    && value.ValueKind == JsonValueKind.String
+                    && value.GetString() is { Length: > 0 } path)
+                {
+                    return path;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Malformed args stay visible verbatim rather than disappearing.
+        }
+
+        return raw;
     }
 
     public ToolCallInfo Info { get; }
@@ -599,14 +636,14 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             }
         }
 
-        if (!string.IsNullOrEmpty(Info.ArgsSummary))
+        if (!string.IsNullOrEmpty(_headerArgsText))
         {
             const string sep = "  ";
             int avail = (x + width) - cursor - sep.Length;
             if (avail > 0)
             {
-                int shown = Math.Min(avail, Info.ArgsSummary.Length);
-                buffer.SetText(cursor + sep.Length, y, Info.ArgsSummary.AsSpan(0, shown), WithBackground(ChatPalette.ToolArgs, headerBg));
+                int shown = Math.Min(avail, _headerArgsText.Length);
+                buffer.SetText(cursor + sep.Length, y, _headerArgsText.AsSpan(0, shown), WithBackground(ChatPalette.ToolArgs, headerBg));
                 cursor += sep.Length + shown;
             }
         }

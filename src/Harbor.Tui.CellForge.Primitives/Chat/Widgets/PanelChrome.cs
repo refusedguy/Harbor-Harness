@@ -75,6 +75,39 @@ public static class PanelChrome
     /// <summary>Inter-message separator style — thin dim line.</summary>
     public static CellStyle SeparatorStyle => GenericPalette.Dim;
 
+    /// <summary>No-shift focus-row left bar glyph (focused).</summary>
+    public const char FocusBarGlyph = '▌';
+
+    /// <summary>No-shift focus-row left bar glyph (blurred).</summary>
+    public const char BlurBarGlyph = '│';
+
+    /// <summary>No-shift focus-row left bar style (focused).</summary>
+    public static CellStyle FocusBarStyle => new(GenericPalette.Accent, attrs: StyleAttr.Bold);
+
+    /// <summary>No-shift focus-row left bar style (blurred).</summary>
+    public static CellStyle BlurBarStyle => BorderStyle;
+
+    /// <summary>
+    /// Paints the focus-row marker in a reserved left column without moving
+    /// the row text: focused draws an accent bar, blurred a hairline. Callers
+    /// keep their text at <c>x + 1</c> (or further) in both states.
+    /// </summary>
+    public static void PaintFocusBar(ScreenBuffer buffer, int x, int y, int height, bool focused)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (height <= 0)
+        {
+            return;
+        }
+
+        var style = focused ? FocusBarStyle : BlurBarStyle;
+        var glyph = new Rune(focused ? FocusBarGlyph : BlurBarGlyph);
+        for (int i = 0; i < height; i++)
+        {
+            buffer.SetRune(x, y + i, glyph, in style);
+        }
+    }
+
     /// <summary>Composer panel title (painted by <c>ComposerPanel</c> when chromed).</summary>
     public const string ComposerTitle = "INPUT";
 

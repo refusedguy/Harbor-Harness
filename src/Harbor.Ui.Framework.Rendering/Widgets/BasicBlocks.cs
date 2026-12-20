@@ -201,7 +201,7 @@ public sealed class UserBlock : ICollapsibleChatBlock
                 // Off by default: direct block paints stay byte-identical.
                 if (ctx.ShowSeparators)
                 {
-                    PaintSeparator(buffer, ctx.Rect.X, paintY, ctx.Rect.Width);
+                    PaintSeparator(buffer, ctx.SeparatorX, paintY, ctx.SeparatorWidth);
                 }
 
                 continue; // trailing gap row: breathing room between bubbles
@@ -210,7 +210,7 @@ public sealed class UserBlock : ICollapsibleChatBlock
             buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), in bgCell);
             if (row == 0)
             {
-                buffer.SetText(ctx.Rect.X + 1, paintY, Header, headerStyle);
+                buffer.SetText(ctx.Rect.X, paintY, Header, headerStyle);
                 continue;
             }
 

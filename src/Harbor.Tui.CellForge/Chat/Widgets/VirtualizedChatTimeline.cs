@@ -25,6 +25,42 @@ public sealed partial class VirtualizedChatTimeline
     /// <summary>Upper bound on narrow (per-widget) damage rects reported per frame.</summary>
     public const int MaxFxDamage = 8;
 
+    /// <summary>Readable measure cap: feed content wraps at most this many columns.</summary>
+    public const int MaxReadingWidth = 120;
+
+    /// <summary>Left breathing room for chromed feeds (columns reserved before block content).</summary>
+    public const int FeedLeftPadding = 2;
+
+    /// <summary>Right breathing room for chromed feeds (keeps the overlay scrollbar off text).</summary>
+    public const int FeedRightPadding = 1;
+
+    /// <summary>Content column width for a feed rect: chromed padding plus the reading cap.</summary>
+    private static int ContentWidth(int rectWidth, bool chrome)
+    {
+        if (rectWidth <= 0)
+        {
+            return 0;
+        }
+
+        int width = chrome ? rectWidth - FeedLeftPadding - FeedRightPadding : rectWidth;
+        if (width < 1)
+        {
+            width = rectWidth;
+        }
+
+        return Math.Min(width, MaxReadingWidth);
+    }
+
+    private static int ContentX(int rectX, int rectWidth, bool chrome)
+    {
+        if (!chrome)
+        {
+            return rectX;
+        }
+
+        return rectWidth - FeedLeftPadding - FeedRightPadding >= 1 ? rectX + FeedLeftPadding : rectX;
+    }
+
     private readonly TimelineLayoutCache _cache = new();
 
     /// <summary>
@@ -455,8 +491,9 @@ public sealed partial class VirtualizedChatTimeline
         ArgumentOutOfRangeException.ThrowIfNegative(viewportH);
 
         _lastViewportH = viewportH;
+        int layoutWidth = ContentWidth(width, ShowSeparators);
 
-        if (_lastWidth != width && _cache.Count > 0)
+        if (_lastWidth != layoutWidth && _cache.Count > 0)
         {
             _broadDamage = true;
             _cache.PinAnchor(ScrollY);
@@ -477,8 +514,8 @@ public sealed partial class VirtualizedChatTimeline
             }
         }
 
-        var outcome = _cache.PrepareLayout(width, viewportH, ScrollY);
-        _lastWidth = width;
+        var outcome = _cache.PrepareLayout(layoutWidth, viewportH, ScrollY);
+        _lastWidth = layoutWidth;
         _dirtyGeometry = false;
 
         if (outcome == LayoutOutcome.FullRebuild && _cache.Count > 0)
@@ -635,15 +672,20 @@ public sealed partial class VirtualizedChatTimeline
                 }
             }
 
-            var ctx = new BlockPaintContext(buffer, new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH)), CurrentTick, skipRows, ShowSeparators, InlineImages, nowMs);
+            int contentX = ContentX(rect.X, rect.Width, ShowSeparators);
+            int contentWidth = Math.Max(1, ContentWidth(rect.Width, ShowSeparators));
+            var paintedRect = new Rect(contentX, paintY, contentWidth, Math.Max(1, paintH));
+            var ctx = new BlockPaintContext(
+                buffer,
+                paintedRect,
+                CurrentTick,
+                skipRows,
+                ShowSeparators,
+                InlineImages,
+                nowMs,
+                separatorX: rect.X,
+                separatorWidth: rect.Width);
             block.Paint(ctx);
-
-            // Narrow (per-widget) damage bookkeeping: entrance fades and
-            // pending approval-gate pulses are the only blocks whose cells
-            // mutate between user events — everything else repaints identically.
-            // The settle frame (fade ends this frame) counts too: styles jump
-            // from the faded blend to the final ones exactly once.
-            var paintedRect = new Rect(rect.X, paintY, rect.Width, Math.Max(1, paintH));
             bool fading = animating && alpha < 1.0;
             bool fx = fading || (entrance && !animating);
             if (!fx && block is ToolCallBlock { Status: Harbor.Ui.Framework.ToolCallState.Running })
@@ -690,9 +732,26 @@ public sealed partial class VirtualizedChatTimeline
             }
         }
 
-        if (ShowScrollbar && rect.Width > 0 && Scrollbar.IsVisible(TotalHeight, rect.Height))
+        if ((ShowScrollbar || ShowSeparators) && rect.Width > 0 && Scrollbar.IsVisible(TotalHeight, rect.Height))
         {
-            _ = Scrollbar.TryPaint(buffer, rect, TotalHeight, EffectiveScrollY, rect.Height);
+            PaintScrollbarThumb(buffer, rect);
+        }
+    }
+
+    private void PaintScrollbarThumb(ScreenBuffer buffer, Rect rect)
+    {
+        var (thumbStart, thumbLength, _) = Scrollbar.ThumbGeometry(TotalHeight, EffectiveScrollY, rect.Height, rect.Height);
+        if (thumbLength <= 0)
+        {
+            return;
+        }
+
+        var style = Scrollbar.ThumbStyle;
+        var glyph = new Rune(Scrollbar.ThumbGlyph);
+        int x = rect.Right - 1;
+        for (int i = 0; i < thumbLength; i++)
+        {
+            buffer.SetRune(x, rect.Y + thumbStart + i, glyph, in style);
         }
     }
 

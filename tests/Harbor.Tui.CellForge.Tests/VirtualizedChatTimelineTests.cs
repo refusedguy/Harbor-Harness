@@ -201,6 +201,86 @@ public class VirtualizedChatTimelineTests
         await Assert.That(tl.FollowTail).IsFalse();
     }
 
+    private sealed class WidthProbeBlock : IChatBlock
+    {
+        public int MeasuredWidth { get; private set; } = -1;
+        public Rect PaintedRect { get; private set; }
+        public string Kind => "probe";
+        public bool IsStreamContinuation => false;
+        public int BudgetBytes => 64;
+        public BlockMeasure Measure(int width)
+        {
+            MeasuredWidth = width;
+            return BlockMeasure.Exact(1);
+        }
+
+        public int CheapEstimate(int width) => 1;
+        public void Paint(in BlockPaintContext ctx) => PaintedRect = ctx.Rect;
+        public string RawText() => string.Empty;
+    }
+
+    [Test]
+    public async Task ReadingMeasure_CapsAt120_AndChromePadsContent()
+    {
+        var probe = new WidthProbeBlock();
+        var tl = new VirtualizedChatTimeline { ShowSeparators = true };
+        tl.Append(probe);
+        _ = tl.PrepareFrame(200, 8);
+        var buffer = TestRender.Buffer(200, 8);
+        tl.Paint(buffer, new Rect(0, 0, 200, 8));
+
+        await Assert.That(probe.MeasuredWidth).IsEqualTo(VirtualizedChatTimeline.MaxReadingWidth);
+        await Assert.That(probe.PaintedRect.X).IsEqualTo(VirtualizedChatTimeline.FeedLeftPadding);
+        await Assert.That(probe.PaintedRect.Width).IsEqualTo(VirtualizedChatTimeline.MaxReadingWidth);
+
+        var legacy = new VirtualizedChatTimeline();
+        var legacyProbe = new WidthProbeBlock();
+        legacy.Append(legacyProbe);
+        _ = legacy.PrepareFrame(200, 8);
+        legacy.Paint(TestRender.Buffer(200, 8), new Rect(0, 0, 200, 8));
+        await Assert.That(legacyProbe.MeasuredWidth).IsEqualTo(VirtualizedChatTimeline.MaxReadingWidth);
+        await Assert.That(legacyProbe.PaintedRect.X).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ChromeFeed_Overflow_PaintsOverlayThumb()
+    {
+        var tl = new VirtualizedChatTimeline { ShowSeparators = true };
+        for (int i = 0; i < 20; i++)
+        {
+            tl.Append(new UserBlock($"prompt {i}"));
+        }
+
+        _ = tl.PrepareFrame(40, 6);
+        var buffer = TestRender.Buffer(40, 6);
+        tl.Paint(buffer, new Rect(0, 0, 40, 6));
+
+        bool thumb = false;
+        for (int y = 0; y < 6; y++)
+        {
+            if (buffer.Get(39, y).Rune == (int)Scrollbar.ThumbGlyph)
+            {
+                thumb = true;
+                break;
+            }
+        }
+
+        await Assert.That(thumb).IsTrue();
+
+        var fits = new VirtualizedChatTimeline { ShowSeparators = true };
+        fits.Append(new UserBlock("short"));
+        _ = fits.PrepareFrame(40, 6);
+        var fitBuffer = TestRender.Buffer(40, 6);
+        fits.Paint(fitBuffer, new Rect(0, 0, 40, 6));
+        bool fitThumb = false;
+        for (int y = 0; y < 6; y++)
+        {
+            fitThumb |= fitBuffer.Get(39, y).Rune == (int)Scrollbar.ThumbGlyph;
+        }
+
+        await Assert.That(fitThumb).IsFalse();
+    }
+
     [Test]
     public async Task VirtualSize_ReportsWidthAndSettledHeight()
     {
