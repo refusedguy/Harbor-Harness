@@ -728,6 +728,21 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host._palette.Visible)
         {
+            // A slash palette query that already carries arguments (/cd /path,
+            // /attach img.png, /cost-alert 1.50) is a complete slash line, not
+            // a fuzzy row search: submit it instead of dropping the arguments.
+            if (host._palette.CurrentBreadcrumb == "slash"
+                && key.Key == KeyCode.Enter
+                && key.EventType == KeyEventType.Press
+                && host._palette.Query.Contains(' '))
+            {
+                string raw = "/" + host._palette.Query.Trim();
+                host._palette.Hide();
+                await host.Pipeline.SubmitSlashAsync(raw, ct).ConfigureAwait(false);
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
             if (host._palette.HandleKey(key))
             {
                 // Frame-carried continuations: no host-side stacks. Esc/Hide drops

@@ -32,6 +32,9 @@ namespace Harbor.App.Cli.Commands;
 /// </summary>
 internal static class AttachRunner
 {
+    /// <summary>Placeholder session id used only while the first attach connects.</summary>
+    internal const string PlaceholderSessionId = "connecting";
+
     internal static async Task<int> RunAsync(
         TextWriter output,
         TextWriter error,
@@ -318,7 +321,7 @@ internal static class AttachRunner
         string dir = Environment.CurrentDirectory;
         DateTimeOffset now = DateTimeOffset.UtcNow;
         return Session.Rehydrate(
-            id: "connecting",
+            id: PlaceholderSessionId,
             projectId: Session.ProjectIdFor(dir),
             directory: dir,
             title: "Connecting…",

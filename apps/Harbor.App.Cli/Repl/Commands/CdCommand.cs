@@ -3,6 +3,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
+using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -19,18 +20,53 @@ internal sealed class CdCommand : IReplCommand
     public string Description => "change the session working directory";
     public string Group => "Sessions";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        if (host.Agent.IsRunning())
+        if (RejectIfBusy(host))
         {
-            host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
-            host.WakeUp();
-            return;
+            return Task.CompletedTask;
         }
 
         string? requested = ExtractPath(ctx.RawInput);
+        if (string.IsNullOrWhiteSpace(requested))
+        {
+            host.Palette.Hide();
+            host.Palette.PushFrame(new PaletteFrame(
+                "Change Directory",
+                "cd",
+                [],
+                IsInput: true,
+                InputPlaceholder: "path to directory...",
+                OnInputSubmitAsync: (value, frameCt) => ChangeDirectoryAsync(host, value, frameCt)));
+            host.WakeUp();
+            return Task.CompletedTask;
+        }
+
+        return ChangeDirectoryAsync(host, requested, ct);
+    }
+
+    private static bool RejectIfBusy(IReplHost host)
+    {
+        if (!host.Agent.IsRunning())
+        {
+            return false;
+        }
+
+        host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
+        host.WakeUp();
+        return true;
+    }
+
+    private static async Task ChangeDirectoryAsync(IReplHost host, string? requested, CancellationToken ct)
+    {
+        host.Palette.Hide();
+        if (RejectIfBusy(host))
+        {
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(requested))
         {
             host.Bridge.AppendSystemLine("usage: /cd <path>");

@@ -329,6 +329,8 @@ public sealed class FatInterfaceShapeRatchet
             ["Agent", "Attachments", "Bridge", "Palette", "SessionModel", "WakeUp"]),
         new("apps/Harbor.App.Cli/Repl/Commands/AuthCommand.cs",
             ["AuthStore", "Bridge", "Palette", "WakeUp"]),
+        new("apps/Harbor.App.Cli/Repl/Commands/CdCommand.cs",
+            ["Agent", "AgentRegistry", "Bridge", "Palette", "Screen", "SessionModel", "SessionStore", "WakeUp"]),
         new("apps/Harbor.App.Cli/Repl/Commands/ConfigCommand.cs",
             ["Agent", "Bridge", "ConfigStore", "Palette", "WakeUp"]),
         new("apps/Harbor.App.Cli/Repl/Commands/JumpCommand.cs",
