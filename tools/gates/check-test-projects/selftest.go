@@ -541,11 +541,12 @@ func selfTestRun() int {
 	os.RemoveAll(root)
 
 	// 13b. The local Fallout `Test` target's fixture is parsed by exact name.
+	falloutSolution := solutionFixture([]string{
+		"tests/Clean.Tests/Clean.Tests.csproj",
+		"tests/Excluded.Tests/Excluded.Tests.csproj",
+	})
 	root = baseFixture(map[string]string{
-		solutionFile: solutionFixture([]string{
-			"tests/Clean.Tests/Clean.Tests.csproj",
-			"tests/Excluded.Tests/Excluded.Tests.csproj",
-		}),
+		solutionFile:                                 falloutSolution,
 		ciWorkflow:                                   ciWorkflowFixture(map[string][]string{"core": {"Clean.Tests", "Excluded.Tests"}}, nil, nil, "", "", "", "", ""),
 		falloutTargetPath:                            strings.Replace(falloutFixture, `"Harbor.Benchmarks"`, `"Excluded.Tests"`, 1),
 		"tests/Excluded.Tests/Excluded.Tests.csproj": csproj,

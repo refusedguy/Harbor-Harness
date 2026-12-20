@@ -18,10 +18,10 @@ import (
 
 // The workflow files the gate reads.
 const (
-	ciWorkflow         = ".github/workflows/ci.yml"
-	osWorkflow         = ".github/workflows/test-os.yml"
-	nightlyWorkflow    = ".github/workflows/nightly.yml"
-	falloutTargetPath  = "build/_build.fallout/Targets/TestTarget.cs"
+	ciWorkflow        = ".github/workflows/ci.yml"
+	osWorkflow        = ".github/workflows/test-os.yml"
+	nightlyWorkflow   = ".github/workflows/nightly.yml"
+	falloutTargetPath = "build/_build.fallout/Targets/TestTarget.cs"
 )
 
 // The patterns of the workflow reader.
