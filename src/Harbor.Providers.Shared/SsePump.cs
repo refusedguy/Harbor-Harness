@@ -270,6 +270,7 @@ internal static class SsePump
     ///     error event is written (activity status).
     /// </param>
     /// <param name="onComplete">Observability hook fired on graceful completion.</param>
+    /// <param name="onErrorKind">Optional observability hook receiving the classified provider error kind.</param>
     public static Task RunAsync(
         ChannelWriter<LlmEvent> writer,
         HttpClient http,
@@ -763,6 +764,7 @@ internal static class SsePump
     ///     error event is written.
     /// </param>
     /// <param name="onComplete">Observability hook fired on graceful completion.</param>
+    /// <param name="onErrorKind">Optional observability hook receiving the classified provider error kind.</param>
     public static Task RunSseAsync(
         ChannelWriter<LlmEvent> writer,
         HttpClient http,
