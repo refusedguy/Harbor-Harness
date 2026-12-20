@@ -149,16 +149,16 @@ public sealed class DefaultUiProjector : IUiProjector
         }
         else
         {
-            var blockBuilder = ImmutableArray.CreateBuilder<UiBlock>(history.Blocks.Length + tail.Blocks.Length);
-            var renderedBuilder = ImmutableArray.CreateBuilder<UiRenderedLine>(history.Rendered.Length + tail.Rendered.Length);
-            blockBuilder.AddRange(history.Blocks.AsSpan());
-            blockBuilder.AddRange(tail.Blocks.AsSpan());
-            renderedBuilder.AddRange(history.Rendered.AsSpan());
-            renderedBuilder.AddRange(tail.Rendered.AsSpan());
+            IReadOnlyList<UiBlock> blocks = tail.Blocks.Length == 0
+                ? history.Blocks
+                : new ConcatListView<UiBlock>(history.Blocks, tail.Blocks);
+            IReadOnlyList<UiRenderedLine> rendered = tail.Rendered.Length == 0
+                ? history.Rendered
+                : new ConcatListView<UiRenderedLine>(history.Rendered, tail.Rendered);
 
             transcript = new UiTranscriptModel(
-                Blocks: blockBuilder.ToImmutable(),
-                RenderedLines: renderedBuilder.ToImmutable(),
+                Blocks: blocks,
+                RenderedLines: rendered,
                 StreamingBlockId: streamingBlockId);
         }
 
@@ -197,8 +197,8 @@ public sealed class DefaultUiProjector : IUiProjector
     ///     first one.
     /// </remarks>
     private readonly record struct HistoryModels(
-        ImmutableArray<UiRenderedLine> Rendered,
-        ImmutableArray<UiBlock> Blocks,
+        IReadOnlyList<UiRenderedLine> Rendered,
+        IReadOnlyList<UiBlock> Blocks,
         bool Unchanged,
         ImmutableDictionary<ChatLine, int>? FirstIndex);
 
@@ -249,19 +249,19 @@ public sealed class DefaultUiProjector : IUiProjector
     private static HistoryModels ProjectHistory(UiState state, ProjectionSnapshot? cache)
     {
         // ── History rows ──
-        bool linesSame = cache is not null && state.Chat.Lines.Equals(cache.History.Lines);
-        ImmutableArray<UiRenderedLine> baseRendered;
-        ImmutableArray<UiBlock> baseBlocks;
-        if (linesSame)
+        if (cache is not null && state.Chat.Lines.Equals(cache.History.Lines))
         {
-            baseRendered = cache!.History.Rendered;
-            baseBlocks = cache.History.Blocks;
-            return new HistoryModels(baseRendered, baseBlocks, Unchanged: true, FirstIndex: cache.FirstIndex.Map);
+            return new HistoryModels(
+                cache.History.Rendered,
+                cache.History.Blocks,
+                Unchanged: true,
+                FirstIndex: cache.FirstIndex.Map);
         }
 
         // Common-prefix scan: transcript updates are append-only in the
         // common case (MessageEnd folds the streaming message into the
-        // tail of Lines), so reuse the projection of the unchanged prefix.
+        // tail of Lines), so the persistent row lists grow by a tail chunk
+        // instead of copying the whole prefix per append.
         int commonPrefix = 0;
         if (cache is not null)
         {
@@ -278,32 +278,9 @@ public sealed class DefaultUiProjector : IUiProjector
         // full map stays for a changed prefix: entries left over from beyond
         // the common prefix would return stale first-occurrence indices once
         // the history is rewritten underneath them.
-        var renderedBuilder = ImmutableArray.CreateBuilder<UiRenderedLine>(state.Chat.Lines.Length);
-        var blockBuilder = ImmutableArray.CreateBuilder<UiBlock>(state.Chat.Lines.Length);
-        if (commonPrefix > 0)
-        {
-            renderedBuilder.AddRange(cache!.History.Rendered.AsSpan().Slice(0, commonPrefix));
-            blockBuilder.AddRange(cache.History.Blocks.AsSpan().Slice(0, commonPrefix));
-        }
-
-        void Emit(int i, int firstIndex)
-        {
-            ChatLine line = state.Chat.Lines[i];
-            string id = ToolCallKey.TranscriptBlockId(line, firstIndex);
-            var spans = ResolveSpans(line.Role, line.Text);
-
-            renderedBuilder.Add(new UiRenderedLine(
-                Id: id,
-                Spans: spans,
-                Kind: UiLineKind.Body,
-                TimestampUtc: line.TimestampUtc));
-
-            blockBuilder.Add(new UiMessageBlock(
-                Id: id,
-                Role: line.Role,
-                Spans: spans,
-                Phase: MessageRenderPhase.Complete));
-        }
+        bool appendOnly = cache is not null && commonPrefix == cache.History.Lines.Length;
+        IReadOnlyList<UiRenderedLine> rendered = appendOnly ? cache!.History.Rendered : [];
+        IReadOnlyList<UiBlock> blocks = appendOnly ? cache!.History.Blocks : [];
 
         // Copy-on-append: Add returns a new map sharing the old map's nodes, so
         // the map published in an earlier cache stays untouched. A full
@@ -311,9 +288,7 @@ public sealed class DefaultUiProjector : IUiProjector
         // allocations every fold, which the #1535 per-change budget rejects.
         // A persistent map keeps extension proportional to the appended lines.
         ImmutableDictionary<ChatLine, int> firstOccurrence;
-        if (cache is not null
-            && commonPrefix == cache.History.Lines.Length
-            && cache.FirstIndex.Map is { } cachedFirstIndex)
+        if (appendOnly && cache!.FirstIndex.Map is { } cachedFirstIndex)
         {
             firstOccurrence = cachedFirstIndex;
             for (int i = commonPrefix; i < state.Chat.Lines.Length; i++)
@@ -324,15 +299,13 @@ public sealed class DefaultUiProjector : IUiProjector
                 // prefix or in the appended suffix so far maps this line. A
                 // hit returns the stored index, which is what the full
                 // rebuild's `firstIndex[line]` lookup returns.
-                if (firstOccurrence.TryGetValue(line, out int first))
-                {
-                    Emit(i, first);
-                }
-                else
+                int firstIndex = firstOccurrence.TryGetValue(line, out int first) ? first : i;
+                if (firstIndex == i)
                 {
                     firstOccurrence = firstOccurrence.Add(line, i);
-                    Emit(i, i);
                 }
+
+                (rendered, blocks) = AppendHistoryLine(rendered, blocks, line, firstIndex);
             }
         }
         else
@@ -353,16 +326,189 @@ public sealed class DefaultUiProjector : IUiProjector
 
             firstOccurrence = builder.ToImmutable();
 
-            for (int i = commonPrefix; i < state.Chat.Lines.Length; i++)
+            for (int i = 0; i < state.Chat.Lines.Length; i++)
             {
-                Emit(i, firstOccurrence[state.Chat.Lines[i]]);
+                ChatLine line = state.Chat.Lines[i];
+                (rendered, blocks) = AppendHistoryLine(rendered, blocks, line, firstOccurrence[line]);
             }
         }
 
-        baseRendered = renderedBuilder.MoveToImmutable();
-        baseBlocks = blockBuilder.MoveToImmutable();
+        return new HistoryModels(rendered, blocks, Unchanged: false, FirstIndex: firstOccurrence);
+    }
 
-        return new HistoryModels(baseRendered, baseBlocks, Unchanged: false, FirstIndex: firstOccurrence);
+    private static (IReadOnlyList<UiRenderedLine> Rendered, IReadOnlyList<UiBlock> Blocks) AppendHistoryLine(
+        IReadOnlyList<UiRenderedLine> rendered,
+        IReadOnlyList<UiBlock> blocks,
+        in ChatLine line,
+        int firstIndex)
+    {
+        string id = ToolCallKey.TranscriptBlockId(line, firstIndex);
+        var spans = ResolveSpans(line.Role, line.Text);
+
+        rendered = AppendOnlyListView<UiRenderedLine>.Append(
+            rendered,
+            new UiRenderedLine(
+                Id: id,
+                Spans: spans,
+                Kind: UiLineKind.Body,
+                TimestampUtc: line.TimestampUtc));
+
+        blocks = AppendOnlyListView<UiBlock>.Append(
+            blocks,
+            new UiMessageBlock(
+                Id: id,
+                Role: line.Role,
+                Spans: spans,
+                Phase: MessageRenderPhase.Complete));
+
+        return (rendered, blocks);
+    }
+
+    /// <summary>
+    /// Persistent chunked row list: appends clone only the active tail chunk
+    /// and share every earlier chunk node, so an append-only transcript pays
+    /// O(chunk) allocations per line instead of copying the whole history.
+    /// </summary>
+    private sealed class AppendOnlyListView<T> : IReadOnlyList<T>
+    {
+        private const int ChunkSize = 32;
+
+        private readonly AppendOnlyListView<T>? _previous;
+        private readonly T[] _chunk;
+        private readonly int _count;
+        private readonly int _total;
+
+        private AppendOnlyListView(AppendOnlyListView<T>? previous, T[] chunk, int count, int total)
+        {
+            _previous = previous;
+            _chunk = chunk;
+            _count = count;
+            _total = total;
+        }
+
+        public int Count => _total;
+
+        public T this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)_total)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                int remaining = index;
+                AppendOnlyListView<T>? node = this;
+                while (node is not null)
+                {
+                    int before = node._total - node._count;
+                    if (remaining >= before)
+                    {
+                        return node._chunk[remaining - before];
+                    }
+
+                    node = node._previous;
+                }
+
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+        }
+
+        public static IReadOnlyList<T> Append(IReadOnlyList<T> list, T item)
+        {
+            if (list.Count == 0)
+            {
+                var first = new T[ChunkSize];
+                first[0] = item;
+                return new AppendOnlyListView<T>(null, first, 1, 1);
+            }
+
+            if (list is AppendOnlyListView<T> persistent)
+            {
+                if (persistent._count < ChunkSize)
+                {
+                    var chunk = new T[ChunkSize];
+                    Array.Copy(persistent._chunk, chunk, persistent._count);
+                    chunk[persistent._count] = item;
+                    return new AppendOnlyListView<T>(persistent._previous, chunk, persistent._count + 1, persistent._total + 1);
+                }
+
+                var next = new T[ChunkSize];
+                next[0] = item;
+                return new AppendOnlyListView<T>(persistent, next, 1, persistent._total + 1);
+            }
+
+            IReadOnlyList<T> result = [];
+            for (int i = 0; i < list.Count; i++)
+            {
+                result = Append(result, list[i]);
+            }
+
+            return Append(result, item);
+        }
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            var chunks = new List<AppendOnlyListView<T>>();
+            for (AppendOnlyListView<T>? node = this; node is not null; node = node._previous)
+            {
+                chunks.Add(node);
+            }
+
+            for (int c = chunks.Count - 1; c >= 0; c--)
+            {
+                AppendOnlyListView<T> node = chunks[c];
+                for (int i = 0; i < node._count; i++)
+                {
+                    yield return node._chunk[i];
+                }
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    /// <summary>Two-segment view: history list followed by the streaming tail, with no copy.</summary>
+    private sealed class ConcatListView<T> : IReadOnlyList<T>
+    {
+        private readonly IReadOnlyList<T> _first;
+        private readonly IReadOnlyList<T> _second;
+
+        public ConcatListView(IReadOnlyList<T> first, IReadOnlyList<T> second)
+        {
+            _first = first;
+            _second = second;
+        }
+
+        public int Count => _first.Count + _second.Count;
+
+        public T this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                return index < _first.Count ? _first[index] : _second[index - _first.Count];
+            }
+        }
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            for (int i = 0; i < _first.Count; i++)
+            {
+                yield return _first[i];
+            }
+
+            for (int i = 0; i < _second.Count; i++)
+            {
+                yield return _second[i];
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     /// <summary>Projects the streaming tail, rebuilding only when a buffer reference changed.</summary>
@@ -478,8 +624,8 @@ public sealed class DefaultUiProjector : IUiProjector
     /// <summary>History rows, keyed by the <see cref="HistoryFingerprint.Lines" /> backing-array reference.</summary>
     private readonly record struct HistoryFingerprint(
         ImmutableArray<ChatLine> Lines,
-        ImmutableArray<UiRenderedLine> Rendered,
-        ImmutableArray<UiBlock> Blocks);
+        IReadOnlyList<UiRenderedLine> Rendered,
+        IReadOnlyList<UiBlock> Blocks);
 
     /// <summary>Streaming tail, keyed by the streaming flag and normalized buffer references.</summary>
     private readonly record struct TailFingerprint(
