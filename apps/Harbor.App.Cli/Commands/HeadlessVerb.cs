@@ -62,7 +62,13 @@ internal static class HeadlessVerb
         try
         {
             using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(
-                PosixSignal.SIGTERM, _ => shutdownCts.Cancel());
+                PosixSignal.SIGTERM, context =>
+                {
+                    // Prevent the runtime's default SIGTERM termination so the
+                    // graceful IPC stop and host dispose below actually run.
+                    context.Cancel = true;
+                    shutdownCts.Cancel();
+                });
             await WaitForShutdownAsync(shutdownCts.Token).ConfigureAwait(false);
         }
         catch (PlatformNotSupportedException ex)
