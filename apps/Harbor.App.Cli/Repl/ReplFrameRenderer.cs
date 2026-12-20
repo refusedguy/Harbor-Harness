@@ -223,12 +223,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         CostSnapshot storeCost = host._replStore.State.Chat.Cost;
-        int contextWindow = host.Status.ContextWindow > 0
-            ? host.Status.ContextWindow
+        int contextWindow = host._status.ContextWindow > 0
+            ? host._status.ContextWindow
             : host.Screen.Sidebar?.State.ContextWindow ?? 0;
         if (storeCost.ContextTokens > 0 && contextWindow > 0)
         {
-            host.Status.SetContext(
+            host._status.SetContext(
                 (int)Math.Min(storeCost.ContextTokens, int.MaxValue),
                 contextWindow);
         }
