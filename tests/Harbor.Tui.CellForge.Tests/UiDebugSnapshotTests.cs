@@ -9,7 +9,8 @@ namespace Harbor.Tui.CellForge.Tests;
 ///     ChatScreen/LayoutTree/ScreenSession/ChatScreenBridge/UiStore pipeline
 ///     and expose JSONL snapshots agents can assert against.
 /// </summary>
-[NotInParallel("pty")]
+// Rendering reads process-wide theme/motion state; stay alone like UiGlowupTests.
+[NotInParallel]
 public sealed class UiDebugSnapshotTests
 {
     private static IReadOnlyList<UiDebugSnapshot> Run(UiDebugScenario scenario)

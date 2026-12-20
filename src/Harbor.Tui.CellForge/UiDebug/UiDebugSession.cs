@@ -72,7 +72,6 @@ public sealed class UiDebugSession : IDisposable
         TerminalColorPalette.Apply(HarborTheme.ByName(_themeName));
         MotionPreference.SetOverrideForTests(_reducedMotion);
         MascotMode mascot = ParseMascot(scenario.Mascot);
-        MascotModeEnv.SetOverrideForTests(mascot);
 
         _writer = new AnsiWriter(_backend, syncUpdates: true);
         _session = new ScreenSession(
@@ -152,7 +151,6 @@ public sealed class UiDebugSession : IDisposable
     {
         _bridge.Dispose();
         MotionPreference.SetOverrideForTests(null);
-        MascotModeEnv.SetOverrideForTests(null);
         TerminalColorPalette.Apply(_previousTheme);
     }
 
