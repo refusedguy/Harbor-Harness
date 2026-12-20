@@ -286,7 +286,7 @@ public sealed class ScreenSession
             return false;
         }
 
-        bool horizontalShrink = offer.Back.Cols < CurrentCols;
+        bool geometryChanged = offer.Back.Cols != CurrentCols || offer.Back.Rows != CurrentRows;
         var retiredBack = _back;
         var retiredFront = _engine.Front;
 
@@ -305,7 +305,7 @@ public sealed class ScreenSession
         // A different grid means the terminal may no longer hold our bitmaps.
         Images.InvalidateEmitted();
 
-        if (horizontalShrink)
+        if (geometryChanged)
         {
             _eraseBeforeNextFrame = true;
         }
@@ -322,7 +322,6 @@ public sealed class ScreenSession
             return;
         }
 
-        bool horizontalShrink = cols < CurrentCols;
         CurrentCols = cols;
         CurrentRows = rows;
         _back.Resize(cols, rows);
@@ -335,13 +334,13 @@ public sealed class ScreenSession
         _engine.Front.InvalidateAll();
         _engine.ClearHints();
         // A resize reflows the terminal's own cell grid, so the bitmaps we
-        // placed are no longer guaranteed to sit where we left them.
+        // placed are no longer guaranteed to sit where we left them. Any
+        // geometry change can preserve or reflow old terminal cells (growth
+        // included), while the reset FRONT is blank; without an explicit erase
+        // the diff would treat those old cells as already clean and leave
+        // ghosts behind (stale text, chrome bands, panel rectangles).
         Images.InvalidateEmitted();
-
-        if (horizontalShrink)
-        {
-            _eraseBeforeNextFrame = true;
-        }
+        _eraseBeforeNextFrame = true;
     }
 
     /// <summary>Starts a frame: swap adoption at the frame boundary, palette

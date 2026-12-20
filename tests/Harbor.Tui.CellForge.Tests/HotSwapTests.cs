@@ -162,7 +162,7 @@ public class HotSwapTests
     }
 
     [Test]
-    public async Task OfferSwap_Resize_AppliesGeometry_AndHorizontalShrinkErase()
+    public async Task OfferSwap_Resize_AppliesGeometry_AndEraseInDisplay()
     {
         var session = MakeSession(40, 12, out var backend);
         PaintIdleFrame(session);
@@ -175,7 +175,31 @@ public class HotSwapTests
 
         await Assert.That(session.CurrentCols).IsEqualTo(30);
         await Assert.That(session.CurrentRows).IsEqualTo(10);
-        // Horizontal shrink ⇒ Erase-in-display 2 before the frame (resize policy).
+        // Any geometry change erases: a blank reset FRONT would otherwise skip
+        // old cells the terminal kept/reflowed, leaving ghosts on growth too.
+        await Assert.That(backend.Text.Contains("\x1B[2J")).IsTrue();
+    }
+
+    [Test]
+    public async Task Resize_GrowAndRowsOnlyChange_EmitsEraseInDisplay()
+    {
+        var session = MakeSession(30, 10, out var backend);
+        PaintIdleFrame(session);
+        backend.ResetForTests();
+
+        // Grow both axes: the terminal may preserve/reflow old cells where the
+        // fresh blank FRONT expects empty space — the frame must erase first.
+        session.Resize(40, 14);
+        session.BeginFrame();
+        session.FlushFrame();
+        await Assert.That(backend.Text.Contains("\x1B[2J")).IsTrue();
+
+        backend.ResetForTests();
+
+        // Rows-only change was never armed before either; same ghost class.
+        session.Resize(40, 20);
+        session.BeginFrame();
+        session.FlushFrame();
         await Assert.That(backend.Text.Contains("\x1B[2J")).IsTrue();
     }
 
