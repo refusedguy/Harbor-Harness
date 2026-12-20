@@ -183,7 +183,7 @@ public sealed partial class ScreenBuffer
                     }
 
                     _cells[rowBase + x] = cell;
-                    _cells[rowBase + x + 1] = Cell.From(new Rune(0), cell.Style);
+                    _cells[rowBase + x + 1] = Cell.WideTail;
                     x += 2;
                 }
                 else
@@ -236,7 +236,7 @@ public sealed partial class ScreenBuffer
             }
 
             _cells[baseIndex] = cell;
-            _cells[baseIndex + 1] = Cell.From(new Rune(0), effective);
+            _cells[baseIndex + 1] = Cell.WideTail;
         }
         else
         {
@@ -430,21 +430,16 @@ public sealed partial class ScreenBuffer
         int index = (y * Cols) + x;
         if (_cells[index].Width == Cell.WSkip && x > 0 && _cells[index - 1].Width == Cell.Wide)
         {
-            _cells[index - 1] = BlankKeepingBackground(_cells[index - 1]);
+            _cells[index - 1] = Cell.Blank;
         }
 
         switch (_cells[index].Width)
         {
             case Cell.Wide when x + 1 < Cols:
-                _cells[index + 1] = BlankKeepingBackground(_cells[index + 1]);
+                _cells[index + 1] = Cell.Blank;
                 break;
             case Cell.Narrow:
                 break;
         }
     }
-
-    private static Cell BlankKeepingBackground(in Cell source) =>
-        source.Bg == 0
-            ? Cell.Blank
-            : Cell.From(new Rune(' '), new CellStyle(PackedColor.Default, PackedColor.FromRaw(source.Bg)));
 }
