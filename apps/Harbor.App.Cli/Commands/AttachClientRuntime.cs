@@ -303,15 +303,9 @@ internal sealed class ClientAgentRegistry : IAgentRegistry
 
     public Result<AgentDefinition> GetAgent(AgentName name)
     {
-        Result<AgentName> parsed = AgentName.TryCreate(name.Value);
-        if (parsed.IsFailure)
-        {
-            return parsed.ConvertFailure<AgentDefinition>();
-        }
-
         lock (_gate)
         {
-            return Result.Success(Create(_model, _provider, parsed.Value.Value));
+            return Result.Success(Create(_model, _provider, name.Value));
         }
     }
 

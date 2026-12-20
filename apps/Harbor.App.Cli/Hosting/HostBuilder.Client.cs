@@ -12,6 +12,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+// DI014: ClientHost owns the root provider and disposes it through IAsyncDisposable.
+// DI032: the root is always disposed asynchronously, so IpcHarborClient's
+// IAsyncDisposable-only contract is honored (the sync IHost path drains async too).
+#pragma warning disable DI014, DI032
+
 namespace Harbor.App.Cli.Hosting;
 
 /// <summary>
@@ -27,7 +32,7 @@ internal sealed class ClientHost(ServiceProvider provider) : IHost, IAsyncDispos
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public void Dispose() => provider.Dispose();
+    public void Dispose() => provider.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     public ValueTask DisposeAsync() => provider.DisposeAsync();
 }
