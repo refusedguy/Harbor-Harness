@@ -84,6 +84,7 @@ internal static class CafPilotVerbs
         app.Add("ask", CafAskCommands.Ask);
         app.Add("events", CafEventsCommands.Events);
         app.Add("headless", CafHeadlessCommands.Headless);
+        app.Add("ui-debug", CafUiDebugCommands.Run);
 #if HARBOR_WITH_DAEMON
         app.Add("ide", CafIdeCommands.Ide);
         app.Add("ipc-smoke", CafIpcSmokeCommands.IpcSmoke);
