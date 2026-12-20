@@ -105,6 +105,26 @@ provider default (`anthropic/claude-3.5-sonnet` in `providers/openrouter.json`);
 `DefaultModelDocClaimTests` records that divergence for both fields of both
 profiles so a one-sided edit cannot pass quietly.
 
+### CI dispatch
+
+The `evals` workflow accepts a `profile` input (one path, or a comma-separated
+list for paired arms), plus `attempts`, `tasks`, and an optional `batch` prefix.
+It derives the required secret name from each profile's provider `authEnvVar`
+in `providers/<provider>.json` and checks that secret in the runner
+environment. The known secrets are `KILO_API_KEY`, `DEEPSEEK_API_KEY`, and
+`OPENROUTER_API_KEY`; none are written to profiles or artifacts.
+
+```bash
+gh workflow run evals.yml --ref <branch> \
+  -f profile=evals/profiles/openrouter-baseline.json,evals/profiles/openrouter-hashline.json \
+  -f attempts=3 \
+  -f batch=hashline-openrouter
+```
+
+The run uploads `evals-results-<sha>`. With the command above, the two arms use
+batches `hashline-openrouter-openrouter-baseline` and
+`hashline-openrouter-openrouter-hashline`.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed

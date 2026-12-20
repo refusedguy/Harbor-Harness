@@ -9,12 +9,20 @@ name: evals
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: "Eval profile path(s) under evals/profiles (comma-separated for paired A/B)"
+        required: false
+        default: "evals/profiles/local.json"
       attempts:
         description: "Attempts per task"
         required: false
         default: "1"
       tasks:
         description: "Task dirs under evals/tasks (comma-separated, empty = all)"
+        required: false
+        default: ""
+      batch:
+        description: "Results batch id prefix (empty = UTC timestamp)"
         required: false
         default: ""
   schedule:
@@ -38,7 +46,7 @@ env:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
@@ -46,18 +54,69 @@ jobs:
 
       - name: Check model key (graceful skip)
         id: key
+        env:
+          PROFILES_INPUT: ${{ inputs.profile }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          if [ -z "${{ secrets.KILO_API_KEY }}" ]; then
+          profiles_input="${PROFILES_INPUT:-evals/profiles/local.json}"
+          IFS=',' read -ra requested <<< "$profiles_input"
+          resolved=()
+          missing=()
+          for raw in "${requested[@]}"; do
+            profile="$(echo "$raw" | tr -d '[:space:]')"
+            [ -n "$profile" ] || continue
+            case "$profile" in
+              evals/profiles/*.json) ;;
+              *)
+                echo "::error::profile must be under evals/profiles/: $profile"
+                exit 1
+                ;;
+            esac
+            if [ ! -f "$profile" ]; then
+              echo "::error::profile not found: $profile"
+              exit 1
+            fi
+            provider="$(jq -r '.provider // empty' "$profile")"
+            provider_file="providers/${provider}.json"
+            if [ -z "$provider" ] || [ ! -f "$provider_file" ]; then
+              echo "::error::profile provider config not found: $provider"
+              exit 1
+            fi
+            auth_var="$(jq -r '.authEnvVar // empty' "$provider_file")"
+            if [ -n "$auth_var" ]; then
+              case "$auth_var" in
+                *_API_KEY) ;;
+                *)
+                  echo "::error::unexpected authEnvVar in $provider_file: $auth_var"
+                  exit 1
+                  ;;
+              esac
+              if [ -z "${!auth_var:-}" ]; then
+                missing+=("$auth_var")
+              fi
+            fi
+            resolved+=("$profile")
+          done
+          if [ ${#resolved[@]} -eq 0 ]; then
+            echo "::error::no eval profiles selected"
+            exit 1
+          fi
+          echo "profiles=$(IFS=,; printf '%s' "${resolved[*]}")" >> "$GITHUB_OUTPUT"
+          if [ ${#missing[@]} -gt 0 ]; then
+            missing_names="$(printf '%s\n' "${missing[@]}" | sort -u | tr '\n' ' ')"
+            missing_names="${missing_names% }"
             echo "available=false" >> "$GITHUB_OUTPUT"
             {
               echo "### Evals skipped (no key)";
               echo "";
-              echo "Live evals need the \`KILO_API_KEY\` repository secret";
+              echo "Live evals need the \`${missing_names}\` repository secret";
               echo "(Settings → Secrets and variables → Actions → New repository secret).";
               echo "Without it this run exits green — live evals are a diagnostic";
               echo "signal, never a merge gate. See \`docs/TESTING.md\` § CI.";
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::KILO_API_KEY secret is not configured — skipping live evals (green, not a failure). Add it in Settings → Secrets → Actions to enable."
+            echo "::notice::${missing_names} secret is not configured — skipping live evals (green, not a failure). Add it in Settings → Secrets → Actions to enable."
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
@@ -77,11 +136,23 @@ jobs:
       - name: Run evals v0
         if: steps.key.outputs.available == 'true'
         env:
+          EVAL_PROFILES: ${{ steps.key.outputs.profiles }}
+          EVAL_ATTEMPTS: ${{ inputs.attempts || '1' }}
+          EVAL_TASKS: ${{ inputs.tasks }}
+          EVAL_BATCH: ${{ inputs.batch }}
           KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          args=(--tasks evals/tasks --profile evals/profiles/local.json --attempts "${{ inputs.attempts || '1' }}")
-          if [ -n "${{ inputs.tasks }}" ]; then args+=(--only "${{ inputs.tasks }}"); fi
-          dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"
+          IFS=',' read -ra profiles <<< "$EVAL_PROFILES"
+          batch_base="${EVAL_BATCH:-$(date -u +%Y%m%d-%H%M%S)}"
+          for profile in "${profiles[@]}"; do
+            slug="$(basename "$profile" .json)"
+            args=(--tasks evals/tasks --profile "$profile" --attempts "$EVAL_ATTEMPTS" --batch "${batch_base}-${slug}")
+            if [ -n "$EVAL_TASKS" ]; then args+=(--only "$EVAL_TASKS"); fi
+            echo "== Running eval profile: $profile"
+            dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"
+          done
 
       - name: Upload results
         uses: actions/upload-artifact@v7
