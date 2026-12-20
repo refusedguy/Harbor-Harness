@@ -394,12 +394,7 @@ namespace Harbor.Ipc.Tests;
             new AgentMessageMessagePackFormatter(),
             new AssistantMessageMessagePackFormatter(),
             new ToolResultMessagePackFormatter(),
-            new ModelInfoMessagePackFormatter(),
-            SessionListMessagePackFormatter.Instance,
-            AgentMessageListMessagePackFormatter.Instance,
-            ProviderIdListMessagePackFormatter.Instance,
-            ModelInfoListMessagePackFormatter.Instance,
-            ToolDescriptorListMessagePackFormatter.Instance
+            new ModelInfoMessagePackFormatter()
         ];
         var options = MessagePackSerializerOptions.Standard.WithResolver(
             CompositeResolver.Create(formatters, Array.Empty<IFormatterResolver>()));
@@ -410,10 +405,9 @@ namespace Harbor.Ipc.Tests;
             MessagePackSerializer.Serialize(session, options), options);
         await Assert.That(sessionBack!.Status).IsEqualTo(SessionStatus.Done);
 
-        IReadOnlyList<AgentMessage> messages = new AgentMessage[] { SampleAssistant() };
-        IReadOnlyList<AgentMessage>? messagesBack = MessagePackSerializer.Deserialize<IReadOnlyList<AgentMessage>>(
-            MessagePackSerializer.Serialize(messages, options), options);
-        await Assert.That(messagesBack!.Count).IsEqualTo(1);
+        AssistantMessage? assistantBack = MessagePackSerializer.Deserialize<AssistantMessage>(
+            MessagePackSerializer.Serialize(SampleAssistant(), options), options);
+        await Assert.That(assistantBack!.Id).IsEqualTo("a1");
 
         ToolResult? toolBack = MessagePackSerializer.Deserialize<ToolResult>(
             MessagePackSerializer.Serialize(SampleToolResult(), options), options);

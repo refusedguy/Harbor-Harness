@@ -92,12 +92,7 @@ public static class WireCodec
                     new AgentMessageMessagePackFormatter(),
                     new AssistantMessageMessagePackFormatter(),
                     new ToolResultMessagePackFormatter(),
-                    new ModelInfoMessagePackFormatter(),
-                    SessionListMessagePackFormatter.Instance,
-                    AgentMessageListMessagePackFormatter.Instance,
-                    ProviderIdListMessagePackFormatter.Instance,
-                    ModelInfoListMessagePackFormatter.Instance,
-                    ToolDescriptorListMessagePackFormatter.Instance
+                    new ModelInfoMessagePackFormatter()
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
 
@@ -341,7 +336,39 @@ public static class WireCodec
     ///     wire differ, and both IPC peers ship from the same build.
     /// </remarks>
     public static byte[] SerializeDomain<T>(T value, CancellationToken ct = default)
-        => MessagePackSerializer.Serialize(value, WireOptions, ct);
+    {
+        if (typeof(T) == typeof(IReadOnlyList<Session>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<Session>?)(object?)value, new SessionMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<AgentMessage>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<AgentMessage>?)(object?)value, new AgentMessageMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<ProviderId>?)(object?)value, new ProviderIdMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ModelInfo>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<ModelInfo>?)(object?)value, new ModelInfoMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ToolDescriptor>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<ToolDescriptor>?)(object?)value, new ToolDescriptorMessagePackFormatter(), ct);
+        }
+
+        return MessagePackSerializer.Serialize(value, WireOptions, ct);
+    }
 
     /// <summary>
     ///     Deserialize typed MessagePack bytes produced by
@@ -356,7 +383,89 @@ public static class WireCodec
     public static T? DeserializeDomain<T>(byte[]? bytes, CancellationToken ct = default)
     {
         if (bytes is null || bytes.Length == 0) return default;
+
+        if (typeof(T) == typeof(IReadOnlyList<Session>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new SessionMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<AgentMessage>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new AgentMessageMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new ProviderIdMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ModelInfo>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new ModelInfoMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ToolDescriptor>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new ToolDescriptorMessagePackFormatter(), ct);
+        }
+
         return MessagePackSerializer.Deserialize<T>(bytes, WireOptions, ct);
+    }
+
+    private static byte[] SerializeReadOnlyList<TItem>(
+        IReadOnlyList<TItem>? value,
+        IMessagePackFormatter<TItem?> itemFormatter,
+        CancellationToken ct)
+        where TItem : class
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer) { CancellationToken = ct };
+        if (value is null)
+        {
+            writer.WriteNil();
+        }
+        else
+        {
+            writer.WriteArrayHeader(value.Count);
+            for (int i = 0; i < value.Count; i++)
+            {
+                itemFormatter.Serialize(ref writer, value[i], WireOptions);
+            }
+        }
+
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
+    }
+
+    private static IReadOnlyList<TItem>? DeserializeReadOnlyList<TItem>(
+        byte[] bytes,
+        IMessagePackFormatter<TItem?> itemFormatter,
+        CancellationToken ct)
+        where TItem : class
+    {
+        var reader = new MessagePackReader(bytes) { CancellationToken = ct };
+        if (reader.TryReadNil())
+        {
+            return null;
+        }
+
+        int count = reader.ReadArrayHeader();
+        var items = new List<TItem>(count);
+        for (int i = 0; i < count; i++)
+        {
+            TItem? item = itemFormatter.Deserialize(ref reader, WireOptions);
+            if (item is not null)
+            {
+                items.Add(item);
+            }
+        }
+
+        return items;
     }
 }
 
