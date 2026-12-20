@@ -715,6 +715,16 @@ public abstract class CellForgePtyScenarioBase
                 continue;
             }
 
+            // Decode the whole delta in one call: a burst of frames can exceed
+            // the initial 8K char scratch, and Decoder.GetChars throws when
+            // the destination is too small. The pump task has no waiter to
+            // surface that failure, so a short buffer silently froze the grid.
+            int requiredChars = delta.Length + 4;
+            if (chunkBuf.Length < requiredChars)
+            {
+                chunkBuf = new char[requiredChars];
+            }
+
             int chars = _decoder.GetChars(delta, 0, delta.Length, chunkBuf, 0);
             if (chars <= 0)
             {
