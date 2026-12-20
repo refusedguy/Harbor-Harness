@@ -1,0 +1,817 @@
+using System.Text;
+using System.Text.Json;
+using CSharpFunctionalExtensions;
+
+namespace Harbor.Tui.CellForge.UiDebug;
+
+/// <summary>One message supplied to a history-replay or reconnect step.</summary>
+public sealed record UiDebugMessage(string Role, string Text, string? Id = null);
+
+/// <summary>One scripted input/event for the headless UI debug session.</summary>
+public sealed record UiDebugStep(
+    string Op,
+    string? Key = null,
+    string? Text = null,
+    string? Name = null,
+    string? Title = null,
+    string? Message = null,
+    string? Detail = null,
+    string? Id = null,
+    string? Tool = null,
+    string? Args = null,
+    string? Output = null,
+    string? Kind = null,
+    string? SessionId = null,
+    string? Theme = null,
+    string? Button = null,
+    string? Type = null,
+    int? X = null,
+    int? Y = null,
+    int? Cols = null,
+    int? Rows = null,
+    int? Count = null,
+    int? Delta = null,
+    int? InputTokens = null,
+    int? OutputTokens = null,
+    long? CacheRead = null,
+    long? CacheWrite = null,
+    double? CostUsd = null,
+    int? ContextTokens = null,
+    int? ContextWindow = null,
+    bool? Value = null,
+    bool? IsError = null,
+    bool? Cancelled = null,
+    IReadOnlyList<UiDebugMessage>? Messages = null);
+
+/// <summary>Declarative headless UI scenario: initial viewport/flags plus an ordered step list.</summary>
+public sealed record UiDebugScenario(
+    string Name = "scenario",
+    int Cols = 120,
+    int Rows = 36,
+    string Theme = "harbor-dark",
+    bool ReducedMotion = false,
+    bool Chrome = true,
+    bool IncludeSidebar = true,
+    bool IncludeTabStrip = true,
+    string Mascot = "off",
+    bool Grid = false,
+    string Model = "tencent/hy3:free",
+    string Provider = "kilocode",
+    string Agent = "code",
+    string SessionId = "s1",
+    string SessionTitle = "headless session",
+    int ContextWindow = 0,
+    IReadOnlyList<UiDebugStep>? Steps = null)
+{
+    public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
+}
+
+/// <summary>
+///     AOT-safe parser for the JSON scenario format. Uses <see cref="Utf8JsonReader" /> only —
+///     no reflection-based serializer, no dynamic code.
+/// </summary>
+public static class UiDebugScenarioParser
+{
+    public static Result<UiDebugScenario> Parse(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return Result.Failure<UiDebugScenario>("scenario is empty");
+        }
+
+        try
+        {
+            var options = new JsonReaderOptions
+            {
+                AllowTrailingCommas = false,
+                CommentHandling = JsonCommentHandling.Disallow,
+                MaxDepth = 64,
+            };
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json), options);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return Result.Failure<UiDebugScenario>("scenario must be a JSON object");
+            }
+
+            Result<UiDebugScenario> parsed = ReadScenario(ref reader);
+            if (parsed.IsFailure)
+            {
+                return parsed;
+            }
+
+            if (reader.Read())
+            {
+                return Result.Failure<UiDebugScenario>("unexpected trailing content after scenario object");
+            }
+
+            return parsed;
+        }
+        catch (JsonException ex)
+        {
+            return Result.Failure<UiDebugScenario>("invalid JSON: " + ex.Message);
+        }
+    }
+
+    private static Result<UiDebugScenario> ReadScenario(ref Utf8JsonReader reader)
+    {
+        string name = "scenario";
+        int cols = 120;
+        int rows = 36;
+        string theme = "harbor-dark";
+        bool reducedMotion = false;
+        bool chrome = true;
+        bool sidebar = true;
+        bool tabs = true;
+        string mascot = "off";
+        bool grid = false;
+        string model = "tencent/hy3:free";
+        string provider = "kilocode";
+        string agent = "code";
+        string sessionId = "s1";
+        string sessionTitle = "headless session";
+        int contextWindow = 0;
+        var steps = new List<UiDebugStep>();
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                if (cols <= 0 || rows <= 0)
+                {
+                    return Result.Failure<UiDebugScenario>("cols and rows must be positive");
+                }
+
+                return Result.Success(new UiDebugScenario(
+                    name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid,
+                    model, provider, agent, sessionId, sessionTitle, contextWindow, steps));
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                return Result.Failure<UiDebugScenario>("expected a scenario property name");
+            }
+
+            string property = reader.GetString() ?? string.Empty;
+            if (!reader.Read())
+            {
+                return Result.Failure<UiDebugScenario>($"missing value after '{property}'");
+            }
+
+            switch (property)
+            {
+                case "name":
+                    if (!TryString(ref reader, out name, out string? nameError))
+                    {
+                        return Result.Failure<UiDebugScenario>(nameError!);
+                    }
+
+                    break;
+                case "cols":
+                    if (!TryInt(ref reader, out int colsValue, out string? colsError))
+                    {
+                        return Result.Failure<UiDebugScenario>(colsError!);
+                    }
+
+                    cols = colsValue;
+                    break;
+                case "rows":
+                    if (!TryInt(ref reader, out int rowsValue, out string? rowsError))
+                    {
+                        return Result.Failure<UiDebugScenario>(rowsError!);
+                    }
+
+                    rows = rowsValue;
+                    break;
+                case "theme":
+                    if (!TryString(ref reader, out string? themeValue, out string? themeError))
+                    {
+                        return Result.Failure<UiDebugScenario>(themeError!);
+                    }
+
+                    theme = themeValue!;
+                    break;
+                case "reducedMotion":
+                    if (!TryBool(ref reader, out bool reducedValue, out string? reducedError))
+                    {
+                        return Result.Failure<UiDebugScenario>(reducedError!);
+                    }
+
+                    reducedMotion = reducedValue;
+                    break;
+                case "chrome":
+                    if (!TryBool(ref reader, out bool chromeValue, out string? chromeError))
+                    {
+                        return Result.Failure<UiDebugScenario>(chromeError!);
+                    }
+
+                    chrome = chromeValue;
+                    break;
+                case "sidebar":
+                    if (!TryBool(ref reader, out bool sidebarValue, out string? sidebarError))
+                    {
+                        return Result.Failure<UiDebugScenario>(sidebarError!);
+                    }
+
+                    sidebar = sidebarValue;
+                    break;
+                case "tabs":
+                    if (!TryBool(ref reader, out bool tabsValue, out string? tabsError))
+                    {
+                        return Result.Failure<UiDebugScenario>(tabsError!);
+                    }
+
+                    tabs = tabsValue;
+                    break;
+                case "mascot":
+                    if (!TryString(ref reader, out string? mascotValue, out string? mascotError))
+                    {
+                        return Result.Failure<UiDebugScenario>(mascotError!);
+                    }
+
+                    mascot = mascotValue!;
+                    break;
+                case "grid":
+                    if (!TryBool(ref reader, out bool gridValue, out string? gridError))
+                    {
+                        return Result.Failure<UiDebugScenario>(gridError!);
+                    }
+
+                    grid = gridValue;
+                    break;
+                case "model":
+                    if (!TryString(ref reader, out string? modelValue, out string? modelError))
+                    {
+                        return Result.Failure<UiDebugScenario>(modelError!);
+                    }
+
+                    model = modelValue!;
+                    break;
+                case "provider":
+                    if (!TryString(ref reader, out string? providerValue, out string? providerError))
+                    {
+                        return Result.Failure<UiDebugScenario>(providerError!);
+                    }
+
+                    provider = providerValue!;
+                    break;
+                case "agent":
+                    if (!TryString(ref reader, out string? agentValue, out string? agentError))
+                    {
+                        return Result.Failure<UiDebugScenario>(agentError!);
+                    }
+
+                    agent = agentValue!;
+                    break;
+                case "sessionId":
+                    if (!TryString(ref reader, out string? sessionValue, out string? sessionError))
+                    {
+                        return Result.Failure<UiDebugScenario>(sessionError!);
+                    }
+
+                    sessionId = sessionValue!;
+                    break;
+                case "sessionTitle":
+                    if (!TryString(ref reader, out string? titleValue, out string? titleError))
+                    {
+                        return Result.Failure<UiDebugScenario>(titleError!);
+                    }
+
+                    sessionTitle = titleValue!;
+                    break;
+                case "contextWindow":
+                    if (!TryInt(ref reader, out int windowValue, out string? windowError))
+                    {
+                        return Result.Failure<UiDebugScenario>(windowError!);
+                    }
+
+                    contextWindow = windowValue;
+                    break;
+                case "steps":
+                    if (reader.TokenType != JsonTokenType.StartArray)
+                    {
+                        return Result.Failure<UiDebugScenario>("'steps' must be an array");
+                    }
+
+                    while (reader.Read())
+                    {
+                        if (reader.TokenType == JsonTokenType.EndArray)
+                        {
+                            break;
+                        }
+
+                        if (reader.TokenType != JsonTokenType.StartObject)
+                        {
+                            return Result.Failure<UiDebugScenario>("each step must be an object");
+                        }
+
+                        Result<UiDebugStep> step = ReadStep(ref reader);
+                        if (step.IsFailure)
+                        {
+                            return step.ConvertFailure<UiDebugScenario>();
+                        }
+
+                        steps.Add(step.Value);
+                    }
+
+                    break;
+                default:
+                    return Result.Failure<UiDebugScenario>($"unknown scenario property '{property}'");
+            }
+        }
+
+        return Result.Failure<UiDebugScenario>("scenario object is not closed");
+    }
+
+    private static Result<UiDebugStep> ReadStep(ref Utf8JsonReader reader)
+    {
+        string? op = null;
+        string? key = null;
+        string? text = null;
+        string? name = null;
+        string? title = null;
+        string? message = null;
+        string? detail = null;
+        string? id = null;
+        string? tool = null;
+        string? args = null;
+        string? output = null;
+        string? kind = null;
+        string? sessionId = null;
+        string? theme = null;
+        string? button = null;
+        string? type = null;
+        int? x = null;
+        int? y = null;
+        int? cols = null;
+        int? rows = null;
+        int? count = null;
+        int? delta = null;
+        int? inputTokens = null;
+        int? outputTokens = null;
+        long? cacheRead = null;
+        long? cacheWrite = null;
+        double? costUsd = null;
+        int? contextTokens = null;
+        int? contextWindow = null;
+        bool? value = null;
+        bool? isError = null;
+        bool? cancelled = null;
+        List<UiDebugMessage>? messages = null;
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                return string.IsNullOrWhiteSpace(op)
+                    ? Result.Failure<UiDebugStep>("step is missing 'op'")
+                    : Result.Success(new UiDebugStep(
+                        op!, key, text, name, title, message, detail, id, tool, args, output, kind,
+                        sessionId, theme, button, type, x, y, cols, rows, count, delta, inputTokens,
+                        outputTokens, cacheRead, cacheWrite, costUsd, contextTokens, contextWindow,
+                        value, isError, cancelled, messages));
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                return Result.Failure<UiDebugStep>("expected a step property name");
+            }
+
+            string property = reader.GetString() ?? string.Empty;
+            if (!reader.Read())
+            {
+                return Result.Failure<UiDebugStep>($"missing value after '{property}'");
+            }
+
+            switch (property)
+            {
+                case "op":
+                    if (!TryString(ref reader, out op, out string? opError))
+                    {
+                        return Result.Failure<UiDebugStep>(opError!);
+                    }
+
+                    break;
+                case "key":
+                    if (!TryString(ref reader, out key, out string? keyError))
+                    {
+                        return Result.Failure<UiDebugStep>(keyError!);
+                    }
+
+                    break;
+                case "text":
+                    if (!TryString(ref reader, out text, out string? textError))
+                    {
+                        return Result.Failure<UiDebugStep>(textError!);
+                    }
+
+                    break;
+                case "name":
+                    if (!TryString(ref reader, out name, out string? nameError))
+                    {
+                        return Result.Failure<UiDebugStep>(nameError!);
+                    }
+
+                    break;
+                case "title":
+                    if (!TryString(ref reader, out title, out string? titleError))
+                    {
+                        return Result.Failure<UiDebugStep>(titleError!);
+                    }
+
+                    break;
+                case "message":
+                    if (!TryString(ref reader, out message, out string? messageError))
+                    {
+                        return Result.Failure<UiDebugStep>(messageError!);
+                    }
+
+                    break;
+                case "detail":
+                    if (!TryString(ref reader, out detail, out string? detailError))
+                    {
+                        return Result.Failure<UiDebugStep>(detailError!);
+                    }
+
+                    break;
+                case "id":
+                    if (!TryString(ref reader, out id, out string? idError))
+                    {
+                        return Result.Failure<UiDebugStep>(idError!);
+                    }
+
+                    break;
+                case "tool":
+                    if (!TryString(ref reader, out tool, out string? toolError))
+                    {
+                        return Result.Failure<UiDebugStep>(toolError!);
+                    }
+
+                    break;
+                case "args":
+                    if (!TryString(ref reader, out args, out string? argsError))
+                    {
+                        return Result.Failure<UiDebugStep>(argsError!);
+                    }
+
+                    break;
+                case "output":
+                    if (!TryString(ref reader, out output, out string? outputError))
+                    {
+                        return Result.Failure<UiDebugStep>(outputError!);
+                    }
+
+                    break;
+                case "kind":
+                    if (!TryString(ref reader, out kind, out string? kindError))
+                    {
+                        return Result.Failure<UiDebugStep>(kindError!);
+                    }
+
+                    break;
+                case "sessionId":
+                    if (!TryString(ref reader, out sessionId, out string? sessionError))
+                    {
+                        return Result.Failure<UiDebugStep>(sessionError!);
+                    }
+
+                    break;
+                case "theme":
+                    if (!TryString(ref reader, out theme, out string? themeError))
+                    {
+                        return Result.Failure<UiDebugStep>(themeError!);
+                    }
+
+                    break;
+                case "button":
+                    if (!TryString(ref reader, out button, out string? buttonError))
+                    {
+                        return Result.Failure<UiDebugStep>(buttonError!);
+                    }
+
+                    break;
+                case "type":
+                    if (!TryString(ref reader, out type, out string? typeError))
+                    {
+                        return Result.Failure<UiDebugStep>(typeError!);
+                    }
+
+                    break;
+                case "x":
+                    if (!TryNullableInt(ref reader, out x, out string? xError))
+                    {
+                        return Result.Failure<UiDebugStep>(xError!);
+                    }
+
+                    break;
+                case "y":
+                    if (!TryNullableInt(ref reader, out y, out string? yError))
+                    {
+                        return Result.Failure<UiDebugStep>(yError!);
+                    }
+
+                    break;
+                case "cols":
+                    if (!TryNullableInt(ref reader, out cols, out string? colsError))
+                    {
+                        return Result.Failure<UiDebugStep>(colsError!);
+                    }
+
+                    break;
+                case "rows":
+                    if (!TryNullableInt(ref reader, out rows, out string? rowsError))
+                    {
+                        return Result.Failure<UiDebugStep>(rowsError!);
+                    }
+
+                    break;
+                case "count":
+                    if (!TryNullableInt(ref reader, out count, out string? countError))
+                    {
+                        return Result.Failure<UiDebugStep>(countError!);
+                    }
+
+                    break;
+                case "delta":
+                    if (!TryNullableInt(ref reader, out delta, out string? deltaError))
+                    {
+                        return Result.Failure<UiDebugStep>(deltaError!);
+                    }
+
+                    break;
+                case "inputTokens":
+                    if (!TryNullableInt(ref reader, out inputTokens, out string? inputError))
+                    {
+                        return Result.Failure<UiDebugStep>(inputError!);
+                    }
+
+                    break;
+                case "outputTokens":
+                    if (!TryNullableInt(ref reader, out outputTokens, out string? outputError))
+                    {
+                        return Result.Failure<UiDebugStep>(outputError!);
+                    }
+
+                    break;
+                case "cacheRead":
+                    if (!TryNullableLong(ref reader, out cacheRead, out string? cacheReadError))
+                    {
+                        return Result.Failure<UiDebugStep>(cacheReadError!);
+                    }
+
+                    break;
+                case "cacheWrite":
+                    if (!TryNullableLong(ref reader, out cacheWrite, out string? cacheWriteError))
+                    {
+                        return Result.Failure<UiDebugStep>(cacheWriteError!);
+                    }
+
+                    break;
+                case "costUsd":
+                    if (!TryNullableDouble(ref reader, out costUsd, out string? costError))
+                    {
+                        return Result.Failure<UiDebugStep>(costError!);
+                    }
+
+                    break;
+                case "contextTokens":
+                    if (!TryNullableInt(ref reader, out contextTokens, out string? contextTokensError))
+                    {
+                        return Result.Failure<UiDebugStep>(contextTokensError!);
+                    }
+
+                    break;
+                case "contextWindow":
+                    if (!TryNullableInt(ref reader, out contextWindow, out string? contextWindowError))
+                    {
+                        return Result.Failure<UiDebugStep>(contextWindowError!);
+                    }
+
+                    break;
+                case "value":
+                    if (!TryBool(ref reader, out bool boolValue, out string? valueError))
+                    {
+                        return Result.Failure<UiDebugStep>(valueError!);
+                    }
+
+                    value = boolValue;
+                    break;
+                case "isError":
+                    if (!TryBool(ref reader, out bool errorValue, out string? isErrorError))
+                    {
+                        return Result.Failure<UiDebugStep>(isErrorError!);
+                    }
+
+                    isError = errorValue;
+                    break;
+                case "cancelled":
+                    if (!TryBool(ref reader, out bool cancelledValue, out string? cancelledError))
+                    {
+                        return Result.Failure<UiDebugStep>(cancelledError!);
+                    }
+
+                    cancelled = cancelledValue;
+                    break;
+                case "messages":
+                    if (reader.TokenType != JsonTokenType.StartArray)
+                    {
+                        return Result.Failure<UiDebugStep>("'messages' must be an array");
+                    }
+
+                    messages = [];
+                    while (reader.Read())
+                    {
+                        if (reader.TokenType == JsonTokenType.EndArray)
+                        {
+                            break;
+                        }
+
+                        if (reader.TokenType != JsonTokenType.StartObject)
+                        {
+                            return Result.Failure<UiDebugStep>("each message must be an object");
+                        }
+
+                        Result<UiDebugMessage> messageResult = ReadMessage(ref reader);
+                        if (messageResult.IsFailure)
+                        {
+                            return messageResult.ConvertFailure<UiDebugStep>();
+                        }
+
+                        messages.Add(messageResult.Value);
+                    }
+
+                    break;
+                default:
+                    return Result.Failure<UiDebugStep>($"unknown step property '{property}'");
+            }
+        }
+
+        return Result.Failure<UiDebugStep>("step object is not closed");
+    }
+
+    private static Result<UiDebugMessage> ReadMessage(ref Utf8JsonReader reader)
+    {
+        string role = string.Empty;
+        string text = string.Empty;
+        string? id = null;
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                if (string.IsNullOrWhiteSpace(role))
+                {
+                    return Result.Failure<UiDebugMessage>("message is missing 'role'");
+                }
+
+                return Result.Success(new UiDebugMessage(role, text, id));
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                return Result.Failure<UiDebugMessage>("expected a message property name");
+            }
+
+            string property = reader.GetString() ?? string.Empty;
+            if (!reader.Read())
+            {
+                return Result.Failure<UiDebugMessage>($"missing value after '{property}'");
+            }
+
+            switch (property)
+            {
+                case "role":
+                    if (!TryString(ref reader, out string? roleValue, out string? roleError))
+                    {
+                        return Result.Failure<UiDebugMessage>(roleError!);
+                    }
+
+                    role = roleValue!;
+                    break;
+                case "text":
+                    if (!TryString(ref reader, out string? textValue, out string? textError))
+                    {
+                        return Result.Failure<UiDebugMessage>(textError!);
+                    }
+
+                    text = textValue!;
+                    break;
+                case "id":
+                    if (!TryString(ref reader, out id, out string? idError))
+                    {
+                        return Result.Failure<UiDebugMessage>(idError!);
+                    }
+
+                    break;
+                default:
+                    return Result.Failure<UiDebugMessage>($"unknown message property '{property}'");
+            }
+        }
+
+        return Result.Failure<UiDebugMessage>("message object is not closed");
+    }
+
+    private static bool TryString(
+        ref Utf8JsonReader reader,
+        out string? value,
+        out string? error)
+    {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            value = null;
+            error = "expected a string value";
+            return false;
+        }
+
+        value = reader.GetString();
+        error = null;
+        return true;
+    }
+
+    private static bool TryBool(ref Utf8JsonReader reader, out bool value, out string? error)
+    {
+        if (reader.TokenType is not (JsonTokenType.True or JsonTokenType.False))
+        {
+            value = false;
+            error = "expected a boolean value";
+            return false;
+        }
+
+        value = reader.GetBoolean();
+        error = null;
+        return true;
+    }
+
+    private static bool TryInt(ref Utf8JsonReader reader, out int value, out string? error)
+    {
+        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out value))
+        {
+            value = 0;
+            error = "expected an integer value";
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    private static bool TryNullableInt(ref Utf8JsonReader reader, out int? value, out string? error)
+    {
+        if (reader.TokenType == JsonTokenType.Null)
+        {
+            value = null;
+            error = null;
+            return true;
+        }
+
+        if (!TryInt(ref reader, out int parsed, out error))
+        {
+            value = null;
+            return false;
+        }
+
+        value = parsed;
+        return true;
+    }
+
+    private static bool TryNullableLong(ref Utf8JsonReader reader, out long? value, out string? error)
+    {
+        if (reader.TokenType == JsonTokenType.Null)
+        {
+            value = null;
+            error = null;
+            return true;
+        }
+
+        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt64(out long parsed))
+        {
+            value = null;
+            error = "expected an integer value";
+            return false;
+        }
+
+        value = parsed;
+        error = null;
+        return true;
+    }
+
+    private static bool TryNullableDouble(ref Utf8JsonReader reader, out double? value, out string? error)
+    {
+        if (reader.TokenType == JsonTokenType.Null)
+        {
+            value = null;
+            error = null;
+            return true;
+        }
+
+        if (reader.TokenType != JsonTokenType.Number || !reader.TryGetDouble(out double parsed))
+        {
+            value = null;
+            error = "expected a number value";
+            return false;
+        }
+
+        value = parsed;
+        error = null;
+        return true;
+    }
+}
