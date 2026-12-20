@@ -334,6 +334,45 @@ jobs:
             fi
           } > notes.md
 
+      # GitHub rejects a release body over 125000 characters with HTTP 422
+      # (run 50591687269 on v0.4.0). The generated notes are one changelog
+      # section plus a commit list, so nothing bounds their length here.
+      # Guard them before `gh release create`: when the file is over the
+      # limit, cut it at a line boundary inside the budget and append a
+      # marker that says the cut happened and where the full text lives.
+      # Bytes are the conservative unit: a UTF-8 file has at least as many
+      # bytes as characters, so a byte cut under the limit also keeps the
+      # character count under it. The last partial line is dropped so the
+      # cut cannot end inside a multi-byte character.
+      - name: Guard release notes size (125000 character GitHub limit)
+        shell: bash
+        run: |
+          set -euo pipefail
+          limit=125000
+          marker=$'\n> Release notes truncated to fit the 125000 character GitHub limit. The full changelog is in CHANGELOG.md in this repository.\n'
+          marker_bytes=$(printf '%s' "$marker" | wc -c)
+          chars=$(wc -m < notes.md)
+          bytes=$(wc -c < notes.md)
+          echo "release notes: $chars characters, $bytes bytes (limit $limit characters)"
+          if [ "$chars" -le "$limit" ]; then
+            echo "release notes fit the GitHub limit, no truncation needed"
+            exit 0
+          fi
+          keep=$((limit - marker_bytes - 4096))
+          if [ "$keep" -lt 1024 ]; then
+            echo "::error::release notes guard: cannot fit a marker inside the limit"
+            exit 1
+          fi
+          head -c "$keep" notes.md | sed -e '$d' > notes.truncated.md
+          printf '%s' "$marker" >> notes.truncated.md
+          mv notes.truncated.md notes.md
+          new_chars=$(wc -m < notes.md)
+          echo "::warning::release notes were $chars characters, over the $limit character GitHub limit; truncated to $new_chars characters with a truncation marker"
+          if [ "$new_chars" -gt "$limit" ]; then
+            echo "::error::release notes guard: truncated notes are still $new_chars characters, over the $limit limit"
+            exit 1
+          fi
+
       # Tag builds end here: the Release is created with every archive + the
       # checksum file. `needs: binaries` means this step runs only when every
       # matrix leg succeeded (fail-fast: false just lets the siblings finish
