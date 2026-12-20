@@ -35,6 +35,43 @@ public class SelectionEngineTests
     }
 
     [Test]
+    public async Task OneCell_MicroDrag_DoesNotCopy()
+    {
+        var buffer = Buffer(["hello world"]);
+        foreach ((int X, int Y) in new[] { (1, 0), (0, 1), (1, 1) })
+        {
+            var engine = new SelectionEngine();
+            engine.OnPress(0, 0, MouseButton.Left);
+            engine.OnDrag(X, Y);
+            var text = engine.OnRelease(X, Y, buffer.Cols, buffer.Rows, buffer.Get);
+            await Assert.That(text).IsNull();
+            await Assert.That(engine.IsActive).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task RealDrag_AboveThreshold_CopiesExactlyOnce()
+    {
+        var buffer = Buffer(["hello world"]);
+        var engine = new SelectionEngine();
+        engine.OnPress(0, 0, MouseButton.Left);
+        engine.OnDrag(4, 0);
+        string? text = engine.OnRelease(4, 0, buffer.Cols, buffer.Rows, buffer.Get);
+        await Assert.That(text).IsEqualTo("hello");
+        await Assert.That(engine.OnRelease(4, 0, buffer.Cols, buffer.Rows, buffer.Get)).IsNull();
+    }
+
+    [Test]
+    public async Task DeliberateSelection_ThresholdCheck_IsPure()
+    {
+        await Assert.That(SelectionEngine.IsDeliberateSelection(0, 0, 0, 0, 10)).IsFalse();
+        await Assert.That(SelectionEngine.IsDeliberateSelection(0, 0, 1, 0, 10)).IsFalse();
+        await Assert.That(SelectionEngine.IsDeliberateSelection(0, 0, 1, 1, 10)).IsFalse();
+        await Assert.That(SelectionEngine.IsDeliberateSelection(0, 0, 2, 0, 1)).IsFalse();
+        await Assert.That(SelectionEngine.IsDeliberateSelection(0, 0, 2, 0, 2)).IsTrue();
+    }
+
+    [Test]
     public async Task SingleRow_Drag_ExtractsRangeWithTrailingTrim()
     {
         var buffer = Buffer(["hello world"]);

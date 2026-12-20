@@ -228,9 +228,9 @@ public class ToolCallCardTests
             await Assert.That(bridge.TryRouteToolCardKey(KeyEvent.Simple(KeyCode.Enter))).IsFalse();
 
             await bus.PublishAsync(new ToolExecutionStartEvent("tc1", "read", TestArgs.FromJson("{}")));
-            await bus.PublishAsync(TestEvents.ToolExecutionEnd(result: ToolResult.Success("one")));
+            await bus.PublishAsync(TestEvents.ToolExecutionEnd(result: ToolResult.Success("one\ntwo\nthree\nfour\nfive")));
             await bus.PublishAsync(new ToolExecutionStartEvent("tc2", "bash", TestArgs.FromJson("{}")));
-            await bus.PublishAsync(TestEvents.ToolExecutionEnd("tc2", ToolResult.Success("two")));
+            await bus.PublishAsync(TestEvents.ToolExecutionEnd("tc2", ToolResult.Success("two\nthree\nfour\nfive\nsix")));
 
             var first = (ToolCallBlock)panel.Timeline.BlockAt(0);
             var second = (ToolCallBlock)panel.Timeline.BlockAt(1);

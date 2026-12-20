@@ -198,4 +198,175 @@ public class Ux2CollapseTests
                 new Input.MouseEvent(Input.MouseEventType.Press, Input.MouseButton.Right, 5, 0, EngineInput.KeyModifiers.None))).IsFalse();
         }
     }
+
+    [Test]
+    public async Task Enter_And_Space_Skip_Trailing_NonOverflowing_SystemBlock()
+    {
+        var (_, panel, bridge) = Setup();
+        using (bridge)
+        {
+            var answer = new AssistantMarkdownBlock(LongText(15));
+            var notice = new SystemBlock("⧉ скопировано 3 симв.");
+            panel.Timeline.Append(answer);
+            panel.Timeline.Append(notice);
+
+            await Assert.That(bridge.TryRouteToolCardKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+            await Assert.That(answer.IsExpanded).IsTrue();
+            await Assert.That(notice.IsExpanded).IsFalse();
+
+            await Assert.That(bridge.TryRouteToolCardKey(KeyEvent.Char(new Rune(' ')))).IsTrue();
+            await Assert.That(answer.IsExpanded).IsFalse();
+            await Assert.That(notice.IsExpanded).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Enter_With_No_Overflowing_Block_IsNoOp()
+    {
+        var (_, panel, bridge) = Setup();
+        using (bridge)
+        {
+            var notice = new SystemBlock("⧉ скопировано 3 симв.");
+            var shortAnswer = new AssistantMarkdownBlock("короткий ответ");
+            panel.Timeline.Append(shortAnswer);
+            panel.Timeline.Append(notice);
+
+            await Assert.That(bridge.TryRouteToolCardKey(KeyEvent.Simple(KeyCode.Enter))).IsFalse();
+            await Assert.That(bridge.TryRouteToolCardKey(KeyEvent.Char(new Rune(' ')))).IsFalse();
+            await Assert.That(shortAnswer.IsExpanded).IsFalse();
+            await Assert.That(notice.IsExpanded).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task AssistantMarkdownBlock_Collapsed_Shows_ClickAffordance_AndFullRawText()
+    {
+        const string source = "line-01\nline-02\nline-03\nline-04\nline-05\nline-06\nline-07\nline-08\nline-09\nline-10\nline-11\nline-12\nline-13\nline-14\nline-15";
+        var block = new AssistantMarkdownBlock(source, "● m");
+        int collapsedHeight = block.Measure(80).MinLines;
+        var buffer = TestRender.Buffer(80, collapsedHeight);
+        block.Paint(TestRender.Ctx(buffer));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("… ещё 5 строк · клик/Enter");
+        await Assert.That(block.RawText()).IsEqualTo(source);
+
+        block.SetExpanded(true);
+        var expanded = TestRender.Buffer(80, block.Measure(80).MinLines);
+        block.Paint(TestRender.Ctx(expanded));
+        await Assert.That(TestRender.Art(expanded)).DoesNotContain("клик/Enter");
+        await Assert.That(block.RawText()).IsEqualTo(source);
+    }
+
+    [Test]
+    public async Task AssistantMarkdownBlock_Click_On_Hint_Row_And_Header_Toggles_Via_Bridge()
+    {
+        var (_, panel, bridge) = Setup();
+        using (bridge)
+        {
+            var answer = new AssistantMarkdownBlock(LongText(15), "● m");
+            panel.Timeline.Append(answer);
+
+            var tl = panel.Timeline;
+            tl.ShowSeparators = true;
+            tl.PrepareFrame(40, 20);
+            tl.Paint(TestRender.Buffer(40, 20), new Rect(0, 0, 40, 20));
+
+            // Hint row: header (1) + 10 body rows + marker at row 11; gutter col 1 is clickable.
+            await Assert.That(bridge.TryRouteToolCardClick(
+                new Input.MouseEvent(Input.MouseEventType.Press, Input.MouseButton.Left, 1, 11, EngineInput.KeyModifiers.None))).IsTrue();
+            await Assert.That(answer.IsExpanded).IsTrue();
+
+            // Header row accepts the full feed row width as well.
+            await Assert.That(bridge.TryRouteToolCardClick(
+                new Input.MouseEvent(Input.MouseEventType.Press, Input.MouseButton.Left, 1, 0, EngineInput.KeyModifiers.None))).IsTrue();
+            await Assert.That(answer.IsExpanded).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task AssistantMarkdownBlock_ScrolledPaint_Keeps_Visible_HintRow_Hit()
+    {
+        var block = new AssistantMarkdownBlock(LongText(15), "● m");
+        var buffer = TestRender.Buffer(40, 8);
+        var ctx = new Harbor.Ui.Framework.Rendering.Widgets.BlockPaintContext(
+            buffer, new Rect(0, 0, 40, 8), 0, skipRows: 5);
+        block.Paint(ctx);
+
+        await Assert.That(block.TryHitHeader(5, 0)).IsFalse(); // header scrolled off
+        await Assert.That(block.TryHitHeader(5, 6)).IsTrue();  // marker at row 11 - skip 5
+        await Assert.That(block.TryHitHeader(5, 5)).IsFalse();
+    }
+
+    [Test]
+    public async Task AssistantMarkdownBlock_ExpandedState_SurvivesResize()
+    {
+        var block = new AssistantMarkdownBlock(LongText(15), "● m");
+        block.SetExpanded(true);
+        int wide = block.Measure(80).MinLines;
+        int narrow = block.Measure(24).MinLines;
+
+        await Assert.That(block.IsExpanded).IsTrue();
+        await Assert.That(narrow).IsGreaterThanOrEqualTo(wide);
+
+        var buffer = TestRender.Buffer(24, Math.Min(narrow, 20));
+        block.Paint(TestRender.Ctx(buffer, 24, buffer.Rows));
+        await Assert.That(block.IsExpanded).IsTrue();
+
+        await Assert.That(block.Measure(80).MinLines).IsGreaterThan(0);
+        await Assert.That(block.IsExpanded).IsTrue();
+    }
+
+    [Test]
+    public async Task ExpandAll_And_CollapseAll_UpdateEligibleBlocks_AndSurviveRedraw()
+    {
+        var (_, panel, bridge) = Setup();
+        using (bridge)
+        {
+            var user = new UserBlock(LongText(15));
+            var answer = new AssistantMarkdownBlock(LongText(15));
+            var notice = new SystemBlock("ok");
+            panel.Timeline.Append(user);
+            panel.Timeline.Append(answer);
+            panel.Timeline.Append(notice);
+
+            var tl = panel.Timeline;
+            tl.PrepareFrame(80, 45);
+            await Assert.That(bridge.ExpandAllBlocks()).IsEqualTo(2);
+            await Assert.That(user.IsExpanded).IsTrue();
+            await Assert.That(answer.IsExpanded).IsTrue();
+            await Assert.That(notice.IsExpanded).IsFalse();
+
+            tl.PrepareFrame(80, 45);
+            tl.Paint(TestRender.Buffer(80, 45), new Rect(0, 0, 80, 45));
+            await Assert.That(answer.IsExpanded).IsTrue();
+            await Assert.That(user.IsExpanded).IsTrue();
+
+            await Assert.That(bridge.CollapseAllBlocks()).IsEqualTo(2);
+            await Assert.That(user.IsExpanded).IsFalse();
+            await Assert.That(answer.IsExpanded).IsFalse();
+            await Assert.That(notice.IsExpanded).IsFalse();
+
+            tl.PrepareFrame(80, 45);
+            tl.Paint(TestRender.Buffer(80, 45), new Rect(0, 0, 80, 45));
+            await Assert.That(answer.IsExpanded).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task StreamingToFinal_Replacement_Preserves_ExpandedState()
+    {
+        var (_, panel, bridge) = Setup();
+        using (bridge)
+        {
+            var coalescer = new StreamCoalescer(panel, new StatusViewModel());
+            coalescer.StartThinkingStream();
+            coalescer.IncomingThinking("first thought\nsecond thought\n");
+            var streaming = (StreamingThinkingBlock)panel.Timeline.BlockAt(0);
+            streaming.SetExpanded(true);
+
+            coalescer.FinishThinkingStream();
+            var final = (ThinkingBlock)panel.Timeline.BlockAt(0);
+            await Assert.That(final.IsExpanded).IsTrue();
+        }
+    }
 }

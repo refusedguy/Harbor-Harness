@@ -120,6 +120,9 @@ public sealed class StreamingThinkingBlock : ICollapsibleChatBlock
         }
     }
 
+    /// <summary>True while reasoning text is hidden behind the summary line.</summary>
+    public bool HasCollapsibleContent(int width) => _text.Length > 0;
+
     /// <summary>
     /// [UX4] #264: 3-stage expand cycle for thinking (crush pattern) —
     /// collapsed (10 + <c>…</c>) → expanded (20 + <c>…</c>) → full →
@@ -464,6 +467,9 @@ public sealed class ThinkingBlock : ICollapsibleChatBlock
             IsFullyExpanded = false;
         }
     }
+
+    /// <summary>True while reasoning text is hidden behind the summary line.</summary>
+    public bool HasCollapsibleContent(int width) => _text.SourceLength > 0;
 
     /// <summary>
     /// [UX4] #264: 3-stage expand cycle for thinking (crush pattern) —

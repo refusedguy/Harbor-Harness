@@ -147,6 +147,11 @@ public interface ICollapsibleChatBlock : IChatBlock
     /// <summary>Whether the card is expanded (feed Enter/click toggles).</summary>
     bool IsExpanded { get; }
 
+    /// <summary>True when the block hides content in at least one expand state
+    /// at <paramref name="width"/> columns — the eligibility predicate for
+    /// keyboard/click toggles and expand-all/collapse-all.</summary>
+    bool HasCollapsibleContent(int width);
+
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     void SetExpanded(bool expanded);
 

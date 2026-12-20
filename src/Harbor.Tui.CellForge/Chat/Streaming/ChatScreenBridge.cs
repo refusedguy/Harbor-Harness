@@ -869,14 +869,39 @@ public sealed class ChatScreenBridge : IDisposable
     public bool ToggleToolCard(string toolCallId) => _cards.ToggleToolCard(toolCallId);
 
     /// <summary>
-    /// Routes a plain Enter/Space press to the newest collapsible block on the
-    /// feed ([UX2] #262: single expand gesture — Enter/click/space — everywhere).
-    /// Hosts call this after approval routing and before the
-    /// composer so feed-Enter expands blocks while composer-Enter still submits
-    /// — ordering stays host-side. Returns false when the key is not a plain
-    /// Enter/Space press or the feed holds no collapsible block.
+    /// Routes a plain Enter/Space press to the newest visible collapsible block
+    /// on the feed that actually hides content ([UX2] #262: single expand gesture
+    /// — Enter/click/space — everywhere). Hosts call this after approval routing
+    /// and before the composer so feed-Enter expands blocks while composer-Enter
+    /// still submits — ordering stays host-side. Returns false when the key is
+    /// not a plain Enter/Space press or no eligible block overflows.
     /// </summary>
     public bool TryRouteToolCardKey(in KeyEvent key) => _cards.TryRouteToolCardKey(key);
+
+    /// <summary>Expands every eligible collapsible block in the feed.</summary>
+    public int ExpandAllBlocks() => _cards.SetAllExpanded(true);
+
+    /// <summary>Collapses every eligible collapsible block in the feed.</summary>
+    public int CollapseAllBlocks() => _cards.SetAllExpanded(false);
+
+    /// <summary>Full raw source of the newest assistant answer, if any.</summary>
+    public string? LastAssistantRawText()
+    {
+        var tl = _panel.Timeline;
+        for (int i = tl.Count - 1; i >= 0; i--)
+        {
+            if (tl.BlockAt(i) is AssistantMarkdownBlock block)
+            {
+                string text = block.RawText();
+                if (text.Length > 0)
+                {
+                    return text;
+                }
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Routes a plain Enter press to the newest image block so the host can open

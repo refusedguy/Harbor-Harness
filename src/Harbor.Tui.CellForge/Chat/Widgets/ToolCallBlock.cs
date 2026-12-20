@@ -265,6 +265,25 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
 
+    /// <summary>True when the result body (or its diff preview) overflows the
+    /// collapsed line/char budget at <paramref name="width"/>.</summary>
+    public bool HasCollapsibleContent(int width)
+    {
+        if (!_body.HasValue)
+        {
+            return false;
+        }
+
+        if (_body.Value.DiffText is not null)
+        {
+            return DiffLineCount() > Math.Max(0, MaxBodyLines);
+        }
+
+        ReadOnlySpan<char> output = _body.Value.Output.AsSpan().TrimEnd('\n');
+        int budget = Math.Max(0, MaxBodyLines);
+        return ToolOutputCollapse.IsOverflow(output, budget, MaxCharsFor(budget, width));
+    }
+
     /// <summary>Live one-line header suffix for task cards ([UX5] #265): the
     /// current child tool while running (<c>› read</c>), the retry fraction
     /// (<c>↻ read 1/3</c>), or the finished tally (<c>· 3 toolcalls</c>).

@@ -219,6 +219,8 @@ public sealed class PromptPipelineObservationTests
         {
         }
 
+        public Task CopyToClipboardAsync(string text, CancellationToken ct) => Task.CompletedTask;
+
         public void RequestQuit(int exitCode)
         {
         }

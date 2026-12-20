@@ -25,8 +25,10 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     private Dictionary<int, List<CodeSpan>>? _code;
     private bool[]? _fenceMask;
     private int _width = -1;
-    private Rect? _lastPaintRect;
-    private int _lastSkipRows;
+    private int _lastHitX;
+    private int _lastHitWidth;
+    private int _lastHeaderHitY = -1;
+    private int _lastHintHitY = -1;
 
     public AssistantMarkdownBlock(string source, string? header = null)
     {
@@ -65,18 +67,27 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
 
+    /// <summary>True when rendered answer rows exceed the collapsed budget.</summary>
+    public bool HasCollapsibleContent(int width)
+    {
+        EnsureRendered(Math.Max(1, width));
+        return _source.Length > 0 && _lines.Count > Math.Max(0, MaxBodyLines);
+    }
+
     /// <summary>
-    /// Click hit-test for the header/first row (unified expand gesture,
-    /// [UX2] #262; mirrors <c>ToolCallBlock.TryHitHeader</c>).
+    /// Click hit-test for the visible header/first row or the collapsed
+    /// overflow hint row (unified expand gesture, [UX2] #262). Tracks the
+    /// screen rows painted by the last pass, so a clipped or scrolled block
+    /// still maps its visible rows correctly and the full feed row is clickable.
     /// </summary>
     public bool TryHitHeader(int col, int row)
     {
-        if (_lastPaintRect is not { } rect || _lastSkipRows != 0)
+        if (_lastHitWidth <= 0 || (row != _lastHeaderHitY && row != _lastHintHitY))
         {
             return false;
         }
 
-        return row == rect.Y && col >= rect.X && col < rect.X + rect.Width;
+        return col >= _lastHitX && col < _lastHitX + _lastHitWidth;
     }
 
     public BlockMeasure Measure(int width)
@@ -102,9 +113,6 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
     public void Paint(in BlockPaintContext ctx)
     {
-        _lastPaintRect = ctx.Rect;
-        _lastSkipRows = ctx.SkipRows;
-
         EnsureRendered(ctx.Rect.Width);
         var buffer = ctx.Buffer;
         int rows = ctx.Rect.Height;
@@ -115,10 +123,31 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
         // Collapsed overflow marker row (mixin geometry, styled paint stays
         // local): when the collapse budget cuts styled body rows, the row
-        // right after the last shown one carries the dim '…' marker.
+        // right after the last shown one carries the hint/affordance.
         int budget = Math.Max(0, MaxBodyLines);
         bool collapsedOverflow = !IsExpanded && MaxBodyLines > 0 && _lines.Count > budget;
         int markerLineIdx = headerRows + budget;
+
+        _lastHeaderHitY = -1;
+        _lastHintHitY = -1;
+        _lastHitX = ctx.SeparatorWidth > 0 ? ctx.SeparatorX : ctx.Rect.X;
+        _lastHitWidth = ctx.SeparatorWidth > 0 ? ctx.SeparatorWidth : ctx.Rect.Width;
+        if (rows > 0 && ctx.Rect.Width > 0)
+        {
+            if (skip == 0)
+            {
+                _lastHeaderHitY = ctx.Rect.Y;
+            }
+
+            if (collapsedOverflow)
+            {
+                int markerVisible = markerLineIdx - skip;
+                if (markerVisible >= 0 && markerVisible < rows && markerLineIdx < totalRows)
+                {
+                    _lastHintHitY = ctx.Rect.Y + markerVisible;
+                }
+            }
+        }
 
         for (int i = 0; i < rows && (skip + i) < totalRows; i++)
         {
@@ -145,7 +174,9 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
             if (collapsedOverflow && lineIdx == markerLineIdx)
             {
-                buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, "…", ChatPalette.Dim);
+                string hint = $"… ещё {_lines.Count - budget} строк · клик/Enter";
+                buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i,
+                    hint.AsSpan(0, Math.Min(ctx.Rect.Width, hint.Length)), ChatPalette.Dim);
                 continue;
             }
 
