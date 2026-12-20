@@ -445,6 +445,50 @@ public class TraceRecorderTests
             await Assert.That(startupRecord.TryGetProperty("heap_bytes", out _)).IsTrue();
             await Assert.That(startupRecord.TryGetProperty("working_set_bytes", out _)).IsTrue();
             await Assert.That(startupRecord.TryGetProperty("threads", out _)).IsTrue();
+            await Assert.That(startupRecord.TryGetProperty("gc_allocated_bytes", out _)).IsTrue();
+            await Assert.That(startupRecord.TryGetProperty("gc_gen0_collections", out _)).IsTrue();
+        }
+        finally
+        {
+            StartupDebug.ResetForTests();
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
+    public async Task DebugProcessMetrics_EnrichMemoryAndSystemRecords()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            StartupDebug.ResetForTests(false);
+            using (var recorder = new TraceRecorder(Path.Combine(root, "traces"), capacity: 8, debug: true))
+            {
+                EmitDebug("memory", "sess-metrics", activity =>
+                {
+                    activity.SetTag("turn.id", 4);
+                    activity.SetTag("heap_bytes", 100L);
+                    activity.SetTag("working_set_bytes", 200L);
+                    activity.SetTag("threads", 3);
+                });
+                EmitDebug("system", "sess-metrics");
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "sess-metrics.jsonl"));
+            JsonElement memory = events.Single(e => e.GetProperty("kind").GetString() == "memory");
+            await Assert.That(memory.GetProperty("heap_bytes").GetInt64()).IsEqualTo(100L);
+            await Assert.That(memory.GetProperty("working_set_bytes").GetInt64()).IsEqualTo(200L);
+            await Assert.That(memory.GetProperty("threads").GetInt32()).IsEqualTo(3);
+            await Assert.That(memory.TryGetProperty("peak_working_set_bytes", out _)).IsTrue();
+            await Assert.That(memory.TryGetProperty("gc_allocated_bytes", out _)).IsTrue();
+            await Assert.That(memory.TryGetProperty("gc_pause_ms", out _)).IsTrue();
+            await Assert.That(memory.TryGetProperty("gc_gen0_collections", out _)).IsTrue();
+
+            JsonElement system = events.Single(e => e.GetProperty("kind").GetString() == "system");
+            await Assert.That(system.TryGetProperty("heap_bytes", out _)).IsTrue();
+            await Assert.That(system.TryGetProperty("working_set_bytes", out _)).IsTrue();
+            await Assert.That(system.TryGetProperty("gc_allocated_bytes", out _)).IsTrue();
+            await Assert.That(system.TryGetProperty("gc_pause_ms", out _)).IsTrue();
         }
         finally
         {

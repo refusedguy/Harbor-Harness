@@ -416,9 +416,15 @@ public sealed class TraceRecorder : IDisposable
             else if (kind == "memory")
             {
                 WriteLong(writer, "turn_id", TagLong(activity, "turn.id"));
-                WriteLong(writer, "heap_bytes", TagLong(activity, "heap_bytes"));
-                WriteLong(writer, "working_set_bytes", TagLong(activity, "working_set_bytes"));
-                WriteLong(writer, "threads", TagLong(activity, "threads"));
+                ProcessMetricsSnapshot metrics = ProcessMetrics.Capture();
+                WriteLong(writer, "heap_bytes", TagLong(activity, "heap_bytes") ?? metrics.HeapBytes);
+                WriteLong(writer, "working_set_bytes", TagLong(activity, "working_set_bytes") ?? metrics.WorkingSetBytes);
+                WriteLong(writer, "threads", TagLong(activity, "threads") ?? metrics.Threads);
+                WriteMetricsExtra(writer, metrics);
+            }
+            else if (kind == "system")
+            {
+                WriteMetrics(writer, ProcessMetrics.Capture());
             }
 
             WriteSafeText(writer, "error", TagText(activity, "error") ?? StatusError(activity));
@@ -430,21 +436,7 @@ public sealed class TraceRecorder : IDisposable
 
     private static byte[] BuildStartupRecord(IReadOnlyList<StartupDebug.Phase> phases, double totalMs)
     {
-        long heapBytes = 0;
-        long workingSetBytes = 0;
-        long threads = 0;
-        try
-        {
-            heapBytes = GC.GetTotalMemory(forceFullCollection: false);
-            using Process process = Process.GetCurrentProcess();
-            workingSetBytes = process.WorkingSet64;
-            threads = process.Threads.Count;
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-        {
-            // Snapshot metrics are best-effort; the phase summary still lands.
-        }
-
+        ProcessMetricsSnapshot metrics = ProcessMetrics.Capture();
         var buffer = new ArrayBufferWriter<byte>(512);
         using (var writer = new Utf8JsonWriter(buffer))
         {
@@ -462,9 +454,7 @@ public sealed class TraceRecorder : IDisposable
             }
             writer.WriteEndArray();
             WriteDouble(writer, "total_ms", Math.Round(totalMs, 3));
-            WriteLong(writer, "heap_bytes", heapBytes);
-            WriteLong(writer, "working_set_bytes", workingSetBytes);
-            WriteLong(writer, "threads", threads);
+            WriteMetrics(writer, metrics);
             writer.WriteEndObject();
             writer.Flush();
         }
@@ -477,6 +467,45 @@ public sealed class TraceRecorder : IDisposable
         buffer.WrittenSpan.CopyTo(line);
         line[^1] = (byte)'\n';
         return line;
+    }
+
+    private static void WriteMetrics(Utf8JsonWriter writer, ProcessMetricsSnapshot metrics)
+    {
+        WriteLong(writer, "heap_bytes", metrics.HeapBytes);
+        WriteLong(writer, "working_set_bytes", metrics.WorkingSetBytes);
+        WriteLong(writer, "threads", metrics.Threads);
+        WriteMetricsExtra(writer, metrics);
+    }
+
+    private static void WriteMetricsExtra(Utf8JsonWriter writer, ProcessMetricsSnapshot metrics)
+    {
+        WriteLong(writer, "peak_working_set_bytes", metrics.PeakWorkingSetBytes);
+        WriteLong(writer, "private_bytes", metrics.PrivateBytes);
+        WriteLong(writer, "rss_anon_bytes", metrics.RssAnonBytes);
+        WriteLong(writer, "rss_file_bytes", metrics.RssFileBytes);
+        WriteLong(writer, "swap_bytes", metrics.SwapBytes);
+        WriteLong(writer, "io_read_bytes", metrics.IoReadBytes);
+        WriteLong(writer, "io_write_bytes", metrics.IoWriteBytes);
+        WriteLong(writer, "io_rchar_bytes", metrics.IoRcharBytes);
+        WriteLong(writer, "io_wchar_bytes", metrics.IoWcharBytes);
+        WriteLong(writer, "io_read_ops", metrics.IoReadOps);
+        WriteLong(writer, "io_write_ops", metrics.IoWriteOps);
+        WriteLong(writer, "major_page_faults", metrics.MajorPageFaults);
+        WriteLong(writer, "context_switches_voluntary", metrics.ContextSwitchesVoluntary);
+        WriteLong(writer, "context_switches_involuntary", metrics.ContextSwitchesInvoluntary);
+        WriteLong(writer, "gc_allocated_bytes", metrics.GcAllocatedBytes);
+        WriteDouble(writer, "gc_pause_ms", metrics.GcPauseMilliseconds);
+        WriteLong(writer, "gc_gen0_collections", metrics.GcGen0Collections);
+        WriteLong(writer, "gc_gen1_collections", metrics.GcGen1Collections);
+        WriteLong(writer, "gc_gen2_collections", metrics.GcGen2Collections);
+        WriteLong(writer, "cgroup_memory_current_bytes", metrics.CgroupMemoryCurrentBytes);
+        WriteLong(writer, "cgroup_memory_peak_bytes", metrics.CgroupMemoryPeakBytes);
+        WriteLong(writer, "cgroup_memory_swap_bytes", metrics.CgroupMemorySwapBytes);
+        WriteLong(writer, "cgroup_memory_anon_bytes", metrics.CgroupMemoryAnonBytes);
+        WriteLong(writer, "cgroup_memory_file_bytes", metrics.CgroupMemoryFileBytes);
+        WriteLong(writer, "cgroup_memory_kernel_bytes", metrics.CgroupMemoryKernelBytes);
+        WriteLong(writer, "cgroup_memory_slab_bytes", metrics.CgroupMemorySlabBytes);
+        WriteLong(writer, "cgroup_memory_reclaimable_bytes", metrics.CgroupMemoryReclaimableBytes);
     }
 
     private static void WriteCacheHit(Utf8JsonWriter writer, long? tokensIn, long? cacheRead)

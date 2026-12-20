@@ -161,6 +161,40 @@ public class TraceVerbTests
     }
 
     [Test]
+    public async Task Stats_ReportsCurrentAndPeakMemoryIoGcAndCgroupMetrics()
+    {
+        string directory = CreateTempDirectory();
+        try
+        {
+            string file = Path.Combine(directory, "metrics.jsonl");
+            await File.WriteAllLinesAsync(file,
+            [
+                "{\"ts\":\"2026-01-01T00:00:00Z\",\"kind\":\"memory\",\"session_id\":\"s\",\"heap_bytes\":1048576,\"working_set_bytes\":2097152,\"threads\":10,\"peak_working_set_bytes\":3145728,\"io_read_bytes\":1048576,\"io_write_bytes\":2097152,\"io_rchar_bytes\":3145728,\"io_wchar_bytes\":4194304,\"gc_allocated_bytes\":5242880,\"gc_pause_ms\":1.5,\"gc_gen0_collections\":2,\"gc_gen1_collections\":1,\"gc_gen2_collections\":0,\"cgroup_memory_current_bytes\":10485760,\"cgroup_memory_peak_bytes\":20971520,\"cgroup_memory_swap_bytes\":1048576}",
+                "{\"ts\":\"2026-01-01T00:00:01Z\",\"kind\":\"memory\",\"session_id\":\"s\",\"heap_bytes\":2097152,\"working_set_bytes\":4194304,\"threads\":11,\"peak_working_set_bytes\":5242880,\"io_read_bytes\":3145728,\"io_write_bytes\":6291456,\"io_rchar_bytes\":7340032,\"io_wchar_bytes\":8388608,\"gc_allocated_bytes\":8388608,\"gc_pause_ms\":3.5,\"gc_gen0_collections\":5,\"gc_gen1_collections\":3,\"gc_gen2_collections\":1,\"cgroup_memory_current_bytes\":31457280,\"cgroup_memory_peak_bytes\":41943040,\"cgroup_memory_swap_bytes\":2097152}",
+            ]);
+
+            var output = new StringWriter();
+            var error = new StringWriter();
+            int exit = await TraceVerb.RunAsync(output, error, ["stats"], directory);
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(error.ToString()).IsEmpty();
+            string text = output.ToString();
+            await Assert.That(text).Contains("Records: 2 (corrupt skipped: 0)");
+            await Assert.That(text).Contains("Peak memory: heap=2.0 MiB, rss=4.0 MiB, threads=11");
+            await Assert.That(text).Contains("Current memory: heap=2.0 MiB, rss=4.0 MiB");
+            await Assert.That(text).Contains("Peak RSS: 5.0 MiB");
+            await Assert.That(text).Contains("I/O: read=3.0 MiB, write=6.0 MiB, rchar=7.0 MiB, wchar=8.0 MiB");
+            await Assert.That(text).Contains("GC: allocated=8.0 MiB, pause=3.5 ms, gen0=5, gen1=3, gen2=1");
+            await Assert.That(text).Contains("Cgroup: current=30.0 MiB, peak=40.0 MiB, swap=2.0 MiB");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Stats_OldTraceWithoutNewFields_ShowsNa()
     {
         string directory = CreateTempDirectory();
@@ -186,6 +220,11 @@ public class TraceVerbTests
             await Assert.That(text).Contains("Cache hit: n/a");
             await Assert.That(text).Contains("Avg TTFT: n/a");
             await Assert.That(text).Contains("Peak memory: n/a");
+            await Assert.That(text).Contains("Current memory: n/a");
+            await Assert.That(text).Contains("Peak RSS: n/a");
+            await Assert.That(text).Contains("I/O: n/a");
+            await Assert.That(text).Contains("GC: n/a");
+            await Assert.That(text).Contains("Cgroup: n/a");
             await Assert.That(text).Contains("Errors: 0");
         }
         finally

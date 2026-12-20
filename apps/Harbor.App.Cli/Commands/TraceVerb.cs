@@ -158,6 +158,14 @@ internal static class TraceVerb
         long peakHeap = 0;
         long peakRss = 0;
         long peakThreads = 0;
+        long lastHeap = 0;
+        long lastRss = 0;
+        bool sawCurrent = false;
+        long? peakRssHigh = null;
+        long? peakIoRead = null, peakIoWrite = null, peakIoRchar = null, peakIoWchar = null;
+        long? peakGcAllocated = null, peakGcGen0 = null, peakGcGen1 = null, peakGcGen2 = null;
+        double? peakGcPause = null;
+        long? peakCgroupCurrent = null, peakCgroupPeak = null, peakCgroupSwap = null;
         string? firstTs = null;
         string? lastTs = null;
         var kindCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -238,11 +246,15 @@ internal static class TraceVerb
                 if (GetLong(root, "heap_bytes") is { } heap)
                 {
                     sawMemory = true;
+                    lastHeap = heap;
+                    sawCurrent = true;
                     if (heap > peakHeap) peakHeap = heap;
                 }
                 if (GetLong(root, "working_set_bytes") is { } rss)
                 {
                     sawMemory = true;
+                    lastRss = rss;
+                    sawCurrent = true;
                     if (rss > peakRss) peakRss = rss;
                 }
                 if (GetLong(root, "threads") is { } threads)
@@ -250,6 +262,22 @@ internal static class TraceVerb
                     sawMemory = true;
                     if (threads > peakThreads) peakThreads = threads;
                 }
+                TrackMax(root, "peak_working_set_bytes", ref peakRssHigh);
+                TrackMax(root, "io_read_bytes", ref peakIoRead);
+                TrackMax(root, "io_write_bytes", ref peakIoWrite);
+                TrackMax(root, "io_rchar_bytes", ref peakIoRchar);
+                TrackMax(root, "io_wchar_bytes", ref peakIoWchar);
+                TrackMax(root, "gc_allocated_bytes", ref peakGcAllocated);
+                if (TryGetDouble(root, "gc_pause_ms", out double pause))
+                {
+                    if (peakGcPause is null || pause > peakGcPause.Value) peakGcPause = pause;
+                }
+                TrackMax(root, "gc_gen0_collections", ref peakGcGen0);
+                TrackMax(root, "gc_gen1_collections", ref peakGcGen1);
+                TrackMax(root, "gc_gen2_collections", ref peakGcGen2);
+                TrackMax(root, "cgroup_memory_current_bytes", ref peakCgroupCurrent);
+                TrackMax(root, "cgroup_memory_peak_bytes", ref peakCgroupPeak);
+                TrackMax(root, "cgroup_memory_swap_bytes", ref peakCgroupSwap);
 
                 bool isError = !string.IsNullOrEmpty(GetString(root, "error"))
                     || (kind == "tool" && GetString(root, "outcome") == "error")
@@ -283,6 +311,11 @@ internal static class TraceVerb
             : errors.ToString(CultureInfo.InvariantCulture) + " (" + string.Join(", ",
                 errorsByKind.Select(static pair => $"{pair.Key}={pair.Value}")) + ")"));
         output.WriteLine($"Peak memory: {FormatPeakMemory(sawMemory, peakHeap, peakRss, peakThreads)}");
+        output.WriteLine($"Current memory: {FormatCurrentMemory(sawCurrent, lastHeap, lastRss)}");
+        output.WriteLine($"Peak RSS: {(peakRssHigh is { } peakRssValue ? FormatMiB(peakRssValue) : "n/a")}");
+        output.WriteLine($"I/O: {FormatCounterGroup(peakIoRead, peakIoWrite, peakIoRchar, peakIoWchar)}");
+        output.WriteLine($"GC: {FormatGc(peakGcAllocated, peakGcPause, peakGcGen0, peakGcGen1, peakGcGen2)}");
+        output.WriteLine($"Cgroup: {FormatCounterGroup(peakCgroupCurrent, peakCgroupPeak, peakCgroupSwap)}");
         output.Flush();
         return 0;
     }
@@ -308,10 +341,52 @@ internal static class TraceVerb
     private static string FormatPeakMemory(bool sawMemory, long heap, long rss, long threads)
     {
         if (!sawMemory) return "n/a";
-        const double MiB = 1024.0 * 1024.0;
-        return "heap=" + (heap / MiB).ToString("F1", CultureInfo.InvariantCulture)
-            + " MiB, rss=" + (rss / MiB).ToString("F1", CultureInfo.InvariantCulture)
-            + " MiB, threads=" + threads.ToString(CultureInfo.InvariantCulture);
+        return "heap=" + FormatMiB(heap)
+            + ", rss=" + FormatMiB(rss)
+            + ", threads=" + threads.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private static string FormatCurrentMemory(bool sawCurrent, long heap, long rss) =>
+        sawCurrent ? "heap=" + FormatMiB(heap) + ", rss=" + FormatMiB(rss) : "n/a";
+
+    private static string FormatMiB(long bytes) =>
+        (bytes / (1024.0 * 1024.0)).ToString("F1", CultureInfo.InvariantCulture) + " MiB";
+
+    private static string FormatCounterGroup(long? read, long? write, long? rchar, long? wchar)
+    {
+        var parts = new List<string>(4);
+        if (read is { } r) parts.Add("read=" + FormatMiB(r));
+        if (write is { } w) parts.Add("write=" + FormatMiB(w));
+        if (rchar is { } rc) parts.Add("rchar=" + FormatMiB(rc));
+        if (wchar is { } wc) parts.Add("wchar=" + FormatMiB(wc));
+        return parts.Count == 0 ? "n/a" : string.Join(", ", parts);
+    }
+
+    private static string FormatCounterGroup(long? current, long? peak, long? swap)
+    {
+        var parts = new List<string>(3);
+        if (current is { } c) parts.Add("current=" + FormatMiB(c));
+        if (peak is { } p) parts.Add("peak=" + FormatMiB(p));
+        if (swap is { } s) parts.Add("swap=" + FormatMiB(s));
+        return parts.Count == 0 ? "n/a" : string.Join(", ", parts);
+    }
+
+    private static string FormatGc(
+        long? allocated, double? pauseMs, long? gen0, long? gen1, long? gen2)
+    {
+        var parts = new List<string>(5);
+        if (allocated is { } a) parts.Add("allocated=" + FormatMiB(a));
+        if (pauseMs is { } p) parts.Add("pause=" + p.ToString("0.###", CultureInfo.InvariantCulture) + " ms");
+        if (gen0 is { } g0) parts.Add("gen0=" + g0.ToString(CultureInfo.InvariantCulture));
+        if (gen1 is { } g1) parts.Add("gen1=" + g1.ToString(CultureInfo.InvariantCulture));
+        if (gen2 is { } g2) parts.Add("gen2=" + g2.ToString(CultureInfo.InvariantCulture));
+        return parts.Count == 0 ? "n/a" : string.Join(", ", parts);
+    }
+
+    private static void TrackMax(JsonElement root, string name, ref long? peak)
+    {
+        if (GetLong(root, name) is not { } value) return;
+        if (peak is null || value > peak.Value) peak = value;
     }
 
     private static async Task<List<string>?> ReadLinesAsync(string path, TextWriter error, CancellationToken ct)
@@ -393,12 +468,13 @@ internal static class TraceVerb
         writer.WriteLine("""
                          harbor trace - inspect session flight-recorder traces.
                          Traces are stored in: <harbor-home>/traces/<session-id>.jsonl (HARBOR_HOME is honored)
-                         HARBOR_DEBUG=1 additionally records startup, IPC, provider, LSP, compaction and per-turn memory detail.
+                         HARBOR_DEBUG=1 additionally records startup, IPC, provider, LSP, compaction and per-turn memory detail,
+                         plus process/OS metrics (I/O, page faults, cgroup v2 memory and GC counters) when available.
 
                          Usage:
                            harbor trace tail [session-id] [--lines N]   Tail the latest or named session trace (default 50 lines)
                            harbor trace errors [session-id]             Summarize errors from the latest or named session trace
-                           harbor trace stats [session-id]              Summarize cache hit, cost, TTFT, errors and peak memory
+                           harbor trace stats [session-id]              Summarize cache hit, cost, TTFT, errors, memory, I/O, GC and cgroup
                            harbor trace --help                          Show this help
 
                          Stats units: memory is reported in MiB (1 MiB = 1024 * 1024 bytes); TTFT in milliseconds; cost in USD.

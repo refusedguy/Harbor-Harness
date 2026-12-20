@@ -126,12 +126,12 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `INode` | [`src/Harbor.Tui.CellForge.Engine/Rendering/INode.cs`](../src/Harbor.Tui.CellForge.Engine/Rendering/INode.cs) | `ContainerNode`, `LeafNode`, `PanelNodeAdapter` / `SpyNode`, `GlyphNode`, `SparseNode` (+2 more) | 13 | none | 3 |
 | `IRequestHandler` | [`src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs`](../src/Harbor.Ipc.Server/Protocol/IRequestHandler.cs) | `StartAgentRequestHandler`, `AbortAgentRequestHandler`, `SendPromptRequestHandler`, `CreateSessionRequestHandler`, `ListSessionsRequestHandler` (+9 more) | 2 | none | 14 |
 | `IMetrics` | [`src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs`](../src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs) | `NullMetrics (Harbor.Diagnostics.Abstractions)`, `MeterMetrics` / `CapturingMetrics`, `NullMetrics (Harbor.Architecture.Tests)`, `RecordingMetrics` | 13 | a factory | 2 |
+| `IIpcClientTransport` | [`src/Harbor.Ipc.Abstractions/IPipeTransport.cs`](../src/Harbor.Ipc.Abstractions/IPipeTransport.cs) | `ClientPipeTransport`, `TcpClientTransport` / `FakeTransport (Harbor.Ipc.Tests)`, `StressTransport` | 11 | none | 6 |
 | `ILspService` | [`src/Harbor.Abstractions/Lsp/ILspService.cs`](../src/Harbor.Abstractions/Lsp/ILspService.cs) | `LspManager` / `FakeLspService`, `RecordingLspService` | 12 | none | 0 |
 | `ICompactionEventStore` | [`src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs`](../src/Harbor.Abstractions/Sessions/ICompactionEventStore.cs) | none / `RecordingCompactionStore` | 12 | none | 0 |
 | `IEventBusMiddleware` | [`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs`](../src/Harbor.Abstractions/Events/IEventBusMiddleware.cs) | `SamplingMiddleware`, `TypeFilterMiddleware` / `RecordingEventBusMiddleware`, `UndeclaredSinkEventBusMiddleware`, `GatedEventBusMiddleware` (+4 more) | 10 | none | 0 |
 | `IEventHandler` | [`src/Harbor.Providers.Anthropic/AnthropicEventMapper.cs`](../src/Harbor.Providers.Anthropic/AnthropicEventMapper.cs) | `NoOp`, `MessageStartHandler`, `ContentBlockStartHandler`, `TextStartHandler`, `ThinkingStartHandler` (+6 more) | 1 | none | 11 |
 | `IHookRunner` | [`src/Harbor.Hooks/IHookRunner.cs`](../src/Harbor.Hooks/IHookRunner.cs) | `HookRunner` / `RecordingHookRunner`, `FakeHookRunner` | 11 | a factory, a factory | 2 |
-| `IIpcClientTransport` | [`src/Harbor.Ipc.Abstractions/IPipeTransport.cs`](../src/Harbor.Ipc.Abstractions/IPipeTransport.cs) | `ClientPipeTransport`, `TcpClientTransport` / `FakeTransport (Harbor.Ipc.Tests)` | 10 | none | 6 |
 
 ## 3. Three seams in detail
 

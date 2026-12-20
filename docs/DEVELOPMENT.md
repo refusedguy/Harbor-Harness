@@ -284,8 +284,21 @@ Four coarse seams write events. No seam wraps every event on the bus.
 `ipc` request/response/error/overflow/reconnect events, `provider` HTTP
 status/TTFT/cache/retry/error classification, redacted tool call detail
 with exit code, `lsp` notify/wait/timeout/diagnostic counts, `compaction`
-trigger/estimate/actual/savings/retry, and per-turn `memory` snapshots.
-Normal runs pay only a cached enabled check and emit none of these.
+trigger/estimate/actual/savings/retry, per-turn `memory` snapshots and a
+`system` spot snapshot. The `startup`, `memory` and `system` records carry
+a bounded, fail-safe process/OS metrics snapshot: managed heap, RSS and
+peak RSS, Linux `/proc/self/io` read/write bytes and syscall counts, major
+page faults and context switches, GC allocated/pause/collection counts,
+and cgroup v2 current/peak/swap plus `memory.stat` (`anon`, `file`,
+`kernel`, `slab`, `slab_reclaimable`). Windows/macOS fall back to
+`System.Diagnostics.Process` and GC counters. Normal runs pay only a
+cached enabled check, emit none of these and never read `/proc` or cgroup
+files.
+
+`harbor trace stats` reports peak and current memory, peak RSS, I/O bytes,
+GC allocated/pause/collection counts and cgroup memory when the trace
+contains those fields. A trace written by an older build keeps the older
+`Peak memory` rows and prints `n/a` for the new sections.
 
 Traces land at `~/.harbor/traces/<session-id>.jsonl`. `HARBOR_HOME` moves
 the root, as it does for config. Read the tail, errors, or summary stats
@@ -308,6 +321,21 @@ small follow-up, not a rewrite: the same source and meter names can back
 an exporter later, and the exporter stays out of the core AOT binary. The
 usage notes and the schema live with the assembly in
 `src/Harbor.Logging/README.md`.
+
+For repeatable load and memory checks, run the deterministic stress
+harness in `tests/Harbor.LoadTests/StressHarness.cs` (streaming bursts,
+frame tick rendering, event-bus bursts, IPC reconnect dialing and JSONL
+storage appends/reads). It writes one JSONL metric record per scenario with
+duration, allocated bytes and the same process/OS snapshot where available:
+
+```bash
+tools/stress-harness.sh all 32
+HARBOR_STRESS_JSONL=/tmp/harbor-stress.jsonl tools/stress-harness.sh all 32
+```
+
+The harness is intentionally outside the benchmark gates: it has no
+wall-clock ceiling and only fails on a scenario correctness error. See
+[BENCHMARKS.md](./BENCHMARKS.md) for its methodology and follow-ups.
 
 ## Workflow: contribute a plugin
 

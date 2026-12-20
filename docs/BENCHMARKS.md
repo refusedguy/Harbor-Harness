@@ -4934,6 +4934,56 @@ wall time tracks those host signals rather than Harbor data; `--enforce`
 forces the bounds on a loaded host. `--version`, `providers`, and `serve` all
 run with isolated temporary `HARBOR_HOME` and IPC pipe.
 
+## 12.5 Stress/soak harness
+
+`tests/Harbor.LoadTests/StressHarness.cs` is a small, deterministic harness for
+repeatable bursts and memory-growth checks without BenchmarkDotNet or the
+perf gates. It drives real product paths and is isolated from the workflow
+benchmark and perf gates; CI runs `StressHarnessTests` with the fast
+`Harbor.LoadTests` shard, which pins scenario correctness and JSONL shape
+only.
+
+Scenarios (selected with `HARBOR_STRESS_SCENARIO`, default `all`):
+
+| Scenario | Product path driven | Iterations mean |
+|---|---|---|
+| `streaming-bursts` | `UiStore.Dispatch` with synthetic `MessageStart`/`TextDeltaUpdate`/`MessageEnd` events | delta events dispatched |
+| `frame-ticks-render` | `PlainTuiRenderer.InitializeAsync` plus `RenderAsync` per frame tick on a synthetic stream | rendered delta frames |
+| `event-bus-bursts` | `InMemoryEventBus.PublishAsync` with one synchronous subscriber | published events |
+| `ipc-reconnect` | `ReconnectableRpcClient.ConnectAsync` followed by `CutCurrentConnectionForTestAsync` and a fresh redial | connect/cut/redial cycles (final dial included) |
+| `storage-appends-reads` | `JsonlSessionStore` create, interleaved user/assistant appends and one `GetMessagesAsync` verification | user+assistant pairs |
+
+Each scenario emits one JSON object on stdout and, when
+`HARBOR_STRESS_JSONL` is set, one line to that file:
+
+```json
+{"schema":"harbor.stress.metrics/1","ts":"...","scenario":"event-bus-bursts","iterations":32,"duration_ms":0.0,"allocated_bytes":0,"status":"ok","heap_bytes":0,"rss_bytes":0,"peak_rss_bytes":0,"gc_allocated_bytes":0,"gc_pause_ms":0,"gc_gen0_collections":0,"gc_gen1_collections":0,"gc_gen2_collections":0,"io_read_bytes":0,"io_write_bytes":0,"io_rchar_bytes":0,"io_wchar_bytes":0,"cgroup_memory_current_bytes":0,"cgroup_memory_peak_bytes":0}
+```
+
+Fields are always present when the platform supplies them (`io_*` and
+`cgroup_*` are Linux-only and omitted elsewhere). Allocation is the
+process-wide `GC.GetTotalAllocatedBytes(precise: true)` delta around the
+scenario body; the test class is `[NotInParallel]` so concurrent tests do not
+contaminate it. RSS, peak RSS, heap, GC counters and the Linux `/proc`/cgroup
+fields come from the same `ProcessMetrics.Capture()` reader that enriches
+`HARBOR_DEBUG=1` traces.
+
+Run it through the existing Release test binary:
+
+```bash
+tools/stress-harness.sh all 32
+HARBOR_STRESS_JSONL=/tmp/harbor-stress.jsonl tools/stress-harness.sh all 64
+```
+
+Methodology: durations and allocations are report-only measurements from one
+run, never thresholds; the harness asserts only that each scenario completed
+and that its JSONL record parses. On shared CI runners compare a run with a
+run, prefer relative ratios from the same job, and do not quote an absolute
+duration without its job and date. Known follow-ups are a longer soak mode
+with per-cycle memory slopes across streaming/event-bus/storage, optional
+`max_working_set`/cgroup sampling cadence, and an explicit storage backend
+axis (memory/SQLite) if a future wave needs it.
+
 ## 13. How to reproduce
 
 All numbers in this doc are reproducible from the repo:

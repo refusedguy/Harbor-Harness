@@ -56,3 +56,22 @@ dotnet run --project tests/Harbor.LoadTests -c Release -- --minimum-expected-tes
 # Full matrix including the heavy shapes
 HARBOR_LOAD=1 dotnet run --project tests/Harbor.LoadTests -c Release -- --minimum-expected-tests 1
 ```
+
+## Stress/soak harness
+
+`StressHarness.cs` drives five deterministic scenarios (`streaming-bursts`,
+`frame-ticks-render`, `event-bus-bursts`, `ipc-reconnect`,
+`storage-appends-reads`) and emits one JSONL metric record per scenario:
+duration, process allocated bytes, heap/RSS/peak RSS, GC counters, and
+Linux I/O/cgroup fields when available. `StressHarnessTests.cs` pins the
+scenario shapes and correctness; the wrapper selects only that class:
+
+```bash
+tools/stress-harness.sh all 32
+HARBOR_STRESS_JSONL=/tmp/harbor-stress.jsonl tools/stress-harness.sh all 64
+```
+
+Scenarios are sized by `HARBOR_STRESS_ITERATIONS` (default 32 in the
+wrapper, 8 in the test). There is no wall-clock assertion; CI checks
+correctness and JSONL shape only. The harness is isolated from the
+benchmark and perf gates (see [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md)).
