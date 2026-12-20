@@ -41,8 +41,9 @@ public class WireParityIntegrationTests
             var client = new MessagePackRpcClient(transport, lf.CreateLogger<MessagePackRpcClient>());
             await client.ConnectAsync();
 
+            Task subscriptionReady = server.SubscriptionReady;
             _ = Task.Run(async () => await client.SendAsync(new SubscribeToEventsRequest(), cancellationToken));
-            await server.SubscriptionReady;
+            await subscriptionReady;
 
             var assistant = new AssistantMessage(
                 "a-turn", "s1", TurnStartedAt.AddSeconds(2),

@@ -96,6 +96,7 @@ public class EventStreamingTests
                 sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
             await client.ConnectAsync();
 
+            Task subscriptionReady = server.SubscriptionReady;
             var enumerateTask = Task.Run(async () =>
             {
                 await foreach (var evt in client.SubscribeToEventsAsync(cancellationToken).ConfigureAwait(false))
@@ -106,7 +107,7 @@ public class EventStreamingTests
             });
 
             // Give the subscription a moment to attach on the server side.
-            await server.SubscriptionReady;
+            await subscriptionReady;
             await eventBus.PublishAsync(TestEvents.AgentStart("test-session-id"));
 
             var received = await enumerateTask.WaitAsync(TimeSpan.FromSeconds(5));
@@ -140,6 +141,7 @@ public class EventStreamingTests
                 sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
             await client.ConnectAsync();
 
+            Task subscriptionReady = server.SubscriptionReady;
             var enumerateTask = Task.Run(async () =>
             {
                 await foreach (var evt in client.SubscribeToEventsAsync(cancellationToken).ConfigureAwait(false))
@@ -149,7 +151,7 @@ public class EventStreamingTests
                 return (Harbor.Ipc.HarborEvent?)null;
             });
 
-            await server.SubscriptionReady;
+            await subscriptionReady;
             var expectedResult = Harbor.Abstractions.Models.ToolResult.Success("file contents here");
             await eventBus.PublishAsync(TestEvents.ToolExecutionEnd("tc-1", expectedResult));
 
