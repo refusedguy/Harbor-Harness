@@ -76,6 +76,14 @@ internal static class TuiMode
     {
         if (!IsInteractiveCommand(args))
             return false;
+        string[] commandArgs = CliArgs.StripLogArgs(args);
+        if (commandArgs.Length > 0
+            && CliVerbCatalog.TryResolve(commandArgs[0], out CliVerb verb)
+            && string.Equals(verb.Name, "attach", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         return IsInteractiveTuiId(ResolveTuiId());
     }
 

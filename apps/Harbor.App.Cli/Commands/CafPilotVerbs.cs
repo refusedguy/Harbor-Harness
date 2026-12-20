@@ -72,6 +72,9 @@ internal static class CafPilotVerbs
         app.Add("mcp", CafMcpCommands.Mcp);
         app.Add("setup", CafSetupCommands.Setup);
         app.Add("tui", CafTuiCommands.Tui);
+#if HARBOR_WITH_DAEMON
+        app.Add("attach", CafAttachCommands.Attach);
+#endif
         app.Add("demo", CafDemoCommands.Demo);
         app.Add("catalog", CafCatalogCommands.Catalog); // #3087 S6: BCL-only catalog reference screen
         app.Add("logs", CafLogsCommands.Logs);

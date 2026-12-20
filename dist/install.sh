@@ -1,42 +1,57 @@
 #!/bin/sh
-# install.sh — install the Harbor CLI from GitHub release archives.
+# install.sh - install the Harbor CLI from a GitHub Release archive.
 #
 # One-liner (curl | sh):
-#   curl -fsSL https://raw.githubusercontent.com/harbor-sh/harbor/dev/dist/install.sh | sh
-#   curl -fsSL https://raw.githubusercontent.com/harbor-sh/harbor/dev/dist/install.sh | sh -s -- --tag v0.7.0
+#   curl -fsSL https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.sh | sh -s -- --tag v0.4.0
 #
-# What it does: downloads the .tar.gz published by the orchestrator's Release
-# target (see build/_build.fallout/Targets/ReleaseTarget.cs — 3 variants x TarGz) and
-# installs it into $PREFIX/lib/harbor plus a $PREFIX/bin/harbor shim
-# (default PREFIX=/usr/local). No native package manager required.
-#
-# For a managed install, build a .deb instead:
-#   packaging/deb/build-deb.sh --archive <release-tar.gz> --version <x.y.z>
+# What it does: downloads the NativeAOT archive published by the release
+# workflow (harbor-<rid>.tar.gz with Harbor.App.Cli and providers/ beside it),
+# verifies it against the release's SHA256SUMS.txt, and installs it into
+# $PREFIX/lib/harbor plus a $PREFIX/bin/harbor shim (default PREFIX=/usr/local).
+# No .NET runtime is needed.
 #
 # Options:
-#   --tag TAG       release tag, e.g. v0.7.0 (default: latest release)
+#   --tag TAG       release tag, e.g. v0.4.0 (default: latest release)
 #   --repo OWNER/NAME
-#                   GitHub repo (default: harbor-sh/harbor — same default as
-#                   the orchestrator's Release target --release-repo)
-#   --variant V     FrameworkDependent | SelfContained | SingleFileSelfContained
-#                   (default: SelfContained — runs without a dotnet runtime)
-#   --rid RID       runtime id, e.g. linux-x64 (default: auto-detected)
+#                   GitHub repo (default: refusedguy/Harbor-Harness)
+#   --rid RID       runtime id, e.g. linux-x64 (default: auto-detected;
+#                   published archives: linux-x64, osx-arm64, osx-x64)
 #   --prefix DIR    install prefix (default: $PREFIX or /usr/local;
 #                   use --prefix ~/.local for a rootless install)
+#   --no-checksum   skip SHA256SUMS.txt verification (not recommended)
 #   -h, --help      print this help and exit
 #
-# Requirements: curl or wget, tar, sh. FrameworkDependent additionally needs
-# a .NET 10 runtime on PATH (the shim execs `dotnet ...` in that case).
+# Requirements: curl or wget, tar, sh, and sha256sum, shasum, or openssl.
 set -eu
 
-REPO="${HARBOR_REPO:-harbor-sh/harbor}"
+REPO="${HARBOR_REPO:-refusedguy/Harbor-Harness}"
 TAG="${HARBOR_TAG:-}"
-VARIANT="${HARBOR_VARIANT:-SelfContained}"
-RID=""
+RID="${HARBOR_RID:-}"
 PREFIX="${PREFIX:-/usr/local}"
+VERIFY=1
 
 usage() {
-    sed -n '2,/^set -eu$/p' "$0" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+install.sh - install the Harbor CLI from a GitHub Release archive.
+
+Usage:
+  install.sh [options]
+
+Options:
+  --tag TAG       release tag, e.g. v0.4.0 (default: latest release)
+  --repo OWNER/NAME
+                  GitHub repo (default: refusedguy/Harbor-Harness)
+  --rid RID       runtime id, e.g. linux-x64 (default: auto-detected;
+                  published archives: linux-x64, osx-arm64, osx-x64)
+  --prefix DIR    install prefix (default: $PREFIX or /usr/local;
+                  use --prefix ~/.local for a rootless install)
+  --no-checksum   skip SHA256SUMS.txt verification (not recommended)
+  -h, --help      print this help and exit
+
+Installs into $PREFIX/lib/harbor plus a $PREFIX/bin/harbor shim.
+Requires curl or wget, tar, sh, and sha256sum, shasum, or openssl.
+EOF
 }
 
 while [ "$#" -gt 0 ]; do
@@ -45,87 +60,131 @@ while [ "$#" -gt 0 ]; do
         --tag=*) TAG="${1#--tag=}"; shift ;;
         --repo) REPO="$2"; shift 2 ;;
         --repo=*) REPO="${1#--repo=}"; shift ;;
-        --variant) VARIANT="$2"; shift 2 ;;
-        --variant=*) VARIANT="${1#--variant=}"; shift ;;
         --rid) RID="$2"; shift 2 ;;
         --rid=*) RID="${1#--rid=}"; shift ;;
         --prefix) PREFIX="$2"; shift 2 ;;
         --prefix=*) PREFIX="${1#--prefix=}"; shift ;;
+        --no-checksum) VERIFY=0; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "install.sh: unknown argument '$1' (try --help)" >&2; exit 2 ;;
     esac
 done
 
-# Variant slug must stay in sync with
-# build/_build.fallout/Components/ArtifactPathResolver.cs (GetVariantDirName).
-case "$VARIANT" in
-    FrameworkDependent) SLUG="framework-dependent" ;;
-    SelfContained) SLUG="self-contained" ;;
-    SingleFileSelfContained) SLUG="single-file-self-contained" ;;
-    *) echo "install.sh: unknown --variant '$VARIANT' (want FrameworkDependent|SelfContained|SingleFileSelfContained)" >&2; exit 2 ;;
-esac
-
-# RID slug: the orchestrator replaces '-' with '_' in the archive name
-# (GetArchiveBaseName), e.g. linux-x64 -> linux_x64.
 if [ -z "$RID" ]; then
-    OS="$(uname -s)"; ARCH="$(uname -m)"
+    OS="$(uname -s)"
+    ARCH="$(uname -m)"
     case "$OS" in
         Linux) RID="linux" ;;
         Darwin) RID="osx" ;;
-        *) echo "install.sh: unsupported OS '$OS' (override with --rid)" >&2; exit 2 ;;
+        *) echo "install.sh: unsupported OS '$OS' (published archives target Linux and macOS; override with --rid)" >&2; exit 2 ;;
     esac
     case "$ARCH" in
         x86_64|amd64) RID="$RID-x64" ;;
         arm64|aarch64) RID="$RID-arm64" ;;
-        *) echo "install.sh: unsupported arch '$ARCH' (override with --rid)" >&2; exit 2 ;;
+        *) echo "install.sh: unsupported architecture '$ARCH' (override with --rid)" >&2; exit 2 ;;
     esac
 fi
-RID_SLUG="$(printf '%s' "$RID" | tr '-' '_')"
 
-ASSET="harbor-cli-${SLUG}-${RID_SLUG}.tar.gz"
+case "$RID" in
+    win-*)
+        echo "install.sh: Windows archive is harbor-${RID}.zip; extract it with Expand-Archive and keep providers/ beside Harbor.App.Cli.exe." >&2
+        exit 2
+        ;;
+esac
+
+ASSET="harbor-${RID}.tar.gz"
 if [ -n "$TAG" ]; then
-    URL="https://github.com/${REPO}/releases/download/${TAG}/${ASSET}"
+    BASE_URL="https://github.com/${REPO}/releases/download/${TAG}"
 else
-    URL="https://github.com/${REPO}/releases/latest/download/${ASSET}"
+    BASE_URL="https://github.com/${REPO}/releases/latest/download"
 fi
+ASSET_URL="${BASE_URL}/${ASSET}"
+SUMS_URL="${BASE_URL}/SHA256SUMS.txt"
+
+download() {
+    url="$1"
+    dest="$2"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL -o "$dest" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$dest" "$url"
+    else
+        echo "install.sh: need curl or wget on PATH" >&2
+        return 1
+    fi
+}
+
+compute_sha256() {
+    file="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$file" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$file" | awk '{print $1}'
+    elif command -v openssl >/dev/null 2>&1; then
+        openssl dgst -sha256 "$file" | awk '{print $NF}'
+    else
+        echo "install.sh: no SHA-256 tool found (need sha256sum, shasum, or openssl)" >&2
+        return 1
+    fi
+}
 
 echo "harbor install: ${REPO} ${TAG:-latest} ${ASSET}"
-echo "harbor install: ${URL}"
+echo "harbor install: ${ASSET_URL}"
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT INT TERM
-if command -v curl >/dev/null 2>&1; then
-    curl -fsSL -o "$TMP/harbor.tar.gz" "$URL"
-elif command -v wget >/dev/null 2>&1; then
-    wget -qO "$TMP/harbor.tar.gz" "$URL"
-else
-    echo "install.sh: need curl or wget on PATH" >&2; exit 1
+trap 'rm -rf "$TMP"' 0 1 2 15
+
+if ! download "$ASSET_URL" "$TMP/harbor.tar.gz"; then
+    echo "install.sh: could not download ${ASSET_URL}" >&2
+    exit 1
 fi
+
+if [ "$VERIFY" -eq 1 ]; then
+    echo "harbor install: verifying ${ASSET} against SHA256SUMS.txt"
+    if ! download "$SUMS_URL" "$TMP/SHA256SUMS.txt"; then
+        echo "install.sh: could not download ${SUMS_URL}; refusing to install unverified (pass --no-checksum to skip)" >&2
+        exit 1
+    fi
+
+    EXPECTED="$(awk -v f="$ASSET" '$2 == f || $2 == "*" f { print $1; exit }' "$TMP/SHA256SUMS.txt")"
+    if [ -z "$EXPECTED" ]; then
+        echo "install.sh: ${ASSET} is not listed in SHA256SUMS.txt; refusing to install unverified (pass --no-checksum to skip)" >&2
+        exit 1
+    fi
+
+    ACTUAL="$(compute_sha256 "$TMP/harbor.tar.gz")"
+    EXPECTED="$(printf '%s' "$EXPECTED" | tr 'A-F' 'a-f')"
+    ACTUAL="$(printf '%s' "$ACTUAL" | tr 'A-F' 'a-f')"
+    if [ "$EXPECTED" != "$ACTUAL" ]; then
+        echo "install.sh: checksum mismatch for ${ASSET}" >&2
+        echo "  expected: $EXPECTED" >&2
+        echo "  actual:   $ACTUAL" >&2
+        exit 1
+    fi
+    echo "harbor install: checksum ok"
+else
+    echo "harbor install: warning: skipping checksum verification (--no-checksum)" >&2
+fi
+
 command -v tar >/dev/null 2>&1 || { echo "install.sh: need tar on PATH" >&2; exit 1; }
 
 mkdir -p "$TMP/pkg" "$PREFIX/lib/harbor" "$PREFIX/bin"
 tar -xzf "$TMP/harbor.tar.gz" -C "$TMP/pkg"
-cp -r "$TMP/pkg/." "$PREFIX/lib/harbor/"
 
-# Shim: self-contained publishes a native Harbor.App.Cli next to the
-# framework-dependent Harbor.App.Cli.dll — prefer the native binary.
+if [ ! -f "$TMP/pkg/Harbor.App.Cli" ]; then
+    echo "install.sh: archive ${ASSET} does not contain Harbor.App.Cli" >&2
+    exit 1
+fi
+
+cp -R "$TMP/pkg/." "$PREFIX/lib/harbor/"
+chmod +x "$PREFIX/lib/harbor/Harbor.App.Cli"
+
 cat > "$PREFIX/bin/harbor" <<EOF
 #!/bin/sh
-# Generated by Harbor dist/install.sh — do not edit.
-HARBOR_LIB="$PREFIX/lib/harbor"
-if [ -x "\$HARBOR_LIB/Harbor.App.Cli" ]; then
-    exec "\$HARBOR_LIB/Harbor.App.Cli" "\$@"
-else
-    exec dotnet "\$HARBOR_LIB/Harbor.App.Cli.dll" "\$@"
-fi
+# Generated by Harbor dist/install.sh - do not edit.
+exec "$PREFIX/lib/harbor/Harbor.App.Cli" "\$@"
 EOF
 chmod +x "$PREFIX/bin/harbor"
 
-if [ -x "$PREFIX/lib/harbor/Harbor.App.Cli" ]; then
-    :
-elif ! command -v dotnet >/dev/null 2>&1; then
-    echo "install.sh: warning: framework-dependent install but no dotnet runtime on PATH" >&2
-fi
-
-echo "harbor install: done — $PREFIX/bin/harbor"
+echo "harbor install: done: $PREFIX/bin/harbor"
 "$PREFIX/bin/harbor" --version || echo "harbor install: warning: smoke run failed" >&2

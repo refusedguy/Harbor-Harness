@@ -415,6 +415,10 @@
     <Compile Remove="Commands/StatusCommand.cs" />
     <Compile Remove="Commands/IdeBridgeRunner.cs" />
     <Compile Remove="Commands/IdeVerb.cs" />
+    <Compile Remove="Commands/AttachOptions.cs" />
+    <Compile Remove="Commands/AttachRunner.cs" />
+    <Compile Remove="Commands/AttachRemoteRuntime.cs" />
+    <Compile Remove="Commands/AttachVerb.cs" />
   </ItemGroup>
 
   <!--

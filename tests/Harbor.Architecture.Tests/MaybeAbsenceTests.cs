@@ -184,6 +184,11 @@ public class MaybeAbsenceTests
             + "that is a Result<T>, i.e. the MapError/Result wave, not this one.",
         ["apps/Harbor.App.Cli/Commands/TuiAttachVerb.cs"] =
             "Caller of TuiAttachOptions.TryParse — same parse-error reason.",
+        ["apps/Harbor.App.Cli/Commands/AttachOptions.cs"] =
+            "AttachOptions.TryParse carries a parse ERROR out-param, not just absence — "
+            + "that is a Result<T>, i.e. the MapError/Result wave, not this one.",
+        ["apps/Harbor.App.Cli/Commands/AttachVerb.cs"] =
+            "Caller of AttachOptions.TryParse — same parse-error reason.",
         ["apps/Harbor.App.Cli/Commands/EventsWatchRunner.cs"] =
             "EventsWatchOptions.TryParse carries a parse ERROR out-param — a Result<T>, "
             + "not a Maybe.",

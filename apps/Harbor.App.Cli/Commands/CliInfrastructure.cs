@@ -78,31 +78,9 @@ internal static class CliInfrastructure
         // LegacySlashRunner.FromServices built a SECOND one through
         // services.GetRequiredService that nothing ever called. Two wirings of one
         // type: one dead, one a service locator (#470's shape, third file).
-        var slashes = new SlashCommandDispatcher(
-            services.GetRequiredService<ILogger<SlashCommandDispatcher>>(),
-            services.GetRequiredService<IToolRegistry>(),
-            services.GetRequiredService<ISessionStore>(),
-            services.GetRequiredService<OnboardingWizard>(),
-            services.GetRequiredService<IPermissionService>(),
-            services.GetService<Harbor.Hosting.PluginReloadService>(),
-            services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
-            SkillFreshnessStartup.RefreshCommand(services),
-            SkillFreshnessStartup.UpdateCommand(services));
-
-        // #486: the ADAPTER the dispatcher arrives in, built here beside the
-        // dispatcher and from the same services for the same reason — every one of
-        // its five collaborators is a registered service, and this is the method
-        // that has the container in scope. `ReplRunner.RunCellForgeAsync` used to
-        // `new LegacySlashRunner(_slashes, _agentRegistry, _configStore,
-        // _authStore, _providers)` inline: #486 finding 2's shape, one level down,
-        // re-wiring by hand the very dependencies the root already has in hand —
-        // and the reason the dispatcher's own move did not finish the finding.
-        var legacySlash = new LegacySlashRunner(
-            slashes,
-            services.GetRequiredService<IAgentRegistry>(),
-            services.GetRequiredService<IConfigStore>(),
-            services.GetRequiredService<AuthStore>(),
-            services.GetRequiredService<IProviderRegistry>());
+        LegacySlashRunner legacySlash = CreateLegacySlashRunner(
+            services, services.GetRequiredService<ISessionStore>());
+        SlashCommandDispatcher slashes = legacySlash.Dispatcher;
 
         return new ReplRunner(
             services.GetRequiredService<ILogger<ReplRunner>>(),
@@ -125,6 +103,47 @@ internal static class CliInfrastructure
             services,
             services.GetService<IProviderHealthCheck>());
     }
+
+    /// <summary>
+    ///     Build the slash layer once, in the composition root, for the given
+    ///     session store. Reused by the in-process REPL and by <c>harbor attach</c>.
+    /// </summary>
+    internal static LegacySlashRunner CreateLegacySlashRunner(IServiceProvider services, ISessionStore sessionStore)
+    {
+        var slashes = new SlashCommandDispatcher(
+            services.GetRequiredService<ILogger<SlashCommandDispatcher>>(),
+            services.GetRequiredService<IToolRegistry>(),
+            sessionStore,
+            services.GetRequiredService<OnboardingWizard>(),
+            services.GetRequiredService<IPermissionService>(),
+            services.GetService<Harbor.Hosting.PluginReloadService>(),
+            services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
+            SkillFreshnessStartup.RefreshCommand(services),
+            SkillFreshnessStartup.UpdateCommand(services));
+        return new LegacySlashRunner(
+            slashes,
+            services.GetRequiredService<IAgentRegistry>(),
+            services.GetRequiredService<IConfigStore>(),
+            services.GetRequiredService<AuthStore>(),
+            services.GetRequiredService<IProviderRegistry>());
+    }
+
+    /// <summary>
+    ///     Build the optional CellForge services bundle from the host container.
+    /// </summary>
+    internal static CellForgeOptionalServices CreateCellForgeOptionalServices(
+        IServiceProvider services, ISessionStore? sessionStore) => new(
+        sessionStore,
+        services.GetService<Harbor.Hosting.Rendering.IRendererPipeline>(),
+        services.GetService<ITokenTracker>(),
+        services.GetService<Harbor.Hosting.PluginReloadService>(),
+        services.GetService<IProviderHealthCheck>(),
+        services.GetService<Harbor.Ui.Framework.Panels.IPanelRegistry>(),
+        services.GetService<Harbor.Application.Diagnostics.DiagnosticsAggregator>(),
+        services.GetService<Harbor.Abstractions.Git.IGitQuery>())
+    {
+        TurnChanges = services.GetService<Harbor.Application.Observability.TurnChangeOracle>(),
+    };
 
     /// <summary>
     ///     Start the IPC layer based on the active HARBOR_MODE:
