@@ -160,11 +160,12 @@ public static class UiDebugScenarioParser
             switch (property)
             {
                 case "name":
-                    if (!TryString(ref reader, out name, out string? nameError))
+                    if (!TryString(ref reader, out string? nameValue, out string? nameError))
                     {
                         return Result.Failure<UiDebugScenario>(nameError!);
                     }
 
+                    name = nameValue ?? "scenario";
                     break;
                 case "cols":
                     if (!TryInt(ref reader, out int colsValue, out string? colsError))
@@ -546,9 +547,9 @@ public static class UiDebugScenarioParser
 
                     break;
                 case "outputTokens":
-                    if (!TryNullableInt(ref reader, out outputTokens, out string? outputError))
+                    if (!TryNullableInt(ref reader, out outputTokens, out string? outputTokensError))
                     {
-                        return Result.Failure<UiDebugStep>(outputError!);
+                        return Result.Failure<UiDebugStep>(outputTokensError!);
                     }
 
                     break;
