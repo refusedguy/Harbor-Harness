@@ -129,6 +129,9 @@ public sealed class TableBlock : ICollapsibleChatBlock, IStatefulGenericWidget<G
     /// <summary>Flips <see cref="IsExpanded"/> (feed Enter/click/space path).</summary>
     public void ToggleExpanded() => IsExpanded = !IsExpanded;
 
+    /// <summary>True when frame + rows exceed the collapsed budget.</summary>
+    public bool HasCollapsibleContent(int width) => 4 + _table.Rows.Count > Math.Max(0, MaxBodyLines);
+
     /// <summary>
     /// Opt-in expand-to-fill (SC4 #1212): when the desired widths fit the paint
     /// width, distribute the surplus across columns via

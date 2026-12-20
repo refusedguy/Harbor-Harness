@@ -142,6 +142,9 @@ public sealed class ReadGroupBlock : ICollapsibleChatBlock
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
 
+    /// <summary>True while the group has member rows hidden by the collapse.</summary>
+    public bool HasCollapsibleContent(int width) => _members.Count > 0;
+
     /// <summary>
     /// Collapsed header (<c>◇ gathered context · 2 read · 1 search</c>);
     /// zero-count parts are omitted.

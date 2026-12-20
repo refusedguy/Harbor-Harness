@@ -15,9 +15,22 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// </summary>
 public sealed class SelectionEngine
 {
+    /// <summary>Minimum pointer travel (cells) for a press/release to count as a drag.</summary>
+    public const int MinimumDragCells = 2;
+
+    /// <summary>Minimum extracted text length for a selection to be copied.</summary>
+    public const int MinimumSelectionChars = 2;
+
     private (int X, int Y)? _anchor;
     private (int X, int Y)? _extent;
     private AutoScrollZones _autoScroll;
+
+    /// <summary>Pure threshold predicate: a deliberate selection moves at least
+    /// <see cref="MinimumDragCells"/> cells and extracts at least
+    /// <see cref="MinimumSelectionChars"/> characters.</summary>
+    public static bool IsDeliberateSelection(int anchorX, int anchorY, int extentX, int extentY, int textLength) =>
+        textLength >= MinimumSelectionChars
+        && Math.Max(Math.Abs(extentX - anchorX), Math.Abs(extentY - anchorY)) >= MinimumDragCells;
 
     /// <summary>True while a selection is being tracked (press seen, release pending).</summary>
     public bool IsActive => _anchor is not null;
@@ -83,9 +96,9 @@ public sealed class SelectionEngine
         int ay = Math.Clamp(anchor.Y, 0, rows - 1);
         int ex = Math.Clamp(x, 0, cols - 1);
         int ey = Math.Clamp(y, 0, rows - 1);
-        if (ax == ex && ay == ey)
+        if (Math.Max(Math.Abs(ex - ax), Math.Abs(ey - ay)) < MinimumDragCells)
         {
-            return null; // plain click — never a drag, nothing to copy
+            return null; // plain click or micro-drag — never a deliberate selection
         }
 
         int x0 = Math.Min(ax, ex);
@@ -121,7 +134,12 @@ public sealed class SelectionEngine
             }
         }
 
-        return sb.Length == 0 ? null : sb.ToString();
+        if (!IsDeliberateSelection(ax, ay, ex, ey, sb.Length))
+        {
+            return null;
+        }
+
+        return sb.ToString();
     }
 
     /// <summary>Normalized selection rectangle in [0..cols)×[0..rows), or null while inactive.</summary>

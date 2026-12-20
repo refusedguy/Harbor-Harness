@@ -71,6 +71,7 @@ public class SlashPanelsCommandTests
         public void OpenSlashPalette() { }
         public void ToggleVimMode() { }
         public void ScrollTimelineToEnd() { }
+        public Task CopyToClipboardAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public void RequestQuit(int exitCode) { }
         public Task SwitchToSessionAsync(string sessionId, CancellationToken ct)
         {
