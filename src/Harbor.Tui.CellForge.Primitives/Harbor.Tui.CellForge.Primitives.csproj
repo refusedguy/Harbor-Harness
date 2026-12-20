@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Tui.CellForge.Primitives</PackageId>
-    <Description>Harbor TUI primitives — the Wave 4 Step 0 skeleton for the chat-agnostic CellForge primitive layer. Declares only the reviewed presentation edges (Harbor.Tui.CellForge.Engine, Harbor.Ui.Framework.Rendering, Harbor.DesignSystem) so the zero-leak boundary is enforced before any code moves. AOT-compatible.</Description>
+    <Description>Harbor TUI primitives — the chat-agnostic CellForge primitive layer: generic widgets, forms, layout/chrome/input primitives and the neutral GenericPalette. References only Harbor.Tui.CellForge.Engine, Harbor.Ui.Framework.Rendering and Harbor.DesignSystem; no chat, agent, LLM or Harbor.Abstractions dependency. AOT-compatible.</Description>
     <PackageTags>harbor;tui;cellforge;primitives</PackageTags>
     <!-- Presentation sibling of Harbor.Tui.CellForge — must stay trim/AOT-clean. -->
     <IsAotCompatible>true</IsAotCompatible>
@@ -14,6 +14,11 @@
     <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
     <ProjectReference Include="..\Harbor.Ui.Framework.Rendering\Harbor.Ui.Framework.Rendering.csproj"/>
     <ProjectReference Include="..\Harbor.DesignSystem\Harbor.DesignSystem.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge"/>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
   </ItemGroup>
 
 </Project>

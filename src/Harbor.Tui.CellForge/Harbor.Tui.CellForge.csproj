@@ -17,6 +17,7 @@
     <!-- #1553 batch 2: Ensure.NotNull/NotBlank guard helpers. -->
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
     <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
     <!-- #1617: the syntax-highlight + themes cluster (Chat/Rendering/Code* +
          ILanguageSupport + registry + palette, Chat/Widgets/JsonThemeLoader +
          ThemeFileWatcher) lives in the Syntax sibling now; AssistantMarkdownBlock

@@ -1,4 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -53,7 +52,7 @@ public static class GaugeBar
         CellStyle labelOnFill = default,
         CellStyle labelOnTrack = default)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -65,8 +64,8 @@ public static class GaugeBar
         int filled = FilledCells(state.Ratio, width);
 
         bool fillDefault = fill.Equals(default);
-        CellStyle fillStyle = fillDefault ? new CellStyle(ChatPalette.Accent) : fill;
-        CellStyle trackStyle = track.Equals(default) ? ChatPalette.Dim : track;
+        CellStyle fillStyle = fillDefault ? new CellStyle(GenericPalette.Accent) : fill;
+        CellStyle trackStyle = track.Equals(default) ? GenericPalette.Dim : track;
 
         if (filled > 0)
         {
@@ -97,9 +96,9 @@ public static class GaugeBar
 
         int lx = x0 + ((width - labelWidth) / 2);
         CellStyle onFill = labelOnFill.Equals(default)
-            ? new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold)
+            ? new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold)
             : labelOnFill;
-        CellStyle onTrack = labelOnTrack.Equals(default) ? ChatPalette.Dim : labelOnTrack;
+        CellStyle onTrack = labelOnTrack.Equals(default) ? GenericPalette.Dim : labelOnTrack;
 
         // Per-rune paint so the style flips exactly at the fill boundary,
         // including when the boundary lands mid-label.

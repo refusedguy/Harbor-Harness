@@ -174,8 +174,7 @@ public class FullLayerMatrixTests
         // #1618: the prompt-engine pair (ListPromptEngine / FormPromptEngine,
         // SC7+SC6 #1215/#1214) as its own Presentation sibling.
         "Harbor.Tui.CellForge.Prompts",
-        // Wave 4 Step 0: the chat-agnostic primitive-layer skeleton, proving
-        // the zero-leak boundary before any extraction moves.
+        // Wave 5: the extracted chat-agnostic CellForge primitive layer.
         "Harbor.Tui.CellForge.Primitives",
         // Application
         "Harbor.Application", "Harbor.ChangeTracking",
@@ -466,6 +465,8 @@ public class FullLayerMatrixTests
             [
                 "Harbor.Abstractions", "Harbor.Terminal.Abstractions",
                 "Harbor.Tui.CellForge.Engine",
+                // Wave 5: the chat shell binds the extracted generic primitive layer.
+                "Harbor.Tui.CellForge.Primitives",
                 "Harbor.Ui.Framework.State",
                 "Harbor.Ui.Framework.Projection",
                 "Harbor.Ui.Framework.Rendering",
@@ -510,14 +511,12 @@ public class FullLayerMatrixTests
         // store, no Result/Maybe railway: the pair is BCL + two direct edges.
         ["Harbor.Tui.CellForge.Prompts"] = new(Layer.Presentation,
             [ "Harbor.Extensions", "Harbor.Ui.Framework.Rendering" ]),
-        // Wave 4 Step 0: Harbor.Tui.CellForge.Primitives — the Presentation-layer
-        // skeleton for the chat-agnostic CellForge primitive layer. It declares
-        // exactly the reviewed edges Step 0 requires: the BCL-only Engine leaf and
-        // the two shared presentation libraries (Rendering, DesignSystem), and no
-        // Abstractions/Application/Registries/AgentRuntime/SessionContext/
-        // Permissions/Plugins or chat-shell edge. The internal marker binds one
-        // type from each edge so the matrix liveness rule sees real IL references;
-        // no code moves yet.
+        // Wave 5: Harbor.Tui.CellForge.Primitives — the extracted chat-agnostic
+        // CellForge primitive layer (generic widgets/forms, layout/chrome/input,
+        // and the neutral GenericPalette). It keeps exactly the reviewed edges: the
+        // BCL-only Engine leaf and the two shared presentation libraries (Rendering,
+        // DesignSystem), with no Abstractions/Application/Registries/AgentRuntime/
+        // SessionContext/Permissions/Plugins or chat-shell edge.
         ["Harbor.Tui.CellForge.Primitives"] = new(Layer.Presentation,
             [ "Harbor.Tui.CellForge.Engine", "Harbor.Ui.Framework.Rendering", "Harbor.DesignSystem" ]),
 

@@ -73,7 +73,7 @@
       "reason": "A `new LayoutTree(` outside the recorded builder set is a second home for the chrome; the rule names the offending file and line.",
       "ratchet": "keep",
       "evidence": [
-        "run 38357908793 — 'Offenders: src/Harbor.Tui.CellForge/Chat/Rendering/ScreenBuilder.cs:102'",
+        "run 38357908793 — 'Offenders: src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/ScreenBuilder.cs:102'",
         "guard: tests/Harbor.Architecture.Tests/CellForgeWidgetAxisRules.cs:751"
       ]
     },

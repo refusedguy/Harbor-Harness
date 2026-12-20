@@ -351,6 +351,8 @@
     <ProjectReference Include="..\..\src\Harbor.Tui.AnsiPlain\Harbor.Tui.AnsiPlain.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge\Harbor.Tui.CellForge.csproj"/>
+    <!-- Wave 5: direct edge to the generic primitive layer (SelectionEngine, SheetOverlay, GlowEffect, generic widgets). -->
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
     <!-- #1617: explicit over transitive — ReplLifecycle/CellForgeReplRunner arm
          a Harbor.Tui.CellForge.Widgets.ThemeFileWatcher directly. -->
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Syntax\Harbor.Tui.CellForge.Syntax.csproj"/>

@@ -295,16 +295,16 @@ public class KeyGateFamilyRules
         // GenericTextField (#1225, epic #1195): the neutral single-line input.
         // A rune reaches the buffer via Insert; AcceptsTypedChar admits Shift
         // (capitals) and refuses Ctrl/Alt/Meta chords — the buffer gate.
-        new("GenericTextField", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Generic/Widgets/GenericTextField.cs"),
+        new("GenericTextField", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/GenericTextField.cs"),
         // CopyMode (#2322): the v/V copy primitive. It holds no text buffer,
         // but V is a bound shifted rune, so its gate is the buffer one —
         // refuse Ctrl/Alt/Meta and admit Shift, exactly like DiffViewerOverlay's G.
-        new("CopyMode", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Generic/Widgets/CopyMode.cs"),
+        new("CopyMode", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/CopyMode.cs"),
         // Questionnaire (#2383): the host-driven wizard. On choice rows space
         // is a bound rune, gated with AcceptsTypedChar so Shift is admitted and
         // Ctrl/Alt/Meta chords fall through; on the freeform row runes reach
         // GenericTextField's buffer. Both halves are Buffer, so one row.
-        new("Questionnaire", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Generic/Widgets/Questionnaire.cs"),
+        new("Questionnaire", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/Questionnaire.cs"),
         // ListPromptEngine (#1215, epic #1195): the Spectre List-prompt port
         // behind the palette/file-picker query lists. Char keys extend the
         // search text through AcceptsTypedChar (admits Shift, refuses
@@ -327,39 +327,39 @@ public class KeyGateFamilyRules
         // GenericTreeView (#2326): the host-agnostic tree+preview primitive.
         // It routes j/k/h/l and Enter/Space with a command gate (no buffer,
         // Shift refused), so it is a command site like the chat tree above.
-        new("GenericTreeView", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/GenericTreeView.cs"),
+        new("GenericTreeView", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/GenericTreeView.cs"),
         // GenericToggleSelect (#2365): the controlled-value checkbox/switch/
         // radio/toggle/select primitive. Space activation is a command rune and
         // arrows navigate with a strict no-modifier gate, so Shift is refused:
         // a command site like the tree above, not a text buffer.
-        new("GenericToggleSelect", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/GenericToggleSelect.cs"),
+        new("GenericToggleSelect", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/GenericToggleSelect.cs"),
         // Rating (#2367): the compact star-rating primitive. Arrows, vim keys,
         // Home/End and digits select a value; no text buffer and Shift is
         // refused, so it is a command site. Read-only refuses keys outright.
-        new("Rating", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/Rating.cs"),
+        new("Rating", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/Rating.cs"),
         // ActionButton (#2370): the focusable action row. Enter/Space use the
         // strict no-modifier gate, and a declared hotkey is an EXACT modifier
         // match (undeclared Shift/chords refused). No text buffer, so it is a
         // command site. The Toolbar container only forwards keys, so it is not
         // a separate site.
-        new("ActionButton", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/ActionButton.cs"),
+        new("ActionButton", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/ActionButton.cs"),
         // Accordion (#2379): multi-section container with a host-owned expanded
         // set. Navigation and Enter/Space expansion use the strict no-modifier
         // command gate, so Shift is refused: a command site, not a text buffer.
-        new("Accordion", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/Accordion.cs"),
+        new("Accordion", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/Accordion.cs"),
         // SettingsPanel (#2380): navigation/activation is a strict no-modifier
         // command gate, but an open free-text entry forwards runes to
         // GenericTextField, where Shift is a case shaper. One widget, two
         // families by state, the same split QuestionFormView documents.
-        new("SettingsPanel(navigation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/SettingsPanel.cs"),
-        new("SettingsPanel(editing)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Generic/Widgets/SettingsPanel.cs"),
+        new("SettingsPanel(navigation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
+        new("SettingsPanel(editing)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
         // AnchoredMenu (#2377): arrows/vim keys navigate, Right/Left open and
         // close submenus, Enter activates, Alt+mnemonic fires a hotkey slot.
         // No text buffer, no fuzzy query, and Shift/chords are refused.
-        new("AnchoredMenu", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/AnchoredMenu.cs"),
+        new("AnchoredMenu", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/AnchoredMenu.cs"),
         // DropdownButton (#2377): Enter/Space run the primary action, Down
         // opens the anchored menu; a strict no-modifier command gate.
-        new("DropdownButton", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Generic/Widgets/DropdownButton.cs"),
+        new("DropdownButton", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/DropdownButton.cs"),
         new("Tabs", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/Tabs.cs"),
         new("ToolCardTracker(expand)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Streaming/ToolCardTracker.cs"),
         new("ToolCardTracker(image)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Streaming/ToolCardTracker.cs"),

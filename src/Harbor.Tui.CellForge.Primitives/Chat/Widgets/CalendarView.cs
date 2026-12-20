@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -74,7 +73,7 @@ public sealed class CalendarView
     /// <summary>Paints the month grid into <paramref name="rect" /> (top-aligned, clipped).</summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -98,17 +97,17 @@ public sealed class CalendarView
             int x = rect.X;
             for (int c = 0; c < Columns && x < rect.Right; c++)
             {
-                buffer.SetText(x, y, Weekdays[c], ChatPalette.Dim);
+                buffer.SetText(x, y, Weekdays[c], GenericPalette.Dim);
                 x += 3;
             }
 
             y++;
         }
 
-        var selectedBg = new CellStyle(bg: ChatPalette.Surface2);
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var eventStyle = new CellStyle(ChatPalette.Warning);
-        var dayStyle = ChatPalette.ToolArgs;
+        var selectedBg = new CellStyle(bg: GenericPalette.Surface2);
+        var selectedStyle = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var eventStyle = new CellStyle(GenericPalette.Warning);
+        var dayStyle = GenericPalette.ToolArgs;
 
         for (int week = 0; y < bottom && week < MaxWeeks; week++)
         {
@@ -124,7 +123,7 @@ public sealed class CalendarView
 
                 if (day < 1 || day > _daysInMonth)
                 {
-                    buffer.SetText(x, y, "   ", ChatPalette.Dim);
+                    buffer.SetText(x, y, "   ", GenericPalette.Dim);
                     continue;
                 }
 
@@ -147,7 +146,7 @@ public sealed class CalendarView
 
                 // Event marker in the third cell of the day slot.
                 var marker = new Rune(evt ? '·' : ' ');
-                buffer.SetRune(x + 2, y, marker, evt ? eventStyle : ChatPalette.Dim);
+                buffer.SetRune(x + 2, y, marker, evt ? eventStyle : GenericPalette.Dim);
             }
 
             if (!any && week > 0)

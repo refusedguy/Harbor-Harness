@@ -269,7 +269,7 @@ func selfTestRun(tableRules []compiledTableRule) int {
 	knownReport := keyRouteReport{
 		Orphans: []orphanHandOff{{
 			HandOff: keyHandOff{
-				File:      "src/Harbor.Tui.CellForge/Chat/Rendering/OverlayStack.cs",
+				File:      "src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/OverlayStack.cs",
 				Performer: "RouteKey",
 			},
 		}},

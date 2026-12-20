@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
 using System.Text;
-using Harbor.Abstractions.Tools;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Ui.Framework.Rendering;
 
@@ -134,7 +133,7 @@ public sealed class ImageBlock : IChatBlock
         SizeBytes = Math.Max(0, sizeBytes);
         GraphicsAvailable = graphicsAvailable;
 
-        IsImage = MimeTypes.IsImage(MimeType);
+        IsImage = IsImageMime(MimeType);
         int w = 0, h = 0;
         HasPngHeader = IsImage && data is { Length: >= 24 } && PngProbe.TryReadDimensions(data, out w, out h);
         if (!HasPngHeader)
@@ -230,7 +229,7 @@ public sealed class ImageBlock : IChatBlock
         || MimeType.EndsWith("jpg", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Resident size for <see cref="TimelineRing" /> eviction. #387: the raw
+    /// Resident size for <c>TimelineRing</c> eviction. #387: the raw
     /// bytes AND the base64-encoded payload are resident, so both count —
     /// otherwise a multi-megabyte screenshot would sit in a 1 MiB ring without
     /// ever being counted, and the ring would stop evicting anything.
@@ -285,7 +284,7 @@ public sealed class ImageBlock : IChatBlock
         var line1 = _line1.AsSpan();
         buffer.SetText(ctx.Rect.X + LeftPad, ctx.Rect.Y,
             line1.Slice(0, Math.Min(avail, line1.Length)),
-            IsImage ? ChatPalette.ToolOk : ChatPalette.ToolArgs);
+            IsImage ? GenericPalette.ToolOk : GenericPalette.ToolArgs);
 
         PaintSummary(buffer, ctx.Rect.X + LeftPad, ctx.Rect.Y + 1, avail);
 
@@ -293,7 +292,7 @@ public sealed class ImageBlock : IChatBlock
         // that does not disturb the pinned card text.
         if (IsDamaged && ctx.Rect.Width > LeftPad + 1)
         {
-            buffer.SetRune(ctx.Rect.Right - 1, ctx.Rect.Y + 1, new Rune('⚠'), ChatPalette.Dim);
+            buffer.SetRune(ctx.Rect.Right - 1, ctx.Rect.Y + 1, new Rune('⚠'), GenericPalette.Dim);
         }
     }
 
@@ -422,8 +421,11 @@ public sealed class ImageBlock : IChatBlock
     private void PaintSummary(ScreenBuffer buffer, int x, int y, int avail)
     {
         var line2 = _summary.AsSpan();
-        buffer.SetText(x, y, line2.Slice(0, Math.Min(avail, line2.Length)), ChatPalette.Dim);
+        buffer.SetText(x, y, line2.Slice(0, Math.Min(avail, line2.Length)), GenericPalette.Dim);
     }
+
+    private static bool IsImageMime(string? mime) =>
+        mime is not null && mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
 
     private static string FormatSize(long bytes) => bytes switch
     {

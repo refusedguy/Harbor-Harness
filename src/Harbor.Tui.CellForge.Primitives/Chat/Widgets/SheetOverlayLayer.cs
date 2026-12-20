@@ -77,9 +77,9 @@ internal static class SheetPainter
             return;
         }
 
-        var focused = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var plain = new CellStyle(ChatPalette.Muted);
-        var body = ChatPalette.Dim;
+        var focused = new CellStyle(GenericPalette.Accent, attrs: StyleAttr.Bold);
+        var plain = new CellStyle(GenericPalette.Muted);
+        var body = GenericPalette.Dim;
 
         int x = box.X + 1;
         int row = box.Y + 1;

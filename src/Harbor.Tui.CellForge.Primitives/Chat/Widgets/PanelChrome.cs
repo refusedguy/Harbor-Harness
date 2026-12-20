@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -34,15 +33,15 @@ public enum BoxStyle : byte
 /// feedback: the screen was a single monochrome canvas with no visible zones).
 ///
 /// Single source of truth for chrome STYLES — every color comes from an
-/// existing <see cref="ChatPalette"/> / <see cref="TerminalColorPalette"/>
+/// existing <see cref="GenericPalette"/> / <see cref="TerminalColorPalette"/>
 /// slot, never a hardcoded hex or <c>PackedColor.Indexed</c> literal:
 /// <list type="bullet">
-/// <item>borders / rules → <see cref="ChatPalette.Border"/> (theme Border slot);</item>
-/// <item>titles → <see cref="ChatPalette.Accent"/> + bold (same tone as the
-/// sidebar SECTION headings in <see cref="SideBarView"/>);</item>
-/// <item>chrome backgrounds → <see cref="ChatPalette.Panel"/> /
-/// <see cref="ChatPalette.Surface"/> (theme Panel/Surface slots);</item>
-/// <item>message separators → <see cref="ChatPalette.Dim"/> (thin dim line).</item>
+/// <item>borders / rules → <see cref="GenericPalette.Border"/> (theme Border slot);</item>
+/// <item>titles → <see cref="GenericPalette.Accent"/> + bold (same tone as the
+/// sidebar SECTION headings in <c>SideBarView</c>);</item>
+/// <item>chrome backgrounds → <see cref="GenericPalette.Panel"/> /
+/// <see cref="GenericPalette.Surface"/> (theme Panel/Surface slots);</item>
+/// <item>message separators → <see cref="GenericPalette.Dim"/> (thin dim line).</item>
 /// </list>
 /// The chat feed itself keeps the default background as the reference surface —
 /// panels read darker/lighter against it, so the eye catches the zones.
@@ -62,24 +61,24 @@ public enum BoxStyle : byte
 public static class PanelChrome
 {
     /// <summary>Inter-panel border / rule glyph style — theme Border slot.</summary>
-    public static CellStyle BorderStyle => new(ChatPalette.Border);
+    public static CellStyle BorderStyle => new(GenericPalette.Border);
 
     /// <summary>Panel title style — accent + bold (sidebar SECTION pattern).</summary>
-    public static CellStyle TitleStyle => new(ChatPalette.Accent, attrs: StyleAttr.Bold);
+    public static CellStyle TitleStyle => new(GenericPalette.Accent, attrs: StyleAttr.Bold);
 
     /// <summary>Chrome row background — theme Panel slot.</summary>
-    public static PackedColor PanelBackground => ChatPalette.Panel;
+    public static PackedColor PanelBackground => GenericPalette.Panel;
 
     /// <summary>Alternate chrome background — theme Surface slot.</summary>
-    public static PackedColor SurfaceBackground => ChatPalette.Surface;
+    public static PackedColor SurfaceBackground => GenericPalette.Surface;
 
     /// <summary>Inter-message separator style — thin dim line.</summary>
-    public static CellStyle SeparatorStyle => ChatPalette.Dim;
+    public static CellStyle SeparatorStyle => GenericPalette.Dim;
 
-    /// <summary>Composer panel title (painted by <see cref="ComposerPanel"/> when chromed).</summary>
+    /// <summary>Composer panel title (painted by <c>ComposerPanel</c> when chromed).</summary>
     public const string ComposerTitle = "INPUT";
 
-    /// <summary>Sidebar panel title (painted by <see cref="SideBarView"/>).</summary>
+    /// <summary>Sidebar panel title (painted by <c>SideBarView</c>).</summary>
     public const string SidebarTitle = "CONTEXT";
 
     /// <summary>Horizontal rule glyph used for top/bottom borders and separators.</summary>
@@ -103,7 +102,7 @@ public static class PanelChrome
     /// </summary>
     public static void PaintTopRule(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         PaintRule(buffer, rect.X, rect.Y, rect.Width);
     }
 
@@ -113,7 +112,7 @@ public static class PanelChrome
     /// </summary>
     public static void PaintBottomRule(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Height <= 0)
         {
             return;
@@ -128,7 +127,7 @@ public static class PanelChrome
     /// </summary>
     public static void PaintLeftRule(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -150,7 +149,7 @@ public static class PanelChrome
     /// </summary>
     public static void PaintTitleRow(ScreenBuffer buffer, int x, int y, int width, string title)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (width <= 0 || string.IsNullOrEmpty(title))
         {
             return;
@@ -194,7 +193,7 @@ public static class PanelChrome
     /// </summary>
     public static void PaintMessageSeparator(ScreenBuffer buffer, int x, int y, int width)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (width <= 0)
         {
             return;
@@ -214,7 +213,7 @@ public static class PanelChrome
     /// </summary>
     public static void FillPanelBackground(ScreenBuffer buffer, Rect rect)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -258,7 +257,7 @@ public static class PanelChrome
     /// <param name="style">Frame dialect; see <see cref="BoxStyle"/>.</param>
     public static void PaintBorderBox(ScreenBuffer buffer, Rect rect, BoxStyle style = BoxStyle.RoundedPanel)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
 
         if (style == BoxStyle.RoundedPanel)
         {

@@ -1,4 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Ui.Framework.Rendering;
 
@@ -105,7 +104,7 @@ public sealed class InlineImageLayer : IInlineImageSink
 
     /// <summary>
     /// Drops the frame's placements and the drop counter. Called at frame start
-    /// by the host (<see cref="ScreenSession.BeginFrame" />), so a placement
+    /// by the host (<c>ScreenSession.BeginFrame</c>), so a placement
     /// never survives into a frame whose timeline no longer paints the block.
     /// </summary>
     public void BeginFrame()
@@ -230,7 +229,7 @@ public sealed class InlineImageLayer : IInlineImageSink
     /// </summary>
     public void ApplySkip(EngineCells.ScreenBuffer buffer)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         for (int i = 0; i < _count; i++)
         {
             var cells = _placements[i].Cells;
@@ -256,7 +255,7 @@ public sealed class InlineImageLayer : IInlineImageSink
     /// </summary>
     public void Emit(AnsiWriter writer)
     {
-        Ensure.NotNull(writer);
+        ArgumentNullException.ThrowIfNull(writer);
 
         // A geometry change reflows the terminal's own cell grid, so nothing
         // can be assumed to still be where we left it: resend the lot.

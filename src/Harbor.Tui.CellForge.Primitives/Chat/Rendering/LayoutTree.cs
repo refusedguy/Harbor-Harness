@@ -1,5 +1,4 @@
 using Harbor.Ui.Framework.Rendering;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 // #436: this file declares the host-owned panel vocabulary in the engine's
 // namespace (Harbor.Tui.CellForge.Rendering), so the engine's verbatim ports
@@ -359,7 +358,7 @@ public sealed class LayoutTree
     /// <exception cref="ArgumentException">Replacement id differs.</exception>
     public void Update(string panelId, Panel replacement)
     {
-        Ensure.NotNull(replacement);
+        ArgumentNullException.ThrowIfNull(replacement);
         if (!string.Equals(replacement.Id, panelId, StringComparison.Ordinal))
         {
             throw new ArgumentException($"Replacement id '{replacement.Id}' differs from '{panelId}'.", nameof(replacement));
@@ -468,7 +467,7 @@ public sealed class LayoutTree
 
     public void AddRoot(Panel panel)
     {
-        Ensure.NotBlank(panel.Id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(panel.Id);
         _root = new SplitNode(panel);
         Register(panel);
     }
@@ -524,7 +523,7 @@ public sealed class LayoutTree
         IReadOnlyList<FlexTrack>? tracks = null,
         byte gap = 1)
     {
-        Ensure.NotNull(panels);
+        ArgumentNullException.ThrowIfNull(panels);
         if (panels.Count == 0)
             throw new ArgumentException("At least one panel is required.", nameof(panels));
         if (tracks is not null && tracks.Count != panels.Count)
@@ -534,7 +533,7 @@ public sealed class LayoutTree
             throw new InvalidOperationException($"panel '{panelId}' is already a container; stacks only wrap leaves.");
         foreach (var p in panels)
         {
-            Ensure.NotNull(p);
+            ArgumentNullException.ThrowIfNull(p);
             if (p.Id == panelId || _panels.Contains(p.Id))
                 throw new ArgumentException($"panel '{p.Id}' is already in the tree.", nameof(panels));
         }

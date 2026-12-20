@@ -631,8 +631,8 @@ public sealed class CellForgeWidgetAxisRules
         new[]
         {
             "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreenLayout.cs",
-            "src/Harbor.Tui.CellForge/Generic/GenericScreen.cs",
-            "src/Harbor.Tui.CellForge/Chat/Rendering/ScreenBuilder.cs",
+            "src/Harbor.Tui.CellForge.Primitives/Generic/GenericScreen.cs",
+            "src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/ScreenBuilder.cs",
         }.ToFrozenSet(StringComparer.Ordinal);
 
     /// <summary>

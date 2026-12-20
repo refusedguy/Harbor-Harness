@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -34,7 +33,7 @@ public static class RuleView
         string? title = null,
         RuleJustify justify = RuleJustify.Center)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (width <= 0)
         {
             return;

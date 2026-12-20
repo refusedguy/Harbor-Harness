@@ -23,7 +23,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task FromSnapshot_MapsEntriesIntoNeutralNodes()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         await Assert.That(view.Roots.Count).IsEqualTo(2);
         await Assert.That(view.Roots[0].Label).IsEqualTo("src");
@@ -38,7 +38,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task CollapsedForest_ShowsOnlyRoots()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         await Assert.That(view.VisibleCount).IsEqualTo(2);
         await Assert.That(view.SelectedNode?.Key).IsEqualTo("/src");
@@ -47,7 +47,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task Enter_ExpandsAndCollapsesParentInPlace()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         _ = view.HandleKey(KeyEvent.Simple(KeyCode.Down)); // cursor on README.md
 
         await Assert.That(view.HandleKey(KeyEvent.Simple(KeyCode.Up))).IsTrue(); // back on src
@@ -63,7 +63,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task Right_ExpandsThenDescends_Left_AscendsThenCollapses()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         await Assert.That(view.HandleKey(KeyEvent.Simple(KeyCode.Right))).IsTrue();
         await Assert.That(view.VisibleCount).IsEqualTo(4); // expanded, cursor still on src
@@ -82,7 +82,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task VimKeys_MoveCursorAndToggle()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         await Assert.That(view.HandleKey(KeyEvent.Char(new Rune('j')))).IsTrue();
         await Assert.That(view.CursorIndex).IsEqualTo(1);
@@ -97,7 +97,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task ToggleLeaf_IsNotConsumed()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         _ = view.HandleKey(KeyEvent.Simple(KeyCode.Down)); // README.md, a leaf
 
         await Assert.That(view.HandleKey(KeyEvent.Simple(KeyCode.Enter))).IsFalse();
@@ -108,7 +108,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task ExpandAllAndCollapseAll_OperateOnWholeForest()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         view.ExpandAll();
         await Assert.That(view.VisibleCount).IsEqualTo(5); // src, app.cs, lib, x.cs, README.md
@@ -119,7 +119,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task SetSnapshot_PreservesExpansionByKey()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         _ = view.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // expand /src
 
         view.SetSnapshot(SampleSnapshot()); // fresh node objects, same keys
@@ -131,7 +131,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task KeyGate_RefusesModifiedRunesButConsumesPlainOnes()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
 
         await Assert.That(view.HandleKey(KeyEvent.Char(new Rune('j'), KeyModifiers.Shift))).IsFalse();
         await Assert.That(view.HandleKey(KeyEvent.Char(new Rune('j'), KeyModifiers.Ctrl))).IsFalse();
@@ -142,7 +142,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task Preview_CallbackReceivesSelectedNodeAndPaintsLines()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         GenericTreeNode? seen = null;
         view.Preview = node =>
         {
@@ -163,7 +163,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task Preview_NoCallback_ShowsPlaceholder()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         var buffer = TestRender.Buffer(60, 8);
 
         view.Paint(buffer, new Rect(0, 0, 60, 8));
@@ -174,7 +174,7 @@ public class GenericTreeViewTests
     [Test]
     public async Task Paint_SplitsTreeAndPreviewIntoTwoPanes()
     {
-        var view = GenericTreeView.FromSnapshot(SampleSnapshot());
+        var view = GenericTreeSnapshotAdapter.FromSnapshot(SampleSnapshot());
         view.Preview = node => new[] { $"detail:{node.Label}" };
         var buffer = TestRender.Buffer(60, 8);
 
