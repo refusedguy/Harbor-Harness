@@ -54,6 +54,7 @@ internal static class CafPilotVerbs
 {
     internal static async Task<int> RunAsync(string verb, string[] rest)
     {
+        Harbor.App.Cli.Hosting.StartupProbe.Checkpoint("caf-entry");
         var app = ConsoleApp.Create();
         app.Add("version", CafPilotCommands.Version);
         app.Add("storage", CafStorageCommands.Storage);

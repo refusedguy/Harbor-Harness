@@ -130,7 +130,15 @@ public sealed class SetupChecklistDetector
     /// "not done", never a failed startup.
     /// </summary>
     /// <param name="ct">Cancellation token (cooperative — the wizard and the REPL both cancel on quit).</param>
-    public async Task<bool> CheckProviderHealthAsync(CancellationToken ct = default)
+    /// <param name="activeProvider">
+    ///     Provider of the active session model, when known. The stored
+    ///     <c>Identity.Provider</c> can be stale after a model override or a
+    ///     remote session selection, so probing it would contact a provider
+    ///     the user is not running.
+    /// </param>
+    public async Task<bool> CheckProviderHealthAsync(
+        CancellationToken ct = default,
+        ProviderId? activeProvider = null)
     {
         if (_healthCheck is null)
         {
@@ -148,7 +156,7 @@ public sealed class SetupChecklistDetector
             // Explicit choice only: HarborConfig.Provider always reports the
             // built-in fallback, so the raw identity is the honest signal for
             // "the user never picked a provider".
-            ProviderId? configured = loaded.Value.Identity.Provider;
+            ProviderId? configured = activeProvider ?? loaded.Value.Identity.Provider;
             if (configured is null)
             {
                 return false;

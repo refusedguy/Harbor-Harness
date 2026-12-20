@@ -16,7 +16,7 @@ namespace Harbor.Config.Tests;
 /// #823: this class writes nothing, which is exactly why it is easy to miss. It
 /// constructs an <see cref="AuthStore" />, and
 /// <c>SetupChecklistDetector.DetectAsync</c> calls
-/// <c>AuthStore.ListApiKeysAsync</c> (SetupChecklistDetector.cs:175,
+/// <c>AuthStore.ListApiKeysAsync</c> (SetupChecklistDetector.cs:183,
 /// re-anchored after the #1614 extraction to Harbor.Onboarding), which
 /// enumerates the ENTIRE process environment (AuthStore.cs:167, re-anchored after
 /// the #1625 extraction to Harbor.PolicyConfig) and synthesises a
@@ -188,6 +188,34 @@ public sealed class SetupChecklistDetectorTests
             await Assert.That(await detector.CheckProviderHealthAsync()).IsTrue();
             await Assert.That(health.Calls).IsEqualTo(1);
             await Assert.That(health.LastProviderId).IsEqualTo("kilocode");
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Test]
+    public async Task CheckProviderHealth_ActiveProviderOverride_ProbesTheActiveProvider()
+    {
+        var health = new StubHealthCheck(Result.Success(new ProviderHealth(12, 3)));
+        (SetupChecklistDetector detector, JsonConfigStore store, string dir, _) = Create(health);
+        try
+        {
+            await store.UpdateAsync(c =>
+            {
+                c.Provider = "kilocode";
+                c.Onboarded = true;
+                return c;
+            });
+
+            bool healthy = await detector.CheckProviderHealthAsync(
+                activeProvider: ProviderId.Create("openrouter"));
+
+            await Assert.That(healthy).IsTrue();
+            await Assert.That(health.Calls).IsEqualTo(1);
+            await Assert.That(health.LastProviderId).IsEqualTo("openrouter")
+                .Because("a stale stored provider must not probe the provider the active session is not using");
         }
         finally
         {

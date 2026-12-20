@@ -74,8 +74,20 @@ internal static class HelpVerbs
 
     internal static int PrintVersion()
     {
-        Console.WriteLine("Harbor v0.4.0-alpha");
+        Console.WriteLine($"Harbor v{FormatAssemblyVersion(typeof(HelpVerbs).Assembly.GetName().Version)}");
         Console.WriteLine($".NET {Environment.Version}");
         return 0;
+    }
+
+    internal static string FormatAssemblyVersion(Version? version)
+    {
+        if (version is null)
+        {
+            return "0.0.0";
+        }
+
+        return version.Build >= 0
+            ? $"{version.Major}.{version.Minor}.{version.Build}"
+            : $"{version.Major}.{version.Minor}";
     }
 }

@@ -128,6 +128,13 @@ public sealed class RequiredHarborVersionGateTests
     ///     different number.
     /// </summary>
     [Test]
+    public async Task CurrentHarborVersion_MatchesTheReleaseTag()
+    {
+        await Assert.That(PluginLifecycle.CurrentHarborVersion).IsEqualTo(new Version(0, 5, 0))
+            .Because("the plugin compatibility version shares the assembly version source of truth");
+    }
+
+    [Test]
     public async Task Registrar_DefaultRuntimeVersion_IsTheOneReportedToThePlugin()
     {
         var host = new FakePluginLoadHost();

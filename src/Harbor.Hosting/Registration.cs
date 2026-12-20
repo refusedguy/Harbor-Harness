@@ -17,15 +17,23 @@ public static class Registration
         var ctx = services.AddHarborConfiguration(options);
 
         RegistrationLog.FeatureFlags(ctx.Logger, ctx.Options.Features.Plugins, ctx.Options.Features.SpectreTui, ctx.Options.Features.AllProviders);
+        options.StartupCheckpoint?.Invoke("harbor-config");
 
         services.AddHarborTelemetry(ctx)
-                .AddHarborCore(ctx)
-                .AddHarborHttpClients(ctx)
-                .AddHarborRegistries(ctx)
-                .AddHarborIntelligence(ctx)
-                .AddHarborStorage(ctx)
-                .AddHarborTui(ctx)
-                .AddHarborIpc(ctx);
+                .AddHarborCore(ctx);
+        options.StartupCheckpoint?.Invoke("harbor-core");
+        services.AddHarborHttpClients(ctx);
+        options.StartupCheckpoint?.Invoke("http-clients");
+        services.AddHarborRegistries(ctx);
+        options.StartupCheckpoint?.Invoke("registries");
+        services.AddHarborIntelligence(ctx);
+        options.StartupCheckpoint?.Invoke("intelligence");
+        services.AddHarborStorage(ctx);
+        options.StartupCheckpoint?.Invoke("storage");
+        services.AddHarborTui(ctx);
+        options.StartupCheckpoint?.Invoke("tui");
+        services.AddHarborIpc(ctx);
+        options.StartupCheckpoint?.Invoke("ipc-module");
 
         // #562: the two state members a module owns (EventBus, Registries) refuse
         // to be read before they are assigned, which catches a reader that moved

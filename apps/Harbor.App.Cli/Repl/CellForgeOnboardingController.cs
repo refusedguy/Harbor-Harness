@@ -46,11 +46,13 @@ internal sealed class CellForgeOnboardingController
             var host = (IReplHost)_host;
             var catalogue = new List<OnboardingProvider>(ProviderPresets.All.Count);
             var configured = new List<string>();
+            var liveProviders = new List<OnboardingProvider>();
             foreach (var preset in ProviderPresets.All)
             {
-                catalogue.Add(new OnboardingProvider(
+                var entry = new OnboardingProvider(
                     preset.Id, preset.DisplayName, preset.DefaultModel,
-                    preset.RequiresApiKey, preset.SetupHint));
+                    preset.RequiresApiKey, preset.SetupHint);
+                catalogue.Add(entry);
                 if (!preset.RequiresApiKey)
                 {
                     continue;
@@ -64,9 +66,18 @@ internal sealed class CellForgeOnboardingController
                 }
 
                 configured.Add(preset.Id);
+                liveProviders.Add(entry);
             }
 
-            _flow = new OnboardingFlow(catalogue, configured, await FetchLiveModelsAsync(host, catalogue, ct).ConfigureAwait(false), SelectableAgents(host));
+            // Only providers with a stored key can answer a model-list fetch;
+            // probing every preset would contact providers the user never
+            // configured. Providers without a key keep the preset-default
+            // free-text model step.
+            _flow = new OnboardingFlow(
+                catalogue,
+                configured,
+                await FetchLiveModelsAsync(host, liveProviders, ct).ConfigureAwait(false),
+                SelectableAgents(host));
             _flow.Start();
             if (_flow.IsComplete)
             {

@@ -46,6 +46,7 @@ internal static class HeadlessVerb
             (string.IsNullOrEmpty(runnerId) ? string.Empty : $" runner='{runnerId}'"));
         CliInfrastructure.PrintPairingBlock(host.Services, logger);
         HeadlessVerbLog.DaemonReady(logger, server.Endpoint);
+        StartupProbe.ReportOnce();
 
         using var shutdownCts = new CancellationTokenSource();
 

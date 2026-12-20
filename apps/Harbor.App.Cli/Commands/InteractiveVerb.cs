@@ -26,6 +26,7 @@ internal static class InteractiveVerb
             InteractiveVerbLog.StartupScriptFailed(logger, scriptResult.Error);
         }
         var runner = CliInfrastructure.CreateRunner(host.Services);
+        StartupProbe.Checkpoint("runner-ready");
         int exitCode = await runner.RunInteractiveAsync().ConfigureAwait(false);
         InteractiveVerbLog.InteractiveEnded(logger, exitCode);
         await CliInfrastructure.StopIpcAsync(host.Services, logger).ConfigureAwait(false);

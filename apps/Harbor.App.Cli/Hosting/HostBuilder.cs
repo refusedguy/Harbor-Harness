@@ -31,8 +31,11 @@ internal static partial class HostBuilder
     public static IHost Build(params string[] args)
     {
         string harborDir = EnsureHarborLayout();
+        StartupProbe.Checkpoint("ensure-layout");
         var builder = Host.CreateApplicationBuilder();
+        StartupProbe.Checkpoint("create-builder");
         ConfigureLogging(builder, args);
+        StartupProbe.Checkpoint("configure-logging");
 
         // The bootstrap provider carries the console logger the host is
         // configured through. Its queue is written by a background thread, so
@@ -44,12 +47,16 @@ internal static partial class HostBuilder
         ServiceProvider bootstrap = builder.Services.BuildServiceProvider();
         _loggerFactory = bootstrap.GetRequiredService<ILoggerFactory>();
         _logger = _loggerFactory.CreateLogger(typeof(HostBuilder).FullName ?? "HostBuilder");
+        StartupProbe.BindLogger(_logger);
+        StartupProbe.Checkpoint("bootstrap-provider");
         HostBuilderLog.BuildingHost(_logger);
 
         builder.Services.AddCliConfiguration(_loggerFactory, out var cliConfig);
+        StartupProbe.Checkpoint("cli-config");
 
         // Весь граф — один вызов. Специфика CLI выражена пресетом (§3.3).
         builder.Services.AddHarbor(CliOptions(harborDir, cliConfig, builder.Configuration));
+        StartupProbe.Checkpoint("add-harbor");
 
         // #3378: the CLI owns the receiving-half delivery policy (#2667). Core
         // registers an ungated HookRunner; re-register here so advisory hooks
@@ -82,6 +89,7 @@ internal static partial class HostBuilder
         }
 
         var host = builder.Build();
+        StartupProbe.Checkpoint("host-build");
 
         // TaskTool holds a DeferredSubAgentRunner forwarder (built eagerly in
         // RegistriesModule, before ISessionStore/IAgentLoop exist). Its Attach
@@ -90,10 +98,12 @@ internal static partial class HostBuilder
         // every task call in every session fails CanSpawn with the misleading
         // "sub-agents cannot invoke" error on a detached forwarder.
         _ = host.Services.GetRequiredService<Harbor.Abstractions.Agents.ISubAgentRunner>();
+        StartupProbe.Checkpoint("host-warmup");
 
         AttachQuestionPresenter(host.Services);
 
         TraceRecorder traceRecorder = TraceRecorder.Start(harborDir);
+        StartupProbe.Checkpoint("host-ready");
         return new BootstrappedHost(host, bootstrap, traceRecorder);
     }
 
@@ -246,6 +256,7 @@ internal static partial class HostBuilder
         DefaultTuiRenderer = cliConfig.DefaultTuiRenderer,
         RuntimeSwappable = cliConfig.RuntimeSwappable,
         Configuration = configuration,
+        StartupCheckpoint = StartupProbe.Checkpoint,
         BootstrapLoggerFactory = () => _loggerFactory,
     };
 
