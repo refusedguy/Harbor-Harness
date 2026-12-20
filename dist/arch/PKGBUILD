@@ -1,0 +1,33 @@
+# Maintainer: Harbor maintainers
+# Prebuilt NativeAOT package. No local compilation.
+#
+# Build from this directory in the repository layout with `makepkg -si`.
+# If the PKGBUILD is copied elsewhere, place harbor.service beside it.
+pkgname=harbor-bin
+pkgver=0.4.0
+pkgrel=1
+pkgdesc="Modular AI coding agent (prebuilt NativeAOT CLI)"
+arch=('x86_64')
+url="https://github.com/refusedguy/Harbor-Harness"
+license=('MIT')
+provides=('harbor')
+conflicts=('harbor')
+options=('!strip')
+depends=('glibc' 'gcc-libs')
+source=("harbor-${pkgver}.tar.gz::https://github.com/refusedguy/Harbor-Harness/releases/download/v${pkgver}/harbor-linux-x64.tar.gz")
+# Replace with the hash from the release's SHA256SUMS.txt for the tagged build.
+sha256sums=('SKIP')
+
+package() {
+    install -Dm755 "${srcdir}/Harbor.App.Cli" "${pkgdir}/usr/lib/harbor/Harbor.App.Cli"
+    install -d "${pkgdir}/usr/lib/harbor/providers"
+    install -m644 "${srcdir}/providers/"*.json "${pkgdir}/usr/lib/harbor/providers/"
+
+    install -d "${pkgdir}/usr/bin"
+    printf '%s\n' '#!/bin/sh' 'exec /usr/lib/harbor/Harbor.App.Cli "$@"' > "${pkgdir}/usr/bin/harbor"
+    chmod 755 "${pkgdir}/usr/bin/harbor"
+
+    unit="${startdir}/harbor.service"
+    [ -f "$unit" ] || unit="${startdir}/../systemd/harbor.service"
+    install -Dm644 "$unit" "${pkgdir}/usr/lib/systemd/user/harbor.service"
+}

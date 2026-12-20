@@ -1,0 +1,23 @@
+[Unit]
+Description=Harbor daemon
+Documentation=https://github.com/refusedguy/Harbor-Harness
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=HARBOR_MODE=ipc-server
+ExecStart=/usr/bin/env harbor serve
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=10
+# Optional overrides, for example:
+# Environment=HARBOR_IPC_PIPE=harbor-ipc
+# Environment=HARBOR_LISTEN=loopback
+# Environment=HARBOR_PORT=48710
+# Environment=HARBOR_MODEL=kilocode/tencent/hy3:free
+# Environment=KILO_API_KEY=klo_xxxxxxxxxxxxxxxxxxxxxx
+
+[Install]
+WantedBy=default.target
