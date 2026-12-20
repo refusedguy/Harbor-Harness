@@ -6,6 +6,7 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.App.Cli.Hosting;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Ipc;
@@ -167,6 +168,7 @@ internal static class CliInfrastructure
                 CliInfrastructureLog.StartingIpcServer(logger, server.Endpoint);
                 await server.StartAsync().ConfigureAwait(false);
             }
+            StartupProbe.Checkpoint("ipc-bind");
         }
         else if (string.Equals(mode, "ipc-client", StringComparison.OrdinalIgnoreCase))
         {
@@ -176,6 +178,7 @@ internal static class CliInfrastructure
                 CliInfrastructureLog.ConnectingIpcClient(logger);
                 await client.ConnectAsync().ConfigureAwait(false);
             }
+            StartupProbe.Checkpoint("ipc-connect");
         }
     }
 

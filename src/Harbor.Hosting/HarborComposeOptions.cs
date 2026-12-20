@@ -108,6 +108,12 @@ public sealed class HarborComposeOptions
     public Microsoft.Extensions.Configuration.IConfiguration? Configuration { get; init; }
 
     /// <summary>
+    ///     Optional callback notified at composition phase boundaries. The CLI
+    ///     wires this to its startup probe; null keeps composition silent.
+    /// </summary>
+    public Action<string>? StartupCheckpoint { get; init; }
+
+    /// <summary>
     ///     App-provided bootstrap logger factory (already wired to the app's
     ///     logging providers). When null, Hosting creates a quiet internal one.
     /// </summary>

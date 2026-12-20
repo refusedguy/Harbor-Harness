@@ -5,6 +5,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
+using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Events;
 using Harbor.App.Cli.Repl;
@@ -82,11 +83,12 @@ public class CellForgeReplSmokeTests
             configStore,
             authStore,
             providerRegistry);
+        var healthCheck = new CountingHealthCheck();
         var runner = new CellForgeReplRunner(
             new CellForgeCoreServices(
                 configStore, providerRegistry, agentRegistry, authStore, bus, agent,
                 legacySlash, NullLogger<CellForgeReplRunner>.Instance),
-            new CellForgeOptionalServices(null, null, null, null, null, null, null, null),
+            new CellForgeOptionalServices(null, null, null, null, healthCheck, null, null, null),
             new CellForgeScreens(
                 session, screen, bridge, input, backend,
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
@@ -98,6 +100,8 @@ public class CellForgeReplSmokeTests
 
         // EOF после простоя — штатный выход.
         await Assert.That(exitCode).IsEqualTo(0);
+        await Assert.That(healthCheck.Calls).IsEqualTo(0)
+            .Because("an onboarded startup must not run the setup checklist's provider probe");
 
         string art = Art(session.Back);
         await Assert.That(art).Contains("скажи привет");          // локальное эхо промпта
@@ -377,6 +381,19 @@ public class CellForgeReplSmokeTests
         }
 
         public void Dispose() => _abortSource.Dispose();
+    }
+
+    private sealed class CountingHealthCheck : IProviderHealthCheck
+    {
+        public int Calls { get; private set; }
+
+        public Task<Result<ProviderHealth>> CheckAsync(
+            ProviderId providerId,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            return Task.FromResult(Result.Success(new ProviderHealth(1, 1)));
+        }
     }
 
     private sealed class StubConfigStore : IConfigStore

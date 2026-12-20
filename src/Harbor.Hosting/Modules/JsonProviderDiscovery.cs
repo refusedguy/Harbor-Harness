@@ -186,6 +186,10 @@ public static void RegisterJsonProviders(
         {
             try
             {
+                string embeddedId = Path.GetFileNameWithoutExtension(name);
+                if (seenIds.Contains(embeddedId))
+                    continue;
+
                 var loaded = ProviderConfig.LoadFromJson(content);
                 if (loaded.IsFailure)
                 {
@@ -202,19 +206,25 @@ public static void RegisterJsonProviders(
                 if (config.Id is "anthropic" or "openai" or "ollama") continue;
                 if (!seenIds.Add(config.Id)) continue;
 
-                var http = httpClientFactory.CreateClient($"provider:{config.Id}");
-                http.Timeout = TimeSpan.FromSeconds(config.Timeout);
                 // §OOP-002 (RESOLVED): attach provider-specific compat flags
                 // (Strategy pattern) so the client can apply them without hardcoding
                 // provider ids. #195: via a sealed copy — configs are immutable.
-                config = config.WithQuirks(ProviderCompatFlags.For(config.GetProviderId()));
-                builder.AddProvider(config.Id, () => new OpenAiCompatibleLlmClient(
-                    http, config,
-                    new ConfigAuthResolver(authStore, config.Id),
-                    modelCatalog,
-                    loggerFactory.CreateLogger<OpenAiCompatibleLlmClient>())
-                    // #1502: transient-retry at the provider seam (preflight = first event).
-                    .WithTransientRetry(loggerFactory));
+                ProviderConfig sealedConfig = config.WithQuirks(ProviderCompatFlags.For(config.GetProviderId()));
+                string providerId = sealedConfig.Id;
+                builder.AddProvider(providerId, () =>
+                {
+                    // The registry wraps this factory in Lazy<T>, so the HTTP
+                    // client is minted once and only when the provider is used.
+                    HttpClient http = httpClientFactory.CreateClient($"provider:{providerId}");
+                    http.Timeout = TimeSpan.FromSeconds(sealedConfig.Timeout);
+                    return new OpenAiCompatibleLlmClient(
+                        http, sealedConfig,
+                        new ConfigAuthResolver(authStore, providerId),
+                        modelCatalog,
+                        loggerFactory.CreateLogger<OpenAiCompatibleLlmClient>())
+                        // #1502: transient-retry at the provider seam (preflight = first event).
+                        .WithTransientRetry(loggerFactory);
+                });
             }
             catch (Exception ex)
             {
@@ -244,17 +254,22 @@ public static void RegisterJsonProviders(
             if (loaded.Id is "anthropic" or "openai" or "ollama") return;
             if (!seenIds.Add(loaded.Id)) return;
 
-            var http = httpClientFactory.CreateClient($"provider:{loaded.Id}");
-            http.Timeout = TimeSpan.FromSeconds(loaded.Timeout);
             // #195: configs are immutable — attach quirks via a sealed copy.
             var sealedConfig = loaded.WithQuirks(ProviderCompatFlags.For(loaded.GetProviderId()));
-            builder.AddProvider(sealedConfig.Id, () => new OpenAiCompatibleLlmClient(
-                http, sealedConfig,
-                new ConfigAuthResolver(authStore, sealedConfig.Id),
-                modelCatalog,
-                loggerFactory.CreateLogger<OpenAiCompatibleLlmClient>())
-                // #1502: transient-retry at the provider seam (preflight = first event).
-                .WithTransientRetry(loggerFactory));
+            builder.AddProvider(sealedConfig.Id, () =>
+            {
+                // One client per provider, built on first use (ProviderRegistry
+                // holds the factory in Lazy<T>), not for every provider at boot.
+                HttpClient http = httpClientFactory.CreateClient($"provider:{sealedConfig.Id}");
+                http.Timeout = TimeSpan.FromSeconds(sealedConfig.Timeout);
+                return new OpenAiCompatibleLlmClient(
+                    http, sealedConfig,
+                    new ConfigAuthResolver(authStore, sealedConfig.Id),
+                    modelCatalog,
+                    loggerFactory.CreateLogger<OpenAiCompatibleLlmClient>())
+                    // #1502: transient-retry at the provider seam (preflight = first event).
+                    .WithTransientRetry(loggerFactory);
+            });
         }
         catch (Exception ex)
         {

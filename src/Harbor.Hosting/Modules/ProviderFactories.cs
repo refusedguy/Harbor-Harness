@@ -95,6 +95,7 @@ internal static class ProviderFactories
         }
 
         registry.Freeze();
+        ctx.Options.StartupCheckpoint?.Invoke("provider-discovery");
         ProviderFactoriesLog.ProvidersRegistered(ctx.Logger, registry.GetRegisteredProviderIds().Count);
         return registry;
     }

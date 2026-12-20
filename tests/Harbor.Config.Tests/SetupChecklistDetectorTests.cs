@@ -196,6 +196,34 @@ public sealed class SetupChecklistDetectorTests
     }
 
     [Test]
+    public async Task CheckProviderHealth_ActiveProviderOverride_ProbesTheActiveProvider()
+    {
+        var health = new StubHealthCheck(Result.Success(new ProviderHealth(12, 3)));
+        (SetupChecklistDetector detector, JsonConfigStore store, string dir, _) = Create(health);
+        try
+        {
+            await store.UpdateAsync(c =>
+            {
+                c.Provider = "kilocode";
+                c.Onboarded = true;
+                return c;
+            });
+
+            bool healthy = await detector.CheckProviderHealthAsync(
+                activeProvider: ProviderId.Create("openrouter"));
+
+            await Assert.That(healthy).IsTrue();
+            await Assert.That(health.Calls).IsEqualTo(1);
+            await Assert.That(health.LastProviderId).IsEqualTo("openrouter")
+                .Because("a stale stored provider must not probe the provider the active session is not using");
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Test]
     public async Task CheckProviderHealth_Failure_IsPendingNotFatal()
     {
         var failed = new StubHealthCheck(Result.Failure<ProviderHealth>("unauthorized"));

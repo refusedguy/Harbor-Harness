@@ -1,3 +1,5 @@
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Widgets;
@@ -55,8 +57,9 @@ internal sealed class SetupChecklistController
     /// <summary>
     /// Startup pass: detect the local signals, publish the first snapshot and
     /// open the checklist on first run (setup never completed). The provider
-    /// probe is a network call — it runs off-thread and updates the snapshot in
-    /// place when it lands, so the first frame never waits on the network.
+    /// probe is a network call — it runs only when the first-run checklist is
+    /// actually shown and targets the active session provider, off-thread, so
+    /// the first frame never waits on the network.
     /// Never throws: detection is existence-tolerant by contract.
     /// </summary>
     /// <param name="ct">Cancellation token (REPL lifetime).</param>
@@ -78,14 +81,16 @@ internal sealed class SetupChecklistController
                 _gateArmed = true;
                 Overlay.Show(CurrentModel);
                 RequestFrame();
-            }
 
-            // Provider probe off the startup path. ProbeProviderHealthAsync
-            // awaits the probe and can only return a bool (every failure path is
-            // guarded inside the detector), so nothing is dropped on the floor.
-            TaskFireAndForget.Forget(
-                Task.Run(() => ProbeProviderHealthAsync(ct), CancellationToken.None),
-                ex => SetupChecklistControllerLog.ProbeFaulted(_host.Log, ex));
+                // Probe only when the checklist is actually shown, and only
+                // the active session's provider. An onboarded startup must not
+                // contact any provider catalog.
+                Result<ProviderId> active = ProviderId.TryCreate(_host.SessionModel.ProviderId);
+                ProviderId? activeProvider = active.IsSuccess ? active.Value : null;
+                TaskFireAndForget.Forget(
+                    Task.Run(() => ProbeProviderHealthAsync(activeProvider, ct), CancellationToken.None),
+                    ex => SetupChecklistControllerLog.ProbeFaulted(_host.Log, ex));
+            }
         }
         catch (OperationCanceledException)
         {
@@ -133,9 +138,9 @@ internal sealed class SetupChecklistController
     private SetupChecklistModel CurrentModel => SetupChecklistModel.Empty.WithCompletion(
         Volatile.Read(ref _completion));
 
-    private async Task ProbeProviderHealthAsync(CancellationToken ct)
+    private async Task ProbeProviderHealthAsync(ProviderId? activeProvider, CancellationToken ct)
     {
-        bool passed = await _detector.CheckProviderHealthAsync(ct).ConfigureAwait(false);
+        bool passed = await _detector.CheckProviderHealthAsync(ct, activeProvider).ConfigureAwait(false);
         Update(next => next[SetupTaskIds.ProviderHealth] = passed);
     }
 

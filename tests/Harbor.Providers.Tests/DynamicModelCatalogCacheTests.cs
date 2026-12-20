@@ -35,6 +35,29 @@ public class DynamicModelCatalogCacheTests
     };
 
     [Test]
+    public async Task Constructor_DoesNotCreateTheCacheDirectoryUntilAFetchNeedsIt()
+    {
+        string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-lazy-{Guid.NewGuid():N}");
+        try
+        {
+            using var http = new HttpClient(new StubHttpMessageHandler(_ => ModelsResponse("m1")));
+            var catalog = new DynamicModelCatalog(http, cacheDir, NullLogger<DynamicModelCatalog>.Instance);
+
+            await Assert.That(Directory.Exists(cacheDir)).IsFalse()
+                .Because("constructing the catalog at startup must not touch the filesystem");
+
+            Result<IReadOnlyList<ModelInfo>> result = await catalog.GetModelsAsync(Config("lazy"));
+
+            await Assert.That(result).IsSuccessful();
+            await Assert.That(Directory.Exists(cacheDir)).IsTrue();
+        }
+        finally
+        {
+            if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
+        }
+    }
+
+    [Test]
     public async Task GetModelsAsync_SeparatorBearingProviderId_StaysInsideCacheDirectory()
     {
         string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-{Guid.NewGuid():N}");

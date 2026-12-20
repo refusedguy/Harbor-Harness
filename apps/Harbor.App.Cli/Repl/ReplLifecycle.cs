@@ -245,6 +245,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         var inputReader = host.InputSource.Events;
 
         await RenderFrameAsync(ct).ConfigureAwait(false);
+        Harbor.App.Cli.Hosting.StartupProbe.Checkpoint("first-frame");
+        Harbor.App.Cli.Hosting.StartupProbe.ReportOnce(host.Log);
         SnapshotFrameModel();
         host._frameTicker.MarkRendered(Environment.TickCount64);
         ArmSpinner(spinnerTimer, animationClock);

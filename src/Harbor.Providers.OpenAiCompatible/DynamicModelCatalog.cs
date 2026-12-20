@@ -61,8 +61,6 @@ public sealed class DynamicModelCatalog : IModelCatalog
         _cacheDir = cacheDir;
         _logger = logger;
         _time = timeProvider ?? TimeProvider.System;
-        if (!Directory.Exists(_cacheDir))
-            Directory.CreateDirectory(_cacheDir);
     }
 
     public async Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(ProviderConfig config, CancellationToken ct = default)

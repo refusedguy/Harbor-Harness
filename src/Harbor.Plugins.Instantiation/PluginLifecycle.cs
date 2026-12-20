@@ -13,7 +13,20 @@ public static class PluginLifecycle
     ///     The current Harbor version reported to plugins via
     ///     <see cref="PluginContext.HarborVersion" />. Bumped with each Harbor release.
     /// </summary>
-    public static readonly Version CurrentHarborVersion = new(0, 4, 0);
+    public static readonly Version CurrentHarborVersion = ResolveAssemblyVersion();
+
+    private static Version ResolveAssemblyVersion()
+    {
+        Version? version = typeof(PluginLifecycle).Assembly.GetName().Version;
+        if (version is null)
+        {
+            return new Version(0, 0, 0);
+        }
+
+        return version.Build >= 0
+            ? new Version(version.Major, version.Minor, version.Build)
+            : new Version(version.Major, version.Minor);
+    }
 
     /// <summary>
     ///     Build a <see cref="PluginContext" /> for the supplied plugin, deriving

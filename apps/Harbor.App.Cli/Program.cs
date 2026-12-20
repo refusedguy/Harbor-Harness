@@ -19,6 +19,7 @@ public static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        StartupProbe.Begin(args);
         // Extract --script <path> (or --script=<path>) from args before dispatch.
         // The script is run after the host is built but before the REPL/ask loop
         // starts — so script-registered tools are available to the agent.
@@ -50,6 +51,7 @@ public static class Program
         // Global log flags are resolved above and stripped here so a leading
         // --log-level/-ll/--loglevel= form cannot become the dispatch token.
         args = CliArgs.StripLogArgs(args);
+        StartupProbe.Checkpoint("arg-parse");
         // Shared file logger — also used by HostBuilder. The file ALWAYS captures
         // down to Debug so post-mortem has the full picture. Per-run timestamped
         // file (harbor-cli-{timestamp}.log), FileMode.Append — never overwrites
@@ -109,6 +111,8 @@ public static class Program
             builder.SetMinimumLevel(LogLevel.Debug);
         });
         _logger = loggerFactory.CreateLogger(typeof(Program).FullName ?? "Program");
+        StartupProbe.BindLogger(_logger);
+        StartupProbe.Checkpoint("logging-init");
 
         ProgramLog.StartingCli(_logger, args.Length, string.Join(' ', args));
         ProgramLog.ConsoleLogLevel(_logger, consoleLevel, fileProvider.FilePath, interactiveTui);
@@ -117,6 +121,8 @@ public static class Program
             if (args.Length == 0)
             {
                 ProgramLog.NoArgsInteractive(_logger);
+                StartupProbe.SetCommand("repl");
+                StartupProbe.Checkpoint("dispatch");
                 return await InteractiveVerb.RunAsync(_logger, args, scriptPath);
             }
 
@@ -146,10 +152,14 @@ public static class Program
         if (!TryResolveEntryVerb(command, out string verbName))
         {
             ProgramLog.DispatchingCommand(_logger, command);
+            StartupProbe.SetCommand("repl");
+            StartupProbe.Checkpoint("dispatch");
             return await InteractiveVerb.RunAsync(_logger, Array.Empty<string>(), scriptPath);
         }
 
         ProgramLog.DispatchingCommand(_logger, verbName);
+        StartupProbe.SetCommand(verbName);
+        StartupProbe.Checkpoint("dispatch");
         return await CafPilotVerbs.RunAsync(
             verbName,
             verbName == "ask" && scriptPath is not null ? ["--script", scriptPath, ..tail] : tail);
@@ -159,6 +169,10 @@ public static class Program
             ProgramLog.UnhandledException(_logger, ex);
             Console.Error.WriteLine(ex.Message);
             return 1;
+        }
+        finally
+        {
+            StartupProbe.ReportOnce(_logger);
         }
     }
 

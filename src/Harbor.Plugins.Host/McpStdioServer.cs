@@ -24,7 +24,7 @@ internal sealed class McpStdioServer
 {
     private const string ProtocolVersion = "2024-11-05";
     private const string ServerName = "harbor-csharp-plugins";
-    private const string ServerVersion = "0.4.0-alpha";
+    private static readonly string ServerVersion = FormatAssemblyVersion();
 
     // #2228: tools/list is bounded twice, by tool count and by estimated byte
     // size, so a large plugin catalog yields a finite cursor chain instead of
@@ -374,6 +374,19 @@ internal sealed class McpStdioServer
         {
             McpStdioServerLog.SessionHookFailed(_logger, ex);
         }
+    }
+
+    private static string FormatAssemblyVersion()
+    {
+        Version? version = typeof(McpStdioServer).Assembly.GetName().Version;
+        if (version is null)
+        {
+            return "0.0.0";
+        }
+
+        return version.Build >= 0
+            ? $"{version.Major}.{version.Minor}.{version.Build}"
+            : $"{version.Major}.{version.Minor}";
     }
 
     private void WriteInitialize(Utf8JsonWriter w)

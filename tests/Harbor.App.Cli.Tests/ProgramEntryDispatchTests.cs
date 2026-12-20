@@ -24,6 +24,20 @@ public class ProgramEntryDispatchTests : CafVerbTestBase
     }
 
     [Test]
+    public async Task VersionVerb_PrintsAssemblyDerivedReleaseVersion()
+    {
+        var (exit, output, _) = await CaptureAsync(() =>
+            global::Harbor.App.Cli.Program.Main(["--loglevel", "Warning", "--version"]));
+
+        await Assert.That(exit).IsEqualTo(0);
+        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        await Assert.That(lines.Length).IsEqualTo(2);
+        await Assert.That(lines[0]).IsEqualTo("Harbor v0.5.0");
+        await Assert.That(lines[1]).StartsWith(".NET ");
+        await Assert.That(output.Contains("0.4.0-alpha", StringComparison.Ordinal)).IsFalse();
+    }
+
+    [Test]
     public async Task LeadingLogLevelFlag_IsStrippedBeforeVerbDispatch()
     {
         string[][] cases =
