@@ -429,6 +429,10 @@ jobs:
             # because the AOT job runs on EVERY push to dev/master, where the
             # merge is the backstop.
             aot:
+              # The workflow that defines the job and the headless IPC smoke it
+              # runs: editing either must exercise aot-publish rather than skip it.
+              - '.github/workflows/ci.yml'
+              - 'tools/aot-ipc-smoke.sh'
               - 'apps/Harbor.App.Cli/**'
               - 'contrib/tui/Harbor.Tui.RazorConsole/**'
               - 'contrib/tui/Harbor.Tui.Spectre/**'
@@ -3500,8 +3504,13 @@ jobs:
             grep -q -i "$p" publish/providers.txt \
               || { echo "::error::--providers is missing '$p' — the provider catalogue did not survive the publish"; cat publish/providers.txt; exit 1; }
           done
-          echo "smoke: version/help/providers all ran on the published AOT binary"
-          echo "smoke: version/help/providers all ran on the published AOT binary"
+          # The published native binary must also survive the real MessagePack
+          # IPC wire path with no credentials: v0.4.1 failed on SessionStatus
+          # formatter lookup and v0.4.2 on InvariantGlobalization even though the
+          # version/help/providers smoke was green.
+          timeout --kill-after=10 300 bash tools/aot-ipc-smoke.sh "$bin" | tee publish/ipc-smoke.txt
+
+          echo "smoke: version/help/providers/ipc round-trip all ran on the published AOT binary"
 
       - name: Compare the publish against the committed record
         run: |
@@ -3521,6 +3530,7 @@ jobs:
             publish/aot-publish.log
             publish/help.txt
             publish/providers.txt
+            publish/ipc-smoke.txt
           retention-days: 14
           # warn, not error: help.txt and providers.txt are only produced by the
           # LIVE branch of the smoke step, and today the publish fails so they do

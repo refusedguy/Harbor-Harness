@@ -59,6 +59,7 @@ internal static class CliVerbCatalog
 #if HARBOR_WITH_DAEMON
         new("status", []),
         new("ide", []),
+        new("ipc-smoke", []),
 #endif
         new("headless", ["--headless"]),
         new("plugin", []),
