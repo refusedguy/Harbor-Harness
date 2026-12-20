@@ -138,6 +138,44 @@ by capability (SDK-free static checks versus an SDK build), not by product.
 This note records the design for epic #1068. No gate, floor, or threshold
 was changed here.
 
+## Screen preview policy
+
+[`screen-preview.yml`](../.github/workflows/screen-preview.yml) renders
+the `ScreenPreviewHarness` scenarios on the merge base and on the PR
+head, and uploads base/after galleries plus a sticky PR comment. Its
+policy is opt-in, and that choice is deliberate:
+
+- It runs only when a PR carries the `tui-preview` label (on the
+  `labeled` event and on later pushes to that PR), or when someone
+  dispatches it on a branch. A PR that affects TUI pixels carries the
+  label, as the agent guide requires.
+- It is not a required check, and no always-running no-op version of
+  it exists. A required check must report on every PR head; a preview
+  job that usually does nothing would report a name that looks like
+  coverage where no preview was rendered. The always-reported name in
+  this repository is `gate` in `ci.yml`, and it decides from the lane
+  outcomes, not from preview artifacts.
+- It has no nightly lane on `dev`. A dev push has no PR to comment on
+  and the base and head of a nightly render are the same tree or one
+  commit apart, so the gallery would cost two worktree builds for a
+  review nobody is asked to make. Golden correctness on `dev` is
+  gated by the deterministic golden and UI tests in `ci.yml` and by
+  the `goldens` regeneration workflow, not by a rendered gallery.
+- The cost is the reason for the opt-in. One preview run builds two
+  worktrees (base and head) inside a 30 minute timeout. On every push
+  to a labelled PR that cost repeats, so turning the label on is a
+  deliberate spend.
+- What the preview proves is visual, not logical. A changed golden
+  without a rendered entry fails the preview job, and compile errors
+  in the head fail it too, but both are already caught by the `build`
+  and golden tests in `ci.yml`. The preview exists so a reviewer can
+  see the pixel change. It must never be read as a correctness gate.
+
+Revisit this policy only if the preview becomes cheap and
+deterministic enough to run on every UI pull request, or if the
+golden tests leave the required lane. Until then, the label is the
+trigger and the artifact is the evidence.
+
 ## What is not done in python
 
 Anything that needs a type, a symbol, or a resolved semantic model. A text
