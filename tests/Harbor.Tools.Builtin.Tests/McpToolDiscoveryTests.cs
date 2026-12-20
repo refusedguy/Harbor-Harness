@@ -172,24 +172,27 @@ public class McpToolDiscoveryTests
         await Assert.That(tools.GetAllTools()).IsEmpty();
     }
 
-    // The second call depends on Process.HasExited observing the first child's
-    // exit; under parallel load that observation can be stale and the dead
-    // process is reused. Serialize this one test with other process spawns.
+    // The fake server consumes each request line before exiting/answering.
+    // Without that, the client's write can race the child's exit and fail with
+    // a broken pipe on the healthy call, even though respawn itself is sound.
     [Test]
     [NotInParallel("process-spawn")]
     public async Task Adapter_CrashReturnsFailure_NextCallRespawnsTheProcess()
     {
         // #2227 / McpRegistry.cs:528-550: the adapter holds the server name, and
-        // GetProcess respawns a dead process on the next invocation. First spawn
-        // exits without a response; the second answers normally.
+        // GetProcess respawns a dead process on the next invocation. Odd calls
+        // exit without a response; even calls answer normally. Several cycles
+        // stress the discard/respawn path in one run.
         string counter = Path.GetTempFileName();
         string script = """
         c="$1"
-        n=$(cat "$c" 2>/dev/null || echo 0)
-        n=$((n+1))
-        echo "$n" > "$c"
-        if [ "$n" -eq 1 ]; then exit 0; fi
-        printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ok"}]}}'
+        while IFS= read -r _line; do
+          n=$(cat "$c" 2>/dev/null || echo 0)
+          n=$((n+1))
+          echo "$n" > "$c"
+          if [ $((n % 2)) -eq 1 ]; then exit 0; fi
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"ok"}]}}'
+        done
         """;
 
         await using var registry = new McpRegistry(NullLogger<McpRegistry>.Instance, McpTransportResolver.Default);
@@ -205,16 +208,20 @@ public class McpToolDiscoveryTests
             var adapter = new McpToolAdapter(registry, "flaky", "echo");
             using var args = JsonDocument.Parse("{}");
 
-            ToolResult first = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
-            await Assert.That(first.IsError).IsTrue();
-            await Assert.That(first.Output).Contains("flaky");
+            const int cycles = 4;
+            for (int cycle = 0; cycle < cycles; cycle++)
+            {
+                ToolResult first = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
+                await Assert.That(first.IsError).IsTrue();
+                await Assert.That(first.Output).Contains("flaky");
 
-            // #3061: the registry discards a broken process before the first
-            // call returns, so the next call respawns deterministically. Do not
-            // sleep/retry here — a stale-process regression must fail loudly.
-            ToolResult second = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
-            await Assert.That(second.IsError).IsFalse();
-            await Assert.That(second.Output).Contains("ok");
+                // #3061: the registry discards a broken process before the first
+                // call returns, so the next call respawns deterministically. Do not
+                // sleep/retry here — a stale-process regression must fail loudly.
+                ToolResult second = await adapter.ExecuteAsync(args.RootElement, TestToolContext.Create());
+                await Assert.That(second.IsError).IsFalse();
+                await Assert.That(second.Output).Contains("ok");
+            }
         }
         finally
         {

@@ -146,11 +146,16 @@ public class HotSwapTests
         var newFront = chain.Rent(40, 12);
         session.OfferSwap(newBack, newFront);
 
+        bool backAdopted;
+        bool frontAdopted;
         using (session.BeginFrameScope()) // adoption point
         {
-            await Assert.That(session.Back).IsSameReferenceAs(newBack);
-            await Assert.That(session.Front).IsSameReferenceAs(newFront);
+            backAdopted = ReferenceEquals(session.Back, newBack);
+            frontAdopted = ReferenceEquals(session.Front, newFront);
         }
+
+        await Assert.That(backAdopted).IsTrue();
+        await Assert.That(frontAdopted).IsTrue();
 
         // Both grids invalidated → next flush is a clean full repaint; the
         // retired pair is back in the pool for the next renter.

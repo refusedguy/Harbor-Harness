@@ -43,6 +43,7 @@ public class ReconnectableRpcClientTests
             var gotFirst = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             // Consumer: collect everything; resolve after six distinct turns.
+            Task subscriptionReady = server.SubscriptionReady;
             _ = Task.Run(async () =>
             {
                 try
@@ -72,7 +73,7 @@ public class ReconnectableRpcClientTests
             // Establish the subscription, fire event #1, and WAIT until the
             // client actually processed it — the cut must happen mid-stream,
             // not before the stream started.
-            await server.SubscriptionReady;
+            await subscriptionReady;
             await bus.PublishAsync(TestEvents.TurnStart());
             bool firstArrived = await gotFirst.Task.WaitAsync(TimeSpan.FromSeconds(10));
             await Assert.That(firstArrived).IsTrue();
@@ -139,6 +140,7 @@ public class ReconnectableRpcClientTests
             var restarted = new TaskCompletionSource<EventFrame>(TaskCreationOptions.RunContinuationsAsynchronously);
             int receivedCount = 0;
 
+            Task server1Ready = server1.SubscriptionReady;
             _ = Task.Run(async () =>
             {
                 try
@@ -163,7 +165,7 @@ public class ReconnectableRpcClientTests
                 }
             });
 
-            await server1.SubscriptionReady;
+            await server1Ready;
             for (int i = 1; i <= 3; i++)
                 await bus.PublishAsync(TestEvents.TurnStart(i), cancellationToken);
             await firstThree.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
@@ -171,10 +173,11 @@ public class ReconnectableRpcClientTests
             await server1.StopAsync();
 
             var server2 = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+            Task server2Ready = server2.SubscriptionReady;
             await server2.StartAsync(cancellationToken);
             try
             {
-                await server2.SubscriptionReady.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+                await server2Ready.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
                 await bus.PublishAsync(TestEvents.TurnStart(99), cancellationToken);
 
                 EventFrame newFrame = await restarted.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);

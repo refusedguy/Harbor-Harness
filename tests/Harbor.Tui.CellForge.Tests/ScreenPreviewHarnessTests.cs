@@ -8,7 +8,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// Preview harness contract: deterministic scenarios, env-gated artifact and
 /// gallery output, and the changed-golden coverage guard.
 /// </summary>
-[NotInParallel("pty")]
+[NotInParallel]
 public class ScreenPreviewHarnessTests
 {
     [After(Test)]
