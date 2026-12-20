@@ -114,6 +114,9 @@ public static class BashArgMatcher
     /// <param name="command">The raw command string from tool arguments.</param>
     public static bool IsDestructiveCommand(string command)
     {
+        if (!ContainsQuoteOrEscape(command))
+            return IsDestructiveCommandUnquoted(command.AsSpan());
+
         var segments = SplitSegments(command);
         for (int s = 0; s < segments.Count; s++)
         {
@@ -166,12 +169,7 @@ public static class BashArgMatcher
             for (; index < argv.Count; index++)
             {
                 string target = argv[index].TrimEnd('/', '\\');
-                if (target.Length == 0
-                    || target.Equals(".", StringComparison.Ordinal)
-                    || target.Equals("..", StringComparison.Ordinal)
-                    || target.Equals("~", StringComparison.Ordinal)
-                    || target.Equals("*", StringComparison.Ordinal)
-                    || target.EndsWith("/*", StringComparison.Ordinal))
+                if (IsDangerousTarget(target.AsSpan()))
                 {
                     return true;
                 }
@@ -191,6 +189,9 @@ public static class BashArgMatcher
     /// <param name="command">The raw command string from tool arguments.</param>
     public static IReadOnlyList<string> GetDenyMatchTargets(string command)
     {
+        if (!ContainsQuoteOrEscape(command))
+            return GetDenyMatchTargetsUnquoted(command.AsSpan());
+
         var segments = SplitSegments(command);
         List<string> targets = new();
 
@@ -234,6 +235,9 @@ public static class BashArgMatcher
     {
         if (HasShellMetacharacters(command)) return false;
 
+        if (!ContainsQuoteOrEscape(pattern) && !ContainsQuoteOrEscape(command))
+            return IsAllowedByPrefixRuleUnquoted(pattern, command);
+
         var expected = SplitArgv(pattern);
         if (expected.Count == 0) return false;
 
@@ -266,6 +270,243 @@ public static class BashArgMatcher
         }
 
         return true;
+    }
+
+    private static bool IsAllowedByPrefixRuleSlow(string pattern, string command)
+    {
+        var expected = SplitArgv(pattern);
+        if (expected.Count == 0) return false;
+
+        bool openEnded = expected[expected.Count - 1] == "*";
+        int fixedCount = openEnded ? expected.Count - 1 : expected.Count;
+        if (fixedCount == 0) return openEnded;
+
+        var segments = SplitSegments(command);
+        for (int s = 0; s < segments.Count; s++)
+        {
+            var argv = SplitArgv(segments[s]);
+            if (!SegmentMatchesPrefix(argv, expected, fixedCount, openEnded)) return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsAllowedByPrefixRuleUnquoted(string pattern, string command)
+    {
+        ReadOnlySpan<char> patternSpan = pattern.AsSpan();
+        Span<int> starts = stackalloc int[16];
+        Span<int> lengths = stackalloc int[16];
+        int expectedCount = 0;
+        int patternPos = 0;
+        while (NextToken(patternSpan, ref patternPos, out var patToken, out int start))
+        {
+            if (expectedCount == starts.Length)
+                return IsAllowedByPrefixRuleSlow(pattern, command);
+
+            starts[expectedCount] = start;
+            lengths[expectedCount] = patToken.Length;
+            expectedCount++;
+        }
+
+        if (expectedCount == 0) return false;
+
+        bool openEnded = lengths[expectedCount - 1] == 1
+                         && pattern[starts[expectedCount - 1]] == '*';
+        int fixedCount = openEnded ? expectedCount - 1 : expectedCount;
+        if (fixedCount == 0) return openEnded;
+
+        ReadOnlySpan<char> commandSpan = command.AsSpan();
+        int segmentPos = 0;
+        while (TryNextSegment(commandSpan, ref segmentPos, out var segment))
+        {
+            int tokenPos = 0;
+            int argc = 0;
+            while (NextToken(segment, ref tokenPos, out var token))
+            {
+                if (argc < fixedCount
+                    && !patternSpan.Slice(starts[argc], lengths[argc]).SequenceEqual(token))
+                {
+                    return false;
+                }
+
+                argc++;
+            }
+
+            if (openEnded ? argc < fixedCount : argc != fixedCount) return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsDestructiveCommandUnquoted(ReadOnlySpan<char> command)
+    {
+        int segmentPos = 0;
+        while (TryNextSegment(command, ref segmentPos, out var segment))
+        {
+            int tokenPos = 0;
+            if (!NextToken(segment, ref tokenPos, out var first)) continue;
+            if (!IsBasename(first, "rm")) continue;
+
+            bool recursive = false;
+            bool force = false;
+            ReadOnlySpan<char> firstTarget = default;
+            bool hasFirstTarget = false;
+            while (NextToken(segment, ref tokenPos, out var token))
+            {
+                if (token[0] != '-')
+                {
+                    firstTarget = token;
+                    hasFirstTarget = true;
+                    break;
+                }
+
+                if (token.Length == 1) continue;
+                if (token[1] == '-')
+                {
+                    if (token.Length == 2) break;
+                    if (token.SequenceEqual("--recursive")) recursive = true;
+                    else if (token.SequenceEqual("--force")) force = true;
+                    continue;
+                }
+
+                for (int k = 1; k < token.Length; k++)
+                {
+                    char flag = token[k];
+                    if (flag == 'r' || flag == 'R') recursive = true;
+                    else if (flag == 'f' || flag == 'F') force = true;
+                }
+            }
+
+            if (!recursive || !force) continue;
+
+            if (hasFirstTarget && IsDangerousTarget(firstTarget)) return true;
+            while (NextToken(segment, ref tokenPos, out var target))
+            {
+                if (IsDangerousTarget(target)) return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static IReadOnlyList<string> GetDenyMatchTargetsUnquoted(ReadOnlySpan<char> command)
+    {
+        List<string>? targets = null;
+        int segmentPos = 0;
+        while (TryNextSegment(command, ref segmentPos, out var segment))
+        {
+            int tokenPos = 0;
+            if (!NextToken(segment, ref tokenPos, out var first)) continue;
+
+            string argv0 = first.ToString();
+            int slash = first.LastIndexOf('/');
+            string basename = slash >= 0 && slash < first.Length - 1
+                ? first[(slash + 1)..].ToString()
+                : argv0;
+            List<string> list = targets ??= new List<string>(4);
+            AddUnique(list, argv0);
+            AddUnique(list, basename);
+
+            if (NextToken(segment, ref tokenPos, out var second))
+            {
+                var normalized = new StringBuilder(segment.Length);
+                normalized.Append(basename);
+                normalized.Append(' ');
+                normalized.Append(second);
+                while (NextToken(segment, ref tokenPos, out var rest))
+                {
+                    normalized.Append(' ');
+                    normalized.Append(rest);
+                }
+
+                AddUnique(list, normalized.ToString());
+            }
+        }
+
+        return targets is null ? Array.Empty<string>() : (IReadOnlyList<string>)targets;
+    }
+
+    private static bool ContainsQuoteOrEscape(string command)
+    {
+        for (int i = 0; i < command.Length; i++)
+        {
+            char c = command[i];
+            if (c == '\'' || c == '"' || c == '\\') return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsSegmentSeparator(char c) =>
+        c == ';' || c == '|' || c == '&' || c == '\n' || c == '\r';
+
+    private static bool IsTokenSeparator(char c) =>
+        c == ' ' || c == '\t' || c == '\n' || c == '\r';
+
+    private static bool TryNextSegment(
+        ReadOnlySpan<char> command,
+        ref int pos,
+        out ReadOnlySpan<char> segment)
+    {
+        while (pos < command.Length && IsSegmentSeparator(command[pos])) pos++;
+        if (pos >= command.Length)
+        {
+            segment = default;
+            return false;
+        }
+
+        int start = pos;
+        while (pos < command.Length && !IsSegmentSeparator(command[pos])) pos++;
+        segment = command[start..pos];
+        return true;
+    }
+
+    private static bool NextToken(ReadOnlySpan<char> segment, ref int pos, out ReadOnlySpan<char> token) =>
+        NextToken(segment, ref pos, out token, out _);
+
+    private static bool NextToken(
+        ReadOnlySpan<char> segment,
+        ref int pos,
+        out ReadOnlySpan<char> token,
+        out int start)
+    {
+        while (pos < segment.Length && IsTokenSeparator(segment[pos])) pos++;
+        if (pos >= segment.Length)
+        {
+            token = default;
+            start = pos;
+            return false;
+        }
+
+        start = pos;
+        while (pos < segment.Length && !IsTokenSeparator(segment[pos])) pos++;
+        token = segment[start..pos];
+        return true;
+    }
+
+    private static bool IsBasename(ReadOnlySpan<char> token, ReadOnlySpan<char> expected)
+    {
+        int slash = token.LastIndexOf('/');
+        ReadOnlySpan<char> basename = slash >= 0 && slash < token.Length - 1
+            ? token[(slash + 1)..]
+            : token;
+        return basename.SequenceEqual(expected);
+    }
+
+    private static bool IsDangerousTarget(ReadOnlySpan<char> target)
+    {
+        int length = target.Length;
+        while (length > 0 && (target[length - 1] == '/' || target[length - 1] == '\\')) length--;
+        ReadOnlySpan<char> trimmed = target[..length];
+        if (trimmed.Length == 0) return true;
+        if (trimmed.Length == 1)
+        {
+            char c = trimmed[0];
+            if (c == '.' || c == '~' || c == '*') return true;
+        }
+
+        if (trimmed.Length == 2 && trimmed[0] == '.' && trimmed[1] == '.') return true;
+        return trimmed.Length >= 2 && trimmed[^1] == '*' && trimmed[^2] == '/';
     }
 
     /// <summary>

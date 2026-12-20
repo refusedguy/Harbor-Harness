@@ -160,4 +160,80 @@ public sealed class BashArgMatcherScalingGates
 
         await result.AssertWithinBudgetsAsync("bash argv split per split");
     }
+
+    // ── #97 per-evaluation gates: the unquoted fast paths allocate nothing ──
+
+    private const int MatchCallsPerLeg = 100_000;
+
+    private const long MaxBytesPerUnquotedTargets = 768;
+
+    private const string QuotedFreeLongCommand = "cmd a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15";
+
+    private static PerfGateLeg DriveUnquotedMatchers(int calls)
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var sw = Stopwatch.StartNew();
+        for (int i = 0; i < calls; i++)
+        {
+            if (!BashArgMatcher.IsDestructiveCommand("cd / && rm -rf ."))
+                throw new InvalidOperationException("Gate measured a non-destructive result for a compound rm -rf .");
+            if (!BashArgMatcher.IsAllowedByPrefixRule("git diff *", "git diff --stat src/a.cs"))
+                throw new InvalidOperationException("Gate measured a prefix rule miss for a matching command.");
+        }
+
+        sw.Stop();
+        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    private static PerfGateLeg DriveDenyTargets(int calls)
+    {
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var sw = Stopwatch.StartNew();
+        for (int i = 0; i < calls; i++)
+        {
+            IReadOnlyList<string> targets = BashArgMatcher.GetDenyMatchTargets(QuotedFreeLongCommand);
+            if (targets.Count < 2 || !targets[0].Equals("cmd", StringComparison.Ordinal))
+                throw new InvalidOperationException("Gate measured no usable deny targets.");
+        }
+
+        sw.Stop();
+        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task UnquotedMatcherFastPaths_AllocateNothingPerCall()
+    {
+        PerfGateResult result = await PerfGate.MeasureAsync(
+            work: calls => Task.FromResult(DriveUnquotedMatchers(calls)),
+            units: MatchCallsPerLeg,
+            options: new PerfGateOptions
+            {
+                Label = "bash-unquoted-matcher-fast-paths",
+                MaxBytesPerUnit = 0,
+                RequirePositiveBytes = false,
+            });
+
+        await result.AssertWithinBudgetsAsync("BashArgMatcher unquoted matcher fast paths per call");
+        await Assert.That(result.BytesPerUnit).IsEqualTo(0.0)
+            .Because(
+                "IsDestructiveCommand and IsAllowedByPrefixRule compare spans on the unquoted path, so they must "
+                + "allocate nothing; measured " + result.BytesPerUnit + " B per call.");
+    }
+
+    [Test]
+    [Timeout(120_000)]
+    public async Task GetDenyMatchTargets_UnquotedMultiToken_CostPerCall_StaysWithinBudget()
+    {
+        PerfGateResult result = await PerfGate.MeasureAsync(
+            work: calls => Task.FromResult(DriveDenyTargets(calls)),
+            units: 20_000,
+            options: new PerfGateOptions
+            {
+                Label = "bash-deny-targets-unquoted",
+                MaxBytesPerUnit = MaxBytesPerUnquotedTargets,
+            });
+
+        await result.AssertWithinBudgetsAsync("BashArgMatcher.GetDenyMatchTargets unquoted per call");
+    }
 }
