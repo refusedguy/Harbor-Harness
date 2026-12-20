@@ -33,7 +33,7 @@ public static class GenericPalette
             DimStyle = new CellStyle(attrs: StyleAttr.Dim);
         }
 
-        private static PackedColor Project(RgbColor c) => PackedColor.Rgb(c.R, c.G, c.B);
+        private static PackedColor Project(RgbColor c) => TerminalColorOutput.Project(c, TerminalColorPalette.ColorMode);
 
         public readonly PackedColor _accent, _success, _warning, _error, _tool, _text, _muted, _border;
         public readonly PackedColor _panel, _surface, _surface2;

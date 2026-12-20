@@ -54,7 +54,7 @@ public static class ChatPalette
             DimStyle = new CellStyle(attrs: StyleAttr.Dim);
         }
 
-        private static PackedColor Project(RgbColor c) => PackedColor.Rgb(c.R, c.G, c.B);
+        private static PackedColor Project(RgbColor c) => TerminalColorOutput.Project(c, TerminalColorPalette.ColorMode);
 
         public readonly PackedColor _accent, _success, _warning, _error, _tool, _systemToken, _text, _muted;
         public readonly PackedColor _bg, _panel, _surface, _surface2, _border;
@@ -126,7 +126,7 @@ public static class ChatPalette
     public static PackedColor SystemToken => C._systemToken;
     /// <summary>Primary text on the active surfaces.</summary>
     public static PackedColor Text => C._text;
-    /// <summary>Muted / secondary text and hints (dark: #5C6773).</summary>
+    /// <summary>Muted / secondary text and hints (dark: #8995A6, WCAG AA on every surface).</summary>
     public static PackedColor Muted => C._muted;
 
     // Surfaces — used by cell-diff rendering (borders, fills) when a block

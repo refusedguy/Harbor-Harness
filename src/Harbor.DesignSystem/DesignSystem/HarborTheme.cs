@@ -38,7 +38,7 @@ public sealed record HarborTheme(
         Surface: new RgbColor(0x13, 0x18, 0x20),
         Surface2: new RgbColor(0x1A, 0x1F, 0x2B),
         Border: new RgbColor(0x2E, 0x36, 0x45),
-        Muted: new RgbColor(0x5C, 0x67, 0x73),
+        Muted: new RgbColor(0x89, 0x95, 0xA6),
         Text: new RgbColor(0xB3, 0xB9, 0xC5));
 
     /// <summary>Daylight sibling: paper surfaces, darker accents for contrast.</summary>
@@ -56,7 +56,7 @@ public sealed record HarborTheme(
         Surface: new RgbColor(0xFA, 0xFA, 0xF8),
         Surface2: new RgbColor(0xEF, 0xED, 0xE8),
         Border: new RgbColor(0xC9, 0xC5, 0xBC),
-        Muted: new RgbColor(0x8A, 0x8F, 0x98),
+        Muted: new RgbColor(0x66, 0x6B, 0x75),
         Text: new RgbColor(0x2A, 0x2E, 0x37));
 
     /// <summary>Amber-lit dark: warm surfaces, golden accent.</summary>
@@ -74,7 +74,7 @@ public sealed record HarborTheme(
         Surface: new RgbColor(0x22, 0x1A, 0x14),
         Surface2: new RgbColor(0x2B, 0x21, 0x1A),
         Border: new RgbColor(0x4A, 0x3A, 0x2C),
-        Muted: new RgbColor(0x8A, 0x7B, 0x6C),
+        Muted: new RgbColor(0xB0, 0xA0, 0x8D),
         Text: new RgbColor(0xE8, 0xDC, 0xC8));
 
     /// <summary>Cold navy dark: steel surfaces, mint success, sky accent.</summary>
@@ -92,7 +92,7 @@ public sealed record HarborTheme(
         Surface: new RgbColor(0x12, 0x18, 0x26),
         Surface2: new RgbColor(0x1A, 0x22, 0x33),
         Border: new RgbColor(0x2A, 0x38, 0x50),
-        Muted: new RgbColor(0x5C, 0x6F, 0x87),
+        Muted: new RgbColor(0x8E, 0xA1, 0xBA),
         Text: new RgbColor(0xB8, 0xC4, 0xD4));
 
     /// <summary>Built-in catalog in switcher order.</summary>

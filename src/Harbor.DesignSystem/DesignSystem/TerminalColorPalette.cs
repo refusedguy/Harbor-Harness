@@ -48,8 +48,24 @@ public static class TerminalColorPalette
     // CS0420 warning a `ref volatile` argument would produce.
     private static ThemeSnapshot _snapshot = new(HarborTheme.HarborDark, null);
 
+    private static int _colorMode;
+
     /// <summary>The active theme instance (unpatched).</summary>
     public static HarborTheme Current => Volatile.Read(ref _snapshot).Theme;
+
+    /// <summary>Terminal colour capability the palette projections target (default truecolor).</summary>
+    public static ColorOutputMode ColorMode => (ColorOutputMode)Volatile.Read(ref _colorMode);
+
+    /// <summary>Publishes a colour capability and re-projects derived palettes.</summary>
+    public static void SetColorMode(ColorOutputMode mode)
+    {
+        if (Interlocked.Exchange(ref _colorMode, (int)mode) == (int)mode)
+        {
+            return;
+        }
+
+        RaiseThemeChanged();
+    }
 
     /// <summary>Fired after <see cref="Apply" /> or <see cref="SetOverrides" /> changed the effective catalog.</summary>
     public static event EventHandler? ThemeChanged;

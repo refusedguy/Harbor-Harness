@@ -424,10 +424,10 @@ public static class ThemeJson
     }
 
     /// <summary>
-    /// WCAG lint (§Accessibility): body text below 4.5:1, muted text below
-    /// 3:1, and accent/status roles below 3:1 on every rendered surface
-    /// (background, panel, surface, surface2) are flagged as warnings, never
-    /// fatal — a theme author may deliberately trade contrast for style.
+    /// WCAG lint (§Accessibility): body and muted text below 4.5:1, and
+    /// accent/status roles below 3:1 on every rendered surface (background,
+    /// panel, surface, surface2) are flagged as warnings, never fatal — a theme
+    /// author may deliberately trade contrast for style.
     /// </summary>
     private static IReadOnlyList<string> LintContrast(HarborTheme theme)
     {
@@ -442,9 +442,6 @@ public static class ThemeJson
             }
         }
 
-        Check("text", theme.Text, "background", theme.Background, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
-        Check("muted", theme.Muted, "background", theme.Background, Accessibility.UiComponentRatio, "3:1");
-
         (string Name, RgbColor Color)[] surfaces =
         [
             ("background", theme.Background),
@@ -455,16 +452,8 @@ public static class ThemeJson
 
         foreach (var (surfaceName, surface) in surfaces)
         {
-            if (surfaceName != "background")
-            {
-                Check("text", theme.Text, surfaceName, surface, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
-            }
-
-            if (surfaceName is "panel" or "surface")
-            {
-                Check("muted", theme.Muted, surfaceName, surface, Accessibility.UiComponentRatio, "3:1");
-            }
-
+            Check("text", theme.Text, surfaceName, surface, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
+            Check("muted", theme.Muted, surfaceName, surface, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
             Check("accent", theme.Accent, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
             Check("success", theme.Success, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
             Check("warning", theme.Warning, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");

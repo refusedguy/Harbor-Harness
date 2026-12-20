@@ -41,7 +41,7 @@ public enum BoxStyle : byte
 /// sidebar SECTION headings in <c>SideBarView</c>);</item>
 /// <item>chrome backgrounds → <see cref="GenericPalette.Panel"/> /
 /// <see cref="GenericPalette.Surface"/> (theme Panel/Surface slots);</item>
-/// <item>message separators → <see cref="GenericPalette.Dim"/> (thin dim line).</item>
+/// <item>message separators → <see cref="GenericPalette.Border"/> (quiet hairline).</item>
 /// </list>
 /// The chat feed itself keeps the default background as the reference surface —
 /// panels read darker/lighter against it, so the eye catches the zones.
@@ -72,8 +72,8 @@ public static class PanelChrome
     /// <summary>Alternate chrome background — theme Surface slot.</summary>
     public static PackedColor SurfaceBackground => GenericPalette.Surface;
 
-    /// <summary>Inter-message separator style — thin dim line.</summary>
-    public static CellStyle SeparatorStyle => GenericPalette.Dim;
+    /// <summary>Inter-message separator style — ultra-subtle theme hairline.</summary>
+    public static CellStyle SeparatorStyle => new(GenericPalette.Border);
 
     /// <summary>No-shift focus-row left bar glyph (focused).</summary>
     public const char FocusBarGlyph = '▌';
@@ -238,17 +238,17 @@ public static class PanelChrome
     }
 
     /// <summary>
-    /// Paints an inter-message separator: a thin dim <c>─</c> line across
+    /// Paints an inter-message separator: a quiet theme hairline <c>─</c> across
     /// (<paramref name="x"/>, <paramref name="y"/>, <paramref name="width"/>)
-    /// in <see cref="SeparatorStyle"/>. No-op when <paramref name="width"/>
-    /// is not positive. Message blocks call this in their trailing gap row when
-    /// <see cref="BlockPaintContext.ShowSeparators"/> is set, so answers stop
-    /// blending into each other.
+    /// in <see cref="SeparatorStyle"/>, keeping the surface already under it.
+    /// No-op when <paramref name="width"/> is not positive. Message blocks call
+    /// this in their trailing gap row when <see cref="BlockPaintContext.ShowSeparators"/>
+    /// is set, so answers stop blending into each other.
     /// </summary>
     public static void PaintMessageSeparator(ScreenBuffer buffer, int x, int y, int width)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        if (width <= 0)
+        if (width <= 0 || y < 0 || y >= buffer.Rows)
         {
             return;
         }
@@ -257,7 +257,17 @@ public static class PanelChrome
         var glyph = new Rune(RuleGlyph);
         for (int i = 0; i < width; i++)
         {
-            buffer.SetRune(x + i, y, glyph, in style);
+            int cx = x + i;
+            if (cx < 0 || cx >= buffer.Cols)
+            {
+                continue;
+            }
+
+            Cell existing = buffer.Get(cx, y);
+            var cellStyle = existing.Style.Bg.IsDefault
+                ? style
+                : new CellStyle(style.Fg, existing.Style.Bg, style.Attrs);
+            buffer.SetRune(cx, y, glyph, in cellStyle);
         }
     }
 
