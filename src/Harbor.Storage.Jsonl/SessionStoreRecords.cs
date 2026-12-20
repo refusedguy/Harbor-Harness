@@ -4,6 +4,7 @@
 // decomposition). The store orchestrates I/O + caching; this file owns the
 // on-disk schema (line-1 header, message lines, parsed-message cache entry).
 
+using System.Collections.Immutable;
 using System.Text.Json.Serialization;
 using Harbor.Abstractions.Models;
 
@@ -56,9 +57,10 @@ internal readonly record struct SessionFileStat(DateTimeOffset LastWriteUtc, lon
 internal sealed record SessionCacheEntry(
     DateTimeOffset FileLastWriteUtc,
     long FileLength,
-    IReadOnlyList<AgentMessage> Surface,
+    ImmutableList<AgentMessage> Surface,
     SessionTranscript Transcript,
-    IReadOnlyList<SessionLogEntry> Log)
+    ImmutableList<SessionLogEntry> Log,
+    bool HasRewinds = false)
 {
     /// <summary>True when this entry was parsed from exactly this file state.</summary>
     internal bool IsFreshFor(SessionFileStat stat) =>
