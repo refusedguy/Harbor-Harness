@@ -8,6 +8,7 @@ Wants=network-online.target
 Type=simple
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=HARBOR_MODE=ipc-server
+Environment=HARBOR_TUI=plain
 ExecStart=/usr/bin/env harbor serve
 Restart=on-failure
 RestartSec=2
