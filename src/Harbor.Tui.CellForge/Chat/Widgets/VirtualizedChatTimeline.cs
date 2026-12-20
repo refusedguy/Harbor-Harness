@@ -399,9 +399,11 @@ public sealed partial class VirtualizedChatTimeline
         long maxScroll = TotalHeightAfter(_lastViewportH);
         long target = Math.Clamp(ScrollY + lines, 0, maxScroll);
 
-        // Unpin only on an actual upward move: a wheel tick while the content
-        // fits (or already at row 0) is a no-op and must not drop follow-tail.
-        if (lines < 0 && target < ScrollY)
+        // Unpin on an actual upward move. A measured no-op tick while the
+        // content fits (or already at row 0) must not drop follow-tail, but a
+        // pre-layout scroll request (no viewport measured yet) keeps the legacy
+        // unpin contract so cold callers can position the viewport explicitly.
+        if (lines < 0 && (target < ScrollY || _lastViewportH < 0))
         {
             FollowTail = false;
         }

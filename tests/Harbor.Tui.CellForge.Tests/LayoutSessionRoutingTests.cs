@@ -46,14 +46,17 @@ public class ScreenSessionResizeTests
     }
 
     [Test]
-    public async Task Grow_DoesNotEmitEd2()
+    public async Task Grow_EmitsEd2_ToClearReflowedCells()
     {
+        // Growth may preserve or reflow old terminal cells while the reset
+        // FRONT is blank; the frame must erase before diffing or those old
+        // cells survive as ghosts (stale text, chrome bands, panel blocks).
         var (session, backend, writer) = Make(10, 5);
         session.Resize(30, 12);
         session.BeginFrame();
         await session.FlushFrameAsync();
 
-        await Assert.That(backend.Escaped.Contains("\\e[2J")).IsFalse();
+        await Assert.That(backend.Escaped.Contains("\\e[2J")).IsTrue();
     }
 
     [Test]
