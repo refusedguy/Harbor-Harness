@@ -48,44 +48,6 @@ public class LlmClientAuthFailureTests
     }
 
     [Test]
-    public async Task CompatModels_AuthFailure_ReturnsFailureWithoutHttp()
-    {
-        var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException(
-            "HTTP must not be called when API-key resolution failed."));
-        string cacheDir = Path.Combine(Path.GetTempPath(), "harbor-models-auth-" + Guid.NewGuid().ToString("N"));
-        try
-        {
-            var config = new ProviderConfig
-            {
-                Id = "stub",
-                BaseUrl = "http://stub",
-                ModelsUrl = "http://stub/models",
-            };
-            var catalog = new DynamicModelCatalog(
-                new HttpClient(handler),
-                cacheDir,
-                NullLogger<DynamicModelCatalog>.Instance);
-            var client = new OpenAiCompatibleLlmClient(
-                new HttpClient(handler),
-                config,
-                new FailingAuthResolver(),
-                catalog,
-                NullLogger<OpenAiCompatibleLlmClient>.Instance);
-
-            Result<IReadOnlyList<ModelInfo>> result = await client.GetModelsAsync();
-
-            await Assert.That(result.IsFailure).IsTrue();
-            await Assert.That(result.Error).Contains("API key");
-            await Assert.That(handler.Calls).IsEqualTo(0);
-        }
-        finally
-        {
-            if (Directory.Exists(cacheDir))
-                Directory.Delete(cacheDir, true);
-        }
-    }
-
-    [Test]
     public async Task AnthropicStream_AuthFailure_EmitsSingleAuthErrorWithoutHttp()
     {
         var handler = new StubHttpMessageHandler(_ => throw new InvalidOperationException(

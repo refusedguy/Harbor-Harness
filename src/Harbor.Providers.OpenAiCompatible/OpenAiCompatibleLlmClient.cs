@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Threading.Channels;
-using Harbor.Abstractions.Providers;
 using Harbor.Providers.Internal;
 using Harbor.Providers.OpenAiCompatible.Compat;
 using Microsoft.Extensions.Logging;
@@ -11,7 +10,6 @@ namespace Harbor.Providers.OpenAiCompatible;
 public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClient
 {
     private readonly ProviderConfig _config;
-    private readonly IAuthResolver _auth;
 
     private readonly ILogger<OpenAiCompatibleLlmClient> _logger;
     private readonly IModelCatalog _modelCatalog;
@@ -25,7 +23,6 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
         : base(http, auth, logger, config.GetProviderId())
     {
         _config = config;
-        _auth = auth;
         _modelCatalog = modelCatalog;
         _logger = logger;
     }
@@ -104,20 +101,7 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
         }
     }
 
-    public override async Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(CancellationToken cancellationToken = default)
-    {
-        // A keyed provider without a stored key cannot answer a catalog fetch.
-        // Return the auth failure before touching the network so model refresh
-        // and /model do not fan out to providers the user never configured.
-        if (!string.Equals(_config.AuthType, "none", StringComparison.OrdinalIgnoreCase))
-        {
-            Result<string> key = await _auth.ResolveApiKeyAsync(ProviderId.Value, cancellationToken).ConfigureAwait(false);
-            if (key.IsFailure)
-                return Result.Failure<IReadOnlyList<ModelInfo>>(key.Error);
-        }
-
-        return await _modelCatalog.GetModelsAsync(_config, cancellationToken).ConfigureAwait(false);
-    }
+    public override async Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(CancellationToken cancellationToken = default) => await _modelCatalog.GetModelsAsync(_config, cancellationToken).ConfigureAwait(false);
 
     // #1100: internal so the wire/scaling tests can drive the serializer
     // directly (InternalsVisibleTo covers Harbor.Providers.Tests). Also the

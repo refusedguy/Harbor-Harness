@@ -145,6 +145,11 @@ public class StartupProbeTests
             {
                 hasEnvironment = true;
             }
+            else if (typeName.Contains("MemoryConfiguration", StringComparison.Ordinal))
+            {
+                // HostApplicationBuilder seeds its default in-memory host config
+                // source; it reads no files and installs no watcher.
+            }
             else
             {
                 unexpected.Add(typeName);
