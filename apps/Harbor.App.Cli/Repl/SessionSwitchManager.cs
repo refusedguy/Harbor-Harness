@@ -5,6 +5,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Ui.Framework.Sessions;
 using Harbor.Ui.Framework.State;
 using Harbor.Registries.Agents;
 
@@ -26,7 +27,7 @@ internal interface ISessionSwitchTarget
     /// <summary>Bind the loaded session + agent definition to the host.</summary>
     void ApplySession(Session session, AgentDefinition definition);
     /// <summary>Full context swap + history replay; returns history on success, null otherwise.</summary>
-    Task<IReadOnlyList<AgentMessage>?> ReplayHistoryAsync(Session session, CancellationToken ct);
+    Task<IReadOnlyList<AgentMessage>?> ReplayHistoryAsync(Session session, int restoreScrollOffset, CancellationToken ct);
     /// <summary>Recompute token totals + sidebar identity for the target session.</summary>
     Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct);
     /// <summary>Announce a status line.</summary>
@@ -41,7 +42,12 @@ internal interface ISessionSwitchTarget
 ///     The <c>onSwitched</c> hook lets the owner drop cross-cutting state
 ///     (queued prompts) without the manager knowing the prompt pipeline.
 /// </summary>
-internal sealed class SessionSwitchManager(IReplHost host, Action onSwitched)
+internal sealed class SessionSwitchManager(
+    IReplHost host,
+    Action onSwitched,
+    Func<string, int>? recallScroll = null,
+    Action<string, int>? rememberScroll = null,
+    Action? onSessionApplied = null)
 {
     private readonly QuickSwitchSlots _quickSwitch = new();
 
@@ -70,10 +76,17 @@ internal sealed class SessionSwitchManager(IReplHost host, Action onSwitched)
             return;
         }
 
+        string previousSessionId = host.SessionModel.Id;
+        rememberScroll?.Invoke(previousSessionId, host.Store.State.Ui.ScrollOffset);
+        host.Selection.Clear();
+        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
+        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(loaded.Id)));
+
         target.ApplySession(loaded, definition);
         _quickSwitch.Push(loaded.Id);
+        onSessionApplied?.Invoke();
 
-        var history = await target.ReplayHistoryAsync(loaded, ct).ConfigureAwait(false);
+        var history = await target.ReplayHistoryAsync(loaded, recallScroll?.Invoke(loaded.Id) ?? 0, ct).ConfigureAwait(false);
         await target.RefreshSidebarAsync(loaded, history, ct).ConfigureAwait(false);
 
         await SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
@@ -85,6 +98,18 @@ internal sealed class SessionSwitchManager(IReplHost host, Action onSwitched)
             new SessionTab(SessionId.Create(loaded.Id), loaded.Title)));
         onSwitched();
         host.WakeUp();
+    }
+
+    internal static ImmutableArray<ChatLine> ToChatLines(IReadOnlyList<AgentMessage> messages)
+    {
+        var lines = ImmutableArray.CreateBuilder<ChatLine>(messages.Count);
+        for (int i = 0; i < messages.Count; i++)
+        {
+            (ChatRole role, string text) = SessionFactory.MessageToChatLine(messages[i]);
+            lines.Add(new ChatLine(role, text));
+        }
+
+        return lines.ToImmutable();
     }
 
     public async Task SwitchToSlotAsync(char chord, CancellationToken ct)
@@ -237,7 +262,8 @@ internal sealed class SessionSwitchManager(IReplHost host, Action onSwitched)
             host.SessionModel = session;
         }
 
-        public async Task<IReadOnlyList<AgentMessage>?> ReplayHistoryAsync(Session session, CancellationToken ct)
+        public async Task<IReadOnlyList<AgentMessage>?> ReplayHistoryAsync(
+            Session session, int restoreScrollOffset, CancellationToken ct)
         {
             // Full context swap: drop old blocks/selection/tracking, then replay
             // the target session's persisted history so the switch lands on a
@@ -247,46 +273,43 @@ internal sealed class SessionSwitchManager(IReplHost host, Action onSwitched)
             host.Selection.Clear();
             host.ScrollTimelineToEnd();
 
-            if (host.SessionStore is not { } store)
+            IReadOnlyList<AgentMessage>? messages = null;
+            if (host.SessionStore is { } store)
             {
-                return null;
-            }
-
-            // #1744: the TRANSCRIPT, not the raw message list. A session whose
-            // last turn was cut in half is replayed with the interrupted calls
-            // closed and marked, so the reader SEES that the turn was never
-            // closed instead of wondering why a tool call has no answer.
-            var transcript = await store.GetTranscriptAsync(session.Id, ct).ConfigureAwait(false);
-            if (transcript.IsSuccess)
-            {
-                if (transcript.Value.Messages.Count > 0)
+                // #1744: the TRANSCRIPT, not the raw message list. A session whose
+                // last turn was cut in half is replayed with the interrupted calls
+                // closed and marked, so the reader SEES that the turn was never
+                // closed instead of wondering why a tool call has no answer.
+                var transcript = await store.GetTranscriptAsync(session.Id, ct).ConfigureAwait(false);
+                if (transcript.IsSuccess)
                 {
-                    host.Bridge.ReplayHistory(transcript.Value.Messages);
+                    messages = transcript.Value.Messages;
                 }
-
-                return transcript.Value.Messages;
-            }
-
-            if (transcript.IsFailure)
-            {
-                // The failure arm, and it is LOUD: a store that cannot report
-                // a transcript state (an out-of-tree one) still has its
-                // messages, so the reader gets them — without the
-                // interrupted-turn marker, which is less and not wrong — but
-                // the gap is said out loud instead of passing for a whole
-                // transcript.
-                Announce("! " + transcript.Error + " — показан исходный журнал сессии");
-
-                var history = await store.GetMessagesAsync(session.Id, ct).ConfigureAwait(false);
-                if (history.IsSuccess && history.Value.Count > 0)
+                else
                 {
-                    host.Bridge.ReplayHistory(history.Value);
-                }
+                    // The failure arm, and it is LOUD: a store that cannot report
+                    // a transcript state (an out-of-tree one) still has its
+                    // messages, so the reader gets them — without the
+                    // interrupted-turn marker, which is less and not wrong — but
+                    // the gap is said out loud instead of passing for a whole
+                    // transcript.
+                    Announce("! " + transcript.Error + " — показан исходный журнал сессии");
 
-                return history.IsSuccess ? history.Value : null;
+                    var history = await store.GetMessagesAsync(session.Id, ct).ConfigureAwait(false);
+                    messages = history.IsSuccess ? history.Value : null;
+                }
             }
 
-            return null;
+            if (messages is { Count: > 0 })
+            {
+                host.Bridge.ReplayHistory(messages);
+            }
+
+            var lines = messages is null
+                ? ImmutableArray<ChatLine>.Empty
+                : ToChatLines(messages);
+            SessionStoreHydration.Hydrate(host.Store, session, lines, restoreScrollOffset);
+            return messages;
         }
 
         public async Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct)

@@ -24,6 +24,7 @@ public static class SessionReducer
     {
         var next = new UiState
         {
+            Ui = TerminalUiState.Empty with { ScrollOffset = Math.Max(0, h.ScrollOffset) },
             Chat = ChatDomainState.Empty with
             {
                 Model = h.Model,

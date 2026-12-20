@@ -1,0 +1,357 @@
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Channels;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Providers;
+using Harbor.Abstractions.Tools;
+using Harbor.App.Cli.Commands;
+using Harbor.Ipc;
+using Harbor.TestKit;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Streaming;
+using Harbor.Ui.Framework.State;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Harbor.App.Cli.Tests;
+
+/// <summary>
+///     Attach UX: immediate history replay on connect and the disconnect /
+///     reconnect banner with a preserved transcript and an idle footer.
+/// </summary>
+public class AttachUxTests
+{
+    [Test]
+    public async Task Attach_HistoryPaintsBeforeAnyPrompt_AndLaterAgentStartDoesNotDuplicate()
+    {
+        Session session = ReplTestRig.MakeSession("attach-history", "History session");
+        UserMessage user = TestMessages.User("HISTORY-USER-MARKER", sessionId: session.Id);
+        using JsonDocument args = JsonDocument.Parse("{}");
+        AssistantMessage assistant = TestMessages.AssistantParts(
+            [
+                new TextPart("HISTORY-ANSWER-MARKER"),
+                new ToolCallPart("call-history-1", "read", args.RootElement.Clone()),
+            ],
+            sessionId: session.Id);
+        ToolResultMessage result = TestMessages.ToolResult(
+            [new ToolResultEntry("call-history-1", "read", "HISTORY-TOOL-MARKER", false)],
+            sessionId: session.Id);
+        AssistantMessage image = TestMessages.AssistantParts(
+            [new FilePart("history-shot.png", "image/png", 3, [1, 2, 3])],
+            sessionId: session.Id);
+        AgentMessage[] history = [user, assistant, result, image];
+
+        var client = new AttachFakeClient(session, history);
+        using var eventBus = new IpcEventBus(client, session.Id, NullLogger<IpcEventBus>.Instance);
+        using var remoteAgent = new RemoteAgent(client, eventBus, NullLogger<RemoteAgent>.Instance);
+        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        var stream = new GatedReadStream();
+        using var rig = ReplTestRig.Create(
+            inputStream: stream,
+            sessionStore: new RemoteSessionStore(client),
+            session: session,
+            eventBus: eventBus,
+            agent: remoteAgent);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        Task<int> run = rig.Runner.RunAsync(cts.Token);
+        await AsyncWaits.WaitForAsync(
+            () => ReplTestRig.Art(rig.ScreenSession.Back).Contains("HISTORY-ANSWER-MARKER", StringComparison.Ordinal),
+            "attach painted historical assistant content without a prompt",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
+        string art = ReplTestRig.Art(rig.ScreenSession.Back);
+        await Assert.That(art).Contains("HISTORY-USER-MARKER");
+        await Assert.That(art).Contains("HISTORY-ANSWER-MARKER");
+        await Assert.That(client.Prompts).IsEmpty();
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Any(
+            l => l.Text.Contains("HISTORY-USER-MARKER", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Any(
+            l => l.Text.Contains("HISTORY-TOOL-MARKER", StringComparison.Ordinal))).IsTrue();
+
+        int getBefore = client.GetMessagesCalls;
+        client.Publish(new HarborEvent.AgentStarted(session.Id));
+        await AsyncWaits.WaitForAsync(
+            () => client.GetMessagesCalls > getBefore,
+            "later AgentStart history refresh ran",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+        await Task.Delay(100);
+
+        art = ReplTestRig.Art(rig.ScreenSession.Back);
+        await Assert.That(art.Split("HISTORY-USER-MARKER").Length - 1).IsEqualTo(1);
+        await Assert.That(art.Split("HISTORY-ANSWER-MARKER").Length - 1).IsEqualTo(1);
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Count(
+            l => l.Text.Contains("HISTORY-USER-MARKER", StringComparison.Ordinal))).IsEqualTo(1);
+
+        stream.ReleaseEof();
+        await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Attach_EmptyHistory_StillStartsAndPaintsCleanly()
+    {
+        Session session = ReplTestRig.MakeSession("attach-empty-history", "Empty history");
+        var client = new AttachFakeClient(session, []);
+        using var eventBus = new IpcEventBus(client, session.Id, NullLogger<IpcEventBus>.Instance);
+        using var remoteAgent = new RemoteAgent(client, eventBus, NullLogger<RemoteAgent>.Instance);
+        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        var stream = new GatedReadStream();
+        using var rig = ReplTestRig.Create(
+            inputStream: stream,
+            sessionStore: new RemoteSessionStore(client),
+            session: session,
+            eventBus: eventBus,
+            agent: remoteAgent);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        Task<int> run = rig.Runner.RunAsync(cts.Token);
+        await AsyncWaits.WaitForAsync(
+            () => ReplTestRig.Art(rig.ScreenSession.Back).Contains("model: test/test-model", StringComparison.Ordinal),
+            "welcome chrome painted for empty history",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Length).IsEqualTo(0);
+        await Assert.That(client.Prompts).IsEmpty();
+        stream.ReleaseEof();
+        await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ReconnectingClient_PublishesRetryCountdown_ThenClearsOnReconnect()
+    {
+        Session session = ReplTestRig.MakeSession("attach-reconnect", "Reconnect session");
+        var client = new AttachFakeClient(session, []);
+        await using var reconnecting = new ReconnectingHarborClient(
+            client, NullLogger<ReconnectingHarborClient>.Instance, TimeSpan.FromMilliseconds(250));
+        var observed = new ConcurrentQueue<ReconnectStatus>();
+        EventHandler<ReconnectStatusEventArgs> observer =
+            (_, args) => observed.Enqueue(args.Status);
+        reconnecting.StatusChanged += observer;
+        using var eventBus = new IpcEventBus(reconnecting, session.Id, NullLogger<IpcEventBus>.Instance);
+        using var remoteAgent = new RemoteAgent(reconnecting, eventBus, NullLogger<RemoteAgent>.Instance);
+        remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
+        var stream = new GatedReadStream();
+        using var rig = ReplTestRig.Create(
+            inputStream: stream,
+            sessionStore: new RemoteSessionStore(reconnecting),
+            session: session,
+            eventBus: eventBus,
+            agent: remoteAgent);
+        rig.Runner.ApplyConnectionStatus(reconnecting.Status);
+        EventHandler<ReconnectStatusEventArgs> connectionHandler =
+            (_, args) => rig.Runner.ApplyConnectionStatus(args.Status);
+        reconnecting.StatusChanged += connectionHandler;
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        Task<int> run = rig.Runner.RunAsync(cts.Token);
+        await AsyncWaits.WaitForAsync(
+            () => client.SubscribeCalls >= 1,
+            "event subscription opened",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(20));
+
+        client.Publish(new HarborEvent.AgentStarted(session.Id));
+        AssistantMessage partial = AssistantMessage.Empty(session.Id, session.Model);
+        client.Publish(new HarborEvent.MessageUpdate(partial, "TRANSCRIPT-PRESERVED-MARKER\n"));
+        client.Publish(new HarborEvent.MessageEnd(partial));
+        await AsyncWaits.WaitForAsync(
+            () => ReplTestRig.Art(rig.ScreenSession.Back).Contains("TRANSCRIPT-PRESERVED-MARKER", StringComparison.Ordinal)
+                  && rig.Runner._replStore.State.Chat.IsAgentRunning,
+            "running transcript painted before the drop",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
+        client.BlockNextConnect();
+        client.SimulateDrop();
+        await AsyncWaits.WaitForAsync(
+            () => reconnecting.Status.IsReconnecting
+                  && rig.Runner.ConnectionBannerText is { } banner
+                  && banner.Contains("reconnecting", StringComparison.Ordinal)
+                  && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection lost", StringComparison.Ordinal)
+                  && !rig.Runner._replStore.State.Chat.IsAgentRunning,
+            "disconnect banner painted and footer returned to idle",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
+        string duringDrop = ReplTestRig.Art(rig.ScreenSession.Back);
+        await Assert.That(duringDrop).Contains("TRANSCRIPT-PRESERVED-MARKER");
+        await Assert.That(duringDrop).Contains("connection lost");
+        await Assert.That(rig.Runner.ConnectionBannerText).Contains("reconnecting");
+        await Assert.That(rig.Runner.ConnectionBannerText).Contains("attempt 1");
+        await Assert.That(rig.Runner._replStore.State.Chat.Status).IsEqualTo("idle");
+        await Assert.That(observed.Any(s => s.IsReconnecting && s.Attempt >= 1)).IsTrue();
+        client.AllowConnect();
+
+        await AsyncWaits.WaitForAsync(
+            () => !reconnecting.Status.IsReconnecting
+                  && rig.Runner.ConnectionBannerText is null
+                  && ReplTestRig.Art(rig.ScreenSession.Back).Contains("connection restored", StringComparison.Ordinal),
+            "reconnect cleared the banner and preserved the transcript",
+            timeout: TimeSpan.FromSeconds(10),
+            pollInterval: TimeSpan.FromMilliseconds(25));
+
+        int connectsAfterReconnect = client.ConnectCalls;
+        await Task.Delay(250);
+        string afterReconnect = ReplTestRig.Art(rig.ScreenSession.Back);
+        await Assert.That(afterReconnect).Contains("TRANSCRIPT-PRESERVED-MARKER");
+        await Assert.That(afterReconnect).Contains("connection restored");
+        await Assert.That(afterReconnect.Split("connection lost").Length - 1).IsEqualTo(1);
+        await Assert.That(afterReconnect.Split("connection restored").Length - 1).IsEqualTo(1);
+        await Assert.That(rig.Runner.ConnectionBannerText).IsNull();
+        await Assert.That(rig.Runner._replStore.State.Chat.Status).IsEqualTo("idle");
+        await Assert.That(client.ConnectCalls).IsEqualTo(connectsAfterReconnect);
+        await Assert.That(connectsAfterReconnect).IsLessThanOrEqualTo(2);
+
+        reconnecting.StatusChanged -= connectionHandler;
+        stream.ReleaseEof();
+        await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task ReconnectStatus_CountsDownSecondsFromDeadline()
+    {
+        const long now = 50_000;
+        var status = new ReconnectStatus(ReconnectPhase.Reconnecting, 2, now + 2_500);
+        await Assert.That(status.SecondsRemaining(now)).IsEqualTo(3);
+        await Assert.That(status.SecondsRemaining(now + 1_500)).IsEqualTo(1);
+        await Assert.That(status.SecondsRemaining(now + 3_000)).IsEqualTo(0);
+        await Assert.That(ReconnectStatus.Connected.SecondsRemaining(now)).IsEqualTo(0);
+    }
+
+    private sealed class AttachFakeClient : IHarborClient
+    {
+        private readonly Channel<object?> _events = Channel.CreateUnbounded<object?>();
+        private readonly IReadOnlyList<AgentMessage> _history;
+        private readonly Session _session;
+        private TaskCompletionSource<bool>? _connectGate;
+
+        public AttachFakeClient(Session session, IReadOnlyList<AgentMessage> history)
+        {
+            _session = session;
+            _history = history;
+        }
+
+        public bool Connected { get; private set; } = true;
+        public int ConnectCalls { get; private set; }
+        public int SubscribeCalls { get; private set; }
+        public int GetMessagesCalls { get; private set; }
+        public List<string> Prompts { get; } = [];
+
+        public bool IsConnected => Connected;
+
+        public void Publish(HarborEvent evt) => _events.Writer.TryWrite(evt);
+
+        public void SimulateDrop()
+        {
+            Connected = false;
+            _events.Writer.TryWrite(null);
+        }
+
+        public void BlockNextConnect() =>
+            _connectGate = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public void AllowConnect() => _connectGate?.TrySetResult(true);
+
+        public async Task ConnectAsync(CancellationToken ct = default)
+        {
+            if (_connectGate is { } gate)
+            {
+                await gate.Task.WaitAsync(ct).ConfigureAwait(false);
+                _connectGate = null;
+            }
+
+            ConnectCalls++;
+            Connected = true;
+        }
+
+        public Task DisconnectAsync(CancellationToken ct = default)
+        {
+            Connected = false;
+            return Task.CompletedTask;
+        }
+
+        public Task<Result> StartAgentAsync(string sessionId, string agentName, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success());
+
+        public Task<Result> AbortAgentAsync(CancellationToken ct = default) => Task.FromResult(Result.Success());
+
+        public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default)
+        {
+            Prompts.Add(prompt);
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result<Session>> CreateSessionAsync(
+            string dir, string agent, string provider, string model, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success(_session));
+
+        public Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<Session>>([_session]));
+
+        public Task<Result<Session>> GetSessionAsync(string sessionId, CancellationToken ct = default) =>
+            string.Equals(sessionId, _session.Id, StringComparison.Ordinal)
+                ? Task.FromResult(Result.Success(_session))
+                : Task.FromResult(Result.Failure<Session>($"Session '{sessionId}' not found."));
+
+        public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success());
+
+        public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
+            string sessionId, CancellationToken ct = default)
+        {
+            GetMessagesCalls++;
+            return Task.FromResult(Result.Success(_history));
+        }
+
+        public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>([]));
+
+        public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
+            string? providerId = null, CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>([]));
+
+        public Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ToolDescriptor>>([]));
+
+        public async IAsyncEnumerable<HarborEvent> SubscribeToEventsAsync(
+            [EnumeratorCancellation] CancellationToken ct = default,
+            ulong? sinceSequence = null)
+        {
+            SubscribeCalls++;
+            while (!ct.IsCancellationRequested)
+            {
+                object? item;
+                try
+                {
+                    item = await _events.Reader.ReadAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    yield break;
+                }
+
+                if (item is null)
+                {
+                    if (!Connected)
+                    {
+                        throw new IOException("daemon connection lost");
+                    }
+
+                    continue;
+                }
+
+                yield return (HarborEvent)item;
+            }
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

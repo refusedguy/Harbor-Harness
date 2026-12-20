@@ -2,6 +2,7 @@ using System.Text;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Filesystem;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
@@ -62,6 +63,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
 {
     /// <summary>Frame-render path (#95 slice, issue #1506) — see <see cref="ReplFrameRenderer"/>.</summary>
     private readonly ReplFrameRenderer _frames = new(host);
+    private string? _lastConnectionBanner;
 
     /// <summary>
     ///     Runs the REPL until quit. Returns the exit code
@@ -100,6 +102,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
 
         await PrintWelcomeAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
+        await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);
         ArmThemeWatcher();
 
         // Inline-image capability (issue #387): the probe ran once at startup,
@@ -266,6 +269,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             bool notified = false;
             bool usageChanged = false;
             bool retryChanged = false;
+            bool connectionChanged = false;
 
             Task<bool> inputWait = inputClosed
                 ? Task.FromResult(false)
@@ -375,6 +379,46 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 imagesChanged = true;
             }
 
+            if (host.TakeConnectionDisconnectNotice())
+            {
+                bool interrupted = IsRunActive(host);
+                if (interrupted)
+                {
+                    await EndInterruptedRunAsync(host, "⚠ connection lost — active run interrupted; reconnecting…", ct)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    host.Bridge.AppendSystemLine("⚠ connection lost — reconnecting…");
+                }
+
+                host._replStore.DamageAll();
+                connectionChanged = true;
+            }
+
+            if (host.TakeConnectionReconnectNotice())
+            {
+                if (IsRunActive(host))
+                {
+                    await EndInterruptedRunAsync(host, "✓ connection restored — interrupted run closed", ct)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    host.Bridge.AppendSystemLine("✓ connection restored");
+                }
+
+                host._replStore.DamageAll();
+                connectionChanged = true;
+            }
+
+            string? connectionBanner = host.ConnectionBannerText;
+            if (!string.Equals(_lastConnectionBanner, connectionBanner, StringComparison.Ordinal))
+            {
+                _lastConnectionBanner = connectionBanner;
+                connectionChanged = true;
+            }
+
             host.Bridge.Tick(Environment.TickCount64);
             string? retryBefore = host._status.Retry;
             host.Pipeline.UpdateRetryCountdown();
@@ -421,7 +465,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 retryChanged = true;
             }
 
-            if (inputChanged || eventsChanged || imagesChanged || themeChanged || notified || usageChanged || retryChanged)
+            if (inputChanged || eventsChanged || imagesChanged || themeChanged || notified || usageChanged || retryChanged || connectionChanged)
             {
                 host._frameDirtySeq++;
             }
@@ -510,18 +554,22 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             || host.Screen.Composer.IsAnimating;
         bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
         bool mascot = host.Bridge.IsMascotAnimating;
+        bool reconnecting = host.ConnectionStatus.IsReconnecting;
         bool keep = ShouldKeepHeartbeat(
             host._status.Mode,
             mascot || idleMicro,
             host._windowFocused,
-            fxDebt);
+            fxDebt,
+            reconnecting);
         int intervalMs = !keep
             ? Timeout.Infinite
-            : fxDebt || host.Bridge.IsStreaming || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
-                ? FastHeartbeatMs
-                : idleMicro && !mascot
-                    ? host.Screen.Status.IdleMicroMotionDelayMs
-                    : StandardHeartbeatMs;
+            : reconnecting
+                ? 250
+                : fxDebt || host.Bridge.IsStreaming || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
+                    ? FastHeartbeatMs
+                    : idleMicro && !mascot
+                        ? host.Screen.Status.IdleMicroMotionDelayMs
+                        : StandardHeartbeatMs;
         spinnerTimer.Change(keep ? intervalMs : Timeout.Infinite, Timeout.Infinite);
 
         // ENG5: the background animation clock lives exactly as long as the
@@ -546,8 +594,38 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// transitions) also keeps frames flowing until it settles.
     /// Internal for the heartbeat unit tests (InternalsVisibleTo).
     /// </summary>
-    internal static bool ShouldKeepHeartbeat(StatusBarMode mode, bool mascotAnimating, bool windowFocused = true, bool animationDebt = false) =>
-        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating || animationDebt);
+    internal static bool ShouldKeepHeartbeat(
+        StatusBarMode mode,
+        bool mascotAnimating,
+        bool windowFocused = true,
+        bool animationDebt = false,
+        bool reconnecting = false) =>
+        windowFocused && (mode is StatusBarMode.Running or StatusBarMode.Compacting || mascotAnimating || animationDebt || reconnecting);
+
+    private static bool IsRunActive(CellForgeReplRunner host) =>
+        host._replStore.State.Chat.IsAgentRunning
+        || host._replStore.State.Chat.Status == "running"
+        || host.Bridge.IsStreaming
+        || host.Pipeline.IsBusy
+        || host._status.Mode is StatusBarMode.Running or StatusBarMode.Compacting;
+
+    private static async ValueTask EndInterruptedRunAsync(CellForgeReplRunner host, string notice, CancellationToken ct)
+    {
+        host.Bridge.AppendSystemLine(notice);
+        var ended = new AgentEndEvent([], Cancelled: true);
+        _ = host._replStore.Dispatch(new ChatAppMsg.Agent(ended));
+        await host.Bridge.AcceptAsync(ended, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    ///     Projects a session switch/create onto the window title through the
+    ///     existing <see cref="ScreenSession.SetTerminalTitle" /> seam.
+    /// </summary>
+    internal static void SetSessionTitle(ScreenSession session, Session model, TerminalActivityState state = TerminalActivityState.Idle)
+    {
+        string subject = string.IsNullOrWhiteSpace(model.Title) ? "Harbor" : model.Title;
+        session.SetTerminalTitle(subject, AgentTitleGlyph.For(model.Agent), state);
+    }
 
     /// <summary>
     ///     #3109: compares a fresh stats snapshot with the threshold set by

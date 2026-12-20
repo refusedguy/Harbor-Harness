@@ -1,0 +1,359 @@
+using System.Text;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Providers;
+using Harbor.Abstractions.Sessions;
+using Harbor.App.Cli.Repl;
+using Harbor.Application.Configuration;
+using Harbor.Application.Permissions;
+using Harbor.Registries.Agents;
+using Harbor.Registries.Events;
+using Harbor.Registries.Providers;
+using Harbor.TestKit;
+using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Streaming;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.Framework.State;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace Harbor.App.Cli.Tests;
+
+/// <summary>
+///     Shared deterministic rig for REPL UX tests (attach history, reconnect
+///     status, session reset, abort gestures). It wires the real runner over a
+///     scripted screen/backend so tests observe painted frames and store state.
+/// </summary>
+internal sealed class ReplTestRig : IDisposable
+{
+    internal const int Cols = 100;
+    internal const int Rows = 30;
+
+    private readonly IEventBus _bus;
+
+    private ReplTestRig(
+        IEventBus bus,
+        Session sessionModel,
+        AgentDefinition agentDef,
+        IAgent agent,
+        TestConfigStore configStore,
+        FakeProviderRegistry providerRegistry,
+        FakeAgentRegistry agentRegistry,
+        AsyncOnlyBackend backend,
+        ScreenSession screenSession,
+        ComposerController composer,
+        StatusViewModel status,
+        ChatScreen screen,
+        ChatScreenBridge bridge,
+        TerminalInputSource input,
+        ISessionStore? sessionStore)
+    {
+        _bus = bus;
+        SessionStore = sessionStore;
+        SessionModel = sessionModel;
+        AgentDef = agentDef;
+        Agent = agent;
+        ConfigStore = configStore;
+        ProviderRegistry = providerRegistry;
+        AgentRegistry = agentRegistry;
+        Backend = backend;
+        ScreenSession = screenSession;
+        Composer = composer;
+        Status = status;
+        Screen = screen;
+        Bridge = bridge;
+        Input = input;
+
+        var legacySlash = new LegacySlashRunner(
+            new SlashCommandDispatcher(
+                NullLogger<SlashCommandDispatcher>.Instance,
+                new FakeToolRegistry(),
+                SessionStore ?? new FakeSessionStore(sessionModel),
+                new OnboardingWizard(configStore, new AuthStore(configStore)),
+                new PermissionService(agentRegistry, NullLogger<PermissionService>.Instance)),
+            agentRegistry,
+            configStore,
+            new AuthStore(configStore),
+            providerRegistry);
+
+        Runner = new CellForgeReplRunner(
+            new CellForgeCoreServices(
+                configStore,
+                providerRegistry,
+                agentRegistry,
+                new AuthStore(configStore),
+                bus,
+                agent,
+                legacySlash,
+                NullLogger<CellForgeReplRunner>.Instance),
+            new CellForgeOptionalServices(SessionStore, null, null, null, null, null, null, null),
+            new CellForgeScreens(
+                screenSession,
+                screen,
+                bridge,
+                input,
+                backend,
+                new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
+            sessionModel,
+            new NullModeController());
+        agent.Initialize(sessionModel, agentDef);
+    }
+
+    public Session SessionModel { get; }
+    public AgentDefinition AgentDef { get; }
+    public IAgent Agent { get; }
+    public TestReplAgent? TestAgent => Agent as TestReplAgent;
+    public TestConfigStore ConfigStore { get; }
+    public FakeProviderRegistry ProviderRegistry { get; }
+    public FakeAgentRegistry AgentRegistry { get; }
+    public AsyncOnlyBackend Backend { get; }
+    public ScreenSession ScreenSession { get; }
+    public ComposerController Composer { get; }
+    public StatusViewModel Status { get; }
+    public ChatScreen Screen { get; }
+    public ChatScreenBridge Bridge { get; }
+    public TerminalInputSource Input { get; }
+    public ISessionStore? SessionStore { get; }
+    public CellForgeReplRunner Runner { get; }
+
+    internal static Session MakeSession(string id, string title, string agent = "code", string model = "test-model", string provider = "test") =>
+        new(
+            id,
+            "proj",
+            Directory.GetCurrentDirectory(),
+            title,
+            agent,
+            model,
+            provider,
+            DateTimeOffset.UnixEpoch,
+            DateTimeOffset.UnixEpoch,
+            SessionMetadata.Empty);
+
+    internal static ReplTestRig Create(
+        Stream? inputStream = null,
+        ISessionStore? sessionStore = null,
+        Session? session = null,
+        IEventBus? eventBus = null,
+        IAgent? agent = null)
+    {
+        Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
+        AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
+        IAgent resolvedAgent = agent ?? new TestReplAgent();
+        var configStore = new TestConfigStore();
+        var agentRegistry = new FakeAgentRegistry(agentDef);
+        var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
+        var backend = new AsyncOnlyBackend();
+        var writer = new AnsiWriter(backend, syncUpdates: true);
+        var screenSession = new ScreenSession(writer, Cols, Rows, sizeSource: () => (Cols, Rows));
+        var composer = new ComposerController();
+        var status = new StatusViewModel { Model = $"{sessionModel.ProviderId}/{sessionModel.Model}" };
+        ChatScreen screen = ChatScreen.Build(composer, status);
+        screen.Timeline.Timeline.DisableEntranceFx();
+        IEventBus bus = eventBus ?? new InMemoryEventBus();
+        var bridge = new ChatScreenBridge(bus, screen.Timeline, status, autoSubscribe: false);
+        var input = new TerminalInputSource(
+            inputStream ?? new MemoryStream(Encoding.UTF8.GetBytes(string.Empty)),
+            new TerminalInputSourceOptions { SizeProvider = () => (Cols, Rows) });
+
+        var rig = new ReplTestRig(
+            bus,
+            sessionModel,
+            agentDef,
+            resolvedAgent,
+            configStore,
+            providerRegistry,
+            agentRegistry,
+            backend,
+            screenSession,
+            composer,
+            status,
+            screen,
+            bridge,
+            input,
+            sessionStore);
+        rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
+        return rig;
+    }
+
+    internal static string Art(Harbor.Tui.CellForge.Rendering.ScreenBuffer buffer)
+    {
+        var sb = new StringBuilder();
+        for (int y = 0; y < buffer.Rows; y++)
+        {
+            for (int x = 0; x < buffer.Cols; x++)
+            {
+                var cell = buffer.Get(x, y);
+                if (cell.Width == Harbor.Tui.CellForge.Rendering.Cell.WSkip)
+                {
+                    continue;
+                }
+
+                sb.Append(cell.Rune is >= 0x20 and <= 0x7E or >= 0xA0 and <= 0xFFFD
+                          && !char.IsSurrogate((char)cell.Rune)
+                    ? (char)cell.Rune
+                    : '?');
+            }
+
+            sb.Append('\n');
+        }
+
+        return sb.ToString();
+    }
+
+    public void Dispose()
+    {
+        Bridge.Dispose();
+        Input.Dispose();
+        if (_bus is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
+
+        Agent.Dispose();
+    }
+}
+
+internal sealed class TestReplAgent : IAgent
+{
+    private CancellationTokenSource _abortSource = new();
+    private AgentState? _state;
+
+    public int AbortRequests { get; private set; }
+    public int ResetAbortCalls { get; private set; }
+    public int PromptCalls { get; private set; }
+
+    public Maybe<AgentState> State => _state is { } bound ? Maybe.From(bound) : Maybe<AgentState>.None;
+
+    public CancellationToken AbortToken => _abortSource.Token;
+
+    public void Initialize(Session session, AgentDefinition agent) => _state = AgentState.Idle(session.Id, agent);
+
+    public void SetRunning(bool running)
+    {
+        if (_state is { } state)
+        {
+            _state = state with { IsRunning = running };
+        }
+    }
+
+    public void RequestAbort()
+    {
+        AbortRequests++;
+        _abortSource.Cancel();
+    }
+
+    public void ResetAbortSource()
+    {
+        ResetAbortCalls++;
+        if (_abortSource.IsCancellationRequested)
+        {
+            _abortSource.Dispose();
+            _abortSource = new CancellationTokenSource();
+        }
+    }
+
+    public IDisposable Subscribe(Func<AgentEvent, CancellationToken, ValueTask> listener) => new Nop();
+
+    public Task<Result> PromptAsync(UserMessage message, CancellationToken ct = default) => PromptAsync(message.Content, ct);
+
+    public Task<Result> PromptAsync(string text, CancellationToken ct = default)
+    {
+        PromptCalls++;
+        return Task.FromResult(Result.Success());
+    }
+
+    public Task WaitForIdleAsync(CancellationToken ct = default) => Task.CompletedTask;
+
+    public void Steer(AgentMessage message)
+    {
+    }
+
+    public void Dispose() => _abortSource.Dispose();
+
+    private sealed class Nop : IDisposable
+    {
+        public void Dispose()
+        {
+        }
+    }
+}
+
+internal sealed class TestConfigStore : IConfigStore
+{
+    public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default)
+    {
+        HarborConfig config = HarborConfig.Default;
+        config.Onboarded = true;
+        return Task.FromResult(Result.Success(config));
+    }
+
+    public Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default) =>
+        Task.FromResult(Result.Success());
+
+    public Task<Result> UpdateAsync(Func<HarborConfig, HarborConfig> updater, CancellationToken ct = default) =>
+        Task.FromResult(Result.Success());
+
+    public Task<Result<string>> GetApiKeyAsync(string providerId, CancellationToken ct = default) =>
+        Task.FromResult(Result.Failure<string>("not available in test rig"));
+}
+
+internal sealed class GatedReadStream : Stream
+{
+    private readonly byte[] _prefix;
+    private readonly SemaphoreSlim _eofGate = new(0, 1);
+    private int _offset;
+
+    public GatedReadStream(string prefix = "") => _prefix = Encoding.UTF8.GetBytes(prefix);
+
+    public void ReleaseEof() => _eofGate.Release();
+
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override async ValueTask<int> ReadAsync(
+        Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        int remaining = _prefix.Length - _offset;
+        if (remaining > 0)
+        {
+            int copied = Math.Min(remaining, buffer.Length);
+            _prefix.AsMemory(_offset, copied).CopyTo(buffer);
+            _offset += copied;
+            return copied;
+        }
+
+        await _eofGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        return 0;
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _eofGate.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

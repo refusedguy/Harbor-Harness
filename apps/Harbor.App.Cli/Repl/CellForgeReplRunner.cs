@@ -221,8 +221,22 @@ internal sealed class CellForgeReplRunner(
         this, _catalog, core.Logger, Tokens, new Lazy<LegacySlashRunner>(() => LegacySlash), Setup,
         optional.TurnChanges);
     internal void DisposePipeline() => _pipeline?.Dispose();
+    private readonly Dictionary<string, int> _sessionScrollOffsets = new(StringComparer.Ordinal);
+    private readonly Lock _connectionLock = new();
+    private ReconnectStatus _connectionStatus = ReconnectStatus.Connected;
+    private bool _pendingDisconnectNotice;
+    private bool _pendingReconnectNotice;
     private SessionSwitchManager? _sessions;
-    internal SessionSwitchManager Sessions => _sessions ??= new SessionSwitchManager(this, Pipeline.ClearQueue);
+    internal SessionSwitchManager Sessions => _sessions ??= new SessionSwitchManager(
+        this,
+        () =>
+        {
+            Pipeline.ClearQueue();
+            _composer.Buffer.Clear();
+        },
+        RecallSessionScroll,
+        RememberSessionScroll,
+        ApplySessionTitle);
     private SessionTitleService? _titles;
     internal SessionTitleService Titles => _titles ??= new SessionTitleService(this, core.Logger);
     internal ThemeFileWatcher? _themeWatcher;
@@ -328,6 +342,186 @@ internal sealed class CellForgeReplRunner(
 
     /// <summary>Memoized status snapshot (projector fast-path on quiet frames).</summary>
     internal UiState? _lastStatusSnapshot;
+
+    internal void RememberSessionScroll(string sessionId, int offset)
+    {
+        lock (_sessionScrollOffsets)
+        {
+            _sessionScrollOffsets[sessionId] = Math.Max(0, offset);
+        }
+    }
+
+    internal int RecallSessionScroll(string sessionId)
+    {
+        lock (_sessionScrollOffsets)
+        {
+            return _sessionScrollOffsets.TryGetValue(sessionId, out int offset) ? offset : 0;
+        }
+    }
+
+    internal ReconnectStatus ConnectionStatus
+    {
+        get
+        {
+            lock (_connectionLock)
+            {
+                return _connectionStatus;
+            }
+        }
+    }
+
+    internal string? ConnectionBannerText
+    {
+        get
+        {
+            ReconnectStatus status = ConnectionStatus;
+            if (!status.IsReconnecting)
+            {
+                return null;
+            }
+
+            int seconds = status.SecondsRemaining(Environment.TickCount64);
+            return seconds > 0
+                ? $"⚠ reconnecting in {seconds}s (attempt {status.Attempt})"
+                : $"⚠ reconnecting… (attempt {status.Attempt})";
+        }
+    }
+
+    internal void ApplyConnectionStatus(ReconnectStatus status)
+    {
+        bool changed;
+        lock (_connectionLock)
+        {
+            changed = _connectionStatus != status;
+            if (changed)
+            {
+                bool wasReconnecting = _connectionStatus.IsReconnecting;
+                _connectionStatus = status;
+                if (status.IsReconnecting)
+                {
+                    if (!wasReconnecting)
+                    {
+                        _pendingDisconnectNotice = true;
+                    }
+                }
+                else if (wasReconnecting)
+                {
+                    _pendingReconnectNotice = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            _wake.Writer.TryWrite(null);
+        }
+    }
+
+    internal bool TakeConnectionDisconnectNotice()
+    {
+        lock (_connectionLock)
+        {
+            if (!_pendingDisconnectNotice)
+            {
+                return false;
+            }
+
+            _pendingDisconnectNotice = false;
+            return true;
+        }
+    }
+
+    internal bool TakeConnectionReconnectNotice()
+    {
+        lock (_connectionLock)
+        {
+            if (!_pendingReconnectNotice)
+            {
+                return false;
+            }
+
+            _pendingReconnectNotice = false;
+            return true;
+        }
+    }
+
+    internal void ApplySessionTitle()
+    {
+        TerminalActivityState state = Bridge.IsStreaming
+            || _replStore.State.Chat.IsAgentRunning
+            || _status.Mode is StatusBarMode.Running or StatusBarMode.Compacting
+                ? TerminalActivityState.Busy
+                : TerminalActivityState.Idle;
+        ReplLifecycle.SetSessionTitle(ScreenSession, sessionModel, state);
+        _lastStoreViewport = -1;
+        _lastStoreTotal = -1;
+        _frameDirtySeq++;
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal async Task LoadInitialHistoryAsync(CancellationToken ct)
+    {
+        if (optional.SessionStore is not { } store)
+        {
+            return;
+        }
+
+        try
+        {
+            Result<IReadOnlyList<AgentMessage>> loaded = await store.GetMessagesAsync(sessionModel.Id, ct).ConfigureAwait(false);
+            if (loaded.IsFailure)
+            {
+                CellForgeReplRunnerLog.HistoryLoadFailed(core.Logger, loaded.Error);
+                return;
+            }
+
+            IReadOnlyList<AgentMessage> messages = loaded.Value;
+            if (messages.Count == 0)
+            {
+                return;
+            }
+
+            Bridge.ResetMessageTracking();
+            Bridge.ReplayHistory(messages);
+            var lines = SessionSwitchManager.ToChatLines(messages);
+            _ = _replStore.Dispatch(new ChatAppMsg.HydrateSession(
+                sessionModel.Model,
+                sessionModel.ProviderId,
+                sessionModel.Agent,
+                lines,
+                sessionModel.Status));
+            if (Screen.Sidebar is { } sidebar)
+            {
+                long tokensIn = 0, tokensOut = 0;
+                foreach (AgentMessage message in messages)
+                {
+                    if (message is AssistantMessage assistant)
+                    {
+                        tokensIn += assistant.Usage.InputTokens;
+                        tokensOut += assistant.Usage.OutputTokens;
+                    }
+                }
+
+                sidebar.State = sidebar.State with
+                {
+                    MessageCount = _timeline.Count,
+                    TokensIn = tokensIn,
+                    TokensOut = tokensOut,
+                };
+            }
+
+            _replStore.DamageAll();
+            _frameDirtySeq++;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            CellForgeReplRunnerLog.HistoryLoadFaulted(core.Logger, ex);
+        }
+    }
 
     /// <summary>
     /// ENG7 (issue #278) FPS ticker + frame short-circuit: the 60 fps gate
@@ -474,4 +668,10 @@ internal static partial class CellForgeReplRunnerLog
 {
     [LoggerMessage(EventId = 1, Level = LogLevel.Error, Message = "Tab-strip effect failed")]
     public static partial void TabStripEffectFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Could not load session history on start: {Error}")]
+    public static partial void HistoryLoadFailed(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Session history load faulted on start")]
+    public static partial void HistoryLoadFaulted(ILogger logger, Exception ex);
 }
