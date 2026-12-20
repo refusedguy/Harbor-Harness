@@ -91,10 +91,18 @@ public static class WireCodec
                     new ToolDescriptorMessagePackFormatter(),
                     new AgentMessageMessagePackFormatter(),
                     new AssistantMessageMessagePackFormatter(),
+                    new ToolResultMessageMessagePackFormatter(),
                     new ToolResultMessagePackFormatter(),
+                    new LlmEventMessagePackFormatter(),
                     new ModelInfoMessagePackFormatter()
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
+
+    private static readonly MessagePackSerializerOptions EventWireOptions =
+        MessagePackSerializerOptions.Standard.WithResolver(
+            MessagePack.Resolvers.CompositeResolver.Create(
+                new IMessagePackFormatter[] { new HarborEventDataMessagePackFormatter() },
+                Array.Empty<IFormatterResolver>()));
 
     // ── Write path (pooled, single write) ──────────────────────────────────
 
@@ -349,6 +357,12 @@ public static class WireCodec
                 (IReadOnlyList<AgentMessage>?)(object?)value, new AgentMessageMessagePackFormatter(), ct);
         }
 
+        if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
+        {
+            return SerializeReadOnlyList(
+                (IReadOnlyList<ToolResultMessage>?)(object?)value, new ToolResultMessageMessagePackFormatter(), ct);
+        }
+
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
             return SerializeReadOnlyList(
@@ -368,6 +382,30 @@ public static class WireCodec
         }
 
         return MessagePackSerializer.Serialize(value, WireOptions, ct);
+    }
+
+    /// <summary>
+    ///     Serialize a <see cref="HarborEventData" /> wire DTO using the explicit
+    ///     AOT-safe event formatter. Never consults <c>StandardResolver</c>.
+    /// </summary>
+    public static byte[] SerializeEventData(HarborEventData value, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return MessagePackSerializer.Serialize(value, EventWireOptions, ct);
+    }
+
+    /// <summary>
+    ///     Deserialize a <see cref="HarborEventData" /> wire DTO using the explicit
+    ///     AOT-safe event formatter. Never consults <c>StandardResolver</c>.
+    /// </summary>
+    public static HarborEventData? DeserializeEventData(byte[]? bytes, CancellationToken ct = default)
+    {
+        if (bytes is null || bytes.Length == 0)
+        {
+            return default;
+        }
+
+        return MessagePackSerializer.Deserialize<HarborEventData>(bytes, EventWireOptions, ct);
     }
 
     /// <summary>
@@ -394,6 +432,12 @@ public static class WireCodec
         {
             return (T?)(object?)DeserializeReadOnlyList(
                 bytes, new AgentMessageMessagePackFormatter(), ct);
+        }
+
+        if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList(
+                bytes, new ToolResultMessageMessagePackFormatter(), ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))

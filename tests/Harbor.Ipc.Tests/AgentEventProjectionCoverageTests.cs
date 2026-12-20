@@ -158,6 +158,130 @@ public class AgentEventProjectionCoverageTests
         await Assert.That(((HarborEvent.AgentEnded)projection.Event!).SessionId).IsEqualTo("s1");
     }
 
+    [Test]
+    public async Task SessionStatsEvent_ProjectsToWireSessionStatsWithExactMetadata()
+    {
+        var metadata = new SessionMetadata(
+            0.0123m, 10_000, 500, 40, 5_000, 5_000, 7,
+            TimeSpan.FromMilliseconds(250), IsCostKnown: true);
+        var state = new ProjectionState();
+
+        var projection = AgentEventProjector.Project(
+            new SessionStatsEvent("s1", metadata), state);
+
+        await Assert.That(projection.Outcome).IsEqualTo(EventProjectionOutcome.Emitted);
+        var wire = (HarborEvent.SessionStats)projection.Event!;
+        await Assert.That(wire.SessionId).IsEqualTo("s1");
+        await Assert.That(wire.Metadata).IsEqualTo(metadata);
+    }
+
+    [Test]
+    public async Task TurnEndEvent_PreservesAssistantToolResultsSessionAndDuration()
+    {
+        var startedAt = new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+        var endedAt = startedAt.AddSeconds(4);
+        var assistant = AssistantMessage.Empty("s1", "deepseek/deepseek-chat");
+        var toolMessage = new ToolResultMessage(
+            "t1", "s1", startedAt.AddSeconds(1),
+            [new ToolResultEntry("tc1", "read", "contents", false)]);
+        var state = new ProjectionState();
+        _ = AgentEventProjector.Project(
+            TestEvents.AgentStart("s1") with { Timestamp = startedAt }, state);
+
+        var projection = AgentEventProjector.Project(
+            TestEvents.TurnEnd(assistant, [toolMessage], "s1") with { Timestamp = endedAt },
+            state);
+
+        var wire = (HarborEvent.TurnEnd)projection.Event!;
+        await Assert.That(wire.Assistant).IsEqualTo(assistant);
+        await Assert.That(wire.ToolResults).IsNotNull();
+        await Assert.That(wire.ToolResults!.Count).IsEqualTo(1);
+        await Assert.That(wire.ToolResults[0].Results[0].Output).IsEqualTo("contents");
+        await Assert.That(wire.SessionId).IsEqualTo("s1");
+        await Assert.That(wire.Duration).IsEqualTo(TimeSpan.FromSeconds(4));
+    }
+
+    [Test]
+    public async Task MessageUpdateEvent_ThinkingDelta_PreservesThinkingLlmEvent()
+    {
+        var projection = AgentEventProjector.Project(
+            TestEvents.ThinkingDeltaUpdate("h1", "pondering"), new ProjectionState());
+
+        var wire = (HarborEvent.MessageUpdate)projection.Event!;
+        await Assert.That(wire.LlmEvent).IsTypeOf<ThinkingDeltaEvent>();
+        await Assert.That(((ThinkingDeltaEvent)wire.LlmEvent!).Delta).IsEqualTo("pondering");
+    }
+
+    [Test]
+    public async Task ToolExecutionUpdateEvent_ProjectsRetryFields()
+    {
+        var projection = AgentEventProjector.Project(
+            TestEvents.ToolExecutionUpdate(
+                partialResult: "retry 1/3 in 2s",
+                retryAttempt: 1,
+                retryMaxAttempts: 3,
+                retryBackoffSeconds: 2.5),
+            new ProjectionState());
+
+        var wire = (HarborEvent.ToolUpdate)projection.Event!;
+        await Assert.That(wire.ToolCallId).IsEqualTo(TestEvents.DefaultToolCallId);
+        await Assert.That(wire.PartialResult).IsEqualTo("retry 1/3 in 2s");
+        await Assert.That(wire.RetryAttempt).IsEqualTo(1);
+        await Assert.That(wire.RetryMaxAttempts).IsEqualTo(3);
+        await Assert.That(wire.RetryBackoffSeconds).IsEqualTo(2.5);
+    }
+
+    [Test]
+    public async Task CompactionFailedEvent_ProjectsToWireCompactionFailed()
+    {
+        var projection = AgentEventProjector.Project(
+            TestEvents.CompactionFailed("s1", "tokenizer blew up"), new ProjectionState());
+
+        var wire = (HarborEvent.CompactionFailed)projection.Event!;
+        await Assert.That(wire.SessionId).IsEqualTo("s1");
+        await Assert.That(wire.Error).IsEqualTo("tokenizer blew up");
+    }
+
+    [Test]
+    public async Task AgentStartAndErrorAndEnd_PreserveDiagnosticFields()
+    {
+        var model = new ModelInfo(
+            "m1", "deepseek", "DeepSeek", 128_000, 8_000, false, false, true,
+            Pricing.Unknown, "openai");
+        var state = new ProjectionState();
+
+        var start = AgentEventProjector.Project(
+            TestEvents.AgentStart("s1", model: model, kind: SessionKind.Subagent), state);
+        var startWire = (HarborEvent.AgentStarted)start.Event!;
+        await Assert.That(startWire.Model).IsEqualTo(model);
+        await Assert.That(startWire.KindValue).IsEqualTo(SessionKind.Subagent);
+
+        var error = AgentEventProjector.Project(
+            TestEvents.AgentError("boom", "stack trace"), state);
+        var errorWire = (HarborEvent.AgentError)error.Event!;
+        await Assert.That(errorWire.Exception).IsEqualTo("stack trace");
+
+        var end = AgentEventProjector.Project(
+            TestEvents.AgentEnd(cancelled: true, limit: RunLimitKind.Timeout), state);
+        var endWire = (HarborEvent.AgentEnded)end.Event!;
+        await Assert.That(endWire.Cancelled).IsTrue();
+        await Assert.That(endWire.Limit).IsEqualTo(RunLimitKind.Timeout);
+    }
+
+    [Test]
+    public async Task CompactionCompletedEvent_PreservesSummaryAndDuration()
+    {
+        var projection = AgentEventProjector.Project(
+            TestEvents.CompactionCompleted("s1", "summary text", 2, 100, TimeSpan.FromSeconds(3)),
+            new ProjectionState());
+
+        var wire = (HarborEvent.CompactionCompleted)projection.Event!;
+        await Assert.That(wire.Pruned).IsEqualTo(2);
+        await Assert.That(wire.Saved).IsEqualTo(100);
+        await Assert.That(wire.Summary).IsEqualTo("summary text");
+        await Assert.That(wire.Duration).IsEqualTo(TimeSpan.FromSeconds(3));
+    }
+
     /// <summary>
     ///     Projecting any known event type never reports
     ///     <see cref="EventProjectionOutcome.Unmapped" />, and an emitted one always

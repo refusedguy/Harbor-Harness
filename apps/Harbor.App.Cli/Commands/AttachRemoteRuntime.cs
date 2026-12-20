@@ -396,30 +396,51 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
                     IpcEventBusLog.HistoryFetchFailed(_logger, ex.Message);
                 }
 
-                return new AgentStartEvent(started.SessionId, history);
+                return new AgentStartEvent(started.SessionId, history, started.Model, started.KindValue);
             }
             case HarborEvent.MessageUpdate update:
-                return new MessageUpdateEvent(new TextDeltaEvent("remote", update.Delta), update.Partial);
+                return new MessageUpdateEvent(
+                    update.LlmEvent ?? new TextDeltaEvent("remote", update.Delta),
+                    update.Partial);
             case HarborEvent.MessageEnd end:
                 return new MessageEndEvent(end.Final);
             case HarborEvent.ToolStart start:
                 return new ToolExecutionStartEvent(start.ToolCallId, start.ToolName, EmptyArgs);
+            case HarborEvent.ToolUpdate update:
+                return new ToolExecutionUpdateEvent(
+                    update.ToolCallId,
+                    update.PartialResult,
+                    update.RetryAttempt,
+                    update.RetryMaxAttempts,
+                    update.RetryBackoffSeconds);
             case HarborEvent.ToolEnd end:
                 return new ToolExecutionEndEvent(end.ToolCallId, end.Result, end.Result.IsError);
             case HarborEvent.TurnStart turn:
                 return new TurnStartEvent(turn.Turn, _sessionId);
-            case HarborEvent.TurnEnd _:
-                return new TurnEndEvent(AssistantMessage.Empty(_sessionId ?? string.Empty, string.Empty), [], _sessionId);
-            case HarborEvent.AgentEnded _:
-                return new AgentEndEvent([]);
+            case HarborEvent.TurnEnd turn:
+                return new TurnEndEvent(
+                    turn.Assistant ?? AssistantMessage.Empty(_sessionId ?? string.Empty, string.Empty),
+                    turn.ToolResults ?? [],
+                    turn.SessionId ?? _sessionId);
+            case HarborEvent.AgentEnded end:
+                return new AgentEndEvent([], end.Cancelled, end.Limit);
             case HarborEvent.AgentError error:
-                return new AgentErrorEvent(error.Message);
+                return new AgentErrorEvent(error.Message, error.Exception);
             case HarborEvent.CompactionStarted started:
                 return new CompactionStartedEvent(started.SessionId);
             case HarborEvent.CompactionCompleted completed:
                 return new CompactionCompletedEvent(
-                    completed.SessionId, string.Empty, completed.Pruned, completed.Saved, TimeSpan.Zero);
+                    completed.SessionId,
+                    completed.Summary ?? string.Empty,
+                    completed.Pruned,
+                    completed.Saved,
+                    completed.Duration ?? TimeSpan.Zero);
+            case HarborEvent.CompactionFailed failed:
+                return new CompactionFailedEvent(failed.SessionId, failed.Error);
+            case HarborEvent.SessionStats stats:
+                return new SessionStatsEvent(stats.SessionId, stats.Metadata);
             default:
+                IpcEventBusLog.UnmappedEvent(_logger, evt.Kind);
                 return null;
         }
     }
@@ -478,6 +499,9 @@ internal static partial class IpcEventBusLog
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Could not fetch session history for attach replay: {Error}")]
     public static partial void HistoryFetchFailed(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Unmapped HarborEvent arrived over IPC attach: {Kind}")]
+    public static partial void UnmappedEvent(ILogger logger, HarborEventKind kind);
 }
 
 /// <summary>

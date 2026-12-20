@@ -23,18 +23,24 @@ namespace Harbor.Ipc.Protocol;
 [Union(8, typeof(HarborEventAgentError))]
 [Union(9, typeof(HarborEventCompactionStarted))]
 [Union(10, typeof(HarborEventCompactionCompleted))]
+[Union(11, typeof(HarborEventSessionStats))]
+[Union(12, typeof(HarborEventToolUpdate))]
+[Union(13, typeof(HarborEventCompactionFailed))]
 public abstract record HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.AgentStarted" />.</summary>
 [MessagePackObject]
 public sealed record HarborEventAgentStarted(
-    [property: Key(0)] string SessionId) : HarborEventData;
+    [property: Key(0)] string SessionId,
+    [property: Key(1)] byte[]? ModelBytes = null,
+    [property: Key(2)] int Kind = 0) : HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.MessageUpdate" />.</summary>
 [MessagePackObject]
 public sealed record HarborEventMessageUpdate(
     [property: Key(0)] byte[]? PartialBytes,
-    [property: Key(1)] string Delta) : HarborEventData;
+    [property: Key(1)] string Delta,
+    [property: Key(2)] byte[]? LlmEventBytes = null) : HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.MessageEnd" />.</summary>
 [MessagePackObject]
@@ -61,17 +67,24 @@ public sealed record HarborEventTurnStart(
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.TurnEnd" />.</summary>
 [MessagePackObject]
 public sealed record HarborEventTurnEnd(
-    [property: Key(0)] int Turn) : HarborEventData;
+    [property: Key(0)] int Turn,
+    [property: Key(1)] byte[]? AssistantBytes = null,
+    [property: Key(2)] byte[]? ToolResultsBytes = null,
+    [property: Key(3)] long? DurationTicks = null,
+    [property: Key(4)] string? SessionId = null) : HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.AgentEnded" />.</summary>
 [MessagePackObject]
 public sealed record HarborEventAgentEnded(
-    [property: Key(0)] string SessionId) : HarborEventData;
+    [property: Key(0)] string SessionId,
+    [property: Key(1)] bool Cancelled = false,
+    [property: Key(2)] int? Limit = null) : HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.AgentError" />.</summary>
 [MessagePackObject]
 public sealed record HarborEventAgentError(
-    [property: Key(0)] string Message) : HarborEventData;
+    [property: Key(0)] string Message,
+    [property: Key(1)] string? Exception = null) : HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.CompactionStarted" />.</summary>
 [MessagePackObject]
@@ -83,4 +96,27 @@ public sealed record HarborEventCompactionStarted(
 public sealed record HarborEventCompactionCompleted(
     [property: Key(0)] string SessionId,
     [property: Key(1)] int Pruned,
-    [property: Key(2)] int Saved) : HarborEventData;
+    [property: Key(2)] int Saved,
+    [property: Key(3)] string? Summary = null,
+    [property: Key(4)] long? DurationTicks = null) : HarborEventData;
+
+/// <summary>Wire DTO for <see cref="Harbor.HarborEvent.SessionStats" />.</summary>
+[MessagePackObject]
+public sealed record HarborEventSessionStats(
+    [property: Key(0)] string SessionId,
+    [property: Key(1)] byte[]? MetadataBytes) : HarborEventData;
+
+/// <summary>Wire DTO for <see cref="Harbor.HarborEvent.ToolUpdate" />.</summary>
+[MessagePackObject]
+public sealed record HarborEventToolUpdate(
+    [property: Key(0)] string ToolCallId,
+    [property: Key(1)] string PartialResult,
+    [property: Key(2)] int? RetryAttempt = null,
+    [property: Key(3)] int? RetryMaxAttempts = null,
+    [property: Key(4)] double? RetryBackoffSeconds = null) : HarborEventData;
+
+/// <summary>Wire DTO for <see cref="Harbor.HarborEvent.CompactionFailed" />.</summary>
+[MessagePackObject]
+public sealed record HarborEventCompactionFailed(
+    [property: Key(0)] string SessionId,
+    [property: Key(1)] string Error) : HarborEventData;

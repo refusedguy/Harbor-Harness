@@ -316,7 +316,7 @@ public sealed class EventBroadcaster : IAsyncDisposable
         string target = ResolveTarget(evt);
 
         var data = HarborEventMapping.ToData(projected);
-        byte[] eventBytes = MessagePackSerializer.Serialize(data, cancellationToken: ct);
+        byte[] eventBytes = WireCodec.SerializeEventData(data, ct);
         var envelope = new EventEnvelope
         {
             EventBytes = eventBytes,
@@ -388,6 +388,10 @@ public sealed class EventBroadcaster : IAsyncDisposable
                 return _leases.GetOwner(compaction.SessionId) ?? ActiveOwner();
             case CompactionCompletedEvent completed:
                 return _leases.GetOwner(completed.SessionId) ?? ActiveOwner();
+            case CompactionFailedEvent failed:
+                return _leases.GetOwner(failed.SessionId) ?? ActiveOwner();
+            case SessionStatsEvent stats:
+                return _leases.GetOwner(stats.SessionId) ?? ActiveOwner();
         }
 
         return ActiveOwner();

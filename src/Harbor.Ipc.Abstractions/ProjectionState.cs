@@ -11,8 +11,9 @@ namespace Harbor.Ipc;
 ///         One instance per streaming host — the in-process client and the IPC
 ///         broadcaster each own one. It carries only what the projection itself
 ///         owns: the session whose run is currently streaming, and the per-session
-///         turn index. Lease-based ROUTING stays in the host and only READS this
-///         state, so a projection never decides who receives an event.
+///         turn index plus turn start timestamp. Lease-based ROUTING stays in the
+///         host and only READS this state, so a projection never decides who
+///         receives an event.
 ///     </para>
 ///     <para>
 ///         <b>Thread safety:</b> <see cref="ActiveSessionId" /> is volatile and the
@@ -24,7 +25,9 @@ namespace Harbor.Ipc;
 /// </remarks>
 public sealed class ProjectionState
 {
-    private readonly ConcurrentDictionary<string, int> _turnsBySession = new();
+    private readonly record struct TurnState(int Turn, DateTimeOffset? StartedAt);
+
+    private readonly ConcurrentDictionary<string, TurnState> _turnsBySession = new();
     private volatile string? _activeSessionId;
 
     /// <summary>
@@ -41,7 +44,7 @@ public sealed class ProjectionState
     public void BeginRun(string sessionId)
     {
         _activeSessionId = sessionId;
-        _turnsBySession[sessionId] = 0;
+        _turnsBySession[sessionId] = new TurnState(0, null);
     }
 
     /// <summary>
@@ -51,12 +54,22 @@ public sealed class ProjectionState
     /// </summary>
     /// <param name="sessionId">Owning session, or null for a legacy emitter.</param>
     /// <param name="turnIndex">The index the event carried.</param>
-    public void RecordTurn(string? sessionId, int turnIndex)
+    public void RecordTurn(string? sessionId, int turnIndex) =>
+        RecordTurn(sessionId, turnIndex, null);
+
+    /// <summary>
+    ///     Record the turn index and the <c>TurnStartEvent</c> timestamp so the
+    ///     matching <c>TurnEndEvent</c> can carry a real duration.
+    /// </summary>
+    /// <param name="sessionId">Owning session, or null for a legacy emitter.</param>
+    /// <param name="turnIndex">The index the event carried.</param>
+    /// <param name="startedAt">Timestamp of the turn-start event.</param>
+    public void RecordTurn(string? sessionId, int turnIndex, DateTimeOffset? startedAt)
     {
         string? session = sessionId ?? _activeSessionId;
         if (session is not null)
         {
-            _turnsBySession[session] = turnIndex;
+            _turnsBySession[session] = new TurnState(turnIndex, startedAt);
         }
     }
 
@@ -69,6 +82,28 @@ public sealed class ProjectionState
     public int ResolveTurn(string? sessionId)
     {
         string? session = sessionId ?? _activeSessionId;
-        return session is not null && _turnsBySession.TryGetValue(session, out int turn) ? turn : 0;
+        return session is not null && _turnsBySession.TryGetValue(session, out TurnState state)
+            ? state.Turn
+            : 0;
+    }
+
+    /// <summary>
+    ///     Elapsed time between the session's last <c>TurnStartEvent</c> timestamp
+    ///     and <paramref name="endedAt" />, or null when no start timestamp was
+    ///     recorded or the clock ran backwards.
+    /// </summary>
+    /// <param name="sessionId">Owning session, or null for a legacy emitter.</param>
+    /// <param name="endedAt">Timestamp of the turn-end event.</param>
+    public TimeSpan? ResolveTurnDuration(string? sessionId, DateTimeOffset endedAt)
+    {
+        string? session = sessionId ?? _activeSessionId;
+        if (session is null || !_turnsBySession.TryGetValue(session, out TurnState state))
+        {
+            return null;
+        }
+
+        return state.StartedAt is { } started && endedAt >= started
+            ? endedAt - started
+            : null;
     }
 }

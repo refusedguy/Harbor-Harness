@@ -49,13 +49,16 @@ public static class AgentEventProjector
             [typeof(MessageUpdateEvent)] = ProjectMessageUpdate,
             [typeof(MessageEndEvent)] = ProjectMessageEnd,
             [typeof(ToolExecutionStartEvent)] = ProjectToolStart,
+            [typeof(ToolExecutionUpdateEvent)] = ProjectToolUpdate,
             [typeof(ToolExecutionEndEvent)] = ProjectToolEnd,
             [typeof(TurnStartEvent)] = ProjectTurnStart,
             [typeof(TurnEndEvent)] = ProjectTurnEnd,
             [typeof(AgentEndEvent)] = ProjectAgentEnd,
             [typeof(AgentErrorEvent)] = ProjectAgentError,
             [typeof(CompactionStartedEvent)] = ProjectCompactionStarted,
-            [typeof(CompactionCompletedEvent)] = ProjectCompactionCompleted
+            [typeof(CompactionCompletedEvent)] = ProjectCompactionCompleted,
+            [typeof(CompactionFailedEvent)] = ProjectCompactionFailed,
+            [typeof(SessionStatsEvent)] = ProjectSessionStats
         }.ToFrozenDictionary();
 
     /// <summary>
@@ -69,12 +72,6 @@ public static class AgentEventProjector
         {
             [typeof(MessageStartEvent)] =
                 "start is implied by the first MessageUpdate; the wire union has no separate case",
-            [typeof(ToolExecutionUpdateEvent)] =
-                "tool progress is render-only; ToolStart/ToolEnd bracket it on the wire",
-            [typeof(CompactionFailedEvent)] =
-                "a failed compaction falls back to truncation and the run continues — the union carries started/completed",
-            [typeof(SessionStatsEvent)] =
-                "cost/token snapshots are polled over RPC, not streamed",
             [typeof(SessionChangedEvent)] =
                 "a session switch is returned by the RPC call that caused it",
             [typeof(PluginBlockedEvent)] =
@@ -165,13 +162,13 @@ public static class AgentEventProjector
     {
         var e = (AgentStartEvent)evt;
         state.BeginRun(e.SessionId);
-        return new HarborEvent.AgentStarted(e.SessionId);
+        return new HarborEvent.AgentStarted(e.SessionId, e.Model, e.Kind);
     }
 
     private static HarborEvent? ProjectMessageUpdate(AgentEvent evt, ProjectionState _)
     {
         var e = (MessageUpdateEvent)evt;
-        return new HarborEvent.MessageUpdate(e.Partial, ExtractDelta(e.LlmEvent));
+        return new HarborEvent.MessageUpdate(e.Partial, ExtractDelta(e.LlmEvent), e.LlmEvent);
     }
 
     private static HarborEvent? ProjectMessageEnd(AgentEvent evt, ProjectionState _)
@@ -186,6 +183,17 @@ public static class AgentEventProjector
         return new HarborEvent.ToolStart(e.ToolCallId, e.ToolName);
     }
 
+    private static HarborEvent? ProjectToolUpdate(AgentEvent evt, ProjectionState _)
+    {
+        var e = (ToolExecutionUpdateEvent)evt;
+        return new HarborEvent.ToolUpdate(
+            e.ToolCallId,
+            e.PartialResult?.ToString() ?? string.Empty,
+            e.RetryAttempt,
+            e.RetryMaxAttempts,
+            e.RetryBackoffSeconds);
+    }
+
     private static HarborEvent? ProjectToolEnd(AgentEvent evt, ProjectionState _)
     {
         var e = (ToolExecutionEndEvent)evt;
@@ -195,14 +203,19 @@ public static class AgentEventProjector
     private static HarborEvent? ProjectTurnStart(AgentEvent evt, ProjectionState state)
     {
         var e = (TurnStartEvent)evt;
-        state.RecordTurn(e.SessionId, e.TurnIndex);
+        state.RecordTurn(e.SessionId, e.TurnIndex, e.Timestamp);
         return new HarborEvent.TurnStart(e.TurnIndex);
     }
 
     private static HarborEvent? ProjectTurnEnd(AgentEvent evt, ProjectionState state)
     {
         var e = (TurnEndEvent)evt;
-        return new HarborEvent.TurnEnd(state.ResolveTurn(e.SessionId));
+        return new HarborEvent.TurnEnd(
+            state.ResolveTurn(e.SessionId),
+            e.AssistantMessage,
+            e.ToolResults,
+            state.ResolveTurnDuration(e.SessionId, e.Timestamp),
+            e.SessionId);
     }
 
     private static HarborEvent? ProjectAgentEnd(AgentEvent evt, ProjectionState state)
@@ -212,13 +225,13 @@ public static class AgentEventProjector
             ? e.NewMessages[e.NewMessages.Count - 1].SessionId
             : null;
         string sessionId = state.ActiveSessionId ?? fallback ?? string.Empty;
-        return new HarborEvent.AgentEnded(sessionId);
+        return new HarborEvent.AgentEnded(sessionId, e.Cancelled, e.Limit);
     }
 
     private static HarborEvent? ProjectAgentError(AgentEvent evt, ProjectionState _)
     {
         var e = (AgentErrorEvent)evt;
-        return new HarborEvent.AgentError(e.Message);
+        return new HarborEvent.AgentError(e.Message, e.Exception);
     }
 
     private static HarborEvent? ProjectCompactionStarted(AgentEvent evt, ProjectionState _)
@@ -230,6 +243,19 @@ public static class AgentEventProjector
     private static HarborEvent? ProjectCompactionCompleted(AgentEvent evt, ProjectionState _)
     {
         var e = (CompactionCompletedEvent)evt;
-        return new HarborEvent.CompactionCompleted(e.SessionId, e.PrunedMessageCount, e.TokensSaved);
+        return new HarborEvent.CompactionCompleted(
+            e.SessionId, e.PrunedMessageCount, e.TokensSaved, e.Summary, e.Duration);
+    }
+
+    private static HarborEvent? ProjectCompactionFailed(AgentEvent evt, ProjectionState _)
+    {
+        var e = (CompactionFailedEvent)evt;
+        return new HarborEvent.CompactionFailed(e.SessionId, e.Error);
+    }
+
+    private static HarborEvent? ProjectSessionStats(AgentEvent evt, ProjectionState _)
+    {
+        var e = (SessionStatsEvent)evt;
+        return new HarborEvent.SessionStats(e.SessionId, e.Metadata);
     }
 }

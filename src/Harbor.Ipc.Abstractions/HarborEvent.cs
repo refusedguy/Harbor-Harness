@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 namespace Harbor.Ipc;
 /// <summary>
@@ -15,8 +16,8 @@ namespace Harbor.Ipc;
 ///     <para>
 ///         Keeping the wire union small and stable means IPC clients written
 ///         in other languages (Python, JS, Rust, Go) don't need to mirror the
-///         full 13-case <c>AgentEvent</c> hierarchy — they only need these
-///         11 cases.
+///         full 17-case <c>AgentEvent</c> hierarchy — they only need these
+///         14 cases.
 ///     </para>
 /// </remarks>
 public abstract record HarborEvent
@@ -28,14 +29,20 @@ public abstract record HarborEvent
     public abstract HarborEventKind Kind { get; }
 
     /// <summary>The agent run started for the given session.</summary>
-    public sealed record AgentStarted(string SessionId) : HarborEvent
+    public sealed record AgentStarted(
+        string SessionId,
+        ModelInfo? Model = null,
+        SessionKind KindValue = SessionKind.User) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.AgentStarted;
     }
 
     /// <summary>A partial assistant message arrived (streaming delta).</summary>
-    public sealed record MessageUpdate(AssistantMessage Partial, string Delta) : HarborEvent
+    public sealed record MessageUpdate(
+        AssistantMessage Partial,
+        string Delta,
+        LlmEvent? LlmEvent = null) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.MessageUpdate;
@@ -70,21 +77,29 @@ public abstract record HarborEvent
     }
 
     /// <summary>A turn ended.</summary>
-    public sealed record TurnEnd(int Turn) : HarborEvent
+    public sealed record TurnEnd(
+        int Turn,
+        AssistantMessage? Assistant = null,
+        IReadOnlyList<ToolResultMessage>? ToolResults = null,
+        TimeSpan? Duration = null,
+        string? SessionId = null) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.TurnEnd;
     }
 
     /// <summary>The agent run completed for the given session.</summary>
-    public sealed record AgentEnded(string SessionId) : HarborEvent
+    public sealed record AgentEnded(
+        string SessionId,
+        bool Cancelled = false,
+        RunLimitKind? Limit = null) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.AgentEnded;
     }
 
     /// <summary>An unrecoverable agent error occurred.</summary>
-    public sealed record AgentError(string Message) : HarborEvent
+    public sealed record AgentError(string Message, string? Exception = null) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.AgentError;
@@ -98,10 +113,41 @@ public abstract record HarborEvent
     }
 
     /// <summary>Compaction completed; <paramref name="Pruned" /> messages folded, <paramref name="Saved" /> tokens reclaimed.</summary>
-    public sealed record CompactionCompleted(string SessionId, int Pruned, int Saved) : HarborEvent
+    public sealed record CompactionCompleted(
+        string SessionId,
+        int Pruned,
+        int Saved,
+        string? Summary = null,
+        TimeSpan? Duration = null) : HarborEvent
     {
         /// <inheritdoc />
         public override HarborEventKind Kind => HarborEventKind.CompactionCompleted;
+    }
+
+    /// <summary>Running session totals (tokens, cache, cost, message count).</summary>
+    public sealed record SessionStats(string SessionId, SessionMetadata Metadata) : HarborEvent
+    {
+        /// <inheritdoc />
+        public override HarborEventKind Kind => HarborEventKind.SessionStats;
+    }
+
+    /// <summary>Tool progress or retry countdown metadata.</summary>
+    public sealed record ToolUpdate(
+        string ToolCallId,
+        string PartialResult,
+        int? RetryAttempt = null,
+        int? RetryMaxAttempts = null,
+        double? RetryBackoffSeconds = null) : HarborEvent
+    {
+        /// <inheritdoc />
+        public override HarborEventKind Kind => HarborEventKind.ToolUpdate;
+    }
+
+    /// <summary>Compaction failed and the run continued on truncated history.</summary>
+    public sealed record CompactionFailed(string SessionId, string Error) : HarborEvent
+    {
+        /// <inheritdoc />
+        public override HarborEventKind Kind => HarborEventKind.CompactionFailed;
     }
 }
 
@@ -143,5 +189,14 @@ public enum HarborEventKind
     CompactionStarted = 9,
 
     /// <summary>See <see cref="HarborEvent.CompactionCompleted" />.</summary>
-    CompactionCompleted = 10
+    CompactionCompleted = 10,
+
+    /// <summary>See <see cref="HarborEvent.SessionStats" />.</summary>
+    SessionStats = 11,
+
+    /// <summary>See <see cref="HarborEvent.ToolUpdate" />.</summary>
+    ToolUpdate = 12,
+
+    /// <summary>See <see cref="HarborEvent.CompactionFailed" />.</summary>
+    CompactionFailed = 13
 }
