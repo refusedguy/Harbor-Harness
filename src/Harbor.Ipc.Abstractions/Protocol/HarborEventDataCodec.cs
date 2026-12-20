@@ -1,5 +1,4 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace Harbor.Ipc.Protocol;
 
@@ -9,12 +8,9 @@ namespace Harbor.Ipc.Protocol;
 ///     without consulting <see cref="MessagePack.Resolvers.StandardResolver" /> or
 ///     any dynamic enum formatter.
 /// </summary>
-public sealed class HarborEventDataMessagePackFormatter : IMessagePackFormatter<HarborEventData?>
+internal static class HarborEventDataCodec
 {
-    public void Serialize(
-        ref MessagePackWriter writer,
-        HarborEventData? value,
-        MessagePackSerializerOptions options)
+    internal static void Serialize(ref MessagePackWriter writer, HarborEventData? value)
     {
         if (value is null)
         {
@@ -124,16 +120,20 @@ public sealed class HarborEventDataMessagePackFormatter : IMessagePackFormatter<
         }
     }
 
-    public HarborEventData? Deserialize(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options)
+    internal static HarborEventData? Deserialize(ref MessagePackReader reader)
     {
         if (reader.TryReadNil())
         {
             return null;
         }
 
-        options.Security.DepthStep(ref reader);
+        int depth = reader.Depth + 1;
+        if (depth > 64)
+        {
+            throw new MessagePackSerializationException("HarborEventData payload exceeds maximum nesting depth.");
+        }
+
+        reader.Depth = depth;
         try
         {
             int outer = reader.ReadArrayHeader();

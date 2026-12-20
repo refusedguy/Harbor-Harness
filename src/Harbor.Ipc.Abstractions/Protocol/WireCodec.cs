@@ -98,12 +98,6 @@ public static class WireCodec
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
 
-    private static readonly MessagePackSerializerOptions EventWireOptions =
-        MessagePackSerializerOptions.Standard.WithResolver(
-            MessagePack.Resolvers.CompositeResolver.Create(
-                new IMessagePackFormatter[] { new HarborEventDataMessagePackFormatter() },
-                Array.Empty<IFormatterResolver>()));
-
     // ── Write path (pooled, single write) ──────────────────────────────────
 
     /// <summary>
@@ -386,17 +380,23 @@ public static class WireCodec
 
     /// <summary>
     ///     Serialize a <see cref="HarborEventData" /> wire DTO using the explicit
-    ///     AOT-safe event formatter. Never consults <c>StandardResolver</c>.
+    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
     /// </summary>
     public static byte[] SerializeEventData(HarborEventData value, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(value);
-        return MessagePackSerializer.Serialize(value, EventWireOptions, ct);
+        ct.ThrowIfCancellationRequested();
+
+        var buffer = new ArrayBufferWriter<byte>();
+        var writer = new MessagePackWriter(buffer);
+        HarborEventDataCodec.Serialize(ref writer, value);
+        writer.Flush();
+        return buffer.WrittenSpan.ToArray();
     }
 
     /// <summary>
     ///     Deserialize a <see cref="HarborEventData" /> wire DTO using the explicit
-    ///     AOT-safe event formatter. Never consults <c>StandardResolver</c>.
+    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
     /// </summary>
     public static HarborEventData? DeserializeEventData(byte[]? bytes, CancellationToken ct = default)
     {
@@ -405,7 +405,9 @@ public static class WireCodec
             return default;
         }
 
-        return MessagePackSerializer.Deserialize<HarborEventData>(bytes, EventWireOptions, ct);
+        ct.ThrowIfCancellationRequested();
+        var reader = new MessagePackReader(bytes);
+        return HarborEventDataCodec.Deserialize(ref reader);
     }
 
     /// <summary>

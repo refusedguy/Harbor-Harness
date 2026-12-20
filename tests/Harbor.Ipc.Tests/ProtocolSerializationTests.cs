@@ -498,8 +498,7 @@ namespace Harbor.Ipc.Tests;
             new ToolResultMessageMessagePackFormatter(),
             new ToolResultMessagePackFormatter(),
             new LlmEventMessagePackFormatter(),
-            new ModelInfoMessagePackFormatter(),
-            new HarborEventDataMessagePackFormatter()
+            new ModelInfoMessagePackFormatter()
         ];
         var options = MessagePackSerializerOptions.Standard.WithResolver(
             CompositeResolver.Create(formatters, Array.Empty<IFormatterResolver>()));
