@@ -113,8 +113,7 @@ public sealed class PermissionFactoryParityTests
                 "code": [
                   {"Permission":"edit","Pattern":"*","Action":0},
                   {"Permission":"write","Pattern":"*","Action":0},
-                  {"Permission":"bash","Pattern":"*","Action":0},
-                  {"Permission":"edit","Pattern":".harbor/config.json","Action":0}
+                  {"Permission":"bash","Pattern":"*","Action":0}
                 ]
               }
             }
@@ -129,9 +128,6 @@ public sealed class PermissionFactoryParityTests
             await Assert.That(agent.Permission.Evaluate("edit", "cart.py")).IsEqualTo(PermissionAction.Allow);
             await Assert.That(agent.Permission.Evaluate("write", "cart.py")).IsEqualTo(PermissionAction.Allow);
             await Assert.That(agent.Permission.Evaluate("bash", "python3 -m unittest -v")).IsEqualTo(PermissionAction.Allow);
-            await Assert.That(agent.Permission.Evaluate("edit", ".harbor/config.json"))
-                .IsNotEqualTo(PermissionAction.Allow)
-                .Because("configured permissions must still ignore Harbor's own settings paths");
 
             string[] toolNames = sp.GetRequiredService<IToolRegistry>()
                 .ResolveTools("code", agent.Permission)

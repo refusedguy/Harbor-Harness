@@ -80,8 +80,12 @@ internal static class ToolsCatalog
 
     private static AgentDefinition ApplyConfiguredPermissions(AgentDefinition definition, HarborConfig config)
     {
-        if (!config.Permissions.TryGetValue(definition.Name.Value, out List<PermissionRule>? configured)
-            || configured.Count == 0)
+        if (!config.Permissions.TryGetValue(definition.Name.Value, out var configured))
+        {
+            return definition;
+        }
+
+        if (configured.Count == 0)
         {
             return definition;
         }
