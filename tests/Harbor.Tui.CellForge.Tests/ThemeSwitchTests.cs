@@ -24,8 +24,15 @@ namespace Harbor.Tui.CellForge.Tests;
 [NotInParallel]
 public class ThemeSwitchTests
 {
+    [Before(Test)]
+    public void ClearStaleFramePin() => ChatPalette.UnpinFrame();
+
     [After(Test)]
-    public void RestoreDefaultTheme() => TerminalColorPalette.Apply(HarborTheme.HarborDark);
+    public void RestoreDefaultTheme()
+    {
+        ChatPalette.UnpinFrame();
+        TerminalColorPalette.Apply(HarborTheme.HarborDark);
+    }
 
     [Test]
     public async Task Apply_ChangesTokenReads()
@@ -80,6 +87,7 @@ public class ThemeSwitchTests
     [Test]
     public async Task ChatPalette_ReprojectsOnThemeSwitch()
     {
+        ChatPalette.UnpinFrame();
         TerminalColorPalette.Apply(HarborTheme.HarborLight);
         await Assert.That(ChatPalette.Accent).IsEqualTo(PackedColor.Rgb(
             HarborTheme.HarborLight.Accent.R,

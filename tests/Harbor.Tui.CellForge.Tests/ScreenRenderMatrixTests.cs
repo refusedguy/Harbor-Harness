@@ -15,7 +15,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// output, clipping, chrome borders, mascot thresholds, scroll bounds and
 /// steady-frame allocation. All global render state is pinned per test.
 /// </summary>
-[NotInParallel("pty")]
+[NotInParallel]
 public class ScreenRenderMatrixTests
 {
     private static readonly (int Cols, int Rows)[] Sizes =
