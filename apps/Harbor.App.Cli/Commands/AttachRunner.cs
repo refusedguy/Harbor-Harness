@@ -23,6 +23,7 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.Framework.Rendering.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -229,11 +230,12 @@ internal static class AttachRunner
     {
         ChatScreen chatScreen = services.GetRequiredService<ChatScreen>();
         chatScreen.Status.ProjectedSkills = services.GetService<SkillFreshnessModel>();
+        StatusViewModel status = services.GetRequiredService<StatusViewModel>();
         IApprovalCoordinator coordinator = services.GetRequiredService<IApprovalCoordinator>();
         var bridge = new ChatScreenBridge(
             eventBus,
             chatScreen.Timeline,
-            chatScreen.Status,
+            status,
             autoSubscribe: false,
             coordinator: coordinator);
         return new CellForgeScreens(
