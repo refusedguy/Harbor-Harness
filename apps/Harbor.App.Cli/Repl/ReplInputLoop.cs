@@ -92,28 +92,146 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     // ── Input routing ──────────────────────────────────────────────────────
 
-    /// <summary>
-    ///     Returns <see langword="true" /> when <paramref name="col" /> /
-    ///     <paramref name="row" /> falls inside the sidebar's model section.
-    ///     Used by the mouse handler to open the model picker on click.
-    /// </summary>
-    private bool TryHandleSidebarModelClick(int col, int row)
+    private enum SidebarHeader
     {
-        if (host.Screen.Sidebar is null || host.ScreenSession.CurrentCols < SideBarLayout.AutoShowMinWidth)
+        None,
+        Sessions,
+        Model,
+        Directory,
+    }
+
+    /// <summary>
+    ///     Hit-test the sidebar's painted section headers by scanning the last
+    ///     frame's paint buffer, so the click targets follow the widget layout
+    ///     even when sections are added or resized.
+    /// </summary>
+    private SidebarHeader HitSidebarHeader(int col, int row)
+    {
+        if (host.Screen.Sidebar is not { } sidebar
+            || host.ScreenSession.CurrentCols < SideBarLayout.AutoShowMinWidth)
+        {
+            return SidebarHeader.None;
+        }
+
+        Rect rect = sidebar.Rect;
+        if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
+        {
+            return SidebarHeader.None;
+        }
+
+        ScreenBuffer buffer = host.ScreenSession.PaintBuffer;
+        if (RowHasText(buffer, row, rect.X + 2, rect.Right, "● SESSION"))
+        {
+            return SidebarHeader.Sessions;
+        }
+
+        if (RowHasText(buffer, row, rect.X + 2, rect.Right, "● MODEL"))
+        {
+            return SidebarHeader.Model;
+        }
+
+        if (RowHasText(buffer, row, rect.X + 2, rect.Right, "● DIRECTORY"))
+        {
+            return SidebarHeader.Directory;
+        }
+
+        return SidebarHeader.None;
+    }
+
+    private async Task<bool> TryHandleSidebarHeaderClickAsync(int col, int row, CancellationToken ct)
+    {
+        switch (HitSidebarHeader(col, row))
+        {
+            case SidebarHeader.Model:
+                await new ModelCommand()
+                    .ExecuteAsync(new ReplCommandContext(host, "model"), ct)
+                    .ConfigureAwait(false);
+                return true;
+            case SidebarHeader.Sessions:
+            case SidebarHeader.Directory:
+                await SessionsCommand.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool RowHasText(ScreenBuffer buffer, int row, int startX, int endX, string text)
+    {
+        int lastStart = endX - text.Length;
+        for (int x = startX; x <= lastStart; x++)
+        {
+            bool match = true;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (buffer.Get(x + i, row).Rune != text[i])
+                {
+                    match = false;
+                    break;
+                }
+            }
+
+            if (match)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private async Task<bool> TryHandleTabStripPressAsync(MouseEvent mouse, CancellationToken ct)
+    {
+        SessionTabStripPanel? tabs = host.Screen.Tabs;
+        if (tabs is null)
         {
             return false;
         }
 
-        int sidebarX = host.ScreenSession.CurrentCols - SideBarLayout.DefaultWidth;
-        if (col < sidebarX || col >= host.ScreenSession.CurrentCols)
+        Rect rect = tabs.Rect;
+        if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(mouse.Column, mouse.Row))
         {
             return false;
         }
 
-        // MODEL section is the second section in the sidebar paint order,
-        // typically at visual rows 3-5 inside the sidebar rect (0-indexed).
-        // This is an approximate hit-box — good enough for a click target.
-        return row is >= 3 and <= 6;
+        int localX = mouse.Column - rect.X;
+        if (mouse.Button == MouseButton.Middle)
+        {
+            return tabs.CloseAt(localX);
+        }
+
+        if (mouse.Button != MouseButton.Left)
+        {
+            return false;
+        }
+
+        int hit = tabs.HitTest(localX);
+        int rune = host.ScreenSession.PaintBuffer.Get(mouse.Column, mouse.Row).Rune;
+        if (hit >= 0 && rune == '×')
+        {
+            return tabs.CloseAt(localX);
+        }
+
+        if (hit < 0 && rune == '+' && !IsOverflowCount(mouse.Column + 1, mouse.Row, rect))
+        {
+            await new NewSessionCommand()
+                .ExecuteAsync(new ReplCommandContext(host, "new"), ct)
+                .ConfigureAwait(false);
+            return true;
+        }
+
+        return tabs.ActivateAt(localX);
+    }
+
+    private bool IsOverflowCount(int col, int row, Rect rect)
+    {
+        if (col >= rect.Right)
+        {
+            return false;
+        }
+
+        int next = host.ScreenSession.PaintBuffer.Get(col, row).Rune;
+        return next >= '0' && next <= '9';
     }
 
     internal async Task HandleInputAsync(InputEvent evt, CancellationToken ct)
@@ -219,15 +337,20 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
                 }
-                else if (host._selection.OnPress(evt.Mouse.Column, evt.Mouse.Row, evt.Mouse.Button))
+                else if (await TryHandleTabStripPressAsync(evt.Mouse, ct).ConfigureAwait(false))
                 {
+                    host._selection.Clear();
                     host._wake.Writer.TryWrite(null);
                 }
                 else if (evt.Mouse.Button == MouseButton.Left
-                         && TryHandleSidebarModelClick(evt.Mouse.Column, evt.Mouse.Row))
+                         && await TryHandleSidebarHeaderClickAsync(evt.Mouse.Column, evt.Mouse.Row, ct).ConfigureAwait(false))
                 {
                     host._selection.Clear();
-                    await new Repl.Commands.ModelCommand().ExecuteAsync(new ReplCommandContext(host, "model"), ct).ConfigureAwait(false);
+                    host._wake.Writer.TryWrite(null);
+                }
+                else if (host._selection.OnPress(evt.Mouse.Column, evt.Mouse.Row, evt.Mouse.Button))
+                {
+                    host._wake.Writer.TryWrite(null);
                 }
                 else
                 {
@@ -354,6 +477,40 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         (Harbor.Tui.CellForge.Input.KeyEventType)(int)key.EventType,
         key.IsKittyEncoded,
         key.Codepoint);
+
+    /// <summary>
+    ///     Ghostty-safe tab shortcuts: Alt+1..9 and Alt+Left/Right reach the app
+    ///     even when the terminal captures Ctrl+Tab / Ctrl+W / Ctrl+1..9. They
+    ///     win only while a multi-tab strip is open; Alt+Shift+Left/Right stays
+    ///     on the keymap's tab reorder.
+    /// </summary>
+    internal static AppMsg? MapTabShortcut(KeyEvent key, TabStripState strip)
+    {
+        if (strip.Tabs.Length < 2
+            || key.EventType != KeyEventType.Press
+            || key.Modifiers != KeyModifiers.Alt)
+        {
+            return null;
+        }
+
+        int codepoint = key.Character.Value;
+        if (key.Key == KeyCode.Char && codepoint >= '1' && codepoint <= '9')
+        {
+            return new ChatAppMsg.ActivateTabSlot(codepoint - '0');
+        }
+
+        if (key.Key == KeyCode.Left)
+        {
+            return new ChatAppMsg.CyclePreviousTab();
+        }
+
+        if (key.Key == KeyCode.Right)
+        {
+            return new ChatAppMsg.CycleNextTab();
+        }
+
+        return null;
+    }
 
     internal async Task HandleKeyAsync(KeyEvent key, CancellationToken ct)
     {
@@ -621,6 +778,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
+        if (MapTabShortcut(key, host._replStore.State.Chat.TabStrip) is { } tabShortcutMsg)
+        {
+            TuiEffect tabShortcutEffect = host._replStore.Dispatch(tabShortcutMsg);
+            host.RunTabEffect(tabShortcutEffect);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
         // Epic C dual-write: every key that reaches the composer is resolved
         // through the central ChatKeyMap (char-aware Binding + None-exact
         // Matches live there — this shell adds no key→action branches) and
@@ -717,7 +882,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     // target session and the host performs the switch. Dropping the
                     // effect here would make Ctrl+Tab and Ctrl+W look like no-ops.
                     if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
-                        host.Effects.Run(effect);
+                        host.RunTabEffect(effect);
                 }
             }
         }

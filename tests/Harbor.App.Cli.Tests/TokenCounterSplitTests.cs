@@ -1,5 +1,6 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 using Harbor.TestKit;
@@ -7,59 +8,31 @@ using Harbor.TestKit;
 namespace Harbor.App.Cli.Tests;
 
 /// <summary>
-///     #651 — the status line's <c>↑</c> counter and the bill were one number.
-///
-///     <para>
-///         <see cref="Usage.InputTokens" /> is the size of ONE request's whole
-///         input: the provider read the system prompt and the entire history
-///         again, so folding it turn after turn makes the counter
-///         <c>N × context</c>. The reported run — six messages, "61.6k↑ 196↓" —
-///         was six full requests, each carrying the history and the system
-///         prompt once more. Nothing in the prompt grew; the counter grew anyway.
-///     </para>
-///     <para>
-///         The sum is not the bug: without a cache the provider bills the whole
-///         input of every request, so the bill is genuinely the sum, and hiding
-///         it means lying about money. The bug is that ONE figure was doing both
-///         jobs — what we PAID and what the context OCCUPIES. These tests pin
-///         the split: the cell a person reads follows the occupied context, the
-///         cost cell keeps following the core's priced total over the sum.
-///     </para>
-///     <para>
-///         Competing harnesses (opencode, codex, claude code, crush) all report
-///         the increment or the current occupancy, never the N-fold re-read sum.
-///     </para>
+///     Unified usage footer: the <c>↑</c> cell is the session-cumulative input
+///     total, matching the sidebar 1:1. Occupancy is shown only by the
+///     <c>ctx N%</c> segment.
 /// </summary>
 public class TokenCounterSplitTests
 {
     /// <summary>Turns in the reported session.</summary>
     private const int Turns = 6;
 
-    /// <summary>
-    ///     One request's prompt tokens — the context this session occupies, and
-    ///     what each of its turns re-sent in full.
-    /// </summary>
+    /// <summary>One request's prompt tokens.</summary>
     private const int RequestInput = 10_270;
 
-    /// <summary>
-    ///     One request's generated tokens. Output is never re-read by the next
-    ///     request, so the total of these is a real total, not an artefact.
-    /// </summary>
+    /// <summary>One request's generated tokens.</summary>
     private const int RequestOutput = 33;
 
-    /// <summary>
-    ///     $3/M in, $15/M out — the pair the deleted UI constants used, so the
-    ///     core prices this session at the "$0.1878" the report quotes for
-    ///     61.6k in / 196 out. Only the core is allowed to multiply by these
-    ///     (see <c>CostPricedInCoreRules</c>); here they are the core's input,
-    ///     folded through its own <see cref="Pricing.CalculateCost" />.
-    /// </summary>
+    /// <summary>Window large enough that one request is 8% and the sum is 48%.</summary>
+    private const int Window = 128_000;
+
+    /// <summary>$3/M in, $15/M out.</summary>
     private static readonly Pricing Rates = new(3m, 15m);
 
     private static readonly Usage PerRequest = new(RequestInput, RequestOutput);
 
     [Test]
-    public async Task SixTurns_TheCounter_ShowsWhatTheContextOccupies_NotSixRequests()
+    public async Task SixTurns_FooterAndSidebar_ShareTheCumulativeInputTotal()
     {
         var store = new UiStore();
         for (int turn = 1; turn <= Turns; turn++)
@@ -69,13 +42,45 @@ public class TokenCounterSplitTests
         }
 
         string footer = Footer(store.State);
+        SideBarState sidebar = SideBarView.ProjectFromStore(store.State);
 
-        // One request's prompt tokens — the same figure on turn 1 and on turn 6.
-        await Assert.That(footer).Contains("10.3K↑ 198↓");
+        await Assert.That(footer).Contains("61.6K↑ 198↓");
+        await Assert.That(sidebar.TokensIn).IsEqualTo(61_620);
+        await Assert.That(StatusBarText.TokensCell(sidebar.TokensIn, sidebar.TokensOut))
+            .IsEqualTo("61.6K↑ 198↓");
+    }
 
-        // 61.6k is what SIX full requests cost. It is the bill, not the context,
-        // and no person asking "how full is my window" wanted it.
-        await Assert.That(footer).DoesNotContain("61.6K");
+    [Test]
+    public async Task CurrentContext_StaysOnlyInTheCtxSegment()
+    {
+        var store = new UiStore();
+        for (int turn = 1; turn <= Turns; turn++)
+        {
+            RequestAccepted(store, turn);
+            TotalsPublished(store, CoreTotalsAfter(turn));
+        }
+
+        var workspace = new StatusSeg[StatusProjectorPanel.MaxSegments];
+        int count = StatusProjectorPanel.BuildSegments(
+            store.State,
+            workspace,
+            contextUsed: (int)store.State.Chat.Cost.ContextTokens,
+            contextWindow: Window);
+
+        var row = new System.Text.StringBuilder();
+        for (int i = 0; i < count; i++)
+        {
+            if (i > 0)
+            {
+                row.Append(" | ");
+            }
+
+            row.Append(workspace[i].Text);
+        }
+
+        await Assert.That(store.State.Chat.Cost.ContextTokens).IsEqualTo(RequestInput);
+        await Assert.That(row.ToString()).Contains("61.6K↑ 198↓");
+        await Assert.That(row.ToString()).Contains("ctx 8%");
     }
 
     [Test]
@@ -88,24 +93,10 @@ public class TokenCounterSplitTests
             TotalsPublished(store, CoreTotalsAfter(turn));
         }
 
-        // Both numbers exist at once and they are different: the state keeps the
-        // paid total (what the core priced) next to the occupied context (what
-        // the cell shows). Conflating them again would make these equal.
         await Assert.That(store.State.Chat.Cost.TokensIn).IsEqualTo(61_620);
-
-        // …and the money is the core's, priced over the sum — not over one
-        // request. #653's number, unchanged by #651.
         await Assert.That(Footer(store.State)).Contains("$0.1878");
     }
 
-    /// <summary>
-    ///     The degradation, pinned: a session that has published totals but has
-    ///     run no request in this process has no request size to report, and the
-    ///     only figure it knows is the session total. A resumed session looks
-    ///     like this for the moment before its first turn; showing the total
-    ///     beats showing nothing, and it is the total's LAST appearance in the
-    ///     live path (every turn that follows publishes a request).
-    /// </summary>
     [Test]
     public async Task TotalsWithNoRequestSeen_StillReportWhatTheSessionKnows()
     {
@@ -114,16 +105,6 @@ public class TokenCounterSplitTests
 
         await Assert.That(Footer(store.State)).Contains("61.6K↑ 198↓");
     }
-
-    // #594 deleted the sibling test this one was written beside. It read
-    // src/Harbor.Ui.Framework.Reducers/AppReducer.cs and pinned the same
-    // ContextTokens/StepFinishEvent pairing in the LEGACY generic reducer, on
-    // the reasoning that "a second reducer that keeps summing the paid total is
-    // invisible in every golden frame". That reducer was never on a read path:
-    // no composition root fed its AppStore. The pin is not restated against
-    // State/ChatAppReducer.cs because the test above already drives that reducer
-    // through a real UiStore and asserts the rendered footer, which is the
-    // stronger form of the same claim.
 
     /// <summary>
     ///     The totals the core publishes after <paramref name="turns" /> turns —

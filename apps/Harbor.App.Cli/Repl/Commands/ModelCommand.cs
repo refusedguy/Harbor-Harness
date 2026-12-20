@@ -18,6 +18,7 @@ internal sealed class ModelCommand : IReplCommand
     public string Title => "Model";
     public string Description => "switch LLM model";
     public string Group => "Runtime";
+    public string? Shortcut => "Ctrl+X m";
 
     public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {

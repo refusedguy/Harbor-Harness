@@ -5,9 +5,10 @@ namespace Harbor.App.Cli.Commands;
 /// <summary>
 ///     Options for <c>harbor attach</c>.
 /// </summary>
-/// <param name="SessionId">Attach to this existing daemon session; null creates a new one.</param>
+/// <param name="SessionId">Attach to this existing daemon session; null resumes the latest for cwd or creates one.</param>
 /// <param name="ShowHelp">Print usage instead of attaching.</param>
-public sealed record AttachOptions(string? SessionId, bool ShowHelp)
+/// <param name="NewSession">Start a new session even when a matching recent session exists.</param>
+public sealed record AttachOptions(string? SessionId, bool ShowHelp, bool NewSession = false)
 {
     /// <summary>
     ///     Parse attach args.
@@ -20,6 +21,7 @@ public sealed record AttachOptions(string? SessionId, bool ShowHelp)
     {
         Ensure.NotNull(args);
         string? sessionId = null;
+        bool newSession = false;
         var cursor = new CliArgs.Cursor(args);
         while (cursor.HasNext)
         {
@@ -29,6 +31,12 @@ public sealed record AttachOptions(string? SessionId, bool ShowHelp)
                 options = new AttachOptions(null, true);
                 error = null;
                 return true;
+            }
+
+            if (a is "--new" or "-n")
+            {
+                newSession = true;
+                continue;
             }
 
             CliArgs.OptionMatch sessionMatch = CliArgs.TrySplitOption(a, "--session", true);
@@ -58,7 +66,14 @@ public sealed record AttachOptions(string? SessionId, bool ShowHelp)
             return false;
         }
 
-        options = new AttachOptions(sessionId, false);
+        if (sessionId is not null && newSession)
+        {
+            options = null;
+            error = "Use either --session <id> or --new, not both.";
+            return false;
+        }
+
+        options = new AttachOptions(sessionId, false, newSession);
         error = null;
         return true;
     }
@@ -72,16 +87,18 @@ public sealed record AttachOptions(string? SessionId, bool ShowHelp)
                          harbor attach — open the full-screen CellForge REPL against a running daemon.
 
                          Usage:
-                           harbor attach [--session <id>] [--help]
+                           harbor attach [--session <id> | --new] [--help]
 
                            --session <id>   attach to an existing daemon session
+                           --new            always start a new session
                            --help           show this help
 
-                         Connects over the existing Harbor IPC client. Without --session,
-                         creates a new session on the daemon. Defaults to
-                         HARBOR_MODE=ipc-client; an explicit non-IPC mode falls back to
-                         the normal in-process REPL. Start a daemon with `harbor serve`
-                         or `systemctl --user start harbor.service`.
+                         Connects over the existing Harbor IPC client. Without --session
+                         or --new, resumes the most recent session for the current
+                         directory when one exists, otherwise creates a new session.
+                         Defaults to HARBOR_MODE=ipc-client; an explicit non-IPC mode
+                         falls back to the normal in-process REPL. Start a daemon with
+                         `harbor serve` or `systemctl --user start harbor.service`.
                          """);
     }
 }

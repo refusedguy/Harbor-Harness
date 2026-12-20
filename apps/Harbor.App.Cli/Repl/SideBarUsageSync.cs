@@ -68,8 +68,10 @@ internal static class SideBarUsageSync
 
     internal static void ApplyToStatus(StatusViewModel status, CostSnapshot cost)
     {
+        // Cumulative input keeps the footer aligned with the sidebar's TokensIn;
+        // current context occupancy is rendered separately as ctx N%.
         status.SetUsage(
-            ContextUsage.DisplayedInputTokens(cost.ContextTokens, cost.TokensIn),
+            cost.TokensIn,
             cost.TokensOut,
             cost.IsCostUnpriced ? null : cost.CostUsd);
         status.SetCache(cost.TokensIn, cost.TokensCacheRead, cost.TokensCacheWrite);

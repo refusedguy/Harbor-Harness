@@ -204,6 +204,10 @@ internal sealed class SessionSwitchManager(
         TaskFireAndForget.Forget(
             SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None));
 
+    /// <summary>Refresh sidebar identity/usage for <paramref name="session" />.</summary>
+    public Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct) =>
+        new HostSwitchTarget(host).RefreshSidebarAsync(session, history, ct);
+
     /// <summary>
     ///     Default <see cref="ISessionSwitchTarget" /> over <see cref="IReplHost" />:
     ///     owns every host touchpoint (Bridge/Timeline/Selection/Screen/Sidebar/

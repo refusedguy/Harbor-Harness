@@ -44,6 +44,20 @@ public class AttachTests
         ok = AttachOptions.TryParse(["--help"], out options, out _);
         await Assert.That(ok).IsTrue();
         await Assert.That(options!.ShowHelp).IsTrue();
+
+        ok = AttachOptions.TryParse(["--new"], out options, out error);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(options!.NewSession).IsTrue();
+        await Assert.That(options.SessionId is null).IsTrue();
+    }
+
+    [Test]
+    public async Task AttachOptions_Parse_SessionAndNewConflict()
+    {
+        bool ok = AttachOptions.TryParse(["--session", "abc123", "--new"], out _, out string? error);
+
+        await Assert.That(ok).IsFalse();
+        await Assert.That(error!.Contains("--new")).IsTrue();
     }
 
     [Test]
@@ -133,6 +147,55 @@ public class AttachTests
         await Assert.That(result.IsSuccess).IsTrue();
         await Assert.That(client.Created.Count).IsEqualTo(1);
         await Assert.That(client.Created[0]).IsEqualTo(("/tmp/work", "code", "ollama", "test-model"));
+    }
+
+    [Test]
+    public async Task AttachRunner_ResolveSessionAsync_NoSession_ResumesMostRecentForDirectory()
+    {
+        Session older = Session.Create("/tmp/work", "code", "ollama", "test-model") with
+        {
+            Id = "older",
+            UpdatedAt = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+        Session newer = older with
+        {
+            Id = "newer",
+            UpdatedAt = new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+        Session otherDir = older with
+        {
+            Id = "other-dir",
+            Directory = "/tmp/elsewhere",
+            UpdatedAt = new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+        Session subagent = older with
+        {
+            Id = "subagent",
+            Kind = SessionKind.Subagent,
+            UpdatedAt = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero),
+        };
+        var client = new FakeClient { Sessions = [older, otherDir, subagent, newer] };
+
+        Result<Session> result = await AttachRunner.ResolveSessionAsync(
+            client, null, "/tmp/work/", "code", "ollama", "test-model");
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Id).IsEqualTo("newer");
+        await Assert.That(client.Created).IsEmpty();
+    }
+
+    [Test]
+    public async Task AttachRunner_ResolveSessionAsync_NewSession_StartsFreshDespiteRecent()
+    {
+        Session recent = Session.Create("/tmp/work", "code", "ollama", "test-model") with { Id = "recent" };
+        var client = new FakeClient { Sessions = [recent] };
+
+        Result<Session> result = await AttachRunner.ResolveSessionAsync(
+            client, null, "/tmp/work", "code", "ollama", "test-model", newSession: true);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Id).IsNotEqualTo("recent");
+        await Assert.That(client.Created.Count).IsEqualTo(1);
     }
 
     [Test]

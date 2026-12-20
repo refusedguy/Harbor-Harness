@@ -32,7 +32,12 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     internal void OpenCommandPalette()
     {
         var items = host._catalog.GetAll()
-            .Select(c => new CommandItem(c.Id, CommandNameHumanizer.Humanize(c.Id), c.Description, string.Empty, c.Group))
+            .Select(c => new CommandItem(
+                c.Id,
+                CommandNameHumanizer.Humanize(c.Id),
+                c.Shortcut is { Length: > 0 } shortcut ? $"{c.Description} · {shortcut}" : c.Description,
+                string.Empty,
+                c.Group))
             .ToList();
         items.Add(new CommandItem("exit", CommandNameHumanizer.Humanize("exit"), "quit harbor", "ctrl+c ×2", "General"));
         host._palette.PushFrame(new PaletteFrame(
@@ -115,6 +120,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         host._leader.Bind('s', () => host._leaderSlash = "sessions");
         host._leader.Bind('m', () => host._leaderSlash = "model");
         host._leader.Bind('a', () => host._leaderSlash = "agent");
+        host._leader.Bind('n', () => host._leaderSlash = "new");
+        host._leader.Bind('w', () => { host.CloseFocusedTab(); host._wake.Writer.TryWrite(null); });
+        host._leader.Bind('o', () => { host.CloseOtherTabs(); host._wake.Writer.TryWrite(null); });
         foreach (char d in "123456789")
         {
             host._leader.Bind(d, () => host._quickSwitchChord = d);

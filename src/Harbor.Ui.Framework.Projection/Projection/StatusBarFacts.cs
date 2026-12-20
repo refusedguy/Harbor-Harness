@@ -32,11 +32,9 @@ namespace Harbor.Ui.Framework.Projection;
 /// <param name="StatusStyle">Style for <paramref name="Status" />; renderers map it to their own accent.</param>
 /// <param name="Agent">Right agent cell ("agent code"), or null when no agent is named.</param>
 /// <param name="Tokens">
-///     Right token cell ("10.3K↑ 300↓") — the context the session occupies and
-///     the output generated, or null when neither moved (#651). The input side
-///     is deliberately NOT the session-cumulative input total: that is what the
-///     provider bills, and printing it as "how full am I" made the counter grow
-///     with the turn count while the prompt stood still.
+///     Right token cell ("10.3K↑ 300↓") — the session-cumulative input and
+///     output totals, matching the sidebar 1:1, or null when neither moved.
+///     Current context occupancy lives only in the ctx segment, never here.
 /// </param>
 /// <param name="Cache">Right prompt-cache cell ("cache 42%"), or null when the session has no cache activity.</param>
 /// <param name="Cost">Right cost cell ("$0.0042"), or null when nothing was spent.</param>
@@ -91,19 +89,105 @@ public readonly record struct StatusBarFacts(
             StatusStyle: statusStyle,
             Agent: string.IsNullOrEmpty(state.Chat.AgentName) ? null : "agent " + state.Chat.AgentName,
 
-            // #651: the input side of the cell is what the context OCCUPIES (the
-            // last request's prompt tokens, the figure the ctx bar beside it has
-            // read since #630), not the sum of every request's full input — that
-            // sum is the bill, and on turn N it reads as N × the context. The
-            // output side stays cumulative: nothing re-reads generated tokens,
-            // so their total is a true one. The cost cell keeps the core's money
-            // over the same sum (#653) — a cell that hid the sum would be
-            // understating what the provider charged.
-            Tokens: StatusBarText.TokensCell(
-                ContextUsage.DisplayedInputTokens(cost.ContextTokens, cost.TokensIn),
-                cost.TokensOut),
+            // Both sides are session-cumulative so the footer and sidebar read
+            // the same totals 1:1. Context occupancy stays in the ctx segment.
+            Tokens: StatusBarText.TokensCell(cost.TokensIn, cost.TokensOut),
             Cache: StatusBarText.CacheCell(cost),
             Cost: StatusBarText.CostCell(cost.CostUsd, cost.IsCostUnpriced),
             Scroll: maxScroll == 0 ? "live" : $"scroll {state.Ui.ScrollOffset * 100 / maxScroll}%");
     }
+}
+
+/// <summary>
+///     Tail-truncation for the sidebar's <c>DIRECTORY</c> line: keeps the end of
+///     the path (the leaf the reader needs) and prepends an ellipsis when the
+///     full path does not fit.
+/// </summary>
+public static class SideBarDirectory
+{
+    /// <summary>Default cell budget for the sidebar directory line.</summary>
+    public const int DefaultMaxCells = 36;
+
+    /// <summary>
+    ///     Returns <paramref name="path" /> unchanged when it fits, otherwise its
+    ///     tail with a leading ellipsis. Null/blank input returns
+    ///     <see langword="null" /> so the widget can skip the section.
+    /// </summary>
+    public static string? TailTruncate(string? path, int maxCells = DefaultMaxCells)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return null;
+        }
+
+        if (maxCells <= 0)
+        {
+            return string.Empty;
+        }
+
+        if (path.Length <= maxCells)
+        {
+            return path;
+        }
+
+        if (maxCells == 1)
+        {
+            return "…";
+        }
+
+        int keep = maxCells - 1;
+        string tail = path[^keep..];
+        if (tail.Length > 1 && char.IsLowSurrogate(tail[0]))
+        {
+            tail = tail[1..];
+        }
+
+        return "…" + tail;
+    }
+}
+
+/// <summary>
+///     Session facts the sidebar projects: the directory (raw and tail-truncated
+///     for display) plus the unified usage numbers. Input tokens are cumulative
+///     so the sidebar matches the footer's <c>↑</c> cell 1:1; the current
+///     context window is exposed only through <see cref="ContextPercent" />.
+/// </summary>
+public readonly record struct SideBarFacts(
+    string? Directory,
+    string? DirectoryDisplay,
+    long TokensIn,
+    long TokensOut,
+    decimal CostUsd,
+    long TokensCacheRead,
+    long TokensCacheWrite,
+    int MessageCount,
+    long ContextTokens,
+    int ContextWindow)
+{
+    /// <summary>Current context occupancy percent; never derived from the cumulative totals.</summary>
+    public int ContextPercent => ContextUsage.PercentUsed(ContextTokens, ContextWindow);
+
+    /// <summary>Builds the sidebar's session facts, tail-truncating the directory for display.</summary>
+    public static SideBarFacts Of(
+        string? directory,
+        long tokensIn = 0,
+        long tokensOut = 0,
+        decimal costUsd = 0m,
+        long tokensCacheRead = 0,
+        long tokensCacheWrite = 0,
+        int messageCount = 0,
+        long contextTokens = 0,
+        int contextWindow = 0,
+        int directoryCells = SideBarDirectory.DefaultMaxCells) =>
+        new(
+            Directory: directory,
+            DirectoryDisplay: SideBarDirectory.TailTruncate(directory, directoryCells),
+            TokensIn: tokensIn,
+            TokensOut: tokensOut,
+            CostUsd: costUsd,
+            TokensCacheRead: tokensCacheRead,
+            TokensCacheWrite: tokensCacheWrite,
+            MessageCount: messageCount,
+            ContextTokens: contextTokens,
+            ContextWindow: contextWindow);
 }
