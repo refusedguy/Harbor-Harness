@@ -88,7 +88,7 @@ public class UiGlowupTests
         TerminalColorPalette.SetColorMode(ColorOutputMode.Colors16);
         await Assert.That(ChatPalette.Border)
             .IsEqualTo(TerminalColorOutput.Project(HarborTheme.HarborDark.Border, ColorOutputMode.Colors16));
-        await Assert.That(ChatPalette.Border.Index).IsLessThan((byte)16);
+        await Assert.That(ChatPalette.Border.Index < 16).IsTrue();
 
         TerminalColorPalette.SetColorMode(ColorOutputMode.NoColor);
         await Assert.That(ChatPalette.Text.IsDefault).IsTrue();

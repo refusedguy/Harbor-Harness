@@ -85,6 +85,8 @@ public static class StatusProjectorPanel
     ///   <see cref="SkillFreshnessAggregate.Of"/>; null when every installed
     ///   skill is <c>current</c> (no segment is emitted at all).
     /// </param>
+    /// <param name="contextUsed">Occupied context tokens used for the optional <c>ctx NN%</c> cell.</param>
+    /// <param name="contextWindow">Context window size; zero hides the optional <c>ctx NN%</c> cell.</param>
     public static int BuildSegments(
         UiState state,
         Span<StatusSeg> workspace,
