@@ -396,14 +396,15 @@ public sealed partial class VirtualizedChatTimeline
 
     public void ScrollBy(int lines)
     {
-        if (lines < 0)
+        long maxScroll = TotalHeightAfter(_lastViewportH);
+        long target = Math.Clamp(ScrollY + lines, 0, maxScroll);
+
+        // Unpin only on an actual upward move: a wheel tick while the content
+        // fits (or already at row 0) is a no-op and must not drop follow-tail.
+        if (lines < 0 && target < ScrollY)
         {
             FollowTail = false;
         }
-
-        long target = ScrollY + lines;
-        long maxScroll = TotalHeightAfter(_lastViewportH);
-        target = Math.Clamp(target, 0, maxScroll);
 
         long fromVisual = _scrollAnimating ? (long)Math.Round(_visualScrollY) : ScrollY;
         SetScrollY(target);
@@ -577,7 +578,7 @@ public sealed partial class VirtualizedChatTimeline
         _pulseActive = false;
         _hasRunningTool = false;
 
-        if (_dirtyGeometry || _cache.Count == 0 || rect.Width <= 0 || rect.Height <= 0)
+        if (_dirtyGeometry || rect.Width <= 0 || rect.Height <= 0)
         {
             return;
         }

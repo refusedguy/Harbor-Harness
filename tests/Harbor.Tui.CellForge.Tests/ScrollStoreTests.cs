@@ -20,13 +20,18 @@ public class ScrollStoreTests
 {
     private sealed class StoreBlock : IChatBlock
     {
-        public StoreBlock(string text) => Text = text;
+        private readonly int _rows;
+        public StoreBlock(string text, int rows = 1)
+        {
+            Text = text;
+            _rows = Math.Max(1, rows);
+        }
         public string Text { get; }
         public string Kind => "fixed";
         public bool IsStreamContinuation => false;
         public int BudgetBytes => 64;
-        public BlockMeasure Measure(int width) => BlockMeasure.Exact(1);
-        public int CheapEstimate(int width) => 1;
+        public BlockMeasure Measure(int width) => BlockMeasure.Exact(_rows);
+        public int CheapEstimate(int width) => _rows;
 
         public void Paint(in BlockPaintContext ctx)
         {
@@ -182,6 +187,82 @@ public class ScrollStoreTests
 
         _ = store.Dispatch(new AppMsg.ScrollClamp(0));
         await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task WheelUp_WhenContentFits_KeepsFollowTail()
+    {
+        // Regression: wheel-up at the tail used to unpin even when max scroll
+        // was 0, after which new messages stopped following the bottom.
+        var timeline = Populated(blocks: 3, width: 40, viewportH: 5);
+        var store = new UiStore();
+        foreach (AppMsg msg in timeline.MeasureMsgs(5))
+        {
+            _ = store.Dispatch(msg);
+        }
+
+        _ = store.Dispatch(VirtualizedChatTimeline.LineUpMsg());
+        await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(0);
+
+        _ = timeline.ApplyStoreState(store.State, width: 40, viewportH: 5);
+        await Assert.That(timeline.FollowTail).IsTrue();
+        await Assert.That(timeline.ScrollY).IsEqualTo(0);
+
+        // Direct timeline path too: a no-op upward tick never drops follow-tail.
+        timeline.ScrollBy(-3);
+        await Assert.That(timeline.FollowTail).IsTrue();
+    }
+
+    [Test]
+    public async Task StoreOffset_IsMappedInRows_NotBlockCount()
+    {
+        // Regression: the REPL pushed block count as the history total, so a
+        // multi-row block made every scroll offset/percentage wrong.
+        var timeline = new VirtualizedChatTimeline();
+        for (int i = 0; i < 5; i++)
+        {
+            timeline.Append(new StoreBlock($"line {i}", rows: 4));
+        }
+
+        _ = timeline.PrepareFrame(width: 40, viewportH: 6); // 20 rows, max = 14
+        var store = new UiStore();
+        foreach (AppMsg msg in timeline.MeasureMsgs(6))
+        {
+            _ = store.Dispatch(msg);
+        }
+
+        await Assert.That(store.State.Ui.TotalLines).IsEqualTo(20);
+        await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(0);
+
+        // PageUp adds viewport-2 = 4 rows from the tail, not 4 blocks.
+        _ = store.Dispatch(VirtualizedChatTimeline.PageUpMsg());
+        await Assert.That(store.State.Ui.ScrollOffset).IsEqualTo(4);
+
+        _ = timeline.ApplyStoreState(store.State, width: 40, viewportH: 6);
+        await Assert.That(timeline.FollowTail).IsFalse();
+        await Assert.That(timeline.ScrollY).IsEqualTo(10); // 14 - 4
+    }
+
+    [Test]
+    public async Task ApplyStoreState_WithSmoothScroll_StartsAnimationInsteadOfSnapping()
+    {
+        var timeline = Populated(blocks: 30, width: 40, viewportH: 10);
+        var store = new UiStore();
+        foreach (AppMsg msg in timeline.MeasureMsgs(10))
+        {
+            _ = store.Dispatch(msg);
+        }
+
+        timeline.EnableSmoothScroll();
+        timeline.NowMs = 1_000;
+        _ = store.Dispatch(VirtualizedChatTimeline.PageUpMsg());
+        timeline.NowMs = 1_010;
+
+        _ = timeline.ApplyStoreState(store.State, width: 40, viewportH: 10);
+
+        await Assert.That(timeline.FollowTail).IsFalse();
+        await Assert.That(timeline.ScrollY).IsEqualTo(12); // max 20 - offset 8
+        await Assert.That(timeline.HasActiveAnimation).IsTrue();
     }
 
     [Test]

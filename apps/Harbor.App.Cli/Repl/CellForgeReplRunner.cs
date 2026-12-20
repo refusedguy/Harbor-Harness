@@ -165,7 +165,11 @@ internal sealed class CellForgeReplRunner(
     void IReplHost.WakeUp() => _wake.Writer.TryWrite(null);
     void IReplHost.OpenSlashPalette() => Commands.OpenSlashPalette();
     void IReplHost.ToggleVimMode() => Commands.ToggleVimMode();
-    void IReplHost.ScrollTimelineToEnd() => _timeline.ScrollToEnd(Math.Max(1, _timelineViewportH));
+    void IReplHost.ScrollTimelineToEnd()
+    {
+        _ = _replStore.Dispatch(VirtualizedChatTimeline.ResetToTailMsg());
+        _wake.Writer.TryWrite(null);
+    }
     void IReplHost.RequestQuit(int exitCode)
     {
         _slashExitCode = exitCode;

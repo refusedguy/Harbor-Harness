@@ -62,7 +62,10 @@ public static class ChatAppReducer
             })),
             [typeof(ChatAppMsg.CloseMarkup)] = static (s, _) => ReduceResult.NoOp(s with
             {
-                Chat = s.Chat with { Markup = MarkupOverlayState.Closed }
+                Chat = s.Chat with { Markup = MarkupOverlayState.Closed },
+                // Restore contract: closing the overlay returns the feed to
+                // the scroll the open snapshotted (clamped to the live range).
+                Ui = s.Ui.SetScroll(s.Chat.Markup.SavedScrollOffset)
             }),
             [typeof(ChatAppMsg.MarkupSelectTool)] = Handler<ChatAppMsg.MarkupSelectTool>(static (s, m) =>
                 WithMarkup(s, x => x with { ActiveTool = m.Tool, Error = string.Empty })),

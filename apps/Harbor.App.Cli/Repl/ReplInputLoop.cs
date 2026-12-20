@@ -273,14 +273,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
-                // Store-first scroll (epic C): one line-msg per row so the TEA
-                // store tracks the same offset the timeline paints locally.
+                // Store-owned scroll (epic C): one line message per row; the
+                // frame's ApplyStoreState mirrors the offset into the timeline.
                 for (int i = 0; i < WheelScrollLines; i++)
                 {
                     _ = host._replStore.Dispatch(VirtualizedChatTimeline.LineUpMsg());
                 }
 
-                host._timeline.ScrollBy(-WheelScrollLines);
                 break;
 
             case InputEventKind.Mouse when evt.Mouse.Type == MouseEventType.WheelDown:
@@ -294,7 +293,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     _ = host._replStore.Dispatch(VirtualizedChatTimeline.LineDownMsg());
                 }
 
-                host._timeline.ScrollBy(WheelScrollLines);
                 break;
         }
     }
@@ -444,15 +442,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             if (host.Screen.Markup.HandleKey(key) is { } markupMsg)
             {
                 // Close restores the scroll the open snapshotted: the overlay
-                // owns no scroll of its own, so the feed is already where it
-                // was — this only corrects drift from rows the agent streamed
-                // while the wireframe was up.
-                int savedScroll = host._replStore.State.Chat.Markup.SavedScrollOffset;
+                // owns no scroll of its own. The reducer restores the store
+                // offset; ApplyStoreState mirrors it into the timeline next
+                // frame, correcting drift from rows the agent streamed while
+                // the wireframe was up.
                 bool closing = markupMsg is ChatAppMsg.CloseMarkup;
                 _ = host._replStore.Dispatch(markupMsg);
                 if (closing)
                 {
-                    host._timeline.ScrollBy(savedScroll - (int)host._timeline.ScrollY);
                     host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
                 }
 
@@ -713,13 +710,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 host._replStore.NarrowDamageTo(ChatScreen.ComposerId);
                 break;
 
-            case ComposerAction.Ignored when key.Key == KeyCode.PageUp:
-                host._timeline.PageUp(Math.Max(1, host._timelineViewportH));
-                break;
-
-            case ComposerAction.Ignored when key.Key == KeyCode.PageDown:
-                host._timeline.PageDown(Math.Max(1, host._timelineViewportH));
-                break;
         }
     }
 

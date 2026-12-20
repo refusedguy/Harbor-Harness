@@ -102,9 +102,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     internal void BindLeaderKeys()
     {
         host._leader.Bind('g', VirtualizedChatTimeline.ScrollTopMsg(),
-            () => { host._timeline.ScrollToTop(); host._wake.Writer.TryWrite(null); });
+            () => host._wake.Writer.TryWrite(null));
         host._leader.Bind('e', VirtualizedChatTimeline.ScrollBottomMsg(),
-            () => { host._timeline.ScrollToEnd(Math.Max(1, host._timelineViewportH)); host._wake.Writer.TryWrite(null); });
+            () => host._wake.Writer.TryWrite(null));
         host._leader.Bind('p', () => { OpenCommandPalette(); host._wake.Writer.TryWrite(null); });
         host._leader.Bind('v', () => { ToggleVimMode(); host._wake.Writer.TryWrite(null); });
         // Floating terminal pane (issue #1491): Ctrl+X t attaches the pane; the

@@ -138,7 +138,20 @@ public sealed partial class VirtualizedChatTimeline
             // of truth; clamping (never re-pinning) keeps a growing
             // streaming tail from yanking an unpinned view.
             long max = _cache.MaxScrollFor(viewH);
-            SnapScroll(Math.Clamp(max - (long)scroll.Offset, 0, max));
+            long target = Math.Clamp(max - (long)scroll.Offset, 0, max);
+            if (_smoothScroll)
+            {
+                if (target != ScrollY)
+                {
+                    long fromVisual = _scrollAnimating ? (long)Math.Round(_visualScrollY) : ScrollY;
+                    SetScrollY(target);
+                    BeginScrollAnimation(fromVisual);
+                }
+            }
+            else
+            {
+                SnapScroll(target);
+            }
         }
 
         return outcome;

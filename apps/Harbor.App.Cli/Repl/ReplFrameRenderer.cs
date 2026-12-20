@@ -246,26 +246,6 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             tokensOut = stats.TotalOutputTokens;
         }
 
-        // Read-switching step 4a: chrome identity (status/model/provider/agent)
-        // comes from the TEA store (seeded + dual-written); token counts stay on
-        // ITokenTracker and geometry stays measured (unified under goldens).
-        // Memoized: identical inputs reuse the instance so the projector's
-        // reference-equality fast path skips re-projection on quiet frames.
-        // #457: cost and scroll used to be hardcoded to 0 here, so the reducer's
-        // accumulated CostUsd never reached the footer and the scroll segment
-        // was pinned. Both now come from the store snapshot.
-        var storeState = host._replStore.State;
-        int frameTotal = Math.Max(rows, host.Screen.Timeline.Timeline.Count);
-        var prev = BuildStatusSnapshot(
-            host._lastStatusSnapshot,
-            storeState,
-            tokensIn,
-            tokensOut,
-            rows,
-            frameTotal);
-        host._lastStatusSnapshot = prev;
-        host.Screen.Status.ProjectedState = prev;
-
         // Spring resize (P1.6): while a layout spring is in flight the rects
         // move every frame — self-wake keeps frames flowing until it settles.
         if (host.Screen.Tree.IsAnimating)
@@ -275,23 +255,46 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         Rect tlRect = host.Screen.Timeline.Rect;
         host._timelineViewportH = Math.Max(0, tlRect.Height);
+        int timelineWidth = tlRect.Width > 0 ? tlRect.Width : cols;
 
-        // Epic C accumulation: viewport geometry flows into the TEA store
-        // (changed-only, no per-frame alloc). Nothing reads it yet — the
-        // timeline keeps local scroll until the golden-backed flip.
-        // frameTotal is computed above for the status snapshot; reuse it here.
-        // The trailing ScrollClamp mirrors SpectreTuiRenderer.RenderCore: the
-        // reducer's Viewport/HistoryMeasured arms do not clamp, so a shrunken
-        // viewport would otherwise leave a stale out-of-range offset.
-        if (frameTotal != host._lastStoreTotal || rows != host._lastStoreViewport)
+        // Epic C (read-switching flip): the TEA store is the single scroll
+        // authority. Mirror its offset into the timeline and run layout from
+        // it; the host then reports settled geometry back (viewport height,
+        // real timeline rows, clamped max) so wheel/PageUp/PageDown/Home/End
+        // and the footer scroll segment all share one measured range — never
+        // the block count, which was not rows.
+        _ = host._timeline.ApplyStoreState(
+            host._replStore.State, timelineWidth, host._timelineViewportH);
+
+        int frameTotal = (int)Math.Min(host._timeline.TotalHeight, int.MaxValue);
+        if (frameTotal != host._lastStoreTotal
+            || host._timelineViewportH != host._lastStoreViewport)
         {
             host._lastStoreTotal = frameTotal;
-            host._lastStoreViewport = rows;
-            _ = host._replStore.Dispatch(new AppMsg.Viewport(rows));
-            _ = host._replStore.Dispatch(new AppMsg.HistoryMeasured(frameTotal));
-            _ = host._replStore.Dispatch(new AppMsg.ScrollClamp(Math.Max(0, frameTotal - rows)));
+            host._lastStoreViewport = host._timelineViewportH;
+            foreach (AppMsg msg in host._timeline.MeasureMsgs(host._timelineViewportH))
+            {
+                _ = host._replStore.Dispatch(msg);
+            }
         }
-        _ = host._timeline.PrepareFrame(tlRect.Width > 0 ? tlRect.Width : cols, host._timelineViewportH);
+
+        // Read-switching step 4a: chrome identity (status/model/provider/agent)
+        // comes from the TEA store (seeded + dual-written); token counts stay on
+        // ITokenTracker and geometry stays measured (unified under goldens).
+        // Memoized: identical inputs reuse the instance so the projector's
+        // reference-equality fast path skips re-projection on quiet frames.
+        // #457: cost and scroll come from the store snapshot; the scroll range
+        // is the settled timeline geometry above.
+        var storeState = host._replStore.State;
+        var prev = BuildStatusSnapshot(
+            host._lastStatusSnapshot,
+            storeState,
+            tokensIn,
+            tokensOut,
+            host._timelineViewportH,
+            frameTotal);
+        host._lastStatusSnapshot = prev;
+        host.Screen.Status.ProjectedState = prev;
 
         // The frame scope owns the palette pin: everything between here and
         // the flush can throw (a widget at the layout boundary), and an
