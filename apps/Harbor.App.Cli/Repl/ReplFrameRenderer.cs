@@ -81,6 +81,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             || host._timeline.HasActiveAnimation
             || host.Screen.Status.IsAnimating
             || host.Screen.Composer.IsAnimating
+            || !host.Screen.Toasts.IsEmpty
             || cols != host._lastFrameCols
             || rows != host._lastFrameRows;
 
@@ -285,6 +286,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // the flush can throw (a widget at the layout boundary), and an
         // exception used to leave the pin armed on the render thread for
         // good — the theme never updated again until restart (#458).
+        // Toast lifetime is frame-driven: the frame loop owns the only clock,
+        // so an idle copy toast still expires instead of lingering forever.
+        host.Screen.Toasts.Tick();
+
         using var frame = host.ScreenSession.BeginFrameScope();
         // Issue #2219: DECSCUSR mirrors the vim composer mode — steady block
         // in NORMAL, steady bar in insert. The emitter is inert unless the

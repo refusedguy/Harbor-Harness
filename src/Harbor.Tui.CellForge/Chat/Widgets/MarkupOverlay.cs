@@ -221,7 +221,7 @@ public sealed class MarkupOverlay
         var markup = _snapshot;
         int innerW = box.Width - 2;
 
-        buffer.Fill(box, Cell.Blank);
+        buffer.Fill(box, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
 
         string dims = markup.SourceWidth > 0 ? $"{markup.SourceWidth}×{markup.SourceHeight}" : "no dims";

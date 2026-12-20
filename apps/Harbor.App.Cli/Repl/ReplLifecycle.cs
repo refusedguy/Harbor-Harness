@@ -551,7 +551,8 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     {
         bool fxDebt = host._timeline.HasActiveAnimation
             || host.Screen.Status.IsAnimating
-            || host.Screen.Composer.IsAnimating;
+            || host.Screen.Composer.IsAnimating
+            || !host.Screen.Toasts.IsEmpty;
         bool idleMicro = host.Screen.Status.WantsIdleMicroMotion;
         bool mascot = host.Bridge.IsMascotAnimating;
         bool reconnecting = host.ConnectionStatus.IsReconnecting;

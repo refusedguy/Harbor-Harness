@@ -91,9 +91,20 @@ public class ChatScreenBridgeTests
         _ = panel.Timeline.PrepareFrame(40, 200);
         await Assert.That(panel.Timeline.TotalHeight).IsGreaterThanOrEqualTo(1);
 
-        // …the next tick drains everything queued (BatchAll).
+        // …the next tick drains a bounded CatchUp batch, never all at once.
         bridge.Tick(nowMs: 201);
         _ = panel.Timeline.PrepareFrame(40, 200);
+        long afterSecondTick = panel.Timeline.TotalHeight;
+        await Assert.That(afterSecondTick).IsGreaterThanOrEqualTo(1);
+        await Assert.That(afterSecondTick).IsLessThan(CommitTickPacer.EnterDepth + 1)
+            .Because("CatchUp reveals ~1/8 of the queue per tick instead of teleporting to the end");
+
+        for (int tick = 0; tick < 30; tick++)
+        {
+            bridge.Tick(nowMs: 202 + tick);
+            _ = panel.Timeline.PrepareFrame(40, 200);
+        }
+
         await Assert.That(panel.Timeline.TotalHeight).IsGreaterThanOrEqualTo(CommitTickPacer.EnterDepth + 1);
     }
 
@@ -109,7 +120,8 @@ public class ChatScreenBridgeTests
     /// <para>
     /// The shape is deterministic because the pacer takes an injected clock: 64
     /// queued lines are over <c>CommitTickPacer.EnterDepth</c>, so the first tick
-    /// enters CatchUp and still reveals ONE line, and the second drains the rest.
+    /// enters CatchUp and still reveals ONE line, and later ticks drain ~1/8 of
+    /// the queue at a time until the newest revision is on screen.
     /// </para>
     /// </summary>
     [Test]
@@ -152,6 +164,13 @@ public class ChatScreenBridgeTests
                 + "coalescer that revealed the whole burst here would satisfy 'contains burst-00' and fail this.)");
 
         bridge.Tick(nowMs: 16);
+        await Assert.That(Painted()).DoesNotContain("burst-63")
+            .Because("the second tick takes only the bounded CatchUp slice, not the remaining 63 lines");
+
+        for (int tick = 2; tick < 80 && !Painted().Contains("burst-63", StringComparison.Ordinal); tick++)
+        {
+            bridge.Tick(nowMs: 16 + (tick * 16));
+        }
 
         await Assert.That(Painted()).Contains("burst-63")
             .Because(

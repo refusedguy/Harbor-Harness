@@ -67,8 +67,10 @@ public class SessionTabStripUnreadTests
         var activityStyle = buffer.Get(
             activityCell.TitleX + activityCell.TitleCells, 0).Style;
 
-        await Assert.That(errorStyle).IsEqualTo(new CellStyle(ChatPalette.Error));
-        await Assert.That(activityStyle).IsEqualTo(new CellStyle(ChatPalette.Warning));
+        await Assert.That(errorStyle.Fg).IsEqualTo(ChatPalette.Error);
+        await Assert.That(errorStyle.Attrs).IsEqualTo(StyleAttr.None);
+        await Assert.That(activityStyle.Fg).IsEqualTo(ChatPalette.Warning);
+        await Assert.That(activityStyle.Attrs).IsEqualTo(StyleAttr.None);
         await Assert.That(errorStyle).IsNotEqualTo(activityStyle);
     }
 

@@ -81,7 +81,21 @@ public sealed class SelectionEngine
     /// never became a drag or the region holds no visible text. Resets state.
     /// Coordinates and the cell getter are clamped to the live buffer by the caller.
     /// </summary>
-    public string? OnRelease(int x, int y, int cols, int rows, Func<int, int, Cell> cellAt)
+    public string? OnRelease(int x, int y, int cols, int rows, Func<int, int, Cell> cellAt) =>
+        OnRelease(x, y, cols, rows, cellAt, requireDeliberateDrag: true);
+
+    /// <summary>
+    /// Release finalization with an explicit gesture contract. Keyboard copy
+    /// mode selects a cursor cell, so a one-cell or one-character selection is
+    /// deliberate even though a mouse click or micro-drag is not.
+    /// </summary>
+    public string? OnRelease(
+        int x,
+        int y,
+        int cols,
+        int rows,
+        Func<int, int, Cell> cellAt,
+        bool requireDeliberateDrag)
     {
         ArgumentNullException.ThrowIfNull(cellAt);
         if (_anchor is not { } anchor)
@@ -96,7 +110,8 @@ public sealed class SelectionEngine
         int ay = Math.Clamp(anchor.Y, 0, rows - 1);
         int ex = Math.Clamp(x, 0, cols - 1);
         int ey = Math.Clamp(y, 0, rows - 1);
-        if (Math.Max(Math.Abs(ex - ax), Math.Abs(ey - ay)) < MinimumDragCells)
+        if (requireDeliberateDrag
+            && Math.Max(Math.Abs(ex - ax), Math.Abs(ey - ay)) < MinimumDragCells)
         {
             return null; // plain click or micro-drag — never a deliberate selection
         }
@@ -134,7 +149,7 @@ public sealed class SelectionEngine
             }
         }
 
-        if (!IsDeliberateSelection(ax, ay, ex, ey, sb.Length))
+        if (requireDeliberateDrag && !IsDeliberateSelection(ax, ay, ex, ey, sb.Length))
         {
             return null;
         }

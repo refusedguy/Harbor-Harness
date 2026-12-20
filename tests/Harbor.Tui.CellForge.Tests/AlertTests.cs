@@ -26,8 +26,8 @@ public sealed class AlertTests
 
     /// <summary>
     ///     The inline row is byte-identical to the shape the toast strip paints
-    ///     for the same severity: a one-column, three-row accent bar, two fill
-    ///     cells, then the shared glyph, a space and the message.
+    ///     for the same severity: a three-column accent strip on the row, then
+    ///     the shared glyph, a space and the message.
     /// </summary>
     [Test]
     public async Task Inline_Alert_GoldenFrame()

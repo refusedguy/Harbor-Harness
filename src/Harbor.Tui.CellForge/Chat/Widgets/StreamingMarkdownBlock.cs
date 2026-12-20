@@ -96,8 +96,10 @@ public sealed class StreamingMarkdownBlock : IChatBlock
 
             var line = _renderer.LineAt(idx);
             int paintY = ctx.Rect.Y + i;
-            ctx.Buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.Blank);
+            ctx.Buffer.Fill(new Rect(ctx.Rect.X, paintY, ctx.Rect.Width, 1), Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
             bool marker = IsFenceMarker(line);
+            bool opening = marker && !inFence;
+            bool closing = marker && inFence;
             if (marker)
             {
                 inFence = !inFence;
@@ -111,9 +113,18 @@ public sealed class StreamingMarkdownBlock : IChatBlock
             }
 
             PackedColor? fenceBg = fenceRow ? (PackedColor?)ChatPalette.Surface : null;
-            if (marker && inFence)
+            if (closing)
+            {
+                continue; // fence markers are chrome, not code: the closing row stays padding
+            }
+
+            if (opening)
             {
                 AssistantMarkdownBlock.PaintFenceOpen(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
+            }
+            else if (fenceRow)
+            {
+                AssistantMarkdownBlock.PaintFenceBody(ctx.Buffer, ctx.Rect.X, paintY, line, ctx.Rect.Width, fenceBg);
             }
             else
             {

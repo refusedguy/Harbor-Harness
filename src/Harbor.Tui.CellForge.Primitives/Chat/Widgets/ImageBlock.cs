@@ -413,7 +413,9 @@ public sealed class ImageBlock : IChatBlock
 
         // Blank the graphic area: the cell diff must not leave a stale text
         // card visible behind a bitmap that the terminal draws over it.
-        ctx.Buffer.Fill(new Rect(ctx.Rect.X, ctx.Rect.Y, ctx.Rect.Width, rows), Cell.Blank);
+        ctx.Buffer.Fill(
+            new Rect(ctx.Rect.X, ctx.Rect.Y, ctx.Rect.Width, rows),
+            Cell.From(new Rune(' '), new CellStyle(bg: GenericPalette.Background)));
         sink.Place(target, payload);
         return true;
     }
