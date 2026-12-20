@@ -21,7 +21,7 @@
 //   1. NEITHER TRUNCATION MAY OPEN THE KEPT SLICE ON AN ORPHAN TOOL RESULT.
 //      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:71-74 ("The cut point never lands on a ToolResultMessage:
 //      orphan tool results whose assistant tool_call was dropped would be rejected by
-//      providers") and :160-161 (the same claim in TruncateToFitStrict).
+//      providers") and :162-164 (the same claim in TruncateToFitStrict).
 //   2. TruncateToFitStrict ALWAYS REDUCES STRICTLY ABOVE THE KEEP FLOOR.
 //      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:160-161 ("Whenever total > 4 the target is strictly below
 //      total, so reduction is guaranteed even when the whole history would trivially

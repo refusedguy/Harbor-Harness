@@ -43,7 +43,7 @@ public abstract class CompactionTestBase
     ///     The model every suite compacts against: a huge context window, so
     ///     the head cut is deterministic and nothing else interferes.
     /// </summary>
-    protected static ModelInfo TestModel(
+    protected internal static ModelInfo TestModel(
         string id = "test-model",
         string provider = "test",
         string displayName = "Test Model") =>
