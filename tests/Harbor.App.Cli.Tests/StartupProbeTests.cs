@@ -1,4 +1,5 @@
 using Harbor.App.Cli.Hosting;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Tests;
@@ -8,6 +9,7 @@ namespace Harbor.App.Cli.Tests;
 ///     Info summary stays deterministic and the thresholds can be pinned
 ///     without launching a process.
 /// </summary>
+[NotInParallel("process-env")]
 public class StartupProbeTests
 {
     private static StartupProbe.StartupReport Report(string command, long totalMs, long peakRssBytes) =>
@@ -107,5 +109,54 @@ public class StartupProbeTests
         await Assert.That(StartupProbe.IsTraceEnabled("0")).IsFalse();
         await Assert.That(StartupProbe.IsTraceEnabled("false")).IsFalse();
         await Assert.That(StartupProbe.IsTraceEnabled("")).IsFalse();
+    }
+
+    [Test]
+    public async Task CreateLeanBuilder_ReadsEnvironmentConfiguration_AndIgnoresPositionalArgs()
+    {
+        string envKey = "HARBOR_STARTUP_TEST_" + Guid.NewGuid().ToString("N");
+        string? previous = Environment.GetEnvironmentVariable(envKey);
+        Environment.SetEnvironmentVariable(envKey, "from-env");
+        try
+        {
+            var builder = Harbor.App.Cli.Hosting.HostBuilder.CreateLeanBuilder(
+                ["ask", "hello world", "--model", "example/model"]);
+
+            await Assert.That(builder.Configuration[envKey]).IsEqualTo("from-env");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envKey, previous);
+        }
+    }
+
+    [Test]
+    public async Task CreateLeanBuilder_RegistersNoFileOrJsonConfigurationSources()
+    {
+        var builder = Harbor.App.Cli.Hosting.HostBuilder.CreateLeanBuilder(
+            ["ask", "hello world"]);
+
+        var unexpected = new List<string>();
+        bool hasEnvironment = false;
+        foreach (IConfigurationSource source in builder.Configuration.Sources)
+        {
+            string typeName = source.GetType().FullName ?? source.GetType().Name;
+            if (typeName.Contains("EnvironmentVariables", StringComparison.Ordinal))
+            {
+                hasEnvironment = true;
+            }
+            else if (typeName.Contains("MemoryConfiguration", StringComparison.Ordinal))
+            {
+                // HostApplicationBuilder seeds its default in-memory host config
+                // source; it reads no files and installs no watcher.
+            }
+            else
+            {
+                unexpected.Add(typeName);
+            }
+        }
+
+        await Assert.That(hasEnvironment).IsTrue();
+        await Assert.That(unexpected).IsEmpty();
     }
 }

@@ -35,5 +35,15 @@ internal static partial class HostBuilder
             });
         }
         builder.Logging.SetMinimumLevel(logLevel);
+
+        // HttpClient plumbing logs every request/response at Information
+        // (System.Net.Http.HttpClient.provider:* alone was ~128 lines per
+        // 10 minutes of daemon uptime). Keep that traffic at Debug: it shows
+        // only when the operator already asked for Debug, while warnings and
+        // errors from the same categories always pass. Mirrors the Serilog
+        // exclusions in Harbor.Logging.LoggerSetup.
+        var httpLogLevel = logLevel <= LogLevel.Debug ? LogLevel.Debug : LogLevel.Warning;
+        builder.Logging.AddFilter("System.Net.Http", httpLogLevel);
+        builder.Logging.AddFilter("Microsoft.Extensions.Http", httpLogLevel);
     }
 }

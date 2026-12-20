@@ -148,10 +148,22 @@ public sealed class PtyScreenWaitTerminationTests : CellForgePtyScenarioBase
                 "the child is ALIVE, so the wait ended on the bound and not on the terminal state: the "
                 + "exact type says so, where a subclass would hide it.");
 
-        await Assert.That(sw.Elapsed).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1))
+        // The bound is 1 s and the wait's own timer is Task.Delay, which can
+        // complete a tick early (observed: 0.99993 s against a 1 s bound), so
+        // the lower edge carries a 100 ms timer-granularity tolerance. The
+        // tolerance cannot hide the regression this test guards: ending on
+        // any state other than the deadline lands orders of magnitude below
+        // 900 ms, and the exact-type assertion above already separates the
+        // timeout from the child-exited fast path.
+        var bound = TimeSpan.FromSeconds(1);
+        await Assert.That(sw.Elapsed).IsGreaterThanOrEqualTo(bound - TimeSpan.FromMilliseconds(100))
             .Because(
-                "the wait ran the whole bound it was given: the deadline is still the emergency limit "
-                + "for a child that is alive and quiet.");
+                "the wait ran (within timer granularity) the whole bound it was given: the deadline "
+                + "is still the emergency limit for a child that is alive and quiet.");
+        await Assert.That(error.Message).Contains("screen condition not met within 00:00:01")
+            .Because(
+                "the timeout message quotes the bound that expired, so the deadline being honoured "
+                + "is pinned by the wait's own report and not only by a wall clock.");
         await Assert.That(sw.Elapsed).IsLessThan(FastFailureBound)
             .Because(
                 "the bound of this wait is one second, so the wait cannot have run longer than it: the "

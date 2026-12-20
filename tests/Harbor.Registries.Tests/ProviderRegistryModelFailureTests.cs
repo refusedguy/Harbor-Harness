@@ -6,6 +6,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using TUnit.Assertions;
 using Harbor.Registries.Providers;
+using Microsoft.Extensions.Logging.Abstractions;
 using FakeLlmClientBase = Harbor.TestKit.Generated.FakeLlmClient; // #1769: generated double
 
 
@@ -97,6 +98,28 @@ public class ProviderRegistryModelFailureTests
 
         await Assert.That(result.IsFailure).IsTrue();
         await Assert.That(result.Error).Contains("bad");
+    }
+
+    [Test]
+    public async Task GetAllModelsAsync_SkipsUnconfiguredProviderWithoutCallingIt()
+    {
+        var registry = new ProviderRegistry(
+            NullLogger<ProviderRegistry>.Instance,
+            isProviderConfigured: (id, _) => Task.FromResult(id.Value == "configured"));
+        var goodPid = ProviderId.Create("configured");
+        var skippedPid = ProviderId.Create("no-key");
+        var goodClient = new StubCatalogClient(goodPid, ModelsFor("configured", "configured-model"));
+        var skippedClient = new StubCatalogClient(skippedPid, ModelsFor("no-key", "skipped-model"));
+        registry.Register(goodPid, () => goodClient);
+        registry.Register(skippedPid, () => skippedClient);
+
+        var result = await registry.GetAllModelsAsync();
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Count).IsEqualTo(1);
+        await Assert.That(result.Value[0].Id).IsEqualTo("configured-model");
+        await Assert.That(goodClient.ModelCalls).IsEqualTo(1);
+        await Assert.That(skippedClient.ModelCalls).IsEqualTo(0);
     }
 
     [Test]

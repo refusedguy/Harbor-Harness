@@ -74,6 +74,14 @@ internal static class TuiMode
     /// </remarks>
     public static bool WillEnterInteractiveTui(string[] args)
     {
+        // Server mode (HARBOR_MODE=ipc-server: `harbor serve`, the systemd
+        // unit) never enters a TUI, whatever the args look like. Without this
+        // guard a bare invocation under ipc-server classified as interactive
+        // and logging setup attached the in-TUI diagnostics panel to a daemon.
+        if (string.Equals(
+            HarborEnv.Get(HarborEnv.Mode)?.Trim(), "ipc-server", StringComparison.OrdinalIgnoreCase))
+            return false;
+
         if (!IsInteractiveCommand(args))
             return false;
         string[] commandArgs = CliArgs.StripLogArgs(args);
