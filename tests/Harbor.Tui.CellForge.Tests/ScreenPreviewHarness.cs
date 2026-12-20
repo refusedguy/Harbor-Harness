@@ -198,7 +198,6 @@ internal static class ScreenPreviewHarness
             ],
             Agent: "code",
             MessageCount: 16,
-            ContextTokens: 4_300,
             ContextWindow: 10_000,
             TokensCacheRead: 9_300,
             TokensCacheWrite: 1_200);
@@ -550,7 +549,6 @@ internal static class ScreenPreviewHarness
                 ],
                 Agent: "code",
                 MessageCount: 16,
-                ContextTokens: 4_300,
                 ContextWindow: 10_000,
                 TokensCacheRead: 9_300,
                 TokensCacheWrite: 1_200);

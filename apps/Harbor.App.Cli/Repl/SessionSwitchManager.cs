@@ -225,7 +225,7 @@ internal sealed class SessionSwitchManager(
         if (listed.IsFailure)
         {
             host.Bridge.AppendSystemLine($"! {listed.Error}");
-            runner.WakeUp();
+            host.WakeUp();
             return true;
         }
 

@@ -94,6 +94,11 @@ internal sealed class NewSessionCommand : IReplCommand
             ImmutableArray<ChatLine>.Empty,
             newSession.Value.Status));
         host.ScrollTimelineToEnd();
+        #pragma warning disable CFE0001
+        // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
+        // Guard upstream is an early return.
+        string newDirectory = newSession.Value.Directory;
+        #pragma warning restore CFE0001
         if (host.Screen.Sidebar is { } sb)
         {
             sb.State = sb.State with
@@ -116,8 +121,8 @@ internal sealed class NewSessionCommand : IReplCommand
                 #pragma warning restore CFE0001
                 MessageCount = 0,
                 ContextWindow = await host.ResolveContextWindowAsync(provider, model, ct).ConfigureAwait(false),
-                Directory = newSession.Value.Directory,
-                DirectoryDisplay = SideBarDirectory.TailTruncate(newSession.Value.Directory),
+                Directory = newDirectory,
+                DirectoryDisplay = SideBarDirectory.TailTruncate(newDirectory),
                 ContextTokens = 0,
                 // Fresh session starts counting from zero — otherwise the
                 // previous session's totals linger in the sidebar.
