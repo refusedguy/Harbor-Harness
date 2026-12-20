@@ -83,6 +83,21 @@ public class JsonProviderDropInTests
         await Assert.That(modelIds).Contains(modelId);
     }
 
+    [Test]
+    public async Task EmbeddedProviders_SkipIdsAlreadyFoundOnDisk()
+    {
+        (string Name, string Content)[] all = JsonProviderDiscovery.LoadEmbeddedProviders().ToArray();
+        await Assert.That(all.Length).IsGreaterThan(1);
+
+        string firstId = Path.GetFileNameWithoutExtension(all[0].Name);
+        (string Name, string Content)[] filtered = JsonProviderDiscovery.LoadEmbeddedProviders(
+            skipIds: new HashSet<string>(StringComparer.Ordinal) { firstId }).ToArray();
+
+        await Assert.That(filtered.Any(p => p.Name == all[0].Name)).IsFalse();
+        await Assert.That(filtered.Length).IsEqualTo(all.Length - 1);
+        await Assert.That(filtered.Any(p => p.Name == all[^1].Name)).IsTrue();
+    }
+
     // ── the promise ───────────────────────────────────────────────────────
 
     [Test]

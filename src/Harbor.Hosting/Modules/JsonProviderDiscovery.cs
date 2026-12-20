@@ -15,17 +15,25 @@ namespace Harbor.Hosting;
 /// </summary>
 internal static class JsonProviderDiscovery
 {
-    private static IEnumerable<(string Name, string Content)> LoadEmbeddedProviders(Assembly? assembly = null)
+    internal static IEnumerable<(string Name, string Content)> LoadEmbeddedProviders(
+        Assembly? assembly = null,
+        ISet<string>? skipIds = null)
     {
         assembly ??= typeof(JsonProviderDiscovery).Assembly;
         foreach (string name in assembly.GetManifestResourceNames()
                      .Where(n => n.Contains("providers.") && n.EndsWith(".json")))
         {
+            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
+            if (skipIds is not null
+                && skipIds.Contains(Path.GetFileNameWithoutExtension(shortName)))
+            {
+                continue;
+            }
+
             using var stream = assembly.GetManifestResourceStream(name);
             if (stream is null) continue;
             using var reader = new StreamReader(stream);
             string content = reader.ReadToEnd();
-            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
             yield return (shortName, content);
         }
     }
@@ -181,8 +189,9 @@ public static void RegisterJsonProviders(
                 RegisterOne(file, builder, httpClientFactory, authStore, modelCatalog, loggerFactory, seenIds);
         }
 
-        // Embedded providers
-        foreach ((string name, string content) in LoadEmbeddedProviders())
+        // Embedded providers — skip reading a resource whose id was already
+        // discovered from a providers/ directory (the installed layout).
+        foreach ((string name, string content) in LoadEmbeddedProviders(skipIds: seenIds))
         {
             try
             {
