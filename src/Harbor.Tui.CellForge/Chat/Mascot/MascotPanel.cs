@@ -3,6 +3,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Ui.Framework.State;
 // #436: GlowRegion is engine-typed; the accent/rect convert exactly below.
 using EngineCells = Harbor.Tui.CellForge.Rendering;
 
@@ -38,6 +39,14 @@ public sealed class MascotPanel : Panel
     }
 
     public StatusViewModel Vm { get; }
+
+    /// <summary>Projected snapshot shared with the status bar when present.</summary>
+    internal UiState? ProjectedState { get; set; }
+
+    private Func<StatusBarMode>? _modeProvider;
+
+    /// <summary>Reads the frame's status mode from the status bar's one snapshot.</summary>
+    internal void SetModeProvider(Func<StatusBarMode> provider) => _modeProvider = provider;
 
     public long Tick { get; private set; }
 
@@ -78,13 +87,16 @@ public sealed class MascotPanel : Panel
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
         }
 
+        StatusBarMode mode = _modeProvider is not null
+            ? _modeProvider()
+            : StatusPanel.ResolveMode(ProjectedState, Vm);
         MascotMood mood;
         string ears, face, paws;
         var style = ChatPalette.Dim;
         if (reduced)
         {
             _ = Vm.ConsumeMascotSignal();
-            mood = _director.Advance(Vm, 0);
+            mood = _director.Advance(Vm, mode, 0);
             int idx = AmbientMascot.FrameIndex(0, mood);
             face = AmbientMascot.Frame(0, mood);
             ears = AmbientMascot.PanelEars(mood)[idx];
@@ -98,7 +110,7 @@ public sealed class MascotPanel : Panel
                 _director.Notify(signal, Tick);
             }
 
-            mood = _director.Advance(Vm, Tick);
+            mood = _director.Advance(Vm, mode, Tick);
             if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
             {
                 face = AmbientMascot.ReactionFramesOf(active)[ridx];

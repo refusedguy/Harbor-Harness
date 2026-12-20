@@ -22,10 +22,11 @@ public sealed class ComposerPanel : Panel
 {
     private const long TypingWindowMs = 500;
     private const long BlinkPeriodMs = 140;
-    private const string InsertBadge = " INSERT ";
-    private const string NormalBadge = " NORMAL ";
-    private const string BusyBadge = " ● busy ";
-    private const string QueuedBadge = " ⏳ queued ";
+    private const string VimInsertBadge = " VIM:INSERT ";
+    private const string VimNormalBadge = " VIM:NORMAL ";
+    private const string ReadyBadge = " READY ";
+    private const string BusyBadge = " BUSY ";
+    private const string QueuedBadge = " QUEUED ";
     private const string DictationListenBadge = " ● dictation ";
     private const string DictationTranscribeBadge = " ◌ dictating ";
     private const string DictationErrorBadge = " ✗ dictation ";
@@ -429,10 +430,12 @@ public sealed class ComposerPanel : Panel
             }
         }
 
-        if (VimEnabled && VimNormalMode)
+        if (VimEnabled)
         {
-            style = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
-            return NormalBadge;
+            style = VimNormalMode
+                ? new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold)
+                : ChatPalette.Dim;
+            return VimNormalMode ? VimNormalBadge : VimInsertBadge;
         }
 
         if (Composer.QueuedCount > 0)
@@ -448,7 +451,7 @@ public sealed class ComposerPanel : Panel
         }
 
         style = ChatPalette.Dim;
-        return InsertBadge;
+        return ReadyBadge;
     }
 
     private CellStyle PromptGlyphStyle()
@@ -518,6 +521,14 @@ public sealed class StatusPanel : Panel
     /// resolved once via <see cref="MascotModeEnv" />, never per-frame.
     /// </summary>
     private static bool MascotEnabled => MascotModeEnv.Current is not MascotMode.Off;
+
+    /// <summary>
+    /// The frame's single status-mode snapshot: the projected state wins when
+    /// present, otherwise the view model. The status bar and mascot both read
+    /// this value so they cannot disagree about Running/Idle.
+    /// </summary>
+    internal static StatusBarMode ResolveMode(UiState? projected, StatusViewModel vm) =>
+        projected is not null ? StatusProjectorPanel.MapMode(projected.Chat.Status) : vm.Mode;
 
     /// <summary>
     /// Footer-cat gate — <see cref="ChatScreen.Build" /> clears it when the
@@ -725,9 +736,7 @@ public sealed class StatusPanel : Panel
                 return false;
             }
 
-            StatusBarMode mode = ProjectedState is not null
-                ? StatusProjectorPanel.MapMode(ProjectedState.Chat.Status)
-                : Vm.Mode;
+            StatusBarMode mode = ResolveMode(ProjectedState, Vm);
             return mode == StatusBarMode.Idle && !_director.HasActiveAnimation;
         }
     }
@@ -792,9 +801,7 @@ public sealed class StatusPanel : Panel
         // CF-D-002: the projected path derives the mode from UiState.Chat.Status.
         bool reduced = MotionPreference.ReducedMotion;
         UiState? projected = ProjectedState;
-        StatusBarMode effectiveMode = projected is not null
-            ? StatusProjectorPanel.MapMode(projected.Chat.Status)
-            : Vm.Mode;
+        StatusBarMode effectiveMode = ResolveMode(projected, Vm);
         byte mode = (byte)effectiveMode;
         if (!_modeSeen)
         {
@@ -921,7 +928,7 @@ public sealed class StatusPanel : Panel
             MascotReaction signal = Vm.ConsumeMascotSignal();
             if (reduced)
             {
-                MascotMood mood = _director.Advance(Vm, 0);
+                MascotMood mood = _director.Advance(Vm, effectiveMode, 0);
                 mascot = AmbientMascot.Frame(0, mood);
             }
             else
@@ -931,7 +938,7 @@ public sealed class StatusPanel : Panel
                     _director.Notify(signal, Tick);
                 }
 
-                MascotMood mood = _director.Advance(Vm, Tick);
+                MascotMood mood = _director.Advance(Vm, effectiveMode, Tick);
                 if (_director.TryReactionFrame(Tick, out MascotReaction active, out int ridx))
                 {
                     mascot = AmbientMascot.ReactionFramesOf(active)[ridx];
@@ -1122,6 +1129,9 @@ public sealed class SideBarPanel : Panel
 
         SideBarView.Paint(buffer, Rect, State, Slots);
     }
+
+    /// <summary>True when (col, row) lands on the sidebar header/title row.</summary>
+    public bool TryHitHeader(int col, int row) => SideBarView.TryHitHeader(Rect, col, row);
 }
 
 /// <summary>Assembled chat screen: timeline above, composer below, status footer.</summary>
@@ -1322,6 +1332,7 @@ public sealed record ChatScreen(
         if (resolved is MascotMode.Panel && MascotModeEnv.Current is not MascotMode.Off)
         {
             mascotPanel = new MascotPanel(MascotId, status, priority: 4, timeProvider: timeProvider);
+            mascotPanel.SetModeProvider(() => StatusPanel.ResolveMode(statusRow.ProjectedState, status));
             if (fixedTick is { } mascotTick)
             {
                 mascotPanel.FixedTick = mascotTick;

@@ -945,6 +945,22 @@ public sealed class ChatScreenBridge : IDisposable
     public bool TryRouteToolCardClick(in Input.MouseEvent mouse) => _cards.TryRouteToolCardClick(mouse);
 
     /// <summary>
+    /// Routes a left-button click on a code block's <c>[copy]</c> button to
+    /// <see cref="CodeBlockCopy"/>: writes the OSC 52 sequence through
+    /// <paramref name="writeClipboard"/> and raises a toast.
+    /// </summary>
+    public bool TryRouteCodeCopyClick(in Input.MouseEvent mouse, ToastOverlay toasts, Action<string> writeClipboard)
+    {
+        if (mouse.Type is not (Input.MouseEventType.Press or Input.MouseEventType.Click)
+            || mouse.Button != Input.MouseButton.Left)
+        {
+            return false;
+        }
+
+        return CodeBlockCopy.TryHandle(_panel.Timeline, mouse.Column, mouse.Row, toasts, writeClipboard);
+    }
+
+    /// <summary>
     /// Optional TEA store passthrough (epic C contour): when set, the gate
     /// router steps diff navigation through the store instead of executing
     /// the diff view-model commands directly. See

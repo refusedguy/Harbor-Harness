@@ -414,15 +414,6 @@ public sealed class SystemBlock : ICollapsibleChatBlock
             buffer.SetText(ctx.Rect.X, ctx.Rect.Y + i, lines.Span[lineIdx], error ? errorStyle : ChatPalette.System);
         }
 
-        if (error && ctx.Rect.Width >= 2)
-        {
-            int shownRows = Math.Min(rows, Math.Max(0, total - skip));
-            var rail = new Rune('▎');
-            for (int r = 0; r < shownRows; r++)
-            {
-                buffer.SetRune(ctx.Rect.Right - 1, ctx.Rect.Y + r, rail, in errorStyle);
-            }
-        }
     }
 
     public string RawText() => _text.Source;

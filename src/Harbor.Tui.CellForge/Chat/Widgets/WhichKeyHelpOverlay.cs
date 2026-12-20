@@ -299,6 +299,7 @@ public sealed class WhichKeyHelpOverlay
             return;
         }
 
+        OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
 
         int innerW = box.Width - Chrome;

@@ -72,7 +72,13 @@ public sealed class MascotDirector
     /// </summary>
     private long NowMs() => (long)(_time.GetTimestamp() * _msPerTimestampTick);
 
-    public MascotMood Advance(StatusViewModel vm, long tick)
+    public MascotMood Advance(StatusViewModel vm, long tick) => Advance(vm, vm.Mode, tick);
+
+    /// <summary>
+    /// Advances with an explicit mode snapshot so the mascot and the status
+    /// bar read the same <see cref="StatusBarMode" /> for the frame.
+    /// </summary>
+    public MascotMood Advance(StatusViewModel vm, StatusBarMode mode, long tick)
     {
         if (MascotModeEnv.Current == MascotMode.Off)
         {
@@ -99,7 +105,7 @@ public sealed class MascotDirector
 
         _lastPhase = phase;
 
-        MascotMood mood = _latched != NoMood ? (MascotMood)_latched : Derive(vm);
+        MascotMood mood = _latched != NoMood ? (MascotMood)_latched : Derive(vm, mode);
 
         if (_mood == NoMood)
         {
@@ -113,7 +119,7 @@ public sealed class MascotDirector
             _crossfadeSpring.Retarget(1.0);
         }
 
-        if (vm.Mode != StatusBarMode.Idle)
+        if (mode != StatusBarMode.Idle)
         {
             // The same read as `now` above: two reads inside one Advance could
             // straddle a latch boundary and disagree about this frame (#1007).
@@ -236,7 +242,7 @@ public sealed class MascotDirector
         _ => ChatPalette.ToolRunning,
     };
 
-    private MascotMood Derive(StatusViewModel vm) => vm.Mode switch
+    private MascotMood Derive(StatusViewModel vm, StatusBarMode mode) => mode switch
     {
         StatusBarMode.Running => vm.Phase switch
         {

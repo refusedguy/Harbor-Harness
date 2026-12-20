@@ -3,6 +3,7 @@ using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using System.ComponentModel;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Terminal.Abstractions.ViewModels;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.State;
@@ -260,6 +261,11 @@ public sealed class ChatScreenProjector : IProjector<UiState>, IDisposable
             return;
 
         screen.Status.ProjectedState = state;
+        if (screen.Mascot is MascotPanel mascot)
+        {
+            mascot.ProjectedState = state;
+        }
+
         if (screen.Sidebar is SideBarPanel sidebar)
         {
             sidebar.State = SideBarView.Project(state, _sideBarCache);

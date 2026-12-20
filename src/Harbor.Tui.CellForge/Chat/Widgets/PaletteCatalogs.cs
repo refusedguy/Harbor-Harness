@@ -160,6 +160,36 @@ public static class CommandPaletteCatalog
     }
 
     /// <summary>
+    /// Fast action launcher catalog: builtin actions with their shortcut hints,
+    /// without the slash-command dump. Live search, Recent rows and shortcut
+    /// painting are owned by <see cref="CommandPaletteView.ShowLauncher" />.
+    /// </summary>
+    /// <param name="useNerdFont">Glyph set for builtin items.</param>
+    public static IReadOnlyList<CommandItem> GetLauncherCatalog(bool useNerdFont = false)
+    {
+        var list = new List<CommandItem>(BuiltinDefs.Count);
+        foreach (var def in BuiltinDefs)
+        {
+            CommandItem item = MakeBuiltinItem(def, useNerdFont);
+            string shortcut = LauncherShortcut(def.Id);
+            list.Add(shortcut.Length == 0 ? item : item with { Shortcut = shortcut });
+        }
+
+        return list;
+    }
+
+    /// <summary>Shortcut hint for a builtin action id, or empty when it has none.</summary>
+    public static string LauncherShortcut(string id) => id switch
+    {
+        "sessionsFlyout" => "Ctrl+T",
+        "settings" => "Ctrl+,",
+        "quit" => "Ctrl+C ×2",
+        "diff" => "Alt+6",
+        "tokenUsage" => "Alt+7",
+        _ => string.Empty,
+    };
+
+    /// <summary>
     /// Exact slash lookup, mirroring <c>SlashCommands.Find</c>: strips leading slashes,
     /// case-insensitive, alias-aware (<c>quit → /exit</c>, <c>h → /help</c>).
     /// </summary>
