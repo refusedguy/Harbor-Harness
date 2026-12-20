@@ -21,12 +21,12 @@ public sealed class PermissionFactoryParityTests
     private static string TempHarborDir() =>
         Path.Combine(Path.GetTempPath(), "harbor-hosting-tests", Guid.NewGuid().ToString("N"));
 
-    private static ServiceProvider Compose()
+    private static ServiceProvider Compose(string? harborDir = null)
     {
         var services = new ServiceCollection();
         services.AddHarbor(new HarborComposeOptions
         {
-            HarborDir = TempHarborDir(),
+            HarborDir = harborDir ?? TempHarborDir(),
             DefaultStorageBackend = "memory",
             DefaultTuiRenderer = "plain",
         });
@@ -96,6 +96,57 @@ public sealed class PermissionFactoryParityTests
         await Assert.That(alive.Value.Action).IsEqualTo(PermissionAction.Allow);
         await Assert.That(asked).IsEqualTo(1)
             .Because("the supplied asker is the one the factory uses");
+    }
+
+    [Test]
+    public async Task HostingComposition_AppliesConfiguredPermissionsAndResolvesConfiguredTools()
+    {
+        string dir = TempHarborDir();
+        Directory.CreateDirectory(dir);
+        await File.WriteAllTextAsync(Path.Combine(dir, "config.json"), """
+            {
+              "provider": "kilocode",
+              "model": "kilocode/kilo-auto/free",
+              "agent": "code",
+              "onboarded": true,
+              "permissions": {
+                "code": [
+                  {"Permission":"edit","Pattern":"*","Action":0},
+                  {"Permission":"write","Pattern":"*","Action":0},
+                  {"Permission":"bash","Pattern":"*","Action":0},
+                  {"Permission":"edit","Pattern":".harbor/config.json","Action":0}
+                ]
+              }
+            }
+            """);
+        try
+        {
+            using ServiceProvider sp = Compose(dir);
+            var agentResult = sp.GetRequiredService<IAgentRegistry>().GetAgent(AgentName.Create("code"));
+            await Assert.That(agentResult.IsSuccess).IsTrue();
+            AgentDefinition agent = agentResult.Value;
+
+            await Assert.That(agent.Permission.Evaluate("edit", "cart.py")).IsEqualTo(PermissionAction.Allow);
+            await Assert.That(agent.Permission.Evaluate("write", "cart.py")).IsEqualTo(PermissionAction.Allow);
+            await Assert.That(agent.Permission.Evaluate("bash", "python3 -m unittest -v")).IsEqualTo(PermissionAction.Allow);
+            await Assert.That(agent.Permission.Evaluate("edit", ".harbor/config.json"))
+                .IsNotEqualTo(PermissionAction.Allow)
+                .Because("configured permissions must still ignore Harbor's own settings paths");
+
+            string[] toolNames = sp.GetRequiredService<IToolRegistry>()
+                .ResolveTools("code", agent.Permission)
+                .Select(t => t.Name.Value)
+                .ToArray();
+            await Assert.That(toolNames).Contains("edit");
+            await Assert.That(toolNames).Contains("write");
+            await Assert.That(toolNames).Contains("bash");
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
 
     private sealed class ProbePathTool : ITool

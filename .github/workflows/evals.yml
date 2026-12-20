@@ -32,7 +32,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: evals-${{ github.ref }}
+  group: evals-${{ github.ref }}-${{ inputs.batch || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -150,7 +150,12 @@ jobs:
           batch_base="${EVAL_BATCH:-$(date -u +%Y%m%d-%H%M%S)}"
           for profile in "${profiles[@]}"; do
             slug="$(basename "$profile" .json)"
-            args=(--tasks evals/tasks --profile "$profile" --attempts "$EVAL_ATTEMPTS" --batch "${batch_base}-${slug}")
+            if [ ${#profiles[@]} -eq 1 ]; then
+              batch="${batch_base}"
+            else
+              batch="${batch_base}-${slug}"
+            fi
+            args=(--tasks evals/tasks --profile "$profile" --attempts "$EVAL_ATTEMPTS" --batch "$batch")
             if [ -n "$EVAL_TASKS" ]; then args+=(--only "$EVAL_TASKS"); fi
             echo "== Running eval profile: $profile"
             dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"
@@ -162,5 +167,6 @@ jobs:
         with:
           name: evals-results-${{ github.sha }}
           path: evals/results/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30

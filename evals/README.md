@@ -123,7 +123,9 @@ gh workflow run evals.yml --ref <branch> \
 
 The run uploads `evals-results-<sha>`. With the command above, the two arms use
 batches `hashline-openrouter-openrouter-baseline` and
-`hashline-openrouter-openrouter-hashline`.
+`hashline-openrouter-openrouter-hashline`. A single-profile dispatch uses the
+`batch` value unchanged; separate dispatches with distinct `batch` values run
+in parallel.
 
 ## Manual agent-claim annotation (v0)
 

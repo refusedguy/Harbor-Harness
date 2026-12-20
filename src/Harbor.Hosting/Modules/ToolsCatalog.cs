@@ -62,8 +62,11 @@ internal static class ToolsCatalog
         // #1756: the repeat-guard threshold rides the same road — one
         // projection point, so the configured value reaches the agent the run
         // uses and the guard counts the calls that agent makes.
-        AgentDefinition Declare(AgentDefinition definition) =>
-            AgentRepeatThreshold.Apply(ctx.Harbor, AgentStepBudget.Apply(ctx.Harbor, definition));
+        AgentDefinition Declare(AgentDefinition definition)
+        {
+            AgentDefinition configured = ApplyConfiguredPermissions(definition, ctx.Harbor);
+            return AgentRepeatThreshold.Apply(ctx.Harbor, AgentStepBudget.Apply(ctx.Harbor, configured));
+        }
 
         ab.AddAgent(Declare(AgentDefinition.CodeDefault(modelId, providerId)));
         ab.AddAgent(Declare(AgentDefinition.PlanDefault(modelId, providerId)));
@@ -73,6 +76,28 @@ internal static class ToolsCatalog
         ab.AddAgent(Declare(AgentDefinition.DebugDefault(modelId, providerId)));
         ab.AddAgent(Declare(AgentDefinition.OrchestratorDefault(modelId, providerId)));
         return registry;
+    }
+
+    private static AgentDefinition ApplyConfiguredPermissions(AgentDefinition definition, HarborConfig config)
+    {
+        if (!config.Permissions.TryGetValue(definition.Name.Value, out List<PermissionRule>? configured)
+            || configured.Count == 0)
+        {
+            return definition;
+        }
+
+        var rules = new List<PermissionRule>(configured.Count);
+        foreach (PermissionRule rule in configured)
+        {
+            if (!ProtectedConfigPathClassifier.IsProtected(rule.Pattern))
+            {
+                rules.Add(rule);
+            }
+        }
+
+        return rules.Count == 0
+            ? definition
+            : definition.WithPermission(definition.Permission.Merge(new PermissionRuleset(rules)));
     }
 
     /// <summary>HARBOR_MODEL env, else CommonConfig DefaultProvider/DefaultModel (desktop).</summary>
