@@ -151,6 +151,27 @@ public class PanelChromeTests
         await Assert.That(buffer.Get(0, 0).Style.Fg).IsEqualTo(ChatPalette.Border);
     }
 
+    [Test]
+    public async Task ComposerPanel_FocusBar_ChangesWithoutShiftingText()
+    {
+        var composer = new ComposerController();
+        composer.Buffer.InsertText("hello");
+        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true };
+        var buffer = TestRender.Buffer(10, 4);
+        panel.Rect = new Rect(0, 0, 10, 4);
+
+        panel.Paint(buffer);
+        string focused = TestRender.Art(buffer).Split('\n')[1];
+        await Assert.That(focused.IndexOf("hello", StringComparison.Ordinal)).IsEqualTo(2);
+        await Assert.That(buffer.Get(0, 1).Rune).IsEqualTo((int)PanelChrome.FocusBarGlyph);
+
+        panel.WindowFocused = false;
+        panel.Paint(buffer);
+        string blurred = TestRender.Art(buffer).Split('\n')[1];
+        await Assert.That(blurred.IndexOf("hello", StringComparison.Ordinal)).IsEqualTo(2);
+        await Assert.That(buffer.Get(0, 1).Rune).IsEqualTo((int)PanelChrome.BlurBarGlyph);
+    }
+
     // ── Status chrome ───────────────────────────────────────────────────────
 
     [Test]
@@ -166,6 +187,28 @@ public class PanelChromeTests
         // Trailing gap cells (past the short segments) sit on the Panel
         // surface, not the default background.
         await Assert.That(buffer.Get(29, 0).Style.Bg).IsEqualTo(ChatPalette.Panel);
+    }
+
+    [Test]
+    public async Task StatusPanel_ChromeOn_UnifiesBackgroundAcrossEveryCell()
+    {
+        var status = new StatusViewModel { Model = "kilocode/hy3", Mode = StatusBarMode.Running };
+        status.SetContext(4300, 10_000);
+        status.SetUsage(12_400, 5_200, 0.0021m);
+        status.SetCache(paidInputTokens: 500, cacheReadTokens: 500, cacheWriteTokens: 0);
+        var panel = new StatusPanel("s", status, 10, 1) { ShowChrome = true };
+
+        var buffer = TestRender.Buffer(100, 1);
+        panel.Rect = new Rect(0, 0, 100, 1);
+        panel.Paint(buffer);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("cache 50%");
+        for (int x = 0; x < 100; x++)
+        {
+            await Assert.That(buffer.Get(x, 0).Style.Bg).IsEqualTo(ChatPalette.Panel)
+                .Because($"status cell {x} kept a default-background seam");
+        }
     }
 
     // ── Sidebar title ───────────────────────────────────────────────────────
@@ -229,6 +272,30 @@ public class PanelChromeTests
         }
 
         await Assert.That(anyDimRule).IsTrue();
+    }
+
+    [Test]
+    public async Task Timeline_SeparatorsOn_IndentsContent_AndSpansFullWidth()
+    {
+        var buffer = TestRender.Buffer(30, 8);
+        var tl = new VirtualizedChatTimeline { ShowSeparators = true };
+        tl.Append(new UserBlock("hello"));
+        tl.Append(new AssistantMarkdownBlock("answer\n"));
+        _ = tl.PrepareFrame(30, 8);
+        tl.Paint(buffer, new Rect(0, 0, 30, 8));
+
+        string[] rows = TestRender.Art(buffer).Split('\n');
+        int youRow = Array.FindIndex(rows, r => r.Contains("YOU", StringComparison.Ordinal));
+        int answerRow = Array.FindIndex(rows, r => r.Contains("answer", StringComparison.Ordinal));
+        await Assert.That(youRow).IsGreaterThanOrEqualTo(0);
+        await Assert.That(answerRow).IsGreaterThanOrEqualTo(0);
+        await Assert.That(rows[youRow].IndexOf("YOU", StringComparison.Ordinal)).IsEqualTo(2);
+        await Assert.That(rows[answerRow].IndexOf("answer", StringComparison.Ordinal)).IsEqualTo(2);
+
+        int sepRow = Array.FindIndex(rows, r => r.Contains(PanelChrome.RuleGlyph));
+        await Assert.That(sepRow).IsGreaterThanOrEqualTo(0);
+        await Assert.That(buffer.Get(0, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
+        await Assert.That(buffer.Get(29, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
     }
 
     // ── Border boxes (#553: seven private copies collapsed into one painter) ──

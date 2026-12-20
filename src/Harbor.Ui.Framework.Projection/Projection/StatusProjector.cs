@@ -109,12 +109,21 @@ public static class StatusProjector
                 Style: UiSpanStyle.Dim));
         }
 
+        if (facts.Cache is not null)
+        {
+            segments.Add(new UiStatusSegment(
+                Text: facts.Cache,
+                Align: Alignment.Right,
+                Importance: 2,
+                Style: UiSpanStyle.Dim));
+        }
+
         if (facts.Cost is not null)
         {
             segments.Add(new UiStatusSegment(
                 Text: facts.Cost,
                 Align: Alignment.Right,
-                Importance: 2,
+                Importance: 1,
                 Style: UiSpanStyle.Dim));
         }
 

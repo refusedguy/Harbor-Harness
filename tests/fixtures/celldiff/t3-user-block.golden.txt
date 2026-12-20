@@ -1,13 +1,13 @@
 # golden: t3-user-block
 ## art (40x3)
- YOU                                    
+YOU                                     
 │ please fix the parser                 
                                         
 ## cells
-0,0: ' ' d/rgb(19,24,32)/- w1
-1,0: 'Y' rgb(57,186,230)/d/B w1
-2,0: 'O' rgb(57,186,230)/d/B w1
-3,0: 'U' rgb(57,186,230)/d/B w1
+0,0: 'Y' rgb(57,186,230)/d/B w1
+1,0: 'O' rgb(57,186,230)/d/B w1
+2,0: 'U' rgb(57,186,230)/d/B w1
+3,0: ' ' d/rgb(19,24,32)/- w1
 4,0: ' ' d/rgb(19,24,32)/- w1
 5,0: ' ' d/rgb(19,24,32)/- w1
 6,0: ' ' d/rgb(19,24,32)/- w1

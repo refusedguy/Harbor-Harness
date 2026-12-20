@@ -424,23 +424,53 @@ public static class ThemeJson
     }
 
     /// <summary>
-    /// WCAG lint (§Accessibility): body text below 4.5:1 and muted text below
-    /// 3:1 against the background are flagged as warnings, never fatal — a
-    /// theme author may deliberately trade contrast for style.
+    /// WCAG lint (§Accessibility): body text below 4.5:1, muted text below
+    /// 3:1, and accent/status roles below 3:1 on every rendered surface
+    /// (background, panel, surface, surface2) are flagged as warnings, never
+    /// fatal — a theme author may deliberately trade contrast for style.
     /// </summary>
     private static IReadOnlyList<string> LintContrast(HarborTheme theme)
     {
         var warnings = new List<string>();
-        double text = Accessibility.ContrastRatio(theme.Text, theme.Background);
-        if (text < 4.5)
+
+        void Check(string foregroundName, RgbColor foreground, string surfaceName, RgbColor surface, double threshold, string level)
         {
-            warnings.Add($"contrast: text/background {text:F2}:1 is below WCAG AA 4.5:1");
+            double ratio = Accessibility.ContrastRatio(foreground, surface);
+            if (ratio < threshold)
+            {
+                warnings.Add($"contrast: {foregroundName}/{surfaceName} {ratio:F2}:1 is below {level}");
+            }
         }
 
-        double muted = Accessibility.ContrastRatio(theme.Muted, theme.Background);
-        if (muted < 3.0)
+        Check("text", theme.Text, "background", theme.Background, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
+        Check("muted", theme.Muted, "background", theme.Background, Accessibility.UiComponentRatio, "3:1");
+
+        (string Name, RgbColor Color)[] surfaces =
+        [
+            ("background", theme.Background),
+            ("panel", theme.Panel),
+            ("surface", theme.Surface),
+            ("surface2", theme.Surface2),
+        ];
+
+        foreach (var (surfaceName, surface) in surfaces)
         {
-            warnings.Add($"contrast: muted/background {muted:F2}:1 is below 3:1");
+            if (surfaceName != "background")
+            {
+                Check("text", theme.Text, surfaceName, surface, Accessibility.TextAaRatio, "WCAG AA 4.5:1");
+            }
+
+            if (surfaceName is "panel" or "surface")
+            {
+                Check("muted", theme.Muted, surfaceName, surface, Accessibility.UiComponentRatio, "3:1");
+            }
+
+            Check("accent", theme.Accent, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
+            Check("success", theme.Success, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
+            Check("warning", theme.Warning, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
+            Check("error", theme.Error, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
+            Check("tool", theme.Tool, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
+            Check("system", theme.System, surfaceName, surface, Accessibility.LargeTextAaRatio, "3:1");
         }
 
         return warnings;

@@ -82,7 +82,9 @@ public sealed record SideBarState(
     IReadOnlyList<SessionInfo>? Sessions = null,
     string? Agent = null,
     int MessageCount = 0,
-    int ContextWindow = 0)
+    int ContextWindow = 0,
+    long TokensCacheRead = 0,
+    long TokensCacheWrite = 0)
 {
     /// <summary>Static «nothing to show» snapshot.</summary>
     public static readonly SideBarState Empty = new();
@@ -162,8 +164,9 @@ public static class SideBarView
         var headingStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
 
         // Panel title row (chrome pattern: thin title + rule, same as INPUT):
-        // row 0 was blank padding — sections still start at rect.Y + 1.
-        PanelChrome.PaintTitleRow(buffer, labelX, rect.Y, innerW, PanelChrome.SidebarTitle);
+        // starts right after the divider so feed separators and the CONTEXT
+        // rule read as one continuous line across the divider.
+        PanelChrome.PaintTitleRow(buffer, rect.X + 1, rect.Y, rect.Width - 2, PanelChrome.SidebarTitle);
 
         int y = rect.Y + 1;
         if (y >= rect.Bottom)
@@ -267,6 +270,24 @@ public static class SideBarView
                 Span<char> costBuf = stackalloc char[16];
                 int costLen = FormatCostUsd(state.CostUsd, costBuf);
                 Y = ValueLine(buffer, rect, labelX, Y, innerW, costBuf[..costLen], tokenStyle);
+            }
+
+            if (state.TokensCacheRead + state.TokensCacheWrite > 0)
+            {
+                long totalPrompt = state.TokensIn + state.TokensCacheRead + state.TokensCacheWrite;
+                int hit = totalPrompt <= 0
+                    ? 0
+                    : (int)Math.Round(state.TokensCacheRead * 100.0 / totalPrompt, MidpointRounding.AwayFromZero);
+                Span<char> cacheBuf = stackalloc char[16];
+                "cache ".AsSpan().CopyTo(cacheBuf);
+                int cacheLen = 6;
+                cacheLen += AppendDigits(hit, cacheBuf[cacheLen..]);
+                if (cacheLen < cacheBuf.Length)
+                {
+                    cacheBuf[cacheLen++] = '%';
+                }
+
+                Y = ValueLine(buffer, rect, labelX, Y, innerW, cacheBuf[..cacheLen], tokenStyle);
             }
 
             if (state.ContextWindow > 0)
@@ -780,7 +801,9 @@ public static class SideBarView
             LspWarnings: CountLanguageServer(state.Chat.Diagnostics, DiagnosticIssueSeverity.Warning),
             McpServers: null,
             ActiveSessionId: state.Chat.ActiveSessionId,
-            Sessions: sessions);
+            Sessions: sessions,
+            TokensCacheRead: state.Chat.Cost.TokensCacheRead,
+            TokensCacheWrite: state.Chat.Cost.TokensCacheWrite);
 
         cache?.Store(state, projected);
         return projected;
@@ -943,6 +966,13 @@ public static class SideBarLayout
     /// <summary>Auto-show threshold: terminals narrower than this keep the single column.</summary>
     public const int AutoShowMinWidth = 120;
 
+    /// <summary>Compact-chrome height threshold: shorter terminals drop the sidebar.</summary>
+    public const int AutoShowMinHeight = 30;
+
     /// <summary>True when the terminal is wide enough to dock the sidebar.</summary>
     public static bool ShouldShow(int terminalWidth) => terminalWidth >= AutoShowMinWidth;
+
+    /// <summary>True when the terminal clears both compact-layout thresholds (120×30).</summary>
+    public static bool ShouldShow(int terminalWidth, int terminalHeight) =>
+        terminalWidth >= AutoShowMinWidth && terminalHeight >= AutoShowMinHeight;
 }

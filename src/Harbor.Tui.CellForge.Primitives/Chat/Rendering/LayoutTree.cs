@@ -43,6 +43,12 @@ public abstract class Panel
     public bool IsVisible { get; set; } = true;
 
     /// <summary>
+    /// Compact-layout height gate: when positive, the solver hides this leaf
+    /// for viewports shorter than this many rows (0 = always visible).
+    /// </summary>
+    public virtual int CollapseBelowHeight => 0;
+
+    /// <summary>
     /// Spectre <c>Layout.Size</c> analogue (SC2 #1210): fixed cells along the
     /// parent split axis. When set, Size wins over the owning split's ratio;
     /// the sibling takes the remainder. Still clamped to the
@@ -702,6 +708,7 @@ public sealed class LayoutTree
 
         if (_root is not null && width > 0 && height > 0)
         {
+            _solveHeight = height;
             SolveNode(_root, new UIR.Rect(0, 0, width, height));
         }
 
@@ -790,6 +797,11 @@ public sealed class LayoutTree
             Collect(node.B, into);
         }
     }
+
+    private int _solveHeight;
+
+    private bool IsPanelVisible(Panel panel) =>
+        panel.IsVisible && (panel.CollapseBelowHeight <= 0 || _solveHeight >= panel.CollapseBelowHeight);
 
     private void ApplyCached()
     {
@@ -930,11 +942,11 @@ public sealed class LayoutTree
     /// only (SC2 #1210): a fully hidden side contributes 0 and no gap, so a
     /// lone visible sibling measures exactly what it needs.
     /// </summary>
-    private static int VisibleMinAlong(SplitNode node, SplitDir dir)
+    private int VisibleMinAlong(SplitNode node, SplitDir dir)
     {
         if (node.Leaf is not null)
         {
-            return node.Leaf.IsVisible ? node.Leaf.MinAlong(dir) : 0;
+            return IsPanelVisible(node.Leaf) ? node.Leaf.MinAlong(dir) : 0;
         }
 
         bool visA = node.A is not null && SubtreeVisible(node.A);
@@ -955,11 +967,11 @@ public sealed class LayoutTree
     }
 
     /// <summary>True when the node holds at least one visible leaf (SC2 #1210).</summary>
-    private static bool SubtreeVisible(SplitNode node)
+    private bool SubtreeVisible(SplitNode node)
     {
         if (node.Leaf is not null)
         {
-            return node.Leaf.IsVisible;
+            return IsPanelVisible(node.Leaf);
         }
 
         return (node.A is not null && SubtreeVisible(node.A))
@@ -978,7 +990,7 @@ public sealed class LayoutTree
         if (node.Leaf is not null)
         {
             // Single-panel tree (or recursion base): a hidden root owns no cells.
-            node.Leaf.Rect = node.Leaf.IsVisible ? avail : default;
+            node.Leaf.Rect = IsPanelVisible(node.Leaf) ? avail : default;
             return avail;
         }
 

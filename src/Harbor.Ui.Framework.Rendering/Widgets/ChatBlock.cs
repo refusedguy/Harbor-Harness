@@ -24,7 +24,16 @@ public readonly record struct BlockMeasure(int MinLines, int MaxLines, bool IsEx
 /// </summary>
 public readonly struct BlockPaintContext
 {
-    public BlockPaintContext(ScreenBuffer buffer, Rect rect, long tick, int skipRows = 0, bool showSeparators = false, IInlineImageSink? inlineImages = null, long nowMs = -1)
+    public BlockPaintContext(
+        ScreenBuffer buffer,
+        Rect rect,
+        long tick,
+        int skipRows = 0,
+        bool showSeparators = false,
+        IInlineImageSink? inlineImages = null,
+        long nowMs = -1,
+        int separatorX = -1,
+        int separatorWidth = -1)
     {
         Buffer = buffer;
         Rect = rect;
@@ -33,12 +42,20 @@ public readonly struct BlockPaintContext
         ShowSeparators = showSeparators;
         InlineImages = inlineImages;
         NowMs = nowMs;
+        SeparatorX = separatorX >= 0 ? separatorX : rect.X;
+        SeparatorWidth = separatorWidth > 0 ? separatorWidth : rect.Width;
     }
 
     public ScreenBuffer Buffer { get; }
 
     /// <summary>Clip region inside the buffer; X/Width give the text column span.</summary>
     public Rect Rect { get; }
+
+    /// <summary>Left edge of the feed-wide separator rule (defaults to <see cref="Rect"/>).</summary>
+    public int SeparatorX { get; }
+
+    /// <summary>Width of the feed-wide separator rule (defaults to <see cref="Rect"/>).</summary>
+    public int SeparatorWidth { get; }
 
     /// <summary>Monotonic frame tick from the render pipeline — no timers.</summary>
     public long Tick { get; }

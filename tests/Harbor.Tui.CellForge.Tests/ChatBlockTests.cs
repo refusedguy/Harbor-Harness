@@ -28,7 +28,7 @@ public class ChatBlockTests
 
         string art = TestRender.Art(buffer);
         var rows = art.Split('\n');
-        await Assert.That(rows[0].TrimEnd()).IsEqualTo(" YOU"); // v2 accent header (col 1)
+        await Assert.That(rows[0].TrimEnd()).IsEqualTo("YOU"); // v2 accent header aligned with the body bar
         await Assert.That(rows[1].TrimEnd()).IsEqualTo("│ hello world");
         await Assert.That(rows[2].TrimEnd()).IsEqualTo("│ again"); // bar repeats, text aligns
         await Assert.That(string.IsNullOrWhiteSpace(rows[3])).IsTrue(); // trailing gap row
@@ -76,6 +76,34 @@ public class ChatBlockTests
         await Assert.That(art).Contains("l1");
         await Assert.That(art).Contains("…"); // collapsed continuation
         await Assert.That(art).DoesNotContain("l3");
+    }
+
+    [Test]
+    public async Task ToolCallBlock_Header_FormatsPrimaryPathArg_AndKeepsFullArgsExpanded()
+    {
+        var block = new ToolCallBlock(new ToolCallInfo(
+            "t1",
+            "edit",
+            "{\"path\":\"src/app.cs\"}",
+            ArgsFull: "{\"path\":\"src/app.cs\",\"limit\":200}"));
+
+        var buffer = TestRender.Buffer(48, 2);
+        block.Paint(TestRender.Ctx(buffer, 48, 1));
+        string header = TestRender.Art(buffer).Split('\n')[0];
+        await Assert.That(header).Contains("edit  src/app.cs");
+        await Assert.That(header).DoesNotContain("{");
+
+        block.SetExpanded(true);
+        buffer = TestRender.Buffer(48, 2);
+        block.Paint(TestRender.Ctx(buffer, 48, 2));
+        string[] rows = TestRender.Art(buffer).Split('\n');
+        await Assert.That(rows[1]).Contains("args:");
+        await Assert.That(rows[1]).Contains("\"limit\":200");
+
+        var nonPath = new ToolCallBlock(new ToolCallInfo("t2", "bash", "{\"cmd\":\"make\"}"));
+        var plain = TestRender.Buffer(40, 1);
+        nonPath.Paint(TestRender.Ctx(plain, 40, 1));
+        await Assert.That(TestRender.Art(plain)).Contains("{\"cmd\":\"make\"}");
     }
 
     [Test]

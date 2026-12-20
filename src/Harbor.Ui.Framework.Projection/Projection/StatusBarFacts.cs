@@ -38,6 +38,7 @@ namespace Harbor.Ui.Framework.Projection;
 ///     provider bills, and printing it as "how full am I" made the counter grow
 ///     with the turn count while the prompt stood still.
 /// </param>
+/// <param name="Cache">Right prompt-cache cell ("cache 42%"), or null when the session has no cache activity.</param>
 /// <param name="Cost">Right cost cell ("$0.0042"), or null when nothing was spent.</param>
 /// <param name="Scroll">Right scroll cell ("live" / "scroll 50%"); always present.</param>
 public readonly record struct StatusBarFacts(
@@ -46,6 +47,7 @@ public readonly record struct StatusBarFacts(
     UiSpanStyle StatusStyle,
     string? Agent,
     string? Tokens,
+    string? Cache,
     string? Cost,
     string Scroll)
 {
@@ -100,6 +102,7 @@ public readonly record struct StatusBarFacts(
             Tokens: StatusBarText.TokensCell(
                 ContextUsage.DisplayedInputTokens(cost.ContextTokens, cost.TokensIn),
                 cost.TokensOut),
+            Cache: StatusBarText.CacheCell(cost),
             Cost: StatusBarText.CostCell(cost.CostUsd, cost.IsCostUnpriced),
             Scroll: maxScroll == 0 ? "live" : $"scroll {state.Ui.ScrollOffset * 100 / maxScroll}%");
     }

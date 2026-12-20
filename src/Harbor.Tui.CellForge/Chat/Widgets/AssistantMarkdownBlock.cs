@@ -137,7 +137,7 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
                 // direct block paints stay byte-identical, goldens unaffected).
                 if (ctx.ShowSeparators)
                 {
-                    PanelChrome.PaintMessageSeparator(buffer, ctx.Rect.X, ctx.Rect.Y + i, ctx.Rect.Width);
+                    PanelChrome.PaintMessageSeparator(buffer, ctx.SeparatorX, ctx.Rect.Y + i, ctx.SeparatorWidth);
                 }
 
                 continue; // trailing gap row: breathing room between bubbles

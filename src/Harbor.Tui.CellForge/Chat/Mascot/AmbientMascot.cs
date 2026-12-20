@@ -123,8 +123,8 @@ public static class AmbientMascot
     /// <summary>Row count of the panel-mode mascot.</summary>
     public const int PanelRows = 3;
 
-    /// <summary>Minimum panel width — the 8-cell art plus one pad column.</summary>
-    public const int PanelMinWidth = 9;
+    /// <summary>Minimum panel width — the 8-cell art plus border and one pad column each side.</summary>
+    public const int PanelMinWidth = 11;
 
     public static readonly string[] EarsUp = [" /\\_/\\  ", " /\\_/\\  ", " /\\_/\\  ", " /\\_/\\  "];
     public static readonly string[] EarsFlat = [" \\___/  ", " \\___/  ", " \\___/  ", " \\___/  "];

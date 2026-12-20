@@ -128,6 +128,33 @@ public class SideBarViewTests
         await Assert.That(dump).Contains("ctx 81%");
     }
 
+    [Test]
+    public async Task Paint_CacheHitRate_ShowsWhenCacheActivityExists()
+    {
+        var (buffer, rect) = MakeBuffer(cols: 80, rows: 30);
+        var state = new SideBarState(
+            SessionTitle: "s",
+            Model: "m",
+            TokensIn: 500,
+            TokensOut: 100,
+            TokensCacheRead: 500,
+            TokensCacheWrite: 0,
+            ContextWindow: 10_000);
+        SideBarView.Paint(buffer, rect, state);
+        string dump = Dump(buffer, rect);
+        await Assert.That(dump).Contains("cache 50%");
+
+        var projected = SideBarView.ProjectFromStore(new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Cost = new Harbor.Ui.Framework.State.CostSnapshot(500, 100, 0.001m, false, 0, 500, 0),
+            },
+        });
+        await Assert.That(projected.TokensCacheRead).IsEqualTo(500);
+        await Assert.That(projected.TokensCacheWrite).IsEqualTo(0);
+    }
+
     // ── #674: the DIAGNOSTICS counts are read, not invented ────────────────
 
     private static DiagnosticIssue Lsp(DiagnosticIssueSeverity severity, string message) =>

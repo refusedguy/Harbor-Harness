@@ -121,7 +121,8 @@ public sealed class ComposerPanel : Panel
             }
         }
 
-        if (content.Height != Rect.Height)
+        bool chrome = content.Height != Rect.Height;
+        if (chrome)
         {
             PanelChrome.FillPanelBackground(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1));
             PanelChrome.PaintTitleRow(buffer, Rect.X, Rect.Y, Rect.Width, PanelChrome.ComposerTitle);
@@ -131,9 +132,12 @@ public sealed class ComposerPanel : Panel
         }
 
         const int gutter = 2;
+        const int leftPad = 2;
         bool feedback = ShowFeedback;
-        int textX = feedback ? content.X + gutter : content.X;
-        int textWidth = Math.Max(0, content.Width - (feedback ? gutter : 0));
+        int pad = chrome ? leftPad : 0;
+        int textBaseX = content.X + pad;
+        int textX = feedback ? textBaseX + gutter : textBaseX;
+        int textWidth = Math.Max(0, content.Width - pad - (feedback ? gutter : 0));
 
         // Zero-alloc steady-state paint (renderer-moat): iterate the live
         // buffer span instead of SnapshotText()+Split, which allocated a
@@ -172,10 +176,15 @@ public sealed class ComposerPanel : Panel
         // would otherwise leave ghost characters on the emulated grid.
         buffer.Fill(new Rect(content.X, content.Y, content.Width, Math.Max(0, textRows)), Harbor.Ui.Framework.Rendering.Cell.Blank);
 
+        if (chrome && content.Height > 0)
+        {
+            PanelChrome.PaintFocusBar(buffer, content.X, content.Y, content.Height, WindowFocused);
+        }
+
         if (feedback && content.Height > 0)
         {
             var glyphStyle = PromptGlyphStyle();
-            buffer.SetText(content.X, content.Y, "❯", glyphStyle);
+            buffer.SetText(textBaseX, content.Y, "❯", glyphStyle);
         }
 
         int rowStart = 0;
@@ -184,7 +193,7 @@ public sealed class ComposerPanel : Panel
             int newline = snapshot[rowStart..].IndexOf('\n');
             int lineLen = newline < 0 ? snapshot.Length - rowStart : newline;
             var text = snapshot.Slice(rowStart, lineLen);
-            if (feedback && text.Length > textWidth)
+            if (text.Length > textWidth)
             {
                 text = text[..textWidth];
             }
@@ -206,7 +215,7 @@ public sealed class ComposerPanel : Panel
 
         if (caretRow < textRows && textRows > 0 && caretCol <= textWidth)
         {
-            int caretX = feedback ? Math.Min(textX + caretCol, content.Right - 1) : Math.Min(content.X + caretCol, content.Right - 1);
+            int caretX = Math.Min(textX + caretCol, content.Right - 1);
             buffer.SetStyleAt(caretX, content.Y + caretRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
         }
 
@@ -668,6 +677,23 @@ public sealed class StatusPanel : Panel
             buffer.SetText(Rect.Right - mascot.Length, Rect.Y, mascot, mascotStyle);
         }
 
+        if (ShowChrome)
+        {
+            // Every painted cell — segment gaps and mascot included — shares the
+            // status chrome surface, so no default-background seams appear.
+            var panelBg = PanelChrome.PanelBackground;
+            for (int x = Rect.X; x < Rect.Right; x++)
+            {
+                Cell cell = buffer.Get(x, Rect.Y);
+                if (cell.Width == Cell.WSkip)
+                {
+                    continue;
+                }
+
+                buffer.SetStyleAt(x, Rect.Y, new CellStyle(cell.Style.Fg, panelBg, cell.Style.Attrs));
+            }
+        }
+
         long flip = _modeFlipMs;
         bool rowCrossfading = false;
         if (flip != long.MinValue)
@@ -726,6 +752,9 @@ public sealed class SideBarPanel : Panel
         : base(id, new Size(minWidth, 1), priority)
     {
     }
+
+    /// <summary>Compact chrome hides the sidebar below the 120×30 breakpoint.</summary>
+    public override int CollapseBelowHeight => SideBarLayout.AutoShowMinHeight;
 
     /// <summary>Latest sidebar snapshot — replaced wholesale by the host.</summary>
     public SideBarState State
@@ -888,7 +917,7 @@ public sealed record ChatScreen(
         // solver collapses the sidebar (priority 5) below 120 total columns
         // in favor of the timeline (priority 10).
         int timelineMinWidth = includeSidebar
-            ? SideBarLayout.AutoShowMinWidth - SideBarLayout.DefaultWidth - 1
+            ? SideBarLayout.AutoShowMinWidth - SideBarLayout.DefaultWidth
             : 20;
         var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: 10);
         var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50);
@@ -939,7 +968,7 @@ public sealed record ChatScreen(
 
         if (sidebar is not null)
         {
-            tree.Split(TimelineId, SplitDir.Horizontal, 0.74f, sidebar, gap: 1);
+            tree.Split(TimelineId, SplitDir.Horizontal, 0.74f, sidebar, gap: 0);
         }
 
         // Panel-mode mascot (mascot-brand T2): sits beside the composer so it
@@ -957,7 +986,7 @@ public sealed record ChatScreen(
             }
 
             statusRow.FooterMascotEnabled = false;
-            tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 1);
+            tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 0);
         }
         else if (resolved is MascotMode.Off)
         {

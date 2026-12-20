@@ -5,13 +5,13 @@
 // when the change was a pure append (the MessageEnd fold, the common case),
 // whose unchanged prefix the map already covered.
 //
-// The map is now cached against `cache.Lines` (the same key the
-// BaseRendered/BaseBlocks prefix reuse is keyed on) and extended over only the
-// appended lines; the full rebuild stays for a changed prefix, where entries
-// left over from beyond the prefix would return stale first-occurrence
-// indices. The first-equal-wins BlockId semantics (the historical
-// `Lines.IndexOf(line)` shape) is unchanged — `BlockIds_KeepFirstEqualWins_`
-// pins it against a reference mapper on both paths.
+// The map is now cached against `cache.Lines` (the same key the persistent
+// rendered/blocks row lists are keyed on) and extended over only the appended
+// lines; the full rebuild stays for a changed prefix, where entries left over
+// from beyond the prefix would return stale first-occurrence indices. The
+// first-equal-wins BlockId semantics (the historical `Lines.IndexOf(line)`
+// shape) is unchanged — `BlockIds_KeepFirstEqualWins_` pins it against a
+// reference mapper on both paths.
 //
 // GATE (rewritten by #1747): a BUDGET PER UNIT OF WORK, not a ratio.
 //
@@ -39,14 +39,12 @@
 //
 // WHY THE WINDOW IS APPENDS AT ~FIXED SIZE, NOT GROWTH FROM EMPTY
 // --------------------------------------------------------------
-// The common-prefix scan and the per-fold builder allocation are BOTH O(n)
-// per change on dev today and are out of this slice's scope (#97 slices them
-// separately) — measuring a growth drive from empty to N would therefore
-// charge ~4× to the alloc leg regardless of the map fix and the gate would
-// stay red on the CORRECT tree, the inverse of the #410 non-vacuity red: a
-// bound that fails on right numbers (#939). Seeding the transcript unmeasured
-// and then measuring a batch of appends isolates the per-CHANGE cost this
-// slice touches.
+// The projector keeps persistent chunked row lists (no per-append prefix
+// copy), so the remaining O(n) term is the store's ImmutableArray<ChatLine>
+// append copy. Measuring a growth drive from empty to N would still charge
+// the larger array to the later appends, so seeding the transcript unmeasured
+// and measuring a batch of appends isolates the per-CHANGE cost this gate
+// polices.
 //
 // CONCURRENCY
 // -----------
@@ -103,13 +101,12 @@ public sealed class ProjectHistoryScalingGates
     /// <summary>
     ///     Allocation budget for ONE append+project pair, in bytes.
     ///     Machine-independent, so it is compared as measured, with no band.
-    ///     The measured value on the current tree is 98 547 B per pair at 1024
-    ///     transcript lines — the same number the pre-#1747 ratio gate measured
-    ///     (12 318.3 KiB over 128 pairs, run 39123327931) and the same number
-    ///     the #1747 gate measured (run 39372950798) — so the budget leaves
-    ///     ~1.33x headroom.
+    ///     Tightened from 128 KiB after ProjectHistory switched to persistent
+    ///     chunked row lists: the projector no longer copies the 1024-line
+    ///     prefix per append, leaving the store's ImmutableArray append copy
+    ///     as the dominant per-change allocation.
     /// </summary>
-    private const long MaxBytesPerPair = 128 * 1024;
+    private const long MaxBytesPerPair = 52 * 1024;
 
     /// <summary>
     ///     Time budget for ONE append+project pair, in probe units (see

@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 // #436: GlowRegion is engine-typed; the accent/rect convert exactly below.
@@ -94,11 +95,16 @@ public sealed class MascotPanel : Panel
             paws = AmbientMascot.PanelPaws(mood)[idx];
         }
 
-        buffer.SetText(Rect.X, Rect.Y, ears, style);
-        buffer.SetText(Rect.X, Rect.Y + 1, face, style);
+        PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
+        int innerWidth = Math.Max(0, Rect.Width - 1);
+        int artWidth = AmbientMascot.Width(face);
+        int artX = Rect.X + 1 + Math.Max(0, (innerWidth - artWidth) / 2);
+        int artY = Rect.Y + Math.Max(0, (Rect.Height - AmbientMascot.PanelRows) / 2);
+        buffer.SetText(artX, artY, ears, style);
+        buffer.SetText(artX, artY + 1, face, style);
         if (Rect.Height > 2)
         {
-            buffer.SetText(Rect.X, Rect.Y + 2, paws, style);
+            buffer.SetText(artX, artY + 2, paws, style);
         }
 
         if (!_director.BlendReaction(buffer, Rect, Tick))

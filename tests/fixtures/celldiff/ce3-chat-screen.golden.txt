@@ -1,6 +1,6 @@
 # golden: ce3-chat-screen
 ## grid art (64x14)
- YOU                                                            
+YOU                                                             
 │ please fix the parser                                         
                                                                 
 Looking at it.                                                  
@@ -15,10 +15,10 @@ fix the bug in |
                                                                 
 ⠙ kilocode/hy3 ▰▰▰▱▱▱ 12.4k↑ 5.2k↓ $0.0021                      
 ## cells (x,y: rune fg/bg/attrs width)
-0,0: ' ' d/rgb(19,24,32)/- w1
-1,0: 'Y' rgb(57,186,230)/d/B w1
-2,0: 'O' rgb(57,186,230)/d/B w1
-3,0: 'U' rgb(57,186,230)/d/B w1
+0,0: 'Y' rgb(57,186,230)/d/B w1
+1,0: 'O' rgb(57,186,230)/d/B w1
+2,0: 'U' rgb(57,186,230)/d/B w1
+3,0: ' ' d/rgb(19,24,32)/- w1
 4,0: ' ' d/rgb(19,24,32)/- w1
 5,0: ' ' d/rgb(19,24,32)/- w1
 6,0: ' ' d/rgb(19,24,32)/- w1
@@ -280,5 +280,5 @@ fix the bug in |
 40,13: '2' d/d/D w1
 41,13: '1' d/d/D w1
 ## frames
-## frame 1 (638 bytes)
-\e[?2026h\e[1;1H\e[0m\e[48;2;19;24;32m \e[0m\e[1m\e[38;2;57;186;230mYOU\e[0m\e[48;2;19;24;32m                                                            \e[2;1H\e[38;2;57;186;230m\e[49m│\e[39m\e[48;2;19;24;32m \e[1mplease fix the parser\e[22m                                         \e[3;1H                                                                \e[4;1H\e[0mLooking\e[4;9H\e[1mat\e[4;12H\e[0mit.\e[5;1H\e[38;2;57;186;230m- \e[0mstep\e[5;8Hone\e[11;1Hfix\e[11;5Hthe\e[11;9Hbug\e[11;13Hin\e[11;16H|\e[7m \e[14;1H\e[27;1m\e[38;2;57;186;230m⠙\e[14;3Hkilocode/hy3\e[14;16H\e[22m\e[38;2;127;217;98m▰▰▰▱▱▱\e[14;23H\e[2m\e[39m12.4k↑ 5.2k↓\e[14;36H$0.0021\e[?2026l
+## frame 1 (618 bytes)
+\e[?2026h\e[1;1H\e[0m\e[1m\e[38;2;57;186;230mYOU\e[0m\e[48;2;19;24;32m                                                             \e[2;1H\e[38;2;57;186;230m\e[49m│\e[39m\e[48;2;19;24;32m \e[1mplease fix the parser\e[22m                                         \e[3;1H                                                                \e[4;1H\e[0mLooking\e[4;9H\e[1mat\e[4;12H\e[0mit.\e[5;1H\e[38;2;57;186;230m- \e[0mstep\e[5;8Hone\e[11;1Hfix\e[11;5Hthe\e[11;9Hbug\e[11;13Hin\e[11;16H|\e[7m \e[14;1H\e[27;1m\e[38;2;57;186;230m⠙\e[14;3Hkilocode/hy3\e[14;16H\e[22m\e[38;2;127;217;98m▰▰▰▱▱▱\e[14;23H\e[2m\e[39m12.4k↑ 5.2k↓\e[14;36H$0.0021\e[?2026l

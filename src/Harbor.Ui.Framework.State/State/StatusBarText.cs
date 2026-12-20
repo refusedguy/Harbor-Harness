@@ -57,6 +57,20 @@ public static class StatusBarText
             : null;
 
     /// <summary>
+    ///     Prompt-cache hit-rate cell ("cache 42%"), or <see langword="null" />
+    ///     when the session has recorded no cache read/write activity.
+    /// </summary>
+    public static string? CacheCell(CostSnapshot cost)
+    {
+        if (cost.TokensCacheRead + cost.TokensCacheWrite <= 0 || cost.TotalPromptTokens <= 0)
+        {
+            return null;
+        }
+
+        return "cache " + (cost.CacheHitRate * 100d).ToString("0", CultureInfo.InvariantCulture) + "%";
+    }
+
+    /// <summary>
     ///     A USD cost as a fixed four-decimal string ("$0.0123"). Negative input
     ///     clamps to zero. The <c>$</c> is written literally rather than taken
     ///     from <c>"C4"</c> so the cell never renders a culture currency symbol
