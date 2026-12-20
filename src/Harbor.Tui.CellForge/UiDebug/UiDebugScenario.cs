@@ -55,7 +55,7 @@ public sealed record UiDebugScenario(
     bool IncludeTabStrip = true,
     string Mascot = "off",
     bool Grid = false,
-    string Model = "tencent/hy3:free",
+    string Model = "",
     string Provider = "kilocode",
     string Agent = "code",
     string SessionId = "s1",
@@ -124,7 +124,7 @@ public static class UiDebugScenarioParser
         bool tabs = true;
         string mascot = "off";
         bool grid = false;
-        string model = "tencent/hy3:free";
+        string model = "";
         string provider = "kilocode";
         string agent = "code";
         string sessionId = "s1";

@@ -51,6 +51,8 @@ public sealed class UiDebugSession : IDisposable
     private long _nowMs;
     private long _frameIndex;
     private int _contextWindow;
+    private int _lastRequestTokens;
+    private bool _hasRequestUsage;
     private int _streamGeneration;
     private string _activeSessionId;
     private string _streamId = "stream-0";
@@ -63,7 +65,9 @@ public sealed class UiDebugSession : IDisposable
         _cols = scenario.Cols;
         _rows = scenario.Rows;
         _themeName = scenario.Theme;
-        _modelLabel = scenario.Provider + "/" + scenario.Model;
+        _modelLabel = string.IsNullOrWhiteSpace(scenario.Model)
+            ? scenario.Provider
+            : scenario.Provider + "/" + scenario.Model;
         _reducedMotion = scenario.ReducedMotion;
         _contextWindow = scenario.ContextWindow;
         _activeSessionId = scenario.SessionId;
@@ -360,6 +364,9 @@ public sealed class UiDebugSession : IDisposable
                 var usage = new Usage(input, output, null, cacheRead, cacheWrite);
                 AssistantMessage partial = AssistantMessage.Empty(_activeSessionId, _scenario.Model);
                 FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial));
+                _lastRequestTokens = input;
+                _hasRequestUsage = true;
+                ApplyContextSegment();
                 return Result.Success();
             }
 
@@ -444,9 +451,10 @@ public sealed class UiDebugSession : IDisposable
             }
 
             case "opendialog":
-                _screen.Dialog.ShowAlert(
-                    string.IsNullOrWhiteSpace(step.Title) ? "Alert" : step.Title!,
-                    step.Message ?? step.Text ?? string.Empty);
+                _screen.Dialog.ShowSelect(
+                    string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!,
+                    step.Message ?? step.Text ?? string.Empty,
+                    new[] { "OK" });
                 return Result.Success();
 
             case "closedialog":
@@ -1092,13 +1100,21 @@ public sealed class UiDebugSession : IDisposable
         if (contextWindow is > 0)
         {
             _contextWindow = contextWindow.Value;
+            ApplyContextSegment();
         }
 
         string sid = string.IsNullOrWhiteSpace(sessionId) ? _scenario.SessionId : sessionId!;
         _activeSessionId = sid;
         IReadOnlyList<AgentMessage> history = BuildMessages(messages, sid);
-        ModelInfo? model = _contextWindow > 0 ? BuildModelInfo(_contextWindow) : null;
-        FeedSync(new AgentStartEvent(sid, history, model));
+        FeedSync(new AgentStartEvent(sid, history));
+    }
+
+    private void ApplyContextSegment()
+    {
+        if (_contextWindow > 0 && _hasRequestUsage)
+        {
+            _statusVm.SetContext(_lastRequestTokens, _contextWindow);
+        }
     }
 
     private IReadOnlyList<AgentMessage> BuildMessages(
@@ -1142,18 +1158,6 @@ public sealed class UiDebugSession : IDisposable
 
         return list;
     }
-
-    private ModelInfo BuildModelInfo(int contextWindow) => new(
-        _scenario.Model,
-        _scenario.Provider,
-        _scenario.Model,
-        contextWindow,
-        4096,
-        false,
-        false,
-        true,
-        Pricing.Unknown,
-        "openai");
 
     private void FeedSync(AgentEvent evt)
     {
