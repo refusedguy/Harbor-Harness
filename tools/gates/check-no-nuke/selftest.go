@@ -179,15 +179,13 @@ func selfTestRun() int {
 		code == gate.Red && hasRule(found, ruleLegacy) && hasRule(found, ruleNuGet), shown(found))
 	os.RemoveAll(root)
 
-	// 10. THE HISTORICAL-DOCUMENT EXCLUSIONS. These files quote the old
+	// 10. THE HISTORICAL-DOCUMENT EXCLUSION. This file quotes the old
 	//     build on purpose. The rule is baked into the gate, not a config.
 	root = fixture(map[string]string{
-		"docs/.kilo-docs/notes.md":                     "using Nuke.Common;\n",
-		"docs/audit-archive/old.md":                    "NUKE_TELEMETRY_OPTOUT\n",
 		"docs/adr/ADR-023-build-orchestrator-moves.md": "NukeTelemetryVersion\n",
 	})
 	code, found = runScan(root)
-	check("the three historical documents stay quiet",
+	check("the historical ADR stays quiet",
 		code == gate.Green && len(found) == 0, shown(found))
 	os.RemoveAll(root)
 

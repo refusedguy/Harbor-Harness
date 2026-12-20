@@ -40,7 +40,7 @@ public sealed record RendererPerformanceContract(
             // event into the DI-shared UiStore so the pipeline can restore the
             // snapshot across renderer swaps. The fold costs ~0.55 MB/1k ev on
             // its own (repo-measured 567.48 KB per 1000 TextDelta,
-            // docs/.kilo-docs/sprints/performance/benchmark.md §2), so the
+            // repo-measured benchmark record), so the
             // ceiling matches cellforge (1.0, same TEA fold path) instead of
             // the pre-store 0.5 budget. CI steady-state is ~0.8 MB/1k ev.
             new MemoryContract(MaxAllocatedMbPerThousandEvents: 1.0)),

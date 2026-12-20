@@ -304,7 +304,7 @@ public sealed class OnboardingWizard
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
-            // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
+            // The .Value is safe. Baseline: the CFE0001 census in CfeValueBaselineTests.
             var result = await clientResult.Value.GetModelsAsync(cts.Token).ConfigureAwait(false);
             #pragma warning restore CFE0001
             if (result.IsSuccess && result.Value.Count > 0)

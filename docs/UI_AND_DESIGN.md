@@ -109,8 +109,8 @@ shipped set is small on purpose.
   It is not part of the product build and CI does not compile it. Its
   tests and themes still feed the accessibility gates above.
 - The Spectre-based renderer lives in contrib and is not built into the
-  CLI by default. Its deep dive is summarized in
-  [Measurements](./MEASUREMENTS.md).
+  CLI by default. Its shell anatomy is documented in
+  [its README](../contrib/tui/Harbor.Tui.SpectreTui/README.md).
 
 Choosing a renderer is a deployment decision, not an architecture fork.
 A new renderer implements the contract and registers in the backend
@@ -142,4 +142,4 @@ dated research record, not a backlog. The durable findings folded here:
 
 Read the audit in git history for the per-competitor detail. Do not treat
 its sprint plan as current work. Current work lives in
-[Roadmap](./ROADMAP.md) and [Project status](./PROJECT_STATUS.md).
+[Roadmap](./ROADMAP.md).

@@ -29,8 +29,8 @@ namespace Harbor.Storage.Tests;
 ///         finished. So no amount of reading the transcript can tell them apart,
 ///         and the pre-fix chain answered <c>Succeeded</c> to both. Every test
 ///         below therefore drives the verdict from the terminal fact and not
-///         from the messages; that is the property, and it is what
-///         <c>nonvacuity403.py</c> models as a control.
+///         from the messages; that is the property, and it is what the tests
+///         below model as a control.
 ///     </para>
 ///     <para>
 ///         <b>What this does NOT claim.</b> The record says "the step budget

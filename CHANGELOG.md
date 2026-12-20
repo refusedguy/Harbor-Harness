@@ -839,7 +839,7 @@ that swap requires no call-site changes.
 Проведён детальный аудит кодовой базы по принципам OOP/SOLID/GoF/FP/ROP/perf/low-level.
 
 - **New doc:** [docs/CODE_PRINCIPLES_AUDIT.md](./docs/QUALITY_AND_GUARDS.md) — 41 finding (11 critical), примеры кода, рекомендации, приоритизированный план рефакторинга на 4 спринта.
-- **New doc:** [docs/SPECTRE_TUI_DEEP_DIVE.md](./docs/MEASUREMENTS.md) — детальный разбор SpectreTUI-рендерера: архитектура, layout tree, scroll conventions, flow данных, грабли, и рецепты для переноса фич из opencode/kilocode/pi-agent (diff-view, slash-completion, file-tree, LSP-diagnostics, token-breakdown).
+- **New doc:** [docs/UI_AND_DESIGN.md](./docs/UI_AND_DESIGN.md) — детальный разбор SpectreTUI-рендерера: архитектура, layout tree, scroll conventions, flow данных, грабли, и рецепты для переноса фич из opencode/kilocode/pi-agent (diff-view, slash-completion, file-tree, LSP-diagnostics, token-breakdown).
 - **TODO-комментарии** расставлены в коде: `// TODO(principles)[CATEGORY]: ...` с обратной ссылкой на раздел аудита. Поиск: `grep -rn "TODO(principles)" src/`.
 - **Updated:** [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — добавлена секция "Code principles" с краткой сводкой и эталонными реализациями.
 - **Updated:** [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) — добавлен "Principles checklist" для PR (OOP/SOLID/GoF/FP/ROP/perf/low-level/concurrency/AOT).

@@ -54,7 +54,7 @@ internal sealed class SessionTreeCommand : IReplCommand
         for (int i = 0; i < result.Value.Count; i++)
         {
             #pragma warning disable CFE0001
-            // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+            // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
             // Guard upstream is an early return.
             var s = result.Value[i];
             #pragma warning restore CFE0001

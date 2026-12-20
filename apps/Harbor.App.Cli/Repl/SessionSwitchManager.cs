@@ -179,7 +179,7 @@ internal sealed class SessionSwitchManager(
             && await store.ListAsync(ct: ct).ConfigureAwait(false) is { IsSuccess: true } listed)
         {
             #pragma warning disable CFE0001
-            // CFE0001 baseline: docs/ROP-API-INVENTORY.md 5.
+            // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
             // Guarded by a RECURSIVE PATTERN: 'is { IsSuccess: true } listed' -- the guard is a
             // property pattern on the result, which the analyzer does not model.
             var recent = listed.Value;
