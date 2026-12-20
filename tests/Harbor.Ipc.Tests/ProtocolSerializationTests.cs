@@ -549,9 +549,7 @@ namespace Harbor.Ipc.Tests;
             TestEvents.StepFinish(4, "stop", usage: null, providerModelId: null),
             TestEvents.LlmFinish(),
             TestEvents.LlmError("rate limited", "trace", ProviderErrorKind.RateLimit, 429)
-            {
-                RetryAfter = TimeSpan.FromSeconds(7)
-            }
+                with { RetryAfter = TimeSpan.FromSeconds(7) }
         ];
 
         foreach (LlmEvent llmEvent in llmEvents)
