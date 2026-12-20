@@ -8,7 +8,6 @@
 // rule as FlexLayout and LayoutTree.
 
 using System.Runtime.InteropServices;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using UIR = Harbor.Ui.Framework.Rendering;
 using EngineRect = Harbor.Tui.CellForge.Rendering.Rect;
 
@@ -65,7 +64,7 @@ public sealed class ChildContainer : Panel
         FlexJustify justify = FlexJustify.Start)
         : base(id, min, priority)
     {
-        Ensure.NotBlank(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentOutOfRangeException.ThrowIfNegative(gap);
         Direction = direction;
         Gap = gap;
@@ -87,7 +86,7 @@ public sealed class ChildContainer : Panel
     /// <summary>Setup-time: appends <paramref name="child"/> with its track.</summary>
     public void Add(Panel child, FlexTrack track)
     {
-        Ensure.NotNull(child);
+        ArgumentNullException.ThrowIfNull(child);
         _children.Add(child);
         _tracks.Add(track);
         _frames.Add(default);
@@ -97,7 +96,7 @@ public sealed class ChildContainer : Panel
     /// <summary>Setup-time: removes <paramref name="child"/> and its track/frame.</summary>
     public bool Remove(Panel child)
     {
-        Ensure.NotNull(child);
+        ArgumentNullException.ThrowIfNull(child);
         int index = _children.IndexOf(child);
         if (index < 0)
         {
@@ -133,7 +132,7 @@ public sealed class ChildContainer : Panel
     /// </summary>
     public override void Paint(UIR.ScreenBuffer buffer)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         EnsureArranged();
         for (int i = 0; i < _children.Count; i++)
         {

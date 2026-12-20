@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.State;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -30,24 +29,6 @@ public sealed record GenericTreeNode(
 
     /// <summary>True when the node has children to show.</summary>
     public bool HasChildren => Children.Count > 0;
-
-    /// <summary>
-    /// Project one loaded <see cref="FileTreeEntry"/> into the neutral node
-    /// shape. The loader's snapshot is the data source; this widget does not
-    /// walk the filesystem and does not invent a second tree model.
-    /// </summary>
-    public static GenericTreeNode FromFileTreeEntry(FileTreeEntry entry)
-    {
-        ArgumentNullException.ThrowIfNull(entry);
-        ImmutableArray<FileTreeEntry> loaded = entry.ChildEntries;
-        var children = new GenericTreeNode[loaded.Length];
-        for (int i = 0; i < loaded.Length; i++)
-        {
-            children[i] = FromFileTreeEntry(loaded[i]);
-        }
-
-        return new GenericTreeNode(entry.Name, entry.FullPath, entry.IsDirectory, children, entry.IsHidden);
-    }
 }
 
 /// <summary>
@@ -58,7 +39,7 @@ public readonly record struct GenericTreeRow(GenericTreeNode Node, int Depth);
 
 /// <summary>
 /// Host-agnostic tree with a synchronous preview pane, generalized from the
-/// chat file-tree panel (#2291). The tree is fed by a <see cref="FileTreeSnapshot"/>
+/// chat file-tree panel (#2291). The tree is fed by a settled file-tree snapshot
 /// that a host obtains through <c>IFileTreeLoader</c>, but this type knows no
 /// panel id, store, message, or chat block. The host supplies a
 /// <see cref="Preview"/> callback that turns the selected node into lines; the
@@ -68,8 +49,8 @@ public readonly record struct GenericTreeRow(GenericTreeNode Node, int Depth);
 /// <para>
 ///     Reuse of the existing file-tree pipeline is deliberate. A host calls
 ///     <c>IFileTreeLoader.Request</c> with its own id and directory, then feeds
-///     the settled <c>FileTreeSnapshot</c> from its store into
-///     <see cref="SetSnapshot"/>. The loader still owns the walk and its
+///     the settled snapshot from its store through the host snapshot adapter.
+///     The loader still owns the walk and its
 ///     cancellation; this widget only maps the result. No panel id, message,
 ///     store, or chat block is wired into the primitive, so it is not the
 ///     #2291 chat panel under another name.
@@ -165,28 +146,6 @@ public sealed class GenericTreeView
         _dirty = true;
         ClampCursor();
         Changed?.Invoke(this, EventArgs.Empty);
-    }
-
-    /// <summary>Replace the forest with the entries of a settled file-tree snapshot.</summary>
-    public void SetSnapshot(FileTreeSnapshot snapshot)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        ImmutableArray<FileTreeEntry> entries = snapshot.Entries;
-        var roots = new GenericTreeNode[entries.Length];
-        for (int i = 0; i < entries.Length; i++)
-        {
-            roots[i] = GenericTreeNode.FromFileTreeEntry(entries[i]);
-        }
-
-        SetRoots(roots);
-    }
-
-    /// <summary>Build a view over a settled file-tree snapshot.</summary>
-    public static GenericTreeView FromSnapshot(FileTreeSnapshot snapshot)
-    {
-        var view = new GenericTreeView();
-        view.SetSnapshot(snapshot);
-        return view;
     }
 
     /// <summary>True when a parent node's children are visible.</summary>

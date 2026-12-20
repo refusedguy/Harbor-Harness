@@ -1,4 +1,3 @@
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -54,7 +53,7 @@ public static class BreakdownStrip
         int width,
         Span<int> counts)
     {
-        Ensure.NotNull(segments);
+        ArgumentNullException.ThrowIfNull(segments);
         if (counts.Length < segments.Count)
         {
             throw new ArgumentException("Counts span too small.", nameof(counts));
@@ -123,8 +122,8 @@ public static class BreakdownStrip
         IReadOnlyList<BreakdownSegment> segments,
         IReadOnlyList<CellStyle>? styles = null)
     {
-        Ensure.NotNull(buffer);
-        Ensure.NotNull(segments);
+        ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentNullException.ThrowIfNull(segments);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
@@ -136,7 +135,7 @@ public static class BreakdownStrip
 
         if (segments.Count == 0 || Total(segments) <= 0)
         {
-            buffer.SetText(x0, y, new string(GaugeBar.Track, width), ChatPalette.Dim);
+            buffer.SetText(x0, y, new string(GaugeBar.Track, width), GenericPalette.Dim);
             return;
         }
 
@@ -167,7 +166,7 @@ public static class BreakdownStrip
     /// </summary>
     public static string TagText(IReadOnlyList<BreakdownSegment> segments)
     {
-        Ensure.NotNull(segments);
+        ArgumentNullException.ThrowIfNull(segments);
         if (segments.Count == 0)
         {
             return "(empty)";
@@ -203,11 +202,11 @@ public static class BreakdownStrip
 
         return (index % 5) switch
         {
-            0 => new CellStyle(ChatPalette.Accent),
-            1 => new CellStyle(ChatPalette.Success),
-            2 => new CellStyle(ChatPalette.Warning),
-            3 => new CellStyle(ChatPalette.Error),
-            _ => new CellStyle(ChatPalette.Tool),
+            0 => new CellStyle(GenericPalette.Accent),
+            1 => new CellStyle(GenericPalette.Success),
+            2 => new CellStyle(GenericPalette.Warning),
+            3 => new CellStyle(GenericPalette.Error),
+            _ => new CellStyle(GenericPalette.Tool),
         };
     }
 }

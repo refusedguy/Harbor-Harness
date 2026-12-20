@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96781,
+    "tree_lines": 96780,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -552,7 +552,7 @@
       "false_positive_cost": 1,
       "tier": "B",
       "evidence": [
-        "run 38357908793 (feat/compose-screen-builder-1201): 'Offenders: src/Harbor.Tui.CellForge/Chat/Rendering/ScreenBuilder.cs:102' -- defect; run 39386000544 (fix/1831-dead-public-surface): 'Unclassified: CHANGELOG.md' -- defect"
+        "run 38357908793 (feat/compose-screen-builder-1201): 'Offenders: src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/ScreenBuilder.cs:102' -- defect; run 39386000544 (fix/1831-dead-public-surface): 'Unclassified: CHANGELOG.md' -- defect"
       ],
       "semantic_candidate": false,
       "semantic_kind": null,

@@ -26,3 +26,4 @@ global using UiKeyKind = Harbor.Ui.Framework.Rendering.Input.UiKeyKind;
 global using UiKeyMods = Harbor.Ui.Framework.Rendering.Input.UiKeyMods;
 global using EngineCells = Harbor.Tui.CellForge.Rendering;
 global using EngineInput = Harbor.Tui.CellForge.Input;
+global using Harbor.Tui.CellForge.Generic;

@@ -50,7 +50,8 @@ Kill-switch в `~/.harbor/config.json` (приоритет выше выбора
 корневая форма `{ "consoleEx": { … } }` (CE-4 промежуточные сборки) всё ещё
 читается, но больше не записывается.
 
-Ограничения текущей интеграции:
+## Known limitations
+
 
 - onboarding-мастер (`/setup`) требует legacy-рендер; если он не завершён,
   CellForge откладывается до следующего запуска;
@@ -117,3 +118,21 @@ HARBOR_UPDATE_GOLDENS=1 dotnet exec <test.dll>        # пересев golden-ф
 
 Golden-фикстуры: `tests/fixtures/celldiff/*.golden.txt`. Спецификации:
 `docs/.kilo-docs/consoleex-{design,celldiff,widgets,perf}.md`.
+
+## Dependencies
+
+| Reference | Why |
+|-----------|-----|
+| `Harbor.Tui.CellForge.Engine` | terminal input/parsing/capability/cell-diff leaf |
+| `Harbor.Tui.CellForge.Primitives` | generic widgets/forms/layout/chrome/input and neutral `GenericPalette` |
+| `Harbor.Tui.CellForge.Syntax` | tokenizer, language registry and theme loading |
+| `Harbor.Tui.CellForge.Prompts` | list/form prompt engines |
+| `Harbor.Abstractions`, `Harbor.Extensions` | contracts and guard helpers used by the chat shell |
+| `Harbor.Ui.Framework.Rendering` / `.State` / `.Projection` / `.Services` / `.ViewModels` / `.Sessions` / `.Abstractions` | shared TEA store, projection, rendering and panel surfaces |
+| `Harbor.Terminal.Abstractions` | `ITuiRenderer` adapter contract |
+| `Harbor.DesignSystem` | HDS v1 token catalog and `ChatPalette` |
+| `Harbor.CodeGen` | build-time markup generator (analyzer; no runtime assembly) |
+
+The 13 `Generic/ChatLeaves/` files, the host/projector adapters
+(`GenericTuiRenderer`, `GenericScreenProjector`), `GenericTreeSnapshotAdapter`
+and the Syntax-backed `DocumentView`/`DocumentAdapters` stay in this project.

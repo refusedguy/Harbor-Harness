@@ -1,5 +1,5 @@
 // #436: engine-owned port of the two shared layout primitives declared in
-// src/Harbor.Tui.CellForge/Chat/Rendering/LayoutTree.cs — verbatim except the
+// src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/LayoutTree.cs — verbatim except the
 // header. The engine is a standalone leaf (zero Harbor references); these live
 // here now.
 //

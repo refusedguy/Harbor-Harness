@@ -109,8 +109,8 @@ public sealed class OverlayStack
     /// </summary>
     public void Push(IOverlayLayer layer)
     {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(layer);
-        Harbor.Abstractions.Extensions.Ensure.NotBlank(layer.Id);
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentException.ThrowIfNullOrWhiteSpace(layer.Id);
         for (int i = 0; i < _layers.Count; i++)
         {
             if (string.Equals(_layers[i].Id, layer.Id, StringComparison.Ordinal))
@@ -223,7 +223,7 @@ public sealed class OverlayStack
     /// </summary>
     public void PaintOver(UIR.ScreenBuffer buffer)
     {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (_layers.Count == 0)
         {
             return;
@@ -400,7 +400,7 @@ public static class OverlayPopup
     /// </summary>
     public static void Clear(UIR.ScreenBuffer buffer, UIR.Rect rect)
     {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         buffer.Fill(rect, UIR.Cell.Blank);
     }
 }

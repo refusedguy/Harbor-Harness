@@ -178,7 +178,7 @@
     <!-- #1618: same rule — the Prompts sibling (ListPromptEngine /
          FormPromptEngine extraction) is a Presentation row too. -->
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Prompts\Harbor.Tui.CellForge.Prompts.csproj"/>
-    <!-- Wave 4 Step 0: the Primitives skeleton is a Presentation matrix row too;
+    <!-- Wave 5: the extracted Primitives layer is a Presentation matrix row too;
          the matrix-coverage rule loads its assembly. -->
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
 

@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 
@@ -71,7 +70,7 @@ public sealed class SelectionEngine
     /// </summary>
     public string? OnRelease(int x, int y, int cols, int rows, Func<int, int, Cell> cellAt)
     {
-        Ensure.NotNull(cellAt);
+        ArgumentNullException.ThrowIfNull(cellAt);
         if (_anchor is not { } anchor)
         {
             return null;

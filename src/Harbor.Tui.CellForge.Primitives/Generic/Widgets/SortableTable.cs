@@ -1,5 +1,4 @@
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Projection;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
@@ -58,7 +57,7 @@ public readonly record struct TableCell(string Text, double? Ratio = null)
 /// while this type owns sorting and the scroll window. Gauge columns are painted
 /// with <see cref="GaugeBar"/> over the fitted cell. <see cref="SetRowsFromLines"/>
 /// bridges from the plain display lines the <c>PanelRows.*Rows</c> builders
-/// produce, sharing their <see cref="PanelText.SingleLine"/> normalizer.
+/// produce, sharing their <see cref="SingleLine"/> normalizer.
 /// Scroll position is passed to <see cref="Paint(ScreenBuffer, Rect, int, int)"/>
 /// or supplied by a <see cref="GenericNavState"/>, matching the stateful-widget
 /// pattern used across the generic widgets.
@@ -148,7 +147,7 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
         {
             // PanelRows log builders can embed CR/LF in a message; keep one
             // display row per line using the shared PanelText normalizer.
-            string line = PanelText.SingleLine(lines[i]);
+            string line = SingleLine(lines[i]);
             string[] parts = line.Split(separator);
             var cells = new TableCell[parts.Length];
             for (int c = 0; c < parts.Length; c++)
@@ -410,6 +409,16 @@ public sealed class SortableTable : IStatefulGenericWidget<GenericNavState>
         }
 
         return false;
+    }
+
+    private static string SingleLine(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return string.Empty;
+        }
+
+        return text.Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
     }
 
     private static TableCell Cell(TableCell[] row, int column) =>

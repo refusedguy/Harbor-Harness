@@ -8,7 +8,7 @@ using System.Text;
 
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
-/// <summary>Source format a <see cref="DocumentView"/> can adapt.</summary>
+/// <summary>Source format a <c>DocumentView</c> can adapt.</summary>
 public enum DocumentFormat : byte
 {
     /// <summary>Plain text with word wrap and explicit newlines.</summary>

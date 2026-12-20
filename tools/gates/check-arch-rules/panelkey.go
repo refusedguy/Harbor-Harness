@@ -64,7 +64,7 @@ type acknowledgedDebt struct {
 
 var panelLedger = []acknowledgedDebt{
 	{
-		File:    "src/Harbor.Tui.CellForge/Chat/Rendering/OverlayStack.cs",
+		File:    "src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/OverlayStack.cs",
 		Name:    "RouteKey",
 		OwnedBy: "#812 — the chat's host-routing API (#436 moved it out of the engine with the chat-owned rendering); the two live layers are reached directly by ReplInputLoop",
 	},

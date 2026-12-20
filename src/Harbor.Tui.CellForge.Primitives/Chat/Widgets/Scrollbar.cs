@@ -1,5 +1,4 @@
 using System.Text;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.Framework.Rendering;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -65,7 +64,7 @@ public static class ScrollableViewportScrollbarExtensions
         ScrollDirection direction,
         long amount = 1)
     {
-        Ensure.NotNull(viewport);
+        ArgumentNullException.ThrowIfNull(viewport);
         return direction == ScrollDirection.Forward
             ? viewport.ScrollBy(amount)
             : viewport.ScrollBy(-amount);
@@ -131,7 +130,7 @@ public readonly record struct ScrollbarSymbols(char Track, char Thumb, char? Beg
 ///
 /// Render only: owns no scroll state (the <see cref="ScrollableViewport"/>
 /// is the authority), touches no palette slots beyond the existing
-/// <see cref="ChatPalette"/> entries, and is never wired into the timeline,
+/// <see cref="GenericPalette"/> entries, and is never wired into the timeline,
 /// palette, blocks or layout — hosts opt in by calling
 /// <see cref="TryPaint"/> after their own paint. Hidden (paints nothing,
 /// returns <c>false</c>) when the content fits or the rect is degenerate, so
@@ -149,7 +148,7 @@ public static class Scrollbar
     public static CellStyle TrackStyle => PanelChrome.BorderStyle;
 
     /// <summary>Thumb style — Muted (brighter than the Border track, quieter than Accent).</summary>
-    public static CellStyle ThumbStyle => new(ChatPalette.Muted);
+    public static CellStyle ThumbStyle => new(GenericPalette.Muted);
 
     /// <summary>Begin-arrow style — Border slot, like the track (ratatui per-part style parity, overridable).</summary>
     public static CellStyle BeginStyle => PanelChrome.BorderStyle;
@@ -246,8 +245,8 @@ public static class Scrollbar
         CellStyle? beginStyle = null,
         CellStyle? endStyle = null)
     {
-        Ensure.NotNull(buffer);
-        Ensure.NotNull(viewport);
+        ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentNullException.ThrowIfNull(viewport);
         int viewportLen = orientation.IsVertical() ? viewport.ViewportH : rect.Width;
         return TryPaint(
             buffer, rect, viewport.TotalContent, viewport.Offset, viewportLen,
@@ -288,7 +287,7 @@ public static class Scrollbar
         CellStyle? beginStyle = null,
         CellStyle? endStyle = null)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0 || viewportH <= 0)
         {
             return false;

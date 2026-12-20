@@ -56,6 +56,7 @@ public sealed class CellForgeWidgetStateRules
     private static readonly string[] GovernedTrees =
     [
         "src/Harbor.Tui.CellForge/Chat/Widgets",
+        "src/Harbor.Tui.CellForge.Primitives/Chat/Widgets",
         "src/Harbor.Tui.CellForge/Chat/Panels",
         "src/Harbor.Tui.CellForge/Chat/Onboarding",
         // #1618: ListPromptEngine lives in the Prompts sibling after the

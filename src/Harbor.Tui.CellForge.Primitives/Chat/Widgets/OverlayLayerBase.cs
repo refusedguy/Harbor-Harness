@@ -1,5 +1,4 @@
 using Harbor.Tui.CellForge.Rendering;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -129,7 +128,7 @@ public abstract class OverlayLayerBase<TOverlay> : IOverlayLayer
     /// </summary>
     public void Paint(ScreenBuffer buffer, Rect clip)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (!IsShownCore)
         {
             return;

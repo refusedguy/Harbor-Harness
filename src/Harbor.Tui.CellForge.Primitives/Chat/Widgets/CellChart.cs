@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using Harbor.Ui.Framework.Rendering.Widgets;
-using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -33,7 +32,7 @@ public readonly record struct ChartSeries(
     /// <summary>Adapts an enumerable of numbers, materializing it once.</summary>
     public static ChartSeries From(IEnumerable<double> values, IEnumerable<string>? timeLabels = null)
     {
-        Ensure.NotNull(values);
+        ArgumentNullException.ThrowIfNull(values);
         return new ChartSeries(
             values.ToArray(),
             timeLabels is null ? null : timeLabels.ToArray());
@@ -305,7 +304,7 @@ public static class CellChart
 
     /// <summary>
     /// Paints the chart into <paramref name="rect" />. Default styles come
-    /// from <see cref="ChatPalette" />. A degenerate rect paints nothing.
+    /// from <see cref="GenericPalette" />. A degenerate rect paints nothing.
     /// </summary>
     public static void Paint(
         ScreenBuffer buffer,
@@ -315,15 +314,15 @@ public static class CellChart
         CellStyle axis = default,
         CellStyle title = default)
     {
-        Ensure.NotNull(buffer);
+        ArgumentNullException.ThrowIfNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;
         }
 
-        CellStyle barStyle = bar.Equals(default) ? new CellStyle(ChatPalette.Accent) : bar;
-        CellStyle axisStyle = axis.Equals(default) ? ChatPalette.Dim : axis;
-        CellStyle titleStyle = title.Equals(default) ? ChatPalette.ToolArgs : title;
+        CellStyle barStyle = bar.Equals(default) ? new CellStyle(GenericPalette.Accent) : bar;
+        CellStyle axisStyle = axis.Equals(default) ? GenericPalette.Dim : axis;
+        CellStyle titleStyle = title.Equals(default) ? GenericPalette.ToolArgs : title;
 
         int x0 = rect.X;
         int y0 = rect.Y;

@@ -9,7 +9,7 @@ namespace Harbor.Tui.CellForge.Generic;
 /// re-projects on <see cref="TerminalColorPalette.ThemeChanged" /> so theme
 /// switches are picked up without a chat dependency.
 /// </summary>
-internal static class GenericPalette
+public static class GenericPalette
 {
     private sealed class Catalog
     {
@@ -23,6 +23,9 @@ internal static class GenericPalette
             _text = Project(theme.Text);
             _muted = Project(theme.Muted);
             _border = Project(theme.Border);
+            _panel = Project(theme.Panel);
+            _surface = Project(theme.Surface);
+            _surface2 = Project(theme.Surface2);
 
             ToolArgsStyle = new CellStyle(_text);
             ToolOkStyle = new CellStyle(_success);
@@ -33,6 +36,7 @@ internal static class GenericPalette
         private static PackedColor Project(RgbColor c) => PackedColor.Rgb(c.R, c.G, c.B);
 
         public readonly PackedColor _accent, _success, _warning, _error, _tool, _text, _muted, _border;
+        public readonly PackedColor _panel, _surface, _surface2;
 
         public readonly CellStyle ToolArgsStyle, ToolOkStyle, ToolBodyStyle, DimStyle;
     }
@@ -56,17 +60,20 @@ internal static class GenericPalette
 
     private static Catalog C => _framePinned ?? _catalog;
 
-    internal static PackedColor Accent => C._accent;
-    internal static PackedColor Success => C._success;
-    internal static PackedColor Warning => C._warning;
-    internal static PackedColor Error => C._error;
-    internal static PackedColor Tool => C._tool;
-    internal static PackedColor Text => C._text;
-    internal static PackedColor Muted => C._muted;
-    internal static PackedColor Border => C._border;
+    public static PackedColor Accent => C._accent;
+    public static PackedColor Success => C._success;
+    public static PackedColor Warning => C._warning;
+    public static PackedColor Error => C._error;
+    public static PackedColor Tool => C._tool;
+    public static PackedColor Text => C._text;
+    public static PackedColor Muted => C._muted;
+    public static PackedColor Border => C._border;
+    public static PackedColor Panel => C._panel;
+    public static PackedColor Surface => C._surface;
+    public static PackedColor Surface2 => C._surface2;
 
-    internal static CellStyle ToolArgs => C.ToolArgsStyle;
-    internal static CellStyle ToolOk => C.ToolOkStyle;
-    internal static CellStyle ToolBody => C.ToolBodyStyle;
-    internal static CellStyle Dim => C.DimStyle;
+    public static CellStyle ToolArgs => C.ToolArgsStyle;
+    public static CellStyle ToolOk => C.ToolOkStyle;
+    public static CellStyle ToolBody => C.ToolBodyStyle;
+    public static CellStyle Dim => C.DimStyle;
 }
