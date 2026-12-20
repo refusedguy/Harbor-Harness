@@ -173,18 +173,14 @@ public sealed class DialogSelectList : IStatefulGenericWidget<GenericNavState>
             useExternal = false;
         }
 
-        var selectedStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var selectedStyle = PanelChrome.FocusRingStyle;
         // Item priority (ordinary text → picked) lives in StylePriority.
         var itemCatalog = new StyleCatalog(ChatPalette.ToolArgs, Selected: selectedStyle);
         int painted = 0;
         for (int i = firstVis; i < _values.Count && painted < rect.Height; i++)
         {
             bool isPicked = i == selIdx;
-            string text = (isPicked ? "› " : "  ") + _values[i];
-            if (text.Length > rect.Width)
-            {
-                text = text[..Math.Max(0, rect.Width - 1)] + "…";
-            }
+            string text = PanelChrome.FitOverlayText((isPicked ? "› " : "  ") + _values[i], rect.Width);
             buffer.SetText(rect.X, rect.Y + painted, text,
                 StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
             painted++;

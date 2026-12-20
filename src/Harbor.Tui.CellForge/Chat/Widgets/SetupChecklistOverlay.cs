@@ -113,7 +113,7 @@ public sealed class SetupChecklistOverlay
         {
             // #833: a chord is not a dismissal. The guide holds no text, so it has
             // no claim on a modified rune — and it is reached from the product
-            // input loop (ReplInputLoop.cs:237), which meant Ctrl+q closed the
+            // input loop (ReplInputLoop.cs:557), which meant Ctrl+q closed the
             // guide AND was consumed, never reaching the composer behind it.
             //
             // The gate is AcceptsTypedChar, NOT "no modifiers at all": `?` is
@@ -151,13 +151,13 @@ public sealed class SetupChecklistOverlay
         }
 
         SetupChecklistModel model = Model;
-        int longest = Title.Length;
+        int longest = UnicodeWidth.Width(Title);
         foreach (SetupTaskState task in model.Tasks)
         {
-            longest = Math.Max(longest, task.RowText.Length);
+            longest = Math.Max(longest, UnicodeWidth.Width(task.RowText));
         }
 
-        longest = Math.Max(longest, model.ProgressText.Length + 4);
+        longest = Math.Max(longest, UnicodeWidth.Width(model.ProgressText) + 4);
 
         int availW = Math.Max(0, viewport.Width - 2);
         int availH = Math.Max(0, viewport.Height - 2);
@@ -202,7 +202,7 @@ public sealed class SetupChecklistOverlay
         int x = box.X + 1 + Padding;
         int y = box.Y + 1;
 
-        buffer.SetText(x, y, UnicodeTruncation.Truncate(Title, innerW, string.Empty), new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+        buffer.SetText(x, y, UnicodeTruncation.Truncate(Title, innerW, UnicodeTruncation.Ellipsis), PanelChrome.TitleStyle);
         y++;
 
         // Progress indicator: the shared GaugeBar primitive, labeled `done/total`
@@ -220,13 +220,13 @@ public sealed class SetupChecklistOverlay
                 ? new CellStyle(ChatPalette.Success, attrs: StyleAttr.Bold)
                 : ChatPalette.Dim;
             buffer.SetText(x, y, UnicodeTruncation.Truncate(task.Marker, innerW, string.Empty), markerStyle);
-            buffer.SetText(x + 2, y, UnicodeTruncation.Truncate(task.Label, Math.Max(0, innerW - 2), string.Empty), new CellStyle(ChatPalette.Text));
+            buffer.SetText(x + 2, y, UnicodeTruncation.Truncate(task.Label, Math.Max(0, innerW - 2), UnicodeTruncation.Ellipsis), new CellStyle(ChatPalette.Text));
             y++;
         }
 
         if (y + 1 < box.Bottom)
         {
-            buffer.SetText(x, box.Bottom - 2, UnicodeTruncation.Truncate(FooterHint, innerW, string.Empty), ChatPalette.Dim);
+            buffer.SetText(x, box.Bottom - 2, UnicodeTruncation.Truncate(FooterHint, innerW, UnicodeTruncation.Ellipsis), ChatPalette.Dim);
         }
     }
 

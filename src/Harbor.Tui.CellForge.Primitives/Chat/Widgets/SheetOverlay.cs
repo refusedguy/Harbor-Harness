@@ -137,7 +137,7 @@ public sealed class SheetOverlay
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!_isOpen)
+        if (!_isOpen || key.EventType == KeyEventType.Release)
         {
             return false;
         }

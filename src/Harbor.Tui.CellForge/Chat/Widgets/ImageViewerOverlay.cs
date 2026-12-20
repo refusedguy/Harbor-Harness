@@ -1,3 +1,4 @@
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering;
 
 using CSharpFunctionalExtensions;
@@ -105,7 +106,7 @@ public sealed class ImageViewerOverlay
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible)
+        if (!Visible || key.EventType == KeyEventType.Release)
         {
             return false;
         }
@@ -216,8 +217,8 @@ public sealed class ImageViewerOverlay
         PanelChrome.PaintBorderBox(buffer, box, BoxStyle.SquareFrame);
 
         string header = $"{block.Name}  {block.Dimensions ?? block.MimeType}  zoom {_zoom}%";
-        buffer.SetText(box.X + 1, box.Y + 1, Harbor.Abstractions.Extensions.StringTruncation.Truncate(header, innerW, string.Empty),
-            new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+        buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, UnicodeTruncation.Ellipsis),
+            PanelChrome.TitleStyle);
 
         var imageRect = ComputeImageRect(block, box, bodyH);
         if (!PlaceImage(block, imageRect))
@@ -226,7 +227,7 @@ public sealed class ImageViewerOverlay
         }
 
         const string Hints = "+/- zoom | m markup | esc close";
-        buffer.SetText(box.X + 1, box.Bottom - 2, Harbor.Abstractions.Extensions.StringTruncation.Truncate(Hints, innerW, string.Empty), ChatPalette.Dim);
+        buffer.SetText(box.X + 1, box.Bottom - 2, UnicodeTruncation.Truncate(Hints, innerW, string.Empty), ChatPalette.Dim);
     }
 
     /// <summary>

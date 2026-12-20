@@ -20,7 +20,7 @@ public sealed partial class DialogOverlay
             return default;
         }
 
-        int width = Math.Min(MaxWidth, viewport.Width - 2);
+        int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 2));
         int contentRows = CountMessageRows(width) + ButtonRowHeight + (Padding * 2) + ControlRows();
         int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, contentRows + 2)));
         int x = viewport.X + (viewport.Width - width) / 2;
@@ -110,6 +110,7 @@ public sealed partial class DialogOverlay
                 string path = _approvalFile.Length > innerW
                     ? "…" + _approvalFile[^Math.Max(1, innerW - 1)..]
                     : _approvalFile;
+                path = PanelChrome.FitOverlayText(path, innerW, ellipsis: false);
                 buffer.SetText(x, y, path, new CellStyle(ChatPalette.Muted));
                 y++;
             }
@@ -128,11 +129,7 @@ public sealed partial class DialogOverlay
                     DiffViewerLineKind.Removed => ChatPalette.ToolError,
                     _ => ChatPalette.ToolBody,
                 };
-                string row = prefix + line.Text;
-                if (row.Length > innerW)
-                {
-                    row = row[..Math.Max(0, innerW - 1)] + "…";
-                }
+                string row = PanelChrome.FitOverlayText(prefix + line.Text, innerW);
                 buffer.SetText(x, y, row, style);
                 y++;
             }
@@ -144,9 +141,7 @@ public sealed partial class DialogOverlay
         }
         if (y < bottom)
         {
-            string caption = ApprovalReasonCaption.Length > innerW
-                ? ApprovalReasonCaption[..Math.Max(0, innerW - 1)] + "…"
-                : ApprovalReasonCaption;
+            string caption = PanelChrome.FitOverlayText(ApprovalReasonCaption, innerW);
             buffer.SetText(x, y, caption, new CellStyle(ChatPalette.Muted));
             y++;
         }
@@ -213,24 +208,29 @@ public sealed partial class DialogOverlay
         int cursor = x;
         for (int i = 0; i < _radio.Count && cursor < x + innerW; i++)
         {
-            string chip = "(" + (i == selected ? "● " : "○ ") + _radio.Options[i] + ")";
             if (i > 0)
             {
-                if (cursor >= x + innerW)
-                {
-                    break;
-                }
                 buffer.SetText(cursor, y, " ", offStyle);
                 cursor++;
             }
-            int len = Math.Min(chip.Length, x + innerW - cursor);
-            if (len <= 0)
+
+            string chip = "(" + (i == selected ? "● " : "○ ") + _radio.Options[i] + ")";
+            int remaining = x + innerW - cursor;
+            if (remaining <= 0)
             {
                 break;
             }
-            buffer.SetText(cursor, y, chip.AsSpan(0, len),
+
+            chip = PanelChrome.FitOverlayText(chip, remaining);
+            int cells = UnicodeWidth.Width(chip);
+            if (cells <= 0)
+            {
+                break;
+            }
+
+            buffer.SetText(cursor, y, chip,
                 StylePriority.Resolve(choiceCatalog, i == selected ? VisualState.Selected : VisualState.None, disabled: false));
-            cursor += len;
+            cursor += cells;
         }
     }
 
@@ -268,11 +268,7 @@ public sealed partial class DialogOverlay
             ReadOnlySpan<char> line = newline < 0 ? rest : rest[..newline];
 
             string prefix = i == 0 ? "› " : "  ";
-            string row = string.Concat(prefix.AsSpan(), line);
-            if (row.Length > innerW)
-            {
-                row = row[..Math.Max(0, innerW - 1)] + "…";
-            }
+            string row = PanelChrome.FitOverlayText(string.Concat(prefix.AsSpan(), line), innerW);
             buffer.SetText(x, y + i, row, i == 0 ? caretStyle : ChatPalette.ToolArgs);
 
             if (newline < 0)
@@ -285,13 +281,12 @@ public sealed partial class DialogOverlay
 
     private void DrawTitle(ScreenBuffer buffer, int x, int y, int innerW)
     {
-        string title = _title.Length > innerW ? _title[..Math.Max(0, innerW - 1)] + "…" : _title;
-        buffer.SetText(x, y, title, new CellStyle(ChatPalette.Accent));
+        buffer.SetText(x, y, PanelChrome.FitOverlayText(_title, innerW), PanelChrome.TitleStyle);
     }
 
     private void DrawButtons(ScreenBuffer buffer, int x, int y, int innerW)
     {
-        if (_buttons.Count == 0)
+        if (_buttons.Count == 0 || innerW <= 1)
         {
             return;
         }
@@ -301,24 +296,48 @@ public sealed partial class DialogOverlay
         // StylePriority, shared with every other state-driven widget.
         var buttonCatalog = new StyleCatalog(
             new CellStyle(ChatPalette.Muted),
-            Focused: new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+            Focused: PanelChrome.FocusRingStyle);
         int total = 0;
         for (int i = 0; i < span; i++)
         {
-            total += _buttons[i].Label.Length + 2;
+            total += UnicodeWidth.Width(_buttons[i].Label) + 2;
         }
         total += (span - 1) * gap;
+
+        bool fits = total <= innerW;
         int startX = x + Math.Max(0, (innerW - total) / 2);
-        int cursor = startX;
+        int cursor = fits ? startX : x;
         for (int i = 0; i < span; i++)
         {
             var button = _buttons[i];
             var style = StylePriority.Resolve(
                 buttonCatalog, i == _focusedButton ? VisualState.Focused : VisualState.None, disabled: false);
+            string label = button.Label;
+            int labelCells = UnicodeWidth.Width(label);
+
+            if (!fits)
+            {
+                int remaining = x + innerW - cursor;
+                if (remaining <= 2)
+                {
+                    break;
+                }
+
+                if (labelCells + 2 > remaining)
+                {
+                    label = PanelChrome.FitOverlayText(label, remaining - 2);
+                    labelCells = UnicodeWidth.Width(label);
+                    if (labelCells == 0)
+                    {
+                        break;
+                    }
+                }
+            }
+
             buffer.SetText(cursor, y, "[", style);
-            buffer.SetText(cursor + 1, y, button.Label, style);
-            buffer.SetText(cursor + 1 + button.Label.Length, y, "]", style);
-            cursor += button.Label.Length + 2 + gap;
+            buffer.SetText(cursor + 1, y, label, style);
+            buffer.SetText(cursor + 1 + labelCells, y, "]", style);
+            cursor += labelCells + 2 + (fits ? gap : 1);
         }
     }
 
@@ -331,37 +350,5 @@ public sealed partial class DialogOverlay
         return Math.Max(1, WrapText(_message, innerW).Length);
     }
 
-    private static string[] WrapText(string text, int width)
-    {
-        if (string.IsNullOrEmpty(text) || width <= 0)
-        {
-            return [string.Empty];
-        }
-        var lines = new List<string>();
-        int pos = 0;
-        while (pos < text.Length)
-        {
-            int len = Math.Min(width, text.Length - pos);
-            int breakAt = -1;
-            for (int i = pos + len - 1; i > pos; i--)
-            {
-                if (text[i] == ' ' || text[i] == '\n')
-                {
-                    breakAt = i;
-                    break;
-                }
-            }
-            if (breakAt < pos)
-            {
-                lines.Add(text.Substring(pos, len));
-                pos += len;
-            }
-            else
-            {
-                lines.Add(text.Substring(pos, breakAt - pos));
-                pos = breakAt + 1;
-            }
-        }
-        return lines.Count == 0 ? [string.Empty] : lines.ToArray();
-    }
+    private static string[] WrapText(string text, int width) => PanelChrome.WrapOverlayText(text, width);
 }

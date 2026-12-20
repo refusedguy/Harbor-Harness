@@ -226,8 +226,8 @@ public sealed class MarkupOverlay
 
         string dims = markup.SourceWidth > 0 ? $"{markup.SourceWidth}×{markup.SourceHeight}" : "no dims";
         string header = $"{markup.SourceName}  {dims}  [{ToolName(markup.ActiveTool)}] {markup.Model.Items.Length} ann";
-        buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, string.Empty),
-            new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
+        buffer.SetText(box.X + 1, box.Y + 1, UnicodeTruncation.Truncate(header, innerW, UnicodeTruncation.Ellipsis),
+            PanelChrome.TitleStyle);
 
         var image = ComputeImageRect(box);
         if (image.Width > 0 && image.Height > 0)

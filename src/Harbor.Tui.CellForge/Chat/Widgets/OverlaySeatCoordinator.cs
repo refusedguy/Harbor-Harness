@@ -10,8 +10,9 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///     <para>
 ///         The ordered <see cref="_seats"/> array is the only declaration of the
 ///         z-order: a new overlay is one row here plus its forwarding property on
-///         <see cref="ChatScreen"/>. The order is pinned by the golden frames —
-///         dialog, setup, image, markup, floating pane, sheet, toasts.
+///         <see cref="ChatScreen"/>. The modal barrier order is terminal → sheet
+///         → markup → image → dialog (setup stays non-modal and toasts stay
+///         hit-transparent on top), matching the host key cascade.
 ///     </para>
 /// </summary>
 internal sealed class OverlaySeatCoordinator
@@ -43,12 +44,12 @@ internal sealed class OverlaySeatCoordinator
         // each seat carries its layer's method group alongside the layer itself.
         _seats =
         [
-            new(DialogOverlayLayer.LayerId, dialogLayer, dialogLayer.Sync),
             new(SetupChecklistOverlayLayer.LayerId, setupLayer, setupLayer.Sync),
+            new(DialogOverlayLayer.LayerId, dialogLayer, dialogLayer.Sync),
             new(ImageViewerOverlayLayer.LayerId, imageLayer, imageLayer.Sync),
             new(MarkupOverlayLayer.LayerId, markupLayer, markupLayer.Sync),
-            new(FloatingTerminalOverlayLayer.LayerId, floatingLayer, floatingLayer.Sync),
             new(SheetOverlayLayer.LayerId, sheetLayer, sheetLayer.Sync),
+            new(FloatingTerminalOverlayLayer.LayerId, floatingLayer, floatingLayer.Sync),
             new(ToastOverlayLayer.LayerId, toastLayer, toastLayer.Sync),
         ];
     }
@@ -79,6 +80,8 @@ internal sealed class OverlaySeatCoordinator
     ///     Idempotent — safe to call every frame before
     ///     <see cref="LayoutTree.PaintAll"/>: every layer receives the viewport,
     ///     hidden layers are removed, visible ones are re-pushed in seat order.
+    ///     Resize only changes the viewport push, so the next frame re-seats
+    ///     every box from fresh geometry without stale cells.
     /// </summary>
     public void Sync(Rect viewport)
     {

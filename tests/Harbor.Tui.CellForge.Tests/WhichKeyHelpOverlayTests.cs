@@ -154,8 +154,10 @@ public sealed class WhichKeyHelpOverlayTests
         stack.PaintOver(buffer);
 
         await Assert.That(TestRender.Art(buffer)).Contains("Which-key");
+        await Assert.That(layer.IsModal).IsTrue();
         await Assert.That(stack.HitTest(layer.Bounds.X + 1, layer.Bounds.Y + 1)!.Id).IsEqualTo("whichkey");
-        await Assert.That(stack.HitTest(0, 0)!.Id).IsEqualTo("base");
+        // Click-outside is an explicit no-op while the modal barrier is up.
+        await Assert.That(stack.HitTest(0, 0)).IsNull();
 
         overlay.Hide();
         await Assert.That(layer.Visible).IsFalse();

@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Panels;
 // Alias, not a namespace import: the engine Input namespace and the Rendering
 // Input namespace both declare IsCommandModifier(ConsoleModifiers), and this
@@ -216,6 +217,32 @@ public sealed class WhichKeyHelpOverlay
     }
 
     /// <summary>
+    /// Decoded-key twin of <see cref="HandleKey(ConsoleKeyInfo)"/>: Esc and '?'
+    /// dismiss, release events apply nothing, and command chords pass through.
+    /// </summary>
+    public bool HandleKey(in KeyEvent key)
+    {
+        if (!IsShown || key.EventType == KeyEventType.Release)
+        {
+            return false;
+        }
+
+        if (key.Key == KeyCode.Escape)
+        {
+            Hide();
+            return true;
+        }
+
+        if (key.Key == KeyCode.Char && key.Character.Value == '?' && !key.Modifiers.IsCommandModifier())
+        {
+            Hide();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Single source of truth for the centered box: content-measured width
     /// clamped to <c>MinWidth..MaxWidth</c> and the viewport, height from the
     /// truncated line count. Never escapes the viewport.
@@ -230,9 +257,10 @@ public sealed class WhichKeyHelpOverlay
         int longest = 0;
         foreach (string line in BuildLines(int.MaxValue))
         {
-            if (line.Length > longest)
+            int cells = UnicodeWidth.Width(line);
+            if (cells > longest)
             {
-                longest = line.Length;
+                longest = cells;
             }
         }
 
@@ -425,10 +453,7 @@ public sealed class WhichKeyHelpOverlay
         {
             for (int i = 0; i < lines.Count; i++)
             {
-                if (lines[i].Length > innerWidth)
-                {
-                    lines[i] = lines[i][..innerWidth];
-                }
+                lines[i] = UnicodeTruncation.Truncate(lines[i], innerWidth, UnicodeTruncation.Ellipsis);
             }
         }
 
@@ -439,7 +464,7 @@ public sealed class WhichKeyHelpOverlay
     {
         if (index == 0)
         {
-            return new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+            return PanelChrome.TitleStyle;
         }
 
         if (line is "Hotkeys" or "Context" or "Leader")

@@ -97,17 +97,16 @@ public abstract class OverlayLayerBase<TOverlay> : IOverlayLayer
     /// <summary>
     ///     Offered a decoded key, top-down by <see cref="OverlayStack.RouteKey"/>
     ///     (ENG4 #275). The interface ships an observe-only default
-    ///     (<c>=&gt; false</c>); a <c>virtual</c> here maps IOverlayLayer.OnKey
+    ///     (<c>=&gt; false</c>); a <c>virtual</c> here maps the interface member
     ///     to class dispatch, so a seat that overrides it is reachable through
     ///     the stack: a derived class's own member does NOT implicitly
     ///     re-implement an interface it only inherits — with <see cref="IOverlayLayer"/>
     ///     listed only here, the seats that used to declare
     ///     <c>public bool OnKey</c> routed to the interface default and the
     ///     RouteKey tests failed (#1537 CI, three seats). Key-reading seats
-    ///     (image, setup-checklist) therefore declare
-    ///     <c>public override bool OnKey</c>; observe-only seats (dialog, toast,
-    ///     markup, whichkey) inherit this <c>false</c> and stay unable to read
-    ///     a key — the same fact-count the key-plane census asserts.
+    ///     (image, setup-checklist, dialog, sheet, which-key) therefore declare
+    ///     <c>public override bool OnKey</c>; observe-only seats (toast, markup)
+    ///     inherit this <c>false</c> and stay unable to read a key.
     /// </summary>
     public virtual bool OnKey(in KeyEvent key) => false;
 

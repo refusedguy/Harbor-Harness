@@ -20,6 +20,9 @@ public sealed class SheetOverlayLayer : OverlayLayerBase<SheetOverlay>
     {
     }
 
+    /// <summary>Routes a decoded key to the open sheet's focus trap and Escape close.</summary>
+    public override bool OnKey(in KeyEvent key) => Overlay.HandleKey(key);
+
     /// <summary>Edge-anchored box translated by the host's slide progress.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) =>
         SheetPainter.ComputeBox(viewport, Overlay.Edge, Overlay.Extent, Overlay.Progress);
@@ -101,5 +104,5 @@ internal static class SheetPainter
     }
 
     private static string Fit(string text, int width) =>
-        width <= 0 ? string.Empty : text.Length <= width ? text : text[..width];
+        UnicodeTruncation.Truncate(text, width, UnicodeTruncation.Ellipsis);
 }
