@@ -95,8 +95,8 @@ recorded, because they answer #44's topology question.
 | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96` | mandatory | in-process client stream |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | CellForge renderer (alt-screen bridge). #2358: one owned handle, disposed with its bridge |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |
-| `apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,477` | mandatory | REPL renderer, live for the session |
-| `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:225` | mandatory | CellForge REPL event pump (`_events` channel → render loop) |
+| `apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,492` | mandatory | REPL renderer, live for the session |
+| `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:226` | mandatory | CellForge REPL event pump (`_events` channel → render loop) |
 | `apps/Harbor.App.Cli/Commands/DemoCommand.cs:238` | optional | demo renderer; no state depends on it |
 | `apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278` | optional | the demo scene's own recorder; no state depends on it |
 | `src/Harbor.Application/Observability/TurnChangeOracle.cs:130,131,132,133` | mandatory | the per-turn summary the oracle reports; a dropped turn record is a wrong report |
