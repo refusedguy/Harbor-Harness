@@ -31,6 +31,11 @@ internal readonly record struct ReconnectStatus(ReconnectPhase Phase, int Attemp
             : 0;
 }
 
+internal sealed class ReconnectStatusEventArgs(ReconnectStatus status) : EventArgs
+{
+    public ReconnectStatus Status { get; } = status;
+}
+
 /// <summary>
 ///     <see cref="IHarborClient" /> decorator for attach mode: reconnects after a
 ///     dropped transport and re-subscribes the event stream. Initial connect
@@ -66,7 +71,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
-    public event Action<ReconnectStatus>? StatusChanged;
+    public event EventHandler<ReconnectStatusEventArgs>? StatusChanged;
 
     public bool IsConnected => _inner.IsConnected;
 
@@ -305,7 +310,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
 
         if (changed)
-            StatusChanged?.Invoke(status);
+            StatusChanged?.Invoke(this, new ReconnectStatusEventArgs(status));
     }
 
     private async Task MonitorConnectionAsync(CancellationTokenSource linked)

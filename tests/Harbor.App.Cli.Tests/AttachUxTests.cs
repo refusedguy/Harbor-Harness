@@ -132,7 +132,9 @@ public class AttachUxTests
         await using var reconnecting = new ReconnectingHarborClient(
             client, NullLogger<ReconnectingHarborClient>.Instance, TimeSpan.FromMilliseconds(250));
         var observed = new ConcurrentQueue<ReconnectStatus>();
-        reconnecting.StatusChanged += observed.Enqueue;
+        EventHandler<ReconnectStatusEventArgs> observer =
+            (_, args) => observed.Enqueue(args.Status);
+        reconnecting.StatusChanged += observer;
         using var eventBus = new IpcEventBus(reconnecting, session.Id, NullLogger<IpcEventBus>.Instance);
         using var remoteAgent = new RemoteAgent(reconnecting, eventBus, NullLogger<RemoteAgent>.Instance);
         remoteAgent.Initialize(session, TestAgents.AllowAll(session.Model, session.ProviderId, session.Agent));
@@ -144,7 +146,9 @@ public class AttachUxTests
             eventBus: eventBus,
             agent: remoteAgent);
         rig.Runner.ApplyConnectionStatus(reconnecting.Status);
-        reconnecting.StatusChanged += rig.Runner.ApplyConnectionStatus;
+        EventHandler<ReconnectStatusEventArgs> connectionHandler =
+            (_, args) => rig.Runner.ApplyConnectionStatus(args.Status);
+        reconnecting.StatusChanged += connectionHandler;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = rig.Runner.RunAsync(cts.Token);
@@ -206,7 +210,7 @@ public class AttachUxTests
         await Assert.That(client.ConnectCalls).IsEqualTo(connectsAfterReconnect);
         await Assert.That(connectsAfterReconnect).IsLessThanOrEqualTo(2);
 
-        reconnecting.StatusChanged -= rig.Runner.ApplyConnectionStatus;
+        reconnecting.StatusChanged -= connectionHandler;
         stream.ReleaseEof();
         await Assert.That(await run.WaitAsync(TimeSpan.FromSeconds(10))).IsEqualTo(0);
     }

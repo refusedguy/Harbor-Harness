@@ -135,7 +135,9 @@ internal static class AttachRunner
                 TerminalModeControllers.CreateForCurrentPlatform());
 
             runner.ApplyConnectionStatus(reconnecting.Status);
-            reconnecting.StatusChanged += runner.ApplyConnectionStatus;
+            EventHandler<ReconnectStatusEventArgs> connectionHandler =
+                (_, args) => runner.ApplyConnectionStatus(args.Status);
+            reconnecting.StatusChanged += connectionHandler;
             AttachRunnerLog.Attached(logger, session.Id, agentDefinition.Name.Value);
             try
             {
@@ -143,7 +145,7 @@ internal static class AttachRunner
             }
             finally
             {
-                reconnecting.StatusChanged -= runner.ApplyConnectionStatus;
+                reconnecting.StatusChanged -= connectionHandler;
             }
         }
         finally

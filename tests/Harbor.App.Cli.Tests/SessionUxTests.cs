@@ -13,6 +13,7 @@ using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
+using MouseButton = Harbor.Tui.CellForge.Input.MouseButton;
 
 namespace Harbor.App.Cli.Tests;
 
@@ -38,7 +39,7 @@ public class SessionUxTests
         using var rig = ReplTestRig.Create(sessionStore: store, session: a);
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(a.Id), "Alpha")));
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(b.Id), "Beta")));
-        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(a.Id), isError: true));
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(a.Id), IsError: true));
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.Find(SessionId.Create(a.Id))!.HasUnread).IsTrue();
 
         await rig.Runner.Sessions.SwitchToSessionAsync(b.Id, CancellationToken.None);
@@ -231,7 +232,7 @@ public class SessionUxTests
     }
 
     private static KeyEvent CtrlC(KeyEventType eventType) =>
-        new(KeyCode.Char, new Rune('c'), KeyModifiers.Ctrl, eventType, IsKittyEncoded: true);
+        new(KeyCode.Char, new Rune('c'), KeyModifiers.Ctrl, eventType, true);
 
     private static void Measure(ReplTestRig rig, int viewport, int total)
     {
