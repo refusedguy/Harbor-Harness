@@ -1,13 +1,19 @@
-# Zero-PTY screen preview for UI pull requests.
+# Zero-PTY screen preview for UI pull requests (opt-in).
 #
 # Renders the deterministic ScreenPreviewHarness scenarios on the merge base
 # and on the PR head, writes base/, after/ and an index.html gallery, uploads
 # them as one artifact, and updates a sticky PR comment with the verdicts.
 # A changed golden fixture without a rendered preview entry fails the job.
+#
+# Triggers are opt-in so UI PRs do not pay the two-worktree build on every
+# push: add the `tui-preview` label to a PR (or run workflow_dispatch on the
+# PR branch). Pushes to a PR already carrying the label refresh the preview.
 name: screen-preview
 
 on:
+  workflow_dispatch:
   pull_request:
+    types: [labeled, synchronize]
     paths:
       - 'src/Harbor.Tui.CellForge/**'
       - 'src/Harbor.Tui.CellForge.Engine/**'
@@ -19,7 +25,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: screen-preview-${{ github.event.pull_request.number }}
+  group: screen-preview-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -41,6 +47,10 @@ env:
 
 jobs:
   preview:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'tui-preview') ||
+      (github.event.action == 'synchronize' && contains(github.event.pull_request.labels.*.name, 'tui-preview'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -50,7 +60,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
 
       - name: Setup .NET 10
@@ -64,8 +74,14 @@ jobs:
         id: base
         run: |
           set -euo pipefail
-          base_sha="${{ github.event.pull_request.base.sha }}"
-          head_sha="${{ github.event.pull_request.head.sha }}"
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base_sha="${{ github.event.pull_request.base.sha }}"
+            head_sha="${{ github.event.pull_request.head.sha }}"
+          else
+            git fetch --no-tags origin dev
+            head_sha="$(git rev-parse HEAD)"
+            base_sha="$(git merge-base origin/dev "$head_sha" || echo "$head_sha")"
+          fi
           git fetch --no-tags origin "$base_sha" "$head_sha" || true
           merge_base=$(git merge-base "$base_sha" "$head_sha" || echo "$base_sha")
           echo "sha=$merge_base" >> "$GITHUB_OUTPUT"
@@ -95,7 +111,7 @@ jobs:
           HARBOR_PREVIEW_OUT: ${{ runner.temp }}/preview/after
           HARBOR_PREVIEW_GALLERY: ${{ runner.temp }}/preview
           HARBOR_PREVIEW_CHANGED_GOLDENS: ${{ runner.temp }}/preview/changed-goldens.txt
-          HARBOR_PREVIEW_ARTIFACT: screen-preview-${{ github.event.pull_request.number }}
+          HARBOR_PREVIEW_ARTIFACT: screen-preview-${{ github.event.pull_request.number || github.run_id }}
           HARBOR_PREVIEW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
@@ -135,7 +151,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: screen-preview-${{ github.event.pull_request.number }}
+          name: screen-preview-${{ github.event.pull_request.number || github.run_id }}
           path: ${{ runner.temp }}/preview
           if-no-files-found: warn
           retention-days: 14
@@ -153,7 +169,7 @@ jobs:
           fi
 
       - name: Sticky PR comment
-        if: always() && steps.summary.outputs.has_comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        if: always() && github.event_name == 'pull_request' && steps.summary.outputs.has_comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: screen-preview
