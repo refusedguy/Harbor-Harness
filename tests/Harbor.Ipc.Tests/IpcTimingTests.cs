@@ -77,6 +77,7 @@ namespace Harbor.Ipc.Tests;
 
         var receivedTcs = new TaskCompletionSource<HarborEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        Task subscriptionReady = server.SubscriptionReady;
         _ = Task.Run(async () =>
         {
             await foreach (var evt in client.SubscribeToEventsAsync().ConfigureAwait(false))
@@ -86,7 +87,7 @@ namespace Harbor.Ipc.Tests;
             }
         });
 
-        await server.SubscriptionReady;
+        await subscriptionReady;
         await eventBus.PublishAsync(TestEvents.AgentStart("timing-session"));
 
         var received = await receivedTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));

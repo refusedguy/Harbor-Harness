@@ -49,7 +49,19 @@ public sealed class RewindBlobStore
         if (!File.Exists(objectPath))
         {
             Directory.CreateDirectory(_objectsDirectory);
-            AtomicFile.WriteAllBytes(objectPath, content, overwrite: true, uniqueTemp: true);
+            try
+            {
+                // Content-addressed objects are immutable and create-once:
+                // concurrent writers of the same content race to publish the
+                // same destination, and replacing an existing object would
+                // also fail with a sharing violation while a reader has it
+                // open on Windows.
+                AtomicFile.WriteAllBytes(objectPath, content, overwrite: false, uniqueTemp: true);
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && File.Exists(objectPath))
+            {
+                _ = ex;
+            }
         }
         return hash;
     }

@@ -3,6 +3,8 @@ using Harbor.App.Cli.Commands;
 
 namespace Harbor.App.Cli.Tests;
 
+// Swaps the process-wide Console.Out/Error like the other console-capture suites.
+[NotInParallel]
 public class CommandDispatchTests
 {
     [Test]
