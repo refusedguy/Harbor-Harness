@@ -1,5 +1,4 @@
 using Harbor.Tui.CellForge.Rendering;
-using EngineInput = Harbor.Tui.CellForge.Input;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -25,15 +24,7 @@ public sealed class FloatingTerminalOverlayLayer : OverlayLayerBase<FloatingTerm
     }
 
     /// <summary>Forwards a decoded key to the attached session; false while detached.</summary>
-    public override bool OnKey(in KeyEvent key) => Overlay.FeedKey(ToEngineKey(key));
-
-    private static EngineInput.KeyEvent ToEngineKey(in KeyEvent key) => new(
-        (EngineInput.KeyCode)(int)key.Key,
-        key.Character,
-        (EngineInput.KeyModifiers)(int)key.Modifiers,
-        (EngineInput.KeyEventType)(int)key.EventType,
-        key.IsKittyEncoded,
-        key.Codepoint);
+    public override bool OnKey(in KeyEvent key) => Overlay.FeedKey(key);
 
     /// <summary>The floating box is computed from the pushed viewport.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) => FloatingTerminalPanePainter.ComputeBox(viewport);

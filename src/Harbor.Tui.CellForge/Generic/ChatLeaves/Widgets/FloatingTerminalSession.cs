@@ -185,6 +185,20 @@ public sealed class FloatingTerminalController
         return true;
     }
 
+    /// <summary>
+    ///     Feeds a decoded rendering-layer key to the attached session. False
+    ///     (no consumption) when detached.
+    /// </summary>
+    public bool FeedKey(in KeyEvent key) => FeedKey(ToEngineKey(key));
+
+    private static EngineInput.KeyEvent ToEngineKey(in KeyEvent key) => new(
+        (EngineInput.KeyCode)(int)key.Key,
+        key.Character,
+        (EngineInput.KeyModifiers)(int)key.Modifiers,
+        (EngineInput.KeyEventType)(int)key.EventType,
+        key.IsKittyEncoded,
+        key.Codepoint);
+
     /// <summary>Closes the pane for good: kills focus and drops the session.</summary>
     public void Close()
     {
