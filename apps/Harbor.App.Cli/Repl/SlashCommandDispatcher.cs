@@ -580,6 +580,29 @@ internal sealed class SlashCommandDispatcher
             ctx.Writer("Usage: /renderer <backend>");
             return Task.FromResult(Result.Success());
         });
+
+        // The three CellForge-local commands now also live in the shared slash
+        // vocabulary, so chat autocomplete and the slash palette no longer
+        // answer "copy" with "no matches". The interactive REPL runs the real
+        // ReplCommandCatalog implementations before this dispatcher; these
+        // handlers keep the legacy line REPL and palette contract complete.
+        Register(dict, "copy", (ctx, _) =>
+        {
+            ctx.Writer("Use /copy in the interactive CellForge REPL.");
+            return Task.FromResult(Result.Success());
+        });
+
+        Register(dict, "expand-all", (ctx, _) =>
+        {
+            ctx.Writer("Use /expand-all in the interactive CellForge REPL.");
+            return Task.FromResult(Result.Success());
+        });
+
+        Register(dict, "collapse-all", (ctx, _) =>
+        {
+            ctx.Writer("Use /collapse-all in the interactive CellForge REPL.");
+            return Task.FromResult(Result.Success());
+        });
     }
 
     // #483: an instance method closing over `_skillRefresh` and `_skillUpdate`.

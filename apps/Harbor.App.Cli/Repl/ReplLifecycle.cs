@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Events;
@@ -63,7 +64,46 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
 {
     /// <summary>Frame-render path (#95 slice, issue #1506) — see <see cref="ReplFrameRenderer"/>.</summary>
     private readonly ReplFrameRenderer _frames = new(host);
+    private readonly ConcurrentQueue<Func<CancellationToken, Task>> _frameActions = new();
     private string? _lastConnectionBanner;
+    private bool _attachConnectedOnce;
+
+    /// <summary>
+    ///     Queue work that must touch screen/timeline state on the frame-loop
+    ///     thread (attach handshake/session replay runs on a background task).
+    /// </summary>
+    internal Task PostFrameActionAsync(Func<CancellationToken, Task> action, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _frameActions.Enqueue(async token =>
+        {
+            try
+            {
+                await action(token).ConfigureAwait(false);
+                completion.TrySetResult();
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                completion.TrySetCanceled(token);
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
+            }
+        });
+        host._wake.Writer.TryWrite(null);
+        return completion.Task.WaitAsync(ct);
+    }
+
+    private static bool IsThinAttach(CellForgeReplRunner runner)
+    {
+#if HARBOR_WITH_DAEMON
+        return runner.Agent is Harbor.App.Cli.Commands.ThinAttachAgent;
+#else
+        return false;
+#endif
+    }
 
     /// <summary>
     ///     Runs the REPL until quit. Returns the exit code
@@ -121,39 +161,43 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host._inlineImage,
             host._inlineImage == InlineImageKind.None ? "text cards only" : "inline graphics");
 
-        // Setup guide (issue #383): local setup detection + first-run gating.
-        // The provider probe it starts runs off-thread; a detection failure
-        // leaves the checklist empty and never blocks the first frame.
-        await host.Setup.InitializeAsync(ct).ConfigureAwait(false);
+        bool thinAttach = IsThinAttach(host);
+        if (!thinAttach)
+        {
+            // Setup guide (issue #383): local setup detection + first-run gating.
+            // The provider probe it starts runs off-thread; a detection failure
+            // leaves the checklist empty and never blocks the first frame.
+            await host.Setup.InitializeAsync(ct).ConfigureAwait(false);
 
-        // PX2 slice 2 (issue #1248): first-run enters CellForge with the setup
-        // overlay up — the legacy wizard survives only behind
-        // HARBOR_LEGACY_SETUP=1 (gated in ReplRunner). An unloadable config
-        // counts as "never completed", mirroring HasCompletedSetupAsync. The
-        // checklist above may have opened too; the input loop offers keys to
-        // the onboarding flow first, so the dialog owns the keyboard while it
-        // is up. Never throws: setup is a convenience surface, not startup.
-        try
-        {
-            // IsSuccess ternary, not a bare `.Value` — the guarded shape
-            // RunInteractiveAsync uses above. The default arm doubles as the
-            // unloadable-config rule: HarborConfig.Default is !Onboarded, so a
-            // config that cannot be read counts as "never completed",
-            // mirroring HasCompletedSetupAsync.
-            var firstRunConfig = await host.ConfigStore.LoadAsync(ct).ConfigureAwait(false);
-            HarborConfig firstRun = firstRunConfig.IsSuccess ? firstRunConfig.Value : HarborConfig.Default;
-            if (!firstRun.Onboarded && !host.Onboarding.Active)
+            // PX2 slice 2 (issue #1248): first-run enters CellForge with the setup
+            // overlay up — the legacy wizard survives only behind
+            // HARBOR_LEGACY_SETUP=1 (gated in ReplRunner). An unloadable config
+            // counts as "never completed", mirroring HasCompletedSetupAsync. The
+            // checklist above may have opened too; the input loop offers keys to
+            // the onboarding flow first, so the dialog owns the keyboard while it
+            // is up. Never throws: setup is a convenience surface, not startup.
+            try
             {
-                await host.Onboarding.OpenAsync(ct).ConfigureAwait(false);
+                // IsSuccess ternary, not a bare `.Value` — the guarded shape
+                // RunInteractiveAsync uses above. The default arm doubles as the
+                // unloadable-config rule: HarborConfig.Default is !Onboarded, so a
+                // config that cannot be read counts as "never completed",
+                // mirroring HasCompletedSetupAsync.
+                var firstRunConfig = await host.ConfigStore.LoadAsync(ct).ConfigureAwait(false);
+                HarborConfig firstRun = firstRunConfig.IsSuccess ? firstRunConfig.Value : HarborConfig.Default;
+                if (!firstRun.Onboarded && !host.Onboarding.Active)
+                {
+                    await host.Onboarding.OpenAsync(ct).ConfigureAwait(false);
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // REPL is shutting down — nothing to set up.
-        }
-        catch (Exception ex)
-        {
-            ReplLifecycleLog.SetupOverlayFailed(host.Log, ex);
+            catch (OperationCanceledException)
+            {
+                // REPL is shutting down — nothing to set up.
+            }
+            catch (Exception ex)
+            {
+                ReplLifecycleLog.SetupOverlayFailed(host.Log, ex);
+            }
         }
 
         // Issue #1490: gentle star reminder on top of the existing toast seat.
@@ -248,6 +292,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         var inputReader = host.InputSource.Events;
 
         await RenderFrameAsync(ct).ConfigureAwait(false);
+        Harbor.App.Cli.Hosting.StartupProbe.MarkFirstFrame();
         Harbor.App.Cli.Hosting.StartupProbe.Checkpoint("first-frame");
         Harbor.App.Cli.Hosting.StartupProbe.ReportOnce(host.Log);
         SnapshotFrameModel();
@@ -360,6 +405,14 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 eventsChanged = true;
             }
 
+            while (_frameActions.TryDequeue(out Func<CancellationToken, Task>? frameAction))
+            {
+                if (frameAction is not null)
+                {
+                    await frameAction(ct).ConfigureAwait(false);
+                }
+            }
+
             // Inline images (issue #387): the hand-off queue is DRAINED, not
             // written. It started life as an out-of-band emit path (a separate
             // backend write racing the cell diff); the drawing now belongs to
@@ -379,37 +432,52 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 imagesChanged = true;
             }
 
-            if (host.TakeConnectionDisconnectNotice())
+            if (IsThinAttach(host) && !_attachConnectedOnce)
             {
-                bool interrupted = IsRunActive(host);
-                if (interrupted)
+                // First paint is the connecting banner itself; the initial
+                // Reconnecting -> Connected transition is not a lost/restored
+                // session, so keep it out of the transcript.
+                _ = host.TakeConnectionDisconnectNotice();
+                _ = host.TakeConnectionReconnectNotice();
+                if (!host.ConnectionStatus.IsReconnecting)
                 {
-                    await EndInterruptedRunAsync(host, "⚠ connection lost — active run interrupted; reconnecting…", ct)
-                        .ConfigureAwait(false);
+                    _attachConnectedOnce = true;
                 }
-                else
-                {
-                    host.Bridge.AppendSystemLine("⚠ connection lost — reconnecting…");
-                }
-
-                host._replStore.DamageAll();
-                connectionChanged = true;
             }
-
-            if (host.TakeConnectionReconnectNotice())
+            else
             {
-                if (IsRunActive(host))
+                if (host.TakeConnectionDisconnectNotice())
                 {
-                    await EndInterruptedRunAsync(host, "✓ connection restored — interrupted run closed", ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    host.Bridge.AppendSystemLine("✓ connection restored");
+                    bool interrupted = IsRunActive(host);
+                    if (interrupted)
+                    {
+                        await EndInterruptedRunAsync(host, "⚠ connection lost — active run interrupted; reconnecting…", ct)
+                            .ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        host.Bridge.AppendSystemLine("⚠ connection lost — reconnecting…");
+                    }
+
+                    host._replStore.DamageAll();
+                    connectionChanged = true;
                 }
 
-                host._replStore.DamageAll();
-                connectionChanged = true;
+                if (host.TakeConnectionReconnectNotice())
+                {
+                    if (IsRunActive(host))
+                    {
+                        await EndInterruptedRunAsync(host, "✓ connection restored — interrupted run closed", ct)
+                            .ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        host.Bridge.AppendSystemLine("✓ connection restored");
+                    }
+
+                    host._replStore.DamageAll();
+                    connectionChanged = true;
+                }
             }
 
             string? connectionBanner = host.ConnectionBannerText;
@@ -471,6 +539,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             }
 
             await RenderFrameGatedAsync(animationClock, ct).ConfigureAwait(false);
+            Harbor.App.Cli.Hosting.StartupProbe.NotifyFrameRendered();
             ArmSpinner(spinnerTimer, animationClock);
 
             if (inputClosed && !host.Pipeline.IsBusy)

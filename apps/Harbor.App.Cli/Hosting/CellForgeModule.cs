@@ -55,7 +55,19 @@ internal static class CellForgeModule
     /// <summary>Resize poll cadence for the input thread (SIGWINCH replaces it in a later sprint).</summary>
     private static readonly TimeSpan ResizePollInterval = TimeSpan.FromMilliseconds(250);
 
-    public static IServiceCollection AddCellForge(this IServiceCollection services, CellForgeUiConfig ui)
+    public static IServiceCollection AddCellForge(this IServiceCollection services, CellForgeUiConfig ui) =>
+        AddCellForgeCore(services, ui, includePermissionBridge: true);
+
+    /// <summary>
+    ///     Thin attach client composition: the renderer/screen/input graph and
+    ///     the approval gate presentation bridge, without the daemon permission
+    ///     service or any provider/tool/storage registration.
+    /// </summary>
+    internal static IServiceCollection AddCellForgeThin(this IServiceCollection services, CellForgeUiConfig ui) =>
+        AddCellForgeCore(services, ui, includePermissionBridge: false);
+
+    private static IServiceCollection AddCellForgeCore(
+        IServiceCollection services, CellForgeUiConfig ui, bool includePermissionBridge)
     {
         // StdoutBackend serves both contracts off ONE instance: ITerminalBackend
         // for the async REPL writes, ISyncTerminalBackend for ScreenSession's
@@ -116,6 +128,11 @@ internal static class CellForgeModule
             sp.GetRequiredService<StatusViewModel>(),
             autoSubscribe: false, // events pumped through the frame loop thread
             coordinator: sp.GetRequiredService<IApprovalCoordinator>()));
+
+        if (!includePermissionBridge)
+        {
+            return services;
+        }
 
         // Permission asks вместо молчаливого fail-closed deny: карточка
         // ApprovalGateView в таймлайне + ожидание y/n/a. Ленивое замыкание на

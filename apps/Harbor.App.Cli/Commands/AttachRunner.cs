@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Env;
@@ -7,8 +8,10 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
-using Harbor.App.Cli.Repl;
+using Harbor.App.Cli.Hosting;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
+using Harbor.Application.Permissions;
 using Harbor.Ipc;
 using Harbor.Terminal.Abstractions;
 using Harbor.Tui.CellForge.Input;
@@ -40,19 +43,19 @@ internal static class AttachRunner
         Ensure.NotNull(services);
         Ensure.NotNull(options);
 
+        StartupProbe.BeginAttach();
         ILoggerFactory loggerFactory = services.GetRequiredService<ILoggerFactory>();
         ILogger logger = loggerFactory.CreateLogger("Harbor.App.Cli.Attach");
-        IHarborClient client = services.GetRequiredService<IHarborClient>();
-        if (!await ConnectAsync(error, client, ct).ConfigureAwait(false))
-            return 1;
-
-        var reconnecting = new ReconnectingHarborClient(
-            client, loggerFactory.CreateLogger<ReconnectingHarborClient>());
         IConfigStore configStore = services.GetRequiredService<IConfigStore>();
+        AuthStore authStore = services.GetRequiredService<AuthStore>();
+        IApprovalCoordinator coordinator = services.GetRequiredService<IApprovalCoordinator>();
+
         Result<HarborConfig> configResult = await configStore.LoadAsync(ct).ConfigureAwait(false);
         HarborConfig config = configResult.IsSuccess ? configResult.Value : HarborConfig.Default;
         ApplyModelOverride(config, HarborEnv.Get(HarborEnv.Model), logger);
-        Result<ModelRef> modelRefResult = ModelRef.TryParse(config.EffectiveModel);
+        // Avoid config.EffectiveModel: it may consult ProviderPresets and read
+        // providers/*.json. The thin client must not perform JSON discovery.
+        Result<ModelRef> modelRefResult = ModelRef.TryParse(config.Model);
         if (modelRefResult.IsFailure)
         {
             error.WriteLine($"attach: {modelRefResult.Error}");
@@ -60,102 +63,314 @@ internal static class AttachRunner
         }
 
         ModelRef modelRef = modelRefResult.Value;
-
-        Result<Session> sessionResult = await ResolveSessionAsync(
-            reconnecting,
-            options.SessionId,
-            Environment.CurrentDirectory,
-            config.Agent,
-            modelRef.ProviderId.Value,
-            modelRef.ModelId,
-            ct).ConfigureAwait(false);
-        if (sessionResult.IsFailure)
-        {
-            error.WriteLine($"attach: {sessionResult.Error}");
-            return 1;
-        }
-
-        Session session = sessionResult.Value;
-        IAgentRegistry agentRegistry = services.GetRequiredService<IAgentRegistry>();
-        Result<AgentDefinition> agentResult = agentRegistry.ResolveAgent(session.Agent);
-        AgentDefinition agentDefinition;
-        if (agentResult.IsSuccess)
-        {
-            agentDefinition = agentResult.Value;
-        }
-        else
-        {
-            Result<AgentName> nameResult = AgentName.TryCreate(session.Agent);
-            if (nameResult.IsFailure)
-            {
-                error.WriteLine($"attach: session '{session.Id}' names an invalid agent: {nameResult.Error}");
-                return 1;
-            }
-
-            agentDefinition = new AgentDefinition(
-                nameResult.Value,
-                session.Agent,
-                "Attached session agent",
-                session.Model,
-                session.ProviderId,
-                PermissionRuleset.Default);
-        }
-        Result bind = await reconnecting.StartAgentAsync(session.Id, agentDefinition.Name.Value, ct).ConfigureAwait(false);
-        if (bind.IsFailure)
-        {
-            error.WriteLine($"attach: failed to bind agent to session '{session.Id}': {bind.Error}");
-            return 1;
-        }
-
-        var eventBus = new IpcEventBus(
-            reconnecting, session.Id, loggerFactory.CreateLogger<IpcEventBus>());
-        var remoteAgent = new RemoteAgent(
-            reconnecting, eventBus, loggerFactory.CreateLogger<RemoteAgent>());
+        Session placeholderSession = BuildPlaceholderSession(config, modelRef);
+        AttachClientRuntime runtime = services.GetService<AttachClientRuntime>()
+            ?? new AttachClientRuntime(services.GetRequiredService<IHarborClient>(), loggerFactory);
         CellForgeScreens? screens = null;
+        ThinAttachAgent? remoteAgent = null;
+        Task<int>? runTask = null;
+        Task? bootstrapTask = null;
+        EventHandler<ReconnectStatusEventArgs>? statusHandler = null;
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+
         try
         {
-            var sessionStore = new RemoteSessionStore(reconnecting);
-            remoteAgent.Initialize(session, agentDefinition);
+            var clientAgents = new ClientAgentRegistry(placeholderSession);
+            var clientProviders = new ClientProviderRegistry(runtime.Reconnecting);
+            var clientTools = new ClientToolRegistry();
+            var sessionStore = new AttachSessionStore(new RemoteSessionStore(runtime.Reconnecting));
 
-            screens = BuildScreens(services, eventBus);
-            LegacySlashRunner legacySlash = CliInfrastructure.CreateLegacySlashRunner(services, sessionStore);
+            CellForgeScreens builtScreens = BuildScreens(services, runtime.EventBus);
+            screens = builtScreens;
+            var attachAgent = new ThinAttachAgent(new RemoteAgent(
+                runtime.Reconnecting,
+                runtime.EventBus,
+                loggerFactory.CreateLogger<RemoteAgent>()));
+            remoteAgent = attachAgent;
+            attachAgent.Initialize(placeholderSession, BuildPlaceholderAgent(placeholderSession, modelRef));
+
+            Func<PermissionRequest, CancellationToken, Task<PermissionResponse>>? userAsker = null;
+            if (CellForgeModule.IsApprovalPromptAvailable())
+            {
+                var asker = new CellForgePermissionAsker(() => builtScreens.Bridge, coordinator);
+                userAsker = asker.AskAsync;
+            }
+
+            var permissionService = new PermissionService(
+                clientAgents,
+                loggerFactory.CreateLogger<PermissionService>(),
+                userAsker,
+                workspaceRoot: Environment.CurrentDirectory,
+                configStore: new PermissionConfigStoreAdapter(configStore),
+                pathPolicies: null,
+                safetyPolicies: null,
+                overlay: new SessionPermissionOverlay());
+
+            var onboarding = new OnboardingWizard(
+                configStore,
+                authStore,
+                loggerFactory.CreateLogger<OnboardingWizard>(),
+                healthCheck: null,
+                providers: clientProviders,
+                agents: clientAgents);
+
+            LegacySlashRunner legacySlash = CliInfrastructure.CreateThinClientLegacySlashRunner(
+                loggerFactory.CreateLogger<SlashCommandDispatcher>(),
+                clientTools,
+                sessionStore,
+                onboarding,
+                permissionService,
+                clientAgents,
+                configStore,
+                authStore,
+                clientProviders);
+
+            ITerminalModeController modeController =
+                services.GetService<ITerminalModeController>()
+                ?? TerminalModeControllers.CreateForCurrentPlatform();
+
             var runner = new CellForgeReplRunner(
                 new CellForgeCoreServices(
                     configStore,
-                    services.GetRequiredService<IProviderRegistry>(),
-                    agentRegistry,
-                    services.GetRequiredService<AuthStore>(),
-                    eventBus,
-                    remoteAgent,
+                    clientProviders,
+                    clientAgents,
+                    authStore,
+                    runtime.EventBus,
+                    attachAgent,
                     legacySlash,
                     loggerFactory.CreateLogger<CellForgeReplRunner>()),
                 CliInfrastructure.CreateCellForgeOptionalServices(services, sessionStore),
-                screens,
-                session,
-                TerminalModeControllers.CreateForCurrentPlatform());
+                builtScreens,
+                placeholderSession,
+                modeController);
 
-            runner.ApplyConnectionStatus(reconnecting.Status);
-            EventHandler<ReconnectStatusEventArgs> connectionHandler =
-                (_, args) => runner.ApplyConnectionStatus(args.Status);
-            reconnecting.StatusChanged += connectionHandler;
-            AttachRunnerLog.Attached(logger, session.Id, agentDefinition.Name.Value);
-            try
+            runtime.Reconnecting.BeginConnecting();
+            runner.ApplyConnectionStatus(runtime.Reconnecting.Status);
+            statusHandler = (_, args) => runner.ApplyConnectionStatus(args.Status);
+            runtime.Reconnecting.StatusChanged += statusHandler;
+
+            runTask = runner.RunAsync(linkedCts.Token);
+            Task firstFrameTask = StartupProbe.WaitForFirstFrameAsync(linkedCts.Token);
+            Task completed = await Task.WhenAny(runTask, firstFrameTask).ConfigureAwait(false);
+            if (completed == firstFrameTask)
             {
-                return await runner.RunAsync(ct).ConfigureAwait(false);
+                await firstFrameTask.ConfigureAwait(false);
+                bootstrapTask = BootstrapAsync(
+                    runtime,
+                    options,
+                    config,
+                    modelRef,
+                    clientAgents,
+                    sessionStore,
+                    attachAgent,
+                    runner,
+                    builtScreens,
+                    logger,
+                    linkedCts.Token);
             }
-            finally
-            {
-                reconnecting.StatusChanged -= connectionHandler;
-            }
+
+            return await runTask.ConfigureAwait(false);
         }
         finally
         {
+            linkedCts.Cancel();
+            if (statusHandler is not null)
+            {
+                runtime.Reconnecting.StatusChanged -= statusHandler;
+            }
+
+            if (bootstrapTask is not null)
+            {
+                try
+                {
+                    await bootstrapTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    AttachRunnerLog.BootstrapFailed(logger, ex);
+                }
+            }
+
+            if (runTask is not null)
+            {
+                try
+                {
+                    _ = await runTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+                catch (Exception ex)
+                {
+                    AttachRunnerLog.BootstrapFailed(logger, ex);
+                }
+            }
+
             screens?.Bridge.Dispose();
-            remoteAgent.Dispose();
-            eventBus.Dispose();
-            await client.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-            await reconnecting.DisposeAsync().ConfigureAwait(false);
+            remoteAgent?.Dispose();
+            await runtime.DisposeAsync().ConfigureAwait(false);
+            StartupProbe.EndAttach();
         }
+    }
+
+    private static async Task BootstrapAsync(
+        AttachClientRuntime runtime,
+        AttachOptions options,
+        HarborConfig config,
+        ModelRef modelRef,
+        ClientAgentRegistry clientAgents,
+        AttachSessionStore sessionStore,
+        ThinAttachAgent remoteAgent,
+        CellForgeReplRunner runner,
+        CellForgeScreens screens,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var connectWatch = Stopwatch.StartNew();
+        bool connected = await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false);
+        if (!connected)
+        {
+            return;
+        }
+
+        connectWatch.Stop();
+        StartupProbe.RecordAttachConnect(connectWatch.Elapsed.TotalMilliseconds);
+        var historyWatch = Stopwatch.StartNew();
+
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                Result<Session> sessionResult = await ResolveSessionAsync(
+                    runtime.Reconnecting,
+                    options.SessionId,
+                    Environment.CurrentDirectory,
+                    config.Agent,
+                    modelRef.ProviderId.Value,
+                    modelRef.ModelId,
+                    ct).ConfigureAwait(false);
+                if (sessionResult.IsFailure)
+                {
+                    AttachRunnerLog.SessionResolveFailed(logger, sessionResult.Error);
+                    AppendSystemLine(screens, runner, $"attach: {sessionResult.Error}");
+                    return;
+                }
+
+                Session session = sessionResult.Value;
+                clientAgents.SetSession(session);
+                AgentDefinition agentDefinition = ResolveAgentDefinition(session, clientAgents);
+                Result bind = await runtime.Reconnecting
+                    .StartAgentAsync(session.Id, agentDefinition.Name.Value, ct)
+                    .ConfigureAwait(false);
+                if (bind.IsFailure)
+                {
+                    AttachRunnerLog.BindFailed(logger, bind.Error);
+                    AppendSystemLine(screens, runner, $"attach: failed to bind agent to session '{session.Id}': {bind.Error}");
+                    return;
+                }
+
+                sessionStore.MarkReady();
+                await runner.Lifecycle.PostFrameActionAsync(async token =>
+                {
+                    clientAgents.SetSession(session);
+                    remoteAgent.Initialize(session, agentDefinition);
+                    runtime.EventBus.Attach(session.Id);
+                    await runner.Sessions.SwitchToSessionAsync(session.Id, token).ConfigureAwait(false);
+                    runner._status.Model = $"{session.ProviderId}/{session.Model}";
+                    historyWatch.Stop();
+                    StartupProbe.RecordAttachHistoryLoad(historyWatch.Elapsed.TotalMilliseconds);
+                    runner._wake.Writer.TryWrite(null);
+                }, ct).ConfigureAwait(false);
+
+                AttachRunnerLog.Attached(logger, session.Id, agentDefinition.Name.Value);
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex) when (IsTransientConnectionFailure(ex))
+            {
+                AttachRunnerLog.ConnectionLost(logger, ex);
+                await runtime.Reconnecting.DisconnectAndWaitForReconnectAsync(ct).ConfigureAwait(false);
+                if (!await runtime.Reconnecting.ConnectWithRetryAsync(ct).ConfigureAwait(false))
+                {
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                AttachRunnerLog.BootstrapFailed(logger, ex);
+                AppendSystemLine(screens, runner, $"attach: {ex.Message}");
+                return;
+            }
+        }
+    }
+
+    private static Session BuildPlaceholderSession(HarborConfig config, ModelRef modelRef)
+    {
+        string dir = Environment.CurrentDirectory;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        return Session.Rehydrate(
+            id: "connecting",
+            projectId: Session.ProjectIdFor(dir),
+            directory: dir,
+            title: "Connecting…",
+            agent: config.Agent,
+            model: modelRef.ModelId,
+            providerId: modelRef.ProviderId.Value,
+            createdAt: now,
+            updatedAt: now,
+            metadata: SessionMetadata.Empty);
+    }
+
+    private static AgentDefinition BuildPlaceholderAgent(Session session, ModelRef modelRef)
+    {
+        Result<AgentName> parsed = AgentName.TryCreate(session.Agent);
+        AgentName name = parsed.IsSuccess ? parsed.Value : AgentName.Create(IdentityConfig.FallbackAgent);
+        return new AgentDefinition(
+            name,
+            session.Agent,
+            "Attached session agent",
+            modelRef.ModelId,
+            modelRef.ProviderId.Value,
+            PermissionRuleset.Default);
+    }
+
+    private static AgentDefinition ResolveAgentDefinition(Session session, ClientAgentRegistry clientAgents)
+    {
+        Result<AgentName> parsed = AgentName.TryCreate(session.Agent);
+        if (parsed.IsSuccess)
+        {
+            Result<AgentDefinition> resolved = clientAgents.GetAgent(parsed.Value);
+            if (resolved.IsSuccess)
+            {
+                return resolved.Value;
+            }
+        }
+
+        AgentName name = parsed.IsSuccess ? parsed.Value : AgentName.Create(IdentityConfig.FallbackAgent);
+        return new AgentDefinition(
+            name,
+            session.Agent,
+            "Attached session agent",
+            session.Model,
+            session.ProviderId,
+            PermissionRuleset.Default);
+    }
+
+    private static bool IsTransientConnectionFailure(Exception ex) =>
+        ex is IOException or ObjectDisposedException
+        || (ex is InvalidOperationException
+            && ex.Message.Contains("not connected", StringComparison.OrdinalIgnoreCase));
+
+    private static void AppendSystemLine(CellForgeScreens screens, CellForgeReplRunner runner, string line)
+    {
+        screens.Bridge.AppendSystemLine(line);
+        runner._wake.Writer.TryWrite(null);
     }
 
     /// <summary>
@@ -268,4 +483,16 @@ internal static partial class AttachRunnerLog
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "HARBOR_MODEL '{Model}' was rejected: {Reason}. Using the configured model instead.")]
     public static partial void ModelOverrideRejected(ILogger logger, string model, string reason);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Attach session resolution failed: {Error}")]
+    public static partial void SessionResolveFailed(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Attach agent bind failed: {Error}")]
+    public static partial void BindFailed(ILogger logger, string error);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Attach connection dropped before attach completed; retrying")]
+    public static partial void ConnectionLost(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Error, Message = "Attach bootstrap failed")]
+    public static partial void BootstrapFailed(ILogger logger, Exception ex);
 }

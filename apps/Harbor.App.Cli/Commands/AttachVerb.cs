@@ -11,6 +11,24 @@ namespace Harbor.App.Cli.Commands;
 /// </summary>
 internal static class AttachVerb
 {
+    internal enum AttachMode
+    {
+        ThinClient,
+        InProcessRepl,
+    }
+
+    internal static AttachMode ResolveMode(string? configuredMode)
+    {
+        if (string.IsNullOrEmpty(configuredMode))
+        {
+            return AttachMode.ThinClient;
+        }
+
+        return string.Equals(configuredMode, "ipc-client", StringComparison.OrdinalIgnoreCase)
+            ? AttachMode.ThinClient
+            : AttachMode.InProcessRepl;
+    }
+
     internal static async Task<int> RunAsync(ILogger logger, string[] args)
     {
         if (!AttachOptions.TryParse(args, out AttachOptions? options, out string? parseError) || options is null)
@@ -26,11 +44,12 @@ internal static class AttachVerb
             return 0;
         }
 
-        if (string.IsNullOrEmpty(HarborEnv.Get(HarborEnv.Mode)))
+        string? configuredMode = HarborEnv.Get(HarborEnv.Mode);
+        AttachMode mode = ResolveMode(configuredMode);
+        if (string.IsNullOrEmpty(configuredMode))
             Environment.SetEnvironmentVariable(HarborEnv.Mode, "ipc-client");
 
-        string mode = HarborEnv.Get(HarborEnv.Mode) ?? "inprocess";
-        if (!string.Equals(mode, "ipc-client", StringComparison.OrdinalIgnoreCase))
+        if (mode == AttachMode.InProcessRepl)
         {
             return await InteractiveVerb.RunAsync(logger, [], null).ConfigureAwait(false);
         }
@@ -38,7 +57,7 @@ internal static class AttachVerb
         // attach always runs the full-screen CellForge REPL, so the host must
         // suppress console logging even when the saved renderer is plain.
         Environment.SetEnvironmentVariable(HarborEnv.Tui, "cellforge");
-        using var host = HostBuilder.Build([]);
+        await using ClientHost host = HostBuilder.BuildClient([]);
         return await AttachRunner.RunAsync(Console.Out, Console.Error, host.Services, options).ConfigureAwait(false);
     }
 }
