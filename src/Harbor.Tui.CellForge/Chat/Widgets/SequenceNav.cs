@@ -8,6 +8,8 @@
 
 using System.Globalization;
 using System.Text;
+using Harbor.Ui.Framework.State;
+using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -301,7 +303,7 @@ public static class SequenceNav
     /// </summary>
     public static void Paint(ScreenBuffer buffer, Rect rect, SequenceNavState state, CellStyle style = default)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
+        Ensure.NotNull(buffer);
         if (rect.Width <= 0 || rect.Height <= 0)
         {
             return;

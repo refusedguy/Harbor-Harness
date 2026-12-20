@@ -1,4 +1,6 @@
 using System.Globalization;
+using Harbor.Ui.Framework.State;
+using Ensure = Harbor.Abstractions.Extensions.Ensure;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -140,7 +142,7 @@ public static class Slider
         CellStyle labelOnFill = default,
         CellStyle labelOnTrack = default)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
+        Ensure.NotNull(buffer);
         GaugeBar.Paint(
             buffer,
             rect,
