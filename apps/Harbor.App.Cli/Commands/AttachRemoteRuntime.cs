@@ -720,9 +720,7 @@ internal sealed class RemoteSessionStore : ISessionStore
     public async Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default)
     {
         Result<Session> session = await _client.GetSessionAsync(sessionId, ct).ConfigureAwait(false);
-        return session.IsSuccess
-            ? Result.Success(session.Value.Metadata)
-            : Result.Failure<SessionMetadata>(session.Error);
+        return session.Map(bound => bound.Metadata);
     }
 
     public Task<Result> UpdateStatsAsync(string sessionId, SessionMetadata metadata, CancellationToken ct = default) =>
