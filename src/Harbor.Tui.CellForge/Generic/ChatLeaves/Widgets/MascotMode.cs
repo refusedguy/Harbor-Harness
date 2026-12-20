@@ -25,6 +25,14 @@ public static class MascotModeEnv
         Environment.GetEnvironmentVariable("HARBOR_MASCOT"),
         Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE"));
 
+    private static MascotMode? _overrideForTests;
+
+    /// <summary>Render-path view: the test override when set, else the env value.</summary>
+    internal static MascotMode Current => _overrideForTests ?? Value;
+
+    /// <summary>Pins the mascot mode for deterministic tests; null restores the env value.</summary>
+    internal static void SetOverrideForTests(MascotMode? mode) => _overrideForTests = mode;
+
     /// <summary>Pure resolver (unit-testable): unknown values fall back to the footer default.</summary>
     internal static MascotMode Resolve(string? mascot, string? mode)
     {
