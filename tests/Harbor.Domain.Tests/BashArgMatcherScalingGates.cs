@@ -172,7 +172,7 @@ public sealed class BashArgMatcherScalingGates
     private static PerfGateLeg DriveUnquotedMatchers(int calls)
     {
         long before = GC.GetAllocatedBytesForCurrentThread();
-        var sw = Stopwatch.StartNew();
+        long started = Stopwatch.GetTimestamp();
         for (int i = 0; i < calls; i++)
         {
             if (!BashArgMatcher.IsDestructiveCommand("cd / && rm -rf ."))
@@ -181,14 +181,16 @@ public sealed class BashArgMatcherScalingGates
                 throw new InvalidOperationException("Gate measured a prefix rule miss for a matching command.");
         }
 
-        sw.Stop();
-        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+        long elapsed = Stopwatch.GetTimestamp() - started;
+        return new PerfGateLeg(
+            elapsed * 1000.0 / Stopwatch.Frequency,
+            GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     private static PerfGateLeg DriveDenyTargets(int calls)
     {
         long before = GC.GetAllocatedBytesForCurrentThread();
-        var sw = Stopwatch.StartNew();
+        long started = Stopwatch.GetTimestamp();
         for (int i = 0; i < calls; i++)
         {
             IReadOnlyList<string> targets = BashArgMatcher.GetDenyMatchTargets(QuotedFreeLongCommand);
@@ -196,8 +198,10 @@ public sealed class BashArgMatcherScalingGates
                 throw new InvalidOperationException("Gate measured no usable deny targets.");
         }
 
-        sw.Stop();
-        return new PerfGateLeg(sw.Elapsed.TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+        long elapsed = Stopwatch.GetTimestamp() - started;
+        return new PerfGateLeg(
+            elapsed * 1000.0 / Stopwatch.Frequency,
+            GC.GetAllocatedBytesForCurrentThread() - before);
     }
 
     [Test]
