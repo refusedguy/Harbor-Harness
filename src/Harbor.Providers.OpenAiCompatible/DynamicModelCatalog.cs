@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Providers.OpenAiCompatible;
@@ -535,9 +536,72 @@ public sealed class DynamicModelCatalog : IModelCatalog
             supportsReasoning,
             supportsVision,
             supportsToolUse,
-            Pricing.Unknown,
+            ParsePricing(item, mapping),
             "openai"));
     }
+
+    /// <summary>
+    ///     Reads per-token pricing from the model entry and converts it to the
+    ///     per-million rates <see cref="Pricing" /> stores. OpenRouter's standard
+    ///     <c>pricing.prompt/completion/input_cache_read/input_cache_write</c>
+    ///     paths are the fallback; <see cref="ModelMapping.Pricing" /> can map
+    ///     other field names.
+    /// </summary>
+    private static Pricing ParsePricing(JsonElement item, ModelMapping mapping)
+    {
+        IReadOnlyDictionary<string, string>? paths = mapping.Pricing;
+        decimal? input = ReadPricingRate(
+            item, ResolvePricingPath(paths, "input", "prompt") ?? "pricing.prompt");
+        decimal? output = ReadPricingRate(
+            item, ResolvePricingPath(paths, "output", "completion") ?? "pricing.completion");
+        decimal? cacheRead = ReadPricingRate(
+            item, ResolvePricingPath(paths, "cacheRead", "cache_read", "input_cache_read") ?? "pricing.input_cache_read");
+        decimal? cacheWrite = ReadPricingRate(
+            item, ResolvePricingPath(paths, "cacheWrite", "cache_write", "input_cache_write") ?? "pricing.input_cache_write");
+
+        if (input is null && output is null && cacheRead is null && cacheWrite is null)
+        {
+            return Pricing.Unknown;
+        }
+
+        return new Pricing(
+            ToPerMillion(input),
+            ToPerMillion(output),
+            cacheRead is null ? null : ToPerMillion(cacheRead.Value),
+            cacheWrite is null ? null : ToPerMillion(cacheWrite.Value));
+    }
+
+    private static string? ResolvePricingPath(IReadOnlyDictionary<string, string>? paths, params string[] keys)
+    {
+        if (paths is null)
+        {
+            return null;
+        }
+
+        foreach (string key in keys)
+        {
+            if (paths.TryGetValue(key, out string? path) && !string.IsNullOrWhiteSpace(path))
+            {
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    private static decimal? ReadPricingRate(JsonElement item, string path) =>
+        Navigate(item, path).Bind(static element => element.ValueKind switch
+        {
+            JsonValueKind.Number when element.TryGetDecimal(out decimal number) => Maybe.From(number),
+            JsonValueKind.String when decimal.TryParse(
+                element.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out decimal parsed) =>
+                Maybe.From(parsed),
+            _ => Maybe<decimal>.None,
+        }).Match(static value => value >= 0m ? (decimal?)value : null, static () => (decimal?)null);
+
+    private static decimal ToPerMillion(decimal? perToken) => (perToken ?? 0m) * TokensPerMillion;
+
+    private const int TokensPerMillion = 1_000_000;
 
     private static readonly string[] VisionTokens = ["image", "images", "vision", "image_url"];
     private static readonly string[] ToolUseTokens =
