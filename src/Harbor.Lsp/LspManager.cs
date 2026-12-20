@@ -29,6 +29,12 @@ public sealed class LspManager : ILspService
 {
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    ///     Bounded wait for <c>publishDiagnostics</c> after a <c>didChange</c>.
+    ///     A server that never publishes must not park an edit.
+    /// </summary>
+    internal static readonly TimeSpan DiagnosticsWaitTimeout = TimeSpan.FromSeconds(1);
+
     /// <summary>Retry budget for a transient server-start failure before the language latches unavailable.</summary>
     private const int MaxStartAttempts = 3;
 
@@ -114,17 +120,34 @@ public sealed class LspManager : ILspService
             return;
         }
 
+        string fullPath = Path.GetFullPath(filePath);
         try
         {
+            LspServerSession session;
+            long sequence;
+            Result changed;
             #pragma warning disable CFE0001
             // CFE0001: false positive — the IsFailure/IsSuccess guard is an early
             // return or continue, a control-flow shape the analyzer does not model.
             // The .Value is safe. Baseline: docs/ROP-API-INVENTORY.md §5.
-            Result changed = await resolved.Value.ChangeAsync(Path.GetFullPath(filePath), newText, ct).ConfigureAwait(false);
+            session = resolved.Value;
+            sequence = session.GetDiagnosticsSequence(fullPath);
+            changed = await session.ChangeAsync(fullPath, newText, ct).ConfigureAwait(false);
             #pragma warning restore CFE0001
             if (changed.IsFailure)
             {
                 LspManagerLog.ChangeDegraded(_logger, filePath, changed.Error);
+                return;
+            }
+
+            // The read loop updates the sink asynchronously: wait briefly for
+            // the publishDiagnostics that answers this didChange.
+            bool published = await session
+                .WaitForDiagnosticsAsync(fullPath, sequence, DiagnosticsWaitTimeout, ct)
+                .ConfigureAwait(false);
+            if (!published)
+            {
+                LspManagerLog.DiagnosticsWaitTimedOut(_logger, fullPath, DiagnosticsWaitTimeout);
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -524,4 +547,7 @@ internal static partial class LspManagerLog
 
     [LoggerMessage(EventId = 17, Level = LogLevel.Warning, Message = "LSP: {Language} server '{Command}' failed to start ({Reason}); attempt {Attempt}/{MaxAttempts}")]
     public static partial void ServerStartFailed(ILogger logger, Exception ex, string language, string command, string reason, int attempt, int maxAttempts);
+
+    [LoggerMessage(EventId = 18, Level = LogLevel.Debug, Message = "LSP: no diagnostics publication for {File} within {Timeout} after change — continuing with the cached set")]
+    public static partial void DiagnosticsWaitTimedOut(ILogger logger, string file, TimeSpan timeout);
 }

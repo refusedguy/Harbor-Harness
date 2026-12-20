@@ -440,6 +440,18 @@ public sealed class LspServerSession : IAsyncDisposable
     public IReadOnlyList<LspDiagnostic> GetDiagnostics(string filePath) =>
         _diagnosticSink.GetDiagnostics(filePath);
 
+    /// <summary>Publication sequence of the file's diagnostics (wait support).</summary>
+    internal long GetDiagnosticsSequence(string filePath) =>
+        _diagnosticSink.GetSequence(filePath);
+
+    /// <summary>Wait for a publication newer than <paramref name="afterSequence" />.</summary>
+    internal Task<bool> WaitForDiagnosticsAsync(
+        string filePath,
+        long afterSequence,
+        TimeSpan timeout,
+        CancellationToken ct = default) =>
+        _diagnosticSink.WaitForPublishAsync(filePath, afterSequence, timeout, ct);
+
     // ── Notifications ──────────────────────────────────────────────────────
 
     /// <summary>

@@ -29,6 +29,8 @@ namespace Harbor.Lsp;
 internal sealed class LspDiagnosticSink
 {
     private readonly ConcurrentDictionary<string, List<LspDiagnostic>> _diagnostics = new();
+    private readonly ConcurrentDictionary<string, long> _sequences = new();
+    private readonly ConcurrentDictionary<string, TaskCompletionSource> _waiters = new();
     private readonly string _serverId;
     private readonly ILogger _logger;
 
@@ -44,6 +46,64 @@ internal sealed class LspDiagnosticSink
     /// <summary>Diagnostics last published for the file (a snapshot, never the live list).</summary>
     public IReadOnlyList<LspDiagnostic> GetDiagnostics(string filePath) =>
         _diagnostics.TryGetValue(filePath, out List<LspDiagnostic>? list) ? [.. list] : [];
+
+    /// <summary>
+    ///     The publication sequence of a file: increments on every accepted
+    ///     <c>publishDiagnostics</c>. Zero means nothing has been published yet.
+    /// </summary>
+    public long GetSequence(string filePath) =>
+        _sequences.TryGetValue(filePath, out long sequence) ? sequence : 0;
+
+    /// <summary>
+    ///     Wait until a publication newer than <paramref name="afterSequence" />
+    ///     lands, or <paramref name="timeout" /> expires. Returns
+    ///     <see langword="false" /> on timeout; caller cancellation travels on.
+    /// </summary>
+    public async Task<bool> WaitForPublishAsync(
+        string filePath,
+        long afterSequence,
+        TimeSpan timeout,
+        CancellationToken ct = default)
+    {
+        if (GetSequence(filePath) > afterSequence)
+        {
+            return true;
+        }
+
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(timeout);
+        try
+        {
+            while (true)
+            {
+                if (GetSequence(filePath) > afterSequence)
+                {
+                    return true;
+                }
+
+                TaskCompletionSource waiter = _waiters.GetOrAdd(
+                    filePath,
+                    static _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+                if (GetSequence(filePath) > afterSequence)
+                {
+                    return true;
+                }
+
+                try
+                {
+                    await waiter.Task.WaitAsync(timeoutCts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    return GetSequence(filePath) > afterSequence;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+    }
 
     /// <summary>
     ///     Consume one server notification. Returns <see langword="true" /> for
@@ -76,6 +136,12 @@ internal sealed class LspDiagnosticSink
             }
 
             _diagnostics[filePath] = list;
+            _sequences.AddOrUpdate(filePath, 1, static (_, current) => current + 1);
+            if (_waiters.TryRemove(filePath, out TaskCompletionSource? waiter))
+            {
+                waiter.TrySetResult();
+            }
+
             Published?.Invoke(this, new LspDiagnosticsChangedEventArgs(filePath));
         }
         catch (JsonException ex)
