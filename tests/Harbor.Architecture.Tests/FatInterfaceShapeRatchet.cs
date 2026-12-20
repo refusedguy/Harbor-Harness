@@ -255,12 +255,12 @@ public sealed class FatInterfaceShapeRatchet
     // =====================================================================
 
     /// <summary>
-    ///     <c>IReplHost</c> declared 31 members when measured: 21 properties and
-    ///     10 methods. It inherits nothing, so this is the whole surface and
+    ///     <c>IReplHost</c> declared 32 members when measured: 21 properties and
+    ///     11 methods. It inherits nothing, so this is the whole surface and
     ///     nothing is double-counted. The issue's "24" is neither this nor the
     ///     consumer count (19) — see the header.
     /// </summary>
-    private const int MeasuredReplHostMembers = 31;
+    private const int MeasuredReplHostMembers = 32;
 
     /// <summary>
     ///     <c>IThemeService</c> declares NOTHING of its own. It is a DI
@@ -365,8 +365,8 @@ public sealed class FatInterfaceShapeRatchet
     private static readonly string[] BaselineReplHostMembers =
     [
         "Agent", "AgentRegistry", "Attachments", "AuthStore", "Bridge", "Composer",
-        "ConfigStore", "ExecuteInfoAsync", "ExecutePaletteItemAsync", "Git",
-        "HealthCheck", "OpenSlashPalette", "Palette", "PanelRegistry", "PluginReload",
+        "ConfigStore", "CopyToClipboardAsync", "ExecuteInfoAsync", "ExecutePaletteItemAsync",
+        "Git", "HealthCheck", "OpenSlashPalette", "Palette", "PanelRegistry", "PluginReload",
         "ProviderRegistry", "RendererPipeline", "RequestQuit", "ResolveContextWindowAsync",
         "Screen", "ScrollTimelineToEnd", "Selection", "SessionModel", "SessionStore",
         "Status", "Store", "SwitchToSessionAsync", "SyncSessionsToStoreAsync",
@@ -900,14 +900,14 @@ public sealed class FatInterfaceShapeRatchet
     }
 
     /// <summary>
-    ///     <c>IReplHost</c> really is 31 members, counted from source because the
+    ///     <c>IReplHost</c> really is 32 members, counted from source because the
     ///     type is <c>internal</c> to an application this assembly does not
     ///     reference — see <see cref="ReflectedAggregates" />. This is the
     ///     number the issue calls 24, stated so a future reader can check it
     ///     rather than trust it.
     /// </summary>
     [Test]
-    public async Task Claim_IReplHost_IsThirtyOneMembers()
+    public async Task Claim_IReplHost_IsThirtyTwoMembers()
     {
         IReadOnlyList<string> measured = MeasureMembersFromSource(ReplHostName);
 
@@ -926,7 +926,7 @@ public sealed class FatInterfaceShapeRatchet
         string bases = brace < 0 ? header : header[..brace];
 
         await Assert.That(bases.Contains(':')).IsFalse()
-            .Because("IReplHost declared no base interfaces when measured, so all 31 counted members are "
+            .Because("IReplHost declared no base interfaces when measured, so all 32 counted members are "
                    + "its own and none is inherited. A ':' after the type name means a base was added, "
                    + "which would mean the count above is no longer the whole surface and needs "
                    + "re-deriving. Header: " + bases.Trim());

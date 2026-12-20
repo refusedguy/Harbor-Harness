@@ -118,6 +118,16 @@
 # 502 rows below are the ones whose path still exists on this tree. Re-measure
 # on the next nightly run.
 #
+# Statically audited for Wave 7 on dev at ddda4183 (no CI measurement on this
+# tree): every one of the 483 paths listed below was checked for existence in
+# the worktree, and every path still exists, so no row was deleted and the row
+# count stays 483. The provenance counts above belong to their own earlier
+# measurement runs and are kept as that record. This audit proves
+# only that no listed path is stale. It does not prove the registry still
+# matches the nightly measurement: files added or covered since the last
+# nightly run can only be settled by re-measuring on the next nightly run,
+# which is still required.
+#
 apps/Harbor.App.Cli/ | NOT-MEASURED | The CLI has no unit test project of its own: the end-to-end suite that drives it is not part of the nightly coverage lane, so no file of it is measured. | @refusedguy
 src/Harbor.Abstractions.Contracts/Models/UsdCell.cs | NEVER-RAN | The record is a value carrier of the cell-diff protocol; no suite of the lane constructs one, so its constructor never runs. | @refusedguy
 src/Harbor.Abstractions.Contracts/MoodFrameAttribute.cs | NEVER-RAN | Nothing in the tree applies the attribute with an argument, so the constructor the engine reports never runs. | @refusedguy

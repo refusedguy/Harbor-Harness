@@ -714,7 +714,8 @@ internal sealed class ToolCardTracker
                 && string.Equals(card.Info.Id, toolCallId, StringComparison.Ordinal))
             {
                 card.ToggleExpanded();
-                tl.MarkLastDirty();
+                tl.MarkDirty(card);
+                tl.MarkViewportWide();
                 return true;
             }
 
@@ -723,7 +724,8 @@ internal sealed class ToolCardTracker
                 && (string.Equals(group.Id, toolCallId, StringComparison.Ordinal) || group.ContainsMember(toolCallId)))
             {
                 group.ToggleExpanded();
-                tl.MarkLastDirty();
+                tl.MarkDirty(group);
+                tl.MarkViewportWide();
                 return true;
             }
         }
@@ -758,19 +760,81 @@ internal sealed class ToolCardTracker
         }
 
         var tl = _panel.Timeline;
+        int width = CurrentLayoutWidth();
+        int viewportH = _panel.Rect.Height;
         for (int i = tl.Count - 1; i >= 0; i--)
         {
             // [UX3] #263: ReadGroupBlock implements the mixin, so the generic
-            // route covers tool cards and read groups alike.
-            if (tl.BlockAt(i) is ICollapsibleChatBlock collapsible)
+            // route covers tool cards and read groups alike. Skip blocks with
+            // nothing hidden (short notices, empty cards) and rows scrolled off
+            // the viewport so trailing system messages never steal Enter/Space.
+            if (tl.BlockAt(i) is ICollapsibleChatBlock collapsible
+                && collapsible.HasCollapsibleContent(width)
+                && IsVisible(i, viewportH))
             {
                 collapsible.ToggleExpanded();
-                tl.MarkLastDirty();
+                tl.MarkDirty(collapsible);
+                tl.MarkViewportWide();
                 return true;
             }
         }
 
         return false;
+    }
+
+    private int CurrentLayoutWidth()
+    {
+        int width = _panel.Timeline.VirtualSize.Width;
+        if (width <= 0)
+        {
+            width = _panel.Rect.Width;
+        }
+
+        return width > 0 ? width : 80;
+    }
+
+    private bool IsVisible(int index, int viewportH)
+    {
+        if (viewportH <= 0)
+        {
+            return true; // host/tests that have not laid out the panel yet
+        }
+
+        var (first, last) = _panel.Timeline.VisibleRange(viewportH);
+        return first < 0 || (index >= first && index <= last);
+    }
+
+    /// <summary>Expands or collapses every eligible collapsible block on the
+    /// feed and returns how many changed state.</summary>
+    public int SetAllExpanded(bool expanded)
+    {
+        var tl = _panel.Timeline;
+        int width = CurrentLayoutWidth();
+        int changed = 0;
+        int firstChanged = -1;
+        for (int i = 0; i < tl.Count; i++)
+        {
+            if (tl.BlockAt(i) is ICollapsibleChatBlock collapsible
+                && collapsible.HasCollapsibleContent(width)
+                && collapsible.IsExpanded != expanded)
+            {
+                collapsible.SetExpanded(expanded);
+                if (firstChanged < 0)
+                {
+                    firstChanged = i;
+                }
+
+                changed++;
+            }
+        }
+
+        if (changed > 0)
+        {
+            tl.MarkDirty(tl.BlockAt(firstChanged));
+            tl.MarkViewportWide();
+        }
+
+        return changed;
     }
 
     /// <summary>
@@ -832,14 +896,19 @@ internal sealed class ToolCardTracker
         }
 
         var tl = _panel.Timeline;
+        int viewportH = _panel.Rect.Height;
         for (int i = tl.Count - 1; i >= 0; i--)
         {
             // [UX3] #263: group headers toggle like card headers via the mixin.
+            // Skip rows scrolled outside the viewport so stale paint geometry
+            // cannot claim a click on an off-screen block.
             if (tl.BlockAt(i) is ICollapsibleChatBlock collapsible
+                && IsVisible(i, viewportH)
                 && collapsible.TryHitHeader(mouse.Column, mouse.Row))
             {
                 collapsible.ToggleExpanded();
-                tl.MarkLastDirty();
+                tl.MarkDirty(collapsible);
+                tl.MarkViewportWide();
                 return true;
             }
         }

@@ -335,6 +335,13 @@ public sealed class DiffBlock : ICollapsibleChatBlock
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
 
+    /// <summary>True when parsed diff rows exceed the collapsed budget.</summary>
+    public bool HasCollapsibleContent(int width)
+    {
+        EnsureParsed();
+        return _lines.Count > Math.Max(0, MaxBodyLines);
+    }
+
     private Rect? _lastPaintRect;
     private int _lastSkipRows;
 

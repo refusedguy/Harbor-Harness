@@ -81,6 +81,9 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new StorageCommand());
         catalog.Register(new NewSessionCommand());
         catalog.Register(new CostAlertCommand(catalog.CostAlerts));
+        catalog.Register(new CopyCommand());
+        catalog.Register(new ExpandAllCommand());
+        catalog.Register(new CollapseAllCommand());
         return catalog;
     }
 }

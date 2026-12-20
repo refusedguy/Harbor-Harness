@@ -116,6 +116,11 @@ public sealed class UserBlock : ICollapsibleChatBlock
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
 
+    /// <summary>True when the wrapped prompt exceeds the collapsed budget.</summary>
+    public bool HasCollapsibleContent(int width) =>
+        _text.SourceLength > 0
+        && _text.GetLines(Math.Max(1, BodyWidth(width))).Length > Math.Max(0, MaxBodyLines);
+
     private Rect? _lastPaintRect;
     private int _lastSkipRows;
 
@@ -322,6 +327,11 @@ public sealed class SystemBlock : ICollapsibleChatBlock
 
     /// <summary>Sets <see cref="IsExpanded"/> explicitly (host-driven focus path).</summary>
     public void SetExpanded(bool expanded) => IsExpanded = expanded;
+
+    /// <summary>True when the wrapped notice exceeds the collapsed budget.</summary>
+    public bool HasCollapsibleContent(int width) =>
+        _text.SourceLength > 0
+        && _text.GetLines(Math.Max(1, width)).Length > Math.Max(0, MaxBodyLines);
 
     private Rect? _lastPaintRect;
     private int _lastSkipRows;

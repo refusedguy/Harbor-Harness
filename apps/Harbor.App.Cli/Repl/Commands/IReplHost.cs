@@ -80,6 +80,10 @@ internal interface IReplHost
     void ToggleVimMode();
     void ScrollTimelineToEnd();
 
+    /// <summary>Writes <paramref name="text"/> to the terminal clipboard via
+    /// OSC 52 and confirms it with one transient toast (never a feed block).</summary>
+    Task CopyToClipboardAsync(string text, CancellationToken ct);
+
     /// <summary>Slash <c>/exit</c> path: quit the loop with an exit code.</summary>
     void RequestQuit(int exitCode);
 

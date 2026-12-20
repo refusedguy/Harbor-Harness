@@ -74,9 +74,16 @@ damage shows up later as a merge conflict rather than as a failing build.
   it does not record on pull requests. Change the tape or the renderer, merge,
   and land the result through the pull request the workflow opens.
 - **Golden baselines** — `*.golden.txt` and `*.verified.*`, regenerated on demand
-  by [`goldens`](.github/workflows/goldens.yml), which runs the CellForge golden
-  suites with `HARBOR_UPDATE_GOLDENS=1` and commits the baselines back to the same
-  branch.
+  by [`goldens`](.github/workflows/goldens.yml). The workflow is read-only
+  (`contents: read`): it runs the CellForge golden suites with
+  `HARBOR_UPDATE_GOLDENS=1`, verifies the regenerated baselines in a second pass
+  without the update flag, and uploads a `goldens-regenerated-<run_id>` artifact
+  containing the changed baselines, SVG sidecars, a patch, and a summary. It
+  never commits or pushes. To update a baseline, dispatch the workflow on your
+  branch (`gh workflow run goldens.yml --ref <branch>`), download the artifact,
+  inspect the intended baseline changes, and commit only the baseline files from
+  the artifact. Never hand-edit golden baselines, and never commit SVG or PNG
+  files from the artifact.
 
 Neither artifact is ever regenerated "to make a test pass". Both gates are
 reporting real change; a red run means the recorded output moved, and the question

@@ -466,6 +466,38 @@ public sealed class DefaultModelDocClaimTests
             + "manifest, this goes to HARBOR_MODEL. A profile that moved only one of the two would "
             + "run one model and report another, and a single combined entry would let that "
             + "half-moved state match. Settle together with the entry above."),
+        new(
+            "evals/profiles/openrouter-baseline.json",
+            "model",
+            "openrouter/deepseek/deepseek-v4.1-flash-1214",
+            "anthropic/claude-3.5-sonnet",
+            "Wave 7 hashline A/B profile. Both OpenRouter arms deliberately run this non-default "
+            + "model under one OPENROUTER_API_KEY so the comparison holds the model fixed; the "
+            + "baseline and treatment profiles differ only by HARBOR_HASHLINE=1. This is not the "
+            + "provider default and must not be moved silently."),
+        new(
+            "evals/profiles/openrouter-baseline.json",
+            "harbor.env.HARBOR_MODEL",
+            "openrouter/deepseek/deepseek-v4.1-flash-1214",
+            "anthropic/claude-3.5-sonnet",
+            "Same deliberate non-default model as the 'model' entry above, listed separately "
+            + "because this is the copy the child process reads. Settle together with that entry: "
+            + "a profile that moved only one of the two would run one model and report another."),
+        new(
+            "evals/profiles/openrouter-hashline.json",
+            "model",
+            "openrouter/deepseek/deepseek-v4.1-flash-1214",
+            "anthropic/claude-3.5-sonnet",
+            "Treatment arm of the Wave 7 hashline A/B pair. Same deliberate non-default model as "
+            + "the baseline profile above; the profiles differ only by HARBOR_HASHLINE=1 in the "
+            + "treatment arm. Listed separately because each profile is its own claim."),
+        new(
+            "evals/profiles/openrouter-hashline.json",
+            "harbor.env.HARBOR_MODEL",
+            "openrouter/deepseek/deepseek-v4.1-flash-1214",
+            "anthropic/claude-3.5-sonnet",
+            "Same deliberate non-default model as the 'model' entry above, listed separately "
+            + "because this is the copy the child process reads. Settle together with that entry."),
     ];
 
     /// <summary>

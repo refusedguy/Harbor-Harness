@@ -21,6 +21,7 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
@@ -170,6 +171,16 @@ internal sealed class CellForgeReplRunner(
         _ = _replStore.Dispatch(VirtualizedChatTimeline.ResetToTailMsg());
         _wake.Writer.TryWrite(null);
     }
+
+    internal async Task CopyToClipboardAsync(string text, CancellationToken ct)
+    {
+        await Backend.WriteAsync(ReplLifecycle.Utf8(Osc52Clipboard.Encode(text)), ct).ConfigureAwait(false);
+        Screen.Toasts.Show($"⧉ скопировано {text.Length} симв.", ToastKind.Success);
+        _wake.Writer.TryWrite(null);
+    }
+
+    Task IReplHost.CopyToClipboardAsync(string text, CancellationToken ct) =>
+        CopyToClipboardAsync(text, ct);
     void IReplHost.RequestQuit(int exitCode)
     {
         _slashExitCode = exitCode;

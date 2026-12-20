@@ -1,15 +1,69 @@
 # Roadmap
 
-> Harbor development roadmap. Last updated: 2026-08-27 (post CE-5 / PROD-UI-0 sprints and the
-> DOCS-ZERO docs pass; autonomous sprint-chain infra lives in [`.kilo-docs/`](./.kilo-docs/) —
-> `sprint-chain.md` queue + `scripts/sprint-chain.sh` dispatcher, HEAD 3625e8e).
+> Harbor development roadmap. Last updated: 2026-12-20, on `dev` at `ddda4183`
+> (post-v0.4.6, Wave 6 merged). Current shipped release: **v0.4.6**. Wave 7 is in
+> progress and targets **v0.5.0**; no Wave 7 release has shipped yet.
 > See [CHANGELOG.md](../CHANGELOG.md) for the per-release change history.
 >
-> **Sprint-2 note:** optional UI/scripting components moved to [`contrib/`](../contrib/)
-> (`contrib/tui/`, `contrib/apps/`, `contrib/scripting/`, `contrib/tests/`; build via
-> `contrib/Contrib.slnx`). They still exist and work — just outside `Harbor.slnx`.
+> **Contrib note:** optional UI/scripting components live in [`contrib/`](../contrib/)
+> (`contrib/tui/`, `contrib/apps/`, `contrib/scripting/`, `contrib/tests/`, and
+> `contrib/desktop-avalonia/`; build via `contrib/Contrib.slnx`). The desktop
+> Avalonia app moved there in December 2026 and is not part of the product build.
 
-## Current State: v0.4.0-alpha → post-CE-5 (2026-08-27)
+## Current State: v0.4.6 shipped, Wave 7 in progress (2026-12-20)
+
+### Shipped releases
+
+- **v0.4.0 through v0.4.6 have shipped** (Git tags `v0.4.0` to `v0.4.6` on
+  `dev`). v0.4.1 to v0.4.5 were NativeAOT and attach hotfixes. v0.4.6 added the
+  attach resize, scroll, and `AgentEnded` status fixes.
+- **v0.4.6 is the current installed release** on the owner's Arch/EndeavourOS
+  host: a rootless NativeAOT install with `harbor.service` running
+  `harbor serve`. The Arch package pins `pkgver=0.4.6`
+  (`dist/arch/PKGBUILD`), and the user unit lives in
+  `dist/systemd/harbor.service`.
+- The binary version string still reports `0.4.0-alpha`
+  (`Directory.Build.props`), while the release tags are v0.4.x. Aligning the
+  version to a single source of truth is Wave 7 work, not done yet.
+
+### Wave 6 landed (merged to `dev`)
+
+- **Cache** (#4214): provider prompt-cache markers and sticky routing,
+  cache-token accounting in usage and cost, and a cache hit rate in the TUI.
+- **Compaction** (#4217): tracker-matched estimates, user-role summary
+  handoffs, and an incremental message conversion path for the turn runner.
+- **Tools** (#4213): the `spill_read` result no longer re-spills, and Edit,
+  Write, and Patch share post-edit LSP diagnostics feedback.
+- **Hashline** (#4218, opt-in): `HARBOR_HASHLINE=1` makes Read render line
+  hash anchors and Edit resolve anchors instead of exact text. The legacy
+  matching path stays the default. A/B eval profiles ship for DeepSeek and,
+  since Wave 7, for OpenRouter (`evals/profiles/`).
+- **Packaging and attach** (#4216): `dist/install.sh`, the Arch package, the
+  systemd user unit, and `harbor attach` against a running `harbor serve`.
+  In-process mode stays the default. `harbor attach` uses the IPC client only
+  when `HARBOR_MODE` is unset.
+- **Visual QA and TUI polish** (#4215, #4219): deterministic screen previews,
+  a read-only goldens workflow, feed and composer spacing fixes, the
+  incremental `DefaultUiProjector.ProjectHistory`, and a tightened
+  per-pair allocation budget (see [BENCHMARKS.md](./BENCHMARKS.md)).
+
+### Wave 7 target: v0.5.0 (not shipped)
+
+Wave 7 is the daily-driver wave. The target list is:
+
+- [ ] True daily-driver TUI polish: chat feed, composer, status bar, sidebar,
+      overlays, motion, and accessibility.
+- [ ] IPC parity between the in-process REPL and `harbor attach`.
+- [ ] A NativeAOT IPC smoke gate in CI for the release binary shape.
+- [ ] Leaner memory and boot: startup phase timing, a startup budget, and
+      profiling of the slow start before host building.
+- [ ] Debug diagnostics: phase timing logs behind a trace switch, on top of
+      the flight recorder below.
+- [ ] Polish and hygiene: version single source of truth, docs refresh (this
+      file included), and packaging fixes.
+
+Nothing in this list is shipped until it merges and a v0.5.0 release is cut.
+Parallel Wave 7 pull requests are work in progress, not merged features.
 
 ### ✅ Completed — Core
 
@@ -18,7 +72,13 @@
 - **EventBus**: pub/sub decoupling between agent loop and UI
 - **Result<T>**: Railway Oriented Programming throughout, no exceptions for expected failures
 - **Zero unsafe code**: 100% safe, no `unsafe` blocks
-- **NativeAOT-ready**: core can be AOT-compiled (TUI runs JIT separately)
+- **NativeAOT**: release binaries publish with NativeAOT (v0.4.0 to v0.4.6).
+  Dev and CI AOT publishes keep symbols and stack traces; only release
+  binaries are stripped. See [BENCHMARKS.md](./BENCHMARKS.md) §3.3.
+- **Flight recorder**: `Harbor.Logging` writes bounded JSONL traces for turn,
+  LLM call, tool execution, and permission seams. Read them with
+  `harbor trace tail` and `harbor trace errors`. See
+  [DEVELOPMENT.md](./DEVELOPMENT.md) and `src/Harbor.Logging/README.md`.
 
 ### ✅ Completed — Providers (4 native + 13 JSON)
 
@@ -31,28 +91,34 @@
 - `Memory` (tests)
 - `Sqlite` (indexed queries)
 
-### ✅ Completed — UI (2 apps in `apps/` + TUI projects in src/ + optional contrib components)
+### ✅ Completed — UI (one app in `apps/` + TUI projects in src/ + optional contrib components)
 
-- **TUI (in `Harbor.slnx`)**: `Harbor.Terminal.Abstractions` (contracts) +
-  `Harbor.Tui.AnsiPlain` (ids `plain`, `ansi`), `Harbor.Tui.CellForge` (+`.Engine`,
-  `.Syntax`, `.Prompts`; id `cellforge`, legacy alias `consoleex`; alt-screen
-  cell-diff MVP, CE-0…CE-5). The SharpConsoleUI
-  renderer (`Harbor.Tui.NickConsoleEx`, id `nickconsoleex`) is **not** in this
-  list any more: it moved to `contrib/` (ADR-019), so `HARBOR_TUI=nickconsoleex`
-  selects nothing.
+- **TUI (in `Harbor.slnx`)**: `Harbor.Terminal.Abstractions` (contracts),
+  `Harbor.Tui.AnsiPlain` (ids `plain`, `ansi`), and CellForge in three layers:
+  `Harbor.Tui.CellForge.Engine` (the BCL-only terminal engine leaf),
+  `Harbor.Tui.CellForge.Primitives` (generic widgets with no chat or LLM
+  dependency), and `Harbor.Tui.CellForge` (the chat shell, id `cellforge`,
+  legacy alias `consoleex`), plus `.Syntax`, `.Prompts`, and `.CodeGen`
+  siblings. The SharpConsoleUI renderer (`Harbor.Tui.NickConsoleEx`, id
+  `nickconsoleex`) is **not** in the product any more: it moved to `contrib/`
+  (ADR-019), so `HARBOR_TUI=nickconsoleex` selects nothing.
 - **TUI (optional, `contrib/tui/`, NOT in the default build)**: Spectre,
-  Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel —
-  compiled in only with `HarborWithSpectreTui=true` (see `src/Harbor.Hosting/Harbor.Hosting.csproj`;
-  the CLI-side ItemGroup is commented out). The *requested* default TUI id is
-  still `spectre-tui` (`TuiModule`), so in default builds it falls back loudly
-  to `plain` with a warning naming the available ids — `spectre-tui` is effective
-  only in spectre-enabled builds
-- **Desktop**: Avalonia (`apps/Harbor.App.Avalonia`); WPF, MAUI (`contrib/apps/`)
-- **Web**: Blazor Server (`contrib/apps/Harbor.App.Blazor`)
+  Spectre.Fullscreen, SpectreTui, TerminalGui, Termina, RazorConsole, Sixel.
+  They compile in only with `HarborWithSpectreTui=true`. In default builds the
+  requested `spectre-tui` id falls back to `plain` with a warning naming the
+  available ids.
+- **Desktop (historical)**: the Avalonia app (`Harbor.App.Avalonia` and
+  `Harbor.Desktop.*`) moved to `contrib/desktop-avalonia/` in December 2026 and
+  left the product build. WPF and MAUI shells live in `contrib/apps/`.
+- **Web (contrib)**: Blazor Server (`contrib/apps/Harbor.App.Blazor`), outside
+  the product build.
 
 ### ✅ Completed — ConsoleEx MVP (CE-0…CE-5)
 
-Second render path for the interactive REPL (`src/Harbor.Tui.CellForge/`, opt-in only):
+Historical record. The ConsoleEx path shipped as the CellForge renderer
+(`src/Harbor.Tui.CellForge/`, id `cellforge`, legacy alias `consoleex`). It is
+now the canonical interactive renderer; AnsiPlain covers ANSI-streaming and
+plain pipe output. The CE-0 to CE-5 items below describe how it was built:
 
 - **Input** (CE-0): kitty keyboard protocol, SGR mouse, bracketed paste with anti-injection; raw-mode via termios P/Invoke
 - **Rendering** (CE-1): `ScreenBuffer` → `DiffEngine` cell-diff frames through `AnsiWriter` (SGR automaton, cursor elision, DECSYNC wrapper); resize policy à la ratatui
@@ -119,8 +185,11 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ### ✅ Completed — Tests
 
-- ~1350 tests across 37 test projects in `tests/` (latest full sweep 2026-08-22: 1333 passed / 15 known-fail / 1 skipped — see [PROJECT_STATUS.md](./PROJECT_STATUS.md) for the per-project table; ConsoleEx CE-3…CE-5 suites added since)
-- 12 E2E tests (Avalonia headless + CLI) + ConsoleEx PTY e2e suite
+- 46 test and benchmark projects in `tests/` (counted 2026-12-20 with
+  `rg --files tests -g '*.csproj'`). Pass counts are not quoted here: they come
+  from CI runs, not from a tree count. See [TESTING.md](./TESTING.md).
+- E2E, PTY, and headless suites run in CI shards; the August 2026 pass counts
+  that stood here were removed because they no longer describe the tree.
 - TUnit framework (source-generated, fastest .NET test runner)
 - 7 analyzer packages, 0 warnings, 0 errors
 
@@ -128,11 +197,16 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ## 📋 Roadmap — by version
 
-### v0.5.0 — Plugin System & Sub-agents
+### v0.5.0 — Plugin System & Sub-agents (original plan; superseded as a release label)
 
-> **Статус (обновлено 2026-08-27):** plugin-половина вехи выполнена раньше плана —
-> декомпозирована в 8 проектов `Harbor.Plugins.*` в спринтах F/ROP-D (см. ✅ Completed
-> выше и git log за 24–26.08). Sub-agent execution по-прежнему НЕ реализован.
+> **Status (updated 2026-12-20):** this section is the original v0.5.0 plan,
+> kept as the historical record below. The plugin half landed early, split
+> into the `Harbor.Plugins.*` projects. A sub-agent runner now exists
+> (`src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs`) and `TaskTool` receives
+> it through `ToolsCatalog`, so the August claim that sub-agents do not run is
+> stale. The checkboxes below were not re-audited line by line in this refresh.
+> The release label v0.5.0 now names the Wave 7 daily-driver target at the top
+> of this file, not this original plugin and sub-agent plan.
 
 **Plugin loading** *(выполнено, механизм отличается от исходного плана)*
 - [x] Plugin host: `Harbor.Plugins.Hosting` (`PluginHost`, `PluginHostBuilder`) + out-of-process host `Harbor.Plugins.Host` (exe, MCP stdio server). Исходный план «AssemblyLoadContext (JIT mode)» заменён Roslyn CS-source pipeline: `Harbor.Plugins.Runtime/CsPluginLoader.cs` компилирует `.cs` из `~/.harbor/plugins/` in-memory; DLL-based путь остался только у legacy сэмплов
@@ -143,7 +217,7 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 - [x] Agent-facing plugin management with a per-change approval gate (#1738) — the `plugin_manager` tool reads the plugin inventory (one `IPluginInventory` shared with the `/plugins` panel) and PROPOSES install/uninstall/enable/disable; the change happens only after the user approves that one call, and the approval never changes the session's permission mode
 - [x] Build flag default: plain `dotnet build` now defines `HarborWithPlugins=true` (root `Directory.Build.props`) — previously the whole pipeline was dead code outside orchestrator builds ("Feature flags: plugins=False")
 
-**Sub-agent execution** *(частично: TaskTool валидирует sub-agent, но не запускает его — `src/Harbor.Tools.Builtin/Tools/Task/TaskTool.cs`: «does NOT run it yet… execution fails with an explicit "not implemented" error»)*
+**Sub-agent execution** *(updated 2026-12-20: `TaskTool` now receives an `ISubAgentRunner` from `ToolsCatalog`, and `Harbor.AgentRuntime` ships `SubAgentRunner`. Whether every original checkbox below is satisfied was not re-audited here.)*
 - [x] Wire `TaskTool` to agent registry — Tool внедряет `IAgentRegistry`, проверяет `IsSubAgent` (G4)
 - [ ] Real sub-agent runner: sub-agent runs in isolated context with own session
 - [ ] Result returned to parent agent as tool output
@@ -203,6 +277,14 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ### v0.9.0 — Two-Process Architecture
 
+> **Status (updated 2026-12-20):** the daemon half shipped early in Wave 6
+> packaging (v0.4.x), in a different shape from this original plan.
+> `harbor serve` runs the daemon, `harbor attach` opens the CellForge REPL
+> against it over the IPC seam, and release binaries publish with NativeAOT.
+> The unchecked items below that the shipped shape does not cover (multi-client
+> IDE and web support, late-attach replay guarantees) stay open and are not
+> claimed here.
+
 - [ ] Core (NativeAOT) + TUI (JIT) in separate processes
 - [ ] NDJSON over Unix Domain Socket wire protocol
 - [ ] Late-attach with scrollback replay
@@ -250,15 +332,16 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
   nothing. A user who wants SharpConsoleUI clones the tree, builds the wrapper
   and wires it in by hand. This closes one of the three projects in #1921;
   `Harbor.CodeGen` and `apps/Harbor.App.Avalonia` stay open there.
-- [ ] **`Harbor.Application` split, variant A, one slice left (ADR-018).** The
+- [x] **`Harbor.Application` split, variant A (ADR-018).** The
   owner decided on 2026-10-16 to decompose `Harbor.Application` (14 areas, 19.5k
   lines; Sessions 44% + Agents 27%) into **five assemblies**, the maximal plan,
   not the incremental `C → B` path the research recommended. Landed:
   `Harbor.AgentRuntime` (#1623, PR #1666), `Harbor.SessionContext` (#1624, PR
-  #1714), `Harbor.ChangeTracking` (#1616, PR #1660) and `Harbor.PolicyConfig`
+  #1714), `Harbor.ChangeTracking` (#1616, PR #1660), `Harbor.PolicyConfig`
   (#1625 — whose remaining cohort was `Configuration/*` alone, since Permissions
-  and Onboarding already left under #1658 and #1701). Open: #1626
-  `Intelligence`. Decision, rejected variants, sequencing DAG and the standing
+  and Onboarding already left under #1658 and #1701), and `Harbor.Intelligence`
+  (#1626, present as `src/Harbor.Intelligence` on the December 2026 tree).
+  Decision, rejected variants, sequencing DAG and the standing
   rules (guard before rewrite; a new axis must be additive and registered):
   [ADR-018](adr/ADR-018-harbor-application-split-variant-a.md).
 - [x] `Harbor.Desktop.Abstractions` namespace drift: 4 files declared `namespace Harbor.App.Avalonia.ViewModels` while living in `Harbor.Desktop.Abstractions/ViewModels/`. **Verified fixed (ROP-D Z1, 25.08): every file in the project now declares `Harbor.Desktop.Abstractions.*`.**
@@ -328,6 +411,11 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ## 🎯 Killer Features (from competitor audit `docs/KILLER_FEATURES.md`)
 
+> Historical snapshot from the August 2026 competitor audit. Paths below name
+> the Avalonia desktop controls as they stood then. The desktop app has since
+> moved to `contrib/desktop-avalonia/`, so those paths no longer describe the
+> product build. Treat this section as dated context, not current status.
+
 ### ✅ Implemented
 
 - Animated streaming text with typewriter cursor (`TypewriterStreamingText` control — `apps/Harbor.App.Avalonia/Views/Controls/`)
@@ -358,47 +446,41 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ## 📊 Metrics
 
-> Counts measured 2026-09-28 (`ae3f932`) with `git ls-files` — see the
-> measuring command in the footnote. Re-measure before quoting.
+> Counts re-measured 2026-12-20 on `dev` at `ddda4183` — see the measuring
+> commands in the footnote. Re-measure before quoting. Rows that need a CI run
+> to count (passing tests, warnings) are not quoted here.
 
 | Metric | Value |
 |---|---|
-| .NET SDK | 10.0.302 |
-| Source projects (`src/`) | 55 (+26 in `contrib/`) |
-| `src/` projects with a README | 55/55 (CI-enforced) |
-| Test projects (`tests/`, csproj dirs) | 37 (incl. benchmarks + E2E harnesses) |
-| Unit tests passing | ~1350 (см. [PROJECT_STATUS.md](./PROJECT_STATUS.md)) |
-| E2E tests passing | 12 + CellForge PTY suite |
-| Builtin tools | 25 (`HarborToolSetKind.Full14` — enum name predates the count) |
-| Sample plugins | 4 CS-source + 4 DLL legacy |
-| TUI renderers | 6 projects in src/ (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Syntax, Tui.CellForge.Prompts) → 3 registered backends (`plain`, `ansi`, `cellforge` (alias `consoleex`)) + 8 in contrib/tui |
-| Desktop platforms | Avalonia (`apps/`); WPF / MAUI (`contrib/apps/`) |
+| .NET SDK pin (`global.json`) | 10.0.402, rollForward `latestPatch` |
+| Source projects (`src/`) | 60 csproj files |
+| Contrib projects (`contrib/`) | 34 csproj files, outside the product build |
+| Product apps (`apps/`) | 1 (`Harbor.App.Cli`) |
+| Test projects (`tests/`, csproj dirs) | 46 (incl. benchmarks + E2E harnesses) |
+| Sample plugins | 2 CS-source files in `samples/plugins-cs/`; 6 sample projects in `samples/plugins/` |
+| TUI projects in `src/` | 8 (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Primitives, Tui.CellForge.Syntax, Tui.CellForge.Prompts, Tui.CellForge.CodeGen); product backends `plain`, `ansi`, `cellforge` (alias `consoleex`) |
+| Desktop platforms | Avalonia in `contrib/desktop-avalonia/`; WPF / MAUI in `contrib/apps/` |
 | Web platforms | Blazor Server (`contrib/apps/`) |
-| Native LLM providers | 4 |
-| JSON-config providers | 13 |
-| Storage backends | 3 |
-| Analyzer packages | 7 |
-| `unsafe` blocks | 0 |
-| Warnings | 0 |
-| Errors | 0 |
+| Native LLM providers | 4 (Anthropic, OpenAI, Ollama, OpenAiCompatible) |
+| JSON-config providers | 13 files in `providers/` |
+| Storage backends | 3 (Jsonl, Memory, Sqlite) |
 
 <details>
 <summary>How these were measured</summary>
 
 ```bash
-git ls-files 'src/*/*.csproj' | wc -l          # 52
-git ls-files 'contrib/*/*.csproj' | wc -l      # 26
-git ls-files 'tests/*/*.csproj' | wc -l        # 37
-grep -h 'ToolName.Create(' src/Harbor.Tools.Builtin/Tools/*/*.cs | wc -l   # 20 (+1 interpolated mcp_ id)
+rg --files src -g '*.csproj' | wc -l        # 60
+rg --files contrib -g '*.csproj' | wc -l    # 34
+rg --files apps -g '*.csproj' | wc -l       # 1
+rg --files tests -g '*.csproj' | wc -l      # 46
+rg --files providers -g '*.json' | wc -l    # 13
+ls samples/plugins samples/plugins-cs       # 6 projects; 2 CS-source files
 ```
 
-Test counts come from the CI run log, not from a local enumeration — they move
-with every merge. Benchmark numbers are **not** in this table; they live only in
+Builtin tool and test pass counts are not in this table. They need a build or
+a CI run to count honestly, and this refresh ran neither locally. Benchmark
+numbers are **not** in this table either; they live only in
 [BENCHMARKS.md](./BENCHMARKS.md).
-
-> The **TUI renderers** row was re-measured on 2026-10-20, after ADR-019 moved
-> the SharpConsoleUI renderer out of the product. Every other row still carries
-> the 2026-09-28 measurement and has drifted with it.
 
 </details>
 

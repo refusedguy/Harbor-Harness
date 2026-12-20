@@ -1088,7 +1088,7 @@ by whole multiples, and its base is not a fixed amount of work.
 
 | Test | Claim | Gate | Measured |
 |---|---|---|---|
-| `AppendOnly_CostPerChange_StaysWithinBudget` | allocation per append+`Project` pair at 1024 transcript lines — the size where a per-change cost that grows with the transcript shows up | ≤ 128 KiB per pair (machine-independent, HARD) | **98 547 B** per pair (run 39372950798, PR #1807) — the same number the pre-#1747 ratio gate measured (12 318.3 KiB over 128 pairs) |
+| `AppendOnly_CostPerChange_StaysWithinBudget` | allocation per append+`Project` pair at 1024 transcript lines — the size where a per-change cost that grows with the transcript shows up | ≤ 128 KiB per pair at the time of this measurement (machine-independent, HARD); tightened to 52 KiB in Wave 6, see the note below | **98 547 B** per pair (run 39372950798, PR #1807) — the same number the pre-#1747 ratio gate measured (12 318.3 KiB over 128 pairs); historical value, not a fresh Wave 6 measurement |
 | `AppendOnly_CostPerChange_StaysWithinBudget` | time per append+`Project` pair, in **probe units** — the cost of one pair divided by the cost of one unit of the fixed calibration probe measured on the same runner in the same run | ≤ 1200 probe units per pair (machine-scaled, SOFT — stands down when the measurement is not trusted) | **297** probe units per pair — 0.118 ms/unit against a probe that costs 0.000398 ms/unit (run 39372950798) |
 
 The byte budget is **pinned from the CI measurement** — 98 547 B per pair at
@@ -1096,6 +1096,17 @@ The byte budget is **pinned from the CI measurement** — 98 547 B per pair at
 measured (12 318.3 KiB over 128 pairs) — so the budget leaves ~1.33× headroom,
 and a per-append full-map rebuild (the regression this gate exists for) lands
 several times above it.
+
+> **Wave 6 tightening (2026-12-20).** Wave 6 replaced the per-append rebuild in
+> `DefaultUiProjector.ProjectHistory` with persistent chunked row lists and a
+> zero-copy tail view, and tightened the gate constant
+> `ProjectHistoryScalingGates.MaxBytesPerPair` in
+> `tests/Harbor.Ui.Framework.Tests/ProjectHistoryScalingGates.cs` from 128 KiB
+> to 52 KiB. CI `test (ui)` passed with the tightened budget. The 98 547 B
+> value in the table above is the historical pre-tightening measurement and
+> stays as the historical record. The exact new per-pair byte count was not
+> surfaced in the CI logs, so no fresh value is quoted here. Do not read the
+> tightened budget as a measured 52 KiB result.
 
 > The `[perf-gate] project-history-cost: measured 128 unit(s) …` report line
 > prints into the `test (ui)` job log on every run — cite THAT run's values

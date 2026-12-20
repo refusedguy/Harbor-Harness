@@ -944,7 +944,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     /// <summary>Copy-on-select release (killer features §P6.4): extracts the
     /// selected text from the back buffer and ships it via OSC 52 — terminals
-    /// that support the sequence copy it, everything else ignores silently.</summary>
+    /// that support the sequence copy it, everything else ignores silently.
+    /// Confirmation goes to the transient toast seat, never the transcript.</summary>
     private async Task FinishSelectionAsync(int releaseX, int releaseY, CancellationToken ct)
     {
         int cols = Math.Max(1, host.ScreenSession.CurrentCols);
@@ -952,15 +953,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         string? text = host._selection.OnRelease(
             releaseX, releaseY, cols, rows,
             (x, y) => x >= 0 && x < cols && y >= 0 && y < rows ? host.ScreenSession.PaintBuffer.Get(x, y) : Cell.Blank);
+        host._selection.Clear();
         if (string.IsNullOrEmpty(text))
         {
             host._wake.Writer.TryWrite(null);
             return;
         }
 
-        await host.Backend.WriteAsync(ReplLifecycle.Utf8(Osc52Clipboard.Encode(text)), ct).ConfigureAwait(false);
-        host.Bridge.AppendSystemLine($"⧉ скопировано {text.Length} симв.");
-        host._selection.Clear();
+        await host.CopyToClipboardAsync(text, ct).ConfigureAwait(false);
         host._wake.Writer.TryWrite(null);
     }
 
