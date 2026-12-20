@@ -82,6 +82,29 @@ alternating attempts if running subsets. Three attempts are diagnostic, not a
 statistical proof. Count timeouts in the denominator and report `cost` as
 unknown until `usage.json` is wired.
 
+The same A/B pair is also shipped for OpenRouter, with model
+`openrouter/deepseek/deepseek-v4.1-flash-1214` in both the `model` field and
+`HARBOR_MODEL` env. The provider is `openrouter`
+(`providers/openrouter.json`). The runner passes any `*_API_KEY` variable from
+its own environment into the child process without writing the value into an
+artifact, so one exported key is enough:
+
+```bash
+export OPENROUTER_API_KEY=sk-...
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks --profile evals/profiles/openrouter-baseline.json \
+  --batch hashline-openrouter-baseline --attempts 3
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks --profile evals/profiles/openrouter-hashline.json \
+  --batch hashline-openrouter-treatment --attempts 3
+```
+
+The two OpenRouter profiles differ only by `HARBOR_HASHLINE=1` in the
+treatment profile `harbor.env`. The model is deliberately not the OpenRouter
+provider default (`anthropic/claude-3.5-sonnet` in `providers/openrouter.json`);
+`DefaultModelDocClaimTests` records that divergence for both fields of both
+profiles so a one-sided edit cannot pass quietly.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed

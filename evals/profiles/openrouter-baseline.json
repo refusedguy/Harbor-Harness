@@ -1,0 +1,13 @@
+{
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "provider": "openrouter",
+  "harbor": {
+    "dotnet": "dotnet",
+    "cliDll": "apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli.dll",
+    "env": {
+      "HARBOR_TUI": "plain",
+      "HARBOR_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      "DOTNET_NOLOGO": "1"
+    }
+  }
+}
