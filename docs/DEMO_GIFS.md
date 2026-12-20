@@ -393,7 +393,7 @@ frame delta and on a duration change outside ±500 ms, so the stale
 `approval` entry turned every run red, and a red run skips the commit
 step, so the README GIFs could not refresh either.
 
-The repair was to re-record the manifest from one real render (run
+The repair is to re-record the manifest from one real render (run
 `50626012768`, all four entries) rather than hand-assembling fields,
 and to widen the duration tolerance to 1000 ms for the separate hero
 cause: an extra transient screen enters the raw capture on some runs

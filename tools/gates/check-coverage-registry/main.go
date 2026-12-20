@@ -60,7 +60,6 @@ func Run(args []string) int {
 	minFiles := 0
 	minCovered := 0
 	statusPath := ""
-	strict := false
 	asJSON := false
 	selfTest := false
 
@@ -120,7 +119,7 @@ func Run(args []string) int {
 			}
 			minCovered = value
 		case "--strict":
-			strict = true
+			// Accepted as a no-op: a partial measurement always exits broken.
 		case "--json":
 			asJSON = true
 		case "--self-test":
@@ -171,14 +170,6 @@ func Run(args []string) int {
 
 	findings := evaluate(model, minFiles, minCovered, partial)
 
-	if partial && strict {
-		fmt.Fprintf(os.Stderr,
-			"error: the measurement is partial — %d suite(s) did not pass (%s), "+
-				"so the registry cannot be compared\n",
-			len(failed), strings.Join(failed, ", "))
-		return gate.Broken
-	}
-
 	if asJSON {
 		payload := jsonPayload{
 			Suites:            emptyIfNil(model.Suites),
@@ -214,6 +205,14 @@ func Run(args []string) int {
 		fmt.Printf("%d finding(s)\n", len(findings))
 	}
 
+	if partial {
+		fmt.Fprintf(os.Stderr,
+			"error: the measurement is PARTIAL — %d suite(s) did not pass (%s), "+
+				"%d report(s) could not be read (%s), so the registry was not fully compared\n",
+			len(failed), strings.Join(failed, ", "),
+			len(model.Unreadable), strings.Join(model.Unreadable, ", "))
+		return gate.Broken
+	}
 	if len(findings) > 0 {
 		return gate.Red
 	}
