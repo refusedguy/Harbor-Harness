@@ -324,7 +324,7 @@ public class VirtualizedChatTimelineTests
         bool thumb = false;
         for (int y = 0; y < 6; y++)
         {
-            if (buffer.Get(39, y).Rune == (int)Scrollbar.ThumbGlyph)
+            if (buffer.Get(39, y).Rune == (int)VirtualizedChatTimeline.ScrollbarThumbGlyph)
             {
                 thumb = true;
                 break;
@@ -341,7 +341,7 @@ public class VirtualizedChatTimelineTests
         bool fitThumb = false;
         for (int y = 0; y < 6; y++)
         {
-            fitThumb |= fitBuffer.Get(39, y).Rune == (int)Scrollbar.ThumbGlyph;
+            fitThumb |= fitBuffer.Get(39, y).Rune == (int)VirtualizedChatTimeline.ScrollbarThumbGlyph;
         }
 
         await Assert.That(fitThumb).IsFalse();

@@ -1,11 +1,14 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Harbor.Abstractions.Models;
 using Harbor.DesignSystem;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 
@@ -20,6 +23,7 @@ internal enum PreviewKind
     ScreenshotBaselines,
     Ce3ChatScreen,
     Ce4Repl,
+    MarkdownBlock,
 }
 
 internal sealed record PreviewScenario(
@@ -30,7 +34,14 @@ internal sealed record PreviewScenario(
     MascotMode MascotMode,
     bool ScrollTop = false,
     PreviewKind Kind = PreviewKind.Chat,
-    bool ProjectedStatus = false);
+    bool ProjectedStatus = false,
+    string Theme = "harbor-dark",
+    int ScrollRows = 0,
+    bool Busy = false,
+    bool Error = false,
+    bool LongCollapsed = false,
+    bool Streaming = false,
+    int ElapsedSeconds = 0);
 
 /// <summary>
 /// Deterministic fixture screens shared by the preview workflow and tests.
@@ -42,14 +53,25 @@ internal static class ScreenPreviewHarness
     internal static readonly PreviewScenario[] Scenarios =
     [
         new("chat-80x24", 80, 24, true, MascotMode.Footer),
+        new("chat-120x30", 120, 30, true, MascotMode.Footer, ProjectedStatus: true, ElapsedSeconds: 13),
         new("chat-120x36", 120, 36, true, MascotMode.Footer),
         new("chat-120x36-cache", 120, 36, true, MascotMode.Footer, ProjectedStatus: true),
         new("chat-120x36-panel-mascot", 120, 36, true, MascotMode.Panel),
         new("chat-120x36-scroll-top", 120, 36, true, MascotMode.Footer, true),
+        new("chat-120x36-mid-scroll", 120, 36, true, MascotMode.Footer, ScrollRows: 6),
+        new("chat-120x36-streaming", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Streaming: true),
+        new("chat-120x36-busy", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Busy: true),
+        new("chat-120x36-error", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Error: true),
+        new("chat-120x36-long-collapsed", 120, 36, true, MascotMode.Footer, LongCollapsed: true),
+        new("chat-120x36-light", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Theme: "harbor-light"),
+        new("chat-120x36-warm", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Theme: "harbor-warm"),
+        new("chat-120x36-cool", 120, 36, true, MascotMode.Footer, ProjectedStatus: true, Theme: "harbor-cool"),
         new("chat-120x36-legacy", 120, 36, false, MascotMode.Footer),
         new("chat-160x48", 160, 48, true, MascotMode.Footer),
         new("chat-200x40", 200, 40, true, MascotMode.Footer),
+        new("chat-200x50", 200, 50, true, MascotMode.Footer),
         new("ce3-chat-screen", 64, 14, false, MascotMode.Off, Kind: PreviewKind.Ce3ChatScreen),
+        new("ce3-markdown-block", 64, 18, false, MascotMode.Off, Kind: PreviewKind.MarkdownBlock),
         new("ce4-consoleex-repl", 80, 24, false, MascotMode.Off, Kind: PreviewKind.Ce4Repl),
         new("screenshot-baselines", 72, 18, false, MascotMode.Off, Kind: PreviewKind.ScreenshotBaselines),
         new("t3-sidebar", 30, 8, false, MascotMode.Off, Kind: PreviewKind.Sidebar),
@@ -60,7 +82,7 @@ internal static class ScreenPreviewHarness
     internal static ScreenBuffer Render(PreviewScenario scenario)
     {
         HarborTheme previousTheme = TerminalColorPalette.Current;
-        TerminalColorPalette.Apply(HarborTheme.HarborDark);
+        TerminalColorPalette.Apply(HarborTheme.ByName(scenario.Theme));
         ChatPalette.PinFrame();
         try
         {
@@ -72,6 +94,7 @@ internal static class ScreenPreviewHarness
                 PreviewKind.ScreenshotBaselines => RenderScreenshotBaselines(scenario),
                 PreviewKind.Ce3ChatScreen => RenderCe3ChatScreen(scenario),
                 PreviewKind.Ce4Repl => RenderCe4Repl(scenario),
+                PreviewKind.MarkdownBlock => RenderMarkdownBlock(scenario),
                 _ => RenderChat(scenario),
             };
         }
@@ -106,12 +129,57 @@ internal static class ScreenPreviewHarness
     {
         var state = new SideBarState(
             SessionTitle: "fix parser",
-            Model: "kilocode/hy3",
-            TokensIn: 1200,
-            TokensOut: 300,
-            CostUsd: 0.001);
+            SessionId: "0123456789abcdef",
+            Model: "deepseek/deepseek-v4.1-flash-1214",
+            TokensIn: 12_400,
+            TokensOut: 5_200,
+            CostUsd: 0.0021,
+            ModifiedFiles: ["src/app.cs", "src/parser.cs"],
+            LspErrors: 1,
+            LspWarnings: 3,
+            McpServers:
+            [
+                new McpServerStatus("git", McpServerState.Connected),
+                new McpServerStatus("fs", McpServerState.Error),
+            ],
+            Agent: "code",
+            MessageCount: 16,
+            ContextWindow: 10_000,
+            TokensCacheRead: 9_300,
+            TokensCacheWrite: 1_200);
         var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
         SideBarView.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows), state);
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderMarkdownBlock(PreviewScenario scenario)
+    {
+        const string markdown = """
+            # Release notes
+
+            The renderer is **fast**, *safe*, and [documented](https://example.com/docs).
+
+            ## Highlights
+            - alpha
+              - nested beta
+            - gamma
+
+            > quiet quote line with a long tail that wraps within the content column
+
+            | kind | value |
+            | --- | --- |
+            | speed | 1x |
+            | memory | low |
+
+            ```csharp
+            var answer = Compute();
+            // a long code line that extends past the content column to test clipping
+            ```
+            """;
+        var block = new AssistantMarkdownBlock(markdown);
+        int height = Math.Min(scenario.Rows, block.Measure(scenario.Cols).MinLines);
+        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        block.Paint(TestRender.Ctx(buffer, scenario.Cols, height));
         return buffer;
     }
 
@@ -182,26 +250,49 @@ internal static class ScreenPreviewHarness
     private static ScreenBuffer RenderChat(PreviewScenario scenario)
     {
         var composer = new ComposerController();
-        composer.Buffer.InsertText("fix the parser|");
+        composer.Buffer.InsertText(scenario.LongCollapsed ? "explain every parser stage|" : "fix the parser|");
         var status = new StatusViewModel
         {
-            Model = "kilocode/hy3",
-            Mode = StatusBarMode.Running,
+            Model = "kilocode/tencent/hy3:free",
+            Mode = scenario.Error ? StatusBarMode.Idle : StatusBarMode.Running,
+            Phase = scenario.Error ? AgentPhase.Errored
+                : scenario.Busy ? AgentPhase.ToolCall
+                : scenario.Streaming ? AgentPhase.Thinking
+                : AgentPhase.Auto,
         };
         status.SetContext(4300, 10_000);
         status.SetUsage(12_400, 5_200, 0.0021m);
+        status.SetCache(paidInputTokens: 700, cacheReadTokens: 9_300, cacheWriteTokens: 1_200);
 
         UiState? projectedState = null;
         if (scenario.ProjectedStatus)
         {
             projectedState = new UiState
             {
+                Ui = TerminalUiState.Empty with
+                {
+                    ScrollOffset = scenario.ScrollRows > 0 ? 60 : 25,
+                    ViewportLines = 20,
+                    TotalLines = 100,
+                },
                 Chat = ChatDomainState.Empty with
                 {
-                    Status = "running",
+                    Status = scenario.Error ? "error" : "running",
                     Provider = "kilocode",
-                    Model = "hy3",
+                    Model = scenario.Error ? "deepseek/deepseek-v4.1-flash-1214" : "tencent/hy3:free",
                     AgentName = "code",
+                    Lines = ImmutableArray.Create(
+                        new ChatLine(ChatRole.User, "user prompt"),
+                        new ChatLine(ChatRole.Assistant, "answer"),
+                        new ChatLine(ChatRole.Tool, "→ edit src/app.cs")),
+                    ToolCalls = ImmutableArray.Create(
+                        new ToolCallSnapshot("tc1", "edit", "✎", string.Empty, ToolCallState.Success, "ok", true, "src/app.cs"),
+                        new ToolCallSnapshot("tc2", "edit", "✎", string.Empty, ToolCallState.Success, "ok", true, "src/parser.cs")),
+                    Diagnostics = ImmutableArray.Create(
+                        new DiagnosticIssue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Error, "csharp", "src/app.cs", 12, "CS0103"),
+                        new DiagnosticIssue(DiagnosticIssueSource.LanguageServer, DiagnosticIssueSeverity.Warning, "csharp", "src/parser.cs", 4, "unused"),
+                        new DiagnosticIssue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Error, "node", null, 0, "npm ERR!"),
+                        new DiagnosticIssue(DiagnosticIssueSource.ToolOutput, DiagnosticIssueSeverity.Warning, "node", null, 0, "npm WARN")),
                     Cost = new CostSnapshot(
                         TokensIn: 12_400,
                         TokensOut: 5_200,
@@ -227,15 +318,44 @@ internal static class ScreenPreviewHarness
             screen.Composer.ShowChrome = true;
             screen.Status.ShowChrome = true;
             screen.Timeline.Timeline.ShowSeparators = true;
+            screen.Timeline.Timeline.ShowScrollbar = true;
         }
 
         if (projectedState is not null)
         {
             screen.Status.ProjectedState = projectedState;
+            if (scenario.ElapsedSeconds > 0)
+            {
+                screen.Status.ProjectedElapsed = TimeSpan.FromSeconds(scenario.ElapsedSeconds);
+            }
+
             if (screen.Sidebar is not null)
             {
                 screen.Sidebar.State = SideBarView.ProjectFromStore(projectedState);
             }
+        }
+        else if (screen.Sidebar is not null)
+        {
+            screen.Sidebar.State = new SideBarState(
+                SessionTitle: "fix parser",
+                SessionId: "0123456789abcdef",
+                Model: "kilocode/tencent/hy3:free",
+                TokensIn: 12_400,
+                TokensOut: 5_200,
+                CostUsd: 0.0021,
+                ModifiedFiles: ["src/app.cs", "src/parser.cs"],
+                LspErrors: 1,
+                LspWarnings: 3,
+                McpServers:
+                [
+                    new McpServerStatus("git", McpServerState.Connected),
+                    new McpServerStatus("fs", McpServerState.Error),
+                ],
+                Agent: "code",
+                MessageCount: 16,
+                ContextWindow: 10_000,
+                TokensCacheRead: 9_300,
+                TokensCacheWrite: 1_200);
         }
 
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
@@ -249,10 +369,43 @@ internal static class ScreenPreviewHarness
             timeline.Append(new SystemBlock("context compacted"));
         }
 
+        if (scenario.LongCollapsed)
+        {
+            timeline.Append(new UserBlock(string.Join("\n", Enumerable.Range(0, 16).Select(n => $"stage {n}: inspect parser input"))));
+            timeline.Append(new AssistantMarkdownBlock(
+                "## Long answer\n" + string.Join("\n", Enumerable.Range(0, 18).Select(n => $"- detail {n} with a long explanation that wraps within the feed column"))));
+        }
+
+        if (scenario.Streaming)
+        {
+            var stream = new StreamingMarkdownBlock();
+            stream.Push("## Live answer\nLooking **at** it.\n> quoted note\n- step one\n```csharp\nvar x = 1;\n");
+            timeline.Append(stream);
+        }
+
+        if (scenario.Busy)
+        {
+            timeline.Append(new ToolCallBlock(new ToolCallInfo("tc-live", "bash", "{\"command\":\"dotnet test\"}")));
+        }
+
+        if (scenario.Error)
+        {
+            var failed = new ToolCallBlock(new ToolCallInfo("tc-fail", "edit", "{\"path\":\"src/parser.cs\"}"));
+            failed.Complete(new ToolResultBody("failed to patch parser", isError: true, duration: TimeSpan.FromMilliseconds(180)));
+            timeline.Append(failed);
+            timeline.Append(new SystemBlock("✗ error: build failed with 2 diagnostics", isError: true));
+        }
+
         _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
         if (scenario.ScrollTop)
         {
             timeline.ScrollToTop();
+            _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
+        }
+
+        if (scenario.ScrollRows > 0)
+        {
+            timeline.ScrollUp(scenario.ScrollRows);
             _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
         }
 

@@ -76,11 +76,19 @@ public class ContentRectTests
     }
 
     [Test]
-    public async Task ComposerPanel_ChromeOn_ShortRect_FallsBackToLegacy()
+    public async Task ComposerPanel_ChromeOn_ThreeRowRect_IsFlushChrome()
     {
         var panel = new ComposerPanel("c", new ComposerController(), 10, 3) { ShowChrome = true };
         panel.Rect = new Rect(0, 0, 10, 3);
-        await Assert.That(panel.ContentRect).IsEqualTo(new Rect(0, 0, 10, 3));
+        await Assert.That(panel.ContentRect).IsEqualTo(new Rect(0, 1, 10, 1));
+    }
+
+    [Test]
+    public async Task ComposerPanel_ChromeOn_ShortRect_FallsBackToLegacy()
+    {
+        var panel = new ComposerPanel("c", new ComposerController(), 10, 2) { ShowChrome = true };
+        panel.Rect = new Rect(0, 0, 10, 2);
+        await Assert.That(panel.ContentRect).IsEqualTo(new Rect(0, 0, 10, 2));
     }
 
     [Test]

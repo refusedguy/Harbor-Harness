@@ -19,7 +19,7 @@ public class PanelChromeTests
         await Assert.That(PanelChrome.TitleStyle.Fg).IsEqualTo(ChatPalette.Accent);
         await Assert.That(PanelChrome.PanelBackground).IsEqualTo(ChatPalette.Panel);
         await Assert.That(PanelChrome.SurfaceBackground).IsEqualTo(ChatPalette.Surface);
-        await Assert.That(PanelChrome.SeparatorStyle).IsEqualTo(ChatPalette.Dim);
+        await Assert.That(PanelChrome.SeparatorStyle).IsEqualTo(new CellStyle(ChatPalette.Border));
     }
 
     [Test]
@@ -244,7 +244,7 @@ public class PanelChromeTests
     }
 
     [Test]
-    public async Task Timeline_SeparatorsOn_DrawsDimDividers()
+    public async Task Timeline_SeparatorsOn_DrawsQuietBorderDividers()
     {
         var buffer = TestRender.Buffer(30, 8);
         var tl = new VirtualizedChatTimeline { ShowSeparators = true };
@@ -256,26 +256,26 @@ public class PanelChromeTests
         string art = TestRender.Art(buffer);
         await Assert.That(art.Contains('─')).IsTrue();
 
-        // Separator cells use the palette Dim tone — never a hardcoded color.
+        // Separator cells use the quiet palette Border tone — never a hardcoded color.
         string[] artRows = TestRender.Art(buffer).Split('\n');
-        bool anyDimRule = false;
-        for (int y = 0; y < 8 && !anyDimRule; y++)
+        bool anyBorderRule = false;
+        for (int y = 0; y < 8 && !anyBorderRule; y++)
         {
             for (int x = 0; x < 30; x++)
             {
-                if (buffer.Get(x, y).Style == ChatPalette.Dim && artRows[y][x] == '─')
+                if (buffer.Get(x, y).Style.Fg == ChatPalette.Border && artRows[y][x] == '─')
                 {
-                    anyDimRule = true;
+                    anyBorderRule = true;
                     break;
                 }
             }
         }
 
-        await Assert.That(anyDimRule).IsTrue();
+        await Assert.That(anyBorderRule).IsTrue();
     }
 
     [Test]
-    public async Task Timeline_SeparatorsOn_IndentsContent_AndSpansFullWidth()
+    public async Task Timeline_SeparatorsOn_AlignsToFeedPadding_NotOverScrollbar()
     {
         var buffer = TestRender.Buffer(30, 8);
         var tl = new VirtualizedChatTimeline { ShowSeparators = true };
@@ -294,8 +294,11 @@ public class PanelChromeTests
 
         int sepRow = Array.FindIndex(rows, r => r.Contains(PanelChrome.RuleGlyph));
         await Assert.That(sepRow).IsGreaterThanOrEqualTo(0);
-        await Assert.That(buffer.Get(0, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
-        await Assert.That(buffer.Get(29, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
+        int lastContentX = 30 - VirtualizedChatTimeline.FeedRightPadding - 1;
+        await Assert.That(buffer.Get(VirtualizedChatTimeline.FeedLeftPadding, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
+        await Assert.That(buffer.Get(lastContentX, sepRow).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
+        await Assert.That(buffer.Get(0, sepRow).Rune).IsNotEqualTo((int)PanelChrome.RuleGlyph);
+        await Assert.That(buffer.Get(29, sepRow).Rune).IsNotEqualTo((int)PanelChrome.RuleGlyph);
     }
 
     // ── Border boxes (#553: seven private copies collapsed into one painter) ──
