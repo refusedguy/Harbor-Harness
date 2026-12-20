@@ -24,6 +24,7 @@ public sealed class ProviderRegistry : IProviderRegistry
     // see ToolRegistry.cs for the full rationale.
     private readonly ConcurrentDictionary<ProviderId, Lazy<ILlmClient>> _clients = new();
     private readonly ILogger<ProviderRegistry> _logger;
+    private readonly Func<ProviderId, CancellationToken, Task<bool>>? _isProviderConfigured;
 
     // ROP-C П.7: shared short-TTL catalog cache keyed by provider id.
     // GetModelsAsync is a real HTTP round-trip on some providers (Ollama),
@@ -67,10 +68,20 @@ public sealed class ProviderRegistry : IProviderRegistry
     ///     nothing and reads <see cref="TimeProvider.System" />; a test passes
     ///     a manual clock so the catalogue entry can be aged on demand.
     /// </param>
-    public ProviderRegistry(ILogger<ProviderRegistry> logger, TimeProvider? timeProvider = null)
+    /// <param name="isProviderConfigured">
+    ///     Optional availability filter for the model fan-out. A keyed provider
+    ///     without a configured key is skipped before any catalog request is
+    ///     dispatched. Null includes every registered provider (registry tests
+    ///     and plugin-only hosts).
+    /// </param>
+    public ProviderRegistry(
+        ILogger<ProviderRegistry> logger,
+        TimeProvider? timeProvider = null,
+        Func<ProviderId, CancellationToken, Task<bool>>? isProviderConfigured = null)
     {
         _logger = logger;
         _time = timeProvider ?? TimeProvider.System;
+        _isProviderConfigured = isProviderConfigured;
     }
 
     /// <inheritdoc />
@@ -172,6 +183,20 @@ public sealed class ProviderRegistry : IProviderRegistry
             return Result.Success<IReadOnlyList<ModelInfo>>(Array.Empty<ModelInfo>());
         }
 
+        if (_isProviderConfigured is not null)
+        {
+            var configured = new List<ProviderId>(providers.Length);
+            for (int i = 0; i < providers.Length; i++)
+            {
+                if (await IsConfiguredAsync(providers[i], cancellationToken).ConfigureAwait(false))
+                    configured.Add(providers[i]);
+            }
+
+            providers = configured.ToArray();
+            if (providers.Length == 0)
+                return Result.Success<IReadOnlyList<ModelInfo>>(Array.Empty<ModelInfo>());
+        }
+
         int providerCount = providers.Length;
         var tasksArray = ArrayPool<Task<Result<IReadOnlyList<ModelInfo>>>>.Shared.Rent(providerCount);
         List<string>? errors = null;
@@ -268,6 +293,24 @@ public sealed class ProviderRegistry : IProviderRegistry
             // Clear the rented portion (Task references) before returning to the pool.
             Array.Clear(tasksArray, 0, providerCount);
             ArrayPool<Task<Result<IReadOnlyList<ModelInfo>>>>.Shared.Return(tasksArray);
+        }
+    }
+
+    private async Task<bool> IsConfiguredAsync(ProviderId providerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await _isProviderConfigured!(providerId, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch
+        {
+            // A broken availability lookup must not fan out to a provider whose
+            // key state is unknown.
+            return false;
         }
     }
 

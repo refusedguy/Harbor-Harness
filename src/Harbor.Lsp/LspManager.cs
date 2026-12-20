@@ -426,7 +426,14 @@ public sealed class LspManager : ILspService
                 _ = _unavailable.TryAdd(definition.Id, 0);
             }
 
-            if (permanent)
+            if (permanent && missingBinary)
+            {
+                // An absent optional binary (e.g. pyright-langserver) is an
+                // expected state, not a failure: one calm line, no stack
+                // trace. The _unavailable latch above keeps it to once.
+                LspManagerLog.ServerNotInstalled(_logger, definition.Language, definition.Command);
+            }
+            else if (permanent)
             {
                 LspManagerLog.ServerUnavailable(_logger, ex, definition.Language, definition.Command);
             }
@@ -590,4 +597,7 @@ internal static partial class LspManagerLog
 
     [LoggerMessage(EventId = 18, Level = LogLevel.Debug, Message = "LSP: no diagnostics publication for {File} within {Timeout} after change — continuing with the cached set")]
     public static partial void DiagnosticsWaitTimedOut(ILogger logger, string file, TimeSpan timeout);
+
+    [LoggerMessage(EventId = 19, Level = LogLevel.Information, Message = "LSP: {Language} server '{Command}' is not installed — diagnostics/definition disabled for this language (server-unavailable)")]
+    public static partial void ServerNotInstalled(ILogger logger, string language, string command);
 }

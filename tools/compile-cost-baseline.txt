@@ -67,7 +67,6 @@ source ci-run 39483960190, arm c-verbose (the serial compile of 2026-10-20), log
 
 [project]
 apps/Harbor.App.Cli/Harbor.App.Cli.csproj | 29.0 | 114 | 17331
-build/_build.csproj | 0.1 | 32 | 3638
 samples/plugins/Harbor.Plugin.FileTree/Harbor.Plugin.FileTree.csproj | 0.0 | 1 | 145
 samples/plugins/Harbor.Plugin.GitTools/Harbor.Plugin.GitTools.csproj | 0.1 | 1 | 443
 samples/plugins/Harbor.Plugin.TodoWrite/Harbor.Plugin.TodoWrite.csproj | 0.1 | 1 | 427
@@ -172,7 +171,6 @@ tools/Harbor.Evals/Harbor.Evals.csproj | 0.1 | 10 | 954
 
 [radius]
 apps/Harbor.App.Cli/Harbor.App.Cli.csproj | 2 | 30.4
-build/_build.csproj | 0 | 0.1
 samples/plugins/Harbor.Plugin.FileTree/Harbor.Plugin.FileTree.csproj | 0 | 0.0
 samples/plugins/Harbor.Plugin.GitTools/Harbor.Plugin.GitTools.csproj | 0 | 0.1
 samples/plugins/Harbor.Plugin.TodoWrite/Harbor.Plugin.TodoWrite.csproj | 0 | 0.1

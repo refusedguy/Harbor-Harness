@@ -29,9 +29,6 @@ internal static class ProviderFactories
 {
     internal static ProviderRegistry CreateProviderRegistry(HarborCompositionContext ctx, IServiceCollection services)
     {
-        var registry = new ProviderRegistry(ctx.LoggerFactory.CreateLogger<ProviderRegistry>());
-        var pb = new ProviderRegistryBuilder(registry, ctx.LoggerFactory);
-
         // The CLI flavor takes its provider clients from the factory; the desktop
         // flavor takes the clients of the providers it discovers in
         // providers/*.json from the same factory (#1854 — the desktop flavor used
@@ -47,6 +44,32 @@ internal static class ProviderFactories
         // URLs from OllamaConfig.BaseUrl, so passing the snapshotted host into
         // the factory is what makes the setting effective (HC-40).
         string ollamaHost = Environment.GetEnvironmentVariable("OLLAMA_HOST") ?? "http://localhost:11434";
+
+        AuthStore? cliAuthStore = null;
+        IAuthResolver? keyResolver;
+        if (ctx.Options.Providers == HarborProviderFlavor.Desktop)
+        {
+            keyResolver = ctx.Options.DesktopAuthResolver;
+        }
+        else
+        {
+            AuthStore store = bootstrapSp.GetRequiredService<AuthStore>();
+            cliAuthStore = store;
+            keyResolver = new ConfigAuthResolver(store, string.Empty);
+        }
+
+        Func<ProviderId, CancellationToken, Task<bool>>? providerConfigured = null;
+        if (keyResolver is not null)
+        {
+            IAuthResolver configuredResolver = keyResolver;
+            providerConfigured = (providerId, ct) =>
+                IsProviderConfiguredAsync(configuredResolver, providerId, ct);
+        }
+
+        var registry = new ProviderRegistry(
+            ctx.LoggerFactory.CreateLogger<ProviderRegistry>(),
+            isProviderConfigured: providerConfigured);
+        var pb = new ProviderRegistryBuilder(registry, ctx.LoggerFactory);
 
         if (ctx.Options.Providers == HarborProviderFlavor.Desktop)
         {
@@ -71,7 +94,8 @@ internal static class ProviderFactories
         else
         {
             // CLI flavor needs IHttpClientFactory named clients + AuthStore.
-            var authStore = bootstrapSp.GetRequiredService<AuthStore>();
+            AuthStore authStore = cliAuthStore
+                ?? throw new InvalidOperationException("CLI provider composition requires AuthStore.");
             string cacheDir = Path.Combine(ctx.Options.HarborDir, "cache", "providers");
 
             // The ollama client comes from the factory's named "ollama" client:
@@ -98,6 +122,19 @@ internal static class ProviderFactories
         ctx.Options.StartupCheckpoint?.Invoke("provider-discovery");
         ProviderFactoriesLog.ProvidersRegistered(ctx.Logger, registry.GetRegisteredProviderIds().Count);
         return registry;
+    }
+
+    private static async Task<bool> IsProviderConfiguredAsync(
+        IAuthResolver resolver,
+        ProviderId providerId,
+        CancellationToken ct)
+    {
+        ProviderPresets.Preset? preset = ProviderPresets.Find(providerId.Value);
+        if (preset is { RequiresApiKey: false })
+            return true;
+
+        var key = await resolver.ResolveApiKeyAsync(providerId.Value, ct).ConfigureAwait(false);
+        return key.IsSuccess;
     }
 
 #if HARBOR_WITH_ALL_PROVIDERS

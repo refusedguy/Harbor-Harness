@@ -27,14 +27,31 @@ internal static class TuiModule
         this IServiceCollection services,
         HarborCompositionContext ctx)
     {
-        string defaultTui = string.IsNullOrEmpty(ctx.Options.DefaultTuiRenderer) || ctx.Options.DefaultTuiRenderer == "auto"
-            ? "spectre-tui"
-            : ctx.Options.DefaultTuiRenderer;
+        // Server mode (HARBOR_MODE=ipc-server, i.e. `harbor serve` / the systemd
+        // unit) renders nothing: pin the harmless plain backend as the default
+        // so a daemon never resolves, or warns about, an interactive renderer
+        // nobody asked for.
+        bool serverMode = string.Equals(
+            HarborEnv.Get(HarborEnv.Mode)?.Trim(), "ipc-server", StringComparison.OrdinalIgnoreCase);
+        bool optionExplicit = !string.IsNullOrEmpty(ctx.Options.DefaultTuiRenderer)
+            && ctx.Options.DefaultTuiRenderer != "auto";
+#if HARBOR_WITH_SPECTRE_TUI
+        string flavorDefault = "spectre-tui";
+#else
+        string flavorDefault = "plain";
+#endif
+        string defaultTui = optionExplicit
+            ? ctx.Options.DefaultTuiRenderer!
+            : serverMode ? "plain" : flavorDefault;
         // CellForge lives in src/Harbor.Tui.CellForge (always compiled in) and is not gated by
         // HARBOR_WITH_SPECTRE_TUI — the registry resolves its canonical
         // `cellforge` id and the legacy `consoleex` alias on every build.
         string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
-        string requested = string.IsNullOrWhiteSpace(envTui) ? defaultTui : envTui.Trim();
+        bool envExplicit = !string.IsNullOrWhiteSpace(envTui);
+        // An explicit HARBOR_TUI still wins in server mode (a known id resolves
+        // normally); only the built-in default is pinned to plain above.
+        string requested = envExplicit ? envTui.Trim() : defaultTui;
+        bool explicitlyRequested = envExplicit || optionExplicit;
 
         // #581: `Build` merges the plugin-contributed backends (#581's new
         // `IPluginLoadHost.RegisterTuiBackend` door) into the compiled-in set, so a
@@ -48,11 +65,18 @@ internal static class TuiModule
         {
             // #581: the "available" set is `registry.Keys` — the same source the
             // swap table and the resolution above read. There is no second list.
-            TuiModuleLog.UnknownTuiFallback(
-                ctx.Logger,
-                requested,
-                tui,
-                string.Join(", ", registry.Keys.Order(StringComparer.Ordinal)));
+            // A user-chosen id earns the warning; the built-in default landing
+            // on the fallback (minimal builds, server mode) is informational,
+            // not a misconfiguration — never warn about a value nobody set.
+            string available = string.Join(", ", registry.Keys.Order(StringComparer.Ordinal));
+            if (explicitlyRequested)
+            {
+                TuiModuleLog.UnknownTuiFallback(ctx.Logger, requested, tui, available);
+            }
+            else
+            {
+                TuiModuleLog.DefaultTuiFallback(ctx.Logger, requested, tui, available);
+            }
         }
 #if HARBOR_WITH_SPECTRE_TUI
         TuiModuleLog.TuiRenderer(ctx.Logger, tui);
@@ -160,4 +184,7 @@ internal static partial class TuiModuleLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "TUI renderer: {Tui} (CellForge always enabled, Spectre off)")]
     public static partial void TuiRendererCellForge(ILogger logger, string tui);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "Default HARBOR_TUI '{Requested}' is not compiled into this build; using '{Fallback}'. Available: {Available}")]
+    public static partial void DefaultTuiFallback(ILogger logger, string requested, string fallback, string available);
 }
