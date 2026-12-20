@@ -45,13 +45,8 @@ internal sealed class AttachSessionStore(ISessionStore inner) : ISessionStore
         string sessionId, CancellationToken ct = default)
     {
         Result<IReadOnlyList<AgentMessage>> messages = await GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
-        if (messages.IsFailure)
-        {
-            return messages.ConvertFailure<SessionTranscript>();
-        }
-
-        return Result.Success(new SessionTranscript(
-            messages.Value,
+        return messages.Map(history => new SessionTranscript(
+            history,
             new TranscriptIntegrity(0, false, Array.Empty<ToolCallPart>())));
     }
 
