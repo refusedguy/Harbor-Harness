@@ -1,5 +1,5 @@
 Harbor — modular AI coding agent [cellforge]                                    
-model: mock/mock-model | ввод — текст, /help — команды, Ctrl+C×2 — выход        
+model: mock/mock-model · Ctrl+C×2 — выход                                       
 YOU                                                                             
 │ скажи привет                                                                  
                                                                                 
