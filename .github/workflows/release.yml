@@ -318,9 +318,12 @@ jobs:
           {
             echo "## Harbor ${TAG}"
             echo
-            # Extract the matching CHANGELOG.md section if present.
-            if [ -f CHANGELOG.md ] && grep -q "## \[.*${VERSION}" CHANGELOG.md; then
-              awk -v pat="## \\[.*${VERSION}" 'BEGIN{p=0} $0 ~ pat {p=1; print; next} /^## / && p {exit} p {print}' CHANGELOG.md
+            # Extract the matching CHANGELOG.md section if present. Match the
+            # exact heading as a fixed string; a regex grep on the dotted
+            # version matched old dated headings (2026-07 contains 0.6.0
+            # with wildcard dots), and awk then died on the unescaped "[".
+            if [ -f CHANGELOG.md ] && grep -qF "## [${VERSION}]" CHANGELOG.md; then
+              awk -v heading="## [${VERSION}]" 'BEGIN{p=0} index($0, heading) == 1 {p=1; print; next} /^## / && p {exit} p {print}' CHANGELOG.md
               echo
             fi
             echo "### Commits"
