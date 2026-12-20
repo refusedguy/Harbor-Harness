@@ -112,6 +112,17 @@ internal static class CafHeadlessCommands
 
 #if HARBOR_WITH_DAEMON
 /// <summary>
+///     <c>attach</c> verb handler: open the full-screen CellForge REPL against
+///     a running daemon. Daemon-gated like the IPC client assembly.
+/// </summary>
+internal static class CafAttachCommands
+{
+    /// <summary>Attach the full-screen CellForge REPL to a running Harbor daemon.</summary>
+    public static async Task<int> Attach([Argument]params string[] args) =>
+        await AttachVerb.RunAsync(NullLogger.Instance, args).ConfigureAwait(false);
+}
+
+/// <summary>
 ///     CAF-E slice 2 (#1290): <c>ide</c> verb handler (editor stdio bridge).
 ///     See the remarks on <see cref="CafAskCommands" /> for the single-builder
 ///     rule and the <c>--flag</c> deferral. Daemon-gated like the manual

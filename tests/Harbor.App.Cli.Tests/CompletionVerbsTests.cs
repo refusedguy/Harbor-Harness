@@ -76,7 +76,7 @@ public class CompletionVerbsTests : CafVerbTestBase
     {
         string[] expected =
         [
-            "daemon", "status", "ide", "plugin", "skill", "headless",
+            "daemon", "status", "ide", "attach", "plugin", "skill", "headless",
             "run", "mcp", "catalog", "import-rules", "prompt", "tools",
             "pr", "project", "handoff", "issue", "completions", "task",
         ];
@@ -126,6 +126,13 @@ public class CompletionVerbsTests : CafVerbTestBase
     {
         foreach (string verb in CliVerbCatalog.All)
         {
+            if (verb == "attach")
+            {
+                await Assert.That(TuiMode.IsInteractiveCommand([verb])).IsTrue()
+                    .Because("attach launches the full-screen CellForge REPL and must suppress console logging");
+                continue;
+            }
+
             await Assert.That(TuiMode.IsInteractiveCommand([verb])).IsFalse()
                 .Because($"one-shot verb '{verb}' must not suppress console logging as an interactive TUI");
         }

@@ -47,6 +47,9 @@ internal static class CliVerbCatalog
         new("mcp", []),
         new("serve", []),
         new("tui", []),
+#if HARBOR_WITH_DAEMON
+        new("attach", [], OneShot: false),
+#endif
         new("events", []),
         new("storage", []),
         new("logs", []),
