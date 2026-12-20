@@ -65,8 +65,8 @@ public class JsonlMessageCacheTests
             string last = sessionIds[^1];
             var firstRead = await store.GetMessagesAsync(last);
             var secondRead = await store.GetMessagesAsync(last);
-            await Assert.That(firstRead.IsSuccessful).IsTrue();
-            await Assert.That(secondRead.IsSuccessful).IsTrue();
+            await Assert.That(firstRead).IsSuccessful();
+            await Assert.That(secondRead).IsSuccessful();
             await Assert.That(ReferenceEquals(firstRead.Value, secondRead.Value)).IsTrue();
 
             // Every session still reads its own message after evictions.

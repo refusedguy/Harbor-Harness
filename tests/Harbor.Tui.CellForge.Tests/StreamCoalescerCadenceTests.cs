@@ -83,7 +83,7 @@ public class StreamCoalescerCadenceTests
         bridge.Tick(nowMs: 64);
         await Assert.That(LiveText(panel)).IsEqualTo("line-1\nline-2\nline-3\nline-4\nline-5");
 
-        _ = panel.Timeline.PrepareFrame(width: 60, viewportH: 3);
+        panel.Timeline.PrepareFrame(width: 60, viewportH: 3);
         await Assert.That(panel.Timeline.FollowTail).IsTrue()
             .Because("streaming reveals keep the feed pinned to the live tail");
         await Assert.That(panel.Timeline.ScrollY)
