@@ -20,7 +20,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
-    <!-- Versioning: <Version> is the single source; assembly and file versions derive from it. -->
+    <!-- Versioning: the Version property is the single source; assembly and file versions derive from it. -->
     <Version>0.5.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
