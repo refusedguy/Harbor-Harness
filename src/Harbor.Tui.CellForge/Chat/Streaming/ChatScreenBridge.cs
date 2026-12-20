@@ -857,7 +857,10 @@ public sealed class ChatScreenBridge : IDisposable
                 model = model[..separator].TrimEnd();
             }
 
-            timeline.ReplaceLast(new SystemBlock(banner + " · " + model, isError: false));
+            // Keep the banner and model on separate logical rows: a narrow
+            // 60-column resize must not split "model: <id>" across a wrap.
+            timeline.ReplaceLast(new SystemBlock(
+                banner + "\n" + model + " · Ctrl+C×2 — выход", isError: false));
             timeline.MarkLastDirty();
             return;
         }

@@ -225,7 +225,7 @@ public class ScreenRenderMatrixTests
                 await Assert.That(timeline.Width).IsEqualTo(cols);
             }
 
-            if (composer.Height >= 3)
+            if (composer.Height >= 4)
             {
                 await Assert.That(screen.Composer.ContentRect.Height).IsEqualTo(composer.Height - 2);
                 await Assert.That(buffer.Get(composer.X, composer.Y).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);

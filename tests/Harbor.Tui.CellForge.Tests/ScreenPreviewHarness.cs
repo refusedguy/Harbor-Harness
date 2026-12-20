@@ -25,6 +25,7 @@ internal enum PreviewKind
     Ce4Repl,
     MarkdownBlock,
     Overlay,
+    Scrollbar,
 }
 
 internal sealed record PreviewScenario(
@@ -77,6 +78,7 @@ internal static class ScreenPreviewHarness
         new("ce4-consoleex-repl", 80, 24, false, MascotMode.Off, Kind: PreviewKind.Ce4Repl),
         new("screenshot-baselines", 72, 18, false, MascotMode.Off, Kind: PreviewKind.ScreenshotBaselines),
         new("t3-sidebar", 30, 8, false, MascotMode.Off, Kind: PreviewKind.Sidebar),
+        new("t3-scrollbar", 4, 8, false, MascotMode.Off, Kind: PreviewKind.Scrollbar),
         new("t3-toolcall-block", 48, 3, false, MascotMode.Off, Kind: PreviewKind.ToolCallBlock),
         new("t3-user-block", 40, 3, false, MascotMode.Off, Kind: PreviewKind.UserBlock),
         new("overlay-dialog-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "dialog"),
@@ -100,6 +102,7 @@ internal static class ScreenPreviewHarness
                 PreviewKind.Ce4Repl => RenderCe4Repl(scenario),
                 PreviewKind.MarkdownBlock => RenderMarkdownBlock(scenario),
                 PreviewKind.Overlay => RenderOverlay(scenario),
+                PreviewKind.Scrollbar => RenderScrollbar(scenario),
                 _ => RenderChat(scenario),
             };
         }
@@ -127,6 +130,16 @@ internal static class ScreenPreviewHarness
         int h1 = running.Measure(scenario.Cols).MinLines;
         running.Paint(TestRender.Ctx(buffer, scenario.Cols, h1));
         done.Paint(TestRender.Ctx(buffer, 0, h1, scenario.Cols, Math.Max(1, scenario.Rows - h1)));
+        return buffer;
+    }
+
+    private static ScreenBuffer RenderScrollbar(PreviewScenario scenario)
+    {
+        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var viewport = new ScrollableViewport();
+        viewport.Configure(100, scenario.Rows);
+        viewport.SetOffset(20);
+        _ = Scrollbar.TryPaint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows), viewport);
         return buffer;
     }
 

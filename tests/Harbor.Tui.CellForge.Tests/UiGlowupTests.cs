@@ -20,8 +20,10 @@ namespace Harbor.Tui.CellForge.Tests;
 /// fallbacks, reduced motion, focus pause, rich status/sidebar rows and
 /// composer/markdown polish.
 /// </summary>
-// #58: serialized vs theme tests — rendering reads global TerminalColorPalette.
-[NotInParallel("pty")]
+// #58: serialized vs theme tests — rendering reads global TerminalColorPalette,
+// and the motion/colour tests mutate process-wide overrides. Bare
+// [NotInParallel] keeps these tests completely alone.
+[NotInParallel]
 public class UiGlowupTests
 {
     [After(Test)]
@@ -504,7 +506,7 @@ public class UiGlowupTests
     // ── Welcome banner ─────────────────────────────────────────────────────
 
     [Test]
-    public async Task WelcomeBanner_FoldsModelHelpLine_IntoOneQuietLine()
+    public async Task WelcomeBanner_FoldsModelHelpLine_IntoOneBlock()
     {
         var bus = new FakeEventBus();
         var panel = new ChatTimelinePanel("chat", 20, 4);
@@ -518,6 +520,7 @@ public class UiGlowupTests
         string raw = panel.Timeline.BlockAt(0).RawText();
         await Assert.That(raw).Contains("Harbor — modular AI coding agent [cellforge]");
         await Assert.That(raw).Contains("model: mock/test-model");
+        await Assert.That(raw).Contains("Ctrl+C×2 — выход");
         await Assert.That(raw).DoesNotContain("/help");
     }
 
@@ -547,24 +550,25 @@ public class UiGlowupTests
     }
 
     [Test]
-    public async Task ComposerPanel_LongWrappedLine_ShowsLastSegmentAtCaret()
+    public async Task ComposerPanel_LongWrappedLine_ScrollsToKeepCaretVisible()
     {
         var composer = new ComposerController();
-        composer.Buffer.InsertText("abcdefghijklmnopqrstuvwxyz0123456789");
-        var panel = new ComposerPanel("c", composer, 10, 3)
+        composer.Buffer.InsertText("abcdefghijklmnopqrstuvwxyz0123456789\nend");
+        var panel = new ComposerPanel("c", composer, 10, 4)
         {
             ShowChrome = true,
             ShowFeedback = true,
         };
-        panel.Rect = new Rect(0, 0, 18, 3);
-        var buffer = TestRender.Buffer(18, 3);
+        panel.Rect = new Rect(0, 0, 18, 4);
+        var buffer = TestRender.Buffer(18, 4);
 
         panel.Paint(buffer);
 
         string[] rows = TestRender.Art(buffer).Split('\n');
         await Assert.That(rows[0]).Contains("INPUT");
         await Assert.That(rows[1]).Contains("23456789");
-        await Assert.That(rows[1]).DoesNotContain("abcdef");
-        await Assert.That(rows[2]).IsEqualTo(new string('─', 18));
+        await Assert.That(rows[2]).Contains("end");
+        await Assert.That(rows[1] + rows[2]).DoesNotContain("abcdef");
+        await Assert.That(rows[3]).IsEqualTo(new string('─', 18));
     }
 }

@@ -67,7 +67,7 @@ public sealed class ComposerPanel : Panel
     /// never from <see cref="Panel.Rect"/> plus hand-rolled pads.
     /// </summary>
     public override Rect ContentRect =>
-        ShowChrome && Rect.Height >= 3 ? PanelChrome.Inset(Rect, 0, 1, 0, 1) : Rect;
+        ShowChrome && Rect.Height >= 4 ? PanelChrome.Inset(Rect, 0, 1, 0, 1) : Rect;
 
     /// <summary>
     /// Stronger composer feedback (mode badge, prompt glyph, accent caret,
@@ -174,6 +174,7 @@ public sealed class ComposerPanel : Panel
 
         int caretVisualRow = 0;
         int caretCol = 0;
+        bool showCaret = false;
         if (textRows > 0 && textWidth > 0)
         {
             if (snapshot.IsEmpty)
@@ -181,6 +182,20 @@ public sealed class ComposerPanel : Panel
                 if (!string.IsNullOrEmpty(Placeholder))
                 {
                     buffer.SetText(textX, content.Y, Placeholder, PlaceholderStyle);
+                }
+
+                showCaret = true;
+            }
+            else if (snapshot.IndexOf('\n') < 0)
+            {
+                // Single logical line: keep the legacy head-clipped view so a
+                // long pasted prompt shows its start, never a scrolled tail.
+                int shownChars = FitDisplayCells(snapshot, textWidth, out _);
+                buffer.SetText(textX, content.Y, snapshot[..shownChars], CellStyle.Plain);
+                if (caret <= shownChars)
+                {
+                    caretCol = PromptBuffer.DisplayCells(snapshot[..Math.Clamp(caret, 0, shownChars)]);
+                    showCaret = caretCol <= textWidth;
                 }
             }
             else
@@ -193,9 +208,10 @@ public sealed class ComposerPanel : Panel
 
                 PaintWrappedText(buffer, snapshot, textX, content.Y, textWidth, textRows, scrollTop);
                 caretVisualRow -= scrollTop;
+                showCaret = true;
             }
 
-            if (caretVisualRow >= 0 && caretVisualRow < textRows)
+            if (showCaret && caretVisualRow >= 0 && caretVisualRow < textRows)
             {
                 int caretX = Math.Clamp(textX + caretCol, textX, Math.Max(textX, content.Right - 1));
                 buffer.SetStyleAt(caretX, content.Y + caretVisualRow, feedback ? CaretStyleFor(nowMs) : CaretStyle);
@@ -213,6 +229,38 @@ public sealed class ComposerPanel : Panel
             int width = PromptBuffer.DisplayCells(counter.AsSpan());
             buffer.SetText(Math.Max(Rect.X, Rect.Right - width), Rect.Y, counter, QueuedCounterStyle);
         }
+    }
+
+    private static int FitDisplayCells(ReadOnlySpan<char> text, int maxCells, out int cells)
+    {
+        cells = 0;
+        if (maxCells <= 0 || text.IsEmpty)
+        {
+            return 0;
+        }
+
+        int consumed = 0;
+        var rest = text;
+        while (!rest.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+            {
+                rune = Rune.ReplacementChar;
+                size = 1;
+            }
+
+            int w = UnicodeWidth.Width(rune);
+            if (cells + w > maxCells)
+            {
+                break;
+            }
+
+            cells += w;
+            consumed += size;
+            rest = rest[size..];
+        }
+
+        return consumed;
     }
 
     /// <summary>Wraps the prompt into visual rows and reports the caret's row/cell plus total rows.</summary>
@@ -1231,7 +1279,7 @@ public sealed record ChatScreen(
         tree.Split(ComposerId, SplitDir.Vertical, ratio: 1f - (1f / Math.Max(2, minComposerRows)), statusRow, gap: 0);
         // Flush single-row footer: the status row never grows into dead panel
         // rows below the status line; the extra rows stay in the transcript.
-        statusRow.FixedSize = 1;
+        tree.SetFixedSize(StatusId, 1);
 
         // Issue #389 — the session strip, split off the timeline leaf AFTER the
         // composer and status splits, so it lands inside the band the transcript
