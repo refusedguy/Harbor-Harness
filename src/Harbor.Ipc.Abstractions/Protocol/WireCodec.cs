@@ -93,11 +93,11 @@ public static class WireCodec
                     new AssistantMessageMessagePackFormatter(),
                     new ToolResultMessagePackFormatter(),
                     new ModelInfoMessagePackFormatter(),
-                    new ReadOnlyListMessagePackFormatter<Session>(new SessionMessagePackFormatter()),
-                    new ReadOnlyListMessagePackFormatter<AgentMessage>(new AgentMessageMessagePackFormatter()),
-                    new ReadOnlyListMessagePackFormatter<ProviderId>(new ProviderIdMessagePackFormatter()),
-                    new ReadOnlyListMessagePackFormatter<ModelInfo>(new ModelInfoMessagePackFormatter()),
-                    new ReadOnlyListMessagePackFormatter<ToolDescriptor>(new ToolDescriptorMessagePackFormatter())
+                    SessionListMessagePackFormatter.Instance,
+                    AgentMessageListMessagePackFormatter.Instance,
+                    ProviderIdListMessagePackFormatter.Instance,
+                    ModelInfoListMessagePackFormatter.Instance,
+                    ToolDescriptorListMessagePackFormatter.Instance
                 },
                 new[] { MessagePack.Resolvers.StandardResolver.Instance }));
 
