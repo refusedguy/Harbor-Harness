@@ -160,9 +160,26 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     private static readonly byte[] SeparatorBytes = [(byte)Separator];
 
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, string> _staticCache = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, string> _dynamicCache = new(StringComparer.Ordinal);
-    private readonly ConditionalWeakTable<IReadOnlyList<ContextFile>, string> _contextFileKeys = new();
+    private SplitCache? _splitCache;
+
+    private sealed class SplitCache
+    {
+        public ConcurrentDictionary<string, string> StaticCache { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, string> DynamicCache { get; } = new(StringComparer.Ordinal);
+        public ConditionalWeakTable<IReadOnlyList<ContextFile>, string> ContextFileKeys { get; } = new();
+    }
+
+    private SplitCache GetSplitCache()
+    {
+        SplitCache? cache = _splitCache;
+        if (cache is not null)
+        {
+            return cache;
+        }
+
+        var created = new SplitCache();
+        return Interlocked.CompareExchange(ref _splitCache, created, null) ?? created;
+    }
 
     /// <summary>Number of prompts served from cache (diagnostics/tests).</summary>
     public int CacheHits => Volatile.Read(ref _hits);
@@ -203,13 +220,16 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     private async Task<string> BuildSplitAsync(SystemPromptContext context, CancellationToken ct)
     {
         var builder = (SystemPromptBuilder)inner;
+        SplitCache split = GetSplitCache();
+        var staticCache = split.StaticCache;
+        var dynamicCache = split.DynamicCache;
         string staticKey = ComputeKey(context with { ContextFiles = Array.Empty<ContextFile>() });
         string dynamicKey = context.ContextFiles.Count == 0
             ? string.Empty
-            : _contextFileKeys.GetValue(context.ContextFiles, static files => ComputeContextFilesKey(files));
+            : split.ContextFileKeys.GetValue(context.ContextFiles, static files => ComputeContextFilesKey(files));
 
-        bool staticHit = _staticCache.TryGetValue(staticKey, out string? staticPart);
-        bool dynamicHit = _dynamicCache.TryGetValue(dynamicKey, out string? dynamicPart);
+        bool staticHit = staticCache.TryGetValue(staticKey, out string? staticPart);
+        bool dynamicHit = dynamicCache.TryGetValue(dynamicKey, out string? dynamicPart);
 
         if (staticHit && dynamicHit)
         {
@@ -222,13 +242,13 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
         {
             staticPart = await inner.BuildAsync(
                 context with { ContextFiles = Array.Empty<ContextFile>() }, ct).ConfigureAwait(false);
-            _staticCache[staticKey] = staticPart;
+            staticCache[staticKey] = staticPart;
         }
 
         if (!dynamicHit)
         {
             dynamicPart = builder.BuildDynamicContextBlock(context.ContextFiles);
-            _dynamicCache[dynamicKey] = dynamicPart;
+            dynamicCache[dynamicKey] = dynamicPart;
         }
 
         return Combine(staticPart!, dynamicPart!);
