@@ -83,11 +83,14 @@ public sealed class IpcHarborClient : IHarborClient
     /// <inheritdoc />
     public async Task ConnectAsync(CancellationToken ct = default)
     {
-        if (Volatile.Read(ref _connected) == 1) return;
+        if (IsConnected) return;
         await _connectLock.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (Volatile.Read(ref _connected) == 1) return;
+            if (IsConnected) return;
+            // A dropped transport leaves _connected set until the next dial.
+            // Reset it so a reconnect after a daemon restart is not a no-op.
+            Volatile.Write(ref _connected, 0);
             try
             {
                 await _rpc.ConnectAsync(ct).ConfigureAwait(false);
