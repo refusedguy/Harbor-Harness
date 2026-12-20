@@ -113,11 +113,11 @@ public sealed class FloatingTerminalSession
 ///     Attach/detach state machine for the floating terminal pane (issue #1491).
 ///     One controller per screen, owned by <c>ChatScreenLayout</c>; it holds the
 ///     current session across detaches and reports whether input focus belongs
-///     to the pane. Focus is realised by the host's hand-written key cascade:
-///     while <see cref="IsAttached"/> is true, keys go to <see cref="FeedKey"/>
-///     and the composer starves; detaching returns the next key to the composer.
-///     No focus-stack or plugin type is introduced — the existing input/focus
-///     axes are reused as-is.
+///     to the pane. Focus is realised by the host's hand-written key cascade
+///     and the modal overlay's <c>OnKey</c>: while <see cref="IsAttached"/> is
+///     true, keys go to <see cref="FeedKey"/> and the composer starves;
+///     detaching returns the next key to the composer. No focus-stack or plugin
+///     type is introduced — the existing input/focus axes are reused as-is.
 /// </summary>
 public sealed class FloatingTerminalController
 {

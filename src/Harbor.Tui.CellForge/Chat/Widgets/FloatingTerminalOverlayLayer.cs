@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Rendering;
+using EngineInput = Harbor.Tui.CellForge.Input;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -6,11 +7,12 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///     Seats the floating terminal pane (issue #1491) on the existing
 ///     <see cref="OverlayStack"/> z-plane and <c>OverlayLayerBase</c> skeleton.
 ///     Modal and opaque while attached: it occupies a floating box (not a
-///     fullscreen takeover, unlike the diff/image viewers) and captures input
-///     through the host's hand-written cascade in <c>ReplInputLoop</c>. Keys are
-///     deliberately NOT routed through <see cref="OverlayStack.RouteKey"/> — no
-///     product host enters that route (#812/#858); the host reaches the same
-///     controller directly, exactly as it does for the image viewer.
+///     fullscreen takeover, unlike the diff/image viewers) and captures input.
+///     <see cref="OnKey" /> forwards decoded keys to the controller's live
+///     session for hosts that route through <see cref="OverlayStack.RouteKey" />;
+///     the product REPL still reaches the same controller from its hand-written
+///     cascade in <c>ReplInputLoop</c> so it can check the detach leader chord
+///     first. No product code calls <see cref="OverlayStack.RouteKey" /> (#812/#858).
 /// </summary>
 public sealed class FloatingTerminalOverlayLayer : OverlayLayerBase<FloatingTerminalController>
 {
@@ -21,6 +23,17 @@ public sealed class FloatingTerminalOverlayLayer : OverlayLayerBase<FloatingTerm
         : base(controller, LayerId, opaque: true, hitTransparent: false, isModal: true)
     {
     }
+
+    /// <summary>Forwards a decoded key to the attached session; false while detached.</summary>
+    public override bool OnKey(in KeyEvent key) => Overlay.FeedKey(ToEngineKey(key));
+
+    private static EngineInput.KeyEvent ToEngineKey(in KeyEvent key) => new(
+        (EngineInput.KeyCode)(int)key.Key,
+        key.Character,
+        (EngineInput.KeyModifiers)(int)key.Modifiers,
+        (EngineInput.KeyEventType)(int)key.EventType,
+        key.IsKittyEncoded,
+        key.Codepoint);
 
     /// <summary>The floating box is computed from the pushed viewport.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) => FloatingTerminalPanePainter.ComputeBox(viewport);

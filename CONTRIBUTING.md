@@ -109,7 +109,7 @@ principles gate. The short version:
 
 Reference material: [`docs/PATTERNS.md`](docs/QUALITY_AND_GUARDS.md) for the pattern
 catalogue, [`docs/ANTIPATTERNS.md`](docs/QUALITY_AND_GUARDS.md) for what is forbidden,
-[`docs/CODE_PRINCIPLES_AUDIT.md`](docs/QUALITY_AND_GUARDS.md) for known
+[`docs/QUALITY_AND_GUARDS.md`](docs/QUALITY_AND_GUARDS.md) for known
 violations not to repeat, and [`docs/ROADMAP.md`](docs/ROADMAP.md) for what is
 planned next.
 

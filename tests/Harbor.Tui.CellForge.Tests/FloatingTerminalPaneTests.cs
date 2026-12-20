@@ -147,6 +147,28 @@ public sealed class FloatingTerminalPaneTests
     }
 
     [Test]
+    public async Task Layer_OnKey_FeedsLiveSession_AndDeclinesWhenDetached()
+    {
+        var controller = new FloatingTerminalController();
+        var layer = new FloatingTerminalOverlayLayer(controller);
+        layer.Sync(new Rect(0, 0, 80, 24));
+
+        await Assert.That(layer.OnKey(KeyEvent.Char(new Rune('x')))).IsFalse()
+            .Because("nothing is attached, so the layer declines the key");
+
+        controller.Attach();
+        var stack = new OverlayStack();
+        stack.Push(layer);
+        await Assert.That(stack.RouteKey(KeyEvent.Char(new Rune('o')))).IsTrue();
+        await Assert.That(stack.RouteKey(KeyEvent.Char(new Rune('k')))).IsTrue();
+        await Assert.That(stack.RouteKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+
+        FloatingTerminalSession session = controller.Session!;
+        await Assert.That(string.Join("\n", session.Lines)).Contains("ok");
+        await Assert.That(session.CurrentInput).IsEmpty();
+    }
+
+    [Test]
     public async Task Close_KillsSession_SoNextAttachStartsFresh()
     {
         var controller = new FloatingTerminalController();

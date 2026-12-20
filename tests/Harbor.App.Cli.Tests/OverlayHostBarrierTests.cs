@@ -61,6 +61,24 @@ public class OverlayHostBarrierTests
     }
 
     [Test]
+    public async Task Checklist_Visible_SwallowsUnboundKeys_AndFocusReturnsToComposerAfterDismiss()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Screen.SetupChecklist.Show();
+
+        await rig.Runner.Input.HandleKeyAsync(KeyEvent.Char(new Rune('a')), CancellationToken.None);
+        await Assert.That(rig.Screen.SetupChecklist.Visible).IsTrue();
+        await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty)
+            .Because("the centered checklist is a modal barrier; typed keys do not reach the composer");
+
+        await rig.Runner.Input.HandleKeyAsync(Esc(), CancellationToken.None);
+        await Assert.That(rig.Screen.SetupChecklist.Visible).IsFalse();
+
+        await rig.Runner.Input.HandleKeyAsync(KeyEvent.Char(new Rune('z')), CancellationToken.None);
+        await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("z");
+    }
+
+    [Test]
     public async Task ScreenDialog_Visible_SwallowsKeys_AndFocusReturnsToComposerAfterDismiss()
     {
         using var rig = ReplTestRig.Create();

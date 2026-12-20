@@ -167,25 +167,40 @@ public sealed class SetupChecklistOverlayTests
     }
 
     [Test]
-    public async Task HandleKey_Enter_ClosesButFallsThrough()
+    public async Task HandleKey_Enter_ClosesAndConsumes()
     {
         var overlay = new SetupChecklistOverlay();
         overlay.Show(Partial(1));
 
         bool consumed = overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter));
 
-        await Assert.That(consumed).IsFalse();
+        await Assert.That(consumed).IsTrue();
         await Assert.That(overlay.Visible).IsFalse();
     }
 
     [Test]
-    public async Task HandleKey_TypedKeys_ReachTheComposerBehindTheGuide()
+    public async Task HandleKey_Release_DoesNothing()
+    {
+        var overlay = new SetupChecklistOverlay();
+        overlay.Show(Partial(1));
+
+        bool consumed = overlay.HandleKey(
+            new KeyEvent(KeyCode.Escape, default, KeyModifiers.None, KeyEventType.Release, false));
+
+        await Assert.That(consumed).IsFalse();
+        await Assert.That(overlay.Visible).IsTrue();
+    }
+
+    [Test]
+    public async Task HandleKey_NonDismissKey_IsDeclinedByTheOverlay()
     {
         var overlay = new SetupChecklistOverlay();
         overlay.Show(Partial(1));
 
         bool consumed = overlay.HandleKey(KeyEvent.Char(new Rune('a')));
 
+        // The overlay declines the key; the modal layer/host barrier still
+        // swallows it so the composer behind the guide sees nothing.
         await Assert.That(consumed).IsFalse();
         await Assert.That(overlay.Visible).IsTrue();
     }
@@ -208,7 +223,7 @@ public sealed class SetupChecklistOverlayTests
     }
 
     [Test]
-    public async Task Layer_Visible_IsOpaqueButLeavesTheComposerReachable()
+    public async Task Layer_Visible_IsOpaqueModalAndRaisesTheBarrier()
     {
         var overlay = new SetupChecklistOverlay();
         overlay.Show(Partial(3));
@@ -222,17 +237,39 @@ public sealed class SetupChecklistOverlayTests
 
         await Assert.That(layer.Visible).IsTrue();
         await Assert.That(layer.Opaque).IsTrue();
-
-        // Read-only guide: it occludes the panels under its box but raises no
-        // modal barrier, so keys keep flowing to the composer.
-        //
-        // Read IsModal through the interface: the layer no longer declares it
-        // (#383 made the guide non-modal so it never traps input) and inherits
-        // the `false` default from IOverlayLayer. A default interface member is
-        // not reachable through the concrete type, hence the cast.
-        await Assert.That(((IOverlayLayer)layer).IsModal).IsFalse();
-        await Assert.That(stack.HasModalBarrier).IsFalse();
+        await Assert.That(layer.IsModal).IsTrue();
+        await Assert.That(((IOverlayLayer)layer).IsModal).IsTrue();
+        await Assert.That(stack.HasModalBarrier).IsTrue();
+        await Assert.That(stack.TopModal?.Id).IsEqualTo(SetupChecklistOverlayLayer.LayerId);
         await Assert.That(TestRender.Art(buffer)).Contains("Setup guide");
+    }
+
+    [Test]
+    public async Task Layer_BlocksKeysFromTheLayerBeneath_UntilDismissed()
+    {
+        var overlay = new SetupChecklistOverlay();
+        overlay.Show(Partial(3));
+        var layer = new SetupChecklistOverlayLayer(overlay);
+        layer.Sync(new Rect(0, 0, 80, 24));
+        var stack = new OverlayStack();
+        var beneath = new KeyRecordingLayer(new Rect(0, 0, 80, 24));
+        stack.Push(beneath);
+        stack.Push(layer);
+
+        bool consumedTyped = stack.RouteKey(KeyEvent.Char(new Rune('a')));
+        await Assert.That(consumedTyped).IsFalse();
+        await Assert.That(beneath.SeenKeys).IsEqualTo(0)
+            .Because("the visible setup guide is strictly modal and blocks keys beneath it");
+
+        bool consumedDismiss = stack.RouteKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(consumedDismiss).IsTrue();
+        await Assert.That(overlay.Visible).IsFalse();
+
+        layer.Sync(new Rect(0, 0, 80, 24));
+        bool consumedAfterClose = stack.RouteKey(KeyEvent.Char(new Rune('a')));
+        await Assert.That(consumedAfterClose).IsTrue()
+            .Because("a non-consuming layer beneath receives the key after the barrier drops");
+        await Assert.That(beneath.SeenKeys).IsEqualTo(1);
     }
 
     [Test]
@@ -246,5 +283,25 @@ public sealed class SetupChecklistOverlayTests
 
         await Assert.That(consumed).IsTrue();
         await Assert.That(overlay.Visible).IsFalse();
+    }
+
+    private sealed class KeyRecordingLayer(Rect bounds) : IOverlayLayer
+    {
+        public string Id => "beneath";
+        public Rect Bounds { get; } = bounds;
+        public bool Visible => true;
+        public bool Opaque => false;
+        public bool HitTransparent => true;
+        public int SeenKeys { get; private set; }
+
+        public bool OnKey(in KeyEvent key)
+        {
+            SeenKeys++;
+            return true;
+        }
+
+        public void Paint(ScreenBuffer buffer, Rect clip)
+        {
+        }
     }
 }

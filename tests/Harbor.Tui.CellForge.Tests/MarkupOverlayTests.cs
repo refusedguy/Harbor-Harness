@@ -231,6 +231,21 @@ public class MarkupOverlayTests
     }
 
     [Test]
+    public async Task Layer_OnKey_ForwardsGestures_AndDeclinesUnhandledKeys()
+    {
+        var overlay = Shown(OpenState());
+        var layer = new MarkupOverlayLayer(overlay);
+        layer.Sync(new Rect(0, 0, 80, 24));
+        var stack = new OverlayStack();
+        stack.Push(layer);
+
+        await Assert.That(layer.OnKey(KeyEvent.Simple(KeyCode.Escape))).IsTrue();
+        await Assert.That(layer.OnKey(KeyEvent.Char(new Rune('x')))).IsFalse();
+        await Assert.That(stack.RouteKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(stack.RouteKey(new KeyEvent(KeyCode.Char, new Rune('x'), KeyModifiers.None, KeyEventType.Release, false))).IsFalse();
+    }
+
+    [Test]
     public async Task Layer_Seats_OnStack_OnlyWhileOpen()
     {
         var overlay = new MarkupOverlay();
