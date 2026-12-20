@@ -134,7 +134,7 @@ the list is now complete because there is nothing left off it.
 | Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:533-539` | replay-before-live per client; writer never silently drops |
 | RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs:40-46` | wire frames arriving from the server; not a bus subscriber |
 | In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:97-102` | latest-events-visible TUI semantics |
-| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:92`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:183`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:299` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
+| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:92`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:183`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:301` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
 | Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs:13-18` (held by `DefaultAgent.cs:72`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs:179` | agent steering messages, unrelated to the bus |
 | Provider LLM stream channels | `src/Harbor.Providers.*/…LlmClient.cs` | raw LLM deltas before they become `MessageUpdateEvent`s |
 
@@ -150,7 +150,7 @@ is the subscriber's business, and the live branches are:
   `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs:351`), which reduces it
   through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs:175-183`).
   The CellForge REPL takes the same route via its `_events` pump
-  (`ReplLifecycle.cs:299-303`).
+  (`ReplLifecycle.cs:301-305`).
 - **Avalonia desktop (moved to contrib)** — the desktop event router moved with
   the application to `contrib/desktop-avalonia`, outside the product tree this
   document fences.
