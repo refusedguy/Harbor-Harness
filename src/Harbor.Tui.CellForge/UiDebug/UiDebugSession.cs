@@ -5,6 +5,7 @@ using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
@@ -24,7 +25,7 @@ namespace Harbor.Tui.CellForge.UiDebug;
 ///     ScreenSession + ChatScreenBridge + UiStore) from a declarative scenario
 ///     and returns structured JSONL-rendered snapshots per rendered frame.
 /// </summary>
-public sealed class UiDebugSession : IDisposable
+public sealed partial class UiDebugSession : IDisposable
 {
     private readonly UiDebugScenario _scenario;
     private readonly HarborTheme _previousTheme;
@@ -42,6 +43,8 @@ public sealed class UiDebugSession : IDisposable
     private readonly List<Rect> _damageRects = [];
     private readonly Rect[] _fxScratch = new Rect[VirtualizedChatTimeline.MaxFxDamage];
     private readonly StringBuilder _streamText = new();
+    private readonly CommandPaletteView _palette = new();
+    private readonly DebugPaletteLayer _paletteLayer;
 
     private int _cols;
     private int _rows;
@@ -51,6 +54,8 @@ public sealed class UiDebugSession : IDisposable
     private long _nowMs;
     private long _frameIndex;
     private int _contextWindow;
+    private int _contextUsed;
+    private bool _hasContextUsage;
     private int _streamGeneration;
     private string _activeSessionId;
     private string _streamId = "stream-0";
@@ -63,7 +68,12 @@ public sealed class UiDebugSession : IDisposable
         _cols = scenario.Cols;
         _rows = scenario.Rows;
         _themeName = scenario.Theme;
-        _modelLabel = scenario.Provider + "/" + scenario.Model;
+        _modelLabel = string.IsNullOrEmpty(scenario.Provider)
+            ? scenario.Model
+            : string.IsNullOrEmpty(scenario.Model)
+                ? scenario.Provider
+                : scenario.Provider + "/" + scenario.Model;
+        _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
         _contextWindow = scenario.ContextWindow;
         _activeSessionId = scenario.SessionId;
@@ -160,7 +170,8 @@ public sealed class UiDebugSession : IDisposable
         if (op is "key" or "text" or "paste" or "mouse" or "resize" or "theme" or "reducedmotion"
             or "reconnect" or "collapseall" or "expandall" or "toggletool" or "toggletoolcard"
             or "scroll" or "scrolltop" or "scrollend" or "toast" or "copy" or "toasttick"
-            or "opendialog" or "closedialog" or "focuspanel" or "panelvisible" or "stats")
+            or "opendialog" or "closedialog" or "focuspanel" or "panelvisible" or "stats"
+            or "palette" or "openpalette" or "closepalette" or "opentab" or "closetab")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
             // the conservative full-scan path; pure timeline events let the
@@ -360,6 +371,13 @@ public sealed class UiDebugSession : IDisposable
                 var usage = new Usage(input, output, null, cacheRead, cacheWrite);
                 AssistantMessage partial = AssistantMessage.Empty(_activeSessionId, _scenario.Model);
                 FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial));
+                _contextUsed = input;
+                _hasContextUsage = true;
+                if (_contextWindow > 0)
+                {
+                    _statusVm.SetContext(_contextUsed, _contextWindow);
+                }
+
                 return Result.Success();
             }
 
@@ -444,14 +462,98 @@ public sealed class UiDebugSession : IDisposable
             }
 
             case "opendialog":
-                _screen.Dialog.ShowAlert(
-                    string.IsNullOrWhiteSpace(step.Title) ? "Alert" : step.Title!,
-                    step.Message ?? step.Text ?? string.Empty);
+            {
+                DialogKind kind = ParseDialogKind(step.Kind);
+                string title = string.IsNullOrWhiteSpace(step.Title)
+                    ? kind == DialogKind.Alert ? "Alert" : KindTitle(kind)
+                    : step.Title!;
+                string message = step.Message ?? step.Text ?? string.Empty;
+                _screen.Dialog.OpenDialog(
+                    kind,
+                    title,
+                    message,
+                    defaultValue: step.Args ?? step.Detail,
+                    options: step.Options,
+                    selectedIndex: Math.Max(0, step.X ?? 0),
+                    okLabel: step.Button,
+                    cancelLabel: step.Type,
+                    toolName: step.Tool,
+                    diffText: step.Output,
+                    filePath: step.Name);
                 return Result.Success();
+            }
 
             case "closedialog":
                 _screen.Dialog.Dismiss();
                 return Result.Success();
+
+            case "palette":
+            case "openpalette":
+            {
+                if (step.Options is { Count: > 0 } items)
+                {
+                    var commands = new List<CommandItem>(items.Count);
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        commands.Add(new CommandItem("cmd-" + i.ToString(CultureInfo.InvariantCulture), items[i]));
+                    }
+
+                    _palette.Show(commands);
+                }
+                else
+                {
+                    _palette.ShowDefaultCatalog();
+                }
+
+                return Result.Success();
+            }
+
+            case "closepalette":
+                _palette.Hide();
+                return Result.Success();
+
+            case "opentab":
+            {
+                string rawId = string.IsNullOrWhiteSpace(step.SessionId)
+                    ? string.IsNullOrWhiteSpace(step.Id) ? "tab-" + (_store.State.Chat.TabStrip.Tabs.Length + 1).ToString(CultureInfo.InvariantCulture) : step.Id!
+                    : step.SessionId!;
+                Result<SessionId> sessionId = SessionId.TryCreate(rawId);
+                if (sessionId.IsSuccess)
+                {
+                    SessionId id = sessionId.Value;
+                    string title = string.IsNullOrWhiteSpace(step.Title) ? rawId : step.Title!;
+                    var tab = new SessionTab(
+                        id,
+                        title,
+                        WorkingDirectory: step.Detail ?? string.Empty,
+                        ShortStatus: step.Kind ?? "idle",
+                        IsDirty: step.Dirty ?? false,
+                        IsPinned: step.Pinned ?? false,
+                        HasError: step.IsError ?? false);
+                    _ = _store.Dispatch(new ChatAppMsg.OpenTab(tab));
+                    if (step.Active ?? true)
+                    {
+                        _ = _store.Dispatch(new ChatAppMsg.ActivateTab(id));
+                    }
+
+                    return Result.Success();
+                }
+
+                return sessionId.ConvertFailure();
+            }
+
+            case "closetab":
+            {
+                string rawId = string.IsNullOrWhiteSpace(step.SessionId) ? step.Id ?? string.Empty : step.SessionId!;
+                Result<SessionId> sessionId = SessionId.TryCreate(rawId);
+                if (sessionId.IsSuccess)
+                {
+                    _ = _store.Dispatch(new ChatAppMsg.CloseTab(sessionId.Value));
+                    return Result.Success();
+                }
+
+                return sessionId.ConvertFailure();
+            }
 
             case "focuspanel":
             {
@@ -538,7 +640,18 @@ public sealed class UiDebugSession : IDisposable
         UiDebugDamage damage;
         using (ScreenSession.FrameScope frame = _session.BeginFrameScope())
         {
-            _screen.SyncOverlays(new Rect(0, 0, _cols, _rows));
+            var viewport = new Rect(0, 0, _cols, _rows);
+            _screen.SyncOverlays(viewport);
+            if (_palette.Visible)
+            {
+                _paletteLayer.Sync(viewport);
+                _screen.Tree.Overlays.Push(_paletteLayer);
+            }
+            else
+            {
+                _screen.Tree.Overlays.Remove(DebugPaletteLayer.LayerId);
+            }
+
             _screen.Tree.PaintAll(_session.PaintBuffer);
             changedCells = CountChangedCells(_session.PaintBuffer, _session.Back, _cols, _rows);
             damage = CaptureDamage();
@@ -782,6 +895,13 @@ public sealed class UiDebugSession : IDisposable
 
         UiDebugSidebar sidebar = CaptureSidebar();
         IReadOnlyList<string>? grid = _scenario.Grid ? CaptureGrid() : null;
+        UiDebugNode tree = CaptureTree(
+            damage,
+            timeline,
+            status,
+            sidebar,
+            composer,
+            out IReadOnlyList<UiDebugCell>? cellGrid);
 
         return new UiDebugSnapshot(
             _frameIndex,
@@ -799,7 +919,9 @@ public sealed class UiDebugSession : IDisposable
             status,
             sidebar,
             renderer,
-            grid);
+            tree,
+            grid,
+            cellGrid);
     }
 
     private List<UiDebugStatusSegment> BuildStatusSegments()
@@ -1097,8 +1219,11 @@ public sealed class UiDebugSession : IDisposable
         string sid = string.IsNullOrWhiteSpace(sessionId) ? _scenario.SessionId : sessionId!;
         _activeSessionId = sid;
         IReadOnlyList<AgentMessage> history = BuildMessages(messages, sid);
-        ModelInfo? model = _contextWindow > 0 ? BuildModelInfo(_contextWindow) : null;
-        FeedSync(new AgentStartEvent(sid, history, model));
+        FeedSync(new AgentStartEvent(sid, history));
+        if (_contextWindow > 0 && _hasContextUsage)
+        {
+            _statusVm.SetContext(_contextUsed, _contextWindow);
+        }
     }
 
     private IReadOnlyList<AgentMessage> BuildMessages(
@@ -1143,18 +1268,6 @@ public sealed class UiDebugSession : IDisposable
         return list;
     }
 
-    private ModelInfo BuildModelInfo(int contextWindow) => new(
-        _scenario.Model,
-        _scenario.Provider,
-        _scenario.Model,
-        contextWindow,
-        4096,
-        false,
-        false,
-        true,
-        Pricing.Unknown,
-        "openai");
-
     private void FeedSync(AgentEvent evt)
     {
         ValueTask accepted = _bridge.AcceptAsync(evt);
@@ -1171,6 +1284,12 @@ public sealed class UiDebugSession : IDisposable
     {
         // The live host routes modal overlay keys directly (ReplInputLoop);
         // OverlayStack.RouteKey is the dead plane this host does not call.
+        if (_palette.Visible)
+        {
+            _ = _palette.HandleKey(key);
+            return;
+        }
+
         if (_screen.Dialog.Visible)
         {
             _ = _screen.Dialog.HandleKey(key);
@@ -1289,6 +1408,30 @@ public sealed class UiDebugSession : IDisposable
             "right" => Input.MouseButton.Right,
             "none" => Input.MouseButton.None,
             _ => Input.MouseButton.Left,
+        };
+
+    private static DialogKind ParseDialogKind(string? raw)
+    {
+        string kind = Normalize(raw ?? "alert");
+        if (kind == "confirm") return DialogKind.Confirm;
+        if (kind == "prompt") return DialogKind.Prompt;
+        if (kind == "select") return DialogKind.Select;
+        if (kind == "radio") return DialogKind.Radio;
+        if (kind == "multiline") return DialogKind.Multiline;
+        if (kind == "approval") return DialogKind.Approval;
+        return DialogKind.Alert;
+    }
+
+    private static string KindTitle(DialogKind kind) =>
+        kind switch
+        {
+            DialogKind.Confirm => "Confirm",
+            DialogKind.Prompt => "Prompt",
+            DialogKind.Select => "Select",
+            DialogKind.Radio => "Radio",
+            DialogKind.Multiline => "Multiline",
+            DialogKind.Approval => "Approval",
+            _ => "Alert",
         };
 
     private static ToastKind ParseToastKind(string? raw) =>
@@ -1534,6 +1677,64 @@ public sealed class UiDebugSession : IDisposable
             public void Dispose()
             {
             }
+        }
+    }
+
+    private sealed class DebugPaletteLayer : IOverlayLayer
+    {
+        public const string LayerId = "palette";
+        private readonly CommandPaletteView _palette;
+
+        public DebugPaletteLayer(CommandPaletteView palette)
+        {
+            _palette = palette;
+        }
+
+        public string Id => LayerId;
+
+        public Rect Bounds { get; private set; }
+
+        public bool Visible => _palette.Visible && Bounds.Width > 0 && Bounds.Height > 0;
+
+        public bool Opaque => true;
+
+        public bool HitTransparent => false;
+
+        public bool IsModal => true;
+
+        public void Sync(Rect viewport)
+        {
+            int cols = viewport.Width;
+            int rows = viewport.Height;
+            if (!_palette.Visible || cols <= 0 || rows <= 0)
+            {
+                Bounds = default;
+                return;
+            }
+
+            int width = Math.Clamp(cols - 8, 20, 56);
+            int height = Math.Min(_palette.Results.Count + 5, Math.Max(5, rows - 4));
+            int x = viewport.X + Math.Max(0, (cols - width) / 2);
+            int y = viewport.Y + Math.Max(0, (rows - height) / 3);
+            Bounds = new Rect(x, y, Math.Min(width, cols), Math.Min(height, rows));
+        }
+
+        public bool OnKey(in KeyEvent key) => _palette.HandleKey(key);
+
+        public void Paint(ScreenBuffer buffer, Rect clip)
+        {
+            if (!Visible)
+            {
+                return;
+            }
+
+            Rect box = Bounds.Intersect(clip);
+            if (box.Width <= 0 || box.Height <= 0)
+            {
+                return;
+            }
+
+            _palette.Paint(buffer, Bounds);
         }
     }
 }

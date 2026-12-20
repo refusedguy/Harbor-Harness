@@ -1,5 +1,6 @@
 using System.IO;
 using Harbor.App.Cli.Commands;
+using Harbor.Application.Configuration;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -28,6 +29,7 @@ public sealed class UiDebugVerbTests
               "cols": 100,
               "rows": 30,
               "sidebar": false,
+              "cellGrid": true,
               "steps": [
                 { "op": "frame" },
                 { "op": "text", "text": "hi" },
@@ -47,6 +49,9 @@ public sealed class UiDebugVerbTests
             await Assert.That(lines[1]).Contains("\"frame\":2");
             await Assert.That(lines[1]).Contains("\"text\":\"hi\"");
             await Assert.That(lines[1]).Contains("\"panels\"");
+            await Assert.That(lines[1]).Contains("\"tree\"");
+            await Assert.That(lines[1]).Contains("\"cellGrid\"");
+            await Assert.That(lines[1]).Contains("\"nodePath\"");
         }
         finally
         {
@@ -69,5 +74,48 @@ public sealed class UiDebugVerbTests
             Path.Combine(Path.GetTempPath(), "harbor-ui-debug-missing-" + Guid.NewGuid().ToString("N") + ".json"),
             null);
         await Assert.That(exit).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task UiDebug_ScenarioWithoutModel_DerivesTheCoreDefault()
+    {
+        string scenarioPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".json");
+        string outputPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        const string scenario = """
+            {
+              "name": "defaults",
+              "cols": 140,
+              "rows": 40,
+              "steps": [
+                { "op": "frame" }
+              ]
+            }
+            """;
+
+        try
+        {
+            File.WriteAllText(scenarioPath, scenario);
+            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            await Assert.That(exit).IsEqualTo(0);
+            string line = File.ReadAllText(outputPath);
+            string expected = IdentityConfig.FallbackProvider + "/" + IdentityConfig.FallbackModelRef.ModelId;
+            await Assert.That(line).Contains("\"model\":\"" + expected + "\"");
+        }
+        finally
+        {
+            if (File.Exists(scenarioPath))
+            {
+                File.Delete(scenarioPath);
+            }
+
+            if (File.Exists(outputPath))
+            {
+                File.Delete(outputPath);
+            }
+        }
     }
 }

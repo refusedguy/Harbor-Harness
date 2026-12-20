@@ -405,6 +405,63 @@ public sealed partial class DialogOverlay
         }
     }
 
+    /// <summary>
+    ///     Same-assembly debug seam for opening any dialog kind from the
+    ///     headless scenario driver without adding a product-side
+    ///     <c>Show*</c> call site.
+    /// </summary>
+    internal void OpenDialog(
+        DialogKind kind,
+        string title,
+        string message,
+        string? defaultValue = null,
+        IReadOnlyList<string>? options = null,
+        int selectedIndex = 0,
+        string? okLabel = null,
+        string? cancelLabel = null,
+        string? toolName = null,
+        string? diffText = null,
+        string? filePath = null)
+    {
+        string ok = string.IsNullOrEmpty(okLabel) ? "OK" : okLabel;
+        string cancel = string.IsNullOrEmpty(cancelLabel) ? "Cancel" : cancelLabel;
+        IReadOnlyList<string> items = options is { Count: > 0 } ? options : new[] { "OK" };
+        switch (kind)
+        {
+            case DialogKind.Alert:
+                ShowAlert(title, message, ok);
+                break;
+            case DialogKind.Confirm:
+                ShowConfirm(title, message, ok, cancel);
+                break;
+            case DialogKind.Prompt:
+                ShowPrompt(title, message, defaultValue ?? string.Empty, ok, cancel);
+                break;
+            case DialogKind.Select:
+                ShowSelect(title, message, items, selectedIndex, ok, cancel);
+                break;
+            case DialogKind.Radio:
+                ShowRadio(title, message, items, selectedIndex, ok, cancel);
+                break;
+            case DialogKind.Multiline:
+                ShowMultiline(title, message, defaultValue ?? string.Empty, ok, cancel);
+                break;
+            case DialogKind.Approval:
+                ShowApproval(
+                    toolName ?? title,
+                    message,
+                    diffText,
+                    filePath,
+                    selectedIndex,
+                    string.IsNullOrEmpty(okLabel) ? "Confirm" : okLabel,
+                    cancel);
+                break;
+            default:
+                ShowAlert(title, message, ok);
+                break;
+        }
+    }
+
     public void Dismiss()
     {
         Visible = false;

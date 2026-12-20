@@ -335,6 +335,254 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(frames[1].Theme).IsEqualTo("harbor-light");
         await Assert.That(frames[1].ReducedMotion).IsTrue();
     }
+
+    [Test]
+    public async Task DebugTree_IsTheCanonicalFullTreeAndMatchesTheRenderedCellBuffer()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 140,
+            Rows: 40,
+            Chrome: true,
+            IncludeSidebar: true,
+            IncludeTabStrip: true,
+            Grid: true,
+            CellGrid: true,
+            Steps:
+            [
+                new UiDebugStep("openTab", Id: "tab-1", Title: "alpha", Active: true),
+                new UiDebugStep("openTab", Id: "tab-2", Title: "beta", Active: false),
+                new UiDebugStep(
+                    "history",
+                    ContextWindow: 10000,
+                    Messages:
+                    [
+                        new UiDebugMessage("user", "please inspect the tree", "u1"),
+                        new UiDebugMessage("assistant", "the tree matches the buffer", "a1"),
+                    ]),
+                new UiDebugStep("stepFinish", InputTokens: 4300, OutputTokens: 100),
+                new UiDebugStep("stats", InputTokens: 12400, OutputTokens: 5200, CostUsd: 0.0021, CacheRead: 9300, CacheWrite: 1200),
+                new UiDebugStep("toolStart", Id: "tc1", Tool: "edit", Args: "{\"path\":\"src/app.cs\"}"),
+                new UiDebugStep("toolEnd", Id: "tc1", Output: "patched 3 lines"),
+                new UiDebugStep("approval", Tool: "bash", Detail: "rm -rf /"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("copy", Text: "hello"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("openDialog", Kind: "prompt", Title: "Confirm", Message: "Delete?", Args: "draft"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("key", Key: "escape"),
+                new UiDebugStep("palette", Options: ["alpha", "beta"]),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        await Assert.That(frames.Count).IsEqualTo(4);
+
+        UiDebugSnapshot first = frames[0];
+        await Assert.That(first.Tree.Kind).IsEqualTo("screen");
+        await Assert.That(first.Tree.Path).IsEqualTo("/");
+        await Assert.That(first.Tree.Children.Any(n => n.Kind == "panel" && n.Role == "timeline")).IsTrue();
+        await Assert.That(first.Tree.Children.Any(n => n.Kind == "panel" && n.Role == "composer")).IsTrue();
+        await Assert.That(first.Tree.Children.Any(n => n.Kind == "panel" && n.Role == "status")).IsTrue();
+        await Assert.That(first.Tree.Children.Any(n => n.Kind == "panel" && n.Role == "sidebar")).IsTrue();
+        await Assert.That(first.Tree.Children.Any(n => n.Kind == "panel" && n.Role == "tabs")).IsTrue();
+
+        IReadOnlyList<UiDebugNode> all = Flatten(first.Tree);
+        string[] kinds = all.Select(n => n.Kind).Distinct().ToArray();
+        await Assert.That(kinds.Any(k => k == "panel")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "row")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "span")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "tab")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "segment")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "sidebar-section")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "card")).IsTrue();
+        await Assert.That(kinds.Any(k => k == "caret")).IsTrue();
+
+        AssertTreeInvariants(first);
+        await Assert.That(frames[1].Tree.Children.Any(n => n.Kind == "toast-overlay" && n.Children.Any(c => c.Kind == "toast"))).IsTrue();
+        await Assert.That(frames[2].Tree.Children.Any(n => n.Kind == "dialog" && n.Children.Any(c => c.Kind == "button"))).IsTrue();
+        AssertTreeInvariants(frames[2]);
+        await Assert.That(frames[3].Tree.Children.Any(n => n.Kind == "palette")).IsTrue();
+        AssertTreeInvariants(frames[3]);
+    }
+
+    [Test]
+    public async Task TreeNodes_CarryStablePathsFocusZOrderClippingAndDamage()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 100,
+            Rows: 30,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep("frame"),
+                new UiDebugStep("openDialog", Kind: "alert", Title: "Hi", Message: "There"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("key", Key: "escape"),
+                new UiDebugStep("frame"),
+            ]);
+
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        UiDebugSnapshot modal = frames[1];
+        UiDebugNode dialog = modal.Tree.Children.Single(n => n.Kind == "dialog");
+        await Assert.That(dialog.Modal).IsTrue();
+        await Assert.That(dialog.Opaque).IsTrue();
+        await Assert.That(dialog.ZOrder).IsGreaterThanOrEqualTo(1000);
+        await Assert.That(dialog.Rect.Width).IsGreaterThan(0);
+        await Assert.That(dialog.Damaged).IsTrue();
+        await Assert.That(dialog.HitRegion).IsNull();
+        await Assert.That(modal.Overlays.HasModalBarrier).IsTrue();
+
+        UiDebugNode panel = modal.Tree.Children.First(n => n.Kind == "panel");
+        await Assert.That(panel.ZOrder).IsGreaterThanOrEqualTo(0);
+        await Assert.That(panel.ClipRect).IsNotNull();
+        await Assert.That(frames[2].Overlays.HasModalBarrier).IsFalse();
+        AssertTreeInvariants(frames[1]);
+    }
+
+    [Test]
+    public async Task ScenarioDsl_OpensTabsPaletteAndDialogKinds()
+    {
+        const string json = """
+            {
+              "name": "dsl",
+              "cols": 120,
+              "rows": 36,
+              "cellGrid": true,
+              "steps": [
+                { "op": "openTab", "id": "s1", "title": "one", "active": true },
+                { "op": "openTab", "id": "s2", "title": "two", "active": false },
+                { "op": "openPalette", "options": ["switch", "quit"] },
+                { "op": "frame" },
+                { "op": "closePalette" },
+                { "op": "openDialog", "kind": "select", "title": "Pick", "message": "Choose", "options": ["a", "b"] },
+                { "op": "frame" },
+                { "op": "closeDialog" },
+                { "op": "openDialog", "kind": "approval", "tool": "bash", "message": "run?", "output": "+added" },
+                { "op": "frame" }
+              ]
+            }
+            """;
+        var parsed = UiDebugScenarioParser.Parse(json);
+        await Assert.That(parsed.IsSuccess).IsTrue();
+        IReadOnlyList<UiDebugSnapshot> frames = Run(parsed.Value);
+        await Assert.That(frames.Count).IsEqualTo(3);
+        await Assert.That(frames[0].Tree.Children.Any(n => n.Kind == "palette")).IsTrue();
+        await Assert.That(frames[1].Tree.Children.Any(n => n.Kind == "dialog" && n.Role == "Select")).IsTrue();
+        await Assert.That(frames[2].Tree.Children.Any(n => n.Kind == "dialog" && n.Role == "Approval")).IsTrue();
+        AssertTreeInvariants(frames[0]);
+        AssertTreeInvariants(frames[1]);
+        AssertTreeInvariants(frames[2]);
+    }
+
+    private static List<UiDebugNode> Flatten(UiDebugNode root)
+    {
+        var result = new List<UiDebugNode>();
+        void Visit(UiDebugNode node)
+        {
+            result.Add(node);
+            foreach (UiDebugNode child in node.Children)
+            {
+                Visit(child);
+            }
+        }
+
+        Visit(root);
+        return result;
+    }
+
+    private static void AssertTreeInvariants(UiDebugSnapshot snapshot)
+    {
+        IReadOnlyList<UiDebugNode> all = Flatten(snapshot.Tree);
+        var paths = new HashSet<string>(StringComparer.Ordinal);
+        foreach (UiDebugNode node in all)
+        {
+            if (!paths.Add(node.Path))
+            {
+                throw new InvalidOperationException("duplicate node path: " + node.Path);
+            }
+
+            if (!node.Path.StartsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("node path must be absolute: " + node.Path);
+            }
+
+            if (node.Rect.X < 0 || node.Rect.Y < 0
+                || node.Rect.X + node.Rect.Width > snapshot.Cols
+                || node.Rect.Y + node.Rect.Height > snapshot.Rows)
+            {
+                throw new InvalidOperationException("node rect escapes viewport: " + node.Path + " " + node.Rect);
+            }
+
+            if (node.ClipRect is { } clip
+                && (node.Rect.X < clip.X || node.Rect.Y < clip.Y
+                    || node.Rect.X + node.Rect.Width > clip.X + clip.Width
+                    || node.Rect.Y + node.Rect.Height > clip.Y + clip.Height))
+            {
+                throw new InvalidOperationException("node rect escapes its clip: " + node.Path);
+            }
+
+            if (node.Text is { } text && snapshot.CellGrid is not null)
+            {
+                string actual = CellGridText(snapshot.CellGrid, node.Rect);
+                if (!string.Equals(text, actual, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        "node text drifted from the rendered buffer at " + node.Path + ": '"
+                        + text + "' != '" + actual + "'");
+                }
+            }
+        }
+
+        if (snapshot.CellGrid is { } cellGrid)
+        {
+            if (cellGrid.Count != snapshot.Cols * snapshot.Rows)
+            {
+                throw new InvalidOperationException("cell grid size mismatch");
+            }
+
+            var byPath = all.ToDictionary(n => n.Path, StringComparer.Ordinal);
+            foreach (UiDebugCell cell in cellGrid)
+            {
+                if (!byPath.TryGetValue(cell.NodePath, out UiDebugNode? owner))
+                {
+                    throw new InvalidOperationException("cell owner path is not in the tree: " + cell.NodePath);
+                }
+
+                if (!owner.Rect.Contains(cell.X, cell.Y))
+                {
+                    throw new InvalidOperationException("cell owner does not cover the cell: " + cell.NodePath);
+                }
+            }
+        }
+    }
+
+    private static string CellGridText(IReadOnlyList<UiDebugCell> cells, UiDebugRect rect)
+    {
+        var map = new Dictionary<(int X, int Y), UiDebugCell>(cells.Count);
+        foreach (UiDebugCell cell in cells)
+        {
+            map[(cell.X, cell.Y)] = cell;
+        }
+
+        var builder = new System.Text.StringBuilder();
+        for (int y = rect.Y; y < rect.Y + rect.Height; y++)
+        {
+            if (y > rect.Y)
+            {
+                builder.Append('\n');
+            }
+
+            for (int x = rect.X; x < rect.X + rect.Width; x++)
+            {
+                if (map.TryGetValue((x, y), out UiDebugCell? cell) && cell.Width != 0)
+                {
+                    builder.Append(cell.Rune);
+                }
+            }
+        }
+
+        return builder.ToString().TrimEnd();
+    }
 }
 
 internal static class ChatScreenIds

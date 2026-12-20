@@ -62,6 +62,8 @@
   href: TESTING.md
 - name: Ui and design
   href: UI_AND_DESIGN.md
+- name: Ui debug
+  href: UI_DEBUG.md
 - name: Xml doc audit
   href: XML_DOC_AUDIT.md
 - name: Audit archive

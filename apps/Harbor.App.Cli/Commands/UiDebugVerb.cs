@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text;
 using ConsoleAppFramework;
+using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.UiDebug;
 
 namespace Harbor.App.Cli.Commands;
@@ -11,7 +12,8 @@ internal static class CafUiDebugCommands
     /// <summary>
     ///     Runs a declarative headless UI scenario and prints one JSONL snapshot
     ///     per rendered frame. The scenario file is JSON; see
-    ///     <see cref="Harbor.Tui.CellForge.UiDebug.UiDebugScenario" /> for the shape.
+    ///     <see cref="Harbor.Tui.CellForge.UiDebug.UiDebugScenario" /> and
+    ///     <c>docs/UI_DEBUG.md</c> for the shape.
     /// </summary>
     /// <param name="scenario">Path to a JSON scenario file.</param>
     /// <param name="output">Optional path to write JSONL snapshots; stdout when omitted.</param>
@@ -30,7 +32,23 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
-        using var session = new UiDebugSession(parsed.Value);
+        UiDebugScenario resolved = parsed.Value;
+        if (string.IsNullOrWhiteSpace(resolved.Provider) || string.IsNullOrWhiteSpace(resolved.Model))
+        {
+            string provider = string.IsNullOrWhiteSpace(resolved.Provider)
+                ? IdentityConfig.FallbackProvider
+                : resolved.Provider;
+            string model = resolved.Model;
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                model = ProviderPresets.Find(provider)?.DefaultModel
+                    ?? IdentityConfig.FallbackModelRef.ModelId;
+            }
+
+            resolved = resolved with { Provider = provider, Model = model };
+        }
+
+        using var session = new UiDebugSession(resolved);
         var result = session.Run();
         if (result.IsFailure)
         {

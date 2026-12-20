@@ -5,7 +5,11 @@ using System.Text.Json;
 namespace Harbor.Tui.CellForge.UiDebug;
 
 /// <summary>Screen-space rectangle in cells.</summary>
-public readonly record struct UiDebugRect(int X, int Y, int Width, int Height);
+public readonly record struct UiDebugRect(int X, int Y, int Width, int Height)
+{
+    public bool Contains(int x, int y) =>
+        x >= X && x < X + Width && y >= Y && y < Y + Height;
+}
 
 /// <summary>One panel resolved by the real layout tree.</summary>
 public sealed record UiDebugPanel(
@@ -146,6 +150,51 @@ public sealed record UiDebugRendererStats(
     int BytesWritten,
     int BackendWrites);
 
+/// <summary>Resolved cell style plus its theme-role fingerprint.</summary>
+public sealed record UiDebugStyle(
+    string Role,
+    string Fg,
+    string Bg,
+    string Attrs);
+
+/// <summary>
+///     One node of the canonical UI debug tree. Every visible terminal element
+///     is represented: screen, panels, overlays, toasts, tabs, timeline
+///     blocks/cards, rows, text spans/segments, composer, sidebar, status bar,
+///     scrollbars, dialogs, hit regions and style/theme roles.
+/// </summary>
+public sealed record UiDebugNode(
+    string Id,
+    string Path,
+    string Kind,
+    string? Role,
+    UiDebugRect Rect,
+    UiDebugRect? ClipRect,
+    UiDebugRect? ContentRect,
+    bool Visible,
+    bool Focused,
+    int ZOrder,
+    bool Modal,
+    bool Opaque,
+    bool HitTransparent,
+    string? HitRegion,
+    string? Text,
+    UiDebugStyle? Style,
+    bool Damaged,
+    IReadOnlyList<UiDebugNode> Children);
+
+/// <summary>One painted cell in the optional cell-grid dump.</summary>
+public sealed record UiDebugCell(
+    int X,
+    int Y,
+    string Rune,
+    int Width,
+    string Fg,
+    string Bg,
+    string Attrs,
+    string StyleRole,
+    string NodePath);
+
 /// <summary>One complete headless UI snapshot (one JSONL line).</summary>
 public sealed record UiDebugSnapshot(
     long Frame,
@@ -163,7 +212,9 @@ public sealed record UiDebugSnapshot(
     UiDebugStatus Status,
     UiDebugSidebar Sidebar,
     UiDebugRendererStats Renderer,
-    IReadOnlyList<string>? Grid);
+    UiDebugNode Tree,
+    IReadOnlyList<string>? Grid,
+    IReadOnlyList<UiDebugCell>? CellGrid);
 
 /// <summary>
 ///     Deterministic JSON writer for <see cref="UiDebugSnapshot" />. Uses
@@ -410,6 +461,9 @@ public static class UiDebugSnapshotJson
         writer.WriteNumber("backendWrites", renderer.BackendWrites);
         writer.WriteEndObject();
 
+        writer.WritePropertyName("tree");
+        WriteNode(writer, snapshot.Tree);
+
         if (snapshot.Grid is not null)
         {
             writer.WritePropertyName("grid");
@@ -422,6 +476,74 @@ public static class UiDebugSnapshotJson
             writer.WriteEndArray();
         }
 
+        if (snapshot.CellGrid is not null)
+        {
+            writer.WritePropertyName("cellGrid");
+            writer.WriteStartArray();
+            for (int i = 0; i < snapshot.CellGrid.Count; i++)
+            {
+                UiDebugCell cell = snapshot.CellGrid[i];
+                writer.WriteStartObject();
+                writer.WriteNumber("x", cell.X);
+                writer.WriteNumber("y", cell.Y);
+                writer.WriteString("rune", cell.Rune);
+                writer.WriteNumber("width", cell.Width);
+                writer.WriteString("fg", cell.Fg);
+                writer.WriteString("bg", cell.Bg);
+                writer.WriteString("attrs", cell.Attrs);
+                writer.WriteString("styleRole", cell.StyleRole);
+                writer.WriteString("nodePath", cell.NodePath);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+    }
+
+    private static void WriteNode(Utf8JsonWriter writer, UiDebugNode node)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("id", node.Id);
+        writer.WriteString("path", node.Path);
+        writer.WriteString("kind", node.Kind);
+        WriteNullableString(writer, "role", node.Role);
+        WriteRect(writer, "rect", node.Rect);
+        WriteNullableRect(writer, "clipRect", node.ClipRect);
+        WriteNullableRect(writer, "contentRect", node.ContentRect);
+        writer.WriteBoolean("visible", node.Visible);
+        writer.WriteBoolean("focused", node.Focused);
+        writer.WriteNumber("zOrder", node.ZOrder);
+        writer.WriteBoolean("modal", node.Modal);
+        writer.WriteBoolean("opaque", node.Opaque);
+        writer.WriteBoolean("hitTransparent", node.HitTransparent);
+        WriteNullableString(writer, "hitRegion", node.HitRegion);
+        WriteNullableString(writer, "text", node.Text);
+        if (node.Style is { } style)
+        {
+            writer.WritePropertyName("style");
+            writer.WriteStartObject();
+            writer.WriteString("role", style.Role);
+            writer.WriteString("fg", style.Fg);
+            writer.WriteString("bg", style.Bg);
+            writer.WriteString("attrs", style.Attrs);
+            writer.WriteEndObject();
+        }
+        else
+        {
+            writer.WriteNull("style");
+        }
+
+        writer.WriteBoolean("damaged", node.Damaged);
+        writer.WritePropertyName("children");
+        writer.WriteStartArray();
+        for (int i = 0; i < node.Children.Count; i++)
+        {
+            WriteNode(writer, node.Children[i]);
+        }
+
+        writer.WriteEndArray();
         writer.WriteEndObject();
     }
 
