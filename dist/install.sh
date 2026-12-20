@@ -32,7 +32,26 @@ PREFIX="${PREFIX:-/usr/local}"
 VERIFY=1
 
 usage() {
-    sed -n '2,/^set -eu$/p' "$0" | sed 's/^# \{0,1\}//'
+    cat <<'EOF'
+install.sh - install the Harbor CLI from a GitHub Release archive.
+
+Usage:
+  install.sh [options]
+
+Options:
+  --tag TAG       release tag, e.g. v0.4.0 (default: latest release)
+  --repo OWNER/NAME
+                  GitHub repo (default: refusedguy/Harbor-Harness)
+  --rid RID       runtime id, e.g. linux-x64 (default: auto-detected;
+                  published archives: linux-x64, osx-arm64, osx-x64)
+  --prefix DIR    install prefix (default: $PREFIX or /usr/local;
+                  use --prefix ~/.local for a rootless install)
+  --no-checksum   skip SHA256SUMS.txt verification (not recommended)
+  -h, --help      print this help and exit
+
+Installs into $PREFIX/lib/harbor plus a $PREFIX/bin/harbor shim.
+Requires curl or wget, tar, sh, and sha256sum, shasum, or openssl.
+EOF
 }
 
 while [ "$#" -gt 0 ]; do
