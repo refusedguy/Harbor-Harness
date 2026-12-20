@@ -50,6 +50,8 @@ namespace Harbor.Ipc.Protocol;
 public sealed class EventBroadcaster : IAsyncDisposable
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     /// <summary>Reconnect replay window (A1 MAX_GAP): envelopes retained server-side.</summary>
     public const int MaxReplayEnvelopes = 1000;
@@ -372,7 +374,7 @@ public sealed class EventBroadcaster : IAsyncDisposable
 
     private static void EmitOverflowDebug(string clientId)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         using Activity? activity = DebugSource.StartActivity("ipc");
         if (activity is null) return;
         activity.SetTag("session.id", "default");

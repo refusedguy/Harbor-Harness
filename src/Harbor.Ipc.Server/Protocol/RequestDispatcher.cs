@@ -40,6 +40,8 @@ namespace Harbor.Ipc.Protocol;
 public sealed class RequestDispatcher
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly RequestHandlerRegistry _handlers;
     private readonly SessionLeaseRegistry _leases;
     private readonly ILogger _logger;
@@ -158,7 +160,7 @@ public sealed class RequestDispatcher
 
     private static Activity? StartIpcDebug(string requestType)
     {
-        if (!DebugSource.HasListeners()) return null;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
         Activity? activity = DebugSource.StartActivity("ipc");
         if (activity is null) return null;
         activity.SetTag("session.id", "default");

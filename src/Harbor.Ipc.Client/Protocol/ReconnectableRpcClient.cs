@@ -58,6 +58,8 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     // the jitter factor live in TransientFailurePolicy; the reconnect path only
     // supplies its own 0.5 s → 30 s shape (#2600).
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private static readonly TimeSpan ReconnectBaseDelay = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ReconnectMaxDelay = TimeSpan.FromMilliseconds(30_000);
 
@@ -385,7 +387,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
     private async Task DelayBackoffAsync(CancellationToken ct)
     {
         TimeSpan delay = NextBackoffDelay();
-        if (DebugSource.HasListeners())
+        if (DebugOptIn && DebugSource.HasListeners())
         {
             using Activity? activity = StartIpcDebug("reconnect", requestType: null, sessionId: "default");
             activity?.SetTag("ipc.attempt", _attempt);
@@ -416,7 +418,7 @@ public sealed class ReconnectableRpcClient : IAsyncDisposable
 
     private static Activity? StartIpcDebug(string op, string? requestType, string sessionId = "default")
     {
-        if (!DebugSource.HasListeners()) return null;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
         Activity? activity = DebugSource.StartActivity("ipc");
         if (activity is null) return null;
         activity.SetTag("session.id", sessionId);

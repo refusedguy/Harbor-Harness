@@ -34,6 +34,8 @@ public sealed class CompactionService(
     int tailTurns = 2) : ICompactionService
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     // #1106 (no-retry summary): the summarization stream rides the same retry
     // budget as the main-loop turn stream (TurnRunner.StreamRetryOptions) —
@@ -610,7 +612,7 @@ public sealed class CompactionService(
         CancellationToken ct)
     {
         var stopwatch = Stopwatch.StartNew();
-        using Activity? debug = StartResultDebug(sessionId, messages);
+        using Activity? debug = StartResultDebug(sessionId);
         int validationRetries = 0;
         try
             {
@@ -725,20 +727,19 @@ public sealed class CompactionService(
         }
     }
 
-    private Activity? StartResultDebug(string sessionId, IReadOnlyList<AgentMessage> messages)
+    private Activity? StartResultDebug(string sessionId)
     {
-        if (!DebugSource.HasListeners()) return null;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
         Activity? activity = DebugSource.StartActivity("compaction");
         if (activity is null) return null;
         activity.SetTag("session.id", sessionId);
         activity.SetTag("compaction.op", "result");
-        activity.SetTag("compaction.estimate_tokens", tokenTracker.EstimateTokens(messages));
         return activity;
     }
 
     private static void EmitRetryDebug(string sessionId, string retryKind, int attempt, string? error)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         using Activity? activity = DebugSource.StartActivity("compaction");
         if (activity is null) return;
         activity.SetTag("session.id", sessionId);

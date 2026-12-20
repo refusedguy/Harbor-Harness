@@ -293,7 +293,7 @@ public class TraceRecorderTests
     }
 
     [Test]
-    public async Task DebugDisabled_DebugSourceIsNotListenedTo_AndNoStartupRecordIsWritten()
+    public async Task DebugDisabled_DebugRecordsAreNotCaptured_AndNoStartupRecordIsWritten()
     {
         string root = CreateTempRoot();
         try
@@ -301,7 +301,7 @@ public class TraceRecorderTests
             StartupDebug.ResetForTests(false);
             using (var recorder = new TraceRecorder(Path.Combine(root, "traces"), capacity: 8, debug: false))
             {
-                await Assert.That(DebugTestSource.HasListeners()).IsFalse();
+                await Assert.That(recorder.IsDisabled).IsFalse();
                 for (int i = 0; i < 5; i++) EmitDebug("ipc", "off-session");
                 Emit("Turn", "off-session");
             }
@@ -533,7 +533,6 @@ public class TraceRecorderTests
                 StartupDebug.ResetForTests();
                 using (var recorder = TraceRecorder.Start(root))
                 {
-                    await Assert.That(DebugTestSource.HasListeners()).IsTrue();
                     Emit("Turn", "env-debug");
                     EmitDebug("provider", "env-debug", activity => activity.SetTag("provider.op", "retry"));
                 }

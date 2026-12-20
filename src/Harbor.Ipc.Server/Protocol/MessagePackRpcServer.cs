@@ -61,6 +61,8 @@ namespace Harbor.Ipc.Protocol;
 public sealed class MessagePackRpcServer : IAsyncDisposable
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly EventBroadcaster _broadcaster;
     private readonly CancellationTokenSource _cts = new();
     private readonly RequestDispatcher _dispatcher;
@@ -324,7 +326,7 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
 
     private static void EmitOverflowDebug(Exception? error)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         using Activity? activity = DebugSource.StartActivity("ipc");
         if (activity is null) return;
         activity.SetTag("session.id", "default");

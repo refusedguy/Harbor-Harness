@@ -99,6 +99,8 @@ internal sealed class TurnRunner(
     bool hardStopOnLoop = false)
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly bool _hardStopOnLoop = hardStopOnLoop;
 
     // #1735: the registry the model-facing catalog comes from. Null keeps the
@@ -767,7 +769,7 @@ internal sealed class TurnRunner(
 
     private static void EmitMemoryDebug(string sessionId, int turn)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         using Activity? activity = DebugSource.StartActivity("memory");
         if (activity is null) return;
         activity.SetTag("session.id", sessionId);
@@ -787,7 +789,7 @@ internal sealed class TurnRunner(
 
     private static void EmitProviderRetryDebug(string sessionId, ModelInfo model, int attempt, ProviderErrorKind kind)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         using Activity? activity = DebugSource.StartActivity("provider");
         if (activity is null) return;
         activity.SetTag("session.id", sessionId);

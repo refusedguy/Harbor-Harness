@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using ConsoleAppFramework;
 using Harbor.Abstractions.Filesystem;
@@ -275,6 +276,17 @@ internal static class DoctorRunner
                 return new DoctorSystemdInfo(false, true, Problem: "could not start systemctl --user; skipped");
             }
 
+            var output = new StringBuilder();
+            object outputGate = new();
+            process.OutputDataReceived += (_, e) =>
+            {
+                if (e.Data is null) return;
+                lock (outputGate) output.AppendLine(e.Data);
+            };
+            process.ErrorDataReceived += (_, _) => { };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+
             if (!process.WaitForExit(500))
             {
                 try { process.Kill(entireProcessTree: true); }
@@ -282,14 +294,18 @@ internal static class DoctorRunner
                 return new DoctorSystemdInfo(false, true, Problem: "systemctl --user timed out; skipped");
             }
 
+            process.WaitForExit();
             if (process.ExitCode != 0)
             {
                 return new DoctorSystemdInfo(false, true, Problem: "systemctl --user unavailable; skipped");
             }
 
+            string stdout;
+            lock (outputGate) stdout = output.ToString();
+
             string? loadState = null;
             string? activeState = null;
-            foreach (string line in process.StandardOutput.ReadToEnd().Split('\n'))
+            foreach (string line in stdout.Split('\n'))
             {
                 string trimmed = line.Trim();
                 if (trimmed.StartsWith("LoadState=", StringComparison.Ordinal))

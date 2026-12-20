@@ -37,6 +37,8 @@ public sealed class CompactionBehavior(
     ICompactionView? compactionView = null)
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     // #1612: the history-shaping seam — the turn pipeline depends on this
     // contract, never on the CompactionPolicy statics directly.
@@ -108,7 +110,7 @@ public sealed class CompactionBehavior(
         }
 
         using var activity = HarborTelemetry.Source.StartActivity("Compaction");
-        using Activity? triggerDebug = DebugSource.HasListeners()
+        using Activity? triggerDebug = DebugOptIn && DebugSource.HasListeners()
             ? StartTriggerDebug(session.Session.Id, "preventive", tokenTracker.EstimateTokens(turnMessages))
             : null;
         CompactionBehaviorLog.CompactionTriggered(logger, session.Session.Id);
@@ -405,7 +407,7 @@ public sealed class CompactionBehavior(
         int? turn = null)
     {
         int tokensBefore = tokenTracker.EstimateTokens(overfullMessages);
-        using Activity? triggerDebug = DebugSource.HasListeners()
+        using Activity? triggerDebug = DebugOptIn && DebugSource.HasListeners()
             ? StartTriggerDebug(session.Session.Id, "overflow", tokensBefore)
             : null;
 

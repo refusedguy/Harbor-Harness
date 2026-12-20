@@ -29,6 +29,8 @@ namespace Harbor.Lsp;
 public sealed class LspManager : ILspService
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(15);
 
     /// <summary>
@@ -188,7 +190,7 @@ public sealed class LspManager : ILspService
 
     private static Activity? StartLspDebug(string op, string? sessionId, string? filePath, string? server)
     {
-        if (!DebugSource.HasListeners()) return null;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
         Activity? activity = DebugSource.StartActivity("lsp");
         if (activity is null) return null;
         activity.SetTag("session.id", sessionId ?? "default");

@@ -30,6 +30,8 @@ public abstract class ProviderLlmClientBase
 {
     private static readonly ActivitySource Source = new("Harbor");
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     // Null only for keyless clients (Ollama talks to a local daemon that needs
     // no API key). Every keyed client passes a resolver and keeps the exact
@@ -94,7 +96,7 @@ public abstract class ProviderLlmClientBase
                     var apiKeyResult = await _auth.ResolveApiKeyAsync(ProviderId.Value, cancellationToken).ConfigureAwait(false);
                     if (apiKeyResult.IsFailure)
                     {
-                        if (DebugSource.HasListeners() && activity is not null)
+                        if (DebugOptIn && DebugSource.HasListeners() && activity is not null)
                         {
                             activity.SetTag("llm.error_kind", ProviderErrorKind.Auth.ToString());
                         }
@@ -114,7 +116,7 @@ public abstract class ProviderLlmClientBase
                 // tool-call id map and malformed-chunk counters live per call,
                 // never on this singleton client.
                 var chunkState = new ChunkStreamState();
-                Action<ProviderErrorKind>? onErrorKind = DebugSource.HasListeners()
+                Action<ProviderErrorKind>? onErrorKind = DebugOptIn && DebugSource.HasListeners()
                     ? kind => activity?.SetTag("llm.error_kind", kind.ToString())
                     : null;
 
@@ -153,7 +155,7 @@ public abstract class ProviderLlmClientBase
             }
             catch (Exception ex)
             {
-                if (DebugSource.HasListeners() && activity is not null)
+                if (DebugOptIn && DebugSource.HasListeners() && activity is not null)
                 {
                     activity.SetTag("llm.error_kind", ProviderErrors.FromException(ex, cancellationToken).ToString());
                 }

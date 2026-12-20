@@ -114,6 +114,8 @@ public sealed class RetryLlmClientDecorator : ILlmClient
 
     private static readonly Preflight Empty = new(Enumerator: null, First: null);
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
 
     private readonly ILlmClient _inner;
     private readonly IRetryPolicy _retryPolicy;
@@ -259,7 +261,7 @@ public sealed class RetryLlmClientDecorator : ILlmClient
 
     private void EmitRetryDebug(string model, int attempt, Exception ex)
     {
-        if (!DebugSource.HasListeners()) return;
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
         string? sessionId = Activity.Current?.GetTagItem("session.id") as string;
         using Activity? activity = DebugSource.StartActivity("provider");
         if (activity is null) return;

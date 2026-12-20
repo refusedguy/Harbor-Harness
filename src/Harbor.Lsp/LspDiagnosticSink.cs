@@ -30,6 +30,8 @@ namespace Harbor.Lsp;
 internal sealed class LspDiagnosticSink
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly ConcurrentDictionary<string, List<LspDiagnostic>> _diagnostics = new();
     private readonly ConcurrentDictionary<string, long> _sequences = new();
     private readonly ConcurrentDictionary<string, TaskCompletionSource> _waiters = new();
@@ -144,7 +146,7 @@ internal sealed class LspDiagnosticSink
                 waiter.TrySetResult();
             }
 
-            if (DebugSource.HasListeners())
+            if (DebugOptIn && DebugSource.HasListeners())
             {
                 string? sessionId = Activity.Current?.GetTagItem("session.id") as string;
                 using Activity? activity = DebugSource.StartActivity("lsp");

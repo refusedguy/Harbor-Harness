@@ -85,6 +85,8 @@ public sealed class ToolDispatcher(
 {
     private static readonly ActivitySource Source = new("Harbor");
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private const string ToolNameTag = "gen_ai.tool.name";
 
     /// <summary>
@@ -637,7 +639,7 @@ public sealed class ToolDispatcher(
                     }
                 }
 
-                if (DebugSource.HasListeners() && TryReadExitCode(entry) is { } exitCode)
+                if (DebugOptIn && DebugSource.HasListeners() && TryReadExitCode(entry) is { } exitCode)
                 {
                     activity.SetTag("tool.exit_code", exitCode);
                 }

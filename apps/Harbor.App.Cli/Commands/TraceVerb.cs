@@ -300,7 +300,7 @@ internal static class TraceVerb
         long total = input + cacheRead;
         if (total <= 0) return "0.0% (cache_read=0 of 0 input tokens)";
         double percent = cacheRead * 100.0 / total;
-        return percent.ToString("F1", CultureInfo.InvariantCulture)
+        return percent.ToString("F1", CultureInfo.InvariantCulture) + "%"
             + " (cache_read=" + cacheRead.ToString(CultureInfo.InvariantCulture)
             + " of " + total.ToString(CultureInfo.InvariantCulture) + " input tokens)";
     }
