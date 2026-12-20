@@ -8,6 +8,7 @@ using Harbor.Hosting;
 using Harbor.Logging;
 using Harbor.Telemetry;
 using Harbor.Ui.Framework.Projection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -33,8 +34,7 @@ internal static partial class HostBuilder
         string harborDir = EnsureHarborLayout();
         StartupProbe.Checkpoint("ensure-layout");
         StartupDebug.Mark("harbor-layout");
-        var builder = Host.CreateApplicationBuilder();
-        StartupProbe.Checkpoint("create-builder");
+        var builder = CreateLeanBuilder(args);
         StartupDebug.Mark("host-builder");
         ConfigureLogging(builder, args);
         StartupProbe.Checkpoint("configure-logging");
@@ -110,6 +110,25 @@ internal static partial class HostBuilder
         TraceRecorder traceRecorder = TraceRecorder.Start(harborDir);
         StartupProbe.Checkpoint("host-ready");
         return new BootstrappedHost(host, bootstrap, traceRecorder);
+    }
+
+    /// <summary>
+    ///     Lean host builder: only the configuration Harbor consumes.
+    ///     <c>Host.CreateApplicationBuilder</c> adds appsettings JSON, user
+    ///     secrets, command-line providers, and reload-on-change file watchers
+    ///     alongside default console/debug/eventsource logging. Harbor reads
+    ///     its settings through <c>HARBOR_HOME</c> JSON stores and env vars, so
+    ///     that stack is startup cost with no consumer.
+    /// </summary>
+    internal static HostApplicationBuilder CreateLeanBuilder(string[] args)
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new HostApplicationBuilderSettings());
+        StartupProbe.Checkpoint("build-empty-builder");
+        // CLI args are parsed by Program/CliArgs, not as IConfiguration; positional
+        // prompt text would make AddCommandLine throw "switch must start with --".
+        builder.Configuration.AddEnvironmentVariables();
+        StartupProbe.Checkpoint("config-env");
+        return builder;
     }
 
     /// <summary>
