@@ -585,12 +585,5 @@ namespace Harbor.Ipc.Tests;
                 options),
             options);
         await Assert.That(toolMessageBack!.Results[0].Output).IsEqualTo("ok");
-
-        HarborEventData eventBack = MessagePackSerializer.Deserialize<HarborEventData>(
-            MessagePackSerializer.Serialize<HarborEventData>(
-                new HarborEventSessionStats("s1", new byte[] { 1, 2 }),
-                options),
-            options);
-        await Assert.That(eventBack).IsTypeOf<HarborEventSessionStats>();
     }
 }

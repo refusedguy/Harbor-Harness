@@ -187,6 +187,8 @@ public class AgentEventProjectionCoverageTests
         var state = new ProjectionState();
         _ = AgentEventProjector.Project(
             TestEvents.AgentStart("s1") with { Timestamp = startedAt }, state);
+        _ = AgentEventProjector.Project(
+            TestEvents.TurnStart(1, "s1") with { Timestamp = startedAt }, state);
 
         var projection = AgentEventProjector.Project(
             TestEvents.TurnEnd(assistant, [toolMessage], "s1") with { Timestamp = endedAt },
