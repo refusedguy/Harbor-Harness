@@ -142,7 +142,7 @@ public class MarkdownClipTests
     {
         var composer = new ComposerController();
         composer.Buffer.InsertText("привет中");
-        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true };
+        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true, ShowFeedback = true };
         var buffer = TestRender.Buffer(14, 4);
         panel.Rect = new Rect(0, 0, 14, 4);
 
@@ -159,7 +159,7 @@ public class MarkdownClipTests
     {
         var composer = new ComposerController();
         composer.Buffer.InsertText("abcdefg😀");
-        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true };
+        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true, ShowFeedback = true };
         var buffer = Sentinel(16, 6);
         var rect = new Rect(0, 0, 12, 4);
         panel.Rect = rect;
@@ -182,7 +182,7 @@ public class MarkdownClipTests
     {
         var composer = new ComposerController();
         composer.Buffer.InsertText("中文中文");
-        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true };
+        var panel = new ComposerPanel("c", composer, 10, 4) { ShowChrome = true, ShowFeedback = true };
         var buffer = TestRender.Buffer(14, 4);
         panel.Rect = new Rect(0, 0, 14, 4);
         panel.Paint(buffer);

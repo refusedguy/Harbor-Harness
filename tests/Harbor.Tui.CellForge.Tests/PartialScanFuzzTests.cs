@@ -91,18 +91,20 @@ public class PartialScanFuzzTests
             }
             else if (frame == 8)
             {
+                int scrollLines = 3 + rng.Next(4);
                 for (int i = 0; i < sessions.Length; i++)
                 {
-                    sessions[i].Timeline.ScrollUp(3 + rng.Next(4));
+                    sessions[i].Timeline.ScrollUp(scrollLines);
                 }
 
                 broad = true;
             }
             else if (frame == 14)
             {
+                int scrollLines = 2 + rng.Next(3);
                 for (int i = 0; i < sessions.Length; i++)
                 {
-                    sessions[i].Timeline.ScrollDown(2 + rng.Next(3));
+                    sessions[i].Timeline.ScrollDown(scrollLines);
                 }
 
                 broad = true;
@@ -118,19 +120,21 @@ public class PartialScanFuzzTests
 
             if (frame == 4)
             {
+                int dragX = 12 + rng.Next(6);
                 foreach (var s in sessions)
                 {
                     s.Selection.OnPress(2, 2, MouseButton.Left);
-                    s.Selection.OnDrag(12 + rng.Next(6), 7);
+                    s.Selection.OnDrag(dragX, 7);
                 }
 
                 broad = true;
             }
             else if (frame == 7)
             {
+                int dragX = 20 + rng.Next(6);
                 foreach (var s in sessions)
                 {
-                    s.Selection.OnDrag(20 + rng.Next(6), 9);
+                    s.Selection.OnDrag(dragX, 9);
                 }
 
                 broad = true;

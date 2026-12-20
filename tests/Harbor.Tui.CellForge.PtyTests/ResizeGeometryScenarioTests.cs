@@ -50,7 +50,7 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
     public async Task RowsOnlyGrow_OldStatusRowDoesNotSurvive()
     {
         Server.SetResponse("test-model", "ok");
-        await StartAppAsync(100, 24).ConfigureAwait(false);
+        await StartAppAsync(100, 24, screenRows: 32).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1).ConfigureAwait(false);
 

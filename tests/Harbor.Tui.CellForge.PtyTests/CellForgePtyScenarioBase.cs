@@ -144,7 +144,7 @@ public abstract class CellForgePtyScenarioBase
     /// <summary>Spawn Harbor.App.Cli (interactive mode) inside a fresh PTY.</summary>
     /// <param name="tui">Backend id for the child's <c>HARBOR_TUI</c> — the canonical
     /// <c>cellforge</c> or its legacy alias <c>consoleex</c> (both must render identically).</param>
-    protected async Task StartAppAsync(int cols = 100, int rows = 30, string tui = "consoleex")
+    protected async Task StartAppAsync(int cols = 100, int rows = 30, string tui = "consoleex", int? screenRows = null)
     {
         // Relaunch support (alias-equivalence scenarios boot twice in one test):
         // reap the previous child and its pump before replacing them. The
@@ -168,7 +168,7 @@ public abstract class CellForgePtyScenarioBase
         Rows = rows;
         lock (_screenLock)
         {
-            _screen = new AnsiTerminalBuffer(cols, rows);
+            _screen = new AnsiTerminalBuffer(cols, screenRows ?? rows);
             _decoder = Encoding.UTF8.GetDecoder();
             _consumedRaw = 0;
         }
