@@ -158,7 +158,7 @@ public class SessionUxTests
 
         runner.Run(new TuiEffect.ActivateSession(SessionId.Create("tab-session")));
         await switched.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        runner.Run(new TuiEffect.RequestOpenSession);
+        runner.Run(new TuiEffect.RequestOpenSession());
         runner.Run(new TuiEffect.None());
 
         await Assert.That(activated).IsEqualTo("tab-session");
