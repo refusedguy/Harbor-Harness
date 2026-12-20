@@ -64,7 +64,7 @@ public sealed class AnthropicLlmClient : ProviderLlmClientBase, ILlmClient
 
     internal override HttpRequestMessage BuildRequest(LlmRequest request, string apiKey) =>
         AnthropicRequestBuilder.BuildRequest(
-            request, _baseUrl, apiKey, _config.ApiVersion, _config.BetaFeatures);
+            request, _baseUrl, apiKey, _config.ApiVersion, _config.BetaFeatures, _config.CacheTtl);
 
     internal override Task WriteEventsAsync(
         string data,
@@ -115,4 +115,7 @@ public sealed class AnthropicConfig
     public string? BaseUrl { get; set; }
     public string? ApiVersion { get; set; }
     public string? BetaFeatures { get; set; }
+
+    /// <summary>Cache_control TTL ("1h" or "5m"); null uses the documented 1h default.</summary>
+    public string? CacheTtl { get; set; }
 }

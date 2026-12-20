@@ -444,4 +444,47 @@ public class SystemPromptBuilderTests
 
         await Assert.That(shuffled).IsEqualTo(sorted);
     }
+
+    [Test]
+    public async Task BuildAsync_UnchangedContext_ProducesByteIdenticalPrompt()
+    {
+        var builder = new SystemPromptBuilder();
+        var ctx = Context(Agent(), Array.Empty<ToolDescriptor>()) with
+        {
+            ContextFiles = [new ContextFile("AGENTS.md", "rule one")]
+        };
+
+        string first = await builder.BuildAsync(ctx);
+        string second = await builder.BuildAsync(ctx);
+
+        await Assert.That(second).IsEqualTo(first);
+    }
+
+    [Test]
+    public async Task BuildAsync_ContextEdit_ChangesOnlyDynamicBlock()
+    {
+        var builder = new SystemPromptBuilder();
+        var firstContext = Context(Agent(), Array.Empty<ToolDescriptor>()) with
+        {
+            ContextFiles = [new ContextFile("AGENTS.md", "rule one")]
+        };
+        var secondContext = firstContext with
+        {
+            ContextFiles = [new ContextFile("AGENTS.md", "rule two")]
+        };
+
+        string first = await builder.BuildAsync(firstContext);
+        string second = await builder.BuildAsync(secondContext);
+
+        int firstSplit = first.IndexOf(SystemPromptBuilder.DynamicContextSeparator);
+        int secondSplit = second.IndexOf(SystemPromptBuilder.DynamicContextSeparator);
+
+        await Assert.That(firstSplit).IsGreaterThan(-1);
+        await Assert.That(secondSplit).IsEqualTo(firstSplit);
+        await Assert.That(first[..firstSplit]).IsEqualTo(second[..secondSplit])
+            .Because("the static prefix must stay byte-identical when a context file changes");
+        await Assert.That(first[(firstSplit + 1)..]).Contains("rule one");
+        await Assert.That(second[(secondSplit + 1)..]).Contains("rule two");
+        await Assert.That(first[(firstSplit + 1)..]).DoesNotContain("rule two");
+    }
 }

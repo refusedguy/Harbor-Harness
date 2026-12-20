@@ -53,16 +53,19 @@ internal static class OpenAiRequestBuilder
     /// </summary>
     private const int InitialPayloadCapacity = 1024;
 
+    /// <summary>OpenAI prompt_cache_key maximum length.</summary>
+    private const int MaxPromptCacheKeyLength = 64;
+
     public static HttpRequestMessage BuildChatCompletionsRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/chat/completions");
-        return ProviderHttp.PostJson(url, WriteChatCompletions(request, logger));
+        return ProviderHttp.PostJson(url, WriteChatCompletions(request, logger), request.ExtraHeaders);
     }
 
     public static HttpRequestMessage BuildResponsesRequest(LlmRequest request, string baseUrl, ILogger logger)
     {
         string url = string.Concat(baseUrl, "/responses");
-        return ProviderHttp.PostJson(url, WriteResponses(request, logger));
+        return ProviderHttp.PostJson(url, WriteResponses(request, logger), request.ExtraHeaders);
     }
 
     public static void AddBearerAuth(HttpRequestMessage msg, string apiKey)
@@ -78,12 +81,13 @@ internal static class OpenAiRequestBuilder
     {
         bool isReasoning = ReasoningModelStrategies.IsReasoningModel(request.Model);
 
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
 
             writer.WriteString("model", request.Model);
+            WritePromptCacheKey(writer, request.SessionAffinity);
             WriteChatMessages(writer, request, logger);
             writer.WriteBoolean("stream", true);
 
@@ -121,10 +125,7 @@ internal static class OpenAiRequestBuilder
     {
         writer.WriteStartArray("messages");
 
-        if (!string.IsNullOrEmpty(request.SystemPrompt))
-        {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
-        }
+        WriteSystemMessages(writer, request.SystemPrompt);
 
         for (int i = 0; i < request.Messages.Count; i++)
         {
@@ -291,12 +292,13 @@ internal static class OpenAiRequestBuilder
 
     private static byte[] WriteResponses(LlmRequest request, ILogger logger)
     {
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
 
             writer.WriteString("model", request.Model);
+            WritePromptCacheKey(writer, request.SessionAffinity);
             WriteResponsesInput(writer, request, logger);
             writer.WriteBoolean("stream", true);
 
@@ -327,10 +329,7 @@ internal static class OpenAiRequestBuilder
     {
         writer.WriteStartArray("input");
 
-        if (!string.IsNullOrEmpty(request.SystemPrompt))
-        {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
-        }
+        WriteSystemMessages(writer, request.SystemPrompt);
 
         for (int i = 0; i < request.Messages.Count; i++)
         {
@@ -441,6 +440,38 @@ internal static class OpenAiRequestBuilder
     // ---------------------------------------------------------------------
     // shared
     // ---------------------------------------------------------------------
+
+    private static void WritePromptCacheKey(Utf8JsonWriter writer, string? sessionAffinity)
+    {
+        if (string.IsNullOrEmpty(sessionAffinity))
+        {
+            return;
+        }
+
+        string key = sessionAffinity.Length > MaxPromptCacheKeyLength
+            ? sessionAffinity[..MaxPromptCacheKeyLength]
+            : sessionAffinity;
+        writer.WriteString("prompt_cache_key", key);
+    }
+
+    private static void WriteSystemMessages(Utf8JsonWriter writer, string systemPrompt)
+    {
+        if (string.IsNullOrEmpty(systemPrompt))
+        {
+            return;
+        }
+
+        ProviderHttp.TrySplitSystemPrompt(systemPrompt, out string staticPart, out string dynamicPart);
+        if (staticPart.Length > 0)
+        {
+            ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+        }
+
+        if (dynamicPart.Length > 0)
+        {
+            ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+        }
+    }
 
     /// <summary>
     ///     The first text block's text, or <see langword="null" /> when the turn

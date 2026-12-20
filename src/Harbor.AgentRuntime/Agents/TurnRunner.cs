@@ -655,7 +655,7 @@ internal sealed class TurnRunner(
                 toolDefs,
                 model.MaxOutputTokens,
                 agent.Temperature,
-                agent.ReasoningEffort).Build();
+                agent.ReasoningEffort).WithSessionAffinity(session.Session.Id).Build();
         }
 
         return new TurnRequestPlan(turnMessages, RebuildRequest(turnMessages), RebuildRequest, truncationFallback);

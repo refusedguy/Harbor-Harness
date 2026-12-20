@@ -50,5 +50,7 @@ public class AgentLoopCacheStrategyTests
         // The acceptance criterion: the SECOND turn with the SAME tools still
         // goes out as a cache candidate (stable prompt prefix).
         await Assert.That(client.Requests[1].CacheStrategy).IsEqualTo(CacheStrategy.Ephemeral);
+        await Assert.That(client.Requests[0].SessionAffinity).IsEqualTo(session.Session.Id);
+        await Assert.That(client.Requests[1].SessionAffinity).IsEqualTo(session.Session.Id);
     }
 }

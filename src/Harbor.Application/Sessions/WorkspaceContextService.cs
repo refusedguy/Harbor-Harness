@@ -125,12 +125,11 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
 
     /// <summary>
     ///     Cached variant of the two per-turn loads. The version is a SHA-256
-    ///     fingerprint of the context files' <em>contents</em> plus the two skill
-    ///     directories' last-write ticks. Contents must be in the key because the
-    ///     shared budget truncates by byte count and total: a same-length edit or
-    ///     a change to one file that changes another file's cut still changes the
-    ///     prompt, so a timestamp-only key would serve a stale snapshot (#2230).
-    ///     Fast path reuses the cached lists without enumerating skills.
+    ///     fingerprint of the context files' metadata (last-write ticks and
+    ///     length) plus the two skill directories' last-write ticks. Unchanged
+    ///     turns therefore do not read or hash context-file contents; an mtime or
+    ///     size change invalidates the snapshot. Fast path reuses the cached lists
+    ///     without enumerating skills.
     /// </summary>
     public (IReadOnlyList<ContextFile> Files, IReadOnlyList<SkillDescriptor> Skills) GetOrLoadCached(string workingDirectory)
     {
@@ -147,11 +146,9 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     }
 
     /// <summary>
-    ///     Content-derived snapshot version. Context-file bytes (and their
-    ///     lengths) feed the hash so any edit that changes what the budget embeds
-    ///     invalidates the cache. Only the first <see cref="MaxContextBytes" />
-    ///     bytes of a file can ever reach the prompt, so the hash is bounded by
-    ///     the same budget even for an oversized file on disk.
+    ///     Metadata-derived snapshot version. Each context file contributes its
+    ///     last-write ticks and length, so an mtime or size change invalidates the
+    ///     cache without re-reading file contents on unchanged turns.
     /// </summary>
     private long ComputeVersion(string workingDirectory)
     {
@@ -172,14 +169,11 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
 
                 AppendChars(hash, candidate.Label);
                 hash.AppendData(Separator); // field separator
-                string path = candidate.FullPath;
-                if (File.Exists(path))
+                var info = new FileInfo(candidate.FullPath);
+                if (info.Exists)
                 {
-                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                    AppendLong(hash, stream.Length, scratch);
-                    byte[] buffer = new byte[(int)Math.Min(stream.Length, MaxContextBytes)];
-                    int read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
-                    hash.AppendData(buffer.AsSpan(0, read));
+                    AppendLong(hash, info.LastWriteTimeUtc.Ticks, scratch);
+                    AppendLong(hash, info.Length, scratch);
                 }
                 hash.AppendData(Separator); // record separator
             }

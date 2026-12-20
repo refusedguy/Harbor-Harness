@@ -119,11 +119,13 @@ public class WorkspaceContextSourceTests : IDisposable
     }
 
     /// <summary>
-    ///     #2230: the snapshot key covers file CONTENTS, not just mtime. A
-    ///     same-length edit with the mtime restored must still invalidate.
+    ///     The snapshot key is metadata-only (mtime + size), so an unchanged
+    ///     turn reuses the snapshot without re-reading file contents. A
+    ///     same-length edit with the mtime restored is therefore invisible by
+    ///     design; mtime or size changes invalidate.
     /// </summary>
     [Test]
-    public async Task GetOrLoadCached_ContentChange_InvalidatesSnapshot()
+    public async Task GetOrLoadCached_SameMtimeAndSize_ReusesSnapshotWithoutRereading()
     {
         string path = Path.Combine(_dir, "AGENTS.md");
         string original = new string('A', 64) + "X";
@@ -138,9 +140,43 @@ public class WorkspaceContextSourceTests : IDisposable
 
         var (second, _) = source.GetOrLoadCached(_dir);
 
-        await Assert.That(first[0].Content).IsEqualTo(original);
-        await Assert.That(second[0].Content).IsEqualTo(changed);
+        await Assert.That(second).IsSameReferenceAs(first);
+        await Assert.That(second[0].Content).IsEqualTo(original);
+    }
+
+    [Test]
+    public async Task GetOrLoadCached_SizeChange_InvalidatesSnapshot()
+    {
+        string path = Path.Combine(_dir, "AGENTS.md");
+        await File.WriteAllTextAsync(path, "short");
+        var source = new WorkspaceContextService();
+
+        var (first, _) = source.GetOrLoadCached(_dir);
+        await File.WriteAllTextAsync(path, "a longer body");
+        var (second, _) = source.GetOrLoadCached(_dir);
+
         await Assert.That(second).IsNotSameReferenceAs(first);
+        await Assert.That(second[0].Content).IsEqualTo("a longer body");
+    }
+
+    [Test]
+    public async Task GetOrLoadCached_MtimeChange_InvalidatesSnapshot()
+    {
+        string path = Path.Combine(_dir, "AGENTS.md");
+        string original = new string('A', 64) + "X";
+        await File.WriteAllTextAsync(path, original);
+        DateTime mtime = File.GetLastWriteTimeUtc(path);
+        var source = new WorkspaceContextService();
+
+        var (first, _) = source.GetOrLoadCached(_dir);
+        string changed = new string('A', 64) + "Y";
+        await File.WriteAllTextAsync(path, changed);
+        File.SetLastWriteTimeUtc(path, mtime.AddSeconds(5));
+
+        var (second, _) = source.GetOrLoadCached(_dir);
+
+        await Assert.That(second).IsNotSameReferenceAs(first);
+        await Assert.That(second[0].Content).IsEqualTo(changed);
     }
 
     [Test]

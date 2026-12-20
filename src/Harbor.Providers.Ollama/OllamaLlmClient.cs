@@ -158,7 +158,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     internal HttpRequestMessage BuildRequest(LlmRequest request)
     {
         string url = string.Concat(_baseUrl, "/api/chat");
-        return ProviderHttp.PostJson(url, WritePayload(request, _logger));
+        return ProviderHttp.PostJson(url, WritePayload(request, _logger), request.ExtraHeaders);
     }
 
     /// <summary>
@@ -174,7 +174,7 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
     /// </remarks>
     private byte[] WritePayload(LlmRequest request, ILogger logger)
     {
-        var buffer = new ArrayBufferWriter<byte>(1024);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(1024);
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
@@ -216,7 +216,16 @@ public sealed class OllamaLlmClient : ProviderLlmClientBase, ILlmClient
 
         if (!string.IsNullOrEmpty(request.SystemPrompt))
         {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
+            ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+            if (staticPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+            }
+
+            if (dynamicPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+            }
         }
 
         for (int i = 0; i < request.Messages.Count; i++)

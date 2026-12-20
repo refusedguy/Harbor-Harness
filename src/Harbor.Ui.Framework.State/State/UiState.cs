@@ -26,13 +26,13 @@ public sealed record ActiveMessage(
 ///     the per-request one the core publishes on every step (#651).
 /// </summary>
 /// <param name="TokensIn">
-///     <b>Paid</b> — the cumulative input tokens, i.e. the sum of every
-///     request's FULL input. This is what an uncached provider bills (it re-reads
-///     the whole prompt every turn), so on turn N it is roughly N × the context,
-///     and it is not what a person means by "how full is my context". The status
-///     cell shows <paramref name="ContextTokens" /> instead; the per-turn bar
-///     chart and the token-breakdown panel report the bill and keep this one
-///     (#651).
+///     <b>Paid</b> — the cumulative billable input tokens, i.e. the sum of every
+///     request's non-cached input. This is what an uncached provider bills (it
+///     re-reads the whole prompt every turn), so on turn N it is roughly N × the
+///     context, and it is not what a person means by "how full is my context".
+///     The status cell shows <paramref name="ContextTokens" /> instead; the
+///     per-turn bar chart and the token-breakdown panel report the bill and keep
+///     this one (#651).
 /// </param>
 /// <param name="TokensOut">Cumulative output tokens — never re-read, so a real total.</param>
 /// <param name="CostUsd">
@@ -66,12 +66,27 @@ public sealed record ActiveMessage(
 ///     — and <see cref="ContextUsage.DisplayedInputTokens" /> degrades to
 ///     <paramref name="TokensIn" /> rather than claiming an empty context.
 /// </param>
+/// <param name="TokensCacheRead">Cumulative prompt tokens served from the provider cache.</param>
+/// <param name="TokensCacheWrite">Cumulative prompt tokens written to the provider cache.</param>
 public readonly record struct CostSnapshot(
     long TokensIn,
     long TokensOut,
     decimal CostUsd,
     bool IsCostUnpriced = false,
-    long ContextTokens = 0);
+    long ContextTokens = 0,
+    long TokensCacheRead = 0,
+    long TokensCacheWrite = 0)
+{
+    /// <summary>Total prompt tokens across the session: billable input plus cache read and write.</summary>
+    public long TotalPromptTokens => TokensIn + TokensCacheRead + TokensCacheWrite;
+
+    /// <summary>
+    ///     Share of prompt tokens served from cache (0..1); 0 when no prompt
+    ///     tokens have been recorded yet.
+    /// </summary>
+    public double CacheHitRate =>
+        TotalPromptTokens <= 0 ? 0d : (double)TokensCacheRead / TotalPromptTokens;
+}
 
 /// <summary>
 ///     Renderer-agnostic, immutable UI snapshot. The single source of truth that

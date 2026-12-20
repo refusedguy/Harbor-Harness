@@ -42,6 +42,10 @@ internal static class AnthropicRequestBuilder
 {
     public const string DefaultApiVersion = "2023-06-01";
     public const string DefaultBetaFeatures = "interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14";
+    public const string DefaultCacheTtl = "1h";
+
+    /// <summary>Anthropic accepts at most four cache_control markers per request.</summary>
+    private const int MaxCacheBreakpoints = 4;
 
     /// <summary>
     ///     Initial writer capacity. A small request is a few hundred bytes; the
@@ -57,7 +61,8 @@ internal static class AnthropicRequestBuilder
         string baseUrl,
         string apiKey,
         string? apiVersion,
-        string? betaFeatures)
+        string? betaFeatures,
+        string? cacheTtl = null)
     {
         string url = string.Concat(baseUrl, "/messages");
 
@@ -66,30 +71,34 @@ internal static class AnthropicRequestBuilder
         // supplied by the caller (AnthropicConfig / the provider JSON), not baked
         // into the primitive; the constants below are the documented defaults
         // that used to sit inline here. The wire shape is unchanged byte-for-byte.
-        HttpRequestMessage msg = ProviderHttp.PostJson(url, WritePayload(request));
+        HttpRequestMessage msg = ProviderHttp.PostJson(url, WritePayload(request, cacheTtl));
 
         ProviderAuth.ApplyApiKey(msg, "x-api-key", apiKey);
         ProviderAuth.ApplyApiKey(msg, "anthropic-version", apiVersion ?? DefaultApiVersion);
         ProviderAuth.ApplyApiKey(msg, "anthropic-beta", betaFeatures ?? DefaultBetaFeatures);
+        ProviderHttp.ApplyHeaders(msg, request.ExtraHeaders);
 
         return msg;
     }
 
     /// <summary>Renders the whole <c>/messages</c> body as UTF-8 JSON.</summary>
-    private static byte[] WritePayload(LlmRequest request)
+    private static byte[] WritePayload(LlmRequest request, string? cacheTtl)
     {
-        var buffer = new ArrayBufferWriter<byte>(InitialPayloadCapacity);
+        ArrayBufferWriter<byte> buffer = ProviderHttp.RentPayloadBuffer(InitialPayloadCapacity);
+        bool cache = request.CacheStrategy == CacheStrategy.Ephemeral;
+        string ttl = string.IsNullOrEmpty(cacheTtl) ? DefaultCacheTtl : cacheTtl;
+        int cacheMarkers = 0;
         using (var writer = new Utf8JsonWriter(buffer))
         {
             writer.WriteStartObject();
 
             writer.WriteString("model", request.Model);
-            WriteMessages(writer, request);
+            WriteMessages(writer, request, cache, ttl, ref cacheMarkers);
             writer.WriteBoolean("stream", true);
             writer.WriteNumber("max_tokens", request.MaxOutputTokens ?? DefaultMaxTokens);
 
             // System prompt as separate field with optional cache_control
-            WriteSystem(writer, request);
+            WriteSystem(writer, request, cache, ttl, ref cacheMarkers);
 
             if (request.Temperature.HasValue) writer.WriteNumber("temperature", request.Temperature.Value);
             if (request.TopP.HasValue) writer.WriteNumber("top_p", request.TopP.Value);
@@ -98,7 +107,7 @@ internal static class AnthropicRequestBuilder
             // Extended thinking
             WriteThinking(writer, request.ReasoningEffort);
 
-            WriteTools(writer, request.Tools);
+            WriteTools(writer, request.Tools, cache, ttl, ref cacheMarkers);
             WriteToolChoice(writer, request.ToolChoice);
 
             writer.WriteEndObject();
@@ -108,32 +117,69 @@ internal static class AnthropicRequestBuilder
     }
 
     /// <summary>
-    ///     The <c>system</c> field. Plain string without caching; an ephemeral
-    ///     cache breakpoint turns it into a one-block array carrying
-    ///     <c>cache_control</c>.
+    ///     The <c>system</c> field. Plain string without caching or a dynamic
+    ///     tail; an ephemeral cache breakpoint or a split static/dynamic prompt
+    ///     turns it into a block array. The static block carries the breakpoint
+    ///     so a context-file edit does not invalidate it.
     /// </summary>
-    private static void WriteSystem(Utf8JsonWriter writer, LlmRequest request)
+    private static void WriteSystem(
+        Utf8JsonWriter writer,
+        LlmRequest request,
+        bool cache,
+        string ttl,
+        ref int cacheMarkers)
     {
         if (string.IsNullOrEmpty(request.SystemPrompt))
         {
             return;
         }
 
-        if (request.CacheStrategy != CacheStrategy.Ephemeral)
+        ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+        if (!cache && dynamicPart.Length == 0)
         {
             writer.WriteString("system", request.SystemPrompt);
             return;
         }
 
         writer.WriteStartArray("system");
-        writer.WriteStartObject();
-        writer.WriteString("type", "text");
-        writer.WriteString("text", request.SystemPrompt);
+        if (staticPart.Length > 0)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("type", "text");
+            writer.WriteString("text", staticPart);
+            if (cache)
+            {
+                WriteCacheControl(writer, ttl, ref cacheMarkers);
+            }
+            writer.WriteEndObject();
+        }
+
+        if (dynamicPart.Length > 0)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("type", "text");
+            writer.WriteString("text", dynamicPart);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static void WriteCacheControl(Utf8JsonWriter writer, string ttl, ref int used)
+    {
+        if (used >= MaxCacheBreakpoints)
+        {
+            return;
+        }
+
         writer.WriteStartObject("cache_control");
         writer.WriteString("type", "ephemeral");
+        if (!string.IsNullOrEmpty(ttl))
+        {
+            writer.WriteString("ttl", ttl);
+        }
         writer.WriteEndObject();
-        writer.WriteEndObject();
-        writer.WriteEndArray();
+        used++;
     }
 
     /// <summary>
@@ -164,7 +210,12 @@ internal static class AnthropicRequestBuilder
         writer.WriteEndObject();
     }
 
-    private static void WriteTools(Utf8JsonWriter writer, IReadOnlyList<ToolDefinition> tools)
+    private static void WriteTools(
+        Utf8JsonWriter writer,
+        IReadOnlyList<ToolDefinition> tools,
+        bool cache,
+        string ttl,
+        ref int cacheMarkers)
     {
         if (tools.Count == 0)
         {
@@ -180,6 +231,10 @@ internal static class AnthropicRequestBuilder
             writer.WriteString("description", tool.Description);
             writer.WritePropertyName("input_schema");
             tool.InputSchema.WriteTo(writer);
+            if (cache && i == tools.Count - 1)
+            {
+                WriteCacheControl(writer, ttl, ref cacheMarkers);
+            }
             writer.WriteEndObject();
         }
 
@@ -225,20 +280,27 @@ internal static class AnthropicRequestBuilder
     ///     a message with no <c>role</c>, so emitting a placeholder would be worse
     ///     than omitting it.
     /// </summary>
-    private static void WriteMessages(Utf8JsonWriter writer, LlmRequest request)
+    private static void WriteMessages(
+        Utf8JsonWriter writer,
+        LlmRequest request,
+        bool cache,
+        string ttl,
+        ref int cacheMarkers)
     {
         writer.WriteStartArray("messages");
+        int lastWritable = FindLastWritableMessageIndex(request.Messages);
 
         for (int i = 0; i < request.Messages.Count; i++)
         {
+            bool markLast = cache && i == lastWritable;
             switch (request.Messages[i])
             {
                 case LlmUserMessage user:
-                    WriteRole(writer, "user", user.Content);
+                    WriteRole(writer, "user", user.Content, markLast, ttl, ref cacheMarkers);
                     break;
 
                 case LlmAssistantMessage assistant:
-                    WriteRole(writer, "assistant", assistant.Content);
+                    WriteRole(writer, "assistant", assistant.Content, markLast, ttl, ref cacheMarkers);
                     break;
 
                 case LlmToolResultMessage result:
@@ -251,6 +313,10 @@ internal static class AnthropicRequestBuilder
                     writer.WriteString("tool_use_id", result.ToolCallId);
                     writer.WriteString("content", result.Output);
                     writer.WriteBoolean("is_error", result.IsError);
+                    if (markLast)
+                    {
+                        WriteCacheControl(writer, ttl, ref cacheMarkers);
+                    }
                     writer.WriteEndObject();
                     writer.WriteEndArray();
                     writer.WriteEndObject();
@@ -261,11 +327,30 @@ internal static class AnthropicRequestBuilder
         writer.WriteEndArray();
     }
 
-    private static void WriteRole(Utf8JsonWriter writer, string role, IReadOnlyList<LlmContentBlock> content)
+    private static int FindLastWritableMessageIndex(IReadOnlyList<LlmMessage> messages)
+    {
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            if (messages[i] is LlmUserMessage or LlmAssistantMessage or LlmToolResultMessage)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static void WriteRole(
+        Utf8JsonWriter writer,
+        string role,
+        IReadOnlyList<LlmContentBlock> content,
+        bool markLast,
+        string ttl,
+        ref int cacheMarkers)
     {
         writer.WriteStartObject();
         writer.WriteString("role", role);
-        WriteContent(writer, content);
+        WriteContent(writer, content, markLast, ttl, ref cacheMarkers);
         writer.WriteEndObject();
     }
 
@@ -280,9 +365,14 @@ internal static class AnthropicRequestBuilder
     ///     helper that emitted the value in "array element" position could not open
     ///     an array, only close one.
     /// </remarks>
-    private static void WriteContent(Utf8JsonWriter writer, IReadOnlyList<LlmContentBlock> blocks)
+    private static void WriteContent(
+        Utf8JsonWriter writer,
+        IReadOnlyList<LlmContentBlock> blocks,
+        bool markLast,
+        string ttl,
+        ref int cacheMarkers)
     {
-        if (blocks.Count == 1 && blocks[0] is LlmTextBlock lone)
+        if (blocks.Count == 1 && blocks[0] is LlmTextBlock lone && !markLast)
         {
             writer.WriteString("content", lone.Text);
             return;
@@ -291,12 +381,14 @@ internal static class AnthropicRequestBuilder
         writer.WriteStartArray("content");
         for (int i = 0; i < blocks.Count; i++)
         {
+            bool mark = markLast && i == blocks.Count - 1;
             switch (blocks[i])
             {
                 case LlmTextBlock text:
                     writer.WriteStartObject();
                     writer.WriteString("type", "text");
                     writer.WriteString("text", text.Text);
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
 
@@ -311,6 +403,7 @@ internal static class AnthropicRequestBuilder
                     // type at run time.
                     writer.WriteString("data", Convert.ToBase64String(image.Data));
                     writer.WriteEndObject();
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
 
@@ -321,6 +414,7 @@ internal static class AnthropicRequestBuilder
                     writer.WriteString("name", toolCall.Name);
                     writer.WritePropertyName("input");
                     toolCall.Arguments.WriteTo(writer);
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
 
@@ -330,6 +424,7 @@ internal static class AnthropicRequestBuilder
                     writer.WriteString("tool_use_id", toolResult.ToolUseId);
                     writer.WriteString("content", toolResult.Content);
                     writer.WriteBoolean("is_error", toolResult.IsError);
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
 
@@ -337,6 +432,7 @@ internal static class AnthropicRequestBuilder
                     writer.WriteStartObject();
                     writer.WriteString("type", "thinking");
                     writer.WriteString("thinking", thinking.Text);
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
 
@@ -344,6 +440,7 @@ internal static class AnthropicRequestBuilder
                     writer.WriteStartObject();
                     writer.WriteString("type", "text");
                     writer.WriteString("text", "");
+                    if (mark) WriteCacheControl(writer, ttl, ref cacheMarkers);
                     writer.WriteEndObject();
                     break;
             }

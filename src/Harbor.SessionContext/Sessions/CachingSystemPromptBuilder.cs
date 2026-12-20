@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -159,6 +160,26 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     private static readonly byte[] SeparatorBytes = [(byte)Separator];
 
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
+    private SplitCache? _splitCache;
+
+    private sealed class SplitCache
+    {
+        public ConcurrentDictionary<string, string> StaticCache { get; } = new(StringComparer.Ordinal);
+        public ConcurrentDictionary<string, string> DynamicCache { get; } = new(StringComparer.Ordinal);
+        public ConditionalWeakTable<IReadOnlyList<ContextFile>, string> ContextFileKeys { get; } = new();
+    }
+
+    private SplitCache GetSplitCache()
+    {
+        SplitCache? cache = _splitCache;
+        if (cache is not null)
+        {
+            return cache;
+        }
+
+        var created = new SplitCache();
+        return Interlocked.CompareExchange(ref _splitCache, created, null) ?? created;
+    }
 
     /// <summary>Number of prompts served from cache (diagnostics/tests).</summary>
     public int CacheHits => Volatile.Read(ref _hits);
@@ -172,6 +193,11 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     /// <inheritdoc />
     public async Task<string> BuildAsync(SystemPromptContext context, CancellationToken ct = default)
     {
+        if (inner is SystemPromptBuilder)
+        {
+            return await BuildSplitAsync(context, ct).ConfigureAwait(false);
+        }
+
         string key = ComputeKey(context);
         if (_cache.TryGetValue(key, out string? cached))
         {
@@ -183,6 +209,66 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
         string built = await inner.BuildAsync(context, ct).ConfigureAwait(false);
         _cache[key] = built;
         return built;
+    }
+
+    /// <summary>
+    ///     Split cache for the default builder: the static prefix is keyed
+    ///     without context files, and the trailing project-context block is
+    ///     keyed and cached by the context-file list. Editing a context file
+    ///     therefore leaves the static prefix cached and byte-identical.
+    /// </summary>
+    private async Task<string> BuildSplitAsync(SystemPromptContext context, CancellationToken ct)
+    {
+        var builder = (SystemPromptBuilder)inner;
+        SplitCache split = GetSplitCache();
+        var staticCache = split.StaticCache;
+        var dynamicCache = split.DynamicCache;
+        string staticKey = ComputeKey(context with { ContextFiles = Array.Empty<ContextFile>() });
+        string dynamicKey = context.ContextFiles.Count == 0
+            ? string.Empty
+            : split.ContextFileKeys.GetValue(context.ContextFiles, static files => ComputeContextFilesKey(files));
+
+        bool staticHit = staticCache.TryGetValue(staticKey, out string? staticPart);
+        bool dynamicHit = dynamicCache.TryGetValue(dynamicKey, out string? dynamicPart);
+
+        if (staticHit && dynamicHit)
+        {
+            Interlocked.Increment(ref _hits);
+            return Combine(staticPart!, dynamicPart!);
+        }
+
+        Interlocked.Increment(ref _misses);
+        if (!staticHit)
+        {
+            staticPart = await inner.BuildAsync(
+                context with { ContextFiles = Array.Empty<ContextFile>() }, ct).ConfigureAwait(false);
+            staticCache[staticKey] = staticPart;
+        }
+
+        if (!dynamicHit)
+        {
+            dynamicPart = builder.BuildDynamicContextBlock(context.ContextFiles);
+            dynamicCache[dynamicKey] = dynamicPart;
+        }
+
+        return Combine(staticPart!, dynamicPart!);
+    }
+
+    private static string Combine(string staticPart, string dynamicPart) =>
+        dynamicPart.Length == 0
+            ? staticPart
+            : string.Concat(staticPart, SystemPromptBuilder.DynamicContextSeparatorText, dynamicPart);
+
+    private static string ComputeContextFilesKey(IReadOnlyList<ContextFile> files)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (int i = 0; i < files.Count; i++)
+        {
+            AppendField(hash, files[i].Path);
+            AppendField(hash, files[i].Content);
+        }
+
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     /// <summary>

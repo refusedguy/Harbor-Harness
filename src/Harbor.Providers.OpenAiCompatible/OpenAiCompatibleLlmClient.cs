@@ -110,7 +110,7 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
     {
         string url = $"{_config.BaseUrl.TrimEnd('/')}/chat/completions";
 
-        var bufferWriter = new ArrayBufferWriter<byte>(initialCapacity: 4096);
+        ArrayBufferWriter<byte> bufferWriter = ProviderHttp.RentPayloadBuffer(4096);
         using var writer = new Utf8JsonWriter(bufferWriter);
 
         writer.WriteStartObject();
@@ -195,9 +195,14 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
         var msg = ProviderHttp.PostJson(url, body);
 
-        foreach ((string k, string v) in _config.Headers ?? new Dictionary<string, string>())
-            msg.Headers.TryAddWithoutValidation(k, v);
+        if (_config.Headers is { } configHeaders)
+        {
+            foreach ((string k, string v) in configHeaders)
+                msg.Headers.TryAddWithoutValidation(k, v);
+        }
 
+        ProviderHttp.ApplySessionAffinity(msg, request.SessionAffinity);
+        ProviderHttp.ApplyHeaders(msg, request.ExtraHeaders);
         msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
         return msg;
@@ -218,7 +223,16 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
         if (!string.IsNullOrEmpty(request.SystemPrompt))
         {
-            ProviderPayloadWriter.WriteRoleAndText(writer, "system", request.SystemPrompt);
+            ProviderHttp.TrySplitSystemPrompt(request.SystemPrompt, out string staticPart, out string dynamicPart);
+            if (staticPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", staticPart);
+            }
+
+            if (dynamicPart.Length > 0)
+            {
+                ProviderPayloadWriter.WriteRoleAndText(writer, "system", dynamicPart);
+            }
         }
 
         foreach (var msg in request.Messages)

@@ -59,11 +59,13 @@ internal static class OpenAiWire
         bool inDelta = false;
         bool inToolCalls = false;
         bool inUsage = false;
+        bool inPromptTokensDetails = false;
 
         string? finishReason = null;
         bool sawUsageObject = false;
         int promptTokens = 0;
         int completionTokens = 0;
+        int? cachedTokens = null;
 
         // Per-tool-call buffers, emitted at the tc EndObject (id may precede
         // function in any order on the wire).
@@ -166,6 +168,10 @@ internal static class OpenAiWire
                     {
                         inChoice = false;
                     }
+                    else if (depth == 3 && inPromptTokensDetails)
+                    {
+                        inPromptTokensDetails = false;
+                    }
                     else if (depth == 2 && inUsage)
                     {
                         inUsage = false;
@@ -191,11 +197,11 @@ internal static class OpenAiWire
                     if (!reader.Read())
                         throw new JsonException("Truncated chunk: property without value.");
                     HandleValue(ref reader, depth, prop,
-                        inChoice, inDelta, inTc, inFunction, inUsage,
+                        inChoice, inDelta, inTc, inFunction, inUsage, inPromptTokensDetails,
                         events,
-                        ref sawChoicesArray, ref inChoicesArray, ref inDelta, ref inToolCalls, ref inFunction, ref inUsage,
+                        ref sawChoicesArray, ref inChoicesArray, ref inDelta, ref inToolCalls, ref inFunction, ref inUsage, ref inPromptTokensDetails,
                         ref depth,
-                        ref finishReason, ref promptTokens, ref completionTokens,
+                        ref finishReason, ref promptTokens, ref completionTokens, ref cachedTokens,
                         ref tcIndex, ref tcWireId, ref tcName, ref tcArgs);
                     break;
             }
@@ -206,7 +212,7 @@ internal static class OpenAiWire
             // No choices array: usage-only chunk (DOM parity).
             if (sawUsageObject)
             {
-                events.Add(new StepFinishEvent(0, "stop", new Usage(promptTokens, completionTokens)));
+                events.Add(new StepFinishEvent(0, "stop", BuildUsage(promptTokens, completionTokens, cachedTokens)));
                 state?.MarkStepFinish("stop", hasUsage: true);
             }
 
@@ -216,7 +222,7 @@ internal static class OpenAiWire
         if (finishReason is not null)
         {
             events.Add(new StepFinishEvent(0, finishReason,
-                sawUsageObject ? new Usage(promptTokens, completionTokens) : null));
+                sawUsageObject ? BuildUsage(promptTokens, completionTokens, cachedTokens) : null));
             state?.MarkStepFinish(finishReason, sawUsageObject);
         }
         else if (sawUsageObject && state?.UsageDelivered != true)
@@ -230,7 +236,7 @@ internal static class OpenAiWire
             // reason and skip tool execution; the coalescer already drained,
             // so re-finalizing only stamps usage.
             string reason = state?.LastFinishReason ?? "stop";
-            events.Add(new StepFinishEvent(0, reason, new Usage(promptTokens, completionTokens)));
+            events.Add(new StepFinishEvent(0, reason, BuildUsage(promptTokens, completionTokens, cachedTokens)));
             state?.MarkStepFinish(reason, hasUsage: true);
         }
         else if (sawUsageObject)
@@ -269,16 +275,18 @@ internal static class OpenAiWire
         var x when x.SequenceEqual("reasoning_content"u8) => "reasoning_content",
         var x when x.SequenceEqual("prompt_tokens"u8) => "prompt_tokens",
         var x when x.SequenceEqual("completion_tokens"u8) => "completion_tokens",
+        var x when x.SequenceEqual("prompt_tokens_details"u8) => "prompt_tokens_details",
+        var x when x.SequenceEqual("cached_tokens"u8) => "cached_tokens",
         _ => null
     };
 
     private static void HandleValue(
         ref Utf8JsonReader reader, int depth, string prop,
-        bool inChoice, bool inDelta, bool inTc, bool inFunction, bool inUsage,
+        bool inChoice, bool inDelta, bool inTc, bool inFunction, bool inUsage, bool inPromptTokensDetails,
         List<LlmEvent> events,
-        ref bool rSawChoicesArray, ref bool rInChoicesArray, ref bool rInDelta, ref bool rInToolCalls, ref bool rInFunction, ref bool rInUsage,
+        ref bool rSawChoicesArray, ref bool rInChoicesArray, ref bool rInDelta, ref bool rInToolCalls, ref bool rInFunction, ref bool rInUsage, ref bool rInPromptTokensDetails,
         ref int rDepth,
-        ref string? rFinishReason, ref int rPromptTokens, ref int rCompletionTokens,
+        ref string? rFinishReason, ref int rPromptTokens, ref int rCompletionTokens, ref int? rCachedTokens,
         ref int rTcIndex, ref string? rTcWireId, ref string? rTcName, ref string? rTcArgs)
     {
         // Depth-1 root properties.
@@ -430,6 +438,21 @@ internal static class OpenAiWire
             return;
         }
 
+        // Depth-3 prompt_tokens_details properties.
+        if (depth == 3 && inPromptTokensDetails)
+        {
+            if (prop == "cached_tokens")
+            {
+                rCachedTokens = Utf8JsonReaderExtensions.ReadTolerantNullableInt(ref reader);
+            }
+            else
+            {
+                Utf8JsonReaderExtensions.SkipContainer(ref reader);
+            }
+
+            return;
+        }
+
         // Depth-2 usage properties.
         if (depth == 2 && inUsage)
         {
@@ -441,6 +464,18 @@ internal static class OpenAiWire
             {
                 rCompletionTokens = Utf8JsonReaderExtensions.ReadTolerantInt(ref reader);
             }
+            else if (prop == "prompt_tokens_details")
+            {
+                if (reader.TokenType == JsonTokenType.StartObject)
+                {
+                    rInPromptTokensDetails = true;
+                    rDepth++;
+                }
+                else
+                {
+                    Utf8JsonReaderExtensions.SkipContainer(ref reader);
+                }
+            }
             else
             {
                 Utf8JsonReaderExtensions.SkipContainer(ref reader);
@@ -450,6 +485,14 @@ internal static class OpenAiWire
         }
 
         Utf8JsonReaderExtensions.SkipContainer(ref reader);
+    }
+
+    private static Usage BuildUsage(int promptTokens, int completionTokens, int? cachedTokens)
+    {
+        int billableInput = cachedTokens is > 0
+            ? Math.Max(0, promptTokens - cachedTokens.Value)
+            : promptTokens;
+        return new Usage(billableInput, completionTokens, CacheReadTokens: cachedTokens);
     }
 
     /// <summary>

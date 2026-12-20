@@ -63,6 +63,7 @@ internal static class OpenAiResponsesMapper
         bool inResponse = false;
         bool inUsage = false;
         bool inReasoningDetails = false;
+        bool inInputTokensDetails = false;
 
         string? deltaText = null;
         int outputIndex = 0;
@@ -73,6 +74,7 @@ internal static class OpenAiResponsesMapper
         int inputTokens = 0;
         int outputTokens = 0;
         int? reasoningTokens = null;
+        int? cachedTokens = null;
         bool sawUsageObject = false;
 
         while (reader.Read())
@@ -122,6 +124,10 @@ internal static class OpenAiResponsesMapper
                     {
                         inReasoningDetails = false;
                     }
+                    else if (depth == 4 && inInputTokensDetails)
+                    {
+                        inInputTokensDetails = false;
+                    }
                     else if (depth == 3 && inUsage)
                     {
                         inUsage = false;
@@ -146,17 +152,17 @@ internal static class OpenAiResponsesMapper
                     string prop = Utf8JsonReaderExtensions.PropertyName(ref reader, MatchChunkProperty(reader.ValueSpan));
                     if (!reader.Read())
                         throw new JsonException("Truncated chunk: property without value.");
-                    HandleValue(ref reader, depth, prop, inItem, inResponse, inUsage, inReasoningDetails,
-                        ref kind, ref inItem, ref inResponse, ref inUsage, ref inReasoningDetails, ref depth,
+                    HandleValue(ref reader, depth, prop, inItem, inResponse, inUsage, inReasoningDetails, inInputTokensDetails,
+                        ref kind, ref inItem, ref inResponse, ref inUsage, ref inReasoningDetails, ref inInputTokensDetails, ref depth,
                         ref deltaText, ref outputIndex, ref sawOutputIndex,
                         ref itemType, ref callId, ref itemName,
-                        ref inputTokens, ref outputTokens, ref reasoningTokens);
+                        ref inputTokens, ref outputTokens, ref reasoningTokens, ref cachedTokens);
                     break;
             }
         }
 
         Emit(events, kind, deltaText, outputIndex, sawOutputIndex, itemType, callId, itemName,
-            inputTokens, outputTokens, reasoningTokens, sawUsageObject, state);
+            inputTokens, outputTokens, reasoningTokens, cachedTokens, sawUsageObject, state);
         return events;
     }
 
@@ -192,16 +198,18 @@ internal static class OpenAiResponsesMapper
         var x when x.SequenceEqual("output_tokens"u8) => "output_tokens",
         var x when x.SequenceEqual("output_tokens_details"u8) => "output_tokens_details",
         var x when x.SequenceEqual("reasoning_tokens"u8) => "reasoning_tokens",
+        var x when x.SequenceEqual("input_tokens_details"u8) => "input_tokens_details",
+        var x when x.SequenceEqual("cached_tokens"u8) => "cached_tokens",
         _ => null
     };
 
     private static void HandleValue(
-        ref Utf8JsonReader reader, int depth, string prop, bool inItem, bool inResponse, bool inUsage, bool inReasoningDetails,
+        ref Utf8JsonReader reader, int depth, string prop, bool inItem, bool inResponse, bool inUsage, bool inReasoningDetails, bool inInputTokensDetails,
         ref ResponsesChunkKind rKind,
-        ref bool rInItem, ref bool rInResponse, ref bool rInUsage, ref bool rInReasoningDetails, ref int rDepth,
+        ref bool rInItem, ref bool rInResponse, ref bool rInUsage, ref bool rInReasoningDetails, ref bool rInInputTokensDetails, ref int rDepth,
         ref string? rDeltaText, ref int rOutputIndex, ref bool rSawOutputIndex,
         ref string? rItemType, ref string? rCallId, ref string? rItemName,
-        ref int rInputTokens, ref int rOutputTokens, ref int? rReasoningTokens)
+        ref int rInputTokens, ref int rOutputTokens, ref int? rReasoningTokens, ref int? rCachedTokens)
     {
         if (depth == 1)
         {
@@ -343,6 +351,18 @@ internal static class OpenAiResponsesMapper
                     Utf8JsonReaderExtensions.SkipContainer(ref reader);
                 }
             }
+            else if (prop == "input_tokens_details")
+            {
+                if (reader.TokenType == JsonTokenType.StartObject)
+                {
+                    rInInputTokensDetails = true;
+                    rDepth++;
+                }
+                else
+                {
+                    Utf8JsonReaderExtensions.SkipContainer(ref reader);
+                }
+            }
             else
             {
                 Utf8JsonReaderExtensions.SkipContainer(ref reader);
@@ -365,13 +385,35 @@ internal static class OpenAiResponsesMapper
             return;
         }
 
+        if (depth == 4 && inInputTokensDetails)
+        {
+            if (prop == "cached_tokens")
+            {
+                rCachedTokens = Utf8JsonReaderExtensions.ReadTolerantNullableInt(ref reader);
+            }
+            else
+            {
+                Utf8JsonReaderExtensions.SkipContainer(ref reader);
+            }
+
+            return;
+        }
+
         Utf8JsonReaderExtensions.SkipContainer(ref reader);
+    }
+
+    private static Usage BuildUsage(int inputTokens, int outputTokens, int? reasoningTokens, int? cachedTokens)
+    {
+        int billableInput = cachedTokens is > 0
+            ? Math.Max(0, inputTokens - cachedTokens.Value)
+            : inputTokens;
+        return new Usage(billableInput, outputTokens, reasoningTokens, cachedTokens);
     }
 
     private static void Emit(
         List<LlmEvent> events, ResponsesChunkKind kind, string? deltaText,
         int outputIndex, bool sawOutputIndex, string? itemType, string? callId, string? itemName,
-        int inputTokens, int outputTokens, int? reasoningTokens, bool sawUsageObject,
+        int inputTokens, int outputTokens, int? reasoningTokens, int? cachedTokens, bool sawUsageObject,
         ChunkStreamState? state)
     {
         switch (kind)
@@ -420,7 +462,7 @@ internal static class OpenAiResponsesMapper
 
             case ResponsesChunkKind.Completed:
                 events.Add(new StepFinishEvent(0, "stop",
-                    sawUsageObject ? new Usage(inputTokens, outputTokens, reasoningTokens) : null));
+                    sawUsageObject ? BuildUsage(inputTokens, outputTokens, reasoningTokens, cachedTokens) : null));
                 break;
 
             case ResponsesChunkKind.Unknown:
