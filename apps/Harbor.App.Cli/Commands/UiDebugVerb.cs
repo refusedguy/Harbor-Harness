@@ -38,10 +38,11 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
+        IReadOnlyList<UiDebugSnapshot> frames = result.Value;
         var builder = new StringBuilder();
-        for (int i = 0; i < result.Value.Count; i++)
+        for (int i = 0; i < frames.Count; i++)
         {
-            builder.Append(UiDebugSnapshotJson.Serialize(result.Value[i]));
+            builder.Append(UiDebugSnapshotJson.Serialize(frames[i]));
             builder.Append('\n');
         }
 
