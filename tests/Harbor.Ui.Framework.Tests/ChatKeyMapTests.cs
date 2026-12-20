@@ -50,6 +50,13 @@ public class ChatKeyMapTests
     }
 
     [Test]
+    public async Task CtrlR_ResolvesToInputHistoryPrev()
+    {
+        await Assert.That(Map.Resolve(UiKey.ForChar('r', KeyModifierSet.Ctrl)))
+            .IsEqualTo(ChatAction.InputHistoryPrev);
+    }
+
+    [Test]
     public async Task EditKeys_ResolveCorrectly()
     {
         await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Tab))).IsEqualTo(ChatAction.Autocomplete);

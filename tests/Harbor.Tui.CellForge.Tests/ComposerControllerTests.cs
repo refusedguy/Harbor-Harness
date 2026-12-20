@@ -45,6 +45,42 @@ public class ComposerControllerTests
     }
 
     [Test]
+    public async Task BackslashEnter_InsertsNewline_InsteadOfSubmitting()
+    {
+        var composer = new ComposerController();
+        foreach (var c in "line\\")
+        {
+            _ = composer.HandleKey(CharKey(c));
+        }
+
+        var action = composer.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(action).IsEqualTo(ComposerAction.Edited);
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("line\n");
+        await Assert.That(composer.History.Count).IsEqualTo(0);
+
+        _ = composer.HandleKey(CharKey('x'));
+        await Assert.That(composer.HandleKey(KeyEvent.Simple(KeyCode.Enter))).IsEqualTo(ComposerAction.Submitted);
+    }
+
+    [Test]
+    public async Task CtrlR_RecallsPreviousPrompt_AndDownRestoresDraft()
+    {
+        var composer = new ComposerController();
+        composer.PushSubmitted("older");
+        composer.PushSubmitted("newer");
+        _ = composer.HandleKey(CharKey('d'));
+
+        await Assert.That(composer.HandleKey(CharKey('r', KeyModifiers.Ctrl))).IsEqualTo(ComposerAction.Edited);
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("newer");
+        await Assert.That(composer.HandleKey(CharKey('r', KeyModifiers.Ctrl))).IsEqualTo(ComposerAction.Edited);
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("older");
+
+        _ = composer.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = composer.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        await Assert.That(composer.Buffer.SnapshotText()).IsEqualTo("d");
+    }
+
+    [Test]
     public async Task PrintableChar_Inserts()
     {
         var composer = new ComposerController();

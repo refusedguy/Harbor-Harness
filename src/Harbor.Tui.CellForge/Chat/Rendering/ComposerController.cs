@@ -430,8 +430,34 @@ public sealed class ComposerController
 
     private ComposerAction SubmitDraft()
     {
+        if (TryBackslashContinuation())
+        {
+            return ComposerAction.Edited;
+        }
+
         History.PushSubmitted(Buffer.SnapshotText());
         return ComposerAction.Submitted;
+    }
+
+    /// <summary>
+    ///     Readline-style line continuation: a trailing backslash consumed by
+    ///     plain Enter turns into a newline instead of submitting the draft.
+    /// </summary>
+    private bool TryBackslashContinuation()
+    {
+        if (Buffer.Cursor != Buffer.Length)
+        {
+            return false;
+        }
+
+        if (!Buffer.SnapshotText().EndsWith('\\'))
+        {
+            return false;
+        }
+
+        _ = Buffer.Backspace();
+        _ = Buffer.Insert(new Rune('\n'));
+        return true;
     }
 
     private ComposerAction ClearAll()
@@ -509,6 +535,8 @@ public sealed class ComposerController
         BindChar(keys, 'Z', Engine.KeyModifiers.Ctrl | Engine.KeyModifiers.Shift, "char.ctrl-shift-z");
         BindChar(keys, 'k', Engine.KeyModifiers.Ctrl, "char.ctrl-k");
         BindChar(keys, 'y', Engine.KeyModifiers.Ctrl, "char.ctrl-y");
+        // Ctrl+R recalls the previous submitted prompt (readline history alias).
+        BindChar(keys, 'r', Engine.KeyModifiers.Ctrl, "history.up");
 
         // Alt/Meta word + markdown chords.
         BindCharAltOrMeta(keys, 'b', "char.meta-b");   // M-b word left
