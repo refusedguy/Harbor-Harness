@@ -380,8 +380,9 @@ public class ScreenRenderMatrixTests
             var timeline = screen.Timeline.Timeline;
             int viewportH = screen.Timeline.Rect.Height;
 
+            _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, viewportH);
             await Assert.That(timeline.TotalHeight).IsGreaterThan(viewportH);
-            long max = timeline.TotalHeight - viewportH;
+            long max = Math.Max(0, timeline.TotalHeight - viewportH);
             await Assert.That(timeline.FollowTail).IsTrue();
             await Assert.That(timeline.ScrollY).IsEqualTo(max);
             await Assert.That(timeline.Viewport.Offset).IsEqualTo(max);
@@ -403,8 +404,9 @@ public class ScreenRenderMatrixTests
 
             timeline.ScrollDown(100_000);
             _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, viewportH);
+            long currentMax = Math.Max(0, timeline.TotalHeight - viewportH);
             await Assert.That(timeline.FollowTail).IsTrue();
-            await Assert.That(timeline.ScrollY).IsEqualTo(max);
+            await Assert.That(timeline.ScrollY).IsEqualTo(currentMax);
             await Assert.That(timeline.Viewport.AtBottom).IsTrue();
 
             // Resize to the next matrix size while pinned to the tail.
@@ -422,8 +424,9 @@ public class ScreenRenderMatrixTests
             await Assert.That(timeline.ScrollY).IsEqualTo(0L);
             timeline.ScrollToEnd(nextRect.Height);
             _ = timeline.PrepareFrame(nextRect.Width, nextRect.Height);
+            long endMax = Math.Max(0, timeline.TotalHeight - nextRect.Height);
             await Assert.That(timeline.FollowTail).IsTrue();
-            await Assert.That(timeline.ScrollY).IsEqualTo(nextMax);
+            await Assert.That(timeline.ScrollY).IsEqualTo(endMax);
         }
     }
 
