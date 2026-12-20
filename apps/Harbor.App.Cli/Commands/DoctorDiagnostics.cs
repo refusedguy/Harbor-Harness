@@ -28,6 +28,7 @@ internal sealed record DoctorCheck(string Name, DoctorStatus Status, string Deta
 /// <param name="ProviderId">The provider that needs the key.</param>
 /// <param name="EnvVarName">The environment variable that carries it.</param>
 /// <param name="SetupHint">The provider's own setup hint, when it declares one.</param>
+/// <param name="ConfiguredInConfig">Whether the provider key is already present in config.json.</param>
 internal sealed record DoctorCredential(string ProviderId, string EnvVarName, string? SetupHint, bool ConfiguredInConfig = false);
 
 /// <summary>Observed daemon state from the PID/socket seam, with no secrets or payloads.</summary>
