@@ -134,8 +134,17 @@ internal static class AttachRunner
                 session,
                 TerminalModeControllers.CreateForCurrentPlatform());
 
+            runner.ApplyConnectionStatus(reconnecting.Status);
+            reconnecting.StatusChanged += runner.ApplyConnectionStatus;
             AttachRunnerLog.Attached(logger, session.Id, agentDefinition.Name.Value);
-            return await runner.RunAsync(ct).ConfigureAwait(false);
+            try
+            {
+                return await runner.RunAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                reconnecting.StatusChanged -= runner.ApplyConnectionStatus;
+            }
         }
         finally
         {

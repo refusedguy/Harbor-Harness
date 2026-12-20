@@ -230,7 +230,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // token/cost formatting) instead of the legacy BuildSegments path.
         // #76: the retry slot renders through SetProjectedRetry (structured
         // attempt/max/remaining from the pipeline mirror); null clears it.
-        if (host.Pipeline.TryGetRetryProjection(out int retryAttempt, out int retryMax, out int retryRemaining))
+        if (host.ConnectionBannerText is { } connectionBanner)
+        {
+            host.Screen.Status.ProjectedRetry = connectionBanner;
+        }
+        else if (host.Pipeline.TryGetRetryProjection(out int retryAttempt, out int retryMax, out int retryRemaining))
         {
             host.Screen.Status.SetProjectedRetry(retryAttempt, retryMax, retryRemaining);
         }

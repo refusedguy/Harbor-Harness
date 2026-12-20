@@ -61,12 +61,14 @@ public abstract record ChatAppMsg : AppMsg
     ///     that <c>SubAgentRunner</c> stamped <c>Done</c> comes back as
     ///     <c>Idle</c> if the UI asks what the last replayed line was.
     /// </param>
+    /// <param name="ScrollOffset">Rows lifted from the tail to restore for this session (0 = live tail).</param>
     public sealed record HydrateSession(
         string Model,
         string Provider,
         string AgentName,
         ImmutableArray<ChatLine> Lines,
-        SessionStatus Status = SessionStatus.Idle) : ChatAppMsg;
+        SessionStatus Status = SessionStatus.Idle,
+        int ScrollOffset = 0) : ChatAppMsg;
 
     /// <summary>
     ///     Runtime identity for the status chrome (model / provider / agent).

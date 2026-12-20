@@ -13,6 +13,24 @@ using Microsoft.Extensions.Logging;
 
 namespace Harbor.App.Cli.Commands;
 
+internal enum ReconnectPhase : byte
+{
+    Connected = 0,
+    Reconnecting = 1,
+}
+
+internal readonly record struct ReconnectStatus(ReconnectPhase Phase, int Attempt, long RetryAtMs)
+{
+    public static ReconnectStatus Connected { get; } = new(ReconnectPhase.Connected, 0, 0);
+
+    public bool IsReconnecting => Phase == ReconnectPhase.Reconnecting;
+
+    public int SecondsRemaining(long nowMs) =>
+        Phase == ReconnectPhase.Reconnecting && RetryAtMs > nowMs
+            ? (int)Math.Ceiling((RetryAtMs - nowMs) / 1000.0)
+            : 0;
+}
+
 /// <summary>
 ///     <see cref="IHarborClient" /> decorator for attach mode: reconnects after a
 ///     dropped transport and re-subscribes the event stream. Initial connect
@@ -20,18 +38,35 @@ namespace Harbor.App.Cli.Commands;
 /// </summary>
 internal sealed partial class ReconnectingHarborClient : IHarborClient
 {
-    private const int MaxConnectAttempts = 3;
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan DefaultReconnectDelay = TimeSpan.FromSeconds(1);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _statusLock = new();
     private readonly IHarborClient _inner;
     private readonly ILogger _logger;
+    private readonly TimeSpan _reconnectDelay;
+    private ReconnectStatus _status = ReconnectStatus.Connected;
+    private int _reconnectAttempt;
 
-    public ReconnectingHarborClient(IHarborClient inner, ILogger logger)
+    public ReconnectingHarborClient(IHarborClient inner, ILogger logger, TimeSpan? reconnectDelay = null)
     {
         _inner = inner ?? throw new ArgumentNullException(nameof(inner));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _reconnectDelay = reconnectDelay is { } delay && delay > TimeSpan.Zero ? delay : DefaultReconnectDelay;
     }
+
+    public ReconnectStatus Status
+    {
+        get
+        {
+            lock (_statusLock)
+            {
+                return _status;
+            }
+        }
+    }
+
+    public event Action<ReconnectStatus>? StatusChanged;
 
     public bool IsConnected => _inner.IsConnected;
 
@@ -86,34 +121,30 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     {
         while (!ct.IsCancellationRequested)
         {
-            bool connected = true;
-            bool cancelled = false;
-            try
+            if (!_inner.IsConnected)
             {
-                await EnsureConnectedAsync(ct).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested)
-            {
-                cancelled = true;
-            }
-            catch (Exception ex)
-            {
-                connected = false;
-                ReconnectingHarborClientLog.ReconnectFailed(_logger, ex);
-            }
-
-            if (cancelled)
-                yield break;
-            if (!connected)
-            {
-                if (!await DelayAsync(ct).ConfigureAwait(false))
+                try
+                {
+                    await EnsureConnectedOnceAsync(ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
                     yield break;
-                continue;
+                }
+                catch (Exception ex)
+                {
+                    ReconnectingHarborClientLog.ReconnectFailed(_logger, ex);
+                    if (!await WaitForReconnectAsync(ct).ConfigureAwait(false))
+                        yield break;
+                    continue;
+                }
             }
 
+            MarkConnected();
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
             Task monitor = MonitorConnectionAsync(linked);
-            cancelled = false;
+            bool cancelled = false;
+            bool streamLost = false;
             try
             {
                 await using IAsyncEnumerator<HarborEvent> enumerator =
@@ -132,18 +163,25 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
                     }
                     catch (OperationCanceledException) when (linked.IsCancellationRequested)
                     {
+                        streamLost = true;
                         hasNext = false;
                     }
                     catch (Exception ex) when (IsTransient(ex))
                     {
                         ReconnectingHarborClientLog.EventStreamLost(_logger, ex);
+                        streamLost = true;
                         hasNext = false;
                     }
 
                     if (cancelled)
                         break;
                     if (!hasNext)
+                    {
+                        if (!ct.IsCancellationRequested && !linked.IsCancellationRequested)
+                            streamLost = true;
                         break;
+                    }
+
                     yield return enumerator.Current;
                 }
             }
@@ -162,7 +200,20 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
 
             if (cancelled || ct.IsCancellationRequested)
                 yield break;
-            if (!await DelayAsync(ct).ConfigureAwait(false))
+
+            if (streamLost && _inner.IsConnected)
+            {
+                try
+                {
+                    await _inner.DisconnectAsync(ct).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    ReconnectingHarborClientLog.EventStreamLost(_logger, ex);
+                }
+            }
+
+            if (!await WaitForReconnectAsync(ct).ConfigureAwait(false))
                 yield break;
         }
     }
@@ -170,7 +221,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     private async Task<T> ExecuteAsync<T>(
         Func<CancellationToken, Task<T>> operation, bool retry, CancellationToken ct)
     {
-        await EnsureConnectedAsync(ct).ConfigureAwait(false);
+        await EnsureConnectedOnceAsync(ct).ConfigureAwait(false);
         try
         {
             return await operation(ct).ConfigureAwait(false);
@@ -178,43 +229,33 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         catch (Exception ex) when (retry && IsTransient(ex) && !ct.IsCancellationRequested)
         {
             ReconnectingHarborClientLog.RequestRetry(_logger, ex);
-            await EnsureConnectedAsync(ct).ConfigureAwait(false);
+            await EnsureConnectedOnceAsync(ct).ConfigureAwait(false);
             return await operation(ct).ConfigureAwait(false);
         }
     }
 
-    private async Task EnsureConnectedAsync(CancellationToken ct)
+    private async Task EnsureConnectedOnceAsync(CancellationToken ct)
     {
         if (_inner.IsConnected)
+        {
+            MarkConnected();
             return;
+        }
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
             if (_inner.IsConnected)
-                return;
-
-            Exception? last = null;
-            for (int attempt = 1; attempt <= MaxConnectAttempts; attempt++)
             {
-                try
-                {
-                    await _inner.ConnectAsync(ct).ConfigureAwait(false);
-                    if (_inner.IsConnected)
-                        return;
-                    last = new IOException("IPC connect did not establish a connection.");
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    last = ex;
-                }
-
-                if (attempt < MaxConnectAttempts)
-                    await Task.Delay(TimeSpan.FromMilliseconds(ReconnectDelay.TotalMilliseconds * attempt), ct)
-                        .ConfigureAwait(false);
+                MarkConnected();
+                return;
             }
 
-            throw last ?? new IOException("Unable to reconnect to the Harbor daemon.");
+            await _inner.ConnectAsync(ct).ConfigureAwait(false);
+            if (!_inner.IsConnected)
+                throw new IOException("IPC connect did not establish a connection.");
+
+            MarkConnected();
         }
         finally
         {
@@ -222,17 +263,49 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
-    private async Task<bool> DelayAsync(CancellationToken ct)
+    private async Task<bool> WaitForReconnectAsync(CancellationToken ct)
     {
+        int attempt = Interlocked.Increment(ref _reconnectAttempt);
+        TimeSpan delay = BackoffDelay(attempt);
+        long retryAtMs = Environment.TickCount64 + (long)Math.Ceiling(delay.TotalMilliseconds);
+        PublishStatus(new ReconnectStatus(ReconnectPhase.Reconnecting, attempt, retryAtMs));
+
         try
         {
-            await Task.Delay(ReconnectDelay, ct).ConfigureAwait(false);
+            await Task.Delay(delay, ct).ConfigureAwait(false);
             return true;
         }
         catch (OperationCanceledException)
         {
             return false;
         }
+    }
+
+    private TimeSpan BackoffDelay(int attempt)
+    {
+        double multiplier = 1 << Math.Min(Math.Max(attempt - 1, 0), 4);
+        double ms = _reconnectDelay.TotalMilliseconds * multiplier;
+        return TimeSpan.FromMilliseconds(Math.Min(Math.Max(1, ms), 10_000));
+    }
+
+    private void MarkConnected()
+    {
+        Interlocked.Exchange(ref _reconnectAttempt, 0);
+        PublishStatus(ReconnectStatus.Connected);
+    }
+
+    private void PublishStatus(ReconnectStatus status)
+    {
+        bool changed;
+        lock (_statusLock)
+        {
+            changed = _status != status;
+            if (changed)
+                _status = status;
+        }
+
+        if (changed)
+            StatusChanged?.Invoke(status);
     }
 
     private async Task MonitorConnectionAsync(CancellationTokenSource linked)

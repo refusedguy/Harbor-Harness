@@ -209,6 +209,11 @@ internal sealed class SessionTitleService(IReplHost host, ILogger logger)
                 sidebar.State = sidebar.State with { SessionTitle = title };
             }
 
+            if (host is CellForgeReplRunner runner)
+            {
+                runner.ApplySessionTitle();
+            }
+
             host.WakeUp();
         }
     }

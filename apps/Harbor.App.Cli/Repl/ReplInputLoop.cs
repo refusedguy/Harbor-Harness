@@ -327,7 +327,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         key.IsKittyEncoded,
         key.Codepoint);
 
-    private async Task HandleKeyAsync(KeyEvent key, CancellationToken ct)
+    internal async Task HandleKeyAsync(KeyEvent key, CancellationToken ct)
     {
         // Key routing can mutate gates, palette, vim state or the composer —
         // the next frame takes the conservative full-scan path.
@@ -639,8 +639,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                         // Otherwise both gestures mean "abort the running turn,
                         // else quit" — the reducer's Quit fold. The host effect
                         // runs in HandleAbortGesture, which returns before the
-                        // dispatch at the bottom of this block.
-                        HandleAbortGesture(resolved, uiKey);
+                        // dispatch at the bottom of this block. Held keys send
+                        // Repeat events: only Press starts a gesture.
+                        if (key.EventType == KeyEventType.Press)
+                        {
+                            HandleAbortGesture(resolved, uiKey);
+                        }
+
                         host._wake.Writer.TryWrite(null);
                         return;
                 }
@@ -699,6 +704,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // #3111: record BEFORE SubmitAsync — it calls TakeText(), which
                 // clears the buffer. The text still in the buffer here is the
                 // exact line the user submitted, keyed to the live session.
+                host._lastIdleAbortMs = -1;
                 RecordSubmittedPrompt(_promptHistory, host.SessionModel.Id, host._composer.Buffer.SnapshotText());
                 await host.Pipeline.SubmitAsync(ct).ConfigureAwait(false);
                 break;
@@ -906,6 +912,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             // #49 PR1: single cancellation ingress — the coordinator orders this
             // against any in-flight approval decision and unblocks its waiter.
+            host._lastIdleAbortMs = -1;
             host.Coordinator.RequestCancel(host.Agent);
             host.Pipeline.AbortAndRestoreQueuedToComposer(); // abort drops the queue but returns the newest payload to the composer (O7 #1176) — never sent after a kill
             host.Bridge.AppendSystemLine(resolved == ChatAction.Abort

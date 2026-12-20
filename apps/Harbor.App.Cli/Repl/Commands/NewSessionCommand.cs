@@ -1,9 +1,13 @@
+using System.Collections.Immutable;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Extensions;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Sessions;
+using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
+using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -65,12 +69,28 @@ internal sealed class NewSessionCommand : IReplCommand
             return;
         }
 
+        string previousSessionId = host.SessionModel.Id;
+        if (host is CellForgeReplRunner runner)
+        {
+            runner.RememberSessionScroll(previousSessionId, host.Store.State.Ui.ScrollOffset);
+        }
+
         host.Agent.Initialize(newSession.Value, agentDef.Value);
         host.SessionModel = newSession.Value;
         host.Bridge.ResetMessageTracking();
         host.Timeline.Clear();
         host.Selection.Clear();
         host.Composer.Buffer.Clear();
+        host.Composer.ClearQueued();
+        host.Bridge.SetQueuedCount(0);
+        host.Attachments?.Clear();
+        _ = host.Store.Dispatch(new ChatAppMsg.MarkTabRead(SessionId.Create(previousSessionId)));
+        _ = host.Store.Dispatch(new ChatAppMsg.HydrateSession(
+            newSession.Value.Model,
+            newSession.Value.ProviderId,
+            newSession.Value.Agent,
+            ImmutableArray<ChatLine>.Empty,
+            newSession.Value.Status));
         host.ScrollTimelineToEnd();
         if (host.Screen.Sidebar is { } sb)
         {
@@ -103,6 +123,13 @@ internal sealed class NewSessionCommand : IReplCommand
         }
 
         await host.SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
+        _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+            new SessionTab(SessionId.Create(newSession.Value.Id), newSession.Value.Title)));
+        if (host is CellForgeReplRunner newRunner)
+        {
+            newRunner.ApplySessionTitle();
+        }
+
         host.Bridge.AppendSystemLine($"✓ Started fresh session: {newSession.Value.Id[..Math.Min(8, newSession.Value.Id.Length)]}");
         host.WakeUp();
     }
