@@ -113,10 +113,9 @@ internal sealed class SetupChecklistController
 
     /// <summary>
     /// Key routing for the guide. Returns true only when the checklist consumed
-    /// the key (a dismiss key); a key it passes through returns false and the
-    /// input loop continues into the composer — the checklist is a read-only
-    /// surface that must never trap the user mid-prompt. A dismissal also
-    /// disarms the first-run gate.
+    /// the key (a dismiss key); the input loop treats the visible guide as a
+    /// modal barrier and swallows every other key, so nothing reaches the
+    /// composer beneath it. A dismissal also disarms the first-run gate.
     /// </summary>
     /// <param name="key">Decoded key event.</param>
     internal bool HandleKey(in KeyEvent key)

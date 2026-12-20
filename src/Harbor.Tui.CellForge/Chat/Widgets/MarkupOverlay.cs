@@ -14,10 +14,10 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// and forms an input barrier, so keys never reach the agent while it is open:
 /// the host checks <see cref="Visible" /> and calls <see cref="HandleKey" />
 /// directly in <c>ReplInputLoop.HandleKeyAsync</c>, then swallows the rest.
-/// That is the same object <see cref="MarkupOverlayLayer" /> wraps — the
-/// layer takes the <c>OnKey</c> default, exactly like the dialog and toast
-/// layers, so nothing about today's behaviour depends on the stack being the
-/// router. <c>Sync</c> adopts the store snapshot each frame; the overlay keeps
+/// That is the same object <see cref="MarkupOverlayLayer" /> wraps, and the
+/// layer's <c>OnKey</c> forwards to this same handler for stack consumers;
+/// the host keeps the direct call because it dispatches the returned store
+/// message. <c>Sync</c> adopts the store snapshot each frame; the overlay keeps
 /// no session of its own, so closing it restores the feed by construction —
 /// the host re-applies the scroll the state snapshotted at open.</para>
 /// <para><b>Honest wireframe.</b> The overlay does not repaint the source

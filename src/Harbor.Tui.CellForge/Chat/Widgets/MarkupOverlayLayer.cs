@@ -5,20 +5,18 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>
 /// Seats the screenshot-markup overlay (KILLER_FEATURES §2.7 Feature 14,
 /// issue #400 slice 1/2) on the PRIM2a z-stack (<see cref="LayoutTree.Overlays" />).
-/// Same contract as the other overlay layers: <see cref="Visible" /> gates the
-/// paint (a hidden layer never enters the stack, so quiet frames stay
-/// byte-identical) and the box is opaque so it occludes the chat beneath.
-/// <see cref="IsModal" /> declares the TGui input barrier that would keep keys
-/// from reaching the agent while the markup session is open — and the product
-/// gets that barrier anyway, but from the host's own hand-written cascade in
-/// <c>ReplInputLoop.HandleKeyAsync</c> (which checks
-/// <see cref="MarkupOverlay.Visible" /> and calls
-/// <see cref="MarkupOverlay.HandleKey" /> directly) rather than from
-/// <see cref="IsModal" />, since no product code calls
-/// <see cref="OverlayStack.RouteKey" /> (#858). The layer takes the
-/// <c>OnKey</c> default, exactly like the dialog and toast layers. Skeleton
-/// (viewport, <see cref="Sync"/>, the <see cref="Paint"/> guard chain, flags)
-/// lives in <see cref="OverlayLayerBase{TOverlay}" /> (#1537).
+/// Same contract as the other modal overlay layers: <see cref="Visible" /> gates
+/// the paint (a hidden layer never enters the stack, so quiet frames stay
+/// byte-identical), <see cref="IsModal" /> declares the key barrier, and
+/// <see cref="OnKey" /> forwards decoded keys to
+/// <see cref="MarkupOverlay.HandleKey" /> for hosts that route through
+/// <see cref="OverlayStack.RouteKey" />. The product REPL still reaches the same
+/// model directly from its hand-written cascade in
+/// <c>ReplInputLoop.HandleKeyAsync</c> so it can dispatch the returned
+/// <see cref="Harbor.Ui.Framework.State.AppMsg" />; no product code calls
+/// <see cref="OverlayStack.RouteKey" /> (#858). Skeleton (viewport,
+/// <see cref="Sync"/>, the <see cref="Paint"/> guard chain, flags) lives in
+/// <see cref="OverlayLayerBase{TOverlay}" /> (#1537).
 /// </summary>
 public sealed class MarkupOverlayLayer : OverlayLayerBase<MarkupOverlay>
 {
@@ -29,6 +27,9 @@ public sealed class MarkupOverlayLayer : OverlayLayerBase<MarkupOverlay>
         : base(overlay, LayerId, opaque: true, hitTransparent: false, isModal: true)
     {
     }
+
+    /// <summary>Routes a decoded key to the markup model; true when it yields a store message.</summary>
+    public override bool OnKey(in KeyEvent key) => Overlay.HandleKey(key) is not null;
 
     /// <summary>The fullscreen box is computed from the pushed viewport.</summary>
     protected override Rect ComputeBoundsCore(Rect viewport) => Overlay.ComputeBox(viewport);

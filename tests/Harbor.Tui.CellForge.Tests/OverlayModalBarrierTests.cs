@@ -97,6 +97,11 @@ public sealed class OverlayModalBarrierTests
         var whichKey = new WhichKeyHelpOverlayLayer(whichKeyModel);
         cases.Add(("whichkey", whichKey, whichKey.Sync));
 
+        var setupModel = new SetupChecklistOverlay();
+        setupModel.Show();
+        var setupLayer = new SetupChecklistOverlayLayer(setupModel);
+        cases.Add(("setup", setupLayer, setupLayer.Sync));
+
         foreach ((string name, IOverlayLayer layer, Action<Rect> sync) in cases)
         {
             sync(viewport);
@@ -195,10 +200,15 @@ public sealed class OverlayModalBarrierTests
         whichKey.Show();
         await Assert.That(whichKey.HandleKey(Release(KeyCode.Escape))).IsFalse();
         await Assert.That(whichKey.IsShown).IsTrue();
+
+        var setup = new SetupChecklistOverlay();
+        setup.Show();
+        await Assert.That(setup.HandleKey(Release(KeyCode.Escape))).IsFalse();
+        await Assert.That(setup.Visible).IsTrue();
     }
 
     [Test]
-    public async Task StackingOrder_WalksTheModalBarrierTopDown_AndLeavesSetupAndToastsNonModal()
+    public async Task StackingOrder_WalksTheModalBarrierTopDown_AndLeavesToastsNonModal()
     {
         var screen = BuildScreen(80, 24);
         var viewport = new Rect(0, 0, 80, 24);
@@ -239,8 +249,51 @@ public sealed class OverlayModalBarrierTests
         await Assert.That(screen.Tree.Overlays.TopModal!.Id).IsEqualTo(DialogOverlayLayer.LayerId);
         screen.Dialog.Dismiss();
         screen.SyncOverlays(viewport);
+        await Assert.That(screen.Tree.Overlays.TopModal!.Id).IsEqualTo(SetupChecklistOverlayLayer.LayerId);
+        screen.SetupChecklist.Hide();
+        screen.SyncOverlays(viewport);
         await Assert.That(screen.Tree.Overlays.TopModal).IsNull();
         await Assert.That(screen.Tree.Overlays.HasModalBarrier).IsFalse();
+    }
+
+    [Test]
+    public async Task MarkupAndTerminalLayers_RouteKeysThroughOnKey_AndTheBarrierStopsTheRest()
+    {
+        var viewport = new Rect(0, 0, 80, 24);
+
+        // Markup: a gesture reaches MarkupOverlay.HandleKey through the layer;
+        // an unhandled key is declined by the layer but stopped by the barrier.
+        var markupModel = new MarkupOverlay();
+        markupModel.Sync(MarkupOverlayState.Open("/tmp/a.png", "a.png", 10, 10, 0));
+        var markup = new MarkupOverlayLayer(markupModel);
+        markup.Sync(viewport);
+        var markupBelow = new RecordingLayer("below-markup", viewport, consumes: true);
+        var markupStack = new OverlayStack();
+        markupStack.Push(markupBelow);
+        markupStack.Push(markup);
+        await Assert.That(markupStack.RouteKey(Esc())).IsTrue();
+        await Assert.That(markupStack.RouteKey(KeyEvent.Char(new Rune('x')))).IsFalse();
+        await Assert.That(markupBelow.SeenKeys).IsEqualTo(0);
+
+        // Floating terminal: attached keys are fed to the live session through
+        // the layer's OnKey; the barrier keeps the layer beneath starved.
+        var terminalModel = new FloatingTerminalController();
+        terminalModel.Attach();
+        var terminal = new FloatingTerminalOverlayLayer(terminalModel);
+        terminal.Sync(viewport);
+        var terminalBelow = new RecordingLayer("below-terminal", viewport);
+        var terminalStack = new OverlayStack();
+        terminalStack.Push(terminalBelow);
+        terminalStack.Push(terminal);
+        await Assert.That(terminalStack.RouteKey(KeyEvent.Char(new Rune('q')))).IsTrue();
+        await Assert.That(terminalStack.RouteKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(terminalModel.Session!.CurrentInput).IsEmpty();
+        await Assert.That(string.Join("\n", terminalModel.Session!.Lines)).Contains("q");
+        await Assert.That(terminalBelow.SeenKeys).IsEqualTo(0);
+        await Assert.That(terminalModel.Detach()).IsTrue();
+        await Assert.That(terminalStack.RouteKey(KeyEvent.Char(new Rune('z')))).IsFalse()
+            .Because("a detached terminal layer forwards nothing to the session");
+        await Assert.That(terminalBelow.SeenKeys).IsEqualTo(1);
     }
 
     [Test]

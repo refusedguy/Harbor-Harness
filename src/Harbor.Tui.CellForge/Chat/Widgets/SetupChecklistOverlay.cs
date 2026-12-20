@@ -88,17 +88,17 @@ public sealed class SetupChecklistOverlay
     public void Hide() => Visible = false;
 
     /// <summary>
-    /// Key routing for the checklist. The guide is an informational read-only
-    /// surface with no focusable control, so it never traps the user:
-    /// <c>Esc</c>/<c>q</c>/<c>?</c> dismiss and consume, <c>Enter</c> dismisses
-    /// but falls through so an empty composer still submits, and every other key
-    /// falls straight through to the composer behind it. Returns false when the
-    /// checklist is hidden or the key is not one of the dismiss keys.
+    /// Key routing for the strictly modal checklist. <c>Esc</c>, <c>q</c>,
+    /// <c>?</c> and <c>Enter</c> dismiss and consume; release events and command
+    /// chords are declined here (the modal layer/host barrier still swallows
+    /// them), and any other key is left to that barrier so nothing reaches the
+    /// composer behind the guide. Returns false when the checklist is hidden or
+    /// the key is declined/not a dismiss key.
     /// </summary>
     /// <param name="key">Decoded key event.</param>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!Visible)
+        if (!Visible || key.EventType == KeyEventType.Release)
         {
             return false;
         }
@@ -112,14 +112,9 @@ public sealed class SetupChecklistOverlay
         if (key.Key == KeyCode.Char && (key.Character.Value is 'q' or '?'))
         {
             // #833: a chord is not a dismissal. The guide holds no text, so it has
-            // no claim on a modified rune — and it is reached from the product
-            // input loop (ReplInputLoop.cs:557), which meant Ctrl+q closed the
-            // guide AND was consumed, never reaching the composer behind it.
-            //
-            // The gate is AcceptsTypedChar, NOT "no modifiers at all": `?` is
-            // itself a shifted rune, so a strict gate would refuse the widget's
-            // own dismiss key. See KeyModifierGate for why Shift is not a
-            // command modifier.
+            // no claim on a modified rune; the host modal barrier swallows it and
+            // the guide stays up. The gate is the buffer gate (admits Shift, which
+            // `?` itself carries, and refuses Ctrl/Alt/Meta).
             if (key.Modifiers.IsCommandModifier())
             {
                 return false;
@@ -132,6 +127,7 @@ public sealed class SetupChecklistOverlay
         if (key.Key == KeyCode.Enter)
         {
             Hide();
+            return true;
         }
 
         return false;

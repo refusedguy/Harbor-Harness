@@ -683,14 +683,16 @@ public class KeyGateFamilyRules
     [Test]
     public async Task The_Formerly_Ungated_Sites_Choose_The_Buffer_Gate()
     {
-        // The live defect, now closed: the chord falls through and the guide stays.
+        // The live defect, now closed: the guide declines the command chord and stays up.
+        // The host treats the visible guide as a modal barrier, so the chord is swallowed
+        // rather than closing the guide or reaching the composer beneath it.
         var checklist = new SetupChecklistOverlay();
         checklist.Show();
         await Assert.That(checklist.HandleKey(KeyEvent.Char(new Rune('q'), KeyModifiers.Ctrl))).IsFalse()
             .Because("the setup guide holds no buffer, so Ctrl+q is a chord that belongs to the host — "
                 + "consuming it here was the live defect (#833)");
         await Assert.That(checklist.Visible).IsTrue()
-            .Because("the chord must fall through to the composer behind the guide, not close it");
+            .Because("the chord must not close the guide; the modal barrier swallows it");
 
         // Control for the control: the gate MOVED, it was not deleted. An
         // unmodified 'q' still dismisses...

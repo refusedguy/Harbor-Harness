@@ -551,11 +551,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             }
         }
 
-        // Setup checklist (issue #383): the guide is read-only, so it only claims the
-        // dismiss keys (Esc/q/? — consumed); anything else keeps flowing to the
-        // composer and the guide stays up until the user closes it.
-        if (host.Setup.HandleKey(key))
+        // Setup checklist (issue #383): the centered guide is a modal barrier.
+        // Dismiss keys (Esc/q/?/Enter) close it through the controller and every
+        // other key is swallowed here so nothing reaches the composer beneath.
+        if (host.Screen.SetupChecklist.Visible)
         {
+            _ = host.Setup.HandleKey(key);
             host._wake.Writer.TryWrite(null);
             return;
         }

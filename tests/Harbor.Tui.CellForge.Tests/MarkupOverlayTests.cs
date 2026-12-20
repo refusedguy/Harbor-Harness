@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.State;
 
@@ -228,6 +229,21 @@ public class MarkupOverlayTests
             new MouseEvent(MouseEventType.WheelUp, MouseButton.None, 40, 12, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport) is null).IsTrue();
         await Assert.That(overlay.HandleMouse(
             new MouseEvent(MouseEventType.Press, MouseButton.Right, 40, 12, Harbor.Tui.CellForge.Input.KeyModifiers.None), viewport) is null).IsTrue();
+    }
+
+    [Test]
+    public async Task Layer_OnKey_ForwardsGestures_AndDeclinesUnhandledKeys()
+    {
+        var overlay = Shown(OpenState());
+        var layer = new MarkupOverlayLayer(overlay);
+        layer.Sync(new Rect(0, 0, 80, 24));
+        var stack = new OverlayStack();
+        stack.Push(layer);
+
+        await Assert.That(layer.OnKey(KeyEvent.Simple(KeyCode.Escape))).IsTrue();
+        await Assert.That(layer.OnKey(KeyEvent.Char(new Rune('x')))).IsFalse();
+        await Assert.That(stack.RouteKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(stack.RouteKey(new KeyEvent(KeyCode.Char, new Rune('x'), KeyModifiers.None, KeyEventType.Release, false))).IsFalse();
     }
 
     [Test]

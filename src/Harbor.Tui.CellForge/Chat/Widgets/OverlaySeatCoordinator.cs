@@ -11,8 +11,8 @@ namespace Harbor.Tui.CellForge.Widgets;
 ///         The ordered <see cref="_seats"/> array is the only declaration of the
 ///         z-order: a new overlay is one row here plus its forwarding property on
 ///         <see cref="ChatScreen"/>. The modal barrier order is terminal → sheet
-///         → markup → image → dialog (setup stays non-modal and toasts stay
-///         hit-transparent on top), matching the host key cascade.
+///         → markup → image → dialog → setup (toasts stay hit-transparent on top),
+///         matching the host key cascade.
 ///     </para>
 /// </summary>
 internal sealed class OverlaySeatCoordinator
