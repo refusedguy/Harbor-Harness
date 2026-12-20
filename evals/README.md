@@ -52,9 +52,11 @@ Six targeted fixtures cover line-hash anchor pressure points:
 | `anchor-stale-drift` | stale anchor after an external script changes the file |
 
 The comparison profiles use the existing `deepseek` provider config
-(`providers/deepseek.json`) with its default model `deepseek-chat`. The two
-profiles differ only by `HARBOR_HASHLINE=1` in `harbor.env`; both point at
-the same `cliDll` and otherwise carry identical env.
+(`providers/deepseek.json`) with its default model `deepseek-chat`, written
+qualified as `deepseek/deepseek-chat` in the profile `model` field and
+`HARBOR_MODEL`. The two profiles differ only by `HARBOR_HASHLINE=1` in
+`harbor.env`; both point at the same `cliDll` and otherwise carry identical
+env.
 
 Required API key: `DEEPSEEK_API_KEY`.
 

@@ -1,5 +1,5 @@
 {
-  "model": "deepseek-chat",
+  "model": "deepseek/deepseek-chat",
   "provider": "deepseek",
   "harbor": {
     "dotnet": "dotnet",
