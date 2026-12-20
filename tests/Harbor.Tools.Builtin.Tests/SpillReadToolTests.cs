@@ -98,37 +98,30 @@ public class SpillReadToolTests
     }
 
     [Test]
-    public async Task ExecuteAsync_LastWindow_HasNoContinuationGuidance()
+    public async Task ExecuteAsync_NoMoreLines_OmitsContinuationGuidance()
     {
         var store = new FakeSpillStore();
         store.Files[Path] = "one\ntwo\nthree\n";
 
-        var result = await Tool(store).ExecuteAsync(
+        var last = await Tool(store).ExecuteAsync(
             Args($$"""{"path": "{{Path}}", "offset": 3, "limit": 2}"""),
             TestToolContext.Create(sessionId: "session-spill"),
             CancellationToken.None);
 
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(result.Output).Contains("lines 3-3 of 3");
-        await Assert.That(result.Output).Contains("three");
-        await Assert.That(result.Output.Contains("call spill_read again")).IsFalse();
-    }
+        await Assert.That(last.IsError).IsFalse();
+        await Assert.That(last.Output).Contains("lines 3-3 of 3");
+        await Assert.That(last.Output).Contains("three");
+        await Assert.That(last.Output.Contains("call spill_read again")).IsFalse();
 
-    [Test]
-    public async Task ExecuteAsync_OffsetPastEnd_ReportsRangeAndNoContinuation()
-    {
-        var store = new FakeSpillStore();
-        store.Files[Path] = "one\ntwo\n";
-
-        var result = await Tool(store).ExecuteAsync(
+        var pastEnd = await Tool(store).ExecuteAsync(
             Args($$"""{"path": "{{Path}}", "offset": 5, "limit": 2}"""),
             TestToolContext.Create(sessionId: "session-spill"),
             CancellationToken.None);
 
-        await Assert.That(result.IsError).IsFalse();
-        await Assert.That(result.Output).Contains("past the end");
-        await Assert.That(result.Output).Contains("2 line(s)");
-        await Assert.That(result.Output.Contains("call spill_read again")).IsFalse();
+        await Assert.That(pastEnd.IsError).IsFalse();
+        await Assert.That(pastEnd.Output).Contains("past the end");
+        await Assert.That(pastEnd.Output).Contains("3 line(s)");
+        await Assert.That(pastEnd.Output.Contains("call spill_read again")).IsFalse();
     }
 
     [Test]

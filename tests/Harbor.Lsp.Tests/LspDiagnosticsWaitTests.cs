@@ -67,11 +67,13 @@ public class LspDiagnosticsWaitTests
 
     private static LspNotificationEventArgs Publish(string uri, string message)
     {
-        string json = $$"""
-            {"uri":"{{uri}}","diagnostics":[
+        string json = """
+            {"uri":"__URI__","diagnostics":[
               {"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},
-               "severity":1,"source":"fake","message":"{{message}}"}]}
-            """;
+               "severity":1,"source":"fake","message":"__MESSAGE__"}]}
+            """
+            .Replace("__URI__", uri, StringComparison.Ordinal)
+            .Replace("__MESSAGE__", message, StringComparison.Ordinal);
         using var doc = JsonDocument.Parse(json);
         return new LspNotificationEventArgs("textDocument/publishDiagnostics", doc.RootElement.Clone());
     }
