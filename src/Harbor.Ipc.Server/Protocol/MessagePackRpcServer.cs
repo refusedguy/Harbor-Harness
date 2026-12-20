@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Harbor.Ipc.Protocol;
 /// <summary>
 ///     MessagePack RPC server. Accepts client streams from the
@@ -58,6 +60,9 @@ namespace Harbor.Ipc.Protocol;
 /// </remarks>
 public sealed class MessagePackRpcServer : IAsyncDisposable
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly EventBroadcaster _broadcaster;
     private readonly CancellationTokenSource _cts = new();
     private readonly RequestDispatcher _dispatcher;
@@ -310,12 +315,24 @@ public sealed class MessagePackRpcServer : IAsyncDisposable
                 MessagePackRpcServerLog.SkippingUndecodableFrame(_logger, read.Error);
                 return FrameDecision.Skip;
             case FrameReadOutcome.OversizedFrame:
+                EmitOverflowDebug(read.Error);
                 MessagePackRpcServerLog.FrameBudgetViolated(_logger, read.Error);
                 return FrameDecision.Close;
             default:
                 MessagePackRpcServerLog.UnknownFrameOutcome(_logger, read.Outcome);
                 return FrameDecision.Close;
         }
+    }
+
+    private static void EmitOverflowDebug(Exception? error)
+    {
+        if (!DebugOptIn || !DebugSource.HasListeners()) return;
+        using Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return;
+        activity.SetTag("session.id", "default");
+        activity.SetTag("ipc.op", "overflow");
+        activity.SetTag("ipc.side", "server");
+        activity.SetTag("error", error?.Message ?? "frame budget violated");
     }
 
     /// <summary>

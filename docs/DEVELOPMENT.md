@@ -279,13 +279,27 @@ Four coarse seams write events. No seam wraps every event on the bus.
 - `permission`: one record per permission decision. The decision (allow,
   ask, or deny) and the exact rule or policy name that fired.
 
+`HARBOR_DEBUG=1` opts into bounded, redacted debug records from the
+`Harbor.Debug` activity source: `startup` phase totals and memory,
+`ipc` request/response/error/overflow/reconnect events, `provider` HTTP
+status/TTFT/cache/retry/error classification, redacted tool call detail
+with exit code, `lsp` notify/wait/timeout/diagnostic counts, `compaction`
+trigger/estimate/actual/savings/retry, and per-turn `memory` snapshots.
+Normal runs pay only a cached enabled check and emit none of these.
+
 Traces land at `~/.harbor/traces/<session-id>.jsonl`. `HARBOR_HOME` moves
-the root, as it does for config. Read the tail of the latest or a named
-session with the trace command:
+the root, as it does for config. Read the tail, errors, or summary stats
+of the latest or a named session:
 
 ```bash
 harbor trace tail
+harbor trace stats
 ```
+
+`harbor doctor` reports daemon PID/uptime/endpoint/version agreement and
+RSS/threads, `HARBOR_HOME` and trace-directory writability, provider key
+presence as yes/no only, loaded provider JSON count, config parse
+validity, and optional `systemd --user` unit status.
 
 Paste about five trace lines into a bug report. That is enough to locate
 the failing turn, call, tool, or decision without a debugger. Values are

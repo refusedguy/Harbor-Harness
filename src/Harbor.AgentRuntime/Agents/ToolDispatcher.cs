@@ -84,6 +84,9 @@ public sealed class ToolDispatcher(
     IHookRunner? hookRunner = null) : IToolDispatcher
 {
     private static readonly ActivitySource Source = new("Harbor");
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private const string ToolNameTag = "gen_ai.tool.name";
 
     /// <summary>
@@ -635,6 +638,11 @@ public sealed class ToolDispatcher(
                         activity.SetTag("tool.error_code", entry.ErrorInfo.Code);
                     }
                 }
+
+                if (DebugOptIn && DebugSource.HasListeners() && TryReadExitCode(entry) is { } exitCode)
+                {
+                    activity.SetTag("tool.exit_code", exitCode);
+                }
             }
 
             return entry;
@@ -804,6 +812,24 @@ public sealed class ToolDispatcher(
             return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, errored));
         }
         }
+    }
+
+    private static int? TryReadExitCode(ToolResultEntry entry)
+    {
+        if (!string.Equals(entry.ToolName, "bash", StringComparison.OrdinalIgnoreCase)) return null;
+        const string marker = "[exit code: ";
+        int start = entry.Output.LastIndexOf(marker, StringComparison.Ordinal);
+        if (start < 0) return null;
+        int valueStart = start + marker.Length;
+        int end = entry.Output.IndexOf(']', valueStart);
+        if (end <= valueStart) return null;
+        return int.TryParse(
+            entry.Output.AsSpan(valueStart, end - valueStart),
+            System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out int exitCode)
+            ? exitCode
+            : null;
     }
 
     /// <summary>

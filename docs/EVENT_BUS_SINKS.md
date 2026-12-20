@@ -47,7 +47,7 @@ publish path re-derives it, and no sink type is special-cased by name.
 | # | Site | Sink | Verdict | Reason (what breaks if the event is silently dropped) |
 |---|---|---|---|---|
 | 1 | *removed in #478* — was `apps/Harbor.App.Cli/Hosting/HostBuilder.cs` | ~~`TypeFilterMiddleware` (CLI preset)~~ | **n/a — deleted** | it was registered with NO allowed types, so it admitted every event while still declaring **mandatory**: the CLI paid the mandatory-sink cost (fast path off, queue-age envelope built) for a filter that dropped nothing. Deleting it is delivery-neutral — the filter passed everything — and it was the one term in this table that was not true |
-| 2 | `apps/Harbor.App.Cli/Hosting/HostBuilder.cs:236` | `EventBusScrollback = 1000` (retention) | **retention, armed by its reader** (#518) | capacity alone no longer gates the fast path: a reader asking for history arms the ring on the spot, so an unread one is neither written nor paid for. With #1 gone, nothing is left in this preset to observe a publish — see §5 |
+| 2 | `apps/Harbor.App.Cli/Hosting/HostBuilder.cs:251` | `EventBusScrollback = 1000` (retention) | **retention, armed by its reader** (#518) | capacity alone no longer gates the fast path: a reader asking for history arms the ring on the spot, so an unread one is neither written nor paid for. With #1 gone, nothing is left in this preset to observe a publish — see §5 |
 | 3 | `src/Harbor.Hosting/HarborComposeOptions.cs:177-182` | `CliDefault()` — scrollback 1000, no sinks | **retention, armed by its reader** (#518) | same as #2, and with #1 removed this preset is now structurally identical to #4 |
 | 4 | `src/Harbor.Hosting/HarborComposeOptions.cs:185-189` | `DesktopDefault()` — no sink, default capacity | **retention, armed by its reader** (#518) | same as #2 — no sink, and nobody reads the ring |
 | 5 | `src/Harbor.Hosting/HarborComposeOptions.cs:79` | `EventBusMiddlewares` factory | **n/a (wiring)** | the composition-time channel through which #1/#4 reach the bus; `null` means "no sinks", never "sniff later" |
@@ -91,7 +91,7 @@ recorded, because they answer #44's topology question.
 |---|---|---|
 | `src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:374-378` | mandatory | listener fan-out drives sub-agent/turn accounting. The subscription is taken when a caller calls `IAgent.Subscribe`, not in the agent's constructor (#1561): the agent no longer holds a bus subscription of its own, so an agent nobody listens to leaves the bus with zero subscribers |
 | `src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107` | mandatory | tool-error and agent-error records must exist for `/diagnostics` |
-| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:146` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
+| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:152` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
 | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96` | mandatory | in-process client stream |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | CellForge renderer (alt-screen bridge). #2358: one owned handle, disposed with its bridge |
 | `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
@@ -35,6 +36,10 @@ public sealed class CompactionBehavior(
     IHookRunner? hookRunner = null,
     ICompactionView? compactionView = null)
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
+
     // #1612: the history-shaping seam — the turn pipeline depends on this
     // contract, never on the CompactionPolicy statics directly.
     private readonly ICompactionView _compactionView = compactionView ?? CompactionView.Instance;
@@ -105,6 +110,9 @@ public sealed class CompactionBehavior(
         }
 
         using var activity = HarborTelemetry.Source.StartActivity("Compaction");
+        using Activity? triggerDebug = DebugOptIn && DebugSource.HasListeners()
+            ? StartTriggerDebug(session.Session.Id, "preventive", tokenTracker.EstimateTokens(turnMessages))
+            : null;
         CompactionBehaviorLog.CompactionTriggered(logger, session.Session.Id);
 
         // #1767: THE LOCK. The compaction is a BRACKET in the session log —
@@ -399,6 +407,9 @@ public sealed class CompactionBehavior(
         int? turn = null)
     {
         int tokensBefore = tokenTracker.EstimateTokens(overfullMessages);
+        using Activity? triggerDebug = DebugOptIn && DebugSource.HasListeners()
+            ? StartTriggerDebug(session.Session.Id, "overflow", tokensBefore)
+            : null;
 
         // #1767: THE LOCK, on the reactive path too. The reactive compaction
         // writes to the log exactly like the preventive one, so it is
@@ -480,6 +491,17 @@ public sealed class CompactionBehavior(
                     tokensBefore,
                     $"the compaction failed: {error}");
             }).ConfigureAwait(false);
+    }
+
+    private static Activity? StartTriggerDebug(string sessionId, string trigger, int estimateTokens)
+    {
+        Activity? activity = DebugSource.StartActivity("compaction");
+        if (activity is null) return null;
+        activity.SetTag("session.id", sessionId);
+        activity.SetTag("compaction.op", "trigger");
+        activity.SetTag("compaction.trigger", trigger);
+        activity.SetTag("compaction.estimate_tokens", estimateTokens);
+        return activity;
     }
 
     /// <summary>

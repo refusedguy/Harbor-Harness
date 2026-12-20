@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 namespace Harbor.Ipc;
 /// <summary>
@@ -24,6 +25,9 @@ namespace Harbor.Ipc;
 /// </remarks>
 public sealed class IpcHarborClient : IHarborClient
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly EventSubscription _eventSubscription;
     private readonly ILogger<IpcHarborClient> _logger;
     private readonly IRpcClient _rpc;
@@ -85,6 +89,7 @@ public sealed class IpcHarborClient : IHarborClient
     {
         if (IsConnected) return;
         await _connectLock.WaitAsync(ct).ConfigureAwait(false);
+        using Activity? debug = StartReconnectDebug();
         try
         {
             if (IsConnected) return;
@@ -106,8 +111,9 @@ public sealed class IpcHarborClient : IHarborClient
 
                 Volatile.Write(ref _connected, 1);
             }
-            catch
+            catch (Exception ex)
             {
+                if (ex is not OperationCanceledException) debug?.SetTag("error", ex.Message);
                 Volatile.Write(ref _connected, 0);
                 await ResetRpcConnectionAsync().ConfigureAwait(false);
                 throw;
@@ -117,6 +123,18 @@ public sealed class IpcHarborClient : IHarborClient
         {
             _connectLock.Release();
         }
+    }
+
+    private static Activity? StartReconnectDebug()
+    {
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return null;
+        activity.SetTag("session.id", "default");
+        activity.SetTag("ipc.op", "reconnect");
+        activity.SetTag("ipc.side", "client");
+        activity.SetTag("ipc.request_type", nameof(ConnectRequest));
+        return activity;
     }
 
     /// <inheritdoc />

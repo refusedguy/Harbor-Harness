@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace Harbor.Ipc.Protocol;
 
 /// <summary>
@@ -37,6 +39,9 @@ namespace Harbor.Ipc.Protocol;
 /// </remarks>
 public sealed class RequestDispatcher
 {
+    private static readonly ActivitySource DebugSource = new("Harbor.Debug");
+    private static readonly bool DebugOptIn =
+        Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly RequestHandlerRegistry _handlers;
     private readonly SessionLeaseRegistry _leases;
     private readonly ILogger _logger;
@@ -120,15 +125,26 @@ public sealed class RequestDispatcher
         CancellationToken ct = default,
         string? clientId = null)
     {
+        using Activity? debug = StartIpcDebug(request.GetType().Name);
         try
         {
             if (!_handlers.TryGetEntry(request.GetType(), out RequestHandlerEntry entry))
             {
-                return Unhandled(request);
+                ErrorResponse unhandled = Unhandled(request);
+                debug?.SetTag("ipc.response_type", nameof(ErrorResponse));
+                debug?.SetTag("error", "No IPC handler registered");
+                return unhandled;
             }
 
             var context = new RequestContext(clientId, replyStream, replyWriteLock);
-            return await entry.Invoke(request, context, ct).ConfigureAwait(false);
+            HarborResponse response = await entry.Invoke(request, context, ct).ConfigureAwait(false);
+            if (debug is not null)
+            {
+                debug.SetTag("ipc.response_type", response.GetType().Name);
+                if (response is ErrorResponse error) debug.SetTag("error", error.Message);
+            }
+
+            return response;
         }
         catch (Exception ex)
         {
@@ -136,8 +152,22 @@ public sealed class RequestDispatcher
             // file contents or other PII, so it never reaches a log sink.
             // Exception detail stays server-side; clients get fixed text.
             RequestDispatcherLog.HandlerThrew(_logger, ex, request.GetType().Name);
+            debug?.SetTag("ipc.response_type", nameof(ErrorResponse));
+            debug?.SetTag("error", "Internal IPC handler error.");
             return new ErrorResponse { RequestId = request.RequestId, Message = "Internal IPC handler error." };
         }
+    }
+
+    private static Activity? StartIpcDebug(string requestType)
+    {
+        if (!DebugOptIn || !DebugSource.HasListeners()) return null;
+        Activity? activity = DebugSource.StartActivity("ipc");
+        if (activity is null) return null;
+        activity.SetTag("session.id", "default");
+        activity.SetTag("ipc.op", "response");
+        activity.SetTag("ipc.side", "server");
+        activity.SetTag("ipc.request_type", requestType);
+        return activity;
     }
 
     /// <summary>Release all session leases owned by this connection (teardown).</summary>
