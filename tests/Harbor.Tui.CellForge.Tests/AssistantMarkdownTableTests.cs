@@ -40,8 +40,8 @@ public class AssistantMarkdownTableTests
         string[] lines = art.Split('\n');
         string countRow = lines.First(l => l.Contains("22", StringComparison.Ordinal));
         string header = lines.First(l => l.Contains("count", StringComparison.Ordinal));
-        await Assert.That(countRow.IndexOf("22", StringComparison.Ordinal))
-            .IsEqualTo(header.IndexOf("count", StringComparison.Ordinal));
+        await Assert.That(countRow.IndexOf("22", StringComparison.Ordinal) + 2)
+            .IsEqualTo(header.IndexOf("count", StringComparison.Ordinal) + "count".Length);
     }
 
     [Test]

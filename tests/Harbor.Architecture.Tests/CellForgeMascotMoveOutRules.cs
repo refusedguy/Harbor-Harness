@@ -106,6 +106,8 @@ public sealed class CellForgeMascotMoveOutRules
     [
         "src/Harbor.Tui.CellForge/Chat/Widgets/ChatScreenLayout.cs",
         "src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs",
+        "src/Harbor.Tui.CellForge/Chat/Projection/ScreenProjectors.cs",
+        "src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs",
     ];
 
     /// <summary>Matches a mention of one of the mascot type names as a whole word.</summary>

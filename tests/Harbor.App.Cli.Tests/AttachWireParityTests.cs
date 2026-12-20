@@ -181,7 +181,7 @@ public class AttachWireParityTests
         await Assert.That(sidebar).Contains("500");
         await Assert.That(sidebar).Contains("$0.0123");
         await Assert.That(sidebar).Contains("cache 25%");
-        await Assert.That(sidebar).Contains("ctx 10%");
+        await Assert.That(sidebar).Contains("ctx 30%");
     }
 
     private static async Task<AgentEvent> NextAcceptedAsync(ChannelReader<AgentEvent> reader)

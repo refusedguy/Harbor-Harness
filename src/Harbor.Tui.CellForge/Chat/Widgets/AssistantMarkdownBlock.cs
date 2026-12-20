@@ -50,6 +50,9 @@ public sealed class AssistantMarkdownBlock : ICollapsibleChatBlock
 
     public string Kind => "assistant";
 
+    /// <summary>First embedded GFM table, for the headless debug projection.</summary>
+    internal TableBlock? DebugTable => _tables.Count > 0 ? _tables[0].Block : null;
+
     public bool IsStreamContinuation => false;
 
     public int BudgetBytes => 64 + (_source.Length * 2);

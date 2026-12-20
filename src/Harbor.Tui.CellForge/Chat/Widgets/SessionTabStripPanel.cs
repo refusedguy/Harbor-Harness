@@ -851,7 +851,9 @@ public sealed class SessionTabStripPanel : Panel
                 style);
         }
 
-        if (cell.HasCloseGlyph)
+        int markerCell = rect.X + cell.TitleX + cell.TitleCells;
+        if (cell.HasCloseGlyph
+            && (!showMarker || rect.X + cell.CloseX != markerCell))
         {
             buffer.SetText(
                 rect.X + cell.CloseX,

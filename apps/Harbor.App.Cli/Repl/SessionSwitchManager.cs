@@ -179,6 +179,8 @@ internal sealed class SessionSwitchManager(
         }
 
         await SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
+        _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
+            new SessionTab(SessionId.Create(host.SessionModel.Id), host.SessionModel.Title)));
 
         if (host.SessionStore is { } store
             && await store.ListAsync(ct: ct).ConfigureAwait(false) is { IsSuccess: true } listed)

@@ -307,8 +307,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             : DecscusrCursorShape.Shape.SteadyBar);
         // PRIM2c: dialog/toast paint through LayoutTree.Overlays (hidden layers
         // stay off the stack, so quiet frames are byte-identical to panels-only).
-        host.Screen.SyncOverlays(new Rect(0, 0, cols, rows));
-        SyncHostOverlays();
+        Rect overlayViewport = OverlayViewport(cols, rows);
+        host.Screen.SyncOverlays(overlayViewport);
+        SyncHostOverlays(overlayViewport);
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the
@@ -336,13 +337,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         await frame.FlushAsync(ct).ConfigureAwait(false);
     }
 
-    private void SyncHostOverlays()
+    private Rect OverlayViewport(int cols, int rows)
     {
         Rect timeline = host.Screen.Timeline.Rect;
-        Rect viewport = timeline.Width > 0 && timeline.Height > 0
+        return timeline.Width > 0 && timeline.Height > 0
             ? timeline
-            : new Rect(0, 0, host.ScreenSession.CurrentCols, Math.Max(1, host.ScreenSession.CurrentRows - 1));
+            : new Rect(0, 0, cols, Math.Max(1, rows - 1));
+    }
 
+    private void SyncHostOverlays(Rect viewport)
+    {
         if (host.Settings.Visible)
         {
             host.SettingsLayer.Sync(viewport);

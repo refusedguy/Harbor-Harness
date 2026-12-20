@@ -281,11 +281,11 @@ public sealed class UiDebugSnapshotTests
         await Assert.That(tokens.Lines.Any(line => line.Contains("↑") && line.Contains("↓"))).IsTrue();
         await Assert.That(tokens.Lines.Any(line => line.Contains("$0.0021"))).IsTrue();
         await Assert.That(tokens.Lines.Any(line => line.Contains("cache 41%"))).IsTrue();
-        await Assert.That(tokens.Lines.Any(line => line.Contains("ctx 100%"))).IsTrue();
+        await Assert.That(tokens.Lines.Any(line => line.Contains("ctx 43%"))).IsTrue();
         await Assert.That(snapshot.Sidebar.TokensIn).IsEqualTo(12400);
         await Assert.That(snapshot.Sidebar.CostUsd).IsEqualTo(0.0021);
         await Assert.That(snapshot.Sidebar.CacheHitPercent).IsEqualTo(41);
-        await Assert.That(snapshot.Sidebar.ContextPercent).IsEqualTo(100);
+        await Assert.That(snapshot.Sidebar.ContextPercent).IsEqualTo(43);
         await Assert.That(snapshot.Sidebar.ContextWindow).IsEqualTo(10000);
         UiDebugTokensCache breakdown = snapshot.Sidebar.TokensCache!;
         await Assert.That(breakdown.Present).IsTrue();

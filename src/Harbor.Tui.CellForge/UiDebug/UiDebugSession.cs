@@ -708,7 +708,7 @@ public sealed partial class UiDebugSession : IDisposable
         UiDebugDamage damage;
         using (ScreenSession.FrameScope frame = _session.BeginFrameScope())
         {
-            var viewport = new Rect(0, 0, _cols, _rows);
+            Rect viewport = OverlayViewport();
             _screen.SyncOverlays(viewport);
             if (_palette.Visible)
             {
@@ -722,7 +722,7 @@ public sealed partial class UiDebugSession : IDisposable
 
             if (_settingsOpen)
             {
-                _settingsLayer.Sync(viewport, _screen.Timeline.Rect);
+                _settingsLayer.Sync(viewport, viewport);
                 _screen.Tree.Overlays.Push(_settingsLayer);
             }
             else
@@ -948,7 +948,7 @@ public sealed partial class UiDebugSession : IDisposable
                 toast.Kind.ToString()));
         }
 
-        Rect viewport = new(0, 0, _cols, _rows);
+        Rect viewport = OverlayViewport();
         Rect toastBounds = _screen.Toasts.ComputeBounds(viewport);
         var toasts = new UiDebugToasts(
             _screen.Toasts.Count,
@@ -965,7 +965,9 @@ public sealed partial class UiDebugSession : IDisposable
             UiDebugTimelineBlock block = blocks[i];
             if (block.Index >= 0
                 && block.Index < debugTimeline.Count
-                && debugTimeline.BlockAt(block.Index) is TableBlock tableBlock)
+                && block.Kind == "table"
+                && (debugTimeline.BlockAt(block.Index) as TableBlock
+                    ?? (debugTimeline.BlockAt(block.Index) as AssistantMarkdownBlock)?.DebugTable) is { } tableBlock)
             {
                 blocks[i] = block with { Table = CaptureTable(tableBlock) };
             }
@@ -1032,6 +1034,14 @@ public sealed partial class UiDebugSession : IDisposable
             tabs,
             clipboard,
             settings);
+    }
+
+    private Rect OverlayViewport()
+    {
+        Rect timeline = _screen.Timeline.Rect;
+        return timeline.Width > 0 && timeline.Height > 0
+            ? timeline
+            : new Rect(0, 0, _cols, Math.Max(1, _rows - 1));
     }
 
     private List<UiDebugStatusSegment> BuildStatusSegments()
@@ -1119,9 +1129,7 @@ public sealed partial class UiDebugSession : IDisposable
             : (int)Math.Round(
                 state.TokensCacheRead * 100.0 / promptTotal,
                 MidpointRounding.AwayFromZero);
-        int contextPercent = state.ContextWindow > 0
-            ? ContextUsage.PercentUsed(state.TokensIn, state.TokensOut, state.ContextWindow)
-            : 0;
+        int contextPercent = state.ContextPercent;
         int mcpConnected = 0;
         if (state.McpServers is { } servers)
         {

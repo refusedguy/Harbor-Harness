@@ -443,30 +443,34 @@ internal static class AttachRunner
         if (!newSession)
         {
             Result<IReadOnlyList<Session>> listed = await client.ListSessionsAsync(ct).ConfigureAwait(false);
-            if (listed.IsSuccess)
+            if (!listed.IsSuccess)
             {
-                string normalizedDirectory = NormalizeDirectory(directory);
-                Session? mostRecent = null;
-                IReadOnlyList<Session> sessions = listed.Value;
-                for (int i = 0; i < sessions.Count; i++)
-                {
-                    Session candidate = sessions[i];
-                    if (candidate.IsSubagent()
-                        || !string.Equals(NormalizeDirectory(candidate.Directory), normalizedDirectory, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
+                return listed
+                    .MapError(error => $"could not list sessions: {error}")
+                    .ConvertFailure<Session>();
+            }
 
-                    if (mostRecent is null || candidate.UpdatedAt > mostRecent.UpdatedAt)
-                    {
-                        mostRecent = candidate;
-                    }
+            string normalizedDirectory = NormalizeDirectory(directory);
+            Session? mostRecent = null;
+            IReadOnlyList<Session> sessions = listed.Value;
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                Session candidate = sessions[i];
+                if (candidate.IsSubagent()
+                    || !string.Equals(NormalizeDirectory(candidate.Directory), normalizedDirectory, StringComparison.Ordinal))
+                {
+                    continue;
                 }
 
-                if (mostRecent is not null)
+                if (mostRecent is null || candidate.UpdatedAt > mostRecent.UpdatedAt)
                 {
-                    return Result.Success(mostRecent);
+                    mostRecent = candidate;
                 }
+            }
+
+            if (mostRecent is not null)
+            {
+                return Result.Success(mostRecent);
             }
         }
 

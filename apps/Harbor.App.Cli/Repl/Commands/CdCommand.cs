@@ -71,6 +71,12 @@ internal sealed class CdCommand : IReplCommand
         {
             host.Agent.Initialize(updated, agentDef.Value);
         }
+        else
+        {
+            host.Bridge.AppendSystemLine($"! agent unavailable: {agentDef.Error}");
+            host.WakeUp();
+            return;
+        }
 
         if (host is CellForgeReplRunner runner)
         {
