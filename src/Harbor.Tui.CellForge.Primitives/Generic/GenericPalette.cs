@@ -23,6 +23,7 @@ public static class GenericPalette
             _text = Project(theme.Text);
             _muted = Project(theme.Muted);
             _border = Project(theme.Border);
+            _background = Project(theme.Background);
             _panel = Project(theme.Panel);
             _surface = Project(theme.Surface);
             _surface2 = Project(theme.Surface2);
@@ -36,7 +37,7 @@ public static class GenericPalette
         private static PackedColor Project(RgbColor c) => TerminalColorOutput.Project(c, TerminalColorPalette.ColorMode);
 
         public readonly PackedColor _accent, _success, _warning, _error, _tool, _text, _muted, _border;
-        public readonly PackedColor _panel, _surface, _surface2;
+        public readonly PackedColor _background, _panel, _surface, _surface2;
 
         public readonly CellStyle ToolArgsStyle, ToolOkStyle, ToolBodyStyle, DimStyle;
     }
@@ -68,6 +69,7 @@ public static class GenericPalette
     public static PackedColor Text => C._text;
     public static PackedColor Muted => C._muted;
     public static PackedColor Border => C._border;
+    public static PackedColor Background => C._background;
     public static PackedColor Panel => C._panel;
     public static PackedColor Surface => C._surface;
     public static PackedColor Surface2 => C._surface2;

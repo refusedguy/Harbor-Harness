@@ -5,6 +5,8 @@
 // host's on-select with the item id. No fuzzy search or history (#2321), and
 // no new extension axis.
 
+using System.Text;
+
 namespace Harbor.Tui.CellForge.Generic.Widgets;
 
 /// <summary>
@@ -179,7 +181,7 @@ public sealed class DropdownButton : IFocusTarget
         ArgumentNullException.ThrowIfNull(buffer);
         if (ButtonRect.Width > 0 && ButtonRect.Height > 0)
         {
-            buffer.Fill(ButtonRect, Cell.Blank);
+            buffer.Fill(ButtonRect, Cell.From(new Rune(' '), new CellStyle(bg: GenericPalette.Background)));
             string text = "[ " + _label + " " + Caret + " ]";
             buffer.SetText(ButtonRect.X, ButtonRect.Y, text.AsSpan(0, Math.Min(text.Length, ButtonRect.Width)),
                 Focused ? ButtonStyle : CellStyle.Plain);

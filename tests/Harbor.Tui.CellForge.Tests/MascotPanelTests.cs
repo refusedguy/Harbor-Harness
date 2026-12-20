@@ -165,14 +165,16 @@ public class MascotPanelTests
         int fx = face.X + 3; // inside the 8-cell face art
         int fy = face.Y + 1;
 
-        await Assert.That(buffer.Get(fx, fy).Style == ChatPalette.Dim).IsTrue();
+        await Assert.That(buffer.Get(fx, fy).Style.Fg == ChatPalette.Dim.Fg
+            && buffer.Get(fx, fy).Style.Attrs == ChatPalette.Dim.Attrs).IsTrue();
 
         foreach (var panel in screen.Tree.Panels)
         {
             panel.Paint(buffer); // first frame after detection — mid-crossfade
         }
 
-        await Assert.That(buffer.Get(fx, fy).Style == ChatPalette.Dim).IsFalse();
+        await Assert.That(buffer.Get(fx, fy).Style.Fg == ChatPalette.Dim.Fg
+            && buffer.Get(fx, fy).Style.Attrs == ChatPalette.Dim.Attrs).IsFalse();
 
         for (int i = 0; i < PanelFx.FadeFrames; i++)
         {
@@ -182,7 +184,8 @@ public class MascotPanelTests
             }
         }
 
-        await Assert.That(buffer.Get(fx, fy).Style == ChatPalette.Dim).IsTrue();
+        await Assert.That(buffer.Get(fx, fy).Style.Fg == ChatPalette.Dim.Fg
+            && buffer.Get(fx, fy).Style.Attrs == ChatPalette.Dim.Attrs).IsTrue();
     }
 
     [Test]

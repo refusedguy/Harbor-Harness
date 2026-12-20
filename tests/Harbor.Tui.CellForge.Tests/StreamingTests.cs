@@ -31,7 +31,9 @@ public class CommitTickPacerTests
         await Assert.That(pacer.IsCatchUp).IsTrue();
 
         var next = pacer.Decide(Snap(20, 10), nowMs: 110);
-        await Assert.That(next).IsEqualTo(DrainPlanKind.BatchAll);
+        await Assert.That(next).IsEqualTo(DrainPlanKind.CatchUp);
+        await Assert.That(CommitTickPacer.TakeCount(next, 20)).IsEqualTo(3); // ceil(20/8)
+        await Assert.That(CommitTickPacer.TakeCount(next, 20)).IsLessThan(20);
     }
 
     [Test]
@@ -51,10 +53,10 @@ public class CommitTickPacerTests
         // calm immediately but held < 250 ms → stays in CatchUp
         var early = pacer.Decide(Snap(1, 0), nowMs: 300);
         await Assert.That(pacer.IsCatchUp).IsTrue();
-        await Assert.That(early).IsEqualTo(DrainPlanKind.BatchAll);
+        await Assert.That(early).IsEqualTo(DrainPlanKind.CatchUp);
 
         var afterHold = pacer.Decide(Snap(1, 0), nowMs: 351);
-        await Assert.That(afterHold).IsEqualTo(DrainPlanKind.BatchAll); // exit decision drains all once more
+        await Assert.That(afterHold).IsEqualTo(DrainPlanKind.CatchUp); // exit decision takes one bounded batch
         await Assert.That(pacer.IsCatchUp).IsFalse();
     }
 
@@ -79,7 +81,7 @@ public class CommitTickPacerTests
     {
         var pacer = new CommitTickPacer();
         var plan = pacer.Decide(Snap(2, 301), nowMs: 50);
-        await Assert.That(plan).IsEqualTo(DrainPlanKind.BatchAll);
+        await Assert.That(plan).IsEqualTo(DrainPlanKind.CatchUp);
         await Assert.That(pacer.IsCatchUp).IsFalse(); // severe drain ≠ catch-up mode
     }
 }
@@ -128,7 +130,7 @@ public class StreamBlockTests
     }
 
     [Test]
-    public async Task Tick_BatchesAll_AfterHysteresis()
+    public async Task Tick_CatchUp_DrainsProportionally_ThenEmpties()
     {
         var block = new StreamBlock(initialNowMs: 0);
         for (int i = 0; i < 12; i++)
@@ -137,8 +139,16 @@ public class StreamBlockTests
         }
 
         _ = block.Tick(nowMs: 0);           // enters CatchUp on depth ≥ 8 (Single this tick)
-        var drained = block.Tick(nowMs: 1); // BatchAll drains the rest
-        await Assert.That(drained.Count).IsEqualTo(11);
+        var next = block.Tick(nowMs: 1);    // CatchUp reveals ceil(11/8) = 2 lines
+        await Assert.That(next.Count).IsEqualTo(2);
+        await Assert.That(block.LinesConsumed).IsEqualTo(3);
+        await Assert.That(block.QueuedDepth).IsGreaterThan(0);
+
+        for (int tick = 2; tick < 20 && block.QueuedDepth > 0; tick++)
+        {
+            _ = block.Tick(nowMs: tick);
+        }
+
         await Assert.That(block.LinesConsumed).IsEqualTo(12);
         await Assert.That(block.QueuedDepth).IsEqualTo(0);
     }

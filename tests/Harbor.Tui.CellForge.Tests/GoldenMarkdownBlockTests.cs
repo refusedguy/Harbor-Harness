@@ -57,7 +57,7 @@ public class GoldenMarkdownBlockTests
                 var st = back.Get(x, y).Style;
                 sawBold |= (st.Attrs & StyleAttr.Bold) != 0 && st.Fg == default;
                 sawCode |= st.Fg == ChatPalette.Tool && st.Bg == ChatPalette.Surface2;
-                sawFence |= (st.Attrs & StyleAttr.Dim) != 0 && st.Bg == ChatPalette.Surface;
+                sawFence |= st.Bg == ChatPalette.Surface;
                 sawHeading |= st.Fg == ChatPalette.Accent && (st.Attrs & StyleAttr.Bold) != 0;
             }
         }

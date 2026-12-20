@@ -183,7 +183,7 @@ public sealed partial class ScreenBuffer
                     }
 
                     _cells[rowBase + x] = cell;
-                    _cells[rowBase + x + 1] = Cell.WideTail;
+                    _cells[rowBase + x + 1] = Cell.From(new Rune(0), cell.Style);
                     x += 2;
                 }
                 else
@@ -221,10 +221,11 @@ public sealed partial class ScreenBuffer
             return false; // wide does not fit before the right edge
         }
 
+        int baseIndex = (y * Cols) + x;
+        CellStyle effective = PreserveBackground(style, _cells[baseIndex].Bg);
         ClearWidePairAt(x, y);
 
-        var cell = Cell.From(rune, style);
-        int baseIndex = (y * Cols) + x;
+        var cell = Cell.From(rune, effective);
         if (width == 2)
         {
             // If the next cell leads its own wide pair, orphaning its tail at
@@ -235,7 +236,7 @@ public sealed partial class ScreenBuffer
             }
 
             _cells[baseIndex] = cell;
-            _cells[baseIndex + 1] = Cell.WideTail;
+            _cells[baseIndex + 1] = Cell.From(new Rune(0), effective);
         }
         else
         {
@@ -290,16 +291,28 @@ public sealed partial class ScreenBuffer
             return x > 0 && SetStyleAt(x - 1, y, in style);
         }
 
-        cell = Cell.From(new Rune(cell.Rune), style);
+        CellStyle effective = PreserveBackground(style, cell.Bg);
+        cell = Cell.From(new Rune(cell.Rune), effective);
         if (cell.Width == Cell.Wide && x + 1 < Cols)
         {
             // Styled tail: rune 0 resolves to width 0 (WSkip) via Cell.From.
-            At(x + 1, y) = Cell.From(new Rune(0), style);
+            At(x + 1, y) = Cell.From(new Rune(0), effective);
         }
 
         _rowHashValid[y] = false;
         return true;
     }
+
+    /// <summary>
+    /// Style writes over an already-painted surface keep that surface's
+    /// background when the incoming style leaves it unspecified. Without this
+    /// a foreground-only text style punches a terminal-default hole through
+    /// the panel/canvas fill underneath.
+    /// </summary>
+    private static CellStyle PreserveBackground(in CellStyle style, uint existingBg) =>
+        style.Bg.IsDefault && existingBg != 0
+            ? new CellStyle(style.Fg, PackedColor.FromRaw(existingBg), style.Attrs)
+            : style;
 
     // ── Diff directives (R1 steal, epic #1155) ──────────────────────────
 
@@ -417,16 +430,21 @@ public sealed partial class ScreenBuffer
         int index = (y * Cols) + x;
         if (_cells[index].Width == Cell.WSkip && x > 0 && _cells[index - 1].Width == Cell.Wide)
         {
-            _cells[index - 1] = Cell.Blank;
+            _cells[index - 1] = BlankKeepingBackground(_cells[index - 1]);
         }
 
         switch (_cells[index].Width)
         {
             case Cell.Wide when x + 1 < Cols:
-                _cells[index + 1] = Cell.Blank;
+                _cells[index + 1] = BlankKeepingBackground(_cells[index + 1]);
                 break;
             case Cell.Narrow:
                 break;
         }
     }
+
+    private static Cell BlankKeepingBackground(in Cell source) =>
+        source.Bg == 0
+            ? Cell.Blank
+            : Cell.From(new Rune(' '), new CellStyle(PackedColor.Default, PackedColor.FromRaw(source.Bg)));
 }

@@ -1,3 +1,4 @@
+using System.Text;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 
@@ -410,6 +411,6 @@ public static class OverlayPopup
     public static void Clear(UIR.ScreenBuffer buffer, UIR.Rect rect)
     {
         ArgumentNullException.ThrowIfNull(buffer);
-        buffer.Fill(rect, UIR.Cell.Blank);
+        buffer.Fill(rect, UIR.Cell.From(new Rune(' '), new UIR.CellStyle(bg: GenericPalette.Background)));
     }
 }

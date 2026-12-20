@@ -150,7 +150,7 @@ public static class SideBarView
         }
 
         rect = ClampTo(buffer, rect);
-        var fillStyle = new CellStyle(ChatPalette.Panel);
+        var fillStyle = new CellStyle(bg: ChatPalette.Panel);
         buffer.Fill(rect, Cell.From(new Rune(' '), fillStyle));
 
         // Small rects during the sidebar show/hide glide still get the panel
@@ -161,7 +161,7 @@ public static class SideBarView
         }
 
         // Left hairline — the sidebar's separator from the chat column.
-        var borderStyle = new CellStyle(ChatPalette.Border);
+        var borderStyle = new CellStyle(ChatPalette.Border, ChatPalette.Panel);
         for (int row = rect.Y; row < rect.Bottom; row++)
         {
             buffer.At(rect.X, row) = Cell.From(new Rune('│'), borderStyle);

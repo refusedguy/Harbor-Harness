@@ -497,8 +497,8 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             return;
         }
 
-        var surface = ChatPalette.Surface;
-        var headerBg = ChatPalette.Surface2;
+        var surface = ChatPalette.Bg;
+        var headerBg = ChatPalette.Bg;
         var bodyFill = Cell.From(new Rune(' '), new CellStyle(bg: surface));
         buffer.Fill(area, in bodyFill);
         var headerFill = Cell.From(new Rune(' '), new CellStyle(bg: headerBg));
@@ -574,7 +574,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             return;
         }
 
-        var headerBg = ChatPalette.Surface2;
+        var headerBg = ChatPalette.Bg;
 
         // Exhaustive switch behind StatusGlyphStyle (#567): an unmapped
         // state throws there instead of falling through to the running glyph
@@ -696,7 +696,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         var text = _argsRowText.AsSpan();
         int avail = Math.Max(0, buffer.Cols - x);
         int shown = Math.Min(avail, text.Length);
-        buffer.SetText(x, y, text.Slice(0, shown), WithBackground(ChatPalette.ToolArgs, ChatPalette.Surface));
+        buffer.SetText(x, y, text.Slice(0, shown), WithBackground(ChatPalette.ToolArgs, ChatPalette.Bg));
     }
 
     /// <summary>
@@ -721,7 +721,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         }
 
         ToolResultBody body = _body.Value;
-        var surface = ChatPalette.Surface;
+        var surface = ChatPalette.Bg;
         var style = WithBackground(body.IsError ? ChatPalette.ToolError : ChatPalette.ToolBody, surface);
         var overflowStyle = WithBackground(ChatPalette.Dim, surface);
         if (!IsExpanded && IsShellTool(Info.ToolName) && UsesShellTailAtWidth(Math.Max(1, width)))
@@ -758,7 +758,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             return;
         }
 
-        var dimStyle = WithBackground(ChatPalette.Dim, ChatPalette.Surface);
+        var dimStyle = WithBackground(ChatPalette.Dim, ChatPalette.Bg);
         var rest = tail.AsSpan();
         int cursorY = y;
         int shown = 0;

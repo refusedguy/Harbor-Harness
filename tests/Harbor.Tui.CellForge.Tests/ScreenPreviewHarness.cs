@@ -85,6 +85,13 @@ internal static class ScreenPreviewHarness
         new("overlay-palette-40x12", 40, 12, false, MascotMode.Off, Kind: PreviewKind.Overlay, OverlayKind: "palette"),
     ];
 
+    private static ScreenBuffer NewBuffer(int cols, int rows)
+    {
+        ScreenBuffer buffer = TestRender.Buffer(cols, rows);
+        buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        return buffer;
+    }
+
     internal static ScreenBuffer Render(PreviewScenario scenario)
     {
         HarborTheme previousTheme = TerminalColorPalette.Current;
@@ -115,7 +122,7 @@ internal static class ScreenPreviewHarness
 
     private static ScreenBuffer RenderUserBlock(PreviewScenario scenario)
     {
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         var block = new UserBlock("please fix the parser");
         block.Paint(TestRender.Ctx(buffer, scenario.Cols, scenario.Rows));
         return buffer;
@@ -126,7 +133,7 @@ internal static class ScreenPreviewHarness
         var running = new ToolCallBlock(new ToolCallInfo("tc1", "read", "{\"path\":\"a.cs\"}"));
         var done = new ToolCallBlock(new ToolCallInfo("tc2", "edit", "{\"path\":\"b.cs\"}"));
         done.Complete(new ToolResultBody("patched 3 lines", isError: false, duration: TimeSpan.FromMilliseconds(120)));
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         int h1 = running.Measure(scenario.Cols).MinLines;
         running.Paint(TestRender.Ctx(buffer, scenario.Cols, h1));
         done.Paint(TestRender.Ctx(buffer, 0, h1, scenario.Cols, Math.Max(1, scenario.Rows - h1)));
@@ -135,7 +142,7 @@ internal static class ScreenPreviewHarness
 
     private static ScreenBuffer RenderScrollbar(PreviewScenario scenario)
     {
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         var viewport = new ScrollableViewport();
         viewport.Configure(100, scenario.Rows);
         viewport.SetOffset(20);
@@ -165,7 +172,7 @@ internal static class ScreenPreviewHarness
             ContextWindow: 10_000,
             TokensCacheRead: 9_300,
             TokensCacheWrite: 1_200);
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         SideBarView.Paint(buffer, new Rect(0, 0, scenario.Cols, scenario.Rows), state);
         return buffer;
     }
@@ -196,7 +203,7 @@ internal static class ScreenPreviewHarness
             """;
         var block = new AssistantMarkdownBlock(markdown);
         int height = Math.Min(scenario.Rows, block.Measure(scenario.Cols).MinLines);
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         block.Paint(TestRender.Ctx(buffer, scenario.Cols, height));
         return buffer;
     }
@@ -219,7 +226,7 @@ internal static class ScreenPreviewHarness
         tl.Append(new ToolCallBlock(new ToolCallInfo("tc1", "edit", "{\"path\":\"src/app.cs\"}")));
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
         _ = tl.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(buffer);
         return buffer;
     }
@@ -244,7 +251,7 @@ internal static class ScreenPreviewHarness
         tl.Append(stream);
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
         _ = tl.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(buffer);
         return buffer;
     }
@@ -260,7 +267,7 @@ internal static class ScreenPreviewHarness
         tl.Append(new AssistantMarkdownBlock("Готово: mock-ответ"));
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
         _ = tl.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(buffer);
         return buffer;
     }
@@ -275,7 +282,7 @@ internal static class ScreenPreviewHarness
                 new CommandItem("agent", "Long English command title that overflows"),
                 new CommandItem("quit", "Quit"),
             ]);
-            var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+            var buffer = NewBuffer(scenario.Cols, scenario.Rows);
             int w = Math.Clamp(scenario.Cols - 8, 20, 56);
             int h = Math.Min(palette.Results.Count + 5, Math.Max(5, scenario.Rows - 4));
             int x = Math.Max(0, (scenario.Cols - w) / 2);
@@ -302,7 +309,7 @@ internal static class ScreenPreviewHarness
             "Отмена");
         screen.Tree.Solve(scenario.Cols, scenario.Rows);
         screen.SyncOverlays(new Rect(0, 0, scenario.Cols, scenario.Rows));
-        var overlayBuffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var overlayBuffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(overlayBuffer);
         return overlayBuffer;
     }
@@ -469,7 +476,7 @@ internal static class ScreenPreviewHarness
             _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
         }
 
-        var buffer = TestRender.Buffer(scenario.Cols, scenario.Rows);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
         for (int frame = 0; frame < 2; frame++)
         {
             screen.Tree.PaintAll(buffer);

@@ -236,7 +236,7 @@ public sealed class AnchoredMenu
             return;
         }
 
-        buffer.Fill(rect, Cell.Blank);
+        buffer.Fill(rect, Cell.From(new Rune(' '), new CellStyle(bg: GenericPalette.Panel)));
         int inner = rect.Width - 2;
         if (inner <= 0 || rect.Height < 2)
         {
