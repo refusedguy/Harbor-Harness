@@ -243,12 +243,12 @@ func printReport(result census, findings []finding) {
 		fmt.Printf("%-40s %5d  %-44s %s\n", name, project.tests, list, where)
 	}
 	fmt.Println()
-	if result.nukeTarget != nil {
-		runs := strings.Join(result.nukeRuns, ", ")
+	if result.falloutTarget != nil {
+		runs := strings.Join(result.falloutRuns, ", ")
 		if runs == "" {
 			runs = "-"
 		}
-		fmt.Printf("local NUKE `Test` target runs %d project(s): %s\n", len(result.nukeRuns), runs)
+		fmt.Printf("local Fallout `Test` target runs %d project(s): %s\n", len(result.falloutRuns), runs)
 		fmt.Println()
 	}
 	for _, note := range result.notes {

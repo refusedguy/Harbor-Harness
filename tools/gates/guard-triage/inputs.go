@@ -261,7 +261,7 @@ func firingsFromLog(path string) []firing {
 func cleanLine(line string) string {
 	text := ansi.ReplaceAllString(line, "")
 	text = ghPrefix.ReplaceAllString(text, "")
-	text = nukePrefix.ReplaceAllString(text, "")
+	text = loggerPrefix.ReplaceAllString(text, "")
 	return strings.TrimRight(text, " \t\n\v\f\r")
 }
 

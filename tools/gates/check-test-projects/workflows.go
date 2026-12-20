@@ -18,10 +18,10 @@ import (
 
 // The workflow files the gate reads.
 const (
-	ciWorkflow      = ".github/workflows/ci.yml"
-	osWorkflow      = ".github/workflows/test-os.yml"
-	nightlyWorkflow = ".github/workflows/nightly.yml"
-	nukeTargetPath  = "build/_build/Targets/TestTarget.cs"
+	ciWorkflow         = ".github/workflows/ci.yml"
+	osWorkflow         = ".github/workflows/test-os.yml"
+	nightlyWorkflow    = ".github/workflows/nightly.yml"
+	falloutTargetPath  = "build/_build.fallout/Targets/TestTarget.cs"
 )
 
 // The patterns of the workflow reader.
@@ -445,28 +445,28 @@ func collectLists(root string) ([]ciList, []string) {
 	return lists, notes
 }
 
-// nukeTarget is what the NUKE `Test` target would run, and what it
+// falloutTarget is what the Fallout `Test` target would run, and what it
 // excludes.
-type nukeTarget struct {
+type falloutTarget struct {
 	excluded []string
 	suffix   string
 }
 
-// nukeTestTarget reads the NUKE `Test` target.
+// falloutTestTarget reads the Fallout `Test` target.
 //
 // The target is DERIVED from the solution: every project whose name ends in
-// `Tests`, minus the ones whose name contains one of the excluded
-// substrings. The substrings are read out of the source rather than
-// restated here.
-func nukeTestTarget(root string) *nukeTarget {
-	text := read(filepathJoin(root, nukeTargetPath))
+// `Tests`, minus the projects whose exact name is in `ExcludedProjects`.
+// Both the excluded list and the suffix are read out of the source rather
+// than restated here.
+func falloutTestTarget(root string) *falloutTarget {
+	text := read(filepathJoin(root, falloutTargetPath))
 	if text == "" {
 		return nil
 	}
-	target := &nukeTarget{suffix: "Tests"}
-	// The excluded substrings are read out of the source, and the list
+	target := &falloutTarget{suffix: "Tests"}
+	// The excluded projects are read out of the source, and the list
 	// spans several lines: the pattern has to match newlines too.
-	if match := regexp.MustCompile(`(?s)ExcludedSubstrings\s*=\s*\[(.*?)\]`).FindStringSubmatch(text); match != nil {
+	if match := regexp.MustCompile(`(?s)ExcludedProjects\s*=\s*\[(.*?)\]`).FindStringSubmatch(text); match != nil {
 		for _, name := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(match[1], -1) {
 			target.excluded = append(target.excluded, name[1])
 		}
@@ -477,8 +477,8 @@ func nukeTestTarget(root string) *nukeTarget {
 	return target
 }
 
-// nukeSelected returns the projects the NUKE `Test` target would run.
-func nukeSelected(projects map[string]*project, target *nukeTarget) []string {
+// falloutSelected returns the projects the Fallout `Test` target would run.
+func falloutSelected(projects map[string]*project, target *falloutTarget) []string {
 	if target == nil {
 		return nil
 	}
@@ -492,17 +492,7 @@ func nukeSelected(projects map[string]*project, target *nukeTarget) []string {
 		if !strings.HasSuffix(name, target.suffix) {
 			continue
 		}
-		if containsString(target.excluded, "") {
-			continue
-		}
-		excluded := false
-		for _, part := range target.excluded {
-			if strings.Contains(name, part) {
-				excluded = true
-				break
-			}
-		}
-		if excluded {
+		if containsString(target.excluded, name) {
 			continue
 		}
 		selected = append(selected, name)

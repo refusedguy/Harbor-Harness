@@ -2487,49 +2487,18 @@ jobs:
       # the job because Directory.Build.props sets TreatWarningsAsErrors.
       # Publishing to nuget.org is deliberately NOT here — pack must stay
       # green on every PR long before any release feed is configured.
-      - name: Pack NuGet libraries (Release, deterministic)
-        run: dotnet pack Harbor.slnx -c Release --no-build -p:ContinuousIntegrationBuild=true -o out/packages
+      #
+      # The deterministic two-pack payload check lives in Fallout's Pack
+      # target (`--pack-determinism`): NuGet stamps zip entry timestamps with
+      # pack wall-clock time, so two packs are never byte-identical files even
+      # under ContinuousIntegrationBuild. Comparing every entry's bytes still
+      # catches nondeterministic build inputs (timestamps or dates baked into
+      # dlls, generated code, nuspecs).
+      - name: Pack NuGet libraries (Release, deterministic, via Fallout)
+        run: bash build/build.sh Pack --skip Clean --pack-output out/packages --pack-determinism
 
       - name: Validate NuGet packages (metadata, README, lib)
         run: tools/bin/harbor-gates-linux-x64 pack-validate out/packages
-
-      # Payload determinism across two packs. NuGet stamps zip entry
-      # timestamps with pack wall-clock time, so two `dotnet pack` runs are
-      # never byte-identical files even under ContinuousIntegrationBuild
-      # (measured: identical sizes and CRCs, only date_time differs). The
-      # property CI pins is that every entry's bytes are identical — which
-      # still catches nondeterministic build inputs (timestamps or dates
-      # baked into dlls, generated code, nuspecs).
-      - name: Determinism — identical payloads across two packs
-        run: |
-          dotnet pack Harbor.slnx -c Release --no-build -p:ContinuousIntegrationBuild=true -o out/packages2
-          python3 - <<'EOF'
-          import sys
-          import zipfile
-          from pathlib import Path
-          first, second = Path("out/packages"), Path("out/packages2")
-          bad = []
-          for pkg in sorted(first.glob("*.nupkg")):
-              other = second / pkg.name
-              if not other.exists():
-                  bad.append(f"{pkg.name}: missing from second pack")
-                  continue
-              with zipfile.ZipFile(pkg) as za, zipfile.ZipFile(other) as zb:
-                  na = {i.filename: i for i in za.infolist()}
-                  nb = {i.filename: i for i in zb.infolist()}
-                  if set(na) != set(nb):
-                      bad.append(f"{pkg.name}: entry lists differ")
-                      continue
-                  for name, ia in na.items():
-                      ib = nb[name]
-                      if ia.file_size != ib.file_size or ia.CRC != ib.CRC or za.read(name) != zb.read(name):
-                          bad.append(f"{pkg.name}: entry {name} differs")
-          if bad:
-              print(f"{len(bad)} nondeterministic entr(y/ies):")
-              print("\n".join(f"  - {b}" for b in bad))
-              sys.exit(1)
-          print("deterministic: identical payloads across two packs")
-          EOF
 
       # Clean-room proof that the dependency graph resolves: throwaway
       # project, local feed for Harbor.* + nuget.org for transitives.

@@ -15,7 +15,7 @@ jobs:
       HarborArchGate: 'false'
     steps:
       - uses: actions/checkout@v7
-      - name: Build solution via NUKE
+      - name: Build solution via Fallout
         run: bash build/build.sh Compile --configuration Release
   reference-trimmer:
     runs-on: ubuntu-24.04

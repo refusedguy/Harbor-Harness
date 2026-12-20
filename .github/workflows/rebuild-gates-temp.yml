@@ -1,0 +1,38 @@
+name: rebuild gates temp
+
+on:
+  push:
+    branches: [feat/wave8-fallout-migration]
+    paths:
+      - "tools/gates/**"
+      - "tools/build-gates.sh"
+
+permissions:
+  contents: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: tools/gates/go.mod
+          cache: true
+          cache-dependency-path: tools/gates/go.mod
+      - name: Build the binary for both architectures
+        run: tools/build-gates.sh
+      - name: Commit and push rebuilt binaries
+        run: |
+          if git diff --quiet -- tools/bin; then
+            echo "the committed binary already matches its sources"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/bin
+          git commit -m "chore: rebuild compiled gate binaries [skip ci]"
+          git push origin HEAD:${GITHUB_REF}

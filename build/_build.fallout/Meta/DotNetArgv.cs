@@ -21,7 +21,7 @@ public static class DotNetArgv
         if (!string.IsNullOrEmpty(configuration))
         {
             argv.Add("-c");
-            argv.Add(configuration.ToLowerInvariant());
+            argv.Add(configuration);
         }
         var framework = settings.Framework?.ToString();
         if (!string.IsNullOrEmpty(framework))
@@ -48,18 +48,18 @@ public static class DotNetArgv
         {
             argv.Add("--no-restore");
         }
-        var output = settings.Output?.ToString();
-        if (!string.IsNullOrEmpty(output))
-        {
-            argv.Add("-o");
-            argv.Add(output);
-        }
         if (settings.Properties is not null)
         {
             foreach (var (name, value) in settings.Properties)
             {
                 argv.Add($"-p:{name}={value}");
             }
+        }
+        var output = settings.Output?.ToString();
+        if (!string.IsNullOrEmpty(output))
+        {
+            argv.Add("-o");
+            argv.Add(output);
         }
         return argv;
     }

@@ -32,9 +32,31 @@ public sealed class PublishVariantBuilder
         DotNetPublishSettings baseSettings,
         PublishVariant variant,
         FeatureFlags flags,
-        AbsolutePath outputDir)
+        AbsolutePath outputDir,
+        bool fullTree = false,
+        bool aotAnalyzer = false,
+        bool releaseSymbols = false)
     {
-        _configurator.EnsureVariantAllowed(variant, flags);
+        _configurator.EnsureVariantAllowed(variant, flags, fullTree);
+
+        if (variant == PublishVariant.AOT && fullTree)
+        {
+            var fullTreeSettings = baseSettings
+                .SetConfiguration(_settings.Configuration.ToString())
+                .SetRuntime(_settings.Runtime)
+                .SetSelfContained(true)
+                .SetOutput(outputDir)
+                .SetProperty("HarborWithAot", "true");
+            if (aotAnalyzer)
+            {
+                fullTreeSettings = fullTreeSettings.SetProperty("EnableSingleFileAnalyzer", "true");
+            }
+            if (releaseSymbols)
+            {
+                fullTreeSettings = fullTreeSettings.SetProperty("HarborReleaseSymbols", "true");
+            }
+            return fullTreeSettings.SetProperty("ContinuousIntegrationBuild", "true");
+        }
 
         var settings = baseSettings
             .SetConfiguration(_settings.ConfigurationString)
@@ -51,7 +73,7 @@ public sealed class PublishVariantBuilder
             // resources.
             .SetProperty("PublishSingleFile", "false");
 
-        settings = ApplyVariant(settings, variant);
+        settings = ApplyVariant(settings, variant, aotAnalyzer, releaseSymbols);
         settings = ApplyFeatureFlags(settings, flags);
 
         // Variants that need a runtime (SelfContained, SingleFile, SingleFileSelfContained,
@@ -66,7 +88,11 @@ public sealed class PublishVariantBuilder
         return settings;
     }
 
-    private DotNetPublishSettings ApplyVariant(DotNetPublishSettings settings, PublishVariant variant)
+    private DotNetPublishSettings ApplyVariant(
+        DotNetPublishSettings settings,
+        PublishVariant variant,
+        bool aotAnalyzer,
+        bool releaseSymbols)
     {
         switch (variant)
         {
@@ -110,11 +136,19 @@ public sealed class PublishVariantBuilder
                     .SetProperty("InvariantGlobalization", "true");
 
             case PublishVariant.AOT:
-                return settings
+                settings = settings
                     .SetRuntime(_settings.Runtime)
-                    .SetProperty("PublishAot", "true")
-                    .SetProperty("TrimMode", "full")
-                    .SetProperty("IlcOptimizationPreference", "Speed");
+                    .SetSelfContained(true)
+                    .SetProperty("HarborWithAot", "true");
+                if (aotAnalyzer)
+                {
+                    settings = settings.SetProperty("EnableSingleFileAnalyzer", "true");
+                }
+                if (releaseSymbols)
+                {
+                    settings = settings.SetProperty("HarborReleaseSymbols", "true");
+                }
+                return settings.SetProperty("ContinuousIntegrationBuild", "true");
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(variant), variant, "Unknown publish variant");

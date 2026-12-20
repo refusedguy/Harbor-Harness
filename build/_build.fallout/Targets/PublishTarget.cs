@@ -24,19 +24,30 @@ public static class PublishTarget
         string appName,
         PublishVariant variant,
         FeatureFlags flags,
-        BuildOutput output)
+        BuildOutput output,
+        string? outputDirectory = null,
+        bool fullTree = false,
+        bool aotAnalyzer = false,
+        bool releaseSymbols = false)
     {
         var resolvedFlags = flags.Resolved();
         output.Info("Publish", $"{appName} variant={variant} flags=[{resolvedFlags}]");
         var projectFile = resolver.GetAppProjectFile(appName);
-        var outputDir = resolver.GetPublishOutputDir(appName, variant);
+        var outputDir = string.IsNullOrWhiteSpace(outputDirectory)
+            ? resolver.GetPublishOutputDir(appName, variant)
+            : resolver.RootDirectory / outputDirectory;
         var baseSettings = new DotNetPublishSettings()
-            .SetProject(projectFile)
-            .EnableNoRestore()
-            .EnableNoBuild();
+            .SetProject(projectFile);
+        if (!(variant == PublishVariant.AOT && fullTree))
+        {
+            baseSettings = baseSettings
+                .EnableNoRestore()
+                .EnableNoBuild();
+        }
         // Configure() also runs EnsureVariantAllowed: invalid combinations fail
         // identically in dry-run and real mode (honesty requirement).
-        var settings = variantBuilder.Configure(baseSettings, variant, resolvedFlags, outputDir);
+        var settings = variantBuilder.Configure(
+            baseSettings, variant, resolvedFlags, outputDir, fullTree, aotAnalyzer, releaseSymbols);
         output.Cmd("Publish", DotNetArgv.RenderPublish(settings));
         if (output.IsDryRun)
         {

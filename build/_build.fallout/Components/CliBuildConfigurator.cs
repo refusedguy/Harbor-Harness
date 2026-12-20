@@ -42,8 +42,12 @@ public sealed class CliBuildConfigurator
     ///     requested <paramref name="variant" /> is therefore allowed. AOT and
     ///     Trimmed variants require <see cref="FeatureFlags.IsAotCompatible" />.
     /// </summary>
-    public bool IsVariantAllowed(PublishVariant variant, FeatureFlags flags)
+    public bool IsVariantAllowed(PublishVariant variant, FeatureFlags flags, bool fullTree = false)
     {
+        if (variant == PublishVariant.AOT && fullTree)
+        {
+            return true;
+        }
         if (variant is PublishVariant.AOT or PublishVariant.Trimmed)
         {
             return flags.Resolved().IsAotCompatible;
@@ -56,9 +60,9 @@ public sealed class CliBuildConfigurator
     ///     allowed for the given flags. Use in targets to fail fast with an
     ///     actionable message.
     /// </summary>
-    public void EnsureVariantAllowed(PublishVariant variant, FeatureFlags flags)
+    public void EnsureVariantAllowed(PublishVariant variant, FeatureFlags flags, bool fullTree = false)
     {
-        if (!IsVariantAllowed(variant, flags))
+        if (!IsVariantAllowed(variant, flags, fullTree))
         {
             throw new InvalidOperationException(
                 $"Publish variant '{variant}' requires AOT-compatible feature flags " +
