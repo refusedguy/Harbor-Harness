@@ -38,6 +38,50 @@ Copy `tasks/guard-divide/`, keep `task.json` schema v1, write `prompt.md`,
 a completed verification, checks JSON with pass/fail/inconclusive), and
 `constraints.json`. Verifier must never depend on agent claims — only files.
 
+## Hashline diagnostic fixtures and A/B profiles
+
+Six targeted fixtures cover line-hash anchor pressure points:
+
+| Task | Focus |
+|---|---|
+| `anchor-duplicate-line` | edit only the second repeated line |
+| `anchor-indentation-nested` | tab-indented nested line, indentation-sensitive lookup |
+| `anchor-large-window` | edit line 2145 of a 2500-line file via offset/limit |
+| `anchor-block-replace` | replace a five-line block with two lines |
+| `anchor-crlf-insert-delete` | delete and insert while preserving CRLF and no trailing newline |
+| `anchor-stale-drift` | stale anchor after an external script changes the file |
+
+The comparison profiles use the existing `deepseek` provider config
+(`providers/deepseek.json`) with its default model `deepseek-chat`, written
+qualified as `deepseek/deepseek-chat` in the profile `model` field and
+`HARBOR_MODEL`. The two profiles differ only by `HARBOR_HASHLINE=1` in
+`harbor.env`; both point at the same `cliDll` and otherwise carry identical
+env.
+
+Required API key: `DEEPSEEK_API_KEY`.
+
+```bash
+# from repo root, build the CLI once for the commit under test:
+dotnet build apps/Harbor.App.Cli -c Release
+export DEEPSEEK_API_KEY=sk-...
+
+# Baseline arm (no HARBOR_HASHLINE):
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks --profile evals/profiles/deepseek-baseline.json \
+  --batch hashline-baseline --attempts 3
+
+# Treatment arm (HARBOR_HASHLINE=1):
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks --profile evals/profiles/deepseek-hashline.json \
+  --batch hashline-treatment --attempts 3
+```
+
+Run both arms on the same commit and keep attempts matched. The v0 runner
+runs tasks sequentially, so interleave arms per task or reverse task order on
+alternating attempts if running subsets. Three attempts are diagnostic, not a
+statistical proof. Count timeouts in the denominator and report `cost` as
+unknown until `usage.json` is wired.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed

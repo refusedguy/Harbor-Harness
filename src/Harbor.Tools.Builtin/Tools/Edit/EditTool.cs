@@ -46,6 +46,8 @@ public sealed partial class EditTool : ITool
     /// <summary>Language server used for the diagnostics note; null when the host wired no LSP.</summary>
     private readonly ILspService? _lsp;
 
+    private readonly bool _hashline;
+
     /// <summary>Construct an edit tool, optionally with a language server.</summary>
     /// <param name="logger">Logger for diagnostics.</param>
     /// <param name="lsp">
@@ -55,9 +57,15 @@ public sealed partial class EditTool : ITool
     ///     null, so the diagnostics note was dead in production.
     /// </param>
     public EditTool(ILogger<EditTool> logger, ILspService? lsp = null)
+        : this(logger, lsp, hashline: false)
+    {
+    }
+
+    internal EditTool(ILogger<EditTool> logger, ILspService? lsp, bool hashline)
     {
         _logger = logger;
         _lsp = lsp;
+        _hashline = hashline;
     }
 
     /// <inheritdoc />
@@ -200,43 +208,19 @@ public sealed partial class EditTool : ITool
 
         try
         {
-            if (args.TryGetProperty("edits", out var editsEl)
+            bool multi = args.TryGetProperty("edits", out var editsEl)
                 && editsEl.ValueKind == JsonValueKind.Array
-                && editsEl.GetArrayLength() > 0)
-            {
-                int step = 0;
-                foreach (var edit in editsEl.EnumerateArray())
-                {
-                    step++;
-                    string oldStr = edit.GetProperty("oldString").GetString()!;
-                    string newStr = edit.GetProperty("newString").GetString() ?? string.Empty;
-                    bool replaceAll = GetBool(edit, "replaceAll");
+                && editsEl.GetArrayLength() > 0;
+            List<EditRequest> requests = ReadEditRequests(args, multi, editsEl);
+            Result<(string Text, int Count, int Steps)> applied = _hashline
+                ? ApplyHashlineAware(content, requests, multi)
+                : ApplyStringEdits(content, requests, multi);
+            if (applied.IsFailure)
+                return ToolResult.Error(applied.Error);
 
-                    Result<(string Text, int Count)> applied = ApplyEdit(content, oldStr, newStr, replaceAll);
-                    if (applied.IsFailure)
-                        return ToolResult.Error($"Edit #{step} failed: {applied.Error}");
-
-                    (string newContent, int count) = applied.Value;
-                    content = newContent;
-                    totalReplacements += count;
-                    editSteps++;
-                }
-            }
-            else
-            {
-                string oldStr = args.GetProperty("oldString").GetString()!;
-                string newStr = args.GetProperty("newString").GetString() ?? string.Empty;
-                bool replaceAll = GetBool(args, "replaceAll");
-
-                Result<(string Text, int Count)> applied = ApplyEdit(content, oldStr, newStr, replaceAll);
-                if (applied.IsFailure)
-                    return ToolResult.Error(applied.Error);
-
-                (string newContent, int replacements) = applied.Value;
-                content = newContent;
-                totalReplacements = replacements;
-                editSteps = 1;
-            }
+            content = applied.Value.Text;
+            totalReplacements = applied.Value.Count;
+            editSteps = applied.Value.Steps;
         }
         catch (Exception ex)
         {
@@ -316,6 +300,98 @@ public sealed partial class EditTool : ITool
     ///     <c>.Error</c> is read only under an <c>IsFailure</c> guard — the one shape
     ///     CFE0001 models.
     /// </summary>
+    private static List<EditRequest> ReadEditRequests(
+        JsonElement args, bool multi, JsonElement editsEl)
+    {
+        var requests = new List<EditRequest>();
+        if (multi)
+        {
+            int step = 0;
+            foreach (JsonElement edit in editsEl.EnumerateArray())
+            {
+                step++;
+                requests.Add(new EditRequest(
+                    step,
+                    edit.GetProperty("oldString").GetString()!,
+                    edit.GetProperty("newString").GetString() ?? string.Empty,
+                    GetBool(edit, "replaceAll")));
+            }
+        }
+        else
+        {
+            requests.Add(new EditRequest(
+                0,
+                args.GetProperty("oldString").GetString()!,
+                args.GetProperty("newString").GetString() ?? string.Empty,
+                GetBool(args, "replaceAll")));
+        }
+
+        return requests;
+    }
+
+    private static Result<(string Text, int Count, int Steps)> ApplyStringEdits(
+        string content, List<EditRequest> requests, bool multi)
+    {
+        string current = content;
+        int total = 0;
+        int steps = 0;
+        foreach (EditRequest request in requests)
+        {
+            Result<(string Text, int Count)> applied =
+                ApplyEdit(current, request.OldString, request.NewString, request.ReplaceAll);
+            if (applied.IsFailure)
+            {
+                string error = multi ? $"Edit #{request.Step} failed: {applied.Error}" : applied.Error;
+                return Result.Failure<(string Text, int Count, int Steps)>(error);
+            }
+
+            current = applied.Value.Text;
+            total += applied.Value.Count;
+            steps++;
+        }
+
+        return Result.Success((current, total, steps));
+    }
+
+    private static Result<(string Text, int Count, int Steps)> ApplyHashlineAware(
+        string content, List<EditRequest> requests, bool multi)
+    {
+        var anchored = new List<HashlineEditRequest>();
+        int anchoredCount = 0;
+        foreach (EditRequest request in requests)
+        {
+            if (!Hashline.TryParseOperation(request.OldString, out HashlineOperation operation))
+                continue;
+
+            anchoredCount++;
+            if (request.ReplaceAll)
+            {
+                const string message = "replaceAll=true is not supported with anchor oldString.";
+                string error = multi ? $"Edit #{request.Step} failed: {message}" : message;
+                return Result.Failure<(string Text, int Count, int Steps)>(error);
+            }
+
+            anchored.Add(new HashlineEditRequest(request.Step, operation, request.NewString));
+        }
+
+        if (anchoredCount == 0)
+            return ApplyStringEdits(content, requests, multi);
+
+        if (anchoredCount != requests.Count)
+        {
+            return Result.Failure<(string Text, int Count, int Steps)>(
+                "Cannot mix anchored and exact-string edits in the same call.");
+        }
+
+        Result<string> result = Hashline.ApplyAnchorEdits(content, anchored, multi);
+        if (result.IsFailure)
+            return result.ConvertFailure<(string Text, int Count, int Steps)>();
+
+        return Result.Success((result.Value, requests.Count, requests.Count));
+    }
+
+    private sealed record EditRequest(int Step, string OldString, string NewString, bool ReplaceAll);
+
     private static Result<(string Text, int Count)> ApplyEdit(
         string content, string oldStr, string newStr, bool replaceAll)
     {

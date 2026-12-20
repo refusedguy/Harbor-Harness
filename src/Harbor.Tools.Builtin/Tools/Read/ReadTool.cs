@@ -41,6 +41,8 @@ public sealed partial class ReadTool : ITool
     /// <summary>Language server used by the auto-open hook; null when the host wired no LSP.</summary>
     private readonly ILspService? _lsp;
 
+    private readonly bool _hashline;
+
     /// <summary>Construct a read tool, optionally with a language server.</summary>
     /// <param name="logger">Logger for diagnostics.</param>
     /// <param name="lsp">
@@ -50,9 +52,15 @@ public sealed partial class ReadTool : ITool
     ///     null, so the auto-open hook was dead in production.
     /// </param>
     public ReadTool(ILogger<ReadTool> logger, ILspService? lsp = null)
+        : this(logger, lsp, hashline: false)
+    {
+    }
+
+    internal ReadTool(ILogger<ReadTool> logger, ILspService? lsp, bool hashline)
     {
         _logger = logger;
         _lsp = lsp;
+        _hashline = hashline;
     }
 
     /// <inheritdoc />
@@ -217,7 +225,9 @@ public sealed partial class ReadTool : ITool
                 if (line.EndsWith('\r'))
                     line = line[..^1];
 
-                string numbered = $"[{lineNo:D4}] {line}";
+                string numbered = _hashline
+                    ? $"[{lineNo:D4}#{Hashline.ComputeLineHash(line)}] {line}"
+                    : $"[{lineNo:D4}] {line}";
 
                 if (sb.Length + numbered.Length + 1 > MaxChars)
                 {
