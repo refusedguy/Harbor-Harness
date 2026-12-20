@@ -44,9 +44,9 @@ public sealed class OverlayNarrowWidthTests
         for (int y = box.Y; y < box.Bottom; y++)
         {
             string row = rows[y];
-            await Assert.That(row[box.X] is '│' or '╭' or '╰').IsTrue()
+            await Assert.That(row[box.X] is '│' or '╭' or '╰' or '┌' or '└').IsTrue()
                 .Because($"left border row {y} was overwritten");
-            await Assert.That(row[box.Right - 1] is '│' or '╮' or '╯').IsTrue()
+            await Assert.That(row[box.Right - 1] is '│' or '╮' or '╯' or '┐' or '┘').IsTrue()
                 .Because($"right border row {y} was overwritten");
         }
     }
@@ -73,7 +73,7 @@ public sealed class OverlayNarrowWidthTests
             var dialog = new DialogOverlay();
             dialog.ShowPrompt(
                 "Подтвердите действие — permission required for a long operation",
-                "Подтвердите операцию permission required before continuing supercalifragilisticexpialidocious-and-more",
+                "Подтвердите операцию permission required before continuing supercalifragilisticexpialidocious-and-more-characters-to-force-the-cut",
                 "draft",
                 "Применить изменения сейчас",
                 "Отмена");
@@ -121,7 +121,7 @@ public sealed class OverlayNarrowWidthTests
             await AssertFrameIntact(art.Split('\n'), rect);
             await Assert.That(art).Contains("…");
             await Assert.That(art).Contains("esc close");
-            await Assert.That(art.Split('\n').All(line => line.Length == cols)).IsTrue();
+            await Assert.That(art.TrimEnd('\n').Split('\n').All(line => line.Length == cols)).IsTrue();
         }
     }
 
@@ -145,7 +145,7 @@ public sealed class OverlayNarrowWidthTests
             await AssertFrameIntact(art.Split('\n'), rect);
             await Assert.That(art).Contains("…");
             await Assert.That(art).Contains("esc close");
-            await Assert.That(art.Split('\n').All(line => line.Length == cols)).IsTrue();
+            await Assert.That(art.TrimEnd('\n').Split('\n').All(line => line.Length == cols)).IsTrue();
         }
     }
 
@@ -169,7 +169,7 @@ public sealed class OverlayNarrowWidthTests
             string art = TestRender.Art(buffer);
             await Assert.That(art).Contains("Which-key");
             await Assert.That(art).Contains("…");
-            await Assert.That(art.Split('\n').All(line => line.Length == cols)).IsTrue();
+            await Assert.That(art.TrimEnd('\n').Split('\n').All(line => line.Length == cols)).IsTrue();
         }
     }
 

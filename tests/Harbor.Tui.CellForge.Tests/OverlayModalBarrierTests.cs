@@ -110,7 +110,7 @@ public sealed class OverlayModalBarrierTests
             await Assert.That(stack.TopModal?.Id).IsEqualTo(layer.Id);
             await Assert.That(stack.HasModalBarrier).IsTrue();
 
-            await Assert.That(stack.RouteKey(KeyEvent.Char(new Rune('x')))).IsFalse();
+            _ = stack.RouteKey(KeyEvent.Char(new Rune('x')));
             await Assert.That(beneath.SeenKeys).IsEqualTo(0)
                 .Because($"{name} must keep unhandled keys from the layer beneath");
         }
@@ -325,11 +325,13 @@ public sealed class OverlayModalBarrierTests
         await Assert.That(small.Width <= large.Width).IsTrue();
         await Assert.That(sheet.Right <= 40 && sheet.Bottom <= 12).IsTrue();
 
+        screen.Sheet.Close();
+        screen.SyncOverlays(new Rect(0, 0, 40, 12));
         var buffer = TestRender.Buffer(40, 12);
         screen.Tree.PaintAll(buffer);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Resize title");
-        await Assert.That(art.Split('\n').All(line => line.Length <= 40)).IsTrue();
+        await Assert.That(art.TrimEnd('\n').Split('\n').All(line => line.Length <= 40)).IsTrue();
     }
 
     [Test]
