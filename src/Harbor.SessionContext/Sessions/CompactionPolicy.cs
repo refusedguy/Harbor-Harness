@@ -315,10 +315,16 @@ public static class CompactionPolicy
                     return messages;
                 }
 
-                var reJoined = new CompactedView(messages, prior.SummaryIndex, prior.KeptStart, count);
-                Volatile.Write(ref cache.State, AnchorState.WithResolvedSummary(
-                    messages, count, prior.SummaryIndex, prior.KeptStart, reJoined));
-                return reJoined;
+                if (prior.View is not null)
+                {
+                    var reJoined = new CompactedView(messages, prior.SummaryIndex, prior.KeptStart, count);
+                    Volatile.Write(ref cache.State, AnchorState.WithResolvedSummary(
+                        messages, count, prior.SummaryIndex, prior.KeptStart, reJoined));
+                    return reJoined;
+                }
+
+                // Unresolved anchor: fail safe through the full pass rather
+                // than materializing a view that would drop the head.
             }
 
             // A newer summary landed in the window — it is at a higher index
