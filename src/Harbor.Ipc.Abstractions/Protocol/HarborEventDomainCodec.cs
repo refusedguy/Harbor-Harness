@@ -64,7 +64,7 @@ internal static class HarborEventDomainCodec
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
         string sessionId = fields > 0 ? DomainWire.ReadString(ref reader)! : string.Empty;
-        ModelInfo? model = fields > 1 ? ReadDomain<ModelInfo>(ref reader, ref state, source, ct) : null;
+        ModelInfo? model = fields > 1 ? ReadDomain<ModelInfo, TReadBuffer>(ref reader, ref state, source, ct) : null;
         int kind = fields > 2 ? reader.ReadInt32() : 0;
         for (int i = 3; i < fields; i++)
         {
@@ -82,9 +82,9 @@ internal static class HarborEventDomainCodec
         CancellationToken ct)
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        AssistantMessage? partial = fields > 0 ? ReadDomain<AssistantMessage>(ref reader, ref state, source, ct) : null;
+        AssistantMessage? partial = fields > 0 ? ReadDomain<AssistantMessage, TReadBuffer>(ref reader, ref state, source, ct) : null;
         string delta = fields > 1 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
-        LlmEvent? llmEvent = fields > 2 ? ReadDomain<LlmEvent>(ref reader, ref state, source, ct) : null;
+        LlmEvent? llmEvent = fields > 2 ? ReadDomain<LlmEvent, TReadBuffer>(ref reader, ref state, source, ct) : null;
         for (int i = 3; i < fields; i++)
         {
             reader.Skip();
@@ -101,7 +101,7 @@ internal static class HarborEventDomainCodec
         CancellationToken ct)
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        AssistantMessage? final = fields > 0 ? ReadDomain<AssistantMessage>(ref reader, ref state, source, ct) : null;
+        AssistantMessage? final = fields > 0 ? ReadDomain<AssistantMessage, TReadBuffer>(ref reader, ref state, source, ct) : null;
         for (int i = 1; i < fields; i++)
         {
             reader.Skip();
@@ -134,7 +134,7 @@ internal static class HarborEventDomainCodec
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
         string toolCallId = fields > 0 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
-        ToolResult? result = fields > 1 ? ReadDomain<ToolResult>(ref reader, ref state, source, ct) : null;
+        ToolResult? result = fields > 1 ? ReadDomain<ToolResult, TReadBuffer>(ref reader, ref state, source, ct) : null;
         for (int i = 2; i < fields; i++)
         {
             reader.Skip();
@@ -166,7 +166,7 @@ internal static class HarborEventDomainCodec
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
         int turn = fields > 0 ? reader.ReadInt32() : 0;
-        AssistantMessage? assistant = fields > 1 ? ReadDomain<AssistantMessage>(ref reader, ref state, source, ct) : null;
+        AssistantMessage? assistant = fields > 1 ? ReadDomain<AssistantMessage, TReadBuffer>(ref reader, ref state, source, ct) : null;
         IReadOnlyList<ToolResultMessage>? toolResults = fields > 2
             ? ReadDomain<IReadOnlyList<ToolResultMessage>>(ref reader, ref state, source, ct)
             : null;
@@ -265,7 +265,7 @@ internal static class HarborEventDomainCodec
         where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
         string sessionId = fields > 0 ? DomainWire.ReadString(ref reader) ?? string.Empty : string.Empty;
-        SessionMetadata? metadata = fields > 1 ? ReadDomain<SessionMetadata>(ref reader, ref state, source, ct) : null;
+        SessionMetadata? metadata = fields > 1 ? ReadDomain<SessionMetadata, TReadBuffer>(ref reader, ref state, source, ct) : null;
         for (int i = 2; i < fields; i++)
         {
             reader.Skip();
@@ -312,7 +312,7 @@ internal static class HarborEventDomainCodec
         return new HarborEvent.CompactionFailed(sessionId, error);
     }
 
-    private static T? ReadDomain<T, TReadBuffer>(
+    private static T? ReadDomain<T, TReadBuffer, TReadBuffer>(
         ref TReadBuffer reader,
         ref DeserializeState state,
         ReadOnlySequence<byte> source,
