@@ -522,6 +522,40 @@ public class TraceRecorderTests
     }
 
     [Test]
+    public async Task SubAgentTrace_RecordsParentLinkageFromAncestorActivity()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            using (TraceRecorder.Start(root))
+            using (Activity? run = TestSource.StartActivity("SubAgent.Run"))
+            {
+                run!.SetTag("parent_session_id", "parent-1");
+                run.SetTag("subagent_id", "child-1");
+                Emit("Turn", "child-1", activity =>
+                {
+                    activity.SetTag("turn.id", 1);
+                    activity.SetTag("gen_ai.request.model", "gpt-test");
+                    activity.SetTag("turn.cost_usd", 0.25);
+                    activity.SetTag("tokens.in", 40);
+                    activity.SetTag("tokens.out", 10);
+                });
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", "child-1.jsonl"));
+            await Assert.That(events.Count).IsEqualTo(1);
+            JsonElement turn = events[0];
+            await Assert.That(turn.GetProperty("session_id").GetString()).IsEqualTo("child-1");
+            await Assert.That(turn.GetProperty("parent_session_id").GetString()).IsEqualTo("parent-1");
+            await Assert.That(turn.GetProperty("subagent_id").GetString()).IsEqualTo("child-1");
+        }
+        finally
+        {
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
     public async Task Start_ReadsHarborDebugEnvironmentFlag()
     {
         string root = CreateTempRoot();

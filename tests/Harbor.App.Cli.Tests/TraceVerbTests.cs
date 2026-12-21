@@ -161,6 +161,50 @@ public class TraceVerbTests
     }
 
     [Test]
+    public async Task Stats_RollsUpLinkedSubAgentCostAndTokens()
+    {
+        string directory = CreateTempDirectory();
+        try
+        {
+            await File.WriteAllLinesAsync(Path.Combine(directory, "parent.jsonl"),
+            [
+                "{\"ts\":\"2026-01-01T00:00:00Z\",\"kind\":\"turn\",\"session_id\":\"parent\",\"turn_id\":1,\"cost_usd\":0.10,\"tokens_in\":100,\"tokens_out\":20,\"tokens_cache_read\":10}",
+                "{\"ts\":\"2026-01-01T00:00:01Z\",\"kind\":\"tool\",\"session_id\":\"parent\",\"name\":\"task\",\"outcome\":\"ok\"}",
+            ]);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "child-1.jsonl"),
+            [
+                "{\"ts\":\"2026-01-01T00:00:02Z\",\"kind\":\"turn\",\"session_id\":\"child-1\",\"parent_session_id\":\"parent\",\"subagent_id\":\"child-1\",\"turn_id\":1,\"cost_usd\":0.25,\"tokens_in\":200,\"tokens_out\":50,\"tokens_cache_read\":20}",
+            ]);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "child-2.jsonl"),
+            [
+                "{\"ts\":\"2026-01-01T00:00:03Z\",\"kind\":\"turn\",\"session_id\":\"child-2\",\"parent_session_id\":\"parent\",\"subagent_id\":\"child-2\",\"turn_id\":1,\"cost_usd\":0.05,\"tokens_in\":40,\"tokens_out\":10,\"tokens_cache_read\":0}",
+            ]);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "unrelated.jsonl"),
+            [
+                "{\"ts\":\"2026-01-01T00:00:04Z\",\"kind\":\"turn\",\"session_id\":\"other\",\"turn_id\":1,\"cost_usd\":9.00,\"tokens_in\":9999,\"tokens_out\":999}",
+            ]);
+
+            var output = new StringWriter();
+            var error = new StringWriter();
+            int exit = await TraceVerb.RunAsync(output, error, ["stats", "parent"], directory);
+
+            await Assert.That(exit).IsEqualTo(0);
+            await Assert.That(error.ToString()).IsEmpty();
+            string text = output.ToString();
+            await Assert.That(text).Contains("Tokens: in=100 out=20 cache_read=10 cache_write=0 reasoning=0");
+            await Assert.That(text).Contains("Sub-agent roll-up: traces=2");
+            await Assert.That(text).Contains("cost=$0.3000");
+            await Assert.That(text).Contains("tokens_in=240 tokens_out=60");
+            await Assert.That(text).Contains("Total (with sub-agents): cost=$0.4000 tokens_in=340 tokens_out=80");
+            await Assert.That(text).DoesNotContain("9999");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Stats_OldTraceWithoutNewFields_ShowsNa()
     {
         string directory = CreateTempDirectory();

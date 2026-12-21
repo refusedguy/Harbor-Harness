@@ -1,8 +1,12 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Threading.Channels;
+using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Results;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Hooks;
+using Harbor.Application.Telemetry;
 using Microsoft.Extensions.Logging;
 using Result = CSharpFunctionalExtensions.Result;
 
@@ -36,7 +40,11 @@ public sealed class SubAgentRunner(
     ISessionStore store,
     IAgentLoop loop,
     ILogger<SubAgentRunner> logger,
-    IHookRunner? hookRunner = null) : ISubAgentRunner
+    IHookRunner? hookRunner = null,
+    IEventBus? eventBus = null,
+    int? maxDepth = null,
+    int? maxSteps = null,
+    TimeSpan? timeout = null) : ISubAgentRunner
 {
     /// <summary>
     ///     Cap on how much of the sub-run's final answer is returned to the parent.
@@ -45,10 +53,54 @@ public sealed class SubAgentRunner(
     /// </summary>
     internal const int MaxOutputChars = 32_000;
 
+    /// <summary>Hard cap on recursive sub-agent depth.</summary>
+    public const int HardMaxDepth = 4;
+
+    /// <summary>Default nesting limit: one level (sub-agents cannot spawn sub-agents).</summary>
+    public const int DefaultMaxDepth = 1;
+
+    /// <summary>Hard cap on loop steps granted to one child run.</summary>
+    public const int HardMaxSteps = 100;
+
+    /// <summary>Default wall-clock ceiling for one child run.</summary>
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(10);
+
+    /// <summary>Hard cap on a configured child timeout.</summary>
+    public static readonly TimeSpan HardMaxTimeout = TimeSpan.FromMinutes(30);
+
     /// <summary>Title prefix marker stored on spawned sessions.</summary>
     private const string TitlePrefix = "task";
 
     private static readonly AsyncLocal<int> Depth = new();
+
+    private readonly IEventBus? _eventBus = eventBus;
+
+    private readonly int _maxDepth = NormalizeMaxDepth(maxDepth);
+    private readonly int _maxSteps = NormalizeMaxSteps(maxSteps);
+    private readonly TimeSpan _timeout = NormalizeTimeout(timeout);
+
+    /// <summary>Effective nesting limit for this runner.</summary>
+    public int MaxDepth => _maxDepth;
+
+    /// <summary>Effective per-child step ceiling for this runner.</summary>
+    public int MaxSteps => _maxSteps;
+
+    /// <summary>Effective wall-clock timeout for one child run.</summary>
+    public TimeSpan Timeout => _timeout;
+
+    private static int NormalizeMaxDepth(int? configured) =>
+        Math.Clamp(configured ?? DefaultMaxDepth, 1, HardMaxDepth);
+
+    private static int NormalizeMaxSteps(int? configured) =>
+        Math.Clamp(configured ?? HardMaxSteps, 1, HardMaxSteps);
+
+    private static TimeSpan NormalizeTimeout(TimeSpan? configured)
+    {
+        TimeSpan value = configured ?? DefaultTimeout;
+        if (value <= TimeSpan.Zero)
+            return DefaultTimeout;
+        return value > HardMaxTimeout ? HardMaxTimeout : value;
+    }
 
     /// <summary>
     ///     Per-parent-session gates serializing child-cost propagation ([UX6]
@@ -84,7 +136,7 @@ public sealed class SubAgentRunner(
     internal static SemaphoreSlim StatsGateFor(string sessionId) => GateFor(sessionId);
 
     /// <inheritdoc />
-    public bool CanSpawn => Depth.Value == 0;
+    public bool CanSpawn => Depth.Value < _maxDepth;
 
     /// <inheritdoc />
     public async Task<Result<SubAgentRunResult>> RunAsync(
@@ -100,7 +152,7 @@ public sealed class SubAgentRunner(
                 $"Agent '{agent.Name.Value}' is not a sub-agent (IsSubAgent=false).");
         if (!CanSpawn)
             return Result.Failure<SubAgentRunResult>(
-                "Nesting limit reached: sub-agents cannot invoke 'task'. Finish your work with the available tools.");
+                $"Nesting limit reached (max_depth={_maxDepth}): sub-agents cannot invoke 'task'. Finish your work with the available tools.");
 
         // The increment lives INSIDE the try: if the core throws
         // synchronously (before its first await), the finally still restores
@@ -184,14 +236,20 @@ public sealed class SubAgentRunner(
             SingleWriter = false
         });
 
-        // A sub-run has no UI attached to its own session, so its context is built
-        // without an event bus: the live totals a session publishes exist for the
-        // session someone is watching, and this one's cost reaches the parent
-        // through PropagateChildCostAsync instead. The store record is still
-        // written with the sub-agent's real rates (TurnRunner resolves them).
+        // A sub-run publishes on the bus only when the host supplied one. The
+        // parent still receives the child's cost through PropagateChildCostAsync;
+        // the bus exists for live observers (the sub-agent card feed).
         var context = await DefaultSessionContext.CreateAsync(
-            session, messages.Value, store, steering, eventBus: null, ct, logger)
+            session, messages.Value, store, steering, eventBus: _eventBus, ct, logger)
             .ConfigureAwait(false);
+
+        AgentDefinition childAgent = ClampChildAgent(agent);
+        using var timeoutCts = new CancellationTokenSource();
+        using var runCts = CancellationTokenSource.CreateLinkedTokenSource(ct, timeoutCts.Token);
+        if (_timeout > TimeSpan.Zero)
+            timeoutCts.CancelAfter(_timeout);
+        CancellationToken runCt = runCts.Token;
+        using Activity? traceActivity = StartTraceActivity(agent, session.Id, request.ParentSessionId);
 
         try
         {
@@ -220,8 +278,9 @@ public sealed class SubAgentRunner(
             // returns the cancelled failure, which marks the session Aborted.
             await context.AppendMessageAsync(userMessage, CancellationToken.None).ConfigureAwait(false);
 
-            var run = await loop.RunAsync(context, agent, ct).ConfigureAwait(false);
-            if (run.IsFailure)
+            var run = await loop.RunAsync(context, childAgent, runCt).ConfigureAwait(false);
+            bool timedOut = !ct.IsCancellationRequested && timeoutCts.IsCancellationRequested;
+            if (run.IsFailure || timedOut)
             {
                 // #407: everything below is post-run bookkeeping and rides
                 // CancellationToken.None, not the run token — a cancel that
@@ -229,7 +288,8 @@ public sealed class SubAgentRunner(
                 // its spend debit down with it. A cancelled child is Stopped
                 // (Aborted), never Error: nothing malfunctioned.
                 bool wasCancelled = ct.IsCancellationRequested;
-                SubAgentRunnerLog.RunEndedAbnormally(logger, agent.Name.Value, session.Id, run.Error);
+                if (run.IsFailure)
+                    SubAgentRunnerLog.RunEndedAbnormally(logger, agent.Name.Value, session.Id, run.Error);
                 await MarkStatusAsync(
                     session,
                     wasCancelled ? SessionStatus.Aborted : SessionStatus.Error,
@@ -256,6 +316,14 @@ public sealed class SubAgentRunner(
                     return Result.Failure<SubAgentRunResult>(
                         SubAgentFailureFormat.WithResumeTrailer(
                             $"Sub-agent '{agent.Name.Value}' was cancelled (session {session.Id}).{partialNote}",
+                            session.Id));
+                }
+
+                if (timedOut)
+                {
+                    return Result.Failure<SubAgentRunResult>(
+                        SubAgentFailureFormat.WithResumeTrailer(
+                            $"Sub-agent '{agent.Name.Value}' timed out after {FormatTimeout(_timeout)} (session {session.Id}).{partialNote}",
                             session.Id));
                 }
 
@@ -652,6 +720,31 @@ public sealed class SubAgentRunner(
         string firstLine = (newline >= 0 ? prompt[..newline] : prompt).Trim();
         return $"{TitlePrefix}({agent.Name.Value}): {firstLine.Truncate(60)}";
     }
+
+    private AgentDefinition ClampChildAgent(AgentDefinition agent)
+    {
+        int steps = Math.Clamp(agent.MaxSteps, 1, _maxSteps);
+        return steps == agent.MaxSteps ? agent : agent with { MaxSteps = steps };
+    }
+
+    private static Activity? StartTraceActivity(AgentDefinition agent, string childSessionId, string? parentSessionId)
+    {
+        Activity? activity = HarborTelemetry.Source.StartActivity("SubAgent.Run");
+        if (activity is null)
+            return null;
+        activity.SetTag("session.id", childSessionId);
+        activity.SetTag("subagent_id", childSessionId);
+        activity.SetTag("subagent.agent", agent.Name.Value);
+        activity.SetTag("gen_ai.request.model", agent.Model);
+        if (!string.IsNullOrWhiteSpace(parentSessionId))
+            activity.SetTag("parent_session_id", parentSessionId);
+        return activity;
+    }
+
+    private static string FormatTimeout(TimeSpan timeout) =>
+        timeout.TotalSeconds >= 1
+            ? timeout.TotalSeconds.ToString("0.#", CultureInfo.InvariantCulture) + "s"
+            : timeout.TotalMilliseconds.ToString("0", CultureInfo.InvariantCulture) + "ms";
 }
 
 /// <summary>

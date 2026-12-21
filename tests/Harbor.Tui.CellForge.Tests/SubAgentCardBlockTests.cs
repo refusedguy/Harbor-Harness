@@ -1,0 +1,222 @@
+using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.UiDebug;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.State;
+using TUnit.Assertions;
+using TUnit.Core;
+
+namespace Harbor.Tui.CellForge.Tests;
+
+/// <summary>
+///     Live sub-agent card: parallel status rows, last three tool calls,
+///     collapse, Enter/click transcript and Esc back, plus the ui-debug
+///     scenario that drives the same flow through the headless screen.
+/// </summary>
+// Rendering reads process-wide theme/motion state; stay alone like the other UI debug tests.
+[NotInParallel]
+public sealed class SubAgentCardBlockTests
+{
+    private static readonly DateTimeOffset Start = DateTimeOffset.UnixEpoch;
+
+    private static UserMessage Prompt(string sessionId, string agent, string model) => new(
+        "u-" + sessionId,
+        sessionId,
+        Start,
+        "prompt",
+        agent,
+        model);
+
+    private static ToolExecutionStartEvent ToolStart(string callId, string toolName, string args) =>
+        ToolExecutionStartEvent.Create(callId, toolName, TestArgs.FromJson(args));
+
+    [Test]
+    public async Task Card_RendersParallelSubAgents_StatusTokensCostAndLastThreeTools()
+    {
+        var bus = new FakeEventBus();
+        var block = new SubAgentCardBlock();
+        using var feed = new SubAgentCardFeed(block, bus);
+
+        await bus.PublishAsync(new AgentStartEvent(
+            "sub-a",
+            [Prompt("sub-a", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+        await bus.PublishAsync(new AgentStartEvent(
+            "sub-b",
+            [Prompt("sub-b", "plan", "gpt-b")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+
+        string[] aTools = ["read", "grep", "glob", "list"];
+        for (int i = 0; i < aTools.Length; i++)
+        {
+            string id = "a-call-" + i;
+            await bus.PublishAsync(new MessageUpdateEvent(
+                new ToolCallStartEvent(id, aTools[i]),
+                AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(1) });
+            ToolExecutionStartEvent start = ToolStart(id, aTools[i], "{\"path\":\"src/a.cs\"}");
+            start = start with { Timestamp = Start.AddSeconds(1) };
+            await bus.PublishAsync(start);
+            await bus.PublishAsync(new ToolExecutionEndEvent(id, ToolResult.Success("ok"), false)
+            {
+                Timestamp = Start.AddSeconds(1)
+            });
+        }
+
+        await bus.PublishAsync(new SessionStatsEvent(
+            "sub-a",
+            new SessionMetadata(0.0012m, 120, 45, 0, 0, 0, 2, null, true)) { Timestamp = Start.AddSeconds(2) });
+        await bus.PublishAsync(new MessageUpdateEvent(
+            new ToolCallStartEvent("b-call-1", "bash"),
+            AssistantMessage.Empty("sub-b", "gpt-b")) { Timestamp = Start.AddSeconds(1) });
+        await bus.PublishAsync(new ToolExecutionStartEvent(
+            "b-call-1",
+            "bash",
+            TestArgs.FromJson("{\"command\":\"ls\"}")) { Timestamp = Start.AddSeconds(1) });
+        await bus.PublishAsync(new ToolExecutionEndEvent("b-call-1", ToolResult.Success("ok"), false)
+        {
+            Timestamp = Start.AddSeconds(1)
+        });
+        await bus.PublishAsync(new SessionStatsEvent(
+            "sub-b",
+            new SessionMetadata(0.0004m, 40, 10, 0, 0, 0, 2, null, true)) { Timestamp = Start.AddSeconds(2) });
+        await bus.PublishAsync(new MessageStartEvent(AssistantMessage.Empty("sub-a", "gpt-a"))
+        {
+            Timestamp = Start.AddSeconds(2)
+        });
+        await bus.PublishAsync(new MessageUpdateEvent(
+            new TextDeltaEvent("t1", "streamed note"),
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(2) });
+        await bus.PublishAsync(new MessageEndEvent(AssistantMessage.Empty("sub-a", "gpt-a"))
+        {
+            Timestamp = Start.AddSeconds(2)
+        });
+        await bus.PublishAsync(new AgentEndEvent([AssistantMessage.Empty("sub-b", "gpt-b")])
+        {
+            Timestamp = Start.AddSeconds(2)
+        });
+
+        string art = TestRender.Art(block, 120, 12);
+        await Assert.That(art).Contains("explore");
+        await Assert.That(art).Contains("gpt-a");
+        await Assert.That(art).Contains("plan");
+        await Assert.That(art).Contains("gpt-b");
+        await Assert.That(art).Contains("120↑ 45↓");
+        await Assert.That(art).Contains("$0.0012");
+        await Assert.That(art).Contains("2.0s");
+        // Only the last three tool calls survive per child.
+        await Assert.That(art).Contains("grep");
+        await Assert.That(art).Contains("glob");
+        await Assert.That(art).Contains("list");
+        await Assert.That(art.Contains("read")).IsFalse();
+        await Assert.That(art).Contains("bash");
+        await Assert.That(art).Contains("1 done");
+        await Assert.That(block.Count).IsEqualTo(2);
+        await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Enter))).IsTrue();
+        string transcript = TestRender.Art(block, 120, 12);
+        await Assert.That(transcript).Contains("streamed note");
+    }
+
+    [Test]
+    public async Task Card_IsCollapsible_AndSpaceToggles()
+    {
+        var block = new SubAgentCardBlock();
+        block.StartSubAgent("sub-a", "explore", "gpt-a", Start);
+        block.NoteToolStart("sub-a", "read", "src/a.cs", "c1", Start);
+        string expanded = TestRender.Art(block, 80, 6);
+        await Assert.That(expanded).Contains("explore");
+        await Assert.That(block.IsExpanded).IsTrue();
+        await Assert.That(block.HasCollapsibleContent(80)).IsTrue();
+
+        await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Char, Character: ' '))).IsTrue();
+        string collapsed = TestRender.Art(block, 80, 6);
+        await Assert.That(block.IsExpanded).IsFalse();
+        await Assert.That(collapsed).Contains("subagents (1)");
+        await Assert.That(collapsed.Contains("explore")).IsFalse();
+        await Assert.That(block.Measure(80).MinLines).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Card_EnterOpensTranscript_EscReturns_AndClickOpensRow()
+    {
+        var block = new SubAgentCardBlock();
+        block.StartSubAgent("sub-a", "explore", "gpt-a", Start);
+        block.StartSubAgent("sub-b", "plan", "gpt-b", Start);
+        block.AppendTranscriptLine("sub-a", "found parsers");
+        block.AppendTranscriptLine("sub-b", "plan ready");
+        _ = TestRender.Art(block, 100, 8);
+
+        await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Enter))).IsTrue();
+        await Assert.That(block.IsTranscriptOpen).IsTrue();
+        await Assert.That(block.OpenTranscriptSessionId).IsEqualTo("sub-a");
+        string transcript = TestRender.Art(block, 100, 8);
+        await Assert.That(transcript).Contains("found parsers");
+        await Assert.That(transcript).Contains("Esc back");
+
+        await Assert.That(block.HandleKey(new UiKey(UiKeyCode.Escape))).IsTrue();
+        await Assert.That(block.IsTranscriptOpen).IsFalse();
+        string back = TestRender.Art(block, 100, 8);
+        await Assert.That(back).Contains("explore");
+        await Assert.That(back).Contains("plan");
+
+        await Assert.That(block.TryGetRowRect("sub-b", out Rect row)).IsTrue();
+        await Assert.That(block.HandleClick(row.X + 2, row.Y)).IsTrue();
+        await Assert.That(block.OpenTranscriptSessionId).IsEqualTo("sub-b");
+        string planTranscript = TestRender.Art(block, 100, 8);
+        await Assert.That(planTranscript).Contains("plan ready");
+        await Assert.That(planTranscript.Contains("found parsers")).IsFalse();
+    }
+
+    [Test]
+    public async Task UiDebugScenario_ParallelSubAgents_CardAndTranscriptEnterBack()
+    {
+        const string json = """
+            {
+              "name": "parallel-subagents",
+              "cols": 120,
+              "rows": 30,
+              "sidebar": false,
+              "grid": true,
+              "model": "gpt-x",
+              "steps": [
+                { "op": "subagentstart", "id": "sub-a", "name": "explore", "title": "gpt-a" },
+                { "op": "subagentstart", "id": "sub-b", "name": "plan", "title": "gpt-b" },
+                { "op": "subagenttool", "id": "sub-a", "tool": "read", "detail": "src/a.cs", "ms": 120 },
+                { "op": "subagenttool", "id": "sub-b", "tool": "grep", "detail": "TODO", "ms": 45 },
+                { "op": "subagentstats", "id": "sub-a", "inputTokens": 120, "outputTokens": 45, "costUsd": 0.0012 },
+                { "op": "subagentstats", "id": "sub-b", "inputTokens": 40, "outputTokens": 10, "costUsd": 0.0004 },
+                { "op": "subagenttranscript", "id": "sub-a", "text": "found parsers" },
+                { "op": "tick", "ms": 2000 },
+                { "op": "frame" },
+                { "op": "key", "key": "enter" },
+                { "op": "frame" },
+                { "op": "key", "key": "escape" },
+                { "op": "frame" }
+              ]
+            }
+            """;
+        var parsed = UiDebugScenarioParser.Parse(json);
+        await Assert.That(parsed.IsSuccess).IsTrue();
+        using var session = new UiDebugSession(parsed.Value);
+        var run = session.Run();
+        await Assert.That(run.IsSuccess).IsTrue();
+        IReadOnlyList<UiDebugSnapshot> frames = run.Value;
+
+        await Assert.That(frames.Count).IsEqualTo(3);
+        await Assert.That(frames[0].Timeline.Blocks.Any(b => b.Kind == "sub-agent")).IsTrue();
+        string card = string.Join("\n", frames[0].Grid!);
+        await Assert.That(card).Contains("explore");
+        await Assert.That(card).Contains("gpt-a");
+        await Assert.That(card).Contains("plan");
+        await Assert.That(card).Contains("gpt-b");
+        await Assert.That(card).Contains("120↑ 45↓");
+        await Assert.That(card).Contains("$0.0012");
+
+        string transcript = string.Join("\n", frames[1].Grid!);
+        await Assert.That(transcript).Contains("found parsers");
+        await Assert.That(transcript).Contains("Esc back");
+
+        string returned = string.Join("\n", frames[2].Grid!);
+        await Assert.That(returned).Contains("explore");
+        await Assert.That(returned.Contains("found parsers")).IsFalse();
+    }
+}

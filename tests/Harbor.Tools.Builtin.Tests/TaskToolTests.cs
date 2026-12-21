@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tools;
@@ -38,6 +39,11 @@ public class TaskToolTests
     [Arguments("""{"agent":"explore"}""", false, "prompt")]
     [Arguments("""{"agent":123,"prompt":"hi"}""", false, null)]
     [Arguments("""{"agent":"explore","prompt":"look around"}""", true, null)]
+    [Arguments("""{"agent":"explore","prompt":"hi","max_steps":0}""", false, "max_steps")]
+    [Arguments("""{"agent":"explore","prompt":"hi","max_steps":101}""", false, "max_steps")]
+    [Arguments("""{"agent":"explore","prompt":"hi","timeout_seconds":0}""", false, "timeout_seconds")]
+    [Arguments("""{"agent":"explore","prompt":"hi","timeout_seconds":3601}""", false, "timeout_seconds")]
+    [Arguments("""{"agent":"explore","prompt":"hi","max_steps":12,"timeout_seconds":30}""", true, null)]
     public async Task ValidateArguments_Theory(string json, bool expectSuccess, string? expectedErrorSubstring = null)
     {
         var tool = new TaskTool(new AgentRegistry(), NullLogger<TaskTool>.Instance);
@@ -180,6 +186,89 @@ public class TaskToolTests
     }
 
     [Test]
+    public async Task ExecuteAsync_MaxSteps_OverridesChildDefinition()
+    {
+        var agents = new AgentRegistry();
+        agents.Register(AgentFixtures.SubAgent("explore"));
+        var runner = new FakeRunner(Result.Success(new SubAgentRunResult("sub-1", "explore", "done", 2)));
+        var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
+
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","max_steps":12}""");
+        ToolResult result = await tool.ExecuteAsync(args, CreateContext());
+
+        await Assert.That(result.IsError).IsFalse();
+        await Assert.That(runner.Calls.Count).IsEqualTo(1);
+        await Assert.That(runner.Calls[0].Agent.MaxSteps).IsEqualTo(12);
+    }
+
+    [Test]
+    public async Task ExecuteAsync_Timeout_FailsWithResumeHintMetadata()
+    {
+        var agents = new AgentRegistry();
+        agents.Register(AgentFixtures.SubAgent("explore"));
+        var runner = new FakeRunner(
+            Result.Failure<SubAgentRunResult>($"Sub-agent 'explore' was cancelled (session sub-7). [resume-session:sub-7]"),
+            run: async ct =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Result.Failure<SubAgentRunResult>(
+                        $"Sub-agent 'explore' was cancelled (session sub-7). [resume-session:sub-7]");
+                }
+
+                return Result.Failure<SubAgentRunResult>("unreachable");
+            });
+        var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
+
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","timeout_seconds":1}""");
+        ToolResult result = await tool.ExecuteAsync(args, CreateContext());
+
+        // The fake waits on the linked token; the timer owns the deadline.
+        await Assert.That(result.IsError).IsTrue();
+        await Assert.That(result.Output).Contains("timed out after 1s");
+        await Assert.That(result.Metadata).IsNotNull();
+        var hint = (SubAgentResumeHint)result.Metadata!;
+        await Assert.That(hint.SessionId).IsEqualTo("sub-7");
+    }
+
+    [Test]
+    public async Task ExecuteAsync_Timeout_CancelsChildToken()
+    {
+        var agents = new AgentRegistry();
+        agents.Register(AgentFixtures.SubAgent("explore"));
+        bool sawCancel = false;
+        var runner = new FakeRunner(
+            Result.Failure<SubAgentRunResult>($"Sub-agent 'explore' was cancelled (session sub-8). [resume-session:sub-8]"),
+            run: async ct =>
+            {
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    sawCancel = true;
+                    return Result.Failure<SubAgentRunResult>(
+                        $"Sub-agent 'explore' was cancelled (session sub-8). [resume-session:sub-8]");
+                }
+
+                return Result.Failure<SubAgentRunResult>("unreachable");
+            });
+        var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
+
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","timeout_seconds":1}""");
+        ToolResult result = await tool.ExecuteAsync(args, CreateContext());
+
+        await Assert.That(sawCancel).IsTrue();
+        await Assert.That(result.IsError).IsTrue();
+        await Assert.That(result.Output).Contains("timed out after 1s");
+    }
+
+    [Test]
     public async Task ExecutionMode_IsSequential()
     {
         var tool = new TaskTool(new AgentRegistry(), NullLogger<TaskTool>.Instance);
@@ -208,7 +297,8 @@ public class TaskToolTests
 
     private sealed class FakeRunner(
         Result<SubAgentRunResult> outcome,
-        bool canSpawn = true) : ISubAgentRunner
+        bool canSpawn = true,
+        Func<CancellationToken, Task<Result<SubAgentRunResult>>>? run = null) : ISubAgentRunner
     {
         public List<(AgentDefinition Agent, SubAgentRunRequest Request)> Calls { get; } = [];
 
@@ -218,7 +308,7 @@ public class TaskToolTests
             AgentDefinition agent, SubAgentRunRequest request, CancellationToken ct = default)
         {
             Calls.Add((agent, request));
-            return Task.FromResult(outcome);
+            return run is null ? Task.FromResult(outcome) : run(ct);
         }
     }
 }

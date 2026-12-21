@@ -1,0 +1,23 @@
+{
+  "name": "parallel-subagents",
+  "cols": 120,
+  "rows": 30,
+  "sidebar": false,
+  "grid": true,
+  "model": "gpt-x",
+  "steps": [
+    { "op": "subagentstart", "id": "sub-a", "name": "explore", "title": "gpt-a" },
+    { "op": "subagentstart", "id": "sub-b", "name": "plan", "title": "gpt-b" },
+    { "op": "subagenttool", "id": "sub-a", "tool": "read", "detail": "src/a.cs", "ms": 120 },
+    { "op": "subagenttool", "id": "sub-b", "tool": "grep", "detail": "TODO", "ms": 45 },
+    { "op": "subagentstats", "id": "sub-a", "inputTokens": 120, "outputTokens": 45, "costUsd": 0.0012 },
+    { "op": "subagentstats", "id": "sub-b", "inputTokens": 40, "outputTokens": 10, "costUsd": 0.0004 },
+    { "op": "subagenttranscript", "id": "sub-a", "text": "found parsers" },
+    { "op": "tick", "ms": 2000 },
+    { "op": "frame" },
+    { "op": "key", "key": "enter" },
+    { "op": "frame" },
+    { "op": "key", "key": "escape" },
+    { "op": "frame" }
+  ]
+}
