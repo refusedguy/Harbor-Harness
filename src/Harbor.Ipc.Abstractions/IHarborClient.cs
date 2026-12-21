@@ -2,7 +2,9 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc.Protocol;
 namespace Harbor.Ipc;
 /// <summary>
 ///     Client-facing Harbor API. Every UI layer (CLI, Avalonia, WPF, Blazor,
@@ -101,6 +103,31 @@ public interface IHarborClient : IAsyncDisposable
 
     /// <summary>Get all messages for a session in chronological order.</summary>
     public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(string sessionId, CancellationToken ct = default);
+
+    /// <summary>
+    ///     Read one tail-anchored page of a session's message surface. The
+    ///     default implementation slices <see cref="GetMessagesAsync" />; clients
+    ///     that can page on the server override it to avoid transferring history.
+    /// </summary>
+    public async Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+        string sessionId,
+        int limit,
+        string? beforeMessageId = null,
+        CancellationToken ct = default)
+    {
+        if (limit <= 0)
+        {
+            return Result.Failure<SessionMessagePage>("Page limit must be greater than zero.");
+        }
+
+        Result<IReadOnlyList<AgentMessage>> all = await GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
+        if (all.IsFailure)
+        {
+            return all.ConvertFailure<SessionMessagePage>();
+        }
+
+        return MessagePageSlicer.Slice(all.Value, limit, beforeMessageId);
+    }
 
     // ── Providers ──────────────────────────────────────────────────────────
 

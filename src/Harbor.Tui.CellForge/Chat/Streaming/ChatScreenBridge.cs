@@ -77,6 +77,7 @@ public sealed class ChatScreenBridge : IDisposable
     private bool _toolRetryShown;
 
     private readonly HashSet<string> _displayedMessageIds = new();
+    private List<IChatBlock>? _prependBuffer;
 
     /// <summary>[UX5] #265: owning session of the current parent run, pinned
     /// on every non-subagent <see cref="AgentStartEvent"/> (and refreshed on
@@ -675,6 +676,63 @@ public sealed class ChatScreenBridge : IDisposable
         }
     }
 
+    /// <summary>
+    ///     Prepends an older history page ahead of the resident transcript. The
+    ///     block list is built first and handed to the timeline as one prepend so
+    ///     the scroll anchor is adjusted once.
+    /// </summary>
+    public void PrependHistory(IReadOnlyList<AgentMessage> messages)
+    {
+        if (messages.Count == 0)
+        {
+            return;
+        }
+
+        bool ownsBuffer = _prependBuffer is null;
+        var buffer = _prependBuffer ?? new List<IChatBlock>();
+        _prependBuffer = buffer;
+        try
+        {
+            for (int i = 0; i < messages.Count; i++)
+            {
+                AgentMessage message = messages[i];
+                if (message.Id is not null && _displayedMessageIds.Contains(message.Id))
+                {
+                    continue;
+                }
+
+                AppendHistoryMessage(message);
+                if (message.Id is not null)
+                {
+                    _displayedMessageIds.Add(message.Id);
+                }
+            }
+        }
+        finally
+        {
+            if (ownsBuffer)
+            {
+                _prependBuffer = null;
+            }
+        }
+
+        if (ownsBuffer && buffer.Count > 0)
+        {
+            _panel.Timeline.Prepend(buffer);
+        }
+    }
+
+    private void EmitHistoryBlock(IChatBlock block)
+    {
+        if (_prependBuffer is not null)
+        {
+            _prependBuffer.Add(block);
+            return;
+        }
+
+        _panel.Timeline.Append(block);
+    }
+
     private static bool IsUserBlockMatching(IChatBlock block, string expectedContent)
     {
         if (block is not UserBlock ub) return false;
@@ -714,7 +772,7 @@ public sealed class ChatScreenBridge : IDisposable
     {
         public override HistoryVisitor Visit(UserMessage message)
         {
-            bridge._panel.Timeline.Append(new UserBlock(message.Content));
+            bridge.EmitHistoryBlock(new UserBlock(message.Content));
             return this;
         }
 
@@ -748,7 +806,7 @@ public sealed class ChatScreenBridge : IDisposable
         {
             if (_text.Length > 0)
             {
-                bridge._panel.Timeline.Append(new AssistantMarkdownBlock(_text.ToString(), bridge._streams.ModelHeader()));
+                bridge.EmitHistoryBlock(new AssistantMarkdownBlock(_text.ToString(), bridge._streams.ModelHeader()));
             }
         }
 
@@ -772,11 +830,12 @@ public sealed class ChatScreenBridge : IDisposable
             // текст коммитится перед изображением.
             if (_text.Length > 0)
             {
-                bridge._panel.Timeline.Append(new AssistantMarkdownBlock(_text.ToString(), bridge._streams.ModelHeader()));
+                bridge.EmitHistoryBlock(new AssistantMarkdownBlock(_text.ToString(), bridge._streams.ModelHeader()));
                 _text.Clear();
             }
 
-            bridge._cards.AppendImageCard(part.Path, mime, part.SizeBytes, part.Data);
+            ImageBlock image = bridge._cards.CreateImageCard(part.Path, mime, part.SizeBytes, part.Data);
+            bridge.EmitHistoryBlock(image);
             return this;
         }
 

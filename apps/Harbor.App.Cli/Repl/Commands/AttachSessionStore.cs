@@ -1,6 +1,8 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.Ipc;
+using Harbor.Ipc.Protocol;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -10,12 +12,50 @@ namespace Harbor.App.Cli.Repl.Commands;
 ///     frame never waits on IPC; after <see cref="MarkReady" /> the same reads
 ///     go to the daemon-backed store.
 /// </summary>
-internal sealed class AttachSessionStore(ISessionStore inner) : ISessionStore
+internal sealed class AttachSessionStore(ISessionStore inner, IHarborClient? pagedClient = null)
+    : ISessionStore, IPagedSessionStore
 {
     private readonly ISessionStore _inner = inner ?? throw new ArgumentNullException(nameof(inner));
+    private readonly IHarborClient? _pagedClient = pagedClient;
     private volatile bool _ready;
 
     internal void MarkReady() => _ready = true;
+
+    public async Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+        string sessionId,
+        int limit,
+        string? beforeMessageId = null,
+        CancellationToken ct = default)
+    {
+        if (!_ready)
+        {
+            return Result.Success(new SessionMessagePage(Array.Empty<AgentMessage>(), false, null));
+        }
+
+        if (_pagedClient is not null)
+        {
+            return await _pagedClient
+                .GetMessagesPageAsync(sessionId, limit, beforeMessageId, ct)
+                .ConfigureAwait(false);
+        }
+
+        if (_inner is IPagedSessionStore paged)
+        {
+            return await paged
+                .GetMessagesPageAsync(sessionId, limit, beforeMessageId, ct)
+                .ConfigureAwait(false);
+        }
+
+        Result<IReadOnlyList<AgentMessage>> all = await _inner
+            .GetMessagesAsync(sessionId, ct)
+            .ConfigureAwait(false);
+        if (all.IsFailure)
+        {
+            return all.ConvertFailure<SessionMessagePage>();
+        }
+
+        return MessagePageSlicer.Slice(all.Value, limit, beforeMessageId);
+    }
 
     public Task<Result<Session>> CreateAsync(
         string directory, string agentName, string providerId, string modelId, CancellationToken ct = default) =>
@@ -44,10 +84,26 @@ internal sealed class AttachSessionStore(ISessionStore inner) : ISessionStore
     public async Task<Result<SessionTranscript>> GetTranscriptAsync(
         string sessionId, CancellationToken ct = default)
     {
-        Result<IReadOnlyList<AgentMessage>> messages = await GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
-        return messages.Map(history => new SessionTranscript(
-            history,
-            new TranscriptIntegrity(0, false, Array.Empty<ToolCallPart>())));
+        if (!_ready)
+        {
+            return Result.Success(new SessionTranscript(
+                Array.Empty<AgentMessage>(),
+                new TranscriptIntegrity(0, false, Array.Empty<ToolCallPart>())));
+        }
+
+        Result<SessionMessagePage> page = await GetMessagesPageAsync(
+            sessionId, SessionSwitchManager.HistoryPageSize, null, ct).ConfigureAwait(false);
+        if (page.IsFailure)
+        {
+            return page.ConvertFailure<SessionTranscript>();
+        }
+
+        IReadOnlyList<AgentMessage> messages = page.Value.Messages;
+        IReadOnlyList<ToolCallPart> unclosed = TranscriptInspector.FindUnclosedToolCalls(messages);
+        IReadOnlyList<AgentMessage> closed = TranscriptInspector.CloseUnclosedToolCalls(messages);
+        return Result.Success(new SessionTranscript(
+            closed,
+            new TranscriptIntegrity(0, false, unclosed)));
     }
 
     public Task<Result> DeleteAsync(string sessionId, CancellationToken ct = default) =>

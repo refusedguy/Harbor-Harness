@@ -62,13 +62,27 @@ public static class PanelExtractors
     public static IReadOnlyList<TodoItem> ExtractTodos(IReadOnlyList<ChatLine> lines)
     {
         Ensure.NotNull(lines);
-        if (lines.Count == 0)
+        return ExtractTodos(lines, 0, lines.Count);
+    }
+
+    /// <summary>
+    ///     Windowed form of <see cref="ExtractTodos(IReadOnlyList{ChatLine})" />:
+    ///     reads only <paramref name="count" /> lines starting at
+    ///     <paramref name="startIndex" />, so callers can scan a tail slice
+    ///     without touching older lines.
+    /// </summary>
+    public static IReadOnlyList<TodoItem> ExtractTodos(
+        IReadOnlyList<ChatLine> lines, int startIndex, int count)
+    {
+        Ensure.NotNull(lines);
+        ValidateWindow(lines, startIndex, count);
+        if (count == 0)
         {
             return Array.Empty<TodoItem>();
         }
 
         var bodies = new List<string>();
-        for (int i = lines.Count - 1; i >= 0; i--)
+        for (int i = startIndex + count - 1; i >= startIndex; i--)
         {
             ChatLine line = lines[i];
             if (line.Role == ChatRole.Tool)
@@ -115,6 +129,13 @@ public static class PanelExtractors
         return ExtractTodos(state.Chat.Lines);
     }
 
+    /// <summary>Windowed overload reading a slice of <see cref="UiState.Chat.Lines" />.</summary>
+    public static IReadOnlyList<TodoItem> ExtractTodos(UiState state, int startIndex, int count)
+    {
+        Ensure.NotNull(state);
+        return ExtractTodos(state.Chat.Lines, startIndex, count);
+    }
+
     /// <summary>
     ///     Pair tracked tool calls (<c>edit</c>/<c>write</c>/<c>read</c>/<c>patch</c>)
     ///     with their results, most-recent-first. The tool name and file path come
@@ -128,13 +149,26 @@ public static class PanelExtractors
     public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(IReadOnlyList<ChatLine> lines, int maxCount = 8)
     {
         Ensure.NotNull(lines);
-        if (lines.Count == 0 || maxCount <= 0)
+        return ExtractRecentChanges(lines, 0, lines.Count, maxCount);
+    }
+
+    /// <summary>
+    ///     Windowed form of <see cref="ExtractRecentChanges(IReadOnlyList{ChatLine}, int)" />:
+    ///     scans only <paramref name="count" /> lines from
+    ///     <paramref name="startIndex" /> and never reads outside that slice.
+    /// </summary>
+    public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(
+        IReadOnlyList<ChatLine> lines, int startIndex, int count, int maxCount = 8)
+    {
+        Ensure.NotNull(lines);
+        ValidateWindow(lines, startIndex, count);
+        if (count == 0 || maxCount <= 0)
         {
             return Array.Empty<PanelFileChange>();
         }
 
         var result = new List<PanelFileChange>();
-        for (int i = lines.Count - 1; i >= 0 && result.Count < maxCount; i--)
+        for (int i = startIndex + count - 1; i >= startIndex && result.Count < maxCount; i--)
         {
             ChatLine line = lines[i];
             if (line.Role != ChatRole.ToolResult)
@@ -148,7 +182,7 @@ public static class PanelExtractors
 
             string toolName = Unknown;
             string filePath = Unknown;
-            int toolIndex = FindToolIndex(lines, i, line.ToolCallId);
+            int toolIndex = FindToolIndex(lines, i, line.ToolCallId, startIndex);
             if (toolIndex >= 0)
             {
                 string toolText = lines[toolIndex].Text ?? string.Empty;
@@ -187,8 +221,16 @@ public static class PanelExtractors
     public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(UiState state, int maxCount = 8)
     {
         Ensure.NotNull(state);
+        return ExtractRecentChanges(state.Chat.Lines, 0, state.Chat.Lines.Length, maxCount);
+    }
 
-        IReadOnlyList<PanelFileChange> changes = ExtractRecentChanges(state.Chat.Lines, maxCount);
+    /// <summary>Windowed overload reading a slice of <see cref="UiState.Chat.Lines" />.</summary>
+    public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(
+        UiState state, int startIndex, int count, int maxCount = 8)
+    {
+        Ensure.NotNull(state);
+        IReadOnlyList<PanelFileChange> changes =
+            ExtractRecentChanges(state.Chat.Lines, startIndex, count, maxCount);
         if (changes.Count == 0 || state.Chat.ToolCalls.IsEmpty)
         {
             return changes;
@@ -298,11 +340,12 @@ public static class PanelExtractors
             : $"{issue.FilePath} {issue.Message}";
     }
 
-    private static int FindToolIndex(IReadOnlyList<ChatLine> lines, int resultIndex, string? toolCallId)
+    private static int FindToolIndex(
+        IReadOnlyList<ChatLine> lines, int resultIndex, string? toolCallId, int startIndex)
     {
         if (!string.IsNullOrEmpty(toolCallId))
         {
-            for (int j = resultIndex - 1; j >= 0; j--)
+            for (int j = resultIndex - 1; j >= startIndex; j--)
             {
                 if (lines[j].Role == ChatRole.Tool &&
                     string.Equals(lines[j].ToolCallId, toolCallId, StringComparison.Ordinal))
@@ -312,7 +355,7 @@ public static class PanelExtractors
             }
         }
 
-        for (int j = resultIndex - 1; j >= 0; j--)
+        for (int j = resultIndex - 1; j >= startIndex; j--)
         {
             if (lines[j].Role == ChatRole.Tool)
             {
@@ -321,6 +364,16 @@ public static class PanelExtractors
         }
 
         return -1;
+    }
+
+    private static void ValidateWindow(IReadOnlyList<ChatLine> lines, int startIndex, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (startIndex > lines.Count - count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), "Window extends past the transcript.");
+        }
     }
 
     /// <summary>

@@ -311,14 +311,21 @@ internal sealed class ToolCardTracker
         _panel.Timeline.MarkViewportWide();
     }
 
-    public void AppendImageCard(string path, string mime, long sizeBytes, byte[]? data)
+    public void AppendImageCard(string path, string mime, long sizeBytes, byte[]? data) =>
+        _panel.Timeline.Append(CreateImageCard(path, mime, sizeBytes, data));
+
+    /// <summary>
+    ///     Builds an image card without appending it, so a history prepend can
+    ///     place older blocks ahead of the resident feed.
+    /// </summary>
+    internal ImageBlock CreateImageCard(string path, string mime, long sizeBytes, byte[]? data)
     {
         // #387: sample the timeline's inline-image capability at construction so
         // the block reserves graphic height only when it will actually draw one.
         // A text-only session (pipes, CI, tmux/screen) then reserves the
         // two-line card exactly as before — no hole in the feed.
         bool graphics = _panel.Timeline.InlineImages is { Enabled: true };
-        _panel.Timeline.Append(new ImageBlock(path, mime, sizeBytes, data, graphics));
+        var block = new ImageBlock(path, mime, sizeBytes, data, graphics);
         if (data is { Length: > 0 })
         {
             // Inline-image hand-off (osc-sprint §1337): the host frame loop
@@ -326,6 +333,8 @@ internal sealed class ToolCardTracker
             // the tracker itself never touches I/O.
             _pendingImages.Enqueue(new ChatScreenBridge.InlineImage(path, mime, data));
         }
+
+        return block;
     }
 
     /// <summary>Dequeues the next image attachment awaiting inline emission

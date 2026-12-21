@@ -398,6 +398,24 @@ Harbor.Abstractions.Sessions.ISessionOperationEventStore
 Harbor.Abstractions.Sessions.ISessionOperationEventStore.AppendOperationEventAsync(string! sessionId, Harbor.Abstractions.Sessions.SessionOperationEvent! operationEvent, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<CSharpFunctionalExtensions.Result>!
 Harbor.Abstractions.Sessions.ISessionOperationEventStore.GetOperationEventsAsync(string! sessionId, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<CSharpFunctionalExtensions.Result<System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Sessions.SessionOperationEvent!>!>>!
 Harbor.Abstractions.Sessions.ISessionStore.AppendMessagesBatchAsync(string! sessionId, System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Models.AgentMessage!>! messages, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<CSharpFunctionalExtensions.Result>!
+Harbor.Abstractions.Sessions.IPagedSessionStore
+Harbor.Abstractions.Sessions.IPagedSessionStore.GetMessagesPageAsync(string! sessionId, int limit, string? beforeMessageId = null, System.Threading.CancellationToken ct = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<CSharpFunctionalExtensions.Result<Harbor.Abstractions.Sessions.SessionMessagePage!>>!
+Harbor.Abstractions.Sessions.SessionMessagePage
+Harbor.Abstractions.Sessions.SessionMessagePage.<Clone>$() -> Harbor.Abstractions.Sessions.SessionMessagePage!
+Harbor.Abstractions.Sessions.SessionMessagePage.Deconstruct(out System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Models.AgentMessage!>! Messages, out bool HasEarlier, out string? NextCursor) -> void
+Harbor.Abstractions.Sessions.SessionMessagePage.Equals(Harbor.Abstractions.Sessions.SessionMessagePage? other) -> bool
+Harbor.Abstractions.Sessions.SessionMessagePage.HasEarlier.get -> bool
+Harbor.Abstractions.Sessions.SessionMessagePage.HasEarlier.init -> void
+Harbor.Abstractions.Sessions.SessionMessagePage.Messages.get -> System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Models.AgentMessage!>!
+Harbor.Abstractions.Sessions.SessionMessagePage.Messages.init -> void
+Harbor.Abstractions.Sessions.SessionMessagePage.NextCursor.get -> string?
+Harbor.Abstractions.Sessions.SessionMessagePage.NextCursor.init -> void
+Harbor.Abstractions.Sessions.SessionMessagePage.SessionMessagePage(System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Models.AgentMessage!>! Messages, bool HasEarlier, string? NextCursor) -> void
+override Harbor.Abstractions.Sessions.SessionMessagePage.Equals(object? obj) -> bool
+override Harbor.Abstractions.Sessions.SessionMessagePage.GetHashCode() -> int
+override Harbor.Abstractions.Sessions.SessionMessagePage.ToString() -> string!
+static Harbor.Abstractions.Sessions.SessionMessagePage.operator !=(Harbor.Abstractions.Sessions.SessionMessagePage? left, Harbor.Abstractions.Sessions.SessionMessagePage? right) -> bool
+static Harbor.Abstractions.Sessions.SessionMessagePage.operator ==(Harbor.Abstractions.Sessions.SessionMessagePage? left, Harbor.Abstractions.Sessions.SessionMessagePage? right) -> bool
 Harbor.Abstractions.Sessions.ISessionContext.OperationEvents.get -> Harbor.Abstractions.Sessions.ISessionOperationEventStore?
 Harbor.Abstractions.Speech.ISpeechToText
 Harbor.Abstractions.Speech.ISpeechToText.IsAvailable.get -> bool

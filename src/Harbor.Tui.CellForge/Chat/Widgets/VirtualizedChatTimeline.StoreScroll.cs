@@ -120,6 +120,11 @@ public sealed partial class VirtualizedChatTimeline
         var scroll = state.Ui.ScrollOf(viewportName);
         int viewH = viewportH > 0 ? viewportH : Math.Max(0, scroll.Viewport);
         FollowTail = scroll.Offset <= 0;
+        if (FollowTail)
+        {
+            _nearTopNotified = false;
+        }
+
         if (!FollowTail)
         {
             // Pre-layout snap on the (possibly stale) range keeps the measure
@@ -139,6 +144,7 @@ public sealed partial class VirtualizedChatTimeline
             // streaming tail from yanking an unpinned view.
             long max = _cache.MaxScrollFor(viewH);
             long target = Math.Clamp(max - (long)scroll.Offset, 0, max);
+            NotifyNearTopIfNeeded(target);
             if (_smoothScroll)
             {
                 if (target != ScrollY)

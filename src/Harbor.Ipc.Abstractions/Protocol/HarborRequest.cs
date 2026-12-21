@@ -48,6 +48,7 @@ namespace Harbor.Ipc.Protocol;
 [Union(13, typeof(DisconnectRequest))]
 [Union(14, typeof(PskAuthRequest))]
 [Union(15, typeof(UpdateSessionRequest))]
+[Union(16, typeof(GetMessagesPageRequest))]
 public abstract record HarborRequest
 {
     /// <summary>
@@ -134,6 +135,21 @@ public sealed record GetMessagesRequest(
 {
     /// <summary>Parameterless ctor for MessagePack deserialization.</summary>
     public GetMessagesRequest() : this(string.Empty) { }
+}
+
+/// <summary>
+///     Read one tail-anchored page of a session's message surface.
+///     <see cref="BeforeMessageId" /> null requests the newest page; otherwise
+///     the page ends just before that message.
+/// </summary>
+[MessagePackObject]
+public sealed record GetMessagesPageRequest(
+    [property: Key(1)] string SessionId,
+    [property: Key(2)] int Limit,
+    [property: Key(3)] string? BeforeMessageId) : HarborRequest
+{
+    /// <summary>Parameterless ctor for MessagePack deserialization.</summary>
+    public GetMessagesPageRequest() : this(string.Empty, 0, null) { }
 }
 
 /// <summary>Update stored session metadata (directory, title, agent, model).</summary>

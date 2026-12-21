@@ -1,4 +1,4 @@
-using System.Linq;
+using System.Collections.Immutable;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
@@ -37,20 +37,47 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel
     [ObservableProperty]
     private string _originalText = string.Empty;
 
+    private ImmutableArray<ChatLine> _cachedLines = ImmutableArray<ChatLine>.Empty;
+    private bool _diffCacheValid;
+    private string? _cachedFilePath;
+    private string _cachedDiffText = string.Empty;
+
     /// <summary>Construct a <see cref="DiffViewModelBase" />.</summary>
     /// <param name="dispatcher">UI-thread marshaller / store binder.</param>
     /// <param name="logger">Logger.</param>
     protected DiffViewModelBase(IDispatcherAdapter dispatcher, ILogger logger)
         : base(dispatcher, logger)
     {
-        Select(ExtractDiffFilePath, v => FilePath = v);
-        Select(ExtractDiffText, v => ModifiedText = v);
+        Select(s =>
+        {
+            EnsureDiffCache(s.Chat.Lines);
+            return _cachedFilePath;
+        }, v => FilePath = v);
+        Select(s =>
+        {
+            EnsureDiffCache(s.Chat.Lines);
+            return _cachedDiffText;
+        }, v => ModifiedText = v);
     }
 
-    private static string? ExtractDiffFilePath(UiState state)
+    private void EnsureDiffCache(ImmutableArray<ChatLine> lines)
     {
-        foreach (var line in state.Chat.Lines)
+        if (_diffCacheValid && _cachedLines.Equals(lines))
         {
+            return;
+        }
+
+        _cachedLines = lines;
+        _cachedFilePath = ExtractDiffFilePath(lines);
+        _cachedDiffText = ExtractDiffText(lines);
+        _diffCacheValid = true;
+    }
+
+    private static string? ExtractDiffFilePath(IReadOnlyList<ChatLine> lines)
+    {
+        for (int i = 0; i < lines.Count; i++)
+        {
+            ChatLine line = lines[i];
             if (line.ToolCallId is null) continue;
             if (UnifiedDiffParser.TryReadFilePath(line.Text) is { } path) return path;
         }
@@ -73,11 +100,12 @@ public abstract partial class DiffViewModelBase : StoreSubscriberViewModel
     ///     of such rows — that decision belongs to the format's parser, not to a
     ///     set of literals copied into a view-model.
     /// </remarks>
-    private static string ExtractDiffText(UiState state)
+    private static string ExtractDiffText(IReadOnlyList<ChatLine> lines)
     {
         var sb = new System.Text.StringBuilder();
-        foreach (var line in state.Chat.Lines)
+        for (int i = 0; i < lines.Count; i++)
         {
+            ChatLine line = lines[i];
             if (line.ToolCallId is null) continue;
             if (LineDiff.TryParseContextBlock(line.Text, out _)
                 || UnifiedDiffParser.LooksLikeDiff(line.Text))
