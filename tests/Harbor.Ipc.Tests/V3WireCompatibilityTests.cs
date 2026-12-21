@@ -201,7 +201,7 @@ public class V3WireCompatibilityTests
             await Assert.That(tags.Select(static a => a.Tag).ToArray())
                 .IsEquivalentTo(Enumerable.Range(0, tags.Length).ToArray())
                 .Because($"{root.Name}'s union tags must be contiguous from 0");
-            await Assert.That(tags.All(static a => a.CaseType is not null && root.IsAssignableFrom(a.CaseType))).IsTrue()
+            await Assert.That(tags.All(a => a.CaseType is not null && root.IsAssignableFrom(a.CaseType))).IsTrue()
                 .Because($"{root.Name}'s UnionTag cases must all be subtypes of the root");
         }
     }
