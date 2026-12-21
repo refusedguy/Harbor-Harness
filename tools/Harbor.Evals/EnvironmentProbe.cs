@@ -18,6 +18,10 @@ internal sealed class EvalEnvironment
 
 internal static class EnvironmentProbe
 {
+    public const string DefaultSkillsFixture = "empty";
+
+    public static string[] DefaultSkillsRoots() => [".harbor/skills", ".config/opencode/skills", ".agents/skills"];
+
     public static EvalEnvironment Describe(string? homeDirectory = null)
     {
         var tools = new SortedDictionary<string, string?>(StringComparer.Ordinal)
@@ -32,8 +36,8 @@ internal static class EnvironmentProbe
             Platform = Validation.EvalPlatform.CurrentName(),
             OsDescription = RuntimeInformation.OSDescription,
             Runtime = RuntimeInformation.FrameworkDescription,
-            SkillsFixture = "empty",
-            SkillsRoots = [".harbor/skills", ".config/opencode/skills", ".agents/skills"],
+            SkillsFixture = DefaultSkillsFixture,
+            SkillsRoots = DefaultSkillsRoots(),
             Tools = new Dictionary<string, string?>(tools, StringComparer.Ordinal),
         };
     }

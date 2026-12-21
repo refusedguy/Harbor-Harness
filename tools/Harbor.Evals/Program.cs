@@ -1,16 +1,32 @@
 using CSharpFunctionalExtensions;
+using Harbor.Evals.Planning;
 using Harbor.Evals.Telemetry;
 using Harbor.Evals.Validation;
 
 namespace Harbor.Evals;
 
-/// <summary>Evals v1 entry: run tasks, --validate without keys/network, --summarize from saved artifacts.</summary>
+/// <summary>Evals v1 entry: run tasks (single or paired), --validate without keys/network, --summarize from saved artifacts.</summary>
 internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
         string tasksDir = Arg(args, "--tasks") ?? "evals/tasks";
-        string profilePath = Arg(args, "--profile") ?? "evals/profiles/local.json";
+        List<string> profilePaths = ParseProfileList(args);
+        if (!HasFlag(args, "--profile"))
+            profilePaths.Add("evals/profiles/local.json");
+        if (profilePaths.Count == 0)
+        {
+            Console.Error.WriteLine("No profile specified.");
+            return 2;
+        }
+
+        string ordering = Arg(args, "--ordering") ?? PlanConstants.OrderingPairedBalanced;
+        if (!string.Equals(ordering, PlanConstants.OrderingPairedBalanced, StringComparison.Ordinal))
+        {
+            Console.Error.WriteLine($"Unsupported ordering '{ordering}'. Supported: {PlanConstants.OrderingPairedBalanced}.");
+            return 2;
+        }
+
         string? batchArg = Arg(args, "--batch");
         int attempts = int.TryParse(Arg(args, "--attempts"), out int parsedAttempts) ? Math.Max(1, parsedAttempts) : 1;
         int workers = int.TryParse(Arg(args, "--workers"), out int parsedWorkers) && parsedWorkers > 0 ? parsedWorkers : 1;
@@ -32,8 +48,35 @@ internal static class Program
         if (validate)
         {
             ValidationReport report = TaskValidator.ValidateDirectory(Path.GetFullPath(tasksDir), platform);
-            ValidationReport profileReport = ProfileValidator.Validate(ResolveProfilePath(profilePath, repoRoot), repoRoot);
-            var findings = report.Findings.Concat(profileReport.Findings).ToList();
+            var findings = report.Findings.ToList();
+            var loadedProfiles = new List<EvalProfile>();
+            bool profilesLoaded = true;
+            foreach (string profilePath in profilePaths)
+            {
+                string resolvedProfile = ResolveProfilePath(profilePath, repoRoot);
+                ValidationReport profileReport = ProfileValidator.Validate(resolvedProfile, repoRoot);
+                findings.AddRange(profileReport.Findings);
+                if (profileReport.IsValid)
+                {
+                    Result<EvalProfile> loaded = EvalProfile.Load(resolvedProfile, repoRoot);
+                    if (loaded.IsSuccess)
+                        loadedProfiles.Add(loaded.Value);
+                    else
+                        profilesLoaded = false;
+                }
+                else
+                {
+                    profilesLoaded = false;
+                }
+            }
+
+            if (profilesLoaded)
+            {
+                Result<IReadOnlyList<ArmProfile>> pairing = PairedRunPlanner.ResolveArms(loadedProfiles);
+                if (pairing.IsFailure)
+                    findings.Add(new ValidationFinding("planning", string.Empty, "profile_pair_invalid", pairing.Error));
+            }
+
             foreach (string line in new ValidationReportView(findings).FormatLines())
                 Console.WriteLine(line);
             if (findings.Count == 0)
@@ -61,14 +104,28 @@ internal static class Program
             return 0;
         }
 
-        Result<EvalProfile> profileResult = EvalProfile.Load(Path.GetFullPath(profilePath), repoRoot);
-        if (profileResult.IsFailure)
+        var profiles = new List<EvalProfile>();
+        foreach (string profilePath in profilePaths)
         {
-            Console.Error.WriteLine(profileResult.Error);
+            Result<EvalProfile> profileResult = EvalProfile.Load(ResolveProfilePath(profilePath, repoRoot), repoRoot);
+            if (profileResult.IsFailure)
+            {
+                Console.Error.WriteLine(profileResult.Error);
+                return 1;
+            }
+
+            profiles.Add(profileResult.Value);
+        }
+
+        Result<IReadOnlyList<ArmProfile>> armsResult = PairedRunPlanner.ResolveArms(profiles);
+        if (armsResult.IsFailure)
+        {
+            Console.Error.WriteLine(armsResult.Error);
             return 1;
         }
 
-        EvalProfile profile = profileResult.Value;
+        IReadOnlyList<ArmProfile> arms = armsResult.Value;
+        EvalProfile primaryProfile = arms[0].Profile;
         Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(Path.GetFullPath(tasksDir), only);
         if (tasksResult.IsFailure)
         {
@@ -76,38 +133,102 @@ internal static class Program
             return 1;
         }
 
+        if (tasksResult.Value.Count == 0)
+        {
+            Console.Error.WriteLine("No eval tasks selected.");
+            return 1;
+        }
+
         string batchId = batchArg ?? DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
         string batchDir = Path.Combine(resultsRoot, batchId);
         Directory.CreateDirectory(batchDir);
-        PricingSnapshot snapshot = PricingSnapshotStore.EnsureBatchSnapshot(batchDir, repoRoot, profile.Model);
+        PricingSnapshot snapshot = PricingSnapshotStore.EnsureBatchSnapshot(batchDir, repoRoot, primaryProfile.Model);
+        string snapshotSha = PlanHashing.Sha256File(Path.Combine(batchDir, PricingSnapshotStore.SnapshotFileName));
+
+        int resolvedSeed;
+        if (seed.HasValue)
+        {
+            resolvedSeed = seed.Value;
+        }
+        else if (EvaluationPlanStore.Exists(batchDir))
+        {
+            Result<EvaluationPlan> existingPlan = EvaluationPlanStore.LoadFromBatch(batchDir);
+            if (existingPlan.IsFailure)
+            {
+                Console.Error.WriteLine(existingPlan.Error);
+                return 1;
+            }
+
+            resolvedSeed = existingPlan.Value.Seed;
+        }
+        else
+        {
+            resolvedSeed = Random.Shared.Next(1, int.MaxValue);
+        }
+
+        Result<EvaluationPlan> createdPlan = PairedRunPlanner.CreatePlan(
+            profiles,
+            tasksResult.Value,
+            attempts,
+            resolvedSeed,
+            workers,
+            repoRoot,
+            snapshotSha,
+            ArtifactWriter.GitCommit(repoRoot),
+            ordering);
+        if (createdPlan.IsFailure)
+        {
+            Console.Error.WriteLine(createdPlan.Error);
+            return 1;
+        }
+
+        Result<EvaluationPlan> storedPlan = EvaluationPlanStore.WriteOrVerify(batchDir, createdPlan.Value);
+        if (storedPlan.IsFailure)
+        {
+            Console.Error.WriteLine(storedPlan.Error);
+            return 1;
+        }
+
+        EvaluationPlan plan = storedPlan.Value;
         SecretRedactor redactor = SecretRedactor.FromEnvironment();
 
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
+        var taskById = tasksResult.Value.ToDictionary(task => task.Id, StringComparer.Ordinal);
+        var profileByArm = arms.ToDictionary(arm => arm.Arm, StringComparer.Ordinal);
         int completed = 0;
-        foreach (EvalTask task in tasksResult.Value)
+        int skipped = 0;
+        foreach (PlanEntry entry in plan.Entries.OrderBy(item => item.Sequence))
         {
-            for (int i = 1; i <= attempts; i++)
+            EvalTask task = taskById[entry.Task];
+            EvalProfile attemptProfile = profileByArm[entry.Arm].Profile;
+            string attemptRoot = Path.Combine(batchDir, AttemptLayout.RelativeAttemptPath(plan, entry));
+            if (AttemptLayout.IsComplete(attemptRoot))
             {
-                string attemptRoot = Path.Combine(batchDir, task.Id, $"attempt-{i}");
-                Directory.CreateDirectory(attemptRoot);
-                try
-                {
-                    await RunAttemptAsync(profile, task, batchId, i, attemptRoot, snapshot, redactor, seed, workers, cts.Token);
-                    completed++;
-                }
-                catch (OperationCanceledException)
-                {
-                    Console.WriteLine("Cancelled.");
-                    _ = TryWriteSummary(resultsRoot, batchId, repoRoot);
-                    return 130;
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"HARNESS-ERROR {task.Id} attempt {i}: {ex.Message}");
-                    ArtifactWriter.WriteHarnessError(attemptRoot, task, profile, batchId, i, seed, workers);
-                }
+                skipped++;
+                continue;
+            }
+
+            if (Directory.Exists(attemptRoot))
+                Directory.Delete(attemptRoot, recursive: true);
+            Directory.CreateDirectory(attemptRoot);
+            try
+            {
+                await RunAttemptAsync(attemptProfile, task, plan, entry, batchId, attemptRoot, snapshot, redactor, resolvedSeed, workers, cts.Token);
+                completed++;
+            }
+            catch (OperationCanceledException)
+            {
+                Console.WriteLine("Cancelled.");
+                _ = TryWriteSummary(resultsRoot, batchId, repoRoot);
+                return 130;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HARNESS-ERROR {task.Id} {entry.Arm} attempt {entry.Attempt}: {ex.Message}");
+                ArtifactWriter.WriteHarnessError(attemptRoot, task, attemptProfile, batchId, entry.Attempt, resolvedSeed, workers,
+                    entry.PairId, entry.Arm, plan.Ordering);
             }
         }
 
@@ -115,7 +236,7 @@ internal static class Program
         if (summaryResult.IsFailure)
             return 1;
 
-        Console.WriteLine($"Done: {batchDir} ({completed} attempt(s))");
+        Console.WriteLine($"Done: {batchDir} ({completed} attempt(s), {skipped} skipped)");
         return 0;
     }
 
@@ -130,8 +251,9 @@ internal static class Program
     private static async Task RunAttemptAsync(
         EvalProfile profile,
         EvalTask task,
+        EvaluationPlan plan,
+        PlanEntry entry,
         string batchId,
-        int attempt,
         string attemptRoot,
         PricingSnapshot snapshot,
         SecretRedactor redactor,
@@ -139,7 +261,7 @@ internal static class Program
         int workers,
         CancellationToken ct)
     {
-        Console.WriteLine($"== {task.Id} attempt {attempt}");
+        Console.WriteLine($"== {task.Id} {entry.Arm} attempt {entry.Attempt}");
         var prep = WorkspacePreparer.Prepare(attemptRoot, task, profile.Provider, profile.Model);
         var drive = await ProcessDriver.RunAsync(profile, task.Prompt, prep.WorkspaceDir, prep.HomeDir, task.TimeoutSeconds, ct);
         var events = EventParser.Parse(drive.Stdout);
@@ -153,7 +275,8 @@ internal static class Program
         AttemptUsage usage = UsageAccumulator.Build(attemptRoot, profile.Provider, profile.Model, snapshot);
         TraceStatsArtifact traceStats = TraceMetricsBuilder.Build(attemptRoot);
         ArtifactWriter.WriteAll(attemptRoot, task, profile, drive, events, prep.Initial, after,
-            verify, verdict, batchId, attempt, usage, traceStats, redactor, seed, workers);
+            verify, verdict, batchId, entry.Attempt, usage, traceStats, redactor, seed, workers,
+            entry.PairId, entry.Arm, plan.Ordering);
 
         Console.WriteLine($"   {verdict.TaskOutcome} (exec={verdict.Execution}, verify={verdict.Verification}, constraints={verdict.ConstraintsOutcome})");
     }
@@ -172,6 +295,20 @@ internal static class Program
     {
         int i = Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    private static List<string> ParseProfileList(string[] args)
+    {
+        var values = new List<string>();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (!string.Equals(args[i], "--profile", StringComparison.Ordinal))
+                continue;
+            foreach (string part in args[i + 1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                values.Add(part);
+        }
+
+        return values;
     }
 
     private static string FindRepoRoot()

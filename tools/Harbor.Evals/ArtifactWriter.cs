@@ -39,7 +39,10 @@ internal static class ArtifactWriter
         string? profile = null,
         string? profile_fingerprint = null,
         int? seed = null,
-        int workers = 1);
+        int workers = 1,
+        string? pair_id = null,
+        string? arm = null,
+        string? ordering = null);
 
     public static AttemptVerdict Decide(
         ProcessDriver.DriveResult drive,
@@ -92,7 +95,10 @@ internal static class ArtifactWriter
         TraceStatsArtifact traceStats,
         SecretRedactor redactor,
         int? seed,
-        int workers)
+        int workers,
+        string? pairId = null,
+        string? arm = null,
+        string? ordering = null)
     {
         File.WriteAllText(Path.Combine(attemptRoot, "stdout.raw.log"), redactor.Redact(drive.Stdout));
         File.WriteAllText(Path.Combine(attemptRoot, "stderr.raw.log"), redactor.Redact(drive.Stderr));
@@ -139,7 +145,10 @@ internal static class ArtifactWriter
                 profile: RelativeProfilePath(profile),
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
-                workers: workers), ArtifactJsonContext.Default.AttemptRecord));
+                workers: workers,
+                pair_id: pairId,
+                arm: arm,
+                ordering: ordering), ArtifactJsonContext.Default.AttemptRecord));
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
@@ -151,7 +160,10 @@ internal static class ArtifactWriter
         string batchId,
         int attempt,
         int? seed,
-        int workers)
+        int workers,
+        string? pairId = null,
+        string? arm = null,
+        string? ordering = null)
     {
         Directory.CreateDirectory(attemptRoot);
         var now = DateTimeOffset.UtcNow;
@@ -178,13 +190,16 @@ internal static class ArtifactWriter
                 profile: RelativeProfilePath(profile),
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
-                workers: workers), ArtifactJsonContext.Default.AttemptRecord));
+                workers: workers,
+                pair_id: pairId,
+                arm: arm,
+                ordering: ordering), ArtifactJsonContext.Default.AttemptRecord));
         var verdict = new AttemptVerdict("harness_error", "error", "inconclusive", "not_evaluated", null, null, "harness_error");
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
 
-    private static string? RelativeProfilePath(EvalProfile profile)
+    public static string? RelativeProfilePath(EvalProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.ProfilePath))
             return null;
@@ -205,7 +220,7 @@ internal static class ArtifactWriter
         return new ManifestDiff(added, removed, changed);
     }
 
-    private static string GitCommit(string repoRoot)
+    public static string GitCommit(string repoRoot)
     {
         try
         {
