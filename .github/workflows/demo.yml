@@ -7,14 +7,14 @@
 # reproducible and the drift gate below could not tell a real regression from a
 # font bump. Three things are now pinned, and all three are asserted, not assumed:
 #
-#   1. TOOLCHAIN — demo/toolchain.lock pins vhs 0.11.0, ttyd 1.7.7 and
+#   1. TOOLCHAIN — demo/toolchain.lock pins vhs 2.0.1, ttyd 1.7.7 and
 #      JetBrains Mono 2.304, each with a sha256. demo/install-toolchain.sh
 #      verifies every download and fails if `fc-match "JetBrains Mono"` does not
 #      resolve to the pinned family. The tapes drive `harbor --demo` only — no
 #      fzf, vim or neovim is executed anywhere in the demo path, so nothing else
-#      needs pinning. ffmpeg is the runner's; its exact version is printed into
-#      the step summary and recorded in the baseline manifest, so a runner bump
-#      shows up as visible provenance rather than as silent byte drift.
+#      needs pinning. ffmpeg is pinned from the same lock; its exact version is
+#      printed into the step summary and recorded in the baseline manifest, so a
+#      toolchain bump shows up as visible provenance rather than as silent byte drift.
 #
 #   2. DATA PATH — every tape runs demo/run-scene.sh, which unsets every *_API_KEY
 #      (so a tape cannot reach a live provider even by accident), scrubs the two

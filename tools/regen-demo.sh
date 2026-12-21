@@ -11,7 +11,7 @@
 # opening a PR is how you find out that a change reflowed the demo, without
 # waiting for a 20-minute CI run.
 #
-# Requirements: vhs 0.11.0 + ttyd 1.7.7 + JetBrains Mono 2.304 (installed and
+# Requirements: vhs 2.0.1 + ttyd 1.7.7 + JetBrains Mono 2.304 (installed and
 # verified by demo/install-toolchain.sh), ffmpeg, python3, and a Release build of
 # the CLI:
 #

@@ -120,7 +120,7 @@ jobs:
       # checkout on every run of a job whose only job is to answer a yes/no
       # question.
       - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |

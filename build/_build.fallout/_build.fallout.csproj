@@ -34,32 +34,34 @@
       here). This file is therefore the only place the Fallout version and
       its transitive pins are decided.
 
-      Fallout.Common 10.4.0 is pinned per ADR-023: it is the newest
-      10.x listed on nuget.org that still exposes the shaded
-      `Fallout.Common.ProjectModel` / `Fallout.Solutions` pair this code
-      uses. The migration tool itself resolves 10.5.0 by default (it has
-      no version flag); we override that with the ADR pin.
+      Fallout.Common 11.0.18 is the latest stable on nuget.org. Its 11.x
+      release notes rename the solution facade to Fallout.Solution /
+      Fallout.Solutions, which this orchestrator already uses (Build.cs and
+      Targets/* import Fallout.Solutions; the package also still exposes
+      FalloutBuild.ExecutableTargets that Meta/TargetCatalog.cs reflects).
+      The 11.0.18 package targets net10.0, so the net11.0 orchestrator can
+      consume it.
 
-      fallout-migrate does NOT rewrite the transitive pins, and its real
-      run drops the System.Security.Cryptography.Xml pin outright. We keep
-      the pin here: Fallout.Tooling asks for 10.0.10, which is inside the
-      advisory ranges 10.0.13 closes, and the .NET 11 migration moves the
-      pin to the 11.0.1 servicing release. NuGet.Packaging is 6.14.3 because
-      Fallout.Tooling 10.4.0 requires it; an older pin would be NU1605
-      (restore error) with CPM off. Microsoft.Build* stay at 18.0.2,
-      matching Fallout.ProjectModel.
+      The direct pins carry the 11.0.18 dependency floor forward:
+      System.Security.Cryptography.Xml 11.0.1, Microsoft.Build* 18.13.1
+      (same 18.x major as the 18.0.2 floor), and NuGet.Packaging 8.0.1
+      (latest stable; Fallout.Tooling uses only PackageFolderReader,
+      PackageArchiveReader, NuspecReader, GetDependencyGroups and
+      NuGet.Versioning types that remain in 8.x). The direct references are
+      required because Fallout.Common excludes the runtime/build assets of
+      Microsoft.Build* and System.Security.Cryptography.Xml in its nuspec.
     -->
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Fallout.Common" Version="10.4.0"/>
+    <PackageReference Include="Fallout.Common" Version="11.0.18"/>
     <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1"/>
-    <PackageReference Include="Microsoft.Build" Version="18.0.2"/>
-    <PackageReference Include="Microsoft.Build.Tasks.Core" Version="18.0.2"/>
-    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.0.2"/>
-    <PackageReference Include="NuGet.Packaging" Version="6.14.3"/>
+    <PackageReference Include="Microsoft.Build" Version="18.13.1"/>
+    <PackageReference Include="Microsoft.Build.Tasks.Core" Version="18.13.1"/>
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="18.13.1"/>
+    <PackageReference Include="NuGet.Packaging" Version="8.0.1"/>
   </ItemGroup>
 
 </Project>

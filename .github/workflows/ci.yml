@@ -190,7 +190,7 @@ jobs:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -2502,7 +2502,7 @@ jobs:
       # shards' slices: the pack does not need the test projects' outputs,
       # and downloading them to pack 45 packages is the wrong trade.
       - name: Download the pack inputs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: pack-inputs
 
@@ -2854,7 +2854,7 @@ jobs:
       # everything it needs — 55.8–99.2 MiB zipped instead of 446.1, and
       # the platform shard's download falls from 60 s to ~7.5 s.
       - name: Download build outputs (this shard only)
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: solution-binaries-${{ matrix.shard }}
 
@@ -3077,7 +3077,7 @@ jobs:
 
       - name: Publish Test Results
         if: always()
-        uses: dorny/test-reporter@v2
+        uses: dorny/test-reporter@v3
         with:
           name: Test Results (${{ matrix.shard }})
           path: "TestResults/**/*.trx"
@@ -3631,7 +3631,7 @@ jobs:
           # this job runs prebuilt binaries and never restores into it.
           dotnet-version: "11.0.101"
       - name: Download build outputs (renderer perf only)
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: solution-binaries-perf
       - name: Run renderer performance gate

@@ -312,7 +312,7 @@ jobs:
             || { echo "::error::providers/ did not survive into the archive — kilocode is not registered"; cat ext/providers-smoke.txt; exit 1; }
 
       - name: Generate artifact attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "harbor-${{ matrix.rid }}.*"
 
@@ -381,7 +381,7 @@ jobs:
           echo "pre-tag dry-run evidence validated for all five RIDs"
 
       - name: Download all archives
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

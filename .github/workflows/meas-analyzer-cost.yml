@@ -403,7 +403,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Download every arm
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: analyzer-cost-*
           merge-multiple: true

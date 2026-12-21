@@ -47,7 +47,7 @@ It has three manual jobs:
 - `memory-smoke` downloads the AOT and CoreCLR artifacts for the RID, builds a small fixture from `tests/Harbor.Storage.Jsonl.Tests/fixtures/session-format-v1-current.jsonl` under `$RUNNER_TEMP`, runs `measure-memory.sh` on the AOT binary, and uploads the report and logs.
 - `ui-static` downloads the AOT artifact, installs the UI prerequisites, runs `live-ui-xvfb.sh --mode static`, and uploads the screenshots and logs.
 
-Ubuntu does not ship Ghostty in the default apt repositories before 26.04, so `ui-static` installs a pinned community package from `mkasberg/ghostty-ubuntu` release `1.3.1-0-ppa2` with sha256 verification. The step selects the pinned Ubuntu 24.04 or 26.04 package for amd64 or arm64 and fails clearly for any other `VERSION_ID` or architecture. It also installs `xvfb`, `xdotool`, `imagemagick` (`import`), `fonts-dejavu-core`, and `ripgrep` from apt.
+Ubuntu does not ship Ghostty in the default apt repositories before 26.04, so `ui-static` installs a pinned community package from `mkasberg/ghostty-ubuntu` release `1.4.0-0-ppa2` for Ubuntu 26.04 (the latest release supporting Ubuntu 24.04 is `1.3.1-0-ppa2`) with sha256 verification. The step selects the pinned Ubuntu 24.04 or 26.04 package for amd64 or arm64 and fails clearly for any other `VERSION_ID` or architecture. It also installs `xvfb`, `xdotool`, `imagemagick` (`import`), `fonts-dejavu-core`, and `ripgrep` from apt.
 
 The live OpenRouter scenarios are not run by the workflow.
 

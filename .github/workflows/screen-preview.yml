@@ -176,7 +176,7 @@ jobs:
 
       - name: Sticky PR comment
         if: always() && github.event_name == 'pull_request' && steps.summary.outputs.has_comment == 'true' && github.event.pull_request.head.repo.full_name == github.repository
-        uses: marocchino/sticky-pull-request-comment@v2
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: screen-preview
           path: ${{ runner.temp }}/preview/comment.md
