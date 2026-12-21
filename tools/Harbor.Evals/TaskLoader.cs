@@ -75,7 +75,10 @@ internal static class TaskLoader
         }
     }
 
-    public static Result<IReadOnlyList<EvalTask>> LoadAll(string tasksRoot, IReadOnlyList<string>? only = null)
+    public static Result<IReadOnlyList<EvalTask>> LoadAll(
+        string tasksRoot,
+        IReadOnlyList<string>? only = null,
+        IReadOnlyCollection<string>? taskIds = null)
     {
         try
         {
@@ -83,18 +86,35 @@ internal static class TaskLoader
             if (!Directory.Exists(root))
                 return Result.Failure<IReadOnlyList<EvalTask>>($"Tasks directory not found: {tasksRoot}.");
 
-            var tasks = new List<EvalTask>();
-            var errors = new List<string>();
-            var ids = new HashSet<string>(StringComparer.Ordinal);
             string[] dirs = Directory.GetDirectories(root)
                 .OrderBy(Path.GetFileName, StringComparer.Ordinal)
                 .ToArray();
-            foreach (string taskDir in dirs)
-            {
-                string name = Path.GetFileName(taskDir);
-                if (only is { Count: > 0 } && !only.Contains(name, StringComparer.OrdinalIgnoreCase))
-                    continue;
 
+            List<(string Directory, string Id)> selection;
+            if (taskIds is null)
+            {
+                selection = [];
+                foreach (string taskDir in dirs)
+                {
+                    string name = Path.GetFileName(taskDir);
+                    if (only is { Count: > 0 } && !only.Contains(name, StringComparer.OrdinalIgnoreCase))
+                        continue;
+                    selection.Add((taskDir, name));
+                }
+            }
+            else
+            {
+                Result<List<(string Directory, string Id)>> resolved = ResolveTaskIds(root, dirs, taskIds, only);
+                if (resolved.IsFailure)
+                    return Result.Failure<IReadOnlyList<EvalTask>>(resolved.Error);
+                selection = resolved.Value;
+            }
+
+            var tasks = new List<EvalTask>();
+            var errors = new List<string>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach ((string taskDir, string name) in selection)
+            {
                 (EvalTask? task, string? error) = LoadForBatch(taskDir, ids);
                 if (error is not null)
                     errors.Add($"{name}: {error}");
@@ -109,6 +129,76 @@ internal static class TaskLoader
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Result.Failure<IReadOnlyList<EvalTask>>($"Cannot enumerate tasks in {tasksRoot}: {ex.Message}");
+        }
+    }
+
+    private static Result<List<(string Directory, string Id)>> ResolveTaskIds(
+        string root,
+        string[] dirs,
+        IReadOnlyCollection<string> taskIds,
+        IReadOnlyList<string>? only)
+    {
+        var duplicates = taskIds.GroupBy(id => id, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+        if (duplicates.Length > 0)
+            return Result.Failure<List<(string Directory, string Id)>>(
+                $"Duplicate task id(s) in selection: {string.Join(", ", duplicates)}.");
+
+        var byId = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (string taskDir in dirs)
+        {
+            string? id = ReadTaskId(taskDir);
+            if (string.IsNullOrEmpty(id))
+                continue;
+            if (!byId.TryGetValue(id, out List<string>? list))
+            {
+                list = [];
+                byId[id] = list;
+            }
+
+            list.Add(taskDir);
+        }
+
+        var missing = taskIds.Where(id => !byId.ContainsKey(id))
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+        if (missing.Length > 0)
+            return Result.Failure<List<(string Directory, string Id)>>(
+                $"Selected task id(s) not found in {root}: {string.Join(", ", missing)}.");
+
+        var selection = new List<(string Directory, string Id)>();
+        foreach (string id in taskIds.OrderBy(id => id, StringComparer.Ordinal))
+        {
+            List<string> matching = byId[id];
+            if (matching.Count > 1)
+                return Result.Failure<List<(string Directory, string Id)>>($"Duplicate task id '{id}' in {root}.");
+            if (only is { Count: > 0 } && !only.Contains(id, StringComparer.OrdinalIgnoreCase))
+                continue;
+            selection.Add((matching[0], id));
+        }
+
+        return Result.Success(selection);
+    }
+
+    private static string? ReadTaskId(string taskDir)
+    {
+        string taskJsonPath = Path.Combine(taskDir, "task.json");
+        if (!File.Exists(taskJsonPath))
+            return null;
+        try
+        {
+            EvalTask? task = JsonSerializer.Deserialize(
+                File.ReadAllText(taskJsonPath), EvalContractJsonContext.Default.EvalTask);
+            string id = task?.Id?.Trim() ?? string.Empty;
+            return id.Length == 0 ? null : id;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            _ = ex;
+            return null;
         }
     }
 

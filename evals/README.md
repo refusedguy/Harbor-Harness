@@ -1,4 +1,4 @@
-# evals v1 (Phase A) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -8,7 +8,7 @@ Related: #40, spec 17 §2.
 # from repo root (build the CLI first):
 dotnet build apps/Harbor.App.Cli -c Release
 export KILO_API_KEY=klo_...
-dotnet run --project tools/Harbor.Evals -c Release -- --tasks evals/tasks --profile evals/profiles/local.json --attempts 1
+dotnet run --project tools/Harbor.Evals -c Release -- --tasks evals/tasks --profile evals/profiles/local.json --suite legacy-16 --attempts 1
 ```
 
 Results land in `evals/results/<batch>/` (gitignored). Batch outputs:
@@ -77,6 +77,66 @@ dotnet run --project tools/Harbor.Evals -c Release -- --validate \
 
 Exit 0 is valid, 1 is findings (printed in deterministic order), 2 is an
 unsupported platform or usage error.
+
+### Versioned suites (Phase B1)
+
+Suite manifests live in `evals/suites/` and select logical task membership
+without moving fixture directories. The manifests are:
+
+| Suite | Membership | Purpose |
+|---|---|---|
+| `legacy-16` | Frozen 16 Wave 11 tasks (`core` + `anchor`) | Historical baseline set |
+| `core` | 10 existing general tasks | Partition suite |
+| `anchor` | 6 existing hashline anchor tasks | Partition suite |
+| `realistic` | 5 tasks added in Phase B2/B3 (currently empty) | Partition suite |
+| `behavior` | 3 tasks added in Phase B4 (currently empty) | Partition suite |
+| `full` | Union of the four partition suites | All available tasks |
+
+A manifest is schema version 1:
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "core",
+  "version": 1,
+  "labels": ["core", "partition"],
+  "description": "Existing general-purpose tasks (10).",
+  "tasks": ["fix-empty-input", "guard-divide"]
+}
+```
+
+`schemaVersion`, `id`, `version`, `labels` and `tasks` are validated. The
+manifest `id` must be a safe single name matching the file name, `version`
+must be positive, labels must be unique safe names, and task references must
+be unique safe task ids present under `evals/tasks`. Bump `version` whenever
+task membership changes.
+
+```bash
+# select a suite; --only intersects with suite membership
+dotnet run --project tools/Harbor.Evals -c Release -- --tasks evals/tasks --profile evals/profiles/openrouter-baseline.json --suite realistic --attempts 1
+```
+
+`--suite <id>` defaults to `evals/suites/`; `--suites <dir>` overrides the
+manifest directory. `--only a,b` still works alone or together with
+`--suite` (intersection). Selected tasks run once in ordinal task-id order,
+independent of manifest listing order. `--validate` validates every
+manifest against the tasks directory with no keys or network: `--validate`
+checks manifest shape, duplicate references and unknown task references.
+
+Task overlap is explicit, not accidental: the four partition suites `core`,
+`anchor`, `realistic` and `behavior` are pairwise disjoint, `legacy-16` equals
+`core` + `anchor`, and `full` equals the union of all four partition suites.
+Aggregate suites (`legacy-16`, `full`) therefore overlap their member
+partition suites by design. Selection resolves membership from the chosen
+manifest only and never loads a task twice; selecting an empty manifest
+(placeholder `realistic`/`behavior` before Phase B2/B4) fails with a clear
+error.
+
+When a run or a batch summary has suite metadata, each `attempt.json` records
+`suite`, `suite_version` and `suite_labels`, and `summary.json`/`batch-metadata.json`
+carry the same fields under `suite`, `suite_version`, `suite_labels`. The
+`SUMMARY.md` header shows `Suite: <id>` when present; legacy batches without
+suite metadata stay unchanged with null suite fields.
 
 ### Verifier trust boundary
 
@@ -362,7 +422,7 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- Versioned suites and new realistic/behavioral tasks (Phase B).
+- New realistic/behavioral tasks and their suite memberships (Phase B2-B4).
 - Paired interleaving planner, evaluation plan and batch comparison (Phase C).
 - Budget flags, artifact split and compact job summaries (Phase C).
 - Deterministic tool repair diagnostics and experiments (Phase D).

@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 using Harbor.Evals.Validation;
 
@@ -10,6 +11,8 @@ internal static class Program
     public static async Task<int> Main(string[] args)
     {
         string tasksDir = Arg(args, "--tasks") ?? "evals/tasks";
+        string suitesDir = Arg(args, "--suites") ?? SuiteCatalog.DefaultDirectory;
+        string? suiteArg = Arg(args, "--suite");
         string profilePath = Arg(args, "--profile") ?? "evals/profiles/local.json";
         string? batchArg = Arg(args, "--batch");
         int attempts = int.TryParse(Arg(args, "--attempts"), out int parsedAttempts) ? Math.Max(1, parsedAttempts) : 1;
@@ -29,16 +32,24 @@ internal static class Program
             return 2;
         }
 
+        if (HasFlag(args, "--suite") && string.IsNullOrWhiteSpace(suiteArg))
+        {
+            Console.Error.WriteLine("--suite requires a suite id from the suites directory.");
+            return 2;
+        }
+
         if (validate)
         {
-            ValidationReport report = TaskValidator.ValidateDirectory(Path.GetFullPath(tasksDir), platform);
+            string fullTasksDir = Path.GetFullPath(tasksDir);
+            ValidationReport report = TaskValidator.ValidateDirectory(fullTasksDir, platform);
             ValidationReport profileReport = ProfileValidator.Validate(ResolveProfilePath(profilePath, repoRoot), repoRoot);
-            var findings = report.Findings.Concat(profileReport.Findings).ToList();
+            ValidationReport suiteReport = SuiteValidator.ValidateDirectory(Path.GetFullPath(suitesDir), fullTasksDir);
+            var findings = report.Findings.Concat(profileReport.Findings).Concat(suiteReport.Findings).ToList();
             foreach (string line in new ValidationReportView(findings).FormatLines())
                 Console.WriteLine(line);
             if (findings.Count == 0)
             {
-                Console.WriteLine("OK: tasks and profile validate.");
+                Console.WriteLine("OK: tasks, suites and profile validate.");
                 return 0;
             }
 
@@ -69,11 +80,31 @@ internal static class Program
         }
 
         EvalProfile profile = profileResult.Value;
-        Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(Path.GetFullPath(tasksDir), only);
-        if (tasksResult.IsFailure)
+        IReadOnlyList<EvalTask> tasks;
+        SuiteManifest? suite = null;
+        if (suiteArg is not null)
         {
-            Console.Error.WriteLine(tasksResult.Error);
-            return 1;
+            Result<SuiteSelection> suiteResult = SuiteSelector.Select(
+                Path.GetFullPath(suitesDir), suiteArg, Path.GetFullPath(tasksDir), only);
+            if (suiteResult.IsFailure)
+            {
+                Console.Error.WriteLine(suiteResult.Error);
+                return 1;
+            }
+
+            tasks = suiteResult.Value.Tasks;
+            suite = suiteResult.Value.Manifest;
+        }
+        else
+        {
+            Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(Path.GetFullPath(tasksDir), only);
+            if (tasksResult.IsFailure)
+            {
+                Console.Error.WriteLine(tasksResult.Error);
+                return 1;
+            }
+
+            tasks = tasksResult.Value;
         }
 
         string batchId = batchArg ?? DateTimeOffset.UtcNow.ToString("yyyyMMdd-HHmmss");
@@ -86,7 +117,7 @@ internal static class Program
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
         int completed = 0;
-        foreach (EvalTask task in tasksResult.Value)
+        foreach (EvalTask task in tasks)
         {
             for (int i = 1; i <= attempts; i++)
             {
@@ -94,7 +125,7 @@ internal static class Program
                 Directory.CreateDirectory(attemptRoot);
                 try
                 {
-                    await RunAttemptAsync(profile, task, batchId, i, attemptRoot, snapshot, redactor, seed, workers, cts.Token);
+                    await RunAttemptAsync(profile, task, suite, batchId, i, attemptRoot, snapshot, redactor, seed, workers, cts.Token);
                     completed++;
                 }
                 catch (OperationCanceledException)
@@ -106,7 +137,7 @@ internal static class Program
                 catch (Exception ex)
                 {
                     Console.WriteLine($"HARNESS-ERROR {task.Id} attempt {i}: {ex.Message}");
-                    ArtifactWriter.WriteHarnessError(attemptRoot, task, profile, batchId, i, seed, workers);
+                    ArtifactWriter.WriteHarnessError(attemptRoot, task, profile, batchId, i, seed, workers, suite);
                 }
             }
         }
@@ -130,6 +161,7 @@ internal static class Program
     private static async Task RunAttemptAsync(
         EvalProfile profile,
         EvalTask task,
+        SuiteManifest? suite,
         string batchId,
         int attempt,
         string attemptRoot,
@@ -153,7 +185,7 @@ internal static class Program
         AttemptUsage usage = UsageAccumulator.Build(attemptRoot, profile.Provider, profile.Model, snapshot);
         TraceStatsArtifact traceStats = TraceMetricsBuilder.Build(attemptRoot);
         ArtifactWriter.WriteAll(attemptRoot, task, profile, drive, events, prep.Initial, after,
-            verify, verdict, batchId, attempt, usage, traceStats, redactor, seed, workers);
+            verify, verdict, batchId, attempt, usage, traceStats, redactor, seed, workers, suite);
 
         Console.WriteLine($"   {verdict.TaskOutcome} (exec={verdict.Execution}, verify={verdict.Verification}, constraints={verdict.ConstraintsOutcome})");
     }

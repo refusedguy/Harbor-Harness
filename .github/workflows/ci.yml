@@ -313,6 +313,9 @@ jobs:
               # the tree it ships in, and land unvalidated — issue #618's
               # defect with the same payload again (#1565 batch-4 hit this).
               - 'tools/Harbor.Evals/**'
+              # Suite manifests are read by Harbor.Evals.Tests; editing them
+              # must run the job that validates the manifests (#618 argument).
+              - 'evals/suites/**'
             # #1853. The unused-reference gate (#1853) and its baseline. The
             # same #618 argument as the lines above: the ordinary way to
             # answer a red unused-reference job is to edit the BASELINE, and

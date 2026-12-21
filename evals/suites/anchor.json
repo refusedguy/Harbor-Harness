@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "anchor",
+  "version": 1,
+  "labels": ["anchor", "partition"],
+  "description": "Existing hashline anchor pressure tasks (6).",
+  "tasks": [
+    "anchor-block-replace",
+    "anchor-crlf-insert-delete",
+    "anchor-duplicate-line",
+    "anchor-indentation-nested",
+    "anchor-large-window",
+    "anchor-stale-drift"
+  ]
+}

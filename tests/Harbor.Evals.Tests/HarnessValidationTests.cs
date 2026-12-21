@@ -9,10 +9,15 @@ public class HarnessValidationTests
     public async Task ExistingTasksAndProfiles_ValidateWithoutKeysOrNetwork()
     {
         string repoRoot = EvalTestSupport.RepoRoot();
-        ValidationReport report = TaskValidator.ValidateDirectory(Path.Combine(repoRoot, "evals", "tasks"), "linux");
+        string tasksRoot = Path.Combine(repoRoot, "evals", "tasks");
+        ValidationReport report = TaskValidator.ValidateDirectory(tasksRoot, "linux");
 
         await Assert.That(report.IsValid).IsTrue()
             .Because(string.Join("\n", report.FormatLines()));
+
+        ValidationReport suiteReport = SuiteValidator.ValidateDirectory(Path.Combine(repoRoot, "evals", "suites"), tasksRoot);
+        await Assert.That(suiteReport.IsValid).IsTrue()
+            .Because(string.Join("\n", suiteReport.FormatLines()));
 
         foreach (string profile in Directory.GetFiles(Path.Combine(repoRoot, "evals", "profiles"), "*.json").OrderBy(p => p, StringComparer.Ordinal))
         {

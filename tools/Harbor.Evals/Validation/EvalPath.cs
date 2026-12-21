@@ -35,6 +35,20 @@ internal static class EvalPath
         return true;
     }
 
+    /// <summary>True for a single safe file-name token: ASCII letters, digits, '-', '_' or '.'.</summary>
+    public static bool IsSafeName(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        foreach (char c in raw)
+        {
+            if (!(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
+                return false;
+        }
+
+        return raw is not "." and not "..";
+    }
+
     /// <summary>True when <paramref name="child" /> is the same path as, or inside, <paramref name="parent" />.</summary>
     public static bool IsWithin(string parent, string child)
     {
