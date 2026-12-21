@@ -72,7 +72,7 @@ single GitHub Actions job on one runner so CPU, runtime and BDN settings match.
 Negative latency delta means v4 is faster. Allocation columns are
 runner-independent.
 
-#### MessageCount=16
+### MessageCount=16
 
 | Operation | v3.1.12 mean | v4.1.1 mean | Delta latency | v3.1.12 allocated | v4.1.1 allocated | Delta allocated |
 |---|--:|--:|--:|--:|--:|--:|
@@ -89,7 +89,7 @@ runner-independent.
 | MessagePackSerializer.Serialize&lt;HarborResponse&gt; | 574.1 ns | 512.4 ns | -10.7% | 15,536 B | 15,536 B | 0 |
 | MessagePackSerializer.Deserialize&lt;HarborResponse&gt; | 675.8 ns | 408.2 ns | -39.6% | 15,536 B | 15,536 B | 0 |
 
-#### MessageCount=64
+### MessageCount=64
 
 | Operation | v3.1.12 mean | v4.1.1 mean | Delta latency | v3.1.12 allocated | v4.1.1 allocated | Delta allocated |
 |---|--:|--:|--:|--:|--:|--:|
