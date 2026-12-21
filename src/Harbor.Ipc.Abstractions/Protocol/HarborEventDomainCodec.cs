@@ -168,7 +168,7 @@ internal static class HarborEventDomainCodec
         int turn = fields > 0 ? reader.ReadInt32() : 0;
         AssistantMessage? assistant = fields > 1 ? ReadDomain<AssistantMessage, TReadBuffer>(ref reader, ref state, source, ct) : null;
         IReadOnlyList<ToolResultMessage>? toolResults = fields > 2
-            ? ReadDomain<IReadOnlyList<ToolResultMessage>>(ref reader, ref state, source, ct)
+            ? ReadDomain<IReadOnlyList<ToolResultMessage>, TReadBuffer>(ref reader, ref state, source, ct)
             : null;
         long? durationTicks = fields > 3 ? DomainWire.ReadNullableLong(ref reader) : null;
         string? sessionId = fields > 4 ? DomainWire.ReadString(ref reader) : null;
@@ -312,7 +312,7 @@ internal static class HarborEventDomainCodec
         return new HarborEvent.CompactionFailed(sessionId, error);
     }
 
-    private static T? ReadDomain<T, TReadBuffer, TReadBuffer>(
+    private static T? ReadDomain<T, TReadBuffer>(
         ref TReadBuffer reader,
         ref DeserializeState state,
         ReadOnlySequence<byte> source,
