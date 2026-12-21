@@ -312,12 +312,14 @@ the ignore would make a typo wait behind a full build.
 
 ## Release checklist
 
-A release is a `v*` tag. The release workflow publishes it. This section
-covers what a human checks before the tag and verifies after it.
+A release is a `v*` tag plus a GitHub Release. One manual dispatch builds
+the five archives, creates the annotated tag, and publishes the Release
+from those archives. This section covers what a human checks before the
+dispatch and verifies after it.
 
-Before the tag:
+Before the dispatch:
 
-- `dev` is green at the tagged commit: zero-warning Release build,
+- `dev` is green at the release commit: zero-warning Release build,
   passing test shards, passing docs gates. Gate names and floors are in
   [CI gates](./CI_GATES.md).
 - The AOT publish still works. The publish job runs the release recipe
@@ -327,11 +329,12 @@ Before the tag:
 - The changelog section for the version exists, or release notes fall
   back to a bare commit list. Add one fragment under
   `changelog/fragments/` per user-visible change.
-- `harbor version` output matches the tag.
+- `Directory.Build.props` carries the version the dry run should print.
 
-Dry run the matrix first. A manual dispatch never creates a Release. It
-publishes and smokes every RID, then keeps the archives as a run
-artifact.
+Dry run the matrix first. A dispatch without `tag` never creates a tag or
+a Release. It publishes and smokes every RID, then keeps the archives as
+the `harbor-release-dryrun` artifact with `SHA256SUMS.txt` and a
+`version.txt`.
 
 ```bash
 gh workflow run release.yml --ref dev
@@ -344,16 +347,27 @@ The matrix ships `linux-x64`, `win-x64`, `win-arm64`, `osx-arm64`, and
 Every archive carries `providers/*.json` beside the binary, because
 provider registration reads those files from disk.
 
-Cut the tag:
+Publish the release with a tagged dispatch on the commit to release:
 
 ```bash
-git checkout dev && git pull --ff-only
-git tag -s vX.Y.Z -m "Harbor vX.Y.Z"
-git push origin vX.Y.Z
+gh workflow run release.yml --ref dev -f tag=vX.Y.Z
 ```
 
-After the tag: every matrix leg succeeded (Release creation depends on
-all of them). The Release carries one archive per RID plus
+The dispatch validates the tag, builds and smokes the five RIDs once,
+creates the annotated tag at the dispatched commit, and creates the
+GitHub Release from those archives plus `SHA256SUMS.txt`. It refuses a
+tag or Release that already exists. Review the run log and the Release
+after it completes.
+
+A manually pushed `v*` tag does not rebuild binaries. When the Release
+does not exist yet, the tag push reuses the validated
+`harbor-release-dryrun` artifact from a successful dispatch on the same
+commit whose `version.txt` matches the tag version, re-checks every
+archive hash, and creates the Release from those bytes. A tag without
+that evidence fails before the Release is created. When the Release
+already exists, the tag push is a no-op.
+
+After release: the Release carries one archive per RID plus
 `SHA256SUMS.txt`. An extracted archive runs from a fresh directory and
 resolves providers from the files beside the binary. The release notes
 contain the version section, not just the commit list. If the heading
@@ -361,5 +375,5 @@ does not match, the workflow extracts nothing, so fix the
 `## [version]` heading in `CHANGELOG.md` and edit the Release notes.
 
 Ownership: green `dev` and gates belong to the maintainer on duty. The
-changelog section belongs to each change author. The dry run, the tag,
-and verification belong to the release owner.
+changelog section belongs to each change author. The dry run, the tagged
+dispatch, and verification belong to the release owner.
