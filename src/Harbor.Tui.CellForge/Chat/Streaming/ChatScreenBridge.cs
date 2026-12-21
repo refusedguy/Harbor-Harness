@@ -982,6 +982,56 @@ public sealed class ChatScreenBridge : IDisposable
     /// </summary>
     public bool TryRouteToolCardKey(in KeyEvent key) => _cards.TryRouteToolCardKey(key);
 
+    /// <summary>True while the sub-agent card is showing a child transcript.</summary>
+    public bool HasOpenSubAgentTranscript => _subAgentCard.IsTranscriptOpen;
+
+    /// <summary>Routes Enter/Esc/navigation keys to the sub-agent card.</summary>
+    public bool TryRouteSubAgentCardKey(in KeyEvent key)
+    {
+        if (!_subAgentCardAttached || _subAgentCard.Count == 0)
+        {
+            return false;
+        }
+
+        if (!KeyEventMapper.TryMap(key, out UiKeyDto dto))
+        {
+            return false;
+        }
+
+        if (!_subAgentCard.HandleKey(KeyEventAdapter.ToUiKey(dto)))
+        {
+            return false;
+        }
+
+        _panel.Timeline.MarkDirty(_subAgentCard);
+        _panel.Timeline.MarkViewportWide();
+        return true;
+    }
+
+    /// <summary>Routes a left click on the sub-agent card header or child row.</summary>
+    public bool TryRouteSubAgentCardClick(in Input.MouseEvent mouse)
+    {
+        if (!_subAgentCardAttached || _subAgentCard.Count == 0)
+        {
+            return false;
+        }
+
+        if (mouse.Type is not (Input.MouseEventType.Press or Input.MouseEventType.Click)
+            || mouse.Button != Input.MouseButton.Left)
+        {
+            return false;
+        }
+
+        if (!_subAgentCard.HandleClick(mouse.Column, mouse.Row))
+        {
+            return false;
+        }
+
+        _panel.Timeline.MarkDirty(_subAgentCard);
+        _panel.Timeline.MarkViewportWide();
+        return true;
+    }
+
     /// <summary>Expands every eligible collapsible block in the feed.</summary>
     public int ExpandAllBlocks() => _cards.SetAllExpanded(true);
 
