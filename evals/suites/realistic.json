@@ -1,11 +1,14 @@
 {
   "schemaVersion": 1,
   "id": "realistic",
-  "version": 2,
+  "version": 3,
   "labels": ["realistic", "partition"],
   "description": "Realistic engineering tasks added in Phase B2 and B3.",
   "tasks": [
+    "real-behavior-preserving-refactor",
+    "real-broken-build-root-cause",
     "real-conflicting-requirements",
-    "real-multi-edit-with-drift"
+    "real-multi-edit-with-drift",
+    "real-preserve-user-changes"
   ]
 }
