@@ -424,7 +424,7 @@ public class ContextObservabilityTests
             .ToArray();
 
         await Assert.That(modelSkills.Select(skill => skill.Name).ToArray()).IsEquivalentTo(
-            ["mixed-disabled-model", "mixed-folded-description", "mixed-hidden-user", "mixed-visible-both"]);
+            ["mixed-folded-description", "mixed-hidden-user", "mixed-visible-both"]);
         SkillDescriptor folded = modelSkills.Single(skill => skill.Name == "mixed-folded-description");
         await Assert.That(folded.Description).Contains("Long folded description");
     }

@@ -207,7 +207,7 @@ internal static class TraceVerb
                     lastTs = timestamp;
                 }
 
-                if (contextSummary is null && ContextSummary.TryRead(root) is { } firstContext)
+                if (contextSummary is null && ContextSummary.FromRecord(root) is { } firstContext)
                 {
                     contextSummary = firstContext;
                 }
@@ -394,7 +394,7 @@ internal static class TraceVerb
         public int? ReservedOutputTokens;
         public int? EstimatedRemainingBudget;
 
-        public static ContextSummary? TryRead(JsonElement root)
+        public static ContextSummary? FromRecord(JsonElement root)
         {
             var summary = new ContextSummary
             {

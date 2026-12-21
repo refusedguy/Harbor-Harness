@@ -22,7 +22,7 @@ namespace Harbor.Application.Tests;
 ///     recorder serializes. The tags are numeric metrics only; prompt text
 ///     never becomes a tag value.
 /// </summary>
-[NotInParallel("context-observability")]
+[NotInParallel]
 public class ContextObservabilityTurnTests
 {
     [Test]
