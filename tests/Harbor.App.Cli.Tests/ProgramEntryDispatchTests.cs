@@ -32,7 +32,7 @@ public class ProgramEntryDispatchTests : CafVerbTestBase
         await Assert.That(exit).IsEqualTo(0);
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         await Assert.That(lines.Length).IsEqualTo(2);
-        await Assert.That(lines[0]).IsEqualTo("Harbor v0.7.0");
+        await Assert.That(lines[0]).IsEqualTo("Harbor v0.7.1");
         await Assert.That(lines[1]).StartsWith(".NET ");
         await Assert.That(output.Contains("0.4.0-alpha", StringComparison.Ordinal)).IsFalse();
     }
