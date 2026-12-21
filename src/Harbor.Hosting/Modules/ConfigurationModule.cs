@@ -36,9 +36,10 @@ internal static class ConfigurationModule
         // supplied, otherwise <HarborDir>/config.json (which honors HARBOR_HOME
         // through the default HarborDir).
         string harborConfigPath = options.ConfigPath ?? Path.Combine(options.HarborDir, "config.json");
-        services.AddSingleton<IConfigStore>(sp => new JsonConfigStore(
+        var configStore = new JsonConfigStore(
             harborConfigPath,
-            logger: sp.GetRequiredService<ILogger<JsonConfigStore>>()));
+            loggerFactory.CreateLogger<JsonConfigStore>());
+        services.AddSingleton<IConfigStore>(configStore);
         // #1615: the Permissions subdomain binds its own narrow seam
         // (IPermissionConfigStore) rather than the whole-config IConfigStore —
         // the adapter projects the permissions section down.
@@ -61,11 +62,8 @@ internal static class ConfigurationModule
             () => commonStore.LoadAsync().GetAwaiter().GetResult(),
             new CommonConfig(), "CommonConfig", ctx);
 
-        var harborStore = new JsonConfigStore(
-            harborConfigPath,
-            loggerFactory.CreateLogger<JsonConfigStore>());
         ctx.Harbor = LoadOrDefault(
-            () => harborStore.LoadAsync().GetAwaiter().GetResult(),
+            () => configStore.LoadAsync().GetAwaiter().GetResult(),
             new HarborConfig(), "HarborConfig", ctx);
 
         string? envModel = HarborEnv.Get(HarborEnv.Model);

@@ -131,7 +131,8 @@ internal static class RegistryFacade
         // registry depends on the tool registry, so the order was free; it is
         // now chosen rather than inherited from the sequence the two lines
         // happened to be written in.
-        var providerRegistry = ProviderFactories.CreateProviderRegistry(ctx, services);
+        ProviderRegistryCreation providerCreation = ProviderFactories.CreateProviderRegistry(ctx, services);
+        var providerRegistry = providerCreation.Registry;
 
         // #1759: the question channel the model asks the human through. It is
         // built HERE, eagerly, for the same reason the tool registry is: the
@@ -204,8 +205,13 @@ internal static class RegistryFacade
         // the interfaces get the instrumented views, never the raw registries.
         services.AddSingleton<IToolRegistry>(new InstrumentedToolRegistry(
             toolRegistry, MeterMetrics.Instance, ActivityTracer.Instance));
-        services.AddSingleton<IProviderRegistry>(new InstrumentedProviderRegistry(
-            providerRegistry, MeterMetrics.Instance, ActivityTracer.Instance));
+        services.AddSingleton<IProviderRegistry>(sp =>
+        {
+            providerCreation.DeferredHttpClientFactory?.Attach(
+                sp.GetRequiredService<IHttpClientFactory>());
+            return new InstrumentedProviderRegistry(
+                providerRegistry, MeterMetrics.Instance, ActivityTracer.Instance);
+        });
         services.AddSingleton<IAgentRegistry>(agentRegistry);
         services.AddSingleton<IMcpRegistry>(mcpRegistry);
         services.AddSingleton(panelRegistry);

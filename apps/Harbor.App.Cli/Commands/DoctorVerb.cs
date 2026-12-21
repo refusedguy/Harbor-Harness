@@ -90,7 +90,8 @@ internal static class DoctorRunner
             HarborHomeFromEnvironment: fromEnvironment,
             Daemon: daemon,
             Providers: CollectProviders(),
-            Systemd: CollectSystemd());
+            Systemd: CollectSystemd(),
+            PluginHostAvailable: PluginHostLocator.IsHostAvailable());
     }
 
     internal sealed record DoctorConfigRead(bool Exists, string? Problem, IReadOnlyList<string> ApiKeyProviders);

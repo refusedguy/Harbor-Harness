@@ -102,7 +102,7 @@ public class DoctorDiagnosticsTests
     {
         var state = new DoctorPluginState(InventoryPresent: true, Loaded: 2, Failed: 1);
 
-        DoctorCheck check = DoctorDiagnostics.Plugins([], state);
+        DoctorCheck check = DoctorDiagnostics.Plugins([], state, optionalHostAvailable: true);
 
         await Assert.That(check.Status).IsEqualTo(DoctorStatus.Warn);
         await Assert.That(check.Detail).Contains("1 failed");
@@ -112,10 +112,21 @@ public class DoctorDiagnosticsTests
     public async Task Plugins_SourcesWithoutInventory_Warn_AndNameTheCount()
     {
         DoctorCheck check = DoctorDiagnostics.Plugins(
-            ["hello.cs", "tools.dll"], new DoctorPluginState(false, 0, 0));
+            ["hello.cs", "tools.dll"], new DoctorPluginState(false, 0, 0), optionalHostAvailable: true);
 
         await Assert.That(check.Status).IsEqualTo(DoctorStatus.Warn);
         await Assert.That(check.Detail).Contains("2 plugin source(s)");
+    }
+
+    [Test]
+    public async Task Plugins_SourcesWithoutInventory_NoHost_IsOkDisabled()
+    {
+        DoctorCheck check = DoctorDiagnostics.Plugins(
+            ["hello.cs"], new DoctorPluginState(false, 0, 0), optionalHostAvailable: false);
+
+        await Assert.That(check.Status).IsEqualTo(DoctorStatus.Ok);
+        await Assert.That(check.Detail).IsEqualTo("Disabled (optional external MCP host)");
+        await Assert.That(check.Hint).IsNull();
     }
 
     [Test]
@@ -145,7 +156,8 @@ public class DoctorDiagnosticsTests
             HarborHomeFromEnvironment: true,
             Daemon: new DoctorDaemonInfo(false, Endpoint: "/tmp/harbor-ipc.sock"),
             Providers: new DoctorProvidersInfo(11, 11),
-            Systemd: new DoctorSystemdInfo(false, false, Problem: "systemd --user not available; skipped"));
+            Systemd: new DoctorSystemdInfo(false, false, Problem: "systemd --user not available; skipped"),
+            PluginHostAvailable: true);
         var env = new DoctorEnvironment(
             static _ => null,
             static _ => (true, "writable: /home/me/.harbor"));

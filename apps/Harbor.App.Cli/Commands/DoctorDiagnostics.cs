@@ -98,7 +98,8 @@ internal sealed record DoctorInputs(
     bool HarborHomeFromEnvironment = false,
     DoctorDaemonInfo? Daemon = null,
     DoctorProvidersInfo? Providers = null,
-    DoctorSystemdInfo? Systemd = null);
+    DoctorSystemdInfo? Systemd = null,
+    bool PluginHostAvailable = false);
 
 /// <summary>
 ///     Pure finding logic for <c>harbor doctor</c>: every check is a function of
@@ -129,7 +130,7 @@ internal static class DoctorDiagnostics
             Storage(inputs.StorageBackend, inputs.StoragePath, env.ProbeDirectory),
             Providers(providers),
             Renderers(inputs.Renderers),
-            Plugins(inputs.PluginSources, inputs.Plugins),
+            Plugins(inputs.PluginSources, inputs.Plugins, inputs.PluginHostAvailable),
             Systemd(systemd),
         ];
     }
@@ -392,10 +393,20 @@ internal static class DoctorDiagnostics
     /// <summary>
     ///     Report what the plugin host actually published, and call out the two
     ///     honest gap cases: sources present without an inventory, and an inventory
-    ///     that could not be read.
+    ///     that could not be read. The external JIT MCP host is optional: when it
+    ///     is not installed the plugin stack is simply disabled, not a warning.
     /// </summary>
-    internal static DoctorCheck Plugins(IReadOnlyList<string> sources, DoctorPluginState state)
+    internal static DoctorCheck Plugins(
+        IReadOnlyList<string> sources,
+        DoctorPluginState state,
+        bool optionalHostAvailable)
     {
+        if (!optionalHostAvailable)
+        {
+            return new DoctorCheck(
+                "Plugins", DoctorStatus.Ok, "Disabled (optional external MCP host)");
+        }
+
         if (state.Problem is not null)
         {
             return new DoctorCheck(

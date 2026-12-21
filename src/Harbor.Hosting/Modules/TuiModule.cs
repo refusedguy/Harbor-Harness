@@ -28,11 +28,12 @@ internal static class TuiModule
         HarborCompositionContext ctx)
     {
         // Server mode (HARBOR_MODE=ipc-server, i.e. `harbor serve` / the systemd
-        // unit) renders nothing: pin the harmless plain backend as the default
-        // so a daemon never resolves, or warns about, an interactive renderer
-        // nobody asked for.
+        // unit) renders nothing: skip the whole renderer graph so a daemon never
+        // constructs or roots a backend, UiStore, file-tree loader or git query.
         bool serverMode = string.Equals(
             HarborEnv.Get(HarborEnv.Mode)?.Trim(), "ipc-server", StringComparison.OrdinalIgnoreCase);
+        if (serverMode)
+            return services;
         bool optionExplicit = !string.IsNullOrEmpty(ctx.Options.DefaultTuiRenderer)
             && ctx.Options.DefaultTuiRenderer != "auto";
 #if HARBOR_WITH_SPECTRE_TUI
@@ -42,14 +43,12 @@ internal static class TuiModule
 #endif
         string defaultTui = optionExplicit
             ? ctx.Options.DefaultTuiRenderer!
-            : serverMode ? "plain" : flavorDefault;
+            : flavorDefault;
         // CellForge lives in src/Harbor.Tui.CellForge (always compiled in) and is not gated by
         // HARBOR_WITH_SPECTRE_TUI — the registry resolves its canonical
         // `cellforge` id and the legacy `consoleex` alias on every build.
         string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
         bool envExplicit = !string.IsNullOrWhiteSpace(envTui);
-        // An explicit HARBOR_TUI still wins in server mode (a known id resolves
-        // normally); only the built-in default is pinned to plain above.
         string requested = envExplicit ? envTui.Trim() : defaultTui;
         bool explicitlyRequested = envExplicit || optionExplicit;
 
@@ -66,8 +65,8 @@ internal static class TuiModule
             // #581: the "available" set is `registry.Keys` — the same source the
             // swap table and the resolution above read. There is no second list.
             // A user-chosen id earns the warning; the built-in default landing
-            // on the fallback (minimal builds, server mode) is informational,
-            // not a misconfiguration — never warn about a value nobody set.
+            // on the fallback (minimal builds) is informational, not a
+            // misconfiguration — never warn about a value nobody set.
             string available = string.Join(", ", registry.Keys.Order(StringComparer.Ordinal));
             if (explicitlyRequested)
             {
