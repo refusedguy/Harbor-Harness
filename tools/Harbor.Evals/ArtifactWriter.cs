@@ -41,6 +41,9 @@ internal static class ArtifactWriter
         string? profile_fingerprint = null,
         int? seed = null,
         int workers = 1,
+        string? pair_id = null,
+        string? arm = null,
+        string? ordering = null,
         string? suite = null,
         int? suite_version = null,
         string[]? suite_labels = null);
@@ -97,7 +100,10 @@ internal static class ArtifactWriter
         SecretRedactor redactor,
         int? seed,
         int workers,
-        SuiteManifest? suite = null)
+        SuiteManifest? suite = null,
+        string? pairId = null,
+        string? arm = null,
+        string? ordering = null)
     {
         File.WriteAllText(Path.Combine(attemptRoot, "stdout.raw.log"), redactor.Redact(drive.Stdout));
         File.WriteAllText(Path.Combine(attemptRoot, "stderr.raw.log"), redactor.Redact(drive.Stderr));
@@ -145,6 +151,9 @@ internal static class ArtifactWriter
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
                 workers: workers,
+                pair_id: pairId,
+                arm: arm,
+                ordering: ordering,
                 suite: suite?.Id,
                 suite_version: suite?.Version,
                 suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
@@ -160,7 +169,10 @@ internal static class ArtifactWriter
         int attempt,
         int? seed,
         int workers,
-        SuiteManifest? suite = null)
+        SuiteManifest? suite = null,
+        string? pairId = null,
+        string? arm = null,
+        string? ordering = null)
     {
         Directory.CreateDirectory(attemptRoot);
         var now = DateTimeOffset.UtcNow;
@@ -188,6 +200,9 @@ internal static class ArtifactWriter
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
                 workers: workers,
+                pair_id: pairId,
+                arm: arm,
+                ordering: ordering,
                 suite: suite?.Id,
                 suite_version: suite?.Version,
                 suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
@@ -196,7 +211,7 @@ internal static class ArtifactWriter
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
 
-    private static string? RelativeProfilePath(EvalProfile profile)
+    public static string? RelativeProfilePath(EvalProfile profile)
     {
         if (string.IsNullOrWhiteSpace(profile.ProfilePath))
             return null;
@@ -217,7 +232,7 @@ internal static class ArtifactWriter
         return new ManifestDiff(added, removed, changed);
     }
 
-    private static string GitCommit(string repoRoot)
+    public static string GitCommit(string repoRoot)
     {
         try
         {

@@ -248,6 +248,55 @@ saturated correctness, incomplete cost/usage/trace coverage, mixed cost
 sources, provider pricing estimates and the fact that live evals are not a
 merge gate.
 
+## Paired run planner (Phase C1)
+
+Pass a comma-separated baseline,treatment profile pair to `--profile` to run
+both arms in one batch, or keep one profile for a single-arm run:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks \
+  --profile evals/profiles/openrouter-baseline.json,evals/profiles/openrouter-hashline.json \
+  --attempts 3 --seed 12001 --batch paired-openrouter
+```
+
+Pair validation fails when a profile is missing, more than two profiles are
+given, the two profiles have the same fingerprint, or a pair differs in
+provider or model. A single profile uses arm `single`; a pair uses arms
+`baseline` and `treatment` in that order.
+
+`paired_balanced` ordering shuffles task order with the saved seed and runs
+each task attempt as an adjacent baseline/treatment pair. The first arm
+alternates per attempt and starts are balanced across tasks and globally, so
+neither arm is systematically first. The scheduler uses a fixed SplitMix64
+stream, so the same seed and inputs produce the same schedule across runs.
+`--ordering paired_balanced` is the only supported ordering. The seed
+reproduces the plan, not external model output.
+
+`evaluation-plan.json` is written to the batch directory before the first
+model call and before any attempt runs. It records schema version, seed,
+ordering, scheduler version, attempts per task, arms, workers, commit,
+model/provider/routing, pricing snapshot name and SHA-256, permission profile,
+skills fixture name and fingerprint, profile hashes, per-task config, fixture
+and verifier hashes, and the ordered entries with `sequence`, `pair_id`,
+`task`, `attempt`, `arm`, `profile` and `profile_fingerprint`. When `--suite`
+is used, the plan also records `suite`, `suite_version` and `suite_labels`,
+and the selected tasks feed the paired schedule. `pair_id` is
+`<task>:attempt-<n>` and links the two arm attempts.
+
+Paired artifacts live under `<batch>/<task>/<arm>/attempt-<n>`; single-arm
+runs keep the legacy `<batch>/<task>/attempt-<n>` layout. `attempt.json` adds
+`pair_id`, `arm` and `ordering`. Summary metadata adds `paired`, `arms`,
+`ordering`, `evaluation_plan` and `evaluation_plan_sha256`, and summary items
+carry `pair_id` and `arm`. Aggregate correctness metrics in a paired batch
+combine arms and emit a warning; paired comparison is Phase C2.
+
+Resuming the same batch reuses the existing plan only when the generated plan
+matches exactly (seed passed explicitly or taken from the saved plan, profiles,
+tasks, snapshot and commit). Attempts with both `attempt.json` and
+`verdict.json` are skipped; incomplete attempt directories from an interrupted
+run are reset before the attempt reruns.
+
 ## Seed set → spec 17 §2 scenarios
 
 | Task | Spec §2 scenario |
@@ -452,8 +501,8 @@ non-regression gate.
 ## Open (later phases / follow-ups)
 
 - New realistic tasks and their suite memberships (Phase B2-B3).
-- Paired interleaving planner, evaluation plan and batch comparison (Phase C).
-- Budget flags, artifact split and compact job summaries (Phase C).
+- Batch comparison and paired statistics (Phase C2/C3).
+- Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).
 - Windows verifiers remain unsupported by design.
 - `full_cost_to_success` semantics stay open; the field remains null.
