@@ -58,6 +58,7 @@
       .github/workflows/ publishes with HarborWithAot=true anyway, so "this
       package was an AOT liability" is not a claim anything here can falsify.
     -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
 </Project>

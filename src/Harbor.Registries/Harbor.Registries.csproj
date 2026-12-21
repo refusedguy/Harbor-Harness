@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <!-- #957: Microsoft.Extensions.Logging removed — project uses only ILogger<T>/ILoggerFactory/LogLevel/NullLogger (Logging.Abstractions types). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
     <PackageReference Include="NonBlocking"/>
     <PackageReference Include="ZLinq"/>
     <!--

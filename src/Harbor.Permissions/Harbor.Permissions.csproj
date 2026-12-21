@@ -36,6 +36,7 @@
          transitively via Harbor.Abstractions for Harbor.Application; this
          assembly binds it DIRECTLY, so it is declared. -->
     <PackageReference Include="CSharpFunctionalExtensions"/>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
 </Project>

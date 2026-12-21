@@ -57,6 +57,7 @@
     <!-- Microsoft.Extensions.Logging.Abstractions: ILogger + the BCL
          [LoggerMessage] source generator (AuthStoreLog,
          ProviderPresetCatalogLog). -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
     <!--
       ZLinq replaces System.Linq throughout this assembly for zero-allocation
       LINQ — the same arrangement Harbor.Application uses, and the reason

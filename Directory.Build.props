@@ -397,6 +397,14 @@
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+    <!--
+      .NET 11 enables NuGet package pruning for single-TFM net10.0+ projects.
+      That emits NU1510 against the explicit Microsoft.Extensions.* references
+      the guarded-project contract gate requires as the declared dependency
+      surface. Keep the explicit references and turn pruning off instead of
+      deleting the declarations the gate checks.
+    -->
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
   </PropertyGroup>
 
   <!--
