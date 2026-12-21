@@ -11,12 +11,10 @@ namespace Harbor.Application.Sessions;
 /// </summary>
 public sealed class SystemPromptBuilder : ISystemPromptBuilder
 {
-
     private const string DefaultBasePrompt = """
                                              You are Harbor, a coding agent. Solve tasks with tools. Be precise and minimal.
                                              Rules: read before edit; small targeted diffs; verify after change; prefer dedicated tools over bash. One task per session: when the task changes, start a new session instead of mixing unrelated work.
                                              """;
-
     private const string ToolUsePolicy = """
                                          ## Tool Use
                                          - Call tools only via the provided function-calling interface. Args must match each tool's schema.
@@ -24,8 +22,10 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
                                          - Parallelize independent reads (read/glob/grep). Keep writes and bash sequential.
                                          - After edits: re-read or run a focused check before claiming success.
                                          - Prefer read/glob/grep/edit over bash. Use bash for build, test, git, package managers.
+                                         - Prefer one simple command per bash call; compound commands (;, &&, |, redirects) escalate to approval and are denied in headless runs.
+                                         - Reuse results already in context: do not repeat a read or ls for an unchanged path, do not call edit with identical old/new text, and do not retry an errored call with the same arguments.
+                                         - When a result is spilled, page it with `spill_read` using the marker path; do not open the spill path with `read` or reread the same window.
                                          """;
-
     private const string Constraints = """
                                        ## Constraints
                                        - Stay inside the working directory unless the user asks otherwise.
@@ -251,7 +251,7 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
             }
             builder.AppendLine("</available_skills>");
             builder.AppendLine();
-            builder.AppendLine("Use the `read` tool to read a skill file when the task matches its description.");
+            builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
             builder.AppendLine();
         }
 

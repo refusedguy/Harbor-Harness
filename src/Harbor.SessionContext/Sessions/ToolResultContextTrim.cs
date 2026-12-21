@@ -117,7 +117,7 @@ public static class ToolResultContextTrim
         string note =
             $"\n…[spilled: this output is {spill.CharCount} chars{lines} and did not fit the context. "
             + $"Full output: {spill.Path} ({spill.SizeBytes} bytes). "
-            + $"Read it back with spill_read {{\"path\": \"{spill.Path}\", \"offset\": 1, \"limit\": 200}}, "
+            + $"Read it back with spill_read (not read) {{\"path\": \"{spill.Path}\", \"offset\": 1, \"limit\": 200}}, "
             + $"or search it with grep {{\"pattern\": \"...\", \"path\": \"{spill.Path}\"}}]";
 
         // The head is concatenated as a SPAN: the preview is a fresh string

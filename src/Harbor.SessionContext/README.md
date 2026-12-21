@@ -66,9 +66,10 @@ single answer for all of them:
   rule stays inside the workspace provider, which owns the two roots.
 - **Policy.** Every skill carries an invocation policy — `ModelInvocable` and
   `UserInvocable` — declared where the skill is declared: the front-matter of
-  the skill file (`model-invocable:` / `user-invocable:`), read by the
-  workspace provider. A skill that declares neither is invocable by both, so
-  the flags change nothing for the skills that do not ask for it.
+  the skill file (`model-invocable:` / `user-invocable:`, plus the OpenCode
+  spelling `disable-model-invocation: true`), read by the workspace provider.
+  A skill that declares none of them is invocable by both, so the flags change
+  nothing for the skills that do not ask for it.
 - **Matrix.** `SkillPolicyMatrix` narrows by request context — source, mode,
   category — as DATA (a list of rows), never as code. It narrows and never
   widens: a skill the provider kept from a caller stays kept. A request no row

@@ -34,11 +34,11 @@ namespace Harbor.Tools.Builtin;
 [ToolInfo(
     "goal",
     "Goal",
-    "Report the outcome of the session's goal. Use operation \"complete\" when the objective is actually met and verified, and operation \"block\" with a reason when you cannot proceed and know what is missing. Do not call it while the objective is still open.",
-    PromptSnippet = "goal: report the goal as complete (with evidence) or blocked (with the reason)",
+    "Report the outcome of an active session goal. Use operation \"complete\" when the objective is actually met and verified, and operation \"block\" with a reason when you cannot proceed and know what is missing. Call it only when the session has a goal (a goal round prompt names this tool); on an ordinary task it fails with \"has no goal\". Do not call it while the objective is still open.",
+    PromptSnippet = "goal: report an active session goal as complete or blocked",
     PromptGuidelines = new[]
     {
-        "call goal with operation \"complete\" only after you verified the objective",
+        "call goal only when a goal round prompt names it, and complete only after you verified the objective",
         "call goal with operation \"block\" and a reason when something is missing",
         "the goal's phase is durable — say what is true, not what would look good"
     },
