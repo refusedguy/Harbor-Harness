@@ -156,6 +156,41 @@ public class TraceMetricsTests
     }
 
     [Test]
+    public async Task ContextFirstRequestMetrics_AreParsedWithoutInventingMissingFields()
+    {
+        using var temp = new TempDirectory();
+        string attempt = Path.Combine(temp.Root, "attempt");
+        EvalTestSupport.WriteTraceLines(attempt, "a-root",
+            """{"kind":"llm","session_id":"s1","provider":"openrouter","model":"m","tokens_in":100,"tokens_cache_read":25,"ttft_ms":100,"system_prompt_chars":1234,"system_prompt_tokens_estimated":309,"tool_definition_count":12,"tool_definition_bytes":5678,"tool_definition_tokens_estimated":1420,"skill_catalog_count":4,"skill_catalog_chars":812,"skill_catalog_tokens_estimated":203,"project_context_tokens_estimated":50,"message_history_tokens_estimated":600,"provider_input_tokens_actual":125,"context_window":8192,"reserved_output_tokens":1024,"estimated_remaining_budget":4839}""",
+            """{"kind":"turn","session_id":"s1","duration_ms":50,"system_prompt_chars":9999}""");
+
+        TraceStatsArtifact stats = TraceMetricsBuilder.Build(attempt);
+        TraceContextRequestMetrics? first = stats.Context.FirstRequest;
+        await Assert.That(first).IsNotNull();
+        await Assert.That(first!.SystemPromptChars ?? -1).IsEqualTo(1234);
+        await Assert.That(first.SystemPromptTokensEstimated ?? -1).IsEqualTo(309);
+        await Assert.That(first.ToolDefinitionCount ?? -1).IsEqualTo(12);
+        await Assert.That(first.ToolDefinitionBytes ?? -1).IsEqualTo(5678);
+        await Assert.That(first.ToolDefinitionTokensEstimated ?? -1).IsEqualTo(1420);
+        await Assert.That(first.SkillCatalogCount ?? -1).IsEqualTo(4);
+        await Assert.That(first.SkillCatalogChars ?? -1).IsEqualTo(812);
+        await Assert.That(first.SkillCatalogTokensEstimated ?? -1).IsEqualTo(203);
+        await Assert.That(first.ProjectContextTokensEstimated ?? -1).IsEqualTo(50);
+        await Assert.That(first.MessageHistoryTokensEstimated ?? -1).IsEqualTo(600);
+        await Assert.That(first.ProviderInputTokensActual ?? -1).IsEqualTo(125);
+        await Assert.That(first.ContextWindow ?? -1).IsEqualTo(8192);
+        await Assert.That(first.ReservedOutputTokens ?? -1).IsEqualTo(1024);
+        await Assert.That(first.EstimatedRemainingBudget ?? -1).IsEqualTo(4839);
+
+        using var tempOld = new TempDirectory();
+        string oldAttempt = Path.Combine(tempOld.Root, "attempt");
+        EvalTestSupport.WriteTraceLines(oldAttempt, "old",
+            """{"kind":"llm","session_id":"old","provider":"openrouter","model":"m","tokens_in":10,"tokens_out":1}""");
+        TraceStatsArtifact old = TraceMetricsBuilder.Build(oldAttempt);
+        await Assert.That(old.Context.FirstRequest is null).IsTrue();
+    }
+
+    [Test]
     public async Task MissingAndCorruptTraces_ReportCoverageFailClosed()
     {
         TraceStatsArtifact missing = TraceMetricsBuilder.BuildFromFiles([], null);

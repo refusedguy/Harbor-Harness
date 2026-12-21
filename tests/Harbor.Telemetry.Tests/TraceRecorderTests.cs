@@ -113,6 +113,77 @@ public class TraceRecorderTests
     }
 
     [Test]
+    public async Task TurnAndLlmRecords_IncludeContextObservabilityFields()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            const string session = "sess-context";
+            using (var recorder = TraceRecorder.Start(root))
+            {
+                Emit("Turn", session, activity =>
+                {
+                    activity.SetTag("turn.id", 1);
+                    activity.SetTag("tokens.in", 100);
+                    activity.SetTag("tokens.cache_read", 25);
+                    SetContextTags(activity);
+                    activity.SetTag("context.provider_input_tokens_actual", 125L);
+                });
+                Emit("LLM.Call", session, activity =>
+                {
+                    activity.SetTag("gen_ai.provider.name", "openai");
+                    activity.SetTag("gen_ai.request.model", "gpt-test");
+                    activity.SetTag("gen_ai.prompt.tokens", 100);
+                    activity.SetTag("gen_ai.cache_read.tokens", 25);
+                    SetContextTags(activity);
+                    activity.SetTag("context.provider_input_tokens_actual", 125L);
+                });
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", session + ".jsonl"));
+            await Assert.That(events.Count).IsEqualTo(2);
+            foreach (JsonElement record in events)
+            {
+                await Assert.That(record.GetProperty("system_prompt_chars").GetInt32()).IsEqualTo(1_234);
+                await Assert.That(record.GetProperty("system_prompt_tokens_estimated").GetInt32()).IsEqualTo(309);
+                await Assert.That(record.GetProperty("tool_definition_count").GetInt32()).IsEqualTo(12);
+                await Assert.That(record.GetProperty("tool_definition_bytes").GetInt64()).IsEqualTo(5_678L);
+                await Assert.That(record.GetProperty("tool_definition_tokens_estimated").GetInt32()).IsEqualTo(1_420);
+                await Assert.That(record.GetProperty("skill_catalog_count").GetInt32()).IsEqualTo(4);
+                await Assert.That(record.GetProperty("skill_catalog_chars").GetInt32()).IsEqualTo(812);
+                await Assert.That(record.GetProperty("skill_catalog_tokens_estimated").GetInt32()).IsEqualTo(203);
+                await Assert.That(record.GetProperty("project_context_tokens_estimated").GetInt32()).IsEqualTo(50);
+                await Assert.That(record.GetProperty("message_history_tokens_estimated").GetInt32()).IsEqualTo(600);
+                await Assert.That(record.GetProperty("provider_input_tokens_actual").GetInt64()).IsEqualTo(125L);
+                await Assert.That(record.GetProperty("context_window").GetInt32()).IsEqualTo(8_192);
+                await Assert.That(record.GetProperty("reserved_output_tokens").GetInt32()).IsEqualTo(1_024);
+                await Assert.That(record.GetProperty("estimated_remaining_budget").GetInt32()).IsEqualTo(4_839);
+            }
+        }
+        finally
+        {
+            DeleteRoot(root);
+        }
+    }
+
+    private static void SetContextTags(Activity activity)
+    {
+        activity.SetTag("context.system_prompt_chars", 1_234);
+        activity.SetTag("context.system_prompt_tokens_estimated", 309);
+        activity.SetTag("context.tool_definition_count", 12);
+        activity.SetTag("context.tool_definition_bytes", 5_678L);
+        activity.SetTag("context.tool_definition_tokens_estimated", 1_420);
+        activity.SetTag("context.skill_catalog_count", 4);
+        activity.SetTag("context.skill_catalog_chars", 812);
+        activity.SetTag("context.skill_catalog_tokens_estimated", 203);
+        activity.SetTag("context.project_context_tokens_estimated", 50);
+        activity.SetTag("context.message_history_tokens_estimated", 600);
+        activity.SetTag("context.context_window", 8_192);
+        activity.SetTag("context.reserved_output_tokens", 1_024);
+        activity.SetTag("context.estimated_remaining_budget", 4_839);
+    }
+
+    [Test]
     public async Task ToolArgs_RedactsSecretsAndTruncatesLongValues()
     {
         string root = CreateTempRoot();

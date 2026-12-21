@@ -88,6 +88,25 @@ internal sealed class TraceContextStats
     [JsonPropertyName("first_call_input_tokens")] public long? FirstCallInputTokens { get; set; }
     [JsonPropertyName("peak_input_tokens")] public long? PeakInputTokens { get; set; }
     [JsonPropertyName("compactions")] public int Compactions { get; set; }
+    [JsonPropertyName("first_request")] public TraceContextRequestMetrics? FirstRequest { get; set; }
+}
+
+internal sealed class TraceContextRequestMetrics
+{
+    [JsonPropertyName("system_prompt_chars")] public int? SystemPromptChars { get; set; }
+    [JsonPropertyName("system_prompt_tokens_estimated")] public int? SystemPromptTokensEstimated { get; set; }
+    [JsonPropertyName("tool_definition_count")] public int? ToolDefinitionCount { get; set; }
+    [JsonPropertyName("tool_definition_bytes")] public long? ToolDefinitionBytes { get; set; }
+    [JsonPropertyName("tool_definition_tokens_estimated")] public int? ToolDefinitionTokensEstimated { get; set; }
+    [JsonPropertyName("skill_catalog_count")] public int? SkillCatalogCount { get; set; }
+    [JsonPropertyName("skill_catalog_chars")] public int? SkillCatalogChars { get; set; }
+    [JsonPropertyName("skill_catalog_tokens_estimated")] public int? SkillCatalogTokensEstimated { get; set; }
+    [JsonPropertyName("project_context_tokens_estimated")] public int? ProjectContextTokensEstimated { get; set; }
+    [JsonPropertyName("message_history_tokens_estimated")] public int? MessageHistoryTokensEstimated { get; set; }
+    [JsonPropertyName("provider_input_tokens_actual")] public long? ProviderInputTokensActual { get; set; }
+    [JsonPropertyName("context_window")] public int? ContextWindow { get; set; }
+    [JsonPropertyName("reserved_output_tokens")] public int? ReservedOutputTokens { get; set; }
+    [JsonPropertyName("estimated_remaining_budget")] public int? EstimatedRemainingBudget { get; set; }
 }
 
 internal sealed class TraceCacheStats

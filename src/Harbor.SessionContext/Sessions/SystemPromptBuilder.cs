@@ -232,27 +232,7 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
         //    bytes per prompt — negligible vs. the per-skill description text.
         if (context.Skills.Count > 0)
         {
-            builder.AppendLine("## Available Skills");
-            builder.AppendLine("The following skills provide specialized instructions:");
-            builder.AppendLine();
-            builder.AppendLine("<available_skills>");
-            // #1240: same pre-sorted contract as the tools section above.
-            IReadOnlyList<SkillDescriptor> skills = IsSortedBySkillName(context.Skills)
-                ? context.Skills
-                : SortedSkillsCopy(context.Skills);
-            for (int i = 0; i < skills.Count; i++)
-            {
-                SkillDescriptor skill = skills[i];
-                builder.Append("  <skill>").AppendLine();
-                builder.Append("    <name>").Append(skill.Name).AppendLine("</name>");
-                builder.Append("    <description>").Append(skill.Description).AppendLine("</description>");
-                builder.Append("    <location>").Append(skill.FilePath).AppendLine("</location>");
-                builder.AppendLine("  </skill>");
-            }
-            builder.AppendLine("</available_skills>");
-            builder.AppendLine();
-            builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
-            builder.AppendLine();
+            AppendSkillsSection(builder, context.Skills);
         }
 
         // 8. Project context (dynamic tail — kept after the separator so the
@@ -268,10 +248,40 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
     }
 
     /// <summary>
+    ///     Renders the model-facing skill catalog section. Shared by the prompt
+    ///     builder and the context measurement so the reported size is the text
+    ///     the model actually receives.
+    /// </summary>
+    internal static void AppendSkillsSection(StringBuilder builder, IReadOnlyList<SkillDescriptor> skills)
+    {
+        builder.AppendLine("## Available Skills");
+        builder.AppendLine("The following skills provide specialized instructions:");
+        builder.AppendLine();
+        builder.AppendLine("<available_skills>");
+        // #1240: same pre-sorted contract as the tools section above.
+        IReadOnlyList<SkillDescriptor> sorted = IsSortedBySkillName(skills)
+            ? skills
+            : SortedSkillsCopy(skills);
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            SkillDescriptor skill = sorted[i];
+            builder.Append("  <skill>").AppendLine();
+            builder.Append("    <name>").Append(skill.Name).AppendLine("</name>");
+            builder.Append("    <description>").Append(skill.Description).AppendLine("</description>");
+            builder.Append("    <location>").Append(skill.FilePath).AppendLine("</location>");
+            builder.AppendLine("  </skill>");
+        }
+        builder.AppendLine("</available_skills>");
+        builder.AppendLine();
+        builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
+        builder.AppendLine();
+    }
+
+    /// <summary>
     ///     Renders the dynamic project-context section. Kept separate from the
     ///     static prompt so a context-file edit changes only this trailing block.
     /// </summary>
-    internal string BuildDynamicContextBlock(IReadOnlyList<ContextFile> files)
+    internal static string BuildDynamicContextBlock(IReadOnlyList<ContextFile> files)
     {
         if (files.Count == 0)
         {

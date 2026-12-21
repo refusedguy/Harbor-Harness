@@ -144,6 +144,8 @@ internal sealed class TurnRunner(
     private readonly object _toolTableGate = new();
     private IReadOnlyList<ToolDescriptor>? _lastResolvedTools;
     private ToolDefinition[]? _lastToolDefinitions;
+    private ToolDefinition[]? _lastMeasuredToolDefinitions;
+    private ToolDefinitionMetrics _lastToolDefinitionMetrics;
 
     // #1612: the history-shaping seam — truncation and the compacted view run
     // through this contract, never through the CompactionPolicy statics directly.
@@ -267,7 +269,7 @@ internal sealed class TurnRunner(
         await eventBus.PublishAsync(new TurnStartEvent(turn, session.Session.Id), CancellationToken.None).ConfigureAwait(false);
 
         TurnRequestPlan plan = await BuildTurnRequestAsync(
-            session, agent, model, turn, truncationFallback, ct).ConfigureAwait(false);
+            session, agent, model, turn, truncationFallback, activity, ct).ConfigureAwait(false);
         IReadOnlyList<AgentMessage> turnMessages = plan.TurnMessages;
         truncationFallback = plan.TruncationFallback;
         LlmRequest request = plan.Request;
@@ -306,7 +308,8 @@ internal sealed class TurnRunner(
         // 6. Stream LLM — retry policy + reactive overflow recovery live in
         // StreamWithOverflowRecoveryAsync; this method only reads the verdict.
         TurnStreamAttempt attempt = await StreamWithOverflowRecoveryAsync(
-            client, model, session, turn, turnMessages, request, plan.RebuildRequest, budget, ct).ConfigureAwait(false);
+            client, model, session, turn, turnMessages, request, plan.RebuildRequest,
+            plan.ContextSnapshot, activity, budget, ct).ConfigureAwait(false);
         Result<TurnStreamResult, StreamFailure> outcome = attempt.Outcome;
         string? overflowNote = attempt.OverflowNote;
         AssistantMessage? lastPartial = attempt.LastPartial;
@@ -564,7 +567,8 @@ internal sealed class TurnRunner(
         IReadOnlyList<AgentMessage> TurnMessages,
         LlmRequest Request,
         Func<IReadOnlyList<AgentMessage>, LlmRequest> RebuildRequest,
-        bool TruncationFallback);
+        bool TruncationFallback,
+        ContextObservabilitySnapshot? ContextSnapshot);
 
     /// <summary>
     ///     The stream verdict plus the two facts the terminal paths need:
@@ -587,6 +591,7 @@ internal sealed class TurnRunner(
         ModelInfo model,
         int turn,
         bool truncationFallback,
+        Activity? activity,
         CancellationToken ct)
     {
         // The compacted view of the history, not the raw append-only
@@ -642,6 +647,19 @@ internal sealed class TurnRunner(
         // 4/5. Build request — the ToolDefinition array is built once per resolved
         // set and shared across turns (#1100); a new set rebuilds once.
         var toolDefs = GetOrBuildToolDefinitions(resolvedTools);
+        ContextObservabilitySnapshot? contextSnapshot = null;
+        if (activity is not null)
+        {
+            ToolDefinitionMetrics toolMetrics = GetOrMeasureToolDefinitions(toolDefs);
+            contextSnapshot = ContextObservability.Measure(
+                systemPrompt,
+                toolMetrics,
+                skills,
+                contextFiles,
+                turnMessages,
+                model);
+            TagContextObservability(activity, contextSnapshot);
+        }
         // Ф6/A1: the system prompt is stable across turns (tools/agent rarely change
         // mid-run and A2 memoizes rebuilds), so every request is a prefix-cache
         // candidate — flag it Ephemeral for providers that support cache_control.
@@ -662,7 +680,12 @@ internal sealed class TurnRunner(
                 agent.ReasoningEffort).WithSessionAffinity(session.Session.Id).Build();
         }
 
-        return new TurnRequestPlan(turnMessages, RebuildRequest(turnMessages), RebuildRequest, truncationFallback);
+        return new TurnRequestPlan(
+            turnMessages,
+            RebuildRequest(turnMessages),
+            RebuildRequest,
+            truncationFallback,
+            contextSnapshot);
     }
 
     /// <summary>
@@ -678,6 +701,8 @@ internal sealed class TurnRunner(
         IReadOnlyList<AgentMessage> turnMessages,
         LlmRequest request,
         Func<IReadOnlyList<AgentMessage>, LlmRequest> rebuildRequest,
+        ContextObservabilitySnapshot? contextSnapshot,
+        Activity? activity,
         RunBudgetTracker? budget,
         CancellationToken ct)
     {
@@ -749,6 +774,12 @@ internal sealed class TurnRunner(
 
             turnMessages = recovery.TurnMessages;
             request = rebuildRequest(turnMessages);
+            if (contextSnapshot is not null)
+            {
+                contextSnapshot = ContextObservability.WithMessageHistory(
+                    contextSnapshot, turnMessages);
+                TagContextObservability(activity, contextSnapshot);
+            }
             retries++;
             TurnRunnerLog.OverflowRetrying(logger, turn, overflowRetries, recovery.TokensBefore, recovery.TokensAfter);
             outcome = await StreamTurnAsync(request).ConfigureAwait(false);
@@ -1535,6 +1566,31 @@ internal sealed class TurnRunner(
     }
 
     /// <summary>
+    ///     Cold-path measurement of the API tool table, cached alongside the
+    ///     table so an unchanged resolved set is measured once per process.
+    /// </summary>
+    private ToolDefinitionMetrics GetOrMeasureToolDefinitions(ToolDefinition[] toolDefs)
+    {
+        lock (_toolTableGate)
+        {
+            if (ReferenceEquals(_lastMeasuredToolDefinitions, toolDefs))
+            {
+                return _lastToolDefinitionMetrics;
+            }
+        }
+
+        ToolDefinitionMetrics measured = ContextObservability.MeasureToolDefinitions(toolDefs);
+
+        lock (_toolTableGate)
+        {
+            _lastMeasuredToolDefinitions = toolDefs;
+            _lastToolDefinitionMetrics = measured;
+        }
+
+        return measured;
+    }
+
+    /// <summary>
     ///     How long the durability checkpoint may take to settle once the run
     ///     token is gone (#2216). Crush settles a cancelled turn with
     ///     <c>WithTimeout(WithoutCancel(ctx), 5s)</c>: the stop may not reach
@@ -1592,7 +1648,30 @@ internal sealed class TurnRunner(
         if (usage.CacheReadTokens is int cacheRead) activity.SetTag("tokens.cache_read", cacheRead);
         if (usage.CacheWriteTokens is int cacheWrite) activity.SetTag("tokens.cache_write", cacheWrite);
         if (usage.ReasoningTokens is int reasoning) activity.SetTag("tokens.reasoning", reasoning);
+        long actualInput = (long)usage.InputTokens
+            + (usage.CacheReadTokens ?? 0)
+            + (usage.CacheWriteTokens ?? 0);
+        activity.SetTag("context.provider_input_tokens_actual", actualInput);
         if (!model.Pricing.IsUnknown) activity.SetTag("turn.cost_usd", decimal.ToDouble(model.Pricing.CalculateCost(usage)));
+    }
+
+    private static void TagContextObservability(Activity? activity, ContextObservabilitySnapshot snapshot)
+    {
+        if (activity is null) return;
+        activity.SetTag("context.system_prompt_chars", snapshot.SystemPromptChars);
+        activity.SetTag("context.system_prompt_tokens_estimated", snapshot.SystemPromptTokensEstimated);
+        activity.SetTag("context.tool_definition_count", snapshot.ToolDefinitionCount);
+        activity.SetTag("context.tool_definition_bytes", snapshot.ToolDefinitionBytes);
+        activity.SetTag("context.tool_definition_tokens_estimated", snapshot.ToolDefinitionTokensEstimated);
+        activity.SetTag("context.skill_catalog_count", snapshot.SkillCatalogCount);
+        activity.SetTag("context.skill_catalog_chars", snapshot.SkillCatalogChars);
+        activity.SetTag("context.skill_catalog_tokens_estimated", snapshot.SkillCatalogTokensEstimated);
+        activity.SetTag("context.project_context_tokens_estimated", snapshot.ProjectContextTokensEstimated);
+        activity.SetTag("context.message_history_tokens_estimated", snapshot.MessageHistoryTokensEstimated);
+        activity.SetTag("context.context_window", snapshot.ContextWindow);
+        activity.SetTag("context.reserved_output_tokens", snapshot.ReservedOutputTokens);
+        if (snapshot.EstimatedRemainingBudget is int remaining)
+            activity.SetTag("context.estimated_remaining_budget", remaining);
     }
 
     private static string StopReasonName(StopReason reason) => reason switch

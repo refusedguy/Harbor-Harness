@@ -37,6 +37,7 @@ internal static class TraceMetricsBuilder
         int spillReads = 0, wrongToolReads = 0, compactions = 0;
         int repairAttempted = 0, repairApplied = 0, repairFailed = 0;
         long? firstCallInput = null, peakInput = null;
+        TraceContextRequestMetrics? firstRequest = null;
         bool sawLlmUsage = false;
         long sumInput = 0, sumCacheRead = 0, sumCacheWrite = 0;
         int childCalls = 0;
@@ -106,6 +107,7 @@ internal static class TraceMetricsBuilder
                             ttftSum += ttft;
                         }
 
+                        firstRequest ??= ReadContextRequest(root);
                         bool hasUsage = HasTokenUsage(root);
                         long? inTokens = TraceJson.GetLong(root, "tokens_in");
                         long? cacheReadTokens = TraceJson.GetLong(root, "tokens_cache_read");
@@ -133,6 +135,7 @@ internal static class TraceMetricsBuilder
                     }
                     else if (kind == "turn")
                     {
+                        firstRequest ??= ReadContextRequest(root);
                         turns++;
                         durationMs += TraceJson.GetDouble(root, "duration_ms") ?? 0;
                     }
@@ -235,6 +238,7 @@ internal static class TraceMetricsBuilder
             FirstCallInputTokens = firstCallInput,
             PeakInputTokens = peakInput,
             Compactions = compactions,
+            FirstRequest = firstRequest,
         };
         stats.Cache = new TraceCacheStats
         {
@@ -481,6 +485,44 @@ internal static class TraceMetricsBuilder
         TraceJson.HasNumber(root, "tokens_in") || TraceJson.HasNumber(root, "tokens_out")
         || TraceJson.HasNumber(root, "tokens_cache_read") || TraceJson.HasNumber(root, "tokens_cache_write")
         || TraceJson.HasNumber(root, "tokens_reasoning");
+
+    private static TraceContextRequestMetrics? ReadContextRequest(JsonElement root)
+    {
+        var metrics = new TraceContextRequestMetrics
+        {
+            SystemPromptChars = TraceJson.GetInt(root, "system_prompt_chars"),
+            SystemPromptTokensEstimated = TraceJson.GetInt(root, "system_prompt_tokens_estimated"),
+            ToolDefinitionCount = TraceJson.GetInt(root, "tool_definition_count"),
+            ToolDefinitionBytes = TraceJson.GetLong(root, "tool_definition_bytes"),
+            ToolDefinitionTokensEstimated = TraceJson.GetInt(root, "tool_definition_tokens_estimated"),
+            SkillCatalogCount = TraceJson.GetInt(root, "skill_catalog_count"),
+            SkillCatalogChars = TraceJson.GetInt(root, "skill_catalog_chars"),
+            SkillCatalogTokensEstimated = TraceJson.GetInt(root, "skill_catalog_tokens_estimated"),
+            ProjectContextTokensEstimated = TraceJson.GetInt(root, "project_context_tokens_estimated"),
+            MessageHistoryTokensEstimated = TraceJson.GetInt(root, "message_history_tokens_estimated"),
+            ProviderInputTokensActual = TraceJson.GetLong(root, "provider_input_tokens_actual"),
+            ContextWindow = TraceJson.GetInt(root, "context_window"),
+            ReservedOutputTokens = TraceJson.GetInt(root, "reserved_output_tokens"),
+            EstimatedRemainingBudget = TraceJson.GetInt(root, "estimated_remaining_budget"),
+        };
+        return HasAnyContextMetric(metrics) ? metrics : null;
+    }
+
+    private static bool HasAnyContextMetric(TraceContextRequestMetrics metrics) =>
+        metrics.SystemPromptChars.HasValue
+        || metrics.SystemPromptTokensEstimated.HasValue
+        || metrics.ToolDefinitionCount.HasValue
+        || metrics.ToolDefinitionBytes.HasValue
+        || metrics.ToolDefinitionTokensEstimated.HasValue
+        || metrics.SkillCatalogCount.HasValue
+        || metrics.SkillCatalogChars.HasValue
+        || metrics.SkillCatalogTokensEstimated.HasValue
+        || metrics.ProjectContextTokensEstimated.HasValue
+        || metrics.MessageHistoryTokensEstimated.HasValue
+        || metrics.ProviderInputTokensActual.HasValue
+        || metrics.ContextWindow.HasValue
+        || metrics.ReservedOutputTokens.HasValue
+        || metrics.EstimatedRemainingBudget.HasValue;
 
     private static bool IsEditTool(string name) => name is "edit" or "patch" or "multi_edit";
     private static bool IsMutationTool(string name) => name is "edit" or "patch" or "multi_edit" or "write";

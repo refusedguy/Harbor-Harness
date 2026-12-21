@@ -63,6 +63,7 @@ internal sealed partial class EvalContractJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(TraceRepetitionStats))]
 [JsonSerializable(typeof(TraceSpillStats))]
 [JsonSerializable(typeof(TraceContextStats))]
+[JsonSerializable(typeof(TraceContextRequestMetrics))]
 [JsonSerializable(typeof(TraceCacheStats))]
 [JsonSerializable(typeof(TraceSubagentStats))]
 [JsonSerializable(typeof(TraceRecoveryStats))]

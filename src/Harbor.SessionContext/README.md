@@ -36,6 +36,8 @@ public sealed class SessionForkService;                        // Sessions/ — 
 public sealed record IsolatedWorkspace;                       // Sessions/ — the materialized run worktree
 public static class ToolResultContextTrim;                    // Sessions/ — caps a tool result's context cost
 public static class UnresolvedToolCallRepair;                // Sessions/ — closes a tool_use that never got its tool_result (#1751)
+public static class ContextObservability;                     // Sessions/ — char/byte/local-estimate context breakdown
+public sealed record ContextObservabilitySnapshot;            // Sessions/ — per-request metrics recorded on trace spans
 ```
 
 Also moved beyond the issue's list, because the cohort bound them in code and

@@ -248,6 +248,14 @@ public abstract class ProviderLlmClientBase
         activity.SetTag("gen_ai.request.model", request.Model);
         if (parent?.GetTagItem("session.id") is string sessionId && sessionId.Length > 0) activity.SetTag("session.id", sessionId);
         if (parent?.GetTagItem("llm.retries") is int retries) activity.SetTag("llm.retries", retries);
+        if (parent is not null)
+        {
+            foreach (KeyValuePair<string, object?> tag in parent.TagObjects)
+            {
+                if (tag.Key.StartsWith("context.", StringComparison.Ordinal))
+                    activity.SetTag(tag.Key, tag.Value);
+            }
+        }
         return activity;
     }
 
@@ -263,6 +271,10 @@ public abstract class ProviderLlmClientBase
             if (usage.CacheReadTokens is int cacheRead) activity.SetTag("gen_ai.cache_read.tokens", cacheRead);
             if (usage.CacheWriteTokens is int cacheWrite) activity.SetTag("gen_ai.cache_write.tokens", cacheWrite);
             if (usage.ReasoningTokens is int reasoning) activity.SetTag("gen_ai.reasoning.tokens", reasoning);
+            long actualInput = (long)usage.InputTokens
+                + (usage.CacheReadTokens ?? 0)
+                + (usage.CacheWriteTokens ?? 0);
+            activity.SetTag("context.provider_input_tokens_actual", actualInput);
         }
     }
 
