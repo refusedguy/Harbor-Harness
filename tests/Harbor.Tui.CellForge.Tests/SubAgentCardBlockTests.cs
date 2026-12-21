@@ -176,6 +176,10 @@ public sealed class SubAgentCardBlockTests
         using var bridge = new ChatScreenBridge(bus, panel, new StatusViewModel(), autoSubscribe: false);
 
         await bridge.AcceptAsync(new AgentStartEvent(
+            "parent",
+            [],
+            Kind: SessionKind.User) { Timestamp = Start });
+        await bridge.AcceptAsync(new AgentStartEvent(
             "sub-a",
             [Prompt("sub-a", "explore", "gpt-a")],
             Kind: SessionKind.Subagent) { Timestamp = Start });

@@ -156,7 +156,9 @@ public sealed class ChatScreenBridge : IDisposable
         // Per-event control flow (child routing, history replay, status/gates)
         // lives in the dispatcher; the nested LlmEvent dispatch stays with the
         // #1494 visitor owned by this bridge.
-        if (evt is AgentStartEvent { Kind: SessionKind.Subagent } && !_subAgentCardAttached)
+        if (evt is AgentStartEvent { Kind: SessionKind.Subagent }
+            && !_subAgentCardAttached
+            && !_cards.TryGetRunningTask(out _))
         {
             _subAgentCardAttached = true;
             _panel.Timeline.Append(_subAgentCard);
