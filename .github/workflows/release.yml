@@ -312,7 +312,9 @@ jobs:
           tar -xzf "harbor-${{ matrix.rid }}.tar.gz" -C ext
           version_output="$(ext/Harbor.App.Cli --version)"
           echo "$version_output"
-          reported="$(printf '%s\n' "$version_output" | head -n 1)"
+          # --version logs its startup lines before the version line; select the
+          # version line itself so the smoke asserts the version, not log order.
+          reported="$(printf '%s\n' "$version_output" | grep -E '^Harbor v[0-9]' | tail -n 1 || true)"
           test "$reported" = "Harbor v${VERSION}" \
             || { echo "::error::--version reported '${reported}', expected 'Harbor v${VERSION}'"; exit 1; }
           ext/Harbor.App.Cli --help > /dev/null
@@ -343,7 +345,9 @@ jobs:
           $versionLines = & ext/Harbor.App.Cli.exe --version
           if ($LASTEXITCODE -ne 0) { throw "--version exited $LASTEXITCODE" }
           $versionLines | ForEach-Object { Write-Output $_ }
-          $reported = [string]($versionLines | Select-Object -First 1)
+          # --version logs its startup lines before the version line; select the
+          # version line itself so the smoke asserts the version, not log order.
+          $reported = [string]($versionLines | Where-Object { $_ -match '^Harbor v[0-9]' } | Select-Object -Last 1)
           if ($reported -ne "Harbor v$env:VERSION") {
             throw "--version reported '$reported', expected 'Harbor v$env:VERSION'"
           }
@@ -364,7 +368,9 @@ jobs:
           tar -xzf "harbor-${{ matrix.rid }}.tar.gz" -C ext
           version_output="$(ext/Harbor.App.Cli --version)"
           echo "$version_output"
-          reported="$(printf '%s\n' "$version_output" | head -n 1)"
+          # --version logs its startup lines before the version line; select the
+          # version line itself so the smoke asserts the version, not log order.
+          reported="$(printf '%s\n' "$version_output" | grep -E '^Harbor v[0-9]' | tail -n 1 || true)"
           test "$reported" = "Harbor v${VERSION}" \
             || { echo "::error::--version reported '${reported}', expected 'Harbor v${VERSION}'"; exit 1; }
           ext/Harbor.App.Cli --help > /dev/null
