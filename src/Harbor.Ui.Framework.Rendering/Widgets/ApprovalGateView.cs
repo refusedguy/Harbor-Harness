@@ -289,7 +289,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             string hint = _editingReason
                 ? "deny reason: " + _reasonInput + "_"
                 : HintLine;
-            CellStyle hintStyle = _editingReason ? ChatPalette.Warning : ChatPalette.Dim;
+            CellStyle hintStyle = _editingReason ? new CellStyle(ChatPalette.Warning) : ChatPalette.Dim;
             buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(hint, ctx.Rect.Width, string.Empty), hintStyle);
             PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, headerStyle);
             return;
