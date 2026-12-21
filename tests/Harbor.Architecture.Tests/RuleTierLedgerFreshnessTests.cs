@@ -5,9 +5,11 @@
 // by hand: this test recomputes cs_files, tree_lines, top_level_classes,
 // classes_with_tests and test_attributes, then compares them with the ledger
 // and with the set of test-bearing class names in `rules`. It also checks the
-// guards-only tier/cost counters and that every ledger entry names a file that
-// exists. No class-name grep against a fixed allow-list: a new or deleted test
-// class moves the count and fails here until the ledger is refreshed.
+// guards-only tier/cost counters, that every ledger entry names a file that
+// exists, and that each entry's tests/file_lines and suggested prose metadata
+// match the class it names. No class-name grep against a fixed allow-list: a
+// new or deleted test class moves the count and fails here until the ledger is
+// refreshed (gen-artifacts --write infers the new row).
 
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -41,19 +43,25 @@ public sealed class RuleTierLedgerFreshnessTests
 
         var classNames = new HashSet<string>(StringComparer.Ordinal);
         var testedClasses = new HashSet<string>(StringComparer.Ordinal);
+        var testCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var fileLinesByPath = new Dictionary<string, int>(StringComparer.Ordinal);
         int treeLines = 0;
         int testAttributes = 0;
 
         foreach (string file in files)
         {
             string text = SharedSourceTreeSnapshot.ReadText(file);
+            int fileLines = 0;
             foreach (char c in text)
             {
                 if (c == '\n')
                 {
                     treeLines++;
+                    fileLines++;
                 }
             }
+
+            fileLinesByPath[Path.GetRelativePath(root!, file).Replace('\\', '/')] = fileLines;
 
             string? current = null;
             foreach (string line in SourceTreeLines.SplitLikeReadLine(text))
@@ -74,6 +82,7 @@ public sealed class RuleTierLedgerFreshnessTests
                     if (current is not null && classNames.Contains(current))
                     {
                         testedClasses.Add(current);
+                        testCounts[current] = testCounts.GetValueOrDefault(current) + 1;
                     }
                 }
             }
@@ -98,8 +107,9 @@ public sealed class RuleTierLedgerFreshnessTests
             .IsEqualTo(classNames.Count - testedClasses.Count)
             .Because("helper_classes_without_tests is derived from the two class counts");
 
-        var entries = new List<(string Id, string File, string Kind, string Tier, int Cost)>();
+        var entries = new List<(string Id, string File, string Kind, string Tier, int Cost, int Tests, int FileLines)>();
         var duplicateIds = new List<string>();
+        var incompleteMetadata = new List<string>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (JsonElement entry in rootElement.GetProperty("rules").EnumerateArray())
@@ -115,7 +125,21 @@ public sealed class RuleTierLedgerFreshnessTests
                 entry.GetProperty("file").GetString()!,
                 entry.GetProperty("kind").GetString()!,
                 entry.GetProperty("tier").GetString()!,
-                entry.GetProperty("false_positive_cost").GetInt32()));
+                entry.GetProperty("false_positive_cost").GetInt32(),
+                entry.GetProperty("tests").GetInt32(),
+                entry.GetProperty("file_lines").GetInt32()));
+
+            bool hasMetadata =
+                !string.IsNullOrWhiteSpace(entry.GetProperty("subject").GetString()) &&
+                !string.IsNullOrWhiteSpace(entry.GetProperty("checks").GetString()) &&
+                !string.IsNullOrWhiteSpace(entry.GetProperty("defect_signal").GetString()) &&
+                !string.IsNullOrWhiteSpace(entry.GetProperty("refactor_signal").GetString()) &&
+                entry.GetProperty("evidence").ValueKind == JsonValueKind.Array &&
+                entry.GetProperty("evidence").GetArrayLength() > 0;
+            if (!hasMetadata)
+            {
+                incompleteMetadata.Add(id);
+            }
         }
 
         await Assert.That(duplicateIds).IsEmpty()
@@ -139,6 +163,25 @@ public sealed class RuleTierLedgerFreshnessTests
             .ToList();
         await Assert.That(missingFiles).IsEmpty()
             .Because($"every ledger entry must point at a file that exists; missing: {string.Join(", ", missingFiles)}");
+
+        List<string> staleTests = entries
+            .Where(e => testCounts.GetValueOrDefault(e.Id) != e.Tests)
+            .Select(e => $"{e.Id} (ledger {e.Tests}, tree {testCounts.GetValueOrDefault(e.Id)})")
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+        await Assert.That(staleTests).IsEmpty()
+            .Because($"every ledger entry's tests count must equal the live [Test] count of its class; stale: {string.Join(", ", staleTests)}");
+
+        List<string> staleFileLines = entries
+            .Where(e => !fileLinesByPath.TryGetValue(e.File, out int lines) || lines != e.FileLines)
+            .Select(e => $"{e.Id} (ledger {e.FileLines}, tree {(fileLinesByPath.TryGetValue(e.File, out int lines) ? lines : -1)})")
+            .OrderBy(x => x, StringComparer.Ordinal)
+            .ToList();
+        await Assert.That(staleFileLines).IsEmpty()
+            .Because($"every ledger entry's file_lines must equal the live line count of its file; stale: {string.Join(", ", staleFileLines)}");
+
+        await Assert.That(incompleteMetadata).IsEmpty()
+            .Because($"every ledger entry must carry its suggested metadata fields (subject, checks, defect_signal, refactor_signal, evidence); incomplete: {string.Join(", ", incompleteMetadata)}");
 
         Dictionary<string, int> guardTiers = entries
             .Where(e => e.Kind == "guard")
