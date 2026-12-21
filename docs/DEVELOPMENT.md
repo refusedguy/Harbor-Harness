@@ -161,7 +161,7 @@ fixtures (two runs, MiB):
 | `DOTNET_GCConserveMemory=8` | 91.2 to 91.5 | 46.3 to 47.4 | 87.2 | 52.3 |
 | `DOTNET_GCConserveMemory=9` | 89.8 to 90.7 | 52.7 to 53.5 | 79.5 to 79.6 | 44.8 to 44.9 |
 | `DOTNET_GCRetainVM=0` | 108.3 to 109.7 | 65.9 to 73.3 | 87.0 to 87.4 | 52.3 to 52.5 |
-| `DOTNET_GCConserveMemory=9` + `DOTNET_GCRetainVM=0` | 89.9 to 91.2 | 45.0 to 48.9 | 81.5 to 81.8 | 44.8 to 44.9 |
+| `DOTNET_GCConserveMemory=9` + `DOTNET_GCRetainVM=0` | 89.9 to 91.2 | 45.0 to 48.9 | 79.7 | 44.8 to 44.9 |
 
 Value 9 is the only setting that also lowers the daemon's steady RSS after a
 long session (87.2 to 79.6 MiB RSS, 52.4 to 44.9 MiB anon). Values 7 and 8
@@ -173,37 +173,45 @@ no measurable RSS or HWM change.
 
 `Directory.Build.targets` and `apps/Harbor.App.Cli/Harbor.App.Cli.csproj`
 used to set `IlcOptimizationPreference=Size`. ILC ignores that property name
-and the response file recorded `-O`. Both files now set
+and the response file recorded only `-O`. Both files now set
 `OptimizationPreference=Size`, which the .NET 10 ILC targets map to `--Os`.
-The response file already carried `--dehydrate`, `--map`,
-`Http3Support=false`, `MetadataUpdaterSupport=false`,
-`System.Linq.Enumerable.IsSizeOptimized=true` and `IlcTrimMetadata=true`, so
-only the optimization flag changes.
+The dev-diagnostics response file before the change already carried
+`--dehydrate`, `--map`, `Http3Support=false`, `MetadataUpdaterSupport=false`,
+`System.Linq.Enumerable.IsSizeOptimized=true` and `IlcTrimMetadata=true`.
+After the change it adds `--Os` next to the existing `-O` and adds
+`--runtimeknob:System.GC.RetainVM=false` from `RetainVMGarbageCollection=false`.
+The target keeps `-O` for optimization and adds `--Os` to select the size
+preference.
 
 The ILC map from the dev-diagnostics publish before the change (dev
 `372443fa`, diagnostics build with symbols and EventSource enabled) totals:
 
-| Node kind | Bytes | Count |
-|---|---:|---:|
-| `MethodCode` | 14,004,321 | 75,314 |
-| `ConstructedEEType` | 5,973,236 | 52,462 |
-| `DehydratedData` | 4,823,670 | 1 |
-| `GCInfo` | 2,150,639 | 75,314 |
-| `ArrayOfFrozenObjects` | 1,686,344 | 1 |
-| `Metadata` | 1,554,920 | 1 |
-| `TypeGenericDictionary` | 686,440 | 18,584 |
-| `MethodGenericDictionary` | 472,680 | 22,142 |
-| `WritableData` | 402,568 | 50,321 |
-| `InterfaceDispatchCellSection` | 288,816 | 1 |
-| `ResourceData` | 19,800 | 1 |
+| Node kind | Before bytes | Before count | After bytes | After count |
+|---|---:|---:|---:|---:|
+| `MethodCode` | 14,004,321 | 75,314 | 13,668,515 | 75,686 |
+| `ConstructedEEType` | 5,973,236 | 52,462 | 5,964,456 | 52,399 |
+| `DehydratedData` | 4,823,670 | 1 | 4,832,337 | 1 |
+| `GCInfo` | 2,150,639 | 75,314 | 2,106,731 | 75,686 |
+| `ArrayOfFrozenObjects` | 1,686,344 | 1 | 1,686,352 | 1 |
+| `Metadata` | 1,554,920 | 1 | 1,555,498 | 1 |
+| `TypeGenericDictionary` | 686,440 | 18,584 | 686,440 | 18,584 |
+| `MethodGenericDictionary` | 472,680 | 22,142 | 472,648 | 22,140 |
+| `WritableData` | 402,568 | 50,321 | 401,992 | 50,249 |
+| `InterfaceDispatchCellSection` | 288,816 | 1 | 305,328 | 1 |
+| `ResourceData` | 19,800 | 1 | 19,800 | 1 |
 
 There is no single fat method or type to trim: the largest `MethodCode` entry
-is 14,995 bytes and the largest `ConstructedEEType` is 744 bytes. The ELF
-sections of that diagnostics binary are `__managedcode` 14,630,199 bytes,
-`.rodata` 9,310,491 bytes and `.hydrated` 9,305,408 bytes. Both
+is 14,995 bytes and the largest `ConstructedEEType` is 744 bytes. Both
 `Harbor.App.Cli` and `Harbor.PolicyConfig` embed the 13 provider configs
 (13,775 bytes of JSON each), but the whole ILC `ResourceData` node is 19,800
 bytes, so the duplicate embed is not a meaningful size target.
+
+The dev-diagnostics AOT binary shrank from 104,336,664 to 103,765,880 bytes
+(-570,784 bytes, -0.55%). `__managedcode` dropped from 14,630,199 to
+13,885,027 bytes (-745,172). `.text` grew 1,340,402 to 1,341,042 bytes,
+`.rodata` grew 9,309,467 to 9,317,979 bytes, and `.hydrated` grew 9,304,384 to
+9,311,800 bytes. That binary keeps symbols and EventSource for diagnostics;
+the stripped release binary was not built locally.
 
 ### Heap and warmup dissection
 
