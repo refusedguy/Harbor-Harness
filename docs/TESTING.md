@@ -153,9 +153,10 @@ solves tasks. They are a different loop with a different gate, and they
 never block a merge.
 
 The runner is external (`tools/Harbor.Evals`) and v1 Phase A adds the
-measurement foundation while Phase B1 adds versioned suites and Phase B4 adds
-skill, spill and headless-policy behavior tasks: no runtime changes ship for
-those phases. Evals are
+measurement foundation while Phase B1 adds versioned suites, Phase B3 adds
+realistic drift and conflicting-requirements tasks, and Phase B4 adds skill,
+spill and headless-policy behavior tasks: no runtime changes ship for these
+phases. Evals are
 Linux-only and an unsupported platform fails explicitly. Per attempt the
 runner copies a fixture into a workspace, copies the verifier aside
 outside the workspace, runs the CLI with a piped prompt and the workspace

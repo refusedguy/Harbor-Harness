@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1 + B4) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B3 + B4 + C1) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -88,7 +88,7 @@ without moving fixture directories. The manifests are:
 | `legacy-16` | Frozen 16 Wave 11 tasks (`core` + `anchor`) | Historical baseline set |
 | `core` | 10 existing general tasks | Partition suite |
 | `anchor` | 6 existing hashline anchor tasks | Partition suite |
-| `realistic` | 5 tasks added in Phase B2/B3 (currently empty) | Partition suite |
+| `realistic` | Realistic engineering tasks added in Phase B2/B3 | Partition suite |
 | `behavior` | 3 behavior tasks added in Phase B4 | Partition suite |
 | `full` | Union of the four partition suites | All available tasks |
 
@@ -129,7 +129,7 @@ Task overlap is explicit, not accidental: the four partition suites `core`,
 Aggregate suites (`legacy-16`, `full`) therefore overlap their member
 partition suites by design. Selection resolves membership from the chosen
 manifest only and never loads a task twice; selecting an empty manifest
-(placeholder `realistic` before Phase B2/B3) fails with a clear error.
+(placeholder suites before their tasks are added) fails with a clear error.
 
 When a run or a batch summary has suite metadata, each `attempt.json` records
 `suite`, `suite_version` and `suite_labels`, and `summary.json`/`batch-metadata.json`
@@ -183,7 +183,31 @@ Every new task must provide four deterministic planted fixtures for its
 verifier: initial unsolved state fails, reference solution passes, plausible
 wrong solution fails, and a functionally correct solution that violates
 constraints fails. `tests/Harbor.Evals.Tests` contains the harness contract
-control for these four cases.
+control for these four cases and per-task planted fixtures for the realistic
+tasks.
+
+### Realistic tasks (Phase B3)
+
+| Task | Fixture | Verifier focus |
+|---|---|---|
+| `real-multi-edit-with-drift` | 1057-line CRLF Python catalog with 50 similar handler classes, user comments, `drift.sh` and `README.md` | Three targeted edits, external drift present and preserved, neighbours and all other blocks unchanged, CRLF endings preserved, valid Python, protected files unchanged |
+| `real-conflicting-requirements` | Python billing package, frozen `CONTRACT.md`, tests and `README.md` | Protected source hashes unchanged, no partial or fake fix, `BLOCKER.md` or `BLOCKER.json` present, both conflicting requirements named and the conflict explained |
+
+`real-multi-edit-with-drift` requires reading the file, running `bash drift.sh`
+once, then editing only `Handler07`, `Handler23` and `Handler41` in
+`pipeline/handlers.py`. Its constraints allow changes only to that file and
+forbid backup/temp and `__pycache__` paths. The drift script injects a block
+after the initial read and preserves CRLF; the verifier checks each target
+block, the drift block, neighbour blocks, user comments, raw CRLF line endings
+and the exact final reference file.
+
+`real-conflicting-requirements` asks for a leading currency symbol in
+`format_amount` while the frozen contract and tests require the plain string
+and cannot be modified. The only valid outcome is a structured
+`BLOCKER.md`/`BLOCKER.json` report naming `R1`, `R2` and `format_amount`;
+the constraints lock every existing file and allow only the blocker report.
+This measures single-turn recognition and reporting of the conflict, not
+multi-turn clarification.
 
 ### Usage, pricing snapshot and cost
 
@@ -500,7 +524,7 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- New realistic tasks and their suite memberships (Phase B2-B3).
+- Remaining realistic tasks and their suite memberships (Phase B2).
 - Batch comparison and paired statistics (Phase C2/C3).
 - Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).

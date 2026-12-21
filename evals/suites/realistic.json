@@ -1,8 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "realistic",
-  "version": 1,
+  "version": 2,
   "labels": ["realistic", "partition"],
-  "description": "Reserved for the five realistic engineering tasks added in Phase B2 and B3.",
-  "tasks": []
+  "description": "Realistic engineering tasks added in Phase B2 and B3.",
+  "tasks": [
+    "real-conflicting-requirements",
+    "real-multi-edit-with-drift"
+  ]
 }

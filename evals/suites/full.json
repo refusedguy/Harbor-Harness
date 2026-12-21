@@ -23,6 +23,8 @@
     "py-fix-failing-test",
     "py-total-guard",
     "readonly-diagnosis",
+    "real-conflicting-requirements",
+    "real-multi-edit-with-drift",
     "shell-sorted-list"
   ]
 }
