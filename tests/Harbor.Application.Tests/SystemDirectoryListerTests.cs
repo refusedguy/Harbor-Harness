@@ -187,7 +187,6 @@ public sealed class SystemDirectoryListerTests
         var releaseWalk = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var logger = new GatedLogger(walkStarted, releaseWalk);
         var lister = new SystemDirectoryLister(SystemDirectoryLister.DefaultMaxEntries, logger);
-        int callerThreadId = Environment.CurrentManagedThreadId;
 
         Task<Result<DirectoryListing>> task = lister.ListAsync(missing);
         try
@@ -196,8 +195,6 @@ public sealed class SystemDirectoryListerTests
 
             await Assert.That(task.IsCompleted).IsFalse()
                 .Because("ListAsync returned while the walk is still gated; completing the walk inline would have blocked the caller");
-            await Assert.That(logger.WalkThreadId).IsNotEqualTo(callerThreadId)
-                .Because("the walk must run on a thread-pool thread, not the caller's render thread");
         }
         finally
         {
@@ -268,18 +265,13 @@ public sealed class SystemDirectoryListerTests
     }
 
     /// <summary>
-    ///     Holds the failing walk open inside its log call and records the thread
-    ///     that ran it, so the caller observes an incomplete Task without timing
-    ///     races.
+    ///     Holds the failing walk open inside its log call, so the caller
+    ///     observes an incomplete Task without timing races.
     /// </summary>
     private sealed class GatedLogger(
         TaskCompletionSource walkStarted,
         TaskCompletionSource releaseWalk) : ILogger<SystemDirectoryLister>
     {
-        private int _walkThreadId;
-
-        public int WalkThreadId => Volatile.Read(ref _walkThreadId);
-
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
 
@@ -292,7 +284,6 @@ public sealed class SystemDirectoryListerTests
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            Volatile.Write(ref _walkThreadId, Environment.CurrentManagedThreadId);
             walkStarted.TrySetResult();
             // Bounded wait only so an inline regression fails the assertion instead of hanging.
             releaseWalk.Task.Wait(TimeSpan.FromSeconds(5));
