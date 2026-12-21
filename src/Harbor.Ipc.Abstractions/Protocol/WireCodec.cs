@@ -429,6 +429,113 @@ public static class WireCodec
         => await ReadFramedAsync<HarborResponse>(reader, ct).ConfigureAwait(false);
 
     /// <summary>
+    ///     Read one framed response without materializing its
+    ///     <see cref="OkResponse.Payload" /> or <see cref="EventEnvelope.EventBytes" />
+    ///     into a <c>byte[]</c>. The returned slices borrow the reader's buffer;
+    ///     the caller decodes them and then calls
+    ///     <c>reader.AdvanceTo(frame.Frame.End)</c>.
+    /// </summary>
+    public static async ValueTask<WireResponseFrame?> ReadResponseFrameAsync(
+        PipeReader reader,
+        CancellationToken ct = default)
+    {
+        ReadOnlySequence<byte>? frame = await ReadFrameAsync(reader, ct).ConfigureAwait(false);
+        return frame is null ? null : ParseResponseFrame(frame.Value);
+    }
+
+    private static WireResponseFrame ParseResponseFrame(ReadOnlySequence<byte> frame)
+    {
+        var reader = new MessagePackReader(frame);
+        int outer = reader.ReadArrayHeader();
+        if (outer != 2)
+        {
+            throw new MessagePackSerializationException(
+                $"HarborResponse payload expects 2 fields, found {outer}.");
+        }
+
+        int tag = reader.ReadInt32();
+        int fieldCount = reader.ReadArrayHeader();
+        Guid requestId = MessagePackSerializer.Deserialize<Guid>(ref reader, WireOptions);
+        switch (tag)
+        {
+            case 0:
+            {
+                ReadOnlySequence<byte> payload = default;
+                bool hasPayload = false;
+                if (fieldCount > 1 && !reader.TryReadNil())
+                {
+                    payload = reader.ReadBytes() ?? default;
+                    hasPayload = true;
+                }
+
+                for (int i = 2; i < fieldCount; i++)
+                {
+                    reader.Skip();
+                }
+
+                return new WireResponseFrame(
+                    WireResponseKind.Ok,
+                    requestId,
+                    frame,
+                    payload,
+                    hasPayload,
+                    null,
+                    0,
+                    null);
+            }
+            case 1:
+            {
+                string message = fieldCount > 1
+                    ? DomainWire.ReadString(ref reader) ?? string.Empty
+                    : string.Empty;
+                for (int i = 2; i < fieldCount; i++)
+                {
+                    reader.Skip();
+                }
+
+                return new WireResponseFrame(
+                    WireResponseKind.Error,
+                    requestId,
+                    frame,
+                    default,
+                    false,
+                    message,
+                    0,
+                    null);
+            }
+            case 2:
+            {
+                ReadOnlySequence<byte> eventBytes = default;
+                bool hasEventBytes = false;
+                if (fieldCount > 1 && !reader.TryReadNil())
+                {
+                    eventBytes = reader.ReadBytes() ?? default;
+                    hasEventBytes = true;
+                }
+
+                ulong sequence = fieldCount > 2 ? reader.ReadUInt64() : 0;
+                string? targetClientId = fieldCount > 3 ? DomainWire.ReadString(ref reader) : null;
+                for (int i = 4; i < fieldCount; i++)
+                {
+                    reader.Skip();
+                }
+
+                return new WireResponseFrame(
+                    WireResponseKind.Event,
+                    requestId,
+                    frame,
+                    eventBytes,
+                    hasEventBytes,
+                    null,
+                    sequence,
+                    targetClientId);
+            }
+            default:
+                throw new MessagePackSerializationException($"Unknown HarborResponse tag {tag}.");
+        }
+    }
+
+    /// <summary>
     ///     Read one framed <see cref="HarborRequest" /> /
     ///     <see cref="HarborResponse" /> — the shared framing core: wait for a
     ///     complete frame via <see cref="ReadFrameAsync" />, deserialize
@@ -623,6 +730,25 @@ public static class WireCodec
     }
 
     /// <summary>
+    ///     Decode a framed event payload straight into the domain
+    ///     <see cref="Harbor.Ipc.HarborEvent" /> union from a pooled slice, with no
+    ///     intermediate <c>byte[]</c> for the event or its nested domain payloads.
+    /// </summary>
+    public static Harbor.Ipc.HarborEvent? DeserializeEvent(
+        ReadOnlySequence<byte> bytes,
+        CancellationToken ct = default)
+    {
+        if (bytes.Length == 0)
+        {
+            return default;
+        }
+
+        ct.ThrowIfCancellationRequested();
+        var reader = new MessagePackReader(bytes) { CancellationToken = ct };
+        return HarborEventDomainCodec.Deserialize(ref reader, ct);
+    }
+
+    /// <summary>
     ///     Deserialize typed MessagePack bytes produced by
     ///     <see cref="SerializeDomain{T}" /> back into an instance of
     ///     <typeparamref name="T" />.
@@ -635,6 +761,16 @@ public static class WireCodec
     public static T? DeserializeDomain<T>(byte[]? bytes, CancellationToken ct = default)
     {
         if (bytes is null || bytes.Length == 0) return default;
+        return DeserializeDomain<T>(new ReadOnlySequence<byte>(bytes), ct);
+    }
+
+    /// <summary>
+    ///     Decode a typed domain payload directly from a pooled
+    ///     <see cref="ReadOnlySequence{T}" /> slice.
+    /// </summary>
+    public static T? DeserializeDomain<T>(ReadOnlySequence<byte> bytes, CancellationToken ct = default)
+    {
+        if (bytes.Length == 0) return default;
 
         if (typeof(T) == typeof(IReadOnlyList<Session>))
         {
@@ -701,7 +837,7 @@ public static class WireCodec
     }
 
     private static IReadOnlyList<TItem>? DeserializeReadOnlyList<TItem>(
-        byte[] bytes,
+        ReadOnlySequence<byte> bytes,
         IMessagePackFormatter<TItem?> itemFormatter,
         CancellationToken ct)
         where TItem : class

@@ -20,7 +20,7 @@ public static class SessionMessagePageCodec
     public static byte[] Serialize(SessionMessagePage page, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new PooledSequenceBufferWriter();
         var writer = new MessagePackWriter(buffer) { CancellationToken = ct };
         writer.WriteArrayHeader(3);
 
@@ -33,13 +33,27 @@ public static class SessionMessagePageCodec
         writer.Write(page.HasEarlier);
         DomainWire.WriteString(ref writer, page.NextCursor);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.Materialize();
     }
 
     /// <summary>Decode a page produced by <see cref="Serialize" />.</summary>
     public static SessionMessagePage? Deserialize(byte[]? bytes, CancellationToken ct = default)
     {
         if (bytes is null || bytes.Length == 0)
+        {
+            return null;
+        }
+
+        return Deserialize(new ReadOnlySequence<byte>(bytes), ct);
+    }
+
+    /// <summary>
+    ///     Decode a page directly from a pooled slice produced by
+    ///     <see cref="Serialize" />.
+    /// </summary>
+    public static SessionMessagePage? Deserialize(ReadOnlySequence<byte> bytes, CancellationToken ct = default)
+    {
+        if (bytes.Length == 0)
         {
             return null;
         }

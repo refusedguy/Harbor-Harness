@@ -31,7 +31,7 @@ public sealed class IpcHarborClient : IHarborClient
         Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly EventSubscription _eventSubscription;
     private readonly ILogger<IpcHarborClient> _logger;
-    private readonly IRpcClient _rpc;
+    private readonly MessagePackRpcClient _rpc;
     private readonly IIpcClientTransport _transport;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
     private int _connected;
@@ -101,13 +101,10 @@ public sealed class IpcHarborClient : IHarborClient
             {
                 await _rpc.ConnectAsync(ct).ConfigureAwait(false);
                 // Send a ConnectRequest handshake so the server can confirm protocol version.
-                HarborResponse handshake = await _rpc.SendAsync(new ConnectRequest(), ct).ConfigureAwait(false);
-                if (handshake is not OkResponse)
+                Result handshake = await _rpc.SendVoidAsync(new ConnectRequest(), ct).ConfigureAwait(false);
+                if (handshake.IsFailure)
                 {
-                    string detail = handshake is ErrorResponse err
-                        ? err.Message
-                        : $"unexpected response {handshake.GetType().Name}";
-                    throw new IOException($"IPC connect handshake failed: {detail}");
+                    throw new IOException($"IPC connect handshake failed: {handshake.Error}");
                 }
 
                 Volatile.Write(ref _connected, 1);
@@ -142,172 +139,112 @@ public sealed class IpcHarborClient : IHarborClient
     public async Task DisconnectAsync(CancellationToken ct = default)
     {
         if (Interlocked.Exchange(ref _connected, 0) == 0) return;
-        try { await _rpc.SendAsync(new DisconnectRequest(), ct).ConfigureAwait(false); }
+        try { _ = await _rpc.SendVoidAsync(new DisconnectRequest(), ct).ConfigureAwait(false); }
         catch (Exception ex) { IpcHarborClientLog.DisconnectHandshakeFailed(_logger, ex); }
         await ResetRpcConnectionAsync().ConfigureAwait(false);
     }
 
-    private async Task ResetRpcConnectionAsync()
-    {
-        if (_rpc is MessagePackRpcClient concrete)
-        {
-            await concrete.ResetConnectionAsync().ConfigureAwait(false);
-            return;
-        }
-
-        await _transport.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
-    }
+    private Task ResetRpcConnectionAsync() => _rpc.ResetConnectionAsync();
 
     // ── Agent ──────────────────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<Result> StartAgentAsync(string sessionId, string agentName, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new StartAgentRequest(sessionId, agentName), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure(err.Message)
-            : Result.Success();
-    }
+    public Task<Result> StartAgentAsync(string sessionId, string agentName, CancellationToken ct = default) =>
+        _rpc.SendVoidAsync(new StartAgentRequest(sessionId, agentName), ct);
 
     /// <inheritdoc />
-    public async Task<Result> AbortAgentAsync(CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new AbortAgentRequest(), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure(err.Message)
-            : Result.Success();
-    }
+    public Task<Result> AbortAgentAsync(CancellationToken ct = default) =>
+        _rpc.SendVoidAsync(new AbortAgentRequest(), ct);
 
     /// <inheritdoc />
-    public async Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new SendPromptRequest(prompt), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure(err.Message)
-            : Result.Success();
-    }
+    public Task<Result> SendPromptAsync(string prompt, CancellationToken ct = default) =>
+        _rpc.SendVoidAsync(new SendPromptRequest(prompt), ct);
 
     // ── Sessions ───────────────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<Result<Session>> CreateSessionAsync(
-        string dir, string agent, string provider, string model, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new CreateSessionRequest(dir, agent, provider, model), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<Session>(err.Message)
-            : Result.Success(WireCodec.DeserializeDomain<Session>(resp.AsOk().Payload, ct)!);
-    }
+    public Task<Result<Session>> CreateSessionAsync(
+        string dir, string agent, string provider, string model, CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<Session>(
+            new CreateSessionRequest(dir, agent, provider, model),
+            payload => WireCodec.DeserializeDomain<Session>(payload, ct),
+            ct: ct);
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new ListSessionsRequest(), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<IReadOnlyList<Session>>(err.Message)
-            : Result.Success(
-                WireCodec.DeserializeDomain<IReadOnlyList<Session>>(resp.AsOk().Payload, ct)
-                ?? Array.Empty<Session>());
-    }
+    public Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<Session>>(
+            new ListSessionsRequest(),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<Session>>(payload, ct)
+                ?? Array.Empty<Session>(),
+            ct: ct);
 
     /// <inheritdoc />
-    public async Task<Result<Session>> GetSessionAsync(string sessionId, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new GetSessionRequest(sessionId), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<Session>(err.Message)
-            : Result.Success(WireCodec.DeserializeDomain<Session>(resp.AsOk().Payload, ct)!);
-    }
+    public Task<Result<Session>> GetSessionAsync(string sessionId, CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<Session>(
+            new GetSessionRequest(sessionId),
+            payload => WireCodec.DeserializeDomain<Session>(payload, ct),
+            ct: ct);
 
     /// <inheritdoc />
-    public async Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new DeleteSessionRequest(sessionId), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure(err.Message)
-            : Result.Success();
-    }
+    public Task<Result> DeleteSessionAsync(string sessionId, CancellationToken ct = default) =>
+        _rpc.SendVoidAsync(new DeleteSessionRequest(sessionId), ct);
 
     /// <inheritdoc />
-    public async Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default)
+    public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default)
     {
         byte[] payload = WireCodec.SerializeDomain(session, ct);
-        var resp = await _rpc.SendAsync(new UpdateSessionRequest(payload), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure(err.Message)
-            : Result.Success();
+        return _rpc.SendVoidAsync(new UpdateSessionRequest(payload), ct);
     }
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
-        string sessionId, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new GetMessagesRequest(sessionId), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<IReadOnlyList<AgentMessage>>(err.Message)
-            : Result.Success(
-                WireCodec.DeserializeDomain<IReadOnlyList<AgentMessage>>(resp.AsOk().Payload, ct)
-                ?? Array.Empty<AgentMessage>());
-    }
+    public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
+        string sessionId, CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<AgentMessage>>(
+            new GetMessagesRequest(sessionId),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<AgentMessage>>(payload, ct)
+                ?? Array.Empty<AgentMessage>(),
+            ct: ct);
 
     /// <inheritdoc />
-    public async Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+    public Task<Result<SessionMessagePage>> GetMessagesPageAsync(
         string sessionId,
         int limit,
         string? beforeMessageId = null,
-        CancellationToken ct = default)
-    {
-        var resp = await _rpc
-            .SendAsync(new GetMessagesPageRequest(sessionId, limit, beforeMessageId), ct)
-            .ConfigureAwait(false);
-        if (resp is ErrorResponse err)
-        {
-            return Result.Failure<SessionMessagePage>(err.Message);
-        }
-
-        SessionMessagePage? page = SessionMessagePageCodec.Deserialize(resp.AsOk().Payload, ct);
-        return page is null
-            ? Result.Failure<SessionMessagePage>("Invalid message page payload.")
-            : Result.Success(page);
-    }
+        CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<SessionMessagePage>(
+            new GetMessagesPageRequest(sessionId, limit, beforeMessageId),
+            payload => SessionMessagePageCodec.Deserialize(payload, ct),
+            nullError: "Invalid message page payload.",
+            ct: ct);
 
     // ── Providers ──────────────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new ListProvidersRequest(), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<IReadOnlyList<ProviderId>>(err.Message)
-            : Result.Success(
-                WireCodec.DeserializeDomain<IReadOnlyList<ProviderId>>(resp.AsOk().Payload, ct)
-                ?? Array.Empty<ProviderId>());
-    }
+    public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<ProviderId>>(
+            new ListProvidersRequest(),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<ProviderId>>(payload, ct)
+                ?? Array.Empty<ProviderId>(),
+            ct: ct);
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
-        string? providerId = null, CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new ListModelsRequest(providerId), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<IReadOnlyList<ModelInfo>>(err.Message)
-            : Result.Success(
-                WireCodec.DeserializeDomain<IReadOnlyList<ModelInfo>>(resp.AsOk().Payload, ct)
-                ?? Array.Empty<ModelInfo>());
-    }
+    public Task<Result<IReadOnlyList<ModelInfo>>> ListModelsAsync(
+        string? providerId = null, CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<ModelInfo>>(
+            new ListModelsRequest(providerId),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<ModelInfo>>(payload, ct)
+                ?? Array.Empty<ModelInfo>(),
+            ct: ct);
 
     // ── Tools ──────────────────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default)
-    {
-        var resp = await _rpc.SendAsync(new ListToolsRequest(), ct).ConfigureAwait(false);
-        return resp is ErrorResponse err
-            ? Result.Failure<IReadOnlyList<ToolDescriptor>>(err.Message)
-            : Result.Success(
-                WireCodec.DeserializeDomain<IReadOnlyList<ToolDescriptor>>(resp.AsOk().Payload, ct)
-                ?? Array.Empty<ToolDescriptor>());
-    }
+    public Task<Result<IReadOnlyList<ToolDescriptor>>> ListToolsAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<ToolDescriptor>>(
+            new ListToolsRequest(),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<ToolDescriptor>>(payload, ct)
+                ?? Array.Empty<ToolDescriptor>(),
+            ct: ct);
 
     // ── Streaming events ───────────────────────────────────────────────────
 
@@ -330,13 +267,13 @@ public sealed class IpcHarborClient : IHarborClient
                 async token =>
                 {
                     if (!sendSubscribe) return;
-                    HarborResponse resp = await _rpc
-                        .SendAsync(new SubscribeToEventsRequest(sinceSequence), token)
+                    Result ack = await _rpc
+                        .SendVoidAsync(new SubscribeToEventsRequest(sinceSequence), token)
                         .ConfigureAwait(false);
-                    if (resp is ErrorResponse err)
+                    if (ack.IsFailure)
                     {
-                        IpcHarborClientLog.EventSubscriptionRejected(_logger, err.Message);
-                        throw new InvalidOperationException($"Event subscription rejected: {err.Message}");
+                        IpcHarborClientLog.EventSubscriptionRejected(_logger, ack.Error);
+                        throw new InvalidOperationException($"Event subscription rejected: {ack.Error}");
                     }
                 },
                 ct).ConfigureAwait(false))
@@ -357,20 +294,6 @@ public sealed class IpcHarborClient : IHarborClient
         await _rpc.DisposeAsync().ConfigureAwait(false);
         _connectLock.Dispose();
     }
-}
-
-/// <summary>
-///     Helpers for casting <see cref="HarborResponse" /> to its concrete
-///     <see cref="OkResponse" /> shape. Throws if the response is an error —
-///     callers should check via <c>is ErrorResponse</c> first.
-/// </summary>
-internal static class HarborResponseExtensions
-{
-    /// <summary>Cast to <see cref="OkResponse" />, throwing if it's not.</summary>
-    public static OkResponse AsOk(this HarborResponse response)
-        => response as OkResponse
-           ?? throw new InvalidOperationException(
-               $"Expected OkResponse, got {response.GetType().Name}");
 }
 
 /// <summary>

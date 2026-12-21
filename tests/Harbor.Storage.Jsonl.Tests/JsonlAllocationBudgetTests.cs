@@ -120,6 +120,73 @@ public class JsonlAllocationBudgetTests
     }
 
     [Test]
+    public async Task PagedReadAndStats_OnLongSession_DoNotAllocateTheWholeMessageGraph()
+    {
+        if (!OperatingSystem.IsLinux())
+            return; // Tripwire is linux-only: GC accounting varies across OS runtimes.
+
+        const int seedMessages = 300;
+        const int bodyPadding = 1024;
+        const long maxBytesPerOperation = 512L * 1024L;
+        var epoch = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var store = CreateStore();
+        try
+        {
+            var created = await store.CreateAsync("/test", "code", "anthropic", "claude-opus-4");
+            await Assert.That(created).IsSuccessful();
+            string sessionId = created.Value.Id;
+            for (int i = 0; i < seedMessages; i++)
+            {
+                string body = $"body {i} " + new string('x', bodyPadding);
+                AgentMessage message = i % 2 == 0
+                    ? TestMessages.User(body, id: $"m{i}", sessionId: sessionId, createdAt: epoch.AddSeconds(i), model: "claude-opus-4")
+                    : TestMessages.Assistant(body, id: $"m{i}", sessionId: sessionId, createdAt: epoch.AddSeconds(i), usage: new Usage(1, 1), model: "claude-opus-4");
+                var append = await store.AppendMessageAsync(sessionId, message);
+                await Assert.That(append).IsSuccessful();
+            }
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            (int pageCount, long pageAllocated) = await AllocationProbe.MeasureProcessAsync(async () =>
+            {
+                var page = await store.GetMessagesPageAsync(sessionId, 10);
+                return page.IsSuccess ? page.Value.Messages.Count : -1;
+            });
+
+            await Assert.That(pageCount).IsEqualTo(10)
+                .Because("the measured window must have produced the tail page");
+            await Assert.That(pageAllocated).IsGreaterThan(0L);
+            await Assert.That(pageAllocated).IsLessThanOrEqualTo(maxBytesPerOperation)
+                .Because($"a tail page allocated {pageAllocated} B (budget {maxBytesPerOperation} B); the full message graph is far larger");
+
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+
+            (int statsCount, long statsAllocated) = await AllocationProbe.MeasureProcessAsync(async () =>
+            {
+                var stats = await store.GetStatsAsync(sessionId);
+                return stats.IsSuccess ? stats.Value.MessageCount : -1;
+            });
+
+            await Assert.That(statsCount).IsEqualTo(seedMessages / 2)
+                .Because("stats aggregate every assistant message on the surface");
+            await Assert.That(statsAllocated).IsGreaterThan(0L);
+            await Assert.That(statsAllocated).IsLessThanOrEqualTo(maxBytesPerOperation)
+                .Because($"streaming stats allocated {statsAllocated} B (budget {maxBytesPerOperation} B); the full message graph is far larger");
+            await Assert.That(store.CachedSessionCount).IsEqualTo(0)
+                .Because("neither paged reads nor stats may populate the full message cache");
+        }
+        finally
+        {
+            if (Directory.Exists(store.GetRootDirectory())) Directory.Delete(store.GetRootDirectory(), true);
+        }
+    }
+
+    [Test]
     public async Task AppendThenRead_CostPerPair_StaysWithinBudget()
     {
         if (!OperatingSystem.IsLinux())

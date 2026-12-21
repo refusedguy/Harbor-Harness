@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.IO.Pipelines;
 
@@ -47,7 +48,7 @@ public sealed class MessagePackRpcClient : IRpcClient
     private readonly ILogger _logger;
     private readonly string? _psk;
 
-    private readonly Dictionary<Guid, TaskCompletionSource<HarborResponse>> _pending = new();
+    private readonly Dictionary<Guid, PendingRequest> _pending = new();
     private readonly Lock _pendingLock = new();
     private readonly IIpcClientTransport _transport;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
@@ -106,9 +107,10 @@ public sealed class MessagePackRpcClient : IRpcClient
         // Cancel any pending request TCSs so their awaiters don't hang.
         lock (_pendingLock)
         {
-            foreach (var tcs in _pending.Values)
+            foreach (PendingRequest pending in _pending.Values)
             {
-                tcs.TrySetCanceled();
+                pending.Response?.TrySetCanceled();
+                pending.Typed?.TrySetCanceled();
             }
             _pending.Clear();
         }
@@ -237,7 +239,7 @@ public sealed class MessagePackRpcClient : IRpcClient
                 TaskCreationOptions.RunContinuationsAsynchronously);
             lock (_pendingLock)
             {
-                _pending[request.RequestId] = tcs;
+                _pending[request.RequestId] = new PendingRequest { Response = tcs };
             }
 
             bool written = false;
@@ -294,6 +296,116 @@ public sealed class MessagePackRpcClient : IRpcClient
         }
     }
 
+    /// <summary>
+    ///     Send a request and decode its <c>OkResponse.Payload</c> directly
+    ///     from the read loop's pipe buffer into <typeparamref name="T" />,
+    ///     before the frame is consumed. No intermediate payload <c>byte[]</c>
+    ///     is allocated.
+    /// </summary>
+    internal async Task<Result<T>> SendTypedAsync<T>(
+        HarborRequest request,
+        Func<ReadOnlySequence<byte>, T?>? decoder,
+        string? nullError = null,
+        CancellationToken ct = default)
+    {
+        using Activity? debug = StartIpcDebug(request.GetType().Name);
+        try
+        {
+            if (_stream is null)
+            {
+                throw new InvalidOperationException("Client is not connected. Call ConnectAsync first.");
+            }
+
+            var tcs = new TaskCompletionSource<RpcReply>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<ReadOnlySequence<byte>, object?>? boxedDecoder = decoder is null
+                ? null
+                : payload => decoder(payload);
+            lock (_pendingLock)
+            {
+                _pending[request.RequestId] = new PendingRequest
+                {
+                    Typed = tcs,
+                    Decoder = boxedDecoder,
+                };
+            }
+
+            bool written = false;
+            try
+            {
+                await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    await WireCodec.WriteRequestAsync(_stream, request, ct).ConfigureAwait(false);
+                    written = true;
+                }
+                finally
+                {
+                    _writeLock.Release();
+                }
+            }
+            catch
+            {
+                if (!written)
+                {
+                    lock (_pendingLock) { _pending.Remove(request.RequestId); }
+                }
+
+                throw;
+            }
+
+            using var registration = ct.Register(() =>
+            {
+                lock (_pendingLock) { _pending.Remove(request.RequestId); }
+                tcs.TrySetCanceled(ct);
+            });
+
+            RpcReply reply = await tcs.Task.ConfigureAwait(false);
+            if (debug is not null)
+            {
+                debug.SetTag("ipc.response_type", reply.Ok ? "OkResponse" : "ErrorResponse");
+                if (!reply.Ok) debug.SetTag("error", reply.ErrorMessage);
+            }
+
+            if (!reply.Ok)
+            {
+                string error = reply.ErrorMessage ?? string.Empty;
+                return Result.Failure<T>(error);
+            }
+
+            if (reply.Value is T value)
+            {
+                return Result.Success(value);
+            }
+
+            if (reply.Value is null)
+            {
+                return nullError is null
+                    ? Result.Success<T>(default!)
+                    : Result.Failure<T>(nullError);
+            }
+
+            return Result.Failure<T>(
+                $"Unexpected response payload type {reply.Value.GetType().Name}.");
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            debug?.SetTag("error", ex.Message);
+            throw;
+        }
+    }
+
+    internal async Task<Result> SendVoidAsync(HarborRequest request, CancellationToken ct = default)
+    {
+        Result<object> result = await SendTypedAsync<object>(
+            request, decoder: null, nullError: null, ct: ct).ConfigureAwait(false);
+        return result.IsSuccess ? Result.Success() : result.ConvertFailure();
+    }
+
     private static Activity? StartIpcDebug(string requestType)
     {
         if (!DebugOptIn || !DebugSource.HasListeners()) return null;
@@ -312,10 +424,10 @@ public sealed class MessagePackRpcClient : IRpcClient
     {
         while (!ct.IsCancellationRequested && ReferenceEquals(_stream, stream))
         {
-            HarborResponse? response;
+            WireResponseFrame? frame;
             try
             {
-                response = await WireCodec.ReadResponseAsync(reader, ct).ConfigureAwait(false);
+                frame = await WireCodec.ReadResponseFrameAsync(reader, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { break; }
             catch (EndOfStreamException) { break; }
@@ -325,25 +437,24 @@ public sealed class MessagePackRpcClient : IRpcClient
                 break;
             }
 
-            if (response is null) break;
+            if (frame is null) break;
 
-            if (response is EventEnvelope envelope)
+            WireResponseFrame value = frame.Value;
+            try
             {
-                HandleEventEnvelope(envelope);
-                continue;
-            }
-
-            // Regular response — complete the matching TCS.
-            TaskCompletionSource<HarborResponse>? tcs = null;
-            lock (_pendingLock)
-            {
-                if (_pending.TryGetValue(response.RequestId, out tcs))
+                if (value.Kind == WireResponseKind.Event)
                 {
-                    _pending.Remove(response.RequestId);
+                    HandleEventFrame(value, ct);
+                }
+                else
+                {
+                    HandleResponseFrame(value);
                 }
             }
-
-            tcs?.TrySetResult(response);
+            finally
+            {
+                reader.AdvanceTo(value.Frame.End);
+            }
         }
 
         // Stream ended — fail all pending requests so callers don't hang,
@@ -352,9 +463,11 @@ public sealed class MessagePackRpcClient : IRpcClient
         // used to make every later call write into a dead pipe forever).
         lock (_pendingLock)
         {
-            foreach (var tcs in _pending.Values)
+            foreach (PendingRequest pending in _pending.Values)
             {
-                tcs.TrySetException(new IOException("Server closed the connection"));
+                var error = new IOException("Server closed the connection");
+                pending.Response?.TrySetException(error);
+                pending.Typed?.TrySetException(error);
             }
             _pending.Clear();
         }
@@ -381,25 +494,96 @@ public sealed class MessagePackRpcClient : IRpcClient
         }
     }
 
-    private void HandleEventEnvelope(EventEnvelope envelope)
+    private void HandleResponseFrame(WireResponseFrame frame)
     {
-        if (envelope.EventBytes is null) return;
+        PendingRequest? pending;
+        lock (_pendingLock)
+        {
+            if (_pending.TryGetValue(frame.RequestId, out pending))
+            {
+                _pending.Remove(frame.RequestId);
+            }
+        }
+
+        if (pending is null)
+        {
+            return;
+        }
+
+        if (frame.Kind == WireResponseKind.Error)
+        {
+            string message = frame.ErrorMessage ?? string.Empty;
+            pending.Response?.TrySetResult(new ErrorResponse
+            {
+                RequestId = frame.RequestId,
+                Message = message,
+            });
+            pending.Typed?.TrySetResult(new RpcReply(false, null, message));
+            return;
+        }
+
+        if (pending.Response is { } tcs)
+        {
+            byte[]? payload = frame.HasPayload ? frame.Payload.ToArray() : null;
+            tcs.TrySetResult(new OkResponse
+            {
+                RequestId = frame.RequestId,
+                Payload = payload,
+            });
+        }
+
+        if (pending.Typed is { } typed)
+        {
+            try
+            {
+                object? value = pending.Decoder is { } decoder
+                    ? decoder(frame.Payload)
+                    : null;
+                typed.TrySetResult(new RpcReply(true, value, null));
+            }
+            catch (Exception ex)
+            {
+                typed.TrySetException(ex);
+            }
+        }
+    }
+
+    private void HandleEventFrame(WireResponseFrame frame, CancellationToken ct)
+    {
+        if (!frame.HasPayload)
+        {
+            return;
+        }
 
         try
         {
-            HarborEventData? data = WireCodec.DeserializeEventData(envelope.EventBytes);
-            if (data is null) return;
-            var evt = HarborEventMapping.FromData(data);
+            HarborEvent? evt = WireCodec.DeserializeEvent(frame.Payload, ct);
+            if (evt is null)
+            {
+                return;
+            }
+
             // Honestly bounded (A4): DropOldest keeps memory flat when a UI
             // consumer stalls — the old "channel full" branch was dead code
             // over an unbounded channel.
-            _frameChannel.Writer.TryWrite(new EventFrame(envelope.Sequence, evt));
+            _frameChannel.Writer.TryWrite(new EventFrame(frame.Sequence, evt));
         }
         catch (Exception ex)
         {
             MessagePackRpcClientLog.FailedToDeserializeEventEnvelope(_logger, ex);
         }
     }
+
+    private sealed class PendingRequest
+    {
+        internal TaskCompletionSource<HarborResponse>? Response { get; init; }
+
+        internal TaskCompletionSource<RpcReply>? Typed { get; init; }
+
+        internal Func<ReadOnlySequence<byte>, object?>? Decoder { get; init; }
+    }
+
+    private readonly record struct RpcReply(bool Ok, object? Value, string? ErrorMessage);
 }
 
 /// <summary>

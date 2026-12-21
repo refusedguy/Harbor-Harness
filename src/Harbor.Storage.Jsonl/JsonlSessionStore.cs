@@ -72,8 +72,20 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     /// </remarks>
     private readonly ConcurrentDictionary<string, SessionCacheEntry> _messageCache = new();
 
+    /// <summary>
+    ///     Paged-read cache. Stores only the scanned tail window and its
+    ///     lightweight byte-offset metadata per session, bounded by bytes.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, SessionTailCacheEntry> _tailCache = new();
+
     /// <summary>Upper bound on cached session entries in one store instance.</summary>
     internal const int MessageCacheCapacity = 32;
+
+    /// <summary>Upper bound on cached paged tail windows in one store instance.</summary>
+    internal const int TailCacheCapacity = 16;
+
+    /// <summary>Default byte cap for retained paged tail windows.</summary>
+    internal const long TailCacheByteBudget = 4L * 1024 * 1024;
 
     /// <summary>
     ///     Default upper bound on the bytes of parsed session files the cache may
@@ -84,12 +96,19 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
 
     private readonly object _cacheGate = new();
     private long _messageCacheBytes;
+    private long _tailCacheBytes;
 
     /// <summary>Byte-budget override for tests; defaults to <see cref="MessageCacheByteBudget" />.</summary>
     internal long MessageCacheByteLimit { get; set; } = MessageCacheByteBudget;
 
+    /// <summary>Paged tail-window byte-budget override for tests.</summary>
+    internal long TailCacheByteLimit { get; set; } = TailCacheByteBudget;
+
     /// <summary>Number of cached session entries (internal seam for the bounded-cache test).</summary>
     internal int CachedSessionCount => _messageCache.Count;
+
+    /// <summary>Number of cached paged tail windows (internal seam for paging tests).</summary>
+    internal int CachedTailSessionCount => _tailCache.Count;
 
     /// <summary>Bytes charged to the cache (internal seam for the byte-budget test).</summary>
     internal long CachedByteCount
@@ -99,6 +118,18 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             lock (_cacheGate)
             {
                 return _messageCacheBytes;
+            }
+        }
+    }
+
+    /// <summary>Bytes charged to the paged tail-window cache.</summary>
+    internal long CachedTailByteCount
+    {
+        get
+        {
+            lock (_cacheGate)
+            {
+                return _tailCacheBytes;
             }
         }
     }
@@ -208,6 +239,17 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     internal void InvalidateMessageCache(string sessionId) =>
         RemoveMessageCacheEntry(sessionId);
 
+    internal void RemoveTailCacheEntry(string sessionId)
+    {
+        lock (_cacheGate)
+        {
+            if (_tailCache.TryRemove(sessionId, out SessionTailCacheEntry? removed))
+            {
+                _tailCacheBytes -= removed.EstimatedBytes;
+            }
+        }
+    }
+
     private void RemoveMessageCacheEntry(string sessionId)
     {
         lock (_cacheGate)
@@ -215,6 +257,11 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             if (_messageCache.TryRemove(sessionId, out SessionCacheEntry? removed))
             {
                 _messageCacheBytes -= removed.EstimatedBytes;
+            }
+
+            if (_tailCache.TryRemove(sessionId, out SessionTailCacheEntry? removedTail))
+            {
+                _tailCacheBytes -= removedTail.EstimatedBytes;
             }
         }
     }
@@ -1286,12 +1333,36 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     /// </summary>
     public async Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default)
     {
-        // #1558: the guard + `.Value` pair is one `Map` link now. `Map`
-        // short-circuits on failure, so the aggregate is derived only from a
-        // readable history and the store's own error travels unchanged.
-        // Fold lives in the shared aggregator (#184) — same derive semantics.
-        return (await GetMessagesAsync(sessionId, ct).ConfigureAwait(false))
-            .Map(messages => SessionStatsAggregator.Aggregate(messages));
+        ct.ThrowIfCancellationRequested();
+        return await SessionFilePaths.TryResolveSessionFile(_rootDirectory, sessionId)
+            .Bind(sessionFile => ReadStatsAsync(sessionFile, sessionId, ct))
+            .ConfigureAwait(false);
+    }
+
+    private async Task<Result<SessionMetadata>> ReadStatsAsync(
+        string sessionFile,
+        string sessionId,
+        CancellationToken ct)
+    {
+        if (!File.Exists(sessionFile))
+        {
+            RemoveMessageCacheEntry(sessionId);
+            return Result.Failure<SessionMetadata>(SessionStoreErrors.SessionNotFound(sessionId));
+        }
+
+        var stat = SessionFileStat.Read(sessionFile);
+        if (_messageCache.TryGetValue(sessionId, out SessionCacheEntry? cached) && cached.IsFreshFor(stat))
+        {
+            return Result.Success(SessionStatsAggregator.Aggregate(cached.Surface));
+        }
+
+        // Stats only need each message's identity and assistant usage: stream
+        // the file without materializing the log or the message strings.
+        return await Result.Try(
+                async () => await SessionFileStatsReader.ReadAsync(sessionFile, sessionId, ct).ConfigureAwait(false),
+                ResultErrors.Message)
+            .Bind(x => x)
+            .ConfigureAwait(false);
     }
 
     public async Task<Result> UpdateStatsAsync(string sessionId, SessionMetadata metadata, CancellationToken ct = default)
@@ -1375,6 +1446,46 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 : Result.Failure($"Session '{session.Id}' is empty: {sessionFile}."))
             .Tap(() => RemoveMessageCacheEntry(session.Id))
             .TapError(e => JsonlSessionStoreLog.UpdateSessionFailed(_logger, session.Id, e));
+    }
+
+    internal void StoreTailCacheEntry(string sessionId, SessionTailCacheEntry entry)
+    {
+        lock (_cacheGate)
+        {
+            if (_tailCache.TryRemove(sessionId, out SessionTailCacheEntry? previous))
+            {
+                _tailCacheBytes -= previous.EstimatedBytes;
+            }
+
+            long entryBytes = entry.EstimatedBytes;
+            if (entryBytes > TailCacheByteLimit)
+            {
+                return;
+            }
+
+            _tailCache[sessionId] = entry;
+            _tailCacheBytes += entryBytes;
+
+            while (_tailCache.Count > TailCacheCapacity
+                || _tailCacheBytes > TailCacheByteLimit)
+            {
+                string? victim = null;
+                foreach (var pair in _tailCache)
+                {
+                    if (!string.Equals(pair.Key, sessionId, StringComparison.Ordinal))
+                    {
+                        victim = pair.Key;
+                        break;
+                    }
+                }
+
+                if (victim is null) break;
+                if (_tailCache.TryRemove(victim, out SessionTailCacheEntry? removed))
+                {
+                    _tailCacheBytes -= removed.EstimatedBytes;
+                }
+            }
+        }
     }
 
     private void StoreMessageCacheEntry(string sessionId, SessionCacheEntry entry)
