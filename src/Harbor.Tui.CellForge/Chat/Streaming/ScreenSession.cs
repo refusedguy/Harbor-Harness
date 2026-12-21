@@ -211,6 +211,23 @@ public sealed class ScreenSession
     /// </summary>
     public void HideHardwareCursor() => _pendingHardwareCursorVisible = false;
 
+    /// <summary>Requests DECTCEM reset and forces it onto the next frame even
+    /// when the last emitted state was already hidden (e.g. after a DECSCUSR
+    /// shape change that some terminals answer by re-showing the cursor).</summary>
+    public void ForceHideHardwareCursor()
+    {
+        _pendingHardwareCursorVisible = false;
+        _hardwareCursorVisible = null;
+    }
+
+    /// <summary>Hides the hardware cursor and parks it at a harmless cell so a
+    /// terminal that ignores DECTCEM cannot draw the cursor across content.</summary>
+    public void HideAndParkHardwareCursor(int x = 0, int y = 0)
+    {
+        ForceHideHardwareCursor();
+        SetCursor(x, y);
+    }
+
     /// <summary>Requests DECTCEM set for the next frame (inline/foreign modes).</summary>
     public void ShowHardwareCursor() => _pendingHardwareCursorVisible = true;
 

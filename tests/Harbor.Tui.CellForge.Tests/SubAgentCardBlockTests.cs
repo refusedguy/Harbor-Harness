@@ -205,6 +205,135 @@ public sealed class SubAgentCardBlockTests
     }
 
     [Test]
+    public async Task Header_TokenAggregate_CountsAllChildSteps_AndNeverShrinksOnLateStats()
+    {
+        var block = new SubAgentCardBlock();
+        using var feed = new SubAgentCardFeed(block, new FakeEventBus(), autoSubscribe: false);
+        feed.Apply(new AgentStartEvent(
+            "sub-a",
+            [Prompt("sub-a", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+        feed.Apply(new MessageUpdateEvent(
+            new StepFinishEvent(0, "stop", new Usage(12000, 200)),
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(1) });
+        feed.Apply(new MessageUpdateEvent(
+            new StepFinishEvent(0, "stop", new Usage(14900, 300)),
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(2) });
+
+        string running = TestRender.Art(block, 120, 8);
+        await Assert.That(running).Contains("26.9K↑ 500↓");
+
+        // A late cumulative snapshot smaller than the step total must not shrink
+        // the aggregate once the child finishes.
+        feed.Apply(new SessionStatsEvent(
+            "sub-a",
+            new SessionMetadata(0.001m, 2500, 100, 0, 0, 0, 1, null, true)) { Timestamp = Start.AddSeconds(3) });
+        feed.Apply(new AgentEndEvent([AssistantMessage.Empty("sub-a", "gpt-a")])
+        {
+            Timestamp = Start.AddSeconds(4)
+        });
+        string done = TestRender.Art(block, 120, 8);
+        await Assert.That(done).Contains("26.9K↑ 500↓");
+        await Assert.That(done).Contains("1 done");
+
+        feed.Apply(new SessionStatsEvent(
+            "sub-a",
+            new SessionMetadata(0.002m, 30000, 600, 0, 0, 0, 2, null, true)) { Timestamp = Start.AddSeconds(5) });
+        string grown = TestRender.Art(block, 120, 8);
+        await Assert.That(grown).Contains("30.0K↑ 600↓");
+    }
+
+    [Test]
+    public async Task Bridge_ChildEvents_NeverOverwriteParentFooterOrOpenParentCards()
+    {
+        var bus = new FakeEventBus();
+        var panel = new ChatTimelinePanel("chat", 20, 4);
+        var status = new StatusViewModel { Model = "m" };
+        using var bridge = new ChatScreenBridge(bus, panel, status, autoSubscribe: false);
+
+        await bridge.AcceptAsync(new AgentStartEvent("parent", [], Kind: SessionKind.User) { Timestamp = Start });
+        await bridge.AcceptAsync(new SessionStatsEvent(
+            "parent",
+            new SessionMetadata(0.0021m, 12400, 5200, 0, 9300, 1200, 3, null, true)) { Timestamp = Start.AddSeconds(1) });
+        string? tokensBefore = status.Tokens;
+        string? cacheBefore = status.Cache;
+        string? costBefore = status.Cost;
+        await Assert.That(cacheBefore).Contains("cache 41%");
+        await Assert.That(costBefore).IsEqualTo("$0.0021");
+
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-a",
+            [Prompt("sub-a", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start.AddSeconds(2) });
+        await bridge.AcceptAsync(new MessageUpdateEvent(
+            new StepFinishEvent(0, "stop", new Usage(200, 50)),
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(3) });
+        await bridge.AcceptAsync(new SessionStatsEvent(
+            "sub-a",
+            new SessionMetadata(0.0001m, 2500, 90, 0, 0, 0, 1, null, true)) { Timestamp = Start.AddSeconds(4) });
+        await bridge.AcceptAsync(new MessageUpdateEvent(
+            new ToolCallStartEvent("child-read", "read"),
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(5) });
+        await bridge.AcceptAsync(new ToolExecutionStartEvent(
+            "child-read", "read", TestArgs.FromJson("{\"path\":\"a.cs\"}")) { Timestamp = Start.AddSeconds(5) });
+        await bridge.AcceptAsync(new ToolExecutionEndEvent(
+            "child-read", ToolResult.Success("body"), false) { Timestamp = Start.AddSeconds(6) });
+        await bridge.AcceptAsync(new AgentEndEvent([AssistantMessage.Empty("sub-a", "gpt-a")])
+        {
+            Timestamp = Start.AddSeconds(7)
+        });
+
+        await Assert.That(status.Tokens).IsEqualTo(tokensBefore);
+        await Assert.That(status.Cache).IsEqualTo(cacheBefore);
+        await Assert.That(status.Cost).IsEqualTo(costBefore);
+        await Assert.That(status.Mode).IsEqualTo(StatusBarMode.Running);
+        for (int i = 0; i < panel.Timeline.Count; i++)
+        {
+            await Assert.That(panel.Timeline.BlockAt(i) is ToolCallBlock).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Bridge_CollapsesSeparateTaskCards_ForForegroundAndBackgroundTasks()
+    {
+        var bus = new FakeEventBus();
+        var panel = new ChatTimelinePanel("chat", 20, 4);
+        using var bridge = new ChatScreenBridge(bus, panel, new StatusViewModel(), autoSubscribe: false);
+
+        await bridge.AcceptAsync(new AgentStartEvent("parent", [], Kind: SessionKind.User) { Timestamp = Start });
+        // Foreground: task tool card opens, then its child starts.
+        await bridge.AcceptAsync(new ToolExecutionStartEvent(
+            "task-fg", "task", TestArgs.FromJson("{\"agent\":\"explore\",\"prompt\":\"x\"}")) { Timestamp = Start.AddSeconds(1) });
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-fg",
+            [Prompt("sub-fg", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start.AddSeconds(2) });
+        await bridge.AcceptAsync(new ToolExecutionEndEvent(
+            "task-fg", ToolResult.Success("done"), false) { Timestamp = Start.AddSeconds(3) });
+
+        await Assert.That(panel.Timeline.Count).IsEqualTo(1);
+        await Assert.That(panel.Timeline.BlockAt(0)).IsTypeOf<SubAgentCardBlock>();
+
+        // Background: task tool card finishes before its child announces.
+        await bridge.AcceptAsync(new ToolExecutionStartEvent(
+            "task-bg", "task", TestArgs.FromJson("{\"agent\":\"plan\",\"prompt\":\"y\",\"background\":true}")) { Timestamp = Start.AddSeconds(4) });
+        await bridge.AcceptAsync(new ToolExecutionEndEvent(
+            "task-bg", ToolResult.Success("[started in background]"), false) { Timestamp = Start.AddSeconds(5) });
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-bg",
+            [Prompt("sub-bg", "plan", "gpt-b")],
+            Kind: SessionKind.Subagent) { Timestamp = Start.AddSeconds(6) });
+
+        await Assert.That(panel.Timeline.Count).IsEqualTo(1);
+        await Assert.That(panel.Timeline.BlockAt(0)).IsTypeOf<SubAgentCardBlock>();
+        var card = (SubAgentCardBlock)panel.Timeline.BlockAt(0);
+        string art = TestRender.Art(card, 120, 12);
+        await Assert.That(art).Contains("subagents (2)");
+        await Assert.That(art).DoesNotContain("task [ok]");
+        await Assert.That(art).DoesNotContain("✔ task");
+    }
+
+    [Test]
     public async Task UiDebugScenario_ParallelSubAgents_CardAndTranscriptEnterBack()
     {
         const string json = """

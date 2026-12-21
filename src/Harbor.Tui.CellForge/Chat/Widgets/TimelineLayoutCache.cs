@@ -301,6 +301,42 @@ public sealed class TimelineLayoutCache
         _dirtyFrom = Math.Min(_dirtyFrom, fromIndex);
     }
 
+    /// <summary>Removes one block and shifts the tail left; heights for the
+    /// surviving tail stay valid and only the suffix from the removed slot is
+    /// re-patched on the next layout.</summary>
+    public bool RemoveAt(int index)
+    {
+        if ((uint)index >= (uint)_count)
+        {
+            return false;
+        }
+
+        var removed = _blocks[index];
+        int tail = _count - index - 1;
+        if (tail > 0)
+        {
+            Array.Copy(_blocks, index + 1, _blocks, index, tail);
+            Array.Copy(_slots, index + 1, _slots, index, tail);
+            foreach (ref var snapshot in _retained.AsSpan(0, _retainedCount))
+            {
+                var slots = snapshot.Slots;
+                Array.Copy(slots, index + 1, slots, index, tail);
+            }
+        }
+
+        _count--;
+        _blocks[_count] = null!;
+        ResetSlotAt(_count);
+        _unmeasuredFrom = Math.Min(_unmeasuredFrom, index);
+        _dirtyFrom = Math.Min(_dirtyFrom, index);
+        if (ReferenceEquals(_anchorBlock, removed))
+        {
+            _anchorBlock = null;
+        }
+
+        return true;
+    }
+
     /// <summary>Swaps a live-stream placeholder for the committed block in place.</summary>
     public void Replace(int index, IChatBlock block)
     {

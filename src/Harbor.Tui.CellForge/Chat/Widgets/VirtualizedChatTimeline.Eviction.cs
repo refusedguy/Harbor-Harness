@@ -111,6 +111,28 @@ public sealed partial class VirtualizedChatTimeline
         }
     }
 
+    /// <summary>Removes a specific block instance from the feed. No-op when
+    /// the block is not resident (evicted or never appended).</summary>
+    public bool Remove(IChatBlock block)
+    {
+        Ensure.NotNull(block);
+
+        for (int i = 0; i < _cache.Count; i++)
+        {
+            if (ReferenceEquals(_cache.BlockAt(i), block))
+            {
+                _budgetUsed -= Math.Min(_budgetUsed, Math.Max(0, block.BudgetBytes));
+                _ = _cache.RemoveAt(i);
+                _ = _entranceStarts.Remove(block);
+                _dirtyGeometry = true;
+                _broadDamage = true;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Unknown card mutated in place — treat the whole frame as
     /// viewport-wide (partial-scan contract). This is the hook mutating
     /// components use when the changed block is NOT the streaming tail:

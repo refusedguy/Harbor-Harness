@@ -4,6 +4,7 @@ using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -45,6 +46,8 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         public SessionStatus Status = SessionStatus.Working;
         public int InputTokens;
         public int OutputTokens;
+        public int StepInputTokens;
+        public int StepOutputTokens;
         public decimal Cost;
         public bool CostKnown = true;
         public readonly List<ToolActivity> Tools = new();
@@ -155,6 +158,23 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     {
         lock (_gate)
             return FindEntryLocked(sessionId) is not null;
+    }
+
+    internal string? FirstRunningSessionId
+    {
+        get
+        {
+            lock (_gate)
+            {
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    if (_entries[i].Status == SessionStatus.Working)
+                        return _entries[i].SessionId;
+                }
+
+                return null;
+            }
+        }
     }
 
     public void Refresh(DateTimeOffset now)
@@ -342,11 +362,28 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             Entry? entry = FindEntryLocked(sessionId);
             if (entry is null)
                 return;
-            entry.InputTokens = inputTokens;
-            entry.OutputTokens = outputTokens;
+            entry.InputTokens = Math.Max(entry.InputTokens, Math.Max(0, inputTokens));
+            entry.OutputTokens = Math.Max(entry.OutputTokens, Math.Max(0, outputTokens));
             if (costUsd is { } cost)
-                entry.Cost = cost;
+                entry.Cost = Math.Max(entry.Cost, cost);
             entry.CostKnown = costKnown;
+        }
+    }
+
+    /// <summary>Accumulates one provider step's usage for a child session so
+    /// the header total spans every step and cannot shrink when a later
+    /// cumulative snapshot is smaller.</summary>
+    public void AddStepUsage(string sessionId, int inputTokens, int outputTokens)
+    {
+        lock (_gate)
+        {
+            Entry? entry = FindEntryLocked(sessionId);
+            if (entry is null)
+                return;
+            entry.StepInputTokens = SaturatingAdd(entry.StepInputTokens, inputTokens);
+            entry.StepOutputTokens = SaturatingAdd(entry.StepOutputTokens, outputTokens);
+            entry.InputTokens = Math.Max(entry.InputTokens, entry.StepInputTokens);
+            entry.OutputTokens = Math.Max(entry.OutputTokens, entry.StepOutputTokens);
         }
     }
 
@@ -357,11 +394,26 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             Entry? entry = FindEntryLocked(sessionId);
             if (entry is null)
                 return;
-            entry.InputTokens = metadata.TokensInput;
-            entry.OutputTokens = metadata.TokensOutput;
-            entry.Cost = metadata.Cost;
-            entry.CostKnown = metadata.IsCostKnown;
+            entry.InputTokens = Math.Max(entry.InputTokens, Math.Max(0, metadata.TokensInput));
+            entry.OutputTokens = Math.Max(entry.OutputTokens, Math.Max(0, metadata.TokensOutput));
+            if (metadata.IsCostKnown)
+            {
+                entry.Cost = Math.Max(entry.Cost, metadata.Cost);
+                entry.CostKnown = true;
+            }
+            else
+            {
+                entry.CostKnown = false;
+            }
         }
+    }
+
+    private static int SaturatingAdd(int left, int right)
+    {
+        if (right <= 0)
+            return left;
+        long sum = (long)left + right;
+        return sum >= int.MaxValue ? int.MaxValue : (int)sum;
     }
 
     public void AppendTranscriptLine(string sessionId, string line)
@@ -807,8 +859,8 @@ public sealed class SubAgentCardFeed : IDisposable
     private readonly SubAgentCardBlock _block;
     private readonly EventSubscription _subscription;
     private readonly Dictionary<string, string> _toolSessions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _nonChildToolCalls = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StringBuilder> _pendingText = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _startedSessions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _erroredSessions = new(StringComparer.Ordinal);
 
     public SubAgentCardFeed(SubAgentCardBlock block, IEventBus bus, bool autoSubscribe = true)
@@ -825,21 +877,25 @@ public sealed class SubAgentCardFeed : IDisposable
 
     public void Dispose() => _subscription.Dispose();
 
+    /// <summary>True when the last event passed to <see cref="Apply" /> belonged
+    /// to a child sub-agent session (including a child tool call). Parent
+    /// session state, footers and stores must ignore these events.</summary>
+    public bool LastEventWasChild { get; private set; }
+
     /// <summary>Fold one event into the card. Exposed for tests and event sources.</summary>
     public void Apply(AgentEvent evt)
     {
+        LastEventWasChild = false;
         switch (evt)
         {
             case AgentStartEvent started:
                 ApplyStart(started);
                 return;
+            case TurnStartEvent turnStart:
+                LastEventWasChild = IsKnownChild(turnStart.SessionId);
+                return;
             case MessageStartEvent messageStart:
-                if (_block.HasSubAgent(messageStart.Message.SessionId))
-                {
-                    _block.Refresh(messageStart.Timestamp);
-                    _pendingText[messageStart.Message.SessionId] = new StringBuilder();
-                }
-
+                ApplyMessageStart(messageStart);
                 return;
             case MessageUpdateEvent update:
                 ApplyUpdate(update);
@@ -850,16 +906,14 @@ public sealed class SubAgentCardFeed : IDisposable
             case ToolExecutionStartEvent toolStart:
                 ApplyToolStart(toolStart);
                 return;
+            case ToolExecutionUpdateEvent update:
+                LastEventWasChild = _toolSessions.ContainsKey(update.ToolCallId);
+                return;
             case ToolExecutionEndEvent toolEnd:
                 ApplyToolEnd(toolEnd);
                 return;
-            case SessionStatsEvent stats:
-                if (_block.HasSubAgent(stats.SessionId))
-                {
-                    _block.Refresh(stats.Timestamp);
-                    _block.UpdateStats(stats.SessionId, stats.Metadata);
-                }
-
+            case TurnEndEvent turnEnd:
+                LastEventWasChild = IsKnownChild(turnEnd.SessionId);
                 return;
             case AgentErrorEvent error:
                 ApplyAgentError(error);
@@ -867,13 +921,38 @@ public sealed class SubAgentCardFeed : IDisposable
             case AgentEndEvent ended:
                 ApplyAgentEnd(ended);
                 return;
+            case CompactionStartedEvent started:
+                LastEventWasChild = IsKnownChild(started.SessionId);
+                return;
+            case CompactionCompletedEvent completed:
+                LastEventWasChild = IsKnownChild(completed.SessionId);
+                return;
+            case CompactionFailedEvent failed:
+                LastEventWasChild = IsKnownChild(failed.SessionId);
+                return;
+            case SessionStatsEvent stats:
+                if (_block.HasSubAgent(stats.SessionId))
+                {
+                    LastEventWasChild = true;
+                    _block.Refresh(stats.Timestamp);
+                    _block.UpdateStats(stats.SessionId, stats.Metadata);
+                }
+
+                return;
+            case SessionChangedEvent:
+                LastEventWasChild = false;
+                return;
         }
     }
+
+    private bool IsKnownChild(string? sessionId) =>
+        !string.IsNullOrEmpty(sessionId) && _block.HasSubAgent(sessionId);
 
     private void ApplyStart(AgentStartEvent started)
     {
         if (started.Kind != SessionKind.Subagent)
             return;
+        LastEventWasChild = true;
         string role = "subagent";
         string model = string.Empty;
         for (int i = 0; i < started.Messages.Count; i++)
@@ -891,14 +970,36 @@ public sealed class SubAgentCardFeed : IDisposable
             model = info.Id;
         _block.Refresh(started.Timestamp);
         _block.StartSubAgent(started.SessionId, role, model, started.Timestamp);
-        _startedSessions.Add(started.SessionId);
+    }
+
+    private void ApplyMessageStart(MessageStartEvent messageStart)
+    {
+        string sessionId = messageStart.Message.SessionId;
+        if (!_block.HasSubAgent(sessionId))
+            return;
+        LastEventWasChild = true;
+        _block.Refresh(messageStart.Timestamp);
+        _pendingText[sessionId] = new StringBuilder();
     }
 
     private void ApplyUpdate(MessageUpdateEvent update)
     {
         string sessionId = update.Partial.SessionId;
         if (!_block.HasSubAgent(sessionId))
+        {
+            if (update.LlmEvent is ToolCallStartEvent parentStart)
+            {
+                _nonChildToolCalls.Add(parentStart.Id);
+            }
+            else if (update.LlmEvent is ToolCallEndEvent parentEnd)
+            {
+                _nonChildToolCalls.Add(parentEnd.Id);
+            }
+
             return;
+        }
+
+        LastEventWasChild = true;
         _block.Refresh(update.Timestamp);
         switch (update.LlmEvent)
         {
@@ -909,6 +1010,9 @@ public sealed class SubAgentCardFeed : IDisposable
                     builder.Append(delta.Delta);
                 return;
             }
+            case StepFinishEvent { Usage: { } usage }:
+                _block.AddStepUsage(sessionId, usage.InputTokens, usage.OutputTokens);
+                return;
             case ToolCallStartEvent toolStart:
                 _toolSessions[toolStart.Id] = sessionId;
                 return;
@@ -923,6 +1027,7 @@ public sealed class SubAgentCardFeed : IDisposable
         string sessionId = ended.Message.SessionId;
         if (!_block.HasSubAgent(sessionId))
             return;
+        LastEventWasChild = true;
         _block.Refresh(ended.Timestamp);
         bool hadPending = _pendingText.TryGetValue(sessionId, out StringBuilder? pending)
             && pending is { Length: > 0 };
@@ -937,9 +1042,16 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private void ApplyToolStart(ToolExecutionStartEvent started)
     {
+        if (string.Equals(started.ToolName, WellKnownTools.Task.Value, StringComparison.Ordinal))
+        {
+            _nonChildToolCalls.Add(started.ToolCallId);
+            return;
+        }
+
         string? sessionId = ResolveToolSession(started.ToolCallId);
         if (sessionId is null)
             return;
+        LastEventWasChild = true;
         _block.Refresh(started.Timestamp);
         FlushPendingText(sessionId);
         string? summary = SummarizeArgs(started.Args);
@@ -956,9 +1068,12 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private void ApplyToolEnd(ToolExecutionEndEvent ended)
     {
+        if (_nonChildToolCalls.Remove(ended.ToolCallId))
+            return;
         string? sessionId = ResolveToolSession(ended.ToolCallId);
         if (sessionId is null)
             return;
+        LastEventWasChild = true;
         _block.Refresh(ended.Timestamp);
         _block.NoteToolEnd(sessionId, ended.ToolCallId, ended.IsError, duration: null, at: ended.Timestamp);
         _toolSessions.Remove(ended.ToolCallId);
@@ -966,9 +1081,10 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private void ApplyAgentError(AgentErrorEvent error)
     {
-        string? sessionId = _block.SingleRunningSessionId;
+        string? sessionId = _block.SingleRunningSessionId ?? _block.FirstRunningSessionId;
         if (sessionId is null)
             return;
+        LastEventWasChild = true;
         _block.Refresh(error.Timestamp);
         _erroredSessions.Add(sessionId);
         _block.UpdateSubAgentStatus(sessionId, SessionStatus.Error, error.Timestamp);
@@ -988,16 +1104,12 @@ public sealed class SubAgentCardFeed : IDisposable
             }
         }
 
-        if (sessionId is null)
+        if (sessionId is null && ended.NewMessages.Count == 0)
             sessionId = _block.SingleRunningSessionId;
-        if (sessionId is null && _startedSessions.Count == 1)
-        {
-            foreach (string candidate in _startedSessions)
-                sessionId = candidate;
-        }
 
         if (sessionId is null)
             return;
+        LastEventWasChild = true;
         _block.Refresh(ended.Timestamp);
         FlushPendingText(sessionId);
         SessionStatus status = ended.Cancelled
@@ -1010,6 +1122,11 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private string? ResolveToolSession(string toolCallId)
     {
+        if (_nonChildToolCalls.Contains(toolCallId))
+        {
+            return null;
+        }
+
         if (_toolSessions.TryGetValue(toolCallId, out string? mapped)
             && mapped is not null
             && _block.HasSubAgent(mapped))

@@ -375,65 +375,75 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             // accumulates for projection tomorrow. Behavior unchanged.
             while (host._events.Reader.TryRead(out var agentEvt))
             {
-                host.Pipeline.ObserveEvent(agentEvt);
-                host._selection.Clear();
-                host._replStore.Dispatch(new ChatAppMsg.Agent(agentEvt));
                 await host.Bridge.AcceptAsync(agentEvt, ct).ConfigureAwait(false);
-                if (agentEvt is CompactionCompletedEvent completedEvent)
+                bool childEvent = host.Bridge.LastAcceptedEventWasChild;
+                host._selection.Clear();
+                if (!childEvent)
                 {
-                    ApplyCompactionCompleted(completedEvent);
-                }
+                    host.Pipeline.ObserveEvent(agentEvt);
+                    host._replStore.Dispatch(new ChatAppMsg.Agent(agentEvt));
+                    if (agentEvt is CompactionCompletedEvent completedEvent)
+                    {
+                        ApplyCompactionCompleted(completedEvent);
+                    }
 
-                // #3109: the core's cumulative spend is the only price source.
-                // A threshold set by /cost-alert turns the next snapshot into
-                // one visible warning line, never a new cost computation here.
-                if (agentEvt is SessionStatsEvent stats)
-                {
-                    NotifyCostAlert(host._catalog.CostAlerts, stats, host.Bridge.AppendSystemLine);
-                }
+                    // #3109: the core's cumulative spend is the only price source.
+                    // A threshold set by /cost-alert turns the next snapshot into
+                    // one visible warning line, never a new cost computation here.
+                    if (agentEvt is SessionStatsEvent stats)
+                    {
+                        NotifyCostAlert(host._catalog.CostAlerts, stats, host.Bridge.AppendSystemLine);
+                    }
 
-                // Issue #2219: zero-width terminal reports. OSC 7501 says
-                // whether the agent is working or done; OSC 9;4 gives an
-                // indeterminate busy bar for the duration of a tool call.
-                // Both emitters are probe-gated, so no bytes reach an
-                // unsupported terminal.
-                if (agentEvt is AgentStartEvent)
-                {
-                    host.ScreenSession.ProgramStatus.Set(ProgramStatusState.Working, "harbor");
-                    SetAgentTitle(host.ScreenSession, agentEvt);
-                }
+                    // Issue #2219: zero-width terminal reports. OSC 7501 says
+                    // whether the agent is working or done; OSC 9;4 gives an
+                    // indeterminate busy bar for the duration of a tool call.
+                    // Both emitters are probe-gated, so no bytes reach an
+                    // unsupported terminal.
+                    if (agentEvt is AgentStartEvent)
+                    {
+                        host.ScreenSession.ProgramStatus.Set(ProgramStatusState.Working, "harbor");
+                        SetAgentTitle(host.ScreenSession, agentEvt);
+                    }
 
-                if (agentEvt is ToolExecutionStartEvent)
-                {
-                    host.ScreenSession.Progress.Set(ProgressState.Indeterminate);
-                }
+                    if (agentEvt is ToolExecutionStartEvent)
+                    {
+                        host.ScreenSession.Progress.Set(ProgressState.Indeterminate);
+                    }
 
-                if (agentEvt is ToolExecutionEndEvent)
+                    if (agentEvt is ToolExecutionEndEvent)
+                    {
+                        host.ScreenSession.Progress.Clear();
+                        // #1120: yield a frame now, while the just-completed card
+                        // is still inside the follow-tail viewport. This drain
+                        // applies every queued event before a single paint; under a
+                        // rapid follow-up flood that coalesces turn-1's success card
+                        // (the only one before the flood) into a frame where it has
+                        // already scrolled off the virtualized feed, so its success
+                        // bytes never reach the wire even though the tool ran (the
+                        // probe on disk proves it). One completion per frame keeps
+                        // every result visible when it is painted. Remaining events
+                        // stay queued for the next iteration. Their wake tokens may
+                        // already have been consumed by DrainWake() this iteration,
+                        // so re-arm the level-triggered wake before yielding.
+                        eventsChanged = true;
+                        host._wake.Writer.TryWrite(null);
+                        break;
+                    }
+
+                    if (agentEvt is AgentEndEvent)
+                    {
+                        host.ScreenSession.ProgramStatus.Set(ProgramStatusState.Done, "harbor");
+                        host.ScreenSession.Progress.Clear();
+                        SetAgentTitle(host.ScreenSession, agentEvt);
+                        await host.Titles.MaybeAutoTitleAsync(ct).ConfigureAwait(false);
+                    }
+                }
+                else if (agentEvt is ToolExecutionEndEvent)
                 {
-                    host.ScreenSession.Progress.Clear();
-                    // #1120: yield a frame now, while the just-completed card
-                    // is still inside the follow-tail viewport. This drain
-                    // applies every queued event before a single paint; under a
-                    // rapid follow-up flood that coalesces turn-1's success card
-                    // (the only one before the flood) into a frame where it has
-                    // already scrolled off the virtualized feed, so its success
-                    // bytes never reach the wire even though the tool ran (the
-                    // probe on disk proves it). One completion per frame keeps
-                    // every result visible when it is painted. Remaining events
-                    // stay queued for the next iteration. Their wake tokens may
-                    // already have been consumed by DrainWake() this iteration,
-                    // so re-arm the level-triggered wake before yielding.
                     eventsChanged = true;
                     host._wake.Writer.TryWrite(null);
                     break;
-                }
-
-                if (agentEvt is AgentEndEvent)
-                {
-                    host.ScreenSession.ProgramStatus.Set(ProgramStatusState.Done, "harbor");
-                    host.ScreenSession.Progress.Clear();
-                    SetAgentTitle(host.ScreenSession, agentEvt);
-                    await host.Titles.MaybeAutoTitleAsync(ct).ConfigureAwait(false);
                 }
 
                 eventsChanged = true;

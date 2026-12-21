@@ -65,6 +65,8 @@ public sealed class ChatScreenBridge : IDisposable
     private readonly ContextSegmentSync _context;
     private readonly EventSubscription _subscription;
     private bool _subAgentCardAttached;
+    private bool _currentEventIsChild;
+    private bool _lastAcceptedEventWasChild;
 
     /// <summary>Bound on simultaneously pending gates; overflow auto-denies the
     /// oldest so its host-side await always wakes and no unreachable
@@ -134,6 +136,12 @@ public sealed class ChatScreenBridge : IDisposable
 
     public IDisposable Subscription { get; }
 
+    /// <summary>True when the event most recently accepted belonged to a child
+    /// sub-agent session. Parent-session stores and footers must skip it.</summary>
+    public bool LastAcceptedEventWasChild => _lastAcceptedEventWasChild;
+
+    internal SubAgentCardBlock SubAgentCard => _subAgentCard;
+
     /// <summary>
     ///     Loop-driven entry point: process one real bus event on the caller's
     ///     (render) thread. Pair with <c>autoSubscribe: false</c>.
@@ -156,15 +164,19 @@ public sealed class ChatScreenBridge : IDisposable
         // Per-event control flow (child routing, history replay, status/gates)
         // lives in the dispatcher; the nested LlmEvent dispatch stays with the
         // #1494 visitor owned by this bridge.
-        if (evt is AgentStartEvent { Kind: SessionKind.Subagent }
-            && !_subAgentCardAttached
-            && !_cards.TryGetRunningTask(out _))
+        if (evt is AgentStartEvent { Kind: SessionKind.Subagent })
         {
-            _subAgentCardAttached = true;
-            _panel.Timeline.Append(_subAgentCard);
+            _cards.RemoveTaskCards();
+            if (!_subAgentCardAttached)
+            {
+                _subAgentCardAttached = true;
+                _panel.Timeline.Append(_subAgentCard);
+            }
         }
 
         _subAgentFeed.Apply(evt);
+        _currentEventIsChild = _subAgentFeed.LastEventWasChild;
+        _lastAcceptedEventWasChild = _currentEventIsChild;
         _agentEvents.Accept(evt);
         return ValueTask.CompletedTask;
     }
@@ -317,7 +329,7 @@ public sealed class ChatScreenBridge : IDisposable
         public override void Visit(MessageStartEvent started)
         {
             // [UX5] #265: child text never streams into the parent feed.
-            if (bridge.IsForeignChild(started.Message.SessionId))
+            if (bridge.CurrentEventIsChild || bridge.IsForeignChild(started.Message.SessionId))
             {
                 return;
             }
@@ -329,7 +341,7 @@ public sealed class ChatScreenBridge : IDisposable
         public override void Visit(MessageUpdateEvent update)
         {
             // [UX5] #265: child deltas buffer into the task transcript.
-            if (bridge.IsForeignChild(update.Partial.SessionId))
+            if (bridge.CurrentEventIsChild || bridge.IsForeignChild(update.Partial.SessionId))
             {
                 bridge.RouteChildUpdate(update);
                 return;
@@ -343,7 +355,7 @@ public sealed class ChatScreenBridge : IDisposable
         {
             // [UX5] #265: a child message close flushes its buffered text
             // as one transcript paragraph — never a parent stream block.
-            if (bridge.IsForeignChild(ended.Message.SessionId))
+            if (bridge.CurrentEventIsChild || bridge.IsForeignChild(ended.Message.SessionId))
             {
                 if (bridge._cards.TryGetRunningTask(out var textTaskId))
                 {
@@ -359,6 +371,11 @@ public sealed class ChatScreenBridge : IDisposable
 
         public override void Visit(ToolExecutionStartEvent execStart)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             // [UX5] #265: while a task card runs, non-task executions
             // are its child tools — they feed the live suffix and the
             // transcript instead of opening their own cards.
@@ -376,6 +393,11 @@ public sealed class ChatScreenBridge : IDisposable
 
         public override void Visit(ToolExecutionUpdateEvent update)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             if (update.RetryAttempt is null || update.RetryMaxAttempts is null)
             {
                 // Ordinary progress updates carry no retry fraction; the old
@@ -404,6 +426,11 @@ public sealed class ChatScreenBridge : IDisposable
 
         public override void Visit(ToolExecutionEndEvent execEnd)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             // [UX5] #265: a live child end only closes its transcript line.
             // Only the task's own end completes the card.
             if (bridge._cards.TryGetRunningTask(out var finishedOwnerId)
@@ -440,7 +467,7 @@ public sealed class ChatScreenBridge : IDisposable
         {
             // [UX5] #265: the child run's AgentEnd must not idle the
             // parent footer, bounce the mascot, or flush parent streams.
-            if (bridge.IsForeignAgentEnd(agentEnd))
+            if (bridge.CurrentEventIsChild || bridge.IsForeignAgentEnd(agentEnd))
             {
                 return;
             }
@@ -477,6 +504,11 @@ public sealed class ChatScreenBridge : IDisposable
 
         public override void Visit(AgentErrorEvent error)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             bridge._streams.FlushStreamNow();
             bridge._cards.CompleteError(bridge.NewErrorCardId(), "error", ChatScreenBridge.ErrorBlurb(error.Message), error.Message);
             bridge._runHadError = true;
@@ -491,12 +523,22 @@ public sealed class ChatScreenBridge : IDisposable
 
         public override void Visit(CompactionStartedEvent started)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             bridge.AppendSystem("compacting history…");
             bridge._status.Mode = StatusBarMode.Compacting;
         }
 
         public override void Visit(CompactionCompletedEvent completed)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             bridge.AppendSystem("history compacted");
             bridge._status.Mode = StatusBarMode.Running;
         }
@@ -515,12 +557,24 @@ public sealed class ChatScreenBridge : IDisposable
         // This ring is what HARBOR_TUI=cellforge paints.
         public override void Visit(CompactionFailedEvent failed)
         {
+            if (bridge.CurrentEventIsChild)
+            {
+                return;
+            }
+
             bridge.AppendSystem(CompactionLifecycleLines.Failed(failed.Error));
             bridge._status.Mode = StatusBarMode.Running;
         }
 
         public override void Visit(SessionStatsEvent stats)
         {
+            // Child session totals update the sub-agent card only; the
+            // parent footer keeps its own honest cached/costed snapshot.
+            if (bridge.CurrentEventIsChild || bridge.IsChildSession(stats.SessionId))
+            {
+                return;
+            }
+
             // #623: the ctx segment is NOT fed from here. These totals are
             // session-cumulative spend (SessionMetadata.AddUsage), so
             // rendering them as occupancy pinned the bar at 100% by turn 4
@@ -602,26 +656,35 @@ public sealed class ChatScreenBridge : IDisposable
         public override void Visit(ErrorEvent e) { }
     }
 
-    /// <summary>[UX5] #265: true for traffic from a non-parent session while a
-    /// <c>task</c> card runs. Gated on a known parent (late attach degrades to
-    /// the legacy pass-through) and on a live task (no task, no children).</summary>
-    private bool IsForeignChild(string? sessionId) =>
-        _parentSessionId is not null
-        && sessionId is not null
+    private bool CurrentEventIsChild => _currentEventIsChild;
+
+    private bool IsChildSession(string? sessionId) =>
+        sessionId is not null
         && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && (_cards.TryGetRunningTask(out _) || _subAgentCard.HasSubAgent(sessionId));
+        && _subAgentCard.HasSubAgent(sessionId);
+
+    /// <summary>[UX5] #265: true for traffic from a non-parent session while a
+    /// <c>task</c> card runs or a known sub-agent owns the session. Gated on a
+    /// known parent for the legacy foreground-task path, and on a live task /
+    /// known child (no task, no children).</summary>
+    private bool IsForeignChild(string? sessionId) =>
+        sessionId is not null
+        && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
+        && (_subAgentCard.HasSubAgent(sessionId)
+            || (_parentSessionId is not null && _cards.TryGetRunningTask(out _)));
 
     private bool IsForeignTurn(TurnEndEvent turnEnd) =>
         turnEnd.SessionId is not null && IsForeignChild(turnEnd.SessionId);
 
     private bool IsForeignAgentEnd(AgentEndEvent agentEnd)
     {
-        if (agentEnd.NewMessages.Count == 0 || _parentSessionId is null)
+        if (agentEnd.NewMessages.Count == 0)
         {
             return false;
         }
 
-        if (!_cards.TryGetRunningTask(out _))
+        bool hasLegacyTask = _cards.TryGetRunningTask(out _);
+        if (_parentSessionId is null && !hasLegacyTask)
         {
             return false;
         }
@@ -634,7 +697,15 @@ public sealed class ChatScreenBridge : IDisposable
             }
         }
 
-        return true;
+        foreach (var message in agentEnd.NewMessages)
+        {
+            if (_subAgentCard.HasSubAgent(message.SessionId))
+            {
+                return true;
+            }
+        }
+
+        return hasLegacyTask;
     }
 
     /// <summary>[UX5] #265: foreign (child-session) LLM traffic never touches

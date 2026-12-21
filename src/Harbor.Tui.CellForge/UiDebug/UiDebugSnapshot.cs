@@ -281,6 +281,9 @@ public sealed record UiDebugCell(
     string StyleRole,
     string NodePath);
 
+/// <summary>Hardware cursor visibility and parked position for the frame.</summary>
+public readonly record struct UiDebugHardwareCursor(bool Hidden, int? X, int? Y, bool Parked);
+
 /// <summary>One complete headless UI snapshot (one JSONL line).</summary>
 public sealed record UiDebugSnapshot(
     long Frame,
@@ -303,7 +306,8 @@ public sealed record UiDebugSnapshot(
     IReadOnlyList<UiDebugCell>? CellGrid,
     UiDebugTabs? Tabs = null,
     UiDebugClipboard? Clipboard = null,
-    UiDebugSettings? Settings = null);
+    UiDebugSettings? Settings = null,
+    UiDebugHardwareCursor? HardwareCursor = null);
 
 /// <summary>
 ///     Deterministic JSON writer for <see cref="UiDebugSnapshot" />. Uses
@@ -667,6 +671,17 @@ public static class UiDebugSnapshotJson
             WriteNullableString(writer, "value", settings.Value);
             WriteNullableString(writer, "error", settings.Error);
             writer.WriteBoolean("editing", settings.Editing);
+            writer.WriteEndObject();
+        }
+
+        if (snapshot.HardwareCursor is { } hardwareCursor)
+        {
+            writer.WritePropertyName("hardwareCursor");
+            writer.WriteStartObject();
+            writer.WriteBoolean("hidden", hardwareCursor.Hidden);
+            WriteNullableNumber(writer, "x", hardwareCursor.X);
+            WriteNullableNumber(writer, "y", hardwareCursor.Y);
+            writer.WriteBoolean("parked", hardwareCursor.Parked);
             writer.WriteEndObject();
         }
 
