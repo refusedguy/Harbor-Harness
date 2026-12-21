@@ -11,12 +11,10 @@ namespace Harbor.Application.Sessions;
 /// </summary>
 public sealed class SystemPromptBuilder : ISystemPromptBuilder
 {
-
     private const string DefaultBasePrompt = """
                                              You are Harbor, a coding agent. Solve tasks with tools. Be precise and minimal.
                                              Rules: read before edit; small targeted diffs; verify after change; prefer dedicated tools over bash. One task per session: when the task changes, start a new session instead of mixing unrelated work.
                                              """;
-
     private const string ToolUsePolicy = """
                                          ## Tool Use
                                          - Call tools only via the provided function-calling interface. Args must match each tool's schema.
@@ -28,7 +26,6 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
                                          - Reuse results already in context: do not repeat a read or ls for an unchanged path, do not call edit with identical old/new text, and do not retry an errored call with the same arguments.
                                          - When a result is spilled, page it with `spill_read` using the marker path; do not open the spill path with `read` or reread the same window.
                                          """;
-
     private const string Constraints = """
                                        ## Constraints
                                        - Stay inside the working directory unless the user asks otherwise.
