@@ -22,7 +22,7 @@ namespace Harbor.Tui.CellForge.Tests;
 ///   COMMAND ONLY — no buffer; runes are navigation (h/j/k/l) or a 3-letter
 ///   vote (y/n/a). Shift changes nothing a user could want here.
 ///     - <c>ApprovalGateView.cs:365</c>    y/n/a + Enter/Escape
-///     - <c>TreeView.cs:296</c>, <c>Tabs.cs:143</c>, <c>ToolCardTracker.cs:964</c>
+///     - <c>TreeView.cs:296</c>, <c>Tabs.cs:143</c>, <c>ToolCardTracker.cs::TryRouteToolCardKey</c>
 ///     - <c>ImageViewerOverlay.cs:129</c>
 ///
 /// So <c>ApprovalGateView</c> is not the dissenter the issue named: it holds
