@@ -1334,10 +1334,16 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     public async Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        var resolved = SessionFilePaths.TryResolveSessionFile(_rootDirectory, sessionId);
-        if (resolved.IsFailure)
-            return resolved.ConvertFailure<SessionMetadata>();
-        string sessionFile = resolved.Value;
+        return await SessionFilePaths.TryResolveSessionFile(_rootDirectory, sessionId)
+            .Bind(sessionFile => ReadStatsAsync(sessionFile, sessionId, ct))
+            .ConfigureAwait(false);
+    }
+
+    private async Task<Result<SessionMetadata>> ReadStatsAsync(
+        string sessionFile,
+        string sessionId,
+        CancellationToken ct)
+    {
         if (!File.Exists(sessionFile))
         {
             RemoveMessageCacheEntry(sessionId);

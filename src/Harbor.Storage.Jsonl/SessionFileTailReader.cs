@@ -138,11 +138,13 @@ internal static class SessionFileTailReader
 
         if (cached is not null)
         {
+            SessionTailReadResult? cachedPage;
+            string? cachedError;
             if (unresolvedAnchors.Count == 0 || atStart)
             {
                 if (TryEvaluate(
                         records, sessionId, limitValue, beforeMessageId, atStart, 0, unreadable, tailTruncated,
-                        out SessionTailReadResult? cachedPage, out string? cachedError, out _))
+                        out cachedPage, out cachedError, out _))
                 {
                     return Result.Success(new SessionTailPageResult(
                         cachedPage!,

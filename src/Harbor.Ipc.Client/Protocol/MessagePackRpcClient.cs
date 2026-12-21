@@ -381,7 +381,7 @@ public sealed class MessagePackRpcClient : IRpcClient
             if (reply.Value is null)
             {
                 return nullError is null
-                    ? Result.Success(default!)
+                    ? Result.Success<T>(default!)
                     : Result.Failure<T>(nullError);
             }
 
