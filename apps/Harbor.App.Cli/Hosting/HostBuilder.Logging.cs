@@ -46,7 +46,9 @@ internal static partial class HostBuilder
         filterOptions.AddFilter("System.Net.Http", httpLogLevel);
         filterOptions.AddFilter("Microsoft.Extensions.Http", httpLogLevel);
 
-        var loggerFactory = new LoggerFactory(providers, filterOptions);
+        var loggerFactory = new LoggerFactory(Array.Empty<ILoggerProvider>(), filterOptions);
+        foreach (ILoggerProvider provider in providers)
+            loggerFactory.AddProvider(provider);
 
         // The same factory serves composition-time logging and ILogger<T>
         // resolution in the built host. Registered as a factory so the
