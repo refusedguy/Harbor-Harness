@@ -156,6 +156,35 @@ fewer uncached input tokens; the 3-attempt sample is small and both runs ran
 concurrently. Decision: keep `HARBOR_HASHLINE=1` opt-in; do not change the
 default.
 
+### Live A/B result (2026-12-21, after prompt tuning)
+
+Runs `50836691885` (baseline) and `50836700605` (hashline) repeated the same
+two OpenRouter profiles at commit `1bda5fa1` on 16 tasks with 3 attempts per
+arm. Commit `8be325c7` only removed three blank source lines outside prompt
+literals so the cited `SystemPromptBuilder.cs:180` line stays valid. Cost uses
+the same catalog rates as above.
+
+| Metric | Baseline | HARBOR_HASHLINE=1 |
+|---|---:|---:|
+| Solved | 48/48 (100%) | 48/48 (100%) |
+| Cost (USD, 48 attempts) | 0.066159 | 0.067787 |
+| Input tokens | 613,446 | 654,285 |
+| Output tokens | 22,617 | 22,523 |
+| Cache read tokens | 1,923,146 | 1,941,081 |
+| Cache hit rate | 75.82% | 74.79% |
+| Mean duration (s) | 6.64 | 6.48 |
+| Median duration (s) | 5.93 | 5.95 |
+| Tool calls | 245 | 247 |
+| Tool errors | 24 | 16 |
+| Permission denies | 16 | 14 |
+
+Both arms again solved every attempt. The hashline arm used 2.46% more cost
+and 6.65% more uncached input tokens, with one point lower cache hit rate and
+effectively the same median wall time (5.95 s vs 5.93 s). Combined with the
+2026-12-20 run, this gives no pass-rate evidence and no cost or latency win
+for making hashline the default. Decision: keep `HARBOR_HASHLINE=1` opt-in;
+do not change the default.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed

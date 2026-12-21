@@ -4975,3 +4975,139 @@ dotnet run --project tests/Harbor.Core.Tests -c Release --no-build -- --minimum-
 - [Architecture layers](./ARCHITECTURE_LAYERS.md) — why the project is split this way
 - [Code principles audit](./QUALITY_AND_GUARDS.md) — performance findings and fixes
 - [Plugin system](./PLUGINS.md) — why Roslyn is in-process today (and the plan to move it out)
+
+## 15. Live evals and trace audit (Wave 11, 2026-12-21)
+
+All values in this section are measured from stored traces and downloaded
+eval artifacts; no local build or test ran. Eval attempts ran in GitHub
+Actions on `ubuntu-latest` through the `evals` workflow. Trace metrics came
+from the three files in the owner home `~/.harbor/traces` (read-only) and from
+`evals-results-*` artifacts of the runs named below.
+
+### 15.1 Why a 2-step run shows about 50% cache hit and a long run about 94%
+
+`harbor trace stats a421509e33e14de6a0aca3bee242f147` reports 31 LLM calls,
+`in=34,752`, `out=22,133`, `cache_read=574,080`, cache hit 94.3%. The first
+two calls alone are:
+
+| Call | `tokens_in` | `tokens_cache_read` | Cumulative `cache_read / (in + read)` | This-call prefix reuse |
+|---:|---:|---:|---:|---:|
+| 1 | 7,861 | 0 | 0.00% | 0.00% |
+| 2 | 132 | 7,808 | 49.41% | 98.34% |
+
+The second call reused 7,808 of its 7,940 prompt tokens (98.34%). The 49.41%
+figure is arithmetic dilution: the first request is always a cold miss and
+`cache_read / (input + cache_read)` counts that full first prompt in the
+denominator. Trace `e14ceaf74a884391a6783a24e57885ba` shows the same shape:
+22 calls, `in=43,343`, `out=5,511`, `cache_read=433,664`, 90.9% overall; call 1
+was 8,670 tokens with zero cache reads, call 2 was 264 input plus 8,448 cache
+reads (48.60% cumulative, 96.97% reuse of call 2's prompt).
+
+Layout audit:
+
+- `SystemPromptBuilder` emits the stable prefix first: identity, tool policy,
+  constraints, environment, agent instructions, sorted tools, peer supervision,
+  MCP instructions, sorted skills. The dynamic project-context block follows
+  the `\u001E` separator. OpenAI-compatible providers emit the static prefix
+  and dynamic tail as separate system messages, static first.
+- Tool descriptors come from `FrozenToolView`, sorted by tool name at freeze
+  time, and `TurnRunner` reuses the built `ToolDefinition[]` while the resolved
+  set is unchanged. The prompt builder itself is wrapped in
+  `CachingSystemPromptBuilder`; its key covers tool names, descriptions,
+  schemas, snippets and guidelines, skill name/description/path, context
+  files, model and working directory. No clock or dynamic date is injected.
+- `AgentDefinition.ExploreDefault` has a fixed `SystemPromptAppend`
+  (`You are a fast codebase explorer. Quickly gather information and report
+  back concisely.`), built through the same builder with the child agent's
+  sorted tool subset. It has no dynamic data at the start and caches within
+  its own sub-run from call 2; it cannot share the parent prefix before the
+  tool section because the agent instructions and tool subset differ. No
+  sub-agent prompt change was needed.
+
+### 15.2 Trace audit before changes
+
+| Trace | Records | Turns | Tool calls | Tool errors | Permission denies | Spill files | Cache hit | Cost |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `a421509e` | 164 | 31 | 51 | 7 | 1 | 14 (113,314 B) | 94.3% | $0.0239 |
+| `e14ceaf7` | 118 | 22 | 37 | 0 | 0 | 20 (81,108 B) | 90.9% | $0.0119 |
+
+`a421509e` errors: one `skill` miss (`unslop` was outside the pre-`156d345c`
+registry roots), five `ls` errors on missing directories, one `read` typo
+(`unslopp/SKILL.md`), and one permission deny for `ls ../skill-sources`. It
+ran 16 `ls` calls and 15 `read` calls in 31 turns, repeated the same target
+(`ls .` twice, `read unslop/SKILL.md` twice, `read sync_skills.py` three
+times), created 14 spill files, called `spill_read` twice and opened two spill
+paths with `read` instead. `e14ceaf7` had 20 spill files from `read`/`ls`/
+`glob` results over the 2,000-char inline budget and no `spill_read` calls.
+
+The owner skill library at `~/.config/opencode/skills` has 68 `SKILL.md`
+entries. 25 declare `disable-model-invocation: true`; 2 declare a folded
+`description: >-` block (`unslop`, `android-adb-workflow`). Before the change
+the prompt rendered all 68 entries and showed `>-` for those two descriptions.
+
+### 15.3 Changes
+
+- `SkillProvider` now maps OpenCode's `disable-model-invocation: true` to
+  `ModelInvocable = false` (an explicit `model-invocable` still wins) and joins
+  folded/literal block-scalar descriptions, so hidden skills leave the
+  `<available_skills>` block and the remaining descriptions carry prose.
+- `SystemPromptBuilder` now tells the model to load skills through `skill`
+  with a name from `<available_skills>` instead of reading skill files
+  directly, and adds trace-backed tool-use rules: reuse results instead of
+  repeating a `read`/`ls`, do not call `edit` with identical text, page spilled
+  results with `spill_read` instead of `read`, and prefer one simple command
+  per `bash` call because compound shell commands escalate to approval and are
+  denied in headless runs.
+- `ToolResultContextTrim` spill marker says `spill_read (not read)`.
+- `GoalTool` description now states that it is for an active session goal and
+  fails on an ordinary task with "has no goal".
+
+Static prompt size on the owner skill library, replaying the implementation's
+rendering rule over the same 68 files: **68 entries / 23,713 chars before →
+43 entries / 16,507 chars after**, a reduction of 25 entries and 7,206 chars
+(30.4%) per turn. The surrounding instruction grew by 95 chars and the three
+new tool-policy bullets add 470 chars (including newlines), for a net
+6,641-char reduction on that host. Note that the post-change number is
+source-derived from the same skill files; no post-change live trace of the
+skill library was captured.
+
+### 15.4 Eval BEFORE/AFTER measurements
+
+Both pairs ran the same 16 tasks x 3 attempts with the OpenRouter profiles.
+"Before" is commit `fe981efa`; "after" is commit `1bda5fa1` (commit
+`8be325c7` only removes blank source lines outside prompt literals). Cost is
+computed from the archived trace usage with the OpenRouter rates recorded in
+`evals/README.md`.
+
+| Metric | Baseline before | Baseline after | Hashline before | Hashline after |
+|---|---:|---:|---:|---:|
+| Runs | 50835661304 | 50836691885 | 50835670767 | 50836700605 |
+| Solved | 48/48 | 48/48 | 48/48 | 48/48 |
+| Cost (USD) | 0.087539 | 0.066159 | 0.075735 | 0.067787 |
+| Input tokens | 678,666 | 613,446 | 674,669 | 654,285 |
+| Output tokens | 34,762 | 22,617 | 27,479 | 22,523 |
+| Cache read tokens | 2,642,847 | 1,923,146 | 2,200,546 | 1,941,081 |
+| Cache hit rate | 79.57% | 75.82% | 76.54% | 74.79% |
+| Mean duration (s) | 8.54 | 6.64 | 6.80 | 6.48 |
+| Median duration (s) | 6.69 | 5.93 | 6.02 | 5.95 |
+| LLM calls | 316 | 243 | 274 | 245 |
+| Tool calls | 323 | 245 | 276 | 247 |
+| Tool errors | 70 | 24 | 38 | 16 |
+| Permission denies | 49 | 16 | 27 | 14 |
+| Goal-without-goal errors | 18 | 0 | 8 | 0 |
+| Duplicate read/ls extra calls | 45 | 36 | 49 | 36 |
+
+Tool errors dropped 70 → 24 (-65.7%) on baseline and 38 → 16 (-57.9%) on
+hashline. Permission denies dropped 49 → 16 and 27 → 14; goal-without-goal
+errors dropped 18 → 0 and 8 → 0; duplicate identical `read`/`ls` extra calls
+dropped 45 → 36 and 49 → 36. Both arms still solved 48/48. The remaining
+baseline-after errors are 16 permission denies on compound bash, 5 edit
+`oldString not found` (including CRLF/entity cases), and 1 missing `rg`
+binary; hashline-after has 14 permission denies, 1 anchor mismatch, and 1
+identical-edit error.
+
+Paired hashline vs baseline after the change: same 48/48 pass rate; hashline
+costs 0.067787 vs 0.066159 USD (+2.46%), reads 654,285 vs 613,446 input tokens
+(+6.65%), and has 74.79% vs 75.82% cache hit. Median duration is 5.95 s vs
+5.93 s. The 2026-12-20 pair showed the same direction (+1.4% cost). Decision:
+keep `HARBOR_HASHLINE=1` opt-in; do not change the default.
