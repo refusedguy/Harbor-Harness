@@ -62,11 +62,11 @@ public sealed class CliDriver : IE2eDriver
         // Resolve the built DLL — assumes `dotnet build` was run beforehand.
         string projectDir = Path.GetDirectoryName(_projectPath) ?? ".";
         string projectName = Path.GetFileNameWithoutExtension(_projectPath);
-        string assemblyPath = Path.Combine(projectDir, "bin", "Debug", "net10.0", projectName + ".dll");
+        string assemblyPath = Path.Combine(projectDir, "bin", "Debug", "net11.0", projectName + ".dll");
         if (!File.Exists(assemblyPath))
         {
             // Fall back to Release config in case the test was run after a Release build.
-            string releasePath = Path.Combine(projectDir, "bin", "Release", "net10.0", projectName + ".dll");
+            string releasePath = Path.Combine(projectDir, "bin", "Release", "net11.0", projectName + ".dll");
             if (File.Exists(releasePath))
                 assemblyPath = releasePath;
         }

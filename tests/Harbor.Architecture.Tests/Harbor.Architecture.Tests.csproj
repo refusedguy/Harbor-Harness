@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!--
@@ -61,7 +61,7 @@
       dependency.
 
       RS1041 ("this compiler extension should not be implemented in an assembly
-      with target framework .NET 10.0") is suppressed here on purpose: the
+      with target framework .NET 11.0") is suppressed here on purpose: the
       analyzers under Roslyn/ are NOT shipped as compiler extensions. They are
       ordinary classes that this test project runs IN-PROCESS against a
       compilation it builds (Compilation.WithAnalyzers). RS1041 is about

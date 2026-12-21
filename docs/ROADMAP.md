@@ -456,7 +456,7 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 | Metric | Value |
 |---|---|
-| .NET SDK pin (`global.json`) | 10.0.402, rollForward `latestPatch` |
+| .NET SDK pin (`global.json`) | 11.0.101, rollForward `latestPatch` |
 | Source projects (`src/`) | 60 csproj files |
 | Contrib projects (`contrib/`) | 34 csproj files, outside the product build |
 | Product apps (`apps/`) | 1 (`Harbor.App.Cli`) |

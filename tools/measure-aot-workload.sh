@@ -18,7 +18,7 @@
 # suppression added. RID is pinned to linux-x64 — cross-RID numbers are not
 # comparable, so they are not taken here.
 #
-# NEEDS: .NET 10 SDK, python3 (stdlib only), the AOT native toolchain
+# NEEDS: .NET 11 SDK, python3 (stdlib only), the AOT native toolchain
 # (clang, lld, binutils, zlib1g-dev — installed by the CI step in
 # .github/workflows/meas-jit-aot.yml, `apt-get install` locally).
 #

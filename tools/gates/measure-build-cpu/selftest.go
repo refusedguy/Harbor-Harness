@@ -23,7 +23,7 @@ const logFixture = `  0.100 |   1>Project "/w/Harbor.slnx" (1) is building "/w/s
   1.600 |   2>Done Building Project "/w/src/A/A.csproj" (default targets).
   1.700 |   2>Done Building Project "/w/src/B/B.csproj" (default targets).
   1.800 |   2>Done Building Project "/w/src/C/C.csproj" (default targets).
-  1.900 |   A -> /w/src/A/bin/Release/net10.0/A.dll
+  1.900 |   A -> /w/src/A/bin/Release/net11.0/A.dll
   2.000 |      5000 ms  Exec      1 calls
 `
 

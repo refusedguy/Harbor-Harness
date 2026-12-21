@@ -362,8 +362,8 @@ public sealed class ScanVisibilityRule
         ("apps/Harbor.App.Cli/Program.cs", false),
 
         // Absolute paths: every clause fires, for four different reasons.
-        ("/repo/src/Harbor.Abstractions/obj/Debug/net10.0/Generated.cs", true),
-        ("/repo/src/Harbor.Abstractions/bin/Release/net10.0/Build.cs", true),
+        ("/repo/src/Harbor.Abstractions/obj/Debug/net11.0/Generated.cs", true),
+        ("/repo/src/Harbor.Abstractions/bin/Release/net11.0/Build.cs", true),
         ("/repo/tests/Harbor.Architecture.Tests/ScanVisibilityRule.cs", true),
         ("/repo/contrib/apps/Harbor.App.Wpf/MainWindow.xaml.cs", true),
         ("/repo/src/Harbor.Abstractions/.worktrees/wt-1/Other.cs", true),
@@ -373,7 +373,7 @@ public sealed class ScanVisibilityRule
         // finding the red run produced, pinned rather than fixed.
         ("tests/Harbor.Architecture.Tests/ScanVisibilityRule.cs", false),
         ("contrib/apps/Harbor.App.Wpf/MainWindow.xaml.cs", false),
-        ("obj/Debug/net10.0/Generated.cs", false),
+        ("obj/Debug/net11.0/Generated.cs", false),
     ];
 
     private static IReadOnlyList<TreeVisibility> Measure()

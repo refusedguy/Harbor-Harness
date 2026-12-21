@@ -31,10 +31,10 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -62,10 +62,10 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 

@@ -74,10 +74,10 @@ func MeasJitAot() *yamlout.Doc {
 						), "No `submodules: recursive`: the vendored ConsoleEx submodule left the",
 							"product (ADR-019); nothing in this workflow builds contrib/external/."),
 						yamlout.IB(yamlout.Map(
-							yamlout.P("name", yamlout.Str("Setup .NET 10")),
+							yamlout.P("name", yamlout.Str("Setup .NET 11")),
 							yamlout.P("uses", yamlout.Str("./.github/actions/setup-dotnet")),
 							yamlout.P("with", yamlout.Map(
-								yamlout.P("dotnet-version", yamlout.Quoted("10.0.x")),
+								yamlout.P("dotnet-version", yamlout.Quoted("11.0.x")),
 								yamlout.P("cache", yamlout.Bool(true)),
 								yamlout.P("cache-dependency-path", yamlout.Quoted("Directory.Packages.props")),
 							)),
@@ -113,10 +113,10 @@ func MeasJitAot() *yamlout.Doc {
 						), "No `submodules: recursive`: the vendored ConsoleEx submodule left the",
 							"product (ADR-019); nothing in this workflow builds contrib/external/."),
 						yamlout.IB(yamlout.Map(
-							yamlout.P("name", yamlout.Str("Setup .NET 10")),
+							yamlout.P("name", yamlout.Str("Setup .NET 11")),
 							yamlout.P("uses", yamlout.Str("./.github/actions/setup-dotnet")),
 							yamlout.P("with", yamlout.Map(
-								yamlout.P("dotnet-version", yamlout.Quoted("10.0.x")),
+								yamlout.P("dotnet-version", yamlout.Quoted("11.0.x")),
 								yamlout.P("cache", yamlout.Bool(true)),
 								yamlout.P("cache-dependency-path", yamlout.Quoted("Directory.Packages.props")),
 							)),

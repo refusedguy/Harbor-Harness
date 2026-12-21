@@ -84,7 +84,7 @@
 #
 # ── COUNTS ARE PINNED AGAINST A FLOATING SDK ───────────────────────────────
 #
-# `actions/setup-dotnet` is given `10.0.x`, so a new 10.0 patch can change the
+# `actions/setup-dotnet` is given `11.0.x`, so a new 11.0 patch can change the
 # analyzer set and therefore these counts. That is intentional: a new trim
 # warning is real information and the gate must be able to go red about it. The
 # cost is that an SDK bump may need this file re-triaged in the same diff.

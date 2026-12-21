@@ -28,7 +28,7 @@
 |------------|-----|
 | none | The `MemoryPack` PackageReference existed for `MemoryPackExtensions` alone and was removed with the file in Wave 2 (zero callers). `System.Buffers` (`ArrayPool<T>`) and `System.Collections.Frozen` are in-box. |
 
-`System.Buffers` (`ArrayPool<T>`) is in-box for `net10.0` — no package ref needed.
+`System.Buffers` (`ArrayPool<T>`) is in-box for `net11.0` — no package ref needed.
 
 `System.Collections.Frozen` (`FrozenSet<T>` / `FrozenDictionary<K,V>`, used by
 `CollectionExtensions`) is in-box too, since .NET 8 — no package ref needed.

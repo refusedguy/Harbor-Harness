@@ -56,7 +56,7 @@ fi
 
 command -v vhs >/dev/null || die "vhs is not on PATH — run: eval \"\$(demo/install-toolchain.sh --print-path)\" && demo/install-toolchain.sh"
 command -v ffmpeg >/dev/null || die "ffmpeg is required to re-pace the captures"
-[[ -x apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli ]] \
+[[ -x apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli ]] \
   || die "the Release CLI is missing — run: dotnet build apps/Harbor.App.Cli -c Release"
 
 record() { # record <tape> <outdir>

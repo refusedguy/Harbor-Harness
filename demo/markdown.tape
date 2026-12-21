@@ -4,7 +4,7 @@
 #
 # Local equivalent:      vhs demo/markdown.tape
 # Scripted run:          demo/run-scene.sh markdown cellforge
-# CLI equivalent:        ./apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli \
+# CLI equivalent:        ./apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli \
 #                          --demo --scene markdown --tui cellforge --chunk-delay 0
 # CI regenerates all tapes: .github/workflows/demo.yml (pinned toolchain in
 # demo/toolchain.lock; every GIF is frame-normalised by the compiled gate in

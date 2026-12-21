@@ -188,7 +188,7 @@ func plantFixture(root string) error {
 `,
 		"src/Fixture.Contracts/Fixture.Contracts.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 </Project>
 `,
@@ -204,7 +204,7 @@ public record OnlyInString(string Text);
 `,
 		"src/Fixture.Abstractions/Fixture.Abstractions.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Fixture.Contracts\Fixture.Contracts.csproj" />
@@ -220,7 +220,7 @@ public interface IFacade
 `,
 		"apps/Fixture.All/Fixture.All.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Fixture.Abstractions\Fixture.Abstractions.csproj" />
@@ -240,7 +240,7 @@ public class All
 `,
 		"apps/Fixture.Third/Fixture.Third.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Fixture.Abstractions\Fixture.Abstractions.csproj" />
@@ -258,7 +258,7 @@ public class Third
 `,
 		"apps/Fixture.Only/Fixture.Only.csproj": `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Fixture.Abstractions\Fixture.Abstractions.csproj" />

@@ -57,9 +57,9 @@
 #                                The only source file binds Serilog.ILogger
 #                                and nothing else. The assembly stays in the
 #                                closure through Serilog.Extensions.Hosting
-#                                10.0.0, which depends on it directly, and
+#                                11.0.1, which depends on it directly, and
 #                                the transitive pin resolves it to the same
-#                                10.0.13 - so no resolved version changes.
+#                                11.0.1 - so no resolved version changes.
 #
 #   src/Harbor.CodeGen          ../Harbor.Abstractions.Contracts
 #                                Every generator names the attributes it

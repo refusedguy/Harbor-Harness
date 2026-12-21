@@ -521,7 +521,7 @@ public sealed class AotBlockDemotionRules
             <Project>
               <!-- an older comment about the file, naming IL2026 and IL3050 -->
               <PropertyGroup>
-                <TargetFramework>net10.0</TargetFramework>
+                <TargetFramework>net11.0</TargetFramework>
               </PropertyGroup>
               <PropertyGroup Condition="'$(HarborWithAot)' == 'true'">
                 <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026</WarningsNotAsErrors>

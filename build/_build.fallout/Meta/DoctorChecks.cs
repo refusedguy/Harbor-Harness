@@ -349,11 +349,11 @@ public static class DoctorChecks
     }
     private static CheckResult CheckBootstrapCache(DoctorContext ctx)
     {
-        var dll = System.IO.Path.Combine(ctx.RootDirectory, ".fallout", "bin", "net10.0", "_build.fallout.dll");
+        var dll = System.IO.Path.Combine(ctx.RootDirectory, ".fallout", "bin", "net11.0", "_build.fallout.dll");
         if (!File.Exists(dll))
         {
             return new CheckResult(
-                "bootstrap.cache", CheckResult.Warn, ".fallout/bin/net10.0/_build.fallout.dll not built yet",
+                "bootstrap.cache", CheckResult.Warn, ".fallout/bin/net11.0/_build.fallout.dll not built yet",
                 "First fallout bootstrap run will compile the tool automatically (slower)");
         }
         var newestSource = Directory

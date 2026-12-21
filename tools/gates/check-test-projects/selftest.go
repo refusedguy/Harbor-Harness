@@ -31,14 +31,14 @@ import (
 
 const csproj = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
 </Project>
 `
 
 const csprojReferences = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\%s\%s.csproj"/>
@@ -48,7 +48,7 @@ const csprojReferences = `<Project Sdk="Microsoft.NET.Sdk">
 
 const csprojAnalyzer = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\%s\%s.csproj"
@@ -59,7 +59,7 @@ const csprojAnalyzer = `<Project Sdk="Microsoft.NET.Sdk">
 
 const csprojNoOutput = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\%s\%s.csproj"
@@ -70,7 +70,7 @@ const csprojNoOutput = `<Project Sdk="Microsoft.NET.Sdk">
 
 const csprojNotTest = `<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsTestProject>false</IsTestProject>
   </PropertyGroup>
 </Project>
@@ -201,9 +201,9 @@ func ciWorkflowFixture(shards map[string][]string, coverage []string, perfGate [
 	lines = append(lines, "        run: |")
 	lines = append(lines, "          for p in ${ matrix.projects }; do")
 	if testFilter != "" {
-		lines = append(lines, "            dotnet exec \"tests/$p/bin/Release/net10.0/$p.dll\" --treenode-filter")
+		lines = append(lines, "            dotnet exec \"tests/$p/bin/Release/net11.0/$p.dll\" --treenode-filter")
 	} else {
-		lines = append(lines, "            dotnet exec \"tests/$p/bin/Release/net10.0/$p.dll\"")
+		lines = append(lines, "            dotnet exec \"tests/$p/bin/Release/net11.0/$p.dll\"")
 	}
 	lines = append(lines, "          done")
 
@@ -228,7 +228,7 @@ func ciWorkflowFixture(shards map[string][]string, coverage []string, perfGate [
 		lines = append(lines, fmt.Sprintf("            %s \\", token))
 	}
 	lines = append(lines, "            ; do")
-	lines = append(lines, "            dotnet exec tests/$p/bin/Release/net10.0/$p.dll")
+	lines = append(lines, "            dotnet exec tests/$p/bin/Release/net11.0/$p.dll")
 	lines = append(lines, "          done")
 
 	lines = append(lines, "  perf-gate:")
@@ -245,7 +245,7 @@ func ciWorkflowFixture(shards map[string][]string, coverage []string, perfGate [
 		perf = []string{"Clean.Tests"}
 	}
 	for _, token := range perf {
-		lines = append(lines, fmt.Sprintf("          taskset -c 1 dotnet exec tests/%s/bin/Release/net10.0/%s.dll --output Detailed", token, token))
+		lines = append(lines, fmt.Sprintf("          taskset -c 1 dotnet exec tests/%s/bin/Release/net11.0/%s.dll --output Detailed", token, token))
 	}
 	return strings.Join(lines, "\n") + "\n"
 }

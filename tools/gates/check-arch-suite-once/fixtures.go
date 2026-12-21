@@ -63,7 +63,7 @@ jobs:
       - name: Run shard ${{ matrix.shard }}
         run: |
           for p in ${{ matrix.projects }}; do
-            dotnet exec "tests/$p/bin/Release/net10.0/$p.dll"
+            dotnet exec "tests/$p/bin/Release/net11.0/$p.dll"
           done
 `
 

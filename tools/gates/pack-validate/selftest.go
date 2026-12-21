@@ -64,7 +64,7 @@ func makeNupkg(path, tags string, readme bool, xmlns string) error {
 	if err := add(fixturePkgID+".nuspec", []byte(nuspec)); err != nil {
 		return err
 	}
-	if err := add("lib/net10.0/Harbor.Demo.dll", []byte("dll")); err != nil {
+	if err := add("lib/net11.0/Harbor.Demo.dll", []byte("dll")); err != nil {
 		return err
 	}
 	if readme {

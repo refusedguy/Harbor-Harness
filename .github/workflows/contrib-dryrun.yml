@@ -55,7 +55,7 @@
 #
 # HOW TO READ THE TABLE
 #
-#   `skipped (windows TFM)` — the project targets `net10.0-windows*` and cannot
+#   `skipped (windows TFM)` — the project targets `net11.0-windows*` and cannot
 #   build on `ubuntu-latest` at all. Four of them do, and `Contrib.slnx` already
 #   comments them out for this reason. This row is a fact about the runner, not
 #   about the code, and it is why "connect contrib/ to CI" is never a one-line
@@ -118,10 +118,10 @@ jobs:
       # repository that would have needed it is gone with the move.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 

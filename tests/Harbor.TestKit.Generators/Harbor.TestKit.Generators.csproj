@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <!--
       Build-time only. This project is a Roslyn component: it is consumed as an
       ANALYZER by Harbor.TestKit (OutputItemType=Analyzer) and never as a runtime
@@ -36,12 +36,11 @@
       globally; the canonical fix (ExcludeAssets=runtime) lands when the
       repository's Roslyn pin and the SDK's Roslyn are aligned.
 
-      They ARE aligned as of #1897: the pin moved 5.6.0 → 5.9.0 and global.json
-      asks for SDK 10.0.402, whose own Roslyn is 5.9.0
-      (MicrosoftCodeAnalysisCSharpPackageVersion = 5.9.0-1.26480.109 on the
-      10.0.4xx SDK branch). The fix is still not taken here, because changing
-      how a source generator is loaded is its own change with its own
-      verification.
+      They ARE aligned: the pin moved to 5.12.0 for the .NET 11 migration and
+      global.json asks for SDK 11.0.101, whose own Roslyn is 5.12.0
+      (MicrosoftCodeAnalysisCSharpPackageVersion = 5.12.0-1.26569.104). The
+      fix is still not taken here, because changing how a source generator is
+      loaded is its own change with its own verification.
     -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" NoWarn="Proj0037"/>
   </ItemGroup>

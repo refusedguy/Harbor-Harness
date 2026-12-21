@@ -16,7 +16,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Ipc.Server</PackageId>
     <Description>Harbor IPC server — hosts AgentLoop + registries and exposes them via MessagePack RPC over Named Pipe / Unix Domain Socket. Used when HARBOR_MODE=ipc-server.</Description>

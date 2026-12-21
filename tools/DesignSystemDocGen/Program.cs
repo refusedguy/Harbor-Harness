@@ -16,7 +16,7 @@ using Harbor.DesignSystem;
 var repoRoot = FindRepoRoot();
 string mode = args.Length > 0 ? args[0] : "all";
 string docXml = args.Length > 1 ? args[1]
-    : Path.Combine(repoRoot, "src", "Harbor.DesignSystem", "bin", "Release", "net10.0", "Harbor.DesignSystem.xml");
+    : Path.Combine(repoRoot, "src", "Harbor.DesignSystem", "bin", "Release", "net11.0", "Harbor.DesignSystem.xml");
 
 if (mode is "api" or "all")
 {

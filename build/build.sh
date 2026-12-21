@@ -4,7 +4,7 @@
 # Bootstraps the .NET SDK if missing, builds the primary
 # build/_build.fallout/_build.fallout.csproj project, then invokes the Fallout
 # Build class with whatever targets / args were passed through. Adapted from
-# the generated bootstrap for the Harbor solution layout: .NET 10 SDK at
+# the generated bootstrap for the Harbor solution layout: .NET 11 SDK at
 # $HOME/.dotnet, build project at ./build/_build.fallout/_build.fallout.csproj,
 # solution file at ./Harbor.slnx.
 #
@@ -46,7 +46,7 @@ if [ ! -x "$DOTNET_EXE" ]; then
         DOTNET_EXE="$(command -v dotnet)"
     else
         echo "ERROR: dotnet not found at $DOTNET_EXE and not on PATH." >&2
-        echo "       Install the .NET 10 SDK:  https://dot.net" >&2
+        echo "       Install the .NET 11 SDK:  https://dot.net" >&2
         exit 1
     fi
 fi
@@ -56,7 +56,7 @@ export DOTNET_NOLOGO=1
 export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 
 # ── Build the Fallout orchestrator (or use cached output) ───────────────────
-BUILD_PROJECT_FRAMEWORK="net10.0"
+BUILD_PROJECT_FRAMEWORK="net11.0"
 BUILD_PROJECT_OUTPUT="$FALLOUT_BIN_DIR/$BUILD_PROJECT_FRAMEWORK"
 
 "$DOTNET_EXE" build "$BUILD_PROJECT_FILE" \

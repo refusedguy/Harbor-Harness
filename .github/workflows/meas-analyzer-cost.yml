@@ -207,13 +207,13 @@ jobs:
           # the tree must be the branch's, not a detached head of it.
           fetch-depth: 0
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The exact SDK global.json asks for. The SDK's own bundled
           # analyzer set is part of what is being measured, so the SDK has to
           # be the one the CI compile uses.
-          dotnet-version: "10.0.402"
+          dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 

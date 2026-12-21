@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Intelligence</PackageId>
     <Description>Harbor intelligence assembly — directory probes (git worktree/porcelain parsing, process-backed git query). The first leaf of the #1626 Intelligence cohort; Skills, Diagnostics, Filesystem, Attachments, ProviderHealthCheck and Telemetry follow in later slices.</Description>

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
@@ -39,7 +39,7 @@
       of the token was the PackageReference line itself.
 
       ASYMMETRY WITH THE OTHER #910 REFERENCE, and the reason the two are in
-      separate commits: this removal is COSMETIC. Resolved against the net10.0
+      separate commits: this removal is COSMETIC. Resolved against the net11.0
       dependency groups of the real nuspecs, after deleting this line the
       package still reaches this project by three routes:
 
@@ -54,7 +54,7 @@
       or the shipped binary changes. The line was still false and is still
       worth deleting, but deleting it is not evidence of anything — in
       particular it is not an AOT win: Microsoft.Extensions.DependencyInjection
-      10.0.10 ships IsAotCompatible metadata, and no workflow in
+      11.0.1 ships IsAotCompatible metadata, and no workflow in
       .github/workflows/ publishes with HarborWithAot=true anyway, so "this
       package was an AOT liability" is not a claim anything here can falsify.
     -->

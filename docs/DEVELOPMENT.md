@@ -17,7 +17,7 @@ or any gate binary locally, and commits from agent streams use
 
 ## Prerequisites
 
-- .NET 10 SDK
+- .NET 11 SDK
 - Git
 - Go, only for the gate tools under `tools/gates/` (CI builds them)
 
@@ -88,7 +88,7 @@ contract assemblies is in [CI and gates](./CI_AND_GATES.md).
 
 CI publishes four shapes from the same tree.
 
-- Framework-dependent: small, needs a .NET 10 runtime.
+- Framework-dependent: small, needs a .NET 11 runtime.
 - Self-contained: no runtime needed, larger.
 - Single-file self-contained: one file, no runtime.
 - Native AOT: smallest and fastest startup. This lane is a ratchet, not a
@@ -174,7 +174,7 @@ no measurable RSS or HWM change.
 `Directory.Build.targets` and `apps/Harbor.App.Cli/Harbor.App.Cli.csproj`
 used to set `IlcOptimizationPreference=Size`. ILC ignores that property name
 and the response file recorded only `-O`. Both files now set
-`OptimizationPreference=Size`, which the .NET 10 ILC targets map to `--Os`.
+`OptimizationPreference=Size`, which the ILC targets map to `--Os`.
 The dev-diagnostics response file before the change already carried
 `--dehydrate`, `--map`, `Http3Support=false`, `MetadataUpdaterSupport=false`,
 `System.Linq.Enumerable.IsSizeOptimized=true` and `IlcTrimMetadata=true`.

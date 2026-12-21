@@ -782,8 +782,8 @@ public abstract class CellForgePtyScenarioBase
     {
         string projectPath = HarborAppLocator.ResolveProjectPath(CliProjectRelativePath);
         string projectDir = Path.GetDirectoryName(projectPath)!;
-        string release = Path.Combine(projectDir, "bin", "Release", "net10.0", "Harbor.App.Cli.dll");
-        string debug = Path.Combine(projectDir, "bin", "Debug", "net10.0", "Harbor.App.Cli.dll");
+        string release = Path.Combine(projectDir, "bin", "Release", "net11.0", "Harbor.App.Cli.dll");
+        string debug = Path.Combine(projectDir, "bin", "Debug", "net11.0", "Harbor.App.Cli.dll");
 
         // Release first, and Debug only when it is the only thing there or
         // when it is asked for by name. The old order preferred Debug, so a
@@ -825,7 +825,7 @@ public abstract class CellForgePtyScenarioBase
     ///     <c>$HOME/.dotnet/dotnet</c>, and the scenarios no longer control the
     ///     process <c>HOME</c> (#1789): a developer with an older SDK installed
     ///     under <c>~/.dotnet</c> would have had the child spawned by it, and an
-    ///     older muxer cannot run a <c>net10.0</c> app.
+    ///     older muxer cannot run a <c>net11.0</c> app.
     /// </summary>
     private static string ResolveDotnetHost()
     {

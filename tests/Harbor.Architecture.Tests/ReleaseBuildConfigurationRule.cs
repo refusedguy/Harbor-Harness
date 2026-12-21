@@ -6,14 +6,14 @@
 // timeline showed THREE of the 112 compiled projects producing `bin/Debug`
 // output and no `bin/Release` output at all:
 //
-//   src/Harbor.CodeGen                → bin/Debug/net10.0/Harbor.CodeGen.dll
-//   external/ConsoleEx/SharpConsoleUI → bin/Debug/net10.0/SharpConsoleUI.dll
-//   apps/Harbor.App.Avalonia           → bin/Debug/net10.0/Harbor.App.Avalonia.dll
+//   src/Harbor.CodeGen                → bin/Debug/net11.0/Harbor.CodeGen.dll
+//   external/ConsoleEx/SharpConsoleUI → bin/Debug/net11.0/SharpConsoleUI.dll
+//   apps/Harbor.App.Avalonia           → bin/Debug/net11.0/Harbor.App.Avalonia.dll
 //
 // The `solution-binaries` artifact of that run confirms the second half of the
 // story: 49 dependent Release `bin` directories carried a copy of the DEBUG
 // `Harbor.CodeGen.dll` and 14 carried a copy of the DEBUG `SharpConsoleUI.dll`,
-// including `apps/Harbor.App.Cli/bin/Release/net10.0/` — the shipped CLI. The
+// including `apps/Harbor.App.Cli/bin/Release/net11.0/` — the shipped CLI. The
 // source generator that runs inside every other project's compilation was a
 // Debug build, and a third-party UI kit was a Debug build inside the release
 // output.
@@ -73,7 +73,7 @@
 // analyzers off for the auto-generated BenchmarkDotNet projects and
 // deliberately does not import the root — and it is the one that cost the
 // Release build its generator: run 39413736043 produced
-// `tests/Harbor.Benchmarks/bin/Release/net10.0/Harbor.CodeGen.dll` as the
+// `tests/Harbor.Benchmarks/bin/Release/net11.0/Harbor.CodeGen.dll` as the
 // DEBUG build. That props file now carries the policy itself.
 //
 // This file does not claim that every project reaches the root props: the
@@ -981,22 +981,22 @@ public sealed class ReleaseBuildConfigurationRule
 
         IReadOnlyList<(string Name, byte[] Bytes)> debugOutputs =
         [
-            ("src/Harbor.Foo/bin/Debug/net10.0/Harbor.Foo.dll", debugBytes),
+            ("src/Harbor.Foo/bin/Debug/net11.0/Harbor.Foo.dll", debugBytes),
         ];
 
         IReadOnlyList<(string Name, Func<byte[]?> Read)> releaseOutputs =
         [
-            ("src/Harbor.Foo/bin/Release/net10.0/Harbor.Foo.dll", () => releaseBytes),
-            ("apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.Foo.dll", () => debugBytes),
-            ("apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.Bar.dll", () => null),
+            ("src/Harbor.Foo/bin/Release/net11.0/Harbor.Foo.dll", () => releaseBytes),
+            ("apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.Foo.dll", () => debugBytes),
+            ("apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.Bar.dll", () => null),
         ];
 
         IReadOnlyList<string> copies =
             ReleaseConfigurationProbe.CopiesOfDebugOutput(debugOutputs, releaseOutputs);
 
         await Assert.That(string.Join(" | ", copies))
-            .IsEqualTo("apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.Foo.dll (copy of "
-                       + "src/Harbor.Foo/bin/Debug/net10.0/Harbor.Foo.dll)")
+            .IsEqualTo("apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.Foo.dll (copy of "
+                       + "src/Harbor.Foo/bin/Debug/net11.0/Harbor.Foo.dll)")
             .Because(
                 "exactly one of the three Release outputs is a byte-identical copy of the Debug output, "
                 + "and it is the one that must be reported. The Release output with different bytes is "

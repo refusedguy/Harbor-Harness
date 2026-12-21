@@ -3,7 +3,7 @@
 // It validates the packed Harbor.* NuGet packages: every packable src/
 // project must have produced a package, and every package must carry its
 // metadata, its MIT licence expression, its repository url, its README and
-// its lib/net10.0 assemblies.
+// its lib/net11.0 assemblies.
 //
 // The text this prints is the text the python original printed, and the exit
 // codes are the contract of the binary: 0 green, 1 red, 2 the gate could not
@@ -345,7 +345,7 @@ func checkFiles(reader *zip.ReadCloser, pkgID string) []string {
 		if name == "README.md" {
 			hasReadme = true
 		}
-		if strings.HasPrefix(name, "lib/net10.0/") && strings.HasSuffix(name, ".dll") {
+		if strings.HasPrefix(name, "lib/net11.0/") && strings.HasSuffix(name, ".dll") {
 			hasLib = true
 		}
 	}
@@ -353,7 +353,7 @@ func checkFiles(reader *zip.ReadCloser, pkgID string) []string {
 		errs = append(errs, fmt.Sprintf("%s: README.md missing from package", pkgID))
 	}
 	if !hasLib {
-		errs = append(errs, fmt.Sprintf("%s: no lib/net10.0/*.dll in package", pkgID))
+		errs = append(errs, fmt.Sprintf("%s: no lib/net11.0/*.dll in package", pkgID))
 	}
 	return errs
 }

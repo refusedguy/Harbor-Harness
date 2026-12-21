@@ -379,7 +379,7 @@ public sealed class DemoCommand : ICommand
             // unbroken paragraph would land on screen in one jump and the
             // recorded hero scene would show no streaming at all.
             DemoReply.FromText(
-                "Harbor is a modular .NET 10 AI coding agent harness — every concern lives behind an\n" +
+                "Harbor is a modular .NET 11 AI coding agent harness — every concern lives behind an\n" +
                 "interface and swaps through DI.\n\n" +
                 "It ships 4 native LLM clients plus 13 JSON-config providers, 18 builtin tools,\n" +
                 "JSONL-first session storage, and a plugin host that compiles C# sources at startup.\n\n" +

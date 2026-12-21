@@ -12,7 +12,7 @@
     Knows nothing about compilation, instantiation, registration, or hosting.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Plugins.Storage</PackageId>
     <Description>Harbor plugin storage backends — filesystem, in-memory, and trust-validated IPluginSource implementations.</Description>

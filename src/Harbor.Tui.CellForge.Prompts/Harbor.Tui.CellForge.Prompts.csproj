@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Tui.CellForge.Prompts</PackageId>
     <Description>Harbor TUI prompt engines — the console-free half of the Spectre.Console prompt ports serving CellForge dialogs: ListPromptEngine (ListPromptState/IListPromptStrategy: leaf-index navigation, wrap-around, incremental search, multi-select subtree toggling) and FormPromptEngine (FormPromptState/FormConverters/FormConfirmState: text in, value-or-error out). Extracted verbatim from Harbor.Tui.CellForge (issue #1618); the namespace stays Harbor.Tui.CellForge.Widgets, so consumers keep their usings and only ProjectReferences change. AOT-compatible.</Description>

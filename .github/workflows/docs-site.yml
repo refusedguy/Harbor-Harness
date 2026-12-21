@@ -18,7 +18,7 @@
 #
 # WHAT RUNS HERE
 #
-#   docfx-build  setup .NET 10 (the tree's TargetFramework), install the
+#   docfx-build  setup .NET 11 (the tree's TargetFramework), install the
 #             docfx global tool, run `docfx metadata docfx.json`, assert the
 #             generated `api/*.yml` set is non-empty, run
 #             `docfx build docfx.json`, upload `_site` as
@@ -91,10 +91,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
       - name: Restore DocFX tool cache
         id: docfx-cache
         uses: actions/cache/restore@v6

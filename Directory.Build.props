@@ -11,7 +11,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -45,7 +45,7 @@
       the AssemblyInformationalVersion attribute, and `SourceRevisionId` is
       `git rev-parse HEAD` — the commit the tree is checked out at. The SDK
       then writes that attribute into a GENERATED source file,
-      `obj/Release/net10.0/<Target>.AssemblyInfo.cs`, through two targets:
+      `obj/Release/net11.0/<Target>.AssemblyInfo.cs`, through two targets:
 
         CreateGeneratedAssemblyInfoInputsCacheFile   (the hash of the
           attributes -> <Target>.AssemblyInfoInputs.cache, WriteOnlyWhenDifferent)
@@ -276,7 +276,7 @@
       comment got it wrong, which is why it is written out now.
       NuGet 7.0 (the .NET 10 SDK) changed the default of `NuGetAuditMode`:
       it now defaults to `all` for a project that targets `net10.0` or
-      higher, and to `direct` below that. Harbor targets net10.0, so the
+      higher, and to `direct` below that. Harbor targets net11.0, so the
       SDK default on this repository is ALREADY `all`. `direct`, what an
       earlier version of this comment called the default, is the pre-NuGet-7.0
       (.NET 8/9 SDK) behaviour, and is still the default for a project below
@@ -362,7 +362,8 @@
     <NoWarn>$(NoWarn);CS1570;CS1571;CS1574;CS0419</NoWarn>
 
     <!--
-      New Sonar rules introduced by SonarAnalyzer.CSharp 10.29 upgrade.
+      New Sonar rules introduced by SonarAnalyzer.CSharp upgrades (10.29 and
+      the 10.38 pin taken for .NET 11).
       Each requires per-call-site code refactoring that is out of scope for
       the package-update task; tracked as a follow-up:
 

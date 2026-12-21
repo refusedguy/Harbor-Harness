@@ -14,10 +14,10 @@
 // ------------------------------------
 //
 //   The SDK is not in the graph because the graph is published with NativeAOT
-//   and the SDK is not AOT-shaped. On the pinned versions (1.20.0 of the two
-//   OpenTelemetry packages, 10.0.0 of the Microsoft.Extensions.* ones):
+//   and the SDK is not AOT-shaped. On the pinned versions (1.22.0 of the two
+//   OpenTelemetry packages, 11.0.1 of the Microsoft.Extensions.* ones):
 //
-//   * `OpenTelemetry.Exporter.OpenTelemetryProtocol` (net10.0) depends on
+//   * `OpenTelemetry.Exporter.OpenTelemetryProtocol` (net11.0) depends on
 //     `OpenTelemetry`, which depends on
 //     `Microsoft.Extensions.Logging.Configuration` — and THAT package depends on
 //     `Microsoft.Extensions.Configuration.Binder`, the reflection-based

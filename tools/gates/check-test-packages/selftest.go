@@ -63,7 +63,7 @@ func assetsJSON(packages [][2]string, direct [][2]string) string {
 	}
 	payload := map[string]any{
 		"version": 4,
-		"targets": map[string]any{"net10.0": targets},
+		"targets": map[string]any{"net11.0": targets},
 		"libraries": func() map[string]any {
 			libraries := map[string]any{}
 			for _, package_ := range packages {
@@ -73,7 +73,7 @@ func assetsJSON(packages [][2]string, direct [][2]string) string {
 		}(),
 		"project": map[string]any{
 			"frameworks": map[string]any{
-				"net10.0": map[string]any{"dependencies": dependencies},
+				"net11.0": map[string]any{"dependencies": dependencies},
 			},
 		},
 	}
@@ -198,7 +198,7 @@ func selfTestRun() int {
 		"tests/Output.Tests/obj/project.assets.json": assetsJSON(
 			[][2]string{{"TUnit.Assertions", "1.61.0"}},
 			[][2]string{{"TUnit.Assertions", "1.61.0"}}),
-		"tests/Output.Tests/bin/Release/net10.0/Newtonsoft.Json.dll": "MZ",
+		"tests/Output.Tests/bin/Release/net11.0/Newtonsoft.Json.dll": "MZ",
 	})
 	_, found = analyse(root, false, false)
 	check("a banned assembly in the output directory is reported",
@@ -314,7 +314,7 @@ func selfTestRun() int {
 	// 12. `--output-only` asks the issue's question literally.
 	root = baseFixture(map[string]string{
 		"tests/Output.Tests/Output.Tests.csproj":                     fmt.Sprintf(csprojTemplate, "TUnit.Assertions"),
-		"tests/Output.Tests/bin/Release/net10.0/Newtonsoft.Json.dll": "MZ",
+		"tests/Output.Tests/bin/Release/net11.0/Newtonsoft.Json.dll": "MZ",
 	})
 	_, found = analyse(root, false, true)
 	check("output-only mode finds a banned assembly in the output directory",

@@ -56,7 +56,7 @@ internal class Build : FalloutBuild
 
     // ── Solution / paths ────────────────────────────────────────────────────
     [Solution("Harbor.slnx")] private readonly Solution Solution;
-    [Parameter("Target framework (default net10.0)")] private readonly string TargetFramework = "net10.0";
+    [Parameter("Target framework (default net11.0)")] private readonly string TargetFramework = "net11.0";
 
     // ── Publish / Release parameters ────────────────────────────────────────
     [Parameter("Publish variant (FrameworkDependent, SelfContained, SingleFile, SingleFileSelfContained, Trimmed, AOT)")]

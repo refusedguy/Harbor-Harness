@@ -562,10 +562,10 @@ jobs:
             --min-rows src/Harbor.Abstractions.Contracts=1896 \
             --min-rows src/Harbor.Abstractions=1269
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
 
       - name: "Non-vacuity: an unreviewed public member fails the build, a re-signed one passes"
         run: bash tools/public-api-nonvacuity.sh
@@ -629,10 +629,10 @@ jobs:
       # No `submodules: recursive`: the vendored ConsoleEx submodule left the
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
       - name: Restore the solution (the resolved package graph, no build)
@@ -1022,19 +1022,19 @@ jobs:
           # cost is paid by ONE job (this one), not by the shards.
           fetch-depth: 0
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          # Pinned to the exact SDK, not "10.0.x". global.json asks for
-          # 10.0.402 with rollForward=latestPatch, which forbids the SDK
-          # from leaving the 10.0.4xx feature band — so a job that installs
-          # "10.0.x" would break the moment the band moves (10.0.5xx) and
+          # Pinned to the exact SDK, not "11.0.x". global.json asks for
+          # 11.0.101 with rollForward=latestPatch, which forbids the SDK
+          # from leaving the 11.0.1xx feature band — so a job that installs
+          # "11.0.x" would break the moment the band moves (11.0.2xx) and
           # global.json cannot resolve it. Asking for the exact version
           # makes this job's SDK independent of what the runner image
-          # happens to ship. 10.0.402 is the SDK the runners already use
-          # (dotnet/release-metadata/10.0: latest-sdk 10.0.402, released
-          # 2026-10-13).
-          dotnet-version: "10.0.402"
+          # happens to ship. 11.0.101 is the current .NET 11 servicing SDK
+          # (dotnet/release-metadata/11.0: latest-sdk 11.0.101, released
+          # 2026-12-08).
+          dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -1392,10 +1392,10 @@ jobs:
       # are their mtimes.
       #
       # The CoreCompile target's OUTPUTS (SDK: Roslyn/Microsoft.CSharp.Core.targets):
-      #   @(DocFileItem)              bin/Release/net10.0/<T>.xml
-      #   @(IntermediateAssembly)      obj/Release/net10.0/<T>.dll
-      #   @(IntermediateRefAssembly)  obj/Release/net10.0/refint/<T>.dll
-      #   @(_DebugSymbolsIntermediatePath)  obj/Release/net10.0/<T>.pdb
+      #   @(DocFileItem)              bin/Release/net11.0/<T>.xml
+      #   @(IntermediateAssembly)      obj/Release/net11.0/<T>.dll
+      #   @(IntermediateRefAssembly)  obj/Release/net11.0/refint/<T>.dll
+      #   @(_DebugSymbolsIntermediatePath)  obj/Release/net11.0/<T>.pdb
       # and its INPUTS of interest:
       #   $(MSBuildAllProjects)        every imported .props/.targets, among them
       #                                obj/<T>.csproj.nuget.g.props
@@ -1413,20 +1413,20 @@ jobs:
           echo "all pdb count:      $(find . -name '*.pdb' | wc -l)"
           echo "=== the CoreCompile OUTPUTS of $p ==="
           for f in \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.dll" \
-            "$p/obj/Release/net10.0/refint/Harbor.Abstractions.Contracts.dll" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.pdb" \
-            "$p/bin/Release/net10.0/Harbor.Abstractions.Contracts.dll" \
-            "$p/bin/Release/net10.0/Harbor.Abstractions.Contracts.xml" \
-            "$p/bin/Release/net10.0/Harbor.Abstractions.Contracts.pdb" ; do
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.dll" \
+            "$p/obj/Release/net11.0/refint/Harbor.Abstractions.Contracts.dll" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.pdb" \
+            "$p/bin/Release/net11.0/Harbor.Abstractions.Contracts.dll" \
+            "$p/bin/Release/net11.0/Harbor.Abstractions.Contracts.xml" \
+            "$p/bin/Release/net11.0/Harbor.Abstractions.Contracts.pdb" ; do
             if [ -e "$f" ]; then stat -c '%y  %s  %n' "$f"; else echo "MISSING            $f"; fi
           done
           echo "=== the CoreCompile INPUTS of $p ==="
           for f in \
             "$p/obj/Harbor.Abstractions.Contracts.csproj.nuget.g.props" \
             "$p/obj/Harbor.Abstractions.Contracts.csproj.nuget.g.targets" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.csproj.CoreCompileInputs.cache" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.GeneratedMSBuildEditorConfig.editorconfig" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.csproj.CoreCompileInputs.cache" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.GeneratedMSBuildEditorConfig.editorconfig" \
             "$p/Harbor.Abstractions.Contracts.csproj" \
             "$p/Permissions/PermissionRuleset.cs" ; do
             if [ -e "$f" ]; then stat -c '%y  %s  %n' "$f"; else echo "MISSING            $f"; fi
@@ -1461,7 +1461,7 @@ jobs:
         run: |
           set -uo pipefail
           p=src/Harbor.Abstractions.Contracts
-          ec="$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.GeneratedMSBuildEditorConfig.editorconfig"
+          ec="$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.GeneratedMSBuildEditorConfig.editorconfig"
           echo "=== the generated editorconfig BEFORE the build ==="
           if [ -e "$ec" ]; then stat -c '%y  %s  %n' "$ec"; sha256sum "$ec"; cp "$ec" "$RUNNER_TEMP/ec-before"; else echo "MISSING            $ec"; fi
           echo "=== MSBuild's up-to-date decision (one project, detailed) ==="
@@ -1571,7 +1571,7 @@ jobs:
       # whose sources did not change. The number of projects it ACTUALLY
       # rebuilt is the fact issue #2107 is about, and it is a fact about the
       # disk: a project the compile rebuilt has an intermediate assembly
-      # (obj/Release/net10.0/<T>.dll) that is NEWER than the moment the
+      # (obj/Release/net11.0/<T>.dll) that is NEWER than the moment the
       # compile started. A project it skipped keeps the stamping timestamp.
       #
       # The anchor is the compile start, not the source mtimes: the stamper is
@@ -1584,12 +1584,12 @@ jobs:
           set -uo pipefail
           start="$(cat "$RUNNER_TEMP/harbor-compile-start" 2>/dev/null || echo 0)"
           echo "=== the compile started at $start ($(date -u -d "@$start" +%H:%M:%S)) ==="
-          total="$(find . -path '*/obj/Release/net10.0/*.dll' -type f -not -path '*/refint/*' | wc -l)"
-          rebuilt="$(find . -path '*/obj/Release/net10.0/*.dll' -type f -not -path '*/refint/*' -newermt "@$start" | wc -l)"
+          total="$(find . -path '*/obj/Release/net11.0/*.dll' -type f -not -path '*/refint/*' | wc -l)"
+          rebuilt="$(find . -path '*/obj/Release/net11.0/*.dll' -type f -not -path '*/refint/*' -newermt "@$start" | wc -l)"
           echo "projects with an intermediate assembly: $total"
           echo "projects REBUILT by this compile:       $rebuilt"
           echo "=== the projects it rebuilt (the first 20) ==="
-          find . -path '*/obj/Release/net10.0/*.dll' -type f -not -path '*/refint/*' -newermt "@$start" | sort | sed -n '1,20p'
+          find . -path '*/obj/Release/net11.0/*.dll' -type f -not -path '*/refint/*' -newermt "@$start" | sort | sed -n '1,20p'
           echo "=== the newest file under obj/ and bin/ (the compile's own writes) ==="
           find . \( -path '*/obj/*' -o -path '*/bin/*' \) -type f -printf '%T@ %TY-%Tm-%Td %TH:%TM:%TS %p\n' 2>/dev/null | sort -rn | sed -n '1,10p'
           echo "=== the files under obj/ that are NEWER than the stamping, by kind ==="
@@ -1645,9 +1645,9 @@ jobs:
             exit 1
           fi
           skipped="src/Harbor.Diagnostics.Abstractions/TelemetryContracts.cs"
-          skipped_out="src/Harbor.Diagnostics.Abstractions/obj/Release/net10.0/Harbor.Diagnostics.Abstractions.dll"
+          skipped_out="src/Harbor.Diagnostics.Abstractions/obj/Release/net11.0/Harbor.Diagnostics.Abstractions.dll"
           built="src/Harbor.Logging/LoggerSetup.cs"
-          built_out="src/Harbor.Logging/obj/Release/net10.0/Harbor.Logging.dll"
+          built_out="src/Harbor.Logging/obj/Release/net11.0/Harbor.Logging.dll"
           for output in "$skipped_out" "$built_out"; do
             if [ ! -f "$output" ]; then
               echo "::error::the demo needs the restored output $output, and it is not in the tree" >&2
@@ -1732,19 +1732,19 @@ jobs:
           echo "obj+bin pdb count: $(find . -path '*/obj/*' -name '*.pdb' | wc -l)"
           echo "obj+bin file count: $(find . -path '*/obj/*' -type f | wc -l)"
           for f in \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.dll" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.pdb" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.csproj.CoreCompileInputs.cache" ; do
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.dll" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.pdb" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.csproj.CoreCompileInputs.cache" ; do
             if [ -e "$f" ]; then stat -c '%y  %s  %n' "$f"; else echo "MISSING            $f"; fi
           done
           echo "=== the newest file under obj/ and bin/ ==="
           find . \( -path '*/obj/*' -o -path '*/bin/*' \) -type f -printf '%T@ %TY-%Tm-%Td %TH:%TM:%TS %p\n' 2>/dev/null | sort -rn | head -5 || true
           echo "=== the oldest OUTPUT of $p (the one MSBuild compares against) ==="
           for f in \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.dll" \
-            "$p/obj/Release/net10.0/refint/Harbor.Abstractions.Contracts.dll" \
-            "$p/obj/Release/net10.0/Harbor.Abstractions.Contracts.pdb" \
-            "$p/bin/Release/net10.0/Harbor.Abstractions.Contracts.xml" ; do
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.dll" \
+            "$p/obj/Release/net11.0/refint/Harbor.Abstractions.Contracts.dll" \
+            "$p/obj/Release/net11.0/Harbor.Abstractions.Contracts.pdb" \
+            "$p/bin/Release/net11.0/Harbor.Abstractions.Contracts.xml" ; do
             if [ -e "$f" ]; then stat -c '%Y %y  %n' "$f"; else echo "MISSING            $f"; fi
           done
           exit 0
@@ -1801,7 +1801,7 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          dll="tests/Harbor.Abstractions.Tests/bin/Release/net10.0/Harbor.Abstractions.Tests.dll"
+          dll="tests/Harbor.Abstractions.Tests/bin/Release/net11.0/Harbor.Abstractions.Tests.dll"
           if [ ! -f "$dll" ]; then
             echo "::error::missing $dll — the guard check would be vacuous"
             exit 1
@@ -1864,7 +1864,7 @@ jobs:
           tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate
 
       - name: Smoke — CLI binary runs
-        run: dotnet exec apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli.dll --version
+        run: dotnet exec apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll --version
 
       # Slice B.1/B.2 proof without new jobs: shell syntax of the installer
       # + .deb builder, and the Fallout target catalog still 1:1 with
@@ -1884,10 +1884,10 @@ jobs:
       #   NU5026 "the file ... to be packed was not found on disk" for the
       #   four samples/plugins packages — the samples' output is in no other
       #   slice (the test shards do not need it).
-      #   MSB3030 "could not copy obj/Release/net10.0/Harbor.App.Cli.dll" —
+      #   MSB3030 "could not copy obj/Release/net11.0/Harbor.App.Cli.dll" —
       #   the PackAsTool CLI package publishes the app, and the publish
       #   resolution copies the app's INTERMEDIATE assembly.
-      #   MSB3030 "could not copy .../bin/Debug/net10.0/<X>.dll" — the Debug
+      #   MSB3030 "could not copy .../bin/Debug/net11.0/<X>.dll" — the Debug
       #   path is MSBuild's fallback when the RELEASE output cannot be
       #   resolved. It happened because the Release compile left three
       #   projects in Debug (they had no row in the solution's configuration
@@ -1896,7 +1896,7 @@ jobs:
       #   gave those projects their solution rows. The Debug globs below are
       #   therefore belt and braces: with #1934 in the tree they match
       #   nothing, and without it they are what keeps the pack green.
-      #   MSB3030 "could not copy apps/Harbor.App.Cli/obj/Release/net10.0/
+      #   MSB3030 "could not copy apps/Harbor.App.Cli/obj/Release/net11.0/
       #   apphost" — the generated apphost is created by the build's
       #   CreateAppHost target and the tool package's publish copies it. It
       #   lives in the apps' INTERMEDIATE tree, so the slice carries the
@@ -1920,16 +1920,16 @@ jobs:
           name: pack-inputs
           path: |
             Harbor.slnx
-            apps/**/bin/Release/net10.0/**
-            src/**/bin/Release/net10.0/**
-            contrib/**/bin/Release/net10.0/**
-            samples/**/bin/Release/net10.0/**
-            tools/**/bin/Release/net10.0/**
-            apps/**/bin/Debug/net10.0/**
-            src/**/bin/Debug/net10.0/**
-            contrib/**/bin/Debug/net10.0/**
-            apps/**/obj/Release/net10.0/**
-            apps/**/obj/Debug/net10.0/**
+            apps/**/bin/Release/net11.0/**
+            src/**/bin/Release/net11.0/**
+            contrib/**/bin/Release/net11.0/**
+            samples/**/bin/Release/net11.0/**
+            tools/**/bin/Release/net11.0/**
+            apps/**/bin/Debug/net11.0/**
+            src/**/bin/Debug/net11.0/**
+            contrib/**/bin/Debug/net11.0/**
+            apps/**/obj/Release/net11.0/**
+            apps/**/obj/Debug/net11.0/**
             !**/*.pdb
           retention-days: 1
           if-no-files-found: error
@@ -1939,7 +1939,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: arch-gate-log
-          path: tests/Harbor.Architecture.Tests/obj/Release/net10.0/harbor-arch-gate.log
+          path: tests/Harbor.Architecture.Tests/obj/Release/net11.0/harbor-arch-gate.log
           if-no-files-found: ignore
           retention-days: 7
 
@@ -2095,7 +2095,7 @@ jobs:
       #    kept). So a shard needs only its own projects' directories. The
       #    one cross-directory dependency in the whole repo is CliDriver
       #    (tests/Harbor.E2E.Framework/CliDriver.cs), which spawns
-      #    apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli.dll — so
+      #    apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll — so
       #    the e2e slice carries the CLI's own output directory too.
       #
       # Two mechanics of the upload action, both measured on a first attempt
@@ -2105,7 +2105,7 @@ jobs:
       #   * `*.*` DOES NOT MEAN "every file in the directory". @actions/glob
       #     adds an implicit `/**` to a pattern that does not end in `**`, so
       #     a pattern that matches a DIRECTORY drags in everything under it.
-      #     `tests/<P>/bin/Release/net10.0/*` therefore pulled in EVERY
+      #     `tests/<P>/bin/Release/net11.0/*` therefore pulled in EVERY
       #     runtime's native assets (win-arm64, osx-x64, android-arm64,
       #     browser-wasm, …: 533 files, 555 MiB raw) — dead weight on a
       #     linux-x64 runner. The globs below name the three file kinds
@@ -2149,62 +2149,62 @@ jobs:
           name: solution-binaries-core
           path: |
             Harbor.slnx
-            tests/Harbor.Abstractions.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Abstractions.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Config.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Config.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Config.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Config.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Domain.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Domain.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Domain.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Domain.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Application.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Application.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Application.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Application.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.ChangeTracking.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.ChangeTracking.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.ChangeTracking.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.ChangeTracking.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Core.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Core.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Core.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Core.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Registries.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Registries.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Registries.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Registries.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Hosting.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Hosting.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Hosting.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Hosting.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Lsp.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Lsp.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Lsp.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Lsp.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Terminal.Pty.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Terminal.Pty.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Terminal.Pty.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Terminal.Pty.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Telemetry.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Telemetry.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Telemetry.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Telemetry.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.TestKit.Generators.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.TestKit.Generators.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.TestKit.Generators.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.TestKit.Generators.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.TestKit.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.TestKit.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.TestKit.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.TestKit.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.CodeGen.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.CodeGen.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.CodeGen.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.CodeGen.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Abstractions.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Config.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Config.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Config.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Config.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Domain.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Domain.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Domain.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Domain.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Application.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Application.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Application.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Application.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.ChangeTracking.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.ChangeTracking.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.ChangeTracking.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.ChangeTracking.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Core.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Core.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Core.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Core.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Registries.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Registries.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Registries.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Registries.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Hosting.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Hosting.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Hosting.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Hosting.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Lsp.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Lsp.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Lsp.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Lsp.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Terminal.Pty.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Terminal.Pty.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Terminal.Pty.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Terminal.Pty.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Telemetry.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Telemetry.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Telemetry.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Telemetry.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.TestKit.Generators.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.TestKit.Generators.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.TestKit.Generators.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.TestKit.Generators.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.TestKit.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.TestKit.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.TestKit.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.TestKit.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.CodeGen.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.CodeGen.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.CodeGen.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.CodeGen.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2216,42 +2216,42 @@ jobs:
           name: solution-binaries-platform
           path: |
             Harbor.slnx
-            tests/Harbor.Tools.Builtin.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tools.Builtin.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tools.Builtin.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tools.Builtin.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Storage.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Storage.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Storage.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Storage.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Providers.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Providers.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Providers.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Providers.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Transport.Remote.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Transport.Remote.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Transport.Remote.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Transport.Remote.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Plugins.Host.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Plugins.Host.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Plugins.Host.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Plugins.Host.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Ipc.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Ipc.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Ipc.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Ipc.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tools.Builtin.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tools.Builtin.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tools.Builtin.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tools.Builtin.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Storage.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Storage.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Storage.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Storage.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Storage.Jsonl.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Providers.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Providers.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Providers.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Providers.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Transport.Remote.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Transport.Remote.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Transport.Remote.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Transport.Remote.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Plugins.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Plugins.Runtime.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Plugins.Host.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Plugins.Host.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Plugins.Host.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Plugins.Host.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ipc.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ipc.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ipc.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2266,30 +2266,30 @@ jobs:
           name: solution-binaries-ui
           path: |
             Harbor.slnx
-            tests/Harbor.Tui.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.RendererTests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.RendererTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.DesignSystem.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            apps/Harbor.App.Cli/bin/Release/net10.0/*.*
-            apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
-            apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            apps/Harbor.App.Cli/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.RendererTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.DesignSystem.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.PtyTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Terminal.Abstractions.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            apps/Harbor.App.Cli/bin/Release/net11.0/*.*
+            apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
+            apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            apps/Harbor.App.Cli/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2304,42 +2304,42 @@ jobs:
           name: solution-binaries-e2e
           path: |
             Harbor.slnx
-            tests/Harbor.E2E.Cli/bin/Release/net10.0/*.*
-            tests/Harbor.E2E.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.E2E.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.E2E.Cli/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.E2E.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.App.Cli.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.App.Cli.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.App.Cli.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.App.Cli.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.LoadTests/bin/Release/net10.0/*.*
-            tests/Harbor.LoadTests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.LoadTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.LoadTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.E2E.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Tui.CellForge.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Ui.Framework.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
-            apps/Harbor.App.Cli/bin/Release/net10.0/*.*
-            apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-x64/native/*
-            apps/Harbor.App.Cli/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            apps/Harbor.App.Cli/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.E2E.Cli/bin/Release/net11.0/*.*
+            tests/Harbor.E2E.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.E2E.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.E2E.Cli/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.E2E.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.E2E.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.E2E.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.E2E.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.App.Cli.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.App.Cli.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.App.Cli.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.App.Cli.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.LoadTests/bin/Release/net11.0/*.*
+            tests/Harbor.LoadTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.LoadTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.LoadTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.E2E.Framework.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.E2E.Framework.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.E2E.Framework.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.E2E.Framework.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Tui.CellForge.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Ui.Framework.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
+            apps/Harbor.App.Cli/bin/Release/net11.0/*.*
+            apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-x64/native/*
+            apps/Harbor.App.Cli/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            apps/Harbor.App.Cli/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2360,10 +2360,10 @@ jobs:
           name: solution-binaries-arch
           path: |
             Harbor.slnx
-            tests/Harbor.Architecture.Tests/bin/Release/net10.0/*.*
-            tests/Harbor.Architecture.Tests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Architecture.Tests/bin/Release/net10.0/runtimes/linux-arm64/native/*
-            tests/Harbor.Architecture.Tests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Architecture.Tests/bin/Release/net11.0/*.*
+            tests/Harbor.Architecture.Tests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Architecture.Tests/bin/Release/net11.0/runtimes/linux-arm64/native/*
+            tests/Harbor.Architecture.Tests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2375,9 +2375,9 @@ jobs:
           name: solution-binaries-perf
           path: |
             Harbor.slnx
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*.*
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/runtimes/linux-x64/native/*
-            tests/Harbor.Tui.PerfTests/bin/Release/net10.0/*/Harbor.*.resources.dll
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*.*
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/runtimes/linux-x64/native/*
+            tests/Harbor.Tui.PerfTests/bin/Release/net11.0/*/Harbor.*.resources.dll
             !**/*.pdb
             !**/*.xml
           retention-days: 1
@@ -2488,13 +2488,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The same pinned SDK as the build job, for the same reason: the
           # pack resolves the same package graph the build resolved, and a
           # different SDK band would resolve a different graph.
-          dotnet-version: "10.0.402"
+          dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -2675,11 +2675,12 @@ jobs:
     # facts about the tree, each one measured on run 39433292136 (the
     # spike that ran these same four shards on both pools):
     #
-    #   * The SDK. The arm64 image ships .NET SDK 10.0.401; global.json
-    #     asks for 10.0.402 (rollForward latestPatch does not accept 401
-    #     for 402), so setup-dotnet installs 10.0.402 for linux-arm64 — the
-    #     tarball exists (dotnetcli.azureedge.net/dotnet/Sdk/10.0.402/
-    #     …-linux-arm64.tar.gz).
+    #   * The SDK. The arm64 image may ship an older .NET 11 SDK; global.json
+    #     asks for 11.0.101 (rollForward latestPatch does not accept an
+    #     earlier patch for 11.0.101), so setup-dotnet installs 11.0.101 for
+    #     linux-arm64 — the tarball exists
+    #     (dotnetcli.azureedge.net/dotnet/Sdk/11.0.101/
+    #     dotnet-sdk-11.0.101-linux-arm64.tar.gz).
     #   * The NATIVES. The build is RID-agnostic (`dotnet build`, no `-r`),
     #     so the build output already carries runtimes/linux-arm64/native/*
     #     next to runtimes/linux-x64/native/* — the upload globs only
@@ -2839,13 +2840,13 @@ jobs:
       # pin change restores nothing and fails the job in its post step — the
       # shard's own tests had already passed. Same fix as the codeql job
       # (#1244): keep the SDK install, drop the cache.
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The exact SDK global.json asks for — see the build job. The NuGet
           # cache is deliberately NOT restored here (see the comment above):
           # the shards run prebuilt binaries and never restore into it.
-          dotnet-version: "10.0.402"
+          dotnet-version: "11.0.101"
 
       # The shard's OWN slice, not the whole solution: the build job uploads
       # one artifact per consumer (see the build job). A shard's projects
@@ -2899,7 +2900,7 @@ jobs:
           # After it, the runner resolves a relative --results-directory
           # against the test app's OWN working directory, which is the
           # assembly's own output folder, and the TRX landed in
-          # tests/<project>/bin/Release/net10.0/TestResults/<shard>/, where
+          # tests/<project>/bin/Release/net11.0/TestResults/<shard>/, where
           # neither the artifact upload (TestResults/**, relative to the
           # workspace) nor the compiled test-measurements gate can see it. Both
           # reported "no TRX" and the per-test measurements were unreachable.
@@ -2911,7 +2912,7 @@ jobs:
           for p in ${{ matrix.projects }}; do
             echo "::group::dotnet exec $p"
             start=$(date +%s)
-            dll="tests/$p/bin/Release/net10.0/$p.dll"
+            dll="tests/$p/bin/Release/net11.0/$p.dll"
             if [ ! -f "$dll" ]; then
               echo "Missing $dll — the artifact for this shard does not carry it. If the project was added to this shard's list recently, add it to the matching 'Stash build outputs' step in the build job too (tools/ci-shard-slices.py checks the two lists)."
               status="FAIL"
@@ -3017,7 +3018,7 @@ jobs:
       #
       # The TRX path is spelled twice because the test host has written it in
       # two places across runs: next to the assembly
-      # (tests/<project>/bin/Release/net10.0/TestResults/<shard>/) and at the
+      # (tests/<project>/bin/Release/net11.0/TestResults/<shard>/) and at the
       # workspace root (TestResults/<shard>/). The upload step above only
       # covers the second, which is why the TRX artifact is often empty.
       #
@@ -3288,10 +3289,10 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -3557,10 +3558,10 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -3619,16 +3620,16 @@ jobs:
       # was never created — and it throws AFTER the measurement, in the
       # job's cleanup, so the band goes red on a step that measures nothing:
       # the receipts are run 39638763894 and run 39599923626, where "Run
-      # renderer performance gate" succeeded and "Post Setup .NET 10" failed
+      # renderer performance gate" succeeded and "Post Setup .NET 11" failed
       # with that exact error. Same fix as the test shard job and the codeql
       # job (#1244): keep the SDK install, drop the cache.
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The exact SDK global.json asks for — see the build job. The NuGet
           # cache is deliberately NOT restored here (see the comment above):
           # this job runs prebuilt binaries and never restores into it.
-          dotnet-version: "10.0.402"
+          dotnet-version: "11.0.101"
       - name: Download build outputs (renderer perf only)
         uses: actions/download-artifact@v7
         with:
@@ -3636,7 +3637,7 @@ jobs:
       - name: Run renderer performance gate
         run: |
           sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet exec tests/Harbor.Tui.PerfTests/bin/Release/net10.0/Harbor.Tui.PerfTests.dll --output Detailed
+          taskset -c 1 dotnet exec tests/Harbor.Tui.PerfTests/bin/Release/net11.0/Harbor.Tui.PerfTests.dll --output Detailed
       - name: Enforce relative 5% regression rule (strict mode only)
         if: env.HARBOR_PERF_BASELINE_STRICT == '1'
         run: |

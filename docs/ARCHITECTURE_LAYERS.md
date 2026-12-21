@@ -1278,11 +1278,12 @@ it observes exactly the same spans and measurements the visible sink does.
 
 **Why, measured rather than remembered.** The rule exists because the graph is
 published with NativeAOT and the SDK is not AOT-shaped. On the pinned versions
-(`OpenTelemetry` and `OpenTelemetry.Exporter.OpenTelemetryProtocol` 1.20.0, the
-`Microsoft.Extensions.*` family 10.0.0 or newer):
+(`OpenTelemetry` and `OpenTelemetry.Exporter.OpenTelemetryProtocol` 1.22.0, the
+`Microsoft.Extensions.*` family 11.0.1 or newer; byte counts below were measured
+on the 1.20.0 / 10.0.x pins before the .NET 11 migration):
 
 * **What the SDK would add.** Four assemblies that the CLI does not carry today —
-  `OpenTelemetry` (338,944 bytes of net10.0 managed IL), `OpenTelemetry.Api` (83,968),
+  `OpenTelemetry` (338,944 bytes of managed IL), `OpenTelemetry.Api` (83,968),
   `OpenTelemetry.Api.ProviderBuilderExtensions` (24,576) and
   `OpenTelemetry.Exporter.OpenTelemetryProtocol` (195,072) — 642,560 bytes of IL before
   the trimmer has said anything about them.
@@ -1673,7 +1674,7 @@ audit history is preserved:
 </ItemGroup>
 <ItemGroup>
   <PackageReference Include="AWSSDK.BedrockRuntime" Version="..."/>
-  <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0"/>
+  <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1"/>
 </ItemGroup>
 ```
 
