@@ -10,7 +10,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Harbor.Abstractions\Harbor.Abstractions.csproj"/>
-    <PackageReference Include="Microsoft.Extensions.Logging"/>
   </ItemGroup>
 
 </Project>
