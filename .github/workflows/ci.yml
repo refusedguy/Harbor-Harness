@@ -3117,8 +3117,6 @@ jobs:
       actions: read
     env:
       IMPACT_BASE: origin/dev
-      TUNIT_IMPACT_CACHE: ${{ runner.temp }}/impact-cache
-      TUNIT_IMPACT_HISTORY: ${{ runner.temp }}/impact-history
     steps:
       - uses: actions/checkout@v7
         with:
@@ -3130,6 +3128,11 @@ jobs:
           dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
+
+      - name: Keep Impact cache and history outside the checkout
+        run: |
+          echo "TUNIT_IMPACT_CACHE=$RUNNER_TEMP/impact-cache" >> "$GITHUB_ENV"
+          echo "TUNIT_IMPACT_HISTORY=$RUNNER_TEMP/impact-history" >> "$GITHUB_ENV"
 
       - name: Restore package graph and Impact tool
         run: |
