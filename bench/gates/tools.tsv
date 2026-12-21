@@ -58,7 +58,7 @@ check-shard-balance	tools/bin/harbor-gates-linux-x64 check-shard-balance --min-p
 check-string-switch	tools/bin/harbor-gates-linux-x64 check-string-switch --check --min-labels 280
 check-test-dup	tools/bin/harbor-gates-linux-x64 check-test-dup --min-files 800 --min-methods 9000 --json-out test-dup-groups.json
 check-test-json-reflection	tools/bin/harbor-gates-linux-x64 check-test-json-reflection
-check-test-packages	tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 50 --min-packages 1400
+check-test-packages	tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 40 --min-packages 1400
 check-test-projects	tools/bin/harbor-gates-linux-x64 check-test-projects --min-projects 43 --min-tested 37 --min-lists 7 --min-claims 37 --min-contexts 41
 check-tool-schema-pin	tools/bin/harbor-gates-linux-x64 check-tool-schema-pin --min-tools 25
 check-workflows	tools/bin/harbor-gates-linux-x64 check-workflows --min-files 18

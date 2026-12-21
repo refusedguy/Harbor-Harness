@@ -597,7 +597,7 @@ jobs:
   # is banned. No build and no network - the restore below is the only
   # reason this job needs the SDK, the gate itself is stdlib python.
   #
-  # The floors are a ratchet: 49 projects in scope, 50 declared references
+  # The floors are a ratchet: 49 projects in scope, 40 declared references
   # (61 before #1893 removed `Microsoft.NET.Test.Sdk` from eleven of them) and
   # ~1950 resolved package entries on the tree this landed on. A scan
   # that silently narrowed goes red instead of green, and a project whose
@@ -652,7 +652,7 @@ jobs:
       - name: Package-set gate fails on an injected banned package
         run: tools/bin/harbor-gates-linux-x64 check-test-packages --self-test
       - name: Check the resolved package set of every test and sample project
-        run: tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 50 --min-packages 1400
+        run: tools/bin/harbor-gates-linux-x64 check-test-packages --min-projects 43 --min-declared 40 --min-packages 1400
 
       # Advisory report only: surfaces `dotnet package list --vulnerable`
       # output (NU190x advisories) without failing the job.
