@@ -127,14 +127,14 @@ if [ "$MODE" = "live" ] && ! live_enabled; then
 fi
 
 missing=()
-for tool in ghostty xvfb-run xdotool import git; do
+for tool in ghostty xvfb-run xdotool import git rg; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     missing+=("$tool")
   fi
 done
 if [ "${#missing[@]}" -gt 0 ]; then
   echo "live-ui-xvfb: missing required commands: ${missing[*]}" >&2
-  echo "live-ui-xvfb: install Ghostty, xvfb (xvfb-run), xdotool, ImageMagick (import), and git; see tools/acceptance/README.md" >&2
+  echo "live-ui-xvfb: install Ghostty, xvfb (xvfb-run), xdotool, ImageMagick (import), git, and ripgrep; see tools/acceptance/README.md" >&2
   exit 1
 fi
 
