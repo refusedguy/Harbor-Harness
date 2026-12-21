@@ -25,7 +25,7 @@ tools/acceptance/live-ui-xvfb.sh <binary> <workspace-dir> <out-dir> \
   [--mode static|live|all] [--config FILE|DIR] [--home DIR]
 ```
 
-The script checks for `ghostty`, `xvfb-run`, `xdotool`, `import`, and `git` before starting, then re-executes itself under `xvfb-run` and captures screens without OCR. Missing prerequisites stop the run with a message that names the missing commands.
+The script checks for `ghostty`, `xvfb-run`, `xdotool`, `import`, `git`, and `rg` before starting, then re-executes itself under `xvfb-run` and captures screens without OCR. Missing prerequisites stop the run with a message that names the missing commands.
 
 - `static` captures `01-initial` through `10-undo`: settings open, appearance, toggle, close, context, `!git status`, `@` picker, typed composer, and `/undo`.
 - `live` runs the OpenRouter edit-diff/undo and two-parallel-subagents/queued scenarios only when `HARBOR_LIVE=1` and `OPENROUTER_API_KEY` are set. The key is never printed or written to artifacts. Live runs call a paid provider and are manual.
@@ -47,7 +47,7 @@ It has three manual jobs:
 - `memory-smoke` downloads the AOT and CoreCLR artifacts for the RID, builds a small fixture from `tests/Harbor.Storage.Jsonl.Tests/fixtures/session-format-v1-current.jsonl` under `$RUNNER_TEMP`, runs `measure-memory.sh` on the AOT binary, and uploads the report and logs.
 - `ui-static` downloads the AOT artifact, installs the UI prerequisites, runs `live-ui-xvfb.sh --mode static`, and uploads the screenshots and logs.
 
-Ubuntu does not ship Ghostty in the default apt repositories before 26.04, so `ui-static` installs a pinned community package from `mkasberg/ghostty-ubuntu` release `1.3.1-0-ppa2` with sha256 verification. The step selects the pinned Ubuntu 24.04 or 26.04 package for amd64 or arm64 and fails clearly for any other `VERSION_ID` or architecture. It also installs `xvfb`, `xdotool`, `imagemagick` (`import`), and `fonts-dejavu-core` from apt.
+Ubuntu does not ship Ghostty in the default apt repositories before 26.04, so `ui-static` installs a pinned community package from `mkasberg/ghostty-ubuntu` release `1.3.1-0-ppa2` with sha256 verification. The step selects the pinned Ubuntu 24.04 or 26.04 package for amd64 or arm64 and fails clearly for any other `VERSION_ID` or architecture. It also installs `xvfb`, `xdotool`, `imagemagick` (`import`), `fonts-dejavu-core`, and `ripgrep` from apt.
 
 The live OpenRouter scenarios are not run by the workflow.
 
