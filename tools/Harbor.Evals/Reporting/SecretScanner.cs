@@ -59,8 +59,9 @@ internal static class SecretScanner
                 Result<SecretScanReport> fileScan = ScanFile(file, Validation.EvalPath.Normalize(Path.GetRelativePath(fullPath, file)), secrets);
                 if (fileScan.IsFailure)
                     return Result.Failure<SecretScanReport>(fileScan.Error);
+                SecretScanReport fileReport = fileScan.Value;
                 scanned++;
-                findings.AddRange(fileScan.Value.Findings);
+                findings.AddRange(fileReport.Findings);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

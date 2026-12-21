@@ -80,16 +80,17 @@ internal static class Program
                 Console.Error.WriteLine(scan.Error);
                 return 2;
             }
+            SecretScanReport scanReport = scan.Value;
 
-            if (scan.Value.Findings.Count > 0)
+            if (scanReport.Findings.Count > 0)
             {
-                Console.Error.WriteLine($"SECRET-SCAN FAIL: {scan.Value.Findings.Count} finding(s) across {scan.Value.FilesScanned} file(s).");
-                foreach (SecretFinding finding in scan.Value.Findings)
+                Console.Error.WriteLine($"SECRET-SCAN FAIL: {scanReport.Findings.Count} finding(s) across {scanReport.FilesScanned} file(s).");
+                foreach (SecretFinding finding in scanReport.Findings)
                     Console.Error.WriteLine($"  {finding.Path}:{finding.Line}: {finding.Kind}");
                 return 1;
             }
 
-            Console.WriteLine($"Secret scan OK: {scan.Value.FilesScanned} file(s) checked, no findings.");
+            Console.WriteLine($"Secret scan OK: {scanReport.FilesScanned} file(s) checked, no findings.");
             return 0;
         }
 
@@ -110,8 +111,9 @@ internal static class Program
                 Console.Error.WriteLine(exported.Error);
                 return 1;
             }
+            IReadOnlyList<string> exportedFiles = exported.Value;
 
-            Console.WriteLine($"Exported {exported.Value.Count} compact file(s) from {batchPath} to {Path.GetFullPath(output)}.");
+            Console.WriteLine($"Exported {exportedFiles.Count} compact file(s) from {batchPath} to {Path.GetFullPath(output)}.");
             return 0;
         }
 

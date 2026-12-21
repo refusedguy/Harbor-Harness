@@ -160,7 +160,8 @@ internal sealed class RunPolicyOptions
             Result<TimeSpan> duration = ParseDuration(durationValue);
             if (duration.IsFailure)
                 return Result.Failure<RunPolicyOptions>(duration.Error);
-            maxDurationSeconds = checked((int)duration.Value.TotalSeconds);
+            TimeSpan parsedDuration = duration.Value;
+            maxDurationSeconds = checked((int)parsedDuration.TotalSeconds);
         }
 
         string timeoutLane = TimeoutLanePolicy.Standard;
@@ -187,10 +188,11 @@ internal sealed class RunPolicyOptions
         Result<BudgetLimits> limits = BudgetLimits.Create(maxCost, maxAttempts, maxDurationSeconds);
         if (limits.IsFailure)
             return Result.Failure<RunPolicyOptions>(limits.Error);
+        BudgetLimits budgetLimits = limits.Value;
 
         return Result.Success(new RunPolicyOptions
         {
-            Budget = limits.Value,
+            Budget = budgetLimits,
             TimeoutLane = timeoutLane,
             InfrastructureRetryLimit = infraRetries,
         });

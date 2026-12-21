@@ -18,6 +18,7 @@ internal static class ReportBuilder
         Result<EvalsReport> built = Build(batchDirectory, resultsRoot, summaryArtifactName, resultsArtifactName);
         if (built.IsFailure)
             return built;
+        EvalsReport report = built.Value;
 
         string fullDirectory = Path.GetFullPath(batchDirectory);
         try
@@ -25,11 +26,11 @@ internal static class ReportBuilder
             Directory.CreateDirectory(fullDirectory);
             File.WriteAllText(
                 Path.Combine(fullDirectory, ReportingConstants.ReportJsonFileName),
-                JsonSerializer.Serialize(built.Value, ArtifactJsonContext.Default.EvalsReport));
+                JsonSerializer.Serialize(report, ArtifactJsonContext.Default.EvalsReport));
             File.WriteAllText(
                 Path.Combine(fullDirectory, ReportingConstants.ReportMarkdownFileName),
-                BuildMarkdown(built.Value));
-            return Result.Success(built.Value);
+                BuildMarkdown(report));
+            return Result.Success(report);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
