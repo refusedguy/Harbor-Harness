@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using CSharpFunctionalExtensions;
@@ -46,8 +47,12 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     private static readonly TimeSpan DefaultReconnectDelay = TimeSpan.FromSeconds(1);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Lock _historyLock = new();
     private readonly Lock _statusLock = new();
     private readonly IHarborClient _inner;
+    private string? _historySessionId;
+    private IReadOnlyList<AgentMessage>? _history;
+    private long _historyGeneration;
     private readonly ILogger _logger;
     private readonly TimeSpan _reconnectDelay;
     private ReconnectStatus _status = ReconnectStatus.Connected;
@@ -75,9 +80,62 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
 
     public bool IsConnected => _inner.IsConnected;
 
-    public Task ConnectAsync(CancellationToken ct = default) => _inner.ConnectAsync(ct);
+    public async Task ConnectAsync(CancellationToken ct = default)
+    {
+        ClearHistoryCache();
+        await _inner.ConnectAsync(ct).ConfigureAwait(false);
+    }
 
-    public Task DisconnectAsync(CancellationToken ct = default) => _inner.DisconnectAsync(ct);
+    public async Task DisconnectAsync(CancellationToken ct = default)
+    {
+        ClearHistoryCache();
+        await _inner.DisconnectAsync(ct).ConfigureAwait(false);
+    }
+
+    internal long HistoryGeneration
+    {
+        get
+        {
+            lock (_historyLock)
+            {
+                return _historyGeneration;
+            }
+        }
+    }
+
+    internal bool TryGetCachedHistory(string sessionId, out IReadOnlyList<AgentMessage>? history)
+    {
+        lock (_historyLock)
+        {
+            if (_history is not null && string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
+            {
+                history = _history;
+                return true;
+            }
+        }
+
+        history = null;
+        return false;
+    }
+
+    private void CacheHistory(string sessionId, IReadOnlyList<AgentMessage> history)
+    {
+        lock (_historyLock)
+        {
+            _historySessionId = sessionId;
+            _history = history;
+        }
+    }
+
+    private void ClearHistoryCache()
+    {
+        lock (_historyLock)
+        {
+            _historySessionId = null;
+            _history = null;
+            _historyGeneration++;
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -110,9 +168,18 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     public Task<Result> UpdateSessionAsync(Session session, CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.UpdateSessionAsync(session, token), retry: true, ct);
 
-    public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
-        string sessionId, CancellationToken ct = default) =>
-        ExecuteAsync(token => _inner.GetMessagesAsync(sessionId, token), retry: true, ct);
+    public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
+        string sessionId, CancellationToken ct = default)
+    {
+        Result<IReadOnlyList<AgentMessage>> result = await ExecuteAsync(
+            token => _inner.GetMessagesAsync(sessionId, token), retry: true, ct).ConfigureAwait(false);
+        if (result.IsSuccess)
+        {
+            CacheHistory(sessionId, result.Value);
+        }
+
+        return result;
+    }
 
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListProvidersAsync(token), retry: true, ct);
@@ -263,6 +330,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
             if (!_inner.IsConnected)
                 throw new IOException("IPC connect did not establish a connection.");
 
+            ClearHistoryCache();
             MarkConnected();
         }
         finally
@@ -273,6 +341,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
 
     private async Task<bool> WaitForReconnectAsync(CancellationToken ct)
     {
+        ClearHistoryCache();
         int attempt = Interlocked.Increment(ref _reconnectAttempt);
         TimeSpan delay = BackoffDelay(attempt);
         long retryAtMs = Environment.TickCount64 + (long)Math.Ceiling(delay.TotalMilliseconds);
@@ -369,6 +438,11 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
     private readonly ILogger _logger;
     private readonly string? _sessionId;
     private readonly List<Func<AgentEvent, CancellationToken, ValueTask>> _subscribers = [];
+    private readonly Lock _historyLock = new();
+    private string? _cachedHistorySessionId;
+    private ImmutableList<AgentMessage>? _cachedHistory;
+    private HashSet<string>? _cachedHistoryIds;
+    private long _cachedHistoryGeneration;
     private Task? _pump;
     private bool _disposed;
 
@@ -458,25 +532,8 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
         {
             case HarborEvent.AgentStarted started:
             {
-                IReadOnlyList<AgentMessage> history = Array.Empty<AgentMessage>();
-                try
-                {
-                    Result<IReadOnlyList<AgentMessage>> messages =
-                        await _client.GetMessagesAsync(started.SessionId, ct).ConfigureAwait(false);
-                    if (messages.IsSuccess)
-                    {
-                        history = messages.Value;
-                    }
-                    else
-                    {
-                        IpcEventBusLog.HistoryFetchFailed(_logger, messages.Error);
-                    }
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    IpcEventBusLog.HistoryFetchFailed(_logger, ex.Message);
-                }
-
+                IReadOnlyList<AgentMessage> history =
+                    await GetHistoryAsync(started.SessionId, ct).ConfigureAwait(false);
                 return new AgentStartEvent(started.SessionId, history, started.Model, started.KindValue);
             }
             case HarborEvent.MessageUpdate update:
@@ -484,6 +541,7 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
                     update.LlmEvent ?? new TextDeltaEvent("remote", update.Delta),
                     update.Partial);
             case HarborEvent.MessageEnd end:
+                RememberMessage(end.Final.SessionId, end.Final);
                 return new MessageEndEvent(end.Final);
             case HarborEvent.ToolStart start:
                 return new ToolExecutionStartEvent(start.ToolCallId, start.ToolName, EmptyArgs);
@@ -499,10 +557,26 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
             case HarborEvent.TurnStart turn:
                 return new TurnStartEvent(turn.Turn, _sessionId);
             case HarborEvent.TurnEnd turn:
+            {
+                string turnSessionId = turn.SessionId ?? _sessionId ?? string.Empty;
+                if (turn.Assistant is not null)
+                {
+                    RememberMessage(turn.Assistant.SessionId, turn.Assistant);
+                }
+
+                if (turn.ToolResults is not null)
+                {
+                    foreach (ToolResultMessage result in turn.ToolResults)
+                    {
+                        RememberMessage(result.SessionId, result);
+                    }
+                }
+
                 return new TurnEndEvent(
-                    turn.Assistant ?? AssistantMessage.Empty(_sessionId ?? string.Empty, string.Empty),
+                    turn.Assistant ?? AssistantMessage.Empty(turnSessionId, string.Empty),
                     turn.ToolResults ?? [],
                     turn.SessionId ?? _sessionId);
+            }
             case HarborEvent.AgentEnded end:
                 return new AgentEndEvent([], end.Cancelled, end.Limit);
             case HarborEvent.AgentError error:
@@ -523,6 +597,98 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
             default:
                 IpcEventBusLog.UnmappedEvent(_logger, evt.Kind);
                 return null;
+        }
+    }
+
+    private async Task<IReadOnlyList<AgentMessage>> GetHistoryAsync(string sessionId, CancellationToken ct)
+    {
+        long generation = CurrentHistoryGeneration();
+        lock (_historyLock)
+        {
+            if (_cachedHistory is not null
+                && string.Equals(_cachedHistorySessionId, sessionId, StringComparison.Ordinal)
+                && _cachedHistoryGeneration == generation)
+            {
+                return _cachedHistory;
+            }
+        }
+
+        if (_client is ReconnectingHarborClient reconnecting
+            && reconnecting.TryGetCachedHistory(sessionId, out IReadOnlyList<AgentMessage>? handshakeHistory)
+            && handshakeHistory is not null)
+        {
+            StoreHistory(sessionId, handshakeHistory, generation);
+            return handshakeHistory;
+        }
+
+        try
+        {
+            Result<IReadOnlyList<AgentMessage>> messages =
+                await _client.GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
+            if (messages.IsSuccess)
+            {
+                long after = CurrentHistoryGeneration();
+                if (after == generation)
+                {
+                    StoreHistory(sessionId, messages.Value, after);
+                }
+
+                return messages.Value;
+            }
+
+            IpcEventBusLog.HistoryFetchFailed(_logger, messages.Error);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            IpcEventBusLog.HistoryFetchFailed(_logger, ex.Message);
+        }
+
+        return Array.Empty<AgentMessage>();
+    }
+
+    private long CurrentHistoryGeneration() =>
+        _client is ReconnectingHarborClient reconnecting ? reconnecting.HistoryGeneration : 0L;
+
+    private void StoreHistory(string sessionId, IReadOnlyList<AgentMessage> history, long generation)
+    {
+        ImmutableList<AgentMessage> immutable = history as ImmutableList<AgentMessage>
+            ?? ImmutableList.CreateRange(history);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (AgentMessage message in immutable)
+        {
+            if (!string.IsNullOrEmpty(message.Id))
+            {
+                ids.Add(message.Id);
+            }
+        }
+
+        lock (_historyLock)
+        {
+            _cachedHistorySessionId = sessionId;
+            _cachedHistory = immutable;
+            _cachedHistoryIds = ids;
+            _cachedHistoryGeneration = generation;
+        }
+    }
+
+    private void RememberMessage(string sessionId, AgentMessage message)
+    {
+        lock (_historyLock)
+        {
+            if (_cachedHistory is null
+                || !string.Equals(_cachedHistorySessionId, sessionId, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(message.Id)
+                && _cachedHistoryIds is not null
+                && !_cachedHistoryIds.Add(message.Id))
+            {
+                return;
+            }
+
+            _cachedHistory = _cachedHistory.Add(message);
         }
     }
 

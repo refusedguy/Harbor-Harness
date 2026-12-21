@@ -63,6 +63,13 @@ internal sealed record SessionCacheEntry(
     ImmutableList<SessionLogEntry> Log,
     bool HasRewinds = false)
 {
+    /// <summary>
+    ///     Heap-budget charge for this entry. The parsed message graph scales
+    ///     with the JSONL bytes it came from, so the file length is the cache's
+    ///     byte accounting unit; it is deterministic and free to read.
+    /// </summary>
+    internal long EstimatedBytes => FileLength;
+
     /// <summary>True when this entry was parsed from exactly this file state.</summary>
     internal bool IsFreshFor(SessionFileStat stat) =>
         FileLength == stat.Length && FileLastWriteUtc == stat.LastWriteUtc;

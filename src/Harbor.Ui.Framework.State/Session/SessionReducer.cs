@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Harbor.Ui.Framework.State;
 
 /// <summary>
@@ -22,7 +24,7 @@ public static class SessionReducer
     /// </summary>
     internal static UiState HydrateSession(UiState state, ChatAppMsg.HydrateSession h)
     {
-        var next = new UiState
+        return new UiState
         {
             Ui = TerminalUiState.Empty with { ScrollOffset = Math.Max(0, h.ScrollOffset) },
             Chat = ChatDomainState.Empty with
@@ -37,10 +39,19 @@ public static class SessionReducer
                 // The tab strip is workspace chrome, not transcript: hydrating a
                 // session (i.e. switching to it) must not close the open tabs.
                 TabStrip = state.Chat.TabStrip,
+                Lines = HydrateLines(h.Lines),
             },
         };
-        foreach (var line in h.Lines)
-            next = next.AddLine(line.Role, line.Text, line.ToolCallId);
-        return next;
+    }
+
+    private static ImmutableArray<ChatLine> HydrateLines(ImmutableArray<ChatLine> lines)
+    {
+        if (lines.IsDefaultOrEmpty)
+            return ImmutableArray<ChatLine>.Empty;
+
+        var builder = ImmutableArray.CreateBuilder<ChatLine>(lines.Length);
+        foreach (var line in lines)
+            builder.Add(new ChatLine(line.Role, line.Text, line.ToolCallId));
+        return builder.MoveToImmutable();
     }
 }

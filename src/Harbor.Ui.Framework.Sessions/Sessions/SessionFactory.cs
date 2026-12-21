@@ -403,11 +403,18 @@ public sealed class SessionFactory
         return msg switch
         {
             UserMessage u => (ChatRole.User, u.Content),
-            AssistantMessage a => (ChatRole.Assistant,
-                string.Join(string.Empty, a.Parts.OfType<TextPart>().Select(p => p.Text))),
+            AssistantMessage a => (ChatRole.Assistant, AssistantText(a.Parts)),
             ToolResultMessage t => (ChatRole.ToolResult,
                 string.Join("\n", t.Results.Select(r => $"[{r.ToolName}] {r.Output}"))),
             _ => (ChatRole.System, msg.Role)
         };
+    }
+
+    private static string AssistantText(IReadOnlyList<ContentPart> parts)
+    {
+        if (parts.Count == 1 && parts[0] is TextPart only)
+            return only.Text;
+
+        return string.Join(string.Empty, parts.OfType<TextPart>().Select(p => p.Text));
     }
 }
