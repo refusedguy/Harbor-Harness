@@ -290,6 +290,9 @@
        NoWarn) and #48 (AOT decision state). -->
   <PropertyGroup Condition="'$(HarborWithAot)' == 'true'">
     <PublishAot>true</PublishAot>
+    <!-- .NET 11 opt-in: AOT publish runs Compile into obj/ and skips the full
+         managed Build whose bin/ output ILC never reads. -->
+    <UseOptimizedPublish>true</UseOptimizedPublish>
     <!-- #413: overrides the repo-wide SelfContained=false. Without it this
          block raises NETSDK1102 ("Optimizing assemblies for size is not
          supported for the selected publish configuration") and the publish

@@ -214,11 +214,15 @@ internal sealed class PromptPipeline(
         if (result is { IsSuccess: true, Value: var stdout })
         {
             string output = stdout.TrimEnd();
-            host.Bridge.AppendSystemLine(output.Length == 0 ? header : header + "\n" + output);
+            host.Timeline.Append(new SystemBlock(
+                output.Length == 0 ? header : header + "\n" + output,
+                isError: false));
         }
         else
         {
-            host.Bridge.AppendSystemLine(header + "\n! " + result.Error);
+            host.Timeline.Append(new SystemBlock(
+                header + "\n! " + result.Error,
+                isError: true));
         }
 
         host.WakeUp();

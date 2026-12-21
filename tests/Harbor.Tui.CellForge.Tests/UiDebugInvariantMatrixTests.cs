@@ -342,6 +342,38 @@ public sealed class UiDebugInvariantMatrixTests
     }
 
     [Test]
+    public async Task Invariant_PaletteNeverOverlapsTopModal()
+    {
+        var scenario = new UiDebugScenario(
+            Cols: 120,
+            Rows: 30,
+            Chrome: true,
+            IncludeSidebar: false,
+            Steps:
+            [
+                new UiDebugStep("openPalette", Options: ["one", "two"]),
+                new UiDebugStep("frame"),
+                new UiDebugStep("settings"),
+                new UiDebugStep("frame"),
+                new UiDebugStep("closeSettings"),
+                new UiDebugStep("openPalette", Options: ["one", "two"]),
+                new UiDebugStep("openDialog", Title: "Confirm", Message: "Delete?"),
+                new UiDebugStep("frame"),
+            ]);
+        IReadOnlyList<UiDebugSnapshot> frames = Run(scenario);
+        await Assert.That(frames.Count).IsEqualTo(3);
+        await Assert.That(frames[0].Overlays.Layers.Any(l => l.Id == "palette")).IsTrue();
+
+        foreach (UiDebugSnapshot frame in frames.Skip(1))
+        {
+            await Assert.That(frame.Overlays.TopModal).IsNotNull();
+            await Assert.That(frame.Overlays.Layers.Any(l => l.Id == "palette"))
+                .IsFalse()
+                .Because("an active modal must never be covered by a stale command palette");
+        }
+    }
+
+    [Test]
     public async Task Invariant_ClickingCodeCopyCopiesCodeAndRaisesToast()
     {
         const string answer = """

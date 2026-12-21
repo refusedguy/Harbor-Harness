@@ -231,6 +231,32 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
+    public async Task SlashPalette_TypedContext_OpensModalAndClosesPalette()
+    {
+        using var rig = ReplTestRig.Create();
+        await TypeLineAsync(rig, "/context");
+
+        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SlashPalette_TypedUndo_ClosesPalette()
+    {
+        var store = new MemorySessionStore();
+        Session created = (await store.CreateAsync(Directory.GetCurrentDirectory(), "code", "test", "test-model")).Value;
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.User("first", id: "m1", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.Assistant("answer", id: "m2", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.User("second", id: "m3", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.Assistant("answer two", id: "m4", sessionId: created.Id));
+        using var rig = ReplTestRig.Create(sessionStore: store, session: created);
+        await TypeLineAsync(rig, "/undo");
+
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(SystemLines(rig).Any(l => l.Contains("undone", StringComparison.Ordinal))).IsTrue();
+    }
+
+    [Test]
     public async Task SlashPalette_TypedCdWithPath_UpdatesSessionDirectory()
     {
         var store = new MemorySessionStore();

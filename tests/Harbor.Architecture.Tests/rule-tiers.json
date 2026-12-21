@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96854,
+    "tree_lines": 96847,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -2581,7 +2581,7 @@
       "kind": "guard",
       "note": null,
       "tests": 7,
-      "file_lines": 960,
+      "file_lines": 953,
       "subject": "A slash command's failure reaches the user.",
       "checks": "Reads the registration's Execute delegate shape and the call sites and asserts the result is consumed, not discarded.",
       "defect_signal": "#603: the dispatcher assigned the Result and never read it, so a failed command returned Continue and the user saw nothing.",

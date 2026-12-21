@@ -60,6 +60,22 @@ public class SideBarViewTests
     }
 
     [Test]
+    public async Task Paint_SingleMessage_UsesSingularMsg()
+    {
+        var (buffer, rect) = MakeBuffer(cols: 80, rows: 30);
+        var one = new SideBarState(SessionTitle: "s", MessageCount: 1);
+        SideBarView.Paint(buffer, rect, one);
+        string oneDump = Dump(buffer, rect);
+        await Assert.That(oneDump).Contains("1 msg");
+        await Assert.That(oneDump).DoesNotContain("1 msgs");
+
+        var two = new SideBarState(SessionTitle: "s", MessageCount: 2);
+        SideBarView.Paint(buffer, rect, two);
+        string twoDump = Dump(buffer, rect);
+        await Assert.That(twoDump).Contains("2 msgs");
+    }
+
+    [Test]
     public async Task Paint_ExtraSlots_RenderTitlesAndLines()
     {
         var (buffer, rect) = MakeBuffer(cols: 80, rows: 30);
