@@ -64,7 +64,7 @@ internal static partial class HostBuilder
             FormatterName = ConsoleFormatterNames.Simple,
         };
         return new ConsoleLoggerProvider(
-            new StaticOptionsMonitor<ConsoleLoggerOptions>(loggerOptions),
+            new StaticConsoleLoggerOptionsMonitor(loggerOptions),
             [new HostSimpleConsoleFormatter()]);
     }
 
@@ -116,13 +116,14 @@ internal static partial class HostBuilder
         }
     }
 
-    private sealed class StaticOptionsMonitor<T>(T value) : IOptionsMonitor<T>
+    private sealed class StaticConsoleLoggerOptionsMonitor(ConsoleLoggerOptions value)
+        : IOptionsMonitor<ConsoleLoggerOptions>
     {
-        public T CurrentValue => value;
+        public ConsoleLoggerOptions CurrentValue => value;
 
-        public T Get(string? name) => value;
+        public ConsoleLoggerOptions Get(string? name) => value;
 
-        public IDisposable OnChange(Action<T, string?> listener) => NoopDisposable.Instance;
+        public IDisposable OnChange(Action<ConsoleLoggerOptions, string?> listener) => NoopDisposable.Instance;
     }
 
     private sealed class NoopDisposable : IDisposable
