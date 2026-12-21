@@ -39,9 +39,16 @@ public static class ChatPalette
             _surface2 = Project(theme.Surface2);
             _border = Project(theme.Border);
 
+            bool lightSurface = Accessibility.RelativeLuminance(theme.Background) >= 0.5;
+
             UserPrefixStyle = new CellStyle(_accent, attrs: StyleAttr.Bold);
             UserTextStyle = new CellStyle(attrs: StyleAttr.Bold);
-            SystemStyle = new CellStyle(_muted, attrs: StyleAttr.Dim | StyleAttr.Italic);
+            // SGR dim over the terminal default foreground is not guaranteed
+            // readable on light terminals; light themes use the AA-checked
+            // Muted token explicitly, while dark goldens keep the SGR dim.
+            SystemStyle = lightSurface
+                ? new CellStyle(_muted, attrs: StyleAttr.Italic)
+                : new CellStyle(_muted, attrs: StyleAttr.Dim | StyleAttr.Italic);
             ToolNameStyle = new CellStyle(_tool, attrs: StyleAttr.Bold);
             ToolArgsStyle = new CellStyle(_text);
             ToolRunningStyle = new CellStyle(_warning);
@@ -51,7 +58,7 @@ public static class ChatPalette
             ToolPillRunningStyle = new CellStyle(_warning);
             ToolPillOkStyle = new CellStyle(_success);
             ToolPillErrorStyle = new CellStyle(_error);
-            DimStyle = new CellStyle(attrs: StyleAttr.Dim);
+            DimStyle = lightSurface ? new CellStyle(_muted) : new CellStyle(attrs: StyleAttr.Dim);
         }
 
         private static PackedColor Project(RgbColor c) => TerminalColorOutput.Project(c, TerminalColorPalette.ColorMode);
