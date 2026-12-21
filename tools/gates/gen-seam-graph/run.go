@@ -129,6 +129,12 @@ func Run(args []string) int {
 	}
 }
 
+// Render returns the seam graph document for repo. The unified generator
+// (gen-artifacts) uses it so both entry points write the same bytes.
+func Render(repo string) string {
+	return render(newGraph(repo))
+}
+
 func usage() {
 	fmt.Println("usage: harbor-gates gen-seam-graph [--check | --write | --report | --self-test]")
 	fmt.Println("       [--repo PATH] [--out PATH] [--min-files N] [--min-interfaces N]")

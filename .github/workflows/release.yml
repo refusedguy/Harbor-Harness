@@ -69,10 +69,13 @@
 # has no repo ancestor, i.e. what a user's `mkdir && unzip` produces.
 #
 # ── Triggers ─────────────────────────────────────────────────────────────
-# push of a v* tag runs everything and creates the Release. workflow_dispatch
-# runs the same matrix with NO release creation at all, so the RID matrix can
-# be validated BEFORE cutting a tag — a dispatch never creates or mutates a
-# Release; its dist is preserved as a run artifact instead.
+# push of a v* tag runs everything, validates the pre-tag dry-run artifact and
+# then creates the Release. workflow_dispatch runs the same matrix with NO
+# release creation at all, so the RID matrix can be validated BEFORE cutting a
+# tag — a dispatch never creates or mutates a Release; its dist is preserved as
+# a run artifact instead. A tag release is refused unless a successful
+# workflow_dispatch dry run exists on the tagged commit and its
+# `harbor-release-dryrun` artifact validates all five archives.
 #
 # Local dry run of the publish recipe itself:
 #   dotnet publish apps/Harbor.App.Cli -c Release -r <rid> --self-contained true \
@@ -284,10 +287,55 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # full history + tags for the commit list / previous tag
+
+      # Tag releases are accepted only after a pre-tag dry run succeeded on the
+      # exact commit being tagged. The workflow_dispatch path runs the same
+      # matrix, packaging and smoke checks and uploads `harbor-release-dryrun`
+      # with no Release side effect; this step finds that successful run for
+      # the tagged commit, downloads its artifact, verifies every one of the
+      # five archives is present, listed in SHA256SUMS.txt and matches its
+      # hash, and refuses the release when the evidence is missing. A tag
+      # pushed without the dry run therefore fails before `gh release create`
+      # can run.
+      - name: Verify pre-tag dry-run evidence
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          SHA="$(git rev-parse "${TAG}^{commit}")"
+          echo "tag ${TAG} resolves to ${SHA}"
+          RUN_ID="$(gh api \
+            -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/release.yml/runs" \
+            -f event=workflow_dispatch -f status=success -f head_sha="${SHA}" -f per_page=20 \
+            --jq '.workflow_runs[0].id')"
+          if [ -z "${RUN_ID}" ] || [ "${RUN_ID}" = "null" ]; then
+            echo "::error::no successful workflow_dispatch dry run of release.yml exists for ${TAG} (${SHA}); dispatch the release workflow on this commit before cutting the tag"
+            exit 1
+          fi
+          echo "pre-tag dry-run run id: ${RUN_ID}"
+          rm -rf dryrun
+          gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" -n harbor-release-dryrun -D dryrun
+          cd dryrun
+          test -f SHA256SUMS.txt || { echo "::error::dry-run artifact has no SHA256SUMS.txt"; exit 1; }
+          for rid in linux-x64 win-x64 win-arm64 osx-arm64 osx-x64; do
+            case "${rid}" in
+              win-*) file="harbor-${rid}.zip" ;;
+              *) file="harbor-${rid}.tar.gz" ;;
+            esac
+            test -f "${file}" || { echo "::error::dry-run artifact is missing ${file}"; exit 1; }
+            grep -qF "  ${file}" SHA256SUMS.txt || { echo "::error::dry-run SHA256SUMS.txt does not list ${file}"; exit 1; }
+          done
+          sha256sum -c SHA256SUMS.txt
+          cd ..
+          echo "pre-tag dry-run evidence validated for all five RIDs"
 
       - name: Download all archives
         uses: actions/download-artifact@v7
