@@ -12,7 +12,8 @@ internal static class SessionStoreHydration
         Session session,
         ImmutableArray<ChatLine> lines,
         int scrollOffset,
-        IReadOnlyList<AgentMessage>? history = null)
+        IReadOnlyList<AgentMessage>? history = null,
+        SessionMetadata? usage = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(session);
@@ -23,7 +24,7 @@ internal static class SessionStoreHydration
             lines,
             session.Status,
             Math.Max(0, scrollOffset)));
-        SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+        SessionMetadata seed = usage ?? SideBarUsageSync.SeedMetadata(session, history);
         _ = store.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(session.Id, seed)));
     }
 }

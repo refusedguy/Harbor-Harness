@@ -129,7 +129,7 @@ internal sealed class SessionsCommand : IReplCommand
             sessionItems.Add(new CommandItem(
                 s.Id,
                 s.Title,
-                $"{s.ProviderId}/{s.Model} · {msgCount} msgs · {s.Id[..Math.Min(8, s.Id.Length)]}",
+                $"{s.ProviderId}/{s.Model} · {msgCount} {(msgCount == 1 ? "msg" : "msgs")} · {s.Id[..Math.Min(8, s.Id.Length)]}",
                 string.Empty,
                 DateBucket(s.UpdatedAt)));
         }
