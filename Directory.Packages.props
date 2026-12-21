@@ -68,6 +68,19 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
+    <!--
+      Framework-provided packages that transitively reach the graph once
+      NuGet pruning is off (Directory.Build.props keeps the explicit
+      Microsoft.Extensions.* declarations the contract gate requires).
+      Pin the patched .NET 11 band so the NuGet audit stays green:
+        * System.Private.Uri: 4.3.0 is vulnerable to GHSA-5f2m-466j-3848,
+          GHSA-x5qj-9vmx-7g6g and GHSA-xhfc-gr8f-ffwc; 4.3.2 is the
+          version the .NET 11 ref pack carries in PackageOverrides.txt.
+        * System.Text.Json: 10.0.10 is vulnerable to GHSA-jhxf-6qff-p2jg;
+          11.0.1 matches the Microsoft.Extensions.* servicing band above.
+    -->
+    <PackageVersion Include="System.Private.Uri" Version="4.3.2" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
     <!-- ── Microsoft.CodeAnalysis.* (Roslyn + analyzers) ─────────────────── -->
     <!--
       Microsoft.CodeAnalysis.CSharp is 5.12.0 for the .NET 11 migration.
