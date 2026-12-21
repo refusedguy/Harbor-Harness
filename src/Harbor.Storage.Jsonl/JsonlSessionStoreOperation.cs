@@ -44,9 +44,20 @@ public sealed partial class JsonlSessionStore
             try
             {
                 ct.ThrowIfCancellationRequested();
+                _messageCache.TryGetValue(sessionId, out SessionCacheEntry? cached);
+                SessionFileStat preStat = default;
+                if (cached is not null)
+                    preStat = SessionFileStat.Read(sessionFile);
+
                 SessionOperationEntry entry = SessionOperationMapperKit.ToRow(operationEvent);
                 byte[] line = SessionFileIO.EncodeLine(entry, JsonlCodecContext.Default.SessionOperationEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
+
+                if (cached is not null
+                    && !TryRefreshMessageCacheAfterNonMessageAppend(sessionId, sessionFile, cached, preStat, line.Length))
+                {
+                    RemoveMessageCacheEntry(sessionId);
+                }
             }
             finally
             {
