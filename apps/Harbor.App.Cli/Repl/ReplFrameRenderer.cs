@@ -336,6 +336,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         Rect overlayViewport = OverlayViewport(cols, rows);
         host.Screen.SyncOverlays(overlayViewport);
         SyncHostOverlays(overlayViewport);
+        if (host._palette.Visible && host.Screen.Tree.Overlays.TopModal is not null)
+        {
+            host._palette.Hide();
+        }
+
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the

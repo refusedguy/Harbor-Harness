@@ -188,6 +188,8 @@ internal sealed class PromptPipeline(
             return;
         }
 
+        host.Palette.Hide();
+
         string directory = string.IsNullOrWhiteSpace(host.SessionModel.Directory)
             ? Environment.CurrentDirectory
             : host.SessionModel.Directory;
@@ -214,11 +216,15 @@ internal sealed class PromptPipeline(
         if (result is { IsSuccess: true, Value: var stdout })
         {
             string output = stdout.TrimEnd();
-            host.Bridge.AppendSystemLine(output.Length == 0 ? header : header + "\n" + output);
+            host.Timeline.Append(new SystemBlock(
+                output.Length == 0 ? header : header + "\n" + output,
+                isError: false));
         }
         else
         {
-            host.Bridge.AppendSystemLine(header + "\n! " + result.Error);
+            host.Timeline.Append(new SystemBlock(
+                header + "\n! " + result.Error,
+                isError: true));
         }
 
         host.WakeUp();
@@ -234,6 +240,7 @@ internal sealed class PromptPipeline(
     /// </summary>
     internal async Task SubmitSlashAsync(string text, CancellationToken ct)
     {
+        host.Palette.Hide();
         string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 

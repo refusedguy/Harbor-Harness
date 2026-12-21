@@ -481,6 +481,7 @@ internal sealed class CellForgeReplRunner(
 
     internal void OpenContextBreakdown()
     {
+        _palette.Hide();
         int used = _status.TryGetContextTokens(out int usedTokens) ? usedTokens : 0;
         int window = _status.ContextWindow > 0
             ? _status.ContextWindow
@@ -543,6 +544,7 @@ internal sealed class CellForgeReplRunner(
 
     internal void OpenQueuedDock()
     {
+        _palette.Hide();
         if (_composer.QueuedCount == 0)
         {
             Bridge.AppendSystemLine("queue is empty");
