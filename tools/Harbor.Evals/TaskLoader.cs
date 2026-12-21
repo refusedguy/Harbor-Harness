@@ -95,19 +95,11 @@ internal static class TaskLoader
                 if (only is { Count: > 0 } && !only.Contains(name, StringComparer.OrdinalIgnoreCase))
                     continue;
 
-                Result<EvalTask> loaded = Load(taskDir);
-                if (loaded.IsFailure)
-                {
-                    errors.Add($"{name}: {loaded.Error}");
-                }
-                else
-                {
-                    EvalTask task = loaded.Value;
-                    if (!ids.Add(task.Id))
-                        errors.Add($"{name}: duplicate task id '{task.Id}'.");
-                    else
-                        tasks.Add(task);
-                }
+                (EvalTask? task, string? error) = LoadForBatch(taskDir, ids);
+                if (error is not null)
+                    errors.Add($"{name}: {error}");
+                else if (task is not null)
+                    tasks.Add(task);
             }
 
             if (errors.Count > 0)
@@ -118,6 +110,17 @@ internal static class TaskLoader
         {
             return Result.Failure<IReadOnlyList<EvalTask>>($"Cannot enumerate tasks in {tasksRoot}: {ex.Message}");
         }
+    }
+
+    private static (EvalTask? Task, string? Error) LoadForBatch(string taskDir, HashSet<string> ids)
+    {
+        Result<EvalTask> loaded = Load(taskDir);
+        if (loaded.IsFailure)
+            return (null, loaded.Error);
+        EvalTask task = loaded.Value;
+        if (!ids.Add(task.Id))
+            return (null, $"duplicate task id '{task.Id}'");
+        return (task, null);
     }
 
     private static Result<EvalConstraints> LoadConstraints(string taskDir, string file)
