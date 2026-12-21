@@ -194,7 +194,7 @@ public static class ContextObservability
         int skillCatalogTokens = 0;
         if (skills.Count > 0)
         {
-            using PooledStringBuilder rented = StringBuilderPool.Rent(256);
+            using StringBuilderPool.PooledStringBuilder rented = StringBuilderPool.Rent(256);
             SystemPromptBuilder.AppendSkillsSection(rented.Builder, skills);
             string catalog = rented.Builder.ToString();
             skillCatalogChars = catalog.Length;
