@@ -5,8 +5,10 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
+
 namespace Harbor.Ipc.Protocol;
+
 /// <summary>
 ///     Length-prefixed MessagePack framing for a bidirectional pipe/socket
 ///     stream. Used by both <c>MessagePackRpcServer</c> and
@@ -57,11 +59,11 @@ public static class WireCodec
     /// </summary>
     /// <remarks>
     ///     <para>
-    ///         <b>Security:</b> deliberately StandardResolver-based. The
-    ///         type-emitting (assembly-qualified-name) resolver was removed
-    ///         from this codec: it let any local process that could reach the
-    ///         socket instantiate arbitrary types by name from the wire
-    ///         stream — a classic deserialization-gadget RCE surface. With
+    ///         <b>Security:</b> deliberately typed serialization without a
+    ///         type-emitting resolver. The type-emitting (assembly-qualified-name)
+    ///         resolver was removed from this codec: it let any local process that
+    ///         could reach the socket instantiate arbitrary types by name from the
+    ///         wire stream — a classic deserialization-gadget RCE surface. With
     ///         typed serialization the concrete target of every
     ///         <c>Deserialize</c> call is fixed at compile time by the
     ///         generic parameter, so a hostile frame can never name its own
@@ -72,32 +74,21 @@ public static class WireCodec
     ///         way; only the known contract + domain POCO shapes may be
     ///         passed there.
     ///     </para>
+    ///     <para>
+    ///         The options use the AOT-safe default chain plus Harbor's explicit
+    ///         domain formatters, and keep v3's permissive nullable/required
+    ///         handling so older payloads stay readable.
+    ///     </para>
     /// </remarks>
-    /// <summary>
-    ///     Wire options: standard resolver composed with the IPC formatters for
-    ///     domain models (A1, sprint 5). Session/SessionMetadata are
-    ///     MemoryPack-annotated in Harbor.Abstractions.Contracts (formerly
-    ///     Harbor.Domain) — MessagePack has no built-in
-    ///     formatter for them, so every "get sessions" response crashed with
-    ///     FormatterNotRegisteredException before this composition existed.
-    /// </summary>
     private static readonly MessagePackSerializerOptions WireOptions =
-        MessagePackSerializerOptions.Standard.WithResolver(
-            MessagePack.Resolvers.CompositeResolver.Create(
-                new IMessagePackFormatter[]
-                {
-                    new SessionMessagePackFormatter(),
-                    new SessionMetadataMessagePackFormatter(),
-                    new ProviderIdMessagePackFormatter(),
-                    new ToolDescriptorMessagePackFormatter(),
-                    new AgentMessageMessagePackFormatter(),
-                    new AssistantMessageMessagePackFormatter(),
-                    new ToolResultMessageMessagePackFormatter(),
-                    new ToolResultMessagePackFormatter(),
-                    new LlmEventMessagePackFormatter(),
-                    new ModelInfoMessagePackFormatter()
-                },
-                new[] { MessagePack.Resolvers.StandardResolver.Instance }));
+        new(new MessagePackFormatterResolver(
+            MessagePackFormatterFactory.Combine(
+                new DomainMessagePackFormatterFactory(),
+                MessagePackFormatterFactory.DefaultAot))
+        {
+            ValidateNullableAnnotations = false,
+            ValidateRequiredMembers = false,
+        });
 
     // ── Write path (pooled, single write) ──────────────────────────────────
 
@@ -111,6 +102,8 @@ public static class WireCodec
         HarborResponse response,
         CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+
         // Bulk byte[] fields (domain payloads and event bytes) are already
         // MessagePack-encoded. Splice them straight into the frame instead of
         // copying them through a second MessagePack pass into PooledFrameBuffer.
@@ -128,7 +121,7 @@ public static class WireCodec
 
         using PooledFrameBuffer frame = PooledFrameBuffer.Rent();
         frame.Begin();
-        MessagePackSerializer.Serialize(frame, response, WireOptions, ct);
+        MessagePackSerializer.Serialize(frame, response, WireOptions);
         await WriteFrameBufferAsync(stream, frame, ct).ConfigureAwait(false);
     }
 
@@ -168,7 +161,7 @@ public static class WireCodec
         using PooledFrameBuffer template = PooledFrameBuffer.Rent();
         template.Clear();
         HarborResponse templateResponse = new OkResponse { RequestId = requestId };
-        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions);
 
         ReadOnlyMemory<byte> templateBytes = template.WrittenMemory;
         if (templateBytes.Length == 0 || templateBytes.Span[^1] != MessagePackNil)
@@ -222,14 +215,21 @@ public static class WireCodec
             Sequence = envelope.Sequence,
             TargetClientId = envelope.TargetClientId,
         };
-        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions);
 
         using PooledFrameBuffer tail = PooledFrameBuffer.Rent();
         tail.Clear();
-        var tailWriter = new MessagePackWriter(tail);
-        tailWriter.Write(envelope.Sequence);
-        tailWriter.Write(envelope.TargetClientId);
-        tailWriter.Flush();
+        var tailBuffer = new BufferWriterWriteBuffer(tail);
+        try
+        {
+            tailBuffer.WriteUInt64(envelope.Sequence);
+            DomainWire.WriteString(ref tailBuffer, envelope.TargetClientId);
+            tailBuffer.Flush();
+        }
+        finally
+        {
+            tailBuffer.Dispose();
+        }
 
         ReadOnlyMemory<byte> templateBytes = template.WrittenMemory;
         ReadOnlyMemory<byte> tailBytes = tail.WrittenMemory;
@@ -288,9 +288,10 @@ public static class WireCodec
         HarborRequest request,
         CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         using PooledFrameBuffer frame = PooledFrameBuffer.Rent();
         frame.Begin();
-        MessagePackSerializer.Serialize(frame, request, WireOptions, ct);
+        MessagePackSerializer.Serialize(frame, request, WireOptions);
         await WriteFrameBufferAsync(stream, frame, ct).ConfigureAwait(false);
     }
 
@@ -445,93 +446,107 @@ public static class WireCodec
 
     private static WireResponseFrame ParseResponseFrame(ReadOnlySequence<byte> frame)
     {
-        var reader = new MessagePackReader(frame);
-        int outer = reader.ReadArrayHeader();
-        if (outer != 2)
+        var reader = new ReadOnlySequenceReadBuffer(frame);
+        try
         {
-            throw new MessagePackSerializationException(
-                $"HarborResponse payload expects 2 fields, found {outer}.");
+            int outer = reader.ReadArrayHeader();
+            if (outer != 2)
+            {
+                throw new MessagePackSerializationException(
+                    $"HarborResponse payload expects 2 fields, found {outer}.");
+            }
+
+            int tag = reader.ReadInt32();
+            int fieldCount = reader.ReadArrayHeader();
+            Guid requestId = MessagePackSerializer.Deserialize<ReadOnlySequenceReadBuffer, Guid>(
+                ref reader, WireOptions);
+            switch (tag)
+            {
+                case 0:
+                {
+                    ReadOnlySequence<byte> payload = default;
+                    bool hasPayload = false;
+                    if (fieldCount > 1 && !reader.TryReadNil())
+                    {
+                        int length = reader.ReadBinHeader();
+                        long offset = reader.BytesConsumed;
+                        payload = frame.Slice(offset, length);
+                        reader.Advance(length);
+                        hasPayload = true;
+                    }
+
+                    for (int i = 2; i < fieldCount; i++)
+                    {
+                        reader.Skip();
+                    }
+
+                    return new WireResponseFrame(
+                        WireResponseKind.Ok,
+                        requestId,
+                        frame,
+                        payload,
+                        hasPayload,
+                        null,
+                        0,
+                        null);
+                }
+                case 1:
+                {
+                    string message = fieldCount > 1
+                        ? DomainWire.ReadString(ref reader) ?? string.Empty
+                        : string.Empty;
+                    for (int i = 2; i < fieldCount; i++)
+                    {
+                        reader.Skip();
+                    }
+
+                    return new WireResponseFrame(
+                        WireResponseKind.Error,
+                        requestId,
+                        frame,
+                        default,
+                        false,
+                        message,
+                        0,
+                        null);
+                }
+                case 2:
+                {
+                    ReadOnlySequence<byte> eventBytes = default;
+                    bool hasEventBytes = false;
+                    if (fieldCount > 1 && !reader.TryReadNil())
+                    {
+                        int length = reader.ReadBinHeader();
+                        long offset = reader.BytesConsumed;
+                        eventBytes = frame.Slice(offset, length);
+                        reader.Advance(length);
+                        hasEventBytes = true;
+                    }
+
+                    ulong sequence = fieldCount > 2 ? reader.ReadUInt64() : 0;
+                    string? targetClientId = fieldCount > 3 ? DomainWire.ReadString(ref reader) : null;
+                    for (int i = 4; i < fieldCount; i++)
+                    {
+                        reader.Skip();
+                    }
+
+                    return new WireResponseFrame(
+                        WireResponseKind.Event,
+                        requestId,
+                        frame,
+                        eventBytes,
+                        hasEventBytes,
+                        null,
+                        sequence,
+                        targetClientId);
+                }
+                default:
+                    throw new MessagePackSerializationException($"Unknown HarborResponse tag {tag}.");
+            }
         }
-
-        int tag = reader.ReadInt32();
-        int fieldCount = reader.ReadArrayHeader();
-        Guid requestId = MessagePackSerializer.Deserialize<Guid>(ref reader, WireOptions);
-        switch (tag)
+        finally
         {
-            case 0:
-            {
-                ReadOnlySequence<byte> payload = default;
-                bool hasPayload = false;
-                if (fieldCount > 1 && !reader.TryReadNil())
-                {
-                    payload = reader.ReadBytes() ?? default;
-                    hasPayload = true;
-                }
-
-                for (int i = 2; i < fieldCount; i++)
-                {
-                    reader.Skip();
-                }
-
-                return new WireResponseFrame(
-                    WireResponseKind.Ok,
-                    requestId,
-                    frame,
-                    payload,
-                    hasPayload,
-                    null,
-                    0,
-                    null);
-            }
-            case 1:
-            {
-                string message = fieldCount > 1
-                    ? DomainWire.ReadString(ref reader) ?? string.Empty
-                    : string.Empty;
-                for (int i = 2; i < fieldCount; i++)
-                {
-                    reader.Skip();
-                }
-
-                return new WireResponseFrame(
-                    WireResponseKind.Error,
-                    requestId,
-                    frame,
-                    default,
-                    false,
-                    message,
-                    0,
-                    null);
-            }
-            case 2:
-            {
-                ReadOnlySequence<byte> eventBytes = default;
-                bool hasEventBytes = false;
-                if (fieldCount > 1 && !reader.TryReadNil())
-                {
-                    eventBytes = reader.ReadBytes() ?? default;
-                    hasEventBytes = true;
-                }
-
-                ulong sequence = fieldCount > 2 ? reader.ReadUInt64() : 0;
-                string? targetClientId = fieldCount > 3 ? DomainWire.ReadString(ref reader) : null;
-                for (int i = 4; i < fieldCount; i++)
-                {
-                    reader.Skip();
-                }
-
-                return new WireResponseFrame(
-                    WireResponseKind.Event,
-                    requestId,
-                    frame,
-                    eventBytes,
-                    hasEventBytes,
-                    null,
-                    sequence,
-                    targetClientId);
-            }
-            default:
-                throw new MessagePackSerializationException($"Unknown HarborResponse tag {tag}.");
+            reader.Dispose();
         }
     }
 
@@ -550,21 +565,23 @@ public static class WireCodec
             return null;
         }
 
+        ReadOnlySequence<byte> payloadSlice = payload.Value;
         T value;
         try
         {
-            value = MessagePackSerializer.Deserialize<T>(payload.Value, WireOptions, ct);
+            ct.ThrowIfCancellationRequested();
+            value = MessagePackSerializer.Deserialize<T>(payloadSlice, WireOptions);
         }
         catch
         {
             // Consume the frame so the stream stays in sync — mirrors the
             // Stream-based codec, which had always fully read the payload
             // before deserializing.
-            reader.AdvanceTo(payload.Value.End);
+            reader.AdvanceTo(payloadSlice.End);
             throw;
         }
 
-        reader.AdvanceTo(payload.Value.End);
+        reader.AdvanceTo(payloadSlice.End);
         return value;
     }
 
@@ -594,6 +611,18 @@ public static class WireCodec
     }
 
     /// <summary>
+    ///     Decode one framed request payload produced by
+    ///     <see cref="WriteRequestAsync" /> from a rented buffer slice.
+    /// </summary>
+    public static HarborRequest? DeserializeRequest(
+        ReadOnlySpan<byte> payload,
+        CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return MessagePackSerializer.Deserialize<HarborRequest>(payload, WireOptions);
+    }
+
+    /// <summary>
     ///     Serialize a domain object (e.g. <c>Session</c>, <c>AgentMessage</c>,
     ///     <c>ToolResult</c>, or a list of them) to typed MessagePack bytes for
     ///     use as a response <see cref="OkResponse.Payload" /> or an event
@@ -609,61 +638,63 @@ public static class WireCodec
     /// </remarks>
     public static byte[] SerializeDomain<T>(T value, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (typeof(T) == typeof(IReadOnlyList<Session>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<Session>?)(object?)value, new SessionMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<Session>?)(object?)value, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<AgentMessage>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<AgentMessage>?)(object?)value, new AgentMessageMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<AgentMessage>?)(object?)value, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<ToolResultMessage>?)(object?)value, new ToolResultMessageMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<ToolResultMessage>?)(object?)value, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<ProviderId>?)(object?)value, new ProviderIdMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<ProviderId>?)(object?)value, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ModelInfo>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<ModelInfo>?)(object?)value, new ModelInfoMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<ModelInfo>?)(object?)value, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ToolDescriptor>))
         {
-            return SerializeReadOnlyList(
-                (IReadOnlyList<ToolDescriptor>?)(object?)value, new ToolDescriptorMessagePackFormatter(), ct);
+            return SerializeReadOnlyList((IReadOnlyList<ToolDescriptor>?)(object?)value, ct);
         }
 
-        return MessagePackSerializer.Serialize(value, WireOptions, ct);
+        return MessagePackSerializer.Serialize(value, WireOptions);
     }
 
     /// <summary>
     ///     Serialize the daemon liveness handshake attached to a
     ///     <see cref="ConnectRequest" /> reply using explicit AOT-safe MessagePack
-    ///     encoding. Never consults <c>StandardResolver</c>.
+    ///     encoding. Never consults a resolver.
     /// </summary>
     public static byte[] SerializeDaemonHandshake(DaemonHandshakeInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        using var buffer = new PooledSequenceBufferWriter();
-        var writer = new MessagePackWriter(buffer);
-        writer.WriteArrayHeader(3);
-        writer.Write(info.Pid);
-        DomainWire.WriteString(ref writer, info.Version);
-        writer.Write(info.StartedUnixMs);
-        writer.Flush();
-        return buffer.Materialize();
+        using var output = new PooledSequenceBufferWriter();
+        var buffer = new BufferWriterWriteBuffer(output);
+        try
+        {
+            buffer.WriteArrayHeader(3);
+            buffer.WriteInt32(info.Pid);
+            DomainWire.WriteString(ref buffer, info.Version);
+            buffer.WriteInt64(info.StartedUnixMs);
+            buffer.Flush();
+            return output.Materialize();
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
     /// <summary>
@@ -678,44 +709,58 @@ public static class WireCodec
             return null;
         }
 
-        var reader = new MessagePackReader(payload);
-        if (reader.TryReadNil())
+        var reader = new ReadOnlySpanReadBuffer(payload);
+        try
         {
-            return null;
-        }
+            if (reader.TryReadNil())
+            {
+                return null;
+            }
 
-        int count = reader.ReadArrayHeader();
-        if (count < 2)
+            int count = reader.ReadArrayHeader();
+            if (count < 2)
+            {
+                throw new MessagePackSerializationException(
+                    $"Daemon handshake payload expects at least 2 fields, found {count}.");
+            }
+
+            int pid = reader.ReadInt32();
+            string version = DomainWire.ReadString(ref reader) ?? string.Empty;
+            long startedUnixMs = count > 2 ? reader.ReadInt64() : 0;
+            return new DaemonHandshakeInfo(pid, version, startedUnixMs);
+        }
+        finally
         {
-            throw new MessagePackSerializationException(
-                $"Daemon handshake payload expects at least 2 fields, found {count}.");
+            reader.Dispose();
         }
-
-        int pid = reader.ReadInt32();
-        string version = DomainWire.ReadString(ref reader) ?? string.Empty;
-        long startedUnixMs = count > 2 ? reader.ReadInt64() : 0;
-        return new DaemonHandshakeInfo(pid, version, startedUnixMs);
     }
 
     /// <summary>
     ///     Serialize a <see cref="HarborEventData" /> wire DTO using the explicit
-    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
+    ///     AOT-safe event codec. Never consults a resolver.
     /// </summary>
     public static byte[] SerializeEventData(HarborEventData value, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(value);
         ct.ThrowIfCancellationRequested();
 
-        using var buffer = new PooledSequenceBufferWriter();
-        var writer = new MessagePackWriter(buffer);
-        HarborEventDataCodec.Serialize(ref writer, value);
-        writer.Flush();
-        return buffer.Materialize();
+        using var output = new PooledSequenceBufferWriter();
+        var buffer = new BufferWriterWriteBuffer(output);
+        try
+        {
+            HarborEventDataCodec.Serialize(ref buffer, value);
+            buffer.Flush();
+            return output.Materialize();
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
     /// <summary>
     ///     Deserialize a <see cref="HarborEventData" /> wire DTO using the explicit
-    ///     AOT-safe event codec. Never consults <c>StandardResolver</c>.
+    ///     AOT-safe event codec. Never consults a resolver.
     /// </summary>
     public static HarborEventData? DeserializeEventData(byte[]? bytes, CancellationToken ct = default)
     {
@@ -725,8 +770,16 @@ public static class WireCodec
         }
 
         ct.ThrowIfCancellationRequested();
-        var reader = new MessagePackReader(bytes);
-        return HarborEventDataCodec.Deserialize(ref reader);
+        var reader = new ReadOnlySpanReadBuffer(bytes);
+        try
+        {
+            var state = new DeserializeState(64, bytes.Length);
+            return HarborEventDataCodec.Deserialize(ref reader, ref state);
+        }
+        finally
+        {
+            reader.Dispose();
+        }
     }
 
     /// <summary>
@@ -744,8 +797,16 @@ public static class WireCodec
         }
 
         ct.ThrowIfCancellationRequested();
-        var reader = new MessagePackReader(bytes) { CancellationToken = ct };
-        return HarborEventDomainCodec.Deserialize(ref reader, ct);
+        var reader = new ReadOnlySequenceReadBuffer(bytes);
+        try
+        {
+            var state = new DeserializeState(64, bytes.Length);
+            return HarborEventDomainCodec.Deserialize(ref reader, ref state, bytes, ct);
+        }
+        finally
+        {
+            reader.Dispose();
+        }
     }
 
     /// <summary>
@@ -771,95 +832,192 @@ public static class WireCodec
     public static T? DeserializeDomain<T>(ReadOnlySequence<byte> bytes, CancellationToken ct = default)
     {
         if (bytes.Length == 0) return default;
+        ct.ThrowIfCancellationRequested();
 
         if (typeof(T) == typeof(IReadOnlyList<Session>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new SessionMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<Session>(bytes, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<AgentMessage>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new AgentMessageMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<AgentMessage>(bytes, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ToolResultMessage>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new ToolResultMessageMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<ToolResultMessage>(bytes, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new ProviderIdMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<ProviderId>(bytes, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ModelInfo>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new ModelInfoMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<ModelInfo>(bytes, ct);
         }
 
         if (typeof(T) == typeof(IReadOnlyList<ToolDescriptor>))
         {
-            return (T?)(object?)DeserializeReadOnlyList(
-                bytes, new ToolDescriptorMessagePackFormatter(), ct);
+            return (T?)(object?)DeserializeReadOnlyList<ToolDescriptor>(bytes, ct);
         }
 
-        return MessagePackSerializer.Deserialize<T>(bytes, WireOptions, ct);
+        ReadOnlySequence<byte> sequence = bytes;
+        return MessagePackSerializer.Deserialize<T>(sequence, WireOptions);
     }
 
     private static byte[] SerializeReadOnlyList<TItem>(
         IReadOnlyList<TItem>? value,
-        IMessagePackFormatter<TItem?> itemFormatter,
         CancellationToken ct)
         where TItem : class
     {
-        using var buffer = new PooledSequenceBufferWriter();
-        var writer = new MessagePackWriter(buffer) { CancellationToken = ct };
-        if (value is null)
+        ct.ThrowIfCancellationRequested();
+        using var output = new PooledSequenceBufferWriter();
+        var buffer = new BufferWriterWriteBuffer(output);
+        try
         {
-            writer.WriteNil();
-        }
-        else
-        {
-            writer.WriteArrayHeader(value.Count);
-            for (int i = 0; i < value.Count; i++)
+            if (value is null)
             {
-                itemFormatter.Serialize(ref writer, value[i], WireOptions);
+                buffer.WriteNil();
             }
-        }
+            else
+            {
+                buffer.WriteArrayHeader(value.Count);
+                for (int i = 0; i < value.Count; i++)
+                {
+                    WriteListDomainItem<TItem, BufferWriterWriteBuffer>(ref buffer, value[i]);
+                }
+            }
 
-        writer.Flush();
-        return buffer.Materialize();
+            buffer.Flush();
+            return output.Materialize();
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
     private static IReadOnlyList<TItem>? DeserializeReadOnlyList<TItem>(
         ReadOnlySequence<byte> bytes,
-        IMessagePackFormatter<TItem?> itemFormatter,
         CancellationToken ct)
         where TItem : class
     {
-        var reader = new MessagePackReader(bytes) { CancellationToken = ct };
+        ct.ThrowIfCancellationRequested();
+        var reader = new ReadOnlySequenceReadBuffer(bytes);
+        try
+        {
+            var state = new DeserializeState(64, bytes.Length);
+            if (reader.TryReadNil())
+            {
+                return null;
+            }
+
+            int count = reader.ReadArrayHeader(ref state);
+            var items = new List<TItem>(count);
+            for (int i = 0; i < count; i++)
+            {
+                TItem? item = ReadListDomainItem<TItem, ReadOnlySequenceReadBuffer>(ref reader, ref state);
+                if (item is not null)
+                {
+                    items.Add(item);
+                }
+            }
+
+            return items;
+        }
+        finally
+        {
+            reader.Dispose();
+        }
+    }
+
+    private static void WriteListDomainItem<TItem, TWriteBuffer>(
+        ref TWriteBuffer writer,
+        TItem? item)
+        where TItem : class
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+    {
+        if (item is null)
+        {
+            writer.WriteNil();
+            return;
+        }
+
+        if (typeof(TItem) == typeof(Session))
+        {
+            SessionMessageBodies.WriteSession(ref writer, (Session)(object)item);
+        }
+        else if (typeof(TItem) == typeof(AgentMessage))
+        {
+            DomainMessageBodies.WriteAgentMessage(ref writer, (AgentMessage)(object)item);
+        }
+        else if (typeof(TItem) == typeof(ToolResultMessage))
+        {
+            DomainMessageBodies.WriteToolResultMessage(ref writer, (ToolResultMessage)(object)item);
+        }
+        else if (typeof(TItem) == typeof(ProviderId))
+        {
+            SessionMessageBodies.WriteProviderId(ref writer, (ProviderId)(object)item);
+        }
+        else if (typeof(TItem) == typeof(ModelInfo))
+        {
+            DomainMessageBodies.WriteModelInfo(ref writer, (ModelInfo)(object)item);
+        }
+        else if (typeof(TItem) == typeof(ToolDescriptor))
+        {
+            SessionMessageBodies.WriteToolDescriptor(ref writer, (ToolDescriptor)(object)item);
+        }
+        else
+        {
+            throw new InvalidOperationException($"Unsupported IPC list item type {typeof(TItem).Name}.");
+        }
+    }
+
+    private static TItem? ReadListDomainItem<TItem, TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TItem : class
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
         if (reader.TryReadNil())
         {
             return null;
         }
 
-        int count = reader.ReadArrayHeader();
-        var items = new List<TItem>(count);
-        for (int i = 0; i < count; i++)
+        if (typeof(TItem) == typeof(Session))
         {
-            TItem? item = itemFormatter.Deserialize(ref reader, WireOptions);
-            if (item is not null)
-            {
-                items.Add(item);
-            }
+            return (TItem?)(object?)SessionMessageBodies.ReadSession(ref reader, ref state);
         }
 
-        return items;
+        if (typeof(TItem) == typeof(AgentMessage))
+        {
+            return (TItem?)(object?)DomainMessageBodies.ReadAgentMessage(ref reader, ref state);
+        }
+
+        if (typeof(TItem) == typeof(ToolResultMessage))
+        {
+            return (TItem?)(object?)DomainMessageBodies.ReadToolResultMessage(ref reader, ref state);
+        }
+
+        if (typeof(TItem) == typeof(ProviderId))
+        {
+            return (TItem?)(object?)SessionMessageBodies.ReadProviderId(ref reader);
+        }
+
+        if (typeof(TItem) == typeof(ModelInfo))
+        {
+            return (TItem?)(object?)DomainMessageBodies.ReadModelInfo(ref reader, ref state);
+        }
+
+        if (typeof(TItem) == typeof(ToolDescriptor))
+        {
+            return (TItem?)(object?)SessionMessageBodies.ReadToolDescriptor(ref reader, ref state);
+        }
+
+        throw new InvalidOperationException($"Unsupported IPC list item type {typeof(TItem).Name}.");
     }
 }
 

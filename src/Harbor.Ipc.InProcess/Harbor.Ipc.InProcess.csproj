@@ -20,7 +20,6 @@
     <Description>Harbor IPC in-process client — default IHarborClient implementation that calls IAgent/ISessionStore/IProviderRegistry/IToolRegistry directly. Zero serialization overhead.</Description>
     <PackageTags>harbor;ipc;inprocess;client;default</PackageTags>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
-    <NoWarn>$(NoWarn);MPK0002;MPK0003;MPK0004</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -34,6 +34,29 @@
 > `BenchmarkContractTests` in `tests/Harbor.Architecture.Tests`. Read the class doc before quoting its number.
 > Run: `dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter "*<Category>*" --buildTimeout 600 --keepFiles`
 
+## IPC serialization benchmark (MessagePack 4.1.1)
+
+`tests/Harbor.Benchmarks/IpcSerializationBenchmark.cs` measures the v4
+`WireCodec` domain and event serialization/deserialization latency and
+allocations for prepared agent-message, session and event payloads.
+
+**Status: ⏳ not yet measured.** No v4 `IpcSerializationBenchmark` row is
+recorded in this document, and there is no same-harness v3.1.12 baseline.
+The historical `IpcFramingBenchmark` row under "Key numbers — local full runs"
+(`WireCodec roundtrip 64B`, 2026-08-22, .NET 10.0.10) is a different
+machine/runtime and measures framing roundtrip, so do not use it as a direct
+baseline.
+
+Reproduce both sides on the same host and runtime:
+
+```bash
+# 1. copy tests/Harbor.Benchmarks/IpcSerializationBenchmark.cs onto a clean
+#    MessagePack 3.1.12 checkout (for example origin/dev before this change)
+# 2. run the filter on that checkout, then on the v4 branch
+dotnet run -c Release --project tests/Harbor.Benchmarks \
+  -- --filter '*IpcSerializationBenchmark*' --buildTimeout 600 --keepFiles
+```
+
 ## Bottlenecks (P0→P3, measured)
 
 > **Provenance.** Rows that name a date inline are attributed there. Rows without a date are local

@@ -23,7 +23,7 @@ namespace Harbor.Ipc;
 public abstract record HarborEvent
 {
     /// <summary>
-    ///     Discriminator tag — used by MessagePack [Union] and by non-.NET
+    ///     Discriminator tag — used by MessagePack <c>[UnionTag]</c> and by non-.NET
     ///     clients to switch on event type.
     /// </summary>
     public abstract HarborEventKind Kind { get; }
@@ -153,7 +153,7 @@ public abstract record HarborEvent
 
 /// <summary>
 ///     Discriminator enum for <see cref="HarborEvent" />. The integer value
-///     of each member matches its <c>[Union]</c> tag in the MessagePack
+///     of each member matches its <c>[UnionTag]</c> tag in the MessagePack
 ///     serialization — keep them in lockstep.
 /// </summary>
 public enum HarborEventKind

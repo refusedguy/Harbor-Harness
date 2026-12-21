@@ -6,7 +6,7 @@ namespace Harbor.Ipc.Protocol;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>Wire format:</b> MessagePack [Union] tagged union. The integer
+///         <b>Wire format:</b> MessagePack <c>[UnionTag]</c> tagged union. The integer
 ///         tag is the request-kind discriminator; each concrete request
 ///         record is annotated with <c>[MessagePackObject]</c> and positional
 ///         <c>[Key(N)]</c> members.
@@ -26,29 +26,29 @@ namespace Harbor.Ipc.Protocol;
     ///         MessagePack-serialized via
     ///         <see cref="WireCodec.SerializeDomain{T}" /> (typed, no wire
     ///         type metadata; they are POCOs with public get/init properties
-    ///         handled by the StandardResolver). This keeps the wire contract
+    ///         handled by the default resolver chain). This keeps the wire contract
     ///         small and decoupled from the domain layer's [MemoryPackable]
     ///         attributes.
     ///     </para>
 /// </remarks>
 [MessagePackObject]
-[Union(0, typeof(StartAgentRequest))]
-[Union(1, typeof(AbortAgentRequest))]
-[Union(2, typeof(SendPromptRequest))]
-[Union(3, typeof(CreateSessionRequest))]
-[Union(4, typeof(ListSessionsRequest))]
-[Union(5, typeof(GetSessionRequest))]
-[Union(6, typeof(DeleteSessionRequest))]
-[Union(7, typeof(GetMessagesRequest))]
-[Union(8, typeof(ListProvidersRequest))]
-[Union(9, typeof(ListModelsRequest))]
-[Union(10, typeof(ListToolsRequest))]
-[Union(11, typeof(SubscribeToEventsRequest))]
-[Union(12, typeof(ConnectRequest))]
-[Union(13, typeof(DisconnectRequest))]
-[Union(14, typeof(PskAuthRequest))]
-[Union(15, typeof(UpdateSessionRequest))]
-[Union(16, typeof(GetMessagesPageRequest))]
+[UnionTag(typeof(StartAgentRequest), 0)]
+[UnionTag(typeof(AbortAgentRequest), 1)]
+[UnionTag(typeof(SendPromptRequest), 2)]
+[UnionTag(typeof(CreateSessionRequest), 3)]
+[UnionTag(typeof(ListSessionsRequest), 4)]
+[UnionTag(typeof(GetSessionRequest), 5)]
+[UnionTag(typeof(DeleteSessionRequest), 6)]
+[UnionTag(typeof(GetMessagesRequest), 7)]
+[UnionTag(typeof(ListProvidersRequest), 8)]
+[UnionTag(typeof(ListModelsRequest), 9)]
+[UnionTag(typeof(ListToolsRequest), 10)]
+[UnionTag(typeof(SubscribeToEventsRequest), 11)]
+[UnionTag(typeof(ConnectRequest), 12)]
+[UnionTag(typeof(DisconnectRequest), 13)]
+[UnionTag(typeof(PskAuthRequest), 14)]
+[UnionTag(typeof(UpdateSessionRequest), 15)]
+[UnionTag(typeof(GetMessagesPageRequest), 16)]
 public abstract record HarborRequest
 {
     /// <summary>

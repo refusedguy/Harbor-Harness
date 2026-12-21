@@ -14,9 +14,9 @@ Shared contract for Harbor's IPC layer. Referenced by **both** the in-process cl
 | `AgentEventProjector.cs`      | **The one** `AgentEvent → HarborEvent` projection, shared by every host (was duplicated in two, #495). |
 | `EventProjection.cs`          | `EventProjectionOutcome` + `EventProjection` — the typed result: emitted / no-wire-case / unmapped.     |
 | `ProjectionState.cs`          | Per-host state the projection needs: active session + per-session turn index.                          |
-| `Protocol/HarborRequest.cs`   | MessagePack `[Union]` of all request types (StartAgent, SendPrompt, CreateSession, ListTools, ...).   |
-| `Protocol/HarborResponse.cs`  | MessagePack `[Union]` of three response shapes: `OkResponse`, `ErrorResponse`, `EventEnvelope`.       |
-| `Protocol/HarborEventData.cs` | MessagePack `[Union]` of event wire DTOs (mirror of `HarborEvent`).                                   |
+| `Protocol/HarborRequest.cs`   | MessagePack `[UnionTag]` of all request types (StartAgent, SendPrompt, CreateSession, ListTools, ...). |
+| `Protocol/HarborResponse.cs`  | MessagePack `[UnionTag]` of three response shapes: `OkResponse`, `ErrorResponse`, `EventEnvelope`.     |
+| `Protocol/HarborEventData.cs` | MessagePack `[UnionTag]` of event wire DTOs (mirror of `HarborEvent`).                                 |
 | `Protocol/WireCodec.cs`       | Length-prefixed MessagePack framing + `SerializeDomain<T>` / `DeserializeDomain<T>` helpers.          |
 
 ## Wire format

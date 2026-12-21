@@ -28,14 +28,14 @@ namespace Harbor.Ipc.Protocol;
 ///         test red instead of shipping as a request the server cannot answer.
 ///     </para>
 ///     <para>
-///         <b>Not the MessagePack <c>[Union(n, typeof(T))]</c> tags.</b> The tags
+///         <b>Not the MessagePack <c>[UnionTag(typeof(T), n)]</c> tags.</b> The tags
 ///         are the hand-maintained list docs/PATTERNS.md §7 rule 3 is about, and
-///         they are worth keeping honest — but <c>MessagePack.UnionAttribute</c>
-///         exposes only <c>Key</c> as a public member in 3.1.x, so the
-///         <c>typeof(T)</c> argument is not readable and a tag census yields
-///         integers and no names. MessagePack's own analyzer plus
-///         <c>ProtocolSerializationTests</c> keep the tags honest; the equality
-///         test above keeps this list honest against the type system.
+///         they are worth keeping honest — but the guard reads the type system
+///         instead of the tag list because that also names a subtype added
+///         without a tag, and tag coverage is already owned by MessagePack's
+///         analyzer plus <c>ProtocolSerializationTests</c> (which round-trips
+///         every subtype through the abstract base, so an untagged member fails
+///         there).
 ///     </para>
 ///     <para>
 ///         <b>Single home.</b> <c>tests/Harbor.Architecture.Tests/ExhaustiveUnionSwitchRule.cs</c>
@@ -56,7 +56,7 @@ public static class HarborRequestTypes
     ///     The union lives in <c>Harbor.Ipc.Abstractions</c> because MessagePack's
     ///     static resolver is generated per assembly, so a request type declared
     ///     elsewhere could not be tagged, let alone serialized. Every type below
-    ///     is one of the 17 <c>[Union(n, typeof(T))]</c> members of
+    ///     is one of the 17 <c>[UnionTag(typeof(T), n)]</c> members of
     ///     <c>HarborRequest.cs</c>. The equality test named in the type comment
     ///     fails CI if this list drifts from the declared union.
     /// </remarks>
