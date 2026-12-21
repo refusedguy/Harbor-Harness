@@ -5,6 +5,7 @@ using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Permissions;
+using Harbor.Abstractions.Sessions;
 using Harbor.Application.Agents;
 using Harbor.Logging;
 using Harbor.TestKit;
