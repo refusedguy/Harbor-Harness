@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Evals.Comparison;
 using Harbor.Evals.Planning;
 using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
@@ -6,7 +7,7 @@ using Harbor.Evals.Validation;
 
 namespace Harbor.Evals;
 
-/// <summary>Evals v1 entry: run tasks (suite and/or paired), --validate without keys/network, --summarize from saved artifacts.</summary>
+/// <summary>Evals v1 entry: run tasks (suite and/or paired), --validate without keys/network, --summarize from saved artifacts, --compare batches without model calls.</summary>
 internal static class Program
 {
     public static async Task<int> Main(string[] args)
@@ -38,6 +39,8 @@ internal static class Program
         bool validate = HasFlag(args, "--validate");
         bool reprice = HasFlag(args, "--reprice");
         string? summarize = Arg(args, "--summarize");
+        bool compare = HasFlag(args, "--compare");
+        int compareIndex = Array.IndexOf(args, "--compare");
 
         string repoRoot = FindRepoRoot();
         string platform = EvalPlatform.CurrentName();
@@ -46,6 +49,39 @@ internal static class Program
         {
             Console.Error.WriteLine(platformResult.Error);
             return 2;
+        }
+
+        if (compare)
+        {
+            if (compareIndex + 2 >= args.Length
+                || args[compareIndex + 1].StartsWith("--", StringComparison.Ordinal)
+                || args[compareIndex + 2].StartsWith("--", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine("--compare requires <baseline-batch> <treatment-batch>.");
+                return 2;
+            }
+
+            string resultsRootForCompare = Path.GetFullPath("evals/results");
+            string baselinePath = ResolveBatchPath(args[compareIndex + 1], resultsRootForCompare, repoRoot);
+            string treatmentPath = ResolveBatchPath(args[compareIndex + 2], resultsRootForCompare, repoRoot);
+            Result<ComparisonReport> report = BatchComparator.Compare(baselinePath, treatmentPath);
+            if (report.IsFailure)
+            {
+                Console.Error.WriteLine(report.Error);
+                return 1;
+            }
+
+            Result<ComparisonReport> written = ComparisonReportWriter.Write(treatmentPath, report.Value);
+            if (written.IsFailure)
+            {
+                Console.Error.WriteLine(written.Error);
+                return 1;
+            }
+
+            ComparisonReport value = written.Value;
+            Console.WriteLine(
+                $"Compared {value.Baseline.Batch} -> {value.Treatment.Batch}: {value.Coverage.CompletePairs}/{value.Coverage.ExpectedPairs} complete pair(s); wrote {ComparisonConstants.JsonFileName} and {ComparisonConstants.MarkdownFileName} to {treatmentPath}");
+            return 0;
         }
 
         if (HasFlag(args, "--suite") && string.IsNullOrWhiteSpace(suiteArg))
@@ -322,6 +358,18 @@ internal static class Program
         if (File.Exists(full))
             return full;
         return Path.IsPathRooted(profilePath) ? full : Path.GetFullPath(Path.Combine(repoRoot, profilePath));
+    }
+
+    private static string ResolveBatchPath(string batchArg, string resultsRoot, string repoRoot)
+    {
+        string full = Path.GetFullPath(batchArg);
+        if (Directory.Exists(full))
+            return full;
+        string underResults = Path.GetFullPath(Path.Combine(resultsRoot, batchArg));
+        if (Directory.Exists(underResults))
+            return underResults;
+        string underRepo = Path.GetFullPath(Path.Combine(repoRoot, batchArg));
+        return Directory.Exists(underRepo) ? underRepo : underResults;
     }
 
     private static bool HasFlag(string[] args, string name) => Array.IndexOf(args, name) >= 0;

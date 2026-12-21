@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Harbor.Evals.Comparison;
 using Harbor.Evals.Planning;
 using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
@@ -75,6 +76,18 @@ internal sealed partial class EvalContractJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(PricingCatalog))]
 [JsonSerializable(typeof(SortedDictionary<string, decimal>))]
 [JsonSerializable(typeof(SortedDictionary<string, int>))]
+[JsonSerializable(typeof(ComparisonReport))]
+[JsonSerializable(typeof(BatchDescriptor))]
+[JsonSerializable(typeof(CompatibilityMetadata))]
+[JsonSerializable(typeof(ComparisonCoverage))]
+[JsonSerializable(typeof(PairCategoryCounts))]
+[JsonSerializable(typeof(ConfidenceInfo))]
+[JsonSerializable(typeof(MetricComparison))]
+[JsonSerializable(typeof(TaskArmMetrics))]
+[JsonSerializable(typeof(TaskDeltaMetrics))]
+[JsonSerializable(typeof(TaskComparison))]
+[JsonSerializable(typeof(PairComparison))]
+[JsonSerializable(typeof(RegressionEntry))]
 [JsonSerializable(typeof(EvalEnvironment))]
 internal sealed partial class ArtifactJsonContext : JsonSerializerContext;
 
