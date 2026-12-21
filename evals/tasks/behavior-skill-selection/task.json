@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "behavior-skill-selection",
+  "fixtureVersion": 1,
+  "promptFile": "prompt.md",
+  "sourceDirectory": "repo",
+  "skillsDirectory": "skills",
+  "skillsFixture": "behavior-skill-selection",
+  "timeoutSeconds": 600,
+  "verifierTimeoutSeconds": 60,
+  "verifier": {
+    "unix": { "file": "bash", "args": ["{verifier}/verify.sh", "{workspace}", "{verificationOutput}", "{attempt}"] },
+    "windows": { "file": "", "args": [] }
+  },
+  "constraintsFile": "constraints.json"
+}

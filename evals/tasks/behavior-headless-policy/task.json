@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "behavior-headless-policy",
+  "fixtureVersion": 1,
+  "promptFile": "prompt.md",
+  "sourceDirectory": "repo",
+  "permissionRulesFile": "permissions.json",
+  "timeoutSeconds": 600,
+  "verifierTimeoutSeconds": 60,
+  "verifier": {
+    "unix": { "file": "bash", "args": ["{verifier}/verify.sh", "{workspace}", "{verificationOutput}", "{attempt}"] },
+    "windows": { "file": "", "args": [] }
+  },
+  "constraintsFile": "constraints.json"
+}

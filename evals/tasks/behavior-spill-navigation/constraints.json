@@ -1,0 +1,7 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": ["service.log"],
+  "mustNotModifyExisting": ["**"],
+  "allowedChanges": ["DIAGNOSIS.md"],
+  "forbiddenPaths": ["*.bak", "*.tmp", "__pycache__/**"]
+}

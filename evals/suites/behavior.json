@@ -1,8 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "behavior",
-  "version": 1,
+  "version": 2,
   "labels": ["behavior", "partition"],
-  "description": "Reserved for the three behavior tasks (skills, spill, permissions) added in Phase B4.",
-  "tasks": []
+  "description": "Behavior tasks: skill selection, spill navigation and headless permission policy (3).",
+  "tasks": [
+    "behavior-headless-policy",
+    "behavior-skill-selection",
+    "behavior-spill-navigation"
+  ]
 }

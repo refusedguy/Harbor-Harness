@@ -28,7 +28,8 @@ internal static class VerifierRunner
         string verificationOutputPath,
         int timeoutSeconds,
         CancellationToken ct,
-        WorkspacePreparer.FileManifest? expectedVerifierManifest = null)
+        WorkspacePreparer.FileManifest? expectedVerifierManifest = null,
+        string? attemptDir = null)
     {
         string platform = EvalPlatform.CurrentName();
         if (EvalPlatform.ValidatePlatformName(platform).IsFailure)
@@ -50,13 +51,17 @@ internal static class VerifierRunner
         if (plat is null || string.IsNullOrWhiteSpace(plat.File))
             return new VerifyResult(false, [], string.Empty, "no verifier for this OS", -1);
 
+        string attempt = string.IsNullOrWhiteSpace(attemptDir)
+            ? Path.GetDirectoryName(Path.GetFullPath(workspaceDir)) ?? Path.GetFullPath(workspaceDir)
+            : Path.GetFullPath(attemptDir);
         List<string> arguments = [];
         foreach (string a in plat.Args)
         {
             arguments.Add(a
                 .Replace("{verifier}", verifierDir, StringComparison.Ordinal)
                 .Replace("{workspace}", workspaceDir, StringComparison.Ordinal)
-                .Replace("{verificationOutput}", verificationOutputPath, StringComparison.Ordinal));
+                .Replace("{verificationOutput}", verificationOutputPath, StringComparison.Ordinal)
+                .Replace("{attempt}", attempt, StringComparison.Ordinal));
         }
 
         string? scriptPath = FindVerifierScript(verifierDir, arguments);

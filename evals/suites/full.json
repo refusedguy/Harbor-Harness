@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "full",
-  "version": 1,
+  "version": 2,
   "labels": ["full", "aggregate"],
   "description": "All available tasks: the union of core, anchor, realistic and behavior.",
   "tasks": [
@@ -11,6 +11,9 @@
     "anchor-indentation-nested",
     "anchor-large-window",
     "anchor-stale-drift",
+    "behavior-headless-policy",
+    "behavior-skill-selection",
+    "behavior-spill-navigation",
     "fix-empty-input",
     "guard-divide",
     "json-edit-port",

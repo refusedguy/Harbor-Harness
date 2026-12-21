@@ -64,6 +64,13 @@ internal static class TaskLoader
             if (constraints.IsFailure)
                 return Result.Failure<EvalTask>($"Task '{task.Id}': {constraints.Error}");
 
+            Result skills = LoadSkillsFixture(task, dir);
+            if (skills.IsFailure)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': {skills.Error}");
+            Result permissionRules = LoadPermissionRules(task, dir);
+            if (permissionRules.IsFailure)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': {permissionRules.Error}");
+
             task.TaskDir = dir;
             task.Prompt = prompt;
             task.Constraints = constraints.Value;
@@ -213,6 +220,54 @@ internal static class TaskLoader
         return (task, null);
     }
 
+    private static Result LoadSkillsFixture(EvalTask task, string taskDir)
+    {
+        task.SkillsDirectory = task.SkillsDirectory?.Trim() ?? string.Empty;
+        task.SkillsFixture = string.IsNullOrWhiteSpace(task.SkillsFixture) ? "empty" : task.SkillsFixture.Trim();
+        if (!EvalPath.IsSafeName(task.SkillsFixture))
+            return Result.Failure($"skillsFixture '{task.SkillsFixture}' must be a single safe name.");
+
+        if (task.SkillsDirectory.Length == 0)
+        {
+            return task.SkillsFixture == "empty"
+                ? Result.Success()
+                : Result.Failure("skillsFixture requires skillsDirectory.");
+        }
+
+        if (!EvalPath.IsSafeRelative(task.SkillsDirectory, out string skillsDirectory))
+            return Result.Failure($"unsafe skillsDirectory '{task.SkillsDirectory}'.");
+        string skillsPath = Path.Combine(taskDir, skillsDirectory);
+        if (!Directory.Exists(skillsPath))
+            return Result.Failure($"skillsDirectory '{skillsDirectory}' is missing.");
+        if (Directory.GetFiles(skillsPath, "*.md", SearchOption.AllDirectories).Length == 0)
+            return Result.Failure($"skillsDirectory '{skillsDirectory}' contains no skill markdown files.");
+        if (task.SkillsFixture == "empty")
+            return Result.Failure("skillsFixture must name the seeded synthetic catalog when skillsDirectory is set.");
+
+        task.SkillsDirectory = skillsDirectory;
+        return Result.Success();
+    }
+
+    private static Result LoadPermissionRules(EvalTask task, string taskDir)
+    {
+        task.PermissionRulesFile = task.PermissionRulesFile?.Trim() ?? string.Empty;
+        task.PermissionRulesJson = string.Empty;
+        if (task.PermissionRulesFile.Length == 0)
+            return Result.Success();
+
+        if (!EvalPath.IsSafeRelative(task.PermissionRulesFile, out string permissionRulesFile))
+            return Result.Failure($"unsafe permissionRulesFile '{task.PermissionRulesFile}'.");
+        string path = Path.Combine(taskDir, permissionRulesFile);
+        if (!File.Exists(path))
+            return Result.Failure($"permissionRulesFile '{permissionRulesFile}' is missing.");
+        string json = File.ReadAllText(path);
+        if (!TaskFixtures.TryValidatePermissionRules(json, out string error))
+            return Result.Failure(error);
+        task.PermissionRulesFile = permissionRulesFile;
+        task.PermissionRulesJson = json;
+        return Result.Success();
+    }
+
     private static Result<EvalConstraints> LoadConstraints(string taskDir, string file)
     {
         string path = Path.Combine(taskDir, file);
@@ -245,11 +300,15 @@ internal sealed class EvalTask
     public VerifierSpec Verifier { get; set; } = new();
 
     public string ConstraintsFile { get; set; } = "constraints.json";
+    public string SkillsDirectory { get; set; } = string.Empty;
+    public string SkillsFixture { get; set; } = "empty";
+    public string PermissionRulesFile { get; set; } = string.Empty;
 
     // Loaded, not serialized from task.json:
     public string TaskDir { get; set; } = string.Empty;
     public string Prompt { get; set; } = string.Empty;
     public EvalConstraints Constraints { get; set; } = new();
+    public string PermissionRulesJson { get; set; } = string.Empty;
 }
 
 internal sealed class VerifierSpec

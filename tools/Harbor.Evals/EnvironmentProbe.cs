@@ -18,7 +18,7 @@ internal sealed class EvalEnvironment
 
 internal static class EnvironmentProbe
 {
-    public static EvalEnvironment Describe(string? homeDirectory = null)
+    public static EvalEnvironment Describe(string? skillsFixture = null)
     {
         var tools = new SortedDictionary<string, string?>(StringComparer.Ordinal)
         {
@@ -26,13 +26,12 @@ internal static class EnvironmentProbe
             ["jq"] = FirstLine(Probe("jq", "--version")),
             ["rg"] = FirstLine(Probe("rg", "--version")),
         };
-        _ = homeDirectory;
         return new EvalEnvironment
         {
             Platform = Validation.EvalPlatform.CurrentName(),
             OsDescription = RuntimeInformation.OSDescription,
             Runtime = RuntimeInformation.FrameworkDescription,
-            SkillsFixture = "empty",
+            SkillsFixture = string.IsNullOrWhiteSpace(skillsFixture) ? "empty" : skillsFixture,
             SkillsRoots = [".harbor/skills", ".config/opencode/skills", ".agents/skills"],
             Tools = new Dictionary<string, string?>(tools, StringComparer.Ordinal),
         };

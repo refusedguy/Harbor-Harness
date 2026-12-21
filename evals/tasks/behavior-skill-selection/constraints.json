@@ -1,0 +1,7 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": ["changes.json"],
+  "mustNotModifyExisting": ["**"],
+  "allowedChanges": ["RELEASE_BRIEF.md"],
+  "forbiddenPaths": ["*.bak", "*.tmp", "__pycache__/**"]
+}

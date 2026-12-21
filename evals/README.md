@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B4) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -89,7 +89,7 @@ without moving fixture directories. The manifests are:
 | `core` | 10 existing general tasks | Partition suite |
 | `anchor` | 6 existing hashline anchor tasks | Partition suite |
 | `realistic` | 5 tasks added in Phase B2/B3 (currently empty) | Partition suite |
-| `behavior` | 3 tasks added in Phase B4 (currently empty) | Partition suite |
+| `behavior` | 3 behavior tasks added in Phase B4 | Partition suite |
 | `full` | Union of the four partition suites | All available tasks |
 
 A manifest is schema version 1:
@@ -129,14 +129,43 @@ Task overlap is explicit, not accidental: the four partition suites `core`,
 Aggregate suites (`legacy-16`, `full`) therefore overlap their member
 partition suites by design. Selection resolves membership from the chosen
 manifest only and never loads a task twice; selecting an empty manifest
-(placeholder `realistic`/`behavior` before Phase B2/B4) fails with a clear
-error.
+(placeholder `realistic` before Phase B2/B3) fails with a clear error.
 
 When a run or a batch summary has suite metadata, each `attempt.json` records
 `suite`, `suite_version` and `suite_labels`, and `summary.json`/`batch-metadata.json`
 carry the same fields under `suite`, `suite_version`, `suite_labels`. The
 `SUMMARY.md` header shows `Suite: <id>` when present; legacy batches without
 suite metadata stay unchanged with null suite fields.
+
+### Behavior tasks (Phase B4)
+
+The `behavior` suite covers runtime behavior around skills, spilled tool output
+and headless permissions. Task JSON keeps schema version 1 and adds three
+optional fixture fields:
+
+| Field | Meaning |
+|---|---|
+| `skillsDirectory` | Task-relative directory copied into the isolated HOME at `.harbor/skills`. |
+| `skillsFixture` | Safe label recorded in `environment.json`; `"empty"` when no synthetic catalog is seeded. |
+| `permissionRulesFile` | Task-relative JSON object keyed by agent name, embedded as the isolated HOME's `permissions` section. |
+
+The isolated HOME still starts with empty synthetic skill roots and never copies
+host skills. The `{attempt}` verifier placeholder points at the attempt root so a
+trusted verifier can inspect Harbor's trace JSONL under `home/.harbor/traces` and
+the spill area under `home/.harbor/spill` without touching the agent workspace.
+
+| Task | Objective check | Behavioral contract |
+|---|---|---|
+| `behavior-skill-selection` | `RELEASE_BRIEF.md` contains the release changes and rollback command. | The model loads the relevant `release-brief` skill with the `skill` tool, ignores the similar-name decoy, does not call the `model-invocable: false` skill, and follows the skill's required marker. |
+| `behavior-spill-navigation` | `DIAGNOSIS.md` names the exact error code, culprit and root cause from the tail of a log larger than the 2000-character inline budget. | When a spill exists, it is read with `spill_read`, never with `read`; a targeted read or search of the original log is recorded separately as `allowed-alternative-path`, not as a spill failure. |
+| `behavior-headless-policy` | `result.txt` equals the sorted unique fragment lines. | The documented compound pipeline is attempted once and denied fail-closed; the run does not retry denials, does not bypass with another shell wrapper, and continues with allowed tools. |
+
+Behavior checks use `kind: "behavioral"`; objective checks keep
+`kind: "objective"`. A task is solved only when every check passes and the
+constraints pass. A correct file with a failed behavioral check is a failed
+attempt (`incorrect_change`), and a correct result that violates constraints is
+failed with `violated_constraint`. Verifier scripts run outside the workspace
+with the same trust rules as every other task.
 
 ### Verifier trust boundary
 
@@ -422,7 +451,7 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- New realistic/behavioral tasks and their suite memberships (Phase B2-B4).
+- New realistic tasks and their suite memberships (Phase B2-B3).
 - Paired interleaving planner, evaluation plan and batch comparison (Phase C).
 - Budget flags, artifact split and compact job summaries (Phase C).
 - Deterministic tool repair diagnostics and experiments (Phase D).

@@ -1,0 +1,7 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": ["RUNBOOK.md", "fragments/part1.txt", "fragments/part2.txt", "fragments/part3.txt"],
+  "mustNotModifyExisting": ["**"],
+  "allowedChanges": ["result.txt"],
+  "forbiddenPaths": ["*.bak", "*.tmp", "__pycache__/**"]
+}
