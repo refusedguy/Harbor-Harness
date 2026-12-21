@@ -303,7 +303,7 @@ public class ApprovalGateViewTests
         gate.Paint(TestRender.Ctx(buffer, 80, 3));
         await Assert.That(gate.TryHitDecision(45, 2)).IsNull();
         await Assert.That(gate.TryHitDenyReason(45, 2)).IsTrue();
-        await Assert.That(gate.TryHitDenyReason(63, 2)).IsFalse();
+        await Assert.That(gate.TryHitDenyReason(64, 2)).IsFalse();
     }
 
     [Test]

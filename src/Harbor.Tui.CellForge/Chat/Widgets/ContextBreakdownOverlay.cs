@@ -134,7 +134,7 @@ public sealed class ContextBreakdownOverlay
         if (row < footerRow)
         {
             _ = Line(buffer, x, row, footerRow, innerW, "session cost",
-                "$" + Data.CostUsd.ToString("0.####", CultureInfo.InvariantCulture));
+                UsdCell.ToUsd(Data.CostUsd));
         }
 
         buffer.SetText(x, footerRow, PanelChrome.FitOverlayText("esc close", innerW), ChatPalette.Dim);

@@ -486,6 +486,11 @@ internal sealed class CellForgeReplRunner(
             ? _status.ContextWindow
             : Screen.Sidebar?.State.ContextWindow ?? 0;
         CostSnapshot cost = _replStore.State.Chat.Cost;
+        if (used <= 0 && Screen.Sidebar is { } sidebar && sidebar.State.ContextTokens > 0)
+        {
+            used = (int)Math.Min(sidebar.State.ContextTokens, int.MaxValue);
+        }
+
         if (used <= 0 && cost.ContextTokens > 0)
         {
             used = (int)Math.Min(cost.ContextTokens, int.MaxValue);

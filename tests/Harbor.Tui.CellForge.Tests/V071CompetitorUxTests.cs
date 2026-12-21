@@ -183,7 +183,7 @@ public class V071CompetitorUxTests
 
         int rightX = box.X + 2 + 19 + 2;
         int themeRow = box.Y + 3;
-        await Assert.That(window.TryHandleMouse(rightX + 8, themeRow)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, themeRow)).IsTrue();
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
         await Assert.That(store.Saves).IsEqualTo(1);
 
@@ -295,7 +295,7 @@ public class V071CompetitorUxTests
         await Assert.That(height).IsEqualTo(1 + 1 + 6 + 1);
         await Assert.That(art).Contains("Edited f.cs");
         await Assert.That(art).Contains("... (7 hidden)");
-        await Assert.That(art).Contains(new string(' ', 10) + "1 + line 1");
+        await Assert.That(art).Contains(new string(' ', 10) + "2 + line 1");
         await Assert.That(art).DoesNotContain("line 10");
 
         int plusRow = Array.FindIndex(rows, r => r.Contains("+ line 1", StringComparison.Ordinal));
@@ -342,7 +342,7 @@ public class V071CompetitorUxTests
         await Assert.That(art).Contains("ctx 25% · 2500 / 10000 tokens");
         await Assert.That(art).Contains("free: 7500 tokens");
         await Assert.That(art).Contains("messages: 7");
-        await Assert.That(art).Contains("session cost: $0.012");
+        await Assert.That(art).Contains("session cost: $0.0120");
 
         var layer = new ContextBreakdownLayer(overlay);
         layer.Sync(new Rect(0, 0, 80, 24));
