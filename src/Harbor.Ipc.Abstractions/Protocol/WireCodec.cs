@@ -30,9 +30,10 @@ namespace Harbor.Ipc.Protocol;
 ///     <para>
 ///         <b>Zero-alloc framing (perf sprint):</b> the write path serializes
 ///         into a pooled <c>IBufferWriter</c> rented from
-///         <see cref="ArrayPool{T}.Shared" /> — header and payload form one
-///         contiguous buffer, emitted with a single <see cref="Stream.WriteAsync" />.
-///         The read path frames through <see cref="PipeReader" /> and
+///         <see cref="ArrayPool{T}.Shared" />. Bulk byte[] fields already
+///         carry MessagePack bytes, so responses splice them straight from
+///         their arrays instead of copying them through another serialization
+///         pass. The read path frames through <see cref="PipeReader" /> and
 ///         deserializes straight from the pipe's buffer — no intermediate
 ///         <c>byte[]</c> is ever allocated for a frame. On a warm connection
 ///         the framing layer is allocation-free; only the MessagePack object
@@ -110,10 +111,172 @@ public static class WireCodec
         HarborResponse response,
         CancellationToken ct = default)
     {
+        // Bulk byte[] fields (domain payloads and event bytes) are already
+        // MessagePack-encoded. Splice them straight into the frame instead of
+        // copying them through a second MessagePack pass into PooledFrameBuffer.
+        if (response is OkResponse { Payload: { } payload } ok
+            && await TryWriteOkResponseSplicedAsync(stream, ok.RequestId, payload, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (response is EventEnvelope { EventBytes: { } eventBytes } envelope
+            && await TryWriteEventEnvelopeSplicedAsync(stream, envelope, eventBytes, ct).ConfigureAwait(false))
+        {
+            return;
+        }
+
         using PooledFrameBuffer frame = PooledFrameBuffer.Rent();
         frame.Begin();
         MessagePackSerializer.Serialize(frame, response, WireOptions, ct);
         await WriteFrameBufferAsync(stream, frame, ct).ConfigureAwait(false);
+    }
+
+    private const byte MessagePackNil = 0xc0;
+
+    private static int BinHeaderLength(int payloadLength) =>
+        payloadLength <= byte.MaxValue ? 2
+        : payloadLength <= ushort.MaxValue ? 3
+        : 5;
+
+    private static void WriteBinHeader(Span<byte> destination, int payloadLength)
+    {
+        if (payloadLength <= byte.MaxValue)
+        {
+            destination[0] = 0xc4;
+            destination[1] = (byte)payloadLength;
+            return;
+        }
+
+        if (payloadLength <= ushort.MaxValue)
+        {
+            destination[0] = 0xc5;
+            BinaryPrimitives.WriteUInt16BigEndian(destination[1..], (ushort)payloadLength);
+            return;
+        }
+
+        destination[0] = 0xc6;
+        BinaryPrimitives.WriteUInt32BigEndian(destination[1..], (uint)payloadLength);
+    }
+
+    private static async Task<bool> TryWriteOkResponseSplicedAsync(
+        Stream stream,
+        Guid requestId,
+        byte[] payload,
+        CancellationToken ct)
+    {
+        using PooledFrameBuffer template = PooledFrameBuffer.Rent();
+        template.Clear();
+        HarborResponse templateResponse = new OkResponse { RequestId = requestId };
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
+
+        ReadOnlyMemory<byte> templateBytes = template.WrittenMemory;
+        if (templateBytes.Length == 0 || templateBytes.Span[^1] != MessagePackNil)
+            return false;
+
+        int prefixLength = templateBytes.Length - 1;
+        int binHeaderLength = BinHeaderLength(payload.Length);
+        long framePayloadLength = (long)prefixLength + binHeaderLength + payload.Length;
+        if (framePayloadLength > MaxFrameBytes)
+        {
+            throw new InvalidOperationException(
+                $"Frame payload {framePayloadLength} bytes exceeds cap {MaxFrameBytes}");
+        }
+
+        int prefixBytes = HeaderLength + prefixLength + binHeaderLength;
+        byte[] staging = ArrayPool<byte>.Shared.Rent(prefixBytes);
+        try
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(staging, (uint)framePayloadLength);
+            templateBytes.Span[..prefixLength].CopyTo(staging.AsSpan(HeaderLength));
+            WriteBinHeader(staging.AsSpan(HeaderLength + prefixLength), payload.Length);
+
+            await stream.WriteAsync(staging.AsMemory(0, prefixBytes), ct).ConfigureAwait(false);
+            if (payload.Length > 0)
+            {
+                await stream.WriteAsync(payload.AsMemory(), ct).ConfigureAwait(false);
+            }
+
+            await stream.FlushAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(staging);
+        }
+
+        return true;
+    }
+
+    private static async Task<bool> TryWriteEventEnvelopeSplicedAsync(
+        Stream stream,
+        EventEnvelope envelope,
+        byte[] eventBytes,
+        CancellationToken ct)
+    {
+        using PooledFrameBuffer template = PooledFrameBuffer.Rent();
+        template.Clear();
+        HarborResponse templateResponse = new EventEnvelope
+        {
+            RequestId = envelope.RequestId,
+            EventBytes = null,
+            Sequence = envelope.Sequence,
+            TargetClientId = envelope.TargetClientId,
+        };
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
+
+        using PooledFrameBuffer tail = PooledFrameBuffer.Rent();
+        tail.Clear();
+        var tailWriter = new MessagePackWriter(tail);
+        tailWriter.Write(envelope.Sequence);
+        tailWriter.Write(envelope.TargetClientId);
+        tailWriter.Flush();
+
+        ReadOnlyMemory<byte> templateBytes = template.WrittenMemory;
+        ReadOnlyMemory<byte> tailBytes = tail.WrittenMemory;
+        int nilOffset = templateBytes.Length - tailBytes.Length - 1;
+        if (nilOffset < 0
+            || templateBytes.Span[nilOffset] != MessagePackNil
+            || !templateBytes.Span[(nilOffset + 1)..].SequenceEqual(tailBytes.Span))
+        {
+            return false;
+        }
+
+        int binHeaderLength = BinHeaderLength(eventBytes.Length);
+        long framePayloadLength =
+            (long)nilOffset + binHeaderLength + eventBytes.Length + tailBytes.Length;
+        if (framePayloadLength > MaxFrameBytes)
+        {
+            throw new InvalidOperationException(
+                $"Frame payload {framePayloadLength} bytes exceeds cap {MaxFrameBytes}");
+        }
+
+        int prefixBytes = HeaderLength + nilOffset + binHeaderLength;
+        byte[] staging = ArrayPool<byte>.Shared.Rent(prefixBytes);
+        try
+        {
+            BinaryPrimitives.WriteUInt32BigEndian(staging, (uint)framePayloadLength);
+            templateBytes.Span[..nilOffset].CopyTo(staging.AsSpan(HeaderLength));
+            WriteBinHeader(staging.AsSpan(HeaderLength + nilOffset), eventBytes.Length);
+
+            await stream.WriteAsync(staging.AsMemory(0, prefixBytes), ct).ConfigureAwait(false);
+            if (eventBytes.Length > 0)
+            {
+                await stream.WriteAsync(eventBytes.AsMemory(), ct).ConfigureAwait(false);
+            }
+
+            if (tailBytes.Length > 0)
+            {
+                await stream.WriteAsync(tailBytes, ct).ConfigureAwait(false);
+            }
+
+            await stream.FlushAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(staging);
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -386,14 +549,14 @@ public static class WireCodec
     public static byte[] SerializeDaemonHandshake(DaemonHandshakeInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new PooledSequenceBufferWriter();
         var writer = new MessagePackWriter(buffer);
         writer.WriteArrayHeader(3);
         writer.Write(info.Pid);
         DomainWire.WriteString(ref writer, info.Version);
         writer.Write(info.StartedUnixMs);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.Materialize();
     }
 
     /// <summary>
@@ -436,11 +599,11 @@ public static class WireCodec
         ArgumentNullException.ThrowIfNull(value);
         ct.ThrowIfCancellationRequested();
 
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new PooledSequenceBufferWriter();
         var writer = new MessagePackWriter(buffer);
         HarborEventDataCodec.Serialize(ref writer, value);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.Materialize();
     }
 
     /// <summary>
@@ -518,7 +681,7 @@ public static class WireCodec
         CancellationToken ct)
         where TItem : class
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new PooledSequenceBufferWriter();
         var writer = new MessagePackWriter(buffer) { CancellationToken = ct };
         if (value is null)
         {
@@ -534,7 +697,7 @@ public static class WireCodec
         }
 
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.Materialize();
     }
 
     private static IReadOnlyList<TItem>? DeserializeReadOnlyList<TItem>(
@@ -577,6 +740,13 @@ internal sealed class PooledFrameBuffer : IBufferWriter<byte>, IDisposable
 {
     private const int InitialCapacity = 1024;
 
+    /// <summary>
+    ///     Largest buffer kept alive in the per-thread instance cache. Larger
+    ///     buffers go back to <see cref="ArrayPool{T}.Shared" /> instead of
+    ///     staying rooted on the thread that wrote one big frame.
+    /// </summary>
+    private const int MaxCachedBufferBytes = 16 * 1024;
+
     // Recycle cache is a separate static class: the analyzer forbids
     // instance-method writes to static fields (S2696).
     [ThreadStatic]
@@ -616,11 +786,17 @@ internal sealed class PooledFrameBuffer : IBufferWriter<byte>, IDisposable
     /// </summary>
     public void Begin() => _count = WireCodec.HeaderLength;
 
+    /// <summary>Restarts writing at offset zero (used for small templates).</summary>
+    public void Clear() => _count = 0;
+
     /// <summary>Payload bytes serialized so far.</summary>
     public int PayloadLength => _count - WireCodec.HeaderLength;
 
     /// <summary>The whole frame (header + payload) as one contiguous memory.</summary>
     public Memory<byte> FrameMemory => _buffer.AsMemory(0, _count);
+
+    /// <summary>Everything written since <see cref="Begin" /> or <see cref="Clear" />.</summary>
+    public ReadOnlyMemory<byte> WrittenMemory => _buffer.AsMemory(0, _count);
 
     /// <summary>Writes the payload length into the reserved header.</summary>
     public void Finish() => BinaryPrimitives.WriteUInt32BigEndian(_buffer, (uint)PayloadLength);
@@ -635,6 +811,13 @@ internal sealed class PooledFrameBuffer : IBufferWriter<byte>, IDisposable
 
         _returned = true;
         _count = 0;
+        if (_buffer.Length > MaxCachedBufferBytes)
+        {
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = Array.Empty<byte>();
+            return;
+        }
+
         RecycleCached(this);
     }
 
@@ -667,4 +850,111 @@ internal sealed class PooledFrameBuffer : IBufferWriter<byte>, IDisposable
         _buffer = bigger;
         return _buffer;
     }
+}
+
+/// <summary>
+///     Segment-growing <see cref="IBufferWriter{T}" /> over pooled arrays. Each
+///     chunk is rented from <see cref="ArrayPool{T}.Shared" /> and filled once;
+///     <see cref="Materialize" /> copies every chunk directly into the exact
+///     result array, so a large payload is copied once instead of on every
+///     ArrayBufferWriter growth.
+/// </summary>
+internal sealed class PooledSequenceBufferWriter : IBufferWriter<byte>, IDisposable
+{
+    private const int DefaultChunkBytes = 4096;
+
+    private readonly List<Segment> _segments = [];
+    private byte[]? _current;
+    private int _currentWritten;
+    private int _total;
+    private int _nextChunkBytes = DefaultChunkBytes;
+    private bool _disposed;
+
+    public Memory<byte> GetMemory(int sizeHint = 0)
+    {
+        Ensure(sizeHint);
+        return _current.AsMemory(_currentWritten);
+    }
+
+    public Span<byte> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
+
+    public void Advance(int count)
+    {
+        if (_current is null || count < 0 || _currentWritten + count > _current.Length)
+            throw new ArgumentOutOfRangeException(nameof(count));
+        _currentWritten += count;
+        _total += count;
+    }
+
+    /// <summary>Allocate the exact result and copy each filled chunk once.</summary>
+    public byte[] Materialize()
+    {
+        var result = new byte[_total];
+        int offset = 0;
+        foreach (Segment segment in _segments)
+        {
+            segment.Buffer.AsSpan(0, segment.Length).CopyTo(result.AsSpan(offset));
+            offset += segment.Length;
+        }
+
+        if (_current is not null && _currentWritten > 0)
+        {
+            _current.AsSpan(0, _currentWritten).CopyTo(result.AsSpan(offset));
+        }
+
+        return result;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        foreach (Segment segment in _segments)
+            ArrayPool<byte>.Shared.Return(segment.Buffer);
+        _segments.Clear();
+
+        if (_current is not null)
+        {
+            ArrayPool<byte>.Shared.Return(_current);
+            _current = null;
+        }
+
+        _currentWritten = 0;
+        _total = 0;
+    }
+
+    private void Ensure(int sizeHint)
+    {
+        int needed = sizeHint <= 0 ? 256 : sizeHint;
+        if (_current is not null && _current.Length - _currentWritten >= needed)
+            return;
+
+        if (_current is not null)
+        {
+            if (_currentWritten > 0)
+            {
+                _segments.Add(new Segment(_current, _currentWritten));
+            }
+            else
+            {
+                ArrayPool<byte>.Shared.Return(_current);
+            }
+
+            _current = null;
+            _currentWritten = 0;
+        }
+
+        int capacity = Math.Max(DefaultChunkBytes, _nextChunkBytes);
+        while (capacity < needed)
+            capacity *= 2;
+        _current = ArrayPool<byte>.Shared.Rent(capacity);
+        if (capacity <= int.MaxValue / 2)
+        {
+            _nextChunkBytes = capacity * 2;
+        }
+    }
+
+    private readonly record struct Segment(byte[] Buffer, int Length);
 }

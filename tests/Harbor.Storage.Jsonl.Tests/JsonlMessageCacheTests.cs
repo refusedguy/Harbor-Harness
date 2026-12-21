@@ -151,6 +151,56 @@ public class JsonlMessageCacheTests
     }
 
     [Test]
+    public async Task MessageCache_EvictsByByteBudget_AndNeverStoresAnEntryOverBudget()
+    {
+        var store = CreateStore();
+        store.MessageCacheByteLimit = 8_000;
+        try
+        {
+            string firstId = (await store.CreateAsync("/test", "code", "p", "m")).Value.Id;
+            await store.AppendMessageAsync(
+                firstId,
+                TestMessages.User(new string('a', 5_000), id: "first", sessionId: firstId, createdAt: Epoch.AddSeconds(1)));
+            var firstRead = await store.GetMessagesAsync(firstId);
+            await Assert.That(firstRead).IsSuccessful();
+            await Assert.That(store.CachedByteCount).IsGreaterThan(0L);
+            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+
+            string secondId = (await store.CreateAsync("/test", "code", "p", "m")).Value.Id;
+            await store.AppendMessageAsync(
+                secondId,
+                TestMessages.User(new string('b', 5_000), id: "second", sessionId: secondId, createdAt: Epoch.AddSeconds(2)));
+            var secondRead = await store.GetMessagesAsync(secondId);
+            await Assert.That(secondRead).IsSuccessful();
+            await Assert.That(store.CachedSessionCount).IsLessThanOrEqualTo(1)
+                .Because("two ~5 KiB entries exceed the 8 KiB budget");
+            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+
+            // Both sessions still read correctly after the budget eviction.
+            var rereadFirst = await store.GetMessagesAsync(firstId);
+            await Assert.That(rereadFirst).IsSuccessful();
+            await Assert.That(((UserMessage)rereadFirst.Value.Single()).Content.Length).IsEqualTo(5_000);
+
+            // An entry larger than the whole budget is returned but not cached.
+            string oversizedId = (await store.CreateAsync("/test", "code", "p", "m")).Value.Id;
+            await store.AppendMessageAsync(
+                oversizedId,
+                TestMessages.User(new string('c', 20_000), id: "oversized", sessionId: oversizedId, createdAt: Epoch.AddSeconds(3)));
+            var oversizedRead = await store.GetMessagesAsync(oversizedId);
+            await Assert.That(oversizedRead).IsSuccessful();
+            await Assert.That(store.CachedByteCount).IsLessThanOrEqualTo(8_000L);
+            var oversizedReadAgain = await store.GetMessagesAsync(oversizedId);
+            await Assert.That(oversizedReadAgain).IsSuccessful();
+            await Assert.That(ReferenceEquals(oversizedRead.Value, oversizedReadAgain.Value)).IsFalse()
+                .Because("an entry over the byte budget is not stored, so the next read parses again");
+        }
+        finally
+        {
+            Drop(store);
+        }
+    }
+
+    [Test]
     public async Task AppendMessageAsync_AfterExternalFileWrite_DoesNotPublishStaleCacheEntry()
     {
         var store = CreateStore();

@@ -75,10 +75,33 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     /// <summary>Upper bound on cached session entries in one store instance.</summary>
     internal const int MessageCacheCapacity = 32;
 
+    /// <summary>
+    ///     Default upper bound on the bytes of parsed session files the cache may
+    ///     retain across all sessions. The entry cap alone still allowed 32
+    ///     multi-megabyte sessions to sit in memory at once.
+    /// </summary>
+    internal const long MessageCacheByteBudget = 64L * 1024 * 1024;
+
     private readonly object _cacheGate = new();
+    private long _messageCacheBytes;
+
+    /// <summary>Byte-budget override for tests; defaults to <see cref="MessageCacheByteBudget" />.</summary>
+    internal long MessageCacheByteLimit { get; set; } = MessageCacheByteBudget;
 
     /// <summary>Number of cached session entries (internal seam for the bounded-cache test).</summary>
     internal int CachedSessionCount => _messageCache.Count;
+
+    /// <summary>Bytes charged to the cache (internal seam for the byte-budget test).</summary>
+    internal long CachedByteCount
+    {
+        get
+        {
+            lock (_cacheGate)
+            {
+                return _messageCacheBytes;
+            }
+        }
+    }
 
     private readonly string _rootDirectory;
 
@@ -183,7 +206,18 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     ///     does.
     /// </summary>
     internal void InvalidateMessageCache(string sessionId) =>
-        _messageCache.TryRemove(sessionId, out _);
+        RemoveMessageCacheEntry(sessionId);
+
+    private void RemoveMessageCacheEntry(string sessionId)
+    {
+        lock (_cacheGate)
+        {
+            if (_messageCache.TryRemove(sessionId, out SessionCacheEntry? removed))
+            {
+                _messageCacheBytes -= removed.EstimatedBytes;
+            }
+        }
+    }
 
     /// <summary>
     ///     Create a new session and write its header to the JSONL file.
@@ -250,7 +284,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 semaphore.Release();
             }
 
-            _messageCache.TryRemove(session.Id, out _);
+            RemoveMessageCacheEntry(session.Id);
             return session;
         }, ResultErrors.Message)
             .TapError(e => JsonlSessionStoreLog.CreateSessionFailed(_logger, e));
@@ -393,7 +427,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         string sessionFile = resolved.Value;
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -430,7 +464,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                     return;
                 }
 
-                _messageCache.TryRemove(sessionId, out _);
+                RemoveMessageCacheEntry(sessionId);
             }
             finally
             {
@@ -467,7 +501,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     {
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -498,7 +532,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 semaphore.Release();
             }
 
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
         }, ResultErrors.Message)
             .TapError(e => JsonlSessionStoreLog.AppendMessageFailed(_logger, sessionId, e));
     }
@@ -537,7 +571,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         string sessionFile = resolved.Value;
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -585,7 +619,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             .Bind(outcome => outcome.Failure is { } failure
                 ? Result.Failure(failure)
                 : Result.Success())
-            .Tap(() => _messageCache.TryRemove(sessionId, out _))
+            .Tap(() => RemoveMessageCacheEntry(sessionId))
             .TapError(e => JsonlSessionStoreLog.UpdateMessageFailed(_logger, sessionId, e));
     }
 
@@ -740,7 +774,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         string sessionFile = resolved.Value;
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure<SessionReadResult>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -799,7 +833,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 // prefix of an unknown generation. Evicting any older entry
                 // forces the next caller to re-read instead of inheriting a
                 // list we cannot vouch for.
-                _messageCache.TryRemove(sessionId, out _);
+                RemoveMessageCacheEntry(sessionId);
             }
 
             return Result.Success(new SessionReadResult(surface, transcript, log));
@@ -850,13 +884,13 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         // boundary so it stays a plain failure (no throw, no error log).
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Task.FromResult(Result.Failure(SessionStoreErrors.SessionNotFound(sessionId)));
         }
         return Result.Try(async () =>
         {
             ct.ThrowIfCancellationRequested();
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
 
             var semaphore = await GetSessionLockAsync(sessionId, ct).ConfigureAwait(false);
             await semaphore.WaitAsync(ct).ConfigureAwait(false);
@@ -909,7 +943,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         // boundary so it stays a plain failure (no throw, no error log).
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure<int>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
@@ -966,7 +1000,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             return Result.Failure<int>(failure);
 
         // Always drop the parse cache on success — cheap and immune to mtime quirks.
-        _messageCache.TryRemove(sessionId, out _);
+        RemoveMessageCacheEntry(sessionId);
         return Result.Success(outcome.Removed);
     }
 
@@ -1057,7 +1091,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         // boundary so it stays a plain failure (no throw, no error log).
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Task.FromResult(Result.Failure<int>(SessionStoreErrors.SessionNotFound(sessionId)));
         }
         return Result.Try(async () =>
@@ -1091,7 +1125,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 ? Result.Success(t.Removed)
                 : Result.Failure<int>(SessionStoreErrors.MessageNotFound(sessionId, messageId)))
             // Always drop the parse cache on success — cheap and immune to mtime quirks.
-            .Tap(() => _messageCache.TryRemove(sessionId, out _))
+            .Tap(() => RemoveMessageCacheEntry(sessionId))
             .TapError(e => JsonlSessionStoreLog.TruncateMessagesFailed(_logger, messageId, sessionId, e));
     }
 
@@ -1339,7 +1373,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             .Bind(wrote => wrote
                 ? Result.Success()
                 : Result.Failure($"Session '{session.Id}' is empty: {sessionFile}."))
-            .Tap(() => _messageCache.TryRemove(session.Id, out _))
+            .Tap(() => RemoveMessageCacheEntry(session.Id))
             .TapError(e => JsonlSessionStoreLog.UpdateSessionFailed(_logger, session.Id, e));
     }
 
@@ -1347,8 +1381,22 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     {
         lock (_cacheGate)
         {
+            if (_messageCache.TryRemove(sessionId, out SessionCacheEntry? previous))
+            {
+                _messageCacheBytes -= previous.EstimatedBytes;
+            }
+
+            long entryBytes = entry.EstimatedBytes;
+            if (entryBytes > MessageCacheByteLimit)
+            {
+                return;
+            }
+
             _messageCache[sessionId] = entry;
-            while (_messageCache.Count > MessageCacheCapacity)
+            _messageCacheBytes += entryBytes;
+
+            while (_messageCache.Count > MessageCacheCapacity
+                || _messageCacheBytes > MessageCacheByteLimit)
             {
                 string? victim = null;
                 foreach (var pair in _messageCache)
@@ -1361,7 +1409,10 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 }
 
                 if (victim is null) break;
-                _messageCache.TryRemove(victim, out _);
+                if (_messageCache.TryRemove(victim, out SessionCacheEntry? removed))
+                {
+                    _messageCacheBytes -= removed.EstimatedBytes;
+                }
             }
         }
     }
@@ -1437,10 +1488,7 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             log,
             HasRewinds: false);
 
-        lock (_cacheGate)
-        {
-            _messageCache[sessionId] = updated;
-        }
+        StoreMessageCacheEntry(sessionId, updated);
 
         return true;
     }
