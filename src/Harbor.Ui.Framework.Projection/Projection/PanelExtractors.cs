@@ -221,7 +221,7 @@ public static class PanelExtractors
     public static IReadOnlyList<PanelFileChange> ExtractRecentChanges(UiState state, int maxCount = 8)
     {
         Ensure.NotNull(state);
-        return ExtractRecentChanges(state.Chat.Lines, 0, state.Chat.Lines.Length, maxCount);
+        return ExtractRecentChanges(state, 0, state.Chat.Lines.Length, maxCount);
     }
 
     /// <summary>Windowed overload reading a slice of <see cref="UiState.Chat.Lines" />.</summary>

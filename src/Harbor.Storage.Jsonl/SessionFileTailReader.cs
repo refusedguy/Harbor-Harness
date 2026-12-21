@@ -1,6 +1,7 @@
 using System.Buffers;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
+using Harbor.Storage.Shared;
 
 namespace Harbor.Storage.Jsonl;
 
@@ -119,6 +120,7 @@ internal static class SessionFileTailReader
             IReadOnlyList<AgentMessage> surface = FoldSuffix(records);
             if (TryBuildPage(
                     surface,
+                    sessionId,
                     limitValue,
                     beforeMessageId,
                     reader.AtStart,
@@ -160,6 +162,7 @@ internal static class SessionFileTailReader
         IReadOnlyList<AgentMessage> finalSurface = FoldSuffix(records);
         if (TryBuildPage(
                 finalSurface,
+                sessionId,
                 limitValue,
                 beforeMessageId,
                 atStart: true,
@@ -185,7 +188,7 @@ internal static class SessionFileTailReader
         }
 
         return Result.Failure<SessionTailReadResult>(
-            finalError ?? $"Message '{beforeMessageId}' not found in session '{sessionId}'.");
+            finalError ?? SessionStoreErrors.MessageNotFound(sessionId, beforeMessageId ?? string.Empty));
     }
 
     private static bool FoldScannedLine(
@@ -326,6 +329,7 @@ internal static class SessionFileTailReader
 
     private static bool TryBuildPage(
         IReadOnlyList<AgentMessage> surface,
+        string sessionId,
         int limit,
         string? beforeMessageId,
         bool atStart,
@@ -382,7 +386,7 @@ internal static class SessionFileTailReader
 
         if (atStart)
         {
-            error = $"Message '{beforeMessageId}' not found in the session surface.";
+            error = SessionStoreErrors.MessageNotFound(sessionId, beforeMessageId ?? string.Empty);
             return false;
         }
 

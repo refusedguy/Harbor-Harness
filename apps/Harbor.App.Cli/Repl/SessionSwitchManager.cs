@@ -459,6 +459,10 @@ internal sealed class SessionSwitchManager(
                         manager.RecordPagedHistory(session.Id, page.Value);
                         usedPage = true;
                     }
+                    else
+                    {
+                        Announce("! " + page.Error + " — показан исходный журнал сессии");
+                    }
                 }
 
                 if (!usedPage)

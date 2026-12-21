@@ -17,10 +17,9 @@ public class ChatScreenBridgePagingTests
         using var bridge = new ChatScreenBridge(bus, panel, status, autoSubscribe: false);
 
         bridge.ReplayHistory([WidgetFixtures.UserMsg("s1", "NEWER-USER")]);
-        bridge.PrependHistory([
-            WidgetFixtures.UserMsg("s1", "OLDER-USER"),
-            WidgetFixtures.AssistantMsg("s1", "MIDDLE-ASSISTANT"),
-        ]);
+        var older = WidgetFixtures.UserMsg("s1", "OLDER-USER");
+        var middle = WidgetFixtures.AssistantMsg("s1", "MIDDLE-ASSISTANT");
+        bridge.PrependHistory([older, middle]);
 
         var tl = panel.Timeline;
         await Assert.That(tl.Count).IsEqualTo(3);
@@ -28,10 +27,7 @@ public class ChatScreenBridgePagingTests
         await Assert.That(tl.BlockAt(1).RawText()).Contains("MIDDLE-ASSISTANT");
         await Assert.That(tl.BlockAt(2).RawText()).Contains("NEWER-USER");
 
-        bridge.PrependHistory([
-            WidgetFixtures.UserMsg("s1", "OLDER-USER"),
-            WidgetFixtures.AssistantMsg("s1", "MIDDLE-ASSISTANT"),
-        ]);
+        bridge.PrependHistory([older, middle]);
         await Assert.That(tl.Count).IsEqualTo(3);
     }
 }
