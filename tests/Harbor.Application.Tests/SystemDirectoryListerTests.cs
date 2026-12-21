@@ -192,7 +192,10 @@ public sealed class SystemDirectoryListerTests
         Task<Result<DirectoryListing>> task = lister.ListAsync(missing);
         try
         {
-            await walkStarted.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            // Block rather than await: the caller thread must stay occupied until
+            // the walk starts, or the pool can reuse it and the ids collide.
+            await Assert.That(walkStarted.Task.Wait(TimeSpan.FromSeconds(10))).IsTrue()
+                .Because("the walk must start within the timeout");
 
             await Assert.That(task.IsCompleted).IsFalse()
                 .Because("ListAsync returned while the walk is still gated; completing the walk inline would have blocked the caller");
