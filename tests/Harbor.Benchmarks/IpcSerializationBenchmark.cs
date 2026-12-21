@@ -100,7 +100,7 @@ public class IpcSerializationBenchmark
         }
 
         _messages = messages;
-        _messagePayload = WireCodec.SerializeDomain(messages);
+        _messagePayload = WireCodec.SerializeDomain(_messages);
 
         var metadata = new SessionMetadata(
             0.0123m, 10_000, 500, 25, 5_000, 5_000, 12,
