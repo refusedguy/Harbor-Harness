@@ -224,18 +224,24 @@ internal static class BatchComparator
             });
         }
 
+        var observations = completePairs.Select(pair => ToObservation(pair.Baseline, pair.Treatment, pair.Key, pair.Task, pair.Attempt)).ToList();
+        ReliabilityReport reliability = ReliabilityMetrics.Compute(observations);
         var metrics = BuildMetrics(
             baselineRollup,
             treatmentRollup,
-            taskComparisons);
-        var observations = completePairs.Select(pair => ToObservation(pair.Baseline, pair.Treatment, pair.Key, pair.Task, pair.Attempt)).ToList();
-        IPairedStatistics statisticsProvider = statistics ?? new DescriptivePairedStatistics();
+            taskComparisons,
+            reliability);
+        IPairedStatistics statisticsProvider = statistics ?? new TaskClusterBootstrapStatistics();
         IReadOnlyDictionary<string, ConfidenceInfo> confidence = statisticsProvider.Evaluate(observations, metrics);
         foreach (MetricComparison metric in metrics)
         {
             if (confidence.TryGetValue(metric.Id, out ConfidenceInfo? info) && info is not null)
                 metric.Confidence = info;
         }
+
+        int bootstrapTaskCount = observations.Select(observation => observation.Task).Distinct(StringComparer.Ordinal).Count();
+        bool bootstrapEnabled = statisticsProvider is TaskClusterBootstrapStatistics;
+        StatisticsMetadata statisticsMetadata = DescribeStatistics(statisticsProvider, bootstrapTaskCount, completePairs.Count);
 
         var regressions = taskComparisons
             .Where(task => task.Regression)
@@ -256,7 +262,10 @@ internal static class BatchComparator
             categories,
             coverage,
             validation.PricingCompared,
-            criticalRegressions);
+            criticalRegressions,
+            metrics,
+            bootstrapEnabled,
+            bootstrapTaskCount);
         var limitations = BuildLimitations(
             sameBatch,
             baselineBatch,
@@ -264,7 +273,8 @@ internal static class BatchComparator
             baseline,
             treatment,
             validation.PlanCompared,
-            validation.PricingCompared);
+            validation.PricingCompared,
+            bootstrapEnabled);
 
         var report = new ComparisonReport
         {
@@ -281,8 +291,10 @@ internal static class BatchComparator
                 PricingCompared = validation.PricingCompared,
                 Limitations = limitations.ToList(),
             },
+            Statistics = statisticsMetadata,
             Coverage = coverage,
             Categories = categories,
+            Reliability = reliability,
             Metrics = metrics,
             Tasks = taskComparisons,
             Pairs = pairRows,
@@ -993,7 +1005,15 @@ internal static class BatchComparator
             baselineEditRate,
             treatmentEditRate,
             baseline.DurationS,
-            treatment.DurationS);
+            treatment.DurationS)
+        {
+            BaselineEditAttempts = baseline.Trace.Editing.EditAttempts,
+            BaselineEditFailures = baseline.Trace.Editing.EditFailures,
+            TreatmentEditAttempts = treatment.Trace.Editing.EditAttempts,
+            TreatmentEditFailures = treatment.Trace.Editing.EditFailures,
+            BaselineConstraintViolated = string.Equals(baseline.ConstraintsOutcome, "fail", StringComparison.Ordinal),
+            TreatmentConstraintViolated = string.Equals(treatment.ConstraintsOutcome, "fail", StringComparison.Ordinal),
+        };
     }
 
     private static TaskArmMetrics ToTaskMetrics(ArmRollup rollup) => new()
@@ -1079,7 +1099,8 @@ internal static class BatchComparator
     private static List<MetricComparison> BuildMetrics(
         ArmRollup baseline,
         ArmRollup treatment,
-        List<TaskComparison> tasks)
+        List<TaskComparison> tasks,
+        ReliabilityReport reliability)
     {
         List<TaskComparison> eligibleTasks = tasks.Where(task => task.Baseline.Attempts > 0).ToList();
         double? baselineReliableShare = eligibleTasks.Count == 0
@@ -1097,6 +1118,12 @@ internal static class BatchComparator
             treatment.ValidAttempts == 0 ? null : (double)treatment.Solved / treatment.ValidAttempts, true);
         AddMetric(metrics, "reliable_task_share", "Reliable task share", "correctness", "ratio",
             baselineReliableShare, treatmentReliableShare, true);
+        AddMetric(metrics, "pass_at_k", $"Pass@{reliability.K}", "correctness", "ratio",
+            reliability.Baseline.PassAtK, reliability.Treatment.PassAtK, true);
+        AddMetric(metrics, "pass_all_k", $"Pass all {reliability.K}", "correctness", "ratio",
+            reliability.Baseline.PassAllK, reliability.Treatment.PassAllK, true);
+        AddMetric(metrics, "task_consistency", "Task consistency", "correctness", "ratio",
+            reliability.Baseline.TaskConsistency, reliability.Treatment.TaskConsistency, true);
         AddMetric(metrics, "cost_per_solved", "Cost per solved", "cost", "usd",
             (double?)baseline.CostPerSolved, (double?)treatment.CostPerSolved, false);
         AddMetric(metrics, "output_tokens", "Output tokens", "tokens", "tokens",
@@ -1196,7 +1223,10 @@ internal static class BatchComparator
         PairCategoryCounts categories,
         ComparisonCoverage coverage,
         bool pricingCompared,
-        List<RegressionEntry> criticalRegressions)
+        List<RegressionEntry> criticalRegressions,
+        List<MetricComparison> metrics,
+        bool bootstrapEnabled,
+        int bootstrapTaskCount)
     {
         var warnings = new List<string> { "Not a merge gate." };
         int taskCount = tasks.Count;
@@ -1230,6 +1260,20 @@ internal static class BatchComparator
             warnings.Add("No successful attempts in at least one arm; cost per solved is undefined.");
         if (criticalRegressions.Count > 0)
             warnings.Add($"Critical regression on task(s): {string.Join(", ", criticalRegressions.Select(entry => entry.Task))}.");
+        if (bootstrapEnabled && bootstrapTaskCount > 0 && bootstrapTaskCount < 10)
+            warnings.Add($"Few independent task clusters ({bootstrapTaskCount}) for cluster bootstrap; confidence intervals may be unstable.");
+        string[] insufficient = metrics
+            .Where(metric => metric.Confidence.Status == ComparisonConstants.ConfidenceInsufficientSample)
+            .Select(metric => metric.Id)
+            .ToArray();
+        if (insufficient.Length > 0)
+            warnings.Add($"Insufficient task clusters for bootstrap confidence intervals: {string.Join(", ", insufficient)}.");
+        string[] zeroVariance = metrics
+            .Where(metric => metric.Confidence.Status == ComparisonConstants.ConfidenceZeroVariance)
+            .Select(metric => metric.Id)
+            .ToArray();
+        if (zeroVariance.Length > 0)
+            warnings.Add($"Zero-variance bootstrap interval(s): {string.Join(", ", zeroVariance)}.");
         return warnings;
     }
 
@@ -1240,13 +1284,21 @@ internal static class BatchComparator
         RoleSelection baseline,
         RoleSelection treatment,
         bool planCompared,
-        bool pricingCompared)
+        bool pricingCompared,
+        bool bootstrapEnabled)
     {
-        var limitations = new List<string>
+        var limitations = new List<string>();
+        if (bootstrapEnabled)
         {
-            "Statistical confidence intervals are not computed in this phase (C3); confidence is descriptive only.",
-            "Metric aggregates include complete pairs only; missing, partial and unpaired attempts are reported in coverage.",
-        };
+            limitations.Add("Confidence intervals use a nonparametric paired task-cluster bootstrap; they describe sampling variability across the observed tasks, not generalization beyond the evaluated suite.");
+            limitations.Add("Cluster bootstrap treats tasks as the independent resampling unit; attempts within a task are correlated and are never resampled independently.");
+        }
+        else
+        {
+            limitations.Add("Statistical confidence intervals were not computed; confidence is descriptive only.");
+        }
+
+        limitations.Add("Metric aggregates include complete pairs only; missing, partial and unpaired attempts are reported in coverage.");
         if (!sameBatch)
             limitations.Add("Separate batches were not run as one interleaved paired schedule; provider drift, routing and timing are not controlled.");
         if (baselineBatch.Plan is null && treatmentBatch.Plan is null)
@@ -1260,6 +1312,45 @@ internal static class BatchComparator
         if (bSeed.HasValue && tSeed.HasValue && bSeed.Value != tSeed.Value)
             limitations.Add($"The batches used different seeds ({bSeed.Value} vs {tSeed.Value}); schedule ordering and provider cache state differ.");
         return limitations;
+    }
+
+    private static StatisticsMetadata DescribeStatistics(
+        IPairedStatistics provider,
+        int taskClusters,
+        int completePairs)
+    {
+        if (provider is TaskClusterBootstrapStatistics bootstrap)
+        {
+            return new StatisticsMetadata
+            {
+                Method = ComparisonConstants.ConfidenceMethodTaskClusterBootstrap,
+                ResamplingUnit = "task_cluster",
+                Resamples = bootstrap.Options.Resamples,
+                Seed = bootstrap.Options.Seed,
+                ConfidenceLevel = bootstrap.Options.ConfidenceLevel,
+                TaskClusters = taskClusters,
+                CompletePairs = completePairs,
+            };
+        }
+
+        if (provider is DescriptivePairedStatistics)
+        {
+            return new StatisticsMetadata
+            {
+                Method = ComparisonConstants.ConfidenceMethodNone,
+                ResamplingUnit = "none",
+                TaskClusters = taskClusters,
+                CompletePairs = completePairs,
+            };
+        }
+
+        return new StatisticsMetadata
+        {
+            Method = ComparisonConstants.StatisticsMethodCustom,
+            ResamplingUnit = "custom",
+            TaskClusters = taskClusters,
+            CompletePairs = completePairs,
+        };
     }
 
     private static int? SingleAttemptInt(IReadOnlyList<AttemptArtifact> attempts, Func<AttemptArtifact, int?> selector)

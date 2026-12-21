@@ -42,6 +42,18 @@ internal static class ComparisonReportWriter
         md.AppendLine($"Treatment batch: {report.Treatment.Batch} (arm: {report.Treatment.SelectedArm}, attempts: {report.Treatment.SelectedAttempts})");
         md.AppendLine($"Plan compared: {(report.Compatibility.PlanCompared ? "yes" : "no")}");
         md.AppendLine($"Pricing compared: {(report.Compatibility.PricingCompared ? "yes" : "no")}");
+        md.AppendLine($"Statistics method: {report.Statistics.Method}");
+        if (!string.Equals(report.Statistics.ResamplingUnit, "none", StringComparison.Ordinal)
+            && !string.Equals(report.Statistics.ResamplingUnit, "custom", StringComparison.Ordinal))
+            md.AppendLine($"Resampling unit: {report.Statistics.ResamplingUnit}");
+        if (report.Statistics.Resamples.HasValue)
+            md.AppendLine($"Bootstrap resamples: {report.Statistics.Resamples.Value}");
+        if (report.Statistics.Seed.HasValue)
+            md.AppendLine($"Bootstrap seed: {report.Statistics.Seed.Value}");
+        if (report.Statistics.ConfidenceLevel.HasValue)
+            md.AppendLine($"Confidence level: {Pct(report.Statistics.ConfidenceLevel)}");
+        if (report.Statistics.TaskClusters.HasValue)
+            md.AppendLine($"Task clusters: {report.Statistics.TaskClusters.Value}");
         md.AppendLine();
 
         md.AppendLine("## Coverage").AppendLine();
@@ -95,6 +107,19 @@ internal static class ComparisonReportWriter
         }
 
         md.AppendLine();
+        md.AppendLine("## Reliability").AppendLine();
+        ReliabilityReport reliability = report.Reliability;
+        md.AppendLine($"- Task clusters: {reliability.TaskCount}");
+        md.AppendLine($"- k: {reliability.K}");
+        md.AppendLine($"- Baseline valid tasks: {reliability.Baseline.ValidTaskCount}, mixed outcomes: {reliability.Baseline.MixedOutcomeTasks}");
+        md.AppendLine($"- Treatment valid tasks: {reliability.Treatment.ValidTaskCount}, mixed outcomes: {reliability.Treatment.MixedOutcomeTasks}");
+        md.AppendLine();
+        md.AppendLine("| Reliability metric | Baseline | Treatment | Delta |");
+        md.AppendLine("|---|---:|---:|---:|");
+        md.AppendLine($"| Pass@{reliability.K} | {Pct(reliability.Baseline.PassAtK)} | {Pct(reliability.Treatment.PassAtK)} | {PctDelta(reliability.Delta.PassAtK)} |");
+        md.AppendLine($"| Pass all {reliability.K} | {Pct(reliability.Baseline.PassAllK)} | {Pct(reliability.Treatment.PassAllK)} | {PctDelta(reliability.Delta.PassAllK)} |");
+        md.AppendLine($"| Task consistency | {Pct(reliability.Baseline.TaskConsistency)} | {Pct(reliability.Treatment.TaskConsistency)} | {PctDelta(reliability.Delta.TaskConsistency)} |");
+        md.AppendLine();
         md.AppendLine("## Tasks").AppendLine();
         md.AppendLine("| Task | Pairs | Missing | Partial | Solved B/T | Solved share delta | Cost delta | Output tokens delta | Non-policy delta | Denies delta | Edit failure rate delta | Median duration delta | Regression |");
         md.AppendLine("|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|");
@@ -130,6 +155,9 @@ internal static class ComparisonReportWriter
 
     private static string Pct(double? value) =>
         value.HasValue ? (value.Value * 100.0).ToString("F1", CultureInfo.InvariantCulture) + "%" : "n/a";
+
+    private static string PctDelta(double? value) =>
+        value.HasValue ? (value.Value * 100.0).ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + " pp" : "n/a";
 
     private static string FormatValue(MetricComparison metric, double? value)
     {
@@ -167,10 +195,13 @@ internal static class ComparisonReportWriter
         if (confidence.Low.HasValue && confidence.High.HasValue)
         {
             string level = confidence.Level.HasValue ? Pct(confidence.Level.Value) : "";
-            return $"{confidence.Status} [{confidence.Low.Value.ToString("G6", CultureInfo.InvariantCulture)}, {confidence.High.Value.ToString("G6", CultureInfo.InvariantCulture)}]{level}";
+            string interval = $"{confidence.Status} [{confidence.Low.Value.ToString("G6", CultureInfo.InvariantCulture)}, {confidence.High.Value.ToString("G6", CultureInfo.InvariantCulture)}]{level}";
+            return string.IsNullOrWhiteSpace(confidence.Note) ? interval : $"{interval} ({confidence.Note})";
         }
 
-        return confidence.Status;
+        return string.IsNullOrWhiteSpace(confidence.Note)
+            ? confidence.Status
+            : $"{confidence.Status} ({confidence.Note})";
     }
 
     private static string Signed(double? value, string unit)

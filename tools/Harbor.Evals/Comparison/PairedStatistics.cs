@@ -1,9 +1,9 @@
 namespace Harbor.Evals.Comparison;
 
 /// <summary>
-///     Per-pair observations exposed to the statistics seam. Phase C2 only
-///     reports point estimates; Phase C3 can implement paired task-cluster
-///     bootstrap against this shape without changing the comparator.
+///     Per-pair observations exposed to the statistics seam. Phase C2 reports
+///     point estimates; Phase C3 implements paired task-cluster bootstrap and
+///     reliability metrics against this shape without changing the comparator.
 /// </summary>
 internal sealed record PairedObservation(
     string Task,
@@ -24,7 +24,15 @@ internal sealed record PairedObservation(
     double? BaselineEditFailureRate,
     double? TreatmentEditFailureRate,
     double? BaselineDurationS,
-    double? TreatmentDurationS);
+    double? TreatmentDurationS)
+{
+    public int BaselineEditAttempts { get; init; }
+    public int BaselineEditFailures { get; init; }
+    public int TreatmentEditAttempts { get; init; }
+    public int TreatmentEditFailures { get; init; }
+    public bool BaselineConstraintViolated { get; init; }
+    public bool TreatmentConstraintViolated { get; init; }
+}
 
 internal interface IPairedStatistics
 {

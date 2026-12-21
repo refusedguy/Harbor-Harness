@@ -9,8 +9,17 @@ internal static class ComparisonConstants
     public const string MarkdownFileName = "COMPARISON.md";
     public const string ModeSameBatch = "paired_single_batch";
     public const string ModeSeparateBatches = "separate_batches";
+    public const string ConfidenceBootstrapCi = "bootstrap_ci";
+    public const string ConfidenceInsufficientSample = "insufficient_sample";
+    public const string ConfidenceZeroVariance = "zero_variance";
+    public const string ConfidenceMissingData = "missing_data";
     public const string ConfidenceNotComputed = "not_computed";
     public const string ConfidenceMethodNone = "none";
+    public const string ConfidenceMethodTaskClusterBootstrap = "task_cluster_bootstrap";
+    public const string StatisticsMethodCustom = "custom";
+    public const int DefaultBootstrapResamples = 2000;
+    public const int DefaultBootstrapSeed = 12001;
+    public const double DefaultConfidenceLevel = 0.95;
     public const string PreserveUserChangesTaskFragment = "preserve-user-changes";
 }
 
@@ -20,8 +29,10 @@ internal sealed class ComparisonReport
     [JsonPropertyName("baseline")] public BatchDescriptor Baseline { get; set; } = new();
     [JsonPropertyName("treatment")] public BatchDescriptor Treatment { get; set; } = new();
     [JsonPropertyName("compatibility")] public CompatibilityMetadata Compatibility { get; set; } = new();
+    [JsonPropertyName("statistics")] public StatisticsMetadata Statistics { get; set; } = new();
     [JsonPropertyName("coverage")] public ComparisonCoverage Coverage { get; set; } = new();
     [JsonPropertyName("categories")] public PairCategoryCounts Categories { get; set; } = new();
+    [JsonPropertyName("reliability")] public ReliabilityReport Reliability { get; set; } = new();
     [JsonPropertyName("metrics")] public List<MetricComparison> Metrics { get; set; } = [];
     [JsonPropertyName("tasks")] public List<TaskComparison> Tasks { get; set; } = [];
     [JsonPropertyName("pairs")] public List<PairComparison> Pairs { get; set; } = [];
@@ -104,6 +115,43 @@ internal sealed class PairCategoryCounts
     [JsonPropertyName("partial_pair")] public int PartialPair { get; set; }
 }
 
+internal sealed class StatisticsMetadata
+{
+    [JsonPropertyName("method")] public string Method { get; set; } = ComparisonConstants.ConfidenceMethodNone;
+    [JsonPropertyName("resampling_unit")] public string ResamplingUnit { get; set; } = "none";
+    [JsonPropertyName("resamples")] public int? Resamples { get; set; }
+    [JsonPropertyName("seed")] public int? Seed { get; set; }
+    [JsonPropertyName("confidence_level")] public double? ConfidenceLevel { get; set; }
+    [JsonPropertyName("task_clusters")] public int? TaskClusters { get; set; }
+    [JsonPropertyName("complete_pairs")] public int? CompletePairs { get; set; }
+}
+
+internal sealed class ReliabilityReport
+{
+    [JsonPropertyName("k")] public int K { get; set; }
+    [JsonPropertyName("task_count")] public int TaskCount { get; set; }
+    [JsonPropertyName("baseline")] public ReliabilityArmMetrics Baseline { get; set; } = new();
+    [JsonPropertyName("treatment")] public ReliabilityArmMetrics Treatment { get; set; } = new();
+    [JsonPropertyName("delta")] public ReliabilityDeltaMetrics Delta { get; set; } = new();
+    [JsonPropertyName("definition")] public string Definition { get; set; } = "complete_pairs_per_task";
+}
+
+internal sealed class ReliabilityArmMetrics
+{
+    [JsonPropertyName("valid_task_count")] public int ValidTaskCount { get; set; }
+    [JsonPropertyName("pass_at_k")] public double? PassAtK { get; set; }
+    [JsonPropertyName("pass_all_k")] public double? PassAllK { get; set; }
+    [JsonPropertyName("task_consistency")] public double? TaskConsistency { get; set; }
+    [JsonPropertyName("mixed_outcome_tasks")] public int MixedOutcomeTasks { get; set; }
+}
+
+internal sealed class ReliabilityDeltaMetrics
+{
+    [JsonPropertyName("pass_at_k")] public double? PassAtK { get; set; }
+    [JsonPropertyName("pass_all_k")] public double? PassAllK { get; set; }
+    [JsonPropertyName("task_consistency")] public double? TaskConsistency { get; set; }
+}
+
 internal sealed class ConfidenceInfo
 {
     [JsonPropertyName("status")] public string Status { get; set; } = ComparisonConstants.ConfidenceNotComputed;
@@ -111,6 +159,12 @@ internal sealed class ConfidenceInfo
     [JsonPropertyName("level")] public double? Level { get; set; }
     [JsonPropertyName("low")] public double? Low { get; set; }
     [JsonPropertyName("high")] public double? High { get; set; }
+    [JsonPropertyName("resamples")] public int? Resamples { get; set; }
+    [JsonPropertyName("valid_resamples")] public int? ValidResamples { get; set; }
+    [JsonPropertyName("seed")] public int? Seed { get; set; }
+    [JsonPropertyName("tasks")] public int? Tasks { get; set; }
+    [JsonPropertyName("pairs")] public int? Pairs { get; set; }
+    [JsonPropertyName("note")] public string? Note { get; set; }
 }
 
 internal sealed class MetricComparison

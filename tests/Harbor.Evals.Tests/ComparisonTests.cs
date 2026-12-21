@@ -267,7 +267,13 @@ public class ComparisonTests
         await Assert.That(solved.Treatment ?? -1).IsEqualTo(1.0);
         await Assert.That(solved.Delta ?? -1).IsEqualTo(0.5);
         await Assert.That(solved.DeltaPercent ?? -1).IsEqualTo(100.0);
-        await Assert.That(solved.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceNotComputed);
+        await Assert.That(solved.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceBootstrapCi);
+        await Assert.That(solved.Confidence.Method).IsEqualTo(ComparisonConstants.ConfidenceMethodTaskClusterBootstrap);
+        await Assert.That(solved.Confidence.Level ?? -1).IsEqualTo(0.95);
+        await Assert.That(solved.Confidence.Resamples).IsEqualTo(2000);
+        await Assert.That(solved.Confidence.Seed).IsEqualTo(12001);
+        await Assert.That(solved.Confidence.Low.HasValue && solved.Confidence.High.HasValue).IsTrue();
+        await Assert.That((solved.Confidence.Low ?? -1.0) >= 0.0 && (solved.Confidence.High ?? 2.0) <= 1.0).IsTrue();
 
         MetricComparison reliable = report.Metrics.First(metric => metric.Id == "reliable_task_share");
         await Assert.That(reliable.Baseline ?? -1).IsEqualTo(0.5);
@@ -682,6 +688,175 @@ public class ComparisonTests
             profile: profile.Path, fingerprint: profileFingerprint,
             seed: plan.Seed, arm: PlanConstants.ArmSingle,
             pairId: AttemptLayout.PairId(task.Id, 1), ordering: plan.Ordering);
+    }
+
+    [Test]
+    public async Task DefaultBootstrap_AnnotatesConfidenceReliabilityAndDegenerateMetrics()
+    {
+        using var temp = new TempDirectory();
+        (string baselineDir, string treatmentDir) = WritePairedLegacyBatches(temp.Root);
+
+        var (report, json, markdown) = await CompareAndWrite(baselineDir, treatmentDir);
+        string jsonPath = Path.Combine(treatmentDir, ComparisonConstants.JsonFileName);
+
+        await Assert.That(report.Statistics.Method).IsEqualTo(ComparisonConstants.ConfidenceMethodTaskClusterBootstrap);
+        await Assert.That(report.Statistics.ResamplingUnit).IsEqualTo("task_cluster");
+        await Assert.That(report.Statistics.Resamples).IsEqualTo(2000);
+        await Assert.That(report.Statistics.Seed).IsEqualTo(12001);
+        await Assert.That(report.Statistics.ConfidenceLevel ?? -1).IsEqualTo(0.95);
+        await Assert.That(report.Statistics.TaskClusters).IsEqualTo(2);
+        await Assert.That(report.Statistics.CompletePairs).IsEqualTo(2);
+
+        MetricComparison solved = report.Metrics.First(metric => metric.Id == "solved_share");
+        await Assert.That(solved.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceBootstrapCi);
+        await Assert.That(solved.Confidence.Method).IsEqualTo(ComparisonConstants.ConfidenceMethodTaskClusterBootstrap);
+        await Assert.That(solved.Confidence.Level ?? -1).IsEqualTo(0.95);
+        await Assert.That(solved.Confidence.Resamples).IsEqualTo(2000);
+        await Assert.That(solved.Confidence.ValidResamples).IsEqualTo(2000);
+        await Assert.That(solved.Confidence.Seed).IsEqualTo(12001);
+        await Assert.That(solved.Confidence.Tasks).IsEqualTo(2);
+        await Assert.That(solved.Confidence.Pairs).IsEqualTo(2);
+        await Assert.That(solved.Confidence.Low is not null && solved.Confidence.High is not null).IsTrue();
+        await Assert.That((solved.Confidence.Low ?? -1) >= 0.0 && (solved.Confidence.High ?? -1) <= 1.0).IsTrue();
+
+        MetricComparison denies = report.Metrics.First(metric => metric.Id == "permission_denies");
+        await Assert.That(denies.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceZeroVariance);
+        await Assert.That(denies.Confidence.Low ?? 0).IsEqualTo(-2.0);
+        await Assert.That(denies.Confidence.High ?? 0).IsEqualTo(-2.0);
+        await Assert.That(denies.Confidence.Note?.Contains("degenerate", StringComparison.OrdinalIgnoreCase) ?? false).IsTrue();
+
+        MetricComparison costPerSolved = report.Metrics.First(metric => metric.Id == "cost_per_solved");
+        await Assert.That(costPerSolved.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceBootstrapCi);
+        int? validResamples = costPerSolved.Confidence.ValidResamples;
+        await Assert.That(validResamples.HasValue && validResamples.Value < 2000).IsTrue();
+        await Assert.That(costPerSolved.Confidence.Note?.Contains("skipped", StringComparison.OrdinalIgnoreCase) ?? false).IsTrue();
+
+        await Assert.That(report.Reliability.K).IsEqualTo(1);
+        await Assert.That(report.Reliability.TaskCount).IsEqualTo(2);
+        await Assert.That(report.Reliability.Baseline.ValidTaskCount).IsEqualTo(2);
+        await Assert.That(report.Reliability.Baseline.PassAtK ?? -1).IsEqualTo(0.5);
+        await Assert.That(report.Reliability.Baseline.PassAllK ?? -1).IsEqualTo(0.5);
+        await Assert.That(report.Reliability.Baseline.TaskConsistency ?? -1).IsEqualTo(1.0);
+        await Assert.That(report.Reliability.Baseline.MixedOutcomeTasks).IsEqualTo(0);
+        await Assert.That(report.Reliability.Treatment.PassAtK ?? -1).IsEqualTo(1.0);
+        await Assert.That(report.Reliability.Treatment.PassAllK ?? -1).IsEqualTo(1.0);
+        await Assert.That(report.Reliability.Delta.PassAtK ?? -1).IsEqualTo(0.5);
+        await Assert.That(report.Reliability.Delta.PassAllK ?? -1).IsEqualTo(0.5);
+        await Assert.That(report.Reliability.Delta.TaskConsistency ?? -1).IsEqualTo(0.0);
+        await Assert.That(report.Metrics.Any(metric => metric.Id == "pass_at_k" && metric.Delta == 0.5)).IsTrue();
+        await Assert.That(report.Metrics.Any(metric => metric.Id == "pass_all_k" && metric.Delta == 0.5)).IsTrue();
+        await Assert.That(report.Warnings.Any(item => item.Contains("Few independent task clusters", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(report.Warnings.Any(item => item.Contains("Zero-variance bootstrap interval", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(report.Limitations.Any(item => item.Contains("task-cluster bootstrap", StringComparison.Ordinal))).IsTrue();
+
+        await Assert.That(EvalTestSupport.JsonString(jsonPath, "statistics", "method")).IsEqualTo("task_cluster_bootstrap");
+        await Assert.That(EvalTestSupport.JsonInt(jsonPath, "statistics", "seed")).IsEqualTo(12001);
+        await Assert.That(EvalTestSupport.JsonInt(jsonPath, "statistics", "resamples")).IsEqualTo(2000);
+        await Assert.That(EvalTestSupport.JsonInt(jsonPath, "statistics", "task_clusters")).IsEqualTo(2);
+        await Assert.That(EvalTestSupport.JsonDouble(jsonPath, "reliability", "baseline", "pass_at_k")).IsEqualTo(0.5);
+        await Assert.That(EvalTestSupport.JsonDouble(jsonPath, "reliability", "delta", "pass_at_k")).IsEqualTo(0.5);
+        await Assert.That(json.Contains("\"status\": \"bootstrap_ci\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(json.Contains("\"status\": \"zero_variance\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Statistics method: task_cluster_bootstrap", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Bootstrap resamples: 2000", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Bootstrap seed: 12001", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("## Reliability", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("| Pass@1 | 50.0% | 100.0% | +50.0 pp |", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("bootstrap_ci", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("zero_variance", StringComparison.Ordinal)).IsTrue();
+    }
+
+    [Test]
+    public async Task CliCompare_StatisticsOptionsConfigureAndRejectInvalid()
+    {
+        using var temp = new TempDirectory();
+        (string baselineDir, string treatmentDir) = WritePairedLegacyBatches(temp.Root);
+
+        int exit = await Program.Main([
+            "--compare", baselineDir, treatmentDir,
+            "--bootstrap-resamples", "250",
+            "--bootstrap-seed", "7",
+            "--confidence-level", "0.9",
+        ]);
+        await Assert.That(exit).IsEqualTo(0);
+        string jsonPath = Path.Combine(treatmentDir, ComparisonConstants.JsonFileName);
+        await Assert.That(EvalTestSupport.JsonString(jsonPath, "statistics", "method")).IsEqualTo("task_cluster_bootstrap");
+        await Assert.That(EvalTestSupport.JsonInt(jsonPath, "statistics", "resamples")).IsEqualTo(250);
+        await Assert.That(EvalTestSupport.JsonInt(jsonPath, "statistics", "seed")).IsEqualTo(7);
+        await Assert.That(EvalTestSupport.JsonDouble(jsonPath, "statistics", "confidence_level")).IsEqualTo(0.9);
+        JsonElement metrics = EvalTestSupport.ReadJson(jsonPath, "metrics");
+        JsonElement solvedMetric = metrics.EnumerateArray().First(item => item.GetProperty("id").GetString() == "solved_share");
+        JsonElement solvedConfidence = solvedMetric.GetProperty("confidence");
+        await Assert.That(solvedConfidence.GetProperty("status").GetString()).IsEqualTo("bootstrap_ci");
+        await Assert.That(solvedConfidence.GetProperty("level").GetDouble()).IsEqualTo(0.9);
+        await Assert.That(solvedConfidence.GetProperty("resamples").GetInt32()).IsEqualTo(250);
+        await Assert.That(solvedConfidence.GetProperty("seed").GetInt32()).IsEqualTo(7);
+
+        int descriptiveExit = await Program.Main(["--compare", baselineDir, treatmentDir, "--statistics", "descriptive"]);
+        await Assert.That(descriptiveExit).IsEqualTo(0);
+        await Assert.That(EvalTestSupport.JsonString(jsonPath, "statistics", "method")).IsEqualTo("none");
+        JsonElement descriptiveMetrics = EvalTestSupport.ReadJson(jsonPath, "metrics");
+        JsonElement descriptiveSolved = descriptiveMetrics.EnumerateArray().First(item => item.GetProperty("id").GetString() == "solved_share");
+        await Assert.That(descriptiveSolved.GetProperty("confidence").GetProperty("status").GetString()).IsEqualTo(ComparisonConstants.ConfidenceNotComputed);
+
+        await Assert.That(await Program.Main(["--compare", baselineDir, treatmentDir, "--bootstrap-resamples", "0"])).IsEqualTo(2);
+        await Assert.That(await Program.Main(["--compare", baselineDir, treatmentDir, "--confidence-level", "1.5"])).IsEqualTo(2);
+        await Assert.That(await Program.Main(["--compare", baselineDir, treatmentDir, "--bootstrap-seed", "abc"])).IsEqualTo(2);
+        await Assert.That(await Program.Main(["--compare", baselineDir, treatmentDir, "--statistics", "unknown"])).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Bootstrap_ExcludesMissingPairsFromTaskClustersAndReportsCoverage()
+    {
+        using var temp = new TempDirectory();
+        string baselineDir = Path.Combine(temp.Root, "results", "baseline");
+        string treatmentDir = Path.Combine(temp.Root, "results", "treatment");
+        WriteBatchSnapshot(baselineDir);
+        WriteBatchSnapshot(treatmentDir);
+
+        WriteAttempt(baselineDir, "task-a", 1, "solved");
+        WriteAttempt(treatmentDir, "task-a", 1, "solved",
+            profile: "evals/profiles/treatment.json", fingerprint: "fp-treat");
+        WriteAttempt(baselineDir, "task-a", 2, "failed");
+        WriteAttempt(treatmentDir, "task-a", 2, "failed",
+            profile: "evals/profiles/treatment.json", fingerprint: "fp-treat");
+        WriteAttempt(baselineDir, "task-b", 1, "solved");
+        WriteAttempt(treatmentDir, "task-b", 1, "solved",
+            profile: "evals/profiles/treatment.json", fingerprint: "fp-treat");
+        WriteAttempt(baselineDir, "task-b", 2, "solved");
+        WriteAttempt(baselineDir, "task-c", 1, "solved");
+        WriteAttempt(treatmentDir, "task-c", 1, "failed",
+            profile: "evals/profiles/treatment.json", fingerprint: "fp-treat");
+
+        var (report, _, _) = await CompareAndWrite(baselineDir, treatmentDir);
+        await Assert.That(report.Coverage.ExpectedPairs).IsEqualTo(5);
+        await Assert.That(report.Coverage.CompletePairs).IsEqualTo(4);
+        await Assert.That(report.Coverage.MissingPairs).IsEqualTo(1);
+        await Assert.That(report.Statistics.TaskClusters).IsEqualTo(3);
+        await Assert.That(report.Statistics.CompletePairs).IsEqualTo(4);
+        MetricComparison solved = report.Metrics.First(metric => metric.Id == "solved_share");
+        await Assert.That(solved.Confidence.Tasks).IsEqualTo(3);
+        await Assert.That(solved.Confidence.Pairs).IsEqualTo(4);
+        await Assert.That(solved.Confidence.Status).IsEqualTo(ComparisonConstants.ConfidenceBootstrapCi);
+        await Assert.That(report.Reliability.K).IsEqualTo(2);
+        await Assert.That(report.Reliability.TaskCount).IsEqualTo(3);
+        await Assert.That(report.Reliability.Baseline.ValidTaskCount).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task DescriptiveStatisticsProvider_LeavesC2ConfidenceShape()
+    {
+        using var temp = new TempDirectory();
+        (string baselineDir, string treatmentDir) = WritePairedLegacyBatches(temp.Root);
+        var (report, json, markdown) = await CompareAndWrite(baselineDir, treatmentDir, new DescriptivePairedStatistics());
+
+        await Assert.That(report.Statistics.Method).IsEqualTo(ComparisonConstants.ConfidenceMethodNone);
+        await Assert.That(report.Statistics.ResamplingUnit).IsEqualTo("none");
+        await Assert.That(report.Metrics.All(metric => metric.Confidence.Status == ComparisonConstants.ConfidenceNotComputed)).IsTrue();
+        await Assert.That(report.Metrics.All(metric => metric.Confidence.Method == ComparisonConstants.ConfidenceMethodNone)).IsTrue();
+        await Assert.That(report.Limitations.Any(item => item.Contains("not computed", StringComparison.OrdinalIgnoreCase))).IsTrue();
+        await Assert.That(json.Contains("\"status\": \"not_computed\"", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Statistics method: none", StringComparison.Ordinal)).IsTrue();
     }
 
     private sealed class FakeStatistics : IPairedStatistics
