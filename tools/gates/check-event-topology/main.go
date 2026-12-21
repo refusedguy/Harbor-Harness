@@ -21,20 +21,21 @@
 //
 //	EVT-TOPO-CITE-UNRESOLVED   a cited file cannot be resolved to a tracked
 //	                           .cs file under src/ or apps/.
-//	EVT-TOPO-CITE-BLANK        a cited line is past the end of the file.
-//	EVT-TOPO-NOT-PUBLISH       a cited producer line holds no PublishAsync
-//	                           call.
-//	EVT-TOPO-SITE-UNDOCUMENTED the file holds a PublishAsync call on a line
-//	                           the row does not cite.
+//	EVT-TOPO-ANCHOR-MISSING    a cited method anchor names no method or
+//	                           member in the file.
+//	EVT-TOPO-NOT-PUBLISH       a producer anchor's method body holds no
+//	                           PublishAsync call.
+//	EVT-TOPO-SITE-UNDOCUMENTED the file holds a PublishAsync call inside a
+//	                           method no row anchor covers.
 //	EVT-TOPO-PRODUCER-MISSING  a file under src/ or apps/ holds a
 //	                           PublishAsync call and has no producer row.
 //	EVT-TOPO-PRODUCER-EXTRA    a producer row names a file that holds no
 //	                           PublishAsync call.
 //	EVT-TOPO-DUPLICATE-ROW     two producer rows name the same file.
 //	EVT-TOPO-BUS-DECL          the bus row of the diagram does not cite the
-//	                           declaration of PublishAsync.
-//	EVT-TOPO-NOT-SUBSCRIBE     a cited subscriber line holds no Subscribe
-//	                           call.
+//	                           declaration of PublishAsync by name.
+//	EVT-TOPO-NOT-SUBSCRIBE     a subscriber anchor's method body holds no
+//	                           Subscribe call.
 //	EVT-TOPO-TABLE-MISSING     the sinks document has no subscriber table.
 //	EVT-TOPO-BLOCK-BROKEN      the producer block does not end where the bus
 //	                           row begins, or the subscriber block does not
@@ -47,7 +48,7 @@
 //	Whether a `.Subscribe(` call is a BUS subscription or an IAgent
 //	subscription. Both interfaces have a Subscribe method, and the two are
 //	told apart by the TYPE OF THE RECEIVER, which no line of text states.
-//	src/Harbor.Telemetry.Core/TracingAgentProxy.cs:32 is the live example:
+//	src/Harbor.Telemetry.Core/TracingAgentProxy.cs::Subscribe is the live example:
 //	`inner.Subscribe(listener)` forwards to IAgent.Subscribe. So the
 //	subscriber rows are checked for presence, and their exhaustiveness stays
 //	a claim a reader checks by reading. The producer rows have no such
@@ -114,21 +115,24 @@ var subscribeCallRe = regexp.MustCompile(`\.Subscribe\s*(<[^<>()]*>)?\s*\(`)
 // out, because the character in front of `PublishAsync` there is a letter.
 var declarationRe = regexp.MustCompile(`(^|[^.\w])PublishAsync\s*\(`)
 
-// citesRe is the citations part of a diagram row: one or more `path:spec`
+// citesRe is the citations part of a diagram row: one or more `path::Anchor`
 // groups joined by " + ". It is anchored at the END of the line.
 //
-// Anchoring at the end is what makes the parse independent of the label: a
-// row's label may hold dots, a colon, or nothing at all before the leader,
-// and the citations are the part that has a shape. The leader of dots is
-// optional, because one row of the diagram has a label too long to be
-// followed by a leader.
+// A citation names a symbol anchor (a method or member), not a line number:
+// the row says which method publishes, so moving lines inside the file never
+// makes a true row red. Anchoring at the end is what makes the parse
+// independent of the label: a row's label may hold dots, a colon, or nothing
+// at all before the leader, and the citations are the part that has a shape.
+// The leader of dots is optional, because one row of the diagram has a label
+// too long to be followed by a leader.
 var citesRe = regexp.MustCompile(
-	`[A-Za-z0-9_][A-Za-z0-9_./\-]*:\d+(?:-\d*)?(?:,\d+(?:-\d*)?)*` +
-		`(?:\s+\+\s+[A-Za-z0-9_][A-Za-z0-9_./\-]*:\d+(?:-\d*)?(?:,\d+(?:-\d*)?)*)*$`)
+	`[A-Za-z0-9_][A-Za-z0-9_./\-]*::[A-Za-z_][A-Za-z0-9_.]*(?:,[A-Za-z_][A-Za-z0-9_.]*)*` +
+		`(?:\s+\+\s+[A-Za-z0-9_][A-Za-z0-9_./\-]*::[A-Za-z_][A-Za-z0-9_.]*(?:,[A-Za-z_][A-Za-z0-9_.]*)*)*$`)
 
-// citeRe is one `path:spec` citation. The spec is a comma-separated list of
-// line numbers and `a-b` ranges.
-var citeRe = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_./\-]*):(\d+(?:-\d*)?(?:,\d+(?:-\d*)?)*)$`)
+// citeRe is one `path::anchor` citation. The anchors are a comma-separated
+// list of method/member names.
+var citeRe = regexp.MustCompile(
+	`^([A-Za-z0-9_][A-Za-z0-9_./\-]*)::([A-Za-z_][A-Za-z0-9_.]*(?:,[A-Za-z_][A-Za-z0-9_.]*)*)$`)
 
 // citation is one `path:lines` group of a diagram row.
 type citation struct {
@@ -350,23 +354,40 @@ func scan(in scanInput) ([]finding, stats) {
 			continue
 		}
 
-		cited := expandSpec(c.spec)
-		st.citedSites += len(cited)
-		for _, n := range cited {
-			if n < 1 || n > len(lines) {
-				findings = append(findings, finding{docPath, r.docLine, "EVT-TOPO-CITE-BLANK",
-					fmt.Sprintf("%s:%d is past the end of the file (%d lines)", path, n, len(lines))})
+		spans := methodSpans(lines)
+		anchors := splitAnchors(c.spec)
+		var covered []int
+		for _, anchor := range anchors {
+			matched := spansForAnchor(spans, anchor)
+			if len(matched) == 0 {
+				findings = append(findings, finding{docPath, r.docLine, "EVT-TOPO-ANCHOR-MISSING",
+					fmt.Sprintf("%s::%s names no method or member in the file", path, anchor)})
 				continue
 			}
-			if !publishCallRe.MatchString(maskComment(lines[n-1])) {
+			holds := false
+			for _, sp := range matched {
+				for n := sp.start; n <= sp.end && n <= len(lines); n++ {
+					if n < 1 {
+						continue
+					}
+					if publishCallRe.MatchString(maskComment(lines[n-1])) {
+						holds = true
+						if !contains(covered, n) {
+							covered = append(covered, n)
+						}
+					}
+				}
+			}
+			if !holds {
 				findings = append(findings, finding{docPath, r.docLine, "EVT-TOPO-NOT-PUBLISH",
-					fmt.Sprintf("%s:%d holds no PublishAsync call; it reads %q", path, n, strings.TrimSpace(lines[n-1]))})
+					fmt.Sprintf("%s::%s holds no PublishAsync call", path, anchor)})
 			}
 		}
+		st.citedSites += len(covered)
 
 		// The other direction: a publish the row does not cite.
 		for _, site := range treeSites[path] {
-			if !contains(cited, site) {
+			if !contains(covered, site) {
 				findings = append(findings, finding{docPath, r.docLine, "EVT-TOPO-SITE-UNDOCUMENTED",
 					fmt.Sprintf("%s:%d is a PublishAsync call the row does not cite; the row cites %s",
 						path, site, c.spec)})
@@ -406,11 +427,20 @@ func scan(in scanInput) ([]finding, stats) {
 					fmt.Sprintf("%s: cannot read the file: %v", path, err)})
 			} else {
 				decl := declarationLine(lines)
-				cited := expandSpec(c.spec)
-				if len(cited) != 1 || cited[0] != decl {
+				declName := ""
+				if decl > 0 {
+					declName = declarationName(lines[decl-1])
+				}
+				named := false
+				for _, anchor := range splitAnchors(c.spec) {
+					if anchor == declName {
+						named = true
+					}
+				}
+				if decl == 0 || !named {
 					findings = append(findings, finding{docPath, d.bus.docLine, "EVT-TOPO-BUS-DECL",
-						fmt.Sprintf("the bus row cites %s; the PublishAsync declaration of %s is on line %d",
-							c.spec, path, decl)})
+						fmt.Sprintf("the bus row cites %s; the PublishAsync declaration of %s is named %s on line %d",
+							c.spec, path, declName, decl)})
 				}
 			}
 		}
@@ -444,12 +474,8 @@ func scan(in scanInput) ([]finding, stats) {
 	return findings, st
 }
 
-// checkSubscriberRows checks that every cited line of a subscriber row holds
-// a Subscribe call.
-//
-// A row may cite a RANGE (`300-303`), and then the claim is "the subscription
-// happens somewhere in this block", so one line of the range has to hold the
-// call. A row that cites single lines claims each of them.
+// checkSubscriberRows checks that every cited anchor of a subscriber row
+// names a method or member that calls Subscribe.
 func checkSubscriberRows(root string, res *resolver, rows []row, doc string) []finding {
 	var findings []finding
 	for _, r := range rows {
@@ -466,30 +492,34 @@ func checkSubscriberRows(root string, res *resolver, rows []row, doc string) []f
 					fmt.Sprintf("%s: cannot read the file: %v", path, err)})
 				continue
 			}
-			findings = append(findings, checkSubscribeGroups(path, c, lines, doc, r.docLine)...)
+			findings = append(findings, checkSubscribeAnchors(path, c, lines, doc, r.docLine)...)
 		}
 	}
 	return findings
 }
 
-// checkSubscribeGroups checks the line groups of one citation.
-func checkSubscribeGroups(path string, c citation, lines []string, doc string, docLine int) []finding {
+// checkSubscribeAnchors checks the anchors of one subscriber citation.
+func checkSubscribeAnchors(path string, c citation, lines []string, doc string, docLine int) []finding {
 	var findings []finding
-	for _, group := range expandGroups(c.spec) {
+	spans := methodSpans(lines)
+	for _, anchor := range splitAnchors(c.spec) {
+		matched := spansForAnchor(spans, anchor)
+		if len(matched) == 0 {
+			findings = append(findings, finding{doc, docLine, "EVT-TOPO-ANCHOR-MISSING",
+				fmt.Sprintf("%s::%s names no method or member in the file", path, anchor)})
+			continue
+		}
 		holds := false
-		for _, n := range group {
-			if n < 1 || n > len(lines) {
-				findings = append(findings, finding{doc, docLine, "EVT-TOPO-CITE-BLANK",
-					fmt.Sprintf("%s:%d is past the end of the file (%d lines)", path, n, len(lines))})
-				continue
-			}
-			if subscribeCallRe.MatchString(maskComment(lines[n-1])) {
-				holds = true
+		for _, sp := range matched {
+			for n := sp.start; n <= sp.end && n <= len(lines); n++ {
+				if n >= 1 && subscribeCallRe.MatchString(maskComment(lines[n-1])) {
+					holds = true
+				}
 			}
 		}
 		if !holds {
 			findings = append(findings, finding{doc, docLine, "EVT-TOPO-NOT-SUBSCRIBE",
-				fmt.Sprintf("%s:%s holds no Subscribe call", path, c.spec)})
+				fmt.Sprintf("%s::%s holds no Subscribe call", path, anchor)})
 		}
 	}
 	return findings
@@ -527,7 +557,7 @@ func checkSinksSubscribers(root string, res *resolver) ([]finding, int, error) {
 					fmt.Sprintf("%s: cannot read the file: %v", path, err)})
 				continue
 			}
-			findings = append(findings, checkSubscribeGroups(path, c, lines, sinksDocPath, 0)...)
+			findings = append(findings, checkSubscribeAnchors(path, c, lines, sinksDocPath, 0)...)
 		}
 	}
 	return findings, count, nil
@@ -596,7 +626,7 @@ func allDashes(cells []string) bool {
 	return true
 }
 
-// citationsIn reads the `path:spec` citations out of a piece of text.
+// citationsIn reads the `path::anchor` citations out of a piece of text.
 func citationsIn(text string) []citation {
 	var out []citation
 	for _, m := range citeInTextRe.FindAllStringSubmatch(text, -1) {
@@ -605,8 +635,9 @@ func citationsIn(text string) []citation {
 	return out
 }
 
-// citeInTextRe finds a `path:spec` citation anywhere in a piece of text.
-var citeInTextRe = regexp.MustCompile(`([A-Za-z0-9_][A-Za-z0-9_./\-]*):(\d+(?:-\d*)?(?:,\d+(?:-\d*)?)*)`)
+// citeInTextRe finds a `path::anchor` citation anywhere in a piece of text.
+var citeInTextRe = regexp.MustCompile(
+	`([A-Za-z0-9_][A-Za-z0-9_./\-]*)::([A-Za-z_][A-Za-z0-9_.]*(?:,[A-Za-z_][A-Za-z0-9_.]*)*)`)
 
 // parseDiagram reads the producer block, the bus row and the subscriber
 // block out of the document.
@@ -832,56 +863,218 @@ func declarationLine(lines []string) int {
 	return 0
 }
 
-// expandGroups turns a citation spec into the groups of line numbers it
-// names. A comma-separated list of single numbers and `a-b` ranges: one
-// group per comma-separated part.
-//
-// The groups are kept apart because the two kinds of row read a group
-// differently. A producer row names the call sites, so every line of a group
-// has to be a call site. A subscriber row names a place where a subscription
-// happens, and a range like `300-303` names a block in which ONE line holds
-// the call.
-func expandGroups(spec string) [][]int {
-	var out [][]int
+// splitAnchors splits a citation's anchor list into individual names.
+func splitAnchors(spec string) []string {
+	var out []string
 	for _, part := range strings.Split(spec, ",") {
 		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
+		if part != "" {
+			out = append(out, part)
 		}
-		lo, hi, isRange := strings.Cut(part, "-")
-		a, err := strconv.Atoi(strings.TrimSpace(lo))
-		if err != nil {
-			continue
-		}
-		b := a
-		if isRange {
-			trimmed := strings.TrimSpace(hi)
-			if trimmed == "" {
-				b = a
-			} else {
-				v, err := strconv.Atoi(trimmed)
-				if err != nil {
-					continue
-				}
-				b = v
-			}
-		}
-		group := make([]int, 0, b-a+1)
-		for n := a; n <= b; n++ {
-			group = append(group, n)
-		}
-		out = append(out, group)
 	}
 	return out
 }
 
-// expandSpec turns a citation spec into the line numbers it names.
-func expandSpec(spec string) []int {
-	var out []int
-	for _, group := range expandGroups(spec) {
-		out = append(out, group...)
+// methodSpan is the line range of one method or constructor body.
+type methodSpan struct {
+	name  string
+	start int
+	end   int
+}
+
+// spansForAnchor returns every span whose method/member name is the anchor.
+func spansForAnchor(spans []methodSpan, anchor string) []methodSpan {
+	var out []methodSpan
+	for _, sp := range spans {
+		if sp.name == anchor {
+			out = append(out, sp)
+		}
 	}
 	return out
+}
+
+var methodDeclRe = regexp.MustCompile(
+	`([A-Za-z_][A-Za-z0-9_]*)\s*(?:<[^<>()]*>)?\s*\([^()]*\)\s*(?:where\s+[^{}]*)?$`)
+
+var typeDeclRe = regexp.MustCompile(
+	`\b(?:class|record|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)`)
+
+var methodKeywords = map[string]bool{
+	"if": true, "else": true, "for": true, "foreach": true, "while": true,
+	"switch": true, "catch": true, "using": true, "lock": true, "fixed": true,
+	"when": true, "do": true, "try": true, "finally": true, "checked": true,
+	"unchecked": true, "unsafe": true, "new": true, "return": true,
+	"base": true, "this": true, "nameof": true,
+}
+
+// blankCSharp blanks comments and literals, preserving byte offsets and
+// newlines so line numbers derived from the result are the source's lines.
+func blankCSharp(text string) string {
+	out := []byte(text)
+	blank := func(from, to int) {
+		for i := from; i < to && i < len(out); i++ {
+			if out[i] != '\n' {
+				out[i] = ' '
+			}
+		}
+	}
+	i := 0
+	for i < len(text) {
+		if i+1 < len(text) && text[i] == '/' && text[i+1] == '/' {
+			end := strings.IndexByte(text[i:], '\n')
+			if end < 0 {
+				end = len(text)
+			} else {
+				end = i + end
+			}
+			blank(i, end)
+			i = end
+			continue
+		}
+		if i+1 < len(text) && text[i] == '/' && text[i+1] == '*' {
+			rel := strings.Index(text[i+2:], "*/")
+			end := len(text)
+			if rel >= 0 {
+				end = i + 2 + rel + 2
+			}
+			blank(i, end)
+			i = end
+			continue
+		}
+		if text[i] == '"' || text[i] == '\'' {
+			if strings.HasPrefix(text[i:], `"""`) {
+				rel := strings.Index(text[i+3:], `"""`)
+				end := len(text)
+				if rel >= 0 {
+					end = i + 3 + rel + 3
+				}
+				blank(i, end)
+				i = end
+				continue
+			}
+			quote := text[i]
+			j := i + 1
+			for j < len(text) {
+				if text[j] == '\\' {
+					j += 2
+					continue
+				}
+				if text[j] == quote {
+					j++
+					break
+				}
+				if text[j] == '\n' {
+					break
+				}
+				j++
+			}
+			blank(i, j)
+			i = j
+			continue
+		}
+		i++
+	}
+	return string(out)
+}
+
+func lineAtOffset(code string, offset int) int {
+	if offset < 0 {
+		offset = 0
+	}
+	if offset > len(code) {
+		offset = len(code)
+	}
+	return strings.Count(code[:offset], "\n") + 1
+}
+
+func normalizeSegment(seg string) string {
+	return strings.Join(strings.Fields(seg), " ")
+}
+
+func methodNameFromSegment(seg string) (string, bool) {
+	s := normalizeSegment(seg)
+	if s == "" || strings.Contains(s, "=>") || typeDeclRe.MatchString(s) {
+		return "", false
+	}
+	loc := methodDeclRe.FindStringSubmatchIndex(s)
+	if loc == nil {
+		return "", false
+	}
+	name := s[loc[2]:loc[3]]
+	if methodKeywords[name] {
+		return "", false
+	}
+	prefix := s[:loc[2]]
+	if strings.HasSuffix(prefix, "new ") || strings.Contains(prefix, "new "+name) {
+		return "", false
+	}
+	return name, true
+}
+
+// methodSpans reads the methods and constructors of a C# file, with the line
+// range of each body. A row anchor resolves to one of these spans; an anchor
+// that names no method/member is reported instead of being guessed from a
+// line number.
+func methodSpans(lines []string) []methodSpan {
+	code := blankCSharp(strings.Join(lines, "\n"))
+	var spans []methodSpan
+	type block struct {
+		name      string
+		method    bool
+		startLine int
+	}
+	var stack []block
+	stmtStart := 0
+	for i := 0; i < len(code); i++ {
+		switch code[i] {
+		case '{':
+			seg := code[stmtStart:i]
+			name, isMethod := methodNameFromSegment(seg)
+			j := stmtStart
+			for j < i && (code[j] == ' ' || code[j] == '\t' || code[j] == '\n' || code[j] == '\r') {
+				j++
+			}
+			stack = append(stack, block{
+				name:      name,
+				method:    isMethod,
+				startLine: lineAtOffset(code, j),
+			})
+			stmtStart = i + 1
+		case '}':
+			if len(stack) > 0 {
+				top := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				if top.method && top.name != "" {
+					spans = append(spans, methodSpan{top.name, top.startLine, lineAtOffset(code, i)})
+				}
+			}
+			stmtStart = i + 1
+		case ';':
+			seg := code[stmtStart:i]
+			if idx := strings.Index(seg, "=>"); idx >= 0 {
+				before := strings.TrimSpace(seg[:idx])
+				if name, ok := methodNameFromSegment(before); ok {
+					j := stmtStart
+					for j < i && (code[j] == ' ' || code[j] == '\t' || code[j] == '\n' || code[j] == '\r') {
+						j++
+					}
+					spans = append(spans, methodSpan{name, lineAtOffset(code, j), lineAtOffset(code, i)})
+				}
+			}
+			stmtStart = i + 1
+		}
+	}
+	return spans
+}
+
+// declarationName is the method name on a PublishAsync declaration line.
+func declarationName(line string) string {
+	re := regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*\(`)
+	m := re.FindStringSubmatch(maskComment(line))
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
 // contains reports whether a list holds a value.

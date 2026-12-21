@@ -1129,4 +1129,7 @@ internal sealed class ToolCardTracker
 
         return false;
     }
+
+    internal void QueuePendingImage(string path, string mime, byte[] data) =>
+        _pendingImages.Enqueue(new ChatScreenBridge.InlineImage(path, mime, data));
 }

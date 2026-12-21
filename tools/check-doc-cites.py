@@ -557,6 +557,16 @@ CITATION = re.compile(
     r":(\d+(?:-\d*)?(?:,\d+(?:-\d*)?)*)"
 )
 
+# `path/to/File.cs::Symbol` — a symbol anchor: the citation names a declaration
+# or member that must still exist in the file, so moving lines above it never
+# turns a true sentence red. Comma-separated anchors (`::A,B`) name several
+# symbols in one file. The anchor list may use dotted member paths.
+SYMBOL_CITATION = re.compile(
+    r"(?<![A-Za-z0-9_./\-])"
+    r"([A-Za-z0-9_][A-Za-z0-9_./\-]*\.(?:cs|json|yml|yaml|csproj|slnx|props|targets|py|axaml|xaml|editorconfig))"
+    r"::([A-Za-z_][A-Za-z0-9_.]*(?:,[A-Za-z_][A-Za-z0-9_.]*)*)"
+)
+
 # The same extension list, as data, so the basename index can be built from it
 # instead of from a hardcoded `git ls-files *.cs` that CITATION never agreed
 # with (#807). One list, two consumers — the regex is the definition, this is
@@ -2139,6 +2149,69 @@ def check_citations(
     return found, problems
 
 
+def check_symbol_citations(
+    text: str,
+    rel: str,
+    repo: str,
+    by_base: dict[str, list[str]],
+    text_cache: dict[str, str],
+) -> tuple[int, list[tuple[str, str, int]]]:
+    """Fence `path/File.cs::Symbol` anchors in a normative document.
+
+    A symbol anchor is the line-number citation's replacement: it names a type,
+    method or member that must still exist in the cited file, so inserting or
+    deleting lines elsewhere in that file does not turn a true sentence red.
+    The anchor is checked against the file's code with comments and literals
+    blanked, so a name that survives only in a comment or a string is a miss.
+    """
+    found = 0
+    problems: list[tuple[str, str, int]] = []
+    for m in SYMBOL_CITATION.finditer(text):
+        target, spec = m.group(1), m.group(2)
+        line_no = text.count("\n", 0, m.start()) + 1
+        full, kind = resolve_citation(target, repo, by_base, rel)
+        if full is None:
+            if kind == "ambiguous":
+                problems.append(
+                    (
+                        "DOC-CITE-MISSING",
+                        f"{target}::{spec} — {len(by_base.get(target, []))} tracked files share this name",
+                        line_no,
+                    )
+                )
+            else:
+                problems.append(
+                    ("DOC-CITE-MISSING", f"{target}::{spec} — no such file in the tree", line_no)
+                )
+            continue
+        if full not in text_cache:
+            try:
+                with open(full, encoding="utf-8", errors="replace") as fh:
+                    body = fh.read()
+            except OSError:
+                body = ""
+            if os.path.splitext(full)[1] == ".cs":
+                body = strip_comments_and_literals(body)
+            text_cache[full] = body
+        body = text_cache[full]
+        for anchor in spec.split(","):
+            found += 1
+            missing_segment = None
+            for segment in anchor.split("."):
+                if not re.search(rf"\b{re.escape(segment)}\b", body):
+                    missing_segment = segment
+                    break
+            if missing_segment is not None:
+                problems.append(
+                    (
+                        "DOC-SYMBOL-MISSING",
+                        f"{target}::{anchor} — no `{missing_segment}` identifier in the file",
+                        line_no,
+                    )
+                )
+    return found, problems
+
+
 def read_allowances(text: str) -> tuple[dict[str, str], list[tuple[str, str, int]]]:
     """Parse this document's `allow-unwired` lines.
 
@@ -2758,6 +2831,7 @@ def scan(repo: str, verbose: bool) -> Scan:
             continue
 
     cache: dict[str, int] = {}
+    symbol_cache: dict[str, str] = {}
     result = Scan()
     for rel in md_gate.tracked_md(repo):
         try:
@@ -2813,6 +2887,9 @@ def scan(repo: str, verbose: bool) -> Scan:
             continue
         result.files += 1
         cites, cite_problems = check_citations(text, rel, repo, by_base, cache)
+        symbol_cites, symbol_problems = check_symbol_citations(
+            text, rel, repo, by_base, symbol_cache
+        )
         table_cites, table_cite_problems = check_table_citations(
             text, rel, repo, by_base, cache
         )
@@ -2820,13 +2897,17 @@ def scan(repo: str, verbose: bool) -> Scan:
         names, type_problems = check_types(
             text, declared_in, production_text, xaml_text, set(allowance)
         )
-        result.citations += cites + table_cites
+        result.citations += cites + symbol_cites + table_cites
         result.type_names += names
         result.hits[rel] = (
-            cite_problems + table_cite_problems + type_problems + allowance_problems
+            cite_problems + symbol_problems + table_cite_problems
+            + type_problems + allowance_problems
         )
         if verbose:
-            print(f"  {rel}: {cites + table_cites} citations, {names} type names, {rows} table rows")
+            print(
+                f"  {rel}: {cites + symbol_cites + table_cites} citations "
+                f"({symbol_cites} symbol anchors), {names} type names, {rows} table rows"
+            )
 
     # The sixth shape (#947). OUTSIDE the markdown loop and outside the
     # `normative` gate on purpose: `tests/**/*.cs` is not a document that could
@@ -2895,6 +2976,61 @@ def self_test() -> int:
 
     code, out = run({**live, "docs/NORM.md": clean_norm})
     st.expect("a clean normative document passes", code == 0, out.strip()[-400:])
+
+    code, out = run(
+        {
+            **live,
+            "docs/NORM.md": "# N\n\n> Status: normative for the current implementation.\n\n"
+            "The subscriber is `LiveThing`; see `src/Demo/Live.cs::LiveThing` "
+            "and `Live.cs::LiveThing,Value`.\n",
+        }
+    )
+    st.expect(
+        "a clean normative symbol-anchor citation passes",
+        code == 0,
+        out.strip()[-400:],
+    )
+
+    code, out = run(
+        {
+            **live,
+            "docs/NORM.md": "# N\n\n> Status: normative for the current implementation.\n\n"
+            "The subscriber is `LiveThing`; see `src/Demo/Live.cs::GhostSymbol`.\n",
+        }
+    )
+    st.expect(
+        "a symbol anchor naming an identifier the file does not declare fails",
+        code == 1 and "DOC-SYMBOL-MISSING" in out,
+        out[-400:],
+    )
+
+    code, out = run(
+        {
+            **live,
+            "src/Demo/Note.cs": "namespace Demo;\n// GhostSymbol is only named here.\n"
+            "public sealed class Note { public string Text => \"GhostSymbol\"; }\n",
+            "docs/NORM.md": "# N\n\n> Status: normative for the current implementation.\n\n"
+            "The subscriber is `LiveThing`; see `src/Demo/Note.cs::GhostSymbol`.\n",
+        }
+    )
+    st.expect(
+        "a symbol anchor found only in a comment or string literal fails",
+        code == 1 and "DOC-SYMBOL-MISSING" in out,
+        out[-400:],
+    )
+
+    code, out = run(
+        {
+            **live,
+            "docs/NORM.md": "# N\n\n> Status: normative for the current implementation.\n\n"
+            "The subscriber is `LiveThing`; see `src/Demo/Gone.cs::LiveThing`.\n",
+        }
+    )
+    st.expect(
+        "a symbol anchor into a deleted file fails with DOC-CITE-MISSING",
+        code == 1 and "DOC-CITE-MISSING" in out,
+        out[-400:],
+    )
 
     code, out = run(
         {
@@ -4154,7 +4290,7 @@ def main() -> int:
     repo = repo_root()
     result = scan(repo, args.verbose)
     print(
-        f"checked {result.citations} line citations and {result.type_names} backticked "
+        f"checked {result.citations} citations and {result.type_names} backticked "
         f"type names across {result.files} normative markdown documents"
     )
     if result.table_rows:
@@ -4306,8 +4442,9 @@ def main() -> int:
     if result.violations or problems:
         return 1
     print(
-        "OK: every normative file:line citation resolves to a line that exists, "
-        "and every `## Public API` name in a sample README is a type the tree declares."
+        "OK: every normative citation resolves (file:line to a line that exists, "
+        "file::Symbol to an identifier in the file), and every `## Public API` name "
+        "in a sample README is a type the tree declares."
     )
     return 0
 

@@ -67,6 +67,7 @@ ci-selftests.py	python3 tools/ci-selftests.py --min-steps 48
 ci-shard-slices.py	python3 tools/ci-shard-slices.py --min-shards 4 --min-projects 37
 coverage-report	tools/bin/harbor-gates-linux-x64 coverage-report --coverage-dir Coverage --source-root . --registry tools/coverage-registry.txt --summary Coverage/summary.md --out Coverage/coverage-per-file.md --uncovered-out Coverage/coverage-uncovered-locations.txt --min-files 1200
 demo-repro	tools/bin/harbor-gates-linux-x64 demo-repro check-manifest
+gen-artifacts	tools/bin/harbor-gates-linux-x64 gen-artifacts --check --min-unions 3 --min-tags 33
 gen-plugin-inventory	tools/bin/harbor-gates-linux-x64 gen-plugin-inventory --check --min-axes 7 --min-routes 7 --min-plugins 6
 gen-seam-graph	tools/bin/harbor-gates-linux-x64 gen-seam-graph --check --min-files 2523 --min-interfaces 191
 gen-workflows	tools/bin/harbor-gates-linux-x64 gen-workflows --check --min-files 1

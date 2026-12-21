@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using Harbor.Abstractions.Sessions;
 namespace Harbor.Ipc;
 /// <summary>
 ///     Out-of-process <see cref="IHarborClient" /> implementation. Talks to
@@ -247,6 +248,27 @@ public sealed class IpcHarborClient : IHarborClient
             : Result.Success(
                 WireCodec.DeserializeDomain<IReadOnlyList<AgentMessage>>(resp.AsOk().Payload, ct)
                 ?? Array.Empty<AgentMessage>());
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+        string sessionId,
+        int limit,
+        string? beforeMessageId = null,
+        CancellationToken ct = default)
+    {
+        var resp = await _rpc
+            .SendAsync(new GetMessagesPageRequest(sessionId, limit, beforeMessageId), ct)
+            .ConfigureAwait(false);
+        if (resp is ErrorResponse err)
+        {
+            return Result.Failure<SessionMessagePage>(err.Message);
+        }
+
+        SessionMessagePage? page = SessionMessagePageCodec.Deserialize(resp.AsOk().Payload, ct);
+        return page is null
+            ? Result.Failure<SessionMessagePage>("Invalid message page payload.")
+            : Result.Success(page);
     }
 
     // ── Providers ──────────────────────────────────────────────────────────

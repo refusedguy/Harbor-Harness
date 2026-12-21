@@ -205,6 +205,45 @@ public sealed class TimelineLayoutCache
         _dirtyFrom = Math.Min(_dirtyFrom, _count - 1);
     }
 
+    /// <summary>
+    ///     Inserts older blocks ahead of every resident block. Existing heights
+    ///     remain valid and shift with their blocks; the prepended slice starts
+    ///     unmeasured and the next layout pass patches the virtual prefix.
+    /// </summary>
+    public void PrependRange(IReadOnlyList<IChatBlock> blocks)
+    {
+        Ensure.NotNull(blocks);
+        int added = blocks.Count;
+        if (added == 0)
+        {
+            return;
+        }
+
+        int oldCount = _count;
+        EnsureCapacity(oldCount + added);
+        if (oldCount > 0)
+        {
+            Array.Copy(_blocks, 0, _blocks, added, oldCount);
+            Array.Copy(_slots, 0, _slots, added, oldCount);
+            for (int w = 0; w < _retainedCount; w++)
+            {
+                var s = _retained[w].Slots;
+                Array.Copy(s, 0, s, added, oldCount);
+            }
+        }
+
+        for (int i = 0; i < added; i++)
+        {
+            _blocks[i] = blocks[i];
+            ResetSlotAt(i);
+        }
+
+        _count = oldCount + added;
+        EnsureVirtualLength(_count + 1);
+        _unmeasuredFrom = 0;
+        _dirtyFrom = 0;
+    }
+
     /// <summary>Drops the oldest block; subsequent indices shift one left.</summary>
     public bool EvictFirst()
     {

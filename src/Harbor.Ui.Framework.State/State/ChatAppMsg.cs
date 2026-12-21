@@ -85,6 +85,12 @@ public abstract record ChatAppMsg : AppMsg
     public sealed record AppendLine(ChatRole Role, string Text, string? ToolCallId = null) : ChatAppMsg;
 
     /// <summary>
+    ///     Host-side older-history page (scroll-up load). Prepends lines ahead
+    ///     of the loaded transcript without touching scroll, chrome or cost.
+    /// </summary>
+    public sealed record PrependLines(ImmutableArray<ChatLine> Lines) : ChatAppMsg;
+
+    /// <summary>
     ///     Host-side session list sync (CellForge REPL): recent sessions with the
     ///     active mark, so the session-sidebar panel renders from the store
     ///     instead of staying empty. Dispatched on startup/switch/new/fork.

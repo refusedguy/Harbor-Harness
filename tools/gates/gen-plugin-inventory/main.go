@@ -662,6 +662,13 @@ func collect(repo string) (*document, map[string]bool) {
 	return buildDocument(axes, routes, plugins), readProductMembers(repo)
 }
 
+// Render returns the plugin inventory JSON for repo. The unified generator
+// (gen-artifacts) uses it so both entry points write the same bytes.
+func Render(repo string) string {
+	doc, _ := collect(repo)
+	return renderDocument(doc)
+}
+
 // writeOutput regenerates the document.
 func writeOutput(repo, out string) int {
 	doc, _ := collect(repo)

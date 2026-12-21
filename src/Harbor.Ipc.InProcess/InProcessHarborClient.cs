@@ -9,6 +9,7 @@ using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
+using Harbor.Ipc.Protocol;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Ipc.InProcess;
 /// <summary>
@@ -185,6 +186,26 @@ public sealed class InProcessHarborClient : IHarborClient
     /// <inheritdoc />
     public async Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(
         string sessionId, CancellationToken ct = default) => await _sessionStore.GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
+
+    /// <inheritdoc />
+    public async Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+        string sessionId,
+        int limit,
+        string? beforeMessageId = null,
+        CancellationToken ct = default)
+    {
+        if (_sessionStore is IPagedSessionStore paged)
+        {
+            return await paged
+                .GetMessagesPageAsync(sessionId, limit, beforeMessageId, ct)
+                .ConfigureAwait(false);
+        }
+
+        Result<IReadOnlyList<AgentMessage>> all = await _sessionStore
+            .GetMessagesAsync(sessionId, ct)
+            .ConfigureAwait(false);
+        return all.Bind(messages => MessagePageSlicer.Slice(messages, limit, beforeMessageId));
+    }
 
     // ── Providers ──────────────────────────────────────────────────────────
 

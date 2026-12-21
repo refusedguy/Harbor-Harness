@@ -10,8 +10,12 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Tools;
+using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Commands;
+using Harbor.App.Cli.Repl;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Ipc;
+using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
@@ -216,6 +220,65 @@ public class AttachUxTests
     }
 
     [Test]
+    public async Task AttachPagedHistory_LoadsTailOnly_ThenPrependsEarlierPagesOnScrollUp()
+    {
+        Session target = ReplTestRig.MakeSession("attach-paged", "Paged session");
+        var history = new List<AgentMessage>();
+        for (int i = 0; i < 120; i++)
+        {
+            history.Add(TestMessages.User($"HISTORY-LINE-{i:000}", id: $"h{i}", sessionId: target.Id));
+        }
+
+        var client = new AttachFakeClient(target, history);
+        var attachStore = new AttachSessionStore(new RemoteSessionStore(client), client);
+        attachStore.MarkReady();
+        Session placeholder = ReplTestRig.MakeSession("placeholder", "Connecting");
+        using var rig = ReplTestRig.Create(sessionStore: attachStore, session: placeholder);
+
+        await rig.Runner.Sessions.SwitchToSessionAsync(target.Id, CancellationToken.None);
+
+        // Only the tail page crossed the wire; the full-history request was never sent.
+        await Assert.That(client.GetMessagesCalls).IsEqualTo(0);
+        await Assert.That(client.PageCalls).IsEqualTo(1);
+        await Assert.That(client.PageLimits[0]).IsEqualTo(SessionSwitchManager.HistoryPageSize);
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Length)
+            .IsEqualTo(SessionSwitchManager.HistoryPageSize);
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines[0].Text)
+            .IsEqualTo("HISTORY-LINE-070");
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines[^1].Text)
+            .IsEqualTo("HISTORY-LINE-119");
+
+        // Scroll up to the oldest loaded block and load one older page: the
+        // viewport stays unpinned and the anchor moves down by the prepended rows.
+        var timeline = rig.Runner._timeline;
+        _ = timeline.PrepareFrame(100, 10);
+        timeline.ScrollUp(1000);
+        _ = timeline.PrepareFrame(100, 10);
+        long beforeY = timeline.ScrollY;
+        await Assert.That(timeline.FollowTail).IsFalse();
+
+        bool loaded = await rig.Runner.Sessions.LoadEarlierHistoryAsync(CancellationToken.None);
+        await Assert.That(loaded).IsTrue();
+        await Assert.That(client.PageCalls).IsEqualTo(2);
+        await Assert.That(client.PageCursors[1]).IsEqualTo("h70");
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Length).IsEqualTo(100);
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines[0].Text)
+            .IsEqualTo("HISTORY-LINE-020");
+        await Assert.That(timeline.FollowTail).IsFalse();
+        await Assert.That(timeline.ScrollY).IsGreaterThan(beforeY);
+
+        bool loadedSecond = await rig.Runner.Sessions.LoadEarlierHistoryAsync(CancellationToken.None);
+        await Assert.That(loadedSecond).IsTrue();
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines.Length).IsEqualTo(120);
+        await Assert.That(rig.Runner._replStore.State.Chat.Lines[0].Text)
+            .IsEqualTo("HISTORY-LINE-000");
+
+        bool noMore = await rig.Runner.Sessions.LoadEarlierHistoryAsync(CancellationToken.None);
+        await Assert.That(noMore).IsFalse();
+        await Assert.That(client.PageCalls).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task ReconnectStatus_CountsDownSecondsFromDeadline()
     {
         const long now = 50_000;
@@ -243,6 +306,9 @@ public class AttachUxTests
         public int ConnectCalls { get; private set; }
         public int SubscribeCalls { get; private set; }
         public int GetMessagesCalls { get; private set; }
+        public int PageCalls { get; private set; }
+        public List<int> PageLimits { get; } = [];
+        public List<string?> PageCursors { get; } = [];
         public List<string> Prompts { get; } = [];
 
         public bool IsConnected => Connected;
@@ -312,6 +378,18 @@ public class AttachUxTests
         {
             GetMessagesCalls++;
             return Task.FromResult(Result.Success(_history));
+        }
+
+        public Task<Result<SessionMessagePage>> GetMessagesPageAsync(
+            string sessionId,
+            int limit,
+            string? beforeMessageId = null,
+            CancellationToken ct = default)
+        {
+            PageCalls++;
+            PageLimits.Add(limit);
+            PageCursors.Add(beforeMessageId);
+            return Task.FromResult(MessagePageSlicer.Slice(_history, limit, beforeMessageId));
         }
 
         public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>

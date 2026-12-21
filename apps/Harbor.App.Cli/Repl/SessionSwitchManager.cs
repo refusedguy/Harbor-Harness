@@ -54,6 +54,117 @@ internal sealed class SessionSwitchManager(
 {
     private readonly QuickSwitchSlots _quickSwitch = new();
 
+    /// <summary>Messages requested per history page (initial tail and scroll-up).</summary>
+    internal const int HistoryPageSize = 50;
+
+    private readonly Lock _historyPagingLock = new();
+    private string? _historySessionId;
+    private string? _historyOldestCursor;
+    private bool _historyHasEarlier;
+    private bool _historyLoadingEarlier;
+
+    /// <summary>Record the tail page loaded for <paramref name="sessionId" />.</summary>
+    internal void RecordPagedHistory(string sessionId, SessionMessagePage page)
+    {
+        lock (_historyPagingLock)
+        {
+            _historySessionId = sessionId;
+            _historyOldestCursor = page.NextCursor
+                ?? (page.Messages.Count > 0 ? page.Messages[0].Id : null);
+            _historyHasEarlier = page.HasEarlier;
+            _historyLoadingEarlier = false;
+        }
+    }
+
+    /// <summary>Drop paging state when a session is hydrated through another path.</summary>
+    internal void ResetPagedHistory()
+    {
+        lock (_historyPagingLock)
+        {
+            _historySessionId = null;
+            _historyOldestCursor = null;
+            _historyHasEarlier = false;
+            _historyLoadingEarlier = false;
+        }
+    }
+
+    /// <summary>
+    ///     Load the page before the oldest loaded message and prepend its blocks,
+    ///     lines and timeline geometry without moving the anchored viewport.
+    /// </summary>
+    internal async Task<bool> LoadEarlierHistoryAsync(CancellationToken ct)
+    {
+        if (host.SessionStore is not IPagedSessionStore paged)
+        {
+            return false;
+        }
+
+        string sessionId = host.SessionModel.Id;
+        string? before;
+        lock (_historyPagingLock)
+        {
+            if (!string.Equals(_historySessionId, sessionId, StringComparison.Ordinal)
+                || !_historyHasEarlier
+                || _historyLoadingEarlier
+                || string.IsNullOrEmpty(_historyOldestCursor))
+            {
+                return false;
+            }
+
+            _historyLoadingEarlier = true;
+            before = _historyOldestCursor;
+        }
+
+        try
+        {
+            var pageResult = await paged
+                .GetMessagesPageAsync(sessionId, HistoryPageSize, before, ct)
+                .ConfigureAwait(false);
+            if (pageResult.IsFailure)
+            {
+                host.Bridge.AppendSystemLine("! " + pageResult.Error);
+                host.WakeUp();
+                return false;
+            }
+
+            if (!string.Equals(host.SessionModel.Id, sessionId, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            SessionMessagePage page = pageResult.Value;
+            if (page.Messages.Count > 0)
+            {
+                host.Bridge.PrependHistory(page.Messages);
+                var lines = ToChatLines(page.Messages);
+                _ = host.Store.Dispatch(new ChatAppMsg.PrependLines(lines));
+            }
+
+            lock (_historyPagingLock)
+            {
+                if (string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
+                {
+                    _historyOldestCursor = page.NextCursor
+                        ?? (page.Messages.Count > 0 ? page.Messages[0].Id : _historyOldestCursor);
+                    _historyHasEarlier = page.HasEarlier;
+                }
+            }
+
+            host.WakeUp();
+            return true;
+        }
+        finally
+        {
+            lock (_historyPagingLock)
+            {
+                if (string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
+                {
+                    _historyLoadingEarlier = false;
+                }
+            }
+        }
+    }
+
     /// <summary>
     ///     Coordinator: guard → load → resolve → apply → replay → sidebar →
     ///     sync → announce. Each step lives on <see cref="ISessionSwitchTarget" />;
@@ -61,7 +172,7 @@ internal sealed class SessionSwitchManager(
     /// </summary>
     public async Task SwitchToSessionAsync(string sessionId, CancellationToken ct)
     {
-        ISessionSwitchTarget target = new HostSwitchTarget(host);
+        ISessionSwitchTarget target = new HostSwitchTarget(host, this);
 
         if (target.CheckGuard(sessionId) is { } denial)
         {
@@ -264,14 +375,14 @@ internal sealed class SessionSwitchManager(
 
     /// <summary>Refresh sidebar identity/usage for <paramref name="session" />.</summary>
     public Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct) =>
-        new HostSwitchTarget(host).RefreshSidebarAsync(session, history, ct);
+        new HostSwitchTarget(host, this).RefreshSidebarAsync(session, history, ct);
 
     /// <summary>
     ///     Default <see cref="ISessionSwitchTarget" /> over <see cref="IReplHost" />:
     ///     owns every host touchpoint (Bridge/Timeline/Selection/Screen/Sidebar/
     ///     Agent) so the coordinator steps stay envy-free (#197).
     /// </summary>
-    private sealed class HostSwitchTarget(IReplHost host) : ISessionSwitchTarget
+    private sealed class HostSwitchTarget(IReplHost host, SessionSwitchManager manager) : ISessionSwitchTarget
     {
         public string? CheckGuard(string sessionId)
         {
@@ -334,31 +445,56 @@ internal sealed class SessionSwitchManager(
             host.Timeline.Clear();
             host.Selection.Clear();
             host.ScrollTimelineToEnd();
+            manager.ResetPagedHistory();
 
             IReadOnlyList<AgentMessage>? messages = null;
             if (host.SessionStore is { } store)
             {
-                // #1744: the TRANSCRIPT, not the raw message list. A session whose
-                // last turn was cut in half is replayed with the interrupted calls
-                // closed and marked, so the reader SEES that the turn was never
-                // closed instead of wondering why a tool call has no answer.
-                var transcript = await store.GetTranscriptAsync(session.Id, ct).ConfigureAwait(false);
-                if (transcript.IsSuccess)
+                bool usedPage = false;
+                if (store is IPagedSessionStore paged)
                 {
-                    messages = transcript.Value.Messages;
+                    var page = await paged
+                        .GetMessagesPageAsync(session.Id, HistoryPageSize, null, ct)
+                        .ConfigureAwait(false);
+                    if (page.IsSuccess)
+                    {
+                        // Close unclosed turns at the true tail of the transcript;
+                        // earlier pages are prepended raw because their tool calls
+                        // may be answered in the already-loaded newer pages.
+                        messages = TranscriptInspector.CloseUnclosedToolCalls(page.Value.Messages);
+                        manager.RecordPagedHistory(session.Id, page.Value);
+                        usedPage = true;
+                    }
+                    else
+                    {
+                        Announce("! " + page.Error + " — показан исходный журнал сессии");
+                    }
                 }
-                else
-                {
-                    // The failure arm, and it is LOUD: a store that cannot report
-                    // a transcript state (an out-of-tree one) still has its
-                    // messages, so the reader gets them — without the
-                    // interrupted-turn marker, which is less and not wrong — but
-                    // the gap is said out loud instead of passing for a whole
-                    // transcript.
-                    Announce("! " + transcript.Error + " — показан исходный журнал сессии");
 
-                    var history = await store.GetMessagesAsync(session.Id, ct).ConfigureAwait(false);
-                    messages = history.IsSuccess ? history.Value : null;
+                if (!usedPage)
+                {
+                    // #1744: the TRANSCRIPT, not the raw message list. A session whose
+                    // last turn was cut in half is replayed with the interrupted calls
+                    // closed and marked, so the reader SEES that the turn was never
+                    // closed instead of wondering why a tool call has no answer.
+                    var transcript = await store.GetTranscriptAsync(session.Id, ct).ConfigureAwait(false);
+                    if (transcript.IsSuccess)
+                    {
+                        messages = transcript.Value.Messages;
+                    }
+                    else
+                    {
+                        // The failure arm, and it is LOUD: a store that cannot report
+                        // a transcript state (an out-of-tree one) still has its
+                        // messages, so the reader gets them — without the
+                        // interrupted-turn marker, which is less and not wrong — but
+                        // the gap is said out loud instead of passing for a whole
+                        // transcript.
+                        Announce("! " + transcript.Error + " — показан исходный журнал сессии");
+
+                        var history = await store.GetMessagesAsync(session.Id, ct).ConfigureAwait(false);
+                        messages = history.IsSuccess ? history.Value : null;
+                    }
                 }
             }
 

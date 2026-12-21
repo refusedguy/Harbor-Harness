@@ -65,7 +65,7 @@ CI regenerates the GIFs on TUI changes (`.github/workflows/demo.yml`).
 
 ### Install from a release (no .NET needed)
 
-Every `v*` tag ships self-contained NativeAOT binaries on the repo's [GitHub Releases](https://github.com/refusedguy/Harbor-Harness/releases) — no .NET SDK or runtime is required. Each archive contains the `harbor` binary plus the bundled `providers/` directory it reads at startup; `SHA256SUMS.txt` holds the checksums of all assets.
+Every `v*` tag ships self-contained NativeAOT binaries on the repo's [GitHub Releases](https://github.com/refusedguy/Harbor-Harness/releases) — no .NET SDK or runtime is required. Each archive contains the `Harbor.App.Cli` binary (`Harbor.App.Cli.exe` on Windows) plus the bundled `providers/` directory it reads at startup; `SHA256SUMS.txt` holds the checksums of all assets.
 
 | Asset | Platform |
 |---|---|
@@ -75,8 +75,18 @@ Every `v*` tag ships self-contained NativeAOT binaries on the repo's [GitHub Rel
 | `harbor-osx-x64.tar.gz` | macOS Intel |
 | `harbor-osx-arm64.tar.gz` | macOS Apple Silicon |
 
+Linux / macOS one-liner (detects the RID, verifies the download against
+`SHA256SUMS.txt`, installs into `/usr/local/lib/harbor` plus a
+`/usr/local/bin/harbor` shim; `--prefix ~/.local` for a rootless install,
+`--tag v0.8.0` to pin a release):
+
 ```bash
-# Linux / macOS
+curl -fsSL https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.sh | sh
+```
+
+Manual install, Linux x64:
+
+```bash
 mkdir -p ~/harbor && cd ~/harbor
 curl -L https://github.com/refusedguy/Harbor-Harness/releases/latest/download/harbor-linux-x64.tar.gz -o harbor.tar.gz
 tar -xzf harbor.tar.gz
@@ -86,7 +96,36 @@ export KILO_API_KEY=klo_...   # or your provider's key — see below
 ./Harbor.App.Cli
 ```
 
-Windows: download `harbor-win-x64.zip`, extract, run `Harbor.App.Cli.exe`.
+> **macOS Gatekeeper**: release binaries are unsigned and not notarized, so
+> macOS may block the first run with an "unidentified developer" dialog.
+> Either right-click `Harbor.App.Cli` in Finder and choose **Open** once, or
+> clear the quarantine attribute from a terminal (adjust the path to your
+> install prefix; `/usr/local` is the `install.sh` default):
+>
+> ```bash
+> xattr -d com.apple.quarantine /usr/local/lib/harbor/Harbor.App.Cli
+> ```
+
+Windows, PowerShell (5.1 or 7; detects `win-x64`/`win-arm64`, verifies the
+download against `SHA256SUMS.txt`, installs into
+`%LOCALAPPDATA%\Programs\Harbor` with a `harbor.cmd` shim, and adds that
+directory to the User PATH — no administrator rights needed):
+
+```powershell
+irm https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.ps1 | iex
+```
+
+Pinned release or custom options (`-Tag`, `-InstallDir`, `-NoPath`): save
+the script first, then run it — open a new terminal afterwards so the PATH
+change applies:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.ps1 -OutFile .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Tag v0.8.0
+```
+
+Manual Windows install: download `harbor-win-x64.zip` (or `harbor-win-arm64.zip`),
+extract it, and run `Harbor.App.Cli.exe` from that directory.
 
 > **Not shipped**: `linux-arm64` / `linux-musl-x64` binaries — NativeAOT cross-compilation for both needs toolchains the GitHub runners do not provide (reasoning is in `.github/workflows/release.yml`); build from source instead.
 

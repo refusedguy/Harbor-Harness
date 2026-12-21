@@ -41,12 +41,12 @@
 
 | # | Место | Формат | `M` | Поверхность |
 |---|---|---|---|---|
-| 1 | `StatusBarText.cs:42-48` | `F1` | upper | статус-бар проекции |
-| 2 | `PanelRows.cs:600-605` | `F1` для K, **`F2` для M** | upper | панель токенов |
-| 3 | `StatusViewModel.cs:202-207` | `0.#` | upper | виджет статуса |
-| 4 | `SideBarView.cs:635-640` | `0.#` | upper | заголовок сообщения |
-| 5 | `SideBarView.cs:424-457` | `0.#`, рукописный span-близнец №4 | upper | сайдбар |
-| 6 | `TuiViewModels.cs:108` | **без масштаба, без суффикса** | — | строка статуса plain/ANSI |
+| 1 | `StatusBarText.cs::TokensToCompact` | `F1` | upper | статус-бар проекции |
+| 2 | `PanelRows.cs::PanelText` | `F1` для K, **`F2` для M** | upper | панель токенов |
+| 3 | `StatusViewModel.cs::ContextBar` | `0.#` | upper | виджет статуса |
+| 4 | `SideBarView.cs::ValueLine` | `0.#` | upper | заголовок сообщения |
+| 5 | `SideBarView.cs::ContextGaugeColor` | `0.#`, рукописный span-близнец №4 | upper | сайдбар |
+| 6 | `TuiViewModels.cs::ContextPct` | **без масштаба, без суффикса** | — | строка статуса plain/ANSI |
 
 Три замечания к самой таблице, которые меняют решение:
 
@@ -56,14 +56,14 @@
    Вопрос не «верхний или нижний регистр суффикса», а конкретно «тысяча — это
    `K` или `k`».
 2. **Писатель №2 ломается сам о себя:** `F1` для `K` и `F2` для `M` в одной
-   строке (`PanelRows.cs:602` против `PanelRows.cs:604`). Внутренне
+   строке (`PanelRows.cs::PanelText` против `PanelRows.cs::PanelText`). Внутренне
    несогласован — это подтверждено, а не предположение.
 3. **Писатели №4 и №5 — не «сайдбар и его близнец».** Публичный строковый
-   `FormatTokens` в продукте вызывает только `StreamCoalescer.cs:309-317`
+   `FormatTokens` в продукте вызывает только `StreamCoalescer.cs::FinishThinkingStream`
    (заголовок сообщения: `● model · 4.2s · 12.3k↑ 5.2k↓`). Сайдбар же берёт
-   рукописного span-близнеца (`SideBarView.cs:181` → `SideBarView.cs:403`, `SideBarView.cs:414`). То есть
+   рукописного span-близнеца (`SideBarView.cs::SideBarView` → `SideBarView.cs::SideBarView`, `SideBarView.cs::ContextGaugeColor`). То есть
    это **две разные поверхности с разными читателями**, а доктринг
-   `SideBarView.cs:423` называет №5 «близнецом» №4 — докстринг устарел, он
+   `SideBarView.cs::ContextGaugeColor` называет №5 «близнецом» №4 — докстринг устарел, он
    описывает родство, которого на этих поверхностях больше нет. Счёт «пять»
    в #788 сошёлся случайно: там близнец посчитан за отдельную отрисовку.
 
@@ -71,32 +71,32 @@
 
 Их два, и оба выпадают из разговора осознанно.
 
-- **Занятость контекста** — `TuiViewModels.cs:105` (`ctx: {RequestTokens / 1000}k/{ContextPct}%`)
-  и `ContextUsage` (`src/Harbor.Abstractions.Contracts/Models/ContextUsage.cs:51`).
+- **Занятость контекста** — `TuiViewModels.cs::Formatted` (`ctx: {RequestTokens / 1000}k/{ContextPct}%`)
+  и `ContextUsage` (`src/Harbor.Abstractions.Contracts/Models/ContextUsage.cs::ContextUsage`).
   Это другая величина: `ContextUsage.DisplayedInputTokens` сам разделяет
   «оплачено» и «занято», и разделение намеренное (#623/#630). Сводить её с
   расходом — регресс, и §6 этот запрет повторяет.
 - **Capability модели** — `ModelEntryViewModel.Summary`
-  (`contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs:119-122`).
+  (`contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs::Summary`).
   Это факт каталога, а не измерение. Отдельный вопрос (удалить или
   доиспользовать), не часть нотации.
 
 ## §4. Что предыдущий разбор не увидел
 
-1. **Третья конвенция, `TuiViewModels.cs:108`.** Свойство `Formatted` в #788
+1. **Третья конвенция, `TuiViewModels.cs::ContextPct`.** Свойство `Formatted` в #788
    отнесено к величине B по его `ctx:`-части, но тем же свойством пишется и
    ячейка токенов — **сырым числом, без суффикса**. `TokensIn`/`TokensOut`
-   объявлены как `int` (`TuiViewModels.cs:57-61`), и `Formatted` подставляет их
-   напрямую. Эта строка — живая: `StatusBarView.cs:54,58` её пишет. Итог: одна
+   объявлены как `int` (`TuiViewModels.cs::RequestTokens`), и `Formatted` подставляет их
+   напрямую. Эта строка — живая: `StatusBarView.cs::StatusBarView` её пишет. Итог: одна
    сессия на 12 499 входных токенов читается как `12499↑ 87↓` на plain/ANSI,
    `12.5K↑ 87↓` в футере CellForge и `12.5k↑ 87↓` в виджете статуса. Расхождение
    не выровнено даже по семействам рендереров.
 2. **Два отчёта для модели пишут токены сырыми, по контракту:**
-   `src/Harbor.Tools.Builtin/Tools/Session/SessionReadTool.cs:143` и
-   `src/Harbor.Tools.Builtin/Tools/Task/TaskTool.cs:195`. Это не гард-мусор, а
+   `src/Harbor.Tools.Builtin/Tools/Session/SessionReadTool.cs::AppendLine` и
+   `src/Harbor.Tools.Builtin/Tools/Task/TaskTool.cs::TaskTool`. Это не гард-мусор, а
    уже существующее различие «сырое для модели, компактное для человека» —
    ровно то, которое money-рэтч объявил своими домами
-   (`MoneyCellSingleHomeRules.cs:206-211`). **На токенной стороне этих домов
+   (`MoneyCellSingleHomeRules.cs::Homes`). **На токенной стороне этих домов
    нет**, и любая охрана токена, написанная по образцу money, будет красной в
    первый же день. Это известно заранее — в отличие от money, где
    `SessionReadTool` пришлось добавлять в список домов постфактум.
@@ -115,39 +115,39 @@
    токенов** — они закреплены только строковыми литералами в тестах. Плюс
    манифест хешей `tests/fixtures/celldiff/screenshot-baselines.txt`: из пяти
    записей три снимаются с `SetUsage(120_000, 45_500, …)`
-   (`ScreenshotHashTests.cs:115-116`, перечень `ScreenshotHashTests.cs:99-103`).
+   (`ScreenshotHashTests.cs::SetUsage`, перечень `ScreenshotHashTests.cs::RenderCaptures`).
    Итог: цена перегенерации — **два текстовых золотых файла, два текстовых
    SVG-близнеца и один текстовый манифест хешей. Ноль бинарных файлов.**
    Про SVG-близлецов отдельная оговорка, они не очевидны: у каждого `ce3-*`
    золотого лежит `.svg` того же имени (`ce3-status-widths.svg`,
    `ce3-chat-screen.svg`), пишется он в update-режиме рядом с текстом
-   (`CelldiffGoldens.cs:42-45`) и **никогда не сравнивается** — `CelldiffGoldens.Verify`
+   (`CelldiffGoldens.cs::IsUpdateMode`) и **никогда не сравнивается** — `CelldiffGoldens.Verify`
    возвращает ожидаемое содержимое из `.golden.txt`, а SVG уходит в
    write-only артефакт «для человеческого просмотра»
-   (`CelldiffGoldens.cs:14-16`, `CelldiffGoldens.cs:30-35`). То есть SVG устаревает молча, и смена
+   (`CelldiffGoldens.cs::CelldiffGoldens`, `CelldiffGoldens.cs::FixtureDir`). То есть SVG устаревает молча, и смена
    одного символа в нём переезжает **все** последующие глифы: SVG рисует
    по одному `<text>` на символ с фиксированным шагом
    (`ce3-chat-screen.svg:253`), так что diff на этой паре файлов будет
    выглядеть как полный рефлоу — это ожидаемо, а не признак порчи.
-   Отдельно: докстринг `CelldiffGoldens.cs:14-16` утверждает «CI never regenerates»,
+   Отдельно: докстринг `CelldiffGoldens.cs::CelldiffGoldens` утверждает «CI never regenerates»,
    и это уже неверно — `goldens.yml` добавлен позже и делает ровно это
    (см. §5).
 5. **`ModelEntryViewModel` мёртв — и это проверяет гейт, а не только `rg`.**
    Формулировка в #788 («`rg ModelEntryViewModel` вне своего файла не даёт
    ничего») неточна: тип используется как тип элемента в
-   `contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs:88` рядом с объявлением. Точнее так — **ни один другой
+   `contrib/desktop-avalonia/src/Harbor.Desktop.ViewModels/ViewModels/SharedDataModels.cs::Models` рядом с объявлением. Точнее так — **ни один другой
    production-файл в `src/` и `apps/` на него не ссылается** (проверено: в
    `apps/` совпадений нет вообще), а гейт цитат именно это и проверяет:
-   `tools/check-doc-cites.py:353-370` штрафует `DOC-TYPE-UNWIRED` за
+   `tools/check-doc-cites.py::strip_comments_and_literals` штрафует `DOC-TYPE-UNWIRED` за
    объявленный тип без ссылок из другого production-файла. Так что «мёртвый»
    — не наблюдение, а механически проверяемый факт; и именно поэтому в шапке
    этого документа стоит `allow-unwired`.
 6. **Ни одна существующая тестовая пин-строка не стоит на `k`.** Все они на
-   `K`: `StatusBarFactsParityTests.cs:179-180,199`,
-   `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusProjectionTests.cs:102`, `StatusProjectorPanelTests.cs:74`,
-   `StatusSegmentOrderTests.cs:135,162`, `PanelWiringTests.cs:179,190,305`,
-   `CellForgeBuiltinPanelsTests.cs:372`, `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusMappersTests.cs:220`. На `k`
-   стоит только `SideBarViewTests.cs:51,106-111` (и это тест сайдбара, то есть
+   `K`: `StatusBarFactsParityTests.cs::FullRow_PaintsEveryProjectedCellVerbatim`,
+   `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusProjectionTests.cs::StatusProjectionTests`, `StatusProjectorPanelTests.cs::Idle_ProjectsIdleGlyph_AndNoSpinner`,
+   `StatusSegmentOrderTests.cs::StatusSegmentOrderTests`, `PanelWiringTests.cs::PanelWiringTests`,
+   `CellForgeBuiltinPanelsTests.cs::Help_WithRegistry_ListsPanels`, `contrib/desktop-avalonia/tests/Harbor.App.Avalonia.Tests/StatusMappersTests.cs::SessionStatusToText_ReturnsLabel`. На `k`
+   стоит только `SideBarViewTests.cs::FormatTokens_Scales` (и это тест сайдбара, то есть
    писателя №5). Это важно для цены: чтение тестов уже сказало «`K`», и
    смена нотации на `k` — это изменение **тестовых ожиданий**, а не
    обновление эталонов.
@@ -201,7 +201,7 @@ workflow instead»*.
 
 ## §6. Цена каждого варианта
 
-Общая часть для всех: прецедент уже есть — `UsdCell.cs:82` это канон
+Общая часть для всех: прецедент уже есть — `UsdCell.cs::ToUsd` это канон
 `F4`-конвенции денег, ровно тот же приём, что §6 повторяет для токенов
 (буква «A» у денег и буква «A» в таблице §1 — разные вещи, не путать).
 Различается только то, что именно приходится двигать.
@@ -210,10 +210,10 @@ workflow instead»*.
 
 | Что | Цена |
 |---|---|
-| Код продукта | 3 места: `StatusViewModel.cs:202-207`, `SideBarView.cs:635-640`, `PanelRows.cs:602` (только ветка `M`; ветка `K` на `PanelRows.cs:604` уже `F1`) + №6, если выбран |
-| Рукописный span-путь | `SideBarView.cs:424-457` придётся переписать: сейчас `if (tenth > 0 && …)` на `SideBarView.cs:453` глушит нулевую десятую, а `F1` требует печатать `.0` всегда. Это не правка литерала, а изменение условия и арифметики буфера в горячем пути |
+| Код продукта | 3 места: `StatusViewModel.cs::ContextBar`, `SideBarView.cs::ValueLine`, `PanelRows.cs::PanelText` (только ветка `M`; ветка `K` на `PanelRows.cs::PanelText` уже `F1`) + №6, если выбран |
+| Рукописный span-путь | `SideBarView.cs::ContextGaugeColor` придётся переписать: сейчас `if (tenth > 0 && …)` на `SideBarView.cs::SideBarView` глушит нулевую десятую, а `F1` требует печатать `.0` всегда. Это не правка литерала, а изменение условия и арифметики буфера в горячем пути |
 | Золотые кадры | **перегенерировать 2 текстовых `.golden.txt` + 2 текстовых `.svg` + 1 текстовый манифест хешей** (§4.4) — плюс ручная правка `*.svg` в `.github/workflows/goldens.yml:75-77`, иначе SVG останутся старыми молча |
-| Тестовые пин-строки | 1 файл: `SideBarViewTests.cs:51,106-111` |
+| Тестовые пин-строки | 1 файл: `SideBarViewTests.cs::FormatTokens_Scales` |
 | Прочее | `1.2K` / `1.5K` в остальных 7 файлах пин-строк **не меняются** — они уже на `K` |
 
 **Риск, который ничем не измеряется локально:** `F1` **расширяет** ячейку.
@@ -226,7 +226,7 @@ workflow instead»*.
 
 | Что | Цена |
 |---|---|
-| Код продукта | 2 места: `StatusBarText.cs:42-48`, `PanelRows.cs:600-605` |
+| Код продукта | 2 места: `StatusBarText.cs::TokensToCompact`, `PanelRows.cs::PanelText` |
 | Рукописный span-путь | **не трогается** — он уже в этой конвенции |
 | Золотые кадры | **ноль.** Все токеновые золотые рисуют виджет статуса, а он и есть канон этого варианта (§4.4) |
 | Тестовые пин-строки | ~12 строковых литералов в 7 файлах — все в `.cs`, ревьюятся глазом, ни одного бинарника |
@@ -243,8 +243,8 @@ workflow instead»*.
 
 | Что | Цена |
 |---|---|
-| Что делает | `StatusBarText.cs:42-48` и `PanelRows.cs:600-605` перестают масштабировать; ячейка растёт без предела: `12499↑ 87↓`, `1048323↑ 87↓` |
-| Кто за это платит | статус-бар и панель — самые узкие места; панель токенов на 10 колонок (`PanelRows.cs:77-83` выравнивает `PadLeft(12)`) начинает уезжать |
+| Что делает | `StatusBarText.cs::TokensToCompact` и `PanelRows.cs::PanelText` перестают масштабировать; ячейка растёт без предела: `12499↑ 87↓`, `1048323↑ 87↓` |
+| Кто за это платит | статус-бар и панель — самые узкие места; панель токенов на 10 колонок (`PanelRows.cs::PanelRows` выравнивает `PadLeft(12)`) начинает уезжать |
 | Золотые и пин-строки | те же 2 `.golden.txt` + 2 `.svg` + манифест + те же 7 файлов, что в A, плюс ломается контракт компактной ячейки из #488 |
 | Читатель | я его не вижу: «сколько токенов накопилось» на неограниченной ширине — это то, что статус-бар и делал до #488 |
 
@@ -256,21 +256,21 @@ workflow instead»*.
 Оценка, без переделки.
 
 **Что рэтч действительно делает.** Он не требует непринятого решения — это
-проверяемо по его же тексту (`MoneyCellSingleHomeRules.cs:48-52`: «There are
+проверяемо по его же тексту (`MoneyCellSingleHomeRules.cs::MoneyCellSingleHomeRules`: «There are
 legitimately TWO conventions and this file does NOT choose between them»). Он
 замораживает **число** писателей, обязывает каждого выжившего назвать причину
-(`MoneyCellSingleHomeRules.cs:180-212`), краснеет на шестом писателе, краснеет если канон исчез, и имеет
+(`MoneyCellSingleHomeRules.cs::Homes`), краснеет на шестом писателе, краснеет если канон исчез, и имеет
 посаженные контроли невакуумности. Стоячей красной сборки он не создаёт.
 
 **Опасение «рэтч учит `--no-verify`» — обоснованное, но адресованное не туда.**
-Оно записано в самом файле (`MoneyCellSingleHomeRules.cs:61-69`) и уже отвечено конструкцией: красным
+Оно записано в самом файле (`MoneyCellSingleHomeRules.cs::MoneyCellSingleHomeRules`) и уже отвечено конструкцией: красным
 становится не «решение не принято», а «кто-то добавил шестого». Это разные
 события с разными поводами.
 
 **Где опасение реализуется, и это уже видно.** На токенной стороне рэтч,
 написанный по money-образцу, будет красным **в первый день** на двух
 model-facing отчётах из §4.2 — деньги это уже проходили, и `SessionReadTool`
-пришлось добавить в список домов постфактум (`MoneyCellSingleHomeRules.cs:206-211`). Для токенов эти
+пришлось добавить в список домов постфактум (`MoneyCellSingleHomeRules.cs::Homes`). Для токенов эти
 дома известны заранее и могут быть объявлены сразу.
 
 **Вывод, который не является выбором нотации:** рэтч остаётся как есть.

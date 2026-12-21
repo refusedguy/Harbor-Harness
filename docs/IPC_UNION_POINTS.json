@@ -1,0 +1,226 @@
+{
+  "schemaVersion": 1,
+  "unions": [
+    {
+      "name": "Harbor.Ipc.Protocol.HarborEventData",
+      "declaration": "HarborEventData",
+      "source": "src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs",
+      "tags": [
+        {
+          "tag": 0,
+          "member": "HarborEventAgentStarted"
+        },
+        {
+          "tag": 1,
+          "member": "HarborEventMessageUpdate"
+        },
+        {
+          "tag": 2,
+          "member": "HarborEventMessageEnd"
+        },
+        {
+          "tag": 3,
+          "member": "HarborEventToolStart"
+        },
+        {
+          "tag": 4,
+          "member": "HarborEventToolEnd"
+        },
+        {
+          "tag": 5,
+          "member": "HarborEventTurnStart"
+        },
+        {
+          "tag": 6,
+          "member": "HarborEventTurnEnd"
+        },
+        {
+          "tag": 7,
+          "member": "HarborEventAgentEnded"
+        },
+        {
+          "tag": 8,
+          "member": "HarborEventAgentError"
+        },
+        {
+          "tag": 9,
+          "member": "HarborEventCompactionStarted"
+        },
+        {
+          "tag": 10,
+          "member": "HarborEventCompactionCompleted"
+        },
+        {
+          "tag": 11,
+          "member": "HarborEventSessionStats"
+        },
+        {
+          "tag": 12,
+          "member": "HarborEventToolUpdate"
+        },
+        {
+          "tag": 13,
+          "member": "HarborEventCompactionFailed"
+        }
+      ]
+    },
+    {
+      "name": "Harbor.Ipc.Protocol.HarborRequest",
+      "declaration": "HarborRequest",
+      "source": "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs",
+      "tags": [
+        {
+          "tag": 0,
+          "member": "StartAgentRequest"
+        },
+        {
+          "tag": 1,
+          "member": "AbortAgentRequest"
+        },
+        {
+          "tag": 2,
+          "member": "SendPromptRequest"
+        },
+        {
+          "tag": 3,
+          "member": "CreateSessionRequest"
+        },
+        {
+          "tag": 4,
+          "member": "ListSessionsRequest"
+        },
+        {
+          "tag": 5,
+          "member": "GetSessionRequest"
+        },
+        {
+          "tag": 6,
+          "member": "DeleteSessionRequest"
+        },
+        {
+          "tag": 7,
+          "member": "GetMessagesRequest"
+        },
+        {
+          "tag": 8,
+          "member": "ListProvidersRequest"
+        },
+        {
+          "tag": 9,
+          "member": "ListModelsRequest"
+        },
+        {
+          "tag": 10,
+          "member": "ListToolsRequest"
+        },
+        {
+          "tag": 11,
+          "member": "SubscribeToEventsRequest"
+        },
+        {
+          "tag": 12,
+          "member": "ConnectRequest"
+        },
+        {
+          "tag": 13,
+          "member": "DisconnectRequest"
+        },
+        {
+          "tag": 14,
+          "member": "PskAuthRequest"
+        },
+        {
+          "tag": 15,
+          "member": "UpdateSessionRequest"
+        },
+        {
+          "tag": 16,
+          "member": "GetMessagesPageRequest"
+        }
+      ]
+    },
+    {
+      "name": "Harbor.Ipc.Protocol.HarborResponse",
+      "declaration": "HarborResponse",
+      "source": "src/Harbor.Ipc.Abstractions/Protocol/HarborResponse.cs",
+      "tags": [
+        {
+          "tag": 0,
+          "member": "OkResponse"
+        },
+        {
+          "tag": 1,
+          "member": "ErrorResponse"
+        },
+        {
+          "tag": 2,
+          "member": "EventEnvelope"
+        }
+      ]
+    }
+  ],
+  "kindEnums": [
+    {
+      "name": "Harbor.Ipc.HarborEventKind",
+      "source": "src/Harbor.Ipc.Abstractions/HarborEvent.cs",
+      "members": [
+        {
+          "name": "AgentStarted",
+          "value": 0
+        },
+        {
+          "name": "MessageUpdate",
+          "value": 1
+        },
+        {
+          "name": "MessageEnd",
+          "value": 2
+        },
+        {
+          "name": "ToolStart",
+          "value": 3
+        },
+        {
+          "name": "ToolEnd",
+          "value": 4
+        },
+        {
+          "name": "TurnStart",
+          "value": 5
+        },
+        {
+          "name": "TurnEnd",
+          "value": 6
+        },
+        {
+          "name": "AgentEnded",
+          "value": 7
+        },
+        {
+          "name": "AgentError",
+          "value": 8
+        },
+        {
+          "name": "CompactionStarted",
+          "value": 9
+        },
+        {
+          "name": "CompactionCompleted",
+          "value": 10
+        },
+        {
+          "name": "SessionStats",
+          "value": 11
+        },
+        {
+          "name": "ToolUpdate",
+          "value": 12
+        },
+        {
+          "name": "CompactionFailed",
+          "value": 13
+        }
+      ]
+    }
+  ]
+}

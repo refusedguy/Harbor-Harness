@@ -159,6 +159,10 @@ public static class ChatAppReducer
             Chat = state.Chat with { Model = cr.Model, Provider = cr.Provider, AgentName = cr.AgentName }
         }),
         ChatAppMsg.AppendLine al => ReduceResult.NoOp(state.AddLine(al.Role, al.Text, al.ToolCallId)),
+        ChatAppMsg.PrependLines pl => ReduceResult.NoOp(state with
+        {
+            Chat = state.Chat with { Lines = pl.Lines.AddRange(state.Chat.Lines) }
+        }),
         ChatAppMsg.HydrateSession h => ReduceResult.NoOp(HydrateSession(state, h)),
         ChatAppMsg.SyncSessions ss => ReduceResult.NoOp(state with
         {

@@ -344,10 +344,10 @@ The modes are:
 | `tools/bin/harbor-gates-linux-x64 check-coverage-registry` | compiled: `tools/gates/check-coverage-registry` | the coverage registry (which file is deliberately uncovered, and why) still matches the tree | docs.yml, nightly.yml | coverage, selftest | gate | `--self-test` | `tools/coverage-registry.txt` | `--min-covered 400 --min-files 1200` |
 | `tools/check-contrast.py` | python | WCAG 2.1 AA contrast of the Avalonia theme token pairs is MEASURED from the real Dark.axaml/Light.axaml dictionaries (body ≥ 4.5:1, large/UI ≥ 3:1), not asserted from hex literals pinned in a test | docs.yml | contrast | gate | `--self-test` | — | `--min-pairs 8` |
 | `tools/check-accessible-names.py` | python | every focusable Avalonia control in a View AXAML declares an accessible name (Content, ToolTip.Tip or AutomationProperties.Name): a new nameless control fails with its `file:line`, and a ratchet row the tree no longer produces fails too, so the exception list can only shrink | docs.yml | accessible-names | gate | `--self-test` | `tools/accessible-names-baseline.txt` | `--min-files 46 --min-controls 96 --min-baseline 20` |
-| `tools/check-doc-cites.py` | python | a `file:line` in a normative document still points at a line, and a type it names is still built | docs.yml | cites, selftest | gate | `--self-test` | — | `--min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2` |
+| `tools/check-doc-cites.py` | python | a `file::Symbol` anchor in a normative document still names an identifier in that file, a legacy `file:line` still points at a line, and a type it names is still built | docs.yml | cites, selftest | gate | `--self-test` | — | `--min-files 2 --min-cites 100 --min-types 50 --min-api 12 --min-test-cites 70 --min-guide-usings 30 --min-base-lists 2` |
 | `tools/bin/harbor-gates-linux-x64 check-doc-facts` | compiled: `tools/gates/check-doc-facts` | a count the onboarding documents state still equals the count of tracked files | docs.yml | selftest, tree | gate | `--self-test` | — | `--min-facts 5` |
 | `tools/bin/harbor-gates-linux-x64 check-dup-jscpd` | compiled: `tools/gates/check-dup-jscpd` | the second duplication detector: jscpd over the whole maintained C# surface, against a committed snapshot of the clones the tree has today | docs.yml | dupjscpd, selftest | gate | `--self-test` | `tools/jscpd-baseline.json` | — |
-| `tools/bin/harbor-gates-linux-x64 check-event-topology` | compiled: `tools/gates/check-event-topology` | the producer table of `docs/EVENT_TOPOLOGY.md` names the tree's real `PublishAsync` call sites: every cited line holds a publish, every publish in the file is cited, and every file under `src/` and `apps/` that publishes has a row. The citation fence asks whether a line exists; in that table the line number is the content of the row, so the fence passed a table that named four sites where the file had seven | docs.yml | eventtopology, selftest | gate | `--self-test` | — | `--min-producers 8 --min-sites 38 --min-subscribers 24` |
+| `tools/bin/harbor-gates-linux-x64 check-event-topology` | compiled: `tools/gates/check-event-topology` | the producer and subscriber tables of `docs/EVENT_TOPOLOGY.md` and `docs/EVENT_BUS_SINKS.md` name the tree's real `PublishAsync` and `Subscribe` call sites by method anchor: every anchor resolves to a method that holds the call, every publish in the file is covered, and every file under `src/` and `apps/` that publishes has a row. A line-number row moved whenever code above it moved; a method anchor does not | docs.yml | eventtopology, selftest | gate | `--self-test` | — | `--min-producers 8 --min-sites 38 --min-subscribers 24` |
 | `tools/bin/harbor-gates-linux-x64 check-gate-bench-set` | compiled: `tools/gates/check-gate-bench-set` | the measured gate set is the set CI runs: every gate a workflow runs is in `bench/gates/tools.tsv` or in `bench/gates/excluded.tsv`, the exclusions carry a reason, and the measured row passes the arguments the workflow passes | docs.yml | benchset, selftest | gate | `--self-test` | — | `--min-gates 47` |
 | `tools/check-gate-policy.py` | python | this table still describes the gates the repository runs | docs.yml | gate-policy, selftest | gate | `--self-test` | `docs/CI_GATES.md` | `--min-gates 67` |
 | `tools/bin/harbor-gates-linux-x64 check-local-merge-loss` | compiled: `tools/gates/check-local-merge-loss` | a local squash-merge into dev dropped no content: what each merge removed is still missing | docs.yml | merge-loss, selftest, tree | gate | `--self-test` | `tools/merge-loss-exceptions.txt` | `--min-merges 1` |
@@ -377,6 +377,7 @@ The modes are:
 | `tools/bin/harbor-gates-linux-x64 contract-domains` | compiled: `tools/gates/contract-domains` | who uses the two contract roots: for every type of `Harbor.Abstractions.Contracts` and `Harbor.Abstractions`, the number of projects of the solution whose code names it; the groups of types with a consumer set of their own; which of those groups can move out without a dependency crossing the cut; and what one more assembly costs. The measurement issue #2113 asks for, and it is re-runnable: the same command before a split and after it says what the split bought. A measurement a human runs; only its self-test is called by CI | docs.yml | selftest | helper | `--self-test` | `tools/contract-domains-baseline.txt` | — |
 | `tools/bin/harbor-gates-linux-x64 coverage-report` | compiled: `tools/gates/coverage-report` | the per-project and per-file coverage report of a run | docs.yml, nightly.yml | coverage, selftest | reporter | `--self-test` | `tools/coverage-registry.txt` | `--min-files 1200` |
 | `tools/bin/harbor-gates-linux-x64 demo-repro` | compiled: `tools/gates/demo-repro` | the demo playback is reproducible, and the GIFs are within their frame budget | demo.yml, docs.yml | demo-gifs, demo-reproducibility, selftest | gate | `--self-test` | `assets/demo/baseline.json` | — |
+| `tools/bin/harbor-gates-linux-x64 gen-artifacts` | compiled: `tools/gates/gen-artifacts` | the unified `--write` generator for `docs/SEAM_GRAPH.md`, `docs/PLUGIN_INVENTORY.json`, `tests/Harbor.Architecture.Tests/rule-tiers.json` and `docs/IPC_UNION_POINTS.json`: `--check` fails when any committed artifact differs from the tree, `--write` regenerates all four, and `--self-test` proves a stale ledger, a mutated IPC union tag, a duplicate tag and an unledgered rule fail | docs.yml | genartifacts | gate | `--self-test` | — | `--min-unions 3 --min-tags 33` |
 | `tools/bin/harbor-gates-linux-x64 gen-e2e-shards` | compiled: `tools/gates/gen-e2e-shards` | generates the process plan of the headless Avalonia E2E suite. A tool a human runs, and no workflow runs it | docs.yml | selftest | helper | `--self-test` | — | — |
 | `tools/bin/harbor-gates-linux-x64 gen-plugin-inventory` | compiled: `tools/gates/gen-plugin-inventory` | the committed plugin inventory snapshot still matches the tree: the extension axes, the per-route verdicts and the plugins the repository ships, in the same schema the product writes at runtime for the live composition | docs.yml | plugininventory, selftest, tree | gate | `--self-test` | `docs/PLUGIN_INVENTORY.json` | `--min-axes 7 --min-routes 7 --min-plugins 6` |
 | `tools/bin/harbor-gates-linux-x64 gen-seam-graph` | compiled: `tools/gates/gen-seam-graph` | the committed seam graph still matches the tree: who implements a seam, who consumes it, who is registered in the container, and what each route does with each extension axis | docs.yml | selftest, tree | gate | `--self-test` | `docs/SEAM_GRAPH.md` | `--min-files 2523 --min-interfaces 191` |
@@ -518,6 +519,19 @@ against. The tree runner has its own fixtures: a gate of its list that
 nothing runs, a gate it runs without the floors of its own job, and a gate
 of its list that is not in the tree at all.
 
+## Release dry-run gate
+
+`.github/workflows/release.yml` has two paths. `workflow_dispatch` runs the
+same five-RID matrix, packaging and smokes as a pre-tag validation and uploads
+`harbor-release-dryrun`; it never creates a Release. A `v*` tag push must prove
+that dry run exists on the exact commit being tagged before `gh release
+create` runs: the `github-release` job queries the Actions API for a
+successful `workflow_dispatch` run at the tag commit, downloads the
+`harbor-release-dryrun` artifact, requires all five archives to be present and
+listed in `SHA256SUMS.txt`, and verifies the checksums. A tag whose commit has
+no validated dry-run artifact fails before the Release step, and the tag
+release keeps the same five-RID matrix as the dispatch path.
+
 ## Adding a gate
 
 1. Decide the question first, and put it in the header of the script. If the
@@ -548,6 +562,8 @@ implementation living in `tools/gates/<gate>/` instead of in
 
 1. The gate's name is the name of its directory and the name of its
    subcommand: `tools/gates/gen-seam-graph/` is `harbor-gates gen-seam-graph`.
+   The unified generator for the derived documents and ledgers is
+   `harbor-gates gen-artifacts --write` (check mode is `--check`).
 2. The sources use the standard library only, and there is no `go.sum`: a
    gate that fetched something at run time could not run on a runner with no
    network.

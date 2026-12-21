@@ -807,14 +807,34 @@ internal sealed class CellForgeReplRunner(
 
         try
         {
-            Result<IReadOnlyList<AgentMessage>> loaded = await store.GetMessagesAsync(sessionModel.Id, ct).ConfigureAwait(false);
-            if (loaded.IsFailure)
+            Sessions.ResetPagedHistory();
+            IReadOnlyList<AgentMessage> messages;
+            if (store is IPagedSessionStore paged)
             {
-                CellForgeReplRunnerLog.HistoryLoadFailed(core.Logger, loaded.Error);
-                return;
+                var page = await paged
+                    .GetMessagesPageAsync(sessionModel.Id, SessionSwitchManager.HistoryPageSize, null, ct)
+                    .ConfigureAwait(false);
+                if (page.IsFailure)
+                {
+                    CellForgeReplRunnerLog.HistoryLoadFailed(core.Logger, page.Error);
+                    return;
+                }
+
+                messages = TranscriptInspector.CloseUnclosedToolCalls(page.Value.Messages);
+                Sessions.RecordPagedHistory(sessionModel.Id, page.Value);
+            }
+            else
+            {
+                Result<IReadOnlyList<AgentMessage>> loaded = await store.GetMessagesAsync(sessionModel.Id, ct).ConfigureAwait(false);
+                if (loaded.IsFailure)
+                {
+                    CellForgeReplRunnerLog.HistoryLoadFailed(core.Logger, loaded.Error);
+                    return;
+                }
+
+                messages = loaded.Value;
             }
 
-            IReadOnlyList<AgentMessage> messages = loaded.Value;
             if (messages.Count > 0)
             {
                 Bridge.ResetMessageTracking();
@@ -919,6 +939,9 @@ internal sealed class CellForgeReplRunner(
     public Task<int> RunAsync(CancellationToken ct = default)
     {
         WireScreenActions();
+        _timeline.NearTopReached = () => TaskFireAndForget.Forget(
+            Sessions.LoadEarlierHistoryAsync(CancellationToken.None),
+            ex => CellForgeReplRunnerLog.EarlierHistoryLoadFailed(core.Logger, ex));
         // Seeded here rather than in a field initializer: a field initializer may
         // not read another instance field, and DiagnosticsSync needs the store
         // that this class owns. RunAsync is the first point where the object is
@@ -1025,4 +1048,7 @@ internal static partial class CellForgeReplRunnerLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Session picker open failed")]
     public static partial void SessionPickerOpenFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Loading an earlier history page failed")]
+    public static partial void EarlierHistoryLoadFailed(ILogger logger, Exception ex);
 }

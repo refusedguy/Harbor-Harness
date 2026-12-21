@@ -56,7 +56,7 @@ public static class HarborRequestTypes
     ///     The union lives in <c>Harbor.Ipc.Abstractions</c> because MessagePack's
     ///     static resolver is generated per assembly, so a request type declared
     ///     elsewhere could not be tagged, let alone serialized. Every type below
-    ///     is one of the 16 <c>[Union(n, typeof(T))]</c> members of
+    ///     is one of the 17 <c>[Union(n, typeof(T))]</c> members of
     ///     <c>HarborRequest.cs</c>. The equality test named in the type comment
     ///     fails CI if this list drifts from the declared union.
     /// </remarks>
@@ -67,6 +67,7 @@ public static class HarborRequestTypes
         typeof(CreateSessionRequest),
         typeof(DeleteSessionRequest),
         typeof(DisconnectRequest),
+        typeof(GetMessagesPageRequest),
         typeof(GetMessagesRequest),
         typeof(GetSessionRequest),
         typeof(ListModelsRequest),

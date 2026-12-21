@@ -26,23 +26,30 @@
   </PropertyGroup>
 
   <!-- NativeAOT publish defaults (per-project opt-in via PublishAot=true).
-       Dev/CI AOT publishes keep stack traces, readable resource messages, and
+       Dev/CI AOT publishes keep stack traces, readable resource messages and
        debug symbols so AOT-only failures are diagnosable; release.yml opts into
-       stripped binaries with -p:HarborReleaseSymbols=true. -->
+       stripped binaries with -p:HarborReleaseSymbols=true. Full EventPipe,
+       Metrics, debugger and HTTP activity diagnostics are opt-in with
+       -p:HarborDevDiagnostics=true so the regular CI and beta pipelines do not
+       change. -->
   <PropertyGroup Condition="'$(PublishAot)' == 'true'">
     <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">true</InvariantGlobalization>
     <StackTraceSupport Condition="'$(HarborReleaseSymbols)' == 'true'">false</StackTraceSupport>
     <StackTraceSupport Condition="'$(HarborReleaseSymbols)' != 'true'">true</StackTraceSupport>
     <DebuggerSupport>false</DebuggerSupport>
+    <DebuggerSupport Condition="'$(HarborDevDiagnostics)' == 'true' AND '$(HarborReleaseSymbols)' != 'true'">true</DebuggerSupport>
     <EventSourceSupport>false</EventSourceSupport>
+    <EventSourceSupport Condition="'$(HarborDevDiagnostics)' == 'true' AND '$(HarborReleaseSymbols)' != 'true'">true</EventSourceSupport>
     <HttpActivityPropagationSupport>false</HttpActivityPropagationSupport>
+    <HttpActivityPropagationSupport Condition="'$(HarborDevDiagnostics)' == 'true' AND '$(HarborReleaseSymbols)' != 'true'">true</HttpActivityPropagationSupport>
     <MetricsSupport>false</MetricsSupport>
+    <MetricsSupport Condition="'$(HarborDevDiagnostics)' == 'true' AND '$(HarborReleaseSymbols)' != 'true'">true</MetricsSupport>
     <UseSystemResourceKeys Condition="'$(HarborReleaseSymbols)' == 'true'">true</UseSystemResourceKeys>
     <UseSystemResourceKeys Condition="'$(HarborReleaseSymbols)' != 'true'">false</UseSystemResourceKeys>
     <StripSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</StripSymbols>
     <StripSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</StripSymbols>
     <IlcTrimMetadata>true</IlcTrimMetadata>
-    <IlcOptimizationPreference>Size</IlcOptimizationPreference>
+    <OptimizationPreference>Size</OptimizationPreference>
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</TrimmerRemoveSymbols>
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
   </PropertyGroup>

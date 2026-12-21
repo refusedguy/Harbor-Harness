@@ -83,6 +83,7 @@ import (
 	contractdomains "harbor.local/gates/contract-domains"
 	coveragereport "harbor.local/gates/coverage-report"
 	demorepro "harbor.local/gates/demo-repro"
+	genartifacts "harbor.local/gates/gen-artifacts"
 	gene2eshards "harbor.local/gates/gen-e2e-shards"
 	genplugininventory "harbor.local/gates/gen-plugin-inventory"
 	genseamgraph "harbor.local/gates/gen-seam-graph"
@@ -324,6 +325,11 @@ var registry = []registered{
 		name:    "demo-repro",
 		summary: "the demo GIFs are reproducible, and the baseline manifest is well-formed",
 		run:     demorepro.Run,
+	},
+	{
+		name:    "gen-artifacts",
+		summary: "regenerates the derived artifacts: seam graph, plugin inventory, rule tiers and IPC union points",
+		run:     genartifacts.Run,
 	},
 	{
 		name:    "gen-e2e-shards",
