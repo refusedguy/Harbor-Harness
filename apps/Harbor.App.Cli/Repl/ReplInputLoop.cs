@@ -252,7 +252,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         return false;
     }
 
-    private async Task<bool> TryHandleFileLinkClickAsync(in MouseEvent mouse, CancellationToken ct)
+    private async Task<bool> TryHandleFileLinkClickAsync(MouseEvent mouse, CancellationToken ct)
     {
         if (!host.Screen.Timeline.Rect.Contains(mouse.Column, mouse.Row)
             || !FileLineLinker.TryTargetAt(
