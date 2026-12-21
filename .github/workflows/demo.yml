@@ -149,7 +149,7 @@ on:
         type: string
         default: "20"
       duration_tolerance_ms:
-        description: "Allowed absolute duration deviation from baseline, in milliseconds. The default 1000 spans two normalised screen runs (2 x 6 frames at 12 fps); see the header note on the measured hero and approval distributions."
+        description: "Allowed absolute duration deviation from baseline, in milliseconds. The default 1000 spans four normalised raw-state runs (4 x 6 frames at 24 fps); see the header note on the measured hero and approval distributions."
         type: string
         default: "1000"
       record_baseline:
@@ -219,6 +219,32 @@ jobs:
 
       - name: Build CLI (tapes run the Release binary)
         run: dotnet build apps/Harbor.App.Cli -c Release
+
+      # Scenarios first (W11): every tests/Harbor.App.Cli.Tests/Scenarios/*.ui-debug.json
+      # below must run headlessly and show its feature marker before any tape
+      # records. A scenario that stops driving its feature fails the run here,
+      # where the marker names the feature, instead of silently producing a
+      # GIF that no longer shows it. Queued prompts and the /context modal have
+      # no ui-debug op on origin/dev (the driver exposes queuedCount but cannot
+      # enqueue, and has no ContextBreakdownOverlay), so they have no scenario
+      # and no GIF until the driver grows those ops.
+      - name: Verify ui-debug scenarios
+        run: |
+          set -euo pipefail
+          cli="apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli"
+          check_scenario() {
+            name="$(basename "$1" .ui-debug.json)"
+            out="$RUNNER_TEMP/$name.jsonl"
+            "$cli" ui-debug "$1" --output "$out"
+            if ! grep -q "$2" "$out"; then
+              echo "::error::$1 ran but does not contain marker: $2"
+              exit 1
+            fi
+            echo "ok: $1 contains marker $2"
+          }
+          check_scenario "tests/Harbor.App.Cli.Tests/Scenarios/parallel-subagents.ui-debug.json" '"kind":"sub-agent"'
+          check_scenario "tests/Harbor.App.Cli.Tests/Scenarios/settings.ui-debug.json" '"open":true'
+          check_scenario "tests/Harbor.App.Cli.Tests/Scenarios/inline-diff.ui-debug.json" 'int y = 3'
 
       # Pinned recorder: vhs + ttyd + the one font the tapes ask for, each
       # sha256-verified. vhs-action is not used because it always installs the

@@ -1,0 +1,17 @@
+{
+  "name": "settings",
+  "cols": 120,
+  "rows": 30,
+  "sidebar": false,
+  "grid": true,
+  "model": "gpt-x",
+  "steps": [
+    { "op": "text", "text": "/settings" },
+    { "op": "key", "key": "enter" },
+    { "op": "frame" },
+    { "op": "key", "key": "down" },
+    { "op": "frame" },
+    { "op": "key", "key": "escape" },
+    { "op": "frame" }
+  ]
+}

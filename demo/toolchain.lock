@@ -67,7 +67,7 @@ FONT_ARCHIVE=JetBrainsMono-2.304.zip
 FONT_URL=https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip
 FONT_SHA256=6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf
 
-GIF_FPS=12
+GIF_FPS=24
 GIF_WIDTH=1200
 GIF_HEIGHT=620
 
@@ -80,8 +80,18 @@ GIF_HEIGHT=620
 #   of silently changing the envelope. Headroom over the current largest scene
 #   (markdown, 50 screens) is deliberate: a scene may grow, and growing into the
 #   ceiling is the signal to re-tune rather than to let the GIF drift.
+#
+# Playback cadence, measured on the committed GIFs (2026-12-21): decoded pixels
+# show each visible screen held for 12 frames at 12 fps — 1000 ms — because the
+# raw capture carries two encoder runs per painted screen and the normaliser
+# holds each run for GIF_STATE_FRAMES frames. At 24 fps with the same
+# GIF_STATE_FRAMES=6 the visible hold halves to ~500 ms and the settled tail
+# (GIF_TAIL_FRAMES=48) stays at ~2 s. The tape sampling rate stays 12 fps: a
+# painted screen is held for 750 ms in the source playback, so 12 samples per
+# second already catch every screen several times, and raising the sampling
+# rate cannot create screens the source never painted.
 GIF_STATE_FRAMES=6
-GIF_TAIL_FRAMES=24
+GIF_TAIL_FRAMES=48
 GIF_FRAMES=432
 
 # Minimum DISTINCT screens each recorded scene must still show (issue #2509).
@@ -135,9 +145,10 @@ DEMO_LINE_HOLD=0.25
 # frame for HARBOR_DEMO_STEP_MS, which run-scene.sh exports from the value below.
 #
 # The same frame-locked rule as DEMO_LINE_HOLD: one step must be a whole number
-# of 1/GIF_FPS sampling intervals, or a screen slips between two captures and
-# the two passes of the record-twice check end up comparing different screen
-# sequences. 250 ms = 3 x 1/12 s, the same multiple DEMO_LINE_HOLD uses.
+# of sampling intervals, or a screen slips between two captures and the two
+# passes of the record-twice check end up comparing different screen
+# sequences. 250 ms = 3 x the 12 fps tape sampling interval, and also 6 x the
+# 24 fps playback interval (1/GIF_FPS), the same multiple DEMO_LINE_HOLD uses.
 DEMO_CELLFORGE_STEP_MS=250
 
 # The cell-diff path holds after the CLI exits, before the script returns.
