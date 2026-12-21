@@ -1,5 +1,6 @@
 using System.IO;
 using Harbor.App.Cli.Commands;
+using Harbor.TestKit;
 using TUnit.Assertions;
 using TUnit.Core;
 
@@ -65,10 +66,8 @@ public sealed class UiDebugVerbTests
     [Test]
     public async Task UiDebug_ParallelSubAgentsScenario_CardTranscriptAndBack()
     {
-        string scenarioPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Scenarios",
-            "parallel-subagents.ui-debug.json");
+        string scenarioPath = RepoPaths.Combine(
+            "tests", "Harbor.App.Cli.Tests", "Scenarios", "parallel-subagents.ui-debug.json");
         string outputPath = Path.Combine(
             Path.GetTempPath(),
             "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
