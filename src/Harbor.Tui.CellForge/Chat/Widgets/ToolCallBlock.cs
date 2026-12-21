@@ -869,7 +869,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         }
     }
 
-    private static void PaintClippedText(
+    internal static void PaintClippedText(
         ScreenBuffer buffer,
         int x,
         int y,
@@ -1221,7 +1221,7 @@ internal static class DiffRenderer
                 _ => WithBackground(ChatPalette.ToolBody, background),
             };
 
-            PaintClippedText(buffer, x, y + row, line, avail, style);
+            ToolCallBlock.PaintClippedText(buffer, x, y + row, line, avail, style);
             row++;
             shown++;
         }
