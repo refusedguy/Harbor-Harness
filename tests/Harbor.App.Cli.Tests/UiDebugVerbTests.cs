@@ -63,6 +63,37 @@ public sealed class UiDebugVerbTests
     }
 
     [Test]
+    public async Task UiDebug_ParallelSubAgentsScenario_CardTranscriptAndBack()
+    {
+        string scenarioPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Scenarios",
+            "parallel-subagents.ui-debug.json");
+        string outputPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            await Assert.That(File.Exists(scenarioPath)).IsTrue();
+            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            await Assert.That(exit).IsEqualTo(0);
+            string[] lines = await File.ReadAllLinesAsync(outputPath);
+            await Assert.That(lines.Length).IsEqualTo(3);
+            await Assert.That(lines[0]).Contains("\"kind\":\"sub-agent\"");
+            await Assert.That(lines[0]).Contains("explore");
+            await Assert.That(lines[0]).Contains("plan");
+            await Assert.That(lines[1]).Contains("found parsers");
+            await Assert.That(lines[2]).Contains("explore");
+            await Assert.That(lines[2]).DoesNotContain("found parsers");
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
+    }
+
+    [Test]
     public async Task UiDebug_MissingScenario_FailsClosed()
     {
         int exit = CafUiDebugCommands.Run(

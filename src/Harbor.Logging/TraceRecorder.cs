@@ -265,6 +265,7 @@ public sealed class TraceRecorder : IDisposable
             writer.WriteString("ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteString("kind", kind);
             writer.WriteString("session_id", sessionId);
+            WriteLinkage(writer, activity);
             WriteDouble(writer, "duration_ms", Math.Round(activity.Duration.TotalMilliseconds, 3));
             string? error = null;
             if (kind == "turn")
@@ -337,6 +338,7 @@ public sealed class TraceRecorder : IDisposable
             writer.WriteString("ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteString("kind", "provider");
             writer.WriteString("session_id", sessionId);
+            WriteLinkage(writer, activity);
             WriteDouble(writer, "duration_ms", Math.Round(activity.Duration.TotalMilliseconds, 3));
             WriteSafeText(writer, "op", "call");
             WriteSafeText(writer, "provider", TagText(activity, "gen_ai.provider.name"));
@@ -374,6 +376,7 @@ public sealed class TraceRecorder : IDisposable
             writer.WriteString("ts", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
             writer.WriteString("kind", kind);
             writer.WriteString("session_id", sessionId);
+            WriteLinkage(writer, activity);
             WriteDouble(writer, "duration_ms", Math.Round(activity.Duration.TotalMilliseconds, 3));
             if (kind == "ipc")
             {
@@ -538,6 +541,28 @@ public sealed class TraceRecorder : IDisposable
 
     private static void WriteText(Utf8JsonWriter writer, string name, string? value) { if (value is not null) writer.WriteString(name, value); }
     private static void WriteSafeText(Utf8JsonWriter writer, string name, string? value) { if (value is not null) writer.WriteString(name, TraceRedaction.RedactText(value)); }
+
+    private static void WriteLinkage(Utf8JsonWriter writer, Activity activity)
+    {
+        WriteText(writer, "parent_session_id", SanitizeLinkage(AncestorTagText(activity, "parent_session_id")));
+        WriteText(writer, "subagent_id", SanitizeLinkage(AncestorTagText(activity, "subagent_id")));
+    }
+
+    private static string? SanitizeLinkage(string? value) =>
+        string.IsNullOrEmpty(value) ? null : SanitizeSessionId(value);
+
+    private static string? AncestorTagText(Activity activity, string key)
+    {
+        int depth = 0;
+        for (Activity? current = activity; current is not null && depth < 32; current = current.Parent, depth++)
+        {
+            string? value = TagText(current, key);
+            if (!string.IsNullOrEmpty(value))
+                return value;
+        }
+
+        return null;
+    }
     private static void WriteLong(Utf8JsonWriter writer, string name, long? value) { if (value.HasValue) writer.WriteNumber(name, value.Value); }
     private static void WriteDouble(Utf8JsonWriter writer, string name, double? value) { if (value is { } number && double.IsFinite(number)) writer.WriteNumber(name, number); }
 }
