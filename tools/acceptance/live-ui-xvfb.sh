@@ -1,0 +1,485 @@
+#!/usr/bin/env bash
+# Capture deterministic static screens and optional live OpenRouter scenarios.
+#
+# Usage:
+#   tools/acceptance/live-ui-xvfb.sh <binary> <workspace-dir> <out-dir> \
+#     [--mode static|live|all] [--config FILE|DIR] [--home DIR]
+#
+# Mode defaults to $LIVE_UI_MODE or static. Config defaults to
+# $LIVE_UI_CONFIG (file or directory containing config.json). HOME base
+# defaults to $LIVE_UI_HOME or <out-dir>/work.
+#
+# Live scenarios run only when HARBOR_LIVE=1 and OPENROUTER_API_KEY is set.
+# The key is inherited by the live Harbor process and is never printed or
+# written to artifacts. Every scenario gets a fresh HOME and workspace.
+set -euo pipefail
+export LC_ALL=C
+
+usage() {
+  cat <<'EOF'
+Usage: tools/acceptance/live-ui-xvfb.sh <binary> <workspace-dir> <out-dir> [options]
+
+  binary         Harbor.App.Cli executable
+  workspace-dir  parent directory for fresh per-scenario workspaces
+  out-dir        output directory for screenshots, logs, and work state
+
+Options:
+  --mode MODE    static, live, or all (default: $LIVE_UI_MODE or static)
+  --config PATH  config file or directory containing config.json
+                 (default: $LIVE_UI_CONFIG or built-in cellforge template)
+  --home DIR     parent directory for fresh per-scenario HOME trees
+                 (default: $LIVE_UI_HOME or <out-dir>/work)
+
+Environment:
+  HARBOR_LIVE=1 and OPENROUTER_API_KEY enable live OpenRouter scenarios.
+  LIVE_UI_MODE, LIVE_UI_CONFIG, LIVE_UI_HOME provide the option defaults.
+EOF
+}
+
+ORIG_ARGS=("$@")
+MODE="${LIVE_UI_MODE:-static}"
+CONFIG_PATH="${LIVE_UI_CONFIG:-}"
+HOME_BASE="${LIVE_UI_HOME:-}"
+positionals=()
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --mode)
+      if [ "$#" -lt 2 ]; then
+        echo "live-ui-xvfb: --mode needs a value" >&2
+        exit 2
+      fi
+      MODE="$2"
+      shift 2
+      ;;
+    --mode=*)
+      MODE="${1#*=}"
+      shift
+      ;;
+    --config)
+      if [ "$#" -lt 2 ]; then
+        echo "live-ui-xvfb: --config needs a value" >&2
+        exit 2
+      fi
+      CONFIG_PATH="$2"
+      shift 2
+      ;;
+    --config=*)
+      CONFIG_PATH="${1#*=}"
+      shift
+      ;;
+    --home)
+      if [ "$#" -lt 2 ]; then
+        echo "live-ui-xvfb: --home needs a value" >&2
+        exit 2
+      fi
+      HOME_BASE="$2"
+      shift 2
+      ;;
+    --home=*)
+      HOME_BASE="${1#*=}"
+      shift
+      ;;
+    --)
+      shift
+      positionals+=("$@")
+      break
+      ;;
+    -*)
+      echo "live-ui-xvfb: unknown option: $1" >&2
+      exit 2
+      ;;
+    *)
+      positionals+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ "${#positionals[@]}" -ne 3 ]; then
+  usage >&2
+  exit 2
+fi
+
+BIN="${positionals[0]}"
+WORKSPACE_DIR="${positionals[1]}"
+OUT_DIR="${positionals[2]}"
+
+case "$MODE" in
+  static|live|all) ;;
+  *)
+    echo "live-ui-xvfb: mode must be static, live, or all: $MODE" >&2
+    exit 2
+    ;;
+esac
+
+live_enabled() {
+  [ "${HARBOR_LIVE:-0}" = "1" ] && [ -n "${OPENROUTER_API_KEY:-}" ]
+}
+
+if [ "$MODE" = "live" ] && ! live_enabled; then
+  echo "live-ui-xvfb: live mode skipped (set HARBOR_LIVE=1 and OPENROUTER_API_KEY)" >&2
+  exit 0
+fi
+
+missing=()
+for tool in ghostty xvfb-run xdotool import git; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    missing+=("$tool")
+  fi
+done
+if [ "${#missing[@]}" -gt 0 ]; then
+  echo "live-ui-xvfb: missing required commands: ${missing[*]}" >&2
+  echo "live-ui-xvfb: install Ghostty, xvfb (xvfb-run), xdotool, ImageMagick (import), and git; see tools/acceptance/README.md" >&2
+  exit 1
+fi
+
+if [ "${LIVE_UI_UNDER_XVFB:-0}" != "1" ]; then
+  export LIVE_UI_UNDER_XVFB=1
+  exec xvfb-run -a -s "-screen 0 1600x1000x24" bash "$0" "${ORIG_ARGS[@]}"
+fi
+
+if [ ! -x "$BIN" ]; then
+  echo "live-ui-xvfb: binary is not executable: $BIN" >&2
+  exit 1
+fi
+
+abs_dir() {
+  mkdir -p "$1"
+  (cd "$1" && pwd -P)
+}
+
+abs_file() {
+  local parent
+  parent="$(cd "$(dirname "$1")" && pwd -P)"
+  printf '%s/%s\n' "$parent" "$(basename "$1")"
+}
+
+BIN="$(abs_file "$BIN")"
+WORKSPACE_DIR="$(abs_dir "$WORKSPACE_DIR")"
+OUT_DIR="$(abs_dir "$OUT_DIR")"
+
+if [ -n "$CONFIG_PATH" ]; then
+  if [ -f "$CONFIG_PATH" ]; then
+    CONFIG_PATH="$(abs_file "$CONFIG_PATH")"
+  elif [ -d "$CONFIG_PATH" ] && [ -f "$CONFIG_PATH/config.json" ]; then
+    CONFIG_PATH="$(cd "$CONFIG_PATH" && pwd -P)/config.json"
+  else
+    echo "live-ui-xvfb: config path is not a file or a directory with config.json: $CONFIG_PATH" >&2
+    exit 1
+  fi
+fi
+
+if [ -n "$HOME_BASE" ]; then
+  HOME_BASE="$(abs_dir "$HOME_BASE")"
+else
+  HOME_BASE="$(abs_dir "$OUT_DIR/work")"
+fi
+
+run_id="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+WORK_HOME="$HOME_BASE/$run_id"
+WORK_WS_ROOT="$WORKSPACE_DIR/$run_id"
+mkdir -p "$WORK_HOME" "$WORK_WS_ROOT"
+
+CUR_SCENARIO=""
+CUR_HOME=""
+CUR_WS=""
+CUR_TMP=""
+GPID=""
+
+write_default_config() {
+  local dest="$1"
+  cat >"$dest" <<'JSON'
+{
+  "provider": "openrouter",
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "agent": "code",
+  "tui": "cellforge",
+  "storage": "jsonl",
+  "onboarded": true,
+  "onboardingCompleted": true,
+  "defaultProvider": "openrouter",
+  "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "storageBackend": "jsonl",
+  "ui": null,
+  "settings": {
+    "theme": "harbor-warm",
+    "tokenDisplayMode": "compact",
+    "showSidebar": true,
+    "sidebarMode": "auto",
+    "mascot": "footer",
+    "resumeByCwd": false,
+    "vimMode": false,
+    "lastSettingsCategory": "general",
+    "showTimestamps": false,
+    "compactToolOutput": false,
+    "autoReloadPlugins": true,
+    "pluginsEnabled": true,
+    "skillFreshnessPill": true,
+    "showDiagnostics": true,
+    "showTrace": true
+  },
+  "apiKeys": {},
+  "providers": {},
+  "enabledPlugins": [],
+  "disabledTools": [],
+  "maxSteps": 50,
+  "costLimit": 10,
+  "permissions": {
+    "code": [
+      {"Permission":"bash","Pattern":"*","Action":0},
+      {"Permission":"write","Pattern":"*","Action":0},
+      {"Permission":"edit","Pattern":"*","Action":0},
+      {"Permission":"read","Pattern":"*","Action":0},
+      {"Permission":"glob","Pattern":"*","Action":0},
+      {"Permission":"grep","Pattern":"*","Action":0},
+      {"Permission":"patch","Pattern":"*","Action":0},
+      {"Permission":"tree","Pattern":"*","Action":0},
+      {"Permission":"lsp","Pattern":"*","Action":0}
+    ]
+  }
+}
+JSON
+}
+
+prepare_scenario() {
+  local scenario="$1"
+  CUR_SCENARIO="$scenario"
+  CUR_HOME="$WORK_HOME/$scenario/home"
+  CUR_WS="$WORK_WS_ROOT/$scenario/ws"
+  CUR_TMP="$WORK_HOME/$scenario/tmp"
+
+  rm -rf "$CUR_HOME" "$CUR_WS" "$CUR_TMP"
+  mkdir -p "$CUR_HOME/.harbor" "$CUR_HOME/.config" "$CUR_HOME/.cache" \
+    "$CUR_HOME/.local/share" "$CUR_WS" "$CUR_TMP"
+  if [ -n "$CONFIG_PATH" ]; then
+    cp "$CONFIG_PATH" "$CUR_HOME/.harbor/config.json"
+  else
+    write_default_config "$CUR_HOME/.harbor/config.json"
+  fi
+
+  git -C "$CUR_WS" init -q
+  git -C "$CUR_WS" config user.email test@example.com
+  git -C "$CUR_WS" config user.name test
+  printf 'alpha\n' >"$CUR_WS/alpha.txt"
+  printf 'beta\n' >"$CUR_WS/beta.txt"
+  printf '# Demo\n' >"$CUR_WS/README.md"
+  git -C "$CUR_WS" add .
+  git -C "$CUR_WS" commit -qm init
+}
+
+shoot() {
+  local name="$1"
+  if ! import -window root "$OUT_DIR/$name.png" 2>/dev/null; then
+    echo "live-ui-xvfb: screenshot failed: $name" >&2
+    return 1
+  fi
+  echo "shot $name"
+}
+
+send_text() {
+  xdotool type --delay 15 -- "$1"
+  sleep 0.4
+}
+
+send_key() {
+  xdotool key "$1"
+  sleep 0.5
+}
+
+launch() {
+  local scenario="$1"
+  local live_mode="$2"
+  prepare_scenario "$scenario"
+  local log="$OUT_DIR/harbor-$scenario.log"
+
+  cd "$CUR_WS"
+  if [ "$live_mode" = "live" ]; then
+    ghostty --gtk-single-instance=false --window-decoration=false \
+      --window-width=160 --window-height=42 --font-size=11 \
+      -e env -u HARBOR_HOME \
+      HOME="$CUR_HOME" \
+      XDG_CONFIG_HOME="$CUR_HOME/.config" \
+      XDG_CACHE_HOME="$CUR_HOME/.cache" \
+      XDG_DATA_HOME="$CUR_HOME/.local/share" \
+      TMPDIR="$CUR_TMP" \
+      HARBOR_TUI=cellforge HARBOR_SKIP_ONBOARDING=1 \
+      "$BIN" >"$log" 2>&1 &
+  else
+    ghostty --gtk-single-instance=false --window-decoration=false \
+      --window-width=160 --window-height=42 --font-size=11 \
+      -e env -u HARBOR_HOME -u OPENROUTER_API_KEY \
+      -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u DEEPSEEK_API_KEY \
+      HOME="$CUR_HOME" \
+      XDG_CONFIG_HOME="$CUR_HOME/.config" \
+      XDG_CACHE_HOME="$CUR_HOME/.cache" \
+      XDG_DATA_HOME="$CUR_HOME/.local/share" \
+      TMPDIR="$CUR_TMP" \
+      HARBOR_TUI=cellforge HARBOR_SKIP_ONBOARDING=1 \
+      "$BIN" >"$log" 2>&1 &
+  fi
+  GPID=$!
+
+  sleep 4
+  local wid="" tries=0
+  while [ -z "$wid" ] && [ "$tries" -lt 20 ]; do
+    wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+    if [ -z "$wid" ]; then
+      sleep 0.5
+      tries=$((tries + 1))
+    fi
+  done
+  if [ -z "$wid" ]; then
+    echo "live-ui-xvfb: $scenario: ghostty window not found" >&2
+    tail -n 20 "$log" >&2 || true
+    return 1
+  fi
+  xdotool windowactivate "$wid" 2>/dev/null || true
+  xdotool windowfocus "$wid" 2>/dev/null || true
+  xdotool windowsize "$wid" 1400 900 2>/dev/null || true
+  xdotool windowmove "$wid" 0 0 2>/dev/null || true
+  sleep 1
+}
+
+stop() {
+  if [ -n "${GPID:-}" ]; then
+    kill "$GPID" 2>/dev/null || true
+    local p
+    for p in $(ps -eo pid=,args= | awk -v bin="$BIN" '
+      {
+        pid = $1
+        line = $0
+        sub(/^[[:space:]]*[0-9]+[[:space:]]+/, "", line)
+        if (line == bin || index(line, bin " ") == 1) { print pid }
+      }
+    '); do
+      kill "$p" 2>/dev/null || true
+    done
+    wait "$GPID" 2>/dev/null || true
+    GPID=""
+    sleep 0.5
+  fi
+}
+trap stop EXIT INT TERM
+
+run_static() {
+  launch settings static
+  shoot 01-initial
+  send_text "/settings"
+  send_key Return
+  shoot 02-settings
+  send_key Down
+  shoot 03-settings-appearance
+  send_key Tab
+  send_key Right
+  shoot 04-settings-toggled
+  send_key Escape
+  shoot 05-settings-closed
+  stop
+
+  launch context static
+  send_text "/context"
+  send_key Return
+  sleep 1
+  shoot 06-context
+  stop
+
+  launch bang static
+  send_text "!git status"
+  send_key Return
+  sleep 1.5
+  shoot 07-bang-git-status
+  stop
+
+  launch picker static
+  send_text "@"
+  sleep 1
+  shoot 08-at-picker
+  stop
+
+  launch typed static
+  send_text "hello world"
+  shoot 09-composer-typed
+  stop
+
+  launch undo static
+  send_text "/undo"
+  send_key Return
+  sleep 1
+  shoot 10-undo
+  stop
+}
+
+run_live_edit() {
+  launch live-edit live
+  shoot 20-live-edit-initial
+  send_text "Edit alpha.txt: use the edit tool once to replace the line alpha with gamma. Then reply done. Do not use bash or write."
+  send_key Return
+  sleep 10
+  shoot 21-live-edit-10s
+  sleep 8
+  shoot 22-live-edit-18s
+  sleep 8
+  shoot 23-live-edit-26s
+  printf 'alpha.txt after edit: '
+  cat "$CUR_WS/alpha.txt"
+  send_text "/undo"
+  send_key Return
+  sleep 3
+  shoot 24-live-undo
+  printf 'alpha.txt after undo: '
+  cat "$CUR_WS/alpha.txt"
+  sleep 1
+  stop
+}
+
+run_live_subagents() {
+  launch live-subagents live
+  send_text "Call the task tool twice in parallel in one assistant message. Both with agent explore. First prompt: read alpha.txt and report its content in one line. Second prompt: read beta.txt and report its content in one line. Then reply done with both contents."
+  send_key Return
+  sleep 1.2
+  send_text "Reply exactly queued-ok"
+  send_key Return
+  sleep 0.8
+  shoot 30-live-queued-2s
+  sleep 3
+  shoot 31-live-running-5s
+  sleep 5
+  shoot 32-live-10s
+  sleep 5
+  shoot 33-live-15s
+  sleep 5
+  shoot 34-live-20s
+  sleep 5
+  shoot 35-live-25s
+  sleep 5
+  shoot 36-live-30s
+  sleep 5
+  shoot 37-live-35s
+  sleep 5
+  shoot 38-live-40s
+  stop
+}
+
+case "$MODE" in
+  static)
+    run_static
+    ;;
+  live)
+    run_live_edit
+    run_live_subagents
+    ;;
+  all)
+    run_static
+    if live_enabled; then
+      run_live_edit
+      run_live_subagents
+    else
+      echo "live-ui-xvfb: live mode skipped (set HARBOR_LIVE=1 and OPENROUTER_API_KEY)" >&2
+    fi
+    ;;
+esac
