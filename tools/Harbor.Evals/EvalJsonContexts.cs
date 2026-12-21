@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Harbor.Evals.Planning;
 using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 
@@ -65,6 +66,11 @@ internal sealed partial class EvalContractJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(TraceRecoveryStats))]
 [JsonSerializable(typeof(TraceToolErrorStats))]
 [JsonSerializable(typeof(TraceErrorFingerprint))]
+[JsonSerializable(typeof(EvaluationPlan))]
+[JsonSerializable(typeof(PlanRouting))]
+[JsonSerializable(typeof(PlanProfile))]
+[JsonSerializable(typeof(PlanTask))]
+[JsonSerializable(typeof(PlanEntry))]
 [JsonSerializable(typeof(PricingSnapshot))]
 [JsonSerializable(typeof(PricingCatalog))]
 [JsonSerializable(typeof(SortedDictionary<string, decimal>))]
