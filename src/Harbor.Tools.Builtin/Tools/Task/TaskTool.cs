@@ -36,8 +36,16 @@ namespace Harbor.Tools.Builtin;
 [ToolParam("agent", "string", Description = "Name of the sub-agent to use (e.g. 'explore', 'plan')", Required = true)]
 [ToolParam("prompt", "string", Description = "Task description for the sub-agent. Should be self-contained.", Required = true)]
 [ToolParam("background", "boolean", Description = "Run detached and return immediately with a handle (task_N). The final report arrives as a follow-up message; continue other work meanwhile.")]
+[ToolParam("max_steps", "integer", Description = "Optional hard cap on child loop steps (1-100).")]
+[ToolParam("timeout_seconds", "integer", Description = "Optional per-child timeout in seconds (1-3600).")]
 public sealed partial class TaskTool : ITool
 {
+    /// <summary>Hard cap on steps granted to one child run.</summary>
+    public const int MaxChildSteps = 100;
+
+    /// <summary>Hard cap on a requested per-child timeout.</summary>
+    public const int MaxChildTimeoutSeconds = 3600;
+
     private readonly IAgentRegistry _agents;
     private readonly ILogger<TaskTool> _logger;
     private readonly ISubAgentRunner? _subAgents;
@@ -66,8 +74,20 @@ public sealed partial class TaskTool : ITool
         if (prompt.IsFailure)
             return prompt;
 
-        return JsonArgValidator.OptionalBool(
+        Result background = JsonArgValidator.OptionalBool(
             args, "background", "Optional argument 'background' must be a boolean.");
+        if (background.IsFailure)
+            return background;
+
+        Result steps = JsonArgValidator.OptionalIntInRange(
+            args, "max_steps", 1, MaxChildSteps,
+            $"Optional argument 'max_steps' must be an integer between 1 and {MaxChildSteps}.");
+        if (steps.IsFailure)
+            return steps;
+
+        return JsonArgValidator.OptionalIntInRange(
+            args, "timeout_seconds", 1, MaxChildTimeoutSeconds,
+            $"Optional argument 'timeout_seconds' must be an integer between 1 and {MaxChildTimeoutSeconds}.");
     }
 
     /// <inheritdoc />
@@ -110,6 +130,16 @@ public sealed partial class TaskTool : ITool
         await context.ReportProgress(
             new ToolProgressUpdate($"Running sub-agent '{agentName}'…"), cancellationToken);
 
+        int? maxSteps = ReadOptionalInt(args, "max_steps", MaxChildSteps);
+        int? timeoutSeconds = ReadOptionalInt(args, "timeout_seconds", MaxChildTimeoutSeconds);
+        AgentDefinition childAgent = maxSteps is { } steps
+            ? validated.Value with { MaxSteps = steps }
+            : validated.Value;
+        var request = new SubAgentRunRequest(
+            prompt,
+            ParentSessionId: context.SessionId,
+            ParentMessageId: context.MessageId);
+
         // Detached launch: the run is bound to this turn's token (parent abort
         // cancels it, turn boundaries do not) and scheduled on the pool — the
         // tool returns the handle NOW, the report pings the loop on completion.
@@ -119,19 +149,45 @@ public sealed partial class TaskTool : ITool
                 return ToolResult.Error(
                     "Background execution is unavailable in this configuration (no registry wired). Run without 'background' instead.");
 
+            CancellationTokenSource? timeoutCts = timeoutSeconds is { } seconds
+                ? new CancellationTokenSource(TimeSpan.FromSeconds(seconds))
+                : null;
+            CancellationTokenSource? linkedCts = timeoutCts is null
+                ? null
+                : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+            CancellationToken runCt = linkedCts?.Token ?? cancellationToken;
             var started = _backgroundTasks.Start(
                 agentName,
                 context.SessionId,
-                ct => _subAgents!.RunAsync(
-                    validated.Value,
-                    new SubAgentRunRequest(
-                        prompt,
-                        ParentSessionId: context.SessionId,
-                        ParentMessageId: context.MessageId),
-                    ct),
-                cancellationToken);
+                async ct =>
+                {
+                    try
+                    {
+                        Result<SubAgentRunResult> run = await _subAgents!.RunAsync(childAgent, request, ct)
+                            .ConfigureAwait(false);
+                        if (run.IsFailure
+                            && timeoutCts?.IsCancellationRequested == true
+                            && !cancellationToken.IsCancellationRequested
+                            && timeoutSeconds is { } limit)
+                        {
+                            return TimeoutFailure(run.Error, agentName, limit);
+                        }
+
+                        return run;
+                    }
+                    finally
+                    {
+                        linkedCts?.Dispose();
+                        timeoutCts?.Dispose();
+                    }
+                },
+                runCt);
             if (started.IsFailure)
+            {
+                linkedCts?.Dispose();
+                timeoutCts?.Dispose();
                 return ToolResult.Error(started.Error);
+            }
 
             await context.ReportProgress(
                 new ToolProgressUpdate($"Sub-agent '{agentName}' running in background as {started.Value}…"), cancellationToken);
@@ -139,25 +195,73 @@ public sealed partial class TaskTool : ITool
                 $"[sub-agent '{agentName}' started in background as {started.Value} — continue other work; its final report will arrive as a follow-up message]");
         }
 
-        var result = await _subAgents.RunAsync(
-            validated.Value,
-            new SubAgentRunRequest(
-                prompt,
-                ParentSessionId: context.SessionId,
-                ParentMessageId: context.MessageId),
-            cancellationToken);
+        CancellationTokenSource? foregroundTimeoutCts = timeoutSeconds is { } foregroundSeconds
+            ? new CancellationTokenSource(TimeSpan.FromSeconds(foregroundSeconds))
+            : null;
+        CancellationTokenSource? foregroundLinkedCts = foregroundTimeoutCts is null
+            ? null
+            : CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, foregroundTimeoutCts.Token);
+        Result<SubAgentRunResult> result;
+        bool timedOut;
+        try
+        {
+            result = await _subAgents.RunAsync(
+                childAgent,
+                request,
+                foregroundLinkedCts?.Token ?? cancellationToken).ConfigureAwait(false);
+            timedOut = foregroundTimeoutCts?.IsCancellationRequested == true
+                && !cancellationToken.IsCancellationRequested;
+        }
+        finally
+        {
+            foregroundLinkedCts?.Dispose();
+            foregroundTimeoutCts?.Dispose();
+        }
+
+        if (result.IsFailure && timedOut && timeoutSeconds is { } timeoutLimit)
+        {
+            result = TimeoutFailure(result.Error, agentName, timeoutLimit);
+        }
 
         return result.Match(
             run => SuccessResult(run),
-            err =>
-            {
-                // The hint is metadata, not part of the error text: a failure
-                // with no resumable session carries NO metadata at all, so the
-                // absence is unwrapped here instead of being boxed as an empty
-                // Maybe.
-                Maybe<SubAgentResumeHint> hint = SubAgentFailureFormat.TryExtractResumeHint(err, agentName);
-                return ToolResult.Error(err, hint.HasValue ? hint.Value : null);
-            });
+            err => FailureResult(err, agentName));
+    }
+
+    private static int? ReadOptionalInt(JsonElement args, string name, int max)
+    {
+        if (!args.TryGetProperty(name, out JsonElement element)
+            || element.ValueKind != JsonValueKind.Number
+            || !element.TryGetInt32(out int value))
+        {
+            return null;
+        }
+
+        return Math.Clamp(value, 1, max);
+    }
+
+    private static Result<SubAgentRunResult> TimeoutFailure(string error, string agentName, int timeoutSeconds)
+    {
+        Maybe<SubAgentResumeHint> hint = SubAgentFailureFormat.TryExtractResumeHint(error, agentName);
+        string message = $"Sub-agent '{agentName}' timed out after {timeoutSeconds}s.";
+        if (hint.HasValue)
+        {
+            message = SubAgentFailureFormat.WithResumeTrailer(
+                message + $" Its partial history is preserved in session {hint.Value.SessionId}.",
+                hint.Value.SessionId);
+        }
+
+        return Result.Failure<SubAgentRunResult>(message);
+    }
+
+    private static ToolResult FailureResult(string error, string agentName)
+    {
+        // The hint is metadata, not part of the error text: a failure
+        // with no resumable session carries NO metadata at all, so the
+        // absence is unwrapped here instead of being boxed as an empty
+        // Maybe.
+        Maybe<SubAgentResumeHint> hint = SubAgentFailureFormat.TryExtractResumeHint(error, agentName);
+        return ToolResult.Error(error, hint.HasValue ? hint.Value : null);
     }
 
     private ToolResult SuccessResult(SubAgentRunResult run)

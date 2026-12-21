@@ -152,9 +152,15 @@ internal static class TraceVerb
         double llmCost = 0;
         double ttftSum = 0;
         long llmInput = 0;
+        long llmOutput = 0;
         long llmCacheRead = 0;
+        long llmCacheWrite = 0;
+        long llmReasoning = 0;
         long turnInput = 0;
+        long turnOutput = 0;
         long turnCacheRead = 0;
+        long turnCacheWrite = 0;
+        long turnReasoning = 0;
         long peakHeap = 0;
         long peakRss = 0;
         long peakThreads = 0;
@@ -162,6 +168,9 @@ internal static class TraceVerb
         string? lastTs = null;
         var kindCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var errorsByKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var rootSessionIds = new HashSet<string>(StringComparer.Ordinal);
+        if (Path.GetFileNameWithoutExtension(path) is { Length: > 0 } stem)
+            rootSessionIds.Add(stem);
 
         foreach (string line in lines)
         {
@@ -189,6 +198,8 @@ internal static class TraceVerb
                 records++;
                 string kind = GetString(root, "kind") ?? "unknown";
                 kindCounts[kind] = kindCounts.GetValueOrDefault(kind) + 1;
+                if (GetString(root, "session_id") is { Length: > 0 } mainSession)
+                    rootSessionIds.Add(mainSession);
                 if (GetString(root, "ts") is { Length: > 0 } timestamp)
                 {
                     firstTs ??= timestamp;
@@ -207,7 +218,10 @@ internal static class TraceVerb
                     {
                         turnUsageRecords++;
                         turnInput += GetLong(root, "tokens_in") ?? 0;
+                        turnOutput += GetLong(root, "tokens_out") ?? 0;
                         turnCacheRead += GetLong(root, "tokens_cache_read") ?? 0;
+                        turnCacheWrite += GetLong(root, "tokens_cache_write") ?? 0;
+                        turnReasoning += GetLong(root, "tokens_reasoning") ?? 0;
                     }
                 }
                 else if (kind == "llm")
@@ -227,7 +241,10 @@ internal static class TraceVerb
                     {
                         llmUsageRecords++;
                         llmInput += GetLong(root, "tokens_in") ?? 0;
+                        llmOutput += GetLong(root, "tokens_out") ?? 0;
                         llmCacheRead += GetLong(root, "tokens_cache_read") ?? 0;
+                        llmCacheWrite += GetLong(root, "tokens_cache_write") ?? 0;
+                        llmReasoning += GetLong(root, "tokens_reasoning") ?? 0;
                     }
                 }
                 else if (kind == "tool")
@@ -258,6 +275,9 @@ internal static class TraceVerb
             }
         }
 
+        List<TraceFileSummary> childTraces = await CollectDescendantTracesAsync(
+            Path.GetDirectoryName(path) ?? ".", path, rootSessionIds, ct).ConfigureAwait(false);
+
         output.WriteLine($"Trace: {path}");
         output.WriteLine($"Records: {records} (corrupt skipped: {corrupt})");
         output.WriteLine($"Time range: {(firstTs ?? "n/a")} .. {(lastTs ?? "n/a")}");
@@ -268,6 +288,14 @@ internal static class TraceVerb
         output.WriteLine($"Tools: {tools}");
         output.WriteLine($"LLM calls: {llmCalls}");
         output.WriteLine($"Cost: {FormatCost(sawTurnCost, turnCost, sawLlmCost, llmCost)}");
+
+        bool useTurnTokens = turnUsageRecords > 0;
+        long tokensIn = useTurnTokens ? turnInput : llmInput;
+        long tokensOut = useTurnTokens ? turnOutput : llmOutput;
+        long tokensCacheRead = useTurnTokens ? turnCacheRead : llmCacheRead;
+        long tokensCacheWrite = useTurnTokens ? turnCacheWrite : llmCacheWrite;
+        long tokensReasoning = useTurnTokens ? turnReasoning : llmReasoning;
+        output.WriteLine($"Tokens: in={tokensIn} out={tokensOut} cache_read={tokensCacheRead} cache_write={tokensCacheWrite} reasoning={tokensReasoning}");
 
         long cacheInput = llmUsageRecords > 0 ? llmInput : turnInput;
         long cacheRead = llmUsageRecords > 0 ? llmCacheRead : turnCacheRead;
@@ -283,8 +311,223 @@ internal static class TraceVerb
             : errors.ToString(CultureInfo.InvariantCulture) + " (" + string.Join(", ",
                 errorsByKind.Select(static pair => $"{pair.Key}={pair.Value}")) + ")"));
         output.WriteLine($"Peak memory: {FormatPeakMemory(sawMemory, peakHeap, peakRss, peakThreads)}");
+
+        if (childTraces.Count > 0)
+        {
+            int childRecords = 0;
+            int childTurns = 0;
+            int childTools = 0;
+            int childLlm = 0;
+            int childErrors = 0;
+            bool childSawCost = false;
+            double childCost = 0;
+            long childIn = 0;
+            long childOut = 0;
+            long childCacheRead = 0;
+            long childCacheWrite = 0;
+            long childReasoning = 0;
+            for (int i = 0; i < childTraces.Count; i++)
+            {
+                TraceFileSummary trace = childTraces[i];
+                childRecords += trace.Records;
+                childTurns += trace.Turns;
+                childTools += trace.Tools;
+                childLlm += trace.LlmCalls;
+                childErrors += trace.Errors;
+                if (trace.SawCost)
+                {
+                    childSawCost = true;
+                    childCost += trace.Cost;
+                }
+
+                childIn += trace.TokensIn;
+                childOut += trace.TokensOut;
+                childCacheRead += trace.TokensCacheRead;
+                childCacheWrite += trace.TokensCacheWrite;
+                childReasoning += trace.TokensReasoning;
+            }
+
+            bool mainSawCost = sawTurnCost || sawLlmCost;
+            double mainCost = sawTurnCost ? turnCost : sawLlmCost ? llmCost : 0;
+            string childCostText = childSawCost ? "$" + childCost.ToString("F4", CultureInfo.InvariantCulture) : "n/a";
+            string totalCostText = mainSawCost || childSawCost
+                ? "$" + (mainCost + childCost).ToString("F4", CultureInfo.InvariantCulture)
+                : "n/a";
+            output.WriteLine(
+                $"Sub-agent roll-up: traces={childTraces.Count} records={childRecords} turns={childTurns} tools={childTools} "
+                + $"llm={childLlm} cost={childCostText} tokens_in={childIn} tokens_out={childOut} "
+                + $"cache_read={childCacheRead} cache_write={childCacheWrite} reasoning={childReasoning} errors={childErrors}");
+            output.WriteLine(
+                $"Total (with sub-agents): cost={totalCostText} tokens_in={tokensIn + childIn} tokens_out={tokensOut + childOut} "
+                + $"cache_read={tokensCacheRead + childCacheRead} cache_write={tokensCacheWrite + childCacheWrite} "
+                + $"reasoning={tokensReasoning + childReasoning}");
+        }
+
         output.Flush();
         return 0;
+    }
+
+    private sealed class TraceFileSummary
+    {
+        public string? SessionId;
+        public readonly HashSet<string> ParentIds = new(StringComparer.Ordinal);
+        public int Records;
+        public int Turns;
+        public int Tools;
+        public int LlmCalls;
+        public int Errors;
+        public bool SawTurnCost;
+        public bool SawLlmCost;
+        public double TurnCost;
+        public double LlmCost;
+        public bool HasTurnUsage;
+        public long TurnIn, TurnOut, TurnCacheRead, TurnCacheWrite, TurnReasoning;
+        public long LlmIn, LlmOut, LlmCacheRead, LlmCacheWrite, LlmReasoning;
+
+        public bool SawCost => SawTurnCost || SawLlmCost;
+        public double Cost => SawTurnCost ? TurnCost : LlmCost;
+        public long TokensIn => HasTurnUsage ? TurnIn : LlmIn;
+        public long TokensOut => HasTurnUsage ? TurnOut : LlmOut;
+        public long TokensCacheRead => HasTurnUsage ? TurnCacheRead : LlmCacheRead;
+        public long TokensCacheWrite => HasTurnUsage ? TurnCacheWrite : LlmCacheWrite;
+        public long TokensReasoning => HasTurnUsage ? TurnReasoning : LlmReasoning;
+
+        public void Add(JsonElement root)
+        {
+            Records++;
+            string kind = GetString(root, "kind") ?? "unknown";
+            if (kind == "turn")
+            {
+                Turns++;
+                if (TryGetDouble(root, "cost_usd", out double cost))
+                {
+                    SawTurnCost = true;
+                    TurnCost += cost;
+                }
+                if (HasNumber(root, "tokens_in") || HasNumber(root, "tokens_cache_read"))
+                {
+                    HasTurnUsage = true;
+                    TurnIn += GetLong(root, "tokens_in") ?? 0;
+                    TurnOut += GetLong(root, "tokens_out") ?? 0;
+                    TurnCacheRead += GetLong(root, "tokens_cache_read") ?? 0;
+                    TurnCacheWrite += GetLong(root, "tokens_cache_write") ?? 0;
+                    TurnReasoning += GetLong(root, "tokens_reasoning") ?? 0;
+                }
+            }
+            else if (kind == "llm")
+            {
+                LlmCalls++;
+                if (TryGetDouble(root, "cost_usd", out double cost))
+                {
+                    SawLlmCost = true;
+                    LlmCost += cost;
+                }
+                if (HasNumber(root, "tokens_in") || HasNumber(root, "tokens_cache_read"))
+                {
+                    LlmIn += GetLong(root, "tokens_in") ?? 0;
+                    LlmOut += GetLong(root, "tokens_out") ?? 0;
+                    LlmCacheRead += GetLong(root, "tokens_cache_read") ?? 0;
+                    LlmCacheWrite += GetLong(root, "tokens_cache_write") ?? 0;
+                    LlmReasoning += GetLong(root, "tokens_reasoning") ?? 0;
+                }
+            }
+            else if (kind == "tool")
+            {
+                Tools++;
+            }
+
+            bool isError = !string.IsNullOrEmpty(GetString(root, "error"))
+                || (kind == "tool" && GetString(root, "outcome") == "error")
+                || (kind == "permission" && GetString(root, "decision") == "deny");
+            if (isError) Errors++;
+        }
+    }
+
+    private static async Task<List<TraceFileSummary>> CollectDescendantTracesAsync(
+        string directory,
+        string mainPath,
+        IReadOnlySet<string> rootSessionIds,
+        CancellationToken ct)
+    {
+        if (!Directory.Exists(directory))
+            return [];
+        string mainFull = Path.GetFullPath(mainPath);
+        var candidates = new List<TraceFileSummary>();
+        foreach (string file in Directory.EnumerateFiles(directory, "*.jsonl"))
+        {
+            if (string.Equals(Path.GetFullPath(file), mainFull, StringComparison.Ordinal))
+                continue;
+            List<string>? fileLines;
+            try
+            {
+                fileLines = [];
+                using var reader = new StreamReader(new FileStream(
+                    file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true));
+                string? line;
+                while ((line = await reader.ReadLineAsync(ct).ConfigureAwait(false)) is not null)
+                    fileLines.Add(line);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+
+            var summary = new TraceFileSummary();
+            foreach (string line in fileLines)
+            {
+                if (string.IsNullOrWhiteSpace(line)) continue;
+                try
+                {
+                    using JsonDocument document = JsonDocument.Parse(line);
+                    JsonElement root = document.RootElement;
+                    if (root.ValueKind != JsonValueKind.Object) continue;
+                    if (summary.SessionId is null && GetString(root, "session_id") is { Length: > 0 } sid)
+                        summary.SessionId = sid;
+                    if (GetString(root, "parent_session_id") is { Length: > 0 } parent)
+                        summary.ParentIds.Add(parent);
+                    summary.Add(root);
+                }
+                catch (JsonException)
+                {
+                    // Corrupt lines never link a trace to its parent.
+                }
+            }
+
+            if (summary.ParentIds.Count > 0)
+                candidates.Add(summary);
+        }
+
+        var included = new HashSet<string>(rootSessionIds, StringComparer.Ordinal);
+        var selected = new List<TraceFileSummary>();
+        bool changed = true;
+        while (changed)
+        {
+            changed = false;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                TraceFileSummary candidate = candidates[i];
+                if (selected.Contains(candidate))
+                    continue;
+                bool linked = false;
+                foreach (string parent in candidate.ParentIds)
+                {
+                    if (included.Contains(parent))
+                    {
+                        linked = true;
+                        break;
+                    }
+                }
+
+                if (!linked)
+                    continue;
+                selected.Add(candidate);
+                if (candidate.SessionId is { Length: > 0 } childId)
+                    included.Add(childId);
+                changed = true;
+            }
+        }
+
+        return selected;
     }
 
     private static string FormatCost(bool sawTurnCost, double turnCost, bool sawLlmCost, double llmCost)

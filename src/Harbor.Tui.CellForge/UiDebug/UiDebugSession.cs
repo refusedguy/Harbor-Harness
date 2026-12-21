@@ -55,6 +55,9 @@ public sealed partial class UiDebugSession : IDisposable
     private readonly Dictionary<string, string> _settingsValues = new(StringComparer.Ordinal);
     private readonly DebugClock _clock = new();
     private readonly List<CopyHit> _copyHits = [];
+    private SubAgentCardBlock? _subAgentCard;
+    private bool _subAgentCardAttached;
+    private int _subAgentToolSeq;
 
     private int _cols;
     private int _rows;
@@ -197,7 +200,8 @@ public sealed partial class UiDebugSession : IDisposable
             or "opendialog" or "closedialog" or "focuspanel" or "panelvisible" or "stats"
             or "palette" or "openpalette" or "closepalette" or "opentab" or "closetab"
             or "activatetab" or "selecttab" or "system" or "mode" or "status"
-            or "settings" or "opensettings" or "closesettings")
+            or "settings" or "opensettings" or "closesettings"
+            or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
             // the conservative full-scan path; pure timeline events let the
@@ -658,9 +662,114 @@ public sealed partial class UiDebugSession : IDisposable
                 return Result.Success();
             }
 
+            case "subagentstart":
+            {
+                SubAgentCardBlock card = EnsureSubAgentCard();
+                string id = string.IsNullOrWhiteSpace(step.Id)
+                    ? "sub-" + (card.Count + 1).ToString(CultureInfo.InvariantCulture)
+                    : step.Id!;
+                string role = string.IsNullOrWhiteSpace(step.Name) ? "explore" : step.Name!;
+                string model = string.IsNullOrWhiteSpace(step.Title)
+                    ? string.IsNullOrWhiteSpace(step.Text) ? _scenario.Model : step.Text!
+                    : step.Title!;
+                DateTimeOffset at = DebugNow();
+                card.Refresh(at);
+                card.StartSubAgent(id, role, model, at);
+                card.Refresh(at);
+                _screen.Timeline.Timeline.MarkLastDirty();
+                return Result.Success();
+            }
+
+            case "subagenttool":
+            {
+                SubAgentCardBlock card = EnsureSubAgentCard();
+                string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
+                string tool = string.IsNullOrWhiteSpace(step.Tool) ? "read" : step.Tool!;
+                string? summary = step.Detail ?? step.Args;
+                string callId = "subcall-" + (++_subAgentToolSeq).ToString(CultureInfo.InvariantCulture);
+                DateTimeOffset at = DebugNow();
+                card.Refresh(at);
+                card.NoteToolStart(id, tool, summary, callId, at);
+                if (step.IsError is not null || step.Ms is not null)
+                {
+                    card.NoteToolEnd(
+                        id,
+                        callId,
+                        step.IsError ?? false,
+                        step.Ms is { } ms ? TimeSpan.FromMilliseconds(ms) : null,
+                        at);
+                }
+
+                _screen.Timeline.Timeline.MarkLastDirty();
+                return Result.Success();
+            }
+
+            case "subagentstats":
+            {
+                SubAgentCardBlock card = EnsureSubAgentCard();
+                string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
+                card.UpdateUsage(
+                    id,
+                    step.InputTokens ?? 0,
+                    step.OutputTokens ?? 0,
+                    step.CostUsd is { } cost ? (decimal)cost : null,
+                    costKnown: true);
+                _screen.Timeline.Timeline.MarkLastDirty();
+                return Result.Success();
+            }
+
+            case "subagenttranscript":
+            {
+                SubAgentCardBlock card = EnsureSubAgentCard();
+                string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
+                card.AppendTranscriptLine(id, step.Text ?? step.Output ?? string.Empty);
+                _screen.Timeline.Timeline.MarkLastDirty();
+                return Result.Success();
+            }
+
+            case "subagentend":
+            {
+                SubAgentCardBlock card = EnsureSubAgentCard();
+                string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
+                SessionStatus status = ParseSubAgentStatus(step);
+                card.CompleteSubAgent(id, status, DebugNow());
+                _screen.Timeline.Timeline.MarkLastDirty();
+                return Result.Success();
+            }
+
             default:
                 return Result.Failure($"unknown step op '{step.Op}'");
         }
+    }
+
+    private SubAgentCardBlock EnsureSubAgentCard()
+    {
+        if (_subAgentCard is null)
+            _subAgentCard = new SubAgentCardBlock("subagents");
+        if (!_subAgentCardAttached)
+        {
+            _screen.Timeline.Timeline.Append(_subAgentCard);
+            _subAgentCardAttached = true;
+        }
+
+        return _subAgentCard;
+    }
+
+    private DateTimeOffset DebugNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(_nowMs);
+
+    private static SessionStatus ParseSubAgentStatus(UiDebugStep step)
+    {
+        if (step.Cancelled == true)
+            return SessionStatus.Aborted;
+        if (step.IsError == true)
+            return SessionStatus.Error;
+        return Normalize(step.Kind ?? string.Empty) switch
+        {
+            "error" or "failed" or "fail" => SessionStatus.Error,
+            "aborted" or "abort" or "cancelled" or "canceled" => SessionStatus.Aborted,
+            "idle" => SessionStatus.Idle,
+            _ => SessionStatus.Done,
+        };
     }
 
     private UiDebugSnapshot RenderFrame()
@@ -669,6 +778,7 @@ public sealed partial class UiDebugSession : IDisposable
         _nowMs += 16;
         _clock.AdvanceMs(16);
         _bridge.Tick(_nowMs);
+        _subAgentCard?.Refresh(DebugNow());
 
         _screen.Composer.AgentBusy = _bridge.IsStreaming || _statusVm.Mode == StatusBarMode.Running;
         _screen.Composer.WindowFocused = true;
@@ -1954,6 +2064,13 @@ public sealed partial class UiDebugSession : IDisposable
             return;
         }
 
+        if (_subAgentCard is not null
+            && KeyEventMapper.TryMap(key, out UiKeyDto subDto)
+            && _subAgentCard.HandleKey(KeyEventAdapter.ToUiKey(subDto)))
+        {
+            return;
+        }
+
         if (_screen.Tabs is { } tabs && (key.Modifiers & KeyModifiers.Ctrl) != 0)
         {
             if (key.Key == KeyCode.Tab)
@@ -2024,6 +2141,13 @@ public sealed partial class UiDebugSession : IDisposable
             y,
             Input.KeyModifiers.None);
         if (_bridge.TryRouteApprovalClick(mouse))
+        {
+            return;
+        }
+
+        if (type is Input.MouseEventType.Press or Input.MouseEventType.Click
+            && button == Input.MouseButton.Left
+            && _subAgentCard?.HandleClick(x, y) == true)
         {
             return;
         }

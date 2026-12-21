@@ -494,13 +494,21 @@ public class SubAgentRunnerTests
     public async Task RunAsync_CancellationToken_IsForwardedToLoop()
     {
         var store = new FakeSessionStore(NewSession());
-        var loop = new ScriptedLoop(replies: Assistant("ok"));
-        var runner = new SubAgentRunner(store, loop, NullLogger<SubAgentRunner>.Instance);
         using var cts = new CancellationTokenSource();
+        var loop = new ScriptedLoop(replies: Assistant("ok"))
+        {
+            MidRun = () =>
+            {
+                cts.Cancel();
+                return Task.CompletedTask;
+            }
+        };
+        var runner = new SubAgentRunner(store, loop, NullLogger<SubAgentRunner>.Instance);
 
         await runner.RunAsync(AgentFixtures.SubAgent(), new SubAgentRunRequest("go"), cts.Token);
 
-        await Assert.That(loop.LastCt.Equals(cts.Token)).IsTrue();
+        await Assert.That(loop.LastCt.CanBeCanceled).IsTrue();
+        await Assert.That(loop.LastCt.IsCancellationRequested).IsTrue();
     }
 
     [Test]
