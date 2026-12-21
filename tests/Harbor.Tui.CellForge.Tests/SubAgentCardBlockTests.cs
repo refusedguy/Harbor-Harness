@@ -197,6 +197,11 @@ public sealed class SubAgentCardBlockTests
         await bridge.AcceptAsync(new MessageStartEvent(
             AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(1) });
         await Assert.That(panel.Timeline.Count).IsEqualTo(1);
+
+        await Assert.That(bridge.TryRouteSubAgentCardKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(card.IsTranscriptOpen).IsTrue();
+        await Assert.That(bridge.TryRouteSubAgentCardKey(KeyEvent.Simple(KeyCode.Escape))).IsTrue();
+        await Assert.That(card.IsTranscriptOpen).IsFalse();
     }
 
     [Test]

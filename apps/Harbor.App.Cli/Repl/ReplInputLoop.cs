@@ -453,6 +453,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 {
                     host._selection.Clear();
                 }
+                else if (host.Bridge.TryRouteSubAgentCardClick(evt.Mouse))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                }
                 else if (host.Bridge.TryRouteToolCardClick(evt.Mouse))
                 {
                     host._selection.Clear();
@@ -973,6 +978,15 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // Permission gate outranks the composer while one is pending: y/n/a/
         // Enter/Esc resolve the card and never leak into prompt editing.
         if (host.Bridge.TryRouteApprovalKey(key))
+        {
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        // Sub-agent card: while its transcript is open keys navigate/close it;
+        // with an empty composer Enter opens the transcript and space toggles.
+        if ((host._composer.Buffer.AsSpan().IsEmpty || host.Bridge.HasOpenSubAgentTranscript)
+            && host.Bridge.TryRouteSubAgentCardKey(key))
         {
             host._wake.Writer.TryWrite(null);
             return;
