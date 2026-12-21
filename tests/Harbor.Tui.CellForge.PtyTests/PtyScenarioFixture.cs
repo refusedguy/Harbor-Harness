@@ -11,7 +11,7 @@ namespace Harbor.Tui.CellForge.PtyTests;
 ///     <para />
 ///     <see cref="MockServerFixture" /> does three things: it starts a mock
 ///     server, it creates a temp home, and it swaps the PROCESS
-///     <c>HOME</c>/<c>USERPROFILE</c> (MockServerFixture.cs:17-18). The third
+///     <c>HOME</c>/<c>USERPROFILE</c> (MockServerFixture.cs::InitializeAsync). The third
 ///     one is a process-wide write, and the PTY scenarios never needed it: the
 ///     child receives its <c>HOME</c> explicitly, through
 ///     <c>ChildEnv</c> (CellForgePtyScenarioBase.cs), and the test process

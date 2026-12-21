@@ -15,7 +15,7 @@ namespace Harbor.Tui.CellForge.Tests;
 /// <remarks>
 ///     #823: the test below writes the opt-in variable into the process
 ///     environment and <see cref="SkillFreshnessPanelRegistration" /> reads it back
-///     (SkillFreshnessPanelRegistration.cs:44), so the write is process state.
+///     (SkillFreshnessPanelRegistration.cs::SkillFreshnessOptInEnabled), so the write is process state.
 ///     Sole writer in this assembly, so the key excludes nobody today; it is here
 ///     so the next class that reads the flag does not have to rediscover that.
 /// </remarks>
