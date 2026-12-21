@@ -811,7 +811,7 @@ public sealed class SubAgentCardFeed : IDisposable
     private readonly HashSet<string> _startedSessions = new(StringComparer.Ordinal);
     private readonly HashSet<string> _erroredSessions = new(StringComparer.Ordinal);
 
-    public SubAgentCardFeed(SubAgentCardBlock block, IEventBus bus)
+    public SubAgentCardFeed(SubAgentCardBlock block, IEventBus bus, bool autoSubscribe = true)
     {
         Ensure.NotNull(block);
         Ensure.NotNull(bus);
@@ -820,7 +820,7 @@ public sealed class SubAgentCardFeed : IDisposable
         {
             Apply(evt);
             return ValueTask.CompletedTask;
-        });
+        }, autoSubscribe);
     }
 
     public void Dispose() => _subscription.Dispose();

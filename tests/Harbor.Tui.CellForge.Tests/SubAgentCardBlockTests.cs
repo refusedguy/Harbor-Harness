@@ -1,7 +1,9 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.UiDebug;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
 using TUnit.Core;
@@ -164,6 +166,33 @@ public sealed class SubAgentCardBlockTests
         string planTranscript = TestRender.Art(block, 100, 8);
         await Assert.That(planTranscript).Contains("plan ready");
         await Assert.That(planTranscript.Contains("found parsers")).IsFalse();
+    }
+
+    [Test]
+    public async Task Bridge_AttachesSubAgentCard_AndFiltersParallelChildTraffic()
+    {
+        var bus = new FakeEventBus();
+        var panel = new ChatTimelinePanel("chat", 20, 4);
+        using var bridge = new ChatScreenBridge(bus, panel, new StatusViewModel(), autoSubscribe: false);
+
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-a",
+            [Prompt("sub-a", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-b",
+            [Prompt("sub-b", "plan", "gpt-b")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+
+        await Assert.That(panel.Timeline.Count).IsEqualTo(1);
+        var card = (SubAgentCardBlock)panel.Timeline.BlockAt(0);
+        string art = TestRender.Art(card, 100, 8);
+        await Assert.That(art).Contains("explore");
+        await Assert.That(art).Contains("plan");
+
+        await bridge.AcceptAsync(new MessageStartEvent(
+            AssistantMessage.Empty("sub-a", "gpt-a")) { Timestamp = Start.AddSeconds(1) });
+        await Assert.That(panel.Timeline.Count).IsEqualTo(1);
     }
 
     [Test]

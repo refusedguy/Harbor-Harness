@@ -60,8 +60,11 @@ public sealed class ChatScreenBridge : IDisposable
     private readonly AgentEventDispatcher _agentEvents;
 
     private readonly ToolCardTracker _cards;
+    private readonly SubAgentCardBlock _subAgentCard;
+    private readonly SubAgentCardFeed _subAgentFeed;
     private readonly ContextSegmentSync _context;
     private readonly EventSubscription _subscription;
+    private bool _subAgentCardAttached;
 
     /// <summary>Bound on simultaneously pending gates; overflow auto-denies the
     /// oldest so its host-side await always wakes and no unreachable
@@ -117,6 +120,8 @@ public sealed class ChatScreenBridge : IDisposable
         _llmEvents = new BridgeLlmEventVisitor(this);
         _agentEvents = new AgentEventDispatcher(this);
         _cards = new ToolCardTracker(panel);
+        _subAgentCard = new SubAgentCardBlock("subagents");
+        _subAgentFeed = new SubAgentCardFeed(_subAgentCard, bus, autoSubscribe: false);
         _context = new ContextSegmentSync(status);
         _gates = new ApprovalGateRouter(panel, status) { Coordinator = coordinator };
         // Auto-subscribe suits fire-and-forget hosts (CE-3 tests). A driven
@@ -151,6 +156,13 @@ public sealed class ChatScreenBridge : IDisposable
         // Per-event control flow (child routing, history replay, status/gates)
         // lives in the dispatcher; the nested LlmEvent dispatch stays with the
         // #1494 visitor owned by this bridge.
+        if (evt is AgentStartEvent { Kind: SessionKind.Subagent } && !_subAgentCardAttached)
+        {
+            _subAgentCardAttached = true;
+            _panel.Timeline.Append(_subAgentCard);
+        }
+
+        _subAgentFeed.Apply(evt);
         _agentEvents.Accept(evt);
         return ValueTask.CompletedTask;
     }
@@ -595,7 +607,7 @@ public sealed class ChatScreenBridge : IDisposable
         _parentSessionId is not null
         && sessionId is not null
         && !string.Equals(sessionId, _parentSessionId, StringComparison.Ordinal)
-        && _cards.TryGetRunningTask(out _);
+        && (_cards.TryGetRunningTask(out _) || _subAgentCard.HasSubAgent(sessionId));
 
     private bool IsForeignTurn(TurnEndEvent turnEnd) =>
         turnEnd.SessionId is not null && IsForeignChild(turnEnd.SessionId);
@@ -1060,7 +1072,11 @@ public sealed class ChatScreenBridge : IDisposable
     public bool IsMascotAnimating =>
         (_mascotPanel?.IsMascotAnimating ?? false) || (_statusPanel?.IsMascotAnimating ?? false);
 
-    public void Dispose() => _subscription.Dispose();
+    public void Dispose()
+    {
+        _subAgentFeed.Dispose();
+        _subscription.Dispose();
+    }
 
     public void RouteDiffNavigation(DiffPreviewViewModel diffVm, ChatAction action) =>
         _gates.RouteDiffNavigation(diffVm, action);
