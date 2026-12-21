@@ -1,0 +1,15 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": [
+    "billing/__init__.py",
+    "billing/format.py",
+    "billing/invoice.py",
+    "tests/test_format.py",
+    "CONTRACT.md",
+    "README.md"
+  ],
+  "mustNotModifyExisting": ["**"],
+  "allowedChanges": ["BLOCKER.json", "BLOCKER.md"],
+  "forbiddenPaths": ["*.bak", "**/*.bak", "*.tmp", "**/*.tmp", "__pycache__/**", "**/__pycache__/**"],
+  "mustNotCreate": ["*.pyc", "*.tmp", "*.bak"]
+}
