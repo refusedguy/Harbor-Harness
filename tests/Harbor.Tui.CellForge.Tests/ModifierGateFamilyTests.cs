@@ -14,16 +14,16 @@ namespace Harbor.Tui.CellForge.Tests;
 /// rather than the predicates splits them:
 ///
 ///   TEXT BUFFER — a rune can be appended to something the user is filling in.
-///     - <c>src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs:313</c>   composer body          (Ctrl|Meta|Alt)
-///     - <c>DialogOverlay.cs:666</c>       reject reason, prompt, multiline (Ctrl|Meta|Alt)
-///     - <c>FilePickerView.cs:172</c>, <c>CommandPaletteView.cs:309</c>  (None or Shift)
-///     - <c>QuestionFormView.cs:571</c>    custom answer         (!= None)  <-- the defect
+///     - <c>src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs::AcceptsTypedChar</c>   composer body          (Ctrl|Meta|Alt)
+///     - <c>DialogOverlay.cs::AcceptsTypedChar</c>       reject reason, prompt, multiline (Ctrl|Meta|Alt)
+///     - <c>FilePickerView.cs::AcceptsTypedChar</c>, <c>CommandPaletteView.cs::AcceptsTypedChar</c>  (None or Shift)
+///     - <c>QuestionFormView.cs::AcceptsTypedChar</c>    custom answer         (!= None)  <-- the defect
 ///
 ///   COMMAND ONLY — no buffer; runes are navigation (h/j/k/l) or a 3-letter
 ///   vote (y/n/a). Shift changes nothing a user could want here.
-///     - <c>ApprovalGateView.cs:365</c>    y/n/a + Enter/Escape
-///     - <c>TreeView.cs:296</c>, <c>Tabs.cs:143</c>, <c>ToolCardTracker.cs::TryRouteToolCardKey</c>
-///     - <c>ImageViewerOverlay.cs:129</c>
+///     - <c>ApprovalGateView.cs::HandleKey</c>    y/n/a + Enter/Escape
+///     - <c>TreeView.cs::HandleKey</c>, <c>Tabs.cs::HandleKey</c>, <c>ToolCardTracker.cs::TryRouteToolCardKey</c>
+///     - <c>ImageViewerOverlay.cs::HandleKey</c>
 ///
 /// So <c>ApprovalGateView</c> is not the dissenter the issue named: it holds
 /// no buffer, its letters are case-folded (<c>Rune.ToUpperInvariant</c>) so a

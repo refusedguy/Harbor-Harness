@@ -36,19 +36,16 @@
 //   * `Repl/Commands/ConfigCommand.cs` — the palette `/config` — already
 //     refuses `maxsteps`/`costlimit` with `✗ Invalid MaxSteps value: '…'`
 //     BEFORE the store is touched. Half this table already had the answer.
-//   * `Commands/ModelCommand.cs:81-86` writes `ProviderId.TryCreate`'s own
-// check-doc-cites: record-drift Commands/ModelCommand.cs:81 now="unresolved" [2 tracked files end with this path, so the citation does not identify one] -->
-//     reason and returns `ConvertFailure()` — never a `✓`.
-//   * `Commands/AuthCommand.cs:57-61` is `✓` on success, `✗ Failed: …` on
-// check-doc-cites: record-drift Commands/AuthCommand.cs:57 now="unresolved" [2 tracked files end with this path, so the citation does not identify one] -->
-//     failure, and returns the Failure.
+//   * `apps/Harbor.App.Cli/Commands/ModelCommand.cs::ExecuteAsync` writes
+//     `ProviderId.TryCreate`'s own reason and returns `ConvertFailure()` — never a `✓`.
+//   * `apps/Harbor.App.Cli/Commands/AuthCommand.cs::ExecuteAsync` is `✓` on success,
+//     `✗ Failed: …` on failure, and returns the Failure.
 //   * `HarborConfig.TrySetProvider` / `TrySetModel` / `TrySetAgent` exist ONLY
 //     to return the parse reason ("ROP boundary #101") and had no production
 //     caller. The one caller that needs them was this.
 //
 // The `/model` command DOES take a bare id and qualify it with the current
-// provider (`ModelCommand.cs:143-150`). That is not a competing policy, and
-// check-doc-cites: record-drift ModelCommand.cs:143 now="ambiguous:2" [2 tracked files share this basename, so the citation does not identify one] -->
+// provider (`apps/Harbor.App.Cli/Commands/ModelCommand.cs::ExecuteAsync`). That is not a competing policy, and
 // the reason is spelled out in `ModelRef`'s own docs: a bare id is free text
 // for a command whose job is "switch to a model", where the provider is
 // whatever the user already has. `/config set model` writes one specific
@@ -63,7 +60,7 @@
 // whose output a user's keystrokes actually produce.
 //
 // The CLI verb needs no separate table. `ConfigVerb.RunAsync` constructs this
-// exact class and maps its `Result` to an exit code (`ConfigVerb.cs:30-31`),
+// exact class and maps its `Result` to an exit code (`apps/Harbor.App.Cli/Commands/ConfigVerb.cs::RunAsync`),
 // so the `IsFailure` assertions here are the same signal `echo $?` reads. That
 // is asserted directly in `RefusedValue_ReturnsFailure_WhichIsTheExitCode`.
 
@@ -278,7 +275,7 @@ public class ConfigSetValueReportingTests
     /// <summary>
     ///     The exit code, without building a whole host. `ConfigVerb.RunAsync`
     ///     constructs this same class and returns `configResult.IsSuccess ? 0 : 1`
-    ///     (`ConfigVerb.cs:30-31`), so the returned <c>Result</c> IS the exit
+    ///     (`apps/Harbor.App.Cli/Commands/ConfigVerb.cs::RunAsync`), so the returned <c>Result</c> IS the exit
     ///     code for the CLI verb — there is no second path to test.
     /// </summary>
     [Test]

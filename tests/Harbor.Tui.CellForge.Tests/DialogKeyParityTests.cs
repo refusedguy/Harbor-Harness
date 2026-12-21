@@ -16,21 +16,21 @@ namespace Harbor.Tui.CellForge.Tests;
 ///   - 10 reader branches — <c>Input</c>, <c>Options</c>, <c>SelectedIndex</c>,
 ///     <c>SelectedOption</c>, <c>ApprovalTool</c>, <c>ApprovalFilePath</c>,
 ///     <c>RejectReason</c>.
-///   - 5 paint branches — <c>Paint</c>'s if-chain (lines 883..901).
-///   - 6 layout arms — <c>ControlRows</c> (line 984).
+///   - 5 paint branches — <c>Paint</c>'s if-chain.
+///   - 6 layout arms — <c>ControlRows</c>.
 ///   - 3 + 22 — key routing. The legacy overload dispatches in two steps
-///     (lines 444, 449, then the 5-way <c>_kind</c> switch at 464 into
+///     (the 5-way <c>_kind</c> switch into
 ///     <c>HandlePromptKey</c>/<c>HandleSelectKey</c>/<c>HandleRadioKey</c>/
 ///     <c>HandleApprovalKey</c>/<c>HandleMultilineKey</c>); the kitty overload
 ///     inlines the SAME table key-major as 22 flat <c>if (_kind == …)</c>
-///     branches (lines 499..645).
+///     branches.
 ///
 /// So 25 of the 41 are the same state x key -> transition table, written
 /// twice, in two different shapes. The states are not the cause either: the
 /// five kinds collapse onto two axes (has-a-choice-list: Select/Radio, and
 /// has-a-text-buffer: Prompt/Multiline/Approval), and Approval is documented
 /// in the class itself as "no new widgets, only assembly" of Radio +
-/// Multiline (lines 13-16). A decomposition into "kinds" would therefore be
+/// Multiline (its class doc). A decomposition into "kinds" would therefore be
 /// splitting a number, not a job. What is actually missing is the ONE place
 /// where the two copies of the table are held to each other — so this file is
 /// that place, and it is a differential comparison rather than a written-out
@@ -38,17 +38,17 @@ namespace Harbor.Tui.CellForge.Tests;
 ///
 /// THE RULE, QUOTED FROM THE CODE THAT CLAIMS IT
 ///
-/// 1. <c>HandleKey(in KeyEvent)</c>'s own doc, line 476: "Mirrors the
+/// 1. <c>HandleKey(in KeyEvent)</c>'s own doc: "Mirrors the
 ///    ConsoleKeyInfo contract, plus Shift/Alt+Enter inserts a newline".
 ///    The one documented addition is excluded from the matrix below
 ///    (Multiline/Approval x Shift|Alt+Enter) because the legacy
 ///    <c>ConsoleKeyInfo</c> cannot express it. Everything else must match.
-/// 2. <c>src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs:313</c> types a char only when
+/// 2. <c>src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs::AcceptsTypedChar</c> types a char only when
 ///    <c>(mods & (Ctrl|Meta|Alt)) == 0</c>; <c>ImageViewerOverlay.cs</c>
 ///    refuses <c>Control|Alt</c> and lets <c>Shift</c> through;
-///    <c>ApprovalGateView.cs:365</c> refuses any modifier.
+///    <c>ApprovalGateView.cs::HandleKey</c> refuses any modifier.
 ///    <c>DialogOverlay</c>'s kitty overload copies the composer gate
-///    verbatim at line 632 — and the legacy overload cannot, because
+///    verbatim in <c>HandleKey(in KeyEvent)</c> — and the legacy overload cannot, because
 ///    <c>ConsoleKeyInfo.Modifiers</c> is read NOWHERE in the file. That
 ///    asymmetry is the defect.
 ///
@@ -268,7 +268,7 @@ public class DialogKeyParityTests
     [Test]
     public async Task Control_Shift_Char_Still_Types_By_Both_Overloads()
     {
-        // Pins the gate to (Ctrl|Meta|Alt) exactly, as src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs:313
+        // Pins the gate to (Ctrl|Meta|Alt) exactly, as src/Harbor.Tui.CellForge/Chat/Rendering/ComposerController.cs::AcceptsTypedChar
         // has it — Shift is a case-shaper, not a command modifier. Without this
         // row the rule could be "satisfied" by refusing every modifier, which
         // would break Shift+a in every text field.

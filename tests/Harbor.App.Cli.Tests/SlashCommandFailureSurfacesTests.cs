@@ -254,8 +254,8 @@ public class SlashCommandFailureSurfacesTests
         // Three empty answers is exactly how OnboardingWizard gives up
         // ("Non-interactive input or setup aborted."), so the wizard fails for
         // real without a fake. Its Result is consumed on the boot path
-        //  (ReplRunner.cs:224 — the `Setup failed: {wizardResult.Error}` write, and
-        // not the config-load report that sits 61 lines above it); on the slash
+        //  (ReplRunner.cs::RunInteractiveAsync — the `Setup failed: {wizardResult.Error}` write, and
+        // not the config-load report above it); on the slash
         // path it used to be returned into the
         // dispatcher and dropped, leaving the prompts with no ending.
         var lines = await DispatchAsync("/setup", new EmptyStore());

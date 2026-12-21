@@ -118,6 +118,13 @@ RULES
                      the record form from being #847's table: a record has to be
                      deletable, so it cannot be permanently, silently wrong.
                      See RECORD_DRIFT.
+  TEST-SYMBOL-MISSING
+                     a `file::Symbol` anchor in a test's prose naming a file
+                     that is not in the tree (reported as TEST-CITE-MISSING)
+                     or an identifier the file's code does not hold. The stable
+                     replacement for a line citation: moving lines in the
+                     target cannot drift a name the way it drifts a number,
+                     so no history comparison is needed to trust it.
 
   The escape hatch is a line IN THE SAME DOCUMENT, and it must carry a reason:
 
@@ -1691,8 +1698,15 @@ def repo_is_shallow(repo: str) -> bool:
 
 def check_cite_drift(
     repo: str, by_base: dict[str, list[str]]
-) -> tuple[int, dict[str, list[tuple[str, str, int]]], dict[str, str], int]:
-    """Return (citations seen, {citing file: [(code, message, line), ...]}, fallbacks, files).
+) -> tuple[int, dict[str, list[tuple[str, str, int]]], dict[str, str], int, int]:
+    """Return (citations seen, {citing file: [(code, message, line), ...]}, fallbacks, files, symbol anchors seen).
+
+    The first count is line citations plus symbol anchors, so the
+    `--min-test-cites` floor counts both shapes of the same claim; the last
+    count separates the symbol anchors for the summary line. A symbol
+    anchor needs no history: it is fenced against the target's code as it
+    stands, the same way `check_symbol_citations` fences a normative
+    document.
 
     The third value is the files the blame RECONSTRUCTION could not vouch for,
     and the reason for each. A file in it was answered by `git blame` itself,
@@ -1742,7 +1756,7 @@ def check_cite_drift(
     # THOSE files only: in this tree 30 of the 1291 files under `tests/` hold
     # a citation, and the gate used to ask git about all 1291 of them
     # (issue #2090).
-    prepared: list[tuple[str, str, dict, list]] = []
+    prepared: list[tuple[str, str, dict, list, list]] = []
     for rel in md_gate.tracked_cs(repo):
         if not rel.startswith(TEST_CITATION_SCOPE):
             continue
@@ -1760,23 +1774,26 @@ def check_cite_drift(
         # population is the citations a human wrote.
         masked = mask_spans(prose, record_spans)
         citations = list(CITATION.finditer(masked))
-        if not citations and not records:
+        symbol_citations = list(SYMBOL_CITATION.finditer(masked))
+        if not citations and not records and not symbol_citations:
             # Nothing to check and nothing to excuse: the file is not part of
             # the population, and asking git about it would be asking about
             # the whole tree.
             continue
-        prepared.append((rel, masked, records, citations))
+        prepared.append((rel, masked, records, citations, symbol_citations))
 
     # ONE pass over the history for the citing files, instead of one
     # `git blame` process per file (issue #2090).
-    citing = [rel for rel, _, _, cites in prepared if cites]
+    citing = [rel for rel, _, _, cites, _syms in prepared if cites]
     history = GitHistory(repo, citing)
     # The fallback blames, in parallel: they are one process per file, and
     # they do not touch each other.
     history.blame_many(citing)
     head_cache: dict[str, list[str]] = {}
+    symbol_cache: dict[str, str] = {}
+    symbol_seen = 0
 
-    for rel, prose, records, citations in prepared:
+    for rel, prose, records, citations, symbol_citations in prepared:
         blames = history.blame(rel) if citations else {}
         # Every record this file carries, so the stale check at the end can tell
         # "excused a real finding" from "excusing nothing at all".
@@ -1888,6 +1905,53 @@ def check_cite_drift(
                     )
                 )
 
+        # Symbol anchors: the same fence `check_symbol_citations` puts around
+        # a normative document, applied to a test's prose. No history is
+        # needed — a name either is or is not an identifier in the target's
+        # code today, which is exactly why the anchor cannot drift.
+        for m in symbol_citations:
+            target, spec = m.group(1), m.group(2)
+            doc_line = prose.count("\n", 0, m.start()) + 1
+            full, kind = resolve_citation(target, repo, by_base, rel)
+            if full is None:
+                code = "TEST-CITE-AMBIGUOUS" if kind == "ambiguous" else "TEST-CITE-MISSING"
+                detail = (
+                    f"{len(by_base.get(target, []))} tracked files share this name"
+                    if kind == "ambiguous"
+                    else "no such file in the tree"
+                )
+                problems[rel].append((code, f"{target}::{spec} — {detail}", doc_line))
+                continue
+            if full not in symbol_cache:
+                try:
+                    with open(full, encoding="utf-8", errors="replace") as fh:
+                        body = fh.read()
+                except OSError:
+                    body = ""
+                if os.path.splitext(full)[1] == ".cs":
+                    body = strip_comments_and_literals(body)
+                symbol_cache[full] = body
+            body = symbol_cache[full]
+            rel_target = os.path.relpath(full, repo)
+            for anchor in spec.split(","):
+                symbol_seen += 1
+                missing = next(
+                    (
+                        segment
+                        for segment in anchor.split(".")
+                        if not re.search(rf"\b{re.escape(segment)}\b", body)
+                    ),
+                    None,
+                )
+                if missing is not None:
+                    problems[rel].append(
+                        (
+                            "TEST-SYMBOL-MISSING",
+                            f"{target}::{anchor} — no `{missing}` identifier in {rel_target}",
+                            doc_line,
+                        )
+                    )
+
         # A record that excused nothing. This is the clause that stops the form
         # from decaying into #847's table: a record whose site agrees again has
         # to be DELETED, and until it is, the gate is red on the record itself.
@@ -1912,7 +1976,7 @@ def check_cite_drift(
             )
     history.close()
     fallbacks = history.fallback_reasons()
-    return seen, problems, fallbacks, len(citing)
+    return seen + symbol_seen, problems, fallbacks, len(citing), symbol_seen
 
 
 def truncate(s: str, width: int = 58) -> str:
@@ -2724,11 +2788,14 @@ class Scan:
         self.guide_usings = 0
         self.guide_docs = 0
         self.base_list_claims = 0
-        # `file:line` citations inside tests/**/*.cs prose (#947). A separate
-        # population from `citations`, which counts markdown only, because the
-        # two have nothing in common but the regex: different files, different
-        # authors, and — for the drift rule — a different question.
+        # `file:line` citations and `file::Symbol` anchors inside
+        # tests/**/*.cs prose (#947). Separate populations from `citations`,
+        # which counts markdown only, because the two have nothing in common
+        # but the regex: different files, different authors, and — for the
+        # drift rule — a different question. `test_symbol_cites` separates
+        # the anchors so the summary can say which shape was examined.
         self.test_cites = 0
+        self.test_symbol_cites = 0
         self.test_cite_files = 0
         # The citing files whose blame the reconstruction reproduced, and the
         # ones it could not vouch for (with the reason). A file in the second
@@ -2914,8 +2981,9 @@ def scan(repo: str, verbose: bool) -> Scan:
     # carry a `Status: normative` banner, so putting this behind that self-
     # selector would scope it to nothing — the same scoping accident #922's
     # design causes for every test file, which is the whole of this issue.
-    test_seen, test_problems, fallbacks, citing_files = check_cite_drift(repo, by_base)
+    test_seen, test_problems, fallbacks, citing_files, test_symbol_seen = check_cite_drift(repo, by_base)
     result.test_cites = test_seen
+    result.test_symbol_cites = test_symbol_seen
     result.test_cite_fallback = fallbacks
     result.test_cite_reconstructed = citing_files - len(fallbacks)
     result.test_cite_files = len(
@@ -4057,6 +4125,38 @@ def self_test() -> int:
         code == 1 and "TEST-CITE-EOF" in out, out.strip()[-500:],
     )
 
+    # The symbol form of the same fence, in a test's prose: a name instead of
+    # a number. It needs no history, so a single commit is the whole fixture.
+    symbol_citing = (
+        "namespace Demo.Tests;\npublic sealed class Sym\n{\n"
+        "    // the field is Target.cs::Keep\n    public void Check() { }\n}\n"
+    )
+    root = md_gate.make_fixture(
+        "check-doc-cites.py",
+        {**live, "docs/NORM.md": clean_norm, "src/Demo/Target.cs": target_v1,
+         "tests/Demo/Sym.cs": symbol_citing},
+    )
+    md_gate.commit_fixture(root, "fixture: baseline")
+    code, out = md_gate.run_gate(root, "check-doc-cites.py", "--min-test-cites", "1")
+    st.expect(
+        "#947: a test-prose `file::Symbol` anchor naming a live identifier "
+        "passes — and counts toward the same floor as a line citation",
+        code == 0 and "1 `file::Symbol` anchors" in out, out.strip()[-500:],
+    )
+
+    symbol_missing = symbol_citing.replace("Target.cs::Keep", "Target.cs::NoSuchField")
+    root = md_gate.make_fixture(
+        "check-doc-cites.py",
+        {**live, "docs/NORM.md": clean_norm, "src/Demo/Target.cs": target_v1,
+         "tests/Demo/Sym.cs": symbol_missing},
+    )
+    md_gate.commit_fixture(root, "fixture: baseline")
+    code, out = md_gate.run_gate(root, "check-doc-cites.py")
+    st.expect(
+        "#947: a test-prose symbol anchor naming no identifier in the file fails",
+        code == 1 and "TEST-SYMBOL-MISSING" in out, out.strip()[-500:],
+    )
+
     # The floor: a fixture with no tests/ at all must not trip it, and a
     # narrowed scan must. Same opt-in discipline as --min-api/--min-counts.
     code, out = run(
@@ -4260,8 +4360,8 @@ def main() -> int:
         "--min-test-cites",
         type=int,
         default=0,
-        help="fail unless at least this many `file:line` citations were examined "
-        "in tests/**/*.cs prose (#947; 0 = off)",
+        help="fail unless at least this many `file:line` citations or `file::Symbol` "
+        "anchors were examined in tests/**/*.cs prose (#947; 0 = off)",
     )
     ap.add_argument(
         "--min-guide-usings",
@@ -4305,9 +4405,10 @@ def main() -> int:
         f"{result.api_docs} sample README(s) (#794: names no tree declares)"
     )
     print(
-        f"and anchored {result.test_cites} `file:line` citations in tests/**/*.cs "
-        f"on the commit that wrote each one (#947: a number that still resolves "
-        f"can still name the wrong line)"
+        f"and anchored {result.test_cites - result.test_symbol_cites} `file:line` citations "
+        f"and {result.test_symbol_cites} `file::Symbol` anchors in tests/**/*.cs prose "
+        f"(#947: a number that still resolves can still name the wrong line; a symbol "
+        f"anchor names an identifier, so moving lines cannot drift it)"
     )
     # The honesty line. The blame of the citing files is REBUILT from the
     # history, and a rebuilt blame is only worth anything if the gate can say
@@ -4395,7 +4496,7 @@ def main() -> int:
             "doc-cites/test-drift",
             result.test_cite_files,
             result.test_cites,
-            "tests/**/*.cs file:line citations",
+            "tests/**/*.cs test-prose citations",
             1,
             args.min_test_cites,
         )

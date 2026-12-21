@@ -19,22 +19,22 @@
 // The four rules, each quoted from the code that claims it
 // ---------------------------------------------------------
 //   1. NEITHER TRUNCATION MAY OPEN THE KEPT SLICE ON AN ORPHAN TOOL RESULT.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:71-74 ("The cut point never lands on a ToolResultMessage:
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs::TruncateToFit ("The cut point never lands on a ToolResultMessage:
 //      orphan tool results whose assistant tool_call was dropped would be rejected by
-//      providers") and :162-164 (the same claim in TruncateToFitStrict).
+//      providers") and CompactionPolicy.cs::TruncateToFitStrict (the same claim in TruncateToFitStrict).
 //   2. TruncateToFitStrict ALWAYS REDUCES STRICTLY ABOVE THE KEEP FLOOR.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:160-161 ("Whenever total > 4 the target is strictly below
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs::TruncateToFitStrict ("Whenever total > 4 the target is strictly below
 //      total, so reduction is guaranteed even when the whole history would trivially
 //      fit"). 4 is a real threshold in the code, not one invented here: it is
-//      `MinimumKeptMessages` at :183.
+//      `MinimumKeptMessages` at CompactionPolicy.cs::MinimumKeptMessages.
 //   3. MaterializeCompactedView IS IDEMPOTENT.
 //      The compacted view is recomputed from the raw append-only history on every turn
-//      (src/Harbor.AgentRuntime/Agents/TurnRunner.cs:596,
-//       src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:315). Materializing a view that has
+//      (src/Harbor.AgentRuntime/Agents/TurnRunner.cs::MaterializeCompactedView,
+//       src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs::MaterializeCompactedView). Materializing a view that has
 //      already been materialized must not shrink it again, or the session bleeds one
 //      turn at a time.
 //   4. MaterializeCompactedView FAILS SAFE.
-//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs:244-246 ("when no summary exists, or the anchor id cannot be
+//      src/Harbor.SessionContext/Sessions/CompactionPolicy.cs::MaterializeCompactedView ("when no summary exists, or the anchor id cannot be
 //      resolved, the input instance is returned unchanged rather than risking silent
 //      history loss"). Silent history loss is the worst outcome this subsystem has.
 //
@@ -47,7 +47,7 @@
 // last result — a kept slice that is exactly one orphan ToolResultMessage.
 //
 // That slice goes straight into the next LLM request:
-// src/Harbor.AgentRuntime/Agents/TurnRunner.cs:612 calls
+// src/Harbor.AgentRuntime/Agents/TurnRunner.cs::TruncateToFitStrict calls
 // TruncateToFitStrict and hands the result to the request builder, on the same turn
 // where summarization has ALREADY failed. The provider rejects an unpaired tool result,
 // so the run that was already degraded becomes a hard failure — and the fallback stays
@@ -154,7 +154,7 @@ public class CompactionPolicyInvariantTests
         }
 
         await Assert.That(violations).IsEmpty()
-            .Because("CompactionPolicy.TruncateToFit documents at CompactionPolicy.cs:71 "
+            .Because("CompactionPolicy.TruncateToFit documents at CompactionPolicy.cs::TruncateToFit "
                    + "that the cut point never lands on a ToolResultMessage, because an orphan "
                    + "result whose assistant tool_call was dropped is rejected by the "
                    + "provider. These histories broke that: "
@@ -164,7 +164,7 @@ public class CompactionPolicyInvariantTests
     /// <summary>
     ///     Rule 1 again, for <c>TruncateToFitStrict</c> — and this is the one that
     ///     matters, because unlike its sibling this method is ON the live path:
-    ///     <c>src/Harbor.AgentRuntime/Agents/TurnRunner.cs:612</c> calls it and feeds the result straight into the next
+    ///     <c>src/Harbor.AgentRuntime/Agents/TurnRunner.cs::TruncateToFitStrict</c> calls it and feeds the result straight into the next
     ///     LLM request, on a turn where summarization has already failed.
     /// </summary>
     [Test]
@@ -315,8 +315,8 @@ public class CompactionPolicyInvariantTests
     /// <summary>
     ///     Rule 3: materializing an already-materialized view changes nothing. The view
     ///     is rebuilt from the raw append-only history on every single turn
-    ///     (<c>src/Harbor.AgentRuntime/Agents/TurnRunner.cs:596</c>,
-    ///      <c>src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:315</c>), so a second pass
+    ///     (<c>src/Harbor.AgentRuntime/Agents/TurnRunner.cs::MaterializeCompactedView</c>,
+    ///      <c>src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs::MaterializeCompactedView</c>), so a second pass
     ///     over an already-folded view is a guaranteed code path, not a hypothetical.
     /// </summary>
     [Test]
