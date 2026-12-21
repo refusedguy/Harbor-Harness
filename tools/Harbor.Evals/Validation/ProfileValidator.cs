@@ -52,7 +52,8 @@ internal static class ProfileValidator
                     $"Profile env must not carry API key '{key}'; keys come from the runner environment only.");
         }
 
-        if (env.TryGetValue("HARBOR_MODEL", out string envModel)
+        if (env.TryGetValue("HARBOR_MODEL", out string? envModel)
+            && envModel is not null
             && !string.IsNullOrWhiteSpace(profile.Model)
             && !string.Equals(envModel, profile.Model, StringComparison.Ordinal))
             report.Add("profile", fullPath, "model_env_mismatch",

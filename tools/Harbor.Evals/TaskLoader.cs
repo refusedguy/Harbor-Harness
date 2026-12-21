@@ -99,14 +99,15 @@ internal static class TaskLoader
                 if (loaded.IsFailure)
                 {
                     errors.Add($"{name}: {loaded.Error}");
-                    continue;
                 }
-
-                EvalTask task = loaded.Value;
-                if (!ids.Add(task.Id))
-                    errors.Add($"{name}: duplicate task id '{task.Id}'.");
                 else
-                    tasks.Add(task);
+                {
+                    EvalTask task = loaded.Value;
+                    if (!ids.Add(task.Id))
+                        errors.Add($"{name}: duplicate task id '{task.Id}'.");
+                    else
+                        tasks.Add(task);
+                }
             }
 
             if (errors.Count > 0)
