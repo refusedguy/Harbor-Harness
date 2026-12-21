@@ -319,15 +319,16 @@ func selfTestRun() int {
 	sinksCases := []struct {
 		name     string
 		spec     string
+		wantCode string
 		mustFail bool
 	}{
 		{name: "the sinks table with a correct row is clean", spec: subAnchor},
-		{name: "the sinks table with a non-subscriber anchor fires", spec: "Noop", mustFail: true},
-		{name: "the sinks table with a ghost anchor fires", spec: "Ghost", mustFail: true},
+		{name: "the sinks table with a non-subscriber anchor fires", spec: "Noop", wantCode: "EVT-TOPO-NOT-SUBSCRIBE", mustFail: true},
+		{name: "the sinks table with a ghost anchor fires", spec: "Ghost", wantCode: "EVT-TOPO-ANCHOR-MISSING", mustFail: true},
 	}
 	for _, c := range sinksCases {
 		codes, rows := scanSinksFixture(fixtureSinksDoc(c.spec))
-		fired := has(codes, "EVT-TOPO-NOT-SUBSCRIBE")
+		fired := c.wantCode != "" && has(codes, c.wantCode)
 		good := fired == c.mustFail
 		mark := "ok"
 		if !good {

@@ -504,11 +504,11 @@ type ipcDocument struct {
 var (
 	ipcNamespaceRe  = regexp.MustCompile(`(?m)^[ \t]*namespace[ \t]+([A-Za-z_][A-Za-z0-9_.]*)`)
 	ipcUnionGroupRe = regexp.MustCompile(
-		`(?s)((?:\[Union\(\s*-?\d+\s*,\s*typeof\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)\s*\]\s*)+)` +
+		`(?s)((?:\[Union\(\s*-?\d+\s*,\s*typeof\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)\s*\)\s*\]\s*)+)` +
 			`(?:(?:public|internal|private|protected|sealed|abstract|partial|static)\s+)*` +
 			`(?:record|class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	ipcUnionTagRe = regexp.MustCompile(
-		`\[Union\(\s*(-?\d+)\s*,\s*typeof\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)\s*\]`)
+		`\[Union\(\s*(-?\d+)\s*,\s*typeof\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)\s*\)\s*\]`)
 	ipcKindEnumRe   = regexp.MustCompile(`(?s)enum\s+HarborEventKind\s*\{(.*?)\}`)
 	ipcKindMemberRe = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?\d+)`)
 )
