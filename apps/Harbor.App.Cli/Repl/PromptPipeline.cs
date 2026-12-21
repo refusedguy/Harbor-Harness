@@ -188,8 +188,6 @@ internal sealed class PromptPipeline(
             return;
         }
 
-        host.Palette.Hide();
-
         string directory = string.IsNullOrWhiteSpace(host.SessionModel.Directory)
             ? Environment.CurrentDirectory
             : host.SessionModel.Directory;
@@ -240,7 +238,6 @@ internal sealed class PromptPipeline(
     /// </summary>
     internal async Task SubmitSlashAsync(string text, CancellationToken ct)
     {
-        host.Palette.Hide();
         string[] parts = text[1..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string cmd = parts.Length > 0 ? parts[0].ToLowerInvariant() : string.Empty;
 

@@ -125,6 +125,11 @@ internal sealed class SessionsCommand : IReplCommand
             {
                 msgCount = msgs.Value.Count;
             }
+            else
+            {
+                // The picker stays usable when one row's count cannot be read.
+                msgCount = 0;
+            }
 
             sessionItems.Add(new CommandItem(
                 s.Id,
