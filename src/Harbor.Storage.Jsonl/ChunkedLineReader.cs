@@ -66,14 +66,30 @@ internal sealed class ChunkedLineReader : IDisposable
     internal const long MaxRecordBytes = 32L * 1024 * 1024;
 
     private readonly Stream _stream;
-    private byte[] _buffer = ArrayPool<byte>.Shared.Rent(InitialBlockBytes);
+    private readonly int _chunkBytes;
+    private byte[] _buffer;
     private int _filled; // valid bytes in _buffer
     private int _cursor; // first unconsumed byte
     private bool _overflow; // the record in progress already blew MaxRecordBytes
     private bool _yieldedAny;
     private bool _trailingTaken;
 
-    internal ChunkedLineReader(Stream stream) => _stream = stream;
+    internal ChunkedLineReader(Stream stream)
+        : this(stream, ChunkBytes)
+    {
+    }
+
+    internal ChunkedLineReader(Stream stream, int chunkBytes)
+    {
+        if (chunkBytes <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(chunkBytes));
+        }
+
+        _stream = stream;
+        _chunkBytes = chunkBytes;
+        _buffer = ArrayPool<byte>.Shared.Rent(chunkBytes * 2);
+    }
 
     /// <summary>
     ///     Stop after this many bytes even if the stream has more, so a read
@@ -173,7 +189,7 @@ internal sealed class ChunkedLineReader : IDisposable
         // back here. When the clamp leaves no room at all, the block is full to
         // the ceiling and TryGetRecord is about to drop the carry, so reading
         // is finished either way.
-        int headroom = (int)Math.Min(ChunkBytes, Math.Min(MaxRecordBytes, ByteCeiling) - _filled);
+        int headroom = (int)Math.Min(_chunkBytes, Math.Min(MaxRecordBytes, ByteCeiling) - _filled);
         if (headroom <= 0 || _buffer.Length - _filled >= headroom)
             return _buffer.Length > _filled;
 

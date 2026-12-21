@@ -18,28 +18,39 @@ namespace Harbor.Hosting;
 // ConfigAuthResolver (AuthStore-backed) — Avalonia swaps the resolver via its
 // own auth path before these factories are used.
 
-// DI014 (Excubo): the CLI flavor builds a bootstrap service provider on
-// purpose — registries are eager artifacts constructed before the app-level
-// provider exists (same justification as RegistriesModule). The scope is
-// NOT disposed: DefaultHttpClientFactory resolves its meter factory and
-// handler dependencies lazily on first request from this very provider.
-#pragma warning disable DI014
+internal sealed record ProviderRegistryCreation(
+    ProviderRegistry Registry,
+    DeferredHttpClientFactory? DeferredHttpClientFactory);
 
 internal static class ProviderFactories
 {
-    internal static ProviderRegistry CreateProviderRegistry(HarborCompositionContext ctx, IServiceCollection services)
+    internal static ProviderRegistryCreation CreateProviderRegistry(
+        HarborCompositionContext ctx,
+        IServiceCollection services)
     {
         // The CLI flavor takes its provider clients from the factory; the desktop
         // flavor takes the clients of the providers it discovers in
         // providers/*.json from the same factory (#1854 — the desktop flavor used
         // to build one client per discovered file, each with a private connection
         // pool and no owner). Ollama is the one exception in the desktop flavor:
-        // it owns a single process-wide client (see below). The bootstrap scope
-        // is deliberately kept alive for the process — see the DI014 note above
-        // (CE-5 PTY-suite finding: disposing it killed every later provider HTTP
-        // call with ObjectDisposedException).
-        var bootstrapSp = services.BuildServiceProvider();
-        var httpFactory = bootstrapSp.GetRequiredService<IHttpClientFactory>();
+        // it owns a single process-wide client (see below).
+        //
+        // A caller-provided factory instance (desktop hosts and tests register
+        // one before AddHarbor) is used directly. Otherwise the handle resolves
+        // the host's own IHttpClientFactory once the container exists; no
+        // temporary ServiceProvider is built here.
+        IHttpClientFactory? explicitFactory = FindExplicitHttpClientFactory(services);
+        DeferredHttpClientFactory? deferredFactory = null;
+        IHttpClientFactory httpFactory;
+        if (explicitFactory is not null)
+        {
+            httpFactory = explicitFactory;
+        }
+        else
+        {
+            deferredFactory = new DeferredHttpClientFactory();
+            httpFactory = deferredFactory;
+        }
         // Resolve OLLAMA_HOST once for both flavors. The client builds absolute
         // URLs from OllamaConfig.BaseUrl, so passing the snapshotted host into
         // the factory is what makes the setting effective (HC-40).
@@ -53,7 +64,7 @@ internal static class ProviderFactories
         }
         else
         {
-            AuthStore store = bootstrapSp.GetRequiredService<AuthStore>();
+            AuthStore store = CreateAuthStore(ctx, services);
             cliAuthStore = store;
             keyResolver = new ConfigAuthResolver(store, string.Empty);
         }
@@ -121,7 +132,38 @@ internal static class ProviderFactories
         registry.Freeze();
         ctx.Options.StartupCheckpoint?.Invoke("provider-discovery");
         ProviderFactoriesLog.ProvidersRegistered(ctx.Logger, registry.GetRegisteredProviderIds().Count);
-        return registry;
+        return new ProviderRegistryCreation(registry, deferredFactory);
+    }
+
+    private static IHttpClientFactory? FindExplicitHttpClientFactory(IServiceCollection services)
+    {
+        for (int i = services.Count - 1; i >= 0; i--)
+        {
+            ServiceDescriptor descriptor = services[i];
+            if (descriptor.ServiceType != typeof(IHttpClientFactory))
+                continue;
+            return descriptor.ImplementationInstance as IHttpClientFactory;
+        }
+
+        return null;
+    }
+
+    private static AuthStore CreateAuthStore(HarborCompositionContext ctx, IServiceCollection services)
+    {
+        IConfigStore? configStore = null;
+        for (int i = services.Count - 1; i >= 0; i--)
+        {
+            ServiceDescriptor descriptor = services[i];
+            if (descriptor.ServiceType != typeof(IConfigStore))
+                continue;
+            configStore = descriptor.ImplementationInstance as IConfigStore;
+            break;
+        }
+
+        configStore ??= new JsonConfigStore(
+            ctx.Options.ConfigPath ?? Path.Combine(ctx.Options.HarborDir, "config.json"),
+            ctx.LoggerFactory.CreateLogger<JsonConfigStore>());
+        return new AuthStore(configStore, ctx.LoggerFactory.CreateLogger<AuthStore>());
     }
 
     private static async Task<bool> IsProviderConfiguredAsync(

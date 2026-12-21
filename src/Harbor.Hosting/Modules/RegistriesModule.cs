@@ -172,7 +172,7 @@ internal static partial class RegistriesModuleLog
     [LoggerMessage(EventId = 4, Level = LogLevel.Information, Message = "plugins: via host (out-of-proc, {Count} script(s) — tools arrive over MCP 'harbor-csharp-plugins')")]
     public static partial void PluginsViaHost(ILogger logger, string count);
 
-    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "plugins: {Count} script(s) need harbor-plugins-host (missing) — out-of-proc route unavailable, in-process compile removed (#1055s3), skipping")]
+    [LoggerMessage(EventId = 5, Level = LogLevel.Information, Message = "plugins: disabled (optional external MCP host harbor-plugins-host not installed; out-of-proc route unavailable; {Count} script(s) skipped)")]
     public static partial void PluginsHostMissing(ILogger logger, string count);
 
     [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "plugins: off (no scripts)")]

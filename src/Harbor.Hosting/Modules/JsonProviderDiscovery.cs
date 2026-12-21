@@ -155,16 +155,24 @@ internal static class JsonProviderDiscovery
                     // the same). One handler per provider, pooled and rotated by
                     // the factory — instead of one private connection pool per
                     // providers/*.json file, each with its own DNS lifetime and
-                    // no owner to dispose it.
-                    var http = httpClientFactory.CreateClient($"provider:{config.Id}");
-                    http.Timeout = TimeSpan.FromSeconds(config.Timeout);
+                    // no owner to dispose it. A deferred factory is not attached
+                    // until the container exists, so that flavor mints the client
+                    // on first resolution instead of here.
+                    HttpClient? eagerHttp = httpClientFactory is DeferredHttpClientFactory
+                        ? null
+                        : CreateProviderClient(httpClientFactory, config.Id, config.Timeout);
                     // #195: configs are immutable — attach quirks via a sealed copy.
                     var configRef = config.WithQuirks(Harbor.Providers.OpenAiCompatible.Compat.ProviderCompatFlags.For(config.GetProviderId()));
-                    pb.AddProvider(config.Id, () => new Harbor.Providers.OpenAiCompatible.OpenAiCompatibleLlmClient(
-                        http, configRef, authResolver, modelCatalog,
-                        loggerFactory.CreateLogger<Harbor.Providers.OpenAiCompatible.OpenAiCompatibleLlmClient>())
-                        // #1502: transient-retry at the provider seam (preflight = first event).
-                        .WithTransientRetry(loggerFactory));
+                    pb.AddProvider(config.Id, () =>
+                    {
+                        HttpClient http = eagerHttp
+                            ?? CreateProviderClient(httpClientFactory, config.Id, config.Timeout);
+                        return new Harbor.Providers.OpenAiCompatible.OpenAiCompatibleLlmClient(
+                            http, configRef, authResolver, modelCatalog,
+                            loggerFactory.CreateLogger<Harbor.Providers.OpenAiCompatible.OpenAiCompatibleLlmClient>())
+                            // #1502: transient-retry at the provider seam (preflight = first event).
+                            .WithTransientRetry(loggerFactory);
+                    });
                     JsonProviderDiscoveryLog.ProviderRegistered(logger, config.Id, file);
                 }
                 catch (Exception ex)
@@ -189,10 +197,12 @@ public static void RegisterJsonProviders(
         string cacheDir,
         AuthStore authStore)
     {
-        var modelCatalog = new DynamicModelCatalog(
-            httpClientFactory.CreateClient("providers"),
-            cacheDir,
-            loggerFactory.CreateLogger<DynamicModelCatalog>());
+        IModelCatalog modelCatalog = httpClientFactory is DeferredHttpClientFactory deferred
+            ? new DeferredModelCatalog(deferred, cacheDir, loggerFactory.CreateLogger<DynamicModelCatalog>())
+            : new DynamicModelCatalog(
+                httpClientFactory.CreateClient("providers"),
+                cacheDir,
+                loggerFactory.CreateLogger<DynamicModelCatalog>());
         var logger = loggerFactory.CreateLogger(typeof(JsonProviderDiscovery).FullName ?? "JsonProviderDiscovery");
 
         // Discover providers from EVERY candidate directory (user config first,
@@ -258,10 +268,17 @@ public static void RegisterJsonProviders(
         }
     }
 
+    private static HttpClient CreateProviderClient(IHttpClientFactory factory, string providerId, int timeoutSeconds)
+    {
+        HttpClient http = factory.CreateClient($"provider:{providerId}");
+        http.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
+        return http;
+    }
+
     private static void RegisterOne(
         string file, IProviderRegistryBuilder builder,
         IHttpClientFactory httpClientFactory, AuthStore authStore,
-        DynamicModelCatalog modelCatalog, ILoggerFactory loggerFactory,
+        IModelCatalog modelCatalog, ILoggerFactory loggerFactory,
         HashSet<string> seenIds)
     {
         var logger = loggerFactory.CreateLogger(typeof(JsonProviderDiscovery).FullName ?? "JsonProviderDiscovery");
@@ -285,8 +302,7 @@ public static void RegisterJsonProviders(
             {
                 // One client per provider, built on first use (ProviderRegistry
                 // holds the factory in Lazy<T>), not for every provider at boot.
-                HttpClient http = httpClientFactory.CreateClient($"provider:{sealedConfig.Id}");
-                http.Timeout = TimeSpan.FromSeconds(sealedConfig.Timeout);
+                HttpClient http = CreateProviderClient(httpClientFactory, sealedConfig.Id, sealedConfig.Timeout);
                 return new OpenAiCompatibleLlmClient(
                     http, sealedConfig,
                     new ConfigAuthResolver(authStore, sealedConfig.Id),
@@ -301,6 +317,26 @@ public static void RegisterJsonProviders(
             JsonProviderDiscoveryLog.LoadProviderConfigFailed(logger, ex, file);
         }
     }
+}
+
+/// <summary>
+///     Model catalogue that creates its HTTP client on first use, after the
+///     host container has attached the deferred factory. The explicit-factory
+///     path keeps the eager client; a headless/default composition pays no
+///     provider client until a model list is actually requested.
+/// </summary>
+internal sealed class DeferredModelCatalog(
+    DeferredHttpClientFactory factory,
+    string cacheDir,
+    ILogger<DynamicModelCatalog> logger) : IModelCatalog
+{
+    private readonly Lazy<DynamicModelCatalog> _inner = new(
+        () => new DynamicModelCatalog(factory.CreateClient("providers"), cacheDir, logger),
+        LazyThreadSafetyMode.ExecutionAndPublication);
+
+    public Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(
+        ProviderConfig config,
+        CancellationToken ct = default) => _inner.Value.GetModelsAsync(config, ct);
 }
 
 /// <summary>

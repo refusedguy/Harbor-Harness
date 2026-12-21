@@ -32,24 +32,54 @@ public sealed partial class JsonlSessionStore : IPagedSessionStore
     {
         if (!File.Exists(sessionFile))
         {
-            _messageCache.TryRemove(sessionId, out _);
+            RemoveMessageCacheEntry(sessionId);
             return Result.Failure<SessionMessagePage>(SessionStoreErrors.SessionNotFound(sessionId));
         }
 
-        Result<SessionTailReadResult> tail = await SessionFileReader
-            .ReadFormatGeneration(sessionFile, sessionId)
-            .Bind(_ => SessionFileTailReader.ReadTailAsync(
-                sessionFile, sessionId, limit, beforeMessageId, ct))
+        var stat = SessionFileStat.Read(sessionFile);
+        SessionTailScanWindow? cachedWindow = null;
+        if (_tailCache.TryGetValue(sessionId, out SessionTailCacheEntry? cached) && cached.IsFreshFor(stat))
+        {
+            cachedWindow = cached.Window;
+        }
+        else if (cached is not null)
+        {
+            RemoveTailCacheEntry(sessionId);
+        }
+
+        Result<int> generation = cachedWindow is null
+            ? SessionFileReader.ReadFormatGeneration(sessionFile, sessionId)
+            : Result.Success(0);
+
+        Result<SessionTailPageResult> tail = await generation
+            .Bind(_ => SessionFileTailReader.ReadTailWindowAsync(
+                sessionFile, sessionId, limit, beforeMessageId, cachedWindow, ct))
             .ConfigureAwait(false);
 
         return tail.Map(result =>
         {
-            if (result.IsTailTruncated)
+            if (result.Page.IsTailTruncated)
             {
                 SessionFileReaderLog.TruncatedTailSkipped(_logger, sessionId);
             }
 
-            return new SessionMessagePage(result.Messages, result.HasEarlier, result.NextCursor);
+            var after = SessionFileStat.Read(sessionFile);
+            if (after.Matches(stat))
+            {
+                StoreTailCacheEntry(sessionId, new SessionTailCacheEntry(
+                    stat.LastWriteUtc,
+                    stat.Length,
+                    result.Window));
+            }
+            else
+            {
+                RemoveTailCacheEntry(sessionId);
+            }
+
+            return new SessionMessagePage(
+                result.Page.Messages,
+                result.Page.HasEarlier,
+                result.Page.NextCursor);
         });
     }
 }
