@@ -364,12 +364,12 @@ public sealed class MessagePackRpcClient : IRpcClient
             if (debug is not null)
             {
                 debug.SetTag("ipc.response_type", reply.Ok ? "OkResponse" : "ErrorResponse");
-                if (!reply.Ok) debug.SetTag("error", reply.Error);
+                if (!reply.Ok) debug.SetTag("error", reply.ErrorMessage);
             }
 
             if (!reply.Ok)
             {
-                string error = reply.Error ?? string.Empty;
+                string error = reply.ErrorMessage ?? string.Empty;
                 return Result.Failure<T>(error);
             }
 
@@ -583,7 +583,7 @@ public sealed class MessagePackRpcClient : IRpcClient
         internal Func<ReadOnlySequence<byte>, object?>? Decoder { get; init; }
     }
 
-    private readonly record struct RpcReply(bool Ok, object? Value, string? Error);
+    private readonly record struct RpcReply(bool Ok, object? Value, string? ErrorMessage);
 }
 
 /// <summary>
