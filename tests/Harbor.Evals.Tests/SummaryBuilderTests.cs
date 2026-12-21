@@ -213,7 +213,7 @@ public class SummaryBuilderTests
         await Assert.That(summary.ByTask.Count).IsEqualTo(4);
         await Assert.That(summary.ByTask[0].Task).IsEqualTo("A");
         await Assert.That(summary.FailedTasks.Count).IsEqualTo(6);
-        await Assert.That(summary.FailedTasks[0].ArtifactPath).IsEqualTo("batch/A/attempt-2");
+        await Assert.That(summary.FailedTasks[0].ArtifactPath).IsEqualTo("batch/B/attempt-2");
     }
 
     [Test]

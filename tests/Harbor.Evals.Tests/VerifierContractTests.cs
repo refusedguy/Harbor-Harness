@@ -21,15 +21,6 @@ public class VerifierContractTests
         return new ProcessDriver.DriveResult(0, string.Empty, string.Empty, "completed", now, now.AddSeconds(1));
     }
 
-    private static EvalTask TaskWithConstraints(string taskDir, string script, EvalConstraints? constraints = null)
-    {
-        string verifierDir = Path.Combine(taskDir, "verifier");
-        EvalTestSupport.WriteFile(verifierDir, "verify.sh", script + "\n");
-        EvalTask task = EvalTestSupport.MinimalTask(taskDir);
-        task.Constraints = constraints ?? new EvalConstraints();
-        return task;
-    }
-
     [Test]
     public async Task PlantedFixtures_InitialReferenceWrongAndConstraintViolation()
     {
@@ -39,7 +30,9 @@ public class VerifierContractTests
         EvalTask task = EvalTestSupport.MinimalTask(Path.Combine(temp.Root, "task"));
         task.Constraints = new EvalConstraints { MustNotModifyExisting = ["protected.txt"] };
 
-        WorkspacePreparer.FileManifest before = EvalTestSupport.Manifest(("protected.txt", "P1"));
+        string beforeDir = Path.Combine(temp.Root, "initial");
+        EvalTestSupport.WriteFile(beforeDir, "protected.txt", "P1");
+        WorkspacePreparer.FileManifest before = WorkspacePreparer.FileManifest.Capture(beforeDir);
         var initialOutcome = await DecideAsync(task, verifierDir, temp, before, new Dictionary<string, string>(StringComparer.Ordinal) { ["protected.txt"] = "P1" });
         await Assert.That(initialOutcome.TaskOutcome).IsEqualTo("failed");
         await Assert.That(initialOutcome.PrimaryFailure).IsEqualTo("incorrect_change");
