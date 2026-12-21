@@ -62,9 +62,6 @@ internal static class SuiteCatalog
             return Result.Failure<SuiteManifest>($"Invalid suite manifest '{suiteId}': {details}");
         }
 
-        if (manifest.Tasks.Length == 0)
-            return Result.Failure<SuiteManifest>($"Suite '{suiteId}' has no tasks.");
-
         return Result.Success(manifest);
     }
 

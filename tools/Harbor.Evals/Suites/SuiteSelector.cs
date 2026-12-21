@@ -18,6 +18,9 @@ internal static class SuiteSelector
             return Result.Failure<SuiteSelection>(manifestResult.Error);
 
         SuiteManifest manifest = manifestResult.Value;
+        if (manifest.Tasks.Length == 0)
+            return Result.Failure<SuiteSelection>($"Suite '{suiteId}' has no tasks.");
+
         Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(tasksRoot, only, manifest.Tasks);
         if (tasksResult.IsFailure)
             return Result.Failure<SuiteSelection>(tasksResult.Error);
