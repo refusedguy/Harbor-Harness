@@ -690,9 +690,10 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
                     break;
             }
 
+            string tokensCell = StatusBarText.TokensCell(entry.InputTokens, entry.OutputTokens) ?? "0 tokens";
             string line =
                 $"{marker}{glyph} {entry.Role} · {entry.Model} · {FormatElapsed(ElapsedOfLocked(entry))} "
-                + $"· {entry.InputTokens}↑ {entry.OutputTokens}↓ · {FormatCost(entry.Cost, entry.CostKnown)} "
+                + $"· {tokensCell} · {FormatCost(entry.Cost, entry.CostKnown)} "
                 + $"· {SubagentsModel.StatusText(entry.Status)}";
             lines.Add(new RenderedLine(line, rowStyle));
             for (int t = 0; t < entry.Tools.Count; t++)
@@ -766,7 +767,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
             parts.Add($"{failed} error");
         if (aborted > 0)
             parts.Add($"{aborted} aborted");
-        parts.Add($"{input}↑ {output}↓");
+        parts.Add(StatusBarText.TokensCell(input, output) ?? "0 tokens");
         parts.Add(FormatCost(cost, costKnown));
         return string.Join(" · ", parts);
     }
@@ -922,8 +923,8 @@ public sealed class SubAgentCardFeed : IDisposable
         if (!_block.HasSubAgent(sessionId))
             return;
         _block.Refresh(ended.Timestamp);
-        bool hadPending = _pendingText.TryGetValue(sessionId, out StringBuilder pending)
-            && pending.Length > 0;
+        bool hadPending = _pendingText.TryGetValue(sessionId, out StringBuilder? pending)
+            && pending is { Length: > 0 };
         FlushPendingText(sessionId);
         if (!hadPending)
         {
@@ -1008,8 +1009,12 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private string? ResolveToolSession(string toolCallId)
     {
-        if (_toolSessions.TryGetValue(toolCallId, out string mapped) && _block.HasSubAgent(mapped))
+        if (_toolSessions.TryGetValue(toolCallId, out string? mapped)
+            && mapped is not null
+            && _block.HasSubAgent(mapped))
+        {
             return mapped;
+        }
         string? single = _block.SingleRunningSessionId;
         if (single is not null)
         {
@@ -1022,7 +1027,7 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private StringBuilder PendingFor(string sessionId)
     {
-        if (!_pendingText.TryGetValue(sessionId, out StringBuilder builder))
+        if (!_pendingText.TryGetValue(sessionId, out StringBuilder? builder) || builder is null)
         {
             builder = new StringBuilder();
             _pendingText[sessionId] = builder;
@@ -1033,7 +1038,7 @@ public sealed class SubAgentCardFeed : IDisposable
 
     private void FlushPendingText(string sessionId)
     {
-        if (!_pendingText.Remove(sessionId, out StringBuilder builder))
+        if (!_pendingText.Remove(sessionId, out StringBuilder? builder) || builder is null)
             return;
         string text = builder.ToString().Trim();
         if (text.Length > 0)

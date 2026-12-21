@@ -74,7 +74,7 @@ public sealed partial class TaskTool : ITool
         if (prompt.IsFailure)
             return prompt;
 
-        Result<bool> background = JsonArgValidator.OptionalBool(
+        Result background = JsonArgValidator.OptionalBool(
             args, "background", "Optional argument 'background' must be a boolean.");
         if (background.IsFailure)
             return background;
