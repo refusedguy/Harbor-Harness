@@ -175,7 +175,8 @@ internal static class RegistryFacade
                 sp.GetRequiredService<Harbor.Abstractions.Agents.IAgentLoop>(),
                 sp.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>()
                     .CreateLogger<Harbor.Application.Agents.SubAgentRunner>(),
-                sp.GetService<Harbor.Application.Hooks.IHookRunner>());
+                sp.GetService<Harbor.Application.Hooks.IHookRunner>(),
+                sp.GetService<Harbor.Abstractions.Events.IEventBus>());
             subAgents.Attach(real);
             supervisedSessions.Attach(store);
             return real;

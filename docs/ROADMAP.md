@@ -274,6 +274,11 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 - [x] Session rename (`harbor sessions rename` via `ISessionStore.UpdateAsync`)
 - [x] Reactive context-overflow recovery (#1755) — the provider's "context length exceeded" is classified as `ProviderErrorKind.ContextOverflow` (from the error BODY, not the status code), the history is compacted FORCED and the SAME request is retried from the compacted view, bounded by `CompactionBehavior.MaxOverflowRetries`. A compaction that frees nothing keeps the original refusal, and the run reports why it could not continue.
 
+### Post-release — UI demo media (after v0.8.0)
+
+- [ ] Refresh existing demo GIFs (`hero`, `markdown`, `approval`, `plain`) and add UI-only GIFs for v0.8.0 features (queued prompts, inline diffs/compaction/`/context`, interactive `/settings`, subagent cards/transcripts); no GIFs for memory work or the Windows installer.
+- [ ] Generate and verify UI showcase scenarios through `harbor ui-debug`, and fix the low-FPS/laggy GIF recording (vhs/ttyd pacing, capture rate, compression).
+
 ### v0.9.0 — Two-Process Architecture
 
 > **Status (updated 2026-12-20):** the daemon half shipped early in Wave 6
