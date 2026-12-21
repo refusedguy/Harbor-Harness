@@ -121,12 +121,7 @@ public interface IHarborClient : IAsyncDisposable
         }
 
         Result<IReadOnlyList<AgentMessage>> all = await GetMessagesAsync(sessionId, ct).ConfigureAwait(false);
-        if (all.IsFailure)
-        {
-            return all.ConvertFailure<SessionMessagePage>();
-        }
-
-        return MessagePageSlicer.Slice(all.Value, limit, beforeMessageId);
+        return all.Bind(messages => MessagePageSlicer.Slice(messages, limit, beforeMessageId));
     }
 
     // ── Providers ──────────────────────────────────────────────────────────

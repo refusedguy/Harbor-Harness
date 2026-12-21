@@ -49,12 +49,7 @@ internal sealed class AttachSessionStore(ISessionStore inner, IHarborClient? pag
         Result<IReadOnlyList<AgentMessage>> all = await _inner
             .GetMessagesAsync(sessionId, ct)
             .ConfigureAwait(false);
-        if (all.IsFailure)
-        {
-            return all.ConvertFailure<SessionMessagePage>();
-        }
-
-        return MessagePageSlicer.Slice(all.Value, limit, beforeMessageId);
+        return all.Bind(messages => MessagePageSlicer.Slice(messages, limit, beforeMessageId));
     }
 
     public Task<Result<Session>> CreateAsync(
@@ -93,17 +88,15 @@ internal sealed class AttachSessionStore(ISessionStore inner, IHarborClient? pag
 
         Result<SessionMessagePage> page = await GetMessagesPageAsync(
             sessionId, SessionSwitchManager.HistoryPageSize, null, ct).ConfigureAwait(false);
-        if (page.IsFailure)
-        {
-            return page.ConvertFailure<SessionTranscript>();
-        }
+        return page.Map(ToTranscript);
+    }
 
-        IReadOnlyList<AgentMessage> messages = page.Value.Messages;
+    private static SessionTranscript ToTranscript(SessionMessagePage page)
+    {
+        IReadOnlyList<AgentMessage> messages = page.Messages;
         IReadOnlyList<ToolCallPart> unclosed = TranscriptInspector.FindUnclosedToolCalls(messages);
         IReadOnlyList<AgentMessage> closed = TranscriptInspector.CloseUnclosedToolCalls(messages);
-        return Result.Success(new SessionTranscript(
-            closed,
-            new TranscriptIntegrity(0, false, unclosed)));
+        return new SessionTranscript(closed, new TranscriptIntegrity(0, false, unclosed));
     }
 
     public Task<Result> DeleteAsync(string sessionId, CancellationToken ct = default) =>

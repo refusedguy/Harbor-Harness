@@ -40,11 +40,6 @@ internal sealed class GetMessagesPageRequestHandler(ISessionStore sessions)
         Result<IReadOnlyList<AgentMessage>> all = await sessions
             .GetMessagesAsync(request.SessionId, ct)
             .ConfigureAwait(false);
-        if (all.IsFailure)
-        {
-            return all.ConvertFailure<SessionMessagePage>();
-        }
-
-        return MessagePageSlicer.Slice(all.Value, request.Limit, request.BeforeMessageId);
+        return all.Bind(messages => MessagePageSlicer.Slice(messages, request.Limit, request.BeforeMessageId));
     }
 }

@@ -132,6 +132,10 @@
         {
           "tag": 15,
           "member": "UpdateSessionRequest"
+        },
+        {
+          "tag": 16,
+          "member": "GetMessagesPageRequest"
         }
       ]
     },

@@ -834,8 +834,13 @@ public sealed class ChatScreenBridge : IDisposable
                 _text.Clear();
             }
 
-            ImageBlock image = bridge._cards.CreateImageCard(part.Path, mime, part.SizeBytes, part.Data);
-            bridge.EmitHistoryBlock(image);
+            bool graphics = bridge._panel.Timeline.InlineImages is { Enabled: true };
+            bridge.EmitHistoryBlock(new ImageBlock(part.Path, mime, part.SizeBytes, part.Data, graphics));
+            if (part.Data is { Length: > 0 })
+            {
+                bridge._cards.QueuePendingImage(part.Path, mime, part.Data);
+            }
+
             return this;
         }
 

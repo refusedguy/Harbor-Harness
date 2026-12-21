@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
