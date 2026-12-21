@@ -6,6 +6,8 @@ namespace Harbor.Evals;
 /// <summary>Per-attempt workspace: copy fixture, manifest, isolated HOME with synthetic skills.</summary>
 internal static class WorkspacePreparer
 {
+    public const string PermissionProfileName = "evals-default-allow";
+
     public sealed record PreparedWorkspace(
         string Root,
         string WorkspaceDir,

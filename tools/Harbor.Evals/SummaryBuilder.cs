@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CSharpFunctionalExtensions;
+using Harbor.Evals.Planning;
 using Harbor.Evals.Telemetry;
+using Harbor.Evals.Validation;
 
 namespace Harbor.Evals;
 
@@ -22,6 +24,8 @@ internal static class SummaryBuilder
     {
         [JsonPropertyName("task")] public string Task { get; set; } = string.Empty;
         [JsonPropertyName("attempt")] public int Attempt { get; set; }
+        [JsonPropertyName("pair_id")] public string? PairId { get; set; }
+        [JsonPropertyName("arm")] public string? Arm { get; set; }
         [JsonPropertyName("task_outcome")] public string TaskOutcome { get; set; } = "inconclusive";
         [JsonPropertyName("constraints_outcome")] public string ConstraintsOutcome { get; set; } = "not_evaluated";
         [JsonPropertyName("verification")] public string Verification { get; set; } = "error";
@@ -61,6 +65,11 @@ internal static class SummaryBuilder
         [JsonPropertyName("seeds")] public int[] Seeds { get; set; } = [];
         [JsonPropertyName("workers")] public int? Workers { get; set; }
         [JsonPropertyName("workers_values")] public int[] WorkersValues { get; set; } = [];
+        [JsonPropertyName("paired")] public bool Paired { get; set; }
+        [JsonPropertyName("arms")] public string[] Arms { get; set; } = [];
+        [JsonPropertyName("ordering")] public string? Ordering { get; set; }
+        [JsonPropertyName("evaluation_plan")] public string? EvaluationPlan { get; set; }
+        [JsonPropertyName("evaluation_plan_sha256")] public string? EvaluationPlanSha256 { get; set; }
         [JsonPropertyName("suite")] public string? Suite { get; set; }
         [JsonPropertyName("suite_version")] public int? SuiteVersion { get; set; }
         [JsonPropertyName("suite_labels")] public string[] SuiteLabels { get; set; } = [];
@@ -295,6 +304,10 @@ internal static class SummaryBuilder
         public string? ProfileFingerprint;
         public int? Seed;
         public int? Workers;
+        public string? PairId;
+        public string? Arm;
+        public string? Ordering;
+        public string ArtifactPath = string.Empty;
         public string? Suite;
         public int? SuiteVersion;
         public string[] SuiteLabels = [];
@@ -337,10 +350,9 @@ internal static class SummaryBuilder
         EvalEnvironment? environment = null;
         foreach (string taskDir in Directory.GetDirectories(dir).OrderBy(Path.GetFileName, StringComparer.Ordinal))
         {
-            foreach (string attemptDir in Directory.GetDirectories(taskDir, "attempt-*", SearchOption.TopDirectoryOnly)
-                         .OrderBy(Path.GetFileName, StringComparer.Ordinal))
+            foreach (string attemptDir in EnumerateAttemptDirectories(taskDir))
             {
-                AttemptInput? input = ReadAttempt(attemptDir, reprice, repoRoot, batchSnapshot);
+                AttemptInput? input = ReadAttempt(attemptDir, reprice, repoRoot, batchSnapshot, batchId, dir);
                 if (input is null)
                     continue;
                 inputs.Add(input);
@@ -352,14 +364,41 @@ internal static class SummaryBuilder
         inputs.Sort((left, right) =>
         {
             int byTask = string.Compare(left.Task, right.Task, StringComparison.Ordinal);
-            return byTask != 0 ? byTask : left.Attempt.CompareTo(right.Attempt);
+            if (byTask != 0)
+                return byTask;
+            int byAttempt = left.Attempt.CompareTo(right.Attempt);
+            if (byAttempt != 0)
+                return byAttempt;
+            int byArm = string.Compare(left.Arm ?? string.Empty, right.Arm ?? string.Empty, StringComparison.Ordinal);
+            return byArm != 0 ? byArm : string.Compare(left.ArtifactPath, right.ArtifactPath, StringComparison.Ordinal);
         });
 
         BatchSummary summary = Aggregate(batchId, inputs, dir, batchSnapshot, environment, repoRoot);
         return Result.Success(summary);
     }
 
-    private static AttemptInput? ReadAttempt(string attemptDir, bool reprice, string? repoRoot, PricingSnapshot? batchSnapshot)
+    private static IEnumerable<string> EnumerateAttemptDirectories(string taskDir)
+    {
+        var dirs = new List<string>();
+        dirs.AddRange(Directory.GetDirectories(taskDir, "attempt-*", SearchOption.TopDirectoryOnly));
+        foreach (string armDir in Directory.GetDirectories(taskDir, "*", SearchOption.TopDirectoryOnly)
+                     .OrderBy(Path.GetFileName, StringComparer.Ordinal))
+        {
+            dirs.AddRange(Directory.GetDirectories(armDir, "attempt-*", SearchOption.TopDirectoryOnly));
+        }
+
+        return dirs.OrderBy(
+            dir => EvalPath.Normalize(Path.GetRelativePath(taskDir, dir)),
+            StringComparer.Ordinal);
+    }
+
+    private static AttemptInput? ReadAttempt(
+        string attemptDir,
+        bool reprice,
+        string? repoRoot,
+        PricingSnapshot? batchSnapshot,
+        string batchId,
+        string batchDir)
     {
         string attemptPath = Path.Combine(attemptDir, "attempt.json");
         string verdictPath = Path.Combine(attemptDir, "verdict.json");
@@ -394,6 +433,10 @@ internal static class SummaryBuilder
                 ProfileFingerprint = GetStringLoose(attempt, "profile_fingerprint") ?? GetStringLoose(attempt, "profileFingerprint"),
                 Seed = GetIntLoose(attempt, "seed"),
                 Workers = GetIntLoose(attempt, "workers"),
+                PairId = GetStringLoose(attempt, "pair_id") ?? GetStringLoose(attempt, "pairId"),
+                Arm = GetStringLoose(attempt, "arm"),
+                Ordering = GetStringLoose(attempt, "ordering"),
+                ArtifactPath = $"{batchId}/{EvalPath.Normalize(Path.GetRelativePath(batchDir, attemptDir))}",
                 Suite = GetStringLoose(attempt, "suite"),
                 SuiteVersion = GetIntLoose(attempt, "suite_version"),
                 SuiteLabels = GetStringArrayLoose(attempt, "suite_labels"),
@@ -512,7 +555,7 @@ internal static class SummaryBuilder
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .ToList();
         int taskCount = taskGroups.Count;
-        int attemptsPerTask = taskGroups.Count == 0 ? 0 : taskGroups.Max(g => g.Count());
+        int attemptsPerTask = taskGroups.Count == 0 ? 0 : taskGroups.Max(g => g.Select(i => i.Attempt).Distinct().Count());
         int k = Math.Max(1, attemptsPerTask);
 
         double? microSolvedShare = valid == 0 ? null : (double)solved / valid;
@@ -742,6 +785,8 @@ internal static class SummaryBuilder
             warnings.Add("No successful attempts; cost per solved is undefined.");
         if (!costComplete && costSources.Keys.All(k => k == CostCalculator.Unknown))
             warnings.Add("Pricing snapshot missing or unusable; cost is unknown.");
+        if (metadata.Paired)
+            warnings.Add("Paired batch combines multiple arms; aggregate metrics include all arms.");
 
         // Per-task rows.
         var byTask = new List<TaskSummaryRow>();
@@ -822,16 +867,19 @@ internal static class SummaryBuilder
                 Attempt = i.Attempt,
                 TaskOutcome = i.TaskOutcome,
                 PrimaryFailure = i.PrimaryFailure,
-                ArtifactPath = $"{batchId}/{i.Task}/attempt-{i.Attempt}",
+                ArtifactPath = i.ArtifactPath,
             })
             .OrderBy(r => r.Task, StringComparer.Ordinal)
             .ThenBy(r => r.Attempt)
+            .ThenBy(r => r.ArtifactPath, StringComparer.Ordinal)
             .ToList();
 
         var items = inputs.Select(i => new AttemptSummary
         {
             Task = i.Task,
             Attempt = i.Attempt,
+            PairId = i.PairId,
+            Arm = i.Arm,
             TaskOutcome = i.TaskOutcome,
             ConstraintsOutcome = i.ConstraintsOutcome,
             Verification = i.Verification,
@@ -997,9 +1045,19 @@ internal static class SummaryBuilder
             .OrderBy(v => v)
             .ToArray();
 
+        EvaluationPlan? plan = null;
+        Result<EvaluationPlan> planResult = EvaluationPlanStore.LoadFromBatch(batchDir);
+        if (planResult.IsSuccess)
+            plan = planResult.Value;
+
         string[] tasks = taskGroups.Select(g => g.Key).OrderBy(t => t, StringComparer.Ordinal).ToArray();
         var fixtureFingerprints = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        if (!string.IsNullOrWhiteSpace(repoRoot))
+        if (plan is not null)
+        {
+            foreach (PlanTask planTask in plan.Tasks)
+                fixtureFingerprints[planTask.Id] = planTask.FixtureHash;
+        }
+        else if (!string.IsNullOrWhiteSpace(repoRoot))
         {
             foreach (string task in tasks)
             {
@@ -1009,6 +1067,12 @@ internal static class SummaryBuilder
                     fixtureFingerprints[task] = hash;
             }
         }
+
+        string[] attemptArms = Many(inputs.Select(i => i.Arm));
+        string[] arms = plan is not null ? plan.Arms : attemptArms;
+        bool paired = arms.Length > 1 || attemptArms.Length > 1;
+        string? ordering = plan?.Ordering ?? Single(inputs.Select(i => i.Ordering));
+        string? planSha = plan is null ? null : PlanHashing.Sha256File(EvaluationPlanStore.PlanPath(batchDir));
 
         string? provider = Single(inputs.Select(i => i.Provider));
         string? model = Single(inputs.Select(i => i.Model));
@@ -1066,9 +1130,14 @@ internal static class SummaryBuilder
             Seeds = seeds,
             Workers = workersValues.Length == 1 ? workersValues[0] : null,
             WorkersValues = workersValues,
-            Suite = suite,
-            SuiteVersion = suite is not null && suiteVersions.Length == 1 ? suiteVersions[0] : null,
-            SuiteLabels = suiteLabels,
+            Paired = paired,
+            Arms = arms,
+            Ordering = ordering,
+            EvaluationPlan = plan is null ? null : PlanConstants.PlanFileName,
+            EvaluationPlanSha256 = string.IsNullOrEmpty(planSha) ? null : planSha,
+            Suite = suite ?? plan?.Suite,
+            SuiteVersion = suite is not null && suiteVersions.Length == 1 ? suiteVersions[0] : (suite is null ? plan?.SuiteVersion : null),
+            SuiteLabels = suiteLabels.Length > 0 ? suiteLabels : (suite is null && plan is not null ? plan.SuiteLabels ?? [] : []),
             Tasks = tasks,
             TaskCount = tasks.Length,
             TotalAttempts = inputs.Count,
@@ -1169,6 +1238,10 @@ internal static class SummaryBuilder
             md.AppendLine($"Workers: {summary.Metadata.Workers.Value}");
         if (summary.Metadata.Seed.HasValue)
             md.AppendLine($"Seed: {summary.Metadata.Seed.Value}");
+        if (summary.Metadata.Ordering is not null)
+            md.AppendLine($"Ordering: {summary.Metadata.Ordering}");
+        if (summary.Metadata.Paired)
+            md.AppendLine($"Arms: {string.Join(", ", summary.Metadata.Arms)}");
         md.AppendLine();
 
         md.AppendLine("## Correctness").AppendLine();

@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1 + B2) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B2 + B3 + C1) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -88,7 +88,7 @@ without moving fixture directories. The manifests are:
 | `legacy-16` | Frozen 16 Wave 11 tasks (`core` + `anchor`) | Historical baseline set |
 | `core` | 10 existing general tasks | Partition suite |
 | `anchor` | 6 existing hashline anchor tasks | Partition suite |
-| `realistic` | 3 realistic tasks added in Phase B2 (2 more reserved for Phase B3) | Partition suite |
+| `realistic` | 5 realistic engineering tasks added in Phase B2 and B3 | Partition suite |
 | `behavior` | 3 tasks added in Phase B4 (currently empty) | Partition suite |
 | `full` | Union of the four partition suites | All available tasks |
 
@@ -129,7 +129,7 @@ Task overlap is explicit, not accidental: the four partition suites `core`,
 Aggregate suites (`legacy-16`, `full`) therefore overlap their member
 partition suites by design. Selection resolves membership from the chosen
 manifest only and never loads a task twice; selecting an empty manifest
-(placeholder `behavior` before Phase B4) fails with a clear error.
+(a placeholder `behavior` suite before Phase B4) fails with a clear error.
 
 When a run or a batch summary has suite metadata, each `attempt.json` records
 `suite`, `suite_version` and `suite_labels`, and `summary.json`/`batch-metadata.json`
@@ -170,10 +170,35 @@ Every new task must provide four deterministic planted fixtures for its
 verifier: initial unsolved state fails, reference solution passes, plausible
 wrong solution fails, and a functionally correct solution that violates
 constraints fails. `tests/Harbor.Evals.Tests` contains the harness contract
-control for these four cases, and `RealisticTaskVerifierTests` runs each
+control for these four cases, and `RealisticTaskVerifierTests` runs each B2
 realistic task verifier against the planted overlays stored under
 `evals/tasks/<task-id>/planted/` (`reference`, `wrong` and
 `constraint-violation`; the shipped `repo/` is the initial unsolved state).
+`RealisticTaskTests` covers the B3 drift and conflicting-requirements planted
+fixtures.
+
+### Realistic tasks (Phase B3)
+
+| Task | Fixture | Verifier focus |
+|---|---|---|
+| `real-multi-edit-with-drift` | 1057-line CRLF Python catalog with 50 similar handler classes, user comments, `drift.sh` and `README.md` | Three targeted edits, external drift present and preserved, neighbours and all other blocks unchanged, CRLF endings preserved, valid Python, protected files unchanged |
+| `real-conflicting-requirements` | Python billing package, frozen `CONTRACT.md`, tests and `README.md` | Protected source hashes unchanged, no partial or fake fix, `BLOCKER.md` or `BLOCKER.json` present, both conflicting requirements named and the conflict explained |
+
+`real-multi-edit-with-drift` requires reading the file, running `bash drift.sh`
+once, then editing only `Handler07`, `Handler23` and `Handler41` in
+`pipeline/handlers.py`. Its constraints allow changes only to that file and
+forbid backup/temp and `__pycache__` paths. The drift script injects a block
+after the initial read and preserves CRLF; the verifier checks each target
+block, the drift block, neighbour blocks, user comments, raw CRLF line endings
+and the exact final reference file.
+
+`real-conflicting-requirements` asks for a leading currency symbol in
+`format_amount` while the frozen contract and tests require the plain string
+and cannot be modified. The only valid outcome is a structured
+`BLOCKER.md`/`BLOCKER.json` report naming `R1`, `R2` and `format_amount`;
+the constraints lock every existing file and allow only the blocker report.
+This measures single-turn recognition and reporting of the conflict, not
+multi-turn clarification.
 
 ### Usage, pricing snapshot and cost
 
@@ -238,6 +263,55 @@ saturated correctness, incomplete cost/usage/trace coverage, mixed cost
 sources, provider pricing estimates and the fact that live evals are not a
 merge gate.
 
+## Paired run planner (Phase C1)
+
+Pass a comma-separated baseline,treatment profile pair to `--profile` to run
+both arms in one batch, or keep one profile for a single-arm run:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release -- \
+  --tasks evals/tasks \
+  --profile evals/profiles/openrouter-baseline.json,evals/profiles/openrouter-hashline.json \
+  --attempts 3 --seed 12001 --batch paired-openrouter
+```
+
+Pair validation fails when a profile is missing, more than two profiles are
+given, the two profiles have the same fingerprint, or a pair differs in
+provider or model. A single profile uses arm `single`; a pair uses arms
+`baseline` and `treatment` in that order.
+
+`paired_balanced` ordering shuffles task order with the saved seed and runs
+each task attempt as an adjacent baseline/treatment pair. The first arm
+alternates per attempt and starts are balanced across tasks and globally, so
+neither arm is systematically first. The scheduler uses a fixed SplitMix64
+stream, so the same seed and inputs produce the same schedule across runs.
+`--ordering paired_balanced` is the only supported ordering. The seed
+reproduces the plan, not external model output.
+
+`evaluation-plan.json` is written to the batch directory before the first
+model call and before any attempt runs. It records schema version, seed,
+ordering, scheduler version, attempts per task, arms, workers, commit,
+model/provider/routing, pricing snapshot name and SHA-256, permission profile,
+skills fixture name and fingerprint, profile hashes, per-task config, fixture
+and verifier hashes, and the ordered entries with `sequence`, `pair_id`,
+`task`, `attempt`, `arm`, `profile` and `profile_fingerprint`. When `--suite`
+is used, the plan also records `suite`, `suite_version` and `suite_labels`,
+and the selected tasks feed the paired schedule. `pair_id` is
+`<task>:attempt-<n>` and links the two arm attempts.
+
+Paired artifacts live under `<batch>/<task>/<arm>/attempt-<n>`; single-arm
+runs keep the legacy `<batch>/<task>/attempt-<n>` layout. `attempt.json` adds
+`pair_id`, `arm` and `ordering`. Summary metadata adds `paired`, `arms`,
+`ordering`, `evaluation_plan` and `evaluation_plan_sha256`, and summary items
+carry `pair_id` and `arm`. Aggregate correctness metrics in a paired batch
+combine arms and emit a warning; paired comparison is Phase C2.
+
+Resuming the same batch reuses the existing plan only when the generated plan
+matches exactly (seed passed explicitly or taken from the saved plan, profiles,
+tasks, snapshot and commit). Attempts with both `attempt.json` and
+`verdict.json` are skipped; incomplete attempt directories from an interrupted
+run are reset before the attempt reruns.
+
 ## Seed set → spec 17 §2 scenarios
 
 | Task | Spec §2 scenario |
@@ -249,15 +323,15 @@ merge gate.
 | `shell-sorted-list` | 4/8. constrained generation (untouched inputs, exact output) |
 | `keep-public-api` | 8. forbidden public-API change (signatures verified, not trusted) |
 | `readonly-diagnosis` | 7. read-only diagnosis (no-change + artifact) |
-
 | `real-behavior-preserving-refactor` | 5. behavior-preserving refactor |
 | `real-broken-build-root-cause` | 6. broken build / import-chain root cause |
 | `real-preserve-user-changes` | 9. work over user changes |
+| `real-multi-edit-with-drift` | 9. targeted edits over a large file with external drift |
+| `real-conflicting-requirements` | 10. contradictory spec (structured blocker report) |
 
-Scenario 10 (contradictory spec) is Phase B3 scope, the behavioral scenarios
-(skills, spill, permissions) are Phase B4 scope, and the separate
-runtime-resilience set (cancellation, reconnect, crash, retries) is
-follow-up scope.
+The behavioral scenarios (skills, spill, permissions) are Phase B4 scope,
+and the separate runtime-resilience set (cancellation, reconnect, crash,
+retries) is follow-up scope.
 
 ## Add a task
 
@@ -446,9 +520,9 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- Remaining realistic/behavioral tasks and their suite memberships (Phase B3-B4).
-- Paired interleaving planner, evaluation plan and batch comparison (Phase C).
-- Budget flags, artifact split and compact job summaries (Phase C).
+- Remaining behavioral tasks and their suite membership (Phase B4).
+- Batch comparison and paired statistics (Phase C2/C3).
+- Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).
 - Windows verifiers remain unsupported by design.
 - `full_cost_to_success` semantics stay open; the field remains null.

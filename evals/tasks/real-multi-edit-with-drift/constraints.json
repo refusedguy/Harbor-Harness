@@ -1,0 +1,8 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": ["drift.sh", "README.md"],
+  "mustNotModifyExisting": ["drift.sh", "README.md"],
+  "allowedChanges": ["pipeline/handlers.py"],
+  "forbiddenPaths": ["*.bak", "**/*.bak", "*.tmp", "**/*.tmp", "__pycache__/**", "**/__pycache__/**"],
+  "mustNotCreate": ["*.bak", "*.tmp", "*.pyc"]
+}

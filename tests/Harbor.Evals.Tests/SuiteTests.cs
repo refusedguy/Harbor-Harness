@@ -85,6 +85,8 @@ public class SuiteTests
                      "real-preserve-user-changes",
                      "real-behavior-preserving-refactor",
                      "real-broken-build-root-cause",
+                     "real-multi-edit-with-drift",
+                     "real-conflicting-requirements",
                  })
         {
             await Assert.That(realistic.Tasks.Contains(task)).IsTrue();
@@ -131,6 +133,8 @@ public class SuiteTests
                      "real-preserve-user-changes",
                      "real-behavior-preserving-refactor",
                      "real-broken-build-root-cause",
+                     "real-multi-edit-with-drift",
+                     "real-conflicting-requirements",
                  })
             await Assert.That(allIds.Contains(id)).IsTrue();
     }
