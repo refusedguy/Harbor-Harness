@@ -20,9 +20,12 @@ namespace Harbor.Application.Skills;
 ///     <para>
 ///         The provider also carries each skill's INVOCATION POLICY, read
 ///         from the skill file's front-matter
-///         (<c>model-invocable:</c> / <c>user-invocable:</c>). A skill that
-///         declares neither is invocable by both surfaces, so the flags change
-///         nothing for the skills that do not ask for it.
+///         (<c>model-invocable:</c> / <c>user-invocable:</c>, plus the
+///         OpenCode spelling <c>disable-model-invocation: true</c>). A skill
+///         that declares none of them is invocable by both surfaces, so the
+///         flags change nothing for the skills that do not ask for it. A
+///         folded or literal block scalar <c>description</c> is also joined
+///         here so the prompt shows its prose instead of the YAML marker.
 ///     </para>
 /// </remarks>
 public sealed class SkillProvider : ISkillProvider
@@ -42,6 +45,9 @@ public sealed class SkillProvider : ISkillProvider
 
     /// <summary>How many lines of a skill file the front-matter policy is read from.</summary>
     private const int FrontMatterScanLines = 20;
+
+    /// <summary>Same prompt-lean description cap the workspace loader uses.</summary>
+    private const int MaxDescriptionChars = 160;
 
     private readonly object _policyGate = new();
     private readonly Dictionary<string, (IReadOnlyList<SkillDescriptor> Source, IReadOnlyList<SkillDescriptor> Enriched)>
@@ -97,9 +103,9 @@ public sealed class SkillProvider : ISkillProvider
     }
 
     /// <summary>
-    ///     Read each skill's declared invocation policy from its file's
-    ///     front-matter. A file that declares neither field keeps the
-    ///     descriptor's own flags.
+    ///     Read each skill's declared invocation policy and block-scalar
+    ///     description from its file's front-matter. A file that declares no
+    ///     policy field keeps the descriptor's own flags.
     /// </summary>
     private static IReadOnlyList<SkillDescriptor> ApplyDeclaredPolicy(IReadOnlyList<SkillDescriptor> skills)
     {
@@ -122,30 +128,29 @@ public sealed class SkillProvider : ISkillProvider
     {
         bool? model = null;
         bool? user = null;
+        bool? disableModel = null;
+        string? description = null;
 
         try
         {
             using var reader = new StreamReader(skill.FilePath);
-            bool inFrontMatter = false;
-            int linesRead = 0;
-
-            while (linesRead++ < FrontMatterScanLines && reader.ReadLine() is { } line)
+            var lines = new List<string>(FrontMatterScanLines);
+            while (lines.Count < FrontMatterScanLines && reader.ReadLine() is { } line)
             {
-                if (linesRead == 1 && line.TrimEnd() == "---")
-                {
-                    inFrontMatter = true;
-                    continue;
-                }
+                lines.Add(line);
+            }
 
-                if (!inFrontMatter)
-                {
-                    // No front-matter at all: nothing can be declared.
-                    return null;
-                }
+            if (lines.Count == 0 || lines[0].TrimEnd() != "---")
+            {
+                // No front-matter at all: nothing can be declared.
+                return null;
+            }
 
+            for (int i = 1; i < lines.Count; i++)
+            {
+                string line = lines[i];
                 if (line.TrimEnd() == "---")
                 {
-                    // The front-matter ended and declared no policy field.
                     break;
                 }
 
@@ -158,6 +163,18 @@ public sealed class SkillProvider : ISkillProvider
                 {
                     user = ParseBoolean(userField);
                 }
+
+                if (FrontMatter.GetFrontMatterField(line, "disable-model-invocation") is { } disableField)
+                {
+                    disableModel = ParseBoolean(disableField);
+                }
+
+                if (description is null
+                    && FrontMatter.GetFrontMatterField(line, "description") is { } descriptionField
+                    && IsBlockScalarMarker(descriptionField))
+                {
+                    description = ReadBlockScalar(lines, ref i, folded: descriptionField[0] == '>');
+                }
             }
         }
         catch (IOException)
@@ -169,7 +186,14 @@ public sealed class SkillProvider : ISkillProvider
             return null;
         }
 
-        if (model is null && user is null)
+        // An explicit model-invocable wins; otherwise the OpenCode-compatible
+        // disable-model-invocation: true hides the skill from the model.
+        if (model is null && disableModel == true)
+        {
+            model = false;
+        }
+
+        if (model is null && user is null && description is null)
         {
             return null;
         }
@@ -178,7 +202,65 @@ public sealed class SkillProvider : ISkillProvider
         {
             ModelInvocable = model ?? skill.ModelInvocable,
             UserInvocable = user ?? skill.UserInvocable,
+            Description = description is { Length: > 0 } ? description : skill.Description,
         };
+    }
+
+    private static bool IsBlockScalarMarker(string value)
+    {
+        int start = value[0] switch
+        {
+            '>' or '|' => 1,
+            _ => 0,
+        };
+        if (start == 0)
+        {
+            return false;
+        }
+
+        for (int i = start; i < value.Length; i++)
+        {
+            if (value[i] is not ('+' or '-') && !char.IsWhiteSpace(value[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Join the indented continuation lines of a YAML block scalar and
+    ///     advance <paramref name="index" /> past them. A line at column zero
+    ///     starts the next field rather than the scalar.
+    /// </summary>
+    private static string ReadBlockScalar(IReadOnlyList<string> lines, ref int index, bool folded)
+    {
+        var parts = new List<string>();
+        int i = index + 1;
+        for (; i < lines.Count; i++)
+        {
+            string line = lines[i];
+            if (line.TrimEnd() == "---")
+            {
+                break;
+            }
+
+            if (line.Length > 0 && !char.IsWhiteSpace(line[0]))
+            {
+                break;
+            }
+
+            string text = line.Trim();
+            if (text.Length > 0)
+            {
+                parts.Add(text);
+            }
+        }
+
+        index = i - 1;
+        string joined = string.Join(folded ? " " : "\n", parts);
+        return joined.Length <= MaxDescriptionChars ? joined : joined[..MaxDescriptionChars];
     }
 
     /// <summary>

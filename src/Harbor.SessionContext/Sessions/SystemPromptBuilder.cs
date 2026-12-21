@@ -24,6 +24,8 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
                                          - Parallelize independent reads (read/glob/grep). Keep writes and bash sequential.
                                          - After edits: re-read or run a focused check before claiming success.
                                          - Prefer read/glob/grep/edit over bash. Use bash for build, test, git, package managers.
+                                         - Reuse results already in context: do not repeat a read or ls for an unchanged path, and do not retry an errored call with the same arguments.
+                                         - When a result is spilled, page it with `spill_read` using the marker path; do not open the spill path with `read` or reread the same window.
                                          """;
 
     private const string Constraints = """
@@ -251,7 +253,7 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
             }
             builder.AppendLine("</available_skills>");
             builder.AppendLine();
-            builder.AppendLine("Use the `read` tool to read a skill file when the task matches its description.");
+            builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
             builder.AppendLine();
         }
 
