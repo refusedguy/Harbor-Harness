@@ -28,13 +28,13 @@ public class DynamicModelCatalogCacheTests
     private static string ModelsJson(int count)
     {
         var builder = new StringBuilder(Math.Max(256, count * 64));
-        builder.Append("""{"data":[""");
+        builder.Append("{\"data\":[");
         for (int i = 0; i < count; i++)
         {
             if (i > 0) builder.Append(',');
-            builder.Append("""{"id":"model-""").Append(i)
-                .Append(""","name":"Model """).Append(i)
-                .Append(""","context_length":8192}""");
+            builder.Append("{\"id\":\"model-").Append(i)
+                .Append("\",\"name\":\"Model ").Append(i)
+                .Append("\",\"context_length\":8192}");
         }
 
         builder.Append("]}");
@@ -121,6 +121,7 @@ public class DynamicModelCatalogCacheTests
     {
         string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-lazy-{Guid.NewGuid():N}");
         string cachePath = Path.Combine(cacheDir, "lazy.json");
+        var clock = new ManualTimeProvider(new DateTimeOffset(2035, 6, 1, 0, 0, 0, TimeSpan.Zero));
         try
         {
             Directory.CreateDirectory(cacheDir);
@@ -131,9 +132,10 @@ public class DynamicModelCatalogCacheTests
                 Interlocked.Increment(ref calls);
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             }));
-            var catalog = new DynamicModelCatalog(http, cacheDir, NullLogger<DynamicModelCatalog>.Instance);
+            var catalog = new DynamicModelCatalog(
+                http, cacheDir, NullLogger<DynamicModelCatalog>.Instance, clock);
 
-            await File.WriteAllTextAsync(cachePath, ModelsJson(600));
+            await WriteCachedModels(cachePath, 600, clock);
             Result<IReadOnlyList<ModelInfo>> first = await catalog.GetModelsAsync(Config("lazy"));
 
             await Assert.That(first).IsSuccessful();
@@ -142,7 +144,7 @@ public class DynamicModelCatalogCacheTests
             await Assert.That(first.Value[599].Id).IsEqualTo("model-599");
             await Assert.That(calls).IsEqualTo(0);
 
-            await File.WriteAllTextAsync(cachePath, ModelsJson(2));
+            await WriteCachedModels(cachePath, 2, clock);
             Result<IReadOnlyList<ModelInfo>> second = await catalog.GetModelsAsync(Config("lazy"));
 
             await Assert.That(second).IsSuccessful();
@@ -154,6 +156,12 @@ public class DynamicModelCatalogCacheTests
         {
             if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
         }
+    }
+
+    private static async Task WriteCachedModels(string path, int count, TimeProvider clock)
+    {
+        await File.WriteAllTextAsync(path, ModelsJson(count));
+        File.SetLastWriteTimeUtc(path, clock.GetUtcNow().UtcDateTime);
     }
 
     [Test]
