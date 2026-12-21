@@ -1,8 +1,18 @@
-# Harbor release — tag-driven GitHub Release with NativeAOT binaries.
+# Harbor release — one manual dispatch builds, tags, and publishes the Release.
 #
-# Triggered by pushing a v* tag. Publishes NativeAOT Harbor.App.Cli for the
-# RIDs below, archives them, and creates a GitHub Release with extracted
-# changelog notes + commit list + SHA256SUMS.txt.
+# Trigger paths (see docs/OPERATIONS.md § Release checklist):
+#   * workflow_dispatch with `tag=vX.Y.Z`: validates the tag/version, builds
+#     NativeAOT Harbor.App.Cli for the five RIDs ONCE, smokes the archives,
+#     creates the annotated tag at the dispatched commit, and creates the
+#     GitHub Release from those same archives.
+#   * workflow_dispatch without `tag`: pre-release dry run. Same five-RID
+#     matrix, packaging, and smokes; uploads `harbor-release-dryrun`
+#     (archives + SHA256SUMS.txt + version.txt). Never creates a tag/Release.
+#   * push of a v* tag: NEVER rebuilds binaries. If a Release already exists
+#     the run is a no-op; otherwise it reuses the validated
+#     `harbor-release-dryrun` artifact from a successful workflow_dispatch on
+#     the same commit with the same version, verifies checksums, and creates
+#     the Release from those bytes. A tag with no matching dry run fails.
 #
 # ── Recipe provenance ────────────────────────────────────────────────────
 # The publish recipe is REUSED, not invented: it is exactly the recipe ci.yml
@@ -69,13 +79,13 @@
 # has no repo ancestor, i.e. what a user's `mkdir && unzip` produces.
 #
 # ── Triggers ─────────────────────────────────────────────────────────────
-# push of a v* tag runs everything, validates the pre-tag dry-run artifact and
-# then creates the Release. workflow_dispatch runs the same matrix with NO
-# release creation at all, so the RID matrix can be validated BEFORE cutting a
-# tag — a dispatch never creates or mutates a Release; its dist is preserved as
-# a run artifact instead. A tag release is refused unless a successful
-# workflow_dispatch dry run exists on the tagged commit and its
-# `harbor-release-dryrun` artifact validates all five archives.
+# `workflow_dispatch` is the release entry point; its optional `tag` input
+# (vX.Y.Z) turns the validated build into a tag + Release, while an empty input
+# is the dry run. A tag pushed by a human (or by another token) does not build:
+# it reuses the validated dry-run artifact for the same commit + version. A tag
+# created by this workflow's own GITHUB_TOKEN does not trigger another run
+# (GitHub suppresses recursive GITHUB_TOKEN events), so the tagged dispatch
+# creates the tag and Release in one job without rebuilding.
 #
 # Local dry run of the publish recipe itself:
 #   dotnet publish apps/Harbor.App.Cli -c Release -r <rid> --self-contained true \
@@ -83,10 +93,16 @@
 name: release
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create and publish (vX.Y.Z). Leave empty for a dry run."
+        required: false
+        default: ""
+        type: string
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 # `gh release create` needs contents: write. Declared at workflow level so
 # the grant is explicit (this file IS the release authority); each job then
@@ -98,7 +114,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 env:
@@ -110,7 +126,76 @@ env:
   MSBuildEnableWorkloadResolver: false
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+      release: ${{ steps.version.outputs.release }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Derive the version from the release tag, never from a hand-edited
+      # literal: the tag input on dispatch, or the pushed tag ref. A dispatch
+      # with `tag` fails before the expensive matrix if the tag/Release already
+      # exists. A dispatch without `tag` uses Directory.Build.props for the
+      # dry-run smoke and is marked release=false.
+      - name: Resolve release tag and version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag || '' }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [ "${GITHUB_EVENT_NAME}" = "push" ]; then
+            tag="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_TAG}" ]; then
+            tag="${INPUT_TAG}"
+          fi
+          sha="$(git rev-parse HEAD)"
+          release=false
+          if [ -n "${tag}" ]; then
+            case "${tag}" in
+              v*) version="${tag#v}" ;;
+              *) echo "::error::release tag '${tag}' does not start with v"; exit 1 ;;
+            esac
+            if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::resolved release version '${version}' is not x.y.z"
+              exit 1
+            fi
+            release=true
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+              if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
+                echo "::error::tag ${tag} already exists; push it to publish from a dry run, or delete it before dispatching a new release build"
+                exit 1
+              fi
+              if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+                echo "::error::release ${tag} already exists"
+                exit 1
+              fi
+            fi
+          else
+            version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' Directory.Build.props | head -n 1)"
+            if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::resolved dry-run version '${version}' is not x.y.z"
+              exit 1
+            fi
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          echo "release tag: ${tag:-<dry-run>} version: ${version} commit: ${sha} release: ${release}"
+
   binaries:
+    needs: prepare
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     # AOT of this tree fits ci.yml's 45' budget for the linux leg with room
     # to spare, but windows/macos runners are slower on cold caches — and
@@ -147,27 +232,6 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Resolve release version
-        id: version
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            raw="${GITHUB_REF_NAME}"
-            case "${raw}" in
-              v*) version="${raw#v}" ;;
-              *) echo "::error::release tag '${raw}' does not start with v"; exit 1 ;;
-            esac
-          else
-            version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' Directory.Build.props | head -n 1)"
-          fi
-          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::resolved release version '${version}' is not x.y.z"
-            exit 1
-          fi
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          echo "release version: ${version}"
-
       - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
@@ -197,7 +261,7 @@ jobs:
       - name: Publish Harbor.App.Cli (NativeAOT, ${{ matrix.rid }})
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: >-
           dotnet publish apps/Harbor.App.Cli -c Release -r ${{ matrix.rid }}
           --self-contained true
@@ -241,7 +305,7 @@ jobs:
         if: matrix.rid == 'linux-x64'
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           mkdir ext
@@ -271,7 +335,7 @@ jobs:
         if: matrix.rid == 'win-x64'
         shell: pwsh
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force ext | Out-Null
@@ -293,7 +357,7 @@ jobs:
         if: matrix.rid == 'osx-arm64'
         shell: bash
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           mkdir ext
@@ -325,9 +389,15 @@ jobs:
           retention-days: 7
 
   github-release:
-    needs: binaries
+    needs: [prepare, binaries]
+    # Dispatch runs only after every matrix leg succeeded. A tag push has no
+    # binaries job (binaries is skipped); it reuses the validated dry-run
+    # artifact instead of rebuilding.
+    if: |
+      always() && needs.prepare.result == 'success' &&
+      (needs.binaries.result == 'success' || (github.event_name == 'push' && needs.binaries.result == 'skipped'))
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write
       actions: read
@@ -336,51 +406,24 @@ jobs:
         with:
           fetch-depth: 0   # full history + tags for the commit list / previous tag
 
-      # Tag releases are accepted only after a pre-tag dry run succeeded on the
-      # exact commit being tagged. The workflow_dispatch path runs the same
-      # matrix, packaging and smoke checks and uploads `harbor-release-dryrun`
-      # with no Release side effect; this step finds that successful run for
-      # the tagged commit, downloads its artifact, verifies every one of the
-      # five archives is present, listed in SHA256SUMS.txt and matches its
-      # hash, and refuses the release when the evidence is missing. A tag
-      # pushed without the dry run therefore fails before `gh release create`
-      # can run.
-      - name: Verify pre-tag dry-run evidence
+      - name: Check for an existing Release (tag push)
+        id: existing
         if: github.event_name == 'push'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          SHA="$(git rev-parse "${TAG}^{commit}")"
-          echo "tag ${TAG} resolves to ${SHA}"
-          RUN_ID="$(gh api \
-            -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/release.yml/runs" \
-            -f event=workflow_dispatch -f status=success -f head_sha="${SHA}" -f per_page=20 \
-            --jq '.workflow_runs[0].id')"
-          if [ -z "${RUN_ID}" ] || [ "${RUN_ID}" = "null" ]; then
-            echo "::error::no successful workflow_dispatch dry run of release.yml exists for ${TAG} (${SHA}); dispatch the release workflow on this commit before cutting the tag"
-            exit 1
+          if gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${TAG} already exists; a tag push does not rebuild binaries or overwrite it."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-          echo "pre-tag dry-run run id: ${RUN_ID}"
-          rm -rf dryrun
-          gh run download "${RUN_ID}" --repo "${GITHUB_REPOSITORY}" -n harbor-release-dryrun -D dryrun
-          cd dryrun
-          test -f SHA256SUMS.txt || { echo "::error::dry-run artifact has no SHA256SUMS.txt"; exit 1; }
-          for rid in linux-x64 win-x64 win-arm64 osx-arm64 osx-x64; do
-            case "${rid}" in
-              win-*) file="harbor-${rid}.zip" ;;
-              *) file="harbor-${rid}.tar.gz" ;;
-            esac
-            test -f "${file}" || { echo "::error::dry-run artifact is missing ${file}"; exit 1; }
-            grep -qF "  ${file}" SHA256SUMS.txt || { echo "::error::dry-run SHA256SUMS.txt does not list ${file}"; exit 1; }
-          done
-          sha256sum -c SHA256SUMS.txt
-          cd ..
-          echo "pre-tag dry-run evidence validated for all five RIDs"
 
-      - name: Download all archives
+      - name: Download built archives (dispatch)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/download-artifact@v8
         with:
           path: dist
@@ -392,7 +435,8 @@ jobs:
       # last-writer-wins subset; one file over the final dist is the verifiable
       # set (archives + their hashes, matching what `gh release create`
       # attaches).
-      - name: Generate SHA256SUMS.txt (all RIDs)
+      - name: Generate SHA256SUMS.txt (dispatch)
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -400,10 +444,83 @@ jobs:
           sha256sum harbor-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Generate release notes
+      # A tag push NEVER builds binaries. It finds the validated dry-run
+      # artifact on the same commit with a matching version, re-checks the
+      # five archives and their hashes, and publishes those exact bytes. A tag
+      # pushed without matching dry-run evidence fails here, before
+      # `gh release create` can run.
+      - name: Reuse validated dry-run artifact (tag push)
+        if: github.event_name == 'push' && steps.existing.outputs.exists != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
+          echo "tag ${TAG} resolves to ${SHA}"
+          rm -rf dryrun dist
+          mkdir -p dryrun dist
+          runs="$(gh api \
+            -X GET "repos/${GITHUB_REPOSITORY}/actions/workflows/release.yml/runs" \
+            -f event=workflow_dispatch -f status=success -f head_sha="${SHA}" -f per_page=50 \
+            --jq '.workflow_runs[].id')"
+          found=""
+          for run_id in ${runs}; do
+            rm -rf dryrun && mkdir -p dryrun
+            if gh run download "${run_id}" --repo "${GITHUB_REPOSITORY}" -n harbor-release-dryrun -D dryrun 2>/dev/null; then
+              artifact_version="$(cat dryrun/version.txt 2>/dev/null || true)"
+              if [ "${artifact_version}" = "${VERSION}" ]; then
+                found="${run_id}"
+                break
+              fi
+              echo "dry-run run ${run_id} built version '${artifact_version:-<missing>}', need '${VERSION}'; skipping"
+            fi
+          done
+          if [ -z "${found}" ]; then
+            echo "::error::no successful workflow_dispatch dry run of release.yml with harbor-release-dryrun for ${TAG} (${VERSION}, ${SHA}) exists; dispatch release.yml without a tag on this commit first"
+            exit 1
+          fi
+          echo "reusing validated dry-run artifact from run ${found} (commit ${SHA}, version ${VERSION})"
+          test -f dryrun/SHA256SUMS.txt || { echo "::error::dry-run artifact has no SHA256SUMS.txt"; exit 1; }
+          for rid in linux-x64 win-x64 win-arm64 osx-arm64 osx-x64; do
+            case "${rid}" in
+              win-*) file="harbor-${rid}.zip" ;;
+              *) file="harbor-${rid}.tar.gz" ;;
+            esac
+            test -f "dryrun/${file}" || { echo "::error::dry-run artifact is missing ${file}"; exit 1; }
+            grep -qF "  ${file}" dryrun/SHA256SUMS.txt || { echo "::error::dry-run SHA256SUMS.txt does not list ${file}"; exit 1; }
+          done
+          (cd dryrun && sha256sum -c SHA256SUMS.txt)
+          cp dryrun/harbor-* dryrun/SHA256SUMS.txt dist/
+          echo "validated dry-run archives reused for ${TAG}"
+
+      - name: Create annotated tag (dispatch with tag)
+        if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.release == 'true'
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          test -z "$(git ls-remote --tags origin "refs/tags/${TAG}")" \
+            || { echo "::error::tag ${TAG} appeared while the release was building"; exit 1; }
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              tag -a "${TAG}" -m "Harbor ${TAG}" "${SHA}"
+          git push origin "refs/tags/${TAG}"
+          echo "created annotated tag ${TAG} at ${SHA}"
+
+      - name: Generate release notes
+        if: needs.prepare.outputs.release == 'true' && (github.event_name == 'workflow_dispatch' || steps.existing.outputs.exists != 'true')
+        shell: bash
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          PREV="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
           VERSION="${TAG#v}"
           PREV="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
           {
@@ -439,6 +556,7 @@ jobs:
       # character count under it. The last partial line is dropped so the
       # cut cannot end inside a multi-byte character.
       - name: Guard release notes size (125000 character GitHub limit)
+        if: needs.prepare.outputs.release == 'true' && (github.event_name == 'workflow_dispatch' || steps.existing.outputs.exists != 'true')
         shell: bash
         run: |
           set -euo pipefail
@@ -467,30 +585,43 @@ jobs:
             exit 1
           fi
 
-      # Tag builds end here: the Release is created with every archive + the
-      # checksum file. `needs: binaries` means this step runs only when every
-      # matrix leg succeeded (fail-fast: false just lets the siblings finish
-      # for evidence), so the globs below are never a subset of a broken
-      # world. workflow_dispatch never reaches here (see the dry-run step).
+      # Release creation uses the archives already built/smoked in this dispatch
+      # (or the validated dry-run bytes on a tag push). `--verify-tag` refuses a
+      # Release whose tag does not exist, so an existing tag is required.
       - name: Create GitHub Release
-        if: github.event_name == 'push'
+        if: needs.prepare.outputs.release == 'true' && (github.event_name == 'workflow_dispatch' || steps.existing.outputs.exists != 'true')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: >-
-          gh release create "${GITHUB_REF_NAME}"
-          --title "Harbor ${GITHUB_REF_NAME}"
-          --notes-file notes.md
-          dist/harbor-* dist/SHA256SUMS.txt
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release create "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+            --verify-tag \
+            --title "Harbor ${TAG}" \
+            --notes-file notes.md \
+            dist/harbor-* dist/SHA256SUMS.txt
 
-      # workflow_dispatch is the pre-tag validation run: same matrix, same
-      # packaging and smokes, no Release side-effect. dist is preserved as a
-      # run artifact so the packaging can be inspected without cutting a tag.
-      # With merge-multiple above the per-RID files land FLAT in dist/, so
-      # the globs are single-level. The artifact name must differ from the
-      # per-RID `harbor-<rid>` names: download quirks aside, a collision on
-      # the name would make the dump ambiguous in the Actions UI.
+      # A dispatch without `tag` is the pre-tag validation run: same matrix,
+      # packaging, and smokes, no tag or Release side effect. dist is preserved
+      # as a run artifact so the packaging can be inspected before release.
+      # version.txt lets a later tag push prove the dry-run bytes are for the
+      # version being tagged. With merge-multiple above the per-RID files land
+      # FLAT in dist/, so the globs are single-level. The artifact name must
+      # differ from the per-RID `harbor-<rid>` names: download quirks aside, a
+      # collision on the name would make the dump ambiguous in the Actions UI.
+      - name: Record dry-run version
+        if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.release != 'true'
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "${VERSION}" > dist/version.txt
+          cat dist/version.txt
+
       - name: Dry run — preserve dist as artifact
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && needs.prepare.outputs.release != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: harbor-release-dryrun
@@ -498,5 +629,6 @@ jobs:
             dist/harbor-*.zip
             dist/harbor-*.tar.gz
             dist/SHA256SUMS.txt
+            dist/version.txt
           if-no-files-found: error
           retention-days: 7

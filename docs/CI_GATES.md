@@ -521,16 +521,21 @@ of its list that is not in the tree at all.
 
 ## Release dry-run gate
 
-`.github/workflows/release.yml` has two paths. `workflow_dispatch` runs the
-same five-RID matrix, packaging and smokes as a pre-tag validation and uploads
-`harbor-release-dryrun`; it never creates a Release. A `v*` tag push must prove
-that dry run exists on the exact commit being tagged before `gh release
-create` runs: the `github-release` job queries the Actions API for a
-successful `workflow_dispatch` run at the tag commit, downloads the
-`harbor-release-dryrun` artifact, requires all five archives to be present and
-listed in `SHA256SUMS.txt`, and verifies the checksums. A tag whose commit has
-no validated dry-run artifact fails before the Release step, and the tag
-release keeps the same five-RID matrix as the dispatch path.
+`.github/workflows/release.yml` builds the five-RID matrix once on
+`workflow_dispatch`, packages and smokes every archive, and creates no tag or
+Release when the `tag` input is empty; it uploads `harbor-release-dryrun`
+(archives, `SHA256SUMS.txt`, and `version.txt`). A dispatch with
+`tag=vX.Y.Z` creates the annotated tag and GitHub Release from those same
+validated archives, refusing an existing tag or Release.
+
+A `v*` tag push never rebuilds binaries. When the Release is missing, the
+`github-release` job queries the Actions API for a successful
+`workflow_dispatch` run at the tag commit, downloads its
+`harbor-release-dryrun` artifact, requires the five archives and matching
+`version.txt`, verifies their checksums, and creates the Release with
+`--verify-tag`. A tag whose commit has no matching validated dry-run
+artifact fails before the Release step. A tag push that finds an existing
+Release is a no-op.
 
 ## Adding a gate
 
