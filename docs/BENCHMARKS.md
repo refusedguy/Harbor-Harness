@@ -5101,10 +5101,10 @@ Tool errors dropped 70 → 24 (-65.7%) on baseline and 38 → 16 (-57.9%) on
 hashline. Permission denies dropped 49 → 16 and 27 → 14; goal-without-goal
 errors dropped 18 → 0 and 8 → 0; duplicate identical `read`/`ls` extra calls
 dropped 45 → 36 and 49 → 36. Both arms still solved 48/48. The remaining
-baseline-after errors are 16 permission denies on compound bash, 5 edit
-`oldString not found` (including CRLF/entity cases), and 1 missing `rg`
-binary; hashline-after has 14 permission denies, 1 anchor mismatch, and 1
-identical-edit error.
+baseline-after errors are 16 bash permission denies, 7 edit `oldString not
+found` errors (3 placeholder, 2 LF, 1 CRLF, 1 entity spelling), and 1 missing
+`rg` binary; hashline-after has 14 bash permission denies, 1 anchor mismatch,
+and 1 identical-edit error.
 
 Paired hashline vs baseline after the change: same 48/48 pass rate; hashline
 costs 0.067787 vs 0.066159 USD (+2.46%), reads 654,285 vs 613,446 input tokens
