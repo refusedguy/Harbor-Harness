@@ -128,7 +128,7 @@ jobs:
             mkdir -p "$(dirname "$dest")"
             cp "$file" "$dest"
           done < <(find apps/Harbor.App.Cli/obj -type f \
-            \( -name '*.map' -o -name '*.ilc.rsp' -o -name '*.rsp' \) -print0)
+            \( -name '*.map' -o -name '*.map.xml' -o -name '*.ilc.rsp' -o -name '*.rsp' \) -print0)
           find publish/dev-diagnostics-aot/ilc -type f -print
 
       - name: Ship providers next to the binary
