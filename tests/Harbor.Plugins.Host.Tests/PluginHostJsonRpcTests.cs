@@ -76,7 +76,7 @@ public class PluginHostJsonRpcTests
         await Assert.That(result.GetProperty("serverInfo").GetProperty("name").GetString())
             .IsEqualTo("harbor-csharp-plugins");
         await Assert.That(result.GetProperty("serverInfo").GetProperty("version").GetString())
-            .IsEqualTo("0.7.0");
+            .IsEqualTo("0.7.1");
     }
 
     [Test]
