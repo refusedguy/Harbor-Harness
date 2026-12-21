@@ -207,8 +207,8 @@ public class V071CompetitorUxTests
         var dock = new QueuedPromptDock(composer);
         int changes = 0;
         var injected = new List<string>();
-        dock.OnInject += text => injected.Add(text);
-        dock.OnChanged += () => changes++;
+        dock.SetInjectHandler(text => injected.Add(text));
+        dock.SetChangedHandler(() => changes++);
         dock.Open();
 
         await Assert.That(dock.HandleKey(KeyEvent.Char(new Rune('e')))).IsTrue();

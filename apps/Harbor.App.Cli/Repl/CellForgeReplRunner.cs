@@ -526,12 +526,12 @@ internal sealed class CellForgeReplRunner(
     private QueuedPromptDock CreateQueuedDock()
     {
         var dock = new QueuedPromptDock(_composer);
-        dock.OnInject += text => Pipeline.InjectQueuedPrompt(text);
-        dock.OnChanged += () =>
+        dock.SetInjectHandler(text => Pipeline.InjectQueuedPrompt(text));
+        dock.SetChangedHandler(() =>
         {
             Bridge.SetQueuedCount(_composer.QueuedCount);
             _wake.Writer.TryWrite(null);
-        };
+        });
         return dock;
     }
 

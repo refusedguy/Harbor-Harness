@@ -37,11 +37,14 @@ public sealed class QueuedPromptDock
     /// <summary>The overlay seat hosting <see cref="Dialog"/>.</summary>
     public QueuedPromptDockLayer Layer => _layer;
 
-    /// <summary>Host callback for <c>i</c>: injects one queued prompt into the active run.</summary>
-    public event Action<string>? OnInject;
+    private Action<string>? _onInject;
+    private Action? _onChanged;
 
-    /// <summary>Raised after a queue mutation so the host can mirror the depth.</summary>
-    public event Action? OnChanged;
+    /// <summary>Host callback for <c>i</c>: injects one queued prompt into the active run.</summary>
+    public void SetInjectHandler(Action<string>? handler) => _onInject = handler;
+
+    /// <summary>Called after a queue mutation so the host can mirror the depth.</summary>
+    public void SetChangedHandler(Action? handler) => _onChanged = handler;
 
     public bool IsOpen => _dialog.Visible;
 
@@ -162,7 +165,7 @@ public sealed class QueuedPromptDock
     /// </summary>
     public bool Inject(int index)
     {
-        if (OnInject is not { } inject || !_composer.TryRemoveQueuedAt(index, out string text))
+        if (_onInject is not { } inject || !_composer.TryRemoveQueuedAt(index, out string text))
         {
             return false;
         }
@@ -198,7 +201,7 @@ public sealed class QueuedPromptDock
 
     private void AfterChange()
     {
-        OnChanged?.Invoke();
+        _onChanged?.Invoke();
         if (_composer.QueuedCount == 0)
         {
             _dialog.Dismiss();

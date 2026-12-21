@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
 
@@ -106,7 +107,7 @@ public sealed class ContextBreakdownOverlay
         int shown = Data.ContextTokensUsed;
         int window = Math.Max(1, Data.ContextWindow);
         string usedText = $"ctx {pct.ToString(CultureInfo.InvariantCulture)}% · {shown.ToString(CultureInfo.InvariantCulture)} / {window.ToString(CultureInfo.InvariantCulture)} tokens";
-        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText(usedText, innerW), ChatPalette.Text);
+        buffer.SetText(x, y + 2, PanelChrome.FitOverlayText(usedText, innerW), new CellStyle(ChatPalette.Text));
 
         int barCells = Math.Max(0, innerW - 2);
         int filled = Math.Clamp((pct * barCells + 50) / 100, 0, barCells);
