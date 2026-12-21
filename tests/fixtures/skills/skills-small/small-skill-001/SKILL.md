@@ -6,4 +6,3 @@ description: Deterministic small fixture skill 001 for context-catalog measureme
 # small-skill 001
 
 Use this deterministic fixture skill when validating context catalog sizing.
-

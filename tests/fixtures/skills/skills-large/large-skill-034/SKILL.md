@@ -6,4 +6,3 @@ description: Deterministic large fixture skill 034 for context-catalog measureme
 # large-skill 034
 
 Use this deterministic fixture skill when validating context catalog sizing.
-

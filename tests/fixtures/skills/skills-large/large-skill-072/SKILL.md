@@ -6,4 +6,3 @@ description: Deterministic large fixture skill 072 for context-catalog measureme
 # large-skill 072
 
 Use this deterministic fixture skill when validating context catalog sizing.
-

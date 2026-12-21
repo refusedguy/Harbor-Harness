@@ -6,4 +6,3 @@ description: Deterministic medium fixture skill 001 for context-catalog measurem
 # medium-skill 001
 
 Use this deterministic fixture skill when validating context catalog sizing.
-
