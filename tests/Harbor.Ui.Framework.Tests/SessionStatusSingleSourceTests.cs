@@ -34,7 +34,7 @@
 // tests/Harbor.Architecture.Tests/SessionStatusSourceRule.cs grades that.
 //
 // NOT HERE: the FRAME. `ChatViewModel.RenderFrameTick`
-// (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs:162) is what pushes that
+// (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs::RenderFrameTick) is what pushes that
 // read into the tracker every 16 ms, and this test project references no apps/
 // assembly — four src/ projects, zero apps/ — so the frame was never reachable
 // from here and no rewrite of this file could reach it. A test named after the
@@ -138,7 +138,7 @@ public class SessionStatusSingleSourceTests
         //
         // What it CANNOT prove is that the FRAME publishes this answer. The frame
         // is ChatViewModel.RenderFrameTick
-        // (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs:162),
+        // (contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs::RenderFrameTick),
         // and this test project references no apps/
         // assembly — not by oversight, but by its reference graph, which is four
         // src/ projects and zero apps/. So the frame was never in reach here, and
@@ -149,7 +149,7 @@ public class SessionStatusSingleSourceTests
         // The frame's reachability is now pinned where it can be seen, by
         // SessionStatusFrameReachabilityTests in
         // tests/Harbor.Architecture.Tests/ — which is where the production comment
-        // at contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs:159-161
+        // at contrib/desktop-avalonia/apps/Harbor.App.Avalonia/ViewModels/ChatViewModel.cs::RenderFrameTick
         // ("the last writer standing on the tracker's value") gets a check behind it. This test keeps the pure read.
         var state = StreamedAssistantMessage();
         state = ChatAppReducer.Update(state, new ChatAppMsg.Agent(TestEvents.AgentEnd())).State;

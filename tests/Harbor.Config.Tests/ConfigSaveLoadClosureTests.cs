@@ -4,7 +4,7 @@
 // THE DEFECT, IN ONE LINE
 // -----------------------
 // `JsonConfigStore.LoadCore` ends by binding the loaded config through
-// `Validate` (ConfigStore.cs:141, re-anchored after the #1625 extraction to
+// `Validate` (ConfigStore.cs::Validate, re-anchored after the #1625 extraction to
 // Harbor.PolicyConfig and shifted again by the #3393 containment guard).
 // `SaveCore` does not. So the store had two
 // different answers to "is this config acceptable", and only the read path

@@ -133,13 +133,13 @@ type artifact struct {
 	text string
 }
 
-func generate(repo string) ([]artifact, []string, error) {
+func generate(repo string) ([]artifact, []ruleSuggestion, []string, error) {
 	seam := genseamgraph.Render(repo)
 	plugins := genplugininventory.Render(repo)
-	tiers, tierProblems := renderRuleTiers(repo)
+	tiers, tierSuggestions, tierProblems := renderRuleTiers(repo)
 	ipc, ipcProblems, err := renderIPCUnions(repo)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	var problems []string
 	problems = append(problems, tierProblems...)
@@ -150,11 +150,18 @@ func generate(repo string) ([]artifact, []string, error) {
 		{ruleTiersPath, tiers},
 		{ipcPath, ipc},
 	}
-	return arts, problems, nil
+	return arts, tierSuggestions, problems, nil
+}
+
+func printRuleSuggestions(suggestions []ruleSuggestion, action string) {
+	for _, s := range suggestions {
+		fmt.Printf("suggested rule-tier metadata for %s: file=%s kind=%s tier=%s false_positive_cost=%d tests=%d file_lines=%d (%s)\n",
+			s.ID, s.File, s.Kind, s.Tier, s.FalsePositiveCost, s.Tests, s.FileLines, action)
+	}
 }
 
 func writeAll(repo string) int {
-	arts, problems, err := generate(repo)
+	arts, suggestions, problems, err := generate(repo)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return gate.Broken
@@ -165,6 +172,7 @@ func writeAll(repo string) int {
 		}
 		return gate.Red
 	}
+	printRuleSuggestions(suggestions, "added; edit the generated entry to refine tier and prose")
 	for _, a := range arts {
 		full := filepath.Join(repo, filepath.FromSlash(a.path))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -181,7 +189,7 @@ func writeAll(repo string) int {
 }
 
 func checkAll(repo string, minUnions, minTags int) int {
-	arts, problems, err := generate(repo)
+	arts, suggestions, problems, err := generate(repo)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return gate.Broken
@@ -191,6 +199,7 @@ func checkAll(repo string, minUnions, minTags int) int {
 			fmt.Println("FAIL:", p)
 		}
 	}
+	printRuleSuggestions(suggestions, "run gen-artifacts --write to add it")
 	stale := false
 	for _, a := range arts {
 		full := filepath.Join(repo, filepath.FromSlash(a.path))
@@ -277,20 +286,65 @@ type ruleTiersDoc struct {
 }
 
 type ruleTiersEntry struct {
-	ID                string `json:"id"`
-	File              string `json:"file"`
-	Kind              string `json:"kind"`
-	Tier              string `json:"tier"`
-	FalsePositiveCost int    `json:"false_positive_cost"`
+	ID                  string   `json:"id"`
+	File                string   `json:"file"`
+	Kind                string   `json:"kind"`
+	Note                *string  `json:"note"`
+	Tests               int      `json:"tests"`
+	FileLines           int      `json:"file_lines"`
+	Subject             string   `json:"subject"`
+	Checks              string   `json:"checks"`
+	DefectSignal        string   `json:"defect_signal"`
+	RefactorSignal      string   `json:"refactor_signal"`
+	FalsePositiveCost   int      `json:"false_positive_cost"`
+	Tier                string   `json:"tier"`
+	Evidence            []string `json:"evidence"`
+	SemanticCandidate   bool     `json:"semantic_candidate"`
+	SemanticKind        *string  `json:"semantic_kind"`
+	AlreadySemantic     bool     `json:"already_semantic"`
+	EstimatedLinesSaved int      `json:"estimated_lines_saved"`
+}
+
+type ruleSuggestion struct {
+	ID                string
+	File              string
+	Kind              string
+	Tier              string
+	FalsePositiveCost int
+	Tests             int
+	FileLines         int
+}
+
+type ruleClassFact struct {
+	Name      string
+	File      string
+	Tests     int
+	FileLines int
+	Source    string
+}
+
+type ruleCensus struct {
+	CSFiles          int
+	TopClasses       int
+	ClassesWithTests int
+	TestAttributes   int
+	TreeLines        int
+	Classes          map[string]*ruleClassFact
+	Tested           map[string]*ruleClassFact
 }
 
 var (
 	ruleClassRe = regexp.MustCompile(
 		`^(?:public|internal|private|protected)[A-Za-z ]*(class|record|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	ruleTestRe = regexp.MustCompile(`^\s*\[Test`)
+	ruleTagRe  = regexp.MustCompile(`<[^>]+>`)
 )
 
-func ruleTiersCensus(repo string) (int, int, int, int, int, map[string]bool, error) {
+func ruleTiersCensus(repo string) (ruleCensus, error) {
+	census := ruleCensus{
+		Classes: map[string]*ruleClassFact{},
+		Tested:  map[string]*ruleClassFact{},
+	}
 	tree := filepath.Join(repo, "tests", "Harbor.Architecture.Tests")
 	var files []string
 	err := filepath.WalkDir(tree, func(path string, d fs.DirEntry, err error) error {
@@ -310,37 +364,58 @@ func ruleTiersCensus(repo string) (int, int, int, int, int, map[string]bool, err
 		return nil
 	})
 	if err != nil {
-		return 0, 0, 0, 0, 0, nil, err
+		return census, err
 	}
 	sort.Strings(files)
 	classNames := map[string]bool{}
-	tested := map[string]bool{}
-	treeLines := 0
-	testAttributes := 0
+	testCounts := map[string]int{}
 	for _, path := range files {
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return 0, 0, 0, 0, 0, nil, err
+			return census, err
 		}
 		text := string(data)
-		treeLines += strings.Count(text, "\n")
+		fileLines := strings.Count(text, "\n")
+		census.TreeLines += fileLines
+		rel, err := filepath.Rel(repo, path)
+		if err != nil {
+			return census, err
+		}
+		rel = filepath.ToSlash(rel)
 		current := ""
 		for _, line := range splitLikeReadLine(text) {
 			if m := ruleClassRe.FindStringSubmatch(line); m != nil {
 				current = m[2]
 				if m[1] == "class" {
 					classNames[current] = true
+					if _, ok := census.Classes[current]; !ok {
+						census.Classes[current] = &ruleClassFact{
+							Name:      current,
+							File:      rel,
+							FileLines: fileLines,
+							Source:    text,
+						}
+					}
 				}
 			}
 			if ruleTestRe.MatchString(line) {
-				testAttributes++
+				census.TestAttributes++
 				if current != "" && classNames[current] {
-					tested[current] = true
+					testCounts[current]++
 				}
 			}
 		}
 	}
-	return len(files), len(classNames), len(tested), testAttributes, treeLines, tested, nil
+	census.CSFiles = len(files)
+	census.TopClasses = len(classNames)
+	for name, fact := range census.Classes {
+		fact.Tests = testCounts[name]
+		if fact.Tests > 0 {
+			census.Tested[name] = fact
+		}
+	}
+	census.ClassesWithTests = len(census.Tested)
+	return census, nil
 }
 
 func splitLikeReadLine(text string) []string {
@@ -370,22 +445,296 @@ func splitLikeReadLine(text string) []string {
 	return out
 }
 
-func renderRuleTiers(repo string) (string, []string) {
+func inferRuleKind(name string) string {
+	lower := strings.ToLower(name)
+	switch {
+	case lower == "scanruletests",
+		strings.HasSuffix(lower, "equivalencetests"),
+		strings.HasSuffix(lower, "paritytests"),
+		strings.HasSuffix(lower, "instrumentationtests"),
+		strings.HasSuffix(lower, "positivecontroltests"),
+		strings.HasSuffix(lower, "controltests"),
+		strings.HasSuffix(lower, "freshnesstests"),
+		strings.HasSuffix(lower, "snapshottests"),
+		strings.HasSuffix(lower, "strippertests"),
+		strings.HasSuffix(lower, "sweepmeasurement"):
+		return "instrument-self-test"
+	default:
+		return "guard"
+	}
+}
+
+func inferRuleTierCost(kind string) (string, int) {
+	if kind == "instrument-self-test" {
+		return "A", 0
+	}
+	return "B", 1
+}
+
+func inferSemanticKind(source string) *string {
+	lower := strings.ToLower(source)
+	if strings.Contains(lower, "getreferencedassemblies") ||
+		strings.Contains(lower, "assembly.load") ||
+		strings.Contains(lower, "gettypes(") ||
+		strings.Contains(lower, "getproperties(") ||
+		strings.Contains(lower, "getfields(") ||
+		strings.Contains(lower, "mono.cecil") ||
+		strings.Contains(lower, "system.reflection") {
+		kind := "il-probe"
+		return &kind
+	}
+	return nil
+}
+
+func ruleSummaryForClass(text, name string) string {
+	lines := splitLikeReadLine(text)
+	index := -1
+	for i, line := range lines {
+		if m := ruleClassRe.FindStringSubmatch(line); m != nil && m[1] == "class" && m[2] == name {
+			index = i
+			break
+		}
+	}
+	if index < 0 {
+		return ""
+	}
+	var doc []string
+	for i := index - 1; i >= 0; i-- {
+		trimmed := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(trimmed, "///") {
+			doc = append([]string{trimmed}, doc...)
+			continue
+		}
+		if trimmed == "" || strings.HasPrefix(trimmed, "[") {
+			continue
+		}
+		break
+	}
+	if len(doc) == 0 {
+		return ""
+	}
+	joined := strings.Join(doc, "\n")
+	start := strings.Index(joined, "<summary>")
+	end := strings.Index(joined, "</summary>")
+	if start < 0 || end <= start {
+		return ""
+	}
+	raw := joined[start+len("<summary>") : end]
+	raw = strings.ReplaceAll(raw, "///", " ")
+	raw = ruleTagRe.ReplaceAllString(raw, " ")
+	return strings.Join(strings.Fields(raw), " ")
+}
+
+func ruleHeaderLead(text string) string {
+	for _, line := range splitLikeReadLine(text) {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		if !strings.HasPrefix(trimmed, "//") {
+			return ""
+		}
+		lead := strings.TrimSpace(strings.TrimPrefix(trimmed, "//"))
+		if i := strings.Index(lead, " — "); i >= 0 {
+			lead = strings.TrimSpace(lead[i+len(" — "):])
+		} else if i := strings.Index(lead, " - "); i >= 0 {
+			lead = strings.TrimSpace(lead[i+len(" - "):])
+		}
+		return lead
+	}
+	return ""
+}
+
+func ruleTestMethodNames(text string) []string {
+	lines := splitLikeReadLine(text)
+	var names []string
+	pending := false
+	for _, line := range lines {
+		if ruleTestRe.MatchString(line) {
+			pending = true
+			continue
+		}
+		if !pending {
+			continue
+		}
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "[") || strings.HasPrefix(trimmed, "//") {
+			continue
+		}
+		pending = false
+		open := strings.Index(trimmed, "(")
+		if open <= 0 {
+			continue
+		}
+		fields := strings.Fields(trimmed[:open])
+		if len(fields) == 0 {
+			continue
+		}
+		name := fields[len(fields)-1]
+		valid := name != ""
+		for i := 0; i < len(name); i++ {
+			c := name[i]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || (i > 0 && c >= '0' && c <= '9')) {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func inferRuleEntry(fact *ruleClassFact) ruleTiersEntry {
+	kind := inferRuleKind(fact.Name)
+	tier, cost := inferRuleTierCost(kind)
+	summary := ruleSummaryForClass(fact.Source, fact.Name)
+	lead := ruleHeaderLead(fact.Source)
+	subject := summary
+	if subject == "" {
+		subject = lead
+	}
+	if subject == "" {
+		subject = fmt.Sprintf("Auto-suggested subject for %s; confirm from the test file.", fact.Name)
+	}
+	testNames := ruleTestMethodNames(fact.Source)
+	checks := "Auto-suggested: confirm what this test class checks."
+	if len(testNames) > 0 {
+		shown := testNames
+		extra := 0
+		if len(shown) > 8 {
+			extra = len(shown) - 8
+			shown = shown[:8]
+		}
+		checks = "Auto-suggested from the [Test] methods: " + strings.Join(shown, ", ")
+		if extra > 0 {
+			checks += fmt.Sprintf(" and %d more", extra)
+		}
+		checks += "."
+	}
+	evidence := "auto-suggested by gen-artifacts from the tree; confirm tier, subject and checks"
+	if lead != "" {
+		evidence = "auto-suggested by gen-artifacts; file header: " + lead
+	}
+	semanticKind := inferSemanticKind(fact.Source)
+	return ruleTiersEntry{
+		ID:                  fact.Name,
+		File:                fact.File,
+		Kind:                kind,
+		Note:                nil,
+		Tests:               fact.Tests,
+		FileLines:           fact.FileLines,
+		Subject:             subject,
+		Checks:              checks,
+		DefectSignal:        "Auto-suggested by gen-artifacts; confirm the defect this rule catches.",
+		RefactorSignal:      "Auto-suggested by gen-artifacts; confirm whether an innocent change needs a manual edit.",
+		FalsePositiveCost:   cost,
+		Tier:                tier,
+		Evidence:            []string{evidence},
+		SemanticCandidate:   false,
+		SemanticKind:        semanticKind,
+		AlreadySemantic:     semanticKind != nil,
+		EstimatedLinesSaved: 0,
+	}
+}
+
+func marshalRuleEntry(entry ruleTiersEntry) (json.RawMessage, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(entry); err != nil {
+		return nil, err
+	}
+	return json.RawMessage(bytes.TrimSpace(buf.Bytes())), nil
+}
+
+func renderRuleTiers(repo string) (string, []ruleSuggestion, []string) {
 	data, err := os.ReadFile(filepath.Join(repo, filepath.FromSlash(ruleTiersPath)))
 	if err != nil {
-		return "", []string{fmt.Sprintf("rule-tiers: cannot read %s: %v", ruleTiersPath, err)}
+		return "", nil, []string{fmt.Sprintf("rule-tiers: cannot read %s: %v", ruleTiersPath, err)}
 	}
 	var doc ruleTiersDoc
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return "", []string{fmt.Sprintf("rule-tiers: cannot parse %s: %v", ruleTiersPath, err)}
+		return "", nil, []string{fmt.Sprintf("rule-tiers: cannot parse %s: %v", ruleTiersPath, err)}
 	}
-	csFiles, topClasses, withTests, testAttrs, treeLines, testedNames, err := ruleTiersCensus(repo)
+	census, err := ruleTiersCensus(repo)
 	if err != nil {
-		return "", []string{fmt.Sprintf("rule-tiers: cannot walk the architecture tree: %v", err)}
+		return "", nil, []string{fmt.Sprintf("rule-tiers: cannot walk the architecture tree: %v", err)}
 	}
 
 	var problems []string
+	type ruleRow struct {
+		raw     json.RawMessage
+		entry   ruleTiersEntry
+		changed bool
+	}
+	var rows []ruleRow
 	ids := map[string]bool{}
+	for _, raw := range doc.Rules {
+		var entry ruleTiersEntry
+		if err := json.Unmarshal(raw, &entry); err != nil {
+			problems = append(problems, fmt.Sprintf("rule-tiers: malformed rule entry: %v", err))
+			continue
+		}
+		changed := false
+		if fact, ok := census.Classes[entry.ID]; ok {
+			if entry.File != fact.File {
+				entry.File = fact.File
+				changed = true
+			}
+			if entry.Tests != fact.Tests {
+				entry.Tests = fact.Tests
+				changed = true
+			}
+			if entry.FileLines != fact.FileLines {
+				entry.FileLines = fact.FileLines
+				changed = true
+			}
+		}
+		ids[entry.ID] = true
+		rows = append(rows, ruleRow{raw: raw, entry: entry, changed: changed})
+	}
+
+	var missing []string
+	for name := range census.Tested {
+		if !ids[name] {
+			missing = append(missing, name)
+		}
+	}
+	sort.Strings(missing)
+	var suggestions []ruleSuggestion
+	for _, name := range missing {
+		fact := census.Tested[name]
+		entry := inferRuleEntry(fact)
+		suggestions = append(suggestions, ruleSuggestion{
+			ID:                entry.ID,
+			File:              entry.File,
+			Kind:              entry.Kind,
+			Tier:              entry.Tier,
+			FalsePositiveCost: entry.FalsePositiveCost,
+			Tests:             entry.Tests,
+			FileLines:         entry.FileLines,
+		})
+		rows = append(rows, ruleRow{entry: entry, changed: true})
+	}
+	sort.SliceStable(rows, func(i, j int) bool {
+		return rows[i].entry.ID < rows[j].entry.ID
+	})
+
+	encoded := make([]json.RawMessage, len(rows))
+	for i, row := range rows {
+		if !row.changed && row.raw != nil {
+			encoded[i] = row.raw
+			continue
+		}
+		raw, err := marshalRuleEntry(row.entry)
+		if err != nil {
+			return "", suggestions, []string{fmt.Sprintf("rule-tiers: cannot encode entry %s: %v", row.entry.ID, err)}
+		}
+		encoded[i] = raw
+	}
+	doc.Rules = encoded
 
 	guardTiers := map[string]int{}
 	allTiers := map[string]int{}
@@ -393,16 +742,13 @@ func renderRuleTiers(repo string) (string, []string) {
 	guards := 0
 	instrumentSelfTests := 0
 	engineOrProbe := 0
-	for _, raw := range doc.Rules {
-		var entry ruleTiersEntry
-		if err := json.Unmarshal(raw, &entry); err != nil {
-			problems = append(problems, fmt.Sprintf("rule-tiers: malformed rule entry: %v", err))
-			continue
-		}
-		if ids[entry.ID] {
+	seen := map[string]bool{}
+	for _, row := range rows {
+		entry := row.entry
+		if seen[entry.ID] {
 			problems = append(problems, fmt.Sprintf("rule-tiers: duplicate id %q", entry.ID))
 		}
-		ids[entry.ID] = true
+		seen[entry.ID] = true
 		if entry.Tier != "A" && entry.Tier != "B" && entry.Tier != "C" {
 			problems = append(problems, fmt.Sprintf("rule-tiers: %s has invalid tier %q", entry.ID, entry.Tier))
 		}
@@ -426,27 +772,17 @@ func renderRuleTiers(repo string) (string, []string) {
 		if _, err := os.Stat(filepath.Join(repo, filepath.FromSlash(entry.File))); err != nil {
 			problems = append(problems, fmt.Sprintf("rule-tiers: entry %s names missing file %s", entry.ID, entry.File))
 		}
-		if entry.Kind != "engine" && entry.Kind != "probe" && !testedNames[entry.ID] {
+		if entry.Kind != "engine" && entry.Kind != "probe" && census.Tested[entry.ID] == nil {
 			problems = append(problems, fmt.Sprintf("rule-tiers: entry %s does not name a live test-bearing class", entry.ID))
 		}
 	}
-	var missing []string
-	for name := range testedNames {
-		if !ids[name] {
-			missing = append(missing, name)
-		}
-	}
-	sort.Strings(missing)
-	for _, name := range missing {
-		problems = append(problems, fmt.Sprintf("rule-tiers: test-bearing class %s has no ledger entry", name))
-	}
 
-	doc.Population.CSFiles = csFiles
-	doc.Population.TopLevelClasses = topClasses
-	doc.Population.ClassesWithTests = withTests
-	doc.Population.HelperClassesWithoutTest = topClasses - withTests
-	doc.Population.TestAttributes = testAttrs
-	doc.Population.TreeLines = treeLines
+	doc.Population.CSFiles = census.CSFiles
+	doc.Population.TopLevelClasses = census.TopClasses
+	doc.Population.ClassesWithTests = census.ClassesWithTests
+	doc.Population.HelperClassesWithoutTest = census.TopClasses - census.ClassesWithTests
+	doc.Population.TestAttributes = census.TestAttributes
+	doc.Population.TreeLines = census.TreeLines
 	doc.Population.Guards = guards
 	doc.Population.InstrumentSelfTests = instrumentSelfTests
 	doc.Population.EngineOrProbe = engineOrProbe
@@ -465,9 +801,9 @@ func renderRuleTiers(repo string) (string, []string) {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(doc); err != nil {
-		return "", []string{fmt.Sprintf("rule-tiers: cannot encode: %v", err)}
+		return "", suggestions, []string{fmt.Sprintf("rule-tiers: cannot encode: %v", err)}
 	}
-	return buf.String(), problems
+	return buf.String(), suggestions, problems
 }
 
 // ---------------------------------------------------------------------------
