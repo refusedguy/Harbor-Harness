@@ -703,9 +703,16 @@ public sealed class TableBlock : ICollapsibleChatBlock, IStatefulGenericWidget<G
             // (header cell included), both a single cell. No selection (or
             // HighlightSpacing.Never) keeps the old paint byte-identical.
             bool selected = highlight && IsSelectedCell(rowIndex, c, selectedRow, selectedColumn);
-            buffer.SetText(cursor, y, fitted[offset + c],
+            string cell = fitted[offset + c];
+            int remaining = end - cursor;
+            if (UnicodeWidth.Width(cell) > remaining)
+            {
+                cell = HardTruncateCells(cell, remaining);
+            }
+
+            buffer.SetText(cursor, y, cell,
                 StylePriority.Resolve(catalog, selected ? VisualState.Selected : VisualState.None, disabled: false));
-            cursor += UnicodeWidth.Width(fitted[offset + c]);
+            cursor += UnicodeWidth.Width(cell);
             if (cursor >= end)
             {
                 break;

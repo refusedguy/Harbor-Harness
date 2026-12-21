@@ -235,11 +235,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         int contextWindow = host._status.ContextWindow > 0
             ? host._status.ContextWindow
             : host.Screen.Sidebar?.State.ContextWindow ?? 0;
-        if (storeCost.ContextTokens > 0 && contextWindow > 0)
+        if (contextWindow > 0)
         {
-            host._status.SetContext(
-                (int)Math.Min(storeCost.ContextTokens, int.MaxValue),
-                contextWindow);
+            int tokens = (int)Math.Min(storeCost.ContextTokens, int.MaxValue);
+            if (tokens > 0
+                || host._status.ContextTokensUsed is null
+                || host._status.ContextWindow != contextWindow)
+            {
+                host._status.SetContext(tokens, contextWindow);
+            }
         }
 
         // Spring resize (P1.6): while a layout spring is in flight the rects
@@ -305,6 +309,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.ScreenSession.CursorShape.Set(host._vim.Enabled && host._vim.NormalMode
             ? DecscusrCursorShape.Shape.SteadyBlock
             : DecscusrCursorShape.Shape.SteadyBar);
+        // CellForge paints its own caret; keep DECTCEM reset after every
+        // DECSCUSR/frame so the hardware block never wanders across the grid.
+        host.ScreenSession.HideHardwareCursor();
         // PRIM2c: dialog/toast paint through LayoutTree.Overlays (hidden layers
         // stay off the stack, so quiet frames are byte-identical to panels-only).
         Rect overlayViewport = OverlayViewport(cols, rows);
@@ -326,6 +333,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             int x = Math.Max(0, (cols - w) / 2);
             int y = Math.Max(0, (rows - h) / 3);
             host._palette.Paint(host.ScreenSession.PaintBuffer, new Rect(x, y, w, h));
+        }
+
+        if (host.ScreenSession.Hyperlinks.Enabled)
+        {
+            host.ScreenSession.Hyperlinks.ClearAll();
+            _ = FileLineLinker.Apply(
+                host.ScreenSession.PaintBuffer,
+                host.ScreenSession.Hyperlinks,
+                host.SessionModel.Directory);
         }
 
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
@@ -365,6 +381,36 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         else
         {
             host.Screen.Tree.Overlays.Remove(SessionPickerOverlayLayer.LayerId);
+        }
+
+        if (host.IsQueuedDockOpen)
+        {
+            host.QueuedDock.Layer.Sync(viewport);
+            host.Screen.Tree.Overlays.Push(host.QueuedDock.Layer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(QueuedPromptDockLayer.LayerId);
+        }
+
+        if (host.ContextBreakdown.Visible)
+        {
+            host.ContextBreakdownLayer.Sync(viewport);
+            host.Screen.Tree.Overlays.Push(host.ContextBreakdownLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(ContextBreakdownLayer.LayerId);
+        }
+
+        if (host.FilePicker.Visible)
+        {
+            host.FilePickerLayer.Sync(viewport);
+            host.Screen.Tree.Overlays.Push(host.FilePickerLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(FilePickerOverlayLayer.LayerId);
         }
     }
 

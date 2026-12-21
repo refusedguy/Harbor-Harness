@@ -294,6 +294,13 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
             return false;
         }
 
+        if (gate.TryHitDenyReason(mouse.Column, mouse.Row))
+        {
+            _ = gate.BeginReasonEntry();
+            panel.Timeline.MarkLastDirty();
+            return true;
+        }
+
         if (gate.TryHitDecision(mouse.Column, mouse.Row) is not { } choice
             || !gate.TryDecide(choice))
         {
@@ -340,16 +347,22 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
         // (None / unknown) stamp Deny without audit text.
         if (choice == ApprovalChoice.Deny && !string.IsNullOrWhiteSpace(rejectReason))
         {
-            if (_rejectReasons.Count >= MaxRejectReasons)
-            {
-                _rejectReasons.Remove(_rejectReasons.Keys.First());
-            }
-            _rejectReasons[gate.Id] = rejectReason.Trim();
+            RecordRejectReason(gate.Id, rejectReason);
         }
 
         StampDecision(gate);
         panel.Timeline.MarkLastDirty();
         return true;
+    }
+
+    private void RecordRejectReason(string gateId, string reason)
+    {
+        if (_rejectReasons.Count >= MaxRejectReasons)
+        {
+            _rejectReasons.Remove(_rejectReasons.Keys.First());
+        }
+
+        _rejectReasons[gateId] = reason.Trim();
     }
 
     /// <summary>
@@ -434,6 +447,11 @@ public sealed class ApprovalGateRouter(ChatTimelinePanel panel, StatusViewModel 
         }
         else if (gate.Decision == ApprovalChoice.Deny)
         {
+            if (gate.RejectReason.Length > 0)
+            {
+                RecordRejectReason(gate.Id, gate.RejectReason);
+            }
+
             MachineFor(gate.Id).ConfirmReject(GetRejectReason(gate.Id));
         }
 

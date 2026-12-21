@@ -137,8 +137,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     {
         host._leader.Bind('g', VirtualizedChatTimeline.ScrollTopMsg(),
             () => host._wake.Writer.TryWrite(null));
-        host._leader.Bind('e', VirtualizedChatTimeline.ScrollBottomMsg(),
+        host._leader.Bind('b', VirtualizedChatTimeline.ScrollBottomMsg(),
             () => host._wake.Writer.TryWrite(null));
+        host._leader.Bind('e', () => host._leaderSlash = "editor");
         host._leader.Bind('p', () => { OpenCommandPalette(); host._wake.Writer.TryWrite(null); });
         host._leader.Bind('v', () => { ToggleVimMode(); host._wake.Writer.TryWrite(null); });
         // Floating terminal pane (issue #1491): Ctrl+X t attaches the pane; the
@@ -150,6 +151,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         host._leader.Bind('m', () => host._leaderSlash = "model");
         host._leader.Bind('a', () => host._leaderSlash = "agent");
         host._leader.Bind('n', () => host._leaderSlash = "new");
+        host._leader.Bind('q', () => { host.OpenQueuedDock(); });
         host._leader.Bind('w', () => { host.CloseFocusedTab(); host._wake.Writer.TryWrite(null); });
         host._leader.Bind('o', () => { host.CloseOtherTabs(); host._wake.Writer.TryWrite(null); });
         foreach (char d in "123456789")

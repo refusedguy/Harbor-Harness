@@ -311,6 +311,39 @@ public sealed class PromptBuffer
     }
 
     /// <summary>
+    /// Replaces a character range with <paramref name="replacement" /> and
+    /// leaves the caret at the end of the inserted text (file-picker commits).
+    /// </summary>
+    public EditOutcome ReplaceRange(int start, int count, string replacement)
+    {
+        start = Math.Clamp(start, 0, _length);
+        count = Math.Clamp(count, 0, _length - start);
+        if (count == 0 && string.IsNullOrEmpty(replacement))
+        {
+            return EditOutcome.Unchanged;
+        }
+
+        string original = SnapshotText();
+        Checkpoint();
+        int suffixStart = start + count;
+        int suffixLength = original.Length - suffixStart;
+        EnsureCapacity(start + replacement.Length + suffixLength);
+        if (replacement.Length > 0)
+        {
+            replacement.CopyTo(0, _buf, start, replacement.Length);
+        }
+
+        if (suffixLength > 0)
+        {
+            original.CopyTo(suffixStart, _buf, start + replacement.Length, suffixLength);
+        }
+
+        _length = start + replacement.Length + suffixLength;
+        _cursor = start + replacement.Length;
+        return EditOutcome.Text(start, _cursor, movedCursor: true);
+    }
+
+    /// <summary>
     ///     Removes <paramref name="count" /> chars at <paramref name="start" /> in one
     ///     array shift (markdown toggle unwrap needs non-caret spans). Char-index based:
     ///     callers must pass rune-aligned bounds.

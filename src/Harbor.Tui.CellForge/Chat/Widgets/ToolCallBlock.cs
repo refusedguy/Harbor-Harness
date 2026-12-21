@@ -41,18 +41,27 @@ public readonly record struct ToolCallInfo(
 /// </summary>
 public sealed class ToolResultBody
 {
-    public ToolResultBody(string output, bool isError, TimeSpan duration, string? diffText = null)
+    public ToolResultBody(
+        string output,
+        bool isError,
+        TimeSpan duration,
+        string? diffText = null,
+        string? diffHeader = null)
     {
         Output = output ?? string.Empty;
         IsError = isError;
         Duration = duration;
         DiffText = diffText;
+        DiffHeader = diffHeader ?? string.Empty;
     }
 
     public string Output { get; }
     public bool IsError { get; }
     public TimeSpan Duration { get; }
     public string? DiffText { get; }
+
+    /// <summary>Non-diff summary lines painted above <see cref="DiffText" /> (e.g. "Edited …").</summary>
+    public string DiffHeader { get; }
 
     /// <summary>
     /// Back-compat shim over <see cref="FrameworkStatusMappers.DurationToText"/>.
@@ -101,6 +110,8 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     private string? _outcomeText;
     private string _diffAddText = string.Empty;
     private string _diffDelText = string.Empty;
+    private string[] _diffHeaderLines = [];
+    private IReadOnlyList<DiffLine> _diffLines = [];
 
     public ToolCallBlock(in ToolCallInfo info)
     {
@@ -276,7 +287,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
 
         if (_body.Value.DiffText is not null)
         {
-            return DiffLineCount() > Math.Max(0, MaxBodyLines);
+            return DiffBodyLineCount(expanded: true) > DiffBodyLineCount(expanded: false);
         }
 
         ReadOnlySpan<char> output = _body.Value.Output.AsSpan().TrimEnd('\n');
@@ -402,7 +413,44 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
 
             _diffAddText = adds > 0 ? "+" + adds : string.Empty;
             _diffDelText = dels > 0 ? "-" + dels : string.Empty;
+            if (UnifiedDiffParser.LooksLikeDiff(diff))
+            {
+                _diffLines = UnifiedDiffParser.Parse(diff);
+            }
+
+            _diffHeaderLines = SplitHeaderLines(body.DiffHeader);
         }
+    }
+
+    private static string[] SplitHeaderLines(string? header)
+    {
+        if (string.IsNullOrEmpty(header))
+        {
+            return [];
+        }
+
+        var lines = new List<string>(4);
+        int start = 0;
+        while (start <= header.Length)
+        {
+            int nl = header.IndexOf('\n', start);
+            int end = nl < 0 ? header.Length : nl;
+            int len = end - start;
+            if (len > 0 && header[end - 1] == '\r')
+            {
+                len--;
+            }
+
+            lines.Add(header.Substring(start, len));
+            if (nl < 0)
+            {
+                break;
+            }
+
+            start = nl + 1;
+        }
+
+        return lines.ToArray();
     }
 
     /// <summary>
@@ -434,7 +482,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             // Mirror Paint: a present DiffText replaces the output body.
             if (_body.Value.DiffText is not null)
             {
-                lines += DiffLineCount();
+                lines += DiffBodyLineCount(IsExpanded);
             }
             else
             {
@@ -457,7 +505,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         {
             if (_body.Value.DiffText is not null)
             {
-                lines += DiffLineCount();
+                lines += DiffBodyLineCount(IsExpanded);
             }
             else
             {
@@ -534,9 +582,9 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         }
 
         int rows = area.Bottom - y;
-        if (_body.Value.DiffText is { } diffText)
+        if (_body.Value.DiffText is not null)
         {
-            DiffRenderer.RenderPlain(diffText, buffer, contentX, y, rows, surface);
+            PaintDiffBody(buffer, contentX, y, rows, Math.Max(1, contentWidth), surface);
             return;
         }
 
@@ -850,17 +898,143 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         return logical > ExpandedBodyLines ? clamped : logical + 1;
     }
 
-    private int DiffLineCount()
+    private int DiffBodyLineCount(bool expanded)
     {
-        // Two suppressions used to sit here: `_body!` and `DiffText!`. The callers guard
-        // both, so the early return is unreachable today and a no-op rather than a crash
-        // if that ever stops being true.
         if (!_body.HasValue || _body.Value.DiffText is not string diff)
         {
             return 0;
         }
 
-        return DiffRenderer.CountLines(diff);
+        int header = _diffHeaderLines.Length;
+        if (_diffLines.Count > 0)
+        {
+            int budget = expanded ? ExpandedBodyLines : DiffRenderer.MaxPreviewLines;
+            int shown = budget > 0 ? Math.Min(_diffLines.Count, budget) : 0;
+            int overflow = _diffLines.Count > shown && budget > 0 ? 1 : 0;
+            return header + shown + overflow;
+        }
+
+        int fallbackBudget = expanded ? ExpandedBodyLines : DiffRenderer.MaxPreviewLines;
+        return header + DiffRenderer.CountLines(diff, fallbackBudget);
+    }
+
+    private void PaintDiffBody(ScreenBuffer buffer, int x, int y, int rows, int width, PackedColor background)
+    {
+        if (!_body.HasValue || _body.Value.DiffText is not string diffText || rows <= 0)
+        {
+            return;
+        }
+
+        int row = 0;
+        var headerStyle = WithBackground(ChatPalette.ToolBody, background);
+        for (int i = 0; i < _diffHeaderLines.Length && row < rows; i++)
+        {
+            string line = _diffHeaderLines[i];
+            int take = Math.Min(line.Length, width);
+            if (i == _diffHeaderLines.Length - 1 && _diffHeaderLines.Length > 1)
+            {
+                headerStyle = WithBackground(new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold), background);
+            }
+
+            buffer.SetText(x, y + row, line.AsSpan(0, take), headerStyle);
+            row++;
+        }
+
+        int budget = IsExpanded ? ExpandedBodyLines : DiffRenderer.MaxPreviewLines;
+        if (_diffLines.Count == 0)
+        {
+            DiffRenderer.RenderPlain(diffText, buffer, x, y + row, rows - row, background, budget);
+            return;
+        }
+
+        int shown = 0;
+        while (shown < _diffLines.Count && shown < budget && row < rows)
+        {
+            PaintDiffLine(buffer, x, y + row, width, _diffLines[shown], background);
+            shown++;
+            row++;
+        }
+
+        int hidden = _diffLines.Count - shown;
+        if (hidden > 0 && row < rows)
+        {
+            string tail = ICollapsibleChatBlock.OverflowTail(hidden);
+            buffer.SetText(x, y + row, tail.AsSpan(0, Math.Min(width, tail.Length)),
+                WithBackground(ChatPalette.Dim, background));
+        }
+    }
+
+    private static void PaintDiffLine(
+        ScreenBuffer buffer, int x, int y, int width, DiffLine line, PackedColor background)
+    {
+        if (width <= 0)
+        {
+            return;
+        }
+
+        if (line.Kind is DiffLineKind.HunkHeader or DiffLineKind.FileHeader)
+        {
+            CellStyle headerStyle = line.Kind == DiffLineKind.HunkHeader
+                ? new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold)
+                : new CellStyle(attrs: StyleAttr.Bold);
+            string text = line.Text;
+            int headerTake = Math.Min(text.Length, width);
+            buffer.SetText(x, y, text.AsSpan(0, headerTake), WithBackground(headerStyle, background));
+            return;
+        }
+
+        Span<char> gutter = stackalloc char[18];
+        int len = 0;
+        WriteNumberField(line.OldNo, gutter, ref len);
+        gutter[len++] = ' ';
+        WriteNumberField(line.NewNo, gutter, ref len);
+        gutter[len++] = ' ';
+        gutter[len++] = line.Kind switch
+        {
+            DiffLineKind.Add => '+',
+            DiffLineKind.Delete => '-',
+            _ => ' ',
+        };
+        gutter[len++] = ' ';
+
+        int gutterTake = Math.Min(len, width);
+        buffer.SetText(x, y, gutter[..gutterTake], WithBackground(ChatPalette.Dim, background));
+        int bodyX = x + gutterTake;
+        int available = width - gutterTake;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        CellStyle bodyStyle = line.Kind switch
+        {
+            DiffLineKind.Add => ChatPalette.ToolOk,
+            DiffLineKind.Delete => ChatPalette.ToolError,
+            _ => ChatPalette.ToolBody,
+        };
+        string body = line.Text;
+        int take = Math.Min(body.Length, available);
+        buffer.SetText(bodyX, y, body.AsSpan(0, take), WithBackground(bodyStyle, background));
+    }
+
+    private static void WriteNumberField(int number, Span<char> destination, ref int position)
+    {
+        const int fieldWidth = 5;
+        Span<char> digits = stackalloc char[fieldWidth];
+        digits.Fill(' ');
+        if (number > 0)
+        {
+            int value = number;
+            int index = fieldWidth - 1;
+            while (value > 0 && index >= 0)
+            {
+                digits[index--] = (char)('0' + (value % 10));
+                value /= 10;
+            }
+        }
+
+        digits.CopyTo(destination[position..]);
+        position += fieldWidth;
     }
 
     public string RawText()
@@ -935,7 +1109,7 @@ internal static class DiffRenderer
 
     internal const string TruncatedMarker = DiffPreview.DiffTruncatedSentinel;
 
-    public static int CountLines(string diffText)
+    public static int CountLines(string diffText, int maxLines = MaxPreviewLines)
     {
         int count = 0;
         var rest = diffText.AsSpan();
@@ -946,15 +1120,24 @@ internal static class DiffRenderer
             rest = nl < 0 ? default : rest[(nl + 1)..];
         }
 
-        return count > MaxPreviewLines ? MaxPreviewLines + 1 : count;
+        int limit = Math.Max(0, maxLines);
+        return count > limit ? limit + 1 : count;
     }
 
-    public static void RenderPlain(string diffText, ScreenBuffer buffer, int x, int y, int maxRows, PackedColor background)
+    public static void RenderPlain(
+        string diffText,
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        int maxRows,
+        PackedColor background,
+        int maxLines = MaxPreviewLines)
     {
         var rest = diffText.AsSpan();
         int row = 0;
         int shown = 0;
-        while (!rest.IsEmpty && row < maxRows && shown < MaxPreviewLines)
+        int limit = Math.Max(0, maxLines);
+        while (!rest.IsEmpty && row < maxRows && shown < limit)
         {
             int nl = rest.IndexOf('\n');
             var line = nl < 0 ? rest : rest[..nl];

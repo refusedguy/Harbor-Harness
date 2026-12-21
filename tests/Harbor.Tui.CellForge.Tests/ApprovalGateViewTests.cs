@@ -265,6 +265,48 @@ public class ApprovalGateViewTests
     }
 
     [Test]
+    public async Task DenyWithReason_KeyEntry_BackspaceAndEnter_DeniesWithReason()
+    {
+        var gate = new ApprovalGateView("bash", "rm -rf ./build");
+        await Assert.That(gate.HandleKey(KeyEvent.Char(new Rune('e')))).IsTrue();
+        await Assert.That(gate.IsEditingReason).IsTrue();
+        await Assert.That(gate.IsPending).IsTrue();
+
+        foreach (char c in "no!")
+        {
+            _ = gate.HandleKey(KeyEvent.Char(new Rune(c)));
+        }
+
+        _ = gate.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
+        _ = gate.HandleKey(KeyEvent.Char(new Rune('t')));
+        await Assert.That(gate.HandleKey(KeyEvent.Simple(KeyCode.Enter))).IsTrue();
+        await Assert.That(gate.Decision).IsEqualTo(ApprovalChoice.Deny);
+        await Assert.That(gate.RejectReason).IsEqualTo("not");
+        await Assert.That(gate.IsEditingReason).IsFalse();
+
+        var buffer = TestRender.Buffer(60, 3);
+        gate.Paint(TestRender.Ctx(buffer));
+        await Assert.That(TestRender.Art(buffer)).Contains("denied · not");
+    }
+
+    [Test]
+    public async Task DenyWithReason_EscapeCancelsEntry_AndClickTargetsFourthZone()
+    {
+        var gate = new ApprovalGateView("bash", "ls -la");
+        _ = gate.HandleKey(KeyEvent.Char(new Rune('e')));
+        await Assert.That(gate.IsEditingReason).IsTrue();
+        _ = gate.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        await Assert.That(gate.IsEditingReason).IsFalse();
+        await Assert.That(gate.IsPending).IsTrue();
+
+        var buffer = TestRender.Buffer(80, 8);
+        gate.Paint(TestRender.Ctx(buffer, 80, 3));
+        await Assert.That(gate.TryHitDecision(45, 2)).IsNull();
+        await Assert.That(gate.TryHitDenyReason(45, 2)).IsTrue();
+        await Assert.That(gate.TryHitDenyReason(64, 2)).IsFalse();
+    }
+
+    [Test]
     public async Task Id_IsUniquePerInstance_ForSameToolGates()
     {
         var a = new ApprovalGateView("bash", "one");

@@ -1,8 +1,10 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Providers;
+using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Observability;
 using Harbor.Tui.CellForge.Capabilities;
@@ -74,6 +76,37 @@ internal sealed class PromptPipeline(
         return seq;
     }
 
+    /// <summary>
+    /// Injects one prompt taken from the queue dock directly into the active
+    /// turn (steering) instead of waiting for the next idle drain.
+    /// </summary>
+    public void InjectQueuedPrompt(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        if (host.Agent.IsRunning() || _promptInFlight)
+        {
+            var message = new UserMessage(
+                Guid.NewGuid().ToString("N"),
+                host.SessionModel.Id,
+                DateTimeOffset.UtcNow,
+                text,
+                host.SessionModel.Agent,
+                host.SessionModel.Model);
+            host.Agent.Steer(message);
+            host.Timeline.Append(new UserBlock(text));
+            host.Status.Mode = StatusBarMode.Running;
+            host.Bridge.AppendSystemLine("⤴ queued prompt injected");
+            host.WakeUp();
+            return;
+        }
+
+        StartPromptRun(text, CancellationToken.None);
+    }
+
     /// <summary>Drop queued prompts — abort and session switch both clear.</summary>
     public void ClearQueue()
     {
@@ -111,6 +144,14 @@ internal sealed class PromptPipeline(
             return;
         }
 
+        // Local shell escape (!cmd): runs in the session directory and paints
+        // its output; it is never sent to the model and never consumes a turn.
+        if (text.Length >= 1 && text[0] == '!' && !text.StartsWith("!=", StringComparison.Ordinal))
+        {
+            await RunLocalShellAsync(text[1..].Trim(), ct).ConfigureAwait(false);
+            return;
+        }
+
         // Queued prompts (claude-style): typing while busy appends to the
         // queue instead of refusing — drained in order when the loop idles.
         // Slash commands still resolve immediately (UI ops, no model turn).
@@ -139,6 +180,52 @@ internal sealed class PromptPipeline(
         // Fresh abort token per prompt (no-op guard while a run is active).
         StartPromptRun(text, ct);
     }
+
+    private async Task RunLocalShellAsync(string command, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(command))
+        {
+            return;
+        }
+
+        string directory = string.IsNullOrWhiteSpace(host.SessionModel.Directory)
+            ? Environment.CurrentDirectory
+            : host.SessionModel.Directory;
+        string program;
+        string[] arguments;
+        if (OperatingSystem.IsWindows())
+        {
+            program = "cmd";
+            arguments = ["/c", $"cd /d \"{directory.Replace("\"", "\"\"", StringComparison.Ordinal)}\" && {command}"];
+        }
+        else
+        {
+            program = "sh";
+            arguments = ["-c", $"cd -- {QuotePosix(directory)} && {command}"];
+        }
+
+        string header = "! " + command;
+        Result<string> result = await GhProcessRunner.RunAsync(
+            program,
+            arguments,
+            TimeSpan.FromSeconds(60),
+            ct,
+            allowEmptyStdout: true).ConfigureAwait(false);
+        if (result is { IsSuccess: true, Value: var stdout })
+        {
+            string output = stdout.TrimEnd();
+            host.Bridge.AppendSystemLine(output.Length == 0 ? header : header + "\n" + output);
+        }
+        else
+        {
+            host.Bridge.AppendSystemLine(header + "\n! " + result.Error);
+        }
+
+        host.WakeUp();
+    }
+
+    private static string QuotePosix(string value) =>
+        "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'";
 
     /// <summary>
     ///     Resolve and execute one complete slash line through the same catalog

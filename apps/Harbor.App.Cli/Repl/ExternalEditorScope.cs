@@ -33,6 +33,7 @@ internal sealed class ExternalEditorScope
     private readonly Func<string, int?> _launch;
     private readonly Func<CancellationToken, ValueTask> _leaveScreen;
     private readonly Func<CancellationToken, ValueTask> _enterScreenAndRepaint;
+    private readonly string? _fileArgument;
 
     internal ExternalEditorScope(
         ITerminalModeController mode,
@@ -40,7 +41,8 @@ internal sealed class ExternalEditorScope
         Func<CancellationToken, ValueTask> enterScreenAndRepaint,
         Func<string?, string?>? getEnv = null,
         Func<bool>? stdinRedirected = null,
-        Func<string, int?>? launch = null)
+        Func<string, int?>? launch = null,
+        string? fileArgument = null)
     {
         _mode = mode;
         _leaveScreen = leaveScreen;
@@ -48,6 +50,7 @@ internal sealed class ExternalEditorScope
         _getEnv = getEnv ?? (name => Environment.GetEnvironmentVariable(name!));
         _stdinRedirected = stdinRedirected ?? (() => Console.IsInputRedirected);
         _launch = launch ?? LaunchProcess;
+        _fileArgument = fileArgument;
     }
 
     /// <summary>
@@ -86,6 +89,11 @@ internal sealed class ExternalEditorScope
         }
 
         string editor = ResolveEditor(_getEnv);
+        if (!string.IsNullOrWhiteSpace(_fileArgument))
+        {
+            editor = AppendFileArgument(editor, _fileArgument);
+        }
+
         try
         {
             await _leaveScreen(ct).ConfigureAwait(false);
@@ -134,6 +142,19 @@ internal sealed class ExternalEditorScope
             _ = ex;
             return null;
         }
+    }
+
+    /// <summary>
+    /// Appends a file location argument to an editor command, quoting paths
+    /// with spaces so <c>$EDITOR</c> keeps its own flags.
+    /// </summary>
+    internal static string AppendFileArgument(string editor, string argument)
+    {
+        string command = string.IsNullOrWhiteSpace(editor) ? FallbackEditor : editor.TrimEnd();
+        string quoted = argument.Any(char.IsWhiteSpace)
+            ? "\"" + argument.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""
+            : argument;
+        return command + " " + quoted;
     }
 
     /// <summary>
