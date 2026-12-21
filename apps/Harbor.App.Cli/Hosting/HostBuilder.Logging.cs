@@ -106,16 +106,8 @@ internal static partial class HostBuilder
 
         private static void WriteLevel(TextWriter writer, LogLevel level)
         {
-            writer.Write(level switch
-            {
-                LogLevel.Trace => "trce: ",
-                LogLevel.Debug => "dbug: ",
-                LogLevel.Information => "info: ",
-                LogLevel.Warning => "warn: ",
-                LogLevel.Error => "fail: ",
-                LogLevel.Critical => "crit: ",
-                _ => "????: ",
-            });
+            writer.Write(LogLevelTag.For(level).ToLowerInvariant());
+            writer.Write(": ");
         }
     }
 
