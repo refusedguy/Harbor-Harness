@@ -172,7 +172,7 @@ internal sealed class SessionSwitchManager(
     /// </summary>
     public async Task SwitchToSessionAsync(string sessionId, CancellationToken ct)
     {
-        ISessionSwitchTarget target = new HostSwitchTarget(host);
+        ISessionSwitchTarget target = new HostSwitchTarget(host, this);
 
         if (target.CheckGuard(sessionId) is { } denial)
         {
@@ -369,14 +369,14 @@ internal sealed class SessionSwitchManager(
 
     /// <summary>Refresh sidebar identity/usage for <paramref name="session" />.</summary>
     public Task RefreshSidebarAsync(Session session, IReadOnlyList<AgentMessage>? history, CancellationToken ct) =>
-        new HostSwitchTarget(host).RefreshSidebarAsync(session, history, ct);
+        new HostSwitchTarget(host, this).RefreshSidebarAsync(session, history, ct);
 
     /// <summary>
     ///     Default <see cref="ISessionSwitchTarget" /> over <see cref="IReplHost" />:
     ///     owns every host touchpoint (Bridge/Timeline/Selection/Screen/Sidebar/
     ///     Agent) so the coordinator steps stay envy-free (#197).
     /// </summary>
-    private sealed class HostSwitchTarget(IReplHost host) : ISessionSwitchTarget
+    private sealed class HostSwitchTarget(IReplHost host, SessionSwitchManager manager) : ISessionSwitchTarget
     {
         public string? CheckGuard(string sessionId)
         {
@@ -439,7 +439,7 @@ internal sealed class SessionSwitchManager(
             host.Timeline.Clear();
             host.Selection.Clear();
             host.ScrollTimelineToEnd();
-            ResetPagedHistory();
+            manager.ResetPagedHistory();
 
             IReadOnlyList<AgentMessage>? messages = null;
             if (host.SessionStore is { } store)
@@ -456,7 +456,7 @@ internal sealed class SessionSwitchManager(
                         // earlier pages are prepended raw because their tool calls
                         // may be answered in the already-loaded newer pages.
                         messages = TranscriptInspector.CloseUnclosedToolCalls(page.Value.Messages);
-                        RecordPagedHistory(session.Id, page.Value);
+                        manager.RecordPagedHistory(session.Id, page.Value);
                         usedPage = true;
                     }
                 }
