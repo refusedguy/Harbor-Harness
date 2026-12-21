@@ -5,12 +5,12 @@
   "population": {
     "tree": "tests/Harbor.Architecture.Tests",
     "cs_files": 166,
-    "top_level_classes": 220,
+    "top_level_classes": 305,
     "classes_with_tests": 144,
     "guards": 133,
     "instrument_self_tests": 11,
     "engine_or_probe": 1,
-    "helper_classes_without_tests": 76,
+    "helper_classes_without_tests": 161,
     "test_attributes": 937,
     "tree_lines": 96805,
     "ticket_claim_110": {

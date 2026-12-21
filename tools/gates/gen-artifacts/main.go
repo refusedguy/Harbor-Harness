@@ -286,7 +286,7 @@ type ruleTiersEntry struct {
 
 var (
 	ruleClassRe = regexp.MustCompile(
-		`^(?:public|internal|private|protected)[A-Za-z ]*(?:class|record|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)`)
+		`^(?:public|internal|private|protected)[A-Za-z ]*(class|record|struct|interface|enum)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	ruleTestRe = regexp.MustCompile(`^\s*\[Test`)
 )
 
@@ -327,8 +327,10 @@ func ruleTiersCensus(repo string) (int, int, int, int, int, map[string]bool, err
 		current := ""
 		for _, line := range splitLikeReadLine(text) {
 			if m := ruleClassRe.FindStringSubmatch(line); m != nil {
-				current = m[1]
-				classNames[current] = true
+				current = m[2]
+				if m[1] == "class" {
+					classNames[current] = true
+				}
 			}
 			if ruleTestRe.MatchString(line) {
 				testAttributes++
