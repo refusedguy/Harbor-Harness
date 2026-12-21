@@ -25,6 +25,22 @@ public class DynamicModelCatalogCacheTests
         return response;
     }
 
+    private static string ModelsJson(int count)
+    {
+        var builder = new StringBuilder(Math.Max(256, count * 64));
+        builder.Append("{\"data\":[");
+        for (int i = 0; i < count; i++)
+        {
+            if (i > 0) builder.Append(',');
+            builder.Append("{\"id\":\"model-").Append(i)
+                .Append("\",\"name\":\"Model ").Append(i)
+                .Append("\",\"context_length\":8192}");
+        }
+
+        builder.Append("]}");
+        return builder.ToString();
+    }
+
     private static ProviderConfig Config(string id, int refreshHours = 24) => new()
     {
         Id = id,
@@ -55,6 +71,97 @@ public class DynamicModelCatalogCacheTests
         {
             if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
         }
+    }
+
+    [Test]
+    public async Task GetModelsAsync_HardcodedModels_DoesNotReadOrParseCacheFile()
+    {
+        string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-lazy-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(cacheDir);
+        string cachePath = Path.Combine(cacheDir, "hardcoded.json");
+        await File.WriteAllTextAsync(cachePath, "{ not json");
+        try
+        {
+            int calls = 0;
+            using var http = new HttpClient(new StubHttpMessageHandler(_ =>
+            {
+                Interlocked.Increment(ref calls);
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }));
+            var catalog = new DynamicModelCatalog(http, cacheDir, NullLogger<DynamicModelCatalog>.Instance);
+            var config = new ProviderConfig
+            {
+                Id = "hardcoded",
+                DisplayName = "Hardcoded",
+                BaseUrl = "https://api.example.com",
+                ModelsUrl = "https://api.example.com/v1/models",
+                Models =
+                [
+                    new ModelInfo("m1", "hardcoded", "Model 1", 8192, 4096, false, false, true, Pricing.Unknown, "openai"),
+                ],
+            };
+
+            Result<IReadOnlyList<ModelInfo>> result = await catalog.GetModelsAsync(config);
+
+            await Assert.That(result).IsSuccessful();
+            await Assert.That(result.Value.Count).IsEqualTo(1);
+            await Assert.That(result.Value[0].Id).IsEqualTo("m1");
+            await Assert.That(calls).IsEqualTo(0);
+            await Assert.That(await File.ReadAllTextAsync(cachePath)).IsEqualTo("{ not json")
+                .Because("a hardcoded catalog must not touch or parse the provider cache file");
+        }
+        finally
+        {
+            if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
+        }
+    }
+
+    [Test]
+    public async Task GetModelsAsync_LargeCacheFile_IsParsedOnDemandAndNotRetainedByTheCatalog()
+    {
+        string cacheDir = Path.Combine(Path.GetTempPath(), $"harbor-catalog-lazy-{Guid.NewGuid():N}");
+        string cachePath = Path.Combine(cacheDir, "lazy.json");
+        var clock = new ManualTimeProvider(new DateTimeOffset(2035, 6, 1, 0, 0, 0, TimeSpan.Zero));
+        try
+        {
+            Directory.CreateDirectory(cacheDir);
+            await File.WriteAllTextAsync(cachePath, "{ not json yet");
+            int calls = 0;
+            using var http = new HttpClient(new StubHttpMessageHandler(_ =>
+            {
+                Interlocked.Increment(ref calls);
+                return new HttpResponseMessage(HttpStatusCode.InternalServerError);
+            }));
+            var catalog = new DynamicModelCatalog(
+                http, cacheDir, NullLogger<DynamicModelCatalog>.Instance, clock);
+
+            await WriteCachedModels(cachePath, 600, clock);
+            Result<IReadOnlyList<ModelInfo>> first = await catalog.GetModelsAsync(Config("lazy"));
+
+            await Assert.That(first).IsSuccessful();
+            await Assert.That(first.Value.Count).IsEqualTo(600);
+            await Assert.That(first.Value[0].Id).IsEqualTo("model-0");
+            await Assert.That(first.Value[599].Id).IsEqualTo("model-599");
+            await Assert.That(calls).IsEqualTo(0);
+
+            await WriteCachedModels(cachePath, 2, clock);
+            Result<IReadOnlyList<ModelInfo>> second = await catalog.GetModelsAsync(Config("lazy"));
+
+            await Assert.That(second).IsSuccessful();
+            await Assert.That(second.Value.Count).IsEqualTo(2)
+                .Because("the catalog parses the cache on demand and does not retain a parsed copy between calls");
+            await Assert.That(calls).IsEqualTo(0);
+        }
+        finally
+        {
+            if (Directory.Exists(cacheDir)) Directory.Delete(cacheDir, true);
+        }
+    }
+
+    private static async Task WriteCachedModels(string path, int count, TimeProvider clock)
+    {
+        await File.WriteAllTextAsync(path, ModelsJson(count));
+        File.SetLastWriteTimeUtc(path, clock.GetUtcNow().UtcDateTime);
     }
 
     [Test]

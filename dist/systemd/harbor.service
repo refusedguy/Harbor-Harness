@@ -9,6 +9,9 @@ Type=simple
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 Environment=HARBOR_MODE=ipc-server
 Environment=HARBOR_TUI=plain
+# Bound managed heap growth on long sessions; see docs/DEVELOPMENT.md.
+Environment=DOTNET_GCConserveMemory=9
+Environment=DOTNET_GCRetainVM=0
 ExecStart=/usr/bin/env harbor serve
 Restart=on-failure
 RestartSec=2

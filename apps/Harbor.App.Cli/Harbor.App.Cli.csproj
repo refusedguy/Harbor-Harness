@@ -75,6 +75,9 @@
     <RootNamespace>Harbor.App.Cli</RootNamespace>
     <AssemblyName>Harbor.App.Cli</AssemblyName>
 
+    <!-- System.GC.RetainVM=false: released GC virtual memory is not retained. -->
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+
     <!--
       Legacy HARBOR_MINIMAL env-var: when 'true', force ALL granular flags
       to false. There is no `#if HARBOR_MINIMAL` code path to stay compatible
@@ -225,7 +228,7 @@
     <DefineConstants Condition="'$(HarborWithDslDev)' == 'true'">$(DefineConstants);HARBOR_WITH_DSL_DEV</DefineConstants>
   </PropertyGroup>
 
-  <!-- NativeAOT: optimize for speed. StripSymbols/TrimmerRemoveSymbols are
+  <!-- NativeAOT: optimize for size. StripSymbols/TrimmerRemoveSymbols are
        on only for release binaries (HarborReleaseSymbols=true); dev/CI AOT
        publishes keep symbols and stack traces for diagnostics. TrimMode=full
        is the size story.
@@ -300,7 +303,7 @@
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
     <TrimMode>full</TrimMode>
     <UseAppHost>false</UseAppHost>
-    <IlcOptimizationPreference>Size</IlcOptimizationPreference>
+    <OptimizationPreference>Size</OptimizationPreference>
     <ILLinkTreatWarningsAsErrors>false</ILLinkTreatWarningsAsErrors>
     <NativeAOTErrorOnWarningsAsErrors>false</NativeAOTErrorOnWarningsAsErrors>
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2026;IL3050;IL2104;IL3053</WarningsNotAsErrors>
