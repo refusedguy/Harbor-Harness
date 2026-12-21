@@ -36,7 +36,6 @@
 
   <ItemGroup>
     <PackageReference Include="CSharpFunctionalExtensions"/>
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
 </Project>

@@ -83,7 +83,6 @@
 
   <ItemGroup>
     <!-- ILogger/ILoggerFactory, for the doubles' optional-logger constructors. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
   <!--

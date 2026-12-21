@@ -69,7 +69,6 @@
       three-consumer check above is a static nuspec walk plus a text probe; CI
       is what actually proves it.
     -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
   <ItemGroup>

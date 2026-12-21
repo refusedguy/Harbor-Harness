@@ -56,7 +56,6 @@
 
   <ItemGroup>
     <!-- #957: Microsoft.Extensions.Logging removed — project uses only ILogger<T>/LoggerExtensions (Logging.Abstractions types). -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
     <!--
       CommunityToolkit.HighPerformance used to be declared here and was removed
       by tools/check-abstractions-contract.py: not one `.cs` file in this project

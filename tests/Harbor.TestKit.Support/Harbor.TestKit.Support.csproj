@@ -43,7 +43,6 @@
       the closure of every consumer through Harbor.Abstractions, so declaring
       it directly widens nothing.
     -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <!--
       #1569: the shared RESULT ASSERTIONS moved here from `Harbor.TestKit`.
 

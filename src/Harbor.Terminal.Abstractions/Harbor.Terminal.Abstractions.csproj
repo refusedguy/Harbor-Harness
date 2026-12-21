@@ -64,7 +64,6 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm"/>
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
   <!--

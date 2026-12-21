@@ -22,7 +22,6 @@
          the dependency explicit and gives this project the LoggerMessage
          source generator it uses for the drop/write diagnostics. Still no
          OTEL SDK, still no reflection, still AOT-safe. -->
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
   </ItemGroup>
 
 </Project>
