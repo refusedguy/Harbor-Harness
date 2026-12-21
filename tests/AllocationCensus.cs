@@ -72,6 +72,7 @@
 // no test assembly's public surface grows and two assemblies that both carry
 // it never collide.
 
+using System;
 using System.Globalization;
 
 using TUnit.Core;
