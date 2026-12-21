@@ -1,0 +1,316 @@
+{
+  "smoke": {
+    "description": "Quick harness self-check: one short multi-turn session with parallel tool calls.",
+    "scenarios": [
+      {
+        "name": "smoke",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 2,
+        "batch": 2,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 30
+      }
+    ]
+  },
+  "light": {
+    "description": "Single session, 12 back-to-back turns, one small tool call per turn.",
+    "scenarios": [
+      {
+        "name": "light",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 1,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 60
+      }
+    ]
+  },
+  "batch": {
+    "description": "Single session, 50 turns with 8 parallel read/search tool calls per turn.",
+    "scenarios": [
+      {
+        "name": "batch8",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 50,
+        "batch": 8,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 120
+      }
+    ]
+  },
+  "large-tools": {
+    "description": "Single session, 12 turns with four ~100 KB read/grep results per turn (spill path).",
+    "scenarios": [
+      {
+        "name": "large-tools",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 4,
+        "tools": "large",
+        "mode": "plain",
+        "timeoutSeconds": 120
+      }
+    ]
+  },
+  "mixed": {
+    "description": "Single session, 20 turns with 8 mixed read/bash/write/search calls per turn (sequential batch).",
+    "scenarios": [
+      {
+        "name": "mixed",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 20,
+        "batch": 8,
+        "tools": "mixed",
+        "mode": "plain",
+        "timeoutSeconds": 180
+      }
+    ]
+  },
+  "soak": {
+    "description": "Three sequential rounds of the light scenario to spot per-round growth or leaks.",
+    "scenarios": [
+      {
+        "name": "soak-light",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 1,
+        "tools": "basic",
+        "mode": "plain",
+        "rounds": 3,
+        "timeoutSeconds": 60
+      }
+    ]
+  },
+  "long-context": {
+    "description": "Single session, 300 turns of one small tool call to grow context and JSONL history.",
+    "scenarios": [
+      {
+        "name": "long-context",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 300,
+        "batch": 1,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 300
+      }
+    ]
+  },
+  "skills": {
+    "description": "Single session with 100 workspace skills and 12 turns.",
+    "scenarios": [
+      {
+        "name": "skills100",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 1,
+        "tools": "basic",
+        "skills": 100,
+        "mode": "plain",
+        "timeoutSeconds": 120
+      }
+    ]
+  },
+  "parallel": {
+    "description": "Four concurrent sessions sharing one HARBOR_HOME and one provider endpoint.",
+    "scenarios": [
+      {
+        "name": "parallel4-shared",
+        "kind": "ask",
+        "clients": 4,
+        "turns": 30,
+        "batch": 4,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 180
+      }
+    ]
+  },
+  "parallel-isolated": {
+    "description": "Four concurrent sessions with isolated HARBOR_HOME directories and a shared provider endpoint.",
+    "scenarios": [
+      {
+        "name": "parallel4-isolated",
+        "kind": "ask",
+        "clients": 4,
+        "turns": 30,
+        "batch": 4,
+        "tools": "basic",
+        "isolatedHomes": true,
+        "mode": "plain",
+        "timeoutSeconds": 180
+      }
+    ]
+  },
+  "subagents": {
+    "description": "One parent session launching four background explore subagents with 12 parent tool turns.",
+    "scenarios": [
+      {
+        "name": "subagents-bg4",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 2,
+        "tools": "basic",
+        "mode": "parentTasks",
+        "subagents": 4,
+        "subTurns": 3,
+        "subBatch": 2,
+        "parentTurns": 12,
+        "parentBatch": 2,
+        "timeoutSeconds": 180
+      }
+    ]
+  },
+  "subagents-fg": {
+    "description": "Four concurrent sessions each spawning one foreground explore subagent.",
+    "scenarios": [
+      {
+        "name": "subagents-fg4",
+        "kind": "ask",
+        "clients": 4,
+        "turns": 2,
+        "batch": 2,
+        "tools": "basic",
+        "mode": "parentFg",
+        "subTurns": 3,
+        "subBatch": 2,
+        "parentTurns": 2,
+        "parentBatch": 2,
+        "timeoutSeconds": 180
+      }
+    ]
+  },
+  "daemon": {
+    "description": "Serve (IPC daemon) idle memory/CPU plus ipc-smoke registered-provider round-trip.",
+    "scenarios": [
+      {
+        "name": "daemon-ipc",
+        "kind": "daemon",
+        "idleSeconds": 2,
+        "timeoutSeconds": 60
+      }
+    ]
+  },
+  "heavy": {
+    "description": "Stress matrix: batch tools, large tools, mixed tools, long context, skills, parallel sessions, subagents, daemon IPC.",
+    "scenarios": [
+      {
+        "name": "batch8",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 50,
+        "batch": 8,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 120
+      },
+      {
+        "name": "large-tools",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 4,
+        "tools": "large",
+        "mode": "plain",
+        "timeoutSeconds": 120
+      },
+      {
+        "name": "mixed",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 20,
+        "batch": 8,
+        "tools": "mixed",
+        "mode": "plain",
+        "timeoutSeconds": 180
+      },
+      {
+        "name": "long-context",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 300,
+        "batch": 1,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 300
+      },
+      {
+        "name": "skills100",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 1,
+        "tools": "basic",
+        "skills": 100,
+        "mode": "plain",
+        "timeoutSeconds": 120
+      },
+      {
+        "name": "parallel4-shared",
+        "kind": "ask",
+        "clients": 4,
+        "turns": 30,
+        "batch": 4,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 180
+      },
+      {
+        "name": "parallel8-shared",
+        "kind": "ask",
+        "clients": 8,
+        "turns": 30,
+        "batch": 4,
+        "tools": "basic",
+        "mode": "plain",
+        "timeoutSeconds": 180
+      },
+      {
+        "name": "subagents-bg4",
+        "kind": "ask",
+        "clients": 1,
+        "turns": 12,
+        "batch": 2,
+        "tools": "basic",
+        "mode": "parentTasks",
+        "subagents": 4,
+        "subTurns": 3,
+        "subBatch": 2,
+        "parentTurns": 12,
+        "parentBatch": 2,
+        "timeoutSeconds": 180
+      },
+      {
+        "name": "subagents-fg4",
+        "kind": "ask",
+        "clients": 4,
+        "turns": 2,
+        "batch": 2,
+        "tools": "basic",
+        "mode": "parentFg",
+        "subTurns": 3,
+        "subBatch": 2,
+        "parentTurns": 2,
+        "parentBatch": 2,
+        "timeoutSeconds": 180
+      },
+      {
+        "name": "daemon-ipc",
+        "kind": "daemon",
+        "idleSeconds": 2,
+        "timeoutSeconds": 60
+      }
+    ]
+  }
+}

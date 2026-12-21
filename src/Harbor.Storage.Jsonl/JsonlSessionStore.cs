@@ -643,6 +643,11 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                         Failure: (string?)SessionStoreErrors.MessageNotFound(sessionId, message.Id));
                 }
 
+                _messageCache.TryGetValue(sessionId, out SessionCacheEntry? cached);
+                SessionFileStat preStat = default;
+                if (cached is not null)
+                    preStat = SessionFileStat.Read(sessionFile);
+
                 var entry = new MessageEntry(
                     "message",
                     message.Id,
@@ -656,6 +661,12 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 byte[] line = SessionFileIO.EncodeLine(entry, JsonlCodecContext.Default.MessageEntry);
                 await File.AppendAllBytesAsync(sessionFile, line, ct).ConfigureAwait(false);
 
+                if (cached is null
+                    || !TryUpdateMessageCacheAfterAppend(sessionId, sessionFile, cached, preStat, message, line.Length))
+                {
+                    RemoveMessageCacheEntry(sessionId);
+                }
+
                 return (Written: true, Failure: (string?)null);
             }
             finally
@@ -666,7 +677,6 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             .Bind(outcome => outcome.Failure is { } failure
                 ? Result.Failure(failure)
                 : Result.Success())
-            .Tap(() => RemoveMessageCacheEntry(sessionId))
             .TapError(e => JsonlSessionStoreLog.UpdateMessageFailed(_logger, sessionId, e));
     }
 
@@ -1526,6 +1536,33 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Refresh the cached file identity after appending a non-message
+    ///     record (operation marker) to the log. The surface and log are
+    ///     unchanged, so only the stat moves; keeping it fresh lets the next
+    ///     message append update the cache instead of dropping it, which would
+    ///     make the per-turn stats read re-parse the whole file.
+    /// </summary>
+    internal bool TryRefreshMessageCacheAfterNonMessageAppend(
+        string sessionId,
+        string sessionFile,
+        SessionCacheEntry cached,
+        SessionFileStat preStat,
+        int appendedBytes)
+    {
+        if (!cached.IsFreshFor(preStat)) return false;
+
+        SessionFileStat postStat = SessionFileStat.Read(sessionFile);
+        if (postStat.Length != preStat.Length + appendedBytes) return false;
+
+        StoreMessageCacheEntry(sessionId, cached with
+        {
+            FileLastWriteUtc = postStat.LastWriteUtc,
+            FileLength = postStat.Length,
+        });
+        return true;
     }
 
     private bool TryUpdateMessageCacheAfterAppend(

@@ -177,6 +177,13 @@ public sealed class ChatScreenBridge : IDisposable
         _subAgentFeed.Apply(evt);
         _currentEventIsChild = _subAgentFeed.LastEventWasChild;
         _lastAcceptedEventWasChild = _currentEventIsChild;
+        if (_subAgentCardAttached && _currentEventIsChild)
+        {
+            // The card mutates in place; without this the layout cache keeps its
+            // first measured height and clips later sub-agent rows.
+            _panel.Timeline.MarkDirty(_subAgentCard);
+        }
+
         _agentEvents.Accept(evt);
         return ValueTask.CompletedTask;
     }

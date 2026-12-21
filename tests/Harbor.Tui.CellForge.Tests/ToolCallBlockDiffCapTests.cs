@@ -63,6 +63,48 @@ public class ToolCallBlockDiffCapTests
         await Assert.That(art.Contains(DiffPreview.DiffTruncatedSentinel)).IsFalse();
     }
 
+    [Test]
+    public async Task LongToolResultLine_TruncatesToCardWidthWithEllipsis()
+    {
+        const string header =
+            "Edited /tmp/workspace/very/deep/alpha.txt: 1 replacement(s) in 1 edit step(s) "
+            + "[file-version: sha256:b6a98d9ce9a2d914]";
+        var block = new ToolCallBlock(new ToolCallInfo("t1", "edit", "alpha.txt"));
+        block.Complete(new ToolResultBody(
+            "ok",
+            isError: false,
+            TimeSpan.Zero,
+            diffText: "@@ -1,1 +1,1 @@\n-alpha\n+gamma\n",
+            diffHeader: header));
+        const int width = 40;
+        int height = block.Measure(width).MinLines;
+        var buffer = TestRender.Buffer(width, height);
+        block.Paint(TestRender.Ctx(buffer, width, height));
+
+        string art = TestRender.Art(buffer);
+        string[] rows = art.Split('\n');
+        await Assert.That(art).Contains("Edited");
+        await Assert.That(art).DoesNotContain("sha256:");
+        await Assert.That(rows.Any(r => r.TrimEnd().EndsWith("…", StringComparison.Ordinal))).IsTrue()
+            .Because("a long result line clipped to the card width must end with an ellipsis");
+    }
+
+    [Test]
+    public async Task LongPlainOutputLine_TruncatesToCardWidthWithEllipsis()
+    {
+        string line = new string('x', 120) + " END";
+        var block = new ToolCallBlock(new ToolCallInfo("t1", "read", "big.txt"));
+        block.Complete(new ToolResultBody(line, isError: false, TimeSpan.Zero));
+        const int width = 32;
+        int height = block.Measure(width).MinLines;
+        var buffer = TestRender.Buffer(width, height);
+        block.Paint(TestRender.Ctx(buffer, width, height));
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).DoesNotContain("END");
+        await Assert.That(art).Contains("…");
+    }
+
     /// <summary>
     /// The card's two constants are the State's, so the budget and the marker a card
     /// paints are the ones the producer of its diff text already agreed on.

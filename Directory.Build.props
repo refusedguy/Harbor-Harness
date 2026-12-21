@@ -15,6 +15,18 @@
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+
+    <!--
+      .NET 11 runtime async: the compiler emits async-aware IL and metadata for
+      Task/ValueTask-returning async methods and the runtime/JIT lowers them.
+      The switch is the compiler Features option (csc -features:runtime-async=on);
+      no C# syntax, LangVersion=preview or EnablePreviewFeatures is needed.
+      async void, async iterators and custom task-like builders are not
+      transformed and keep the compiler state machine. Opt out repo-wide or per
+      project with -p:HarborRuntimeAsync=false.
+    -->
+    <Features Condition="'$(HarborRuntimeAsync)' != 'false'">$(Features);runtime-async=on</Features>
+
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <WarningsNotAsErrors>$(WarningsNotAsErrors);CS1591</WarningsNotAsErrors>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

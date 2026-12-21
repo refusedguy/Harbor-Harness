@@ -776,12 +776,12 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         {
             string tail = ToolOutputCollapse.CollapseTail(
                 body.Output.AsSpan().TrimEnd('\n'), Math.Max(0, maxLines), MaxCharsFor(Math.Max(0, maxLines), width));
-            PaintTailLines(buffer, x, y, rows, tail, style);
+            PaintTailLines(buffer, x, y, rows, tail, width, style);
             return;
         }
 
-        ICollapsibleChatBlock.PaintBodyLines(buffer, x, y, rows, body.Output, maxLines, style, overflowStyle);
-        // Char-only overflow (lines fit, chars bust): PaintBodyLines paints no
+        PaintClippedBodyLines(buffer, x, y, rows, body.Output, maxLines, width, style, overflowStyle);
+        // Char-only overflow (lines fit, chars bust): the line painter emits no
         // marker (nothing was line-cut), so append the "…" affordance row here
         // to match BodyLineCount's logical + 1. Line overflow already carries
         // its marker inside PaintBodyLines.
@@ -799,7 +799,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
     }
 
     private static void PaintTailLines(
-        ScreenBuffer buffer, int x, int y, int rows, string tail, CellStyle bodyStyle)
+        ScreenBuffer buffer, int x, int y, int rows, string tail, int width, CellStyle bodyStyle)
     {
         if (rows <= 0 || tail.Length == 0)
         {
@@ -810,23 +810,89 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         var rest = tail.AsSpan();
         int cursorY = y;
         int shown = 0;
+        int avail = Math.Max(0, Math.Min(width, buffer.Cols - x));
         while (!rest.IsEmpty && shown < rows)
         {
             int nl = rest.IndexOf('\n');
             var line = nl < 0 ? rest : rest[..nl];
             rest = nl < 0 ? default : rest[(nl + 1)..];
 
-            int avail = Math.Max(0, buffer.Cols - x);
-            if (line.Length > avail)
-            {
-                line = line[..avail];
-            }
-
             // First row is the "(N earlier lines)" label — dim; tail rows body.
-            buffer.SetText(x, cursorY, line, shown == 0 ? dimStyle : bodyStyle);
+            PaintClippedText(buffer, x, cursorY, line, avail, shown == 0 ? dimStyle : bodyStyle);
             cursorY++;
             shown++;
         }
+    }
+
+    private static void PaintClippedBodyLines(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        int rows,
+        ReadOnlySpan<char> output,
+        int maxLines,
+        int width,
+        CellStyle bodyStyle,
+        CellStyle overflowStyle)
+    {
+        if (maxLines <= 0)
+        {
+            return;
+        }
+
+        var trimmed = output.TrimEnd('\n');
+        if (trimmed.IsEmpty || rows <= 0)
+        {
+            return;
+        }
+
+        int avail = Math.Max(0, Math.Min(width, buffer.Cols - x));
+        int shown = 0;
+        int cursorY = y;
+        var rest = trimmed;
+        while (!rest.IsEmpty && shown < maxLines && shown < rows)
+        {
+            int nl = rest.IndexOf('\n');
+            var line = nl < 0 ? rest : rest[..nl];
+            rest = nl < 0 ? default : rest[(nl + 1)..];
+
+            PaintClippedText(buffer, x, cursorY, line, avail, bodyStyle);
+            cursorY++;
+            shown++;
+        }
+
+        bool moreLines = !rest.IsEmpty;
+        bool moreCols = trimmed.Length > 0 && ICollapsibleChatBlock.CountLogicalLines(trimmed) > shown;
+        if ((moreLines || moreCols) && shown < rows)
+        {
+            buffer.SetText(x, cursorY, "…", overflowStyle);
+        }
+    }
+
+    internal static void PaintClippedText(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        ReadOnlySpan<char> text,
+        int maxCells,
+        CellStyle style)
+    {
+        if (maxCells <= 0 || text.IsEmpty)
+        {
+            return;
+        }
+
+        if (UnicodeWidth.Width(text) <= maxCells)
+        {
+            buffer.SetText(x, y, text, style);
+            return;
+        }
+
+        string clipped = Harbor.Tui.CellForge.Rendering.UnicodeTruncation.Truncate(
+            text.ToString(),
+            maxCells,
+            Harbor.Tui.CellForge.Rendering.UnicodeTruncation.Ellipsis);
+        buffer.SetText(x, y, clipped.AsSpan(), style);
     }
 
     /// <summary>
@@ -930,20 +996,19 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
         for (int i = 0; i < _diffHeaderLines.Length && row < rows; i++)
         {
             string line = _diffHeaderLines[i];
-            int take = Math.Min(line.Length, width);
             if (i == _diffHeaderLines.Length - 1 && _diffHeaderLines.Length > 1)
             {
                 headerStyle = WithBackground(new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold), background);
             }
 
-            buffer.SetText(x, y + row, line.AsSpan(0, take), headerStyle);
+            PaintClippedText(buffer, x, y + row, line.AsSpan(), width, headerStyle);
             row++;
         }
 
         int budget = IsExpanded ? ExpandedBodyLines : DiffRenderer.MaxPreviewLines;
         if (_diffLines.Count == 0)
         {
-            DiffRenderer.RenderPlain(diffText, buffer, x, y + row, rows - row, background, budget);
+            DiffRenderer.RenderPlain(diffText, buffer, x, y + row, rows - row, width, background, budget);
             return;
         }
 
@@ -977,9 +1042,7 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             CellStyle headerStyle = line.Kind == DiffLineKind.HunkHeader
                 ? new CellStyle(ChatPalette.SystemToken, attrs: StyleAttr.Bold)
                 : new CellStyle(attrs: StyleAttr.Bold);
-            string text = line.Text;
-            int headerTake = Math.Min(text.Length, width);
-            buffer.SetText(x, y, text.AsSpan(0, headerTake), WithBackground(headerStyle, background));
+            PaintClippedText(buffer, x, y, line.Text.AsSpan(), width, WithBackground(headerStyle, background));
             return;
         }
 
@@ -1012,9 +1075,13 @@ public sealed class ToolCallBlock : ICollapsibleChatBlock
             DiffLineKind.Delete => ChatPalette.ToolError,
             _ => ChatPalette.ToolBody,
         };
-        string body = line.Text;
-        int take = Math.Min(body.Length, available);
-        buffer.SetText(bodyX, y, body.AsSpan(0, take), WithBackground(bodyStyle, background));
+        PaintClippedText(
+            buffer,
+            bodyX,
+            y,
+            line.Text.AsSpan(),
+            available,
+            WithBackground(bodyStyle, background));
     }
 
     private static void WriteNumberField(int number, Span<char> destination, ref int position)
@@ -1130,6 +1197,7 @@ internal static class DiffRenderer
         int x,
         int y,
         int maxRows,
+        int width,
         PackedColor background,
         int maxLines = MaxPreviewLines)
     {
@@ -1137,6 +1205,7 @@ internal static class DiffRenderer
         int row = 0;
         int shown = 0;
         int limit = Math.Max(0, maxLines);
+        int avail = Math.Max(0, Math.Min(width, buffer.Cols - x));
         while (!rest.IsEmpty && row < maxRows && shown < limit)
         {
             int nl = rest.IndexOf('\n');
@@ -1152,13 +1221,7 @@ internal static class DiffRenderer
                 _ => WithBackground(ChatPalette.ToolBody, background),
             };
 
-            int avail = Math.Max(0, buffer.Cols - x);
-            if (line.Length > avail)
-            {
-                line = line[..avail];
-            }
-
-            buffer.SetText(x, y + row, line, style);
+            ToolCallBlock.PaintClippedText(buffer, x, y + row, line, avail, style);
             row++;
             shown++;
         }

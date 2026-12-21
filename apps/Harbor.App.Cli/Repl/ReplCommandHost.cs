@@ -225,6 +225,10 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
     internal async Task ExecutePaletteItemAsync(CommandItem item, CancellationToken ct)
     {
+        // A committed command starts from a closed palette; the command that
+        // wants a follow-up frame (picker, input prompt) pushes it itself.
+        host._palette.Hide();
+
         // GoF Command: single catalog lookup; uncatalogued ids fall through
         // to the slash-dispatcher fallback below. New command = new file +
         // Register, no switch edits (OCP).
