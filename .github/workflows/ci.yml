@@ -3167,7 +3167,7 @@ jobs:
         run: |
           set -uo pipefail
           dotnet tool run tunit-impact -- explain \
-            --base "$IMPACT_BASE" --configuration Release --no-build \
+            --base "$IMPACT_BASE" --configuration Release \
             > "$RUNNER_TEMP/impact-explain.txt" 2> "$RUNNER_TEMP/impact-explain.err"
           rc=$?
           cat "$RUNNER_TEMP/impact-explain.txt"
@@ -3181,7 +3181,7 @@ jobs:
         run: |
           set -uo pipefail
           dotnet tool run tunit-impact -- list \
-            --base "$IMPACT_BASE" --configuration Release --no-build --json \
+            --base "$IMPACT_BASE" --configuration Release --json \
             > "$RUNNER_TEMP/impact-list.json" 2> "$RUNNER_TEMP/impact-list.err"
           rc=$?
           cat "$RUNNER_TEMP/impact-list.err" >&2

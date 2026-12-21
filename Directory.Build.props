@@ -33,6 +33,9 @@
     <RepositoryUrl>https://github.com/refusedguy/Harbor-Harness</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
 
+    <!-- Keep quarantined contrib projects out of TUnit Impact's test run selection. -->
+    <TUnitImpactBuildOnly Condition="$(MSBuildProjectDirectory.Contains('contrib'))">true</TUnitImpactBuildOnly>
+
     <!-- Build features -->
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
