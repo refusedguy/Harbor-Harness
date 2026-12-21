@@ -179,7 +179,7 @@ public class McpToolDiscoveryTests
     [NotInParallel("process-spawn")]
     public async Task Adapter_CrashReturnsFailure_NextCallRespawnsTheProcess()
     {
-        // #2227 / McpRegistry.cs:528-550: the adapter holds the server name, and
+        // #2227 / McpRegistry.cs::GetProcess: the adapter holds the server name, and
         // GetProcess respawns a dead process on the next invocation. Odd calls
         // exit without a response; even calls answer normally. Several cycles
         // stress the discard/respawn path in one run.

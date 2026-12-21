@@ -20,11 +20,11 @@ namespace Harbor.Tui.CellForge.Tests;
 ///
 ///   * <c>KeyEvent.EventType</c> exists (<c>KeyEventType.Press/Repeat/
 ///     Release</c>), <c>KittyKeyDecoder.TryDecode</c> decodes the
-///     kitty event-type sub-parameter into it (KittyKeyDecoder.cs:53),
+///     kitty event-type sub-parameter into it (KittyKeyDecoder.cs::TryDecode),
 ///     and <c>KeyEventMapper.ToDto</c> DROPS releases by returning null
-///     (KeyEventMapper.cs:26). So the vocabulary is present and one consumer
+///     (KeyEventMapper.cs::ToDto). So the vocabulary is present and one consumer
 ///     already uses it — <c>ApprovalGateView.HandleKey</c> gates on
-///     <c>Press or Repeat</c> (ApprovalGateView.cs:355).
+///     <c>Press or Repeat</c> (ApprovalGateView.cs::HandleKey).
 ///   * <c>DialogOverlay.HandleKey(in KeyEvent)</c> is the outlier: it switches
 ///     on <c>key.Key</c> alone. A release of <c>KeyCode.Char</c> reaches the
 ///     <c>_input += text</c> arm and types the character a SECOND time.
@@ -41,9 +41,9 @@ namespace Harbor.Tui.CellForge.Tests;
 ///
 ///   * <c>TerminalQueries.KittyPush</c> (CSI <c>&gt; flags u</c>) is defined
 ///     and referenced only from tests. The enter-alt-screen sequence
-///     (CellForgeReplRunner.cs:86) is alt-screen + hide-cursor + paste +
+///     (CellForgeReplRunner.cs::SeqEnterAltScreen) is alt-screen + hide-cursor + paste +
 ///     mouse, and no kitty push. The prober QUERIES the current flags
-///     (CapabilityProber.cs:87) and records them, then pushes nothing.
+///     (CapabilityProber.cs::ProbeAsync) and records them, then pushes nothing.
 ///   * Without the push there is no report-event-types flag, so a conforming
 ///     terminal never sends the `;3` event-type sub-parameter, so
 ///     <c>KeyEventType.Release</c> is never produced by the input stream.
