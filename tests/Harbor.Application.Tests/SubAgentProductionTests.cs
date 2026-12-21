@@ -188,8 +188,8 @@ public class SubAgentProductionTests
         var agents = new FakeAgentRegistry(AgentFixtures.SubAgent());
         var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner, registry);
         ToolContext context = TestToolContext.Create(sessionId: "parent-1", messageId: "m1", callId: "c1");
-        JsonElement args = TestArgs.FromPairs(
-            ("agent", "explore"), ("prompt", "background work"), ("background", "true"));
+        JsonElement args = TestArgs.FromJson(
+            """{"agent":"explore","prompt":"background work","background":true}""");
         using var cts = new CancellationTokenSource();
 
         ToolResult first = await tool.ExecuteAsync(args, context, cts.Token);

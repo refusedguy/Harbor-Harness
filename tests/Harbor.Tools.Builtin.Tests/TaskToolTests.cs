@@ -193,7 +193,7 @@ public class TaskToolTests
         var runner = new FakeRunner(Result.Success(new SubAgentRunResult("sub-1", "explore", "done", 2)));
         var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
 
-        var args = TestArgs.FromPairs(("agent", "explore"), ("prompt", "hi"), ("max_steps", "12"));
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","max_steps":12}""");
         ToolResult result = await tool.ExecuteAsync(args, CreateContext());
 
         await Assert.That(result.IsError).IsFalse();
@@ -224,11 +224,10 @@ public class TaskToolTests
             });
         var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
 
-        var args = TestArgs.FromPairs(("agent", "explore"), ("prompt", "hi"), ("timeout_seconds", "1"));
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","timeout_seconds":1}""");
         ToolResult result = await tool.ExecuteAsync(args, CreateContext());
 
-        // The fake waits on the linked token; force the 1s timer by using a
-        // short deadline via cancellation is not needed here — the timer owns it.
+        // The fake waits on the linked token; the timer owns the deadline.
         await Assert.That(result.IsError).IsTrue();
         await Assert.That(result.Output).Contains("timed out after 1s");
         await Assert.That(result.Metadata).IsNotNull();
@@ -261,7 +260,7 @@ public class TaskToolTests
             });
         var tool = new TaskTool(agents, NullLogger<TaskTool>.Instance, runner);
 
-        var args = TestArgs.FromPairs(("agent", "explore"), ("prompt", "hi"), ("timeout_seconds", "1"));
+        var args = TestArgs.FromJson("""{"agent":"explore","prompt":"hi","timeout_seconds":1}""");
         ToolResult result = await tool.ExecuteAsync(args, CreateContext());
 
         await Assert.That(sawCancel).IsTrue();
