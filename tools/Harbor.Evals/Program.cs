@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
 using CSharpFunctionalExtensions;
 using Harbor.Evals.Comparison;
 using Harbor.Evals.Planning;
+using Harbor.Evals.Reporting;
 using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 using Harbor.Evals.Validation;
@@ -42,6 +44,15 @@ internal static class Program
         string? summarize = Arg(args, "--summarize");
         bool compare = HasFlag(args, "--compare");
         int compareIndex = Array.IndexOf(args, "--compare");
+        bool modeArgInvalid = false;
+        string? reportBatch = ReadModeArg(args, "--report", ref modeArgInvalid);
+        string? exportSummaryBatch = ReadModeArg(args, "--export-summary", ref modeArgInvalid);
+        string? scanSecretsPath = ReadModeArg(args, "--scan-secrets", ref modeArgInvalid);
+        if (modeArgInvalid)
+        {
+            Console.Error.WriteLine("--report, --export-summary and --scan-secrets require a path or batch id.");
+            return 2;
+        }
 
         string repoRoot = FindRepoRoot();
         string platform = EvalPlatform.CurrentName();
@@ -50,6 +61,77 @@ internal static class Program
         {
             Console.Error.WriteLine(platformResult.Error);
             return 2;
+        }
+
+        Result<RunPolicyOptions> policyResult = RunPolicyOptions.ParseFromArgs(args);
+        if (policyResult.IsFailure)
+        {
+            Console.Error.WriteLine(policyResult.Error);
+            return 2;
+        }
+
+        RunPolicyOptions runPolicy = policyResult.Value;
+
+        if (scanSecretsPath is not null)
+        {
+            Result<SecretScanReport> scan = SecretScanner.ScanPath(scanSecretsPath, SecretRedactor.EnvironmentSecretValues());
+            if (scan.IsFailure)
+            {
+                Console.Error.WriteLine(scan.Error);
+                return 2;
+            }
+            SecretScanReport scanReport = scan.Value;
+
+            if (scanReport.Findings.Count > 0)
+            {
+                Console.Error.WriteLine($"SECRET-SCAN FAIL: {scanReport.Findings.Count} finding(s) across {scanReport.FilesScanned} file(s).");
+                foreach (SecretFinding finding in scanReport.Findings)
+                    Console.Error.WriteLine($"  {finding.Path}:{finding.Line}: {finding.Kind}");
+                return 1;
+            }
+
+            Console.WriteLine($"Secret scan OK: {scanReport.FilesScanned} file(s) checked, no findings.");
+            return 0;
+        }
+
+        if (exportSummaryBatch is not null)
+        {
+            string output = Arg(args, "--output") ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(output))
+            {
+                Console.Error.WriteLine("--export-summary requires --output <dir>.");
+                return 2;
+            }
+
+            string resultsRootForExport = Path.GetFullPath("evals/results");
+            string batchPath = ResolveBatchPath(exportSummaryBatch, resultsRootForExport, repoRoot);
+            Result<IReadOnlyList<string>> exported = ArtifactExporter.ExportSummary(batchPath, output);
+            if (exported.IsFailure)
+            {
+                Console.Error.WriteLine(exported.Error);
+                return 1;
+            }
+            IReadOnlyList<string> exportedFiles = exported.Value;
+
+            Console.WriteLine($"Exported {exportedFiles.Count} compact file(s) from {batchPath} to {Path.GetFullPath(output)}.");
+            return 0;
+        }
+
+        if (reportBatch is not null)
+        {
+            string resultsRootForReport = Path.GetFullPath("evals/results");
+            string batchPath = ResolveBatchPath(reportBatch, resultsRootForReport, repoRoot);
+            string? summaryArtifact = Arg(args, "--summary-artifact-name");
+            string? resultsArtifact = Arg(args, "--results-artifact-name");
+            Result<EvalsReport> reported = ReportBuilder.Write(batchPath, resultsRootForReport, summaryArtifact, resultsArtifact);
+            if (reported.IsFailure)
+            {
+                Console.Error.WriteLine(reported.Error);
+                return 1;
+            }
+
+            Console.WriteLine($"Reported {Path.GetFileName(batchPath)}: wrote {ReportingConstants.ReportJsonFileName} and {ReportingConstants.ReportMarkdownFileName} to {batchPath}");
+            return 0;
         }
 
         if (compare)
@@ -315,8 +397,11 @@ internal static class Program
 
         var taskById = tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
         var profileByArm = arms.ToDictionary(arm => arm.Arm, StringComparer.Ordinal);
+        var budgetGuard = new BudgetGuard(runPolicy.Budget, DateTimeOffset.UtcNow);
         int completed = 0;
         int skipped = 0;
+        bool stoppedEarly = false;
+        string? stopReason = null;
         foreach (PlanEntry entry in plan.Entries.OrderBy(item => item.Sequence))
         {
             EvalTask task = taskById[entry.Task];
@@ -328,17 +413,49 @@ internal static class Program
                 continue;
             }
 
+            BudgetStop? budgetStop = budgetGuard.CheckBeforeAttempt(DateTimeOffset.UtcNow);
+            if (budgetStop is not null)
+            {
+                stoppedEarly = true;
+                stopReason = budgetStop.Reason;
+                Console.WriteLine($"Budget stop: {budgetStop.Reason} ({budgetStop.Message})");
+                break;
+            }
+
+            int effectiveTimeoutSeconds = TimeoutLanePolicy.EffectiveAttemptTimeoutSeconds(runPolicy.TimeoutLane, task.TimeoutSeconds);
             if (Directory.Exists(attemptRoot))
-                Directory.Delete(attemptRoot, recursive: true);
+            {
+                Result<string> archived = AttemptArchive.ArchiveIncomplete(batchDir, attemptRoot);
+                if (archived.IsFailure)
+                {
+                    Console.Error.WriteLine(archived.Error);
+                    return 1;
+                }
+            }
+
             Directory.CreateDirectory(attemptRoot);
             try
             {
-                await RunAttemptAsync(attemptProfile, task, plan, entry, suite, batchId, attemptRoot, snapshot, redactor, resolvedSeed, workers, cts.Token);
+                AttemptUsage? usage = await RunAttemptAsync(attemptProfile, task, plan, entry, suite, batchId, attemptRoot,
+                    snapshot, redactor, resolvedSeed, workers, effectiveTimeoutSeconds, runPolicy, cts.Token);
                 completed++;
+                if (usage is not null)
+                {
+                    bool priced = usage.Coverage == "complete"
+                        && usage.Cost.Total.HasValue
+                        && !string.Equals(usage.Cost.Source, CostCalculator.Unknown, StringComparison.Ordinal);
+                    budgetGuard.RecordAttempt(priced ? usage.Cost.Total : null, priced);
+                }
+                else
+                {
+                    budgetGuard.RecordAttempt(null, priced: false);
+                }
             }
             catch (OperationCanceledException)
             {
                 Console.WriteLine("Cancelled.");
+                budgetGuard.RecordAttempt(null, priced: false);
+                WriteRunStatus(batchDir, runPolicy, budgetGuard, skipped, true, BudgetStopReasons.Cancelled, workers);
                 _ = TryWriteSummary(resultsRoot, batchId, repoRoot);
                 return 130;
             }
@@ -346,16 +463,47 @@ internal static class Program
             {
                 Console.WriteLine($"HARNESS-ERROR {task.Id} {entry.Arm} attempt {entry.Attempt}: {ex.Message}");
                 ArtifactWriter.WriteHarnessError(attemptRoot, task, attemptProfile, batchId, entry.Attempt, resolvedSeed, workers,
-                    suite, entry.PairId, entry.Arm, plan.Ordering);
+                    suite, entry.PairId, entry.Arm, plan.Ordering, runPolicy.InfrastructureRetryLimit, runPolicy.TimeoutLane, effectiveTimeoutSeconds);
+                budgetGuard.RecordAttempt(null, priced: false);
             }
         }
 
+        WriteRunStatus(batchDir, runPolicy, budgetGuard, skipped, stoppedEarly, stopReason, workers);
         Result<SummaryBuilder.BatchSummary> summaryResult = TryWriteSummary(resultsRoot, batchId, repoRoot);
         if (summaryResult.IsFailure)
             return 1;
 
-        Console.WriteLine($"Done: {batchDir} ({completed} attempt(s), {skipped} skipped)");
+        Console.WriteLine($"Done: {batchDir} ({completed} attempt(s), {skipped} skipped){(stoppedEarly ? $", stopped early: {stopReason}" : string.Empty)}");
         return 0;
+    }
+
+    private static void WriteRunStatus(
+        string batchDir,
+        RunPolicyOptions policy,
+        BudgetGuard budgetGuard,
+        int skipped,
+        bool stoppedEarly,
+        string? stopReason,
+        int workers)
+    {
+        try
+        {
+            RunStatusArtifact status = budgetGuard.BuildRunStatus(
+                skipped,
+                DateTimeOffset.UtcNow,
+                stoppedEarly,
+                stopReason,
+                policy.TimeoutLane,
+                policy.InfrastructureRetryLimit,
+                workers);
+            File.WriteAllText(
+                Path.Combine(batchDir, ReportingConstants.RunStatusFileName),
+                JsonSerializer.Serialize(status, ArtifactJsonContext.Default.RunStatusArtifact));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            Console.Error.WriteLine($"Cannot write {ReportingConstants.RunStatusFileName}: {ex.Message}");
+        }
     }
 
     private static Result<SummaryBuilder.BatchSummary> TryWriteSummary(string resultsRoot, string batchId, string repoRoot)
@@ -366,7 +514,7 @@ internal static class Program
         return written;
     }
 
-    private static async Task RunAttemptAsync(
+    private static async Task<AttemptUsage> RunAttemptAsync(
         EvalProfile profile,
         EvalTask task,
         EvaluationPlan plan,
@@ -378,11 +526,14 @@ internal static class Program
         SecretRedactor redactor,
         int? seed,
         int workers,
+        int effectiveTimeoutSeconds,
+        RunPolicyOptions policy,
         CancellationToken ct)
     {
         Console.WriteLine($"== {task.Id} {entry.Arm} attempt {entry.Attempt}");
         var prep = WorkspacePreparer.Prepare(attemptRoot, task, profile.Provider, profile.Model);
-        var drive = await ProcessDriver.RunAsync(profile, task.Prompt, prep.WorkspaceDir, prep.HomeDir, task.TimeoutSeconds, ct);
+        var drive = await ProcessDriver.RunAsync(profile, task.Prompt, prep.WorkspaceDir, prep.HomeDir,
+            effectiveTimeoutSeconds, ct, policy.InfrastructureRetryLimit);
         var events = EventParser.Parse(drive.Stdout);
         var after = WorkspacePreparer.FileManifest.Capture(prep.WorkspaceDir);
 
@@ -395,9 +546,11 @@ internal static class Program
         TraceStatsArtifact traceStats = TraceMetricsBuilder.Build(attemptRoot);
         ArtifactWriter.WriteAll(attemptRoot, task, profile, drive, events, prep.Initial, after,
             verify, verdict, batchId, entry.Attempt, usage, traceStats, redactor, seed, workers,
-            suite, entry.PairId, entry.Arm, plan.Ordering);
+            suite, entry.PairId, entry.Arm, plan.Ordering,
+            drive.InfrastructureRetries, policy.TimeoutLane, effectiveTimeoutSeconds);
 
         Console.WriteLine($"   {verdict.TaskOutcome} (exec={verdict.Execution}, verify={verdict.Verification}, constraints={verdict.ConstraintsOutcome})");
+        return usage;
     }
 
     private static string ResolveProfilePath(string profilePath, string repoRoot)
@@ -426,6 +579,20 @@ internal static class Program
     {
         int i = Array.IndexOf(args, name);
         return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    private static string? ReadModeArg(string[] args, string name, ref bool invalid)
+    {
+        int i = Array.IndexOf(args, name);
+        if (i < 0)
+            return null;
+        if (i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
+        {
+            invalid = true;
+            return null;
+        }
+
+        return args[i + 1];
     }
 
     private static List<string> ParseProfileList(string[] args)

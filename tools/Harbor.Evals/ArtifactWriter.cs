@@ -46,7 +46,10 @@ internal static class ArtifactWriter
         string? ordering = null,
         string? suite = null,
         int? suite_version = null,
-        string[]? suite_labels = null);
+        string[]? suite_labels = null,
+        int infrastructure_retries = 0,
+        string? timeout_lane = null,
+        int? effective_timeout_seconds = null);
 
     public static AttemptVerdict Decide(
         ProcessDriver.DriveResult drive,
@@ -103,7 +106,10 @@ internal static class ArtifactWriter
         SuiteManifest? suite = null,
         string? pairId = null,
         string? arm = null,
-        string? ordering = null)
+        string? ordering = null,
+        int infrastructureRetries = 0,
+        string? timeoutLane = null,
+        int? effectiveTimeoutSeconds = null)
     {
         File.WriteAllText(Path.Combine(attemptRoot, "stdout.raw.log"), redactor.Redact(drive.Stdout));
         File.WriteAllText(Path.Combine(attemptRoot, "stderr.raw.log"), redactor.Redact(drive.Stderr));
@@ -156,7 +162,10 @@ internal static class ArtifactWriter
                 ordering: ordering,
                 suite: suite?.Id,
                 suite_version: suite?.Version,
-                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
+                suite_labels: suite?.Labels.ToArray(),
+                infrastructure_retries: infrastructureRetries,
+                timeout_lane: timeoutLane,
+                effective_timeout_seconds: effectiveTimeoutSeconds), ArtifactJsonContext.Default.AttemptRecord));
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
@@ -172,7 +181,10 @@ internal static class ArtifactWriter
         SuiteManifest? suite = null,
         string? pairId = null,
         string? arm = null,
-        string? ordering = null)
+        string? ordering = null,
+        int infrastructureRetries = 0,
+        string? timeoutLane = null,
+        int? effectiveTimeoutSeconds = null)
     {
         Directory.CreateDirectory(attemptRoot);
         var now = DateTimeOffset.UtcNow;
@@ -205,7 +217,10 @@ internal static class ArtifactWriter
                 ordering: ordering,
                 suite: suite?.Id,
                 suite_version: suite?.Version,
-                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
+                suite_labels: suite?.Labels.ToArray(),
+                infrastructure_retries: infrastructureRetries,
+                timeout_lane: timeoutLane,
+                effective_timeout_seconds: effectiveTimeoutSeconds), ArtifactJsonContext.Default.AttemptRecord));
         var verdict = new AttemptVerdict("harness_error", "error", "inconclusive", "not_evaluated", null, null, "harness_error");
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));

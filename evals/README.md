@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1 + B2 + B3 + B4 + C1 + C2 + C3) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B2 + B3 + B4 + C1 + C2 + C3 + C4) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -13,8 +13,10 @@ dotnet run --project tools/Harbor.Evals -c Release -- --tasks evals/tasks --prof
 
 Results land in `evals/results/<batch>/` (gitignored). Batch outputs:
 `summary.json` (schema version 1), `SUMMARY.md`, `batch-metadata.json`,
-`pricing-snapshot.json`. Per-attempt outputs add `usage.json`,
-`trace-stats.json` and `environment.json` alongside the v0 artifacts.
+`pricing-snapshot.json`, `run-status.json` (written by a run), and the
+compact `report.json` / `REPORT.md` produced by `--report`. Per-attempt
+outputs add `usage.json`, `trace-stats.json` and `environment.json`
+alongside the v0 artifacts.
 
 ## Measurement contracts (Phase A)
 
@@ -442,25 +444,44 @@ which the fixtures forbid.
 
 ### CI dispatch
 
-The `evals` workflow accepts a `profile` input (one path, or a comma-separated
-list for paired arms), plus `attempts`, `tasks`, and an optional `batch` prefix.
-It derives the required secret name from each profile's provider `authEnvVar`
-in `providers/<provider>.json` and checks that secret in the runner
-environment. The known secrets are `KILO_API_KEY`, `DEEPSEEK_API_KEY`, and
-`OPENROUTER_API_KEY`; none are written to profiles or artifacts.
+The `evals` workflow is `workflow_dispatch` only: no schedule, no pull
+request trigger, no live merge gate. It accepts a `profile` input (one path,
+or a comma-separated baseline,treatment pair), `attempts`, `tasks`, `suite`,
+`batch`, `seed`, `max_estimated_cost_usd`, `max_attempts`, `max_duration` and
+`timeout_lane`. It derives the required secret name from each profile's
+provider `authEnvVar` in `providers/<provider>.json` and checks that secret in
+the runner environment. The known secrets are `KILO_API_KEY`,
+`DEEPSEEK_API_KEY`, and `OPENROUTER_API_KEY`; none are written to profiles or
+artifacts.
+
+The workflow validates tasks, suites and profiles without keys, then runs the
+profile or paired profile pair as one batch (`--seed`, `--workers 1`,
+timeout lane, budget flags and `--infra-retries 1`). For a pair it runs
+`--compare <batch> <batch>` with the default task-cluster bootstrap
+statistics, then `--report` writes the compact job summary and appends
+`REPORT.md` to the GitHub step summary. It stages the compact summary
+artifact, scans both archives for secrets, and uploads `evals-summary-<sha>`
+and `evals-results-<sha>` (30-day retention).
 
 ```bash
 gh workflow run evals.yml --ref <branch> \
   -f profile=evals/profiles/openrouter-baseline.json,evals/profiles/openrouter-hashline.json \
-  -f attempts=3 \
+  -f suite=legacy-16 \
+  -f attempts=5 \
+  -f seed=12001 \
+  -f max_estimated_cost_usd=10 \
+  -f max_attempts=160 \
+  -f max_duration=120m \
+  -f timeout_lane=standard \
   -f batch=hashline-openrouter
 ```
 
-The run uploads `evals-results-<sha>`. With the command above, the two arms use
-batches `hashline-openrouter-openrouter-baseline` and
-`hashline-openrouter-openrouter-hashline`. A single-profile dispatch uses the
-`batch` value unchanged; separate dispatches with distinct `batch` values run
-in parallel.
+The paired run uses one batch directory and paired layout, so the comparison
+is `paired_single_batch`. A single-profile dispatch uses the `batch` value
+unchanged and skips comparison. Separate dispatches with distinct `batch`
+values run in parallel; rerunning the same `batch` resumes by skipping
+completed attempts and preserves interrupted ones under
+`.infrastructure/incomplete/`.
 
 ### Live A/B result (2026-12-20)
 
@@ -610,6 +631,88 @@ bootstrap intervals. Warnings flag small task-cluster counts, insufficient
 clusters and zero-variance intervals. Missing and partial pairs remain outside
 all aggregates and intervals and are reported in coverage.
 
+## CI reporting, budgets, timeout lanes and retries (Phase C4)
+
+### Compact report and job summary
+
+`--report <batch>` reads `summary.json` and, when present, `comparison.json`,
+`run-status.json` and the batch artifact files, without any model call. It
+writes `report.json` and `REPORT.md` into the batch directory:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+  --report paired-openrouter \
+  --summary-artifact-name evals-summary-<sha> \
+  --results-artifact-name evals-results-<sha>
+```
+
+The report carries correctness (solved share, macro share, `pass@k`,
+`pass_all_k`, constraints, inconclusive), cost (source, coverage, total,
+per-attempt, per-solved, first-success), tokens and cache hit rate, agent
+efficiency, systems diagnostics, warnings, the comparison coverage and
+reliability/statistics summary (method, resamples, seed, confidence level,
+task clusters, `pass@k`/`pass_all_k`/task consistency, metric deltas with
+confidence status, regressions and limitations), run policy status, and
+paths/names of every batch artifact. `REPORT.md` is the compact job-summary
+markdown appended to `$GITHUB_STEP_SUMMARY` by the manual workflow.
+
+### Budget guards, timeout lanes and retries
+
+Run flags:
+
+| Flag | Meaning |
+|---|---|
+| `--max-estimated-cost-usd <decimal>` | Soft estimated-cost budget. Before each new attempt the runner stops if known cost reaches the limit, or fail-closed with `incomplete_cost_coverage` when any earlier attempt has incomplete/unknown usage instead of treating it as zero. |
+| `--max-attempts <int>` | Soft maximum attempts started by this invocation; skipped completed attempts do not count. |
+| `--max-duration <duration>` | Soft batch wall-time budget: integer seconds or `s`/`m`/`h` suffix, e.g. `90s`, `5m`, `2h`. |
+| `--timeout-lane smoke\|standard\|extended` | Per-attempt timeout lane. `smoke` caps the agent attempt at 240 s, `standard` at 600 s, `extended` keeps the task-defined `timeoutSeconds`. |
+| `--infra-retries <0..2>` | Bounded infrastructure retry for pre-agent child startup EPIPE only (default 1). |
+
+`run-status.json` records the limits, attempts executed/skipped, priced and
+unpriced attempts, known cost, elapsed time, stop reason, timeout lane,
+verifier timeout policy (`task_defined`, separate from the attempt lane),
+infrastructure retry limit and workers. Budget guards are soft: a request
+already started may overshoot the remaining allowance. Stops are clean runs
+(exit 0) with a summary and report over the attempts that ran.
+
+Attempts and infrastructure retries are distinct. `--attempts` / planned
+pair entries are explicit attempts counted in solved share and cost; failures
+and timeouts are never automatically retried into extra attempts. An
+interrupted attempt directory is archived under
+`.infrastructure/incomplete/` before a resumed batch reruns that slot instead
+of deleting the original artifacts.
+
+### Artifact split and secret scan
+
+The manual workflow publishes two artifacts with 30-day retention:
+
+- `evals-summary-<sha>`: `summary.json`, `SUMMARY.md`, `comparison.json`,
+  `COMPARISON.md`, `pricing-snapshot.json`, `evaluation-plan.json`,
+  `batch-metadata.json`, `run-status.json`, `report.json`, `REPORT.md`, and
+  per-attempt `usage.json` / `trace-stats.json` under their relative paths;
+- `evals-results-<sha>`: the full diagnostic tree under `evals/results/`
+  (raw logs, events, traces, workspace and verifier output).
+
+Stage the compact set without copying raw traces or workspaces:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+  --export-summary <batch-dir> --output evals/summary-artifacts/<batch>
+```
+
+The workflow scans the whole archive (both the staged compact set and full
+results), not only `attempt.json`, before upload:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+  --scan-secrets evals/results
+```
+
+The scanner checks for configured `*_API_KEY` values and common credential
+shapes across every file and prints only the path, line and finding kind.
+Findings fail the workflow before any artifact upload; secret values are never
+printed.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed
@@ -637,8 +740,8 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).
 - Windows verifiers remain unsupported by design.
 - `full_cost_to_success` semantics stay open; the field remains null.
-- Short-lane timeouts (per-task 240 s, suite deadline 12 min) for live CI.
+- Parallel attempts (`--workers` stays 1 by default and is recorded in metadata)
+  and finer per-suite time budgets remain follow-up scope.

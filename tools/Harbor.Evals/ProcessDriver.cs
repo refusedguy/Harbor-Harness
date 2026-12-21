@@ -25,7 +25,8 @@ internal static class ProcessDriver
         string Stderr,
         string Outcome, // completed | timed_out | crashed | harness_error
         DateTimeOffset StartedUtc,
-        DateTimeOffset EndedUtc);
+        DateTimeOffset EndedUtc,
+        int InfrastructureRetries = 0);
 
     /// <summary>
     ///     Build the child environment from an allow-list: base runtime vars,
@@ -70,9 +71,12 @@ internal static class ProcessDriver
         string workdir,
         string isolatedHome,
         int timeoutSeconds,
-        CancellationToken ct)
+        CancellationToken ct,
+        int infrastructureRetries = 1)
     {
         var started = DateTimeOffset.UtcNow;
+        int maxRetries = Math.Clamp(infrastructureRetries, 0, 2);
+        int usedRetries = 0;
         string cliDll = Environment.ExpandEnvironmentVariables(profile.Harbor.CliDll);
         if (!Path.IsPathRooted(cliDll))
             cliDll = Path.GetFullPath(Path.Combine(profile.RepoRoot, cliDll));
@@ -109,9 +113,12 @@ internal static class ProcessDriver
         try
         {
             var exited = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            using var proc = await StartChildAsync(psi, exited).ConfigureAwait(false);
-            if (proc is null)
-                return new DriveResult(-1, string.Empty, "start failed", "harness_error", started, DateTimeOffset.UtcNow);
+            (Process? process, int retries) startedChild = await StartChildAsync(psi, exited, maxRetries).ConfigureAwait(false);
+            usedRetries = startedChild.retries;
+            Process? startedProcess = startedChild.process;
+            if (startedProcess is null)
+                return new DriveResult(-1, string.Empty, "start failed", "harness_error", started, DateTimeOffset.UtcNow, usedRetries);
+            using Process proc = startedProcess;
 
             var stdoutTask = ReadAllAsync(proc.StandardOutput, stdout, ct);
             var stderrTask = ReadAllAsync(proc.StandardError, stderr, ct);
@@ -134,7 +141,7 @@ internal static class ProcessDriver
                 }
 
                 await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
-                return new DriveResult(-1, stdout.ToString(), stderr.ToString(), "timed_out", started, DateTimeOffset.UtcNow);
+                return new DriveResult(-1, stdout.ToString(), stderr.ToString(), "timed_out", started, DateTimeOffset.UtcNow, usedRetries);
             }
 
             await proc.WaitForExitAsync(ct).ConfigureAwait(false);
@@ -144,7 +151,7 @@ internal static class ProcessDriver
             // guarantee machine markers on stdout); agent_end, when present,
             // is supplementary evidence recorded by the event parser.
             string outcome = proc.ExitCode == 0 ? "completed" : "crashed";
-            return new DriveResult(proc.ExitCode, stdout.ToString(), stderr.ToString(), outcome, started, ended);
+            return new DriveResult(proc.ExitCode, stdout.ToString(), stderr.ToString(), outcome, started, ended, usedRetries);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -152,21 +159,23 @@ internal static class ProcessDriver
         }
         catch (Exception ex)
         {
-            return new DriveResult(-1, stdout.ToString(), stderr.ToString() + "\nHARNESS: " + ex.GetType().Name + ": " + ex.Message, "harness_error", started, DateTimeOffset.UtcNow);
+            return new DriveResult(-1, stdout.ToString(), stderr.ToString() + "\nHARNESS: " + ex.GetType().Name + ": " + ex.Message, "harness_error", started, DateTimeOffset.UtcNow, usedRetries);
         }
     }
 
-    /// <summary>Starts the child, retrying once on instant-exit EPIPE.
-    /// .NET's Unix StartCore can throw IOException (Broken pipe) when the
-    /// child dies during setup — near-certain only for millisecond-lived
-    /// children, but a retry keeps one spurious harness_error out of the
-    /// baseline. No agent interaction happened yet, so this is still the
-    /// same attempt. Returns null when the child cannot be started.</summary>
-    private static async Task<Process?> StartChildAsync(
+    /// <summary>Starts the child, retrying on instant-exit EPIPE up to the bounded
+    /// infrastructure retry limit. .NET's Unix StartCore can throw IOException
+    /// (Broken pipe) when the child dies during setup — near-certain only for
+    /// millisecond-lived children, but a retry keeps one spurious harness_error
+    /// out of the baseline. No agent interaction happened yet, so this is still
+    /// the same attempt. Returns null when the child cannot be started.</summary>
+    private static async Task<(Process? process, int retries)> StartChildAsync(
         ProcessStartInfo psi,
-        TaskCompletionSource<bool> exited)
+        TaskCompletionSource<bool> exited,
+        int maxRetries)
     {
-        for (int i = 0; i < 2; i++)
+        int retries = 0;
+        for (int i = 0; i <= maxRetries; i++)
         {
             var candidate = new Process { StartInfo = psi, EnableRaisingEvents = true };
             candidate.Exited += (_, _) => exited.TrySetResult(true);
@@ -175,7 +184,7 @@ internal static class ProcessDriver
                 if (!candidate.Start())
                 {
                     candidate.Dispose();
-                    return null;
+                    return (null, retries);
                 }
 
                 try
@@ -190,12 +199,13 @@ internal static class ProcessDriver
                     _ = ex;
                 }
 
-                return candidate;
+                return (candidate, retries);
             }
-            catch (IOException ex) when (i == 0)
+            catch (IOException ex) when (i < maxRetries)
             {
                 candidate.Dispose();
                 _ = ex;
+                retries++;
                 // Untimed breather (no ct: Ctrl+C must still surface as
                 // OperationCanceledException from the wait below, not here).
                 await Task.Delay(100).ConfigureAwait(false);
@@ -203,11 +213,11 @@ internal static class ProcessDriver
             catch (Exception)
             {
                 candidate.Dispose();
-                return null;
+                return (null, retries);
             }
         }
 
-        return null;
+        return (null, retries);
     }
 
     private static async Task ReadAllAsync(StreamReader reader, StringBuilder sink, CancellationToken ct)

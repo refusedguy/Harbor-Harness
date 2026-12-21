@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Harbor.Evals.Comparison;
 using Harbor.Evals.Planning;
+using Harbor.Evals.Reporting;
 using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 
@@ -93,6 +94,26 @@ internal sealed partial class EvalContractJsonContext : JsonSerializerContext;
 [JsonSerializable(typeof(PairComparison))]
 [JsonSerializable(typeof(RegressionEntry))]
 [JsonSerializable(typeof(EvalEnvironment))]
+[JsonSerializable(typeof(EvalsReport))]
+[JsonSerializable(typeof(ReportCorrectness))]
+[JsonSerializable(typeof(ReportCost))]
+[JsonSerializable(typeof(ReportTokens))]
+[JsonSerializable(typeof(ReportEfficiency))]
+[JsonSerializable(typeof(ReportSystems))]
+[JsonSerializable(typeof(ReportArtifacts))]
+[JsonSerializable(typeof(ReportArtifactFile))]
+[JsonSerializable(typeof(ReportComparison))]
+[JsonSerializable(typeof(ReportComparisonCoverage))]
+[JsonSerializable(typeof(ReportPairCategories))]
+[JsonSerializable(typeof(ReportStatistics))]
+[JsonSerializable(typeof(ReportReliability))]
+[JsonSerializable(typeof(ReportReliabilityArm))]
+[JsonSerializable(typeof(ReportReliabilityDelta))]
+[JsonSerializable(typeof(ReportMetricRow))]
+[JsonSerializable(typeof(ReportRegression))]
+[JsonSerializable(typeof(RunStatusArtifact))]
+[JsonSerializable(typeof(BudgetLimits))]
+[JsonSerializable(typeof(BudgetStatus))]
 internal sealed partial class ArtifactJsonContext : JsonSerializerContext;
 
 // events.jsonl lines — written with DEFAULT options (compact, one object per
