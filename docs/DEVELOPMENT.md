@@ -104,6 +104,38 @@ configs under `providers/` ride inside the binary. `harbor` with no arguments
 lists them. The release checklist for a tag cut lives in
 [Operations](./OPERATIONS.md).
 
+## Dev diagnostics and profiling
+
+The regular CI, beta and release pipelines stay lean. `HarborReleaseSymbols=true`
+strips release artifacts, and full .NET diagnostics are opt-in with
+`-p:HarborDevDiagnostics=true`. Only profiling and deep-debug builds set that
+flag, so the common pipeline does not carry PDBs or EventPipe support.
+
+Build the two diagnostic shapes only when needed:
+
+- CoreCLR JIT build for full managed diagnostics: `dotnet publish
+  apps/Harbor.App.Cli -c Release -r linux-x64 --self-contained true
+  -p:HarborDevDiagnostics=true -o publish/dev-diagnostics`. This keeps
+  portable PDBs and enables `dotnet-counters monitor -p <pid>`,
+  `dotnet-trace collect -p <pid> --profile cpu-sampling -o harbor.nettrace`,
+  `dotnet-dump collect -p <pid> -o harbor.dmp`, `dotnet-gcdump collect -p
+  <pid> -o harbor.gcdump`, and `dotnet-dump analyze harbor.dmp`. Managed
+  heap analysis works here because the runtime is CoreCLR.
+- NativeAOT dev publish: add `-p:HarborDevDiagnostics=true` to the normal
+  AOT command, for example `dotnet publish apps/Harbor.App.Cli -c Release
+  -r linux-x64 --self-contained true -p:HarborWithAot=true
+  -p:HarborDevDiagnostics=true -o publish/aot-dev`. That enables
+  EventPipe/EventSource, Metrics, debugger support and HTTP activity
+  propagation on top of the existing dev AOT stack traces and symbols.
+  `dotnet-trace`, `dotnet-counters` and `dotnet-monitor` work through
+  EventPipe; `gdb` and `perf` use the generated native symbols. NativeAOT
+  does not support managed heap analysis, so use the CoreCLR build for
+  `dotnet-gcdump` and `dotnet-dump` heap inspection.
+
+Release builds with `-p:HarborReleaseSymbols=true` ignore the dev
+diagnostics opt-in, strip the binary and PDBs, and turn the diagnostic
+features off.
+
 ## Daily and pre-release builds
 
 Nightly artifacts come from the scheduled workflow on the default branch.
