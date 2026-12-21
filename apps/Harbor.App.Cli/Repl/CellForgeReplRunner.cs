@@ -540,7 +540,7 @@ internal sealed class CellForgeReplRunner(
         if (_composer.QueuedCount == 0)
         {
             Bridge.AppendSystemLine("queue is empty");
-            WakeUp();
+            _wake.Writer.TryWrite(null);
             return;
         }
 
