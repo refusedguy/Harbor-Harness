@@ -36,20 +36,12 @@ internal static partial class HostBuilder
         StartupDebug.Mark("harbor-layout");
         var builder = CreateLeanBuilder(args);
         StartupDebug.Mark("host-builder");
-        ConfigureLogging(builder, args);
+        // One logger factory serves both composition and the built host. It is
+        // registered in the container below, so host disposal drains and
+        // disposes the console provider without a temporary bootstrap provider.
+        _loggerFactory = ConfigureLogging(builder, args);
         StartupProbe.Checkpoint("configure-logging");
         StartupDebug.Mark("configure-logging");
-
-        // The bootstrap provider carries the console logger the host is
-        // configured through. Its queue is written by a background thread, so
-        // an undisposed provider keeps flushing "Building host" into whatever
-        // Console.Out is current at the time — a line no caller can place in
-        // its own output. The provider is therefore owned by the host below
-        // and disposed with it, which drains the queue before the host's
-        // Dispose returns (determinism for the CAF parity captures).
-        ServiceProvider bootstrap = builder.Services.BuildServiceProvider();
-        StartupDebug.Mark("bootstrap-provider");
-        _loggerFactory = bootstrap.GetRequiredService<ILoggerFactory>();
         _logger = _loggerFactory.CreateLogger(typeof(HostBuilder).FullName ?? "HostBuilder");
         StartupProbe.BindLogger(_logger);
         StartupProbe.Checkpoint("bootstrap-provider");
@@ -72,17 +64,23 @@ internal static partial class HostBuilder
 
         builder.Services.AddCliCompositeConfig();
 
-        // UI_AND_DESIGN §2.7 Feature 10 (issue #23 slice 2, #384): the shared
-        // skill-freshness snapshot. Seeded once at CLI startup, re-seeded on
-        // `/skills refresh`, re-resolved on `/skills update`. Painted as the
-        // default-on aggregate pill in the CellForge status line; the per-skill
-        // detail panel stays host opt-in (HARBOR_SKILL_FRESHNESS=1). Host-owned
-        // — never a renderer builtin, so the Alt+1..9 slot order stays pinned.
-        builder.Services.AddSingleton<SkillFreshnessModel>();
+        // A headless IPC server never renders: keep the CellForge/TUI graph
+        // out of its container so `harbor serve` does not root the renderer,
+        // terminal input, or status models.
+        if (!TuiMode.IsServerMode())
+        {
+            // UI_AND_DESIGN §2.7 Feature 10 (issue #23 slice 2, #384): the shared
+            // skill-freshness snapshot. Seeded once at CLI startup, re-seeded on
+            // `/skills refresh`, re-resolved on `/skills update`. Painted as the
+            // default-on aggregate pill in the CellForge status line; the per-skill
+            // detail panel stays host opt-in (HARBOR_SKILL_FRESHNESS=1). Host-owned
+            // — never a renderer builtin, so the Alt+1..9 slot order stays pinned.
+            builder.Services.AddSingleton<SkillFreshnessModel>();
 
-        // CE-4: второй путь рендера. Регистрации ленивые — резолв только
-        // когда интерактивный REPL выбрал CellForge; legacy-путь не меняется.
-        builder.Services.AddCellForge(TryReadCellForgeUi());
+            // CE-4: второй путь рендера. Регистрации ленивые — резолв только
+            // когда интерактивный REPL выбрал CellForge; legacy-путь не меняется.
+            builder.Services.AddCellForge(TryReadCellForgeUi());
+        }
 
         // `harbor demo` (HARBOR_DEMO=1, set by DemoCommand): override the
         // fail-closed default asker with the scripted auto-approving gate.
@@ -109,7 +107,7 @@ internal static partial class HostBuilder
 
         TraceRecorder traceRecorder = TraceRecorder.Start(harborDir);
         StartupProbe.Checkpoint("host-ready");
-        return new BootstrappedHost(host, bootstrap, traceRecorder);
+        return new BootstrappedHost(host, traceRecorder);
     }
 
     /// <summary>
@@ -133,12 +131,11 @@ internal static partial class HostBuilder
 
     /// <summary>
     ///     The host <see cref="Build" /> returns: the built container plus the
-    ///     bootstrap service provider the host was configured through, so one
-    ///     <see cref="IDisposable.Dispose" /> releases both. The bootstrap
-    ///     provider holds the console logger, whose background processor would
-    ///     otherwise keep writing after the host is gone.
+    ///     trace recorder, so one <see cref="IDisposable.Dispose" /> releases
+    ///     both. The logger factory is registered in the container itself and
+    ///     is disposed with the host.
     /// </summary>
-    private sealed class BootstrappedHost(IHost inner, IDisposable bootstrap, TraceRecorder traceRecorder) : IHost
+    private sealed class BootstrappedHost(IHost inner, TraceRecorder traceRecorder) : IHost
     {
         public IServiceProvider Services => inner.Services;
 
@@ -154,14 +151,7 @@ internal static partial class HostBuilder
             }
             finally
             {
-                try
-                {
-                    bootstrap.Dispose();
-                }
-                finally
-                {
-                    traceRecorder.Dispose();
-                }
+                traceRecorder.Dispose();
             }
         }
     }

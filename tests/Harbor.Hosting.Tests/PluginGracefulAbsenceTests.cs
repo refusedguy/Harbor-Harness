@@ -2,6 +2,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Hosting;
 using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Harbor.Hosting.Tests;
 
@@ -130,6 +131,8 @@ public class PluginGracefulAbsenceTests : PluginAbsenceTestBase
         await Assert.That(pluginLines.Length).IsEqualTo(1)
             .Because("the plugin route reports itself in exactly one line, not zero and not per-file");
         await Assert.That(pluginLines[0].Message).Contains("harbor-plugins-host");
+        await Assert.That(pluginLines[0].Level).IsEqualTo(LogLevel.Information)
+            .Because("an absent optional external MCP host disables plugins quietly, not as a warning");
     }
 
     [Test]

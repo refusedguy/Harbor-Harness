@@ -61,6 +61,15 @@ internal static class TuiMode
             || value.Equals(LegacyConsoleExId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    ///     True when this process is a headless IPC server (<c>harbor serve</c> /
+    ///     the systemd unit). Such a host never renders a TUI, so the CLI skips
+    ///     the CellForge and renderer graphs entirely.
+    /// </summary>
+    public static bool IsServerMode() =>
+        string.Equals(
+            HarborEnv.Get(HarborEnv.Mode)?.Trim(), "ipc-server", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     ///     Returns <see langword="true" /> when the CLI is going to enter an
     ///     interactive TUI session that owns the screen (and therefore console
     ///     logging must be suppressed to avoid corrupting the rendered frame).
@@ -78,8 +87,7 @@ internal static class TuiMode
         // unit) never enters a TUI, whatever the args look like. Without this
         // guard a bare invocation under ipc-server classified as interactive
         // and logging setup attached the in-TUI diagnostics panel to a daemon.
-        if (string.Equals(
-            HarborEnv.Get(HarborEnv.Mode)?.Trim(), "ipc-server", StringComparison.OrdinalIgnoreCase))
+        if (IsServerMode())
             return false;
 
         if (!IsInteractiveCommand(args))
