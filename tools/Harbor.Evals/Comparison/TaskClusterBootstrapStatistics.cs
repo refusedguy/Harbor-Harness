@@ -310,8 +310,8 @@ internal sealed class TaskClusterBootstrapStatistics : IPairedStatistics
             {
                 foreach (PairedObservation observation in clusters[clusterIndex])
                 {
-                    (double bNum, double bDen) = selector(observation, false);
-                    (double tNum, double tDen) = selector(observation, true);
+                    (double bNum, double bDen) = selector(observation, true);
+                    (double tNum, double tDen) = selector(observation, false);
                     numeratorBaseline += bNum;
                     denominatorBaseline += bDen;
                     numeratorTreatment += tNum;
@@ -371,8 +371,8 @@ internal sealed class TaskClusterBootstrapStatistics : IPairedStatistics
         var treatmentValues = new double?[clusters.Count];
         for (int index = 0; index < clusters.Count; index++)
         {
-            baselineValues[index] = selector(clusters[index], false);
-            treatmentValues[index] = selector(clusters[index], true);
+            baselineValues[index] = selector(clusters[index], true);
+            treatmentValues[index] = selector(clusters[index], false);
         }
 
         double[] replicates = new double[samples.Length];
