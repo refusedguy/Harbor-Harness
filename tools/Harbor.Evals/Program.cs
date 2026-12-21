@@ -1,3 +1,4 @@
+using System.Globalization;
 using CSharpFunctionalExtensions;
 using Harbor.Evals.Comparison;
 using Harbor.Evals.Planning;
@@ -64,7 +65,54 @@ internal static class Program
             string resultsRootForCompare = Path.GetFullPath("evals/results");
             string baselinePath = ResolveBatchPath(args[compareIndex + 1], resultsRootForCompare, repoRoot);
             string treatmentPath = ResolveBatchPath(args[compareIndex + 2], resultsRootForCompare, repoRoot);
-            Result<ComparisonReport> report = BatchComparator.Compare(baselinePath, treatmentPath);
+
+            string statisticsMode = Arg(args, "--statistics") ?? "bootstrap";
+            if (!string.Equals(statisticsMode, "bootstrap", StringComparison.Ordinal)
+                && !string.Equals(statisticsMode, "descriptive", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine($"Unsupported --statistics value '{statisticsMode}'. Supported: bootstrap, descriptive.");
+                return 2;
+            }
+
+            int resamples = ComparisonConstants.DefaultBootstrapResamples;
+            string? resamplesArg = Arg(args, "--bootstrap-resamples");
+            if (resamplesArg is not null
+                && !int.TryParse(resamplesArg, NumberStyles.Integer, CultureInfo.InvariantCulture, out resamples))
+            {
+                Console.Error.WriteLine("--bootstrap-resamples requires a positive integer.");
+                return 2;
+            }
+
+            int bootstrapSeed = ComparisonConstants.DefaultBootstrapSeed;
+            string? seedArg = Arg(args, "--bootstrap-seed");
+            if (seedArg is not null
+                && !int.TryParse(seedArg, NumberStyles.Integer, CultureInfo.InvariantCulture, out bootstrapSeed))
+            {
+                Console.Error.WriteLine("--bootstrap-seed requires an integer.");
+                return 2;
+            }
+
+            double confidenceLevel = ComparisonConstants.DefaultConfidenceLevel;
+            string? confidenceArg = Arg(args, "--confidence-level");
+            if (confidenceArg is not null
+                && !double.TryParse(confidenceArg, NumberStyles.Float, CultureInfo.InvariantCulture, out confidenceLevel))
+            {
+                Console.Error.WriteLine("--confidence-level requires a number between 0 and 1.");
+                return 2;
+            }
+
+            Result<BootstrapOptions> options = BootstrapOptions.Create(resamples, bootstrapSeed, confidenceLevel);
+            if (options.IsFailure)
+            {
+                Console.Error.WriteLine(options.Error);
+                return 2;
+            }
+
+            IPairedStatistics provider = string.Equals(statisticsMode, "descriptive", StringComparison.Ordinal)
+                ? new DescriptivePairedStatistics()
+                : new TaskClusterBootstrapStatistics(options.Value);
+
+            Result<ComparisonReport> report = BatchComparator.Compare(baselinePath, treatmentPath, provider);
             if (report.IsFailure)
             {
                 Console.Error.WriteLine(report.Error);

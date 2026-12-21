@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1 + B2 + B3 + B4 + C1) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B2 + B3 + B4 + C1 + C2 + C3) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -548,17 +548,67 @@ pairs are counted in coverage and listed explicitly instead of being dropped.
 Metric aggregates use complete pairs only.
 
 `comparison.json` has `schema_version: 1` and records batch descriptors,
-compatibility metadata, coverage (including missing/partial pair breakdowns and
-cost/usage/trace coverage), pair categories (`both_solved`,
-`baseline_only_solved`, `treatment_only_solved`, `neither_solved`,
-`inconclusive_pair`, plus `missing_pair` and `partial_pair`), metric rows with
-baseline/treatment/delta, per-task metrics and deltas, every pair row, regression
-lists (task-level correctness drops and constraint increases), warnings and
-limitations. `COMPARISON.md` renders the same data with critical regressions
-first. Statistical confidence is a seam only in this phase: metric rows carry a
-`confidence` object with status `not_computed` unless a C3 statistics provider
-annotates it. A task id containing `preserve-user-changes` is marked critical,
-so a regression there is surfaced even when the average solves are unchanged.
+compatibility metadata, statistics metadata, coverage (including
+missing/partial pair breakdowns and cost/usage/trace coverage), pair categories
+(`both_solved`, `baseline_only_solved`, `treatment_only_solved`,
+`neither_solved`, `inconclusive_pair`, plus `missing_pair` and `partial_pair`),
+reliability metrics, metric rows with baseline/treatment/delta/confidence,
+per-task metrics and deltas, every pair row, regression lists (task-level
+correctness drops and constraint increases), warnings and limitations.
+`COMPARISON.md` renders the same data with critical regressions first. A task
+id containing `preserve-user-changes` is marked critical, so a regression there
+is surfaced even when the average solves are unchanged.
+
+## Paired bootstrap statistics and reliability (Phase C3)
+
+`--compare` runs a deterministic nonparametric paired task-cluster bootstrap by
+default. Tasks are the independent resampling unit: every resample draws task
+clusters with replacement and keeps all paired attempts of a sampled task
+together, so attempts within a task never become independent samples.
+Observations are ordered by task, attempt and pair id before resampling, and the
+SplitMix64 stream is seeded explicitly; the same inputs and options produce
+byte-identical intervals and reports. Defaults are 2000 resamples, seed `12001`
+and confidence level `0.95`:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+  --compare baseline-batch treatment-batch \
+  --bootstrap-resamples 2000 --bootstrap-seed 12001 --confidence-level 0.95
+```
+
+`--statistics descriptive` disables bootstrap and restores the C2 shape where
+every metric confidence is `not_computed`. Bootstrap confidence intervals cover
+the deltas for correctness (`solved_share`, `macro_solved_share`,
+`reliable_task_share`, `inconclusive_share`, `constraint_violation_share`,
+`pass_at_k`, `pass_all_k`, `task_consistency`), cost (`cost_usd`,
+`cost_per_attempt`, `cost_per_solved`), tokens (`output_tokens`), tool failures
+and permission denies, edit failure rate (from aggregate edit counts) and
+latency (`median_duration_s`, `mean_duration_s`, `p90_duration_s`). Metrics the
+seam cannot derive stay `not_computed`.
+
+Each `confidence` object records `status`, `method`, `level`, `low`, `high`,
+`resamples`, `valid_resamples`, `seed`, `tasks`, `pairs` and an optional
+`note`. Statuses are honest about degenerate inputs:
+
+| Status | Meaning |
+|---|---|
+| `bootstrap_ci` | Percentile interval from the task-cluster bootstrap replicates. |
+| `insufficient_sample` | Fewer than 2 task clusters (or no defined replicate); no interval is invented. |
+| `zero_variance` | All resampled deltas equal the point estimate (including all-tie samples); the interval is degenerate `[delta, delta]` with a note. |
+| `missing_data` | The metric has missing paired inputs; the interval is not computed. |
+| `not_computed` | Metric has no point delta or is not derivable from paired observations. |
+
+The report carries top-level `statistics` metadata (method, resampling unit,
+resamples, seed, confidence level, task clusters, complete pairs) and a
+`reliability` section computed from complete pairs per task: `k` is the maximum
+complete-pair count per task, `pass_at_k` is the mean empirical pass@k across
+tasks with valid attempts, `pass_all_k` is the share of tasks whose valid
+attempts all solved, and `task_consistency` is the share of tasks with valid
+attempts whose solved/failed outcomes do not mix; inconclusive attempts are
+excluded from valid counts. The same values appear as metric rows with
+bootstrap intervals. Warnings flag small task-cluster counts, insufficient
+clusters and zero-variance intervals. Missing and partial pairs remain outside
+all aggregates and intervals and are reported in coverage.
 
 ## Manual agent-claim annotation (v0)
 
@@ -587,7 +637,6 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- Paired bootstrap statistics for comparison confidence intervals (Phase C3).
 - Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).
 - Windows verifiers remain unsupported by design.
