@@ -4,7 +4,7 @@
 # Build from this directory in the repository layout with `makepkg -si`.
 # If the PKGBUILD is copied elsewhere, place harbor.service beside it.
 pkgname=harbor-bin
-pkgver=0.7.1
+pkgver=0.8.0
 pkgrel=1
 pkgdesc="Modular AI coding agent (prebuilt NativeAOT CLI)"
 arch=('x86_64')
@@ -15,7 +15,7 @@ conflicts=('harbor')
 options=('!strip')
 depends=('glibc' 'gcc-libs')
 source=("harbor-${pkgver}.tar.gz::https://github.com/refusedguy/Harbor-Harness/releases/download/v${pkgver}/harbor-linux-x64.tar.gz")
-sha256sums=('9fbee82829bb37630194b51fca353f2717a9b2fd13d4175369ae77a529774a46')
+sha256sums=('f3e9c86d8099fafd803c382fcb40fe05a8ec2e6e1a2608243de45e17a704b97f')
 
 package() {
     install -Dm755 "${srcdir}/Harbor.App.Cli" "${pkgdir}/usr/lib/harbor/Harbor.App.Cli"
