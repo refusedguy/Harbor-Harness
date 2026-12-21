@@ -136,6 +136,181 @@ Release builds with `-p:HarborReleaseSymbols=true` ignore the dev
 diagnostics opt-in, strip the binary and PDBs, and turn the diagnostic
 features off.
 
+## Memory tuning and AOT size
+
+`dist/systemd/harbor.service` sets two GC variables for `harbor serve`:
+
+- `DOTNET_GCConserveMemory=9` bounds managed heap growth after long sessions.
+- `DOTNET_GCRetainVM=0` keeps freed GC virtual memory released. The same
+  setting is baked into every publish shape through
+  `<RetainVMGarbageCollection>false</RetainVMGarbageCollection>` in
+  `apps/Harbor.App.Cli/Harbor.App.Cli.csproj`.
+
+The service environment applies to the daemon only. An attach client does not
+inherit it, so export `DOTNET_GCConserveMemory=9` in the shell before
+`harbor attach` to get the attach peak reduction.
+
+Measured on the v0.7.1 NativeAOT Linux binary with the tiny and long5000
+fixtures (two runs, MiB):
+
+| Setting | Attach long5000 HWM | Attach long5000 anon | Daemon after long5000 RSS | Daemon after long5000 anon |
+|---|---:|---:|---:|---:|
+| baseline | 108.0 to 109.8 | 72.8 to 72.9 | 87.2 | 52.4 to 52.5 |
+| `DOTNET_GCConserveMemory=5` | 107.2 to 107.9 | 71.3 to 73.2 | 87.0 to 87.2 | 52.4 to 52.5 |
+| `DOTNET_GCConserveMemory=7` | 95.0 to 95.6 | 51.9 to 53.1 | 86.9 to 87.0 | 52.2 to 52.4 |
+| `DOTNET_GCConserveMemory=8` | 91.2 to 91.5 | 46.3 to 47.4 | 87.2 | 52.3 |
+| `DOTNET_GCConserveMemory=9` | 89.8 to 90.7 | 52.7 to 53.5 | 79.5 to 79.6 | 44.8 to 44.9 |
+| `DOTNET_GCRetainVM=0` | 108.3 to 109.7 | 65.9 to 73.3 | 87.0 to 87.4 | 52.3 to 52.5 |
+| `DOTNET_GCConserveMemory=9` + `DOTNET_GCRetainVM=0` | 89.9 to 91.2 | 45.0 to 48.9 | 79.7 | 44.8 to 44.9 |
+
+Value 9 is the only setting that also lowers the daemon's steady RSS after a
+long session (87.2 to 79.6 MiB RSS, 52.4 to 44.9 MiB anon). Values 7 and 8
+lower the attach peak but leave the daemon steady RSS unchanged. Cold daemon
+memory is unchanged by all of these settings. `DOTNET_GCRetainVM=0` alone shows
+no measurable RSS or HWM change.
+
+### AOT optimization and map
+
+`Directory.Build.targets` and `apps/Harbor.App.Cli/Harbor.App.Cli.csproj`
+used to set `IlcOptimizationPreference=Size`. ILC ignores that property name
+and the response file recorded only `-O`. Both files now set
+`OptimizationPreference=Size`, which the .NET 10 ILC targets map to `--Os`.
+The dev-diagnostics response file before the change already carried
+`--dehydrate`, `--map`, `Http3Support=false`, `MetadataUpdaterSupport=false`,
+`System.Linq.Enumerable.IsSizeOptimized=true` and `IlcTrimMetadata=true`.
+After the change it adds `--Os` next to the existing `-O` and adds
+`--runtimeknob:System.GC.RetainVM=false` from `RetainVMGarbageCollection=false`.
+The target keeps `-O` for optimization and adds `--Os` to select the size
+preference.
+
+The ILC map from the dev-diagnostics publish before the change (dev
+`372443fa`, diagnostics build with symbols and EventSource enabled) totals:
+
+| Node kind | Before bytes | Before count | After bytes | After count |
+|---|---:|---:|---:|---:|
+| `MethodCode` | 14,004,321 | 75,314 | 13,668,515 | 75,686 |
+| `ConstructedEEType` | 5,973,236 | 52,462 | 5,964,456 | 52,399 |
+| `DehydratedData` | 4,823,670 | 1 | 4,832,337 | 1 |
+| `GCInfo` | 2,150,639 | 75,314 | 2,106,731 | 75,686 |
+| `ArrayOfFrozenObjects` | 1,686,344 | 1 | 1,686,352 | 1 |
+| `Metadata` | 1,554,920 | 1 | 1,555,498 | 1 |
+| `TypeGenericDictionary` | 686,440 | 18,584 | 686,440 | 18,584 |
+| `MethodGenericDictionary` | 472,680 | 22,142 | 472,648 | 22,140 |
+| `WritableData` | 402,568 | 50,321 | 401,992 | 50,249 |
+| `InterfaceDispatchCellSection` | 288,816 | 1 | 305,328 | 1 |
+| `ResourceData` | 19,800 | 1 | 19,800 | 1 |
+
+There is no single fat method or type to trim: the largest `MethodCode` entry
+is 14,995 bytes and the largest `ConstructedEEType` is 744 bytes. Both
+`Harbor.App.Cli` and `Harbor.PolicyConfig` embed the 13 provider configs
+(13,775 bytes of JSON each), but the whole ILC `ResourceData` node is 19,800
+bytes, so the duplicate embed is not a meaningful size target.
+
+The dev-diagnostics AOT binary shrank from 104,336,664 to 103,765,880 bytes
+(-570,784 bytes, -0.55%). `__managedcode` dropped from 14,630,199 to
+13,885,027 bytes (-745,172). `.text` grew 1,340,402 to 1,341,042 bytes,
+`.rodata` grew 9,309,467 to 9,317,979 bytes, and `.hydrated` grew 9,304,384 to
+9,311,800 bytes. That binary keeps symbols and EventSource for diagnostics;
+the stripped release binary was not built locally.
+
+### Heap and warmup dissection
+
+`dotnet-gcdump` on the CoreCLR dev-diagnostics publish, with the 1.6 MB
+provider cache present under `~/.harbor/cache/providers` and the tiny and
+long5000 fixtures:
+
+| Point | GC heap bytes | Objects |
+|---|---:|---:|
+| cold serve | 1,270,070 | 17,087 |
+| after first tiny attach | 2,183,035 | 20,651 |
+| after tiny and long5000 attach | 15,165,332 | 75,021 |
+
+`dotnet-gcdump report` prints the first object size for each type and size
+bucket with the count of that bucket. The top 15 rows for cold serve are:
+
+| Object bytes | Count | Type |
+|---:|---:|---|
+| 49,200 | 1 | `System.Int32[]` (>10K) |
+| 16,408 | 2 | `System.Byte[]` (>10K) |
+| 16,408 | 1 | `System.Char[]` (>10K) |
+| 16,344 | 1 | `System.Object[]` (>10K) |
+| 9,256 | 2 | `OptimizedInboxTextEncoder` (>1K) |
+| 8,024 | 1 | `Harbor.Abstractions.Events.AgentEvent[]` (>1K) |
+| 8,024 | 1 | `Harbor.Ipc.Protocol.EventEnvelope[]` (>1K) |
+| 6,216 | 1 | `Entry<VirtualResolutionData,System.IntPtr>[]` (>1K) |
+| 4,752 | 1 | `Entry<System.String,System.String>[]` (>1K) |
+| 4,120 | 17 | `System.Byte[]` (>1K) |
+| 4,024 | 1 | `LogEntry[]` (>1K) |
+| 3,096 | 1 | `Entry<ToolName,ToolName,ITool>[]` (>1K) |
+| 2,848 | 1 | `VolatileNode<System.Type,IMemoryPackFormatter>[]` (>1K) |
+| 2,424 | 1 | `System.String[]` (>1K) |
+| 2,072 | 3 | `System.Char[]` (>1K) |
+
+The top 15 rows after the first tiny attach are:
+
+| Object bytes | Count | Type |
+|---:|---:|---|
+| 524,312 | 1 | `System.Byte[]` (>100K) |
+| 98,352 | 1 | `System.Int32[]` (>10K) |
+| 22,088 | 1 | `Entry<System.Int32,EventSource+EventMetadata>[]` (>10K) |
+| 16,408 | 2 | `System.Byte[]` (>10K) |
+| 16,344 | 2 | `System.Object[]` (>10K) |
+| 12,360 | 1 | `Entry<VirtualResolutionData,System.IntPtr>[]` (>10K) |
+| 9,256 | 2 | `OptimizedInboxTextEncoder` (>1K) |
+| 8,184 | 1 | `System.Object[]` (>1K) |
+| 8,024 | 1 | `Harbor.Abstractions.Events.AgentEvent[]` (>1K) |
+| 8,024 | 1 | `Harbor.Ipc.Protocol.EventEnvelope[]` (>1K) |
+| 4,752 | 1 | `Entry<System.String,System.String>[]` (>1K) |
+| 4,752 | 1 | `Entry<System.Type,System.Object>[]` (>1K) |
+| 4,120 | 19 | `System.Byte[]` (>1K) |
+| 4,024 | 1 | `LogEntry[]` (>1K) |
+| 3,096 | 1 | `Entry<ToolName,ToolName,ITool>[]` (>1K) |
+
+The top 15 rows after tiny and long5000 are:
+
+| Object bytes | Count | Type |
+|---:|---:|---|
+| 524,312 | 1 | `System.Byte[]` (>100K) |
+| 49,200 | 1 | `System.Int32[]` (>10K) |
+| 40,024 | 1 | `Harbor.Abstractions.Models.AgentMessage[]` (>10K) |
+| 22,088 | 1 | `Entry<System.Int32,EventSource+EventMetadata>[]` (>10K) |
+| 16,408 | 4 | `System.Byte[]` (>10K) |
+| 16,408 | 1 | `System.Char[]` (>10K) |
+| 16,344 | 2 | `System.Object[]` (>10K) |
+| 12,360 | 1 | `Entry<VirtualResolutionData,System.IntPtr>[]` (>10K) |
+| 9,256 | 2 | `OptimizedInboxTextEncoder` (>1K) |
+| 8,024 | 1 | `Harbor.Abstractions.Events.AgentEvent[]` (>1K) |
+| 8,024 | 1 | `Harbor.Ipc.Protocol.EventEnvelope[]` (>1K) |
+| 4,752 | 1 | `Entry<System.String,System.String>[]` (>1K) |
+| 4,752 | 1 | `Entry<System.Type,System.Object>[]` (>1K) |
+| 4,120 | 23 | `System.Byte[]` (>1K) |
+| 4,024 | 1 | `LogEntry[]` (>1K) |
+
+The first attach grows the GC heap by 1.08 MB and 5,674 objects. The new
+retained rows are one 524,312 byte array (the 512 KiB `ChunkedLineReader`
+block returned to `ArrayPool<byte>.Shared` after reading the session), one
+22,088 byte EventSource metadata table, the MessagePack compiled resolver
+arrays (`IReadInt64[]` and `IReadUInt64[]`, 2,072 bytes each),
+`RuntimeMethodInfo[]` at 2,064 bytes, and smaller JSON, logging and DI caches.
+The EventSource table exists only because the diagnostics build turns
+`EventSourceSupport` on. The earlier +11 MiB warmup observation is process
+working set (lazy libraries, shared pages and native runtime), not retained GC
+heap.
+
+The 1.6 MB provider cache files never appear in these heaps. Cold serve and
+both attach points hold 10 `ProviderConfig` objects and no `ModelInfo` records.
+`DynamicModelCatalog` is constructed at startup but reads and parses a cache
+file only inside `GetModelsAsync`, and `ProviderRegistry` holds the result for
+five minutes only after an explicit model-list request. The catalog stays
+on demand; tests in `DynamicModelCatalogCacheTests` pin the hardcoded-model
+bypass and the per-call cache read.
+
+long5000 is session data, not warmup or catalog state: 5,005 strings over 1 KB,
+5,010 `SessionLogEntry`, 5,011 immutable list nodes per graph, 2,505 user and
+assistant messages each, 2,505 `Usage` records, 2,505 `ContentPart` lists and
+the 40,024 byte `AgentMessage[]` root. These are the session graph retained by
+`JsonlSessionStore`.
+
 ## Daily and pre-release builds
 
 Nightly artifacts come from the scheduled workflow on the default branch.

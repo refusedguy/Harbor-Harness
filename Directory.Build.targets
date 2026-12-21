@@ -49,7 +49,7 @@
     <StripSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</StripSymbols>
     <StripSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</StripSymbols>
     <IlcTrimMetadata>true</IlcTrimMetadata>
-    <IlcOptimizationPreference>Size</IlcOptimizationPreference>
+    <OptimizationPreference>Size</OptimizationPreference>
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</TrimmerRemoveSymbols>
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
   </PropertyGroup>

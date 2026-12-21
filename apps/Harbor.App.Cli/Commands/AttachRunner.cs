@@ -82,7 +82,9 @@ internal static class AttachRunner
             var clientAgents = new ClientAgentRegistry(placeholderSession);
             var clientProviders = new ClientProviderRegistry(runtime.Reconnecting);
             var clientTools = new ClientToolRegistry();
-            var sessionStore = new AttachSessionStore(new RemoteSessionStore(runtime.Reconnecting));
+            var sessionStore = new AttachSessionStore(
+                new RemoteSessionStore(runtime.Reconnecting),
+                runtime.Reconnecting);
 
             CellForgeScreens builtScreens = BuildScreens(services, runtime.EventBus);
             screens = builtScreens;
