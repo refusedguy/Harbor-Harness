@@ -15,7 +15,7 @@ public class PluginPanelModelTests
     [
         new("GitTools.cs", "1.2.0", "global", "/home/u/.harbor/plugins/GitTools.cs", Enabled: true, Loaded: true),
         new("TodoWrite.cs", null, "project", "/repo/.harbor/plugins/TodoWrite.cs", Enabled: true, Loaded: false),
-        new("WebSearch.cs", "0.9.1", "global", "/home/u/.harbor/plugins/WebSearch.cs.disabled", Enabled: false, Loaded: true),
+        new("WebSearch.cs", "2.3.4", "global", "/home/u/.harbor/plugins/WebSearch.cs.disabled", Enabled: false, Loaded: true),
     ];
 
     private static PluginPanelModel Open()

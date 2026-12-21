@@ -32,7 +32,12 @@ public class ProgramEntryDispatchTests : CafVerbTestBase
         await Assert.That(exit).IsEqualTo(0);
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         await Assert.That(lines.Length).IsEqualTo(2);
-        await Assert.That(lines[0]).IsEqualTo("Harbor v0.8.0");
+        Version assemblyVersion = typeof(global::Harbor.App.Cli.Program).Assembly.GetName().Version!;
+        string expectedVersion = assemblyVersion.Build >= 0
+            ? $"{assemblyVersion.Major}.{assemblyVersion.Minor}.{assemblyVersion.Build}"
+            : $"{assemblyVersion.Major}.{assemblyVersion.Minor}";
+        await Assert.That(lines[0]).IsEqualTo($"Harbor v{expectedVersion}")
+            .Because("the release workflow injects the tag version into the assembly and --version reports that source");
         await Assert.That(lines[1]).StartsWith(".NET ");
         await Assert.That(output.Contains("0.4.0-alpha", StringComparison.Ordinal)).IsFalse();
     }
