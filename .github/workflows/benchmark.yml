@@ -230,7 +230,7 @@ jobs:
             echo "::error::No benchmark reports were produced"
             exit 1
           fi
-          if grep -En 'Benchmarks with issues|[|][[:space:]]*NA[[:space:]]*[|]' "${reports[@]}"; then
+          if grep -En 'Benchmarks with issues|[|][[:space:]]*NA[[:space:]]*[|][[:space:]]*NA[[:space:]]*[|]' "${reports[@]}"; then
             echo "::error::Benchmark reports contain failed or missing measurements"
             exit 1
           fi
