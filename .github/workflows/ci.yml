@@ -3162,6 +3162,12 @@ jobs:
         with:
           name: solution-binaries-arch
 
+      # Artifact archives do not preserve the apphost execute bit that
+      # `dotnet test --project` needs.
+      - name: Restore executable bits on downloaded apphosts
+        run: |
+          chmod +x tests/*/bin/Release/net11.0/* apps/Harbor.App.Cli/bin/Release/net11.0/* 2>/dev/null || true
+
       - name: Impact explain (advisory)
         continue-on-error: true
         run: |
