@@ -352,7 +352,10 @@ public class V071CompetitorUxTests
 
         await Assert.That(overlay.HandleKey(KeyEvent.Simple(KeyCode.Escape))).IsTrue();
         await Assert.That(overlay.Visible).IsFalse();
-        overlay.Show(new ContextBreakdownData());
+        overlay.Show(new ContextBreakdownData(CostUsd: 0m, IsCostUnpriced: true));
+        var unpriced = TestRender.Buffer(80, 24);
+        overlay.Paint(unpriced, new Rect(0, 0, 80, 24));
+        await Assert.That(TestRender.Art(unpriced)).Contains("session cost: —");
         await Assert.That(overlay.HandleKey(KeyEvent.Char(new Rune('q')))).IsTrue();
         await Assert.That(overlay.Visible).IsFalse();
     }

@@ -14,7 +14,8 @@ public sealed record ContextBreakdownData(
     long CacheRead = 0,
     long CacheWrite = 0,
     decimal CostUsd = 0m,
-    int MessageCount = 0);
+    int MessageCount = 0,
+    bool IsCostUnpriced = false);
 
 /// <summary>
 /// Modal context-window breakdown opened by <c>/context</c> or a click on the
@@ -134,7 +135,7 @@ public sealed class ContextBreakdownOverlay
         if (row < footerRow)
         {
             _ = Line(buffer, x, row, footerRow, innerW, "session cost",
-                UsdCell.ToUsd(Data.CostUsd));
+                Data.IsCostUnpriced ? UsdCell.Unpriced : UsdCell.ToUsd(Data.CostUsd));
         }
 
         buffer.SetText(x, footerRow, PanelChrome.FitOverlayText("esc close", innerW), ChatPalette.Dim);

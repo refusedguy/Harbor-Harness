@@ -504,7 +504,8 @@ internal sealed class CellForgeReplRunner(
             CacheRead: cost.TokensCacheRead,
             CacheWrite: cost.TokensCacheWrite,
             CostUsd: cost.CostUsd,
-            MessageCount: _timeline.Count));
+            MessageCount: _timeline.Count,
+            IsCostUnpriced: cost.IsCostUnpriced));
 
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
