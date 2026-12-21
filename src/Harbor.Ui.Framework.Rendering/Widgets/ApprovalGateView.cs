@@ -28,7 +28,7 @@ public enum ApprovalChoice : byte
 public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 {
     private const string HeaderLabel = "⚠ permission required";
-    private const string HintLine = "[y] approve   [n] deny   [a] always allow";
+    private const string HintLine = "[y] approve   [n] deny   [a] always allow   [e] deny with reason";
     private const int LeftPad = 2;
 
     // #3432: opaque action ids, owned here. The KeyContext never names a
@@ -36,6 +36,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     private const string ActionApprove = "approve";
     private const string ActionDeny = "deny";
     private const string ActionAlways = "always";
+    private const string ActionDenyWithReason = "deny-with-reason";
 
     private readonly string _detailText;
     private List<string> _wrapped = [];
@@ -43,6 +44,8 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     private (int Start, int End)[]? _hintSpans;
 
     private bool _focused;
+    private bool _editingReason;
+    private string _reasonInput = string.Empty;
 
     // #3432: the gate's five gestures live in one declarative context. Uppercase
     // runes keep the y/n/a bindings case-insensitive (the old switch upper-cased
@@ -55,6 +58,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         ctx.Bind(KeyGesture.ForChar('Y'), ActionApprove);
         ctx.Bind(KeyGesture.ForChar('N'), ActionDeny);
         ctx.Bind(KeyGesture.ForChar('A'), ActionAlways);
+        ctx.Bind(KeyGesture.ForChar('E'), ActionDenyWithReason);
         ctx.Bind(KeyGesture.ForKey(KeyCode.Enter), ActionApprove);
         ctx.Bind(KeyGesture.ForKey(KeyCode.Escape), ActionDeny);
         return ctx;
@@ -98,6 +102,12 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     public bool IsPending => Decision == ApprovalChoice.None;
 
     public ApprovalChoice Decision { get; private set; }
+
+    /// <summary>Reason attached to a deny decision (empty for a plain deny).</summary>
+    public string RejectReason { get; private set; } = string.Empty;
+
+    /// <summary>True while the inline one-line deny-reason input owns the keyboard.</summary>
+    public bool IsEditingReason => _editingReason;
 
     /// <summary>
     ///     PR4 identity binding carried from the <c>PermissionRequest</c>: the
@@ -152,9 +162,16 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public event EventHandler? DecisionRecorded;
 
-    private void Decide(ApprovalChoice choice)
+    private void Decide(ApprovalChoice choice, string? reason = null)
     {
         Decision = choice;
+        if (choice == ApprovalChoice.Deny && !string.IsNullOrWhiteSpace(reason))
+        {
+            RejectReason = reason.Trim();
+        }
+
+        _editingReason = false;
+        _reasonInput = string.Empty;
         PulseBirthTick = -1; // gate is stamped — glow off
         _pulseBirthMs = -1;
         DecisionRecorded?.Invoke(this, EventArgs.Empty);
@@ -165,14 +182,32 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// path (<see cref="HandleKey" /> funnels through here too). Returns false
     /// when the gate is already resolved; a decision is one-shot by contract.
     /// </summary>
-    public bool TryDecide(ApprovalChoice choice)
+    public bool TryDecide(ApprovalChoice choice) => TryDecideCore(choice, null);
+
+    /// <summary>Denies the gate with a user-supplied reason (one-shot).</summary>
+    public bool TryDenyWithReason(string? reason) => TryDecideCore(ApprovalChoice.Deny, reason);
+
+    private bool TryDecideCore(ApprovalChoice choice, string? reason)
     {
         if (!IsPending || choice == ApprovalChoice.None)
         {
             return false;
         }
 
-        Decide(choice);
+        Decide(choice, reason);
+        return true;
+    }
+
+    /// <summary>Enters the inline deny-reason input (one line on the hint row).</summary>
+    public bool BeginReasonEntry()
+    {
+        if (!IsPending || _editingReason)
+        {
+            return false;
+        }
+
+        _editingReason = true;
+        _reasonInput = string.Empty;
         return true;
     }
 
@@ -251,7 +286,11 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
 
         if (IsPending)
         {
-            buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(HintLine, ctx.Rect.Width, string.Empty), ChatPalette.Dim);
+            string hint = _editingReason
+                ? "deny reason: " + _reasonInput + "_"
+                : HintLine;
+            CellStyle hintStyle = _editingReason ? ChatPalette.Warning : ChatPalette.Dim;
+            buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(hint, ctx.Rect.Width, string.Empty), hintStyle);
             PaintRail(buffer, ctx.Rect, _wrapped.Count + 2, headerStyle);
             return;
         }
@@ -259,7 +298,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         (string stamp, CellStyle style) = Decision switch
         {
             ApprovalChoice.Approve => ("✓ approved", ChatPalette.ToolOk),
-            ApprovalChoice.Deny => ("✗ denied", ChatPalette.ToolError),
+            ApprovalChoice.Deny => (RejectReason.Length > 0 ? "✗ denied · " + RejectReason : "✗ denied", ChatPalette.ToolError),
             _ => ("✓ approved (always)", new CellStyle(ChatPalette.SystemToken)),
         };
         buffer.SetText(ctx.Rect.X, lastRow, Harbor.Abstractions.Extensions.StringTruncation.Truncate(stamp, ctx.Rect.Width, string.Empty), style);
@@ -292,12 +331,14 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             sb.AppendLine(_detailText);
         }
 
-        sb.Append(IsPending ? HintLine : Decision switch
-        {
-            ApprovalChoice.Approve => "approved",
-            ApprovalChoice.Deny => "denied",
-            _ => "approved (always)",
-        });
+        sb.Append(IsPending
+            ? (_editingReason ? "deny reason: " + _reasonInput : HintLine)
+            : Decision switch
+            {
+                ApprovalChoice.Approve => "approved",
+                ApprovalChoice.Deny => RejectReason.Length > 0 ? "denied: " + RejectReason : "denied",
+                _ => "approved (always)",
+            });
         return sb.ToString();
     }
 
@@ -311,8 +352,17 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
     /// </summary>
     public bool HandleKey(in KeyEvent key)
     {
-        if (!IsPending || (key.EventType != KeyEventType.Press && key.EventType != KeyEventType.Repeat)
-            || !key.Modifiers.IsUnmodified())
+        if (!IsPending || (key.EventType != KeyEventType.Press && key.EventType != KeyEventType.Repeat))
+        {
+            return false;
+        }
+
+        if (_editingReason)
+        {
+            return HandleReasonKey(key);
+        }
+
+        if (!key.Modifiers.IsUnmodified())
         {
             return false;
         }
@@ -328,6 +378,11 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             return false;
         }
 
+        if (hit.ActionId == ActionDenyWithReason)
+        {
+            return BeginReasonEntry();
+        }
+
         ApprovalChoice choice = hit.ActionId switch
         {
             ActionApprove => ApprovalChoice.Approve,
@@ -337,6 +392,38 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         };
 
         return choice != ApprovalChoice.None && TryDecide(choice);
+    }
+
+    private bool HandleReasonKey(in KeyEvent key)
+    {
+        switch (key.Key)
+        {
+            case KeyCode.Escape:
+                _editingReason = false;
+                _reasonInput = string.Empty;
+                return true;
+
+            case KeyCode.Enter:
+                return TryDenyWithReason(_reasonInput);
+
+            case KeyCode.Backspace:
+                if (_reasonInput.Length > 0)
+                {
+                    _reasonInput = _reasonInput[..^1];
+                }
+
+                return true;
+
+            default:
+                if (key.Key == KeyCode.Char
+                    && (key.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt | KeyModifiers.Meta)) == 0
+                    && !char.IsControl((char)key.Character.Value))
+                {
+                    _reasonInput += key.Character.ToString();
+                }
+
+                return true;
+        }
     }
 
     /// <summary>
@@ -360,7 +447,7 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         int relCol = col - rect.X;
         EnsureHintSpans();
         var spans = _hintSpans!;
-        for (int i = 0; i < spans.Length; i++)
+        for (int i = 0; i < 3 && i < spans.Length; i++)
         {
             if (relCol >= spans[i].Start && relCol < spans[i].End)
             {
@@ -371,8 +458,33 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
         return null;
     }
 
+    /// <summary>True when the click lands on the <c>[e] deny with reason</c> zone.</summary>
+    public bool TryHitDenyReason(int col, int row)
+    {
+        if (!IsPending || LastPaintRect is not { } rect)
+        {
+            return false;
+        }
+
+        int hintRow = rect.Y + _wrapped.Count + 1;
+        if (row != hintRow || !rect.Contains(rect.X, hintRow))
+        {
+            return false;
+        }
+
+        int relCol = col - rect.X;
+        if (relCol < 0 || relCol >= rect.Width)
+        {
+            return false;
+        }
+
+        EnsureHintSpans();
+        var spans = _hintSpans!;
+        return _editingReason || (spans.Length > 3 && relCol >= spans[3].Start && relCol < spans[3].End);
+    }
+
     /// <summary>
-    /// Column spans of the "[y] …", "[n] …", "[a] …" zones inside
+    /// Column spans of the "[y] …", "[n] …", "[a] …", "[e] …" zones inside
     /// <see cref="HintLine" /> — located by the bracket markers so label edits
     /// cannot desync the hit map. Zone i runs from its '[' to the next zone's
     /// '[' (the separating gap belongs to no button).
@@ -384,9 +496,9 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             return;
         }
 
-        var starts = new int[3];
+        var starts = new int[4];
         int found = 0;
-        for (int i = 0; i < HintLine.Length && found < 3; i++)
+        for (int i = 0; i < HintLine.Length && found < 4; i++)
         {
             if (HintLine[i] == '[')
             {
@@ -394,10 +506,10 @@ public sealed class ApprovalGateView : IChatBlock, IFocusTarget
             }
         }
 
-        var spans = new (int Start, int End)[3];
-        for (int i = 0; i < 3; i++)
+        var spans = new (int Start, int End)[found];
+        for (int i = 0; i < found; i++)
         {
-            int nextStart = i + 1 < 3 ? starts[i + 1] : HintLine.Length;
+            int nextStart = i + 1 < found ? starts[i + 1] : HintLine.Length;
             spans[i] = (starts[i], Math.Max(starts[i] + 1, nextStart));
         }
 

@@ -32,6 +32,12 @@ public sealed class ScreenSession
     // Per-frame state: emitted once by the next flush, dropped on abort.
     private (int X, int Y)? _pendingCursor;
 
+    // DECTCEM visibility the host asked for, and the last value emitted to the
+    // terminal. Null means unknown/unchanged: the alt-screen enter sequence hid
+    // the cursor already, so a steady frame writes no visibility bytes.
+    private bool? _hardwareCursorVisible;
+    private bool? _pendingHardwareCursorVisible;
+
     /// <summary>
     ///     Pending terminal-title bytes (#3102). Built once by
     ///     <see cref="TerminalTitleWriter" /> when the run's activity changes
@@ -196,6 +202,21 @@ public sealed class ScreenSession
         _pendingCursor = (
             Math.Clamp(x, 0, Math.Max(0, CurrentCols - 1)),
             Math.Clamp(y, 0, Math.Max(0, CurrentRows - 1)));
+
+    /// <summary>
+    /// Requests DECTCEM reset for the next frame. Whole-screen CellForge hosts
+    /// paint their own caret, so the hardware cursor must stay hidden even
+    /// after DECSCUSR/terminal quirks; repeated hides after the first emission
+    /// are elided.
+    /// </summary>
+    public void HideHardwareCursor() => _pendingHardwareCursorVisible = false;
+
+    /// <summary>Requests DECTCEM set for the next frame (inline/foreign modes).</summary>
+    public void ShowHardwareCursor() => _pendingHardwareCursorVisible = true;
+
+    /// <summary>True when hidden was the last visibility emitted, null before the first request.</summary>
+    public bool? HardwareCursorHidden =>
+        _hardwareCursorVisible is { } visible ? !visible : null;
 
     /// <summary>R6 frame-contract hook (ratatui <c>CompletedFrame</c>): what a
     /// shipped frame covered and where it left the cursor.</summary>
@@ -419,6 +440,7 @@ public sealed class ScreenSession
             // R6 frame contract: a frame that never shipped leaves no cursor
             // behind — the next frame positions it from its own paint.
             _pendingCursor = null;
+            _pendingHardwareCursorVisible = null;
 
             // #387: an unshipped frame's inline-image escape sequences never
             // reached the terminal, so the next frame must re-send every
@@ -476,6 +498,7 @@ public sealed class ScreenSession
             // R6 frame contract (ratatui order): cursor after the diff, before
             // the backend write — same single write as the cells above.
             var cursor = EmitPendingCursor();
+            EmitHardwareCursorVisibility();
             await _writer.EndFrameAsync(cancellationToken).ConfigureAwait(false);
             LastFrame = new CompletedFrame(FrameArea, cursor, true);
             shipped = true;
@@ -525,6 +548,7 @@ public sealed class ScreenSession
             // R6 frame contract (ratatui order): cursor after the diff, before
             // the backend write — same single write as the cells above.
             var cursor = EmitPendingCursor();
+            EmitHardwareCursorVisibility();
             _writer.EndFrame();
             LastFrame = new CompletedFrame(FrameArea, cursor, true);
             shipped = true;
@@ -582,6 +606,37 @@ public sealed class ScreenSession
         }
 
         return cursor;
+    }
+
+    /// <summary>
+    /// Emits the pending DECTCEM state after the frame's protocol bytes (so a
+    /// DECSCUSR change cannot leave the cursor visible on a terminal that
+    /// re-shows it) and before the single backend write. Deduplicated against
+    /// the last emitted state.
+    /// </summary>
+    private void EmitHardwareCursorVisibility()
+    {
+        if (_pendingHardwareCursorVisible is not { } visible)
+        {
+            return;
+        }
+
+        _pendingHardwareCursorVisible = null;
+        if (_hardwareCursorVisible == visible)
+        {
+            return;
+        }
+
+        if (visible)
+        {
+            _writer.ShowCursor();
+        }
+        else
+        {
+            _writer.HideCursor();
+        }
+
+        _hardwareCursorVisible = visible;
     }
 
     /// <summary>

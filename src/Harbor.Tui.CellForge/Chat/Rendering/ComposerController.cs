@@ -149,6 +149,21 @@ public sealed class ComposerController
         return true;
     }
 
+    /// <summary>Removes one queued prompt by oldest-first index; false out of range.</summary>
+    public bool TryRemoveQueuedAt(int index, out string text)
+    {
+        if ((uint)index >= (uint)_queued.Count)
+        {
+            text = string.Empty;
+            return false;
+        }
+
+        text = _queued[index];
+        _queued.RemoveAt(index);
+        RefreshQueuedSnapshot();
+        return true;
+    }
+
     /// <summary>Drops every waiting prompt (session switch: the queue never survives it).</summary>
     public void ClearQueued()
     {
@@ -178,6 +193,18 @@ public sealed class ComposerController
     {
         _ = Buffer.InsertText(text);
         Revision++;
+    }
+
+    /// <summary>Replaces a char range in the draft and bumps the edit revision (picker commits).</summary>
+    public EditOutcome ReplaceBufferRange(int start, int count, string replacement)
+    {
+        EditOutcome outcome = Buffer.ReplaceRange(start, count, replacement);
+        if (outcome.Kind != EditOutcomeKind.Unchanged)
+        {
+            Revision++;
+        }
+
+        return outcome;
     }
 
     // ── Dictation (#2541) ───────────────────────────────────────────────────

@@ -98,7 +98,10 @@ internal sealed class SessionSwitchManager(
         // construction, since OpenTab activates an already-open session instead
         // of appending a duplicate, so this is safe on every switch.
         _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
-            new SessionTab(SessionId.Create(loaded.Id), loaded.Title)));
+            new SessionTab(
+                SessionId.Create(loaded.Id),
+                SessionTabLabel.Format(loaded.Id, loaded.Directory),
+                WorkingDirectory: loaded.Directory)));
         onSwitched();
         host.WakeUp();
     }
@@ -186,7 +189,10 @@ internal sealed class SessionSwitchManager(
         if (!string.Equals(host.SessionModel.Id, AttachRunner.PlaceholderSessionId, StringComparison.Ordinal))
         {
             _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
-                new SessionTab(SessionId.Create(host.SessionModel.Id), host.SessionModel.Title)));
+                new SessionTab(
+                    SessionId.Create(host.SessionModel.Id),
+                    SessionTabLabel.Format(host.SessionModel.Id, host.SessionModel.Directory),
+                    WorkingDirectory: host.SessionModel.Directory)));
         }
 
         if (host.SessionStore is { } store

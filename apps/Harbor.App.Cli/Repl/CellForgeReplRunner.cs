@@ -386,6 +386,169 @@ internal sealed class CellForgeReplRunner(
     private SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
 
+    private FilePickerView? _filePicker;
+    private FilePickerOverlayLayer? _filePickerLayer;
+    private int _filePickerReplaceStart = -1;
+    private int _filePickerReplaceLength;
+
+    /// <summary>@-mention file picker driven by <c>rg --files</c>.</summary>
+    internal FilePickerView FilePicker => _filePicker ??= CreateFilePicker();
+
+    internal FilePickerOverlayLayer FilePickerLayer =>
+        _filePickerLayer ??= new FilePickerOverlayLayer(FilePicker);
+
+    private FilePickerView CreateFilePicker() => new()
+    {
+        OnCommit = CommitFilePicker,
+        PreviewProvider = ReadFilePreview,
+    };
+
+    internal async Task OpenFilePickerAsync(CancellationToken ct)
+    {
+        if (FilePicker.Visible
+            || !_composer.Buffer.TryScanAutocomplete(out AutocompleteTrigger trigger)
+            || trigger.Mode != AutocompleteMode.Reference)
+        {
+            return;
+        }
+
+        string directory = string.IsNullOrWhiteSpace(sessionModel.Directory)
+            ? Environment.CurrentDirectory
+            : sessionModel.Directory;
+        Result<string> listed = await GhProcessRunner.RunAsync(
+            "rg",
+            ["--files", "--hidden", "--glob", "!.git/**", directory],
+            TimeSpan.FromSeconds(20),
+            ct,
+            allowEmptyStdout: true).ConfigureAwait(false);
+        IReadOnlyList<FilePickerItem> files = listed.IsSuccess
+            ? FilePickerCatalog.ParseRgFiles(listed.Value, directory)
+            : Array.Empty<FilePickerItem>();
+        _filePickerReplaceStart = trigger.AnchorIndex;
+        _filePickerReplaceLength = 1 + trigger.QueryLength;
+        FilePicker.Show(files);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    private void CommitFilePicker(FilePickerItem item)
+    {
+        int length = _composer.Buffer.Length;
+        int start = Math.Clamp(_filePickerReplaceStart, 0, length);
+        int count = Math.Clamp(_filePickerReplaceLength, 0, length - start);
+        _ = _composer.ReplaceBufferRange(start, count, "@" + item.Path + " ");
+        _ = _replStore.Dispatch(new AppMsg.InputText(_composer.Buffer.SnapshotText()));
+        _filePickerReplaceStart = -1;
+        _filePickerReplaceLength = 0;
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    private IReadOnlyList<string>? ReadFilePreview(FilePickerItem item)
+    {
+        try
+        {
+            string directory = string.IsNullOrWhiteSpace(sessionModel.Directory)
+                ? Environment.CurrentDirectory
+                : sessionModel.Directory;
+            string path = Path.IsPathRooted(item.Path) ? item.Path : Path.Combine(directory, item.Path);
+            var lines = new List<string>(16);
+            foreach (string line in File.ReadLines(path))
+            {
+                lines.Add(line);
+                if (lines.Count >= FilePickerView.MaxPreviewLines)
+                {
+                    break;
+                }
+            }
+
+            return lines;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    private ContextBreakdownOverlay? _contextBreakdown;
+    private ContextBreakdownLayer? _contextBreakdownLayer;
+
+    /// <summary>Context-window breakdown modal (/context or click on ctx %).</summary>
+    internal ContextBreakdownOverlay ContextBreakdown => _contextBreakdown ??= new ContextBreakdownOverlay();
+
+    internal ContextBreakdownLayer ContextBreakdownLayer =>
+        _contextBreakdownLayer ??= new ContextBreakdownLayer(ContextBreakdown);
+
+    internal void OpenContextBreakdown()
+    {
+        int used = _status.TryGetContextTokens(out int usedTokens) ? usedTokens : 0;
+        int window = _status.ContextWindow > 0
+            ? _status.ContextWindow
+            : Screen.Sidebar?.State.ContextWindow ?? 0;
+        CostSnapshot cost = _replStore.State.Chat.Cost;
+        if (used <= 0 && cost.ContextTokens > 0)
+        {
+            used = (int)Math.Min(cost.ContextTokens, int.MaxValue);
+        }
+
+        ContextBreakdown.Show(new ContextBreakdownData(
+            ContextTokensUsed: used,
+            ContextWindow: window,
+            TokensIn: cost.TokensIn,
+            TokensOut: cost.TokensOut,
+            CacheRead: cost.TokensCacheRead,
+            CacheWrite: cost.TokensCacheWrite,
+            CostUsd: cost.CostUsd,
+            MessageCount: _timeline.Count));
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void CloseContextBreakdown()
+    {
+        if (ContextBreakdown.Visible)
+        {
+            ContextBreakdown.Hide();
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+        }
+    }
+
+    private QueuedPromptDock? _queuedDock;
+
+    /// <summary>Queued-prompt dock (Ctrl+X q / /queue).</summary>
+    internal QueuedPromptDock QueuedDock => _queuedDock ??= CreateQueuedDock();
+
+    /// <summary>True when the queue dock is open (lazy-safe for input barriers).</summary>
+    internal bool IsQueuedDockOpen => _queuedDock is { IsOpen: true };
+
+    private QueuedPromptDock CreateQueuedDock()
+    {
+        var dock = new QueuedPromptDock(_composer);
+        dock.OnInject += text => Pipeline.InjectQueuedPrompt(text);
+        dock.OnChanged += () =>
+        {
+            Bridge.SetQueuedCount(_composer.QueuedCount);
+            _wake.Writer.TryWrite(null);
+        };
+        return dock;
+    }
+
+    internal void OpenQueuedDock()
+    {
+        if (_composer.QueuedCount == 0)
+        {
+            Bridge.AppendSystemLine("queue is empty");
+            WakeUp();
+            return;
+        }
+
+        QueuedDock.Open();
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
     /// <summary>Interactive settings window (Ctrl+, / /settings).</summary>
     internal SettingsWindow Settings => _settingsWindow ??= CreateSettingsWindow();
 
@@ -784,6 +947,28 @@ internal sealed class CellForgeReplRunner(
         if (exitCode is null)
         {
             // No editor value in the message: a path can carry a secret.
+            Bridge.AppendSystemLine("external editor: unavailable (redirected stdin or could not start)");
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+        }
+    }
+
+    /// <summary>Opens <paramref name="path" /> at <paramref name="line" /> in $VISUAL/$EDITOR.</summary>
+    internal async Task OpenFileInEditorAsync(string path, int line, CancellationToken ct)
+    {
+        string argument = line > 0 ? $"{path}:{line}" : path;
+        var scope = new ExternalEditorScope(
+            ModeController,
+            leaveScreen: token => Backend.WriteAsync(ReplLifecycle.Utf8(SeqLeaveAltScreen), token),
+            enterScreenAndRepaint: ResumeAfterExternalEditorAsync,
+            stdinRedirected: null,
+            getEnv: null,
+            launch: null,
+            fileArgument: argument);
+
+        int? exitCode = await scope.RunAsync(ct).ConfigureAwait(false);
+        if (exitCode is null)
+        {
             Bridge.AppendSystemLine("external editor: unavailable (redirected stdin or could not start)");
             _replStore.DamageAll();
             _wake.Writer.TryWrite(null);

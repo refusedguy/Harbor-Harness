@@ -234,6 +234,93 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         return next >= '0' && next <= '9';
     }
 
+    /// <summary>
+    /// Opens the context breakdown when the click lands on a painted
+    /// <c>ctx NN%</c> segment in the status footer or sidebar.
+    /// </summary>
+    private bool TryHandleContextClick(in MouseEvent mouse)
+    {
+        ScreenBuffer buffer = host.ScreenSession.PaintBuffer;
+        if (TryFindContextSegment(buffer, host.Screen.Status.Rect, mouse.Column, mouse.Row)
+            || (host.Screen.Sidebar is { } sidebar
+                && TryFindContextSegment(buffer, sidebar.Rect, mouse.Column, mouse.Row)))
+        {
+            host.OpenContextBreakdown();
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task<bool> TryHandleFileLinkClickAsync(in MouseEvent mouse, CancellationToken ct)
+    {
+        if (!host.Screen.Timeline.Rect.Contains(mouse.Column, mouse.Row)
+            || !FileLineLinker.TryTargetAt(
+                host.ScreenSession.PaintBuffer,
+                mouse.Column,
+                mouse.Row,
+                host.SessionModel.Directory,
+                out string path,
+                out int line))
+        {
+            return false;
+        }
+
+        await host.OpenFileInEditorAsync(path, line, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private static bool TryFindContextSegment(ScreenBuffer buffer, Rect rect, int col, int row)
+    {
+        if (rect.Width <= 0 || rect.Height <= 0
+            || row < rect.Y || row >= rect.Bottom
+            || col < rect.X || col >= rect.Right)
+        {
+            return false;
+        }
+
+        return TryFindContextSegmentOnRow(buffer, rect.X, rect.Right, row, col);
+    }
+
+    private static bool TryFindContextSegmentOnRow(ScreenBuffer buffer, int startX, int endX, int row, int col)
+    {
+        if (col < startX || col >= endX)
+        {
+            return false;
+        }
+
+        int tokenStart = -1;
+        int tokenEnd = -1;
+        for (int x = startX; x + 4 <= endX; x++)
+        {
+            if (buffer.Get(x, row).Rune != 'c'
+                || buffer.Get(x + 1, row).Rune != 't'
+                || buffer.Get(x + 2, row).Rune != 'x'
+                || buffer.Get(x + 3, row).Rune != ' ')
+            {
+                continue;
+            }
+
+            int end = x + 4;
+            int digits = 0;
+            while (end < endX && buffer.Get(end, row).Rune is >= '0' and <= '9')
+            {
+                end++;
+                digits++;
+            }
+
+            if (digits > 0 && end < endX && buffer.Get(end, row).Rune == '%')
+            {
+                end++;
+                tokenStart = x;
+                tokenEnd = end;
+                break;
+            }
+        }
+
+        return tokenStart >= 0 && col >= tokenStart && col < tokenEnd;
+    }
+
     internal async Task HandleInputAsync(InputEvent evt, CancellationToken ct)
     {
         // Any user input can mutate composer, palette, scroll or selection —
@@ -317,11 +404,42 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (host.Settings.Visible)
+                {
+                    if (evt.Mouse.Button == MouseButton.Left
+                        && host.Settings.TryHandleMouse(evt.Mouse.Column, evt.Mouse.Row))
+                    {
+                        host._wake.Writer.TryWrite(null);
+                    }
+
+                    break;
+                }
+
+                if (host.ContextBreakdown.Visible)
+                {
+                    host.CloseContextBreakdown();
+                    break;
+                }
+
                 // Modal barrier: while any overlay is up, clicks outside it are
                 // an explicit no-op and never reach approvals, cards, selection
                 // or the sidebar beneath.
                 if (HasModalBarrierForMouse())
                 {
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && TryHandleContextClick(evt.Mouse))
+                {
+                    host._selection.Clear();
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && await TryHandleFileLinkClickAsync(evt.Mouse, ct).ConfigureAwait(false))
+                {
+                    host._selection.Clear();
                     break;
                 }
 
@@ -550,6 +668,33 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (host.SessionPicker.Visible)
         {
             if (host.SessionPicker.HandleKey(key))
+            {
+                host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
+
+        if (host.ContextBreakdown.Visible)
+        {
+            if (host.ContextBreakdown.HandleKey(key))
+            {
+                host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
+
+        if (host.FilePicker.Visible)
+        {
+            _ = host.FilePicker.HandleKey(key);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (host.IsQueuedDockOpen)
+        {
+            if (host.QueuedDock.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -998,6 +1143,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // Narrow the conservative input-time broad mark to that one
                 // subgraph so the frame diffs a single row, not the screen.
                 host._replStore.NarrowDamageTo(ChatScreen.ComposerId);
+                if (!host.FilePicker.Visible
+                    && host._composer.Buffer.TryScanAutocomplete(out AutocompleteTrigger trigger)
+                    && trigger.Mode == AutocompleteMode.Reference
+                    && trigger.QueryLength == 0)
+                {
+                    await host.OpenFilePickerAsync(ct).ConfigureAwait(false);
+                }
+
                 break;
 
         }
@@ -1039,7 +1192,10 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
         || host.Settings.Visible
-        || host.SessionPicker.Visible;
+        || host.SessionPicker.Visible
+        || host.IsQueuedDockOpen
+        || host.ContextBreakdown.Visible
+        || host.FilePicker.Visible;
 
     /// <summary>
     ///     Bakes the store session onto the source pixels and writes the

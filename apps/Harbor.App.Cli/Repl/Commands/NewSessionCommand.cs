@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
@@ -7,6 +8,7 @@ using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
+using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
@@ -49,10 +51,21 @@ internal sealed class NewSessionCommand : IReplCommand
             ? configResult.Value.Provider
             : IdentityConfig.FallbackProvider;
         // A session records the BARE model id (the provider travels beside it), so
-        // this is the model half of the same single source.
-        string model = configResult.IsSuccess
+        // this is the model half of the same single source. Config stores the
+        // canonical provider/model reference, so strip a same-provider prefix
+        // before handing the pair to the session store.
+        string configuredModel = configResult.IsSuccess
             ? configResult.Value.Model
-            : IdentityConfig.FallbackModelRef.ModelId;
+            : IdentityConfig.FallbackModelRef.ToString();
+        string model = configuredModel;
+        Result<ModelRef> qualified = ModelRef.Qualify(provider, configuredModel);
+        if (qualified is { IsSuccess: true, Value: var reference })
+        {
+            provider = reference.ProviderId.Value;
+            model = reference.ModelId;
+        }
+
+        string canonicalModel = $"{provider}/{model}";
 
         var newSession = await store.CreateAsync(Environment.CurrentDirectory, host.SessionModel.Agent, provider, model, ct).ConfigureAwait(false);
         if (newSession.IsFailure)
@@ -113,7 +126,7 @@ internal sealed class NewSessionCommand : IReplCommand
                 // Guard upstream is an early return.
                 SessionTitle = newSession.Value.Title,
                 #pragma warning restore CFE0001
-                Model = $"{provider}/{model}",
+                Model = canonicalModel,
                 #pragma warning disable CFE0001
                 // CFE0001 baseline: the CFE0001 census in CfeValueBaselineTests.
                 // Guard upstream is an early return.
@@ -136,7 +149,10 @@ internal sealed class NewSessionCommand : IReplCommand
 
         await host.SyncSessionsToStoreAsync(ct).ConfigureAwait(false);
         _ = host.Store.Dispatch(new ChatAppMsg.OpenTab(
-            new SessionTab(SessionId.Create(newSession.Value.Id), newSession.Value.Title)));
+            new SessionTab(
+                SessionId.Create(newSession.Value.Id),
+                SessionTabLabel.Format(newSession.Value.Id, newSession.Value.Directory),
+                WorkingDirectory: newSession.Value.Directory)));
         if (host is CellForgeReplRunner newRunner)
         {
             newRunner.ApplySessionTitle();

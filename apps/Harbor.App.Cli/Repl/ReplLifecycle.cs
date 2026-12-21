@@ -286,6 +286,35 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         return host._slashExitCode ?? 0;
     }
 
+    /// <summary>
+    /// Replaces the bridge's generic <c>history compacted</c> notice with the
+    /// one-line token pill and updates the live context occupancy.
+    /// </summary>
+    internal void ApplyCompactionCompleted(CompactionCompletedEvent completedEvent)
+    {
+        int before = host._status.TryGetContextTokens(out int usedContext)
+            ? usedContext
+            : Math.Max(completedEvent.TokensSaved, 0);
+        int after = Math.Max(0, before - completedEvent.TokensSaved);
+        var pill = new CompactionPillBlock(before, after);
+        if (host._timeline.Count > 0
+            && host._timeline.BlockAt(host._timeline.Count - 1) is SystemBlock last
+            && string.Equals(last.RawText(), "history compacted", StringComparison.Ordinal))
+        {
+            host._timeline.ReplaceLast(pill);
+        }
+        else
+        {
+            host._timeline.Append(pill);
+            host._timeline.MarkLastDirty();
+        }
+
+        if (host._status.ContextWindow > 0)
+        {
+            host._status.SetContext(after, host._status.ContextWindow);
+        }
+    }
+
     // ── Frame loop ─────────────────────────────────────────────────────────
 
     internal async Task LoopAsync(Task inputTask, Timer spinnerTimer, AnimationClock animationClock, CancellationToken ct)
@@ -350,6 +379,10 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
                 host._selection.Clear();
                 host._replStore.Dispatch(new ChatAppMsg.Agent(agentEvt));
                 await host.Bridge.AcceptAsync(agentEvt, ct).ConfigureAwait(false);
+                if (agentEvt is CompactionCompletedEvent completedEvent)
+                {
+                    ApplyCompactionCompleted(completedEvent);
+                }
 
                 // #3109: the core's cumulative spend is the only price source.
                 // A threshold set by /cost-alert turns the next snapshot into

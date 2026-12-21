@@ -326,6 +326,7 @@ public class KeyGateFamilyRules
         new("VimComposerMode(normal mode)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Rendering/VimComposerMode.cs"),
         new("VimComposerMode(fall-through)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Rendering/VimComposerMode.cs"),
         new("ApprovalGateView", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/ApprovalGateView.cs"),
+        new("QueuedPromptDock", KeyGateFamily.Command, "src/Harbor.Tui.CellForge/Chat/Widgets/QueuedPromptDock.cs"),
         new("TreeView", KeyGateFamily.Command, "src/Harbor.Ui.Framework.Rendering/Widgets/TreeView.cs"),
         // GenericTreeView (#2326): the host-agnostic tree+preview primitive.
         // It routes j/k/h/l and Enter/Space with a command gate (no buffer,
@@ -444,6 +445,7 @@ public class KeyGateFamilyRules
         // regardless of who calls it, and because a wiring change is exactly
         // when that would start to matter.
         new("SetupChecklistOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SetupChecklistOverlay.cs"),
+        new("ContextBreakdownOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/ContextBreakdownOverlay.cs"),
         new("WhichKeyHelpOverlay", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/WhichKeyHelpOverlay.cs"),
         new("CellForgeHelpPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeHelpPanel.cs"),
         new("CellForgeFileTreePanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeFileTreePanel.cs"),

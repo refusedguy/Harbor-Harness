@@ -79,6 +79,9 @@ public sealed class SettingsWindow
     private int _categoryIndex;
     private int _controlIndex;
     private bool _focusControls;
+    private Rect _lastBox;
+    private Rect[] _categoryHits = [];
+    private Rect[] _controlHits = [];
 
     /// <summary>Creates the window over a controller.</summary>
     public SettingsWindow(SettingsController controller, SettingsContext? context = null)
@@ -201,10 +204,60 @@ public sealed class SettingsWindow
         }
     }
 
+    /// <summary>
+    /// Left-click at screen cell (<paramref name="column" />, <paramref name="row" />):
+    /// selects a category, selects a right-column control and flips a toggle
+    /// or cycles a choice (left half backward, right half forward).
+    /// </summary>
+    public bool TryHandleMouse(int column, int row)
+    {
+        if (!Visible)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < _categoryHits.Length && i < Categories.Length; i++)
+        {
+            if (_categoryHits[i].Contains(column, row))
+            {
+                _categoryIndex = i;
+                _controlIndex = 0;
+                _focusControls = false;
+                return true;
+            }
+        }
+
+        Control[] controls = ControlsByCategory[_categoryIndex];
+        for (int i = 0; i < _controlHits.Length && i < controls.Length; i++)
+        {
+            if (!_controlHits[i].Contains(column, row))
+            {
+                continue;
+            }
+
+            _focusControls = true;
+            _controlIndex = i;
+            Control control = controls[i];
+            if (control.Kind == ControlKind.Toggle)
+            {
+                _ = Activate(control);
+            }
+            else if (control.Kind == ControlKind.Choice)
+            {
+                Rect hit = _controlHits[i];
+                _ = Cycle(control, column < hit.X + (hit.Width / 2) ? -1 : 1);
+            }
+
+            return true;
+        }
+
+        return _lastBox.Contains(column, row);
+    }
+
     private void SetCategory(int next)
     {
         _categoryIndex = Math.Clamp(next, 0, Categories.Length - 1);
-        _controlIndex = 0;
+        _controlIndex = ControlsByCategory[_categoryIndex].Length > 0 ? 0 : -1;
     }
 
     private bool Activate(Control control)
@@ -330,6 +383,9 @@ public sealed class SettingsWindow
 
         OverlayBackdrop.DimOutside(buffer, viewport, box);
         PanelChrome.PaintBorderBox(buffer, box);
+        _lastBox = box;
+        _categoryHits = new Rect[Categories.Length];
+        _controlHits = [];
 
         int contentX = box.X + Padding + 1;
         int contentY = box.Y + Padding;
@@ -357,6 +413,7 @@ public sealed class SettingsWindow
                 ? PanelChrome.FocusRingStyle
                 : active ? new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold) : ChatPalette.Dim;
             buffer.SetText(contentX, contentY + 1 + i, PanelChrome.FitOverlayText(text, LeftWidth - 1), style);
+            _categoryHits[i] = new Rect(contentX, contentY + 1 + i, LeftWidth - 1, 1);
         }
 
         int rightX = separatorX + 2;
@@ -372,6 +429,7 @@ public sealed class SettingsWindow
         Control[] controls = ControlsByCategory[_categoryIndex];
         UiSettings settings = _controller.Current;
         int listTop = contentY + 2;
+        _controlHits = new Rect[controls.Length];
         for (int i = 0; i < controls.Length && listTop + i <= contentBottom; i++)
         {
             Control control = controls[i];
@@ -383,6 +441,7 @@ public sealed class SettingsWindow
                 ? PanelChrome.FocusRingStyle
                 : control.Kind == ControlKind.Value ? ChatPalette.Dim : ChatPalette.ToolArgs;
             buffer.SetText(rightX, listTop + i, row, style);
+            _controlHits[i] = new Rect(rightX, listTop + i, rightW, 1);
         }
 
         string hints = "Tab column · ↑↓ move · ←→ change · Esc close";

@@ -110,6 +110,10 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new CopyCommand());
         catalog.Register(new ExpandAllCommand());
         catalog.Register(new CollapseAllCommand());
+        catalog.Register(new QueueCommand());
+        catalog.Register(new ContextCommand());
+        catalog.Register(new EditorCommand());
+        catalog.Register(new UndoCommand());
         return catalog;
     }
 }
