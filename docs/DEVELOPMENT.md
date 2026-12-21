@@ -508,6 +508,19 @@ harbor trace tail
 harbor trace stats
 ```
 
+`harbor trace stats` prints the first request's context breakdown when the
+trace carries context metrics. The same fields are on each `turn` and `llm`
+record: character/byte lengths (`system_prompt_chars`, `tool_definition_bytes`),
+local estimates (`*_tokens_estimated`), provider-reported
+`provider_input_tokens_actual`, and the budget fields `context_window`,
+`reserved_output_tokens` and `estimated_remaining_budget`. The local budget is
+`context_window - reserved_output_tokens - (system_prompt_tokens_estimated +
+tool_definition_tokens_estimated + message_history_tokens_estimated)`; skill
+catalog and project context estimates are subsets of the system prompt, not
+additions. Evals copies the first request's breakdown into
+`trace-stats.json` under `context.first_request`. Prompt contents stay out of
+the metrics.
+
 `harbor doctor` reports daemon PID/uptime/endpoint/version agreement and
 RSS/threads, `HARBOR_HOME` and trace-directory writability, provider key
 presence as yes/no only, loaded provider JSON count, config parse

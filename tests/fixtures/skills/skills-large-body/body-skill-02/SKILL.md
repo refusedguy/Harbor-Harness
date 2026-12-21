@@ -1,0 +1,87 @@
+---
+name: body-skill-02
+description: Large-body fixture skill 02 with a short catalog description.
+---
+
+# Body skill 02
+
+Line 001: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 002: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 003: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 004: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 005: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 006: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 007: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 008: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 009: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 010: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 011: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 012: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 013: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 014: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 015: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 016: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 017: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 018: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 019: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 020: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 021: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 022: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 023: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 024: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 025: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 026: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 027: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 028: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 029: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 030: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 031: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 032: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 033: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 034: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 035: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 036: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 037: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 038: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 039: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 040: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 041: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 042: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 043: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 044: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 045: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 046: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 047: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 048: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 049: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 050: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 051: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 052: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 053: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 054: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 055: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 056: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 057: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 058: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 059: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 060: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 061: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 062: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 063: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 064: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 065: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 066: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 067: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 068: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 069: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 070: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 071: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 072: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 073: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 074: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 075: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 076: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 077: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 078: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 079: deterministic body payload for lazy skill-body checks, not copied from any user skill.
+Line 080: deterministic body payload for lazy skill-body checks, not copied from any user skill.

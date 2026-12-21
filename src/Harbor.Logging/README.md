@@ -31,7 +31,18 @@ Always-on records cover four coarse spans: `Turn` (`turn`), `LLM.Call` (`llm`), 
 
 Memory fields are bytes; `harbor trace stats` displays MiB (1 MiB = 1024 * 1024 bytes). Trace records never contain API keys, authorization headers, bearer tokens or cookie values; new debug record strings pass through `TraceRedaction`.
 
-CLI: `harbor trace tail [session-id] [--lines N]` (default 50 lines), `harbor trace errors [session-id]` and `harbor trace stats [session-id]` (cache hit, cost, average TTFT, error counts by kind, peak memory and record/time range).
+`turn` and `llm` records also carry the context-observability fields:
+`system_prompt_chars`, `system_prompt_tokens_estimated`, `tool_definition_count`,
+`tool_definition_bytes`, `tool_definition_tokens_estimated`,
+`skill_catalog_count`, `skill_catalog_chars`, `skill_catalog_tokens_estimated`,
+`project_context_tokens_estimated`, `message_history_tokens_estimated`,
+`provider_input_tokens_actual`, `context_window`, `reserved_output_tokens`
+and `estimated_remaining_budget`. Character/byte lengths, local heuristic
+token estimates and provider-reported actual tokens are distinct fields and
+are never mixed; no prompt text, schema text or skill text is copied into a
+trace record.
+
+CLI: `harbor trace tail [session-id] [--lines N]` (default 50 lines), `harbor trace errors [session-id]` and `harbor trace stats [session-id]` (cache hit, cost, average TTFT, error counts by kind, peak memory, record/time range and the first request's context breakdown when present).
 
 ## Public API summary
 

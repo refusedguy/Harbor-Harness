@@ -166,6 +166,7 @@ internal static class TraceVerb
         long peakThreads = 0;
         string? firstTs = null;
         string? lastTs = null;
+        ContextSummary? contextSummary = null;
         var kindCounts = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var errorsByKind = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var rootSessionIds = new HashSet<string>(StringComparer.Ordinal);
@@ -204,6 +205,11 @@ internal static class TraceVerb
                 {
                     firstTs ??= timestamp;
                     lastTs = timestamp;
+                }
+
+                if (contextSummary is null && ContextSummary.FromRecord(root) is { } firstContext)
+                {
+                    contextSummary = firstContext;
                 }
 
                 if (kind == "turn")
@@ -311,6 +317,10 @@ internal static class TraceVerb
             : errors.ToString(CultureInfo.InvariantCulture) + " (" + string.Join(", ",
                 errorsByKind.Select(static pair => $"{pair.Key}={pair.Value}")) + ")"));
         output.WriteLine($"Peak memory: {FormatPeakMemory(sawMemory, peakHeap, peakRss, peakThreads)}");
+        if (contextSummary is not null)
+        {
+            output.WriteLine(contextSummary.Format());
+        }
 
         if (childTraces.Count > 0)
         {
@@ -365,6 +375,74 @@ internal static class TraceVerb
 
         output.Flush();
         return 0;
+    }
+
+    private sealed class ContextSummary
+    {
+        public int? SystemPromptChars;
+        public int? SystemPromptTokensEstimated;
+        public int? ToolDefinitionCount;
+        public long? ToolDefinitionBytes;
+        public int? ToolDefinitionTokensEstimated;
+        public int? SkillCatalogCount;
+        public int? SkillCatalogChars;
+        public int? SkillCatalogTokensEstimated;
+        public int? ProjectContextTokensEstimated;
+        public int? MessageHistoryTokensEstimated;
+        public long? ProviderInputTokensActual;
+        public int? ContextWindow;
+        public int? ReservedOutputTokens;
+        public int? EstimatedRemainingBudget;
+
+        public static ContextSummary? FromRecord(JsonElement root)
+        {
+            var summary = new ContextSummary
+            {
+                SystemPromptChars = GetInt(root, "system_prompt_chars"),
+                SystemPromptTokensEstimated = GetInt(root, "system_prompt_tokens_estimated"),
+                ToolDefinitionCount = GetInt(root, "tool_definition_count"),
+                ToolDefinitionBytes = GetLong(root, "tool_definition_bytes"),
+                ToolDefinitionTokensEstimated = GetInt(root, "tool_definition_tokens_estimated"),
+                SkillCatalogCount = GetInt(root, "skill_catalog_count"),
+                SkillCatalogChars = GetInt(root, "skill_catalog_chars"),
+                SkillCatalogTokensEstimated = GetInt(root, "skill_catalog_tokens_estimated"),
+                ProjectContextTokensEstimated = GetInt(root, "project_context_tokens_estimated"),
+                MessageHistoryTokensEstimated = GetInt(root, "message_history_tokens_estimated"),
+                ProviderInputTokensActual = GetLong(root, "provider_input_tokens_actual"),
+                ContextWindow = GetInt(root, "context_window"),
+                ReservedOutputTokens = GetInt(root, "reserved_output_tokens"),
+                EstimatedRemainingBudget = GetInt(root, "estimated_remaining_budget"),
+            };
+            bool any = summary.SystemPromptChars.HasValue
+                || summary.SystemPromptTokensEstimated.HasValue
+                || summary.ToolDefinitionCount.HasValue
+                || summary.ToolDefinitionBytes.HasValue
+                || summary.ToolDefinitionTokensEstimated.HasValue
+                || summary.SkillCatalogCount.HasValue
+                || summary.SkillCatalogChars.HasValue
+                || summary.SkillCatalogTokensEstimated.HasValue
+                || summary.ProjectContextTokensEstimated.HasValue
+                || summary.MessageHistoryTokensEstimated.HasValue
+                || summary.ProviderInputTokensActual.HasValue
+                || summary.ContextWindow.HasValue
+                || summary.ReservedOutputTokens.HasValue
+                || summary.EstimatedRemainingBudget.HasValue;
+            return any ? summary : null;
+        }
+
+        public string Format()
+        {
+            string Value(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "n/a";
+            string LongValue(long? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "n/a";
+
+            string prompt = $"system_prompt={Value(SystemPromptChars)} chars/~{Value(SystemPromptTokensEstimated)} tokens_est";
+            string tools = $"tool_defs={Value(ToolDefinitionCount)}/{LongValue(ToolDefinitionBytes)} B/~{Value(ToolDefinitionTokensEstimated)} tokens_est";
+            string skills = $"skills={Value(SkillCatalogCount)}/{Value(SkillCatalogChars)} chars/~{Value(SkillCatalogTokensEstimated)} tokens_est";
+            string context = $"project_ctx=~{Value(ProjectContextTokensEstimated)} tokens_est, history=~{Value(MessageHistoryTokensEstimated)} tokens_est";
+            string observed = $"provider_input_actual={LongValue(ProviderInputTokensActual)}";
+            string budget = $"Context budget: window={Value(ContextWindow)} reserved_output={Value(ReservedOutputTokens)} remaining_est={Value(EstimatedRemainingBudget)}";
+            return $"Context: {prompt}, {tools}, {skills}, {context}, {observed} ({budget})";
+        }
     }
 
     private sealed class TraceFileSummary

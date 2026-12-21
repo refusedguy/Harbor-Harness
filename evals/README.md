@@ -274,6 +274,32 @@ redundant calls. Missing traces report coverage `missing`; corrupt lines make
 coverage `partial`. Debug-only counters such as compactions are noted because
 they need `HARBOR_DEBUG=1`.
 
+The `context.first_request` group preserves the first observed request's
+context breakdown from `turn`/`llm` trace records with the same field names:
+`system_prompt_chars`, `system_prompt_tokens_estimated`,
+`tool_definition_count`, `tool_definition_bytes`,
+`tool_definition_tokens_estimated`, `skill_catalog_count`,
+`skill_catalog_chars`, `skill_catalog_tokens_estimated`,
+`project_context_tokens_estimated`, `message_history_tokens_estimated`,
+`provider_input_tokens_actual`, `context_window`, `reserved_output_tokens`
+and `estimated_remaining_budget`. Character/byte lengths, local heuristic
+estimates and provider-reported actual tokens are distinct units. Skill
+catalog and project-context estimates are subsets of the system prompt.
+`estimated_remaining_budget` is
+`context_window - reserved_output_tokens - (system_prompt_tokens_estimated +
+tool_definition_tokens_estimated + message_history_tokens_estimated)`. Old
+traces without these fields keep `first_request` null rather than zero.
+Prompt, schema and skill text never reach the artifact.
+
+Deterministic context-profile tests cover 8k, 16k, 32k and 128k windows
+(first request, large static prompt, many tool definitions, large skill
+catalog, post-compaction history, response reserve, mandatory instructions
+and no repeated recompaction) without provider calls. Reproducible synthetic
+skill catalogs live under `tests/fixtures/skills/`: `skills-empty`,
+`skills-small`, `skills-medium`, `skills-large`, `skills-mixed-visibility`
+and `skills-large-body`. They are generated fixture data, never copies of a
+user's skills.
+
 ### Summary v1
 
 `summary.json` has `schema_version: 1` and four metric groups: correctness

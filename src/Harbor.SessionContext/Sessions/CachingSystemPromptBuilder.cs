@@ -219,7 +219,6 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     /// </summary>
     private async Task<string> BuildSplitAsync(SystemPromptContext context, CancellationToken ct)
     {
-        var builder = (SystemPromptBuilder)inner;
         SplitCache split = GetSplitCache();
         var staticCache = split.StaticCache;
         var dynamicCache = split.DynamicCache;
@@ -247,7 +246,7 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
 
         if (!dynamicHit)
         {
-            dynamicPart = builder.BuildDynamicContextBlock(context.ContextFiles);
+            dynamicPart = SystemPromptBuilder.BuildDynamicContextBlock(context.ContextFiles);
             dynamicCache[dynamicKey] = dynamicPart;
         }
 

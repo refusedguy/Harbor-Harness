@@ -279,6 +279,7 @@ public sealed class TraceRecorder : IDisposable
                 WriteLong(writer, "tokens_cache_write", TagLong(activity, "tokens.cache_write"));
                 WriteLong(writer, "tokens_reasoning", TagLong(activity, "tokens.reasoning"));
                 WriteDouble(writer, "cost_usd", TagDouble(activity, "turn.cost_usd"));
+                WriteContextFields(writer, activity);
                 error = TagText(activity, "error") ?? StatusError(activity);
             }
             else if (kind == "llm")
@@ -296,6 +297,7 @@ public sealed class TraceRecorder : IDisposable
                 long? status = TagLong(activity, "http.status_code");
                 WriteLong(writer, "http_status", status);
                 WriteSafeText(writer, "error_kind", TagText(activity, "llm.error_kind"));
+                WriteContextFields(writer, activity);
                 error = TagText(activity, "error") ?? StatusError(activity);
                 if (error is null && status.HasValue && status.Value >= 400) error = "HTTP " + status.Value.ToString(CultureInfo.InvariantCulture);
             }
@@ -541,6 +543,24 @@ public sealed class TraceRecorder : IDisposable
 
     private static void WriteText(Utf8JsonWriter writer, string name, string? value) { if (value is not null) writer.WriteString(name, value); }
     private static void WriteSafeText(Utf8JsonWriter writer, string name, string? value) { if (value is not null) writer.WriteString(name, TraceRedaction.RedactText(value)); }
+
+    private static void WriteContextFields(Utf8JsonWriter writer, Activity activity)
+    {
+        WriteLong(writer, "system_prompt_chars", TagLong(activity, "context.system_prompt_chars"));
+        WriteLong(writer, "system_prompt_tokens_estimated", TagLong(activity, "context.system_prompt_tokens_estimated"));
+        WriteLong(writer, "tool_definition_count", TagLong(activity, "context.tool_definition_count"));
+        WriteLong(writer, "tool_definition_bytes", TagLong(activity, "context.tool_definition_bytes"));
+        WriteLong(writer, "tool_definition_tokens_estimated", TagLong(activity, "context.tool_definition_tokens_estimated"));
+        WriteLong(writer, "skill_catalog_count", TagLong(activity, "context.skill_catalog_count"));
+        WriteLong(writer, "skill_catalog_chars", TagLong(activity, "context.skill_catalog_chars"));
+        WriteLong(writer, "skill_catalog_tokens_estimated", TagLong(activity, "context.skill_catalog_tokens_estimated"));
+        WriteLong(writer, "project_context_tokens_estimated", TagLong(activity, "context.project_context_tokens_estimated"));
+        WriteLong(writer, "message_history_tokens_estimated", TagLong(activity, "context.message_history_tokens_estimated"));
+        WriteLong(writer, "provider_input_tokens_actual", TagLong(activity, "context.provider_input_tokens_actual"));
+        WriteLong(writer, "context_window", TagLong(activity, "context.context_window"));
+        WriteLong(writer, "reserved_output_tokens", TagLong(activity, "context.reserved_output_tokens"));
+        WriteLong(writer, "estimated_remaining_budget", TagLong(activity, "context.estimated_remaining_budget"));
+    }
 
     private static void WriteLinkage(Utf8JsonWriter writer, Activity activity)
     {

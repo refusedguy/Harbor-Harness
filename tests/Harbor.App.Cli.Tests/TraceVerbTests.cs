@@ -161,6 +161,37 @@ public class TraceVerbTests
     }
 
     [Test]
+    public async Task Stats_PrintsContextObservabilityBreakdown()
+    {
+        string directory = CreateTempDirectory();
+        try
+        {
+            string file = Path.Combine(directory, "context.jsonl");
+            await File.WriteAllLinesAsync(file,
+            [
+                "{\"ts\":\"2026-01-01T00:00:00Z\",\"kind\":\"turn\",\"session_id\":\"s\",\"turn_id\":1,\"tokens_in\":100,\"tokens_cache_read\":25,\"system_prompt_chars\":1234,\"system_prompt_tokens_estimated\":309,\"tool_definition_count\":12,\"tool_definition_bytes\":5678,\"tool_definition_tokens_estimated\":1420,\"skill_catalog_count\":4,\"skill_catalog_chars\":812,\"skill_catalog_tokens_estimated\":203,\"project_context_tokens_estimated\":50,\"message_history_tokens_estimated\":600,\"provider_input_tokens_actual\":125,\"context_window\":8192,\"reserved_output_tokens\":1024,\"estimated_remaining_budget\":4839}",
+            ]);
+
+            var output = new StringWriter();
+            var error = new StringWriter();
+            int exit = await TraceVerb.RunAsync(output, error, ["stats"], directory);
+
+            await Assert.That(exit).IsEqualTo(0);
+            string text = output.ToString();
+            await Assert.That(text).Contains("Context: system_prompt=1234 chars/~309 tokens_est");
+            await Assert.That(text).Contains("tool_defs=12/5678 B/~1420 tokens_est");
+            await Assert.That(text).Contains("skills=4/812 chars/~203 tokens_est");
+            await Assert.That(text).Contains("project_ctx=~50 tokens_est, history=~600 tokens_est");
+            await Assert.That(text).Contains("provider_input_actual=125");
+            await Assert.That(text).Contains("window=8192 reserved_output=1024 remaining_est=4839");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Stats_RollsUpLinkedSubAgentCostAndTokens()
     {
         string directory = CreateTempDirectory();
