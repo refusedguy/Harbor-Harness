@@ -103,19 +103,17 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         }
     }
 
-    internal bool TryGetCachedHistory(string sessionId, out IReadOnlyList<AgentMessage>? history)
+    internal Maybe<IReadOnlyList<AgentMessage>> GetCachedHistory(string sessionId)
     {
         lock (_historyLock)
         {
             if (_history is not null && string.Equals(_historySessionId, sessionId, StringComparison.Ordinal))
             {
-                history = _history;
-                return true;
+                return Maybe.From(_history);
             }
         }
 
-        history = null;
-        return false;
+        return Maybe<IReadOnlyList<AgentMessage>>.None;
     }
 
     private void CacheHistory(string sessionId, IReadOnlyList<AgentMessage> history)
@@ -173,12 +171,7 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
     {
         Result<IReadOnlyList<AgentMessage>> result = await ExecuteAsync(
             token => _inner.GetMessagesAsync(sessionId, token), retry: true, ct).ConfigureAwait(false);
-        if (result.IsSuccess)
-        {
-            CacheHistory(sessionId, result.Value);
-        }
-
-        return result;
+        return result.Tap(messages => CacheHistory(sessionId, messages));
     }
 
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
@@ -613,12 +606,14 @@ internal sealed partial class IpcEventBus : IEventBus, IDisposable
             }
         }
 
-        if (_client is ReconnectingHarborClient reconnecting
-            && reconnecting.TryGetCachedHistory(sessionId, out IReadOnlyList<AgentMessage>? handshakeHistory)
-            && handshakeHistory is not null)
+        if (_client is ReconnectingHarborClient reconnecting)
         {
-            StoreHistory(sessionId, handshakeHistory, generation);
-            return handshakeHistory;
+            Maybe<IReadOnlyList<AgentMessage>> cached = reconnecting.GetCachedHistory(sessionId);
+            if (cached.HasValue)
+            {
+                StoreHistory(sessionId, cached.Value, generation);
+                return cached.Value;
+            }
         }
 
         try

@@ -167,8 +167,8 @@ public static class WireCodec
     {
         using PooledFrameBuffer template = PooledFrameBuffer.Rent();
         template.Clear();
-        MessagePackSerializer.Serialize(
-            template, new OkResponse { RequestId = requestId }, WireOptions, ct);
+        HarborResponse templateResponse = new OkResponse { RequestId = requestId };
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
 
         ReadOnlyMemory<byte> templateBytes = template.WrittenMemory;
         if (templateBytes.Length == 0 || templateBytes.Span[^1] != MessagePackNil)
@@ -215,17 +215,14 @@ public static class WireCodec
     {
         using PooledFrameBuffer template = PooledFrameBuffer.Rent();
         template.Clear();
-        MessagePackSerializer.Serialize(
-            template,
-            new EventEnvelope
-            {
-                RequestId = envelope.RequestId,
-                EventBytes = null,
-                Sequence = envelope.Sequence,
-                TargetClientId = envelope.TargetClientId,
-            },
-            WireOptions,
-            ct);
+        HarborResponse templateResponse = new EventEnvelope
+        {
+            RequestId = envelope.RequestId,
+            EventBytes = null,
+            Sequence = envelope.Sequence,
+            TargetClientId = envelope.TargetClientId,
+        };
+        MessagePackSerializer.Serialize(template, templateResponse, WireOptions, ct);
 
         using PooledFrameBuffer tail = PooledFrameBuffer.Rent();
         tail.Clear();
