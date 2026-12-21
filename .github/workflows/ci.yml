@@ -3099,6 +3099,215 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  # Advisory shadow experiment for TUnit.Impact (beta). It never replaces or
+  # filters the required test shards: those keep their full project lists,
+  # --minimum-expected-tests 1, --zero-tests-policy strict and architecture-once.
+  # The job downloads the same built shard binaries, lets Impact plan the
+  # repository against origin/dev, runs the whole suite in shadow mode so the
+  # plan is compared with real outcomes, and writes the missed-failure and
+  # savings numbers to the job summary. It runs on manual dispatches and on
+  # pull requests labeled "area: ci".
+  affected-tests-shadow:
+    needs: [changes, build]
+    if: >-
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'pull_request' &&
+        contains(github.event.pull_request.labels.*.name, 'area: ci'))) &&
+      needs.build.result == 'success' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMPACT_BASE: origin/dev
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "11.0.101"
+          cache: true
+          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Keep Impact cache and history outside the checkout
+        run: |
+          echo "TUNIT_IMPACT_CACHE=$RUNNER_TEMP/impact-cache" >> "$GITHUB_ENV"
+          echo "TUNIT_IMPACT_HISTORY=$RUNNER_TEMP/impact-history" >> "$GITHUB_ENV"
+
+      - name: Restore package graph and Impact tool
+        run: |
+          set -euo pipefail
+          dotnet restore Harbor.slnx -v minimal
+          dotnet tool restore
+
+      # The five slices are the same Release binaries the required shards run.
+      - name: Download shard binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-core
+      - name: Download platform shard binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-platform
+      - name: Download ui shard binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-ui
+      - name: Download e2e shard binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-e2e
+      - name: Download arch shard binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: solution-binaries-arch
+
+      # Artifact archives do not preserve the apphost execute bit that
+      # `dotnet test --project` needs.
+      - name: Restore executable bits on downloaded apphosts
+        run: |
+          chmod +x tests/*/bin/Release/net11.0/* apps/Harbor.App.Cli/bin/Release/net11.0/* 2>/dev/null || true
+
+      - name: Impact explain (advisory)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          dotnet tool run tunit-impact -- explain \
+            --base "$IMPACT_BASE" --configuration Release \
+            > "$RUNNER_TEMP/impact-explain.txt" 2> "$RUNNER_TEMP/impact-explain.err"
+          rc=$?
+          cat "$RUNNER_TEMP/impact-explain.txt"
+          if [ -s "$RUNNER_TEMP/impact-explain.err" ]; then
+            cat "$RUNNER_TEMP/impact-explain.err" >&2
+          fi
+          exit $rc
+
+      - name: Impact list (advisory)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          dotnet tool run tunit-impact -- list \
+            --base "$IMPACT_BASE" --configuration Release --json \
+            > "$RUNNER_TEMP/impact-list.json" 2> "$RUNNER_TEMP/impact-list.err"
+          rc=$?
+          cat "$RUNNER_TEMP/impact-list.err" >&2
+          cat "$RUNNER_TEMP/impact-list.json"
+          exit $rc
+
+      - name: Impact shadow run (advisory)
+        continue-on-error: true
+        run: |
+          set +e
+          dotnet tool run tunit-impact -- run \
+            --base "$IMPACT_BASE" --configuration Release --no-build \
+            --shadow --parallel 1 --report "$RUNNER_TEMP/impact-report.json" \
+            2>&1 | tee "$RUNNER_TEMP/impact-run.log"
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "$rc" > "$RUNNER_TEMP/impact-run.exit"
+          exit $rc
+
+      - name: Write the Impact shadow summary
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p impact-shadow
+          cp "$RUNNER_TEMP"/impact-* impact-shadow/ 2>/dev/null || true
+          {
+            echo "## Affected-tests shadow experiment (advisory)"
+            echo
+            echo "Base: \`${IMPACT_BASE}\` | head: \`${GITHUB_SHA}\` | TUnit.Impact.Cli 1.95.9-beta (paired with TUnit 1.95.9)."
+            echo
+            echo "This job is advisory only. The required test shards keep full runs, \`--minimum-expected-tests 1\`, \`--zero-tests-policy strict\` and architecture-once."
+            echo
+            echo "### Impact explain"
+            if [ -s "$RUNNER_TEMP/impact-explain.txt" ]; then
+              echo '```text'
+              head -c 20000 "$RUNNER_TEMP/impact-explain.txt"
+              echo '```'
+            else
+              echo 'No explain output. See the step log and the `affected-tests-shadow` artifact.'
+            fi
+            echo
+            echo "### Selected projects"
+            if [ -s "$RUNNER_TEMP/impact-list.json" ] && command -v jq >/dev/null 2>&1; then
+              count=$(jq 'length' "$RUNNER_TEMP/impact-list.json")
+              test_count=$(jq '[.[] | select(.isTest)] | length' "$RUNNER_TEMP/impact-list.json")
+              echo "Selected **${test_count}** test project(s) and **$((count - test_count))** other project(s)."
+              echo
+              jq -r '.[] | "| \(.project) | \(.isTest) | \(.buildOnly) | \(.reason) |"' "$RUNNER_TEMP/impact-list.json" \
+                | sed '1i | project | isTest | buildOnly | reason |\n|---|---|---|---|'
+            else
+              echo 'No list output. See the step log and the `affected-tests-shadow` artifact.'
+            fi
+            echo
+            echo "### Shadow validation vs the full suite"
+            if [ -s "$RUNNER_TEMP/impact-report.json" ] && command -v jq >/dev/null 2>&1; then
+              tests=$(jq -r '.tests // 0' "$RUNNER_TEMP/impact-report.json")
+              selected=$(jq -r '.selected // 0' "$RUNNER_TEMP/impact-report.json")
+              failures=$(jq -r '.failures // 0' "$RUNNER_TEMP/impact-report.json")
+              missed=$(jq -r '(.missed // []) | length' "$RUNNER_TEMP/impact-report.json")
+              complete=$(jq -r '.complete // false' "$RUNNER_TEMP/impact-report.json")
+              total_ms=$(jq -r '.totalTestMs // 0' "$RUNNER_TEMP/impact-report.json")
+              avoid_ms=$(jq -r '.avoidableTestMs // 0' "$RUNNER_TEMP/impact-report.json")
+              wall_ms=$(jq -r '.executionWallMs // 0' "$RUNNER_TEMP/impact-report.json")
+              saved_ms=$(jq -r '.estimatedAvoidableWallMs // 0' "$RUNNER_TEMP/impact-report.json")
+              echo "| metric | value |"
+              echo "|---|---:|"
+              echo "| discovered outcomes | ${tests} |"
+              echo "| selected by Impact | ${selected} |"
+              echo "| failures in full shadow run | ${failures} |"
+              echo "| missed failures (would have been skipped) | ${missed} |"
+              echo "| complete | ${complete} |"
+              echo "| summed test duration (ms) | ${total_ms} |"
+              echo "| avoidable summed test duration (ms) | ${avoid_ms} |"
+              echo "| shadow execution wall (ms) | ${wall_ms} |"
+              echo "| estimated avoidable wall (ms) | ${saved_ms} |"
+              echo
+              echo 'Summed test durations overlap under parallel execution; they are not runner CPU seconds. The full-suite shard wall and CPU are measured separately by the required \`test\` jobs.'
+              missed_ids=$(jq -r '(.missed // [])[]' "$RUNNER_TEMP/impact-report.json")
+              if [ -n "$missed_ids" ]; then
+                echo
+                echo "**Missed failures:**"
+                echo '```text'
+                echo "$missed_ids"
+                echo '```'
+              fi
+            else
+              echo 'No shadow report was written. See the step log and the `affected-tests-shadow` artifact.'
+            fi
+            echo
+            echo "Assessment note: TUnit Impact is beta. Reflection, PTY/E2E, architecture scanners, source generators, docs-reading tests and file inputs outside project references remain risk zones; any missed failure here is a blocker for selective execution."
+            echo
+            echo "### Shadow run log tail"
+            if [ -s "$RUNNER_TEMP/impact-run.log" ]; then
+              echo '```text'
+              tail -n 40 "$RUNNER_TEMP/impact-run.log"
+              echo '```'
+              if [ -f "$RUNNER_TEMP/impact-run.exit" ]; then
+                echo
+                echo "Shadow run exit code: \`$(cat "$RUNNER_TEMP/impact-run.exit")\`."
+              fi
+            else
+              echo 'No run log was written.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Impact shadow evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: affected-tests-shadow
+          path: impact-shadow/*
+          if-no-files-found: ignore
+          retention-days: 7
+
   # Task: artifact publishing — self-contained single-file CLI.
   # ── aot-publish (issue #413) ───────────────────────────────────────────────
   #

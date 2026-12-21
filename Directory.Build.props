@@ -45,6 +45,9 @@
     <RepositoryUrl>https://github.com/refusedguy/Harbor-Harness</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
 
+    <!-- Keep quarantined contrib, fixture, helper and testdata projects out of TUnit Impact's test run selection. -->
+    <TUnitImpactBuildOnly Condition="$(MSBuildProjectDirectory.Contains('contrib')) or $(MSBuildProjectDirectory.Contains('testdata')) or '$(MSBuildProjectName)' == 'Harbor.Benchmarks' or '$(MSBuildProjectName)' == 'Harbor.E2E.Framework' or '$(MSBuildProjectName)' == 'Harbor.TestKit' or '$(MSBuildProjectName)' == 'Harbor.TestKit.Generated' or '$(MSBuildProjectName)' == 'Harbor.TestKit.Support' or '$(MSBuildProjectName)' == 'Harbor.TestKit.Tui' or '$(MSBuildProjectName)' == 'TUnitAnalyzerCanary'">true</TUnitImpactBuildOnly>
+
     <!-- Build features -->
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
