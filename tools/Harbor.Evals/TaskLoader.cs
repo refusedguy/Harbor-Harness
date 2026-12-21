@@ -1,30 +1,145 @@
 using System.Text.Json;
+using CSharpFunctionalExtensions;
+using Harbor.Evals.Validation;
 
 namespace Harbor.Evals;
 
 /// <summary>Task + constraints + prompt loading. No execution here.</summary>
 internal static class TaskLoader
 {
-    public static EvalTask Load(string taskDir)
+    public static Result<EvalTask> Load(string taskDir)
     {
-        string taskJson = File.ReadAllText(Path.Combine(taskDir, "task.json"));
-        var task = JsonSerializer.Deserialize(taskJson, EvalContractJsonContext.Default.EvalTask)
-            ?? throw new InvalidOperationException($"Invalid task.json in {taskDir}: null.");
-        if (task.SchemaVersion != 1)
-            throw new InvalidOperationException($"Unsupported task schema {task.SchemaVersion} in {taskDir}.");
-        task.TaskDir = Path.GetFullPath(taskDir);
-        task.Prompt = File.ReadAllText(Path.Combine(taskDir, task.PromptFile));
-        task.Constraints = LoadConstraints(taskDir, task.ConstraintsFile);
-        return task;
+        try
+        {
+            string dir = Path.GetFullPath(taskDir);
+            string taskJsonPath = Path.Combine(dir, "task.json");
+            if (!File.Exists(taskJsonPath))
+                return Result.Failure<EvalTask>($"Missing task.json in {taskDir}.");
+
+            string taskJson = File.ReadAllText(taskJsonPath);
+            EvalTask? task;
+            try
+            {
+                task = JsonSerializer.Deserialize(taskJson, EvalContractJsonContext.Default.EvalTask);
+            }
+            catch (JsonException ex)
+            {
+                return Result.Failure<EvalTask>($"Invalid task.json in {taskDir}: {ex.Message}");
+            }
+
+            if (task is null)
+                return Result.Failure<EvalTask>($"Invalid task.json in {taskDir}: null.");
+            if (task.SchemaVersion != 1)
+                return Result.Failure<EvalTask>($"Unsupported task schema {task.SchemaVersion} in {taskDir}.");
+            if (string.IsNullOrWhiteSpace(task.Id))
+                return Result.Failure<EvalTask>($"Task in {taskDir} has no id.");
+            if (!EvalPath.IsSafeRelative(task.PromptFile, out string promptFile))
+                return Result.Failure<EvalTask>($"Task '{task.Id}' has an unsafe promptFile '{task.PromptFile}'.");
+            if (!EvalPath.IsSafeRelative(task.SourceDirectory, out string sourceDirectory))
+                return Result.Failure<EvalTask>($"Task '{task.Id}' has an unsafe sourceDirectory '{task.SourceDirectory}'.");
+            if (!EvalPath.IsSafeRelative(task.ConstraintsFile, out string constraintsFile))
+                return Result.Failure<EvalTask>($"Task '{task.Id}' has an unsafe constraintsFile '{task.ConstraintsFile}'.");
+
+            string promptPath = Path.Combine(dir, promptFile);
+            if (!File.Exists(promptPath))
+                return Result.Failure<EvalTask>($"Task '{task.Id}': prompt file '{promptFile}' is missing.");
+            string prompt = File.ReadAllText(promptPath);
+            if (string.IsNullOrWhiteSpace(prompt))
+                return Result.Failure<EvalTask>($"Task '{task.Id}': prompt file '{promptFile}' is empty.");
+            if (!Directory.Exists(Path.Combine(dir, sourceDirectory)))
+                return Result.Failure<EvalTask>($"Task '{task.Id}': fixture directory '{sourceDirectory}' is missing.");
+            if (task.TimeoutSeconds <= 0)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': timeoutSeconds must be positive.");
+            if (task.VerifierTimeoutSeconds <= 0)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': verifierTimeoutSeconds must be positive.");
+
+            task.Verifier ??= new VerifierSpec();
+            task.Verifier.Unix ??= new VerifierPlatform();
+            if (string.IsNullOrWhiteSpace(task.Verifier.Unix.File))
+                return Result.Failure<EvalTask>($"Task '{task.Id}': no Linux verifier configured.");
+            if (task.Verifier.Unix.Args is null || task.Verifier.Unix.Args.Length == 0)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': Linux verifier has no arguments.");
+
+            Result<EvalConstraints> constraints = LoadConstraints(dir, constraintsFile);
+            if (constraints.IsFailure)
+                return Result.Failure<EvalTask>($"Task '{task.Id}': {constraints.Error}");
+
+            task.TaskDir = dir;
+            task.Prompt = prompt;
+            task.Constraints = constraints.Value;
+            return Result.Success(task);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return Result.Failure<EvalTask>($"Cannot load task {taskDir}: {ex.Message}");
+        }
     }
 
-    private static EvalConstraints LoadConstraints(string taskDir, string file)
+    public static Result<IReadOnlyList<EvalTask>> LoadAll(string tasksRoot, IReadOnlyList<string>? only = null)
+    {
+        try
+        {
+            string root = Path.GetFullPath(tasksRoot);
+            if (!Directory.Exists(root))
+                return Result.Failure<IReadOnlyList<EvalTask>>($"Tasks directory not found: {tasksRoot}.");
+
+            var tasks = new List<EvalTask>();
+            var errors = new List<string>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            string[] dirs = Directory.GetDirectories(root)
+                .OrderBy(Path.GetFileName, StringComparer.Ordinal)
+                .ToArray();
+            foreach (string taskDir in dirs)
+            {
+                string name = Path.GetFileName(taskDir);
+                if (only is { Count: > 0 } && !only.Contains(name, StringComparer.OrdinalIgnoreCase))
+                    continue;
+
+                (EvalTask? task, string? error) = LoadForBatch(taskDir, ids);
+                if (error is not null)
+                    errors.Add($"{name}: {error}");
+                else if (task is not null)
+                    tasks.Add(task);
+            }
+
+            if (errors.Count > 0)
+                return Result.Failure<IReadOnlyList<EvalTask>>(string.Join(" | ", errors));
+            return Result.Success<IReadOnlyList<EvalTask>>(tasks);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Result.Failure<IReadOnlyList<EvalTask>>($"Cannot enumerate tasks in {tasksRoot}: {ex.Message}");
+        }
+    }
+
+    private static (EvalTask? Task, string? Error) LoadForBatch(string taskDir, HashSet<string> ids)
+    {
+        Result<EvalTask> loaded = Load(taskDir);
+        if (loaded.IsFailure)
+            return (null, loaded.Error);
+        EvalTask task = loaded.Value;
+        if (!ids.Add(task.Id))
+            return (null, $"duplicate task id '{task.Id}'");
+        return (task, null);
+    }
+
+    private static Result<EvalConstraints> LoadConstraints(string taskDir, string file)
     {
         string path = Path.Combine(taskDir, file);
         if (!File.Exists(path))
-            return new EvalConstraints();
-        var c = JsonSerializer.Deserialize(File.ReadAllText(path), EvalContractJsonContext.Default.EvalConstraints);
-        return c ?? new EvalConstraints();
+            return Result.Success(new EvalConstraints());
+        try
+        {
+            EvalConstraints? constraints = JsonSerializer.Deserialize(
+                File.ReadAllText(path), EvalContractJsonContext.Default.EvalConstraints);
+            return constraints is null
+                ? Result.Failure<EvalConstraints>($"Invalid {file}: null.")
+                : Result.Success(constraints);
+        }
+        catch (JsonException ex)
+        {
+            return Result.Failure<EvalConstraints>($"Invalid {file}: {ex.Message}");
+        }
     }
 }
 
@@ -64,4 +179,7 @@ internal sealed class EvalConstraints
     public bool ReadOnly { get; set; }
     public string[] MustRemainUnchanged { get; set; } = [];
     public string[] MustNotCreate { get; set; } = [];
+    public string[] MustNotModifyExisting { get; set; } = [];
+    public string[]? AllowedChanges { get; set; }
+    public string[] ForbiddenPaths { get; set; } = [];
 }

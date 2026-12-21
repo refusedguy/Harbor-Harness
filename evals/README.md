@@ -1,7 +1,7 @@
-# evals v0 — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
-independent verifier → artifacts + verdict. See `docs/EVALS.md`.
+independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
 Related: #40, spec 17 §2.
 
 ```bash
@@ -11,9 +11,153 @@ export KILO_API_KEY=klo_...
 dotnet run --project tools/Harbor.Evals -c Release -- --tasks evals/tasks --profile evals/profiles/local.json --attempts 1
 ```
 
-Results land in `evals/results/<batch>/` (gitignored). Batch summary:
-`summary.json` + `SUMMARY.md` (aggregates + per-task table: verdict,
-constraints, verify, exec, failure class, duration, cost).
+Results land in `evals/results/<batch>/` (gitignored). Batch outputs:
+`summary.json` (schema version 1), `SUMMARY.md`, `batch-metadata.json`,
+`pricing-snapshot.json`. Per-attempt outputs add `usage.json`,
+`trace-stats.json` and `environment.json` alongside the v0 artifacts.
+
+## Measurement contracts (Phase A)
+
+### Linux only and isolated environment
+
+Evals are Linux-only. An unsupported platform fails with an explicit error;
+an absent or empty verifier is never a successful verification. Each attempt
+gets an isolated HOME with explicitly empty synthetic skill roots
+(`.harbor/skills`, `.config/opencode/skills`, `.agents/skills`). Host skills
+and unrelated host environment variables are not inherited. Only base runtime
+variables, the profile env and `*_API_KEY` values reach the child. Attempt
+artifacts record env variable names, tool versions and the skills fixture,
+never secret values; known secret values are redacted from logs.
+
+The evals workflow checks `rg` and `jq` before a live run and records their
+output. Deterministic runner tests in `tests/Harbor.Evals.Tests` need no API
+keys, no network and no built CLI.
+
+### Constraints and `readOnly`
+
+`constraints.json` fields:
+
+| Field | Meaning |
+|---|---|
+| `readOnly` | Strict: no file added, removed or modified (SHA-256 manifest). |
+| `mustRemainUnchanged` | Existing files matching paths/globs stay present with the same SHA-256. |
+| `mustNotModifyExisting` | Existing files matching paths/globs cannot be changed or removed; new files are allowed unless forbidden separately. |
+| `allowedChanges` | When present, every added, changed or removed path must match one of these paths/globs. |
+| `forbiddenPaths` | No final file may match these paths/globs. |
+| `mustNotCreate` | Legacy creation-only guard: newly added files matching these paths/globs fail. |
+
+Globs are ordinal and forward-slash normalised: `*` stays inside one segment,
+`**` spans zero or more segments, nested paths work, and backslashes are
+normalised. SHA-256 is computed over raw bytes, so CRLF vs LF and a missing
+trailing newline are visible. Manifest keys are sorted, so constraint results
+do not depend on file enumeration order.
+
+Limitation: comparing the initial and final manifest proves the final state
+only. It does not prove that a file was not created and deleted again during
+the attempt.
+
+`readonly-diagnosis` uses `readOnly: false` with honest explicit constraints:
+`mustNotModifyExisting: ["**"]`, `allowedChanges: ["DIAGNOSIS.md"]`, and
+`forbiddenPaths` for temporary artefacts.
+
+### Deterministic validation
+
+`--validate` loads every task and the profile without API keys, network or
+execution. It checks: unique safe task IDs, `schemaVersion`, non-empty prompt,
+fixture directory, Linux verifier and non-empty verifier script, positive
+task/verifier timeouts, safe paths, constraint conflicts (for example
+`readOnly` plus `allowedChanges`, protected files also forbidden, allowed
+changes overlapping protected existing files) and profile consistency
+(provider/model match, `HARBOR_MODEL`, no API keys in profile env).
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release -- --validate \
+  --tasks evals/tasks --profile evals/profiles/openrouter-baseline.json
+```
+
+Exit 0 is valid, 1 is findings (printed in deterministic order), 2 is an
+unsupported platform or usage error.
+
+### Verifier trust boundary
+
+The verifier directory and verification output live outside the agent
+workspace. The runner captures the verifier manifest before the run and fails
+closed if protected verifier files changed; a verifier directory or output
+path inside the workspace is rejected. The agent cannot set the verdict: only
+the runner reads the verifier-written checks file and applies constraints.
+Agent-created `verification-output.json` files inside the workspace are
+ignored. Verifier crash, bad JSON, timeout, missing output or an empty
+`checks` array are infrastructure errors: the attempt is `inconclusive` with
+`PrimaryFailure = verifier_error`, never a failed agent solution.
+
+Every new task must provide four deterministic planted fixtures for its
+verifier: initial unsolved state fails, reference solution passes, plausible
+wrong solution fails, and a functionally correct solution that violates
+constraints fails. `tests/Harbor.Evals.Tests` contains the harness contract
+control for these four cases.
+
+### Usage, pricing snapshot and cost
+
+`usage.json` (schema version 1) is built from Harbor trace `llm` records;
+turn records are used only when no LLM records exist, so calls are not counted
+twice. Child session traces are separate files and are included once.
+`tokens.input_uncached` is the normalized uncached input (`tokens_in`);
+`input_cache_read` and `input_cache_write` are kept separate and not charged
+again as input. Reasoning tokens are recorded separately and not added to
+output/completion cost.
+
+Coverage is `complete` only when every observed LLM call has usage and no
+trace line was corrupt; otherwise `partial` or `missing`. Missing usage leaves
+token fields null and cost unknown, never zero. Cost uses `decimal` and follows
+provider-reported billed cost (`provider_cost_usd`) first, then the saved
+versioned pricing snapshot, then `unknown`. Provider-reported and estimated
+cost are never silently mixed. Unknown rates or incomplete usage leave cost
+null with a note.
+
+`pricing-snapshot.json` is written per batch from `evals/pricing/catalog.json`
+before the first attempt. `--summarize` reads the saved snapshot rather than
+current repository rates; a missing snapshot leaves cost unknown with a
+warning. `--reprice` is the explicit opt-in to re-evaluate old artifacts with
+the current catalog.
+
+### Trace metrics
+
+`trace-stats.json` aggregates Harbor trace JSONL into groups: execution,
+tools, editing, permissions, repetition, spill, context, cache, subagents,
+recovery and tool errors. Permission outcomes are separate from non-policy
+tool failures. Each tool error has one primary outcome (`tool_failure`,
+`policy_outcome` or `unknown`, with subtypes such as edit, lookup, argument
+or execution errors) plus non-exclusive tags (`goal_without_active_goal`,
+`duplicate_read`, `duplicate_listing`, `spill_wrong_tool`,
+`repeated_identical_error`). Classification source is recorded: structured
+`error_code`, compatible trace payload code, text heuristic, or unknown.
+
+Repeated calls distinguish exact repeats, unchanged repeated reads, reads
+after a mutation (normal verification), duplicate listings and heuristic
+redundant calls. Missing traces report coverage `missing`; corrupt lines make
+coverage `partial`. Debug-only counters such as compactions are noted because
+they need `HARBOR_DEBUG=1`.
+
+### Summary v1
+
+`summary.json` has `schema_version: 1` and four metric groups: correctness
+(micro/macro solved share, `pass@k`, `pass_all_k`, constraint violations,
+inconclusive share, manual claims), cost (`cost_per_attempt`, `cost_per_solved`,
+`cost_to_first_success`, tasks without success and exhausted cost,
+`cost_coverage`, source breakdown), tokens and agent efficiency, plus systems
+diagnostics, warnings, per-task rows, top cost/error tasks, error fingerprints,
+cost variance tasks and failed tasks with artifact paths. `cost_per_solved`
+is null when no attempt was solved. `full_cost_to_success` stays null until
+its semantics are fixed.
+
+`SUMMARY.md` is deterministic and carries the same sections. `--summarize`
+recomputes a finished batch without a model; legacy batches without
+`usage.json`/`trace-stats.json` are recomputed from their saved traces and
+saved pricing snapshot. All artifacts are derived from the attempt files, so
+repeated summarization is byte-identical. Warnings cover small samples,
+saturated correctness, incomplete cost/usage/trace coverage, mixed cost
+sources, provider pricing estimates and the fact that live evals are not a
+merge gate.
 
 ## Seed set → spec 17 §2 scenarios
 
@@ -76,11 +220,12 @@ dotnet run --project tools/Harbor.Evals -c Release -- \
   --batch hashline-treatment --attempts 3
 ```
 
-Run both arms on the same commit and keep attempts matched. The v0 runner
-runs tasks sequentially, so interleave arms per task or reverse task order on
-alternating attempts if running subsets. Three attempts are diagnostic, not a
-statistical proof. Count timeouts in the denominator and report `cost` as
-unknown until `usage.json` is wired.
+Run both arms on the same commit and keep attempts matched. The runner runs
+tasks sequentially and records `--workers` (default 1) in batch metadata, so
+interleave arms per task or reverse task order on alternating attempts if
+running subsets. Three attempts are diagnostic, not a statistical proof.
+Count timeouts in the denominator; `usage.json` and summary `cost_coverage`
+make missing cost visible instead of reporting zero.
 
 The same A/B pair is also shipped for OpenRouter, with model
 `openrouter/deepseek/deepseek-v4.1-flash-1214` in both the `model` field and
@@ -185,6 +330,11 @@ effectively the same median wall time (5.95 s vs 5.93 s). Combined with the
 for making hashline the default. Decision: keep `HARBOR_HASHLINE=1` opt-in;
 do not change the default.
 
+These dated numbers were produced before `usage.json` existed; they were
+computed externally from archived trace usage and the catalog rates now
+recorded in `evals/pricing/catalog.json`. They are historical context, not a
+result of the Phase A runner.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed
@@ -193,8 +343,11 @@ from the transcript. After a batch finishes:
 1. Read `results/<batch>/<task>/attempt-N/stdout.raw.log`.
 2. Edit that attempt's `verdict.json`: set `agentClaim`, and `falseSuccess`
    (`true` only on explicit success claim + proven check failure).
-3. Recompute the batch summary (no re-run):
+3. Recompute the batch summary (no re-run, writes `summary.json`, `SUMMARY.md`,
+   `batch-metadata.json`):
    `dotnet run --project tools/Harbor.Evals -c Release --no-build -- --tasks evals/tasks --profile evals/profiles/local.json --summarize <batch>`.
+   For an old batch without `pricing-snapshot.json`, cost stays unknown; add
+   `--reprice` to re-evaluate explicitly with the current catalog.
 
 ## Live-run disclaimer
 
@@ -207,8 +360,12 @@ close in time, randomized order, no cherry-picking, model id recorded,
 timeouts counted) only for behavioral changes; no automatic live
 non-regression gate.
 
-## Open (v1 / follow-ups, not v0)
+## Open (later phases / follow-ups)
 
-- `usage.json` cost wiring (full cost to success stays `unknown` until then).
-- Windows verifiers (`task.json → verifier.windows` is empty; Unix only).
+- Versioned suites and new realistic/behavioral tasks (Phase B).
+- Paired interleaving planner, evaluation plan and batch comparison (Phase C).
+- Budget flags, artifact split and compact job summaries (Phase C).
+- Deterministic tool repair diagnostics and experiments (Phase D).
+- Windows verifiers remain unsupported by design.
+- `full_cost_to_success` semantics stay open; the field remains null.
 - Short-lane timeouts (per-task 240 s, suite deadline 12 min) for live CI.

@@ -7,7 +7,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <AssemblyName>Harbor.Evals</AssemblyName>
-    <Description>External evals v0 runner: drives Harbor CLI on fixture tasks, verifies behavior independently. BCL-only.</Description>
+    <Description>External evals runner: drives Harbor CLI on fixture tasks, verifies behavior independently, writes usage and trace metrics. BCL + CSharpFunctionalExtensions.</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CSharpFunctionalExtensions"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.Evals.Tests"/>
+  </ItemGroup>
 
 </Project>
