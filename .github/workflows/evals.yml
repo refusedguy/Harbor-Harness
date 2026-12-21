@@ -21,6 +21,10 @@ on:
         description: "Task dirs under evals/tasks (comma-separated, empty = all)"
         required: false
         default: ""
+      suite:
+        description: "Suite manifest id under evals/suites (empty = all tasks)"
+        required: false
+        default: ""
       batch:
         description: "Results batch id prefix (empty = UTC timestamp)"
         required: false
@@ -155,6 +159,7 @@ jobs:
           EVAL_PROFILES: ${{ steps.key.outputs.profiles }}
           EVAL_ATTEMPTS: ${{ inputs.attempts || '1' }}
           EVAL_TASKS: ${{ inputs.tasks }}
+          EVAL_SUITE: ${{ inputs.suite }}
           EVAL_BATCH: ${{ inputs.batch }}
           KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -170,6 +175,7 @@ jobs:
               batch="${batch_base}-${slug}"
             fi
             args=(--tasks evals/tasks --profile "$profile" --attempts "$EVAL_ATTEMPTS" --batch "$batch")
+            if [ -n "$EVAL_SUITE" ]; then args+=(--suite "$EVAL_SUITE"); fi
             if [ -n "$EVAL_TASKS" ]; then args+=(--only "$EVAL_TASKS"); fi
             echo "== Running eval profile: $profile"
             dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"

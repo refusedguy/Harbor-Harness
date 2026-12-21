@@ -153,7 +153,8 @@ solves tasks. They are a different loop with a different gate, and they
 never block a merge.
 
 The runner is external (`tools/Harbor.Evals`) and v1 Phase A adds the
-measurement foundation: no runtime changes ship for it. Evals are
+measurement foundation while Phase B1 adds versioned suites: no runtime
+changes ship for either. Evals are
 Linux-only and an unsupported platform fails explicitly. Per attempt the
 runner copies a fixture into a workspace, copies the verifier aside
 outside the workspace, runs the CLI with a piped prompt and the workspace
@@ -165,10 +166,17 @@ SHA-256) is captured before the run, so constraints can tell what changed.
 
 Constraints are explicit: strict `readOnly`, `mustRemainUnchanged`,
 `mustNotModifyExisting`, `allowedChanges` and `forbiddenPaths` (plus the
-legacy `mustNotCreate`). A `--validate` pass checks tasks and profiles
+legacy `mustNotCreate`). Versioned suite manifests under `evals/suites/`
+select logical task sets (`--suite legacy-16`, `core`, `anchor`, `realistic`,
+`behavior`, `full`) without moving fixture directories; the four partition
+suites are disjoint, `legacy-16` is `core` + `anchor`, and `full` is their
+union. `--only` still intersects with the selected suite, tasks run once in
+deterministic id order, and suite id, version and labels flow into attempt
+and summary metadata. A `--validate` pass checks tasks, suites and profiles
 deterministically without API keys or network: IDs, schema version,
 prompt, fixture, Linux verifier and its non-empty script, positive
-timeouts, safe paths, constraint conflicts and profile consistency. The
+timeouts, safe paths, constraint conflicts, manifest shape, duplicate or
+unknown task references and profile consistency. The
 verifier trust boundary is pinned: verifier files and output are outside
 the agent workspace, verifier tampering and verifier infrastructure errors
 fail closed as `inconclusive` / `verifier_error` rather than an incorrect

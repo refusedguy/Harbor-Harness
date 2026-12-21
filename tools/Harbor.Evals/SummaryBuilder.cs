@@ -62,6 +62,8 @@ internal static class SummaryBuilder
         [JsonPropertyName("workers")] public int? Workers { get; set; }
         [JsonPropertyName("workers_values")] public int[] WorkersValues { get; set; } = [];
         [JsonPropertyName("suite")] public string? Suite { get; set; }
+        [JsonPropertyName("suite_version")] public int? SuiteVersion { get; set; }
+        [JsonPropertyName("suite_labels")] public string[] SuiteLabels { get; set; } = [];
         [JsonPropertyName("tasks")] public string[] Tasks { get; set; } = [];
         [JsonPropertyName("task_count")] public int TaskCount { get; set; }
         [JsonPropertyName("total_attempts")] public int TotalAttempts { get; set; }
@@ -293,6 +295,9 @@ internal static class SummaryBuilder
         public string? ProfileFingerprint;
         public int? Seed;
         public int? Workers;
+        public string? Suite;
+        public int? SuiteVersion;
+        public string[] SuiteLabels = [];
         public bool HasClaim;
         public bool FalseSuccess;
         public string AttemptDir = string.Empty;
@@ -389,6 +394,9 @@ internal static class SummaryBuilder
                 ProfileFingerprint = GetStringLoose(attempt, "profile_fingerprint") ?? GetStringLoose(attempt, "profileFingerprint"),
                 Seed = GetIntLoose(attempt, "seed"),
                 Workers = GetIntLoose(attempt, "workers"),
+                Suite = GetStringLoose(attempt, "suite"),
+                SuiteVersion = GetIntLoose(attempt, "suite_version"),
+                SuiteLabels = GetStringArrayLoose(attempt, "suite_labels"),
                 AttemptDir = attemptDir,
             };
             input.HasClaim = TryGetLoose(verdict, out JsonElement claim, "AgentClaim", "agentClaim")
@@ -1034,6 +1042,14 @@ internal static class SummaryBuilder
                 endedUtc = input.EndedUtc;
         }
 
+        int[] suiteVersions = ManyInts(inputs.Select(i => i.SuiteVersion));
+        string? suite = Single(inputs.Select(i => i.Suite));
+        string[] suiteLabels = inputs.SelectMany(i => i.SuiteLabels ?? [])
+            .Where(label => !string.IsNullOrWhiteSpace(label))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(label => label, StringComparer.Ordinal)
+            .ToArray();
+
         return new BatchMetadata
         {
             SchemaVersion = 1,
@@ -1050,7 +1066,9 @@ internal static class SummaryBuilder
             Seeds = seeds,
             Workers = workersValues.Length == 1 ? workersValues[0] : null,
             WorkersValues = workersValues,
-            Suite = null,
+            Suite = suite,
+            SuiteVersion = suite is not null && suiteVersions.Length == 1 ? suiteVersions[0] : null,
+            SuiteLabels = suiteLabels,
             Tasks = tasks,
             TaskCount = tasks.Length,
             TotalAttempts = inputs.Count,
@@ -1142,6 +1160,8 @@ internal static class SummaryBuilder
         md.AppendLine($"Model: {summary.Metadata.Model ?? "unknown"}");
         md.AppendLine($"Profile: {summary.Metadata.Profile ?? "n/a"}");
         md.AppendLine($"Commit: {summary.Metadata.HarborCommit ?? "unknown"}");
+        if (!string.IsNullOrWhiteSpace(summary.Metadata.Suite))
+            md.AppendLine($"Suite: {summary.Metadata.Suite}");
         md.AppendLine($"Tasks: {summary.Metadata.TaskCount}");
         md.AppendLine($"Attempts per task: {summary.Metadata.AttemptsPerTask}");
         md.AppendLine($"Total attempts: {summary.Attempts}");
@@ -1265,6 +1285,17 @@ internal static class SummaryBuilder
         TryGetLoose(root, out JsonElement value, names) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+
+    private static string[] GetStringArrayLoose(JsonElement root, params string[] names)
+    {
+        if (!TryGetLoose(root, out JsonElement value, names) || value.ValueKind != JsonValueKind.Array)
+            return [];
+        return value.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => item.GetString() ?? string.Empty)
+            .Where(item => item.Length > 0)
+            .ToArray();
+    }
 
     private static int? GetIntLoose(JsonElement root, params string[] names) =>
         TryGetLoose(root, out JsonElement value, names) && value.ValueKind == JsonValueKind.Number

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Harbor.Evals.Constraints;
+using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 
 namespace Harbor.Evals;
@@ -39,7 +40,10 @@ internal static class ArtifactWriter
         string? profile = null,
         string? profile_fingerprint = null,
         int? seed = null,
-        int workers = 1);
+        int workers = 1,
+        string? suite = null,
+        int? suite_version = null,
+        string[]? suite_labels = null);
 
     public static AttemptVerdict Decide(
         ProcessDriver.DriveResult drive,
@@ -92,7 +96,8 @@ internal static class ArtifactWriter
         TraceStatsArtifact traceStats,
         SecretRedactor redactor,
         int? seed,
-        int workers)
+        int workers,
+        SuiteManifest? suite = null)
     {
         File.WriteAllText(Path.Combine(attemptRoot, "stdout.raw.log"), redactor.Redact(drive.Stdout));
         File.WriteAllText(Path.Combine(attemptRoot, "stderr.raw.log"), redactor.Redact(drive.Stderr));
@@ -139,7 +144,10 @@ internal static class ArtifactWriter
                 profile: RelativeProfilePath(profile),
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
-                workers: workers), ArtifactJsonContext.Default.AttemptRecord));
+                workers: workers,
+                suite: suite?.Id,
+                suite_version: suite?.Version,
+                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
@@ -151,7 +159,8 @@ internal static class ArtifactWriter
         string batchId,
         int attempt,
         int? seed,
-        int workers)
+        int workers,
+        SuiteManifest? suite = null)
     {
         Directory.CreateDirectory(attemptRoot);
         var now = DateTimeOffset.UtcNow;
@@ -178,7 +187,10 @@ internal static class ArtifactWriter
                 profile: RelativeProfilePath(profile),
                 profile_fingerprint: profile.ProfileFingerprint,
                 seed: seed,
-                workers: workers), ArtifactJsonContext.Default.AttemptRecord));
+                workers: workers,
+                suite: suite?.Id,
+                suite_version: suite?.Version,
+                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
         var verdict = new AttemptVerdict("harness_error", "error", "inconclusive", "not_evaluated", null, null, "harness_error");
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));

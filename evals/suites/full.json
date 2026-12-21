@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "full",
+  "version": 1,
+  "labels": ["full", "aggregate"],
+  "description": "All available tasks: the union of core, anchor, realistic and behavior.",
+  "tasks": [
+    "anchor-block-replace",
+    "anchor-crlf-insert-delete",
+    "anchor-duplicate-line",
+    "anchor-indentation-nested",
+    "anchor-large-window",
+    "anchor-stale-drift",
+    "fix-empty-input",
+    "guard-divide",
+    "json-edit-port",
+    "keep-public-api",
+    "multi-file-todo",
+    "py-cli-guard",
+    "py-fix-failing-test",
+    "py-total-guard",
+    "readonly-diagnosis",
+    "shell-sorted-list"
+  ]
+}

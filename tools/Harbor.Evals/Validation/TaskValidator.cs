@@ -79,21 +79,40 @@ internal static class TaskValidator
             return;
         }
 
-        if (!IsSafeId(id))
+        if (!EvalPath.IsSafeName(id))
             report.Add("task", taskName, "id_invalid", $"Task id '{id}' must be a single safe name.");
         if (seenIds is not null && !seenIds.Add(id))
             report.Add("task", taskName, "id_duplicate", $"Duplicate task id '{id}'.");
     }
 
-    private static bool IsSafeId(string id)
+    /// <summary>Task ids discoverable in a tasks root; malformed tasks are reported by task validation.</summary>
+    public static HashSet<string> DiscoverTaskIds(string tasksRoot)
     {
-        foreach (char c in id)
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        string root = Path.GetFullPath(tasksRoot);
+        if (!Directory.Exists(root))
+            return ids;
+
+        foreach (string taskDir in Directory.GetDirectories(root).OrderBy(Path.GetFileName, StringComparer.Ordinal))
         {
-            if (!(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.'))
-                return false;
+            string taskJsonPath = Path.Combine(taskDir, "task.json");
+            if (!File.Exists(taskJsonPath))
+                continue;
+            try
+            {
+                EvalTask? task = JsonSerializer.Deserialize(
+                    File.ReadAllText(taskJsonPath), EvalContractJsonContext.Default.EvalTask);
+                string id = task?.Id?.Trim() ?? string.Empty;
+                if (id.Length > 0)
+                    ids.Add(id);
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+                _ = ex;
+            }
         }
 
-        return id is not "." and not "..";
+        return ids;
     }
 
     private static void ValidatePrompt(EvalTask task, string dir, string taskName, ValidationReport report)
