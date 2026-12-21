@@ -22,7 +22,7 @@ namespace Harbor.Ipc.Tests;
 ///     <para>
 ///         <b>Why this matters:</b> even with perfect unit tests for each
 ///         layer, the full pipeline can break in subtle ways (wrong key
-///         ordering on a derived request type, missing <c>[Union]</c> tag,
+///         ordering on a derived request type, missing <c>[UnionTag]</c> tag,
 ///         per-stream write-lock deadlock, etc.). These integration tests
 ///         catch all of those in one shot.
 ///     </para>

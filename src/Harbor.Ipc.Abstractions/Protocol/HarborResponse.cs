@@ -33,9 +33,9 @@ namespace Harbor.Ipc.Protocol;
 ///     </para>
 /// </remarks>
 [MessagePackObject]
-[Union(0, typeof(OkResponse))]
-[Union(1, typeof(ErrorResponse))]
-[Union(2, typeof(EventEnvelope))]
+[UnionTag(typeof(OkResponse), 0)]
+[UnionTag(typeof(ErrorResponse), 1)]
+[UnionTag(typeof(EventEnvelope), 2)]
 public abstract record HarborResponse
 {
     /// <summary>
@@ -82,7 +82,7 @@ public sealed record ErrorResponse : HarborResponse
 /// </summary>
 /// <remarks>
 ///     <see cref="Event" /> is MessagePack-serialized using the
-///     <c>[Union]</c> tag on <see cref="HarborEvent" />. The wire form of an
+///     <c>[UnionTag]</c> tag on <see cref="HarborEvent" />. The wire form of an
 ///     EventEnvelope is therefore:
 ///     <c>[tag=2][RequestId=Guid.Empty][event-bytes][sequence][target]</c>.
 ///     Keys 2/3 were appended in sprint 6 (A1/A3): array-format MessagePack

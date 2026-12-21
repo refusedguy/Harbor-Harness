@@ -496,23 +496,22 @@ then the default arm invents an answer. Every instance in #578 is the default ar
 - `src/Harbor.Abstractions.Contracts/Models/ChatLine.cs` — `ChatRole`, 7 members,
   in **`Harbor.Abstractions.Models`** (same folder-vs-namespace gap).
 - `src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs::HarborEventData` — 14 MessagePack
-  `[Union(n, typeof(T))]` tags whose doc comment (`:11`) says they "MUST match
+  `[UnionTag(typeof(T), n)]` tags whose doc comment (`:11`) says they "MUST match
   the `HarborEventKind` enum values exactly". Here the namespace **does** match
   the project (`Harbor.Ipc.Protocol`), which is exactly why the previous bullet
   is worth writing down. The tag table and the `HarborEventKind` enum are
   snapshotted in the generated [`docs/IPC_UNION_POINTS.json`](./IPC_UNION_POINTS.json)
   by `harbor-gates gen-artifacts --write`.
 
-<!-- check-doc-cites: allow-unwired HarborEventKind — the enum IS the contract, enforced without naming it: the tags above are `[Union(0, …)]`, `[Union(1, …)]`, integer keys that must equal the enum's members in order (src/Harbor.Ipc.Abstractions/HarborEvent.cs::HarborEventKind). The coupling is positional, so the name never has to appear at a second site for the compiler or any reader to see it — which is exactly what a name-in-a-second-file heuristic cannot detect. -->
-- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs::HarborRequest` — 16 MessagePack
-  `[Union(n, typeof(T))]` tags, the request union the guard grades as
+<!-- check-doc-cites: allow-unwired HarborEventKind — the enum IS the contract, enforced without naming it: the tags above are `[UnionTag(typeof(...), 0)]`, integer keys that must equal the enum's members in order (src/Harbor.Ipc.Abstractions/HarborEvent.cs::HarborEventKind). The coupling is positional, so the name never has to appear at a second site for the compiler or any reader to see it — which is exactly what a name-in-a-second-file heuristic cannot detect. -->
+- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs::HarborRequest` — 17 MessagePack
+  `[UnionTag(typeof(T), n)]` tags, the request union the guard grades as
   `HarborRequest` since #485. Unlike the three above, the guard does **not** read
-  its members off the tags: `MessagePack.UnionAttribute` exposes only `Key` as a
-  public member in 3.1.x, so a tag census yields integers and no names. It reads
-  the type system instead — which is the stronger source anyway, because it also
-  names a subtype added *without* a tag, and tag coverage is already owned by
-  MessagePack's analyzer plus `ProtocolSerializationTests` (which round-trips
-  every subtype through the abstract base, so an untagged member fails there).
+  its members off the tags: it reads the type system instead — which is the
+  stronger source anyway, because it also names a subtype added *without* a tag,
+  and tag coverage is already owned by MessagePack's analyzer plus
+  `ProtocolSerializationTests` (which round-trips every subtype through the
+  abstract base, so an untagged member fails there).
 
 These are exactly the lists rule 3 is about, and rule 4 is what keeps them honest:
 the guard reads the member set **by reflection** rather than from a typed-out

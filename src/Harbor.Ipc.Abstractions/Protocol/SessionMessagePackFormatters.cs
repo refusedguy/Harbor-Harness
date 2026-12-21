@@ -3,7 +3,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
 
 namespace Harbor.Ipc.Protocol;
 
@@ -21,118 +21,209 @@ namespace Harbor.Ipc.Protocol;
 ///     enums are encoded as their underlying int without the dynamic enum
 ///     resolver, which is not available under NativeAOT.
 /// </remarks>
-public sealed class SessionMessagePackFormatter : IMessagePackFormatter<Session?>
+public sealed partial class SessionMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Session?>
 {
-    private static readonly SessionMetadataMessagePackFormatter MetadataFormatter = new();
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+    }
 
-    public void Serialize(
-        ref MessagePackWriter writer,
-        Session? value,
-        MessagePackSerializerOptions options)
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Session? value)
     {
         if (value is null)
         {
-            writer.WriteNil();
+            buffer.WriteNil();
             return;
         }
 
+        SessionMessageBodies.WriteSession(ref buffer, value);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Session? value)
+    {
+        if (buffer.TryReadNil())
+        {
+            value = null;
+            return;
+        }
+
+        value = SessionMessageBodies.ReadSession(ref buffer, ref state);
+    }
+}
+
+/// <summary>MessagePack encoding for <see cref="SessionMetadata" /> — see <see cref="SessionMessagePackFormatter{TWriteBuffer, TReadBuffer}" />.</summary>
+public sealed partial class SessionMetadataMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, SessionMetadata?>
+{
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+    }
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, SessionMetadata? value)
+    {
+        if (value is null)
+        {
+            buffer.WriteNil();
+            return;
+        }
+
+        SessionMessageBodies.WriteSessionMetadata(ref buffer, value);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref SessionMetadata? value)
+    {
+        if (buffer.TryReadNil())
+        {
+            value = null;
+            return;
+        }
+
+        value = SessionMessageBodies.ReadSessionMetadata(ref buffer, ref state);
+    }
+}
+
+/// <summary>Wire encoding for the <c>ProviderId</c> value object (string wrapper).</summary>
+public sealed partial class ProviderIdMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, ProviderId?>
+{
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+    }
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, ProviderId? value)
+    {
+        if (value is null)
+        {
+            buffer.WriteNil();
+            return;
+        }
+
+        SessionMessageBodies.WriteProviderId(ref buffer, value);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref ProviderId? value)
+    {
+        if (buffer.TryReadNil())
+        {
+            value = null;
+            return;
+        }
+
+        value = SessionMessageBodies.ReadProviderId(ref buffer);
+    }
+}
+
+/// <summary>Wire encoding for <see cref="ToolDescriptor" /> — schema travels as raw JSON text.</summary>
+public sealed partial class ToolDescriptorMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, ToolDescriptor?>
+{
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+    }
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, ToolDescriptor? value)
+    {
+        if (value is null)
+        {
+            buffer.WriteNil();
+            return;
+        }
+
+        SessionMessageBodies.WriteToolDescriptor(ref buffer, value);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref ToolDescriptor? value)
+    {
+        if (buffer.TryReadNil())
+        {
+            value = null;
+            return;
+        }
+
+        value = SessionMessageBodies.ReadToolDescriptor(ref buffer, ref state);
+    }
+}
+
+internal static class SessionMessageBodies
+{
+    public static void WriteSession<TWriteBuffer>(ref TWriteBuffer writer, Session value)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+    {
         writer.WriteArrayHeader(15);
-        writer.Write(value.Id);
-        writer.Write(value.ProjectId);
-        writer.Write(value.Directory);
-        writer.Write(value.Title);
-        writer.Write(value.Agent);
-        writer.Write(value.Model);
-        writer.Write(value.ProviderId);
+        DomainWire.WriteString(ref writer, value.Id);
+        DomainWire.WriteString(ref writer, value.ProjectId);
+        DomainWire.WriteString(ref writer, value.Directory);
+        DomainWire.WriteString(ref writer, value.Title);
+        DomainWire.WriteString(ref writer, value.Agent);
+        DomainWire.WriteString(ref writer, value.Model);
+        DomainWire.WriteString(ref writer, value.ProviderId);
 
         DomainWire.WriteDateTimeOffset(ref writer, value.CreatedAt);
         DomainWire.WriteDateTimeOffset(ref writer, value.UpdatedAt);
 
-        MetadataFormatter.Serialize(ref writer, value.Metadata, options);
+        WriteSessionMetadata(ref writer, value.Metadata);
 
         DomainWire.WriteString(ref writer, value.ParentSessionId);
-        writer.Write((int)value.Status);
+        writer.WriteInt32((int)value.Status);
         DomainWire.WriteString(ref writer, value.GitBranch);
-        writer.Write(value.GitIsDirty);
-        writer.Write((int)value.Kind);
+        writer.WriteBoolean(value.GitIsDirty);
+        writer.WriteInt32((int)value.Kind);
     }
 
-    public Session? Deserialize(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options)
+    public static Session ReadSession<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        if (reader.TryReadNil())
+        int fieldCount = reader.ReadArrayHeader(ref state);
+        if (fieldCount != 14 && fieldCount != 15)
         {
-            return null;
+            throw new MessagePackSerializationException(
+                $"Session payload expects 14 or 15 fields, found {fieldCount}.");
         }
 
-        options.Security.DepthStep(ref reader);
-        try
-        {
-            int fieldCount = reader.ReadArrayHeader();
-            if (fieldCount != 14 && fieldCount != 15)
-            {
-                throw new MessagePackSerializationException(
-                    $"Session payload expects 14 or 15 fields, found {fieldCount}.");
-            }
+        string id = DomainWire.ReadString(ref reader)!;
+        string projectId = DomainWire.ReadString(ref reader)!;
+        string directory = DomainWire.ReadString(ref reader)!;
+        string title = DomainWire.ReadString(ref reader)!;
+        string agent = DomainWire.ReadString(ref reader)!;
+        string model = DomainWire.ReadString(ref reader)!;
+        string providerId = DomainWire.ReadString(ref reader)!;
 
-            string id = reader.ReadString()!;
-            string projectId = reader.ReadString()!;
-            string directory = reader.ReadString()!;
-            string title = reader.ReadString()!;
-            string agent = reader.ReadString()!;
-            string model = reader.ReadString()!;
-            string providerId = reader.ReadString()!;
+        DateTimeOffset createdAt = DomainWire.ReadDateTimeOffset(ref reader);
+        DateTimeOffset updatedAt = DomainWire.ReadDateTimeOffset(ref reader);
+        SessionMetadata metadata = ReadSessionMetadata(ref reader, ref state)!;
 
-            DateTimeOffset createdAt = DomainWire.ReadDateTimeOffset(ref reader);
-            DateTimeOffset updatedAt = DomainWire.ReadDateTimeOffset(ref reader);
-            SessionMetadata metadata = MetadataFormatter.Deserialize(ref reader, options)!;
+        string? parentSessionId = DomainWire.ReadString(ref reader);
+        var status = (SessionStatus)reader.ReadInt32();
+        string? gitBranch = DomainWire.ReadString(ref reader);
+        bool gitIsDirty = reader.ReadBoolean();
+        // Append-only field: pre-kind peers stop at 14 fields.
+        var kind = fieldCount == 15 ? (SessionKind)reader.ReadInt32() : SessionKind.User;
 
-            string? parentSessionId = DomainWire.ReadString(ref reader);
-            var status = (SessionStatus)reader.ReadInt32();
-            string? gitBranch = DomainWire.ReadString(ref reader);
-            bool gitIsDirty = reader.ReadBoolean();
-            // Append-only field: pre-kind peers stop at 14 fields.
-            var kind = fieldCount == 15 ? (SessionKind)reader.ReadInt32() : SessionKind.User;
-
-            return Session.Rehydrate(
-                id: id,
-                projectId: projectId,
-                directory: directory,
-                title: title,
-                agent: agent,
-                model: model,
-                providerId: providerId,
-                createdAt: createdAt,
-                updatedAt: updatedAt,
-                metadata: metadata,
-                parentSessionId: parentSessionId,
-                status: status,
-                gitBranch: gitBranch,
-                gitIsDirty: gitIsDirty,
-                kind: kind);
-        }
-        finally
-        {
-            reader.Depth--;
-        }
+        return Session.Rehydrate(
+            id: id,
+            projectId: projectId,
+            directory: directory,
+            title: title,
+            agent: agent,
+            model: model,
+            providerId: providerId,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            metadata: metadata,
+            parentSessionId: parentSessionId,
+            status: status,
+            gitBranch: gitBranch,
+            gitIsDirty: gitIsDirty,
+            kind: kind);
     }
-}
 
-/// <summary>MessagePack encoding for <see cref="SessionMetadata" /> — see <see cref="SessionMessagePackFormatter" />.</summary>
-public sealed class SessionMetadataMessagePackFormatter : IMessagePackFormatter<SessionMetadata?>
-{
-    public void Serialize(
-        ref MessagePackWriter writer,
-        SessionMetadata? value,
-        MessagePackSerializerOptions options)
+    public static void WriteSessionMetadata<TWriteBuffer>(ref TWriteBuffer writer, SessionMetadata value)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
     {
-        if (value is null)
-        {
-            writer.WriteNil();
-            return;
-        }
-
+        // Wire-compatible with v3: the declared array length is 10 even though
+        // the historical payload carries these 9 fields.
         writer.WriteArrayHeader(10);
         DomainWire.WriteDecimal(ref writer, value.Cost);
         writer.WriteInt32(value.TokensInput);
@@ -141,146 +232,107 @@ public sealed class SessionMetadataMessagePackFormatter : IMessagePackFormatter<
         writer.WriteInt32(value.TokensCacheRead);
         writer.WriteInt32(value.TokensCacheWrite);
         writer.WriteInt32(value.MessageCount);
-        writer.Write(value.IsCostKnown);
+        writer.WriteBoolean(value.IsCostKnown);
         DomainWire.WriteNullableLong(ref writer, value.TimeCompacting?.Ticks);
     }
 
-    public SessionMetadata? Deserialize(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options)
+    public static SessionMetadata? ReadSessionMetadata<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
         if (reader.TryReadNil())
         {
             return null;
         }
 
-        options.Security.DepthStep(ref reader);
-        try
+        int fieldCount = reader.ReadArrayHeader(ref state);
+        if (fieldCount != 10)
         {
-            int fieldCount = reader.ReadArrayHeader();
-            if (fieldCount != 10)
-            {
-                throw new MessagePackSerializationException(
-                    $"SessionMetadata payload expects 10 fields, found {fieldCount}.");
-            }
-
-            decimal cost = DomainWire.ReadDecimal(ref reader);
-            int tokensInput = reader.ReadInt32();
-            int tokensOutput = reader.ReadInt32();
-            int tokensReasoning = reader.ReadInt32();
-            int tokensCacheRead = reader.ReadInt32();
-            int tokensCacheWrite = reader.ReadInt32();
-            int messageCount = reader.ReadInt32();
-            bool isCostKnown = reader.ReadBoolean();
-            long? ticks = DomainWire.ReadNullableLong(ref reader);
-            TimeSpan? timeCompacting = ticks.HasValue ? TimeSpan.FromTicks(ticks.Value) : null;
-
-            return new SessionMetadata(
-                cost, tokensInput, tokensOutput, tokensReasoning,
-                tokensCacheRead, tokensCacheWrite, messageCount, timeCompacting, isCostKnown);
-        }
-        finally
-        {
-            reader.Depth--;
-        }
-    }
-}
-
-/// <summary>Wire encoding for the <c>ProviderId</c> value object (string wrapper).</summary>
-public sealed class ProviderIdMessagePackFormatter : IMessagePackFormatter<ProviderId?>
-{
-    public void Serialize(ref MessagePackWriter writer, ProviderId? value, MessagePackSerializerOptions options)
-    {
-        if (value is null)
-        {
-            writer.WriteNil();
-            return;
+            throw new MessagePackSerializationException(
+                $"SessionMetadata payload expects 10 fields, found {fieldCount}.");
         }
 
-        writer.Write(value.Value);
+        decimal cost = DomainWire.ReadDecimal(ref reader);
+        int tokensInput = reader.ReadInt32();
+        int tokensOutput = reader.ReadInt32();
+        int tokensReasoning = reader.ReadInt32();
+        int tokensCacheRead = reader.ReadInt32();
+        int tokensCacheWrite = reader.ReadInt32();
+        int messageCount = reader.ReadInt32();
+        bool isCostKnown = reader.ReadBoolean();
+        long? ticks = DomainWire.ReadNullableLong(ref reader);
+        TimeSpan? timeCompacting = ticks.HasValue ? TimeSpan.FromTicks(ticks.Value) : null;
+
+        return new SessionMetadata(
+            cost, tokensInput, tokensOutput, tokensReasoning,
+            tokensCacheRead, tokensCacheWrite, messageCount, timeCompacting, isCostKnown);
     }
 
-    public ProviderId? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public static void WriteProviderId<TWriteBuffer>(ref TWriteBuffer writer, ProviderId value)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
     {
-        if (reader.TryReadNil())
-        {
-            return null;
-        }
-
-        string raw = reader.ReadString()!;
-        return ProviderId.Create(raw);
+        DomainWire.WriteString(ref writer, value.Value);
     }
-}
 
-/// <summary>Wire encoding for <see cref="ToolDescriptor" /> — schema travels as raw JSON text.</summary>
-public sealed class ToolDescriptorMessagePackFormatter : IMessagePackFormatter<ToolDescriptor?>
-{
-    public void Serialize(ref MessagePackWriter writer, ToolDescriptor? value, MessagePackSerializerOptions options)
+    public static ProviderId? ReadProviderId<TReadBuffer>(ref TReadBuffer reader)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        if (value is null)
-        {
-            writer.WriteNil();
-            return;
-        }
+        string? raw = DomainWire.ReadString(ref reader);
+        return raw is null ? null : ProviderId.Create(raw);
+    }
 
+    public static void WriteToolDescriptor<TWriteBuffer>(ref TWriteBuffer writer, ToolDescriptor value)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+    {
         writer.WriteArrayHeader(7);
-        writer.Write(value.Name.Value);
-        writer.Write(value.DisplayName);
-        writer.Write(value.Description);
-        writer.Write(value.Schema.RootElement.GetRawText());
+        DomainWire.WriteString(ref writer, value.Name.Value);
+        DomainWire.WriteString(ref writer, value.DisplayName);
+        DomainWire.WriteString(ref writer, value.Description);
+        writer.WriteString(value.Schema.RootElement.GetRawText());
         writer.WriteInt32((int)value.ExecutionMode);
         DomainWire.WriteString(ref writer, value.PromptSnippet);
 
         writer.WriteArrayHeader(value.PromptGuidelines.Count);
         foreach (string guideline in value.PromptGuidelines)
         {
-            writer.Write(guideline);
+            DomainWire.WriteString(ref writer, guideline);
         }
     }
 
-    public ToolDescriptor? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public static ToolDescriptor ReadToolDescriptor<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
     {
-        if (reader.TryReadNil())
+        int fieldCount = reader.ReadArrayHeader(ref state);
+        if (fieldCount != 7)
         {
-            return null;
+            throw new MessagePackSerializationException(
+                $"ToolDescriptor payload expects 7 fields, found {fieldCount}.");
         }
 
-        options.Security.DepthStep(ref reader);
-        try
+        string name = DomainWire.ReadString(ref reader)!;
+        string displayName = DomainWire.ReadString(ref reader)!;
+        string description = DomainWire.ReadString(ref reader)!;
+        string schemaJson = DomainWire.ReadString(ref reader)!;
+        var executionMode = (ExecutionMode)reader.ReadInt32();
+        string? promptSnippet = DomainWire.ReadString(ref reader);
+
+        int guidelineCount = reader.ReadArrayHeader(ref state);
+        var guidelines = new string[guidelineCount];
+        for (int i = 0; i < guidelineCount; i++)
         {
-            int fieldCount = reader.ReadArrayHeader();
-            if (fieldCount != 7)
-            {
-                throw new MessagePackSerializationException(
-                    $"ToolDescriptor payload expects 7 fields, found {fieldCount}.");
-            }
-
-            string name = reader.ReadString()!;
-            string displayName = reader.ReadString()!;
-            string description = reader.ReadString()!;
-            string schemaJson = reader.ReadString()!;
-            var executionMode = (ExecutionMode)reader.ReadInt32();
-            string? promptSnippet = DomainWire.ReadString(ref reader);
-
-            int guidelineCount = reader.ReadArrayHeader();
-            var guidelines = new string[guidelineCount];
-            for (int i = 0; i < guidelineCount; i++)
-            {
-                guidelines[i] = reader.ReadString()!;
-            }
-
-            return new ToolDescriptor(
-                ToolName.Create(name),
-                displayName,
-                description,
-                JsonDocument.Parse(schemaJson),
-                executionMode,
-                promptSnippet,
-                guidelines);
+            guidelines[i] = DomainWire.ReadString(ref reader)!;
         }
-        finally
-        {
-            reader.Depth--;
-        }
+
+        return new ToolDescriptor(
+            ToolName.Create(name),
+            displayName,
+            description,
+            JsonDocument.Parse(schemaJson),
+            executionMode,
+            promptSnippet,
+            guidelines);
     }
 }

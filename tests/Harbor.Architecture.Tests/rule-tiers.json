@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96847,
+    "tree_lines": 96844,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -1153,7 +1153,7 @@
       "kind": "guard",
       "note": null,
       "tests": 5,
-      "file_lines": 1024,
+      "file_lines": 1021,
       "subject": "A switch over a union is exhaustive, with no wildcard arm.",
       "checks": "Reads the union members through reflection and compares them with the switch arms found in the source; a wildcard arm is reported.",
       "defect_signal": "A switch over a union silently fell through for a member added later, so the new member rendered as the default.",

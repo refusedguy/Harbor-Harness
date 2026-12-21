@@ -6,8 +6,6 @@ using Harbor.Abstractions.Tools;
 using Harbor.Ipc.Protocol;
 using Harbor.TestKit;
 using MessagePack;
-using MessagePack.Formatters;
-using MessagePack.Resolvers;
 
 namespace Harbor.Ipc.Tests;
 
@@ -15,7 +13,7 @@ namespace Harbor.Ipc.Tests;
 ///     Tests that every <see cref="HarborRequest" /> and
 ///     <see cref="HarborResponse" /> subtype round-trips through
 ///     MessagePack serialization without losing data. This catches
-///     <c>[Key]</c> ordering bugs and missing <c>[Union]</c> tags early
+///     <c>[Key]</c> ordering bugs and missing <c>[UnionTag]</c> tags early
 ///     — long before they reach a non-.NET client.
 /// </summary>
 [NotInParallel("ipc")]
@@ -174,9 +172,14 @@ namespace Harbor.Ipc.Tests;
             await Assert.That(deserialized.GetType()).IsEqualTo(sample.GetType());
 
             byte[] explicitBytes = WireCodec.SerializeEventData(sample);
+            await Assert.That(bytes.AsSpan().SequenceEqual(explicitBytes)).IsTrue()
+                .Because($"{sample.GetType().Name} must keep the v3 union wire shape");
             HarborEventData? explicitBack = WireCodec.DeserializeEventData(explicitBytes);
             await Assert.That(explicitBack).IsNotNull();
             await Assert.That(explicitBack!.GetType()).IsEqualTo(sample.GetType());
+
+            HarborEventData generatedBack = MessagePackSerializer.Deserialize<HarborEventData>(explicitBytes);
+            await Assert.That(generatedBack.GetType()).IsEqualTo(sample.GetType());
         }
     }
 
@@ -537,21 +540,8 @@ namespace Harbor.Ipc.Tests;
     [Test]
     public async Task Domain_Formatters_Work_Without_StandardResolver()
     {
-        IMessagePackFormatter[] formatters =
-        [
-            new SessionMessagePackFormatter(),
-            new SessionMetadataMessagePackFormatter(),
-            new ProviderIdMessagePackFormatter(),
-            new ToolDescriptorMessagePackFormatter(),
-            new AgentMessageMessagePackFormatter(),
-            new AssistantMessageMessagePackFormatter(),
-            new ToolResultMessageMessagePackFormatter(),
-            new ToolResultMessagePackFormatter(),
-            new LlmEventMessagePackFormatter(),
-            new ModelInfoMessagePackFormatter()
-        ];
-        var options = MessagePackSerializerOptions.Standard.WithResolver(
-            CompositeResolver.Create(formatters, Array.Empty<IFormatterResolver>()));
+        var options = new MessagePackSerializerOptions(
+            new MessagePackFormatterResolver(new DomainMessagePackFormatterFactory()));
 
         var session = Harbor.Abstractions.Models.Session.Create("/tmp", "code", "deepseek", "m1")
             with { Status = SessionStatus.Done };

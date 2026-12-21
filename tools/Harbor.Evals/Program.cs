@@ -340,7 +340,7 @@ internal static class Program
 
         string verificationOut = Path.Combine(attemptRoot, "verification-output.json");
         var verify = await VerifierRunner.RunAsync(task, prep.VerifierDir, prep.WorkspaceDir,
-            verificationOut, task.VerifierTimeoutSeconds, ct, prep.Verifier);
+            verificationOut, task.VerifierTimeoutSeconds, ct, prep.Verifier, prep.Root);
 
         var verdict = ArtifactWriter.Decide(drive, verify, prep.Initial, after, task);
         AttemptUsage usage = UsageAccumulator.Build(attemptRoot, profile.Provider, profile.Model, snapshot);

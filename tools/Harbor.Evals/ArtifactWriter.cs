@@ -125,7 +125,7 @@ internal static class ArtifactWriter
         File.WriteAllText(Path.Combine(attemptRoot, "trace-stats.json"),
             JsonSerializer.Serialize(traceStats, ArtifactJsonContext.Default.TraceStatsArtifact));
         File.WriteAllText(Path.Combine(attemptRoot, "environment.json"),
-            JsonSerializer.Serialize(EnvironmentProbe.Describe(), ArtifactJsonContext.Default.EvalEnvironment));
+            JsonSerializer.Serialize(EnvironmentProbe.Describe(task.SkillsFixture), ArtifactJsonContext.Default.EvalEnvironment));
         File.WriteAllText(Path.Combine(attemptRoot, "attempt.json"),
             JsonSerializer.Serialize(new AttemptRecord(
                 batch: batchId,

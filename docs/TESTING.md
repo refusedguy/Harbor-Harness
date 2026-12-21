@@ -155,16 +155,19 @@ never block a merge.
 The runner is external (`tools/Harbor.Evals`). v1 Phase A adds the
 measurement foundation, Phase B1 adds versioned suites, Phase B2 adds three
 realistic tasks, Phase B3 adds realistic drift and conflicting-requirements
-tasks, and Phase C1 adds the paired run planner. No runtime changes ship for
-these phases. Evals are
+tasks, Phase B4 adds skill, spill and headless-policy behavior tasks, and
+Phase C1 adds the paired run planner. No runtime changes ship for these
+phases. Evals are
 Linux-only and an unsupported platform fails explicitly. Per attempt the
 runner copies a fixture into a workspace, copies the verifier aside
 outside the workspace, runs the CLI with a piped prompt and the workspace
 as the working directory, kills the process tree on timeout, and captures
-raw output and the event log. The isolated HOME has explicitly empty
-synthetic skill roots and does not inherit personal host skills or
-unrelated host environment variables. The initial file manifest (path to
-SHA-256) is captured before the run, so constraints can tell what changed.
+raw output and the event log. The isolated HOME starts with explicitly empty
+synthetic skill roots and does not inherit personal host skills or unrelated
+host environment variables; a task may seed a fixed synthetic skill catalog
+(`skillsDirectory`) and permission rules (`permissionRulesFile`) without
+touching host files. The initial file manifest (path to SHA-256) is captured
+before the run, so constraints can tell what changed.
 
 Constraints are explicit: strict `readOnly`, `mustRemainUnchanged`,
 `mustNotModifyExisting`, `allowedChanges` and `forbiddenPaths` (plus the
@@ -178,11 +181,14 @@ and summary metadata. A `--validate` pass checks tasks, suites and profiles
 deterministically without API keys or network: IDs, schema version,
 prompt, fixture, Linux verifier and its non-empty script, positive
 timeouts, safe paths, constraint conflicts, manifest shape, duplicate or
-unknown task references and profile consistency. The
+unknown task references, task home fixtures and profile consistency. The
 verifier trust boundary is pinned: verifier files and output are outside
 the agent workspace, verifier tampering and verifier infrastructure errors
 fail closed as `inconclusive` / `verifier_error` rather than an incorrect
-agent solution, and an empty `checks` array is never a pass. The manifest
+agent solution, and an empty `checks` array is never a pass. Behavior tasks
+emit objective and `behavioral` checks from the same trusted verifier and
+pass the `{attempt}` placeholder so the verifier can inspect Harbor's trace
+and spill directories outside the workspace. The manifest
 comparison proves the final state only; it cannot prove a file was not
 created and deleted temporarily during the attempt.
 

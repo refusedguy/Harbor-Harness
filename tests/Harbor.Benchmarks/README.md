@@ -6,7 +6,10 @@ prompt building, projection and cell-diff rendering.
 
 ## What's covered
 
-- ~39 benchmark classes / 120+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
+- ~40 benchmark classes / 120+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
+- `IpcSerializationBenchmark` measures the MessagePack v4 `WireCodec` domain and
+  event serialize/deserialize rows; see `docs/BENCHMARKS.md` for the comparison
+  procedure against a v3.1.12 checkout.
 - Every class carries its own **7-field measurement contract** in its doc comment
   (#408): `Operation` / `Payload` / `StateReset` / `Drain` / `RetainedState` /
   `AwaitSemantics` / `AllocAttribution`. Read it before quoting a number — it says

@@ -4,7 +4,7 @@ using Harbor.Ipc.Protocol;
 namespace Harbor.Ipc;
 /// <summary>
 ///     Helpers for converting between the rich domain <see cref="HarborEvent" />
-///     hierarchy and the MessagePack [Union] <see cref="HarborEventData" />
+///     hierarchy and the MessagePack <c>[UnionTag]</c> <see cref="HarborEventData" />
 ///     wire DTOs.
 /// </summary>
 /// <remarks>

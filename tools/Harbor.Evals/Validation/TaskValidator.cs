@@ -6,7 +6,7 @@ namespace Harbor.Evals.Validation;
 /// <summary>Deterministic task validation with no API keys, network or execution.</summary>
 internal static class TaskValidator
 {
-    private static readonly string[] AllowedPlaceholders = ["{verifier}", "{workspace}", "{verificationOutput}"];
+    private static readonly string[] AllowedPlaceholders = ["{verifier}", "{workspace}", "{verificationOutput}", "{attempt}"];
 
     public static ValidationReport ValidateDirectory(string tasksRoot, string platform)
     {
@@ -67,7 +67,66 @@ internal static class TaskValidator
         string sourceDir = ValidateSourceDirectory(task, dir, taskName, report);
         IReadOnlyList<string> initialFiles = BuildInitialFileList(sourceDir);
         ValidateConstraints(task, dir, taskName, initialFiles, report);
+        ValidateHomeFixtures(task, dir, taskName, report);
         ValidateVerifier(task, dir, taskName, report);
+    }
+
+    private static void ValidateHomeFixtures(EvalTask task, string dir, string taskName, ValidationReport report)
+    {
+        string skillsFixture = task.SkillsFixture?.Trim() ?? string.Empty;
+        if (skillsFixture.Length == 0 || !EvalPath.IsSafeName(skillsFixture))
+            report.Add("task", taskName, "skills_fixture_invalid", "skillsFixture must be a single safe name.");
+
+        string skillsDirectory = task.SkillsDirectory?.Trim() ?? string.Empty;
+        if (skillsDirectory.Length > 0)
+        {
+            if (!EvalPath.IsSafeRelative(skillsDirectory, out string normalized))
+            {
+                report.Add("task", taskName, "skills_dir_unsafe", $"Unsafe skillsDirectory '{skillsDirectory}'.");
+            }
+            else
+            {
+                string full = Path.Combine(dir, normalized);
+                if (!Directory.Exists(full))
+                    report.Add("task", taskName, "skills_dir_missing", $"Skills directory '{normalized}' is missing.");
+                else if (Directory.GetFiles(full, "*.md", SearchOption.AllDirectories).Length == 0)
+                    report.Add("task", taskName, "skills_dir_empty", $"Skills directory '{normalized}' contains no skill markdown files.");
+            }
+
+            if (skillsFixture == "empty")
+                report.Add("task", taskName, "skills_fixture_invalid", "skillsFixture must name the seeded catalog when skillsDirectory is set.");
+        }
+        else if (skillsFixture.Length > 0 && skillsFixture != "empty")
+        {
+            report.Add("task", taskName, "skills_fixture_invalid", "skillsFixture is set without skillsDirectory.");
+        }
+
+        string permissionRulesFile = task.PermissionRulesFile?.Trim() ?? string.Empty;
+        if (permissionRulesFile.Length == 0)
+            return;
+
+        if (!EvalPath.IsSafeRelative(permissionRulesFile, out string normalizedRules))
+        {
+            report.Add("task", taskName, "permission_rules_unsafe", $"Unsafe permissionRulesFile '{permissionRulesFile}'.");
+            return;
+        }
+
+        string rulesPath = Path.Combine(dir, normalizedRules);
+        if (!File.Exists(rulesPath))
+        {
+            report.Add("task", taskName, "permission_rules_missing", $"Permission rules file '{normalizedRules}' is missing.");
+            return;
+        }
+
+        try
+        {
+            if (!TaskFixtures.TryValidatePermissionRules(File.ReadAllText(rulesPath), out string error))
+                report.Add("task", taskName, "permission_rules_invalid", error);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            report.Add("task", taskName, "permission_rules_unreadable", ex.Message);
+        }
     }
 
     private static void ValidateIdentity(EvalTask task, string taskName, ValidationReport report, HashSet<string>? seenIds)

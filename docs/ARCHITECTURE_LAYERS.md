@@ -260,7 +260,7 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 > `MatrixTable_RespectsLayerRules` would accept that row as Domain, Application or
 > Infrastructure alike. The layer there is a judgement, corroborated by what the projects
 > contain — MessagePack framing in `Harbor.Ipc.Client`, named pipes and broadcast fanout
-> in `Harbor.Ipc.Server`, pure `[Union]` request/response records and no I/O in
+> in `Harbor.Ipc.Server`, pure `[UnionTag]` request/response records and no I/O in
 > `Harbor.Ipc.Abstractions`. What is measured is the Allowed set, and it is not in dispute.
 > No edge is wrong; the prose was.
 >

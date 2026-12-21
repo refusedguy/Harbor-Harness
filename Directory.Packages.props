@@ -226,7 +226,16 @@
     -->
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <!-- ── BenchmarkDotNet ───────────────────────────────────────────────── -->
-    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <!--
+      0.15.8 is the last stable release and predates .NET 11: its RuntimeMoniker
+      has no Net11_0, so running the suite on a net11.0 assembly throws
+      NotImplementedException("GetRuntimeVersion not implemented for NotRecognized")
+      before the first benchmark (CI run 50876310324). 0.16.0-preview.2 adds
+      net11.0 runtime/toolchain support (RuntimeMoniker.Net11_0,
+      CsProjCoreToolchain.NetCoreApp11_0). Replace the prerelease pin when a
+      0.16 stable release ships.
+    -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <!-- ── CommunityToolkit.* (MVVM) ─────────────────────────────────────── -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- ── Spectre.* (console + TUI) ─────────────────────────────────────── -->
@@ -477,16 +486,23 @@
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <!-- ── MessagePack (cross-platform binary serialization for IPC) ───────── -->
     <!--
-      MessagePack 4.1.1 is the latest stable (checked 2026-12-21), but it is
-      a breaking API rewrite that cannot be applied without rewriting Harbor's
-      explicit AOT-safe IPC formatters: IMessagePackFormatter<T> became
-      IMessagePackFormatter<TWriteBuffer, TReadBuffer, T>, and [Union] became
-      [UnionTag] with a different constructor order. The wire format is part
-      of Harbor's IPC contract, so stay on 3.1.12 (latest 3.x, no advisory)
-      until a dedicated wire-compatible formatter migration is measured and
-      shipped separately.
+      MessagePack 4.1.1 is the latest stable (checked 2026-12-21; 4.1.1 fixes
+      regressions in 4.1.0). The v4 rewrite keeps the v3 wire format but is
+      source-breaking: IMessagePackFormatter<T> became
+      IMessagePackFormatter<TWriteBuffer, TReadBuffer, T>, [Union] became
+      [UnionTag(typeof(T), tag)], resolvers/options moved to
+      MessagePackFormatterFactory / MessagePackFormatterResolver and
+      MessagePackSerializerOptions.DefaultAot, and MessagePackWriter/Reader
+      and their read/write methods were renamed. Harbor's explicit AOT-safe
+      IPC formatters and codecs are ported to the generic buffer formatters
+      and a DomainMessagePackFormatterFactory; WireCodec composes that factory
+      with DefaultAot and keeps v3's permissive nullable/required validation.
+      Golden v3 wire fixtures and byte-parity tests pin IPC compatibility;
+      IpcSerializationBenchmark measures latency and allocations, with both
+      the v3 and v4 sides recorded in docs/BENCHMARKS.md.
     -->
-    <PackageVersion Include="MessagePack" Version="3.1.12" />
+    <PackageVersion Include="MessagePack" Version="4.1.1" />
+    <PackageVersion Include="SerializerFoundation" Version="1.4.2" />
     <!-- ── SQLite native driver ──────────────────────────────────────────── -->
     <PackageVersion Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
     <!-- ── CLI parsing (sourcegen, AOT-first) ─────────────────────────────── -->

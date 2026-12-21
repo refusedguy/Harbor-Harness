@@ -1,7 +1,7 @@
 using MessagePack;
 namespace Harbor.Ipc.Protocol;
 /// <summary>
-///     MessagePack [Union] for <see cref="Harbor.HarborEvent" />. Declared
+///     MessagePack <c>[UnionTag]</c> for <see cref="Harbor.HarborEvent" />. Declared
 ///     separately so non-.NET clients can mirror just this small tag table
 ///     instead of the full <c>AgentEvent</c> hierarchy.
 /// </summary>
@@ -12,20 +12,20 @@ namespace Harbor.Ipc.Protocol;
 ///     </para>
 /// </remarks>
 [MessagePackObject]
-[Union(0, typeof(HarborEventAgentStarted))]
-[Union(1, typeof(HarborEventMessageUpdate))]
-[Union(2, typeof(HarborEventMessageEnd))]
-[Union(3, typeof(HarborEventToolStart))]
-[Union(4, typeof(HarborEventToolEnd))]
-[Union(5, typeof(HarborEventTurnStart))]
-[Union(6, typeof(HarborEventTurnEnd))]
-[Union(7, typeof(HarborEventAgentEnded))]
-[Union(8, typeof(HarborEventAgentError))]
-[Union(9, typeof(HarborEventCompactionStarted))]
-[Union(10, typeof(HarborEventCompactionCompleted))]
-[Union(11, typeof(HarborEventSessionStats))]
-[Union(12, typeof(HarborEventToolUpdate))]
-[Union(13, typeof(HarborEventCompactionFailed))]
+[UnionTag(typeof(HarborEventAgentStarted), 0)]
+[UnionTag(typeof(HarborEventMessageUpdate), 1)]
+[UnionTag(typeof(HarborEventMessageEnd), 2)]
+[UnionTag(typeof(HarborEventToolStart), 3)]
+[UnionTag(typeof(HarborEventToolEnd), 4)]
+[UnionTag(typeof(HarborEventTurnStart), 5)]
+[UnionTag(typeof(HarborEventTurnEnd), 6)]
+[UnionTag(typeof(HarborEventAgentEnded), 7)]
+[UnionTag(typeof(HarborEventAgentError), 8)]
+[UnionTag(typeof(HarborEventCompactionStarted), 9)]
+[UnionTag(typeof(HarborEventCompactionCompleted), 10)]
+[UnionTag(typeof(HarborEventSessionStats), 11)]
+[UnionTag(typeof(HarborEventToolUpdate), 12)]
+[UnionTag(typeof(HarborEventCompactionFailed), 13)]
 public abstract record HarborEventData;
 
 /// <summary>Wire DTO for <see cref="Harbor.HarborEvent.AgentStarted" />.</summary>

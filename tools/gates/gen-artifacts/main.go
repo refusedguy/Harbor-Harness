@@ -842,11 +842,15 @@ type ipcDocument struct {
 var (
 	ipcNamespaceRe  = regexp.MustCompile(`(?m)^[ \t]*namespace[ \t]+([A-Za-z_][A-Za-z0-9_.]*)`)
 	ipcUnionGroupRe = regexp.MustCompile(
-		`(?s)((?:\[Union\(\s*-?\d+\s*,\s*typeof\(\s*[A-Za-z_][A-Za-z0-9_.]*\s*\)\s*\)\s*\]\s*)+)` +
+		`(?s)((?:` +
+			`\[(?:global::)?(?:MessagePack\.)?UnionTag\(\s*typeof\(\s*(?:global::)?[A-Za-z_][A-Za-z0-9_.]*\s*\)\s*,\s*-?\d+\s*\)\s*\]\s*` +
+			`|\[(?:global::)?(?:MessagePack\.)?UnionTag<\s*(?:global::)?[A-Za-z_][A-Za-z0-9_.]*\s*>\s*\(\s*-?\d+\s*\)\s*\]\s*` +
+			`)+)` +
 			`(?:(?:public|internal|private|protected|sealed|abstract|partial|static)\s+)*` +
 			`(?:record|class|struct)\s+([A-Za-z_][A-Za-z0-9_]*)`)
 	ipcUnionTagRe = regexp.MustCompile(
-		`\[Union\(\s*(-?\d+)\s*,\s*typeof\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\)\s*\)\s*\]`)
+		`\[(?:global::)?(?:MessagePack\.)?UnionTag\(\s*typeof\(\s*((?:global::)?[A-Za-z_][A-Za-z0-9_.]*)\s*\)\s*,\s*(-?\d+)\s*\)\s*\]` +
+			`|\[(?:global::)?(?:MessagePack\.)?UnionTag<\s*((?:global::)?[A-Za-z_][A-Za-z0-9_.]*)\s*>\s*\(\s*(-?\d+)\s*\)\s*\]`)
 	ipcKindEnumRe   = regexp.MustCompile(`(?s)enum\s+HarborEventKind\s*\{(.*?)\}`)
 	ipcKindMemberRe = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(-?\d+)`)
 )
@@ -911,11 +915,16 @@ func scanIPCUnions(repo string) (ipcDocument, []string, error) {
 			seenTag := map[int]bool{}
 			seenMember := map[string]bool{}
 			for _, tm := range ipcUnionTagRe.FindAllStringSubmatch(m[1], -1) {
-				tag, err := strconv.Atoi(tm[1])
+				member := tm[1]
+				tagText := tm[2]
+				if member == "" {
+					member = tm[3]
+					tagText = tm[4]
+				}
+				tag, err := strconv.Atoi(tagText)
 				if err != nil {
 					continue
 				}
-				member := tm[2]
 				if idx := strings.LastIndex(member, "."); idx >= 0 {
 					member = member[idx+1:]
 				}

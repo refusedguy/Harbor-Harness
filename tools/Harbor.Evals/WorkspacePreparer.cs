@@ -14,7 +14,8 @@ internal static class WorkspacePreparer
         string VerifierDir,
         string HomeDir,
         FileManifest Initial,
-        FileManifest Verifier);
+        FileManifest Verifier,
+        string SkillsFixture);
 
     public static PreparedWorkspace Prepare(string attemptRoot, EvalTask task, string provider, string model)
     {
@@ -25,34 +26,47 @@ internal static class WorkspacePreparer
 
         CopyDir(Path.Combine(task.TaskDir, task.SourceDirectory), ws);
         CopyDir(Path.Combine(task.TaskDir, "verifier"), verifier);
-        string home = WriteIsolatedHome(attemptRoot, provider, model);
+        string home = WriteIsolatedHome(attemptRoot, provider, model, task);
         var manifest = FileManifest.Capture(ws);
         var verifierManifest = FileManifest.Capture(verifier);
-        return new PreparedWorkspace(attemptRoot, ws, verifier, home, manifest, verifierManifest);
+        return new PreparedWorkspace(attemptRoot, ws, verifier, home, manifest, verifierManifest, task.SkillsFixture);
     }
 
-    /// <summary>Isolated $HOME with a permissive config and explicitly empty synthetic skill roots.
+    /// <summary>Isolated $HOME with task-scoped synthetic skills and permissions.
     /// No host skills are copied, and no method ever touches the user's real ~/.harbor.</summary>
-    private static string WriteIsolatedHome(string attemptRoot, string provider, string model)
+    private static string WriteIsolatedHome(string attemptRoot, string provider, string model, EvalTask task)
     {
         string home = Path.Combine(attemptRoot, "home");
         Directory.CreateDirectory(Path.Combine(home, ".harbor"));
-        // Fixed empty skill roots: evals must not depend on the host's skills.
-        Directory.CreateDirectory(Path.Combine(home, ".harbor", "skills"));
+        // Fixed skill roots: evals must not depend on the host's skills.
+        string skillsRoot = Path.Combine(home, ".harbor", "skills");
+        Directory.CreateDirectory(skillsRoot);
         Directory.CreateDirectory(Path.Combine(home, ".config", "opencode", "skills"));
         Directory.CreateDirectory(Path.Combine(home, ".agents", "skills"));
+        if (!string.IsNullOrWhiteSpace(task.SkillsDirectory))
+            CopyDir(Path.Combine(task.TaskDir, task.SkillsDirectory), skillsRoot);
 
-        string Allow(string tool) =>
-            $$"""{"Permission":"{{tool}}","Pattern":"*","Action":0}""";
+        string permissionsJson;
+        if (!string.IsNullOrWhiteSpace(task.PermissionRulesJson))
+        {
+            permissionsJson = task.PermissionRulesJson.Trim();
+        }
+        else
+        {
+            string[] allowedTools = ["bash", "write", "edit", "read", "glob", "grep", "patch", "tree", "lsp"];
+            string[] rules = new string[allowedTools.Length];
+            for (int i = 0; i < allowedTools.Length; i++)
+                rules[i] = $$"""{"Permission":"{{allowedTools[i]}}","Pattern":"*","Action":0}""";
+            permissionsJson = "{\"code\":[" + string.Join(",", rules) + "]}";
+        }
+
         string config = $$"""
             {
               "provider": "{{provider}}",
               "model": "{{model}}",
               "agent": "code",
               "onboarded": true,
-              "permissions": {
-                "code": [{{Allow("bash")}},{{Allow("write")}},{{Allow("edit")}},{{Allow("read")}},{{Allow("glob")}},{{Allow("grep")}},{{Allow("patch")}},{{Allow("tree")}},{{Allow("lsp")}}]
-              }
+              "permissions": {{permissionsJson}}
             }
             """;
         File.WriteAllText(Path.Combine(home, ".harbor", "config.json"), config);
