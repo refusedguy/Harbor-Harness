@@ -444,6 +444,43 @@ computed externally from archived trace usage and the catalog rates now
 recorded in `evals/pricing/catalog.json`. They are historical context, not a
 result of the Phase A runner.
 
+## Batch comparison (Phase C2)
+
+Compare a baseline batch and a treatment batch without any model calls:
+
+```bash
+dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+  --compare baseline-batch treatment-batch
+```
+
+Arguments are either batch directory paths or batch ids under `evals/results`. The
+comparator writes `comparison.json` and `COMPARISON.md` into the treatment batch
+directory. It compares two separate batches or both arms of one paired batch
+when the same batch directory is passed for both sides.
+
+Attempts are paired by `pair_id`, falling back to `<task>:attempt-<n>` for
+legacy batches. The report validates model, provider, commit, suite, profile
+fingerprints, task sets, fixture versions, optional evaluation plans (task
+config/fixture/verifier hashes, routing, skills fixture, pricing snapshot hash)
+and pricing snapshots. Incompatible metadata fails closed with an error and
+writes no report. Missing evaluation plans are recorded as compatibility
+limitations; missing batch directories fail. Missing, partial and inconclusive
+pairs are counted in coverage and listed explicitly instead of being dropped.
+Metric aggregates use complete pairs only.
+
+`comparison.json` has `schema_version: 1` and records batch descriptors,
+compatibility metadata, coverage (including missing/partial pair breakdowns and
+cost/usage/trace coverage), pair categories (`both_solved`,
+`baseline_only_solved`, `treatment_only_solved`, `neither_solved`,
+`inconclusive_pair`, plus `missing_pair` and `partial_pair`), metric rows with
+baseline/treatment/delta, per-task metrics and deltas, every pair row, regression
+lists (task-level correctness drops and constraint increases), warnings and
+limitations. `COMPARISON.md` renders the same data with critical regressions
+first. Statistical confidence is a seam only in this phase: metric rows carry a
+`confidence` object with status `not_computed` unless a C3 statistics provider
+annotates it. A task id containing `preserve-user-changes` is marked critical,
+so a regression there is surfaced even when the average solves are unchanged.
+
 ## Manual agent-claim annotation (v0)
 
 `agentClaim` (`success | failure | unknown`) is set by a human, never parsed
@@ -472,7 +509,7 @@ non-regression gate.
 ## Open (later phases / follow-ups)
 
 - New realistic/behavioral tasks and their suite memberships (Phase B2-B4).
-- Batch comparison and paired statistics (Phase C2/C3).
+- Paired bootstrap statistics for comparison confidence intervals (Phase C3).
 - Budget flags, artifact split and compact job summaries (Phase C4).
 - Deterministic tool repair diagnostics and experiments (Phase D).
 - Windows verifiers remain unsupported by design.
