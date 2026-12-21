@@ -73,10 +73,12 @@ public class SuiteTests
         await Assert.That(behavior.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(
             ["behavior-headless-policy", "behavior-skill-selection", "behavior-spill-navigation"])).IsTrue();
 
+        string[] legacyUnion = [.. core.Tasks, .. anchor.Tasks];
+        await Assert.That(legacy.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(
+            legacyUnion.OrderBy(task => task, StringComparer.Ordinal))).IsTrue();
         string[] baseTasks = [.. core.Tasks, .. anchor.Tasks, .. realistic.Tasks, .. behavior.Tasks];
         string[] union = baseTasks.OrderBy(task => task, StringComparer.Ordinal).ToArray();
         await Assert.That(union.Distinct(StringComparer.Ordinal).Count()).IsEqualTo(baseTasks.Length);
-        await Assert.That(legacy.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(union)).IsTrue();
         await Assert.That(full.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(union)).IsTrue();
     }
 
