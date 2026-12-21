@@ -45,7 +45,7 @@ public class WireCodecMemoryGates
         {
             byte[] frame = await WriteFrameAsync(response);
             uint declared = BinaryPrimitives.ReadUInt32BigEndian(frame);
-            await Assert.That((int)declared).IsEqualTo(frame.Length - WireCodecHeaderProbe())
+            await Assert.That((int)declared).IsEqualTo(frame.Length - 4)
                 .Because($"frame {index} carries its big-endian payload length");
 
             byte[] actualPayload = frame[4..];
@@ -164,8 +164,6 @@ public class WireCodecMemoryGates
             .Because("small steady-state frames still reuse the bounded per-thread wrapper");
     }
 
-    private static int WireCodecHeaderProbe() => 4;
-
     private static byte[] ExpectedFrame(HarborResponse response)
     {
         byte[] payload = MessagePackSerializer.Serialize(response);
@@ -237,10 +235,7 @@ public class WireCodecMemoryGates
             byte[] buffer,
             int offset,
             int count,
-            CancellationToken cancellationToken)
-        {
-            WriteAsync(buffer.AsMemory(offset, count), cancellationToken);
-            return Task.CompletedTask;
-        }
+            CancellationToken cancellationToken) =>
+            WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 }
