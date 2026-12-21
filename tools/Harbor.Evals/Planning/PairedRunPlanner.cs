@@ -61,6 +61,7 @@ internal static class PairedRunPlanner
         Result<IReadOnlyList<ArmProfile>> armsResult = ResolveArms(profiles);
         if (armsResult.IsFailure)
             return Result.Failure<EvaluationPlan>(armsResult.Error);
+        IReadOnlyList<ArmProfile> arms = armsResult.Value;
         if (!string.Equals(ordering, PlanConstants.OrderingPairedBalanced, StringComparison.Ordinal))
             return Result.Failure<EvaluationPlan>($"Unsupported ordering '{ordering}'.");
         if (attemptsPerTask <= 0)
@@ -84,12 +85,12 @@ internal static class PairedRunPlanner
 
         try
         {
-            IReadOnlyList<ArmProfile> arms = armsResult.Value;
             string[] armNames = arms.Select(arm => arm.Arm).ToArray();
             Result<IReadOnlyList<ScheduledAttempt>> scheduleResult = AttemptScheduler.Build(
                 sortedTasks.Select(task => task.Id).ToList(), attemptsPerTask, armNames, seed);
             if (scheduleResult.IsFailure)
                 return Result.Failure<EvaluationPlan>(scheduleResult.Error);
+            IReadOnlyList<ScheduledAttempt> schedule = scheduleResult.Value;
 
             var profileByArm = arms.ToDictionary(arm => arm.Arm, StringComparer.Ordinal);
             var profileDescriptors = new List<PlanProfile>();
@@ -121,10 +122,10 @@ internal static class PairedRunPlanner
                 });
             }
 
-            var entries = new List<PlanEntry>(scheduleResult.Value.Count);
-            for (int index = 0; index < scheduleResult.Value.Count; index++)
+            var entries = new List<PlanEntry>(schedule.Count);
+            for (int index = 0; index < schedule.Count; index++)
             {
-                ScheduledAttempt item = scheduleResult.Value[index];
+                ScheduledAttempt item = schedule[index];
                 ArmProfile arm = profileByArm[item.Arm];
                 entries.Add(new PlanEntry
                 {
