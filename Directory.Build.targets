@@ -7,8 +7,21 @@
   -->
 
   <PropertyGroup>
+    <!--
+      BenchmarkDotNet 0.16 generates its boilerplate project at
+      .bdn/<partition>/gen.csproj beside the benchmark project. Its ProjectReference
+      to the benchmark project brings in TUnit's buildTransitive props, which set
+      IsTestProject and IsTestingPlatformApplication to true. This generated project
+      is a benchmark host, not a test project: keep TUnit and the linked test census
+      out of it. The path check stays inside the project directory so a real test
+      project named gen is unaffected.
+    -->
+    <_HarborBdnGeneratedProject Condition="'$(MSBuildProjectName)' == 'gen' And $(MSBuildProjectDirectory.Contains('.bdn'))">true</_HarborBdnGeneratedProject>
+    <IsTestProject Condition="'$(_HarborBdnGeneratedProject)' == 'true'">false</IsTestProject>
+    <IsTestingPlatformApplication Condition="'$(_HarborBdnGeneratedProject)' == 'true'">false</IsTestingPlatformApplication>
+    <GenerateTestingPlatformEntryPoint Condition="'$(_HarborBdnGeneratedProject)' == 'true'">false</GenerateTestingPlatformEntryPoint>
     <!-- Test projects: use TUnit, generate test artifacts -->
-    <IsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests'))">true</IsTestProject>
+    <IsTestProject Condition="$(MSBuildProjectName.EndsWith('.Tests')) And '$(_HarborBdnGeneratedProject)' != 'true'">true</IsTestProject>
     <OutputType Condition="$(IsTestProject) == 'true'">Exe</OutputType>
     <IsPackable Condition="$(IsTestProject) == 'true'">false</IsPackable>
     <GenerateDocumentationFile Condition="$(IsTestProject) == 'true'">false</GenerateDocumentationFile>

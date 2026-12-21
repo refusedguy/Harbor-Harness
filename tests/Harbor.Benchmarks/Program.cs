@@ -10,14 +10,32 @@ namespace Harbor.Benchmarks;
 /// </summary>
 internal static class Program
 {
-    private static void Main(string[] args)
+    private static int Main(string[] args)
     {
-        // BDN default build timeout is 120s — the auto-generated boilerplate
-        // (223 benchmarks + all analyzers from Directory.Build.props with
-        // UseSharedCompilation=false) exceeds it. Bump to 5 min.
-        // https://benchmarkdotnet.org/articles/guides/troubleshooting.html
+        // The BDN 0.16 reference-gathering pass builds the whole project graph
+        // from scratch into .bdn/<partition>/a, even on the single CI core.
+        // 15 min keeps that build from being killed on a loaded runner.
         var config = ManualConfig.Create(DefaultConfig.Instance)
-            .WithBuildTimeout(TimeSpan.FromMinutes(5));
-        BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config);
+            .WithBuildTimeout(TimeSpan.FromMinutes(15));
+        var summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config).ToList();
+        if (args.Contains("--list", StringComparer.Ordinal) || args.Contains("--info", StringComparer.Ordinal))
+            return 0;
+        if (summaries.Count == 0)
+        {
+            Console.Error.WriteLine("Harbor.Benchmarks: no benchmarks were executed.");
+            return 1;
+        }
+
+        bool failed = summaries.Any(summary =>
+            summary.HasCriticalValidationErrors
+            || summary.GetNumberOfExecutedBenchmarks() == 0
+            || summary.Reports.Any(report => !report.Success));
+        if (failed)
+        {
+            Console.Error.WriteLine("Harbor.Benchmarks: at least one benchmark failed or reported no results.");
+            return 1;
+        }
+
+        return 0;
     }
 }

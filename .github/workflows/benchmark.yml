@@ -15,15 +15,16 @@
 # swallowed by the rate limit.
 #
 # Runs a curated hot-path subset (PermissionRuleset evaluation, provider +
-# tool registry lookups, EventBus publish paths — the numbers quoted in
-# docs/BENCHMARKS.md) with BenchmarkDotNet's Short job, publishes the markdown
-# tables into the job summary and uploads the full BDN artifacts for diffing.
+# tool registry lookups, EventBus publish paths, CellSimd/CellStyle, and the
+# prompt-cache key path — the numbers quoted in docs/BENCHMARKS.md) with
+# BenchmarkDotNet's Short job in ONE invocation so the costly boilerplate build
+# is paid once, publishes the markdown tables into the job summary and uploads
+# the full BDN artifacts for diffing.
 #
 # The full 220+ benchmark suite is too slow for CI; run it locally:
 #   dotnet run -c Release --project tests/Harbor.Benchmarks
 # NOTE: BDN writes BenchmarkDotNet.Artifacts/ relative to the PROCESS CWD —
 # this workflow runs from tests/Harbor.Benchmarks so artifacts stay scoped.
-# Only one --filter glob is supported per invocation.
 name: benchmark
 
 on:
@@ -186,67 +187,53 @@ jobs:
       - name: Build benchmarks (Release)
         run: dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
 
-      - name: Bench PermissionRuleset
-        working-directory: tests/Harbor.Benchmarks
-        run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*PermissionRuleset*' --job Short
-
-      - name: Bench Provider/Tool registries
-        working-directory: tests/Harbor.Benchmarks
-        run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*Registry*' --job Short
-
       # #391: the EventBus publish path had no CI measurement since the 2026-08-22
       # pre-ring run, and its single benchmark could not reach the fast path at all
       # (scrollback was always on). `*EventBusBenchmark*` covers both classes in
       # tests/Harbor.Benchmarks/EventBusBenchmark.cs — EventBusBenchmark and
       # EventBusBenchmarkFanout. The older EventBusScrollback/EventBusContention
       # classes are deliberately left to local full runs.
-      - name: Bench EventBus publish paths
-        working-directory: tests/Harbor.Benchmarks
-        run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*EventBusBenchmark*' --job Short
-
+      #
       # #47/S3: the zero-subscriber fast path is only a claim until something
-      # measures it. Separate step because BDN takes a single --filter glob per
-      # invocation and the two sets are disjoint (EventBusFastPathBenchmark is
-      # not matched by '*EventBusBenchmark*'). The qualifying row here is the
-      # one that must report 0 B/op — the other three exist to show what
-      # disqualifies a bus from taking it.
-      - name: Bench EventBus fast path
+      # measures it. `*EventBusFastPath*` is disjoint from
+      # `*EventBusBenchmark*`; the qualifying row must report 0 B/op, and the
+      # other three show what disqualifies a bus from taking it.
+      #
+      # #1524/#1532: CellStyle covers the diff hot path style compare, and
+      # CachingPrompt covers Build_Hit/Build_Miss for the prompt-cache key.
+      #
+      # One invocation with multiple --filter patterns: BDN 0.16 rebuilds the
+      # whole project graph into .bdn/<partition>/a per invocation, so separate
+      # steps would repeat that build seven times and time out on one core.
+      - name: Bench curated hot-path subset
+        timeout-minutes: 35
         working-directory: tests/Harbor.Benchmarks
         run: |
           sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*EventBusFastPath*' --job Short
+          taskset -c 1 dotnet run -c Release --no-build -- \
+            --job Short --stopOnFirstError --buildTimeout 900 --filter \
+            '*PermissionRuleset*' \
+            '*Registry*' \
+            '*EventBusBenchmark*' \
+            '*EventBusFastPath*' \
+            '*CellSimd*' \
+            '*CellStyle*' \
+            '*CachingPrompt*'
 
-      - name: Bench CellSimd cell path
-        working-directory: tests/Harbor.Benchmarks
+      - name: Verify benchmark reports contain results
+        shell: bash
         run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*CellSimd*' --job Short
-
-      # #1524: the cell style on the diff hot path. The style access row is the
-      # shape the issue named ("Cell.Style builds a CellStyle per access"), the
-      # rebuilt-compare row is the diff path before #1524, and the packed-compare
-      # row is the path after it. The step also echoes the distinct-vs-cells
-      # ratio (STYLE-DISTINCT), which is the issue's own gate number.
-      - name: Bench CellStyle shared view
-        working-directory: tests/Harbor.Benchmarks
-        run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*CellStyle*' --job Short
-
-      # #1532: the prompt-cache key is a per-turn hot path (it is read once per
-      # turn even on a hit). Build_Hit/Build_Miss cover it; the CachingPrompt
-      # scaling-gate rows in docs/BENCHMARKS.md are filled from this step.
-      - name: Bench CachingPrompt key path
-        working-directory: tests/Harbor.Benchmarks
-        run: |
-          sudo systemctl stop snapd.service snapd.socket || true
-          taskset -c 1 dotnet run -c Release --no-build -- --filter '*CachingPrompt*' --job Short
+          set -euo pipefail
+          shopt -s nullglob
+          reports=(tests/Harbor.Benchmarks/BenchmarkDotNet.Artifacts/results/*-report-github.md)
+          if [ "${#reports[@]}" -eq 0 ]; then
+            echo "::error::No benchmark reports were produced"
+            exit 1
+          fi
+          if grep -En 'Benchmarks with issues|[|][[:space:]]*NA[[:space:]]*[|]' "${reports[@]}"; then
+            echo "::error::Benchmark reports contain failed or missing measurements"
+            exit 1
+          fi
 
       - name: Publish results to job summary
         if: always()
