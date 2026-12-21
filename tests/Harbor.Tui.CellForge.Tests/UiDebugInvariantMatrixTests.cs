@@ -549,6 +549,214 @@ public sealed class UiDebugInvariantMatrixTests
         }
     }
 
+    [Test]
+    public async Task Invariant_SubAgentCardReplacesSeparateTaskCards_ForForegroundAndBackground()
+    {
+        using var session = new UiDebugSession(new UiDebugScenario(
+            Cols: 120,
+            Rows: 30,
+            Chrome: true,
+            IncludeSidebar: false,
+            Grid: true,
+            Model: "gpt-x",
+            Provider: "test",
+            Agent: "code",
+            SessionId: "s1",
+            Steps: Array.Empty<UiDebugStep>()));
+        Step(session, new UiDebugStep("history", SessionId: "s1", Messages: [new UiDebugMessage("user", "run agents", "u1")]));
+
+        Step(session, new UiDebugStep(
+            "toolStart",
+            Id: "task-fg",
+            Tool: "task",
+            Args: """{"agent":"explore","prompt":"look"}"""));
+        Step(session, new UiDebugStep("subagentStart", Id: "sub-a", Name: "explore", Title: "gpt-a"));
+        Step(session, new UiDebugStep("toolEnd", Id: "task-fg", Output: "done"));
+        Step(session, new UiDebugStep("subagentTool", Id: "sub-a", Tool: "read", Detail: "src/a.cs", Ms: 120));
+        Step(session, new UiDebugStep("subagentEnd", Id: "sub-a"));
+        UiDebugSnapshot foreground = Frame(session);
+
+        await Assert.That(foreground.Timeline.Blocks.Any(b => b.Kind == "sub-agent")).IsTrue();
+        await Assert.That(foreground.Timeline.Blocks.Any(b => b.ToolName == "task")).IsFalse();
+        string foregroundGrid = string.Join("\n", foreground.Grid!);
+        await Assert.That(foregroundGrid).Contains("subagents (1)");
+        await Assert.That(foregroundGrid).DoesNotContain("task [ok]");
+        await Assert.That(foregroundGrid).DoesNotContain("✔ task");
+
+        Step(session, new UiDebugStep(
+            "toolStart",
+            Id: "task-bg",
+            Tool: "task",
+            Args: """{"agent":"plan","prompt":"think","background":true}"""));
+        Step(session, new UiDebugStep("toolEnd", Id: "task-bg", Output: "[started in background]"));
+        Step(session, new UiDebugStep("subagentStart", Id: "sub-b", Name: "plan", Title: "gpt-b"));
+        UiDebugSnapshot background = Frame(session);
+        await Assert.That(background.Timeline.Blocks.Any(b => b.ToolName == "task")).IsFalse();
+        await Assert.That(background.Timeline.Blocks.Any(b => b.Kind == "sub-agent")).IsTrue();
+        string backgroundGrid = string.Join("\n", background.Grid!);
+        await Assert.That(backgroundGrid).Contains("subagents (2)");
+        await Assert.That(backgroundGrid).DoesNotContain("task [ok]");
+    }
+
+    [Test]
+    public async Task Invariant_SubAgentHeader_AggregatesAllChildSteps_AndDoesNotShrinkOnDone()
+    {
+        using var session = new UiDebugSession(new UiDebugScenario(
+            Cols: 120,
+            Rows: 30,
+            Chrome: true,
+            IncludeSidebar: false,
+            Grid: true,
+            Model: "gpt-x",
+            Provider: "test",
+            Agent: "code",
+            SessionId: "s1",
+            Steps: Array.Empty<UiDebugStep>()));
+        Step(session, new UiDebugStep("subagentStart", Id: "sub-a", Name: "explore", Title: "gpt-a"));
+        Step(session, new UiDebugStep("stepFinish", SessionId: "sub-a", InputTokens: 20000, OutputTokens: 300));
+        Step(session, new UiDebugStep("stepFinish", SessionId: "sub-a", InputTokens: 6900, OutputTokens: 200));
+        UiDebugSnapshot running = Frame(session);
+        string runningGrid = string.Join("\n", running.Grid!);
+        await Assert.That(runningGrid).Contains("26.9K↑ 500↓");
+
+        Step(session, new UiDebugStep(
+            "subagentStats",
+            Id: "sub-a",
+            InputTokens: 2500,
+            OutputTokens: 100,
+            CostUsd: 0.0002));
+        Step(session, new UiDebugStep("subagentEnd", Id: "sub-a"));
+        UiDebugSnapshot done = Frame(session);
+        string doneGrid = string.Join("\n", done.Grid!);
+        await Assert.That(doneGrid).Contains("26.9K↑ 500↓");
+        await Assert.That(doneGrid).Contains("1 done");
+    }
+
+    [Test]
+    public async Task Invariant_ChildSubAgentStats_NeverOverwriteParentFooterCacheCostOrContext()
+    {
+        using var session = new UiDebugSession(new UiDebugScenario(
+            Cols: 140,
+            Rows: 40,
+            Chrome: true,
+            IncludeSidebar: true,
+            Grid: true,
+            Model: "gpt-x",
+            Provider: "test",
+            Agent: "code",
+            SessionId: "s1",
+            Steps: Array.Empty<UiDebugStep>()));
+        Step(session, new UiDebugStep(
+            "history",
+            SessionId: "s1",
+            ContextWindow: 10000,
+            Messages:
+            [
+                new UiDebugMessage("user", "hello", "u1"),
+                new UiDebugMessage("assistant", "ok", "a1"),
+            ]));
+        Step(session, new UiDebugStep("stepFinish", InputTokens: 4300, OutputTokens: 100));
+        Step(session, new UiDebugStep(
+            "stats",
+            InputTokens: 12400,
+            OutputTokens: 5200,
+            CostUsd: 0.0021,
+            CacheRead: 9300,
+            CacheWrite: 1200));
+        UiDebugSnapshot parent = Frame(session);
+        await Assert.That(parent.Status.TokensIn).IsEqualTo(12400);
+        await Assert.That(parent.Status.CachePercent).IsEqualTo(41);
+        await Assert.That(parent.Status.CostUsd).IsEqualTo(0.0021);
+        await Assert.That(parent.Status.ContextPercent).IsEqualTo(43);
+        await Assert.That(parent.Status.CacheText ?? string.Empty).Contains("cache 41%");
+        await Assert.That(parent.Status.CostText ?? string.Empty).Contains("$0.0021");
+        await Assert.That(parent.Sidebar.TokensIn).IsEqualTo(12400);
+
+        Step(session, new UiDebugStep("subagentStart", Id: "sub-a", Name: "explore", Title: "gpt-a"));
+        Step(session, new UiDebugStep("stepFinish", SessionId: "sub-a", InputTokens: 200, OutputTokens: 50));
+        Step(session, new UiDebugStep(
+            "stats",
+            SessionId: "sub-a",
+            InputTokens: 2500,
+            OutputTokens: 90,
+            CostUsd: 0.0001,
+            CacheRead: 0,
+            CacheWrite: 0));
+        Step(session, new UiDebugStep("subagentEnd", Id: "sub-a"));
+        UiDebugSnapshot afterChild = Frame(session);
+
+        await Assert.That(afterChild.Status.TokensIn).IsEqualTo(12400);
+        await Assert.That(afterChild.Status.TokensOut).IsEqualTo(5200);
+        await Assert.That(afterChild.Status.CachePercent).IsEqualTo(41);
+        await Assert.That(afterChild.Status.CostUsd).IsEqualTo(0.0021);
+        await Assert.That(afterChild.Status.ContextPercent).IsEqualTo(43);
+        await Assert.That(afterChild.Status.RowText).Contains("cache 41%");
+        await Assert.That(afterChild.Status.RowText).Contains("$0.0021");
+        await Assert.That(afterChild.Sidebar.TokensIn).IsEqualTo(12400);
+        await Assert.That(afterChild.Sidebar.CacheHitPercent).IsEqualTo(41);
+        await Assert.That(Math.Abs(afterChild.Sidebar.CostUsd - 0.0021)).IsLessThan(1e-9);
+    }
+
+    [Test]
+    public async Task Invariant_HardwareCursor_IsHiddenAndParked_InTranscriptAndNonInputOverlays()
+    {
+        using var session = new UiDebugSession(new UiDebugScenario(
+            Cols: 120,
+            Rows: 30,
+            Chrome: true,
+            IncludeSidebar: false,
+            Grid: true,
+            Model: "gpt-x",
+            Provider: "test",
+            Agent: "code",
+            SessionId: "s1",
+            Steps: Array.Empty<UiDebugStep>()));
+        Step(session, new UiDebugStep("subagentStart", Id: "sub-a", Name: "explore", Title: "gpt-a"));
+        Step(session, new UiDebugStep("subagentTranscript", Id: "sub-a", Text: "AGE"));
+        UiDebugSnapshot list = Frame(session);
+        await Assert.That(list.HardwareCursor.HasValue).IsTrue();
+        UiDebugHardwareCursor listCursor = list.HardwareCursor.GetValueOrDefault();
+        await Assert.That(listCursor.Hidden).IsTrue();
+        Step(session, new UiDebugStep("key", Key: "enter"));
+        UiDebugSnapshot transcript = Frame(session);
+        UiDebugHardwareCursor transcriptCursor = transcript.HardwareCursor.GetValueOrDefault();
+        await Assert.That(transcript.HardwareCursor.HasValue).IsTrue();
+        await Assert.That(transcriptCursor.Hidden).IsTrue();
+        await Assert.That(transcriptCursor.Parked).IsTrue();
+        await Assert.That(transcriptCursor.X ?? 0).IsEqualTo(0);
+        await Assert.That(transcriptCursor.Y ?? 0).IsEqualTo(0);
+
+        Step(session, new UiDebugStep("key", Key: "escape"));
+        Step(session, new UiDebugStep("openDialog", Title: "Confirm", Message: "Delete?"));
+        UiDebugSnapshot dialog = Frame(session);
+        UiDebugHardwareCursor dialogCursor = dialog.HardwareCursor.GetValueOrDefault();
+        await Assert.That(dialog.HardwareCursor.HasValue).IsTrue();
+        await Assert.That(dialogCursor.Hidden).IsTrue();
+        await Assert.That(dialogCursor.Parked).IsTrue();
+        await Assert.That(dialogCursor.X ?? 0).IsEqualTo(0);
+        await Assert.That(dialogCursor.Y ?? 0).IsEqualTo(0);
+
+        Step(session, new UiDebugStep("closeDialog"));
+        Step(session, new UiDebugStep("settings"));
+        UiDebugSnapshot settings = Frame(session);
+        UiDebugHardwareCursor settingsCursor = settings.HardwareCursor.GetValueOrDefault();
+        await Assert.That(settings.HardwareCursor.HasValue).IsTrue();
+        await Assert.That(settingsCursor.Hidden).IsTrue();
+        await Assert.That(settingsCursor.Parked).IsTrue();
+        await Assert.That(settingsCursor.X ?? 0).IsEqualTo(0);
+        await Assert.That(settingsCursor.Y ?? 0).IsEqualTo(0);
+
+        Step(session, new UiDebugStep("closeSettings"));
+        Step(session, new UiDebugStep("openPalette", Options: ["one", "two"]));
+        UiDebugSnapshot palette = Frame(session);
+        UiDebugHardwareCursor paletteCursor = palette.HardwareCursor.GetValueOrDefault();
+        await Assert.That(palette.HardwareCursor.HasValue).IsTrue();
+        await Assert.That(paletteCursor.Hidden).IsTrue();
+        await Assert.That(paletteCursor.Parked).IsTrue();
+        await Assert.That(paletteCursor.X ?? 0).IsEqualTo(0);
+        await Assert.That(paletteCursor.Y ?? 0).IsEqualTo(0);
+    }
+
     private static string CellGridText(IReadOnlyList<UiDebugCell> cells, UiDebugRect rect)
     {
         var map = new Dictionary<(int X, int Y), UiDebugCell>(cells.Count);

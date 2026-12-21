@@ -76,6 +76,34 @@ public class TurnChangeSummaryTests
     }
 
     [Test]
+    public async Task TurnThatRanOnlyTask_IsQuiet()
+    {
+        var bus = new FakeEventBus();
+        using var oracle = new TurnChangeOracle(bus);
+        var summary = new TurnChangeSummary(oracle);
+
+        await RunTurnAsync(bus, [new ToolCall("task", null)]);
+
+        await Assert.That(summary.TakeNewLines()).IsEmpty()
+            .Because("child work is shown in the unified subagents card; a dangling 'unobserved: task' line is noise");
+    }
+
+    [Test]
+    public async Task TurnWithWriteAndTask_ReportsOnlyTheWrite()
+    {
+        var bus = new FakeEventBus();
+        using var oracle = new TurnChangeOracle(bus);
+        var summary = new TurnChangeSummary(oracle);
+
+        await RunTurnAsync(bus, [new ToolCall("write", "notes.md"), new ToolCall("task", null)]);
+
+        IReadOnlyList<string> lines = summary.TakeNewLines();
+        await Assert.That(lines.Count).IsEqualTo(1);
+        await Assert.That(lines[0]).Contains("notes.md");
+        await Assert.That(lines[0]).DoesNotContain("task");
+    }
+
+    [Test]
     public async Task AReportIsPrintedOnce()
     {
         var bus = new FakeEventBus();

@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Observability;
 
 namespace Harbor.App.Cli.Repl;
@@ -76,7 +77,22 @@ internal sealed class TurnChangeSummary
     ///     nothing happened that the oracle could measure.
     /// </summary>
     private static bool HasSomethingToSay(TurnChangeReport report) =>
-        report.Files.Count > 0 || report.UnobservedTools.Count > 0;
+        report.Files.Count > 0 || CountReportedUnobservedTools(report) > 0;
+
+    private static bool IsReportedUnobservedTool(string toolName) =>
+        !string.Equals(toolName, WellKnownTools.Task.Value, StringComparison.Ordinal);
+
+    private static int CountReportedUnobservedTools(TurnChangeReport report)
+    {
+        int count = 0;
+        for (int i = 0; i < report.UnobservedTools.Count; i++)
+        {
+            if (IsReportedUnobservedTool(report.UnobservedTools[i]))
+                count++;
+        }
+
+        return count;
+    }
 
     /// <summary>
     ///     One line for one report.
@@ -121,9 +137,18 @@ internal sealed class TurnChangeSummary
             notes.Add($"unverified: {Join(unverified)}");
         }
 
-        if (report.UnobservedTools.Count > 0)
+        List<string> unobserved = [];
+        foreach (string tool in report.UnobservedTools)
         {
-            notes.Add($"unobserved: {string.Join(", ", report.UnobservedTools)}");
+            if (IsReportedUnobservedTool(tool))
+            {
+                unobserved.Add(tool);
+            }
+        }
+
+        if (unobserved.Count > 0)
+        {
+            notes.Add($"unobserved: {string.Join(", ", unobserved)}");
         }
 
         return notes.Count == 0 ? line : $"{line}; {string.Join("; ", notes)}";

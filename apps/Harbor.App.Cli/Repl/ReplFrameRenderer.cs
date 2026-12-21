@@ -53,6 +53,8 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
+    private DecscusrCursorShape.Shape? _lastCursorShape;
+
     /// <summary>
     /// ENG7 (issue #278) gated frame — render on tick, not on event. A wake
     /// whose model version (TEA store revision + pump dirty seq + geometry)
@@ -306,12 +308,29 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Issue #2219: DECSCUSR mirrors the vim composer mode — steady block
         // in NORMAL, steady bar in insert. The emitter is inert unless the
         // probe confirmed support and dedupes repeated shapes.
-        host.ScreenSession.CursorShape.Set(host._vim.Enabled && host._vim.NormalMode
+        DecscusrCursorShape.Shape cursorShape = host._vim.Enabled && host._vim.NormalMode
             ? DecscusrCursorShape.Shape.SteadyBlock
-            : DecscusrCursorShape.Shape.SteadyBar);
-        // CellForge paints its own caret; keep DECTCEM reset after every
-        // DECSCUSR/frame so the hardware block never wanders across the grid.
-        host.ScreenSession.HideHardwareCursor();
+            : DecscusrCursorShape.Shape.SteadyBar;
+        host.ScreenSession.CursorShape.Set(cursorShape);
+        bool cursorShapeChanged = _lastCursorShape is { } previousShape && previousShape != cursorShape;
+        _lastCursorShape = cursorShape;
+        // CellForge paints its own caret. Hide the hardware cursor every frame
+        // and force a DECTCEM reset after a DECSCUSR change; while a read-only
+        // transcript or any non-input overlay owns the screen, park the cursor
+        // at the origin too so a terminal that ignores DECTCEM cannot leave a
+        // wandering block over transcript text.
+        if (host.Bridge.HasOpenSubAgentTranscript || HasNonInputOverlay())
+        {
+            host.ScreenSession.HideAndParkHardwareCursor(0, 0);
+        }
+        else if (cursorShapeChanged)
+        {
+            host.ScreenSession.ForceHideHardwareCursor();
+        }
+        else
+        {
+            host.ScreenSession.HideHardwareCursor();
+        }
         // PRIM2c: dialog/toast paint through LayoutTree.Overlays (hidden layers
         // stay off the stack, so quiet frames are byte-identical to panels-only).
         Rect overlayViewport = OverlayViewport(cols, rows);
@@ -352,6 +371,22 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
     }
+
+    private bool HasNonInputOverlay() =>
+        host.FloatingTerminal.IsAttached
+        || host.Sheet.IsOpen
+        || host.Screen.Markup.Visible
+        || host.Images.Visible
+        || host.Onboarding.Active
+        || host._palette.Visible
+        || host.Screen.SetupChecklist.Visible
+        || host.Screen.Dialog.Visible
+        || host.Settings.Visible
+        || host.SessionPicker.Visible
+        || host.IsQueuedDockOpen
+        || host.ContextBreakdown.Visible
+        || host.FilePicker.Visible
+        || host.Screen.Tree.Overlays.HasModalBarrier;
 
     private Rect OverlayViewport(int cols, int rows)
     {

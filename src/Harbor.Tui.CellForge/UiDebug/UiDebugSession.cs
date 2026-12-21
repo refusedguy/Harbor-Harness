@@ -55,9 +55,8 @@ public sealed partial class UiDebugSession : IDisposable
     private readonly Dictionary<string, string> _settingsValues = new(StringComparer.Ordinal);
     private readonly DebugClock _clock = new();
     private readonly List<CopyHit> _copyHits = [];
-    private SubAgentCardBlock? _subAgentCard;
-    private bool _subAgentCardAttached;
     private int _subAgentToolSeq;
+    private int _subAgentMessageSeq;
 
     private int _cols;
     private int _rows;
@@ -401,13 +400,17 @@ public sealed partial class UiDebugSession : IDisposable
                 int? cacheRead = step.CacheRead is { } read ? ClampToInt(read) : null;
                 int? cacheWrite = step.CacheWrite is { } write ? ClampToInt(write) : null;
                 var usage = new Usage(input, output, null, cacheRead, cacheWrite);
-                AssistantMessage partial = AssistantMessage.Empty(_activeSessionId, _scenario.Model);
-                FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial));
-                _contextUsed = input;
-                _hasContextUsage = true;
-                if (_contextWindow > 0)
+                string sid = string.IsNullOrWhiteSpace(step.SessionId) ? _activeSessionId : step.SessionId!;
+                AssistantMessage partial = AssistantMessage.Empty(sid, _scenario.Model);
+                FeedSync(new MessageUpdateEvent(new StepFinishEvent(0, "stop", usage), partial) { Timestamp = DebugNow() });
+                if (string.Equals(sid, _activeSessionId, StringComparison.Ordinal))
                 {
-                    _statusVm.SetContext(_contextUsed, _contextWindow);
+                    _contextUsed = input;
+                    _hasContextUsage = true;
+                    if (_contextWindow > 0)
+                    {
+                        _statusVm.SetContext(_contextUsed, _contextWindow);
+                    }
                 }
 
                 return Result.Success();
@@ -673,67 +676,108 @@ public sealed partial class UiDebugSession : IDisposable
                     ? string.IsNullOrWhiteSpace(step.Text) ? _scenario.Model : step.Text!
                     : step.Title!;
                 DateTimeOffset at = DebugNow();
-                card.Refresh(at);
-                card.StartSubAgent(id, role, model, at);
-                card.Refresh(at);
-                _screen.Timeline.Timeline.MarkLastDirty();
+                var prompt = new UserMessage(
+                    "sub-user-" + id,
+                    id,
+                    at,
+                    "prompt",
+                    role,
+                    model);
+                FeedSync(new AgentStartEvent(id, [prompt], Kind: SessionKind.Subagent) { Timestamp = at });
                 return Result.Success();
             }
 
             case "subagenttool":
             {
-                SubAgentCardBlock card = EnsureSubAgentCard();
                 string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
                 string tool = string.IsNullOrWhiteSpace(step.Tool) ? "read" : step.Tool!;
-                string? summary = step.Detail ?? step.Args;
                 string callId = "subcall-" + (++_subAgentToolSeq).ToString(CultureInfo.InvariantCulture);
                 DateTimeOffset at = DebugNow();
-                card.Refresh(at);
-                card.NoteToolStart(id, tool, summary, callId, at);
-                if (step.IsError is not null || step.Ms is not null)
+                string argsJson = !string.IsNullOrWhiteSpace(step.Args)
+                    ? step.Args!
+                    : string.IsNullOrWhiteSpace(step.Detail)
+                        ? "{}"
+                        : "{\"detail\":\""
+                            + step.Detail!.Replace("\\", "\\\\", StringComparison.Ordinal)
+                                .Replace("\"", "\\\"", StringComparison.Ordinal)
+                            + "\"}";
+                string model = _scenario.Model;
+                FeedSync(new MessageUpdateEvent(
+                    new ToolCallStartEvent(callId, tool),
+                    AssistantMessage.Empty(id, model)) { Timestamp = at });
+                using (JsonDocument document = JsonDocument.Parse(argsJson))
                 {
-                    card.NoteToolEnd(
-                        id,
-                        callId,
-                        step.IsError ?? false,
-                        step.Ms is { } ms ? TimeSpan.FromMilliseconds(ms) : null,
-                        at);
+                    ToolExecutionStartEvent started = ToolExecutionStartEvent.Create(callId, tool, document.RootElement);
+                    FeedSync(started with { Timestamp = at });
                 }
 
-                _screen.Timeline.Timeline.MarkLastDirty();
+                if (step.IsError is not null || step.Ms is not null)
+                {
+                    bool isError = step.IsError ?? false;
+                    var result = new ToolResult(step.Output ?? (isError ? "error" : "ok"), isError);
+                    FeedSync(new ToolExecutionEndEvent(callId, result, isError) { Timestamp = at });
+                    if (step.Ms is { } ms)
+                    {
+                        EnsureSubAgentCard().NoteToolEnd(
+                            id,
+                            callId,
+                            isError,
+                            TimeSpan.FromMilliseconds(ms),
+                            at);
+                    }
+                }
+
                 return Result.Success();
             }
 
             case "subagentstats":
             {
-                SubAgentCardBlock card = EnsureSubAgentCard();
                 string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
-                card.UpdateUsage(
-                    id,
+                var metadata = new SessionMetadata(
+                    (decimal)(step.CostUsd ?? 0),
                     step.InputTokens ?? 0,
                     step.OutputTokens ?? 0,
-                    step.CostUsd is { } cost ? (decimal)cost : null,
-                    costKnown: true);
-                _screen.Timeline.Timeline.MarkLastDirty();
+                    0,
+                    ClampToInt(step.CacheRead ?? 0),
+                    ClampToInt(step.CacheWrite ?? 0),
+                    1,
+                    null,
+                    true);
+                FeedSync(new SessionStatsEvent(id, metadata) { Timestamp = DebugNow() });
                 return Result.Success();
             }
 
             case "subagenttranscript":
             {
-                SubAgentCardBlock card = EnsureSubAgentCard();
                 string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
-                card.AppendTranscriptLine(id, step.Text ?? step.Output ?? string.Empty);
-                _screen.Timeline.Timeline.MarkLastDirty();
+                string text = step.Text ?? step.Output ?? string.Empty;
+                DateTimeOffset at = DebugNow();
+                string model = _scenario.Model;
+                int seq = ++_subAgentMessageSeq;
+                string streamId = "sub-stream-" + seq.ToString(CultureInfo.InvariantCulture);
+                FeedSync(new MessageStartEvent(AssistantMessage.Empty(id, model)) { Timestamp = at });
+                FeedSync(new MessageUpdateEvent(
+                    new TextDeltaEvent(streamId, text),
+                    AssistantMessage.Empty(id, model)) { Timestamp = at });
+                FeedSync(new MessageEndEvent(AssistantMessage.Empty(id, model)) { Timestamp = at });
                 return Result.Success();
             }
 
             case "subagentend":
             {
-                SubAgentCardBlock card = EnsureSubAgentCard();
                 string id = string.IsNullOrWhiteSpace(step.Id) ? "sub-1" : step.Id!;
                 SessionStatus status = ParseSubAgentStatus(step);
-                card.CompleteSubAgent(id, status, DebugNow());
-                _screen.Timeline.Timeline.MarkLastDirty();
+                DateTimeOffset at = DebugNow();
+                string model = _scenario.Model;
+                if (status == SessionStatus.Error)
+                {
+                    FeedSync(new AgentErrorEvent("error") { Timestamp = at });
+                }
+
+                FeedSync(new AgentEndEvent(
+                    [AssistantMessage.Empty(id, model)],
+                    Cancelled: status == SessionStatus.Aborted) { Timestamp = at });
+                EnsureSubAgentCard().UpdateSubAgentStatus(id, status, at);
                 return Result.Success();
             }
 
@@ -742,18 +786,10 @@ public sealed partial class UiDebugSession : IDisposable
         }
     }
 
-    private SubAgentCardBlock EnsureSubAgentCard()
-    {
-        if (_subAgentCard is null)
-            _subAgentCard = new SubAgentCardBlock("subagents");
-        if (!_subAgentCardAttached)
-        {
-            _screen.Timeline.Timeline.Append(_subAgentCard);
-            _subAgentCardAttached = true;
-        }
+    private SubAgentCardBlock EnsureSubAgentCard() => _bridge.SubAgentCard;
 
-        return _subAgentCard;
-    }
+    private SubAgentCardBlock? AttachedSubAgentCard =>
+        _bridge.SubAgentCard.Count > 0 ? _bridge.SubAgentCard : null;
 
     private DateTimeOffset DebugNow() => DateTimeOffset.UnixEpoch.AddMilliseconds(_nowMs);
 
@@ -778,7 +814,7 @@ public sealed partial class UiDebugSession : IDisposable
         _nowMs += 16;
         _clock.AdvanceMs(16);
         _bridge.Tick(_nowMs);
-        _subAgentCard?.Refresh(DebugNow());
+        AttachedSubAgentCard?.Refresh(DebugNow());
 
         _screen.Composer.AgentBusy = _bridge.IsStreaming || _statusVm.Mode == StatusBarMode.Running;
         _screen.Composer.WindowFocused = true;
@@ -840,6 +876,15 @@ public sealed partial class UiDebugSession : IDisposable
                 _screen.Tree.Overlays.Remove(DebugSettingsLayer.LayerId);
             }
 
+            if (HasNonInputOverlay())
+            {
+                _session.HideAndParkHardwareCursor(0, 0);
+            }
+            else
+            {
+                _session.HideHardwareCursor();
+            }
+
             _copyHits.Clear();
             _screen.Tree.PaintAll(_session.PaintBuffer);
             changedCells = CountChangedCells(_session.PaintBuffer, _session.Back, _cols, _rows);
@@ -856,6 +901,17 @@ public sealed partial class UiDebugSession : IDisposable
             damage,
             new UiDebugRendererStats(allocBytes, frameMs, changedCells, bytesWritten, backendWrites));
     }
+
+    private bool HasNonInputOverlay() =>
+        AttachedSubAgentCard?.IsTranscriptOpen == true
+        || _settingsOpen
+        || _palette.Visible
+        || _screen.Dialog.Visible
+        || _screen.ImageViewer.Visible
+        || _screen.Sheet.IsOpen
+        || _screen.Markup.Visible
+        || _screen.SetupChecklist.Visible
+        || _screen.Tree.Overlays.HasModalBarrier;
 
     private void ProjectStore()
     {
@@ -1112,6 +1168,12 @@ public sealed partial class UiDebugSession : IDisposable
         UiDebugSidebar sidebar = CaptureSidebar();
         UiDebugTabs tabs = CaptureTabs();
         UiDebugSettings settings = CaptureSettings();
+        (int X, int Y)? cursor = _session.LastFrame.Cursor;
+        var hardwareCursor = new UiDebugHardwareCursor(
+            _session.HardwareCursorHidden == true,
+            cursor?.X,
+            cursor?.Y,
+            cursor is null || (cursor.Value.X == 0 && cursor.Value.Y == 0));
         IReadOnlyList<string>? grid = _scenario.Grid ? CaptureGrid() : null;
         UiDebugNode tree = CaptureTree(
             damage,
@@ -1143,7 +1205,8 @@ public sealed partial class UiDebugSession : IDisposable
             cellGrid,
             tabs,
             clipboard,
-            settings);
+            settings,
+            hardwareCursor);
     }
 
     private Rect OverlayViewport()
@@ -2010,7 +2073,10 @@ public sealed partial class UiDebugSession : IDisposable
                 "ChatScreenBridge.AcceptAsync must complete synchronously for the headless driver.");
         }
 
-        _ = _store.Dispatch(new ChatAppMsg.Agent(evt));
+        if (!_bridge.LastAcceptedEventWasChild)
+        {
+            _ = _store.Dispatch(new ChatAppMsg.Agent(evt));
+        }
     }
 
     private void HandleKey(KeyEvent key)
@@ -2064,9 +2130,9 @@ public sealed partial class UiDebugSession : IDisposable
             return;
         }
 
-        if (_subAgentCard is not null
+        if (AttachedSubAgentCard is { } subAgentCard
             && KeyEventMapper.TryMap(key, out UiKeyDto subDto)
-            && _subAgentCard.HandleKey(KeyEventAdapter.ToUiKey(subDto)))
+            && subAgentCard.HandleKey(KeyEventAdapter.ToUiKey(subDto)))
         {
             return;
         }
@@ -2147,7 +2213,7 @@ public sealed partial class UiDebugSession : IDisposable
 
         if (type is Input.MouseEventType.Press or Input.MouseEventType.Click
             && button == Input.MouseButton.Left
-            && _subAgentCard?.HandleClick(x, y) == true)
+            && AttachedSubAgentCard?.HandleClick(x, y) == true)
         {
             return;
         }

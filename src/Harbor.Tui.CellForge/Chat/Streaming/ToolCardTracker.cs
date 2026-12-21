@@ -344,6 +344,39 @@ internal sealed class ToolCardTracker
 
     // ── Task cards ([UX5] #265) ────────────────────────────────────────────
 
+    /// <summary>Drops every separate <c>task</c> tool card from the feed and
+    /// its tracking state. Sub-agent work is rendered by the unified live
+    /// subagents card, so the task card would be a duplicate representation.</summary>
+    public void RemoveTaskCards()
+    {
+        var timeline = _panel.Timeline;
+        for (int i = timeline.Count - 1; i >= 0; i--)
+        {
+            if (timeline.BlockAt(i) is ToolCallBlock block && IsTaskTool(block.Info.ToolName))
+            {
+                _ = timeline.Remove(block);
+            }
+        }
+
+        _tasks.Clear();
+        List<string>? ids = null;
+        foreach (var (id, card) in _cards)
+        {
+            if (IsTaskTool(card.Block.Info.ToolName))
+            {
+                (ids ??= []).Add(id);
+            }
+        }
+
+        if (ids is not null)
+        {
+            for (int i = 0; i < ids.Count; i++)
+            {
+                _cards.Remove(ids[i]);
+            }
+        }
+    }
+
     /// <summary>True while a <c>task</c> card is live on the feed.</summary>
     public bool TryGetRunningTask(out string taskCallId)
     {

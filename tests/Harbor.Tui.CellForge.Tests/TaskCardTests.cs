@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework;
+using Harbor.Ui.Framework.State;
 using TUnit.Core;
 using Harbor.TestKit;
 
@@ -100,31 +101,41 @@ public class TaskCardTests
     }
 
     [Test]
-    public async Task TaskCard_ChildText_NeverStreamsIntoParent()
+    public async Task SubAgentStart_CollapsesTaskCardIntoUnifiedCard_AndChildTextNeverStreamsIntoParent()
     {
         var (bus, panel, _, bridge) = Setup();
         using (bridge)
         {
             await StartParentTaskAsync(bus, bridge);
 
-            // Child session announcement: transcript header only, no replay.
+            // Child session announcement replaces the separate task card with
+            // the unified subagents card; no child history replay into parent.
             await bus.PublishAsync(TestEvents.AgentStart("s-child", [WidgetFixtures.UserMsg("s-child", "secret")], kind: SessionKind.Subagent));
             await Assert.That(panel.Timeline.Count).IsEqualTo(2);
+            await Assert.That(panel.Timeline.BlockAt(0).Kind).IsEqualTo("user");
+            await Assert.That(panel.Timeline.BlockAt(1)).IsTypeOf<SubAgentCardBlock>();
+            var card = (SubAgentCardBlock)panel.Timeline.BlockAt(1);
+            for (int i = 0; i < panel.Timeline.Count; i++)
+            {
+                bool isTaskCard = panel.Timeline.BlockAt(i) is ToolCallBlock t && t.Info.ToolName == "task";
+                await Assert.That(isTaskCard).IsFalse();
+            }
 
-            // Child prose: suppressed from the feed…
+            // Child prose: suppressed from the parent feed, buffered into the card transcript.
             await bus.PublishAsync(TestEvents.MessageStart(WidgetFixtures.AssistantMsg("s-child", string.Empty)));
             await bus.PublishAsync(TestEvents.TextDeltaUpdate("d1", "secret child text", WidgetFixtures.AssistantMsg("s-child", "x")));
             await bus.PublishAsync(TestEvents.MessageEnd(WidgetFixtures.AssistantMsg("s-child", "secret child text")));
             await Assert.That(panel.Timeline.Count).IsEqualTo(2);
-            await Assert.That(panel.Timeline.BlockAt(0).Kind).IsEqualTo("user");
-            await Assert.That(panel.Timeline.BlockAt(1).Kind).IsEqualTo("tool-call");
+            await Assert.That(card.HandleKey(new UiKey(UiKeyCode.Enter))).IsTrue();
+            string art = TestRender.Art(card, 100, 10);
+            await Assert.That(art).Contains("secret child text");
+            await Assert.That(card.HandleKey(new UiKey(UiKeyCode.Escape))).IsTrue();
 
-            // …but buffered into the task transcript for expand.
+            // Task tool completion after collapse leaves no separate task card behind.
             bridge.Tick(1200);
             await bus.PublishAsync(TestEvents.ToolExecutionEnd("task1", ToolResult.Success("final answer")));
-            var card = (ToolCallBlock)panel.Timeline.BlockAt(panel.Timeline.Count - 1);
-            await Assert.That(card.Body.Value.Output.Contains("secret child text")).IsTrue();
-            await Assert.That(card.Body.Value.Output.Contains("final answer")).IsTrue();
+            await Assert.That(panel.Timeline.Count).IsEqualTo(2);
+            await Assert.That(TestRender.Art(panel.Timeline.BlockAt(1), 100, 10).Contains("task")).IsFalse();
         }
     }
 
