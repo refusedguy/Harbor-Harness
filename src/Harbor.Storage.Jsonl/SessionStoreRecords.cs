@@ -76,6 +76,21 @@ internal sealed record SessionCacheEntry(
 }
 
 /// <summary>
+///     Paged-read cache entry. Holds only the scanned tail window and its
+///     byte-offset metadata, never the whole parsed log or message list.
+/// </summary>
+internal sealed record SessionTailCacheEntry(
+    DateTimeOffset FileLastWriteUtc,
+    long FileLength,
+    SessionTailScanWindow Window)
+{
+    internal long EstimatedBytes => Window.EstimatedBytes;
+
+    internal bool IsFreshFor(SessionFileStat stat) =>
+        FileLength == stat.Length && FileLastWriteUtc == stat.LastWriteUtc;
+}
+
+/// <summary>
 ///     Outcome of a full-file read: the parsed messages plus the
 ///     <see cref="SessionFileStat" /> they were parsed from, and whether that
 ///     pairing is <em>provable</em> (#459).

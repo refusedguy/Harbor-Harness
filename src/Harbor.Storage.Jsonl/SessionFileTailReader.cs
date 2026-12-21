@@ -24,6 +24,37 @@ internal sealed record SessionTailReadResult(
     int UnreadableRecordCount,
     bool IsTailTruncated);
 
+/// <summary>One record in the bounded tail window, with its byte offset/index metadata.</summary>
+internal sealed record TailScannedRecord(
+    long StartOffset,
+    int ByteLength,
+    AgentMessage? Message,
+    SessionRewindEntry? Rewind)
+{
+    internal bool IsRewind => Rewind is not null;
+}
+
+/// <summary>
+///     Bounded view of the file suffix a paged read has scanned: parsed tail
+///     records in newest-first order plus the offset of the oldest scanned line.
+/// </summary>
+internal sealed record SessionTailScanWindow(
+    TailScannedRecord[] RecordsNewestFirst,
+    long WindowStartOffset,
+    bool ReachedStart,
+    int UnreadableRecordCount,
+    bool IsTailTruncated,
+    long EstimatedBytes)
+{
+    internal static SessionTailScanWindow Empty { get; } =
+        new(Array.Empty<TailScannedRecord>(), 0, true, 0, false, 0);
+}
+
+/// <summary>One tail page plus the bounded window it was read from.</summary>
+internal sealed record SessionTailPageResult(
+    SessionTailReadResult Page,
+    SessionTailScanWindow Window);
+
 /// <summary>
 ///     Reads the newest page of a JSONL session file by scanning records from the
 ///     end instead of parsing the whole file. Rewinds inside the scanned suffix
@@ -48,32 +79,122 @@ internal static class SessionFileTailReader
         string? beforeMessageId,
         CancellationToken ct)
     {
+        Result<SessionTailPageResult> result = await ReadTailWindowAsync(
+            sessionFile, sessionId, limit, beforeMessageId, cached: null, ct).ConfigureAwait(false);
+        return result.Map(r => r.Page);
+    }
+
+    /// <summary>
+    ///     Read one page while reusing (and, when a page needs older records,
+    ///     extending) a bounded tail window. The returned window never contains
+    ///     the whole session log unless the session is small enough to fit the
+    ///     caller's byte cap.
+    /// </summary>
+    internal static async Task<Result<SessionTailPageResult>> ReadTailWindowAsync(
+        string sessionFile,
+        string sessionId,
+        int limit,
+        string? beforeMessageId,
+        SessionTailScanWindow? cached,
+        CancellationToken ct)
+    {
         if (limit <= 0)
         {
-            return Result.Failure<SessionTailReadResult>("Page limit must be greater than zero.");
+            return Result.Failure<SessionTailPageResult>("Page limit must be greater than zero.");
         }
 
         ct.ThrowIfCancellationRequested();
+
+        var records = new List<TailScannedRecord>(
+            cached?.RecordsNewestFirst ?? Array.Empty<TailScannedRecord>());
+        var scannedMessageIds = new HashSet<string>(StringComparer.Ordinal);
+        var unresolvedAnchors = new HashSet<string>(StringComparer.Ordinal);
+        foreach (TailScannedRecord record in records)
+        {
+            if (record.IsRewind)
+            {
+                string? anchor = record.Rewind!.AnchorId;
+                if (!string.IsNullOrEmpty(anchor) && !scannedMessageIds.Contains(anchor))
+                {
+                    unresolvedAnchors.Add(anchor);
+                }
+            }
+            else if (record.Message is { Id.Length: > 0 } message)
+            {
+                scannedMessageIds.Add(message.Id);
+                unresolvedAnchors.Remove(message.Id);
+            }
+        }
+
+        int unreadable = cached?.UnreadableRecordCount ?? 0;
+        bool tailTruncated = cached?.IsTailTruncated ?? false;
+        long windowStartOffset = cached?.WindowStartOffset ?? 0;
+        bool atStart = cached?.ReachedStart ?? false;
+        int limitValue = Math.Max(1, limit);
+        int foldBatch = string.IsNullOrEmpty(beforeMessageId)
+            ? (limitValue == int.MaxValue ? limitValue : limitValue + 1)
+            : limitValue;
+        int messagesSinceFold = 0;
+
+        if (cached is not null)
+        {
+            if (unresolvedAnchors.Count == 0 || atStart)
+            {
+                if (TryEvaluate(
+                        records, sessionId, limitValue, beforeMessageId, atStart, 0, unreadable, tailTruncated,
+                        out SessionTailReadResult? cachedPage, out string? cachedError, out _))
+                {
+                    return Result.Success(new SessionTailPageResult(
+                        cachedPage!,
+                        BuildWindow(records, windowStartOffset, atStart, unreadable, tailTruncated)));
+                }
+
+                if (cachedError is not null)
+                {
+                    return Result.Failure<SessionTailPageResult>(cachedError);
+                }
+
+                if (atStart)
+                {
+                    return Result.Failure<SessionTailPageResult>(
+                        SessionStoreErrors.MessageNotFound(sessionId, beforeMessageId ?? string.Empty));
+                }
+            }
+
+            if (windowStartOffset <= 0)
+            {
+                atStart = true;
+                if (TryEvaluate(
+                        records, sessionId, limitValue, beforeMessageId, atStart: true, 0, unreadable, tailTruncated,
+                        out cachedPage, out cachedError, out _))
+                {
+                    return Result.Success(new SessionTailPageResult(
+                        cachedPage!,
+                        BuildWindow(records, 0, atStart: true, unreadable, tailTruncated)));
+                }
+
+                return Result.Failure<SessionTailPageResult>(
+                    cachedError ?? SessionStoreErrors.MessageNotFound(sessionId, beforeMessageId ?? string.Empty));
+            }
+        }
 
         await using var stream = new FileStream(
             sessionFile, FileMode.Open, FileAccess.Read, FileShare.Read,
             bufferSize: 64 * 1024, useAsync: true);
 
         long length = stream.Length;
-        if (length == 0)
+        if (cached is null && length == 0)
         {
-            return Result.Success(new SessionTailReadResult(
-                Array.Empty<AgentMessage>(), HasEarlier: false, NextCursor: null,
-                BytesScanned: 0, UnreadableRecordCount: 0, IsTailTruncated: false));
+            return Result.Success(new SessionTailPageResult(
+                new SessionTailReadResult(
+                    Array.Empty<AgentMessage>(), HasEarlier: false, NextCursor: null,
+                    BytesScanned: 0, UnreadableRecordCount: 0, IsTailTruncated: false),
+                SessionTailScanWindow.Empty));
         }
 
-        using var reader = new ReverseLineReader(stream, length);
-        var records = new List<ScannedRecord>();
-        var scannedMessageIds = new HashSet<string>(StringComparer.Ordinal);
-        int unreadable = 0;
-        bool tailTruncated = false;
-        bool firstLine = true;
-        int limitValue = Math.Max(1, limit);
+        long endOffset = cached is not null ? Math.Min(cached.WindowStartOffset, length) : length;
+        using var reader = new ReverseLineReader(stream, endOffset);
+        bool firstLine = cached is null;
 
         while (true)
         {
@@ -81,12 +202,14 @@ internal static class SessionFileTailReader
             TailLine? next = await reader.ReadPreviousLineAsync(ct).ConfigureAwait(false);
             if (next is null)
             {
+                atStart = true;
                 break;
             }
 
             TailLine line = next.Value;
             bool isFirst = firstLine;
             firstLine = false;
+            windowStartOffset = line.StartOffset;
 
             if (line.Oversized)
             {
@@ -96,112 +219,165 @@ internal static class SessionFileTailReader
                     tailTruncated = true;
                 }
 
-                continue;
-            }
-
-            if (!FoldScannedLine(
-                    line.Bytes,
-                    sessionId,
-                    isFirst,
-                    line.Unterminated,
-                    records,
-                    scannedMessageIds,
-                    ref unreadable,
-                    ref tailTruncated))
-            {
-                continue;
-            }
-
-            if (HasUnresolvedRewindAnchor(records, scannedMessageIds) && !reader.AtStart)
-            {
-                continue;
-            }
-
-            IReadOnlyList<AgentMessage> surface = FoldSuffix(records);
-            if (TryBuildPage(
-                    surface,
-                    sessionId,
-                    limitValue,
-                    beforeMessageId,
-                    reader.AtStart,
-                    out int startIndex,
-                    out int count,
-                    out bool hasEarlier,
-                    out string? error,
-                    out bool needMore))
-            {
-                var page = new AgentMessage[count];
-                for (int i = 0; i < count; i++)
+                if (reader.AtStart)
                 {
-                    page[i] = surface[startIndex + i];
+                    atStart = true;
+                    break;
                 }
 
-                string? cursor = count > 0 ? page[0].Id : null;
-                return Result.Success(new SessionTailReadResult(
-                    page,
-                    hasEarlier,
-                    cursor,
-                    reader.BytesRead,
-                    unreadable,
-                    tailTruncated));
+                continue;
             }
 
-            if (error is not null)
-            {
-                return Result.Failure<SessionTailReadResult>(error);
-            }
-
-            if (!needMore)
-            {
-                break;
-            }
-        }
-
-        // File start reached: fold whatever suffix we collected and answer the
-        // final page (or the missing-cursor error).
-        IReadOnlyList<AgentMessage> finalSurface = FoldSuffix(records);
-        if (TryBuildPage(
-                finalSurface,
+            bool added = FoldScannedLine(
+                line,
                 sessionId,
-                limitValue,
-                beforeMessageId,
-                atStart: true,
-                out int finalStart,
-                out int finalCount,
-                out bool finalHasEarlier,
-                out string? finalError,
-                out _))
-        {
-            var page = new AgentMessage[finalCount];
-            for (int i = 0; i < finalCount; i++)
+                isFirst,
+                records,
+                scannedMessageIds,
+                unresolvedAnchors,
+                ref unreadable,
+                ref tailTruncated);
+
+            if (reader.AtStart)
             {
-                page[i] = finalSurface[finalStart + i];
+                atStart = true;
             }
 
-            return Result.Success(new SessionTailReadResult(
-                page,
-                finalHasEarlier,
-                finalCount > 0 ? page[0].Id : null,
-                reader.BytesRead,
-                unreadable,
-                tailTruncated));
+            if (!added)
+            {
+                if (atStart)
+                {
+                    break;
+                }
+
+                continue;
+            }
+
+            if (!records[^1].IsRewind)
+            {
+                messagesSinceFold++;
+            }
+
+            if (unresolvedAnchors.Count == 0 && (messagesSinceFold >= foldBatch || atStart))
+            {
+                if (TryEvaluate(
+                        records, sessionId, limitValue, beforeMessageId, atStart, reader.BytesRead,
+                        unreadable, tailTruncated,
+                        out SessionTailReadResult? page, out string? error, out _))
+                {
+                    return Result.Success(new SessionTailPageResult(
+                        page!,
+                        BuildWindow(records, windowStartOffset, atStart, unreadable, tailTruncated)));
+                }
+
+                if (error is not null)
+                {
+                    return Result.Failure<SessionTailPageResult>(error);
+                }
+
+                messagesSinceFold = 0;
+            }
         }
 
-        return Result.Failure<SessionTailReadResult>(
+        if (TryEvaluate(
+                records, sessionId, limitValue, beforeMessageId, atStart: true, reader.BytesRead,
+                unreadable, tailTruncated,
+                out SessionTailReadResult? finalPage, out string? finalError, out _))
+        {
+            return Result.Success(new SessionTailPageResult(
+                finalPage!,
+                BuildWindow(records, 0, atStart: true, unreadable, tailTruncated)));
+        }
+
+        return Result.Failure<SessionTailPageResult>(
             finalError ?? SessionStoreErrors.MessageNotFound(sessionId, beforeMessageId ?? string.Empty));
     }
 
+    private static SessionTailScanWindow BuildWindow(
+        List<TailScannedRecord> records,
+        long windowStartOffset,
+        bool atStart,
+        int unreadable,
+        bool tailTruncated)
+    {
+        TailScannedRecord[] array = records.ToArray();
+        long estimated = 0;
+        for (int i = 0; i < array.Length; i++)
+        {
+            TailScannedRecord record = array[i];
+            estimated += record.ByteLength + 64L + (record.IsRewind ? 32L : 0L);
+        }
+
+        return new SessionTailScanWindow(
+            array,
+            atStart ? 0 : windowStartOffset,
+            atStart,
+            unreadable,
+            tailTruncated,
+            estimated);
+    }
+
+    private static bool TryEvaluate(
+        List<TailScannedRecord> records,
+        string sessionId,
+        int limit,
+        string? beforeMessageId,
+        bool atStart,
+        long bytesScanned,
+        int unreadable,
+        bool tailTruncated,
+        out SessionTailReadResult? page,
+        out string? error,
+        out bool needMore)
+    {
+        page = null;
+        error = null;
+        needMore = false;
+
+        IReadOnlyList<AgentMessage> surface = FoldSuffix(records);
+        if (!TryBuildPage(
+                surface,
+                sessionId,
+                limit,
+                beforeMessageId,
+                atStart,
+                out int startIndex,
+                out int count,
+                out bool hasEarlier,
+                out error,
+                out needMore))
+        {
+            return false;
+        }
+
+        var result = new AgentMessage[count];
+        for (int i = 0; i < count; i++)
+        {
+            result[i] = surface[startIndex + i];
+        }
+
+        string? cursor = count > 0 ? result[0].Id : null;
+        page = new SessionTailReadResult(
+            result,
+            hasEarlier,
+            cursor,
+            bytesScanned,
+            unreadable,
+            tailTruncated);
+        return true;
+    }
+
     private static bool FoldScannedLine(
-        byte[] bytes,
+        TailLine line,
         string sessionId,
         bool isFirst,
-        bool unterminated,
-        List<ScannedRecord> records,
+        List<TailScannedRecord> records,
         HashSet<string> scannedMessageIds,
+        HashSet<string> unresolvedAnchors,
         ref int unreadable,
         ref bool tailTruncated)
     {
-        ReadOnlySpan<byte> record = bytes;
+        ReadOnlySpan<byte> record = line.Bytes;
         if (record.IsEmpty || record.IndexOfAnyExcept((byte)' ', (byte)'\t') < 0)
         {
             return false;
@@ -216,15 +392,21 @@ internal static class SessionFileTailReader
         {
             if (TryParseRewind(record, out SessionRewindEntry? rewind))
             {
-                records.Add(ScannedRecord.ForRewind(rewind!));
-            }
-            else
-            {
-                unreadable++;
-                if (isFirst && unterminated)
+                records.Add(new TailScannedRecord(
+                    line.StartOffset, line.ByteLength, null, rewind!));
+                string? anchor = rewind!.AnchorId;
+                if (!string.IsNullOrEmpty(anchor) && !scannedMessageIds.Contains(anchor))
                 {
-                    tailTruncated = true;
+                    unresolvedAnchors.Add(anchor);
                 }
+
+                return true;
+            }
+
+            unreadable++;
+            if (isFirst && line.Unterminated)
+            {
+                tailTruncated = true;
             }
 
             return false;
@@ -242,7 +424,7 @@ internal static class SessionFileTailReader
         if (parsed.IsFailure)
         {
             unreadable++;
-            if (isFirst && unterminated)
+            if (isFirst && line.Unterminated)
             {
                 tailTruncated = true;
             }
@@ -251,10 +433,11 @@ internal static class SessionFileTailReader
         }
 
         AgentMessage message = parsed.Value;
-        records.Add(ScannedRecord.ForMessage(message));
+        records.Add(new TailScannedRecord(line.StartOffset, line.ByteLength, message, null));
         if (!string.IsNullOrEmpty(message.Id))
         {
             scannedMessageIds.Add(message.Id);
+            unresolvedAnchors.Remove(message.Id);
         }
 
         return true;
@@ -275,51 +458,34 @@ internal static class SessionFileTailReader
         return entry is { Type: "rewind", Id: { Length: > 0 } };
     }
 
-    private static bool HasUnresolvedRewindAnchor(
-        List<ScannedRecord> records,
-        HashSet<string> scannedMessageIds)
-    {
-        for (int i = 0; i < records.Count; i++)
-        {
-            ScannedRecord record = records[i];
-            if (record.IsRewind
-                && !string.IsNullOrEmpty(record.AnchorId)
-                && !scannedMessageIds.Contains(record.AnchorId!))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static IReadOnlyList<AgentMessage> FoldSuffix(List<ScannedRecord> newestFirst)
+    private static IReadOnlyList<AgentMessage> FoldSuffix(List<TailScannedRecord> newestFirst)
     {
         var log = new List<SessionLogEntry>(newestFirst.Count);
         int position = 0;
-        for (int i = newestFirst.Count - 1; i >= 0; i--, position++)
+        for (int i = newestFirst.Count - 1; i >= 0; i--)
         {
-            ScannedRecord record = newestFirst[i];
+            TailScannedRecord record = newestFirst[i];
             if (record.IsRewind)
             {
+                SessionRewindEntry rewind = record.Rewind!;
                 log.Add(new SessionLogEntry
                 {
                     Kind = SessionLogEntryKind.Rewind,
-                    Id = record.Id,
-                    Position = position,
-                    AnchorId = record.AnchorId,
-                    OccurredAt = record.OccurredAt,
-                    RemovedCount = record.RemovedCount,
+                    Id = rewind.Id,
+                    Position = position++,
+                    AnchorId = rewind.AnchorId,
+                    OccurredAt = rewind.At,
+                    RemovedCount = rewind.Removed,
                 });
             }
-            else
+            else if (record.Message is { } message)
             {
                 log.Add(new SessionLogEntry
                 {
                     Kind = SessionLogEntryKind.Message,
-                    Id = record.Id,
-                    Position = position,
-                    Message = record.Message,
+                    Id = message.Id,
+                    Position = position++,
+                    Message = message,
                 });
             }
         }
@@ -394,22 +560,12 @@ internal static class SessionFileTailReader
         return false;
     }
 
-    private readonly record struct ScannedRecord(
-        bool IsRewind,
-        string Id,
-        AgentMessage? Message,
-        string? AnchorId,
-        DateTimeOffset? OccurredAt,
-        int RemovedCount)
-    {
-        internal static ScannedRecord ForMessage(AgentMessage message) =>
-            new(false, message.Id, message, null, null, 0);
-
-        internal static ScannedRecord ForRewind(SessionRewindEntry entry) =>
-            new(true, entry.Id, null, entry.AnchorId, entry.At, entry.Removed);
-    }
-
-    private readonly record struct TailLine(byte[] Bytes, bool Unterminated, bool Oversized);
+    private readonly record struct TailLine(
+        byte[] Bytes,
+        bool Unterminated,
+        bool Oversized,
+        long StartOffset,
+        int ByteLength);
 
     /// <summary>
     ///     Walks a file backwards in chunks, yielding each record from the last
@@ -418,6 +574,7 @@ internal static class SessionFileTailReader
     private sealed class ReverseLineReader : IDisposable
     {
         private readonly FileStream _stream;
+        private readonly long _endOffset;
         private byte[] _buffer;
         private int _cursor;
         private long _windowStart;
@@ -427,14 +584,15 @@ internal static class SessionFileTailReader
         private bool _discardOversized;
         private long _bytesRead;
 
-        internal ReverseLineReader(FileStream stream, long fileLength)
+        internal ReverseLineReader(FileStream stream, long endOffset)
         {
             _stream = stream;
-            int initial = (int)Math.Min(InitialChunkBytes, fileLength);
+            _endOffset = endOffset;
+            int initial = (int)Math.Min(InitialChunkBytes, endOffset);
             _buffer = ArrayPool<byte>.Shared.Rent(Math.Max(1024, initial));
-            _windowStart = fileLength - initial;
+            _windowStart = endOffset - initial;
             _cursor = initial;
-            ReadExactly(stream, fileLength - initial, _buffer.AsSpan(0, initial));
+            ReadExactly(stream, endOffset - initial, _buffer.AsSpan(0, initial));
             _bytesRead = initial;
             _fileEndsWithNewline = initial > 0 && _buffer[initial - 1] == (byte)'\n';
         }
@@ -458,7 +616,7 @@ internal static class SessionFileTailReader
                 {
                     int lineStart = newline + 1;
                     int lineLength = _cursor - lineStart;
-                    if (lineStart == _cursor && _windowStart + lineStart == _stream.Length)
+                    if (lineStart == _cursor && _windowStart + lineStart == _endOffset)
                     {
                         // The file ended with LF: the empty slice after it is not a record.
                         _cursor = newline;
@@ -493,16 +651,17 @@ internal static class SessionFileTailReader
             bool unterminated = !_firstYielded && !_fileEndsWithNewline;
             _firstYielded = true;
             _cursor = nextCursor;
+            long startOffset = _windowStart + lineStart;
 
             if (_discardOversized)
             {
                 _discardOversized = false;
-                return new TailLine(Array.Empty<byte>(), unterminated, Oversized: true);
+                return new TailLine(Array.Empty<byte>(), unterminated, Oversized: true, startOffset, lineLength);
             }
 
             if (lineLength > MaxLineBytes)
             {
-                return new TailLine(Array.Empty<byte>(), unterminated, Oversized: true);
+                return new TailLine(Array.Empty<byte>(), unterminated, Oversized: true, startOffset, lineLength);
             }
 
             byte[] bytes = new byte[lineLength];
@@ -527,7 +686,7 @@ internal static class SessionFileTailReader
                 _finished = true;
             }
 
-            return new TailLine(bytes, unterminated, Oversized: false);
+            return new TailLine(bytes, unterminated, Oversized: false, startOffset, lineLength);
         }
 
         private async Task PrependChunkAsync(CancellationToken ct)

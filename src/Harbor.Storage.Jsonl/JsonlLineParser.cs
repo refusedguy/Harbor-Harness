@@ -97,6 +97,340 @@ internal static class JsonlLineParser
         }
     }
 
+    /// <summary>
+    ///     Read the fields the stats fold needs from one message line without
+    ///     materializing the message object graph. The line is validated with
+    ///     the same required fields as <see cref="Parse" /> so a corrupt record
+    ///     is skipped here exactly as it is there.
+    /// </summary>
+    internal static bool TryReadStats(
+        ReadOnlySpan<byte> line,
+        out string? id,
+        out bool isAssistant,
+        out Usage usage)
+    {
+        id = null;
+        isAssistant = false;
+        usage = new Usage(0, 0);
+
+        try
+        {
+            var reader = new Utf8JsonReader(line, ReaderOptions);
+            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            {
+                return false;
+            }
+
+            var envelope = new LineEnvelope();
+            ScanEnvelope(ref reader, line, ref envelope);
+
+            if (!envelope.IsMessage
+                || envelope.Id is null
+                || !envelope.HasRole
+                || envelope.Role == MessageRole.Unknown
+                || !envelope.HasPayload)
+            {
+                return false;
+            }
+
+            switch (envelope.Role)
+            {
+                case MessageRole.User:
+                    if (!ValidateUserPayload(envelope.PayloadSpan))
+                    {
+                        return false;
+                    }
+
+                    break;
+                case MessageRole.Assistant:
+                    if (!TryReadAssistantStats(envelope.PayloadSpan, out usage))
+                    {
+                        return false;
+                    }
+
+                    isAssistant = true;
+                    break;
+                case MessageRole.ToolResult:
+                    if (!ValidateToolResultPayload(envelope.PayloadSpan))
+                    {
+                        return false;
+                    }
+
+                    break;
+                default:
+                    return false;
+            }
+
+            id = envelope.Id;
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static bool ValidateUserPayload(ReadOnlySpan<byte> payload)
+    {
+        bool hasContent = false;
+        bool hasAgent = false;
+        bool hasModel = false;
+
+        var reader = new Utf8JsonReader(payload, ReaderOptions);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            return false;
+        }
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                break;
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> prop = reader.ValueSpan;
+            reader.Read();
+
+            switch (MatchUserProperty(prop))
+            {
+                case UserProperty.Content:
+                    if (reader.TokenType != JsonTokenType.String)
+                    {
+                        return false;
+                    }
+
+                    hasContent = true;
+                    break;
+                case UserProperty.Agent:
+                    if (reader.TokenType != JsonTokenType.String)
+                    {
+                        return false;
+                    }
+
+                    hasAgent = true;
+                    break;
+                case UserProperty.Model:
+                    if (reader.TokenType != JsonTokenType.String)
+                    {
+                        return false;
+                    }
+
+                    hasModel = true;
+                    break;
+                default:
+                    reader.Skip();
+                    break;
+            }
+        }
+
+        return hasContent && hasAgent && hasModel;
+    }
+
+    private static bool TryReadAssistantStats(ReadOnlySpan<byte> payload, out Usage usage)
+    {
+        usage = new Usage(0, 0);
+        bool hasParts = false;
+        bool hasStopReason = false;
+        bool hasUsage = false;
+        bool hasModel = false;
+
+        var reader = new Utf8JsonReader(payload, ReaderOptions);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            return false;
+        }
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                break;
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> prop = reader.ValueSpan;
+            reader.Read();
+
+            switch (MatchAssistantProperty(prop))
+            {
+                case AssistantProperty.Parts:
+                    if (reader.TokenType != JsonTokenType.StartArray)
+                    {
+                        return false;
+                    }
+
+                    reader.Skip();
+                    hasParts = true;
+                    break;
+                case AssistantProperty.StopReason:
+                    if (reader.TokenType != JsonTokenType.String)
+                    {
+                        return false;
+                    }
+
+                    _ = ParseStopReason(reader.ValueSpan);
+                    hasStopReason = true;
+                    break;
+                case AssistantProperty.Usage:
+                    if (!TryReadUsage(ref reader, out usage))
+                    {
+                        return false;
+                    }
+
+                    hasUsage = true;
+                    break;
+                case AssistantProperty.Model:
+                    if (reader.TokenType != JsonTokenType.String)
+                    {
+                        return false;
+                    }
+
+                    hasModel = true;
+                    break;
+                case AssistantProperty.IsSummary:
+                    if (reader.TokenType is not (JsonTokenType.True or JsonTokenType.False))
+                    {
+                        return false;
+                    }
+
+                    break;
+                case AssistantProperty.SummaryFirstKeptId:
+                    if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Null))
+                    {
+                        return false;
+                    }
+
+                    break;
+                default:
+                    reader.Skip();
+                    break;
+            }
+        }
+
+        return hasParts && hasStopReason && hasUsage && hasModel;
+    }
+
+    private static bool TryReadUsage(ref Utf8JsonReader reader, out Usage usage)
+    {
+        usage = new Usage(0, 0);
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            return false;
+        }
+
+        int input = 0;
+        int output = 0;
+        int? reasoning = null;
+        int? cacheRead = null;
+        int? cacheWrite = null;
+
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> prop = reader.ValueSpan;
+            reader.Read();
+
+            if (prop.SequenceEqual("inputTokens"u8) || prop.SequenceEqual("InputTokens"u8))
+            {
+                if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out input))
+                {
+                    return false;
+                }
+            }
+            else if (prop.SequenceEqual("outputTokens"u8) || prop.SequenceEqual("OutputTokens"u8))
+            {
+                if (reader.TokenType != JsonTokenType.Number || !reader.TryGetInt32(out output))
+                {
+                    return false;
+                }
+            }
+            else if (prop.SequenceEqual("reasoningTokens"u8) || prop.SequenceEqual("ReasoningTokens"u8))
+            {
+                reasoning = ReadNullableInt(ref reader);
+            }
+            else if (prop.SequenceEqual("cacheReadTokens"u8) || prop.SequenceEqual("CacheReadTokens"u8))
+            {
+                cacheRead = ReadNullableInt(ref reader);
+            }
+            else if (prop.SequenceEqual("cacheWriteTokens"u8) || prop.SequenceEqual("CacheWriteTokens"u8))
+            {
+                cacheWrite = ReadNullableInt(ref reader);
+            }
+            else
+            {
+                reader.Skip();
+            }
+        }
+
+        usage = new Usage(input, output, reasoning, cacheRead, cacheWrite);
+        return true;
+    }
+
+    private static int? ReadNullableInt(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType == JsonTokenType.Null)
+        {
+            return null;
+        }
+
+        return reader.TokenType == JsonTokenType.Number && reader.TryGetInt32(out int value)
+            ? value
+            : throw new JsonException("Expected an integer.");
+    }
+
+    private static bool ValidateToolResultPayload(ReadOnlySpan<byte> payload)
+    {
+        bool hasResults = false;
+        var reader = new Utf8JsonReader(payload, ReaderOptions);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            return false;
+        }
+
+        while (reader.Read())
+        {
+            if (reader.TokenType == JsonTokenType.EndObject)
+            {
+                break;
+            }
+
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<byte> prop = reader.ValueSpan;
+            reader.Read();
+
+            if (MatchToolResultProperty(prop) == ToolResultProperty.Results
+                && reader.TokenType == JsonTokenType.StartArray)
+            {
+                reader.Skip();
+                hasResults = true;
+            }
+            else
+            {
+                reader.Skip();
+            }
+        }
+
+        return hasResults;
+    }
+
     /// <summary>Scans the top-level envelope object into <paramref name="envelope" />.</summary>
     private static void ScanEnvelope(ref Utf8JsonReader reader, ReadOnlySpan<byte> line, ref LineEnvelope envelope)
     {
