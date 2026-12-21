@@ -333,10 +333,17 @@
     <PublishAot>false</PublishAot>
   </PropertyGroup>
 
+  <!-- Default Release builds stay stripped so the common CI and beta pipelines
+       do not carry PDBs. Full .NET diagnostics opt in with
+       -p:HarborDevDiagnostics=true (dev/profiling only); release.yml also
+       passes HarborReleaseSymbols=true for the stripped release artifact. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <StripSymbols>true</StripSymbols>
-    <DebugType>none</DebugType>
-    <DebugSymbols>false</DebugSymbols>
+    <StripSymbols Condition="'$(HarborDevDiagnostics)' != 'true'">true</StripSymbols>
+    <StripSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">true</StripSymbols>
+    <DebugType Condition="'$(HarborDevDiagnostics)' != 'true'">none</DebugType>
+    <DebugType Condition="'$(HarborReleaseSymbols)' == 'true'">none</DebugType>
+    <DebugSymbols Condition="'$(HarborDevDiagnostics)' != 'true'">false</DebugSymbols>
+    <DebugSymbols Condition="'$(HarborReleaseSymbols)' == 'true'">false</DebugSymbols>
   </PropertyGroup>
 
   <PropertyGroup>

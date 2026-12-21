@@ -1,0 +1,151 @@
+# Harbor dev diagnostics - opt-in diagnostic builds for profiling.
+#
+# WHY THIS IS A SEPARATE WORKFLOW
+# --------------------------------
+# The regular ci, beta and release pipelines stay stripped and lean. Profiling
+# and deep-debug artifacts are requested on demand with workflow_dispatch only,
+# so this file costs nothing on pull requests or pushes.
+#
+# WHAT IT BUILDS
+# --------------
+#   coreclr  - CoreCLR JIT publish with -p:HarborDevDiagnostics=true (portable
+#              PDBs kept), for dotnet-gcdump, dotnet-dump, dotnet-counters,
+#              dotnet-trace and dotnet-monitor.
+#   nativeaot - NativeAOT publish with -p:HarborWithAot=true
+#              -p:HarborDevDiagnostics=true, plus the ILC map and response
+#              files, for EventPipe, perf and gdb.
+#
+# Both artifacts carry providers/ beside the binary so the published CLI
+# registers the JSON providers exactly as a released package does.
+name: dev-diagnostics
+
+on:
+  workflow_dispatch:
+    inputs:
+      rid:
+        description: "RID to publish (linux-x64 is the verified diagnostic host)"
+        required: false
+        default: "linux-x64"
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: dev-diagnostics-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  DOTNET_GENERATE_ASPNET_CERTIFICATE: false
+  NUGET_CERT_REVOCATION_MODE: offline
+  MSBuildEnableWorkloadResolver: false
+
+jobs:
+  coreclr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: ./.github/actions/setup-dotnet
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Publish CoreCLR diagnostics build
+        shell: bash
+        run: >-
+          dotnet publish apps/Harbor.App.Cli -c Release -r ${{ inputs.rid }}
+          --self-contained true
+          -p:HarborDevDiagnostics=true
+          -p:ContinuousIntegrationBuild=true
+          -o publish/dev-diagnostics-coreclr
+
+      - name: Ship providers next to the binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p publish/dev-diagnostics-coreclr/providers
+          cp providers/*.json publish/dev-diagnostics-coreclr/providers/
+
+      - name: Smoke - published binary runs
+        shell: bash
+        run: ./publish/dev-diagnostics-coreclr/Harbor.App.Cli --version
+
+      - name: Upload CoreCLR diagnostics artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-diagnostics-coreclr-${{ inputs.rid }}
+          path: publish/dev-diagnostics-coreclr
+          if-no-files-found: error
+          retention-days: 14
+
+  nativeaot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET 10
+        uses: ./.github/actions/setup-dotnet
+        with:
+          dotnet-version: "10.0.x"
+          cache: true
+          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Install the native AOT toolchain
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld binutils zlib1g-dev
+
+      - name: Publish NativeAOT diagnostics build with ILC map
+        shell: bash
+        run: >-
+          dotnet publish apps/Harbor.App.Cli -c Release -r ${{ inputs.rid }}
+          --self-contained true
+          -p:HarborWithAot=true
+          -p:HarborDevDiagnostics=true
+          -p:IlcGenerateMapFile=true
+          -p:ContinuousIntegrationBuild=true
+          -o publish/dev-diagnostics-aot
+
+      - name: Collect ILC map and response files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p publish/dev-diagnostics-aot/ilc
+          while IFS= read -r -d '' file; do
+            dest="publish/dev-diagnostics-aot/ilc/${file#apps/Harbor.App.Cli/obj/}"
+            mkdir -p "$(dirname "$dest")"
+            cp "$file" "$dest"
+          done < <(find apps/Harbor.App.Cli/obj -type f \
+            \( -name '*.map' -o -name '*.map.xml' -o -name '*.ilc.rsp' -o -name '*.rsp' \) -print0)
+          find publish/dev-diagnostics-aot/ilc -type f -print
+
+      - name: Ship providers next to the binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p publish/dev-diagnostics-aot/providers
+          cp providers/*.json publish/dev-diagnostics-aot/providers/
+
+      - name: Smoke - published binary runs
+        shell: bash
+        run: ./publish/dev-diagnostics-aot/Harbor.App.Cli --version
+
+      - name: Upload NativeAOT diagnostics artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: dev-diagnostics-aot-${{ inputs.rid }}
+          path: publish/dev-diagnostics-aot
+          if-no-files-found: error
+          retention-days: 14

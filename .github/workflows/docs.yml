@@ -109,6 +109,10 @@ on:
       # run it, or the snapshot drifts from the tree it describes.
       - 'tools/gates/gen-plugin-inventory/**'
       - 'docs/PLUGIN_INVENTORY.json'
+      - 'tools/gates/gen-artifacts/**'
+      - 'docs/IPC_UNION_POINTS.json'
+      - 'docs/SEAM_GRAPH.md'
+      - 'tests/Harbor.Architecture.Tests/rule-tiers.json'
       # #1778. The duplicate-body gate scans `tests/**/*.cs` and compares the
       # result against its committed baseline, so a PR that edits the gate or
       # the baseline must run it — and so must a PR that edits the tree it
@@ -1539,6 +1543,25 @@ jobs:
       # 6 shipped plugins.
       - name: Check the committed plugin inventory against the tree
         run: tools/bin/harbor-gates-linux-x64 gen-plugin-inventory --check --min-axes 7 --min-routes 7 --min-plugins 6
+
+  # The unified generator of the derived artifacts: the seam graph, the plugin
+  # inventory, the architecture rule-tier ledger and the IPC union-point
+  # snapshot. `--check` fails when any committed artifact differs from what
+  # the tree produces; `--write` regenerates all four in one command; the
+  # self-test proves a stale ledger, a mutated union tag, a duplicate tag and
+  # an unledgered rule all fail.
+  genartifacts:
+    name: derived artifacts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the committed derived artifacts against the tree
+        run: tools/bin/harbor-gates-linux-x64 gen-artifacts --check --min-unions 3 --min-tags 33
+      - name: Derived-artifact generator fails on a stale artifact and a bad union
+        run: tools/bin/harbor-gates-linux-x64 gen-artifacts --self-test
 
   # The workflow gate. A workflow file with a DUPLICATE KEY in a mapping is a
   # file GitHub refuses to parse, and the refusal is silent from the

@@ -380,3 +380,175 @@ jobs:
       # natives. The panels it loses are summaries of a run that is
       # published here anyway.
 
+  # ── Windows installer smoke ──────────────────────────────────────────────
+  # dist/install.ps1 is the Windows counterpart of dist/install.sh. This job
+  # proves the installer's own logic on a windows runner without building
+  # the product: it parses the script under BOTH Windows PowerShell 5.1
+  # and PowerShell 7, builds a fixture release zip (a stub
+  # Harbor.App.Cli.exe plus the repo's real providers/kilocode.json) with a
+  # matching SHA256SUMS.txt, then runs the installer twice (pwsh, then
+  # powershell.exe) and asserts the installed layout, the harbor.cmd shim,
+  # and exactly one User-PATH entry. A corrupted checksum must fail closed.
+  # The real NativeAOT binary smoke stays in release.yml, which owns the
+  # archive the user actually downloads; this job owns the installer path.
+  windows-installer-smoke:
+    needs: [changes, gate]
+    if: >-
+      needs.gate.outputs.proceed == 'true' &&
+      (needs.changes.outputs.dotnet == 'true' ||
+       github.event_name == 'schedule' ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # Parse under both hosts before anything executes the script: a
+      # PS7-only operator parses here and dies on a user's 5.1 shell.
+      - name: Parse install.ps1 under PowerShell 5.1 and 7
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parseCheck = @'
+          param([string]$Path)
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$parseErrors)
+          if ($parseErrors.Count -gt 0) {
+            $parseErrors | ForEach-Object { Write-Host $_.Message }
+            exit 1
+          }
+          Write-Host "parse ok: $Path"
+          '@
+          $checker = Join-Path $env:RUNNER_TEMP 'parse-check.ps1'
+          Set-Content -LiteralPath $checker -Value $parseCheck -Encoding Ascii
+          $script = Join-Path $PWD 'dist/install.ps1'
+          & pwsh -NoProfile -File $checker $script
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 does not parse under PowerShell 7" }
+          & powershell -NoProfile -ExecutionPolicy Bypass -File $checker $script
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 does not parse under Windows PowerShell 5.1" }
+          & pwsh -NoProfile -File $script -?
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 -? (help) failed under PowerShell 7" }
+
+      # The fixture exe is compiled with the .NET Framework csc the runner
+      # image ships, so the shim smoke runs a real .exe. If csc is absent
+      # the step falls back to a where.exe copy and sets SKIP_SMOKE=true:
+      # the layout/PATH/shim asserts below still run, only the --version
+      # execution assert is skipped.
+      - name: Build fixture release zip + SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $stage = Join-Path $env:RUNNER_TEMP 'harbor-fixture-src'
+          New-Item -ItemType Directory -Force (Join-Path $stage 'providers') | Out-Null
+          Copy-Item -LiteralPath (Join-Path $PWD 'providers/kilocode.json') -Destination (Join-Path $stage 'providers/kilocode.json')
+          $skipSmoke = $false
+          $exe = Join-Path $stage 'Harbor.App.Cli.exe'
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          if (Test-Path -LiteralPath $csc -PathType Leaf) {
+            $code = @'
+          using System;
+          public static class Program
+          {
+              public static int Main(string[] args)
+              {
+                  Console.WriteLine("harbor-fixture 0.0.0");
+                  return 0;
+              }
+          }
+          '@
+            $csFile = Join-Path $env:RUNNER_TEMP 'HarborFixture.cs'
+            Set-Content -LiteralPath $csFile -Value $code -Encoding Ascii
+            & $csc /nologo "/out:$exe" $csFile
+            if ($LASTEXITCODE -ne 0) { $skipSmoke = $true }
+          }
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {
+            Copy-Item -LiteralPath (Get-Command where.exe).Source -Destination $exe
+            $skipSmoke = $true
+          }
+          "SKIP_SMOKE=$($skipSmoke.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding ascii
+          $zip = Join-Path $env:RUNNER_TEMP 'harbor-win-x64.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath (Join-Path $env:RUNNER_TEMP 'SHA256SUMS.txt') -Value "$hash  harbor-win-x64.zip" -Encoding Ascii
+          Write-Host "fixture: $zip sha256=$hash skip_smoke=$skipSmoke"
+
+      # A wrong checksum must fail closed and install nothing. Runs first,
+      # before any good install, so the assert cannot pass on leftovers.
+      - name: Installer rejects a bad checksum (fail closed)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'harbor-win-x64.zip'
+          $badSums = Join-Path $env:RUNNER_TEMP 'SHA256SUMS.bad.txt'
+          Set-Content -LiteralPath $badSums -Value ('0' * 64 + '  harbor-win-x64.zip') -Encoding Ascii
+          $installDir = Join-Path $env:RUNNER_TEMP 'harbor-install'
+          $rejected = $false
+          try {
+            & (Join-Path $PWD 'dist/install.ps1') -ArchivePath $zip -Sha256SumsPath $badSums -InstallDir $installDir -SkipSmoke
+          }
+          catch {
+            $rejected = $true
+            Write-Host "installer rejected bad checksum: $($_.Exception.Message)"
+          }
+          if (-not $rejected) { throw 'installer accepted a corrupted SHA256SUMS.txt (must fail closed)' }
+          if (Test-Path -LiteralPath $installDir) { throw 'installer created the install dir despite a bad checksum' }
+
+      # Two installs: pwsh 7 first, then Windows PowerShell 5.1 over the
+      # same InstallDir. The second run proves the 5.1 execution path and
+      # that re-install + PATH update stay idempotent.
+      - name: Install fixture twice (pwsh 7, then Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'harbor-win-x64.zip'
+          $installDir = Join-Path $env:RUNNER_TEMP 'harbor-install'
+          $script = Join-Path $PWD 'dist/install.ps1'
+          $skip = $env:SKIP_SMOKE -eq 'true'
+          if ($skip) {
+            & $script -ArchivePath $zip -InstallDir $installDir -SkipSmoke
+          }
+          else {
+            & $script -ArchivePath $zip -InstallDir $installDir
+          }
+          $hostArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $script, '-ArchivePath', $zip, '-InstallDir', $installDir)
+          if ($skip) { $hostArgs += '-SkipSmoke' }
+          & powershell @hostArgs
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 failed under Windows PowerShell 5.1 (exit $LASTEXITCODE)" }
+
+      - name: Assert installed layout, shim and User PATH
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:RUNNER_TEMP 'harbor-install'
+          $exe = Join-Path $installDir 'Harbor.App.Cli.exe'
+          if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "missing installed exe: $exe" }
+          $providersFile = Join-Path $installDir 'providers\kilocode.json'
+          if (-not (Test-Path -LiteralPath $providersFile -PathType Leaf)) { throw "missing installed providers file: $providersFile" }
+          $expectedProviders = Get-Content -LiteralPath (Join-Path $PWD 'providers/kilocode.json') -Raw
+          $actualProviders = Get-Content -LiteralPath $providersFile -Raw
+          if ($actualProviders -ne $expectedProviders) { throw 'installed providers/kilocode.json differs from the fixture copy' }
+          $shimPath = Join-Path $installDir 'harbor.cmd'
+          if (-not (Test-Path -LiteralPath $shimPath -PathType Leaf)) { throw "missing shim: $shimPath" }
+          $shim = Get-Content -LiteralPath $shimPath -Raw
+          if ($shim -notmatch 'Harbor\.App\.Cli\.exe') { throw "harbor.cmd does not invoke Harbor.App.Cli.exe: $shim" }
+          $target = $installDir.Trim().TrimEnd('\').ToLowerInvariant()
+          $userPath = [System.Environment]::GetEnvironmentVariable('Path', 'User')
+          $count = 0
+          foreach ($entry in ($userPath -split ';')) {
+            if ($entry.Trim().Trim('"').TrimEnd('\').ToLowerInvariant() -eq $target) { $count++ }
+          }
+          if ($count -ne 1) { throw "expected exactly 1 User PATH entry for $installDir after two installs, found $count (PATH=$userPath)" }
+          if ($env:SKIP_SMOKE -ne 'true') {
+            $out = & $shimPath --version 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "harbor.cmd --version exited $LASTEXITCODE" }
+            if ($out -notmatch 'harbor-fixture') { throw "harbor.cmd --version did not run the fixture exe: $out" }
+            Write-Host "smoke: harbor.cmd --version -> $($out.Trim())"
+          }
+          else {
+            Write-Host 'smoke: SKIP_SMOKE=true (no csc on this image); --version assert skipped, layout/shim/PATH asserts ran'
+          }
+          Write-Host 'windows-installer-smoke: all asserts passed'
+
