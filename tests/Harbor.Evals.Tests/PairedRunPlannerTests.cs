@@ -323,6 +323,45 @@ public class PairedRunPlannerTests
     }
 
     [Test]
+    public async Task PairedPlan_RecordsSuiteMetadataAndSummaryKeepsBoth()
+    {
+        using var temp = new TempDirectory();
+        (EvalProfile baseline, EvalProfile treatment) = WriteProfiles(temp.Root);
+        IReadOnlyList<EvalTask> tasks = WriteTasks(temp.Root, 1);
+        var created = PairedRunPlanner.CreatePlan(
+            [baseline, treatment], tasks, 1, 9, 1, temp.Root, SnapshotHash, Commit,
+            suite: "core", suiteVersion: 3, suiteLabels: ["core", "general"]);
+        await Assert.That(created.IsSuccess).IsTrue();
+        EvaluationPlan plan = created.Value;
+        await Assert.That(plan.Suite).IsEqualTo("core");
+        await Assert.That(plan.SuiteVersion ?? -1).IsEqualTo(3);
+        await Assert.That(plan.SuiteLabels.SequenceEqual(["core", "general"])).IsTrue();
+
+        string resultsRoot = Path.Combine(temp.Root, "results");
+        string batchDir = Path.Combine(resultsRoot, "batch");
+        await Assert.That(EvaluationPlanStore.WriteOrVerify(batchDir, plan).IsSuccess).IsTrue();
+        DateTimeOffset started = new(2026, 12, 22, 11, 0, 0, TimeSpan.Zero);
+        WritePairAttempt(batchDir, plan, "task-a", "baseline", 1, "solved", started,
+            suite: "core", suiteVersion: 3, suiteLabels: ["core", "general"]);
+        WritePairAttempt(batchDir, plan, "task-a", "treatment", 1, "solved", started.AddSeconds(1),
+            suite: "core", suiteVersion: 3, suiteLabels: ["core", "general"]);
+
+        var written = SummaryBuilder.Write(resultsRoot, "batch", repoRoot: temp.Root);
+        await Assert.That(written.IsSuccess).IsTrue();
+        SummaryBuilder.BatchSummary summary = written.Value;
+        await Assert.That(summary.Metadata.Paired).IsTrue();
+        await Assert.That(summary.Metadata.Arms.SequenceEqual(["baseline", "treatment"])).IsTrue();
+        await Assert.That(summary.Metadata.Suite).IsEqualTo("core");
+        await Assert.That(summary.Metadata.SuiteVersion ?? -1).IsEqualTo(3);
+        await Assert.That(summary.Metadata.SuiteLabels.SequenceEqual(["core", "general"])).IsTrue();
+        await Assert.That(summary.Metadata.EvaluationPlan).IsEqualTo("evaluation-plan.json");
+        string markdown = File.ReadAllText(Path.Combine(batchDir, "SUMMARY.md"));
+        await Assert.That(markdown.Contains("Suite: core", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Ordering: paired_balanced", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(markdown.Contains("Arms: baseline, treatment", StringComparison.Ordinal)).IsTrue();
+    }
+
+    [Test]
     public async Task ArtifactWriter_RecordsPairIdArmAndOrdering()
     {
         using var temp = new TempDirectory();
@@ -359,7 +398,10 @@ public class PairedRunPlannerTests
         string arm,
         int attempt,
         string outcome,
-        DateTimeOffset started)
+        DateTimeOffset started,
+        string? suite = null,
+        int? suiteVersion = null,
+        string[]? suiteLabels = null)
     {
         string attemptDir = Path.Combine(batchDir, task, arm, $"attempt-{attempt}");
         Directory.CreateDirectory(attemptDir);
@@ -384,7 +426,10 @@ public class PairedRunPlannerTests
             workers: plan.Workers,
             pair_id: AttemptLayout.PairId(task, attempt),
             arm: arm,
-            ordering: plan.Ordering);
+            ordering: plan.Ordering,
+            suite: suite,
+            suite_version: suiteVersion,
+            suite_labels: suiteLabels);
         File.WriteAllText(Path.Combine(attemptDir, "attempt.json"),
             JsonSerializer.Serialize(record, ArtifactJsonContext.Default.AttemptRecord));
         var verdict = new ArtifactWriter.AttemptVerdict(

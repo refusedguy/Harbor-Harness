@@ -25,6 +25,8 @@ internal sealed class EvaluationPlan
     [JsonPropertyName("ordering")] public string Ordering { get; set; } = PlanConstants.OrderingPairedBalanced;
     [JsonPropertyName("scheduler_version")] public int SchedulerVersion { get; set; } = PlanConstants.SchedulerVersion;
     [JsonPropertyName("suite")] public string? Suite { get; set; }
+    [JsonPropertyName("suite_version")] public int? SuiteVersion { get; set; }
+    [JsonPropertyName("suite_labels")] public string[] SuiteLabels { get; set; } = [];
     [JsonPropertyName("attempts_per_task")] public int AttemptsPerTask { get; set; }
     [JsonPropertyName("arms")] public string[] Arms { get; set; } = [];
     [JsonPropertyName("workers")] public int Workers { get; set; } = 1;
@@ -109,6 +111,13 @@ internal static class EvaluationPlanValidator
             errors.Add($"Unsupported ordering '{plan.Ordering}'.");
         if (plan.SchedulerVersion != PlanConstants.SchedulerVersion)
             errors.Add($"Unsupported scheduler_version {plan.SchedulerVersion}; expected {PlanConstants.SchedulerVersion}.");
+        if (plan.SuiteVersion.HasValue && plan.SuiteVersion.Value <= 0)
+            errors.Add("suite_version must be positive.");
+        string[] suiteLabels = plan.SuiteLabels ?? [];
+        if (suiteLabels.Any(label => string.IsNullOrWhiteSpace(label)))
+            errors.Add("suite_labels contains an empty label.");
+        if (suiteLabels.Distinct(StringComparer.Ordinal).Count() != suiteLabels.Length)
+            errors.Add("suite_labels contains duplicate labels.");
         if (plan.AttemptsPerTask <= 0)
             errors.Add("attempts_per_task must be positive.");
         if (plan.Workers <= 0)

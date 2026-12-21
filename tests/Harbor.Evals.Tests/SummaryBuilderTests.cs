@@ -97,7 +97,10 @@ public class SummaryBuilderTests
         bool? falseSuccess = null,
         string? profile = "evals/profiles/openrouter-baseline.json",
         int? seed = 123,
-        int workers = 1)
+        int workers = 1,
+        string? suite = null,
+        int? suiteVersion = null,
+        string[]? suiteLabels = null)
     {
         string attemptDir = Path.Combine(resultsRoot, batchId, task, $"attempt-{attempt}");
         Directory.CreateDirectory(attemptDir);
@@ -119,7 +122,10 @@ public class SummaryBuilderTests
             profile: profile,
             profile_fingerprint: "profile-fp",
             seed: seed,
-            workers: workers);
+            workers: workers,
+            suite: suite,
+            suite_version: suiteVersion,
+            suite_labels: suiteLabels);
         File.WriteAllText(Path.Combine(attemptDir, "attempt.json"),
             JsonSerializer.Serialize(record, ArtifactJsonContext.Default.AttemptRecord));
 
@@ -408,6 +414,38 @@ public class SummaryBuilderTests
         await Assert.That(markdownFirst.Contains("| py-fix-failing-test |")).IsTrue();
         await Assert.That(markdownFirst.Contains("results/batch/guard-divide/attempt-1")).IsTrue();
         await Assert.That(markdownFirst.Contains("Not a merge gate.")).IsTrue();
+    }
+
+    [Test]
+    public async Task SuiteMetadata_FlowsFromAttemptsToSummaryAndMarkdown()
+    {
+        using var temp = new TempDirectory();
+        WriteAttemptArtifacts(temp.Root, "suite-batch", "guard-divide", 1, "solved",
+            suite: "core", suiteVersion: 3, suiteLabels: ["core", "general"]);
+        WriteAttemptArtifacts(temp.Root, "suite-batch", "guard-divide", 2, "failed",
+            suite: "core", suiteVersion: 3, suiteLabels: ["core", "general"]);
+
+        var summary = SummaryBuilder.Write(temp.Root, "suite-batch").Value;
+
+        await Assert.That(summary.Metadata.Suite).IsEqualTo("core");
+        await Assert.That(summary.Metadata.SuiteVersion ?? -1).IsEqualTo(3);
+        await Assert.That(summary.Metadata.SuiteLabels.SequenceEqual(["core", "general"])).IsTrue();
+
+        string metadataPath = Path.Combine(temp.Root, "suite-batch", "batch-metadata.json");
+        await Assert.That(EvalTestSupport.JsonString(metadataPath, "suite")).IsEqualTo("core");
+        await Assert.That(EvalTestSupport.JsonInt(metadataPath, "suite_version")).IsEqualTo(3);
+        await Assert.That(EvalTestSupport.JsonStringArrayContains(metadataPath, "core", "suite_labels")).IsTrue();
+        await Assert.That(EvalTestSupport.JsonStringArrayContains(metadataPath, "general", "suite_labels")).IsTrue();
+        string markdown = File.ReadAllText(Path.Combine(temp.Root, "suite-batch", "SUMMARY.md"));
+        await Assert.That(markdown.Contains("Suite: core", StringComparison.Ordinal)).IsTrue();
+
+        WriteAttemptArtifacts(temp.Root, "legacy-batch", "guard-divide", 1, "solved");
+        var legacy = SummaryBuilder.Write(temp.Root, "legacy-batch").Value;
+        await Assert.That(legacy.Metadata.Suite is null).IsTrue();
+        await Assert.That(legacy.Metadata.SuiteVersion is null).IsTrue();
+        await Assert.That(legacy.Metadata.SuiteLabels.Length).IsEqualTo(0);
+        string legacyMarkdown = File.ReadAllText(Path.Combine(temp.Root, "legacy-batch", "SUMMARY.md"));
+        await Assert.That(legacyMarkdown.Contains("Suite:", StringComparison.Ordinal)).IsFalse();
     }
 
     [Test]

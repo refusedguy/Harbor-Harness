@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "legacy-16",
+  "version": 1,
+  "labels": ["legacy", "aggregate"],
+  "description": "Frozen Wave 11 seed set: the six anchor tasks plus the ten core tasks.",
+  "tasks": [
+    "anchor-block-replace",
+    "anchor-crlf-insert-delete",
+    "anchor-duplicate-line",
+    "anchor-indentation-nested",
+    "anchor-large-window",
+    "anchor-stale-drift",
+    "fix-empty-input",
+    "guard-divide",
+    "json-edit-port",
+    "keep-public-api",
+    "multi-file-todo",
+    "py-cli-guard",
+    "py-fix-failing-test",
+    "py-total-guard",
+    "readonly-diagnosis",
+    "shell-sorted-list"
+  ]
+}

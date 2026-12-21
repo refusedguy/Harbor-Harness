@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Harbor.Evals.Planning;
+using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 
 namespace Harbor.Evals;
@@ -19,6 +20,7 @@ namespace Harbor.Evals;
 [JsonSerializable(typeof(EvalProfile))]
 [JsonSerializable(typeof(EvalTask))]
 [JsonSerializable(typeof(EvalConstraints))]
+[JsonSerializable(typeof(SuiteManifest))]
 internal sealed partial class EvalContractJsonContext : JsonSerializerContext;
 
 // Artifact + summary writers: everything under results/batch/attempt-*/ and the batch files.

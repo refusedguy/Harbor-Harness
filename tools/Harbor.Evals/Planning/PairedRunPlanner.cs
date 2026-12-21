@@ -56,7 +56,9 @@ internal static class PairedRunPlanner
         string pricingSnapshotSha256,
         string harborCommit,
         string ordering = PlanConstants.OrderingPairedBalanced,
-        string? suite = null)
+        string? suite = null,
+        int? suiteVersion = null,
+        string[]? suiteLabels = null)
     {
         Result<IReadOnlyList<ArmProfile>> armsResult = ResolveArms(profiles);
         if (armsResult.IsFailure)
@@ -147,6 +149,8 @@ internal static class PairedRunPlanner
                 Ordering = ordering,
                 SchedulerVersion = PlanConstants.SchedulerVersion,
                 Suite = suite,
+                SuiteVersion = suiteVersion,
+                SuiteLabels = suiteLabels?.ToArray() ?? [],
                 AttemptsPerTask = attemptsPerTask,
                 Arms = armNames,
                 Workers = workers,

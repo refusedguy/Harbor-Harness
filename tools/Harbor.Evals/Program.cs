@@ -1,16 +1,19 @@
 using CSharpFunctionalExtensions;
 using Harbor.Evals.Planning;
+using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 using Harbor.Evals.Validation;
 
 namespace Harbor.Evals;
 
-/// <summary>Evals v1 entry: run tasks (single or paired), --validate without keys/network, --summarize from saved artifacts.</summary>
+/// <summary>Evals v1 entry: run tasks (suite and/or paired), --validate without keys/network, --summarize from saved artifacts.</summary>
 internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
         string tasksDir = Arg(args, "--tasks") ?? "evals/tasks";
+        string suitesDir = Arg(args, "--suites") ?? SuiteCatalog.DefaultDirectory;
+        string? suiteArg = Arg(args, "--suite");
         List<string> profilePaths = ParseProfileList(args);
         if (!HasFlag(args, "--profile"))
             profilePaths.Add("evals/profiles/local.json");
@@ -45,10 +48,18 @@ internal static class Program
             return 2;
         }
 
+        if (HasFlag(args, "--suite") && string.IsNullOrWhiteSpace(suiteArg))
+        {
+            Console.Error.WriteLine("--suite requires a suite id from the suites directory.");
+            return 2;
+        }
+
         if (validate)
         {
-            ValidationReport report = TaskValidator.ValidateDirectory(Path.GetFullPath(tasksDir), platform);
-            var findings = report.Findings.ToList();
+            string fullTasksDir = Path.GetFullPath(tasksDir);
+            ValidationReport report = TaskValidator.ValidateDirectory(fullTasksDir, platform);
+            ValidationReport suiteReport = SuiteValidator.ValidateDirectory(Path.GetFullPath(suitesDir), fullTasksDir);
+            var findings = report.Findings.Concat(suiteReport.Findings).ToList();
             var loadedProfiles = new List<EvalProfile>();
             bool profilesLoaded = true;
             foreach (string profilePath in profilePaths)
@@ -81,7 +92,7 @@ internal static class Program
                 Console.WriteLine(line);
             if (findings.Count == 0)
             {
-                Console.WriteLine("OK: tasks and profile validate.");
+                Console.WriteLine("OK: tasks, suites and profile validate.");
                 return 0;
             }
 
@@ -126,14 +137,34 @@ internal static class Program
 
         IReadOnlyList<ArmProfile> arms = armsResult.Value;
         EvalProfile primaryProfile = arms[0].Profile;
-        Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(Path.GetFullPath(tasksDir), only);
-        if (tasksResult.IsFailure)
+        IReadOnlyList<EvalTask> tasks;
+        SuiteManifest? suite = null;
+        if (suiteArg is not null)
         {
-            Console.Error.WriteLine(tasksResult.Error);
-            return 1;
+            Result<SuiteSelection> suiteResult = SuiteSelector.Select(
+                Path.GetFullPath(suitesDir), suiteArg, Path.GetFullPath(tasksDir), only);
+            if (suiteResult.IsFailure)
+            {
+                Console.Error.WriteLine(suiteResult.Error);
+                return 1;
+            }
+
+            tasks = suiteResult.Value.Tasks;
+            suite = suiteResult.Value.Manifest;
+        }
+        else
+        {
+            Result<IReadOnlyList<EvalTask>> tasksResult = TaskLoader.LoadAll(Path.GetFullPath(tasksDir), only);
+            if (tasksResult.IsFailure)
+            {
+                Console.Error.WriteLine(tasksResult.Error);
+                return 1;
+            }
+
+            tasks = tasksResult.Value;
         }
 
-        if (tasksResult.Value.Count == 0)
+        if (tasks.Count == 0)
         {
             Console.Error.WriteLine("No eval tasks selected.");
             return 1;
@@ -168,14 +199,17 @@ internal static class Program
 
         Result<EvaluationPlan> createdPlan = PairedRunPlanner.CreatePlan(
             profiles,
-            tasksResult.Value,
+            tasks,
             attempts,
             resolvedSeed,
             workers,
             repoRoot,
             snapshotSha,
             ArtifactWriter.GitCommit(repoRoot),
-            ordering);
+            ordering,
+            suite?.Id,
+            suite?.Version,
+            suite?.Labels);
         if (createdPlan.IsFailure)
         {
             Console.Error.WriteLine(createdPlan.Error);
@@ -195,7 +229,7 @@ internal static class Program
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
-        var taskById = tasksResult.Value.ToDictionary(task => task.Id, StringComparer.Ordinal);
+        var taskById = tasks.ToDictionary(task => task.Id, StringComparer.Ordinal);
         var profileByArm = arms.ToDictionary(arm => arm.Arm, StringComparer.Ordinal);
         int completed = 0;
         int skipped = 0;
@@ -215,7 +249,7 @@ internal static class Program
             Directory.CreateDirectory(attemptRoot);
             try
             {
-                await RunAttemptAsync(attemptProfile, task, plan, entry, batchId, attemptRoot, snapshot, redactor, resolvedSeed, workers, cts.Token);
+                await RunAttemptAsync(attemptProfile, task, plan, entry, suite, batchId, attemptRoot, snapshot, redactor, resolvedSeed, workers, cts.Token);
                 completed++;
             }
             catch (OperationCanceledException)
@@ -228,7 +262,7 @@ internal static class Program
             {
                 Console.WriteLine($"HARNESS-ERROR {task.Id} {entry.Arm} attempt {entry.Attempt}: {ex.Message}");
                 ArtifactWriter.WriteHarnessError(attemptRoot, task, attemptProfile, batchId, entry.Attempt, resolvedSeed, workers,
-                    entry.PairId, entry.Arm, plan.Ordering);
+                    suite, entry.PairId, entry.Arm, plan.Ordering);
             }
         }
 
@@ -253,6 +287,7 @@ internal static class Program
         EvalTask task,
         EvaluationPlan plan,
         PlanEntry entry,
+        SuiteManifest? suite,
         string batchId,
         string attemptRoot,
         PricingSnapshot snapshot,
@@ -276,7 +311,7 @@ internal static class Program
         TraceStatsArtifact traceStats = TraceMetricsBuilder.Build(attemptRoot);
         ArtifactWriter.WriteAll(attemptRoot, task, profile, drive, events, prep.Initial, after,
             verify, verdict, batchId, entry.Attempt, usage, traceStats, redactor, seed, workers,
-            entry.PairId, entry.Arm, plan.Ordering);
+            suite, entry.PairId, entry.Arm, plan.Ordering);
 
         Console.WriteLine($"   {verdict.TaskOutcome} (exec={verdict.Execution}, verify={verdict.Verification}, constraints={verdict.ConstraintsOutcome})");
     }

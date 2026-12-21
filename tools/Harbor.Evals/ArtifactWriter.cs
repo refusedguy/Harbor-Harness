@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Harbor.Evals.Constraints;
+using Harbor.Evals.Suites;
 using Harbor.Evals.Telemetry;
 
 namespace Harbor.Evals;
@@ -42,7 +43,10 @@ internal static class ArtifactWriter
         int workers = 1,
         string? pair_id = null,
         string? arm = null,
-        string? ordering = null);
+        string? ordering = null,
+        string? suite = null,
+        int? suite_version = null,
+        string[]? suite_labels = null);
 
     public static AttemptVerdict Decide(
         ProcessDriver.DriveResult drive,
@@ -96,6 +100,7 @@ internal static class ArtifactWriter
         SecretRedactor redactor,
         int? seed,
         int workers,
+        SuiteManifest? suite = null,
         string? pairId = null,
         string? arm = null,
         string? ordering = null)
@@ -148,7 +153,10 @@ internal static class ArtifactWriter
                 workers: workers,
                 pair_id: pairId,
                 arm: arm,
-                ordering: ordering), ArtifactJsonContext.Default.AttemptRecord));
+                ordering: ordering,
+                suite: suite?.Id,
+                suite_version: suite?.Version,
+                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
     }
@@ -161,6 +169,7 @@ internal static class ArtifactWriter
         int attempt,
         int? seed,
         int workers,
+        SuiteManifest? suite = null,
         string? pairId = null,
         string? arm = null,
         string? ordering = null)
@@ -193,7 +202,10 @@ internal static class ArtifactWriter
                 workers: workers,
                 pair_id: pairId,
                 arm: arm,
-                ordering: ordering), ArtifactJsonContext.Default.AttemptRecord));
+                ordering: ordering,
+                suite: suite?.Id,
+                suite_version: suite?.Version,
+                suite_labels: suite?.Labels.ToArray()), ArtifactJsonContext.Default.AttemptRecord));
         var verdict = new AttemptVerdict("harness_error", "error", "inconclusive", "not_evaluated", null, null, "harness_error");
         File.WriteAllText(Path.Combine(attemptRoot, "verdict.json"),
             JsonSerializer.Serialize(verdict, ArtifactJsonContext.Default.AttemptVerdict));
