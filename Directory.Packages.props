@@ -226,7 +226,16 @@
     -->
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <!-- ── BenchmarkDotNet ───────────────────────────────────────────────── -->
-    <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
+    <!--
+      0.15.8 is the last stable release and predates .NET 11: its RuntimeMoniker
+      has no Net11_0, so running the suite on a net11.0 assembly throws
+      NotImplementedException("GetRuntimeVersion not implemented for NotRecognized")
+      before the first benchmark (CI run 50876310324). 0.16.0-preview.2 adds
+      net11.0 runtime/toolchain support (RuntimeMoniker.Net11_0,
+      CsProjCoreToolchain.NetCoreApp11_0). Replace the prerelease pin when a
+      0.16 stable release ships.
+    -->
+    <PackageVersion Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
     <!-- ── CommunityToolkit.* (MVVM) ─────────────────────────────────────── -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- ── Spectre.* (console + TUI) ─────────────────────────────────────── -->

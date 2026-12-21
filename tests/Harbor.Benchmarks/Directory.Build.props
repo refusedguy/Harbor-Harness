@@ -7,7 +7,7 @@
   где анализаторы уже выключены явно.
 -->
 <Project>
-  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('bin'))">
+  <PropertyGroup Condition="$(MSBuildProjectDirectory.Contains('bin')) Or $(MSBuildProjectDirectory.Contains('.bdn'))">
     <RunAnalyzers>false</RunAnalyzers>
     <RunAnalyzersDuringBuild>false</RunAnalyzersDuringBuild>
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
