@@ -117,8 +117,10 @@ deserialize -24 B, all other rows identical. The largest wins are
 ### NativeAOT diagnostics delta (v0.9.1 -> MessagePack 4.1.1)
 
 - **Run:** [50885947788](https://github.com/refusedguy/Harbor-Harness/actions/runs/50885947788)
-  (`dev-diagnostics.yml` on `w11/msgpack-v4` @ `23a2aab0`; later commits on the PR touch only
-  tests/docs, so the product code is the same). Artifact: `dev-diagnostics-aot-linux-x64`.
+  (`dev-diagnostics.yml` on `w11/msgpack-v4` @ `23a2aab0`, the commit with the PR's product
+  changes; later commits on the branch are test/doc fixes and a merge of newer `dev` commits,
+  so this comparison isolates the PR's product diff against the v0.9.1 baseline). Artifact:
+  `dev-diagnostics-aot-linux-x64`.
 - **Baseline:** `/home/nbook/Projects/harbor-w11/artifacts/dev-diagnostics-v091` (v0.9.1
   `dev-diagnostics` AOT build) and `/home/nbook/Projects/harbor-w11/reports/measure-v090-v091-same-harness.txt`.
 - **Command:** `nativeaot_metrics.sh <Harbor.App.Cli> <Harbor.App.Cli.map.xml> <outdir>`
