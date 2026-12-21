@@ -1,9 +1,9 @@
-name: Setup .NET 10
+name: Setup .NET 11
 description: Install the requested .NET SDK and optionally enable the NuGet cache.
 
 inputs:
   dotnet-version:
-    description: SDK version to install, for example "10.0.x" or "10.0.402".
+    description: SDK version to install, for example "11.0.x" or "11.0.101".
     required: true
   cache:
     description: Enable setup-dotnet's NuGet package cache.

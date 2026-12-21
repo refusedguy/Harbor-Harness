@@ -33,7 +33,7 @@ public class TriStateRunResultTests
     private const string SessionId = "s-tristate";
     private const string Pinned = "1111111111111111111111111111111111111111";
     private const string Other = "2222222222222222222222222222222222222222";
-    private const string Env = "linux-10.0/net10.0";
+    private const string Env = "linux-10.0/net11.0";
     private static readonly DateTimeOffset SealedAt = new(2026, 11, 18, 12, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Took = TimeSpan.FromSeconds(3);
 

@@ -43,12 +43,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install the exact SDK global.json asks for
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.402'
+          dotnet-version: '11.0.101'
 
       - name: Verify the single orchestrator path
         run: |
@@ -167,12 +167,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install the exact SDK global.json asks for
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.402'
+          dotnet-version: '11.0.101'
 
       - name: Guardrails — single path, no retired references, .fallout/ added
         run: |
@@ -332,12 +332,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install the exact SDK global.json asks for
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.402'
+          dotnet-version: '11.0.101'
 
       - name: Install the NativeAOT toolchain
         run: |

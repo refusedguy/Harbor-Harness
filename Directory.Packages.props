@@ -48,74 +48,76 @@
   <ItemGroup>
     <!-- ── Microsoft.Extensions.* ────────────────────────────────────────── -->
     <!--
-      All Microsoft.Extensions.* packages are pinned to the 10.0.13 servicing
-      release (published 2026-10-13) — the same band that carries the three
-      high-severity advisory fixes tracked in #1892. Transitive dependencies
-      ask for LESS than the band (Terminal.Gui 2.5.0 → Configuration.Binder
-      10.0.11, Termina 0.17.0 → Hosting.Abstractions 10.0.10), so pinning to
-      10.0.13 satisfies every transitive minimum and
-      CentralPackageTransitivePinningEnabled keeps them locked to this
-      version. The lift is always UP: a package asking for less than the
-      central band is pulled up to it, never down.
+      All Microsoft.Extensions.* packages are pinned to the 11.0.1 servicing
+      release, the .NET 11 band verified on nuget.org. Transitive dependencies
+      ask for LESS than the band, so pinning to 11.0.1 satisfies every
+      transitive minimum and CentralPackageTransitivePinningEnabled keeps them
+      locked to this version. The lift is always UP: a package asking for less
+      than the central band is pulled up to it, never down.
     -->
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.13" />
-    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.Json" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
+    <!--
+      Framework-provided packages that transitively reach the graph once
+      NuGet pruning is off (Directory.Build.props keeps the explicit
+      Microsoft.Extensions.* declarations the contract gate requires).
+      Pin the patched .NET 11 band so the NuGet audit stays green:
+        * System.Private.Uri: 4.3.0 is vulnerable to GHSA-5f2m-466j-3848,
+          GHSA-x5qj-9vmx-7g6g and GHSA-xhfc-gr8f-ffwc; 4.3.2 is the
+          version the .NET 11 ref pack carries in PackageOverrides.txt.
+        * System.Text.Json: 10.0.10 is vulnerable to GHSA-jhxf-6qff-p2jg;
+          11.0.1 matches the Microsoft.Extensions.* servicing band above.
+    -->
+    <PackageVersion Include="System.Private.Uri" Version="4.3.2" />
+    <PackageVersion Include="System.Text.Json" Version="11.0.1" />
     <!-- ── Microsoft.CodeAnalysis.* (Roslyn + analyzers) ─────────────────── -->
     <!--
-      Microsoft.CodeAnalysis.CSharp 5.6.0 → 5.9.0 (#1897).
+      Microsoft.CodeAnalysis.CSharp is 5.12.0 for the .NET 11 migration.
 
       This is the COMPILER, not an analyzer: the plugin host compiles CS
       plugins in memory with it (src/Harbor.Plugins.Compilation) and the
-      source generators (src/Harbor.CodeGen) are built against it, so three
-      minor versions of drift were drift in a product dependency.
+      source generators (src/Harbor.CodeGen) are built against it, so drift
+      here is drift in a product dependency.
 
-      The pin now MATCHES the compiler the build runs on. global.json asks for
-      SDK 10.0.402, and the 10.0.4xx SDK branch pins
-      MicrosoftCodeAnalysisCSharpPackageVersion = 5.9.0-1.26480.109
-      (dotnet/sdk eng/Version.Details.props) — so the generator compiled against
-      5.9.0 loads into a 5.9.0 compiler instead of asking for an API the host
-      does not have.
+      The pin MATCHES the compiler the build runs on. global.json asks for SDK
+      11.0.101, which ships Roslyn 5.12.0-1.26569.104 (read from the SDK's
+      Roslyn/bincore/csc.deps.json; assemblyVersion 5.12.0.0) — so the
+      generator compiled against 5.12.0 loads into the 5.12.0 compiler instead
+      of asking for an API the host does not have.
 
-      DELTA, read out of the shipped assemblies:
-        * Compiler diagnostics: 1987 distinct CS ids in 5.6.0, 2002 in 5.9.0.
-          17 ADDED (CS9378-CS9394), 2 REMOVED (CS9367, CS9368). Every added id
-          is an ERROR for a language feature the tree does not use (shebang,
-          `requires unsafe`, closed type declarations, unions, the `safe`
-          modifier, labelled break/continue) — no new warning can fire.
-        * Transitive analyzer Microsoft.CodeAnalysis.Analyzers 5.3.0 →
-          5.9.0-1.26328.17: 52 RS ids in both, ZERO added, ZERO removed.
-        * Public API: 6 members removed (compiler-generated backing fields and
-          three TextLine members), and one signature family changed
-          (SyntaxFactory.BreakStatement/ContinueStatement gained a label
-          parameter). The tree uses none of them. No member became obsolete
-          between the two versions.
+      Microsoft.CodeAnalysis.CSharp 5.13.0 is the latest stable on nuget.org
+      but is not compatible with the SDK 11.0.101 compiler. Roslyn's
+      AnalyzerFileReference.CheckAssemblyReferencesNewerCompiler reports
+      WRN_AnalyzerReferencesNewerCompiler (CS9057): "Analyzer assembly '{0}'
+      cannot be used because it references version '{1}' of the compiler,
+      which is newer than the currently running version '{2}'." The 5.13.0
+      package depends on Microsoft.CodeAnalysis.Common [5.13.0, 5.13.0] and
+      its analyzer/generator assembly references compiler 5.13.0.0, newer than
+      SDK 11.0.101's 5.12.0.0; TreatWarningsAsErrors=true would turn CS9057
+      into a build error. Pin 5.12.0 until an SDK in the 11.0.x line ships
+      Roslyn 5.13.
 
-      Microsoft.CodeAnalysis.NetAnalyzers 10.0.302 → 10.0.402 (#1897) — the
-      servicing patch of the same minor, and the version the 10.0.402 SDK
-      itself bundles. DELTA: 329 CA ids in BOTH analyzer assemblies, ZERO
-      added, ZERO removed; the C#-specific satellite adds 5 ids in both.
-      The main assembly is the same LENGTH (2 561 320 bytes) but NOT
-      byte-identical — 2 099 499 bytes differ (metadata offsets shift), so
-      the "byte-identical" claim in the original audit does not hold for the
-      version actually taken. Same rule set, different build.
+      Microsoft.CodeAnalysis.NetAnalyzers 11.0.101 matches the SDK line. The
+      older 10.0.302 → 10.0.402 audit moved zero CA ids; CI will confirm the
+      10.0.402 → 11.0.101 delta under TreatWarningsAsErrors.
 
-      Microsoft.CodeAnalysis.BannedApiAnalyzers stays at 5.6.0: it is not one
-      of the four packages in #1897, and an analyzer built against an older
-      Roslyn runs unchanged inside a newer compiler.
+      Microsoft.CodeAnalysis.BannedApiAnalyzers and PublicApiAnalyzers stay at
+      5.6.0: an analyzer built against an older Roslyn runs unchanged inside a
+      newer compiler.
     -->
-    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="10.0.402" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.NetAnalyzers" Version="11.0.101" />
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
     <!--
       PublicApiAnalyzers (RS0016/RS0017/RS0022/RS0024/RS0025/RS0026/RS0027/
@@ -134,13 +136,12 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" />
     <!-- ── Microsoft.Data.* (storage drivers) ────────────────────────────── -->
     <!--
-      Microsoft.Data.Sqlite 10.0.13 is the same servicing release as the
-      Microsoft.Extensions.* band above; it raises its SQLitePCLRaw transitives
-      to 2.1.13. The native library itself stays on our own pin
-      (SQLitePCLRaw.lib.e_sqlite3 3.53.3, the last stable upstream release),
-      so the native side is unchanged by this bump.
+      Microsoft.Data.Sqlite 11.0.1 is the same servicing band as the
+      Microsoft.Extensions.* pins above. The native library itself stays on
+      our own pin (SQLitePCLRaw.lib.e_sqlite3 3.53.3, the last stable upstream
+      release), so the native side is unchanged by this bump.
     -->
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.13" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <!-- ── Microsoft.NET test SDK: DELIBERATELY ABSENT (#1893) ──────────── -->
     <!--
       `Microsoft.NET.Test.Sdk` is NOT pinned here, and no project in this
@@ -168,8 +169,10 @@
       comes back, in a .csproj or in this file.
     -->
     <!-- ── TUnit + NetArchTest (test framework + arch rules + IL reader) ─── -->
-    <PackageVersion Include="TUnit" Version="1.75.0" />
-    <PackageVersion Include="TUnit.Assertions" Version="1.75.0" />
+    <!-- TUnit 1.95.9 is the latest stable for the .NET 11 migration; it ships
+         a net11.0 target group and the runner stays Microsoft.Testing.Platform. -->
+    <PackageVersion Include="TUnit" Version="1.95.9" />
+    <PackageVersion Include="TUnit.Assertions" Version="1.95.9" />
     <PackageVersion Include="NetArchTest.Rules" Version="1.3.2" />
     <!--
       Mono.Cecil — the IL reader behind the CAPABILITY half of the
@@ -228,23 +231,15 @@
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- ── Spectre.* (console + TUI) ─────────────────────────────────────── -->
     <!--
-      Spectre.Console stays at 0.54.0 — the last version with Color/Decoration
-      types in the main Spectre.Console assembly. From 0.55 onward these
-      types moved to Spectre.Console.Ansi without type forwarders, which
-      breaks RazorConsole.Core 0.6.0 (which has a hard dependency on
-      Spectre.Console 0.54.0 and whose source generator emits
-      `Spectre.Console.Color` references). Upgrading RazorConsole to a
-      newer release is blocked until RazorConsole publishes a build that
-      targets Spectre.Console 0.55+.
-
-      Moving RazorConsole.Core from the dated 0.6.0-alpha to the stable
-      0.6.0 did NOT unblock it: the stable build still depends on
-      Spectre.Console 0.54.0, and so do the 1.0.0-alpha builds. The pin
-      moves only when a RazorConsole release raises that floor.
+      Spectre.Console 0.57.2 and RazorConsole.Core 0.7.0 move together.
+      RazorConsole.Core 0.6.0 pinned Spectre.Console 0.54.0 and emitted
+      `Spectre.Console.Color` references, which blocked the 0.55+ split into
+      Spectre.Console.Ansi; 0.7.0 depends on Spectre.Console 0.57.2, so the
+      old 0.54.0 pin is gone. Both packages are contrib-only.
     -->
-    <PackageVersion Include="OpenTelemetry" Version="1.20.0" />
-    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.20.0" />
-    <PackageVersion Include="Spectre.Console" Version="0.54.0" />
+    <PackageVersion Include="OpenTelemetry" Version="1.22.0" />
+    <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageVersion Include="Spectre.Console" Version="0.57.2" />
     <PackageVersion Include="Spectre.Tui" Version="0.14.0" />
     <PackageVersion Include="Spectre.Tui.App" Version="0.14.0" />
     <!-- ── Vendored submodule transitives ────────────────────────────────── -->
@@ -280,7 +275,7 @@
       a direct PackageReference for ImageSharp anywhere in this repo: that
       would move us into the commercial branch of the split licence.
     -->
-    <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.3" />
+    <PackageVersion Include="SixLabors.ImageSharp" Version="4.1.4" />
     <!-- ── Alternative UI stacks ─────────────────────────────────────────── -->
     <!--
       Six pins in this file serve ONLY contrib/: Terminal.Gui, Termina,
@@ -304,48 +299,30 @@
       is reachable from contrib: the renderer touches one member of that
       namespace, SchemeManager.AddScheme, and it is still there.
     -->
-    <PackageVersion Include="Terminal.Gui" Version="2.5.0" />
-    <PackageVersion Include="Termina" Version="0.17.0" />
+    <PackageVersion Include="Terminal.Gui" Version="2.6.0" />
+    <PackageVersion Include="Termina" Version="0.17.1" />
     <!--
-      RazorConsole.Core 0.6.0-alpha.20260506-3ec7409 -> 0.6.0 (stable).
-
-      The dated pre-release was replaced by the stable build of the SAME
-      minor (published 2026-09-29). The Spectre.Console blocker above is
-      unchanged by it: 0.6.0 still declares a hard dependency on
-      Spectre.Console 0.54.0, exactly like the alpha did, so the pin on
-      Spectre.Console stays where it is.
-
-      What changed in the package itself: the layout widgets were reworked
-      (PanelWidget/RowWidget/PaddingWidget -> BoxWidget/FlexWidget, and
-      PanelBorderStyle -> BoxBorderStyle), which dropped the `XxxAttribute`
-      string accessors on the Panel/Rows/Columns/Padder/FlexBox/Align
-      components. The contrib razor file uses none of those accessors: its
-      generated code binds Panel.Title/TitleColor/BorderColor/Expand,
-      TextInput.Label/LabelColor/Placeholder/PlaceholderColor/BorderColor/
-      FocusedBorderColor/OnSubmit/Expand/Value and Markup.Content/
-      Foreground/Decoration — every one of them is still a plain property in
-      0.6.0, and ViewHeightScrollable.LinesToRender and
-      ViewHeightScrollable.ScrollContext are still there.
+      RazorConsole.Core 0.7.0 is the .NET 11-compatible build and raises its
+      Spectre.Console floor to 0.57.2, which unblocks the shared upgrade
+      above. It ships net11.0 and net10.0 groups; the contrib RazorConsole
+      renderer is not compiled by CI.
     -->
-    <PackageVersion Include="RazorConsole.Core" Version="0.6.0" />
-    <!-- Avalonia 12.1.x — latest stable line (12.1.4, released 2026-10-09).
-         Brings the new Win32 chrome renderer (ExtendClientAreaChromeHints),
-         fixed Dispatcher.MainLoop PlatformNotSupportedException on Windows
-         without a RID, and Skia 3.x. Avalonia.AvaloniaEdit 12.0.0 is the
-         matched code-editor build. Avalonia.Diagnostics stays on 11.3.x
-         (11.3.22) because the diagnostics inspector was not published for the
-         12.x line yet. -->
-    <PackageVersion Include="Avalonia" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
+    <PackageVersion Include="RazorConsole.Core" Version="0.7.0" />
+    <!-- Avalonia 12.2.x — latest stable line (12.2.2) for the .NET 11
+         migration. Avalonia.AvaloniaEdit 12.0.0 is the matched code-editor
+         build. Avalonia.Diagnostics stays on 11.3.x (11.3.24) because the
+         diagnostics inspector is not published for the 12.x line yet. -->
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <!-- Avalonia.Headless — in-process off-screen renderer for E2E tests with screenshot capture. -->
-    <PackageVersion Include="Avalonia.Headless" Version="12.1.4" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
     <!-- Avalonia.Skia — software renderer used by Avalonia.Headless when
          UseHeadlessDrawing=false. Required for CaptureRenderedFrame() to
          produce a real Bitmap we can save as PNG. -->
-    <PackageVersion Include="Avalonia.Skia" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Diagnostics" Version="11.3.22" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Diagnostics" Version="11.3.24" />
     <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <!-- Markdig 1.4.2 — the markdown renderer for the desktop app. 1.4.2 adds
          the IsAotCompatible/IsTrimmable assembly metadata, so the package can
@@ -354,7 +331,7 @@
          is opt-in and defaults to false, so the parsed output of the two
          consumers (Harbor.Desktop.Shared, Harbor.App.Avalonia) is unchanged
          unless they ask for it. -->
-    <PackageVersion Include="Markdig" Version="1.4.2" />
+    <PackageVersion Include="Markdig" Version="1.8.0" />
     <PackageVersion Include="AvalonEdit" Version="6.3.1.120" />
     <!--
       Dirkster.AvalonDock 4.74.1 -> 5.0.1 (major, Ms-PL in both).
@@ -375,80 +352,42 @@
       None of that is reachable from the WPF app, which does no layout
       persistence at all.
     -->
-    <PackageVersion Include="Dirkster.AvalonDock" Version="5.0.1" />
+    <PackageVersion Include="Dirkster.AvalonDock" Version="5.1.0" />
     <!-- ── .NET MAUI (workload-supplied; version matches the maui-windows
          workload pack installed on the build machine) ──────────────────── -->
-    <PackageVersion Include="Microsoft.Maui.Controls" Version="10.0.20" />
-    <PackageVersion Include="Microsoft.Maui.Controls.Xaml" Version="10.0.20" />
-    <PackageVersion Include="Microsoft.Maui.Essentials" Version="10.0.20" />
-    <PackageVersion Include="Microsoft.Maui.Core" Version="10.0.20" />
-    <PackageVersion Include="Microsoft.Maui.Resizetizer" Version="10.0.20" />
-    <PackageVersion Include="Microsoft.Maui.Controls.Build.Tasks" Version="10.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Controls" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Controls.Xaml" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Essentials" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Core" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Resizetizer" Version="11.0.20" />
+    <PackageVersion Include="Microsoft.Maui.Controls.Build.Tasks" Version="11.0.20" />
     <!-- ── Scripting engines ─────────────────────────────────────────────── -->
     <!--
-      Jint 4.13.0 -> 4.17.0 (BSD-2-Clause). The only transitive moves from
-      Acornima 1.6.2 to 1.7.0.
-
-      The contrib consumer is Harbor.Scripting.Engines: new Engine(o => ...),
-      Options.TimeoutInterval/MaxStatements/LimitRecursion/LimitMemory/
-      CancellationToken/AllowOperatorOverloading, Engine.Execute/SetValue and
-      the JsValue surface (FromObject, Undefined, IsUndefined, IsNull,
-      ToObject, Get). Every one of those is present in 4.17.0. The members
-      4.17.0 dropped are JsMap.GetOwnProperty/TryGetProperty and
-      JsSet.GetOwnProperty/TryGetProperty/Item — the contrib code touches
-      neither, and the Jint.DoubleExtensions/Int32Extensions/Int64Extensions
-      helper classes are gone too, with no user in the tree.
+      Jint 4.18.2 (BSD-2-Clause) is the latest stable for the .NET 11
+      migration. The only consumer is contrib Harbor.Scripting.Engines, which
+      CI does not compile; the 4.17.0 member audit remains the last measured
+      API check.
     -->
-    <PackageVersion Include="Jint" Version="4.17.0" />
+    <PackageVersion Include="Jint" Version="4.18.2" />
     <!-- ── Roslyn analyzers (consumed via Directory.Build.props) ─────────── -->
     <!--
-      Roslynator 4.15.0 → 5.0.1 (#1851).
-
-      The version gap introduces ZERO new diagnostic ids: both packages ship
-      exactly 284 `RCS####` ids (verified by extracting them from the analyzer
-      assemblies of 4.15.0 and 5.0.1). Roslynator 5.0.0 REMOVES the
-      implementations of twenty obsolete rules (RCS0014, RCS0022, RCS0038,
-      RCS0043, RCS0047, RCS1008-RCS1010, RCS1012, RCS1035, RCS1036,
-      RCS1038/RCS1040/RCS1041/RCS1066/RCS1072/RCS1091/RCS1106,
-      RCS1176/RCS1177, RCS1237) and points at successor rules that ALREADY
-      ship in 4.15.0, so the removal can only shrink the finding surface.
-
-      5.0.0 also adds the `roslyn5.0` analyzer flavour, which is the one the
-      .NET 10 SDK (Roslyn 5.x) loads; 4.15.0 only shipped roslyn3.8/roslyn4.7.
-      That is the anti-framework-risk half of #1851: the analyzer is now built
-      against the same Roslyn major the compiler is.
-
-      No severity rows are added for this family: with no new id there is no
-      baseline to write, and the family keeps the severities it ships with.
+      Roslynator 5.1.0 is the latest stable for the .NET 11 migration. The
+      4.15.0 → 5.0.1 audit (#1851) found zero new diagnostic ids; CI will
+      confirm the 5.0.1 → 5.1.0 patch delta under TreatWarningsAsErrors.
     -->
-    <PackageVersion Include="Roslynator.Analyzers" Version="5.0.1" />
-    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.29.0.143774" />
+    <PackageVersion Include="Roslynator.Analyzers" Version="5.1.0" />
+    <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.38.0.16364" />
     <PackageVersion Include="AsyncFixer" Version="2.1.0" />
     <PackageVersion Include="ReflectionAnalyzers" Version="0.3.1" />
     <!--
-      Meziantou 3.0.123 → 3.0.315 (#1851).
-
-      The gap adds 31 new rules (MA0213–MA0243) and changes NO severity on the
-      209 rules that already existed — both facts read out of the
-      `configuration/default.editorconfig` the package ships, which lists every
-      rule with its default severity.
-
-      The new rules are baselined in .editorconfig: MA0213–MA0243 keep the
-      severity the analyzer ships them with, so none of them can turn the
-      zero-warning build red on the day the version moves. The three that ship
-      as `warning` (MA0220, MA0240, MA0241) are demoted to `suggestion`: they
-      read the BannedSyntaxes.txt file, which this repository does not have, so
-      they have no input — but a future BannedSyntaxes.txt must not be able to
-      break the build by accident.
-
-      NOTE: MA0184–MA0212 exist in 3.0.123 as well and are still NOT in
-      .editorconfig. They ship `none`/`suggestion` except for nine EventSource
-      and JsonSerializer rules that ship `warning` and do not fire here. That
-      hole predates this PR and is not widened by it.
+      Meziantou 3.0.359 is the latest stable for the .NET 11 migration. The
+      3.0.123 → 3.0.315 audit (#1851) baselined MA0213–MA0243 in .editorconfig;
+      CI must confirm whether 3.0.359 adds MA0244+ or changes a severity
+      before this pin lands.
     -->
-    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.315" />
+    <PackageVersion Include="Meziantou.Analyzer" Version="3.0.359" />
     <!--
-      DotNetProjectFile.Analyzers 1.19.1 (#1857).
+      DotNetProjectFile.Analyzers 1.20.0 (#1857, updated for .NET 11).
 
       190+ rules over MSBuild project files rather than over C#. Three of them
       are adopted (Proj0037, Proj0040, Proj0041) and are errors; the rest are
@@ -465,7 +404,7 @@
       non-existent entries out (`@(GlobalAnalyzerConfigFiles->Exists())`), so
       the dangling reference is inert.
     -->
-    <PackageVersion Include="DotNetProjectFile.Analyzers" Version="1.19.1" />
+    <PackageVersion Include="DotNetProjectFile.Analyzers" Version="1.20.0" />
     <!--
       CSharpFunctionalExtensions.Analyzers ships CFE0001 ("check IsSuccess or
       IsFailure before accessing Value from result object"), a mechanical guard
@@ -482,7 +421,8 @@
 
       CFE0002 (prefer implicit type args) is Info and stays off — see §5.
 
-      VERSION — 1.4.1 EXISTS, AND IS NOT TAKEN (#1897). The gap adds ZERO
+      VERSION — 1.4.1 EXISTS, AND IS NOT TAKEN (#1897; reconfirmed against
+      NuGet flat-container latest stable 1.4.1 on 2026-12-21). The gap adds ZERO
       diagnostic ids: 1.3.0 and 1.4.1 ship the same two (CFE0001, CFE0002)
       and the same three public types, read out of the shipped analyzer
       assemblies. What 1.4.x changes is the rule BODY: CFE0001's title reads
@@ -529,21 +469,22 @@
       is 18.12.1 — the 18.x line, the 2026-10-12 release.
     -->
     <!-- ── Performance / collections / serialization ─────────────────────── -->
-    <PackageVersion Include="ZLinq" Version="1.5.6" />
-    <PackageVersion Include="ZLinq.DropInGenerator" Version="1.5.6" />
+    <PackageVersion Include="ZLinq" Version="1.6.1" />
+    <PackageVersion Include="ZLinq.DropInGenerator" Version="1.6.1" />
     <PackageVersion Include="NonBlocking" Version="2.1.2" />
-    <PackageVersion Include="MemoryPack" Version="1.21.4" />
-    <PackageVersion Include="MemoryPack.Core" Version="1.21.4" />
+    <PackageVersion Include="MemoryPack" Version="1.22.0" />
+    <PackageVersion Include="MemoryPack.Core" Version="1.22.0" />
     <PackageVersion Include="CSharpFunctionalExtensions" Version="3.7.0" />
     <!-- ── MessagePack (cross-platform binary serialization for IPC) ───────── -->
     <!--
-      MessagePack 3.1.12 is the last release of the 3.1.x line and carries 0
-      advisories in the GitHub Advisory DB. The pin sat at 3.1.8, which is
-      inside the affected range >= 3.0.0, < 3.1.9 of GHSA-qhrr-8q5h-9q3h
-      (medium, NU1902/NU1903: nested arrays can blow past the buffer length
-      limits). The advisory was invisible because NU1902/NU1903 were suppressed
-      in the three Harbor.Ipc.* projects; that suppression is gone now, so the
-      NuGet audit gate is live again in the IPC graph.
+      MessagePack 4.1.1 is the latest stable (checked 2026-12-21), but it is
+      a breaking API rewrite that cannot be applied without rewriting Harbor's
+      explicit AOT-safe IPC formatters: IMessagePackFormatter<T> became
+      IMessagePackFormatter<TWriteBuffer, TReadBuffer, T>, and [Union] became
+      [UnionTag] with a different constructor order. The wire format is part
+      of Harbor's IPC contract, so stay on 3.1.12 (latest 3.x, no advisory)
+      until a dedicated wire-compatible formatter migration is measured and
+      shipped separately.
     -->
     <PackageVersion Include="MessagePack" Version="3.1.12" />
     <!-- ── SQLite native driver ──────────────────────────────────────────── -->
@@ -558,31 +499,24 @@
       Analyzer-only package: no runtime dll ships (PrivateAssets=all at the
       consumption site in apps/Harbor.App.Cli).
     -->
-    <PackageVersion Include="ConsoleAppFramework" Version="5.7.13" />
+    <PackageVersion Include="ConsoleAppFramework" Version="5.8.1" />
     <!-- ── Source generators (PrivateAssets="all" at consumption site) ───── -->
     <!--
-      Termina.Generators 0.15.0 -> 0.17.0 (Apache-2.0), moved in lockstep with
-      the Termina pin above: the generator emits code against the Termina
-      version it ships with, so the two are one decision, not two.
-
-      The package itself is analyzer-only in both versions — a single
-      analyzers/dotnet/cs/Termina.Generators.dll and no dependencies — so
-      the move changes the emitted code and nothing else. Note that Termina
-      0.17.0 no longer carries Termina.Generators as a transitive (0.15.0
-      did): the generator now arrives only through the direct
-      PackageReference in contrib/tui/Harbor.Tui.Termina, which is how it
-      was already consumed.
+      Termina.Generators 0.17.1 (Apache-2.0), moved in lockstep with the
+      Termina 0.17.1 pin above: the generator emits code against the Termina
+      version it ships with, so the two are one decision, not two. The package
+      is analyzer-only, and its only consumer is contrib/tui/Harbor.Tui.Termina.
     -->
-    <PackageVersion Include="Termina.Generators" Version="0.17.0" />
+    <PackageVersion Include="Termina.Generators" Version="0.17.1" />
     <!-- SG3 spike (issue 1244): ctor(ILogger) generation for the 8
-         [AutoConstruct] tools in Harbor.Tools.Builtin. Pinned 4.0.2: the 4.x
+         [AutoConstruct] tools in Harbor.Tools.Builtin. Updated 4.1.0: the 4.x
          line adds a source-generated IoC container ([ServiceProvider]) that
          this repo does not use, and leaves the generated constructor shape
          alone — a public constructor over the readonly fields, in declaration
          order, which is what the tool registrations in ToolsCatalog assume.
          Every 4.x-only diagnostic (ACTR010-ACTR030) belongs to that IoC
          container and cannot fire without a [ServiceProvider] type. -->
-    <PackageVersion Include="AutoCtor" Version="4.0.2" />
+    <PackageVersion Include="AutoCtor" Version="4.1.0" />
     <!-- ── build orchestrator (Fallout, outside CPM) ────────────────────── -->
     <!--
       NO Fallout.Common ENTRY HERE, ON PURPOSE.
@@ -613,6 +547,11 @@
       so every project that references
       Microsoft.Extensions.DependencyInjection gets checked.
 
+      VERSION 3.10.1 for the .NET 11 migration (latest stable on nuget.org).
+      CI must confirm whether ids newer than DI037 arrived and whether any
+      needs an .editorconfig row; the audit below covers the 2.18.24 → 3.7.8
+      gap.
+
       VERSION 2.18.24 → 3.7.8 (#1897). This is the one package of the four
       whose move ADDS rules. DELTA, read out of the shipped analyzer
       assemblies (the ids are in the DLL's string heap; the titles and the
@@ -640,25 +579,21 @@
       composition root should register and fails build if any are missing.
       The matching Excubo.Analyzers.Annotations package contains the attribute.
     -->
-    <PackageVersion Include="DependencyInjection.Lifetime.Analyzers" Version="3.7.8" />
+    <PackageVersion Include="DependencyInjection.Lifetime.Analyzers" Version="3.10.1" />
     <PackageVersion Include="Excubo.Analyzers.DependencyInjectionValidation" Version="1.0.33" />
     <PackageVersion Include="Excubo.Analyzers.Annotations" Version="1.0.1" />
     <!-- Serilog — structured logging with file, console, and rolling sinks.
-         Serilog.Extensions.Hosting 10.0.0 raises its Microsoft.Extensions.*
-         floors to 10.0.0, which the Microsoft.Extensions.* band above
-         (10.0.13) satisfies; its `UseSerilog`/`AddSerilog` surface is
-         unchanged from 9.0.0 (the 10.0.0 release is the .NET 10 SDK and
-         dependency refresh, not an API break). Serilog.Sinks.Console 6.1.1
-         adds {UtcTimestamp} support and keeps the existing output template
-         behaviour. -->
-    <PackageVersion Include="Serilog" Version="4.4.0" />
-    <PackageVersion Include="Serilog.Extensions.Hosting" Version="10.0.0" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
-    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageVersion Include="Serilog.Sinks.Async" Version="2.1.0" />
+         Serilog.Extensions.Hosting 11.0.1 and Serilog 4.4.2 are the latest
+         stable serviced pair and sit in the Microsoft.Extensions.* 11.0.1
+         band above; the sinks are updated to their latest stable versions. -->
+    <PackageVersion Include="Serilog" Version="4.4.2" />
+    <PackageVersion Include="Serilog.Extensions.Hosting" Version="11.0.1" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
+    <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
+    <PackageVersion Include="Serilog.Sinks.Async" Version="2.2.0" />
     <!-- ── Reference hygiene (#1853) ─────────────────────────────────────── -->
     <!--
-      ReferenceTrimmer 3.5.13 (MIT) — a build-time analyzer that asks Roslyn
+      ReferenceTrimmer 3.5.14 (MIT) — a build-time analyzer that asks Roslyn
       which assemblies the compiled code actually uses, and reports the
       declared references that none of them reach:
 
@@ -679,6 +614,6 @@
       dependency graph reaches it. The compiled `check-reference-trimmer`
       gate reads the findings; docs/REFERENCE-TRIMMER.md is the report.
     -->
-    <PackageVersion Include="ReferenceTrimmer" Version="3.5.13" />
+    <PackageVersion Include="ReferenceTrimmer" Version="3.5.14" />
   </ItemGroup>
 </Project>

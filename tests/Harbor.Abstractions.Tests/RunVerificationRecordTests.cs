@@ -43,7 +43,7 @@ public class RunVerificationRecordTests
 {
     private const string Pinned = "1111111111111111111111111111111111111111";
     private const string Other = "2222222222222222222222222222222222222222";
-    private const string Env = "linux-10.0/net10.0";
+    private const string Env = "linux-10.0/net11.0";
     private static readonly DateTimeOffset Sealed = new(2026, 10, 2, 9, 0, 0, TimeSpan.Zero);
     private static readonly TimeSpan Took = TimeSpan.FromSeconds(12);
 

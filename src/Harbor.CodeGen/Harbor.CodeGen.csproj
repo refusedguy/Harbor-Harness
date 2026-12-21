@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <!-- Non-packable: build-time Roslyn component, ships as an analyzer, not a runtime library. (#429) -->
     <IsPackable>false</IsPackable>
     <IsRoslynComponentPackage>true</IsRoslynComponentPackage>
@@ -19,10 +19,10 @@
       compiled against. Excluding it would change how the generator is
       loaded, which is a separate decision from this one.
 
-      The pin moved 5.6.0 → 5.9.0 in #1897, and it now MATCHES the compiler
-      the build runs on: global.json asks for SDK 10.0.402, and the 10.0.4xx
-      SDK branch pins MicrosoftCodeAnalysisCSharpPackageVersion =
-      5.9.0-1.26480.109. That is the condition the canonical fix
+      The pin moved to 5.12.0 for the .NET 11 migration, and it MATCHES the
+      compiler the build runs on: global.json asks for SDK 11.0.101, and that
+      SDK ships Roslyn 5.12.0 (MicrosoftCodeAnalysisCSharpPackageVersion =
+      5.12.0-1.26569.104). That is the condition the canonical fix
       (ExcludeAssets=runtime) was waiting for; it is not taken here, because
       changing how a source generator is loaded is its own change with its own
       verification.

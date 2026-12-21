@@ -83,7 +83,7 @@ func selfTestRun() int {
 					"      - name: Run shard ${{ matrix.shard }}\n",
 					"      - name: The gate, again\n"+
 						"        run: dotnet exec "+
-						"tests/Harbor.Architecture.Tests/bin/Release/net10.0/"+
+						"tests/Harbor.Architecture.Tests/bin/Release/net11.0/"+
 						"Harbor.Architecture.Tests.dll\n"+
 						"      - name: Run shard ${{ matrix.shard }}\n")
 			},

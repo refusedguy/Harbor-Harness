@@ -59,7 +59,7 @@ WHAT IT CHECKS
      project's own assemblies, the native assets for its RID, Harbor's own
      satellite assembly).
   4. The slices that start the CLI carry the CLI's own output directory
-     (`apps/Harbor.App.Cli/bin/Release/net10.0/`). Two test helpers start
+     (`apps/Harbor.App.Cli/bin/Release/net11.0/`). Two test helpers start
      the CLI from THERE, not from the test project's copy of the assembly:
      tests/Harbor.E2E.Framework/CliDriver.cs (the e2e shard) and
      tests/Harbor.Tui.CellForge.PtyTests/CellForgePtyScenarioBase.cs
@@ -126,7 +126,7 @@ OS_WORKFLOW = ".github/workflows/test-os.yml"
 # tests/Harbor.E2E.Framework/CliDriver.cs (the e2e shard) and
 # tests/Harbor.Tui.CellForge.PtyTests/CellForgePtyScenarioBase.cs
 # (the ui shard). Those two shards' slices must carry it.
-CLI_OUTPUT_DIR = "apps/Harbor.App.Cli/bin/Release/net10.0"
+CLI_OUTPUT_DIR = "apps/Harbor.App.Cli/bin/Release/net11.0"
 CLI_CARRYING_SHARDS = ("ui", "e2e")
 
 # F4 (issue #2205): the build-output cache's path list is a sixth derived
@@ -461,7 +461,7 @@ def slice_lines(projects, carries_cli):
     """The `path: |` content of a shard's upload slice."""
     body = [SLICE_ROOT_MARKER]
     for project in projects:
-        base = f"tests/{project}/bin/Release/net10.0"
+        base = f"tests/{project}/bin/Release/net11.0"
         for glob in PROJECT_SLICE_GLOBS:
             body.append(glob.format(base=base))
     if carries_cli:
@@ -711,7 +711,7 @@ def slice_kinds(lines):
         line = line.strip()
         if not line or line.startswith("#") or line.startswith("!"):
             continue
-        glob = re.match(r"((?:tests|apps|src)/.+?/bin/Release/net10\.0)/(.*)$", line)
+        glob = re.match(r"((?:tests|apps|src)/.+?/bin/Release/net11\.0)/(.*)$", line)
         if not glob:
             continue
         base, tail = glob.group(1), glob.group(2)
@@ -827,7 +827,7 @@ def find_problems(root, min_shards=0, min_projects=0):
             required |= ARM_REQUIRED_KINDS
 
         for project in projects:
-            base = f"tests/{project}/bin/Release/net10.0"
+            base = f"tests/{project}/bin/Release/net11.0"
             if base not in carried:
                 problems.append(
                     f"`{project}` is in the `{shard}` shard's project list but not in the "
@@ -1113,7 +1113,7 @@ def self_test():
         text = handle.read()
     with open(path, "w", encoding="utf-8") as handle:
         handle.write(text.replace(
-            "tests/Harbor.Core.Tests/bin/Release/net10.0/*.*\n", "", 1))
+            "tests/Harbor.Core.Tests/bin/Release/net11.0/*.*\n", "", 1))
     problems = check_tree(root)
     expect(
         "a slice that dropped a project is red",

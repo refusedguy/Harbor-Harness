@@ -7,7 +7,7 @@ this file.
 ## Five-minute start
 
 ```bash
-# 1. .NET 10 SDK and a clone with the one vendored submodule
+# 1. .NET 11 SDK and a clone with the one vendored submodule
 git clone --recurse-submodules https://github.com/refusedguy/Harbor-Harness.git
 cd Harbor-Harness
 
@@ -180,7 +180,7 @@ generation. The memory backend has no file.
 
 | Symptom | Check |
 |---|---|
-| `SDK not found`, or a version below 10 | `dotnet --version` must resolve to 10.x. `global.json` pins the band. Install the .NET 10 SDK. |
+| `SDK not found`, or a version below 11 | `dotnet --version` must resolve to 11.x. `global.json` pins the band. Install the .NET 11 SDK. |
 | Restore fails with NU1603 | Run `dotnet restore --force`. Compare the pinned version and the failing project file. |
 | Clone misses `contrib/external/ConsoleEx` | Clone with `--recurse-submodules`. The tree is unmaintained and not needed for the product build. |
 | "API key not found" | The variable must match the provider's declared auth variable. Kilocode is `KILO_API_KEY`. List loaded providers with `harbor providers`. |
@@ -229,8 +229,8 @@ written `<name>`.
   The full compile log is under `~/.harbor/logs/`. A CS-source plugin can
   only use assemblies Harbor already loaded. For anything else, ship a
   DLL plugin. See [Plugins](./PLUGINS.md).
-- "SDK not found." The resolved SDK is older than the pinned 10 band.
-  Run `dotnet --version` and install the 10 SDK.
+- "SDK not found." The resolved SDK is older than the pinned 11 band.
+  Run `dotnet --version` and install the 11 SDK.
 - NU1603. NuGet resolved a different version than the project asked for.
   Force a restore, then compare the pin and the project file.
 
@@ -261,7 +261,7 @@ exact rule that fired. The decisions are recorded in
 
 ## Design FAQ
 
-Why .NET 10 and NativeAOT, not a Node or Bun harness. The Node-based
+Why .NET 11 and NativeAOT, not a Node or Bun harness. The Node-based
 comparison measured about 1 GB of idle memory, mostly runtime, grammars,
 and SDKs. NativeAOT removes the JIT and its code cache. The core is
 AOT-ready. Interactive renderers and the Roslyn plugin loader stay JIT

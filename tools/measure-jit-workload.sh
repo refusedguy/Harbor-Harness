@@ -21,7 +21,7 @@
 # RUN: locally `./tools/measure-jit-workload.sh [N]` (default N=7, odd so the
 # median is a measured run), or in CI via workflow_dispatch on
 # .github/workflows/meas-jit-aot.yml, which runs exactly this file and uploads
-# the log. Needs: .NET 10 SDK, python3 (stdlib only).
+# the log. Needs: .NET 11 SDK, python3 (stdlib only).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -30,7 +30,7 @@ var (
 	dashFoldedKeyRe = regexp.MustCompile(`^(\s*)-\s*([A-Za-z0-9_.\-]+):\s*(?:>|\|)[-+]?\s*$`)
 	forListRe       = regexp.MustCompile(`^\s*for\s+([A-Za-z0-9_]+)\s+in\s+\\?\s*$`)
 	opensKeyRe      = regexp.MustCompile(`^[A-Za-z0-9_.\-]+:`)
-	projectInPathRe = regexp.MustCompile(`tests/([A-Za-z0-9_.]+)/bin/Release/net10\.0/([A-Za-z0-9_.]+)\.dll`)
+	projectInPathRe = regexp.MustCompile(`tests/([A-Za-z0-9_.]+)/bin/Release/net11\.0/([A-Za-z0-9_.]+)\.dll`)
 	jobHeaderRe     = regexp.MustCompile(`^  ([A-Za-z0-9_.\-]+):\s*$`)
 	jobsKeyRe       = regexp.MustCompile(`^jobs:\s*$`)
 	jobIfRe         = regexp.MustCompile(`^    if:\s*(.*)$`)

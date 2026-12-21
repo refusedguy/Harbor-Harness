@@ -18,8 +18,8 @@
 #
 # WHAT RUNS HERE
 #
-#   docfx-build  setup .NET 10 (the tree's TargetFramework), install the
-#             docfx global tool, run `docfx metadata docfx.json`, assert the
+#   docfx-build  setup .NET 11 (the tree's TargetFramework), install the
+#             pinned docfx 2.82.0 global tool, run `docfx metadata docfx.json`, assert the
 #             generated `api/*.yml` set is non-empty, run
 #             `docfx build docfx.json`, upload `_site` as
 #             `harbor-docs-site-docfx` (7 days, no secrets, `contents: read`).
@@ -89,21 +89,23 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      DOCFX_VERSION: "2.82.0"
     steps:
       - uses: actions/checkout@v7
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
       - name: Restore DocFX tool cache
         id: docfx-cache
         uses: actions/cache/restore@v6
         with:
           path: ~/.dotnet/tools
-          key: docfx-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
+          key: docfx-${{ env.DOCFX_VERSION }}-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
       - name: Install DocFX
         if: steps.docfx-cache.outputs.cache-matched-key == ''
-        run: dotnet tool install -g docfx
+        run: dotnet tool install -g docfx --version "$DOCFX_VERSION"
       - name: Put DocFX on PATH
         run: echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
       - name: Save DocFX tool cache
@@ -111,7 +113,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ~/.dotnet/tools
-          key: docfx-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
+          key: docfx-${{ env.DOCFX_VERSION }}-${{ runner.os }}-${{ hashFiles('docfx.json', '.github/workflows/docs-site.yml') }}
       - name: Generate API metadata from XML docs
         run: docfx metadata docfx.json
       - name: Prove the metadata lane produced API pages

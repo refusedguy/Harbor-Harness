@@ -14,7 +14,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.DesignSystem</PackageId>
     <Description>Harbor design system — standalone HDS v1 design tokens, terminal color palettes, theme catalog, and cell styles for terminal/desktop/web. Zero dependencies.</Description>

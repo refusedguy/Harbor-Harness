@@ -236,10 +236,10 @@ public sealed class TuiDriver : IE2eDriver
         string projectPath = HarborAppLocator.ResolveProjectPath(_projectRelativePath);
         string projectDir = Path.GetDirectoryName(projectPath) ?? ".";
         string projectName = Path.GetFileNameWithoutExtension(projectPath);
-        string assemblyPath = Path.Combine(projectDir, "bin", "Debug", "net10.0", projectName + ".dll");
+        string assemblyPath = Path.Combine(projectDir, "bin", "Debug", "net11.0", projectName + ".dll");
         if (!File.Exists(assemblyPath))
         {
-            string releasePath = Path.Combine(projectDir, "bin", "Release", "net10.0", projectName + ".dll");
+            string releasePath = Path.Combine(projectDir, "bin", "Release", "net11.0", projectName + ".dll");
             if (File.Exists(releasePath))
                 assemblyPath = releasePath;
         }

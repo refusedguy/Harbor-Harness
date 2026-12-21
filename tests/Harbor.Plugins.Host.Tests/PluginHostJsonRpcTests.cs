@@ -75,8 +75,13 @@ public class PluginHostJsonRpcTests
         await Assert.That(result.GetProperty("protocolVersion").GetString()).IsEqualTo("2024-11-05");
         await Assert.That(result.GetProperty("serverInfo").GetProperty("name").GetString())
             .IsEqualTo("harbor-csharp-plugins");
+        Version assemblyVersion = typeof(McpStdioServer).Assembly.GetName().Version!;
+        string expectedVersion = assemblyVersion.Build >= 0
+            ? $"{assemblyVersion.Major}.{assemblyVersion.Minor}.{assemblyVersion.Build}"
+            : $"{assemblyVersion.Major}.{assemblyVersion.Minor}";
         await Assert.That(result.GetProperty("serverInfo").GetProperty("version").GetString())
-            .IsEqualTo("0.8.0");
+            .IsEqualTo(expectedVersion)
+            .Because("the release workflow injects the tag version into the assembly and the host reports that source");
     }
 
     [Test]

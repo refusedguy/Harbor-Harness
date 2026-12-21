@@ -103,7 +103,7 @@ public static class ImpactMapperSelfTest
         var header =
             "<Project Sdk=\"Microsoft.NET.Sdk\">\n" +
             "  <PropertyGroup>\n" +
-            "    <TargetFramework>net10.0</TargetFramework>\n" +
+            "    <TargetFramework>net11.0</TargetFramework>\n" +
             "  </PropertyGroup>\n";
         if (references.Length == 0)
         {

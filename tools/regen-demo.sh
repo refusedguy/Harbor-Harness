@@ -11,7 +11,7 @@
 # opening a PR is how you find out that a change reflowed the demo, without
 # waiting for a 20-minute CI run.
 #
-# Requirements: vhs 0.11.0 + ttyd 1.7.7 + JetBrains Mono 2.304 (installed and
+# Requirements: vhs 2.0.1 + ttyd 1.7.7 + JetBrains Mono 2.304 (installed and
 # verified by demo/install-toolchain.sh), ffmpeg, python3, and a Release build of
 # the CLI:
 #
@@ -56,7 +56,7 @@ fi
 
 command -v vhs >/dev/null || die "vhs is not on PATH — run: eval \"\$(demo/install-toolchain.sh --print-path)\" && demo/install-toolchain.sh"
 command -v ffmpeg >/dev/null || die "ffmpeg is required to re-pace the captures"
-[[ -x apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli ]] \
+[[ -x apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli ]] \
   || die "the Release CLI is missing — run: dotnet build apps/Harbor.App.Cli -c Release"
 
 record() { # record <tape> <outdir>

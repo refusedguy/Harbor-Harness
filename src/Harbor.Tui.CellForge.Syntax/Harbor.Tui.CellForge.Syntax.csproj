@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Tui.CellForge.Syntax</PackageId>
     <Description>Harbor TUI syntax — fenced-code highlighting (CodeSyntaxTokenizer, the ILanguageSupport registry and builtin language groups, CodeHighlightPalette) and the terminal theme plumbing (JsonThemeLoader parser, ThemeFileWatcher live-reload). Extracted verbatim from Harbor.Tui.CellForge (issue #1617); namespaces stay Harbor.Tui.CellForge.Rendering / .Widgets, so consumers keep their usings and only ProjectReferences change. AOT-compatible.</Description>

@@ -5,7 +5,7 @@
 #
 # Local equivalent:      vhs demo/approval.tape
 # Scripted run:          demo/run-scene.sh approval cellforge
-# CLI equivalent:        ./apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli \
+# CLI equivalent:        ./apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli \
 #                          --demo --scene approval --tui cellforge --chunk-delay 0
 # CI regenerates all tapes: .github/workflows/demo.yml (pinned toolchain in
 # demo/toolchain.lock; frame-normalised by the compiled gate in

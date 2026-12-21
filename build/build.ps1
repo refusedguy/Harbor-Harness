@@ -70,7 +70,7 @@ if (-not (Test-Path $DotnetExe))
     }
     else
     {
-        Write-Error "ERROR: dotnet not found at $DotnetExe and not on PATH.`n       Install the .NET 10 SDK:  https://dot.net"
+        Write-Error "ERROR: dotnet not found at $DotnetExe and not on PATH.`n       Install the .NET 11 SDK:  https://dot.net"
         exit 1
     }
 }
@@ -80,7 +80,7 @@ $env:DOTNET_NOLOGO = '1'
 $env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
 
 # ── Build the Fallout orchestrator (or use cached output) ───────────────────
-$BuildProjectFramework = 'net10.0'
+$BuildProjectFramework = 'net11.0'
 $BuildProjectOutput = Join-Path $FalloutBinDir $BuildProjectFramework
 
 & $DotnetExe build $BuildProjectFile `

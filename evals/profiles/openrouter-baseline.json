@@ -3,7 +3,7 @@
   "provider": "openrouter",
   "harbor": {
     "dotnet": "dotnet",
-    "cliDll": "apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli.dll",
+    "cliDll": "apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll",
     "env": {
       "HARBOR_TUI": "plain",
       "HARBOR_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214",

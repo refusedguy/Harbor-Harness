@@ -16,7 +16,7 @@
     ITool, AgentDefinition, etc.).
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Plugins.Registration</PackageId>
     <Description>Harbor plugin registration — IPluginRegistrar implementation that wires live plugins into the host's registries.</Description>

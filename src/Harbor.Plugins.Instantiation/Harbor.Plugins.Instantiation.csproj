@@ -12,7 +12,7 @@
     CompiledPluginAssembly, LoadedPlugin) and Harbor.Abstractions (for IPlugin).
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Plugins.Instantiation</PackageId>
     <Description>Harbor plugin instantiation — reflection-based IPluginInstantiator and lifecycle helpers.</Description>

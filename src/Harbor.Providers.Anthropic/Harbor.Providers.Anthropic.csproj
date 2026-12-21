@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Providers.Anthropic</PackageId>
     <Description>Harbor native Anthropic Messages API provider — cache_control, extended thinking, fine-grained tool streaming.</Description>

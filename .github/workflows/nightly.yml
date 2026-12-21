@@ -61,7 +61,7 @@
 #
 # NOTE on running tests: do NOT use `dotnet test` in this repo. Every job
 # below runs test projects as plain executables:
-# `dotnet exec tests/<Name>/bin/Release/net10.0/<Name>.dll`.
+# `dotnet exec tests/<Name>/bin/Release/net11.0/<Name>.dll`.
 name: nightly
 
 on:
@@ -228,13 +228,13 @@ jobs:
           # a push run checks out what was pushed.
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The same pinned SDK as ci.yml's build job (global.json asks for
-          # 10.0.402 with rollForward=latestPatch, which forbids the SDK
-          # from leaving the 10.0.4xx feature band).
-          dotnet-version: "10.0.402"
+          # 11.0.101 with rollForward=latestPatch, which forbids the SDK
+          # from leaving the 11.0.1xx feature band).
+          dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -359,7 +359,7 @@ jobs:
             Harbor.Ipc.Tests \
             Harbor.Architecture.Tests; do
             echo "::group::coverage $p"
-            dll="tests/$p/bin/Release/net10.0/$p.dll"
+            dll="tests/$p/bin/Release/net11.0/$p.dll"
             if [ ! -f "$dll" ]; then
               echo "Missing $dll — did the build produce it?"
               printf '%s\tmissing\n' "$p" >> Coverage/status.tsv
@@ -567,12 +567,12 @@ jobs:
           # a push run checks out what was pushed.
           ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
           # The exact SDK global.json asks for — the same one the build job
           # installs, so the numbers are comparable with the CI compile.
-          dotnet-version: "10.0.402"
+          dotnet-version: "11.0.101"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 

@@ -354,7 +354,7 @@ public class RunOutcomeTests
                 "dotnet run --project tests/X",
                 0,
                 VerificationPinnedRevision,
-                "linux-10.0/net10.0",
+                "linux-10.0/net11.0",
                 TimeSpan.FromSeconds(12)));
 
     [Test]

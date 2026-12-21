@@ -54,7 +54,7 @@
 # documents it as stopping test discovery, and the MTP pieces this tree
 # needs arrive transitively through TUnit.
 # So every job below runs test projects as plain executables:
-# `dotnet exec tests/<Name>/bin/Release/net10.0/<Name>.dll`.
+# `dotnet exec tests/<Name>/bin/Release/net11.0/<Name>.dll`.
 # MTP args forward after `--`: --minimum-expected-tests N (zero-test guard),
 # --treenode-filter (TUnit selection), --output Detailed (per-test console).
 #
@@ -120,7 +120,7 @@ jobs:
       # checkout on every run of a job whose only job is to answer a yes/no
       # question.
       - uses: actions/checkout@v7
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -271,10 +271,10 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           # The NuGet package set is determined by MORE than the root pins.
           # `Directory.Packages.props` is the root's Central Package
@@ -312,7 +312,7 @@ jobs:
       #
       # Why NOT the linux artifact the `build` job uploads (the `test` and
       # `coverage` jobs download it): the MANAGED assemblies are portable —
-      # they are plain net10.0 IL — but the NATIVE assets beside them are
+      # they are plain net11.0 IL — but the NATIVE assets beside them are
       # not. A linux build drops runtimes/linux-x64/native/* into the output
       # (SQLitePCLRaw's e_sqlite3 among them); windows-latest needs
       # e_sqlite3.dll and macos-latest needs libe_sqlite3.dylib, and

@@ -29,7 +29,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Extensions</PackageId>
     <Description>Harbor infrastructure helpers — ArrayPool, StringBuilder pool, FrozenSet materializers.</Description>

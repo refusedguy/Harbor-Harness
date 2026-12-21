@@ -130,8 +130,13 @@ public sealed class RequiredHarborVersionGateTests
     [Test]
     public async Task CurrentHarborVersion_MatchesTheReleaseTag()
     {
-        await Assert.That(PluginLifecycle.CurrentHarborVersion).IsEqualTo(new Version(0, 8, 0))
-            .Because("the plugin compatibility version shares the assembly version source of truth");
+        Version assemblyVersion = typeof(PluginLifecycle).Assembly.GetName().Version!;
+        Version expected = assemblyVersion.Build >= 0
+            ? new Version(assemblyVersion.Major, assemblyVersion.Minor, assemblyVersion.Build)
+            : new Version(assemblyVersion.Major, assemblyVersion.Minor);
+
+        await Assert.That(PluginLifecycle.CurrentHarborVersion).IsEqualTo(expected)
+            .Because("the release workflow injects the tag version into the assembly and plugin compatibility shares that source");
     }
 
     [Test]

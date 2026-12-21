@@ -1,6 +1,6 @@
 # Harbor.App.Cli
 
-The canonical CLI app for **Harbor** — the modular .NET 10 AI coding agent harness. Boots a `Microsoft.Extensions.Hosting` host, wires up every Harbor service via DI, and runs an interactive REPL or one-shot subcommands.
+The canonical CLI app for **Harbor** — the modular .NET 11 AI coding agent harness. Boots a `Microsoft.Extensions.Hosting` host, wires up every Harbor service via DI, and runs an interactive REPL or one-shot subcommands.
 
 This was previously `src/Harbor.Cli/`. Moved to `apps/` to make the solution layout explicit: `src/` holds libraries, `apps/` holds runnable applications. The CLI is just one possible app — the sibling desktop app is `apps/Harbor.App.Avalonia`, and further terminal renderers (Spectre family, Terminal.Gui, Termina, RazorConsole) live in `contrib/tui/` and compile into this CLI when enabled.
 
@@ -10,12 +10,12 @@ Composition Root — depends on every Harbor library (Domain, Application, Infra
 
 ## Install
 
-### Prerequisite: .NET 10 SDK
+### Prerequisite: .NET 11 SDK
 
 ```bash
 # Linux/macOS
 wget https://dot.net/v1/dotnet-install.sh -O dotnet-install.sh
-chmod +x dotnet-install.sh && ./dotnet-install.sh --channel 10.0
+chmod +x dotnet-install.sh && ./dotnet-install.sh --channel 11.0
 export PATH="$HOME/.dotnet:$PATH"
 ```
 

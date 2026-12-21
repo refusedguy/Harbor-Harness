@@ -119,11 +119,11 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         if: steps.key.outputs.available == 'true'
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 

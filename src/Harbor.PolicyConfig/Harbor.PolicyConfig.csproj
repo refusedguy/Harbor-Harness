@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.PolicyConfig</PackageId>
     <Description>Harbor configuration family — HarborConfig, JsonConfigStore, AuthStore, ProviderPresets, the config normalizer and the step-budget projection. Extracted verbatim from Harbor.Application (#1625); the namespace stays Harbor.Application.Configuration, so consumers keep their usings.</Description>

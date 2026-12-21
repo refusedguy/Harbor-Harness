@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Permissions</PackageId>
     <Description>Harbor permissions subdomain — PermissionService, ApprovalCoordinator and the path-extraction policies (Strategy, #178). Extracted verbatim from Harbor.Application (#1615); the only outward seam is IPermissionConfigStore, implemented on the Configuration side over IConfigStore.</Description>

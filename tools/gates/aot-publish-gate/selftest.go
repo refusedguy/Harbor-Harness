@@ -20,7 +20,7 @@ import (
 const selftestLog = `Using .NET SDK 10.0.302 [/home/runner/work/Harbor-Harness/Harbor-Harness/global.json]
   Determining projects to restore...
   Restored /home/runner/work/Harbor-Harness/Harbor-Harness/src/Harbor.Application/Harbor.Application.csproj (in 412 ms).
-  Harbor.Application -> /home/runner/work/Harbor-Harness/Harbor-Harness/src/Harbor.Application/bin/Release/net10.0/Harbor.Application.dll
+  Harbor.Application -> /home/runner/work/Harbor-Harness/Harbor-Harness/src/Harbor.Application/bin/Release/net11.0/Harbor.Application.dll
 /home/runner/work/Harbor-Harness/Harbor-Harness/Harbor.Application.Session(88,13): warning IL2026: The 'PublishAot' analyzer warned: 'this call site will not be preserved' [HARBOR_APP_CLI]
 /home/runner/work/Harbor-Harness/Harbor-Harness/Harbor.Application.Session(91,9): warning IL2026: The 'PublishAot' analyzer warned: 'this call site will not be preserved' [HARBOR_APP_CLI]
 /home/runner/work/Harbor-Harness/Harbor-Harness/Harbor.Plugins.Compilation.RoslynPluginCompiler(140,22): warning IL3050: The 'PublishAot' analyzer warned: 'call site can cause AOT analysis warnings' [HARBOR_APP_CLI]

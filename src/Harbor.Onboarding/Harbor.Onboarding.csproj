@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Onboarding</PackageId>
     <Description>Harbor onboarding — first-run interactive wizard (provider / API-key / model / agent picker, #1577 numbered picks) plus setup-checklist detection (issue #383). One-way leaf over Harbor.Application's configuration family; 0 reverse edges.</Description>

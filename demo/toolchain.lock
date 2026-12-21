@@ -9,8 +9,8 @@
 # Everything the recording depends on is pinned here and installed by
 # `demo/install-toolchain.sh` with sha256 verification. Nothing floats.
 #
-#   vhs      — the recorder (drives ttyd + headless chromium + ffmpeg)
-#   ttyd     — the PTY server the recorder drives
+#   vhs      — the recorder (v2 renders the terminal through CVT and muxes with ffmpeg; ttyd stays pinned for older vhs scripts)
+#   ttyd     — legacy PTY server kept pinned alongside vhs
 #   ffmpeg   — pinned like everything else. The GitHub runner image does not ship
 #              ffmpeg at all (vhs-action used to install the *latest* one on the
 #              fly), and the compiled demo-repro gate (tools/gates/demo-repro/)
@@ -43,10 +43,10 @@
 #
 # shell-sourceable and python-parseable: KEY=VALUE, '#' comments.
 
-VHS_VERSION=0.11.0
-VHS_ARCHIVE=vhs_0.11.0_Linux_x86_64.tar.gz
-VHS_URL=https://github.com/charmbracelet/vhs/releases/download/v0.11.0/vhs_0.11.0_Linux_x86_64.tar.gz
-VHS_SHA256=99cb634587eaae0473c1ea377db80c3a048c27f99fe0a7febb1a1e8cb7ee5009
+VHS_VERSION=2.0.1
+VHS_ARCHIVE=vhs_2.0.1_Linux_x86_64.tar.gz
+VHS_URL=https://github.com/charmbracelet/vhs/releases/download/v2.0.1/vhs_2.0.1_Linux_x86_64.tar.gz
+VHS_SHA256=3924d3e9fc9ae84704171475c4bc3d139a22b292025ed9d1c26dca1bd73ae9f2
 
 TTYD_VERSION=1.7.7
 TTYD_ARCHIVE=ttyd.x86_64

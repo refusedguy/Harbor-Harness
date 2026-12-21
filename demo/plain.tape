@@ -5,7 +5,7 @@
 #
 # Local equivalent:      vhs demo/plain.tape
 # Scripted run:          demo/run-scene.sh hero plain
-# CLI equivalent:        HARBOR_TUI=plain ./apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli \
+# CLI equivalent:        HARBOR_TUI=plain ./apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli \
 #                          --demo --scene hero --tui plain --chunk-delay 0
 # CI regenerates all tapes: .github/workflows/demo.yml (pinned toolchain in
 # demo/toolchain.lock; frame-normalised by the compiled gate in

@@ -147,10 +147,31 @@ jobs:
       # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
 
-      - name: Setup .NET 10
+      - name: Resolve release version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            raw="${GITHUB_REF_NAME}"
+            case "${raw}" in
+              v*) version="${raw#v}" ;;
+              *) echo "::error::release tag '${raw}' does not start with v"; exit 1 ;;
+            esac
+          else
+            version="$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' Directory.Build.props | head -n 1)"
+          fi
+          if [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::resolved release version '${version}' is not x.y.z"
+            exit 1
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "release version: ${version}"
+
+      - name: Setup .NET 11
         uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
@@ -175,12 +196,15 @@ jobs:
       # the exact reason ci.yml names the flag explicitly too).
       - name: Publish Harbor.App.Cli (NativeAOT, ${{ matrix.rid }})
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: >-
           dotnet publish apps/Harbor.App.Cli -c Release -r ${{ matrix.rid }}
           --self-contained true
           -p:HarborWithAot=true
           -p:HarborReleaseSymbols=true
           -p:ContinuousIntegrationBuild=true
+          -p:Version=$VERSION
           -o publish/${{ matrix.rid }}
 
       # Provider registration is disk-Driven (see the packaging note in the
@@ -216,11 +240,17 @@ jobs:
       - name: Smoke — extracted package runs (linux-x64)
         if: matrix.rid == 'linux-x64'
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           mkdir ext
           tar -xzf "harbor-${{ matrix.rid }}.tar.gz" -C ext
-          ext/Harbor.App.Cli --version
+          version_output="$(ext/Harbor.App.Cli --version)"
+          echo "$version_output"
+          reported="$(printf '%s\n' "$version_output" | head -n 1)"
+          test "$reported" = "Harbor v${VERSION}" \
+            || { echo "::error::--version reported '${reported}', expected 'Harbor v${VERSION}'"; exit 1; }
           ext/Harbor.App.Cli --help > /dev/null
           ext/Harbor.App.Cli --providers | tee ext/providers-smoke.txt
           # ollama alone proves nothing here: it is a native factory, not a
@@ -240,12 +270,19 @@ jobs:
       - name: Smoke — extracted package runs (win-x64)
         if: matrix.rid == 'win-x64'
         shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force ext | Out-Null
           Expand-Archive -Path "harbor-win-x64.zip" -DestinationPath ext -Force
-          & ext/Harbor.App.Cli.exe --version
+          $versionLines = & ext/Harbor.App.Cli.exe --version
           if ($LASTEXITCODE -ne 0) { throw "--version exited $LASTEXITCODE" }
+          $versionLines | ForEach-Object { Write-Output $_ }
+          $reported = [string]($versionLines | Select-Object -First 1)
+          if ($reported -ne "Harbor v$env:VERSION") {
+            throw "--version reported '$reported', expected 'Harbor v$env:VERSION'"
+          }
           $prov = & ext/Harbor.App.Cli.exe --providers 2>&1 | Out-String
           Write-Output $prov
           if ($LASTEXITCODE -ne 0) { throw "--providers exited $LASTEXITCODE" }
@@ -255,11 +292,17 @@ jobs:
       - name: Smoke — extracted package runs (osx-arm64)
         if: matrix.rid == 'osx-arm64'
         shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           mkdir ext
           tar -xzf "harbor-${{ matrix.rid }}.tar.gz" -C ext
-          ext/Harbor.App.Cli --version
+          version_output="$(ext/Harbor.App.Cli --version)"
+          echo "$version_output"
+          reported="$(printf '%s\n' "$version_output" | head -n 1)"
+          test "$reported" = "Harbor v${VERSION}" \
+            || { echo "::error::--version reported '${reported}', expected 'Harbor v${VERSION}'"; exit 1; }
           ext/Harbor.App.Cli --help > /dev/null
           ext/Harbor.App.Cli --providers | tee ext/providers-smoke.txt
           # Same assert as the linux-x64 smoke: kilocode proves the shipped
@@ -269,7 +312,7 @@ jobs:
             || { echo "::error::providers/ did not survive into the archive — kilocode is not registered"; cat ext/providers-smoke.txt; exit 1; }
 
       - name: Generate artifact attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: "harbor-${{ matrix.rid }}.*"
 
@@ -338,7 +381,7 @@ jobs:
           echo "pre-tag dry-run evidence validated for all five RIDs"
 
       - name: Download all archives
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true

@@ -660,7 +660,7 @@ harbor> ask "Say hello to Alice"
 ```bash
 cd samples/plugins/Harbor.Plugin.TodoWrite
 dotnet build -c Release
-cp bin/Release/net10.0/Harbor.Plugin.TodoWrite.dll ~/.harbor/plugins/
+cp bin/Release/net11.0/Harbor.Plugin.TodoWrite.dll ~/.harbor/plugins/
 ```
 
 После (CS, just save the file):

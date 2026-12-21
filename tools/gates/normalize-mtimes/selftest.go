@@ -79,7 +79,7 @@ func selfTestRun() int {
 	gitIn(root, "-C", root, "commit", "-qam", "change")
 
 	// A restored output: a file under an obj/ directory.
-	outputDir := filepath.Join(root, "obj", "Release", "net10.0")
+	outputDir := filepath.Join(root, "obj", "Release", "net11.0")
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "self-test: %v\n", err)
 		return gate.Red

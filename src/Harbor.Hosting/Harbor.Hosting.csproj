@@ -16,7 +16,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Hosting</PackageId>
     <Description>Harbor composition root — Registration.AddHarbor builds the whole DI graph; apps pass HarborComposeOptions.</Description>

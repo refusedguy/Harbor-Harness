@@ -45,7 +45,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Terminal.Abstractions</PackageId>
     <Description>Harbor Terminal UI abstractions — terminal-specific renderer / view / view-model / plugin contracts and GFM table rendering.</Description>

@@ -24,7 +24,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Abstractions.Contracts</PackageId>
     <Description>Harbor contracts layer — pure models, value objects, events, permission rules referenced by abstraction interfaces. Zero Harbor project dependencies.</Description>

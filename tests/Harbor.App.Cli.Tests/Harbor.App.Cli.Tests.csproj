@@ -19,7 +19,7 @@
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <!-- DI tests intentionally probe runtime wiring; relax TreatWarningsAsErrors
@@ -49,7 +49,7 @@
 
   <ItemGroup>
     <!--
-      TUnit is auto-included by the .NET 10 SDK when <IsTestProject>true</IsTestProject>
+      TUnit is auto-included by the .NET 11 SDK when <IsTestProject>true</IsTestProject>
       is set in tests/Directory.Build.props (so we don't list it explicitly here —
       adding it would cause NU1504 DuplicatePackageReference).
       Microsoft.Extensions.* are duplicated from Harbor.App.Cli's transitive graph

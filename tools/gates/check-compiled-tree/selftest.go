@@ -175,7 +175,7 @@ func checkRecompiledFixture() []string {
 	}
 
 	// The compile produced a new output AFTER the build started.
-	output := filepath.Join(tree.root, "src/Widget/obj/Release/net10.0/Widget.dll")
+	output := filepath.Join(tree.root, "src/Widget/obj/Release/net11.0/Widget.dll")
 	later := start.Add(30 * time.Second)
 	if err := os.Chtimes(output, later, later); err != nil {
 		return []string{fmt.Sprintf("the recompiled fixture could not be restamped: %v", err)}
@@ -204,7 +204,7 @@ func checkMissingOutputFixture() []string {
 		return []string{fmt.Sprintf("the missing-output fixture could not be read: %v", err)}
 	}
 
-	if err := os.Remove(filepath.Join(tree.root, "src/Widget/obj/Release/net10.0/Widget.dll")); err != nil {
+	if err := os.Remove(filepath.Join(tree.root, "src/Widget/obj/Release/net11.0/Widget.dll")); err != nil {
 		return []string{fmt.Sprintf("the missing-output fixture could not remove the output: %v", err)}
 	}
 
@@ -267,7 +267,7 @@ func checkSharedSourceFixture() []string {
 	first := "src/Widget/Widget.csproj"
 	withShared := "<Project Sdk=\"Microsoft.NET.Sdk\">\n" +
 		"  <PropertyGroup>\n" +
-		"    <TargetFramework>net10.0</TargetFramework>\n" +
+		"    <TargetFramework>net11.0</TargetFramework>\n" +
 		"  </PropertyGroup>\n" +
 		"  <ItemGroup>\n" +
 		"    <Compile Include=\"..\\Shared\\Shared.cs\" LinkBase=\"Shared\" />\n" +
@@ -288,7 +288,7 @@ func checkSharedSourceFixture() []string {
 	if err := os.WriteFile(filepath.Join(tree.root, second), []byte(other), 0o644); err != nil {
 		return []string{fmt.Sprintf("the shared-source fixture could not be written: %v", err)}
 	}
-	otherOutput := filepath.Join(tree.root, "src/Other/obj/Release/net10.0/Other.dll")
+	otherOutput := filepath.Join(tree.root, "src/Other/obj/Release/net11.0/Other.dll")
 	if err := os.MkdirAll(filepath.Dir(otherOutput), 0o755); err != nil {
 		return []string{fmt.Sprintf("the shared-source fixture could not be created: %v", err)}
 	}
@@ -335,7 +335,7 @@ func checkRemovedSourceFixture() []string {
 	}
 	project := "<Project Sdk=\"Microsoft.NET.Sdk\">\n" +
 		"  <PropertyGroup>\n" +
-		"    <TargetFramework>net10.0</TargetFramework>\n" +
+		"    <TargetFramework>net11.0</TargetFramework>\n" +
 		"  </PropertyGroup>\n" +
 		"  <ItemGroup>\n" +
 		"    <Compile Remove=\"Removed.cs\" />\n" +
@@ -401,14 +401,14 @@ func skippedTree(sourceLines []string) (fixtureTree, time.Time, func()) {
 	}
 	project := "<Project Sdk=\"Microsoft.NET.Sdk\">\n" +
 		"  <PropertyGroup>\n" +
-		"    <TargetFramework>net10.0</TargetFramework>\n" +
+		"    <TargetFramework>net11.0</TargetFramework>\n" +
 		"  </PropertyGroup>\n" +
 		"</Project>\n"
 	if err := os.WriteFile(filepath.Join(projectDir, "Widget.csproj"), []byte(project), 0o644); err != nil {
 		return fixtureTree{}, time.Time{}, func() {}
 	}
 
-	outputDir := filepath.Join(projectDir, "obj/Release/net10.0")
+	outputDir := filepath.Join(projectDir, "obj/Release/net11.0")
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		return fixtureTree{}, time.Time{}, func() {}
 	}

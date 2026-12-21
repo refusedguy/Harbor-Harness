@@ -455,14 +455,14 @@ Work down this list in order. Do not start by relaxing a threshold.
    failure here means the toolchain is not pinned tightly enough — go to step 4 —
    and **not** that the GIF needs re-recording.
 3. **Confirm the toolchain pins are intact**
-   ([`demo/toolchain.lock`](../demo/toolchain.lock)): vhs `0.11.0`, ttyd `1.7.7`,
+   ([`demo/toolchain.lock`](../demo/toolchain.lock)): vhs `2.0.1`, ttyd `1.7.7`,
    JetBrains Mono `2.304`, ffmpeg `7.0.2`, each with a sha256.
    [`demo/install-toolchain.sh`](../demo/install-toolchain.sh) verifies every
    download and fails if `fc-match "JetBrains Mono"` does not resolve to the pinned
    family. A font bump reflows every tape, and it is the single most common cause
-   of an unexplained uniform size change across all four GIFs. The runner's ffmpeg
+   of an unexplained uniform size change across all four GIFs. The pinned ffmpeg
    version is printed into the step summary and recorded in the manifest, so a
-   runner bump shows up as visible provenance rather than as silent byte drift.
+   toolchain bump shows up as visible provenance rather than as silent byte drift.
 4. **Bisect the tape.** Each tape's `Sleep` at the end has to cover the whole run
    (currently `DEMO_TAPE_TAIL_SECONDS=34`). A tail that is too short does not
    merely look worse — the recorder stops mid-scene and the GIF is silently

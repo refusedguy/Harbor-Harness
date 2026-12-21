@@ -37,7 +37,7 @@ The severity of each rule is stated in the repository `.editorconfig`, so a rule
 
 | Package | Purpose |
 |---------|---------|
-| `Microsoft.CodeAnalysis.CSharp` (5.9.0, per `Directory.Packages.props`) | The compiler API: `DiagnosticAnalyzer`, `AnalysisContext`, the semantic model. `PrivateAssets=all` — the analyzer runs inside the compiler, which already hosts the Roslyn runtime. The version is NOT written here: the central pin is the only place it is stated, and a second statement of it is how a restore ends up with an exact constraint that conflicts with the pin (NU1608). The pin matches the compiler the build runs on (SDK 10.0.402 ships Roslyn 5.9.0) — see #1897. |
+| `Microsoft.CodeAnalysis.CSharp` (5.12.0, per `Directory.Packages.props`) | The compiler API: `DiagnosticAnalyzer`, `AnalysisContext`, the semantic model. `PrivateAssets=all` — the analyzer runs inside the compiler, which already hosts the Roslyn runtime. The version is NOT written here: the central pin is the only place it is stated, and a second statement of it is how a restore ends up with an exact constraint that conflicts with the pin (NU1608). The pin matches the compiler the build runs on (SDK 11.0.101 ships Roslyn 5.12.0) — see #1897. |
 
 ## Tests
 

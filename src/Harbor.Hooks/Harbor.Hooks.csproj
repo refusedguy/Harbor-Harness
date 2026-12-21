@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <IsPackable>true</IsPackable>
     <PackageId>Harbor.Hooks</PackageId>
     <Description>Harbor user-hook runner — plain shell commands from ~/.harbor/hooks.json (PreToolUse gate, advisory events). No plugin machinery, no Roslyn, no Assembly.Load.</Description>

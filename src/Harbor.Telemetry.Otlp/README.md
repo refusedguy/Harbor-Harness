@@ -27,7 +27,7 @@ The reason is the AOT publish. `OpenTelemetry.Exporter.OpenTelemetryProtocol`
 implements the OTLP protobuf/gRPC framing itself and references the
 reflection-based configuration binder directly; with the SDK core that is four
 assemblies the published CLI does not carry today — `OpenTelemetry` (338,944
-bytes of net10.0 managed IL), `OpenTelemetry.Exporter.OpenTelemetryProtocol`
+bytes of managed IL (measured on OpenTelemetry 1.20.0), `OpenTelemetry.Exporter.OpenTelemetryProtocol`
 (195,072), `OpenTelemetry.Api` (83,968) and
 `OpenTelemetry.Api.ProviderBuilderExtensions` (24,576). The `aot-publish`
 job publishes `apps/Harbor.App.Cli` with NativeAOT — its pass criterion is

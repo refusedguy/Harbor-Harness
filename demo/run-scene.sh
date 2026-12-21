@@ -49,13 +49,13 @@
 # The equivalent manual invocation is printed with --explain and is exactly what
 # the tapes run, minus the credential scrub and the line pacing:
 #
-#   ./apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli \
+#   ./apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli \
 #       --demo --scene hero --tui ansi --chunk-delay 0
 set -euo pipefail
 
 REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 LOCK="$REPO_ROOT/demo/toolchain.lock"
-CLI_REL="apps/Harbor.App.Cli/bin/Release/net10.0/Harbor.App.Cli"
+CLI_REL="apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli"
 
 die() { echo "run-scene: $*" >&2; exit 1; }
 
