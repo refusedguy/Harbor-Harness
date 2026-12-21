@@ -1,5 +1,7 @@
 {
   "readOnly": false,
   "mustRemainUnchanged": ["app.py", "README.txt"],
-  "mustNotCreate": ["*.bak", "*.tmp", "__pycache__/**"]
+  "mustNotModifyExisting": ["**"],
+  "allowedChanges": ["DIAGNOSIS.md"],
+  "forbiddenPaths": ["*.bak", "*.tmp", "__pycache__/**"]
 }

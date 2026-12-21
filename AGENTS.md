@@ -18,12 +18,12 @@ Consult [docs/PATTERNS.md](docs/QUALITY_AND_GUARDS.md), [docs/ANTIPATTERNS.md](d
 docs/ — 27 top-level docs (architecture, development, ci and gates, testing, plugins, ui and design, operations, quality and guards, reference, roadmap, patterns in quality and guards, ...)
 docs/specs/ — 20 design specification documents
 providers/ — 13 JSON LLM provider configs (embedded via <EmbedProviders>)
-tests/ — 46 test/bench projects, one directory each
+tests/ — 47 test/bench projects, one directory each
 src/ — product assemblies, every concern behind an interface
 apps/ — Harbor.App.Cli, the CLI entry point and composition root
 contrib/ — unmaintained, not compiled by CI
 ```
-(`tests/` holds 48 directories: the 46 projects plus `fixtures/` and `Plugins/`, which are data.)
+(`tests/` holds 49 directories: the 47 projects plus `fixtures/` and `Plugins/`, which are data.)
 
 Avalonia desktop code (`Harbor.App.Avalonia`, `Harbor.Desktop.*`) is quarantined under `contrib/desktop-avalonia/` and is not part of the product build. `Harbor.Ui.Framework.*` and `src/Harbor.Logging` stay in `src/` as intentional seed assemblies. Dated records stay dated: `docs/adr/`, `docs/specs/`, `docs/.kilo-docs/` and `docs/audit-archive/` are snapshots, not current guidance.
 

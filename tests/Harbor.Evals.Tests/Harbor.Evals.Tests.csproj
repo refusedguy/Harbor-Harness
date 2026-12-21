@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\tools\Harbor.Evals\Harbor.Evals.csproj"/>
+  </ItemGroup>
+
+  <!-- TUnit comes from the global IsTestProject injection in /Directory.Build.targets -->
+
+</Project>

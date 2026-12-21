@@ -127,6 +127,22 @@ jobs:
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
+      - name: Verify eval toolchain (rg, jq)
+        if: steps.key.outputs.available == 'true'
+        run: |
+          if ! command -v rg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+          fi
+          if ! command -v jq >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq jq
+          fi
+          rg_version="$(rg --version | head -n 1)"
+          jq_version="$(jq --version)"
+          echo "rg: ${rg_version}"
+          echo "jq: ${jq_version}"
+          echo "EVAL_RG_VERSION=${rg_version}" >> "$GITHUB_ENV"
+          echo "EVAL_JQ_VERSION=${jq_version}" >> "$GITHUB_ENV"
+
       - name: Build CLI + evals runner (Release)
         if: steps.key.outputs.available == 'true'
         run: |
