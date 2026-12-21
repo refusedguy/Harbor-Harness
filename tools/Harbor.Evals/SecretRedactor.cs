@@ -18,7 +18,9 @@ internal sealed class SecretRedactor
 
     public static SecretRedactor Empty { get; } = new SecretRedactor([]);
 
-    public static SecretRedactor FromEnvironment()
+    public static SecretRedactor FromEnvironment() => new(EnvironmentSecretValues());
+
+    public static string[] EnvironmentSecretValues()
     {
         var secrets = new List<string>();
         foreach (System.Collections.DictionaryEntry entry in Environment.GetEnvironmentVariables())
@@ -28,7 +30,7 @@ internal sealed class SecretRedactor
                 secrets.Add(value);
         }
 
-        return new SecretRedactor(secrets.ToArray());
+        return secrets.OrderBy(value => value, StringComparer.Ordinal).ToArray();
     }
 
     public static SecretRedactor FromValues(IEnumerable<string> values) => new(values.ToArray());

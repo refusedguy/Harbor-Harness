@@ -24,6 +24,8 @@
   href: EVENT_BUS_SINKS.md
 - name: Event topology
   href: EVENT_TOPOLOGY.md
+- name: Evals
+  href: EVALS.md
 - name: Examples
   href: EXAMPLES.md
 - name: Howto package plugin

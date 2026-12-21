@@ -156,9 +156,11 @@ The runner is external (`tools/Harbor.Evals`). v1 Phase A adds the
 measurement foundation, Phase B1 adds versioned suites, Phase B2 adds three
 realistic tasks, Phase B3 adds realistic drift and conflicting-requirements
 tasks, Phase B4 adds skill, spill and headless-policy behavior tasks, Phase C1
-adds the paired run planner, Phase C2 adds deterministic batch comparison, and
+adds the paired run planner, Phase C2 adds deterministic batch comparison,
 Phase C3 adds paired task-cluster bootstrap confidence intervals and reliability
-metrics (`pass@k`, `pass_all_k`, task consistency). No runtime changes ship for
+metrics (`pass@k`, `pass_all_k`, task consistency), and Phase C4 adds compact
+reporting/job summaries, budget flags, timeout lanes, bounded infrastructure
+resumes, artifact split and archive secret scanning. No runtime changes ship for
 these phases. Evals are
 Linux-only and an unsupported platform fails explicitly. Per attempt the
 runner copies a fixture into a workspace, copies the verifier aside
@@ -209,10 +211,17 @@ opt-in to use current catalog rates. Deterministic tests for the runner,
 constraints and verifier contracts live in `tests/Harbor.Evals.Tests` and
 run in ordinary CI without keys.
 
-The live evals workflow runs on a reference model and publishes a live
-signal. It is a signal, not a gate: a red eval run informs, it does not
-block. Treat any single eval score as a sample. The disclaimer from the
-evals design stands: live runs measure the model and the harness together,
-on the day they ran, and a number without its date and model is not a
-measurement. See [evals/README.md](../evals/README.md) for the contracts
-and artifact formats.
+The live evals workflow is `workflow_dispatch` only and runs on a reference
+model to publish a live signal. It is a signal, not a gate: a red eval run
+informs, it does not block, and no schedule or required live check is added.
+A paired dispatch runs one interleaved batch, compares its arms with
+deterministic task-cluster bootstrap statistics, writes a compact report and
+job summary, stages `evals-summary-<sha>` separately from the full
+`evals-results-<sha>` archive, and scans both archives for secrets before
+upload (30-day retention). Explicit soft budget flags and timeout lanes guard
+credit spend; incomplete usage stops a cost-limited run instead of continuing
+on a fictitious zero. Treat any single eval score as a sample. The disclaimer
+from the evals design stands: live runs measure the model and the harness
+together, on the day they ran, and a number without its date and model is not
+a measurement. See [EVALS.md](./EVALS.md) and
+[evals/README.md](../evals/README.md) for the contracts and artifact formats.
