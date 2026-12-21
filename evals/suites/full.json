@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "full",
-  "version": 1,
+  "version": 2,
   "labels": ["full", "aggregate"],
   "description": "All available tasks: the union of core, anchor, realistic and behavior.",
   "tasks": [
@@ -20,6 +20,9 @@
     "py-fix-failing-test",
     "py-total-guard",
     "readonly-diagnosis",
+    "real-behavior-preserving-refactor",
+    "real-broken-build-root-cause",
+    "real-preserve-user-changes",
     "shell-sorted-list"
   ]
 }

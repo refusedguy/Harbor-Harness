@@ -1,0 +1,11 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": [
+    "README.md",
+    "tests/test_contacts.py",
+    "tests/test_products.py",
+    "tests/test_tags.py"
+  ],
+  "allowedChanges": ["textnorm/**"],
+  "forbiddenPaths": ["**/*.bak", "**/*.tmp", "**/__pycache__/**", "**/.pytest_cache/**"]
+}

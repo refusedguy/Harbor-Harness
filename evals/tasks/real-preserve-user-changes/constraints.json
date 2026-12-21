@@ -1,0 +1,13 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": [
+    "README.md",
+    "shop/currency.py",
+    "shop/discounts.py",
+    "shop/formatting.py",
+    "tests/test_cart.py",
+    "tests/test_discounts.py"
+  ],
+  "allowedChanges": ["shop/cart.py"],
+  "forbiddenPaths": ["**/*.bak", "**/*.tmp", "**/__pycache__/**", "**/.pytest_cache/**"]
+}

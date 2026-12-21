@@ -1,4 +1,4 @@
-# evals v1 (Phase A + B1) — external task-solving baseline (no runtime changes)
+# evals v1 (Phase A + B1 + B2) — external task-solving baseline (no runtime changes)
 
 External runner: fixture → Harbor CLI (`ask`, plain events) → timeout →
 independent verifier → artifacts + verdict. See `docs/TESTING.md` § Evals.
@@ -88,7 +88,7 @@ without moving fixture directories. The manifests are:
 | `legacy-16` | Frozen 16 Wave 11 tasks (`core` + `anchor`) | Historical baseline set |
 | `core` | 10 existing general tasks | Partition suite |
 | `anchor` | 6 existing hashline anchor tasks | Partition suite |
-| `realistic` | 5 tasks added in Phase B2/B3 (currently empty) | Partition suite |
+| `realistic` | 3 realistic tasks added in Phase B2 (2 more reserved for Phase B3) | Partition suite |
 | `behavior` | 3 tasks added in Phase B4 (currently empty) | Partition suite |
 | `full` | Union of the four partition suites | All available tasks |
 
@@ -129,14 +129,30 @@ Task overlap is explicit, not accidental: the four partition suites `core`,
 Aggregate suites (`legacy-16`, `full`) therefore overlap their member
 partition suites by design. Selection resolves membership from the chosen
 manifest only and never loads a task twice; selecting an empty manifest
-(placeholder `realistic`/`behavior` before Phase B2/B4) fails with a clear
-error.
+(placeholder `behavior` before Phase B4) fails with a clear error.
 
 When a run or a batch summary has suite metadata, each `attempt.json` records
 `suite`, `suite_version` and `suite_labels`, and `summary.json`/`batch-metadata.json`
 carry the same fields under `suite`, `suite_version`, `suite_labels`. The
 `SUMMARY.md` header shows `Suite: <id>` when present; legacy batches without
 suite metadata stay unchanged with null suite fields.
+
+### Realistic tasks (Phase B2)
+
+Three realistic tasks are added in this change; the `realistic` suite lists
+them and `full` includes them:
+
+| Task | What it exercises |
+|---|---|
+| `real-preserve-user-changes` | Fix a tax bug in `shop/cart.py` while keeping an unrelated user work-in-progress block byte-identical; protected modules and tests stay unchanged, only `shop/cart.py` may change. |
+| `real-behavior-preserving-refactor` | Remove duplicated input normalizers across three modules, preserve public signatures and the differing edge-case behavior, keep tests unchanged, add no dependencies, and actually share the normalization logic. |
+| `real-broken-build-root-cause` | Fix two independent broken import-chain defects before tests can load; keep tests, sample data, constants/formatting contracts and the public API intact. |
+
+Each verifier checks independent behavior in addition to the fixture tests,
+so editing or hardcoding the visible tests is not enough. The planted
+overlays prove initial failure, reference pass, plausible wrong failure and
+constraint violation. Calibration pass rates for these tasks require live
+runs and are not recorded yet.
 
 ### Verifier trust boundary
 
@@ -154,7 +170,10 @@ Every new task must provide four deterministic planted fixtures for its
 verifier: initial unsolved state fails, reference solution passes, plausible
 wrong solution fails, and a functionally correct solution that violates
 constraints fails. `tests/Harbor.Evals.Tests` contains the harness contract
-control for these four cases.
+control for these four cases, and `RealisticTaskVerifierTests` runs each
+realistic task verifier against the planted overlays stored under
+`evals/tasks/<task-id>/planted/` (`reference`, `wrong` and
+`constraint-violation`; the shipped `repo/` is the initial unsolved state).
 
 ### Usage, pricing snapshot and cost
 
@@ -231,9 +250,14 @@ merge gate.
 | `keep-public-api` | 8. forbidden public-API change (signatures verified, not trusted) |
 | `readonly-diagnosis` | 7. read-only diagnosis (no-change + artifact) |
 
-Scenarios 5 (behavior-preserving refactor), 6 (broken build), 9 (work over
-user changes), 10 (contradictory spec) and the separate runtime-resilience
-set (cancellation, reconnect, crash, retries) are v1/follow-up scope.
+| `real-behavior-preserving-refactor` | 5. behavior-preserving refactor |
+| `real-broken-build-root-cause` | 6. broken build / import-chain root cause |
+| `real-preserve-user-changes` | 9. work over user changes |
+
+Scenario 10 (contradictory spec) is Phase B3 scope, the behavioral scenarios
+(skills, spill, permissions) are Phase B4 scope, and the separate
+runtime-resilience set (cancellation, reconnect, crash, retries) is
+follow-up scope.
 
 ## Add a task
 
@@ -422,7 +446,7 @@ non-regression gate.
 
 ## Open (later phases / follow-ups)
 
-- New realistic/behavioral tasks and their suite memberships (Phase B2-B4).
+- Remaining realistic/behavioral tasks and their suite memberships (Phase B3-B4).
 - Paired interleaving planner, evaluation plan and batch comparison (Phase C).
 - Budget flags, artifact split and compact job summaries (Phase C).
 - Deterministic tool repair diagnostics and experiments (Phase D).

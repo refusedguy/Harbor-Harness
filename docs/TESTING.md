@@ -152,9 +152,9 @@ Correctness tests prove Harbor honors its contracts. Evals prove it
 solves tasks. They are a different loop with a different gate, and they
 never block a merge.
 
-The runner is external (`tools/Harbor.Evals`) and v1 Phase A adds the
-measurement foundation while Phase B1 adds versioned suites: no runtime
-changes ship for either. Evals are
+The runner is external (`tools/Harbor.Evals`); v1 Phase A adds the
+measurement foundation, Phase B1 adds versioned suites and Phase B2 adds the
+first three realistic tasks. No runtime changes ship for them. Evals are
 Linux-only and an unsupported platform fails explicitly. Per attempt the
 runner copies a fixture into a workspace, copies the verifier aside
 outside the workspace, runs the CLI with a piped prompt and the workspace

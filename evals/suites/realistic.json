@@ -1,8 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "realistic",
-  "version": 1,
+  "version": 2,
   "labels": ["realistic", "partition"],
-  "description": "Reserved for the five realistic engineering tasks added in Phase B2 and B3.",
-  "tasks": []
+  "description": "Realistic engineering tasks: three added in Phase B2, with two more reserved for Phase B3.",
+  "tasks": [
+    "real-behavior-preserving-refactor",
+    "real-broken-build-root-cause",
+    "real-preserve-user-changes"
+  ]
 }
