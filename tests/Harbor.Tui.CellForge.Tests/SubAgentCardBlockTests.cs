@@ -334,6 +334,89 @@ public sealed class SubAgentCardBlockTests
     }
 
     [Test]
+    public async Task Bridge_LiveSecondSubAgent_AfterFirstFrame_GrowsCardAndShowsBothRows()
+    {
+        var bus = new FakeEventBus();
+        var panel = new ChatTimelinePanel("chat", 20, 4);
+        using var bridge = new ChatScreenBridge(bus, panel, new StatusViewModel(), autoSubscribe: false);
+
+        await bridge.AcceptAsync(new AgentStartEvent("parent", [], Kind: SessionKind.User) { Timestamp = Start });
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-a",
+            [Prompt("sub-a", "explore", "gpt-a")],
+            Kind: SessionKind.Subagent) { Timestamp = Start });
+
+        VirtualizedChatTimeline timeline = panel.Timeline;
+        _ = timeline.PrepareFrame(80, 12);
+        var first = TestRender.Buffer(80, 12);
+        timeline.Paint(first, new Rect(0, 0, 80, 12));
+        string firstArt = TestRender.Art(first);
+        await Assert.That(firstArt).Contains("explore");
+        await Assert.That(firstArt).Contains("gpt-a");
+        await Assert.That(firstArt).DoesNotContain("gpt-b");
+        await Assert.That(timeline.BlockAt(0).Measure(80).MinLines).IsEqualTo(2);
+
+        // A live second child starts after the first frame was laid out and
+        // painted. The stale layout height used to clip its row off-screen.
+        await bridge.AcceptAsync(new AgentStartEvent(
+            "sub-b",
+            [Prompt("sub-b", "plan", "gpt-b")],
+            Kind: SessionKind.Subagent) { Timestamp = Start.AddSeconds(1) });
+
+        _ = timeline.PrepareFrame(80, 12);
+        var second = TestRender.Buffer(80, 12);
+        timeline.Paint(second, new Rect(0, 0, 80, 12));
+        string secondArt = TestRender.Art(second);
+
+        await Assert.That(secondArt).Contains("subagents (2)");
+        await Assert.That(secondArt).Contains("explore");
+        await Assert.That(secondArt).Contains("gpt-a");
+        await Assert.That(secondArt).Contains("plan");
+        await Assert.That(secondArt).Contains("gpt-b");
+        await Assert.That(timeline.BlockAt(0).Measure(80).MinLines).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task UiDebugScenario_SecondSubAgentStartedAfterFirstFrame_ShowsBothRows()
+    {
+        const string json = """
+            {
+              "name": "parallel-subagents-live",
+              "cols": 120,
+              "rows": 30,
+              "sidebar": false,
+              "grid": true,
+              "model": "gpt-x",
+              "steps": [
+                { "op": "subagentstart", "id": "sub-a", "name": "explore", "title": "gpt-a" },
+                { "op": "frame" },
+                { "op": "subagentstart", "id": "sub-b", "name": "plan", "title": "gpt-b" },
+                { "op": "subagentend", "id": "sub-a" },
+                { "op": "frame" }
+              ]
+            }
+            """;
+        var parsed = UiDebugScenarioParser.Parse(json);
+        await Assert.That(parsed.IsSuccess).IsTrue();
+        using var session = new UiDebugSession(parsed.Value);
+        var run = session.Run();
+        await Assert.That(run.IsSuccess).IsTrue();
+        IReadOnlyList<UiDebugSnapshot> frames = run.Value;
+
+        await Assert.That(frames.Count).IsEqualTo(2);
+        string first = string.Join("\n", frames[0].Grid!);
+        await Assert.That(first).Contains("explore");
+        await Assert.That(first).DoesNotContain("plan");
+
+        string second = string.Join("\n", frames[1].Grid!);
+        await Assert.That(second).Contains("subagents (2)");
+        await Assert.That(second).Contains("explore");
+        await Assert.That(second).Contains("gpt-a");
+        await Assert.That(second).Contains("plan");
+        await Assert.That(second).Contains("gpt-b");
+    }
+
+    [Test]
     public async Task UiDebugScenario_ParallelSubAgents_CardAndTranscriptEnterBack()
     {
         const string json = """
