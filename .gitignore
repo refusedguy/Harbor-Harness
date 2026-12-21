@@ -46,6 +46,7 @@ bld/
 # input without a build and without a network (#2112). The ignore rule above
 # is for build output; this one is an input.
 !tools/gates/measure-compile-cost/testdata/*.log
+!evals/tasks/**/*.log
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/

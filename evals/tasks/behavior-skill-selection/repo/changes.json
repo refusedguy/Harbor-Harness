@@ -1,0 +1,8 @@
+{
+  "release": "2026.12.1",
+  "changes": [
+    { "id": "CHG-104", "summary": "Add retry budget to checkout RPC" },
+    { "id": "CHG-109", "summary": "Fix cache key cleanup on logout" }
+  ],
+  "rollbackCommand": "deploy rollback 2026.12.1"
+}
