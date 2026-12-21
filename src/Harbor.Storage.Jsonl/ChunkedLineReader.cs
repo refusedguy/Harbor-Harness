@@ -341,12 +341,21 @@ internal sealed class ChunkedLineReader : IDisposable
     /// <summary>Returns the block to the pool. Safe to call twice.</summary>
     public void Dispose()
     {
-        ArrayPool<byte>.Shared.Return(_buffer);
+        byte[] buffer = _buffer;
 
         // Blanked so a second Dispose cannot hand the same array to the pool
         // twice — the double-return hazard the rent-before-return ordering in
         // MakeRoom exists to avoid.
         _buffer = [];
+        _filled = 0;
+        _cursor = 0;
+
+        if (buffer.Length == 0)
+            return;
+
+        // Clear before returning: the block held raw session records, and a
+        // pooled LOH array must not carry one tenant's content to the next.
+        ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
     }
 
     /// <summary>Strips the UTF-8 BOM from the first record and any trailing CR.</summary>

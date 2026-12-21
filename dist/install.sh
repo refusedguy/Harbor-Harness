@@ -87,7 +87,7 @@ fi
 
 case "$RID" in
     win-*)
-        echo "install.sh: Windows archive is harbor-${RID}.zip; extract it with Expand-Archive and keep providers/ beside Harbor.App.Cli.exe." >&2
+        echo "install.sh: Windows archives are .zip files; use dist/install.ps1 (PowerShell) or extract harbor-${RID}.zip and keep providers/ beside Harbor.App.Cli.exe." >&2
         exit 2
         ;;
 esac

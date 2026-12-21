@@ -1,8 +1,8 @@
 # Event-bus sinks — mandatory vs optional (the #47/S3 enumeration)
 
-> Status: normative for the current implementation. Every `file:line` is cited
-> against this branch. If code and doc disagree, code wins and the doc must be
-> updated in the same PR.
+> Status: normative for the current implementation. Every `file::Symbol` anchor
+> is cited against this branch. If code and doc disagree, code wins and the doc
+> must be updated in the same PR.
 >
 > This file exists because of a specific failure mode: `InMemoryEventBus` used to
 > gate its zero-subscriber fast path on "no middleware registered at all"
@@ -31,10 +31,10 @@ projection or a third-party extension — when nothing downstream of it becomes
 *wrong*, only less informed.
 
 The verdict is declared by the sink (`IEventBusMiddleware.SinkKind`,
-`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs:63`), **defaults to
+`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs::SinkKind`), **defaults to
 mandatory** so an unconsidered sink can never be bypassed by accident, and is
 read **once in the bus constructor**
-(`src/Harbor.Registries/Events/InMemoryEventBus.cs:269-293`). Nothing on the
+(`src/Harbor.Registries/Events/InMemoryEventBus.cs::InMemoryEventBus`). Nothing on the
 publish path re-derives it, and no sink type is special-cased by name.
 
 **Optional does not mean "may be skipped in silence."** On the fast path the bus
@@ -47,26 +47,26 @@ publish path re-derives it, and no sink type is special-cased by name.
 | # | Site | Sink | Verdict | Reason (what breaks if the event is silently dropped) |
 |---|---|---|---|---|
 | 1 | *removed in #478* — was `apps/Harbor.App.Cli/Hosting/HostBuilder.cs` | ~~`TypeFilterMiddleware` (CLI preset)~~ | **n/a — deleted** | it was registered with NO allowed types, so it admitted every event while still declaring **mandatory**: the CLI paid the mandatory-sink cost (fast path off, queue-age envelope built) for a filter that dropped nothing. Deleting it is delivery-neutral — the filter passed everything — and it was the one term in this table that was not true |
-| 2 | `apps/Harbor.App.Cli/Hosting/HostBuilder.cs:251` | `EventBusScrollback = 1000` (retention) | **retention, armed by its reader** (#518) | capacity alone no longer gates the fast path: a reader asking for history arms the ring on the spot, so an unread one is neither written nor paid for. With #1 gone, nothing is left in this preset to observe a publish — see §5 |
-| 3 | `src/Harbor.Hosting/HarborComposeOptions.cs:177-182` | `CliDefault()` — scrollback 1000, no sinks | **retention, armed by its reader** (#518) | same as #2, and with #1 removed this preset is now structurally identical to #4 |
-| 4 | `src/Harbor.Hosting/HarborComposeOptions.cs:185-189` | `DesktopDefault()` — no sink, default capacity | **retention, armed by its reader** (#518) | same as #2 — no sink, and nobody reads the ring |
-| 5 | `src/Harbor.Hosting/HarborComposeOptions.cs:79` | `EventBusMiddlewares` factory | **n/a (wiring)** | the composition-time channel through which #1/#4 reach the bus; `null` means "no sinks", never "sniff later" |
-| 6 | `src/Harbor.Hosting/Modules/ConfigurationModule.cs:82-86` | the one place a bus is constructed in production | **n/a (wiring)** | computes the mandatory set once and hands the bus to DI; the verdict never depends on DI order |
+| 2 | `apps/Harbor.App.Cli/Hosting/HostBuilder.cs::HostBuilder` | `EventBusScrollback = 1000` (retention) | **retention, armed by its reader** (#518) | capacity alone no longer gates the fast path: a reader asking for history arms the ring on the spot, so an unread one is neither written nor paid for. With #1 gone, nothing is left in this preset to observe a publish — see §5 |
+| 3 | `src/Harbor.Hosting/HarborComposeOptions.cs::TelemetryExportPath` | `CliDefault()` — scrollback 1000, no sinks | **retention, armed by its reader** (#518) | same as #2, and with #1 removed this preset is now structurally identical to #4 |
+| 4 | `src/Harbor.Hosting/HarborComposeOptions.cs::TelemetryExportMaxBufferBytes` | `DesktopDefault()` — no sink, default capacity | **retention, armed by its reader** (#518) | same as #2 — no sink, and nobody reads the ring |
+| 5 | `src/Harbor.Hosting/HarborComposeOptions.cs::EventBusMiddlewares` | `EventBusMiddlewares` factory | **n/a (wiring)** | the composition-time channel through which #1/#4 reach the bus; `null` means "no sinks", never "sniff later" |
+| 6 | `src/Harbor.Hosting/Modules/ConfigurationModule.cs::ConfigurationModule` | the one place a bus is constructed in production | **n/a (wiring)** | computes the mandatory set once and hands the bus to DI; the verdict never depends on DI order |
 | 7 | `src/Harbor.Registries/Events/TypeFilterMiddleware.cs` | type allowlist filter | **mandatory** | same reason as a filter should have: it is a contract on what the projections downstream may see, so bypassing it would push unapproved event types into rendered state. Since #478 the verdict is earned rather than assumed — the constructor rejects an empty allowlist, so a mandatory sink cannot be one that admits everything (`tests/Harbor.Architecture.Tests/TypeFilterRegistrationTests.cs` fails the build on a typeless product call site) |
-| 8 | `src/Harbor.Registries/Events/SamplingMiddleware.cs:34` | rate limiter for `MessageUpdateEvent` | **optional** | its own job is to drop events for cheaper rendering; nothing downstream becomes *wrong* without it, only less sampled. It is drained on the fast path anyway |
-| 9 | `src/Harbor.Registries/Events/InMemoryEventBus.cs:326-378` | the publish guard itself | **n/a (decision)** | the only place a publish may be short-circuited; §3 |
-| 10 | `src/Harbor.Registries/Events/InMemoryEventBus.cs:494-505`, counters at `:647-711` | queue-age envelope (`PublishedCount`, `InflightPublishCount`, `OldestPendingAge`, `MaxDispatchDuration`) | **accounting/telemetry — skipped, but counted** | the envelope is deliberately not entered on the fast path (#47/S2 computes percentiles over completed slow-path publishes only). The skip is not silent: `FastPathCount` makes the total publish count exact (`FastPathCount + PublishedCount`) |
-| 11 | `src/Harbor.Registries/Events/InMemoryEventBus.cs:513` | `LogDebug("Publishing event: …")` | **optional (diagnostic)** | a log line; not a record anyone reconciles against |
-| 12 | `src/Harbor.Plugins.Host/NullEventBus.cs:11` | no-op bus for the standalone MCP plugin host | **optional (all sinks absent by construction)** | there is no subscriber, no retention and no sink, so every publish is unobservable *by design of the host*, not by accident of a guard |
-| 13 | `contrib/apps/Harbor.App.Wpf/App.xaml.cs:176` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | no scrollback override → library default capacity. Listed for completeness only: `contrib/` is unmaintained and outside CI, so its composition is not exercised by anything in this repo |
-| 14 | `contrib/apps/Harbor.App.Maui/MauiProgram.cs:76` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | same as #13 |
-| 15 | `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/AppHost.cs` + `src/Harbor.Hosting/Modules/ConfigurationModule.cs:82-86` | desktop preset through `AddHarbor` (the Avalonia host lives outside the product tree) | **retention, armed by its reader** (#518) | no sink, default capacity → **eligible**, 200/200 (§5) |
-| 16 | `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs:71`, `src/Harbor.Abstractions/Plugins/IPlugin.cs:172`, `src/Harbor.Plugins.Host/McpPluginLoadHost.cs:65` | the bus handed to plugins | **optional** | third-party code: a plugin subscription is an extension point, and it must not be able to defeat the fast path for the host. The host's own state never depends on a plugin observing an event |
-| 17 | `tests/Harbor.Core.Tests/EventBusMiddlewareTests.cs:15,30,45,59,72,94,108` + the stubs themselves at `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs:25-95` | pass-through / drop / transform / throwing / recording fakes | **mandatory (interface default)** | they are the pipeline's own test surface; declaring nothing must keep them on the full path, and the default does exactly that |
-| 18 | `tests/Harbor.App.Cli.Tests/CellForgeReplSmokeTests.cs:51`, `tests/Harbor.Ipc.Tests/TestHost.cs:33`, `tests/Harbor.LoadTests/MultiSessionLoadHarness.cs:125`, `tests/Harbor.Plugins.Runtime.Tests/TestSupport/FakePluginLoadHost.cs:82` | test buses | **mandatory retention / n/a** | constructed with the default capacity; they are not the case under test |
-| 19 | `tests/Harbor.TestKit/Fakes/IEventBus.cs:6`, `tests/Harbor.Plugins.Runtime.Tests/TestSupport/RecordingEventBus.cs:9` | `FakeEventBus`, `RecordingEventBus` | **n/a (test doubles)** | they replace the bus rather than sit behind it |
-| 20 | `tests/Harbor.Benchmarks/EventBusBenchmark.cs:139-143`, `EventBusScrollbackBenchmark.cs:48,61,176,237`, `EventBroadcasterThroughputBenchmark.cs:63,196`, `EventBusFastPathBenchmark.cs` | benchmark buses | **n/a (measurement)** | the fast-path file is the only one that constructs a 0-scrollback bus on purpose, because it is the row that must report 0 B/op |
-| 21 | `tests/Harbor.Benchmarks/AgentLoopBenchmark.cs:358` | `BenchEventBus` (drops everything) | **n/a (measurement)** | isolates AgentLoop cost from bus cost |
+| 8 | `src/Harbor.Registries/Events/SamplingMiddleware.cs::SamplingMiddleware` | rate limiter for `MessageUpdateEvent` | **optional** | its own job is to drop events for cheaper rendering; nothing downstream becomes *wrong* without it, only less sampled. It is drained on the fast path anyway |
+| 9 | `src/Harbor.Registries/Events/InMemoryEventBus.cs::HasMandatorySink` | the publish guard itself | **n/a (decision)** | the only place a publish may be short-circuited; §3 |
+| 10 | `src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishSlowAsync`, counters at `:647-711` | queue-age envelope (`PublishedCount`, `InflightPublishCount`, `OldestPendingAge`, `MaxDispatchDuration`) | **accounting/telemetry — skipped, but counted** | the envelope is deliberately not entered on the fast path (#47/S2 computes percentiles over completed slow-path publishes only). The skip is not silent: `FastPathCount` makes the total publish count exact (`FastPathCount + PublishedCount`) |
+| 11 | `src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishSlowAsync` | `LogDebug("Publishing event: …")` | **optional (diagnostic)** | a log line; not a record anyone reconciles against |
+| 12 | `src/Harbor.Plugins.Host/NullEventBus.cs::NullEventBus` | no-op bus for the standalone MCP plugin host | **optional (all sinks absent by construction)** | there is no subscriber, no retention and no sink, so every publish is unobservable *by design of the host*, not by accident of a guard |
+| 13 | `contrib/apps/Harbor.App.Wpf/App.xaml.cs::App` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | no scrollback override → library default capacity. Listed for completeness only: `contrib/` is unmaintained and outside CI, so its composition is not exercised by anything in this repo |
+| 14 | `contrib/apps/Harbor.App.Maui/MauiProgram.cs::MauiProgram` | `AddSingleton<IEventBus, InMemoryEventBus>()` | **retention, armed by its reader** (#518) | same as #13 |
+| 15 | `contrib/desktop-avalonia/apps/Harbor.App.Avalonia/AppHost.cs` + `src/Harbor.Hosting/Modules/ConfigurationModule.cs::ConfigurationModule` | desktop preset through `AddHarbor` (the Avalonia host lives outside the product tree) | **retention, armed by its reader** (#518) | no sink, default capacity → **eligible**, 200/200 (§5) |
+| 16 | `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs::EventBus`, `src/Harbor.Abstractions/Plugins/IPlugin.cs::EventBus`, `src/Harbor.Plugins.Host/McpPluginLoadHost.cs::EventBus` | the bus handed to plugins | **optional** | third-party code: a plugin subscription is an extension point, and it must not be able to defeat the fast path for the host. The host's own state never depends on a plugin observing an event |
+| 17 | `tests/Harbor.Core.Tests/EventBusMiddlewareTests.cs::MiddlewarePipeline_PassThrough_EventReachesSubscriber` + the stubs themselves at `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs::RecordingEventBusMiddleware` | pass-through / drop / transform / throwing / recording fakes | **mandatory (interface default)** | they are the pipeline's own test surface; declaring nothing must keep them on the full path, and the default does exactly that |
+| 18 | `tests/Harbor.App.Cli.Tests/CellForgeReplSmokeTests.cs::CellForgeReplSmokeTests`, `tests/Harbor.Ipc.Tests/TestHost.cs::TestHost`, `tests/Harbor.LoadTests/MultiSessionLoadHarness.cs::HttpClient`, `tests/Harbor.Plugins.Runtime.Tests/TestSupport/FakePluginLoadHost.cs::LoggerFactory` | test buses | **mandatory retention / n/a** | constructed with the default capacity; they are not the case under test |
+| 19 | `tests/Harbor.TestKit/Fakes/IEventBus.cs::FakeEventBus`, `tests/Harbor.Plugins.Runtime.Tests/TestSupport/RecordingEventBus.cs::RecordingEventBus` | `FakeEventBus`, `RecordingEventBus` | **n/a (test doubles)** | they replace the bus rather than sit behind it |
+| 20 | `tests/Harbor.Benchmarks/EventBusBenchmark.cs::EventBusBenchmark`, `EventBusScrollbackBenchmark.cs::Setup`, `EventBroadcasterThroughputBenchmark.cs::Setup`, `EventBusFastPathBenchmark.cs` | benchmark buses | **n/a (measurement)** | the fast-path file is the only one that constructs a 0-scrollback bus on purpose, because it is the row that must report 0 B/op |
+| 21 | `tests/Harbor.Benchmarks/AgentLoopBenchmark.cs::BenchEventBus` | `BenchEventBus` (drops everything) | **n/a (measurement)** | isolates AgentLoop cost from bus cost |
 
 <!-- #594 deleted the allow-unwired EventBusAppStoreDispatcher escape hatch
      above, because the type it protected no longer exists. An allowance for a
@@ -89,19 +89,19 @@ recorded, because they answer #44's topology question.
 
 | Site | Verdict | Reason |
 |---|---|---|
-| `src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:374-378` | mandatory | listener fan-out drives sub-agent/turn accounting. The subscription is taken when a caller calls `IAgent.Subscribe`, not in the agent's constructor (#1561): the agent no longer holds a bus subscription of its own, so an agent nobody listens to leaves the bus with zero subscribers |
-| `src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107` | mandatory | tool-error and agent-error records must exist for `/diagnostics` |
-| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:152` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
-| `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96` | mandatory | in-process client stream |
-| `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | CellForge renderer (alt-screen bridge). #2358: one owned handle, disposed with its bridge |
-| `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |
-| `apps/Harbor.App.Cli/Repl/ReplRunner.cs:315,492` | mandatory | REPL renderer, live for the session |
-| `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:226` | mandatory | CellForge REPL event pump (`_events` channel → render loop) |
-| `apps/Harbor.App.Cli/Commands/DemoCommand.cs:238` | optional | demo renderer; no state depends on it |
-| `apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278` | optional | the demo scene's own recorder; no state depends on it |
-| `src/Harbor.Application/Observability/TurnChangeOracle.cs:130,131,132,133` | mandatory | the per-turn summary the oracle reports; a dropped turn record is a wrong report |
+| `src/Harbor.AgentRuntime/Agents/DefaultAgent.cs::Subscribe` | mandatory | listener fan-out drives sub-agent/turn accounting. The subscription is taken when a caller calls `IAgent.Subscribe`, not in the agent's constructor (#1561): the agent no longer holds a bus subscription of its own, so an agent nobody listens to leaves the bus with zero subscribers |
+| `src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs::DiagnosticsAggregator` | mandatory | tool-error and agent-error records must exist for `/diagnostics` |
+| `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs::Start` | mandatory | remote/daemon clients and reconnect replay (own 1000-envelope ring) |
+| `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs::InProcessHarborClient` | mandatory | in-process client stream |
+| `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs::EventSubscription` | mandatory | CellForge renderer (alt-screen bridge). #2358: one owned handle, disposed with its bridge |
+| `src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs::EventSubscription` | mandatory | inline agent stream renderer. Same owned primitive, disposed with its bridge |
+| `apps/Harbor.App.Cli/Repl/ReplRunner.cs::RunInteractiveAsync,RunAskAsync` | mandatory | REPL renderer, live for the session |
+| `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::RunAsync` | mandatory | CellForge REPL event pump (`_events` channel → render loop) |
+| `apps/Harbor.App.Cli/Commands/DemoCommand.cs::RunScenesAsync` | optional | demo renderer; no state depends on it |
+| `apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs::RecordTurnAsync` | optional | the demo scene's own recorder; no state depends on it |
+| `src/Harbor.Application/Observability/TurnChangeOracle.cs::TurnChangeOracle` | mandatory | the per-turn summary the oracle reports; a dropped turn record is a wrong report |
 | plugin subscriptions (#16 above) | optional | third-party extension point |
-| `src/Harbor.Telemetry.Core/TracingAgentProxy.cs:32` | n/a | the proxy holds no subscription of its own — it forwards to the agent, and since #1561 the agent's subscription IS a bus subscription |
+| `src/Harbor.Telemetry.Core/TracingAgentProxy.cs::Subscribe` | n/a | the proxy holds no subscription of its own — it forwards to the agent, and since #1561 the agent's subscription IS a bus subscription |
 
 The Avalonia desktop UI-state router moved with the desktop app to
 `contrib/desktop-avalonia`; it is outside the product perimeter this table fences.
@@ -123,10 +123,10 @@ fast path  ⇔  FastPathEligible
 ```
 
 - `HasMandatorySink` is computed **once in the constructor** from the sinks'
-  own `SinkKind` verdicts (`InMemoryEventBus.cs:269-293`). A sink that declares
+  own `SinkKind` verdicts (`InMemoryEventBus.cs::InMemoryEventBus`). A sink that declares
   nothing counts as mandatory, so an unconsidered sink keeps the full path.
 - `RetentionArmed` flips on the first `GetScrollback` call
-  (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs:141`) and never flips back (#518).
+  (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs::GetScrollback`) and never flips back (#518).
 - `_subscriptions` is the live count; a single subscriber is enough to
   disqualify.
 

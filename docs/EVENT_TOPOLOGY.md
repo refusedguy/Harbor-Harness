@@ -1,23 +1,22 @@
 # Event topology — live in-process contract
 
 > Status: normative for the current implementation. Every guarantee below is
-> cited `file:line` against `origin/dev`. If code and doc disagree, code wins
-> and the doc must be updated in the same PR.
+> cited by a `file::Symbol` anchor against `origin/dev`. If code and doc
+> disagree, code wins and the doc must be updated in the same PR.
 >
-> Citation rule: a `file:line` here is a **fence**, not a hint.
+> Citation rule: a `file::Symbol` here is a **fence**, not a hint.
 > `tools/check-doc-cites.py` fails the build when the file is gone, when the
-> line is past EOF, or when a backticked type is declared but constructed by
-> nothing. Before it existed, this document cited nine line numbers past the end
-> of a 249-line `AgentLoop.cs` and named a dispatcher no composition root
-> builds — and both existing docs gates passed it, because they check form, not
-> content.
+> anchored identifier is absent from the file, or when a backticked type is
+> declared but constructed by nothing. The anchor replaced the old `file:line`
+> citation so moving lines inside a file no longer makes a true sentence red.
 >
-> The fence is not enough for §1's tables, where the line number is the
+> The fence is not enough for §1's tables, where the method anchor is the
 > CONTENT of a row rather than a pointer to a place. §1.1 states the criterion
 > those rows follow, and
 > `tools/bin/harbor-gates-linux-x64 check-event-topology` enforces it: it
-> compares every cited line with the file's real `PublishAsync` call sites and
-> every `Subscribe` call site with the subscriber list, in both directions.
+> resolves every anchor to the method body and compares the publish and
+> subscribe call sites inside those bodies with the document, in both
+> directions.
 >
 > Related: #27 (CellForge TUI epic — the renderer that consumes most of this),
 > #33 (`Ui.Framework` into reusable layers — the reducer/TEA refactor §2
@@ -33,83 +32,87 @@ snapshot of subscribers in the publisher's own call stack**.
 
 ```
 producers (await PublishAsync directly)
-  AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs:356,520,573,598,616,631,642
-  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs:597,674,774,793,810,950
-  ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs:145
-  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs:283,320,627
-  SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs:214
-  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs:267,295,331,342,357,501,863,984,1041,1077,1327,1475
-  ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs:131,215,262,287,307,329
-  UpdateCoalescer ............... src/Harbor.AgentRuntime/Agents/UpdateCoalescer.cs:238
-  DefaultSessionContext ......... src/Harbor.AgentRuntime/Agents/DefaultSessionContext.cs:253
+  AgentLoop ..................... src/Harbor.AgentRuntime/Agents/AgentLoop.cs::RunCoreAsync
+  ToolDispatcher ................ src/Harbor.AgentRuntime/Agents/ToolDispatcher.cs::AbandonLeftoverAsync,ExecuteSingleAsync,ReportProgressCore
+  ToolCallGate .................. src/Harbor.AgentRuntime/Agents/ToolCallGate.cs::RefuseHook
+  CompactionBehavior ............ src/Harbor.AgentRuntime/Agents/Pipeline/CompactionBehavior.cs::CompactAndPublishAsync,PublishFailureEventAsync
+  SandboxedPluginTool ........... src/Harbor.Plugins.Registration/SandboxedPluginTool.cs::BlockAsync
+  TurnRunner .................... src/Harbor.AgentRuntime/Agents/TurnRunner.cs::RunTurnAsync,ConsumeTurnStreamAsync,PublishUpdateAsync,FinishTurnAsync,CloseUnansweredCallsAsync
+  ToolRetryPolicy ............... src/Harbor.AgentRuntime/Agents/ToolRetryPolicy.cs::ValidateArgumentsAsync,CheckPermissionAsync,ExecuteWithRetryAsync
+  UpdateCoalescer ............... src/Harbor.AgentRuntime/Agents/UpdateCoalescer.cs::FlushPendingAsync
+  DefaultSessionContext ......... src/Harbor.AgentRuntime/Agents/DefaultSessionContext.cs::UpdateStatsAsync
         │ await _eventBus.PublishAsync(evt, ct)
         ▼
-InMemoryEventBus.PublishAsync ... src/Harbor.Registries/Events/InMemoryEventBus.cs:345
-  0. fast path .................. src/Harbor.Registries/Events/InMemoryEventBus.cs:342-397
+InMemoryEventBus.PublishAsync ... src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishAsync
+  0. fast path .................. src/Harbor.Registries/Events/InMemoryEventBus.cs::FastPathEligible
      (zero subscribers + no mandatory sink + ring unarmed ⇒ returns before
       touching a collection; falls through to the slow path otherwise)
   1. middleware pipeline (registration order; drop/throw ⇒ event dies here)
-     ............................ src/Harbor.Registries/Events/InMemoryEventBus.cs:537 (+899-905)
-  2. scrollback ring append ...... src/Harbor.Registries/Events/InMemoryEventBus.cs:546 (+src/Harbor.Registries/Events/EventBusScrollbackStore.cs:179-201)
-  3. lock-free snapshot .......... src/Harbor.Registries/Events/InMemoryEventBus.cs:552
-  4. sequential awaited fan-out .. src/Harbor.Registries/Events/InMemoryEventBus.cs:588 (+918-1012)
+     ............................ src/Harbor.Registries/Events/InMemoryEventBus.cs::RunMiddlewareAsync (+899-905)
+  2. scrollback ring append ...... src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishSlowAsync (+src/Harbor.Registries/Events/EventBusScrollbackStore.cs::Append)
+  3. lock-free snapshot .......... src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishSlowAsync
+  4. sequential awaited fan-out .. src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishSlowAsync (+918-1012)
         │ same event reference to every subscriber in the snapshot, in subscription order
         ▼
 subscribers (all in-process, each owns its IDisposable — see §6)
-  DefaultAgent listeners (per caller) ....... src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:374-378
-  DiagnosticsAggregator (tool/agent errors) . src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs:106,107
-  EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:152
-  InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:96
-  CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:226
-  ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:315
-  ReplRunner renderer #2 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs:492
-  DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs:238
-  CellForge bridges (one owned handle) ...... src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:26
-  DemoCellForgeScreen (demo scene) .......... apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs:278
-  TurnChangeOracle (turn summary) ........... src/Harbor.Application/Observability/TurnChangeOracle.cs:130,131,132,133
+  DefaultAgent listeners (per caller) ....... src/Harbor.AgentRuntime/Agents/DefaultAgent.cs::Subscribe
+  DiagnosticsAggregator (tool/agent errors) . src/Harbor.Application/Diagnostics/DiagnosticsAggregator.cs::DiagnosticsAggregator
+  EventBroadcaster → IPC clients ............ src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs::Start
+  InProcessHarborClient ..................... src/Harbor.Ipc.InProcess/InProcessHarborClient.cs::InProcessHarborClient
+  CellForge REPL event pump ................. apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::RunAsync
+  ReplRunner renderer #1 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs::RunInteractiveAsync
+  ReplRunner renderer #2 (live REPL) ........ apps/Harbor.App.Cli/Repl/ReplRunner.cs::RunAskAsync
+  DemoCommand renderer (demo scene) ......... apps/Harbor.App.Cli/Commands/DemoCommand.cs::RunScenesAsync
+  CellForge bridges (one owned handle) ...... src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs::EventSubscription
+  DemoCellForgeScreen (demo scene) .......... apps/Harbor.App.Cli/Demo/DemoCellForgeScreen.cs::RecordTurnAsync
+  TurnChangeOracle (turn summary) ........... src/Harbor.Application/Observability/TurnChangeOracle.cs::TurnChangeOracle
 ```
 
 ### 1.1 The rows' criterion
 
-**Producer rows.** A producer row names a file and lists every call site of
-`IEventBus.PublishAsync` in that file, in ascending order, with none left out
-and none invented. The producer list is exhaustive over `src/` and `apps/`:
-every file in those two trees that calls `IEventBus.PublishAsync` has a row,
-and no row names a file that does not.
+**Producer rows.** A producer row names a file and one method anchor (or a
+comma-separated list of anchors) for every method in that file whose body
+calls `IEventBus.PublishAsync`; no method is left out and none is invented.
+The producer list is exhaustive over `src/` and `apps/`: every file in those
+two trees that calls `IEventBus.PublishAsync` has a row, and no row names a
+file that does not.
 
 Three things are not call sites, and a row that lists one of them is wrong:
 
-- the declaration of the method. `src/Harbor.Abstractions/Events/IEventBus.cs:37`
-  declares it, `src/Harbor.Registries/Events/InMemoryEventBus.cs:345` and
-  `src/Harbor.Plugins.Host/NullEventBus.cs:13` implement it. The bus row of the
+- the declaration of the method. `src/Harbor.Abstractions/Events/IEventBus.cs::PublishAsync`
+  declares it, `src/Harbor.Registries/Events/InMemoryEventBus.cs::PublishAsync` and
+  `src/Harbor.Plugins.Host/NullEventBus.cs::PublishAsync` implement it. The bus row of the
   diagram cites the declaration, not a call site, and the gate checks it as the
   declaration it is.
 - a call on a receiver that is not an `IEventBus`.
 - a helper whose name ends in `PublishAsync` but which does not call the bus.
   `CompactionBehavior.CompactAndPublishAsync` is such a helper; its row cites
-  the three call sites it makes, not the helper's own line.
+  the method anchors that actually call the bus, not the helper's declaration.
 
-**Subscriber rows.** A subscriber row lists the lines on which the subscriber
-calls `IEventBus.Subscribe`, in ascending order. The list is exhaustive over
-`src/` and `apps/`, and every row's line must hold a `Subscribe` call.
+**Subscriber rows.** A subscriber row names a method anchor for every method
+whose body calls `IEventBus.Subscribe`. The list is exhaustive over `src/` and
+`apps/`, and every anchor must resolve to a method whose body holds a
+`Subscribe` call.
 
-**Why this is written down.** `tools/check-doc-cites.py` asks whether a cited
-line exists, which is the right question for a linear citation and the wrong
-one for this table. Here the line number is the content of the row, not a
-pointer to a place, so a row that names four sites where the file has seven
-passes the fence. The rule the fence cannot see is the one above: the row and
-the file must agree on the set of call sites, in both directions.
+**Why this is written down.** `tools/check-doc-cites.py` asks whether a
+symbol anchor names an identifier in the file, which is the right question for
+a linear citation and the wrong one for this table. Here the method anchor is
+the content of the row, not a pointer to a place, so a row that names one
+method where the file has seven publishing methods passes the anchor fence.
+The rule the fence cannot see is the one above: the row and the file must
+agree on the set of call sites, in both directions.
 
 `tools/bin/harbor-gates-linux-x64 check-event-topology` enforces what can be
-decided from the text of a line. For the producer rows it compares the cited
-lines with the file's real `PublishAsync` call sites, in both directions, and
-it reports a producer file that has no row. For the subscriber rows it checks
-that every cited line holds a `Subscribe` call.
+decided from the text. For the producer rows it resolves each anchor to the
+method body and compares the covered `PublishAsync` call sites with the file's
+real sites, in both directions, and it reports a producer file that has no
+row. For the subscriber rows it checks that every anchored method body holds a
+`Subscribe` call.
 
 One thing the gate does **not** decide, and why: whether a `.Subscribe(` call
 is a bus subscription or an `IAgent` subscription. Both interfaces have a
 `Subscribe` method, and the two are told apart by the TYPE OF THE RECEIVER,
-which no line of text states. `src/Harbor.Telemetry.Core/TracingAgentProxy.cs:32`
+which no line of text states. `src/Harbor.Telemetry.Core/TracingAgentProxy.cs::Subscribe`
 is the live example: `inner.Subscribe(listener)` forwards to `IAgent.Subscribe`,
 not to the bus, so it stays out of the list above. The exhaustiveness of the
 subscriber list is therefore a claim a reader checks by reading, and the gate
@@ -131,11 +134,11 @@ the list is now complete because there is nothing left off it.
 
 | Channel | Location | Role |
 |---|---|---|
-| Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs:533-539` | replay-before-live per client; writer never silently drops |
-| RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs:40-46` | wire frames arriving from the server; not a bus subscriber |
-| In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs:97-102` | latest-events-visible TUI semantics |
-| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs:94`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:228`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs:347` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
-| Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs:13-18` (held by `DefaultAgent.cs:72`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs:179` | agent steering messages, unrelated to the bus |
+| Per-client outbound queue, bounded 4096, `SingleReader = true` | `src/Harbor.Ipc.Server/Protocol/EventBroadcaster.cs::ClientRegistration` | replay-before-live per client; writer never silently drops |
+| RPC client frame queue, bounded 4096, `DropOldest` | `src/Harbor.Ipc.Client/Protocol/MessagePackRpcClient.cs::BoundedChannelOptions` | wire frames arriving from the server; not a bus subscriber |
+| In-process client queue, bounded 1024, `DropOldest` | `src/Harbor.Ipc.InProcess/InProcessHarborClient.cs::IsConnected` | latest-events-visible TUI semantics |
+| CellForge REPL event pump, unbounded, `SingleReader = true` | declared `apps/Harbor.App.Cli/Repl/CellForgeReplRunner.cs::UnboundedChannelOptions`, written `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::RunAsync`, drained `apps/Harbor.App.Cli/Repl/ReplLifecycle.cs::LoopAsync` | marshals bus events onto the frame-loop thread. The only `Channel<AgentEvent>` in the repo, and it is **downstream of** `Subscribe`, not inside the bus |
+| Steering queues (agent control, **not** events) | `src/Harbor.AgentRuntime/Agents/AgentSteeringQueue.cs::AgentSteeringQueue` (held by `DefaultAgent.cs::AgentSteeringQueue`), `src/Harbor.AgentRuntime/Agents/SubAgentRunner.cs::SubAgentRunner` | agent steering messages, unrelated to the bus |
 | Provider LLM stream channels | `src/Harbor.Providers.*/…LlmClient.cs` | raw LLM deltas before they become `MessageUpdateEvent`s |
 
 ## 2. Who updates the store
@@ -143,14 +146,14 @@ the list is now complete because there is nothing left off it.
 The bus **never writes a store itself**. What a subscriber does with the event
 is the subscriber's business, and the live branches are:
 
-- **TUI / CLI** — the renderer is the subscriber. `ReplRunner.cs:315,492` and
-  `DemoCommand.cs:238` hand every event to `ITuiRenderer.RenderAsync`, and the
+- **TUI / CLI** — the renderer is the subscriber. `ReplRunner.cs::RunInteractiveAsync,RunAskAsync` and
+  `DemoCommand.cs::RunScenesAsync` hand every event to `ITuiRenderer.RenderAsync`, and the
   renderer dispatches into a `UiStore`
-  (`src/Harbor.Tui.AnsiPlain/AnsiPlainTuiRenderer.cs:74`,
-  `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs:351`), which reduces it
-  through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs:175-183`).
+  (`src/Harbor.Tui.AnsiPlain/AnsiPlainTuiRenderer.cs::RenderAsync`,
+  `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs::PumpProjection`), which reduces it
+  through `ChatAppReducer` (`src/Harbor.Ui.Framework.State/State/UiStore.cs::UiStore`).
   The CellForge REPL takes the same route via its `_events` pump
-  (`ReplLifecycle.cs:347-351`).
+  (`ReplLifecycle.cs::LoopAsync`).
 - **Avalonia desktop (moved to contrib)** — the desktop event router moved with
   the application to `contrib/desktop-avalonia`, outside the product tree this
   document fences.
@@ -194,17 +197,17 @@ is the subscriber's business, and the live branches are:
 - **G1 — per-producer sequential order.** A single producer that `await`s each
   `PublishAsync` before the next publish is observed in publish order by every
   subscriber that stays attached: the fan-out loop awaits handlers in snapshot
-  order per event (`InMemoryEventBus.cs:588,816-910`), and sequential awaits
+  order per event (`InMemoryEventBus.cs::PublishSlowAsync,DispatchToSubscribersAsync`), and sequential awaits
   serialize publishes. Tested: `EventTopologySemanticsTests.SingleProducer_OrderPreserved`.
 - **G2 — single observed sequence per publish.** All subscribers in one
   publish's snapshot receive the **same event reference in the same position**
-  of their stream (snapshot taken once at `InMemoryEventBus.cs:552`). Tested:
+  of their stream (snapshot taken once at `InMemoryEventBus.cs::PublishSlowAsync`). Tested:
   `EventTopologySemanticsTests.SingleObservedSequence_AllSubscribersSeeSameOrder`.
 - **G3 — NO wall-clock / cross-producer total order.** Concurrent publishers
   interleave arbitrarily; "channel-acceptance order" is just whichever
   `PublishAsync` body runs first — there is no sequence number on `AgentEvent`
   (contrast `EventEnvelope.Sequence` at the IPC edge,
-  `EventBroadcaster.cs:329`). Subscribers attached mid-flight may miss earlier
+  `EventBroadcaster.cs::Sequence`). Subscribers attached mid-flight may miss earlier
   events of a concurrent burst.
 - **G4 — no order across parallel callbacks, by construction.** Callbacks run
   sequentially in subscription order, but a slow subscriber is orphaned after
@@ -221,32 +224,32 @@ is the subscriber's business, and the live branches are:
   (This is stronger than "accepted ≠ processed": for the common case they
   coincide; they diverge only for over-budget slow subscribers, whose orphaned
   task stays observed via a fault-logging continuation,
-  `InMemoryEventBus.cs:868`.)
+  `InMemoryEventBus.cs::DispatchToOneAsync`.)
 - **No durability in the bus.** Crash loses everything not yet in
   `ISessionStore`: the scrollback ring is memory-only, and there is no
   graceful-shutdown drain API — `IEventBus` declares no `Dispose`/`Complete`
-  (`src/Harbor.Abstractions/Events/IEventBus.cs:21-`) and `InMemoryEventBus`
+  (`src/Harbor.Abstractions/Events/IEventBus.cs::IEventBus`) and `InMemoryEventBus`
   implements neither. Shutdown hygiene lives in subscribers:
   `EventBroadcaster.DisposeAsync` unsubscribes and stops per-client writers
-  (`EventBroadcaster.cs:118-134`), `InProcessHarborClient` unsubscribes and
-  completes its channel (`InProcessHarborClient.cs:246-255`). In-flight
+  (`EventBroadcaster.cs::DisposeAsync`), `InProcessHarborClient` unsubscribes and
+  completes its channel (`InProcessHarborClient.cs::SubscribeToEventsAsync`). In-flight
   `PublishAsync` calls honour the caller's `CancellationToken` — cancellation
   abandons the remaining fan-out (tail loss by design).
 - **Late subscribers get future events only.** `Subscribe` never replays
-  (`InMemoryEventBus.cs:597-606`); history is available only as an explicit
+  (`InMemoryEventBus.cs::Subscribe`); history is available only as an explicit
   pull via `GetScrollback` (repeatable point-in-time copy,
-  `src/Harbor.Registries/Events/EventBusScrollbackStore.cs:127-171`). Tested:
+  `src/Harbor.Registries/Events/EventBusScrollbackStore.cs::GetScrollback`). Tested:
   `EventTopologySemanticsTests.LateSubscriber_SeesFutureOnly_ScrollbackIsSnapshot`.
   Cross-process reconnect replay exists **only** at the IPC edge via
   `lastSequence` cursor against the 1000-envelope server ring
-  (`EventBroadcaster.cs:57,187-270`); a gap older than the ring
+  (`EventBroadcaster.cs::MaxReplayEnvelopes`); a gap older than the ring
   requires full resync (no in-bus cursor/dedup primitive).
 - **The scrollback ring is armed by its first reader (#518).** The topology
   answer to "is retention part of the bus contract?" is *yes* — the pull above is
   a declared in-process guarantee, and `IEventBus` is public in the
   zero-dependency `Harbor.Abstractions` assembly that every plugin references
   (`IPluginLoadHost.EventBus` hands a live bus to out-of-tree plugin code,
-  `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs:71`; the desktop app, now
+  `src/Harbor.Plugins.Abstractions/IPluginLoadHost.cs::EventBus`; the desktop app, now
   in `contrib/desktop-avalonia`, declares `[Exposes(typeof(IEventBus))]` on its
   AppHost as a validated DI capability).
   "No production callers" is therefore **not a provable claim**
@@ -255,16 +258,16 @@ is the subscriber's business, and the live branches are:
   on every publish **and** silently disqualified the fast path for every shipped
   preset (0/200 qualifying publishes on CLI and desktop, 200/200 only headless;
   the preset is `EventBusScrollback = 1000`,
-  `src/Harbor.Hosting/HarborComposeOptions.cs:180`).
+  `src/Harbor.Hosting/HarborComposeOptions.cs::TelemetryExportPath`).
   Retention is now armed by the first `GetScrollback` call
-  (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs:141`), so:
+  (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs::GetScrollback`), so:
   - an unread ring costs nothing, and the fast path is reachable for the
     shipped presets;
   - history is complete **from the first read onward**. Events published
     strictly before the first read were not retained, and a publish racing the
     arming may be missed — an accepted gap for a diagnostic pull;
   - arming is one-way and permanent, and a disabled ring (`maxScrollback <= 0`)
-    can never be armed (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs:181`).
+    can never be armed (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs::Append`).
   Tested: `EventBusRetentionArmingGuardTests` (both halves — the ring stays free
   while unread and is genuinely maintained once read, so the fast path can never
   be won by silently dropping history), and the shipped-preset regression row
@@ -274,46 +277,46 @@ is the subscriber's business, and the live branches are:
 
 - **Throwing subscriber is evicted, others continue** — an exception in one
   handler marks it dead and removes it after the publish
-  (`InMemoryEventBus.cs:881-893`), never halting the renderer or other
+  (`InMemoryEventBus.cs::DispatchToOneAsync`), never halting the renderer or other
   subscribers. Pre-existing test: `EventBusTests.FailingSubscriber_DoesNotBlockOthers`.
 - **An agent listener that throws is logged and KEPT** — `IAgent.Subscribe` wraps
   the caller's callback so the exception never reaches the bus
-  (`DefaultAgent.cs:390-410`); the bus would otherwise evict the subscriber, which
+  (`DefaultAgent.cs::WrapListener`); the bus would otherwise evict the subscriber, which
   would silently unsubscribe a listener that had one bad day. The agent's
   listeners are the one place where the bus's eviction rule does not apply.
   Tested: `AgentListenerFanOutTests.ThrowingListener_IsLoggedAndSkipped_AndStaysSubscribed`.
 - **Middleware failure drops the event for everyone** — a `false` return or a
   throw anywhere in the pipeline returns before scrollback and fan-out
-  (`InMemoryEventBus.cs:531-537,787-803`). Middleware is therefore a mandatory
+  (`InMemoryEventBus.cs::RunMiddlewareAsync`). Middleware is therefore a mandatory
   filter, not an optional listener.
 - **Slow-subscriber budget (A4):** each handler gets `DefaultHandlerBudget`
-  (250 ms, `InMemoryEventBus.cs:118`); an over-budget handler is left behind
+  (250 ms, `InMemoryEventBus.cs::TimeSpan`); an over-budget handler is left behind
   (orphaned but observed), accrues a strike, and is evicted after
-  `MaxSlowStrikes` (3, `InMemoryEventBus.cs:131`) consecutive strikes
-  (`InMemoryEventBus.cs:849-862,865-886`). `TimeSpan.Zero` disables the budget
+  `MaxSlowStrikes` (3, `InMemoryEventBus.cs::MaxSlowStrikes`) consecutive strikes
+  (`InMemoryEventBus.cs::RecordSlowStrikeAsync`). `TimeSpan.Zero` disables the budget
   (legacy blocking semantics). Pre-existing tests:
   `EventBusBackpressureTests` (all three cases).
 - **Scrollback eviction (drop-oldest):** at capacity the oldest slot is
-  overwritten in place, head advances (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs:194-199`).
+  overwritten in place, head advances (`src/Harbor.Registries/Events/EventBusScrollbackStore.cs::Append`).
   Tested: `EventTopologySemanticsTests.Scrollback_EvictsOldest_NoLossBelowCapacity`.
 
 ## 6. Subscription lifecycle
 
 - Every `Subscribe` returns an `IDisposable`; disposal CAS-removes that exact
-  `Subscription` record (`InMemoryEventBus.cs:597-606,623-638`). Disposal is
+  `Subscription` record (`InMemoryEventBus.cs::Subscribe`). Disposal is
   idempotent (`_action = null` after first invoke,
-  `InMemoryEventBus.cs:1145-1159`).
+  `InMemoryEventBus.cs::Unsubscriber`).
 - Holders responsible for disposal: `EventBroadcaster.DisposeAsync`,
   `InProcessHarborClient`, the CellForge REPL pump (`using var busPump`,
-  `ReplLifecycle.cs:225-231`), CellForge bridges
-  (`Subscription` property, `ChatScreenBridge.cs:108,110`),
+  `ReplLifecycle.cs::RunAsync`), CellForge bridges
+  (`Subscription` property, `ChatScreenBridge.cs::StatusViewModel`),
   `DiagnosticsAggregator`, and the REPL runners / `DemoCommand`
   (process-lifetime, never disposed — acceptable, bus is process-lifetime too).
 - `DefaultAgent` holds no bus subscription of its own (#1561). `IAgent.Subscribe`
   hands the caller a bus subscription, so the CALLER owns its disposal
-  (`DefaultAgent.cs:374-378`); disposing the agent stops delivery without
+  (`DefaultAgent.cs::Subscribe`); disposing the agent stops delivery without
   touching the bus — the listener wrapper checks the agent's disposed flag
-  before it calls the callback (`DefaultAgent.cs:768-812`).
+  before it calls the callback (`DefaultAgent.cs::Dispose`).
 - Unsubscribing mid-publish does not affect the in-flight snapshot (the
   publisher iterates its own `ImmutableArray` copy). Tested:
   `EventTopologySemanticsTests.Unsubscribe_StopsFutureEvents_IdempotentDispose`.
@@ -344,12 +347,12 @@ is the subscriber's business, and the live branches are:
    `Task` as an answer; criterion #2 forbade the redesign without an allocation
    sample first). Three findings, in the order they matter:
    - **There is no state machine to unbox.** `InMemoryEventBus.PublishAsync`
-     (`InMemoryEventBus.cs:345`) is not an `async` method — it is a plain method
+     (`InMemoryEventBus.cs::PublishAsync`) is not an `async` method — it is a plain method
      with three returns. A state machine must exist before it can be boxed.
    - **Nothing on the synchronous path suspends.** A subscriber that returns an
      already-completed `ValueTask` — the common case, and the one
      `PublishAsync_1Sub` measures — takes `DispatchToOneAsync`'s
-     `IsCompletedSuccessfully` branch (`InMemoryEventBus.cs:944`) and returns
+     `IsCompletedSuccessfully` branch (`InMemoryEventBus.cs::DispatchToOneAsync`) and returns
      without a real suspension, so the `async Task` helpers beneath it stay
      structs on the stack and hand back the builder's cached completed task.
    - **The bytes that remain are not the interface's.** 200 B/publish on the
@@ -382,7 +385,7 @@ is the subscriber's business, and the live branches are:
    which is also why an interface change there would have gone unverified, CI
    does not compile it. Of the 393 sites, 362 are awaited, 26 hand the `Task`
    to a caller that awaits it (25 of them in `tests/`, and one product site,
-   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs:1077`, an expression-bodied
+   `src/Harbor.AgentRuntime/Agents/TurnRunner.cs::PublishUpdateAsync`, an expression-bodied
    helper whose callers all await), and 5 are sync-waited in the benchmarks. All
    40 product sites await exactly once, so the `Task`→`ValueTask` single-await
    hazard would not have broken anything today, and would still be a hazard,

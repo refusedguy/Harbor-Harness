@@ -77,7 +77,7 @@ exactly one of two declared seams.
 
 ### The canonical implementation
 
-`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs:63`:
+`src/Harbor.Abstractions/Events/IEventBusMiddleware.cs::SinkKind`:
 
 ```csharp
 EventBusSinkKind SinkKind => EventBusSinkKind.Mandatory;
@@ -87,7 +87,7 @@ Read the doc comment above it (`:51-61`) before you add a sink — it documents
 the **DIM-forwarder trap**, which is the single most instructive defect in this
 repo and is stated in full in §6.
 
-The composition-time decision, `src/Harbor.Registries/Events/InMemoryEventBus.cs:247-250`:
+The composition-time decision, `src/Harbor.Registries/Events/InMemoryEventBus.cs::InMemoryEventBus`:
 
 ```csharp
 // #47/S3: the mandatory set is computed ONCE, from each sink's own
@@ -108,11 +108,11 @@ for (int i = 0; i < sinks.Count; i++)
 
 The normative table is [`docs/EVENT_BUS_SINKS.md`](./EVENT_BUS_SINKS.md) §2-§4
 (registration sites, subscriber sites, the guard term by term). The DIM is pinned
-by `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs:25-95`.
+by `tests/Harbor.TestKit.Support/TestEventBusMiddleware.cs::RecordingEventBusMiddleware`.
 
 ### One fan-out, not two
 
-`IAgent.Subscribe` (`src/Harbor.Abstractions/Agents/IAgent.cs:156-180`) hands out
+`IAgent.Subscribe` (`src/Harbor.Abstractions/Agents/IAgent.cs::Subscribe`) hands out
 a BUS subscription. The agent used to keep a second fan-out next to the bus — a
 hand-rolled listener registry with its own list, lock, snapshot and dispatch
 loop — so the call order, the backpressure and the fate of a failing subscriber
@@ -122,7 +122,7 @@ One list, one dispatch loop, one place to fix.
 The agent's promise is narrower than the bus's in exactly one respect, and the
 difference is deliberate: a listener that throws is LOGGED and kept, where the
 bus evicts a subscriber whose handler threw
-(`src/Harbor.AgentRuntime/Agents/DefaultAgent.cs:390-410`). A listener that had
+(`src/Harbor.AgentRuntime/Agents/DefaultAgent.cs::WrapListener`). A listener that had
 one bad day must not silently stop receiving events.
 
 ### The two UI seams — state this to yourself before writing a renderer
@@ -130,21 +130,21 @@ one bad day must not silently stop receiving events.
 1. **Store seam (the convention).** An `AgentEvent` enters UI state through
    `ChatAppMsg.Agent` → `ChatAppReducer` → `UiStore`, and a renderer reads the
    result **as data**. Canonical:
-   `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs:351`
+   `src/Harbor.Tui.CellForge/Chat/CellForgeTuiRenderer.cs::PumpProjection`
    (`_ = ActiveStore.Dispatch(new ChatAppMsg.Agent(@event));`).
 2. **Handler seam (for imperative side effects).** A renderer that must act on an
    event outside the state fold registers an `IAgentEventHandler` via
-   `RegisterHandler` (`src/Harbor.Terminal.Abstractions/BaseTuiRenderer.cs:238`;
-   the contract is `src/Harbor.Terminal.Abstractions/Renderers/AgentEventHandler.cs:12-21`, whose doc comment
+   `RegisterHandler` (`src/Harbor.Terminal.Abstractions/BaseTuiRenderer.cs::BindViewModelsToViews`;
+   the contract is `src/Harbor.Terminal.Abstractions/Renderers/AgentEventHandler.cs::IAgentEventHandler`, whose doc comment
    states the intent outright: "instead of duplicating a per-renderer
    `switch (AgentEvent)`"). Canonical:
-   `src/Harbor.Tui.AnsiPlain/AnsiPlainTuiRenderer.cs:85-88`.
+   `src/Harbor.Tui.AnsiPlain/AnsiPlainTuiRenderer.cs::RegisterEventHandlers`.
 
 AnsiPlain does both (`:74` dispatches to the store, `:79` runs the handlers) —
 that is fine and is not a third mechanism. Three renderers reach the store seam
 one hop away, through a `*TeaBridge` field
-(`contrib/tui/Harbor.Tui.TerminalGui/TerminalGuiRenderer.cs:36` →
-`contrib/tui/Harbor.Tui.TerminalGui/TerminalGuiTeaBridge.cs:56`, and the Termina/RazorConsole pair) — the guard
+(`contrib/tui/Harbor.Tui.TerminalGui/TerminalGuiRenderer.cs::TerminalGuiTeaBridge` →
+`contrib/tui/Harbor.Tui.TerminalGui/TerminalGuiTeaBridge.cs::Dispose`, and the Termina/RazorConsole pair) — the guard
 follows that hop, because the bridge dispatches into the same `UiStore`.
 
 ### The known trap (#575)
@@ -154,12 +154,12 @@ objects across 5 renderer families, one hand-written 21-arm
 `switch (AgentEvent)` in `ChatScreenBridge`, and 5 renderers routing through
 `UiStore.Dispatch` + `ChatAppReducer`.
 
-`ChatScreenBridge.HandleEvent` (`src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs:129`,
+`ChatScreenBridge.HandleEvent` (`src/Harbor.Tui.CellForge/Chat/Streaming/ChatScreenBridge.cs::Subscription`,
 15 outer arms at `:131-390` plus a nested `switch (update.LlmEvent)` with 6 more
 at `:174-189`) receives events through its **own** subscription
-(`src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs:18`), not the base class's dispatcher, and
+(`src/Harbor.Tui.CellForge/Chat/Streaming/EventSubscription.cs::EventSubscription`), not the base class's dispatcher, and
 is registered as a **singleton** with `autoSubscribe: false`
-(`apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:125-130`).
+(`apps/Harbor.App.Cli/Hosting/CellForgeModule.cs::CellForgeModule`).
 
 > The counts in this paragraph were `18` / `:129-314` / `4` until #840 touched
 > the arm set and forced a recount — 18 was 14 outer + 4 nested, i.e. the total,
@@ -171,11 +171,11 @@ The consequence is the whole point of #575: **a new `AgentEvent` subclass was
 invisible to `BaseTuiRenderer`, and the next person added a `case` to a
 621-line bridge.** That is exactly what happened for `CompactionFailedEvent` —
 present in the conformance sweep at
-`tests/Harbor.Tui.RendererTests/RendererVisitorRegressionTests.cs:63`, therefore
+`tests/Harbor.Tui.RendererTests/RendererVisitorRegressionTests.cs::TestEvents`, therefore
 *required* of the 5 conforming renderers, and **absent** from `ChatScreenBridge`'s
 arms until #840 added the arm. A third classification of the same taxonomy also
 lives in the base class:
-`ShouldRenderPlacement` (`BaseTuiRenderer.cs:289-309`) re-derives "which event
+`ShouldRenderPlacement` (`BaseTuiRenderer.cs::ShouldRenderPlacement`) re-derives "which event
 repaints which placement" as `placement switch { … @event is … }`, so adding one
 event type needed three edits in three shapes — or zero, if you only knew about
 the mechanism your own renderer used.
@@ -219,26 +219,26 @@ internal static Maybe<TStrategy> Resolve(FrozenDictionary<string, TStrategy> reg
 > hand-written copy of their own key set next to the factory set, on the strength
 > of a doc comment claiming adjacency prevented drift. #581 deleted both: "there
 > is no second list left to drift; the registry below is the only declaration"
-> (`SessionStoreRegistry.cs:20-23`). A table of pointers is also a hand-maintained
+> (`SessionStoreRegistry.cs::ISessionStoreFactory`). A table of pointers is also a hand-maintained
 > list — which is §7 rule 3, one section up.
 
 `Build()` returns a `FrozenDictionary` — no per-lookup allocation, no lock.
 `Resolve` returns `Maybe.None` for an unknown id and the **caller fails loudly**:
 `SessionStoreRegistry`'s own header says the silent fallback "is gone: unknown
-ids fail fast" (`SessionStoreRegistry.cs:11`).
+ids fail fast" (`SessionStoreRegistry.cs::ISessionStoreFactory`).
 
 Provider factories follow the same shape without the id index, because a
 provider is looked up by a strong id rather than a raw string:
-`src/Harbor.Hosting/Modules/ProviderFactories.cs:115`, `:134`, `:155` —
+`src/Harbor.Hosting/Modules/ProviderFactories.cs::AddProvider`, `:134`, `:155` —
 each `IProviderFactory` with `ProviderId` and `CreateClient(ILoggerFactory)`.
 
 ### The known trap
 
 `TuiBackendRegistry` is the one exception, and it is a *deliberate* one: unknown
 `HARBOR_TUI` falls back to a single id — `"ansi"` when Spectre is compiled in,
-`"plain"` otherwise (`TuiBackendRegistry.cs:226-232`) — and `TuiModule` logs a
+`"plain"` otherwise (`TuiBackendRegistry.cs::ITuiRendererFactory`) — and `TuiModule` logs a
 warning naming the requested id and every available one
-(`TuiModule.cs:50-54`). A fallback is acceptable **only when it is loud and
+(`TuiModule.cs::TuiModule`). A fallback is acceptable **only when it is loud and
 single**. If you add a fourth registry, copy `SessionStoreRegistry`, not
 `TuiBackendRegistry` — the difference is whether a typo is silent.
 
@@ -249,7 +249,7 @@ single**. If you add a fourth registry, copy `SessionStoreRegistry`, not
 **The convention.** Cross-cutting policy is a decorator registered **at the DI
 boundary**, wrapping the concrete instance. Three sites, same shape:
 
-- `src/Harbor.Hosting/Modules/RegistriesModule.cs:102-105`:
+- `src/Harbor.Hosting/Modules/RegistriesModule.cs::RegistriesModule`:
   ```csharp
   // sprint3-C C1: instrument at the DI boundary. Plugins keep mutating the
   // RAW registries (ctx.Registries) before Freeze; consumers resolving the
@@ -257,9 +257,9 @@ boundary**, wrapping the concrete instance. Three sites, same shape:
   services.AddSingleton<IToolRegistry>(new InstrumentedToolRegistry(
       toolRegistry, MeterMetrics.Instance, ActivityTracer.Instance));
   ```
-- `src/Harbor.Hosting/Modules/CoreModule.cs:83-86`: `IAgent` → `TracingAgentProxy`
+- `src/Harbor.Hosting/Modules/CoreModule.cs::CoreModule`: `IAgent` → `TracingAgentProxy`
   over the real `DefaultAgent`.
-- `src/Harbor.Hosting/Modules/TelemetryModule.cs:8-15`: the doc comment states
+- `src/Harbor.Hosting/Modules/TelemetryModule.cs::TelemetryModule`: the doc comment states
   the rule — the decorators wrap in `AddHarborRegistries`/`AddHarborCore`, "one
   chain, no per-app wiring".
 
@@ -267,7 +267,7 @@ boundary**, wrapping the concrete instance. Three sites, same shape:
 
 The decorator is at the **container**, so plugins keep mutating the raw registry
 and consumers see the decorated one. If you wrap earlier, a plugin's
-contribution silently misses the policy. And note `TelemetryModule.cs:25-33`:
+contribution silently misses the policy. And note `TelemetryModule.cs::TelemetryModule`:
 the reporter is only registered when the bus implements `IEventBusQueueMetrics`
 — "a bus that is not instrumented is simply not registered", so the metrics
 surface carries **nothing** for the event bus instead of a fake zero. Prefer an
@@ -278,9 +278,9 @@ absent surface to a plausible lie.
 ## 4. Command — the REPL slash palette
 
 **The convention.** A slash command is an object, not a `switch` arm.
-Contract: `apps/Harbor.App.Cli/Repl/Commands/IReplCommand.cs:8-16` — `Id`,
+Contract: `apps/Harbor.App.Cli/Repl/Commands/IReplCommand.cs::IReplCommand` — `Id`,
 `Aliases`, `Title`, `Description`, `Group`, `ExecuteAsync`. Registry:
-`ReplCommandCatalog.cs:12-33` — an `OrdinalIgnoreCase` dictionary, one
+`ReplCommandCatalog.cs::ReplCommandCatalog` — an `OrdinalIgnoreCase` dictionary, one
 registration point, and `GetAll()` returning `Distinct()` so alias expansion does
 not duplicate a command.
 
@@ -309,15 +309,15 @@ keep in step — that is the entire point of the catalog.
 
 ### What exists
 
-`src/Harbor.Abstractions/Tools/IToolSource.cs:6` — `{ GetAllTools, ResolveTools, GetTool }`.
-Composition: `src/Harbor.Registries/Tools/CompositeToolRegistry.cs:6` holds
+`src/Harbor.Abstractions/Tools/IToolSource.cs::IToolSource` — `{ GetAllTools, ResolveTools, GetTool }`.
+Composition: `src/Harbor.Registries/Tools/CompositeToolRegistry.cs::CompositeToolRegistry` holds
 `List<IToolSource> _sources`, folds first-success in `GetTool` (`:97`), and
 makes `Register`/`Unregister` **read-only** (`:119,121`, each returning an
 explanatory `Result.Failure`). Two internal sources exist:
-`ToolRegistry.cs:169` (`ConcurrentToolSource`, a `private sealed class` nested in
+`ToolRegistry.cs::ConcurrentToolSource` (`ConcurrentToolSource`, a `private sealed class` nested in
 `ToolRegistry` itself, unfrozen path) and
-`FrozenToolView.cs:26` (frozen path). The "single read path" rationale is
-documented at `ToolRegistry.cs:26-29` — including the sentence that states the
+`FrozenToolView.cs::FrozenToolView` (frozen path). The "single read path" rationale is
+documented at `ToolRegistry.cs::RegistrySnapshot` — including the sentence that states the
 intent: "A third source (e.g. lazy-loaded plugin tools) plugs in as another
 `IToolSource` (or a composite) without touching GetAllTools / ResolveTools /
 GetTool." That sentence describes a caller that does not exist.
@@ -333,23 +333,23 @@ it is a test.** No production code constructs a `CompositeToolRegistry`, so the
 abstraction exists to satisfy code nobody composes in anger:
 
 ```
-tests/Harbor.Registries.Tests/ToolRegistrySnapshotTests.cs:237-238
+tests/Harbor.Registries.Tests/ToolRegistrySnapshotTests.cs::ResolveTools
 ```
 
 The two sibling registries have **no Composite at all**:
-`src/Harbor.Registries/Providers/ProviderRegistry.cs:16` and
-`src/Harbor.Registries/Agents/AgentRegistry.cs:8` are `ConcurrentDictionary` plus
+`src/Harbor.Registries/Providers/ProviderRegistry.cs::ProviderRegistry` and
+`src/Harbor.Registries/Agents/AgentRegistry.cs::AgentRegistry` are `ConcurrentDictionary` plus
 a `Builder`. There is no `IProviderSource` / `IAgentSource`, so a second source of
 providers cannot exist without editing the registry class. Both files carry the
 same self-description ("Implements Registry pattern (GOF)") without the composite
 step the tools registry took.
 
 So the real extension path is **Adapter + direct mutation**, three parallel
-copies, in `src/Harbor.Plugins.Registration/PluginRegistrar.cs:75-87`:
+copies, in `src/Harbor.Plugins.Registration/PluginRegistrar.cs::PluginRegistrar`:
 
 | plugin role | adapter | reaches |
 |---|---|---|
-| `IToolPlugin` | `ToolRegistryBuilderAdapter` (`:202`), `AddTool` at `:227` wraps the tool in `SandboxedPluginTool` (`:231`, a Decorator) then calls `_host.RegisterTool` (`:238`) | `IPluginLoadHost.RegisterTool` (`IPluginLoadHost.cs:67`) |
+| `IToolPlugin` | `ToolRegistryBuilderAdapter` (`:202`), `AddTool` at `:227` wraps the tool in `SandboxedPluginTool` (`:231`, a Decorator) then calls `_host.RegisterTool` (`:238`) | `IPluginLoadHost.RegisterTool` (`IPluginLoadHost.cs::RegisterTool`) |
 | `IProviderPlugin` | `ProviderRegistryBuilderAdapter` (`:249`) | `IPluginLoadHost.RegisterProvider` (`:76`), called at `:279,290,297` |
 | `IAgentPlugin` | `AgentRegistryBuilderAdapter` (`:314`) | `IPluginLoadHost.RegisterAgent` (`:83`), called at `:327` |
 
@@ -381,20 +381,20 @@ contribute one source per plugin. Do not add a fourth builder adapter.
 
 ### The canonical, blessed shape
 
-`IEventBusMiddleware.cs:63` (`SinkKind => Mandatory`) is the model: the default
+`IEventBusMiddleware.cs::SinkKind` (`SinkKind => Mandatory`) is the model: the default
 is the direction in which **nothing silently goes wrong**, and the verdict table
 is normative rather than advisory. Also blessed, all pointing the same way:
 
-- `src/Harbor.Terminal.Abstractions/Views/ITuiView.cs:29` — `HandleKey => false`
+- `src/Harbor.Terminal.Abstractions/Views/ITuiView.cs::HandleKey` — `HandleKey => false`
   (the key falls through).
-- `src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/OverlayStack.cs:51,57` —
+- `src/Harbor.Tui.CellForge.Primitives/Chat/Rendering/OverlayStack.cs::IsModal` —
   `IsModal => false`, `OnKey => false` (observe-only layer).
-- `src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs:161` —
+- `src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs::ToggleExpanded` —
   `TryHitHeader => false` (an unpainted block never claims a click).
 
 ### The known trap (#579) — the DIM-forwarder, live
 
-`src/Harbor.Ui.Framework.Services/Services/IThemeWatcher.cs:31`:
+`src/Harbor.Ui.Framework.Services/Services/IThemeWatcher.cs::Watch`:
 
 ```csharp
 public IDisposable Watch(string path, Action<string>? onError) => Watch(path);
@@ -409,7 +409,7 @@ parse/IO failures.
 
 Two more live instances of the banned direction:
 
-- `src/Harbor.Abstractions/Tools/ITool.cs:150` — `ValidateArguments(args) =>
+- `src/Harbor.Abstractions/Tools/ITool.cs::ValidateArguments` — `ValidateArguments(args) =>
   Result.Success()` accepts any argument shape. Currently harmless **only**
   because all 22 in-tree `ITool` implementations override it (`grep -rnE "class
   [A-Za-z0-9_]+ *: *[A-Za-z0-9_.]*ITool" src/`, 22 distinct types, none in a file
@@ -417,15 +417,15 @@ Two more live instances of the banned direction:
   rather than reason about. §9 cited this same member at `:74`, which is a
   doc-comment line on `SafetyProfile`; two numbers for one claim in one document,
   and neither was right.
-- `src/Harbor.Terminal.Abstractions/Views/ITuiView.cs:32` —
+- `src/Harbor.Terminal.Abstractions/Views/ITuiView.cs::OnEventAsync` —
   `OnEventAsync(...) => Task.CompletedTask`, and the hook has **zero callers**.
   `BaseTuiRenderer` only calls `view.RenderAsync`
-  (`BaseTuiRenderer.cs:318-330`). Key and event handling moved to the reducer
-  (`AppMsg.KeyInput` via `src/Harbor.Ui.Framework.State/State/KeyEventAdapter.cs:23`,
-  `ChatAppMsg.Agent` via `CellForgeTuiRenderer.cs:351`), but the old hooks stayed
+  (`BaseTuiRenderer.cs::StatusBar`). Key and event handling moved to the reducer
+  (`AppMsg.KeyInput` via `src/Harbor.Ui.Framework.State/State/KeyEventAdapter.cs::ToKeyInput`,
+  `ChatAppMsg.Agent` via `CellForgeTuiRenderer.cs::PumpProjection`), but the old hooks stayed
   on the interface with a no-op default, so the compiler will not tell anyone
   they are dead. A plugin author following `ITuiPlugin`'s `RegisterTui`
-  (`src/Harbor.Terminal.Abstractions/Plugins/ITuiPlugin.cs:132`, and note `:11`: that whole
+  (`src/Harbor.Terminal.Abstractions/Plugins/ITuiPlugin.cs::RegisterTui`, and note `:11`: that whole
   seam is closed as of #564) implements `OnEventAsync`, sees no exception, and
   ships a view that never updates.
 
@@ -480,11 +480,11 @@ then the default arm invents an answer. Every instance in #578 is the default ar
 | #556 | `ChatRole → (label, markdown?)` written 4×, all four `_ =>` arms **silently relabelling** a new role |
 | #567 | tool-call lifecycle as three enums, all `_ =>` render a new state as `running` — a cancelled call spins forever |
 | #553 | `Rect.Width < 2` guard lost in 2 of 7 copies; corners drawn **outside** the requested rect |
-| #557 | the tool-name list behind the path guard — `PathArgExtractionPolicy.DefaultTools` (`PathArgExtractionPolicy.cs:53`), a hand-rolled set rather than a union; omitting a path-taking write-tool means `new("mytool","src/*",Allow)` authorises `src/../../../etc/passwd`. #557's fix was to make `ITool.SafetyProfile` a required member and derive the set from it, so what is cited here today is the derived fallback, not the literal that caused it |
+| #557 | the tool-name list behind the path guard — `PathArgExtractionPolicy.DefaultTools` (`PathArgExtractionPolicy.cs::DefaultTools`), a hand-rolled set rather than a union; omitting a path-taking write-tool means `new("mytool","src/*",Allow)` authorises `src/../../../etc/passwd`. #557's fix was to make `ITool.SafetyProfile` a required member and derive the set from it, so what is cited here today is the derived fallback, not the literal that caused it |
 
 ### The wire unions, which are the hand-maintained lists
 
-- `src/Harbor.Abstractions.Contracts/Events/AgentEvent.cs:9-25` — 17
+- `src/Harbor.Abstractions.Contracts/Events/AgentEvent.cs::AgentEvent` — 17
   `[JsonDerivedType]` entries for the `AgentEvent` record union; the nested
   `LlmEvent` union has 13 at `:210-222` (immediately above
   `public abstract record LlmEvent;` at `:223` — the tags are on the *members*,
@@ -495,14 +495,16 @@ then the default arm invents an answer. Every instance in #578 is the default ar
   `namespace` line; do not infer it from the folder.
 - `src/Harbor.Abstractions.Contracts/Models/ChatLine.cs` — `ChatRole`, 7 members,
   in **`Harbor.Abstractions.Models`** (same folder-vs-namespace gap).
-- `src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs:15-28` — 14 MessagePack
+- `src/Harbor.Ipc.Abstractions/Protocol/HarborEventData.cs::HarborEventData` — 14 MessagePack
   `[Union(n, typeof(T))]` tags whose doc comment (`:11`) says they "MUST match
   the `HarborEventKind` enum values exactly". Here the namespace **does** match
   the project (`Harbor.Ipc.Protocol`), which is exactly why the previous bullet
-  is worth writing down.
+  is worth writing down. The tag table and the `HarborEventKind` enum are
+  snapshotted in the generated [`docs/IPC_UNION_POINTS.json`](./IPC_UNION_POINTS.json)
+  by `harbor-gates gen-artifacts --write`.
 
-<!-- check-doc-cites: allow-unwired HarborEventKind — the enum IS the contract, enforced without naming it: the tags above are `[Union(0, …)]`, `[Union(1, …)]`, integer keys that must equal the enum's members in order (src/Harbor.Ipc.Abstractions/HarborEvent.cs:113). The coupling is positional, so the name never has to appear at a second site for the compiler or any reader to see it — which is exactly what a name-in-a-second-file heuristic cannot detect. -->
-- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs:35-49` — 15 MessagePack
+<!-- check-doc-cites: allow-unwired HarborEventKind — the enum IS the contract, enforced without naming it: the tags above are `[Union(0, …)]`, `[Union(1, …)]`, integer keys that must equal the enum's members in order (src/Harbor.Ipc.Abstractions/HarborEvent.cs::HarborEventKind). The coupling is positional, so the name never has to appear at a second site for the compiler or any reader to see it — which is exactly what a name-in-a-second-file heuristic cannot detect. -->
+- `src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs::HarborRequest` — 16 MessagePack
   `[Union(n, typeof(T))]` tags, the request union the guard grades as
   `HarborRequest` since #485. Unlike the three above, the guard does **not** read
   its members off the tags: `MessagePack.UnionAttribute` exposes only `Key` as a
@@ -586,8 +588,8 @@ consistent throughout:
 | state | `State/UiState.cs` (immutable record) |
 | messages | `State/AppMsg.cs`, `State/ChatAppMsg.cs` |
 | transitions | `State/AppReducer.cs`, `State/ChatAppReducer.cs` |
-| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs:180` `Dispatch` → `:216` `Notify`, with a revision ledger and a stale-drop guard |
-| consumption | `CellForgeTuiRenderer.cs:351` dispatch, `:291` `PumpProjection()` — the renderer reads the fold **as data** |
+| store / lifecycle | `src/Harbor.Ui.Framework.State/State/UiStore.cs::PublishDeliveryLocked` `Dispatch` → `:216` `Notify`, with a revision ledger and a stale-drop guard |
+| consumption | `CellForgeTuiRenderer.cs::PumpProjection` dispatch, `:291` `PumpProjection()` — the renderer reads the fold **as data** |
 
 The split is deliberate: `AppReducer` is domain-free (panels, scroll, input,
 focus, quit) and the chat half plugs in through `IAppReducerPlugin`, so a
@@ -604,14 +606,14 @@ is on screen for the current session") with two owners:
   `:68` `_parentSessionId`, `:72` `_runHadError`, `:74` `_errorCardSeq` —
   **~11 pieces of mutable state**;
 - the transition: `HandleEvent` at `:129`, 21 arms mutating those fields directly;
-- the lifetime: `apps/Harbor.App.Cli/Hosting/CellForgeModule.cs:125` registers it
+- the lifetime: `apps/Harbor.App.Cli/Hosting/CellForgeModule.cs::CellForgeModule` registers it
   `AddSingleton`, over a per-process `ChatScreen` (`:95-115`, also a singleton).
 
-Meanwhile the reducer side *is* per session: `CellForgeTuiRenderer.cs:226`
+Meanwhile the reducer side *is* per session: `CellForgeTuiRenderer.cs::CellForgeTuiRenderer`
 (`ActiveStore => _sessions?.ActiveContext?.Store ?? _store`) and `:236-258`
 (`EnsureSubscribedToActiveStore`) re-bind on switch.
 
-**The module's own doc comment claims the opposite** — `CellForgeModule.cs:32`
+**The module's own doc comment claims the opposite** — `CellForgeModule.cs::CellForgeModule`
 says «одно состояние экрана на сессию» ("one screen state per session") — which
 the registration two lines below does not deliver. **A doc comment promising a
 lifetime the container does not provide is a defect**, and that is the rule.
@@ -619,17 +621,17 @@ lifetime the container does not provide is a defect**, and that is the rule.
 The concrete cost, all visible in the current tree:
 
 1. `SessionChangedEvent` — *the* "new session" transition — is handled at
-   `ChatScreenBridge.cs:339-343` (`case SessionChangedEvent changed:`) by
+   `ChatScreenBridge.cs::ChatScreenBridge` (`case SessionChangedEvent changed:`) by
    assigning **one** field (`_parentSessionId`).
    `_runHadError`, `_errorCardSeq`, `_toolRetryShown`, `_displayedMessageIds` and
    everything inside `_cards` / `_streams` / `_gates` survive the switch.
 2. The cleanup that does exist lives in a **caller**:
-   `apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs:320-322`
+   `apps/Harbor.App.Cli/Repl/SessionSwitchManager.cs::SessionSwitchManager`
    (`host.Bridge.ResetMessageTracking(); host.Timeline.Clear(); host.Selection.Clear();`)
    — the contract is "whoever switches sessions must remember to poke three
    internals", enforced by nothing and documented nowhere in the interface. The
    one method that comes close, `ResetMessageTracking()`
-   (`ChatScreenBridge.cs:494`), covers exactly one of ~11 fields, and `MarkSeen`'s
+   (`ChatScreenBridge.cs::ChatScreenBridge`), covers exactly one of ~11 fields, and `MarkSeen`'s
    own doc comment (`:500-501`) admits the coupling: "`ResetMessageTracking`
    re-arms on session switch/new session, where the timeline is cleared
    alongside."
@@ -656,7 +658,7 @@ property is the form this section replaces.
 
 ### The canonical implementation
 
-`tests/Harbor.TestKit.Support/ResultAssertions.cs:127`:
+`tests/Harbor.TestKit.Support/ResultAssertions.cs::IsSuccessful`:
 
 ```csharp
 public static AssertionResult IsSuccessful<T>(this Result<T> result) =>
@@ -738,19 +740,19 @@ the result failed.*
 
 | Anti-convention | Where it lives today | Rule |
 |---|---|---|
-| Visitor as the UI event mechanism | `ChatScreenBridge.cs:131` (21-arm switch) | Use store + reducer (§1) |
+| Visitor as the UI event mechanism | `ChatScreenBridge.cs::Subscription` (21-arm switch) | Use store + reducer (§1) |
 | Third mechanism for one event stream | handler registry + switch + store, all at once | Pick one of the two seams (§1) |
-| Lifecycle promised ≠ lifecycle provided | `CellForgeModule.cs:32` vs `:125` | Doc comment promising an unprovided lifetime is a defect (§8) |
-| Cleanup as a caller convention | `SessionSwitchManager.cs:320-322` | The state object resets itself (§8) |
-| Extension by mutating a concrete registry | `PluginRegistrar.cs:75-87` | Interface + a list of them (§5) |
-| Policy bolted onto an adapter | `SandboxedPluginTool` wraps tools only (`PluginRegistrar.cs:231`); the provider and agent paths get none | Policy at the extension point (§5) |
-| Permissive DIM | `IThemeWatcher.cs:31`, `src/Harbor.Abstractions/Tools/ITool.cs:150`, `ITuiView.cs:32` | Fail towards loudly-wrong (§6) |
-| Dead hook on a live interface | `ITuiView.cs:29,32` — zero callers | Zero callers ⇒ delete it (§6) |
+| Lifecycle promised ≠ lifecycle provided | `CellForgeModule.cs::CellForgeModule` vs `:125` | Doc comment promising an unprovided lifetime is a defect (§8) |
+| Cleanup as a caller convention | `SessionSwitchManager.cs::SessionSwitchManager` | The state object resets itself (§8) |
+| Extension by mutating a concrete registry | `PluginRegistrar.cs::PluginRegistrar` | Interface + a list of them (§5) |
+| Policy bolted onto an adapter | `SandboxedPluginTool` wraps tools only (`PluginRegistrar.cs::RollBackAfterFailure`); the provider and agent paths get none | Policy at the extension point (§5) |
+| Permissive DIM | `IThemeWatcher.cs::Watch`, `src/Harbor.Abstractions/Tools/ITool.cs::ValidateArguments`, `ITuiView.cs::OnEventAsync` | Fail towards loudly-wrong (§6) |
+| Dead hook on a live interface | `ITuiView.cs::HandleKey,OnEventAsync` — zero callers | Zero callers ⇒ delete it (§6) |
 | Wildcard arm over a Harbor union | 7 sites, baselined in the guard | Name every arm; or log **and** count (§7) |
 | **Missing** arm, no default | was `ChatScreenBridge.HandleEvent` missing `CompactionFailedEvent` and falling through silently — **fixed in #840**; the census in `CompactionLifecycleLineTests` is what holds it | The default arm invents an answer; a missing arm just doesn't. Not covered by the wildcard guard (§7); covered by an arm census per family |
-| Hand-maintained name list as a union | `PathArgExtractionPolicy.cs:53` (`DefaultTools`), `[JsonDerivedType]` tables | It IS a union — test it by reflection (§7) |
+| Hand-maintained name list as a union | `PathArgExtractionPolicy.cs::DefaultTools` (`DefaultTools`), `[JsonDerivedType]` tables | It IS a union — test it by reflection (§7) |
 | Unknown id → silent default | fixed in `SessionStoreRegistry`/`HarborModeRegistry` | `Resolve` returns `Maybe.None`; caller fails loudly (§2) |
-| A fake metric | see `TelemetryModule.cs:25-33` for the right shape | Absent surface beats plausible zero (§3) |
+| A fake metric | see `TelemetryModule.cs::TelemetryModule` for the right shape | Absent surface beats plausible zero (§3) |
 | Asserting a result through its boolean | 1888 sites across 35 test projects, measured on `origin/dev@259d0a5d` | Assert the result; the reason goes in the failure message (§9) |
 
 ---

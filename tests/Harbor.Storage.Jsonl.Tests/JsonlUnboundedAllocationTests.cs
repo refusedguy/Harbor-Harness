@@ -30,6 +30,7 @@
 // that is the old guard's failure point, and a CI runner that could do it would
 // not survive it.
 
+using System.Buffers;
 using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.TestKit;
@@ -163,6 +164,53 @@ public class JsonlUnboundedAllocationTests
         // drift with a JIT or a GC tweak.
         await Assert.That(reader.BufferSize).IsLessThanOrEqualTo(ChunkedLineReader.InitialBlockBytes);
         await Assert.That(stream.Length).IsGreaterThan(20L * MiB);
+    }
+
+    private static readonly byte[] DisposeMarker = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
+
+    [Test]
+    public async Task ChunkedLineReader_Dispose_ReturnsAndClearsTheBlock()
+    {
+        using var stream = new MemoryStream();
+        stream.Write(DisposeMarker);
+        stream.WriteByte((byte)'\n');
+        stream.Position = 0;
+
+        (int bufferSize, bool retainedMarker) = DisposeAndProbePool(stream);
+        TestContext.Current?.Output.WriteLine(
+            $"chunked-reader-dispose: bufferSize={bufferSize}, markerRetained={retainedMarker}");
+
+        await Assert.That(bufferSize).IsEqualTo(0);
+        await Assert.That(retainedMarker).IsFalse()
+            .Because("Dispose returns the block to ArrayPool.Shared blanked, not carrying session bytes");
+    }
+
+    /// <summary>
+    ///     Runs on the caller's thread so the read, dispose and pool rent share
+    ///     one per-thread ArrayPool cache.
+    /// </summary>
+    private static (int BufferSize, bool RetainedMarker) DisposeAndProbePool(Stream source)
+    {
+        var reader = new ChunkedLineReader(source);
+        if (!reader.Fill() || !reader.TryGetRecord(out _))
+        {
+            throw new InvalidOperationException("test fixture did not produce a record");
+        }
+
+        reader.Dispose();
+        int bufferSize = reader.BufferSize;
+
+        byte[] rented = ArrayPool<byte>.Shared.Rent(ChunkedLineReader.InitialBlockBytes);
+        try
+        {
+            bool retained = rented.AsSpan(0, ChunkedLineReader.InitialBlockBytes)
+                .IndexOf(DisposeMarker) >= 0;
+            return (bufferSize, retained);
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(rented);
+        }
     }
 
     [Test]
