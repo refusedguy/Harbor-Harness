@@ -34,12 +34,8 @@ import (
 	"harbor.local/gates/internal/gate"
 )
 
-// The synthetic producer file.
-//
-//	line  7  a real PublishAsync call
-//	line  8  a real PublishAsync call
-//	line 13  the same text inside a line COMMENT
-//	line 14  the same text inside a string LITERAL
+// The synthetic producer file: two methods that publish, one helper that
+// does not, and one comment/string pair that must never count as a call.
 const fixtureProducer = `using Harbor.Abstractions.Events;
 
 public sealed class Producer
@@ -47,6 +43,10 @@ public sealed class Producer
     public async Task Run(IEventBus bus)
     {
         await bus.PublishAsync(new TurnStartEvent(1)).ConfigureAwait(false);
+    }
+
+    public async Task AlsoRun(IEventBus bus)
+    {
         await bus.PublishAsync(new TurnEndEvent(1)).ConfigureAwait(false);
     }
 
@@ -66,7 +66,8 @@ public sealed class Bus
 }
 `
 
-// The synthetic subscriber file: the Subscribe call is on line 7.
+// The synthetic subscriber file: one method that subscribes and one that
+// does not, so a row anchored at the wrong method has to fail.
 const fixtureSubscriber = `namespace Harbor.Fixture;
 
 public sealed class Subscriber
@@ -75,6 +76,8 @@ public sealed class Subscriber
     {
         return bus.Subscribe((e, c) => ValueTask.CompletedTask);
     }
+
+    public void Noop() { }
 }
 `
 
@@ -91,28 +94,31 @@ public sealed class Hidden
 }
 `
 
-// The line numbers the fixtures state.
+// The line numbers the fixtures hold, and the symbol anchors they name.
 const (
 	producerSiteA  = 7
-	producerSiteB  = 8
+	producerSiteB  = 12
 	busDecl        = 5
 	subscriberSite = 7
+	producerAnchor = "Run,AlsoRun"
+	busAnchor      = "PublishAsync"
+	subAnchor      = "Subscribe"
 )
 
-// fixtureDoc renders a document whose producer block names the given spec
-// for the producer file.
+// fixtureDoc renders a document whose producer block names the given anchor
+// spec for each file.
 func fixtureDoc(producerSpec, busSpec, subscriberSpec string) string {
 	return strings.Join([]string{
 		"# Event topology",
 		"",
 		"```",
 		"producers (await PublishAsync directly)",
-		"  Producer ......................... src/Fixture/Producer.cs:" + producerSpec,
+		"  Producer ......................... src/Fixture/Producer.cs::" + producerSpec,
 		"        │ await _eventBus.PublishAsync(evt, ct)",
 		"        ▼",
-		"Bus.PublishAsync ................... src/Fixture/Bus.cs:" + busSpec,
+		"Bus.PublishAsync ................... src/Fixture/Bus.cs::" + busSpec,
 		"subscribers (all in-process)",
-		"  Subscriber ....................... src/Fixture/Subscriber.cs:" + subscriberSpec,
+		"  Subscriber ....................... src/Fixture/Subscriber.cs::" + subscriberSpec,
 		"```",
 		"",
 	}, "\n")
@@ -135,7 +141,7 @@ func fixtureTree(hidden bool) (string, []string) {
 		// tree carries a correct one. Without it every fixture would report
 		// a missing document, and a finding that every fixture carries is
 		// a finding nobody reads.
-		sinksDocPath: fixtureSinksDoc(fmt.Sprint(subscriberSite)),
+		sinksDocPath: fixtureSinksDoc(subAnchor),
 	}
 	if hidden {
 		files["src/Fixture/Hidden.cs"] = fixtureHidden
@@ -189,7 +195,7 @@ func fixtureSinksDoc(subscriberSpec string) string {
 		"",
 		"| Site | Verdict | Reason |",
 		"|---|---|---|",
-		"| `src/Fixture/Subscriber.cs:" + subscriberSpec + "` | mandatory | the fixture |",
+		"| `src/Fixture/Subscriber.cs::" + subscriberSpec + "` | mandatory | the fixture |",
 		"",
 	}, "\n")
 }
@@ -223,10 +229,7 @@ func selfTestRun() int {
 		fmt.Printf("      "+format+"\n", args...)
 	}
 
-	correct := fixtureDoc(
-		fmt.Sprintf("%d,%d", producerSiteA, producerSiteB),
-		fmt.Sprint(busDecl),
-		fmt.Sprint(subscriberSite))
+	correct := fixtureDoc(producerAnchor, busAnchor, subAnchor)
 
 	cases := []struct {
 		name     string
@@ -240,14 +243,20 @@ func selfTestRun() int {
 			doc:  correct,
 		},
 		{
-			name:     "a stale line number fires",
-			doc:      fixtureDoc(fmt.Sprintf("%d,%d", producerSiteA, producerSiteB+1), "5", "7"),
+			name:     "an anchor naming no method fires",
+			doc:      fixtureDoc(producerAnchor+",Ghost", busAnchor, subAnchor),
+			wantCode: "EVT-TOPO-ANCHOR-MISSING",
+			mustFail: true,
+		},
+		{
+			name:     "an anchor whose method holds no publish fires",
+			doc:      fixtureDoc("Helper", busAnchor, subAnchor),
 			wantCode: "EVT-TOPO-NOT-PUBLISH",
 			mustFail: true,
 		},
 		{
 			name:     "a missing call site fires",
-			doc:      fixtureDoc(fmt.Sprint(producerSiteA), "5", "7"),
+			doc:      fixtureDoc("Run", busAnchor, subAnchor),
 			wantCode: "EVT-TOPO-SITE-UNDOCUMENTED",
 			mustFail: true,
 		},
@@ -260,20 +269,20 @@ func selfTestRun() int {
 		},
 		{
 			name:     "a bus row that is not the declaration fires",
-			doc:      fixtureDoc(fmt.Sprintf("%d,%d", producerSiteA, producerSiteB), "2", "7"),
+			doc:      fixtureDoc(producerAnchor, "Helper", subAnchor),
 			wantCode: "EVT-TOPO-BUS-DECL",
 			mustFail: true,
 		},
 		{
-			name:     "a subscriber line without a Subscribe call fires",
-			doc:      fixtureDoc(fmt.Sprintf("%d,%d", producerSiteA, producerSiteB), "5", "3"),
+			name:     "a subscriber anchor without a Subscribe call fires",
+			doc:      fixtureDoc(producerAnchor, busAnchor, "Noop"),
 			wantCode: "EVT-TOPO-NOT-SUBSCRIBE",
 			mustFail: true,
 		},
 		{
-			name:     "a cited line past the end of the file fires",
-			doc:      fixtureDoc(fmt.Sprintf("%d,%d", producerSiteA, producerSiteB), "5", "900"),
-			wantCode: "EVT-TOPO-CITE-BLANK",
+			name:     "a subscriber anchor naming no method fires",
+			doc:      fixtureDoc(producerAnchor, busAnchor, "Ghost"),
+			wantCode: "EVT-TOPO-ANCHOR-MISSING",
 			mustFail: true,
 		},
 		{
@@ -312,8 +321,9 @@ func selfTestRun() int {
 		spec     string
 		mustFail bool
 	}{
-		{name: "the sinks table with a correct row is clean", spec: fmt.Sprint(subscriberSite)},
-		{name: "the sinks table with a drifted row fires", spec: "3", mustFail: true},
+		{name: "the sinks table with a correct row is clean", spec: subAnchor},
+		{name: "the sinks table with a non-subscriber anchor fires", spec: "Noop", mustFail: true},
+		{name: "the sinks table with a ghost anchor fires", spec: "Ghost", mustFail: true},
 	}
 	for _, c := range sinksCases {
 		codes, rows := scanSinksFixture(fixtureSinksDoc(c.spec))
@@ -352,6 +362,23 @@ func selfTestRun() int {
 	subSites := subscribeSites(strings.Split(fixtureSubscriber, "\n"))
 	if len(subSites) != 1 || subSites[0] != subscriberSite {
 		fail("the subscriber file has %v Subscribe call site(s), expected [%d]", subSites, subscriberSite)
+	}
+	producerSpans := methodSpans(strings.Split(fixtureProducer, "\n"))
+	for _, wantSpan := range []methodSpan{
+		{"Run", 5, 8},
+		{"AlsoRun", 10, 13},
+		{"Helper", 15, 15},
+	} {
+		found := false
+		for _, sp := range producerSpans {
+			if sp.name == wantSpan.name && sp.start <= wantSpan.start && sp.end >= wantSpan.end {
+				found = true
+			}
+		}
+		if !found {
+			fail("the producer method %s was not found as a span covering lines %d-%d: %v",
+				wantSpan.name, wantSpan.start, wantSpan.end, producerSpans)
+		}
 	}
 	// A helper whose NAME ends in PublishAsync is not a call site.
 	helper := []string{"private Task CompactAndPublishAsync() => Task.CompletedTask;"}

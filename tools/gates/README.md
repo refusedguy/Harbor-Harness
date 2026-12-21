@@ -164,6 +164,7 @@ it. `harbor-gates --list` prints the same table.
 | `codemod-test-events` | the hand-built test events and messages move onto the shared builders |
 | `codemod-tool-names` | the tool-name literals move onto the WellKnownTools catalog |
 | `coverage-report` | the per-project and per-file coverage report of a run |
+| `gen-artifacts` | the unified `--write` generator for the seam graph, plugin inventory, rule tiers and IPC union points |
 | `gen-e2e-shards` | the process plan of the headless Avalonia E2E suite |
 | `gen-seam-graph` | the committed seam graph still matches the tree |
 | `go-quality` | the Go sources of the gates: formatted, vet-clean, and registered |
