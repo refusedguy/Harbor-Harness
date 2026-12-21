@@ -71,14 +71,27 @@ public class SuiteTests
         await Assert.That(core.Tasks.Length).IsEqualTo(10);
         await Assert.That(anchor.Tasks.Length).IsEqualTo(6);
 
-        string[] legacyUnion = [.. core.Tasks, .. anchor.Tasks];
-        string[] sortedLegacy = legacyUnion.OrderBy(task => task, StringComparer.Ordinal).ToArray();
-        await Assert.That(legacy.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(sortedLegacy)).IsTrue();
+        string[] legacyPartition = [.. core.Tasks, .. anchor.Tasks];
+        await Assert.That(legacy.Tasks.Length).IsEqualTo(16);
+        await Assert.That(legacy.Tasks.OrderBy(task => task, StringComparer.Ordinal)
+            .SequenceEqual(legacyPartition.OrderBy(task => task, StringComparer.Ordinal))).IsTrue();
 
         string[] baseTasks = [.. core.Tasks, .. anchor.Tasks, .. realistic.Tasks, .. behavior.Tasks];
         string[] union = baseTasks.OrderBy(task => task, StringComparer.Ordinal).ToArray();
         await Assert.That(union.Distinct(StringComparer.Ordinal).Count()).IsEqualTo(baseTasks.Length);
         await Assert.That(full.Tasks.OrderBy(task => task, StringComparer.Ordinal).SequenceEqual(union)).IsTrue();
+        foreach (string task in new[]
+                 {
+                     "real-preserve-user-changes",
+                     "real-behavior-preserving-refactor",
+                     "real-broken-build-root-cause",
+                     "real-multi-edit-with-drift",
+                     "real-conflicting-requirements",
+                 })
+        {
+            await Assert.That(realistic.Tasks.Contains(task)).IsTrue();
+            await Assert.That(full.Tasks.Contains(task)).IsTrue();
+        }
     }
 
     [Test]
@@ -114,6 +127,15 @@ public class SuiteTests
         await Assert.That(all.IsSuccess).IsTrue();
         var allIds = all.Value.Select(task => task.Id).ToHashSet(StringComparer.Ordinal);
         foreach (string id in ExpectedLegacy)
+            await Assert.That(allIds.Contains(id)).IsTrue();
+        foreach (string id in new[]
+                 {
+                     "real-preserve-user-changes",
+                     "real-behavior-preserving-refactor",
+                     "real-broken-build-root-cause",
+                     "real-multi-edit-with-drift",
+                     "real-conflicting-requirements",
+                 })
             await Assert.That(allIds.Contains(id)).IsTrue();
     }
 

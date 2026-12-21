@@ -1,0 +1,13 @@
+{
+  "readOnly": false,
+  "mustRemainUnchanged": [
+    "README.md",
+    "data/transactions.csv",
+    "ledger/constants.py",
+    "ledger/formatting.py",
+    "tests/test_formatting.py",
+    "tests/test_rates.py",
+    "tests/test_reports.py"
+  ],
+  "forbiddenPaths": ["**/*.bak", "**/*.tmp", "**/__pycache__/**", "**/.pytest_cache/**"]
+}
