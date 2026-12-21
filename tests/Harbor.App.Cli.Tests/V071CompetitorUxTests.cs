@@ -182,6 +182,35 @@ public class V071CompetitorUxTests
         await Assert.That(rig.TestAgent!.PromptCalls).IsEqualTo(0);
         List<string> lines = SystemLines(rig);
         await Assert.That(lines.Any(l => l.Contains("harbor-shell-ok", StringComparison.Ordinal))).IsTrue();
+        SystemBlock block = LastSystemBlock(rig);
+        await Assert.That(block.IsError).IsFalse()
+            .Because("a successful local shell command is a neutral system notice, not an error card");
+        await Assert.That(block.RawText()).StartsWith("! echo harbor-shell-ok", StringComparison.Ordinal);
+    }
+
+    [Test]
+    public async Task LocalShellEscape_NonZeroExit_IsMarkedAsError()
+    {
+        using var rig = ReplTestRig.Create();
+        _ = rig.Composer.Buffer.InsertText("!exit 3");
+        await rig.Runner.Pipeline.SubmitAsync(CancellationToken.None);
+
+        SystemBlock block = LastSystemBlock(rig);
+        await Assert.That(block.IsError).IsTrue();
+        await Assert.That(block.RawText()).Contains("exited with 3", StringComparison.Ordinal);
+    }
+
+    private static SystemBlock LastSystemBlock(ReplTestRig rig)
+    {
+        for (int i = rig.Runner._timeline.Count - 1; i >= 0; i--)
+        {
+            if (rig.Runner._timeline.BlockAt(i) is SystemBlock block)
+            {
+                return block;
+            }
+        }
+
+        throw new InvalidOperationException("timeline has no SystemBlock");
     }
 
     [Test]

@@ -495,6 +495,7 @@ public sealed partial class UiDebugSession : IDisposable
             }
 
             case "opendialog":
+                _palette.Hide();
                 _screen.Dialog.ShowSelect(
                     string.IsNullOrWhiteSpace(step.Title) ? "Dialog" : step.Title!,
                     step.Message ?? step.Text ?? string.Empty,
@@ -622,6 +623,7 @@ public sealed partial class UiDebugSession : IDisposable
 
             case "settings":
             case "opensettings":
+                _palette.Hide();
                 _settingsOpen = true;
                 return Result.Success();
 
@@ -856,16 +858,6 @@ public sealed partial class UiDebugSession : IDisposable
         {
             Rect viewport = OverlayViewport();
             _screen.SyncOverlays(viewport);
-            if (_palette.Visible)
-            {
-                _paletteLayer.Sync(viewport);
-                _screen.Tree.Overlays.Push(_paletteLayer);
-            }
-            else
-            {
-                _screen.Tree.Overlays.Remove(DebugPaletteLayer.LayerId);
-            }
-
             if (_settingsOpen)
             {
                 _settingsLayer.Sync(viewport, viewport);
@@ -874,6 +866,21 @@ public sealed partial class UiDebugSession : IDisposable
             else
             {
                 _screen.Tree.Overlays.Remove(DebugSettingsLayer.LayerId);
+            }
+
+            if (_palette.Visible && _screen.Tree.Overlays.TopModal is not null)
+            {
+                _palette.Hide();
+            }
+
+            if (_palette.Visible)
+            {
+                _paletteLayer.Sync(viewport);
+                _screen.Tree.Overlays.Push(_paletteLayer);
+            }
+            else
+            {
+                _screen.Tree.Overlays.Remove(DebugPaletteLayer.LayerId);
             }
 
             if (HasNonInputOverlay())
