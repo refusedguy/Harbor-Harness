@@ -195,18 +195,15 @@ internal static partial class UnionExhaustivenessProbe
     ///     members are NOT declared with <c>[JsonDerivedType]</c>.
     /// </summary>
     /// <remarks>
-    ///     <b>Why not the MessagePack <c>[Union(n, typeof(T))]</c> tags.</b> They
+    ///     <b>Why not the MessagePack <c>[UnionTag(typeof(T), n)]</c> tags.</b> They
     ///     would be the symmetric choice to <see cref="ReadJsonDerivedTypes" />,
-    ///     but <c>MessagePack.UnionAttribute</c> exposes only <c>Key</c> as a
-    ///     public member in 3.1.x — the <c>typeof(T)</c> argument is not
-    ///     readable, so a tag census would yield tag numbers and no names, and
-    ///     the scan needs names. The type system is also the STRONGER source
-    ///     here: it names a subtype that was added without a matching
-    ///     <c>[Union]</c> tag, which the tag list would not. The one thing the
-    ///     tags add is "is every member tagged", and MessagePack's own analyzer
-    ///     plus <c>ProtocolSerializationTests</c> (which round-trips every
-    ///     subtype through the abstract base) already own that — a member with
-    ///     no tag fails to deserialize and fails there.
+    ///     but the type system is the STRONGER source here: it names a subtype
+    ///     that was added without a matching <c>[UnionTag]</c> tag, which the tag
+    ///     list would not. The one thing the tags add is "is every member
+    ///     tagged", and MessagePack's own analyzer plus
+    ///     <c>ProtocolSerializationTests</c> (which round-trips every subtype
+    ///     through the abstract base) already own that — a member with no tag
+    ///     fails to deserialize and fails there.
     /// </remarks>
     private static IReadOnlySet<string> ReadSubtypesOf(Type baseType)
     {
@@ -753,10 +750,10 @@ public sealed class ExhaustiveUnionSwitchRule
             ["LlmEvent"] = ["TextDeltaEvent", "ThinkingDeltaEvent", "ToolCallStartEvent", "StepFinishEvent"],
             ["ChatRole"] = ["User", "Assistant", "Tool", "ToolResult", "System", "Error"],
             // #485. The 14 the dispatch switch named, plus the one it did NOT:
-            // `PskAuthRequest` is `[Union(14, ...)]` and is consumed by the PSK
+            // `PskAuthRequest` is `[UnionTag(..., 14)]` and is consumed by the PSK
             // gate in `MessagePackRpcServer.ApplyPskGateAsync` before dispatch,
             // which is why it never needed an arm. `UpdateSessionRequest` is
-            // `[Union(15, ...)]`, appended for /cd over IPC attach.
+            // `[UnionTag(..., 15)]`, appended for /cd over IPC attach.
             ["HarborRequest"] =
             [
                 "StartAgentRequest", "AbortAgentRequest", "SendPromptRequest",

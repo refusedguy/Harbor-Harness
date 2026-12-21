@@ -136,7 +136,7 @@ internal sealed class ResilientFrameReader
 
             try
             {
-                var request = MessagePackSerializer.Deserialize<HarborRequest>(payload.AsMemory(0, payloadLength), cancellationToken: ct);
+                var request = WireCodec.DeserializeRequest(payload.AsSpan(0, payloadLength), ct);
                 return new(FrameReadOutcome.Request, request, null);
             }
             catch (OperationCanceledException)

@@ -19,8 +19,9 @@
 #       Roslyn (Microsoft.CodeAnalysis) and the reflection instantiator are no
 #       longer in the trim graph. No suppression was added — after #2596 the
 #       publish emits only the two third-party per-assembly rollups below
-#       (IL2104, IL3053), which satisfies #413's "no blanket suppression"
-#       criterion structurally rather than textually.
+#       (IL2104, IL3053, both MemoryPack.Core after MessagePack 4.1.1), which
+#       satisfies #413's "no blanket suppression" criterion structurally
+#       rather than textually.
 #
 #     recipe `minimal` (HARBOR_MINIMAL=true, the stripped profile the csproj
 #       calls the real AOT path) — not evaluated by this gate and unchanged by
@@ -106,6 +107,6 @@
 # ids the csproj did not cover) resolved when #1055s3 moved the plugin compile
 # pipeline out of the CLI process.
 
-IL2104 | warning | 2 | ACCEPTED | - | Per-assembly trim rollup inside referenced packages: MessagePack and MemoryPack.Core. #1055s3 dropped Microsoft.CodeAnalysis from the published graph, so its rollup is gone. Demoted by the csproj. Third-party internals, so there is no first-party site to triage; the former first-party IL2026 half was the GetTypes census removed by #2596.
+IL2104 | warning | 1 | ACCEPTED | - | Per-assembly trim rollup inside referenced packages: MemoryPack.Core only. MessagePack 4.1.1 emits no IL2104 rollup after the IPC formatter migration; #1055s3 dropped Microsoft.CodeAnalysis from the published graph. Demoted by the csproj. Third-party internals, so there is no first-party site to triage; the former first-party IL2026 half was the GetTypes census removed by #2596.
 
-IL3053 | warning | 2 | ACCEPTED | - | Per-assembly AOT rollup for MessagePack and MemoryPack.Core. Unchanged by #1055s3. The csproj records this id as UNIDENTIFIED, carried since before #747 and not matched to a documented diagnostic from this checkout. This publish is further evidence that it is a real per-assembly AOT rollup, but the identification is not confirmed, so the row stays ACCEPTED rather than being promoted on a guess.
+IL3053 | warning | 1 | ACCEPTED | - | Per-assembly AOT rollup for MemoryPack.Core only. MessagePack 4.1.1 no longer emits IL3053 in this publish; #1055s3 dropped Microsoft.CodeAnalysis. The csproj records this id as UNIDENTIFIED, carried since before #747 and not matched to a documented diagnostic from this checkout. This publish is further evidence that it is a real per-assembly AOT rollup, but the identification is not confirmed, so the row stays ACCEPTED rather than being promoted on a guess.

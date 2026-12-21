@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "description": "Independent MessagePack wire fixture: payloads encoded with the v3.1.12 wire rules (union [tag, fields...], Guid as 36-char string, DateTimeOffset/decimal as invariant strings) for v4 read/re-encode parity.",
+  "messages": [
+    {
+      "name": "request_start_agent",
+      "kind": "request",
+      "hex": "920093d92430303131323233332d343435352d363637372d383839392d616162626363646465656666a27331a4636f6465"
+    },
+    {
+      "name": "request_get_messages_page",
+      "kind": "request",
+      "hex": "921094d92430303131323233332d343435352d363637372d383839392d616162626363646465656666a2733119a8637572736f722d39"
+    },
+    {
+      "name": "request_subscribe_events",
+      "kind": "request",
+      "hex": "920b92d92430303131323233332d343435352d363637372d383839392d61616262636364646565666607"
+    },
+    {
+      "name": "response_ok_null",
+      "kind": "response",
+      "hex": "920092d92430303131323233332d343435352d363637372d383839392d616162626363646465656666c0"
+    },
+    {
+      "name": "response_ok_payload",
+      "kind": "response",
+      "hex": "920092d92430303131323233332d343435352d363637372d383839392d616162626363646465656666c403010203"
+    },
+    {
+      "name": "response_error",
+      "kind": "response",
+      "hex": "920192d92430303131323233332d343435352d363637372d383839392d616162626363646465656666a4626f6f6d"
+    },
+    {
+      "name": "response_event_envelope",
+      "kind": "response",
+      "hex": "920294d92430303030303030302d303030302d303030302d303030302d303030303030303030303030c40301020307a8636c69656e742d31"
+    }
+  ],
+  "domain": [
+    {
+      "name": "provider_id",
+      "type": "ProviderId",
+      "hex": "a8646565707365656b"
+    },
+    {
+      "name": "user_message",
+      "type": "AgentMessage",
+      "hex": "920098a27531a27331d921323032362d30312d30325430333a30343a30352e303030303030302b30303a3030a26869a4636f6465a26d31c0c0"
+    },
+    {
+      "name": "model_info",
+      "type": "ModelInfo",
+      "hex": "9aa26d31a8646565707365656bad446565705365656b20436861744008c3c2c394a131a132c0c0a66f70656e6169"
+    },
+    {
+      "name": "session",
+      "type": "Session",
+      "hex": "9fa27331a27031a92f746d702f776f726ba55469746c65a4636f6465a26d31a8646565707365656bd921323032362d30312d30325430333a30343a30352e303030303030302b30303a3030d921323032362d30312d30325430333a30343a30352e303030303030302b30303a30309aa4312e32350a141e283206c2c0a6706172656e7401a46d61696ec300"
+    },
+    {
+      "name": "tool_descriptor",
+      "type": "ToolDescriptor",
+      "hex": "97a472656164a452656164ab5265616420612066696c65b17b2274797065223a226f626a656374227d00ac7265616420736e697070657491ad67756964656c696e65206f6e65"
+    }
+  ]
+}

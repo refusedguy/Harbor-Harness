@@ -103,11 +103,15 @@ const fixtureLedger = `{
 const fixtureIpcSource = `namespace Harbor.Ipc.Protocol;
 
 [MessagePackObject]
-[Union(0, typeof(DemoRequest))]
+[UnionTag(typeof(DemoRequest), 0)]
+[UnionTag<DemoOtherRequest>(1)]
 public abstract record HarborRequest;
 
 [MessagePackObject]
 public sealed record DemoRequest : HarborRequest;
+
+[MessagePackObject]
+public sealed record DemoOtherRequest : HarborRequest;
 
 public enum HarborEventKind
 {
@@ -195,15 +199,15 @@ func selfTestRun() int {
 	if err != nil {
 		problems = append(problems, fmt.Sprintf("cannot read the IPC fixture: %v", err))
 	}
-	if err := os.WriteFile(ipcSourcePath, []byte(strings.Replace(string(source), "[Union(0,", "[Union(1,", 1)), 0o644); err != nil {
+	if err := os.WriteFile(ipcSourcePath, []byte(strings.Replace(string(source), "[UnionTag(typeof(DemoRequest), 0)]", "[UnionTag(typeof(DemoRequest), 2)]", 1)), 0o644); err != nil {
 		problems = append(problems, fmt.Sprintf("cannot mutate the IPC fixture: %v", err))
 	}
-	if code := checkAll(root, 1, 1); code != gate.Red {
+	if code := checkAll(root, 1, 2); code != gate.Red {
 		problems = append(problems, fmt.Sprintf("--check on a mutated IPC union returned %d, expected 1", code))
 	}
 
 	// A duplicate tag is a generator finding, not a silent overwrite.
-	if err := os.WriteFile(ipcSourcePath, []byte(strings.Replace(string(source), "[Union(0, typeof(DemoRequest))]", "[Union(0, typeof(DemoRequest))]\n[Union(0, typeof(DemoRequest))]", 1)), 0o644); err != nil {
+	if err := os.WriteFile(ipcSourcePath, []byte(strings.Replace(string(source), "[UnionTag(typeof(DemoRequest), 0)]", "[UnionTag(typeof(DemoRequest), 0)]\n[UnionTag(typeof(DemoRequest), 0)]", 1)), 0o644); err != nil {
 		problems = append(problems, fmt.Sprintf("cannot plant the duplicate tag: %v", err))
 	}
 	if code := writeAll(root); code != gate.Red {

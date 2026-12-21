@@ -66,7 +66,7 @@
 // measurements and are not in dispute, the class agrees with the enum's own
 // vocabulary and with the capability content (MessagePack framing in
 // `Harbor.Ipc.Client/Protocol/`, named pipes and broadcast fanout in
-// `Harbor.Ipc.Server`, pure `[Union]` request/response records and no I/O in
+// `Harbor.Ipc.Server`, pure `[UnionTag]` request/response records and no I/O in
 // `Harbor.Ipc.Abstractions`), and no edge is wrong. The doc is the artifact with
 // no measurement behind it.
 //

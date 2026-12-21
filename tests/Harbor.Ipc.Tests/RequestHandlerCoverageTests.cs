@@ -35,7 +35,7 @@ public class RequestHandlerCoverageTests
     ///     the wire union.
     /// </summary>
     /// <remarks>
-    ///     It carries no MessagePack <c>[Union(n, typeof(T))]</c> tag and lives
+    ///     It carries no MessagePack <c>[UnionTag(typeof(T), n)]</c> tag and lives
     ///     in this assembly, not in <c>Harbor.Ipc.Abstractions</c>, so the
     ///     explicit <see cref="HarborRequestTypes.All" /> census does not name
     ///     it and no handler can be registered for it. That is the honest way to
@@ -103,7 +103,7 @@ public class RequestHandlerCoverageTests
         // The equation, asserted rather than assumed: 17 members, 16 handlers,
         // 1 consumed by the PSK gate before dispatch ever reaches the dispatcher.
         await Assert.That(HarborRequestTypes.All.Count).IsEqualTo(17).Because(
-            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 17 [Union(n, typeof(T))] "
+            "src/Harbor.Ipc.Abstractions/Protocol/HarborRequest.cs declares 17 [UnionTag(typeof(T), n)] "
             + "tags, 0..16. If this count moved, the union moved, and the registry plus "
             + "HarborRequestTypes.HandledBeforeDispatch must move with it");
 
