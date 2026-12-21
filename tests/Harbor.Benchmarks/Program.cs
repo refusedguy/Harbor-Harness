@@ -1,4 +1,5 @@
 using BenchmarkDotNet.Configs;
+using BenchmarkDotNet.Reports;
 using BenchmarkDotNet.Running;
 namespace Harbor.Benchmarks;
 /// <summary>
@@ -17,8 +18,18 @@ internal static class Program
         // 15 min keeps that build from being killed on a loaded runner.
         var config = ManualConfig.Create(DefaultConfig.Instance)
             .WithBuildTimeout(TimeSpan.FromMinutes(15));
-        var summaries = BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config).ToList();
-        if (args.Contains("--list", StringComparer.Ordinal) || args.Contains("--info", StringComparer.Ordinal))
+        var summaries = new List<Summary>(BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args, config));
+        bool informational = false;
+        foreach (string arg in args)
+        {
+            if (arg is "--list" or "--info")
+            {
+                informational = true;
+                break;
+            }
+        }
+
+        if (informational)
             return 0;
         if (summaries.Count == 0)
         {
@@ -26,11 +37,38 @@ internal static class Program
             return 1;
         }
 
-        bool failed = summaries.Any(summary =>
-            summary.HasCriticalValidationErrors
-            || summary.GetNumberOfExecutedBenchmarks() == 0
-            || summary.Reports.Any(report => !report.Success));
-        if (failed)
+        int executed = 0;
+        bool failed = false;
+        foreach (Summary summary in summaries)
+        {
+            if (summary.HasCriticalValidationErrors)
+            {
+                failed = true;
+                break;
+            }
+
+            int count = summary.GetNumberOfExecutedBenchmarks();
+            executed += count;
+            if (count == 0)
+            {
+                failed = true;
+                break;
+            }
+
+            foreach (BenchmarkReport report in summary.Reports)
+            {
+                if (!report.Success)
+                {
+                    failed = true;
+                    break;
+                }
+            }
+
+            if (failed)
+                break;
+        }
+
+        if (failed || executed == 0)
         {
             Console.Error.WriteLine("Harbor.Benchmarks: at least one benchmark failed or reported no results.");
             return 1;
