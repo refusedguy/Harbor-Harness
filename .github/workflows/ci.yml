@@ -3233,7 +3233,8 @@ jobs:
             echo "### Selected projects"
             if [ -s "$RUNNER_TEMP/impact-list.json" ] && command -v jq >/dev/null 2>&1; then
               count=$(jq 'length' "$RUNNER_TEMP/impact-list.json")
-              echo "Selected **${count}** project(s)."
+              test_count=$(jq '[.[] | select(.isTest)] | length' "$RUNNER_TEMP/impact-list.json")
+              echo "Selected **${test_count}** test project(s) and **$((count - test_count))** other project(s)."
               echo
               jq -r '.[] | "| \(.project) | \(.isTest) | \(.buildOnly) | \(.reason) |"' "$RUNNER_TEMP/impact-list.json" \
                 | sed '1i | project | isTest | buildOnly | reason |\n|---|---|---|---|'
