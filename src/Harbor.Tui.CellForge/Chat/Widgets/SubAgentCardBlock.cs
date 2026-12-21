@@ -4,6 +4,7 @@ using System.Text.Json;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
+using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
@@ -792,7 +793,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
     }
 
     private static string FormatCost(decimal cost, bool costKnown) =>
-        costKnown ? "$" + cost.ToString("F4", CultureInfo.InvariantCulture) : "$?";
+        costKnown ? UsdCell.ToUsd(cost) : UsdCell.Unpriced;
 }
 
 /// <summary>
@@ -804,7 +805,7 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
 public sealed class SubAgentCardFeed : IDisposable
 {
     private readonly SubAgentCardBlock _block;
-    private readonly IDisposable _subscription;
+    private readonly EventSubscription _subscription;
     private readonly Dictionary<string, string> _toolSessions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StringBuilder> _pendingText = new(StringComparer.Ordinal);
     private readonly HashSet<string> _startedSessions = new(StringComparer.Ordinal);
@@ -815,7 +816,7 @@ public sealed class SubAgentCardFeed : IDisposable
         Ensure.NotNull(block);
         Ensure.NotNull(bus);
         _block = block;
-        _subscription = bus.Subscribe((AgentEvent evt, CancellationToken ct) =>
+        _subscription = new EventSubscription(bus, (AgentEvent evt, CancellationToken ct) =>
         {
             Apply(evt);
             return ValueTask.CompletedTask;

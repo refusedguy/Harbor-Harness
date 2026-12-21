@@ -457,6 +457,10 @@ public class KeyGateFamilyRules
         // the Char gate is the buffer one (refuse Ctrl/Alt, admit Shift), same
         // family as the other keyed cell panels above.
         new("CellForgeSessionSidebarPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeSessionSidebarPanel.cs"),
+        // Live sub-agent card: j/k/space navigation plus Enter/Esc transcript
+        // navigation with no text buffer; the Char gate is the buffer one
+        // (refuse Ctrl/Alt, admit Shift), same family as the keyed panels above.
+        new("SubAgentCardBlock", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SubAgentCardBlock.cs"),
     ];
 
     /// <summary>
