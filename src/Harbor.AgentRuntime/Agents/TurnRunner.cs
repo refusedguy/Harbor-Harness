@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using Harbor.Abstractions.Sessions;
 using Harbor.Application.Agents.Pipeline;
@@ -144,8 +145,17 @@ internal sealed class TurnRunner(
     private readonly object _toolTableGate = new();
     private IReadOnlyList<ToolDescriptor>? _lastResolvedTools;
     private ToolDefinition[]? _lastToolDefinitions;
-    private ToolDefinition[]? _lastMeasuredToolDefinitions;
-    private ToolDefinitionMetrics _lastToolDefinitionMetrics;
+
+    // Tool-definition sizes depend only on the resolved descriptor set, which
+    // frozen registries return as one stable reference. A process-wide weak
+    // cache keeps fresh loops over the same frozen set from re-serializing the
+    // table every turn, while the weak key lets an unfrozen list be collected.
+    private static readonly ConditionalWeakTable<object, ToolDefinitionMetricsHolder> ToolDefinitionMetricsCache = new();
+
+    private sealed class ToolDefinitionMetricsHolder(ToolDefinitionMetrics value)
+    {
+        public ToolDefinitionMetrics Value { get; } = value;
+    }
 
     // #1612: the history-shaping seam — truncation and the compacted view run
     // through this contract, never through the CompactionPolicy statics directly.
@@ -650,7 +660,7 @@ internal sealed class TurnRunner(
         ContextObservabilitySnapshot? contextSnapshot = null;
         if (activity is not null)
         {
-            ToolDefinitionMetrics toolMetrics = GetOrMeasureToolDefinitions(toolDefs);
+            ToolDefinitionMetrics toolMetrics = GetOrMeasureToolDefinitions(toolDefs, resolvedTools);
             contextSnapshot = ContextObservability.Measure(
                 systemPrompt,
                 toolMetrics,
@@ -1566,28 +1576,22 @@ internal sealed class TurnRunner(
     }
 
     /// <summary>
-    ///     Cold-path measurement of the API tool table, cached alongside the
-    ///     table so an unchanged resolved set is measured once per process.
+    ///     Cold-path measurement of the API tool table, cached by the resolved
+    ///     descriptor set reference so a frozen set is measured once per process.
     /// </summary>
-    private ToolDefinitionMetrics GetOrMeasureToolDefinitions(ToolDefinition[] toolDefs)
+    private static ToolDefinitionMetrics GetOrMeasureToolDefinitions(
+        ToolDefinition[] toolDefs,
+        IReadOnlyList<ToolDescriptor> resolvedTools)
     {
-        lock (_toolTableGate)
+        if (ToolDefinitionMetricsCache.TryGetValue(resolvedTools, out ToolDefinitionMetricsHolder? cached))
         {
-            if (ReferenceEquals(_lastMeasuredToolDefinitions, toolDefs))
-            {
-                return _lastToolDefinitionMetrics;
-            }
+            return cached.Value;
         }
 
         ToolDefinitionMetrics measured = ContextObservability.MeasureToolDefinitions(toolDefs);
-
-        lock (_toolTableGate)
-        {
-            _lastMeasuredToolDefinitions = toolDefs;
-            _lastToolDefinitionMetrics = measured;
-        }
-
-        return measured;
+        return ToolDefinitionMetricsCache
+            .GetValue(resolvedTools, _ => new ToolDefinitionMetricsHolder(measured))
+            .Value;
     }
 
     /// <summary>

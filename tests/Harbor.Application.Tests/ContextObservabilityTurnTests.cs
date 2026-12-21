@@ -65,7 +65,8 @@ public class ContextObservabilityTurnTests
             new MessageConverter(),
             NullLogger<AgentLoop>.Instance);
 
-        Result result = await loop.RunAsync(TestSessionContext.Create(), agent);
+        TestSessionContext session = TestSessionContext.Create(TestMessages.User("hello"));
+        Result result = await loop.RunAsync(session, agent);
 
         await Assert.That(result).IsSuccessful();
         Activity? turn = stopped.LastOrDefault(activity => activity.DisplayName == "Turn");
