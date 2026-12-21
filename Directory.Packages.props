@@ -489,8 +489,8 @@
       and a DomainMessagePackFormatterFactory; WireCodec composes that factory
       with DefaultAot and keeps v3's permissive nullable/required validation.
       Golden v3 wire fixtures and byte-parity tests pin IPC compatibility;
-      IpcSerializationBenchmark measures latency and allocations, with how to
-      record both the v3 and v4 sides in docs/BENCHMARKS.md (not yet recorded).
+      IpcSerializationBenchmark measures latency and allocations, with both
+      the v3 and v4 sides recorded in docs/BENCHMARKS.md.
     -->
     <PackageVersion Include="MessagePack" Version="4.1.1" />
     <PackageVersion Include="SerializerFoundation" Version="1.4.2" />

@@ -1,6 +1,6 @@
 # Benchmarks — Harbor
 
-> **Sources.** Numbers below come from two environments — do not compare raw values across them:
+> **Sources.** Numbers below come from several environments — do not compare raw values across them:
 > - **CI-short** — PR `benchmark` job (`.github/workflows/benchmark.yml`, `ubuntu-latest`, `taskset -c 1`,
 >   `--job Short`). Three runs on three different runners, so do not compare raw means across them:
 >   2026-09-09 (AMD EPYC 9V74, .NET 10.0.12, BDN 0.15.8) for `*PermissionRuleset*` + `*Registry*`;
@@ -11,6 +11,10 @@
 >   `ProviderRegistryBenchmark`, `ToolRegistryBenchmark`. `*EventBusBenchmark*` matches two more:
 >   `EventBusBenchmark` and `EventBusBenchmarkFanout`. No other row in this file is produced by that
 >   job — in particular the `*Delivery*` rows of §5.3 are still code-only, the job does not run them.
+> - **Same-runner A/B (benchmark-only temp branches)** — 2026-12-22, GitHub-hosted `ubuntu-latest`
+>   (one runner, CPU listed inline), .NET 11.0.1, BDN 0.16.0-preview.2, `taskset -c 1`,
+>   `[SimpleJob(warmup 3 / iter 5)]`. Produced only the `*IpcSerializationBenchmark*` rows under
+>   "IPC serialization benchmark (MessagePack 4.1.1)". Not the PR `benchmark` job.
 > - **Local full runs** — 2026-08-22 (i5-8250U, .NET 10.0.10) plus UiStore/streaming rows from 2026-09-10
 >   (machine n/a). Since #46 all classes use unified `[SimpleJob(warmup 3 / iter 5)]`; older rows were
 >   measured with mixed configs (2/3 or 3/10), so absolute values will shift on re-measure.
@@ -37,25 +41,168 @@
 ## IPC serialization benchmark (MessagePack 4.1.1)
 
 `tests/Harbor.Benchmarks/IpcSerializationBenchmark.cs` measures the v4
-`WireCodec` domain and event serialization/deserialization latency and
-allocations for prepared agent-message, session and event payloads.
+`WireCodec` domain, event, union and session-page serialization/deserialization
+latency and allocations for prepared payloads. The same class ran on two
+benchmark-only branches, one pinned to MessagePack 3.1.12 and one to 4.1.1, in a
+single GitHub Actions job on one runner so CPU, runtime and BDN settings match.
 
-**Status: ⏳ not yet measured.** No v4 `IpcSerializationBenchmark` row is
-recorded in this document, and there is no same-harness v3.1.12 baseline.
-The historical `IpcFramingBenchmark` row under "Key numbers — local full runs"
-(`WireCodec roundtrip 64B`, 2026-08-22, .NET 10.0.10) is a different
-machine/runtime and measures framing roundtrip, so do not use it as a direct
-baseline.
+- **Run:** [50892815757](https://github.com/refusedguy/Harbor-Harness/actions/runs/50892815757)
+  (2026-12-22, GitHub-hosted `ubuntu-latest`: AMD EPYC 9V45, 4 logical CPUs; .NET SDK 11.0.101 /
+  runtime 11.0.1, X64 RyuJIT x86-64-v4; BDN 0.16.0-preview.2; `taskset -c 1`;
+  `SimpleJob(warmup 3 / iter 5)`).
+- **Commits:** v4 `397f4b45ceeabd76d50d5d90e989df2a90da405b`
+  (`w11/msgpack-bench-v4`), v3 `b2b1a46b23e18835abddaf759a3b5c52663ff0e6`
+  (`w11/msgpack-bench-v3`). Both branches are benchmark-only and are not part
+  of the PR.
+- **Commands (run sequentially in the same job, one checkout each):**
+  ```bash
+  dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
+  cd tests/Harbor.Benchmarks
+  taskset -c 1 dotnet run -c Release --no-build -- --filter '*IpcSerializationBenchmark*'
+  ```
+- **Workload:** `MessageCount=16/64` is that many `UserMessage` +
+  `AssistantMessage` pairs (256-byte user text, 512-byte text part, a tool call);
+  event rows use one `HarborEventMessageUpdate`; session rows use four `Session`
+  records with metadata; page rows use the prepared message sequence; request
+  and response rows use a real `CreateSessionRequest` / `OkResponse` carrying
+  that page. The class doc lists the 7-field measurement contract.
+- **Artifacts:** `benchmarkdotnet-results-ab` (`v3/` and `v4/` CSV, HTML and
+  GitHub markdown reports).
 
-Reproduce both sides on the same host and runtime:
+Negative latency delta means v4 is faster. Allocation columns are
+runner-independent.
 
-```bash
-# 1. copy tests/Harbor.Benchmarks/IpcSerializationBenchmark.cs onto a clean
-#    MessagePack 3.1.12 checkout (for example origin/dev before this change)
-# 2. run the filter on that checkout, then on the v4 branch
-dotnet run -c Release --project tests/Harbor.Benchmarks \
-  -- --filter '*IpcSerializationBenchmark*' --buildTimeout 600 --keepFiles
-```
+#### MessageCount=16
+
+| Operation | v3.1.12 mean | v4.1.1 mean | Delta latency | v3.1.12 allocated | v4.1.1 allocated | Delta allocated |
+|---|--:|--:|--:|--:|--:|--:|
+| WireCodec.SerializeDomain (AgentMessage list) | 5,024.6 ns | 4,449.4 ns | -11.4% | 20,544 B | 20,520 B | -24 B |
+| WireCodec.DeserializeDomain (AgentMessage list) | 20,361.3 ns | 17,111.4 ns | -16.0% | 45,520 B | 45,496 B | -24 B |
+| WireCodec.SerializeDomain (Session list) | 810.5 ns | 642.8 ns | -20.7% | 1,928 B | 1,840 B | -88 B |
+| WireCodec.DeserializeDomain (Session list) | 2,471.9 ns | 2,010.4 ns | -18.7% | 3,376 B | 3,352 B | -24 B |
+| WireCodec.SerializeEventData (MessageUpdate) | 88.0 ns | 76.5 ns | -13.1% | 784 B | 784 B | 0 |
+| WireCodec.DeserializeEventData (MessageUpdate) | 94.7 ns | 58.5 ns | -38.3% | 792 B | 792 B | 0 |
+| SessionMessagePageCodec.Serialize | 5,005.8 ns | 4,302.6 ns | -14.0% | 20,528 B | 20,528 B | 0 |
+| SessionMessagePageCodec.Deserialize | 20,157.2 ns | 17,212.7 ns | -14.6% | 45,568 B | 45,568 B | 0 |
+| MessagePackSerializer.Serialize&lt;HarborRequest&gt; | 112.6 ns | 43.4 ns | -61.4% | 104 B | 104 B | 0 |
+| MessagePackSerializer.Deserialize&lt;HarborRequest&gt; | 226.9 ns | 144.8 ns | -36.2% | 232 B | 232 B | 0 |
+| MessagePackSerializer.Serialize&lt;HarborResponse&gt; | 574.1 ns | 512.4 ns | -10.7% | 15,536 B | 15,536 B | 0 |
+| MessagePackSerializer.Deserialize&lt;HarborResponse&gt; | 675.8 ns | 408.2 ns | -39.6% | 15,536 B | 15,536 B | 0 |
+
+#### MessageCount=64
+
+| Operation | v3.1.12 mean | v4.1.1 mean | Delta latency | v3.1.12 allocated | v4.1.1 allocated | Delta allocated |
+|---|--:|--:|--:|--:|--:|--:|
+| WireCodec.SerializeDomain (AgentMessage list) | 19,999.5 ns | 15,357.5 ns | -23.2% | 81,600 B | 81,576 B | -24 B |
+| WireCodec.DeserializeDomain (AgentMessage list) | 82,655.4 ns | 66,702.1 ns | -19.3% | 181,840 B | 181,816 B | -24 B |
+| WireCodec.SerializeDomain (Session list) | 781.8 ns | 641.9 ns | -17.9% | 1,928 B | 1,840 B | -88 B |
+| WireCodec.DeserializeDomain (Session list) | 2,495.8 ns | 2,006.8 ns | -19.6% | 3,376 B | 3,352 B | -24 B |
+| WireCodec.SerializeEventData (MessageUpdate) | 89.2 ns | 67.0 ns | -24.8% | 784 B | 784 B | 0 |
+| WireCodec.DeserializeEventData (MessageUpdate) | 92.0 ns | 49.9 ns | -45.8% | 792 B | 792 B | 0 |
+| SessionMessagePageCodec.Serialize | 18,808.2 ns | 15,130.8 ns | -19.6% | 81,584 B | 81,584 B | 0 |
+| SessionMessagePageCodec.Deserialize | 83,390.7 ns | 62,742.9 ns | -24.8% | 181,888 B | 181,888 B | 0 |
+| MessagePackSerializer.Serialize&lt;HarborRequest&gt; | 109.3 ns | 42.3 ns | -61.3% | 104 B | 104 B | 0 |
+| MessagePackSerializer.Deserialize&lt;HarborRequest&gt; | 220.3 ns | 142.1 ns | -35.5% | 232 B | 232 B | 0 |
+| MessagePackSerializer.Serialize&lt;HarborResponse&gt; | 2,387.5 ns | 2,001.5 ns | -16.2% | 62,000 B | 62,000 B | 0 |
+| MessagePackSerializer.Deserialize&lt;HarborResponse&gt; | 1,600.9 ns | 1,549.5 ns | -3.2% | 62,000 B | 62,000 B | 0 |
+
+**Result:** all 24 row point estimates are lower for v4.1.1; the smallest,
+`Deserialize<HarborResponse>` at `MessageCount=64` (-3.2%), is inside its
+reported error values (v3 254.0 ns, v4 525.9 ns). Allocations
+are flat or lower: message-list rows -24 B, session-list serialize -88 B and
+deserialize -24 B, all other rows identical. The largest wins are
+`Serialize<HarborRequest>` (-61.4% / -61.3%), `DeserializeEventData`
+(-38.3% / -45.8%), and `Deserialize<HarborResponse>` at 16 messages (-39.6%).
+
+### NativeAOT diagnostics delta (v0.9.1 -> MessagePack 4.1.1)
+
+- **Run:** [50885947788](https://github.com/refusedguy/Harbor-Harness/actions/runs/50885947788)
+  (`dev-diagnostics.yml` on `w11/msgpack-v4` @ `23a2aab0`; later commits on the PR touch only
+  tests/docs, so the product code is the same). Artifact: `dev-diagnostics-aot-linux-x64`.
+- **Baseline:** `/home/nbook/Projects/harbor-w11/artifacts/dev-diagnostics-v091` (v0.9.1
+  `dev-diagnostics` AOT build) and `/home/nbook/Projects/harbor-w11/reports/measure-v090-v091-same-harness.txt`.
+- **Command:** `nativeaot_metrics.sh <Harbor.App.Cli> <Harbor.App.Cli.map.xml> <outdir>`
+  (shell copy of `/home/nbook/Projects/harbor-w11/scripts/nativeaot_metrics.sh`).
+
+Diagnostics binaries keep debug info and symbols, so the file-size delta includes debug/symbol
+sections; the ELF section and ILC map rows isolate the code/data change.
+
+| Metric | v0.9.1 | v4.1.1 | Delta |
+|---|--:|--:|--:|
+| File size (bytes) | 107,274,632 | 103,411,296 | -3,863,336 (-3.60%) |
+| `.text` | 1,446,866 | 1,429,138 | -17,728 (-1.23%) |
+| `__managedcode` | 14,873,335 | 14,925,351 | +52,016 (+0.35%) |
+| `__unbox` | 56,565 | 49,761 | -6,804 (-12.03%) |
+| `.rodata` | 9,403,688 | 8,803,752 | -599,936 (-6.38%) |
+| `.dotnet_eh_table` | 1,961,112 | 1,937,307 | -23,805 (-1.21%) |
+| `.eh_frame` | 3,156,920 | 2,992,368 | -164,552 (-5.21%) |
+| `.hydrated` | 9,192,080 | 8,702,536 | -489,544 (-5.33%) |
+| `.symtab` / `.strtab` | 9,504,144 / 55,165,857 | 8,962,536 / 52,920,693 | -541,608 / -2,245,164 |
+| `.debug_info` / `.debug_line` / `.debug_loc` / `.debug_str` | 4,805,974 / 986,445 / 1,644,396 / 1,773,766 | 4,646,082 / 977,143 / 1,615,736 / 1,727,153 | -159,892 / -9,302 / -28,660 / -46,613 |
+| ILC map total (nodes / bytes) | 375,930 / 36,331,224 | 352,274 / 35,225,599 | -23,656 (-6.29%) / -1,105,625 (-3.04%) |
+| `Harbor.Ipc.Abstractions`-owned nodes (`Harbor_Ipc_Abstractions_*`) | 1,475 / 361,821 B | 2,911 / 870,370 B | +1,436 / +508,549 B (+140.6%) |
+| `Harbor.Ipc.Abstractions`-referencing nodes (Name contains `Harbor_Ipc_Abstractions`) | 5,208 / 531,647 B | 11,158 / 1,191,032 B | +5,950 / +659,385 B (+124.0%) |
+
+Top ILC map node deltas:
+
+| Node type | v0.9.1 (bytes / count) | v4.1.1 (bytes / count) | Delta |
+|---|--:|--:|--:|
+| MethodCode | 14,654,132 / 78,151 | 14,711,982 / 72,858 | +57,850 / -5,293 |
+| ConstructedEEType | 6,074,360 / 53,362 | 5,783,556 / 52,053 | -290,804 / -1,309 |
+| GCInfo | 2,232,613 / 78,151 | 2,206,293 / 72,858 | -26,320 / -5,293 |
+| DehydratedData | 4,798,566 / 1 | 4,585,766 / 1 | -212,800 |
+| Metadata | 1,589,808 / 1 | 1,515,391 / 1 | -74,417 |
+| InterfaceDispatchCellSection | 303,328 / 1 | 296,464 / 1 | -6,864 |
+| InterfaceDispatchMap | 174,426 / 5,931 | 170,644 / 5,789 | -3,782 / -142 |
+| InterfaceDispatchCellInfoSection | 33,973 / 1 | 34,102 / 1 | +129 |
+
+The main map growth is inside `Harbor.Ipc.Abstractions` (+508,549 B owned, 1,448 `MethodCode`
+formatter nodes vs 730 in v3), because v4 replaces the single v3 resolver with generated
+generic-buffer formatters. Total method code grows +57,850 B, while other node families
+shrink more (ConstructedEEType -290,804 B, DehydratedData -212,800 B, generic dictionaries
+also down); total ILC map bytes fall by 1,105,625 B and the binary by 3,863,336 B.
+
+### Startup and memory (same-host paired run)
+
+- **Host:** local linux-x64, 8 CPUs; both binaries copied to the same filesystem
+  (`/tmp/opencode/measure-v4/bin-v091`, `bin-v4`) and run back-to-back on copies of
+  `/home/nbook/Projects/harbor-w11/tmp/measure-v091/home-{tiny,long5000,min5000,big3mb}`.
+- **Commands:** `measure_v090.sh <binary> <home> <session> <socket> <label>` (serve + attach),
+  `measure_cold_v090.sh <binary> <label>` x3 (fresh home), `tools/startup-budget.sh --binary <binary>`
+  (report-only: host I/O pressure was above 50), and `aot_workload_timing.sh <binary> <label> 7`.
+
+Serve/attach memory (MB; `serve_at_attach` sampled while `attach --session` is connected):
+
+| Fixture | serve HWM v0.9.1 | serve HWM v4 | Delta | serve PSS v0.9.1 | serve PSS v4 | Delta | attach HWM v0.9.1 | attach HWM v4 | Delta |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| tiny | 52.3 | 47.0 | -5.3 (-10.1%) | 32.8 | 30.1 | -2.7 | 49.2 | 47.4 | -1.8 (-3.7%) |
+| long5000 | 52.0 | 46.7 | -5.3 (-10.2%) | 32.7 | 30.1 | -2.6 | 49.3 | 47.3 | -2.0 (-4.1%) |
+| min5000 | 52.0 | 46.4 | -5.6 (-10.8%) | 32.6 | 29.6 | -3.0 | 48.7 | 47.6 | -1.1 (-2.3%) |
+| big3mb | 51.8 | 46.8 | -5.0 (-9.7%) | 32.5 | 29.9 | -2.6 | 49.0 | 47.5 | -1.5 (-3.1%) |
+
+Cold serve (`serve` on a fresh home, 3 runs each):
+
+| Metric | v0.9.1 | v4 | Delta |
+|---|--:|--:|--:|
+| HWM (MB) | 47.2 / 46.8 / 46.8 | 46.0 / 45.7 / 46.0 | median 46.8 -> 46.0 (-0.8) |
+| PSS (MB) | 40.3 / 40.0 / 39.9 | 39.1 / 38.8 / 39.2 | median 40.0 -> 39.1 (-0.9) |
+
+Startup (all probes within budget; timings within noise, peak RSS lower):
+
+| Probe | v0.9.1 | v4 | Delta |
+|---|--:|--:|--:|
+| `startup-budget` version total / peak RSS | 58 ms / 41.2 MB | 68 ms / 40.2 MB | -1.0 MB RSS; median 7-run `--version` 61 -> 61 ms |
+| `startup-budget` providers total / peak RSS | 72 ms / 48.7 MB | 71 ms / 46.9 MB | -1.8 MB RSS; median 7-run `providers` 76 -> 73 ms |
+| `startup-budget` serve total / wall / peak RSS | 71 ms / 111 ms / 48.7 MB | 79 ms / 110 ms / 46.9 MB | -1.8 MB RSS; wall within noise |
+| 7-run medians `--version` / `--help` / `providers` | 61 / 62 / 76 ms | 61 / 61 / 73 ms | within noise |
+
+The earlier same-host baseline report (`measure-v090-v091-same-harness.txt`, 2026-12-21)
+recorded v0.9.1 serve HWM 55.1 / 60.3 / 58.3 / 63.4 MB and cold HWM 48.3-48.4 MB, with
+startup probes 73 / 90 / 87 ms and 40.9 / 49.6 / 49.2 MB peak RSS; the paired rerun's
+v0.9.1 values on copied fixtures are lower (52.3 / 52.0 / 52.0 / 51.8 MB serve HWM and
+46.8-47.2 MB cold), so the paired delta above is the comparable one. Against both v0.9.1
+sets v4 is lower (paired -5.0..-5.6 MB; baseline report -8.1..-16.6 MB), and startup
+probes stay within the baseline envelope.
 
 ## Bottlenecks (P0→P3, measured)
 
