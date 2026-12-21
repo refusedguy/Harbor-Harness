@@ -437,17 +437,20 @@ public class ContextObservabilityTests
         return total;
     }
 
+    private static JsonDocument ManyToolSchema(int index) => JsonDocument.Parse(
+        "{\"type\":\"object\",\"properties\":{\"arg_" + index
+        + "\":{\"type\":\"string\",\"description\":\"Synthetic argument schema field number "
+        + index + " for context measurement.\"}}}");
+
     private static ToolDescriptor[] BuildManyDescriptors(int count)
     {
         var descriptors = new ToolDescriptor[count];
         for (int i = 0; i < count; i++)
         {
-            JsonDocument schema = JsonDocument.Parse(
-                $$"""{"type":"object","properties":{"arg_{{i}}":{"type":"string","description":"Synthetic argument schema field number {{i}} for context measurement."}}}""");
             descriptors[i] = Descriptor(
                 $"tool_{i:000}",
                 $"Synthetic tool {i} used to measure a large definition table.",
-                schema,
+                ManyToolSchema(i),
                 $"tool_{i:000}: synthetic tool");
         }
         return descriptors;
@@ -458,12 +461,10 @@ public class ContextObservabilityTests
         var definitions = new ToolDefinition[count];
         for (int i = 0; i < count; i++)
         {
-            JsonDocument schema = JsonDocument.Parse(
-                $$"""{"type":"object","properties":{"arg_{{i}}":{"type":"string","description":"Synthetic argument schema field number {{i}} for context measurement."}}}""");
             definitions[i] = Definition(
                 $"tool_{i:000}",
                 $"Synthetic tool {i} used to measure a large definition table.",
-                schema);
+                ManyToolSchema(i));
         }
         return definitions;
     }
