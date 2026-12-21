@@ -18,6 +18,7 @@ internal static partial class HostBuilder
 
         bool interactiveTui = TuiMode.WillEnterInteractiveTui(args);
         List<ILoggerProvider> providers = [];
+        ConsoleLoggerProvider? consoleProvider = null;
 
         var fileProvider = HarborLogManager.Current;
         if (fileProvider is not null)
@@ -31,7 +32,8 @@ internal static partial class HostBuilder
         }
         else if (logLevel <= LogLevel.Information)
         {
-            providers.Add(CreateSimpleConsoleProvider());
+            consoleProvider = CreateSimpleConsoleProvider();
+            providers.Add(consoleProvider);
         }
 
         var filterOptions = new LoggerFilterOptions { MinLevel = logLevel };
@@ -46,15 +48,16 @@ internal static partial class HostBuilder
         filterOptions.AddFilter("System.Net.Http", httpLogLevel);
         filterOptions.AddFilter("Microsoft.Extensions.Http", httpLogLevel);
 
-        var loggerFactory = new LoggerFactory(Array.Empty<ILoggerProvider>(), filterOptions);
-        foreach (ILoggerProvider provider in providers)
-            loggerFactory.AddProvider(provider);
+        // LoggerFactory(providers) does not dispose its providers. Keep that
+        // for the process-shared file provider, and dispose only the console
+        // provider this host created so its queue drains before Dispose returns.
+        var innerFactory = new LoggerFactory(providers, filterOptions);
+        ILoggerFactory hostFactory = consoleProvider is null
+            ? innerFactory
+            : new DisposingHostLoggerFactory(innerFactory, consoleProvider);
 
-        // The same factory serves composition-time logging and ILogger<T>
-        // resolution in the built host. Registered as a factory so the
-        // container owns disposal of the console provider's background queue.
-        builder.Services.AddSingleton<ILoggerFactory>(_ => loggerFactory);
-        return loggerFactory;
+        builder.Services.AddSingleton<ILoggerFactory>(_ => hostFactory);
+        return hostFactory;
     }
 
     private static ConsoleLoggerProvider CreateSimpleConsoleProvider()
@@ -113,6 +116,27 @@ internal static partial class HostBuilder
                 LogLevel.Critical => "crit: ",
                 _ => "????: ",
             });
+        }
+    }
+
+    private sealed class DisposingHostLoggerFactory(
+        ILoggerFactory inner,
+        ILoggerProvider ownedProvider) : ILoggerFactory
+    {
+        public ILogger CreateLogger(string categoryName) => inner.CreateLogger(categoryName);
+
+        public void AddProvider(ILoggerProvider provider) => inner.AddProvider(provider);
+
+        public void Dispose()
+        {
+            try
+            {
+                ownedProvider.Dispose();
+            }
+            finally
+            {
+                inner.Dispose();
+            }
         }
     }
 
