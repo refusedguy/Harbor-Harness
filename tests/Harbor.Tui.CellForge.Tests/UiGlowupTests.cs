@@ -75,6 +75,32 @@ public class UiGlowupTests
         }
     }
 
+    [Test]
+    public async Task LightTheme_SecondaryStyles_UseExplicitMutedColor_AndClearAa()
+    {
+        TerminalColorPalette.Apply(HarborTheme.HarborLight);
+        ChatPalette.UnpinFrame();
+
+        await Assert.That(ChatPalette.Dim.Fg).IsEqualTo(ChatPalette.Muted);
+        await Assert.That(ChatPalette.Dim.Attrs).IsEqualTo(StyleAttr.None);
+        await Assert.That(ChatPalette.System.Fg).IsEqualTo(ChatPalette.Muted);
+        await Assert.That(ChatPalette.System.Attrs).IsEqualTo(StyleAttr.Italic);
+
+        RgbColor[] surfaces =
+        [
+            HarborTheme.HarborLight.Background,
+            HarborTheme.HarborLight.Panel,
+            HarborTheme.HarborLight.Surface,
+            HarborTheme.HarborLight.Surface2,
+        ];
+        foreach (RgbColor surface in surfaces)
+        {
+            double ratio = Accessibility.ContrastRatio(HarborTheme.HarborLight.Muted, surface);
+            await Assert.That(ratio).IsGreaterThanOrEqualTo(Accessibility.TextAaRatio)
+                .Because($"harbor-light secondary text on {surface} = {ratio:F2}");
+        }
+    }
+
     // ── 256 / 16 / NO_COLOR palette projections ───────────────────────────
 
     [Test]

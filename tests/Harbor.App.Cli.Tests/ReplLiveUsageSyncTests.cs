@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.App.Cli.Repl;
+using Harbor.App.Cli.Repl.Commands;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
@@ -138,6 +139,36 @@ public class ReplLiveUsageSyncTests
         await Assert.That(side.TokensOut).IsEqualTo(50);
         await Assert.That(side.TokensCacheRead).IsEqualTo(600);
         await Assert.That(side.TokensCacheWrite).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Undo_KeepsSessionUsageSnapshot_InsteadOfZeroingCacheAndCost()
+    {
+        var store = new MemorySessionStore();
+        Session created = (await store.CreateAsync("/tmp", "code", "test", "test-model")).Value;
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.User("first", id: "m1", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.Assistant("one", id: "m2", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.User("second", id: "m3", sessionId: created.Id));
+        _ = await store.AppendMessageAsync(created.Id, TestMessages.Assistant("two", id: "m4", sessionId: created.Id));
+        using var rig = ReplTestRig.Create(sessionStore: store, session: created);
+        await rig.Runner.LoadInitialHistoryAsync(CancellationToken.None);
+        _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.Agent(new SessionStatsEvent(created.Id, PersistedUsage)));
+        _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
+
+        await new UndoCommand().ExecuteAsync(
+            new ReplCommandContext(rig.Runner, "undo"),
+            CancellationToken.None);
+        _ = rig.Runner.Pipeline.RefreshUsageIfDirty();
+
+        var snapshot = ReplLifecycle.BuildStatusSnapshot(null, rig.Runner._replStore.State, 20, 40);
+        string footer = StatusProjector.ProjectFooter(snapshot);
+        SideBarState side = rig.Screen.Sidebar!.State;
+        await Assert.That(footer).Contains("10.0K↑ 500↓");
+        await Assert.That(footer).Contains("cache 25%");
+        await Assert.That(footer).Contains("$0.0123");
+        await Assert.That(side.TokensCacheRead).IsEqualTo(5_000);
+        await Assert.That(side.TokensCacheWrite).IsEqualTo(5_000);
+        await Assert.That(Math.Abs(side.CostUsd - 0.0123)).IsLessThan(1e-9);
     }
 
     private static string PaintSidebar(SideBarState state)

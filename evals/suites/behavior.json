@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "behavior",
+  "version": 1,
+  "labels": ["behavior", "partition"],
+  "description": "Reserved for the three behavior tasks (skills, spill, permissions) added in Phase B4.",
+  "tasks": []
+}

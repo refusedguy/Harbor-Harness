@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "currency": "USD",
+  "source": "evals_pricing_catalog",
+  "models": {
+    "openrouter/deepseek/deepseek-v4.1-flash-1214": {
+      "input_uncached": 0.000000034,
+      "input_cache_read": 0.0000000165,
+      "output": 0.0000006
+    }
+  }
+}

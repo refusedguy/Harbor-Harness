@@ -8,6 +8,12 @@
         "husky"
       ],
       "rollForward": false
+    },
+    "tunit.impact.cli": {
+      "version": "1.95.9-beta",
+      "commands": [
+        "tunit-impact"
+      ]
     }
   }
 }

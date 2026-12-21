@@ -2,6 +2,7 @@ using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Filesystem;
 using Harbor.Application.Filesystem;
 using Harbor.TestKit;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using TUnit.Assertions;
 
@@ -177,28 +178,37 @@ public sealed class SystemDirectoryListerTests
     [Test]
     public async Task ListAsync_DoesNotCompleteSynchronously()
     {
-        // The contract's reason for being async, asserted as a fact about the
-        // returned Task rather than as a comment. A "fast path" that ran the walk
-        // inline and returned Task.FromResult would put the stall straight back
-        // on the render thread — the exact defect this issue removes — and would
-        // pass every other test in this file.
-        string dir = Sandbox();
+        // The contract's reason for being async, asserted through a gate that
+        // holds the off-thread walk open. A "fast path" that ran the walk inline
+        // and returned Task.FromResult would put the stall straight back on the
+        // render thread and would pass every other test in this file.
+        string missing = Path.Combine(Path.GetTempPath(), "harbor-667-missing-" + Guid.NewGuid().ToString("N"));
+        var walkStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseWalk = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var logger = new GatedLogger(walkStarted, releaseWalk);
+        var lister = new SystemDirectoryLister(SystemDirectoryLister.DefaultMaxEntries, logger);
+        int callerThreadId = Environment.CurrentManagedThreadId;
+
+        Task<Result<DirectoryListing>> task = lister.ListAsync(missing);
         try
         {
-            await File.WriteAllTextAsync(Path.Combine(dir, "a.txt"), "a");
-
-            Task<Result<DirectoryListing>> task = Lister().ListAsync(dir);
+            // Block rather than await: the caller thread must stay occupied until
+            // the walk starts, or the pool can reuse it and the ids collide.
+            await Assert.That(walkStarted.Task.Wait(TimeSpan.FromSeconds(10))).IsTrue()
+                .Because("the walk must start within the timeout");
 
             await Assert.That(task.IsCompleted).IsFalse()
-                .Because("a completed-on-return Task means the walk ran on the caller's "
-                       + "thread; the caller is a render frame");
-
-            await task;
+                .Because("ListAsync returned while the walk is still gated; completing the walk inline would have blocked the caller");
+            await Assert.That(logger.WalkThreadId).IsNotEqualTo(callerThreadId)
+                .Because("the walk must run on a thread-pool thread, not the caller's render thread");
         }
         finally
         {
-            Directory.Delete(dir, recursive: true);
+            releaseWalk.TrySetResult();
         }
+
+        Result<DirectoryListing> result = await task;
+        await Assert.That(result).IsFailed();
     }
 
     [Test]
@@ -257,6 +267,38 @@ public sealed class SystemDirectoryListerTests
         finally
         {
             Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Holds the failing walk open inside its log call and records the thread
+    ///     that ran it, so the caller observes an incomplete Task without timing
+    ///     races.
+    /// </summary>
+    private sealed class GatedLogger(
+        TaskCompletionSource walkStarted,
+        TaskCompletionSource releaseWalk) : ILogger<SystemDirectoryLister>
+    {
+        private int _walkThreadId;
+
+        public int WalkThreadId => Volatile.Read(ref _walkThreadId);
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Volatile.Write(ref _walkThreadId, Environment.CurrentManagedThreadId);
+            walkStarted.TrySetResult();
+            // Bounded wait only so an inline regression fails the assertion instead of hanging.
+            releaseWalk.Task.Wait(TimeSpan.FromSeconds(5));
         }
     }
 }

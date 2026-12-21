@@ -67,6 +67,18 @@ internal static class SideBarUsageSync
             metadata.TokensCacheRead,
             metadata.TokensCacheWrite);
 
+    internal static SessionMetadata MetadataFromCost(CostSnapshot cost, int messageCount) =>
+        new(
+            cost.CostUsd,
+            ClampToInt(cost.TokensIn),
+            ClampToInt(cost.TokensOut),
+            0,
+            ClampToInt(cost.TokensCacheRead),
+            ClampToInt(cost.TokensCacheWrite),
+            messageCount,
+            null,
+            IsCostKnown: !cost.IsCostUnpriced);
+
     internal static void ApplyToStatus(StatusViewModel status, CostSnapshot cost)
     {
         // Cumulative input keeps the footer aligned with the sidebar's TokensIn;

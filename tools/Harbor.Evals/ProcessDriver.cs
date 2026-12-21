@@ -6,10 +6,18 @@ namespace Harbor.Evals;
 /// <summary>Drives one Harbor CLI run: single prompt, stdout capture, timeout kill.</summary>
 internal static class ProcessDriver
 {
+    private static readonly string[] BaseEnvironmentNames =
+    [
+        "PATH", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TERM",
+        "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_ARM64", "DOTNET_NOLOGO",
+        "DOTNET_CLI_TELEMETRY_OPTOUT", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE",
+        "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT",
+    ];
+
     public static string[] PassthroughNames() =>
         Environment.GetEnvironmentVariables().Keys.OfType<string>()
             .Where(k => k.EndsWith("_API_KEY", StringComparison.Ordinal))
-            .OrderBy(k => k).ToArray();
+            .OrderBy(k => k, StringComparer.Ordinal).ToArray();
 
     public sealed record DriveResult(
         int ExitCode,
@@ -19,10 +27,48 @@ internal static class ProcessDriver
         DateTimeOffset StartedUtc,
         DateTimeOffset EndedUtc);
 
+    /// <summary>
+    ///     Build the child environment from an allow-list: base runtime vars,
+    ///     provider API keys, and the profile's env. Unrelated host variables
+    ///     (personal config, tokens, skill paths) are not inherited; HOME and
+    ///     XDG directories are forced to the isolated attempt HOME.
+    /// </summary>
+    internal static Dictionary<string, string> BuildChildEnvironment(
+        IEnumerable<KeyValuePair<string, string>> hostEnvironment,
+        IReadOnlyDictionary<string, string> profileEnvironment,
+        string isolatedHome)
+    {
+        var env = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string key, string value) in hostEnvironment)
+        {
+            if (IsBaseEnvironmentName(key) || key.EndsWith("_API_KEY", StringComparison.Ordinal))
+                env[key] = value;
+        }
+
+        foreach ((string key, string value) in profileEnvironment)
+            env[key] = Environment.ExpandEnvironmentVariables(value);
+
+        string home = Path.GetFullPath(isolatedHome);
+        env["HOME"] = home;
+        env["USERPROFILE"] = home;
+        env["HARBOR_HOME"] = Path.Combine(home, ".harbor");
+        env["XDG_CONFIG_HOME"] = Path.Combine(home, ".config");
+        env["XDG_CACHE_HOME"] = Path.Combine(home, ".cache");
+        env["XDG_DATA_HOME"] = Path.Combine(home, ".local", "share");
+        env["XDG_STATE_HOME"] = Path.Combine(home, ".local", "state");
+        env["DOTNET_CLI_HOME"] = Path.Combine(home, ".dotnet");
+        return env;
+    }
+
+    private static bool IsBaseEnvironmentName(string key) =>
+        BaseEnvironmentNames.Contains(key, StringComparer.Ordinal)
+        || key.StartsWith("LC_", StringComparison.Ordinal);
+
     public static async Task<DriveResult> RunAsync(
         EvalProfile profile,
         string prompt,
         string workdir,
+        string isolatedHome,
         int timeoutSeconds,
         CancellationToken ct)
     {
@@ -45,13 +91,18 @@ internal static class ProcessDriver
         psi.ArgumentList.Add(cliDll);
         psi.ArgumentList.Add("ask");
         psi.ArgumentList.Add(prompt);
-        foreach (var (k, v) in profile.Harbor.Env)
-            psi.Environment[k] = Environment.ExpandEnvironmentVariables(v);
-        // API keys flow from the runner's own env (CI secrets) into the child.
-        // Never from files, never into artifacts (see ArtifactWriter env_names).
+
+        var hostEnv = new List<KeyValuePair<string, string>>();
         foreach (System.Collections.DictionaryEntry e in Environment.GetEnvironmentVariables())
-            if (e.Key is string k && e.Value is string v && k.EndsWith("_API_KEY", StringComparison.Ordinal))
-                psi.Environment[k] = v;
+        {
+            if (e.Key is string key && e.Value is string value)
+                hostEnv.Add(new KeyValuePair<string, string>(key, value));
+        }
+
+        Dictionary<string, string> childEnv = BuildChildEnvironment(hostEnv, profile.Harbor.Env, isolatedHome);
+        psi.Environment.Clear();
+        foreach ((string key, string value) in childEnv)
+            psi.Environment[key] = value;
 
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
@@ -66,9 +117,12 @@ internal static class ProcessDriver
             var stderrTask = ReadAllAsync(proc.StandardError, stderr, ct);
 
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
-            var done = await Task.WhenAny(exited.Task, Task.Delay(Timeout.InfiniteTimeSpan, timeout.Token)).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
+            var done = await Task.WhenAny(exited.Task, Task.Delay(Timeout.InfiniteTimeSpan, linked.Token)).ConfigureAwait(false);
             if (!ReferenceEquals(done, exited.Task))
             {
+                if (ct.IsCancellationRequested)
+                    throw new OperationCanceledException(ct);
                 try
                 {
                     proc.Kill(entireProcessTree: true);
@@ -78,6 +132,7 @@ internal static class ProcessDriver
                     // Best-effort kill: process already gone is the normal case.
                     _ = ex;
                 }
+
                 await Task.WhenAll(stdoutTask, stderrTask).ConfigureAwait(false);
                 return new DriveResult(-1, stdout.ToString(), stderr.ToString(), "timed_out", started, DateTimeOffset.UtcNow);
             }
@@ -90,6 +145,10 @@ internal static class ProcessDriver
             // is supplementary evidence recorded by the event parser.
             string outcome = proc.ExitCode == 0 ? "completed" : "crashed";
             return new DriveResult(proc.ExitCode, stdout.ToString(), stderr.ToString(), outcome, started, ended);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {

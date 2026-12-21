@@ -44,7 +44,8 @@
         "Harbor.Telemetry.Tests",
         "Harbor.TestKit.Generators.Tests",
         "Harbor.TestKit.Tests",
-        "Harbor.CodeGen.Tests"
+        "Harbor.CodeGen.Tests",
+        "Harbor.Evals.Tests"
       ],
       "cli": false
     },
@@ -114,6 +115,10 @@
       {
         "project": "Harbor.TestKit.Tests",
         "note": "the suite tests the test kit itself, which is a test helper library and not product code"
+      },
+      {
+        "project": "Harbor.Evals.Tests",
+        "note": "the suite tests the external evals runner under tools/, not a shipped product assembly"
       }
     ]
   },

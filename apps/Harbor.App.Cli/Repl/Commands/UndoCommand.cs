@@ -90,12 +90,16 @@ internal sealed class UndoCommand : IReplCommand
             host.Bridge.ReplayHistory(remaining);
         }
 
+        SessionMetadata usage = SideBarUsageSync.MetadataFromCost(
+            host.Store.State.Chat.Cost,
+            remaining.Count);
         SessionStoreHydration.Hydrate(
             host.Store,
             host.SessionModel,
             SessionSwitchManager.ToChatLines(remaining),
             0,
-            remaining);
+            remaining,
+            usage);
         if (host is CellForgeReplRunner runner)
         {
             await runner.Sessions.RefreshSidebarAsync(host.SessionModel, remaining, ct).ConfigureAwait(false);

@@ -152,20 +152,57 @@ Correctness tests prove Harbor honors its contracts. Evals prove it
 solves tasks. They are a different loop with a different gate, and they
 never block a merge.
 
-The v0 runner is external (`tools/Harbor.Evals`): no runtime changes
-ship for it. Per attempt it copies a fixture into a workspace, copies the
-verifier aside outside the workspace, runs the CLI with a piped prompt
-and the workspace as the working directory, kills the process tree on
-timeout, and captures raw output and the event log. The initial file
-manifest (path to hash) is captured before the run, so the verifier can
-tell what changed.
+The runner is external (`tools/Harbor.Evals`) and v1 Phase A adds the
+measurement foundation while Phase B1 adds versioned suites: no runtime
+changes ship for either. Evals are
+Linux-only and an unsupported platform fails explicitly. Per attempt the
+runner copies a fixture into a workspace, copies the verifier aside
+outside the workspace, runs the CLI with a piped prompt and the workspace
+as the working directory, kills the process tree on timeout, and captures
+raw output and the event log. The isolated HOME has explicitly empty
+synthetic skill roots and does not inherit personal host skills or
+unrelated host environment variables. The initial file manifest (path to
+SHA-256) is captured before the run, so constraints can tell what changed.
+
+Constraints are explicit: strict `readOnly`, `mustRemainUnchanged`,
+`mustNotModifyExisting`, `allowedChanges` and `forbiddenPaths` (plus the
+legacy `mustNotCreate`). Versioned suite manifests under `evals/suites/`
+select logical task sets (`--suite legacy-16`, `core`, `anchor`, `realistic`,
+`behavior`, `full`) without moving fixture directories; the four partition
+suites are disjoint, `legacy-16` is `core` + `anchor`, and `full` is their
+union. `--only` still intersects with the selected suite, tasks run once in
+deterministic id order, and suite id, version and labels flow into attempt
+and summary metadata. A `--validate` pass checks tasks, suites and profiles
+deterministically without API keys or network: IDs, schema version,
+prompt, fixture, Linux verifier and its non-empty script, positive
+timeouts, safe paths, constraint conflicts, manifest shape, duplicate or
+unknown task references and profile consistency. The
+verifier trust boundary is pinned: verifier files and output are outside
+the agent workspace, verifier tampering and verifier infrastructure errors
+fail closed as `inconclusive` / `verifier_error` rather than an incorrect
+agent solution, and an empty `checks` array is never a pass. The manifest
+comparison proves the final state only; it cannot prove a file was not
+created and deleted temporarily during the attempt.
 
 A verdict is never one enum. Each attempt reports the verifier outcome,
-the diff against the initial manifest, token use, wall time, and the
-failure class when the attempt failed. A batch summary aggregates those
-per task. The live evals workflow runs on a reference model and publishes
-a live signal. It is a signal, not a gate: a red eval run informs, it
-does not block. Treat any single eval score as a sample. The disclaimer
-from the evals design stands: live runs measure the model and the harness
-together, on the day they ran, and a number without its date and model is
-not a measurement.
+the diff against the initial manifest, wall time, the failure class when
+the attempt failed, `usage.json` (normalized tokens, decimal cost, source
+and coverage, unknown instead of zero), `trace-stats.json` (trace
+aggregation, tool-error taxonomy and permission outcomes separated from
+non-policy errors), and `environment.json` (platform, skills fixture and
+tool versions). A batch writes `pricing-snapshot.json` once and summary v1
+(`summary.json`, `SUMMARY.md`, `batch-metadata.json`) with correctness,
+cost, tokens, agent efficiency, systems diagnostics, coverage and
+warnings. `--summarize` recomputes a batch without a model from saved
+artifacts, using the saved pricing snapshot; `--reprice` is the explicit
+opt-in to use current catalog rates. Deterministic tests for the runner,
+constraints and verifier contracts live in `tests/Harbor.Evals.Tests` and
+run in ordinary CI without keys.
+
+The live evals workflow runs on a reference model and publishes a live
+signal. It is a signal, not a gate: a red eval run informs, it does not
+block. Treat any single eval score as a sample. The disclaimer from the
+evals design stands: live runs measure the model and the harness together,
+on the day they ran, and a number without its date and model is not a
+measurement. See [evals/README.md](../evals/README.md) for the contracts
+and artifact formats.

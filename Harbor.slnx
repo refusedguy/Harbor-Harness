@@ -163,6 +163,7 @@
         <Project Path="tests/Harbor.Architecture.Tests/Harbor.Architecture.Tests.csproj"/>
         <Project Path="tests/Harbor.Config.Tests/Harbor.Config.Tests.csproj"/>
         <Project Path="tests/Harbor.DesignSystem.Tests/Harbor.DesignSystem.Tests.csproj"/>
+        <Project Path="tests/Harbor.Evals.Tests/Harbor.Evals.Tests.csproj"/>
         <Project Path="tests/Harbor.Core.Tests/Harbor.Core.Tests.csproj"/>
         <Project Path="tests/Harbor.Domain.Tests/Harbor.Domain.Tests.csproj"/>
         <Project Path="tests/Harbor.Plugins.Abstractions.Tests/Harbor.Plugins.Abstractions.Tests.csproj"/>

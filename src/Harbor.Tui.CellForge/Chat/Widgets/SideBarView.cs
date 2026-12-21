@@ -267,7 +267,7 @@ public static class SideBarView
             if (state.MessageCount > 0)
             {
                 Span<char> msgBuf = stackalloc char[24];
-                int msgLen = FormatWithSuffix(state.MessageCount, " msgs", msgBuf);
+                int msgLen = FormatWithSuffix(state.MessageCount, state.MessageCount == 1 ? " msg" : " msgs", msgBuf);
                 Y = ValueLine(buffer, rect, labelX, Y, innerW, msgBuf[..msgLen], labelStyle);
             }
         }

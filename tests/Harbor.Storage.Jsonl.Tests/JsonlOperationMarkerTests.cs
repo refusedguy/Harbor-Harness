@@ -56,6 +56,98 @@ public class JsonlOperationMarkerTests
     }
 
     [Test]
+    public async Task OperationMarker_KeepsMessageCacheFresh_AcrossFollowingMessageAppend()
+    {
+        var store = CreateStore(out string tempDir);
+        try
+        {
+            var session = (await store.CreateAsync("/proj", "code", "test", "test/m")).Value;
+            var epoch = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            await store.AppendMessageAsync(
+                session.Id,
+                TestMessages.Assistant("first", id: "m1", sessionId: session.Id, createdAt: epoch.AddSeconds(1), usage: new Usage(10, 5), model: "test/m"));
+
+            var warm = await store.GetMessagesAsync(session.Id);
+            await Assert.That(warm).IsSuccessful();
+            await Assert.That(store.CachedSessionCount).IsEqualTo(1);
+
+            await store.AppendOperationEventAsync(session.Id, new SessionOperationEvent
+            {
+                Kind = SessionOperationKind.TurnStart,
+                Turn = 1,
+                OccurredAt = epoch.AddSeconds(2),
+            });
+
+            await store.AppendMessageAsync(
+                session.Id,
+                TestMessages.Assistant("second", id: "m2", sessionId: session.Id, createdAt: epoch.AddSeconds(3), usage: new Usage(7, 3), model: "test/m"));
+
+            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+                .Because("an operation marker must refresh the cached file identity, so the next message append does not drop the cache and force a full stats re-read");
+
+            var stats = await store.GetStatsAsync(session.Id);
+            await Assert.That(stats).IsSuccessful();
+            await Assert.That(stats.Value.MessageCount).IsEqualTo(2);
+            await Assert.That(stats.Value.TokensInput).IsEqualTo(17);
+            await Assert.That(stats.Value.TokensOutput).IsEqualTo(8);
+
+            var freshStore = new JsonlSessionStore(tempDir, NullLogger<JsonlSessionStore>.Instance);
+            var reread = await freshStore.GetMessagesAsync(session.Id);
+            await Assert.That(reread).IsSuccessful();
+            await Assert.That(reread.Value.Count).IsEqualTo(2);
+            await Assert.That(reread.Value[1].Id).IsEqualTo("m2");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
+    public async Task UpdateMessage_KeepsMessageCacheFresh_AndStatsReflectTheNewVersion()
+    {
+        var store = CreateStore(out string tempDir);
+        try
+        {
+            var session = (await store.CreateAsync("/proj", "code", "test", "test/m")).Value;
+            var epoch = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            await store.AppendMessageAsync(
+                session.Id,
+                TestMessages.Assistant("first", id: "m1", sessionId: session.Id, createdAt: epoch.AddSeconds(1), usage: new Usage(10, 5), model: "test/m"));
+            await Assert.That((await store.GetMessagesAsync(session.Id)).IsSuccess).IsTrue();
+            await Assert.That(store.CachedSessionCount).IsEqualTo(1);
+
+            var updated = await store.UpdateMessageAsync(
+                session.Id,
+                TestMessages.Assistant("first v2", id: "m1", sessionId: session.Id, createdAt: epoch.AddSeconds(1), usage: new Usage(100, 50), model: "test/m"));
+            await Assert.That(updated.IsSuccess).IsTrue();
+            await Assert.That(store.CachedSessionCount).IsEqualTo(1)
+                .Because("updating a message must keep the cache usable instead of forcing the next stats/message read to reparse the whole file");
+
+            var live = await store.GetMessagesAsync(session.Id);
+            await Assert.That(live.IsSuccess).IsTrue();
+            await Assert.That(live.Value.Count).IsEqualTo(1);
+            await Assert.That(((AssistantMessage)live.Value[0]).Parts.Count).IsEqualTo(1);
+            await Assert.That(((TextPart)((AssistantMessage)live.Value[0]).Parts[0]).Text).IsEqualTo("first v2");
+
+            var stats = await store.GetStatsAsync(session.Id);
+            await Assert.That(stats.IsSuccess).IsTrue();
+            await Assert.That(stats.Value.MessageCount).IsEqualTo(1);
+            await Assert.That(stats.Value.TokensInput).IsEqualTo(100);
+            await Assert.That(stats.Value.TokensOutput).IsEqualTo(50);
+
+            var freshStore = new JsonlSessionStore(tempDir, NullLogger<JsonlSessionStore>.Instance);
+            var reread = await freshStore.GetMessagesAsync(session.Id);
+            await Assert.That(reread.IsSuccess).IsTrue();
+            await Assert.That(((TextPart)((AssistantMessage)reread.Value[0]).Parts[0]).Text).IsEqualTo("first v2");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Test]
     public async Task OperationMarkers_RoundTrip_AndNeverEnterTheMessageHistory()
     {
         var store = CreateStore(out string tempDir);

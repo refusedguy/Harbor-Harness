@@ -530,10 +530,16 @@ internal sealed class SessionSwitchManager(
                 Directory = session.Directory,
                 DirectoryDisplay = SideBarDirectory.TailTruncate(session.Directory),
             };
-            SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+            CostSnapshot cost = host.Store.State.Chat.Cost;
+            if (cost == default)
+            {
+                SessionMetadata seed = SideBarUsageSync.SeedMetadata(session, history);
+                cost = SideBarUsageSync.CostFromMetadata(seed);
+            }
+
             SideBarUsageSync.ApplyToSidebar(
                 sidebar,
-                SideBarUsageSync.CostFromMetadata(seed),
+                cost,
                 host.Timeline.Count,
                 session.Directory);
         }

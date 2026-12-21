@@ -160,13 +160,6 @@ public sealed class SlashResultChannelTests
             "IReplCommand returns Task (no Result channel); GetAgent on a name just listed as registered cannot fail"),
         (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "ModelCommand.cs"), "agentDef",
             "IReplCommand returns Task (no Result channel); GetAgent on the current session's agent cannot fail"),
-        // The palette session list is best-effort by design: it reads the
-        // message count for every session to render one row, and reporting a
-        // per-row read failure would put one error line per session into a
-        // picker. The row degrades to "0 msgs" instead, which is a display
-        // detail rather than a swallowed command failure.
-        (Path.Combine("apps", "Harbor.App.Cli", "Repl", "Commands", "SessionsCommand.cs"), "msgs",
-            "best-effort per-row message count for the palette; the read has no user-visible command surface"),
         // Boot-time theme palette load, not a command. A malformed theme.json
         // keeps the built-in palette on purpose — it must not take the boot
         // down — and at this point in the boot sequence there is no command

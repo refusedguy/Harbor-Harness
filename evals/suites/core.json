@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "core",
+  "version": 1,
+  "labels": ["core", "partition"],
+  "description": "Existing general-purpose tasks (10).",
+  "tasks": [
+    "fix-empty-input",
+    "guard-divide",
+    "json-edit-port",
+    "keep-public-api",
+    "multi-file-todo",
+    "py-cli-guard",
+    "py-fix-failing-test",
+    "py-total-guard",
+    "readonly-diagnosis",
+    "shell-sorted-list"
+  ]
+}
