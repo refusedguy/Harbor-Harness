@@ -6,10 +6,14 @@ prompt building, projection and cell-diff rendering.
 
 ## What's covered
 
-- ~40 benchmark classes / 120+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
+- 51 benchmark classes / 180+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
 - `IpcSerializationBenchmark` measures the MessagePack v4 `WireCodec` domain and
   event serialize/deserialize rows; see `docs/BENCHMARKS.md` for the comparison
   procedure against a v3.1.12 checkout.
+- `AgentRuntimeE2EBenchmark`, `ContextFirstRequestBenchmark`, and
+  `IpcRpcRoundTripBenchmark` add offline multi-turn/tool/streaming/sub-agent shapes,
+  real builtin-catalog first-request metrics over the committed skill fixtures, and
+  a real client/server IPC request round-trip.
 - Every class carries its own **7-field measurement contract** in its doc comment
   (#408): `Operation` / `Payload` / `StateReset` / `Drain` / `RetainedState` /
   `AwaitSemantics` / `AllocAttribution`. Read it before quoting a number — it says

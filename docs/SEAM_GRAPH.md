@@ -92,22 +92,22 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 
 | Seam | Declared in | Implementations | Consumer files | Registered as | Bypasses |
 |---|---|---|---|---|---|
-| `ITool` | [`src/Harbor.Abstractions/Tools/ITool.cs`](../src/Harbor.Abstractions/Tools/ITool.cs) | `FileHistoryToolDecorator`, `SandboxedPluginTool`, `TelemetryToolDecorator`, `AskUserQuestionTool`, `BashTool` (+26 more) / `HelloTool (plugins-cs)`, `SessionBroadcastTool`, `SessionInboxTool` (+54 more) | 69 | none | 38 |
-| `ISessionStore` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `RemoteSessionStore`, `AttachSessionStore`, `JsonlSessionStore`, `MemorySessionStore`, `SqliteSessionStore` (+1 more) / `StoreDouble`, `CancelOnSubSpawnStore`, `ScriptedStore` (+15 more) | 93 | a factory | 14 |
-| `IEventBus` | [`src/Harbor.Abstractions/Events/IEventBus.cs`](../src/Harbor.Abstractions/Events/IEventBus.cs) | `DeferredEventBus`, `IpcEventBus`, `NullEventBus`, `InMemoryEventBus`, `NullDebugEventBus` / `CancelHonoringBus`, `CancelOnTurnStartBus`, `ThrowingUpdateBus` (+4 more) | 69 | a factory | 9 |
-| `IProviderRegistry` | [`src/Harbor.Abstractions/Providers/IProviderRegistry.cs`](../src/Harbor.Abstractions/Providers/IProviderRegistry.cs) | `ClientProviderRegistry`, `ProviderRegistry (Harbor.Registries)`, `InstrumentedProviderRegistry` / `StubProviderRegistry (Harbor.App.Cli.Tests)`, `StubProviderRegistry (Harbor.Application.Tests)`, `FakeRegistry` (+6 more) | 60 | a factory | 7 |
-| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+17 more) | 58 | none | 2 |
-| `IAgent` | [`src/Harbor.Abstractions/Agents/IAgent.cs`](../src/Harbor.Abstractions/Agents/IAgent.cs) | `ThinAttachAgent`, `RemoteAgent`, `DefaultAgent`, `TracingAgentProxy` / `FakeAgent (Harbor.App.Cli.Tests)`, `ScriptedAgent`, `FaultingAgent` (+5 more) | 50 | a factory | 6 |
-| `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `ClientAgentRegistry`, `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 52 | a factory | 7 |
-| `IToolRegistry` | [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abstractions/Tools/IToolRegistry.cs) | `ClientToolRegistry`, `CompositeToolRegistry`, `ToolRegistry`, `InstrumentedToolRegistry` / `CountingRegistry`, `StableToolRegistry`, `BenchToolRegistry` (+2 more) | 46 | a factory | 6 |
+| `ITool` | [`src/Harbor.Abstractions/Tools/ITool.cs`](../src/Harbor.Abstractions/Tools/ITool.cs) | `FileHistoryToolDecorator`, `SandboxedPluginTool`, `TelemetryToolDecorator`, `AskUserQuestionTool`, `BashTool` (+26 more) / `HelloTool (plugins-cs)`, `SessionBroadcastTool`, `SessionInboxTool` (+55 more) | 71 | none | 38 |
+| `ISessionStore` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `RemoteSessionStore`, `AttachSessionStore`, `JsonlSessionStore`, `MemorySessionStore`, `SqliteSessionStore` (+1 more) / `StoreDouble`, `CancelOnSubSpawnStore`, `ScriptedStore` (+15 more) | 94 | a factory | 14 |
+| `IEventBus` | [`src/Harbor.Abstractions/Events/IEventBus.cs`](../src/Harbor.Abstractions/Events/IEventBus.cs) | `DeferredEventBus`, `IpcEventBus`, `NullEventBus`, `InMemoryEventBus`, `NullDebugEventBus` / `CancelHonoringBus`, `CancelOnTurnStartBus`, `ThrowingUpdateBus` (+4 more) | 70 | a factory | 9 |
+| `IProviderRegistry` | [`src/Harbor.Abstractions/Providers/IProviderRegistry.cs`](../src/Harbor.Abstractions/Providers/IProviderRegistry.cs) | `ClientProviderRegistry`, `ProviderRegistry (Harbor.Registries)`, `InstrumentedProviderRegistry` / `StubProviderRegistry (Harbor.App.Cli.Tests)`, `StubProviderRegistry (Harbor.Application.Tests)`, `FakeRegistry` (+6 more) | 61 | a factory | 7 |
+| `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+18 more) | 59 | none | 2 |
+| `IAgent` | [`src/Harbor.Abstractions/Agents/IAgent.cs`](../src/Harbor.Abstractions/Agents/IAgent.cs) | `ThinAttachAgent`, `RemoteAgent`, `DefaultAgent`, `TracingAgentProxy` / `FakeAgent (Harbor.App.Cli.Tests)`, `ScriptedAgent`, `FaultingAgent` (+6 more) | 51 | a factory | 6 |
+| `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `ClientAgentRegistry`, `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 53 | a factory | 7 |
+| `IToolRegistry` | [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abstractions/Tools/IToolRegistry.cs) | `ClientToolRegistry`, `CompositeToolRegistry`, `ToolRegistry`, `InstrumentedToolRegistry` / `CountingRegistry`, `StableToolRegistry`, `BenchToolRegistry` (+3 more) | 48 | a factory | 6 |
 | `IConfigStore` | [`src/Harbor.PolicyConfig/Configuration/ConfigStore.cs`](../src/Harbor.PolicyConfig/Configuration/ConfigStore.cs) | `JsonConfigStore` / `InMemoryConfigStore`, `StubConfigStore`, `RecordingConfigStore` (+5 more) | 46 | a factory, a factory | 5 |
 | `ITuiRenderer` | [`src/Harbor.Terminal.Abstractions/ITuiRenderer.cs`](../src/Harbor.Terminal.Abstractions/ITuiRenderer.cs) | `BaseTuiRenderer`, `IInteractiveTuiRenderer` / `ScriptedInputRenderer`, `ScriptedRenderer`, `CapturingRenderer` (+5 more) | 37 | a factory | 0 |
 | `ISessionContext` | [`src/Harbor.Abstractions/Sessions/ISessionStore.cs`](../src/Harbor.Abstractions/Sessions/ISessionStore.cs) | `DummySessionContext`, `DefaultSessionContext` / `LoopSessionContext`, `CancelOnFirstAppendContext`, `CheckpointSessionContext` (+6 more) | 35 | none | 2 |
 | `ITuiRenderContext` | [`src/Harbor.Terminal.Abstractions/Renderers/ITuiRenderContext.cs`](../src/Harbor.Terminal.Abstractions/Renderers/ITuiRenderContext.cs) | `CaptureRenderContext`, `AnsiPlainRenderContext`, `CellForgeRenderContext` / `NullRenderContext` | 27 | none | 3 |
 | `IToolRegistryBuilder` | [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abstractions/Tools/IToolRegistry.cs) | `ToolRegistryBuilderAdapter`, `ToolRegistryBuilder` | 27 | none | 2 |
 | `IApprovalCoordinator` | [`src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs`](../src/Harbor.Abstractions/Permissions/IApprovalCoordinator.cs) | `ApprovalCoordinator` | 27 | a factory, a factory | 2 |
+| `IArgSafetyPolicy` | [`src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs`](../src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs) | `BashSafetyPolicy`, `PathGuardSafetyPolicy` / `CountingPolicy`, `DenyMyToolPolicy` | 23 | none | 4 |
 | `ITokenTracker` | [`src/Harbor.Abstractions/Sessions/ITokenTracker.cs`](../src/Harbor.Abstractions/Sessions/ITokenTracker.cs) | `TokenTracker` / `RecordingTokenTracker (Harbor.Application.Tests)`, `BenchTokenEstimator`, `RecordingTokenTracker (Harbor.Core.Tests)` (+3 more) | 24 | a factory | 3 |
-| `IArgSafetyPolicy` | [`src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs`](../src/Harbor.Abstractions.Contracts/Permissions/IArgSafetyPolicy.cs) | `BashSafetyPolicy`, `PathGuardSafetyPolicy` / `CountingPolicy`, `DenyMyToolPolicy` | 22 | none | 4 |
 | `IChatBlock` | [`src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs`](../src/Harbor.Ui.Framework.Rendering/Widgets/ChatBlock.cs) | `ImageBlock`, `ColumnsBlock`, `CompactionPillBlock`, `StreamingMarkdownBlock`, `ApprovalGateView` (+6 more) / `WidthBlock`, `FixedBlock`, `StoreBlock` (+3 more) | 13 | none | 29 |
 | `IPermissionService` | [`src/Harbor.Abstractions.Contracts/Permissions/PermissionRuleset.cs`](../src/Harbor.Abstractions.Contracts/Permissions/PermissionRuleset.cs) | `PermissionService` / `FixedVerdictPermissions`, `GatedPermissions`, `BenchPermissionService` | 23 | a factory, a factory (+2 more) | 5 |
 | `IPanelRegistry` | [`src/Harbor.Ui.Framework.State/Panels/IPanelRegistry.cs`](../src/Harbor.Ui.Framework.State/Panels/IPanelRegistry.cs) | `PanelRegistryPluginAdapter`, `PanelRegistry` | 21 | a factory | 12 |
@@ -146,13 +146,14 @@ Declared in [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abs
   - `CompositeToolRegistry`, [`src/Harbor.Registries/Tools/CompositeToolRegistry.cs`](../src/Harbor.Registries/Tools/CompositeToolRegistry.cs)
   - `ToolRegistry`, [`src/Harbor.Registries/Tools/ToolRegistry.cs`](../src/Harbor.Registries/Tools/ToolRegistry.cs)
   - `InstrumentedToolRegistry`, [`src/Harbor.Telemetry.Core/InstrumentedToolRegistry.cs`](../src/Harbor.Telemetry.Core/InstrumentedToolRegistry.cs)
-- **Out-of-tree implementations** (5):
+- **Out-of-tree implementations** (6):
   - `CountingRegistry`, [`tests/Harbor.Application.Tests/ToolDispatcherResolveOnceTests.cs`](../tests/Harbor.Application.Tests/ToolDispatcherResolveOnceTests.cs)
   - `StableToolRegistry`, [`tests/Harbor.Application.Tests/TurnRunnerToolTableReuseTests.cs`](../tests/Harbor.Application.Tests/TurnRunnerToolTableReuseTests.cs)
   - `BenchToolRegistry`, [`tests/Harbor.Benchmarks/AgentLoopBenchmark.cs`](../tests/Harbor.Benchmarks/AgentLoopBenchmark.cs)
+  - `RuntimeToolRegistry`, [`tests/Harbor.Benchmarks/AgentRuntimeE2EBenchmark.cs`](../tests/Harbor.Benchmarks/AgentRuntimeE2EBenchmark.cs)
   - `SingleToolRegistry`, [`tests/Harbor.Telemetry.Tests/DecoratorTelemetryTests.cs`](../tests/Harbor.Telemetry.Tests/DecoratorTelemetryTests.cs)
   - `FakeToolRegistry`, [`tests/Harbor.TestKit/Fakes/IToolRegistry.cs`](../tests/Harbor.TestKit/Fakes/IToolRegistry.cs)
-- **Named by** 46 file(s) in 15 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Hosting, Harbor.Hosting.Tests, Harbor.Ipc.InProcess, Harbor.Ipc.Server
+- **Named by** 48 file(s) in 16 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Hosting, Harbor.Hosting.Tests, Harbor.Ipc.InProcess
 - **Registered in the container**: `IToolRegistry` → a factory (Singleton, [`src/Harbor.Hosting/Modules/RegistryFacade.cs`](../src/Harbor.Hosting/Modules/RegistryFacade.cs))
 - **Bypassed**: 3 direct construction(s) of the concrete type, 3 signature(s) naming the concrete type where the interface was the contract:
   - `ClientToolRegistry` instead of `IToolRegistry`, construction at [`apps/Harbor.App.Cli/Commands/AttachRunner.cs`](../apps/Harbor.App.Cli/Commands/AttachRunner.cs):84
@@ -169,12 +170,13 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
 - **In-tree implementations** (2):
   - `RetryLlmClientDecorator`, [`src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs`](../src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs)
   - `InstrumentedLlmClient`, [`src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs`](../src/Harbor.Telemetry.Core/InstrumentedLlmClient.cs)
-- **Out-of-tree implementations** (20):
+- **Out-of-tree implementations** (21):
   - `HangingLlmClient (Harbor.Application.Tests)`, [`tests/Harbor.Application.Tests/ExecutionTreeTests.cs`](../tests/Harbor.Application.Tests/ExecutionTreeTests.cs)
   - `TokenCapturingLlmClient`, [`tests/Harbor.Application.Tests/RunBudgetTests.cs`](../tests/Harbor.Application.Tests/RunBudgetTests.cs)
   - `ScriptedStreamClient`, [`tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs`](../tests/Harbor.Application.Tests/TurnRunnerUpdateCoalescingTests.cs)
   - `BenchTextLlmClient`, [`tests/Harbor.Benchmarks/AgentLoopBenchmark.cs`](../tests/Harbor.Benchmarks/AgentLoopBenchmark.cs)
   - `BenchToolLlmClient`, [`tests/Harbor.Benchmarks/AgentLoopBenchmark.cs`](../tests/Harbor.Benchmarks/AgentLoopBenchmark.cs)
+  - `ScriptedRuntimeLlmClient`, [`tests/Harbor.Benchmarks/AgentRuntimeE2EBenchmark.cs`](../tests/Harbor.Benchmarks/AgentRuntimeE2EBenchmark.cs)
   - `StubSummarizingLlmClient`, [`tests/Harbor.Benchmarks/CompactionServiceBenchmark.cs`](../tests/Harbor.Benchmarks/CompactionServiceBenchmark.cs)
   - `StubLlmClient (Harbor.Benchmarks)`, [`tests/Harbor.Benchmarks/ProviderRegistryBenchmark.cs`](../tests/Harbor.Benchmarks/ProviderRegistryBenchmark.cs)
   - `FakeCatalogClient`, [`tests/Harbor.Config.Tests/OnboardingWizardTests.cs`](../tests/Harbor.Config.Tests/OnboardingWizardTests.cs)
@@ -190,7 +192,7 @@ Declared in [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Ab
   - `ScriptedLlmClient (Harbor.TestKit)`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
   - `ThrowingLlmClient`, [`tests/Harbor.TestKit/Fakes/ILlmClient.cs`](../tests/Harbor.TestKit/Fakes/ILlmClient.cs)
   - `RecordedSessionLlmClient`, [`tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs`](../tests/Harbor.TestKit/Fakes/RecordedSessionLlmClient.cs)
-- **Named by** 58 file(s) in 27 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Config.Tests, Harbor.Core.Tests, Harbor.Hosting
+- **Named by** 59 file(s) in 27 project(s): Harbor.Abstractions, Harbor.AgentRuntime, Harbor.App.Cli, Harbor.App.Cli.Tests, Harbor.Application.Tests, Harbor.Architecture.Tests, Harbor.Benchmarks, Harbor.Config.Tests, Harbor.Core.Tests, Harbor.Hosting
 - **Registered in the container**: **no DI registration**
 - **Bypassed**: 2 direct construction(s) of the concrete type, 0 signature(s) naming the concrete type where the interface was the contract:
   - `RetryLlmClientDecorator` instead of `ILlmClient`, construction at [`src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs`](../src/Harbor.AgentRuntime/Resilience/RetryLlmClientDecorator.cs):299

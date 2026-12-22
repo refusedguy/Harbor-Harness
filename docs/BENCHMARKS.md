@@ -9,8 +9,11 @@
 >   time column is not. Marked **[CI-short]** in the tables.
 >   `*PermissionRuleset*` + `*Registry*` match exactly three classes: `PermissionRulesetBenchmark`,
 >   `ProviderRegistryBenchmark`, `ToolRegistryBenchmark`. `*EventBusBenchmark*` matches two more:
->   `EventBusBenchmark` and `EventBusBenchmarkFanout`. No other row in this file is produced by that
->   job — in particular the `*Delivery*` rows of §5.3 are still code-only, the job does not run them.
+>   `EventBusBenchmark` and `EventBusBenchmarkFanout`. The curated job also runs the Wave 11
+>   report-only `*AgentRuntimeE2EBenchmark*`, `*ContextFirstRequestBenchmark*` and
+>   `*IpcRpcRoundTripBenchmark*` filters, whose rows are pending. No other row in this file is
+>   produced by that job — in particular the `*Delivery*` rows of §5.3 are still code-only, the job
+>   does not run them.
 > - **Same-runner A/B (benchmark-only temp branches)** — 2026-12-22, GitHub-hosted `ubuntu-latest`
 >   (one runner, CPU listed inline), .NET 11.0.1, BDN 0.16.0-preview.2, `taskset -c 1`,
 >   `[SimpleJob(warmup 3 / iter 5)]`. Produced only the `*IpcSerializationBenchmark*` rows under
@@ -30,8 +33,9 @@
 > date and the job, or it carries an explicit `⏳ not yet measured` / `⚠️ retracted` marker. There is
 > no unattributed row — that is the litmus for #408.
 >
-> Suite: `tests/Harbor.Benchmarks` — 43 benchmark classes (counted 2026-10-11; the number grew
-> with the #408 split, the #391 EventBus rewrite and the #1239 `DictionaryPoolBenchmark`),
+> Suite: `tests/Harbor.Benchmarks` — 51 benchmark classes (counted 2026-12-22; the number grew
+> with the #408 split, the #391 EventBus rewrite, the #1239 `DictionaryPoolBenchmark`, and the
+> Wave 11 runtime/context/IPC additions),
 > `[MemoryDiagnoser]`, Release, 0 warnings.
 > Since #408 every class carries its own 7-field measurement contract (Operation / Payload /
 > StateReset / Drain / RetainedState / AwaitSemantics / AllocAttribution), enforced by
@@ -205,6 +209,64 @@ v0.9.1 values on copied fixtures are lower (52.3 / 52.0 / 52.0 / 51.8 MB serve H
 46.8-47.2 MB cold), so the paired delta above is the comparable one. Against both v0.9.1
 sets v4 is lower (paired -5.0..-5.6 MB; baseline report -8.1..-16.6 MB), and startup
 probes stay within the baseline envelope.
+
+## Agent runtime, first-request context, and IPC round-trip benchmarks (pending)
+
+Wave 11 adds three offline benchmark classes in `tests/Harbor.Benchmarks` to close the runtime and
+context construction gaps recorded in the benchmark coverage audit. They are report-only: no
+absolute wall-clock CI gate or required check changed, and the `perf-gate` stays untouched.
+
+- `AgentRuntimeE2EBenchmark.cs` extends the single-turn stub coverage of `AgentLoopBenchmark` with:
+  `MultiTurnToolLoop_3Turns` (three tool-call turns plus final text), `StreamingText_500Deltas`
+  (500 text deltas in one turn), `ParallelTools_8Calls` (eight parallel tool calls in one step),
+  `Subagent_Single` (real `SubAgentRunner` over `MemorySessionStore`), and `Subagents_2Parallel`
+  (two concurrent child runs). The LLM client, event bus, permission service, tool and clock-free
+  scripts are in-process deterministic stubs; no provider or network call is made.
+- `ContextFirstRequestBenchmark.cs` uses the full 25-tool builtin catalog with generated schemas,
+  the committed `tests/fixtures/skills/skills-*` fixtures (`skills-empty` through
+  `skills-large-body`), and a fixed 25 KiB project-context tail. It builds the first-request prompt
+  per fixture, measures `ContextObservability.Measure`, builds the OpenAI-compatible request payload
+  (`MessageConverter.ToLlmMessages` + `LlmRequestBuilder.ForTurn` + `OpenAiCompatibleLlmClient.BuildRequest`),
+  and prices caching prompt hits/misses over the real catalog. Setup prints `[context-first-request]`
+  lines with tool byte/token counts, prompt chars/tokens, skill catalog chars/tokens, project-context
+  and history token estimates, remaining budget, and provider request bytes.
+- `IpcRpcRoundTripBenchmark.cs` starts a real `HarborIpcServer` and `IpcHarborClient` over a local
+  Unix-domain socket/named pipe and measures `ListSessionsAsync` and `GetMessagesAsync` (50 seeded
+  messages) round-trips. Connection setup is excluded from the rows; codec-level measurements remain
+  in `IpcFramingBenchmark` and `IpcSerializationBenchmark`.
+
+Deterministic invariants (builtin tool count, fixture skill counts, prompt/context metric arithmetic
+and fixture monotonicity) are checked in PR CI by
+`tests/Harbor.Hosting.Tests/ContextFirstRequestMetricsTests.cs`; no fragile latency threshold is
+asserted.
+
+Commands:
+
+```bash
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*AgentRuntimeE2EBenchmark*' --buildTimeout 900
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*ContextFirstRequestBenchmark*' --buildTimeout 900
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*IpcRpcRoundTripBenchmark*' --buildTimeout 900
+```
+
+The curated `benchmark.yml` subset runs the same three filters alongside the existing hot-path
+classes in one BDN invocation, still report-only.
+
+| Class / row | Mean | Allocated | Metric summary |
+|---|---:|---:|---|
+| `AgentRuntimeE2EBenchmark.MultiTurnToolLoop_3Turns` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `AgentRuntimeE2EBenchmark.StreamingText_500Deltas` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `AgentRuntimeE2EBenchmark.ParallelTools_8Calls` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `AgentRuntimeE2EBenchmark.Subagent_Single` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `AgentRuntimeE2EBenchmark.Subagents_2Parallel` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `ContextFirstRequestBenchmark.BuildPrompt_*` (`skills-empty`..`skills-large-body`) | ⏳ not yet measured | ⏳ | bytes/chars/tokens printed by `[context-first-request]` setup |
+| `ContextFirstRequestBenchmark.MeasureFirstRequest` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `ContextFirstRequestBenchmark.SerializeProviderRequest` | ⏳ not yet measured | ⏳ | request bytes printed by `[context-first-request]` setup |
+| `ContextFirstRequestBenchmark.CachingPrompt_Hit` / `CachingPrompt_Miss` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `IpcRpcRoundTripBenchmark.ListSessions_RoundTrip` | ⏳ not yet measured | ⏳ | pending BDN run |
+| `IpcRpcRoundTripBenchmark.GetMessages50_RoundTrip` | ⏳ not yet measured | ⏳ | pending BDN run |
+
+Do not fill these rows from a local run without recording machine, runtime, SDK, commit, and date,
+as required for every row in this file.
 
 ## Bottlenecks (P0→P3, measured)
 
