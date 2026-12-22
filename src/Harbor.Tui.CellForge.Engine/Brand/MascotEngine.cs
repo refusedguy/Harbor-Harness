@@ -31,12 +31,18 @@ public sealed class MascotEngine
     private const float BoopDamping = 12f;
     private const float BoopImpulse = 4.5f;
 
+    /// <summary>Number of deterministic idle micro scenes.</summary>
+    public const int IdleMicroSceneCount = 4;
+
+    private static readonly float[] IdleMicroSceneDurations = [18f, 22f, 16f, 24f];
+
     private readonly MascotSdfRenderer _renderer;
     private readonly MascotParticleSystem _particles = new();
     private readonly long[] _clickTimes = new long[FastClickCount];
 
     private MascotCandidateId _candidate;
     private MascotVisualState _state;
+    private MascotSdfModel? _customModel;
     private bool _reducedMotion;
     private bool _focused = true;
     private bool _hasFrame;
@@ -60,7 +66,7 @@ public sealed class MascotEngine
 
     /// <summary>Creates a mascot engine with sensible defaults for the 28x9 panel rect.</summary>
     public MascotEngine(
-        MascotCandidateId candidate = MascotCandidateId.HarborSeal,
+        MascotCandidateId candidate = MascotCandidateId.Portopus,
         int cols = MascotSdfRenderer.DefaultCols,
         int rows = MascotSdfRenderer.DefaultRows,
         MascotColorMode colorMode = MascotColorMode.TrueColor,
@@ -77,7 +83,7 @@ public sealed class MascotEngine
     /// <c>HARBOR_REDUCED_MOTION</c> and the TERM/COLORTERM/NO_COLOR color fallback.
     /// </summary>
     public static MascotEngine CreateFromEnvironment(
-        MascotCandidateId candidate = MascotCandidateId.HarborSeal,
+        MascotCandidateId candidate = MascotCandidateId.Portopus,
         int cols = MascotSdfRenderer.DefaultCols,
         int rows = MascotSdfRenderer.DefaultRows,
         Func<string, string?>? lookup = null) =>
@@ -100,6 +106,54 @@ public sealed class MascotEngine
                 _dirty = true;
             }
         }
+    }
+
+    /// <summary>Optional bounded custom SDF model; null uses the built-in candidate scenes.</summary>
+    public MascotSdfModel? CustomModel
+    {
+        get => _customModel;
+        set
+        {
+            if (!ReferenceEquals(_customModel, value))
+            {
+                _customModel = value;
+                _dirty = true;
+            }
+        }
+    }
+
+    /// <summary>Sets or clears the custom SDF model rendered by this engine.</summary>
+    public void SetCustomModel(MascotSdfModel? model) => CustomModel = model;
+
+    /// <summary>Deterministic idle micro scene index in 0..3 for the current simulation time.</summary>
+    public int IdleMicroScene => _reducedMotion ? 0 : ResolveIdleMicroScene(_simTimeMs * 0.001f);
+
+    /// <summary>Maps a simulation timestamp in seconds to a deterministic idle micro scene.</summary>
+    internal static int ResolveIdleMicroScene(float timeSeconds)
+    {
+        if (timeSeconds <= 0f || float.IsNaN(timeSeconds))
+        {
+            return 0;
+        }
+
+        float total = 0f;
+        for (int i = 0; i < IdleMicroSceneDurations.Length; i++)
+        {
+            total += IdleMicroSceneDurations[i];
+        }
+
+        float t = timeSeconds % total;
+        for (int i = 0; i < IdleMicroSceneDurations.Length; i++)
+        {
+            if (t < IdleMicroSceneDurations[i])
+            {
+                return i;
+            }
+
+            t -= IdleMicroSceneDurations[i];
+        }
+
+        return 0;
     }
 
     /// <summary>Current host-driven visual state.</summary>
@@ -468,25 +522,30 @@ public sealed class MascotEngine
         }
     }
 
+    internal MascotParticleSystem ParticleSystem => _particles;
+
+    internal MascotRenderInput BuildRenderInput() => new()
+    {
+        Candidate = _candidate,
+        State = _state,
+        ColorMode = _renderer.ColorMode,
+        Time = _simTimeMs * 0.001f,
+        LookX = _lookX,
+        LookY = _lookY,
+        Squash = _boopPosition,
+        GlassesActive = IsDealWithItActive(_renderNowMs),
+        GlassesSlide = ComputeGlassesSlide(_renderNowMs),
+        ActiveTools = _activeTools,
+        ActiveSubagents = _activeSubagents,
+        CacheHitRatio = _cacheHitRatio,
+        ReducedMotion = _reducedMotion,
+        IdleMicroScene = IdleMicroScene,
+        CustomModel = _customModel,
+    };
+
     private bool RenderCurrent()
     {
-        MascotRenderInput input = new()
-        {
-            Candidate = _candidate,
-            State = _state,
-            ColorMode = _renderer.ColorMode,
-            Time = _simTimeMs * 0.001f,
-            LookX = _lookX,
-            LookY = _lookY,
-            Squash = _boopPosition,
-            GlassesActive = IsDealWithItActive(_renderNowMs),
-            GlassesSlide = ComputeGlassesSlide(_renderNowMs),
-            ActiveTools = _activeTools,
-            ActiveSubagents = _activeSubagents,
-            CacheHitRatio = _cacheHitRatio,
-            ReducedMotion = _reducedMotion,
-        };
-        bool changed = _renderer.Render(input, _particles);
+        bool changed = _renderer.Render(BuildRenderInput(), _particles);
         _hasFrame = true;
         _dirty = false;
         return changed;

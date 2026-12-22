@@ -31,6 +31,86 @@ internal static class MascotColorMath
     public static uint Pack(byte r, byte g, byte b) =>
         ((uint)r << 16) | ((uint)g << 8) | b;
 
+    public static uint Opaque(uint rgb) => 0xFF00_0000u | (rgb & 0x00FF_FFFFu);
+
+    public static uint PackArgb(uint rgb, float alpha)
+    {
+        int a = (int)MathF.Round(Math.Clamp(alpha, 0f, 1f) * 255f);
+        return ((uint)a << 24) | (rgb & 0x00FF_FFFFu);
+    }
+
+    public static uint Alpha(uint argb) => argb >> 24;
+
+    public static float AlphaFloat(uint argb) => (argb >> 24) / 255f;
+
+    public static uint RgbOf(uint argb) => argb & 0x00FF_FFFFu;
+
+    /// <summary>Composites opaque <paramref name="srcRgb"/> with <paramref name="alpha"/> over ARGB <paramref name="dst"/>.</summary>
+    public static uint BlendRgb(uint dst, uint srcRgb, float alpha)
+    {
+        float sa = Math.Clamp(alpha, 0f, 1f);
+        if (sa <= 0f)
+        {
+            return dst;
+        }
+
+        float da = (dst >> 24) / 255f;
+        float outA = sa + (da * (1f - sa));
+        if (outA <= 1e-5f)
+        {
+            return 0;
+        }
+
+        int dr = (int)((dst >> 16) & 0xFFu);
+        int dg = (int)((dst >> 8) & 0xFFu);
+        int db = (int)(dst & 0xFFu);
+        int sr = (int)((srcRgb >> 16) & 0xFFu);
+        int sg = (int)((srcRgb >> 8) & 0xFFu);
+        int sb = (int)(srcRgb & 0xFFu);
+        float dw = da * (1f - sa);
+        int r = (int)(((sr * sa) + (dr * dw)) / outA + 0.5f);
+        int g = (int)(((sg * sa) + (dg * dw)) / outA + 0.5f);
+        int b = (int)(((sb * sa) + (db * dw)) / outA + 0.5f);
+        int a = (int)((outA * 255f) + 0.5f);
+        return ((uint)Math.Clamp(a, 0, 255) << 24)
+            | ((uint)Math.Clamp(r, 0, 255) << 16)
+            | ((uint)Math.Clamp(g, 0, 255) << 8)
+            | (uint)Math.Clamp(b, 0, 255);
+    }
+
+    public static uint ScaleRgb(uint rgb, float factor)
+    {
+        float f = Math.Clamp(factor, 0f, 2f);
+        int r = (int)((int)((rgb >> 16) & 0xFFu) * f);
+        int g = (int)((int)((rgb >> 8) & 0xFFu) * f);
+        int b = (int)((int)(rgb & 0xFFu) * f);
+        return Pack((byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255));
+    }
+
+    public static uint AverageArgb(uint a, uint b)
+    {
+        uint aa = a >> 24;
+        uint ab = b >> 24;
+        if (aa == 0)
+        {
+            return b;
+        }
+
+        if (ab == 0)
+        {
+            return a;
+        }
+
+        float weightA = aa;
+        float weightB = ab;
+        float total = weightA + weightB;
+        int r = (int)((int)((a >> 16) & 0xFFu) * weightA + (int)((b >> 16) & 0xFFu) * weightB) / (int)total;
+        int g = (int)((int)((a >> 8) & 0xFFu) * weightA + (int)((b >> 8) & 0xFFu) * weightB) / (int)total;
+        int bl = (int)((int)(a & 0xFFu) * weightA + (int)(b & 0xFFu) * weightB) / (int)total;
+        int alpha = (int)((aa + ab) * 0.5f + 0.5f);
+        return ((uint)alpha << 24) | ((uint)r << 16) | ((uint)g << 8) | (uint)bl;
+    }
+
     public static uint Pack(Vector3 color)
     {
         int r = (int)MathF.Round(Math.Clamp(color.X, 0f, 1f) * 255f);

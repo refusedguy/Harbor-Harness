@@ -98,6 +98,12 @@ public sealed class MascotPanel : Panel
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;
 
+    /// <summary>Optional inline-image sink used when Kitty hi-res rendering is enabled.</summary>
+    public IInlineImageSink? Images { get; set; }
+
+    /// <summary>When true and <see cref="Images" /> is enabled, place the hi-res PNG; otherwise paint hybrid cells.</summary>
+    public bool KittyMode { get; set; }
+
     /// <summary>Last visual state painted by the 3D engine.</summary>
     public MascotVisualState VisualState { get; private set; }
 
@@ -693,13 +699,15 @@ public sealed class MascotPanel : Panel
             return;
         }
 
-        int maxCols = Math.Clamp(innerWidth, 8, 48);
-        int maxRows = Math.Clamp(mascotHeight, 4, 24);
-        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 24);
+        int maxCols = Math.Clamp(innerWidth, 8, 56);
+        int maxRows = Math.Clamp(mascotHeight, 4, 32);
+        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 32);
         int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
 
         MascotColorMode colorMode = ColorModeOverride ?? _threeD?.Engine.ColorMode ?? MascotEnvironment.DetectColorMode();
         MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
+        surface.Images = Images;
+        surface.KittyMode = KittyMode;
         MascotEngine engine = surface.Engine;
         engine.State = state;
         engine.SetActiveSubagents(subagents);

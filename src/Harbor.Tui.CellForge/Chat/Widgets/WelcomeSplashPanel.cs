@@ -48,6 +48,15 @@ public sealed class WelcomeSplashPanel
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;
 
+    /// <summary>Optional candidate override for the 3D splash when <see cref="Pack" /> is a shared built-in pack.</summary>
+    public MascotCandidateId? CandidateOverride { get; set; }
+
+    /// <summary>Optional inline-image sink used when Kitty hi-res rendering is enabled.</summary>
+    public IInlineImageSink? Images { get; set; }
+
+    /// <summary>When true and <see cref="Images" /> is enabled, place the hi-res PNG; otherwise paint hybrid cells.</summary>
+    public bool KittyMode { get; set; }
+
     /// <summary>True when the selected pack renders with the procedural 3D engine.</summary>
     public bool IsThreeD => Pack.IsThreeD;
 
@@ -116,7 +125,7 @@ public sealed class WelcomeSplashPanel
             return;
         }
 
-        int contentWidth = Math.Min(area.Width - 2, 76);
+        int contentWidth = Math.Min(area.Width - 2, 96);
         if (contentWidth < 20)
         {
             return;
@@ -139,8 +148,8 @@ public sealed class WelcomeSplashPanel
         bool threeD = Pack.IsThreeD;
         if (threeD)
         {
-            int desiredRows = Math.Min(compact ? 5 : 10, Math.Max(4, middleHeight));
-            int desiredCols = Math.Min(contentWidth, Math.Min(48, Math.Max(8, 4 * (desiredRows - 2))));
+            int desiredRows = Math.Min(compact ? 5 : 18, Math.Max(4, middleHeight));
+            int desiredCols = Math.Min(contentWidth, Math.Min(64, Math.Max(8, 4 * (desiredRows - 2))));
             int mascotWidth3D = Math.Min(contentWidth, desiredCols + 2);
             int mascotX3D;
             int mascotY = y;
@@ -295,19 +304,22 @@ public sealed class WelcomeSplashPanel
             return;
         }
 
-        int maxCols = Math.Clamp(MascotRect.Width, 8, 48);
-        int maxRows = Math.Clamp(MascotRect.Height, 4, 24);
-        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 24);
+        int maxCols = Math.Clamp(MascotRect.Width, 8, 64);
+        int maxRows = Math.Clamp(MascotRect.Height, 4, 32);
+        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 32);
         int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
         MascotColorMode colorMode = ColorModeOverride
             ?? _threeD?.Engine.ColorMode
             ?? MascotEnvironment.DetectColorMode();
         bool reduced = MotionPreference.ReducedMotion;
+        MascotCandidateId candidate = CandidateOverride ?? Pack.ThreeDCandidate;
         if (_threeD is null)
         {
-            _threeD = new MascotSurface(Pack.ThreeDCandidate, colorMode, reduced);
+            _threeD = new MascotSurface(candidate, colorMode, reduced, Images, KittyMode);
         }
 
+        _threeD.Images = Images;
+        _threeD.KittyMode = KittyMode;
         MascotVisualState state = Quips.IsVisible
             ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
             : MascotVisualState.Idle;
@@ -315,7 +327,7 @@ public sealed class WelcomeSplashPanel
         engine.State = state;
         engine.SetActiveSubagents(
             Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Subagents ? Quips.LastCount : 0);
-        _threeD.Configure(Pack.ThreeDCandidate, cols, rows, colorMode, reduced);
+        _threeD.Configure(candidate, cols, rows, colorMode, reduced);
         _ = _threeD.Tick(NowMs >= 0 ? NowMs : 0, WindowFocused);
         _threeD.Paint(buffer, MascotRect);
     }

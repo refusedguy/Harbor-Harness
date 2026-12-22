@@ -12,14 +12,65 @@ namespace Harbor.Tui.CellForge.Mascot;
 internal sealed class MascotSurface
 {
     private readonly MascotEngine _engine;
+    private MascotHiResRenderer? _hiRes;
+    private IInlineImageSink? _images;
+    private bool _kittyMode;
+    private byte[]? _lastPng;
+    private byte[]? _encodedPayload;
+    private int _encodedCols;
+    private int _encodedRows;
+    private ulong _encodedHash;
+    private bool _wasKitty;
 
-    public MascotSurface(MascotCandidateId candidate, MascotColorMode? colorMode = null, bool reducedMotion = false)
+    public MascotSurface(
+        MascotCandidateId candidate,
+        MascotColorMode? colorMode = null,
+        bool reducedMotion = false,
+        IInlineImageSink? images = null,
+        bool kittyMode = false)
     {
         MascotColorMode mode = colorMode ?? MascotEnvironment.DetectColorMode();
         _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion);
+        _images = images;
+        _kittyMode = kittyMode;
     }
 
     public MascotEngine Engine => _engine;
+
+    /// <summary>Optional inline-image sink for Kitty hi-res placements.</summary>
+    public IInlineImageSink? Images
+    {
+        get => _images;
+        set
+        {
+            if (!ReferenceEquals(_images, value))
+            {
+                _images = value;
+                InvalidateKittyCache();
+            }
+        }
+    }
+
+    /// <summary>When true and the sink is enabled, paint the hi-res Kitty image instead of cells.</summary>
+    public bool KittyMode
+    {
+        get => _kittyMode;
+        set
+        {
+            if (_kittyMode != value)
+            {
+                _kittyMode = value;
+                InvalidateKittyCache();
+            }
+        }
+    }
+
+    /// <summary>Convenience setter for the inline-image sink and Kitty mode together.</summary>
+    public void SetInlineImages(IInlineImageSink? sink, bool kittyMode = false)
+    {
+        Images = sink;
+        KittyMode = kittyMode;
+    }
 
     public Rect LastRect { get; private set; }
 
@@ -82,6 +133,12 @@ internal sealed class MascotSurface
 
         int originX = rect.X + Math.Max(0, (rect.Width - cols) / 2);
         int originY = rect.Y + Math.Max(0, (rect.Height - rows) / 2);
+        if (TryPaintKitty(buffer, originX, originY, cols, rows))
+        {
+            return;
+        }
+
+        _wasKitty = false;
         ReadOnlySpan<MascotCell> cells = _engine.Cells;
         for (int y = 0; y < rows; y++)
         {
@@ -100,6 +157,11 @@ internal sealed class MascotSurface
                 }
 
                 MascotCell cell = cells[(y * cols) + x];
+                if (cell.Rune == MascotCell.Space && cell.Fg.IsDefault && cell.Bg.IsDefault)
+                {
+                    continue;
+                }
+
                 var style = new CellStyle(
                     PackedColor.FromRaw(cell.Fg.Raw),
                     PackedColor.FromRaw(cell.Bg.Raw));
@@ -113,6 +175,107 @@ internal sealed class MascotSurface
             Math.Min(cols, rect.Width),
             Math.Min(rows, rect.Height));
     }
+
+    private bool TryPaintKitty(ScreenBuffer buffer, int originX, int originY, int cols, int rows)
+    {
+        if (!_kittyMode || _images is not { Enabled: true } sink)
+        {
+            return false;
+        }
+
+        MascotHiResRenderer hiRes = _hiRes ??= new MascotHiResRenderer();
+        bool frameChanged = hiRes.Render(_engine);
+        if (frameChanged || _lastPng is null)
+        {
+            _lastPng = hiRes.EncodePng();
+            _encodedPayload = null;
+            _encodedHash = 0;
+        }
+
+        byte[]? png = _lastPng;
+        if (png is null)
+        {
+            return false;
+        }
+
+        Rect full = new(originX, originY, cols, rows);
+        Rect clipped = sink.ClipToFrame(full);
+        if (clipped.Width <= 0 || clipped.Height <= 0)
+        {
+            return false;
+        }
+
+        ulong frameHash = hiRes.FrameHash;
+        byte[]? encoded = _encodedPayload;
+        if (encoded is null
+            || _encodedCols != clipped.Width
+            || _encodedRows != clipped.Height
+            || _encodedHash != frameHash)
+        {
+            if (!sink.TryEncode(
+                    "mascot.png",
+                    "image/png",
+                    png,
+                    clipped.Width,
+                    clipped.Height,
+                    out byte[]? payload)
+                || payload is null
+                || payload.Length == 0)
+            {
+                _encodedPayload = null;
+                return false;
+            }
+
+            encoded = payload;
+            _encodedPayload = payload;
+            _encodedCols = clipped.Width;
+            _encodedRows = clipped.Height;
+            _encodedHash = frameHash;
+        }
+
+        if (!_wasKitty)
+        {
+            ClearCellsPreservingBackground(buffer, full);
+        }
+
+        sink.Place(clipped, encoded, 0);
+        _wasKitty = true;
+        LastRect = clipped;
+        return true;
+    }
+
+    private void InvalidateKittyCache()
+    {
+        _lastPng = null;
+        _encodedPayload = null;
+        _encodedCols = 0;
+        _encodedRows = 0;
+        _encodedHash = 0;
+        _wasKitty = false;
+    }
+
+    private static void ClearCellsPreservingBackground(ScreenBuffer buffer, Rect rect)
+    {
+        for (int y = rect.Y; y < rect.Bottom; y++)
+        {
+            if (y < 0 || y >= buffer.Rows)
+            {
+                continue;
+            }
+
+            for (int x = rect.X; x < rect.Right; x++)
+            {
+                if (x < 0 || x >= buffer.Cols)
+                {
+                    continue;
+                }
+
+                Cell existing = buffer.Get(x, y);
+                var style = new CellStyle(bg: PackedColor.FromRaw(existing.Bg));
+                buffer.SetRune(x, y, new Rune(' '), in style);
+            }
+        }
+    }
 }
 
 /// <summary>Allocation-free state mapping shared by the 3D panel, splash and footer.</summary>
@@ -122,7 +285,7 @@ internal static class MascotStateMap
     {
         ["idle"] = MascotVisualState.Idle,
         ["thinking"] = MascotVisualState.Thinking,
-        ["streaming"] = MascotVisualState.Thinking,
+        ["streaming"] = MascotVisualState.Streaming,
         ["working"] = MascotVisualState.Working,
         ["toolcall"] = MascotVisualState.Working,
         ["approval"] = MascotVisualState.Approval,
@@ -135,6 +298,31 @@ internal static class MascotStateMap
         ["sleep"] = MascotVisualState.Sleep,
         ["sleeping"] = MascotVisualState.Sleep,
         ["boop"] = MascotVisualState.Boop,
+        ["usertyping"] = MascotVisualState.UserTyping,
+        ["user-typing"] = MascotVisualState.UserTyping,
+        ["typing"] = MascotVisualState.UserTyping,
+        ["stream"] = MascotVisualState.Streaming,
+        ["toolread"] = MascotVisualState.ToolRead,
+        ["tool-read"] = MascotVisualState.ToolRead,
+        ["read"] = MascotVisualState.ToolRead,
+        ["tooledit"] = MascotVisualState.ToolEdit,
+        ["tool-edit"] = MascotVisualState.ToolEdit,
+        ["edit"] = MascotVisualState.ToolEdit,
+        ["toolbash"] = MascotVisualState.ToolBash,
+        ["tool-bash"] = MascotVisualState.ToolBash,
+        ["bash"] = MascotVisualState.ToolBash,
+        ["cachejackpot"] = MascotVisualState.CacheJackpot,
+        ["cache-jackpot"] = MascotVisualState.CacheJackpot,
+        ["cache"] = MascotVisualState.CacheJackpot,
+        ["highcontext"] = MascotVisualState.HighContext,
+        ["high-context"] = MascotVisualState.HighContext,
+        ["context"] = MascotVisualState.HighContext,
+        ["compacting"] = MascotVisualState.Compacting,
+        ["compact"] = MascotVisualState.Compacting,
+        ["restored"] = MascotVisualState.Restored,
+        ["undo"] = MascotVisualState.Undo,
+        ["abort"] = MascotVisualState.Abort,
+        ["aborted"] = MascotVisualState.Abort,
     };
 
     private static readonly Dictionary<string, MascotColorMode> ColorModeNames = new(StringComparer.OrdinalIgnoreCase)
@@ -161,15 +349,15 @@ internal static class MascotStateMap
         [MascotQuipEvent.Permission] = MascotVisualState.Approval,
         [MascotQuipEvent.Subagents] = MascotVisualState.Subagents,
         [MascotQuipEvent.Reconnecting] = MascotVisualState.Reconnecting,
-        [MascotQuipEvent.Restored] = MascotVisualState.Success,
+        [MascotQuipEvent.Restored] = MascotVisualState.Restored,
         [MascotQuipEvent.Error] = MascotVisualState.Error,
         [MascotQuipEvent.Sleep] = MascotVisualState.Sleep,
         [MascotQuipEvent.Boop] = MascotVisualState.Boop,
-        [MascotQuipEvent.CacheHit] = MascotVisualState.Success,
+        [MascotQuipEvent.CacheHit] = MascotVisualState.CacheJackpot,
         [MascotQuipEvent.LongWait] = MascotVisualState.Working,
-        [MascotQuipEvent.ContextHigh] = MascotVisualState.Working,
-        [MascotQuipEvent.Undo] = MascotVisualState.Idle,
-        [MascotQuipEvent.Abort] = MascotVisualState.Error,
+        [MascotQuipEvent.ContextHigh] = MascotVisualState.HighContext,
+        [MascotQuipEvent.Undo] = MascotVisualState.Undo,
+        [MascotQuipEvent.Abort] = MascotVisualState.Abort,
         [MascotQuipEvent.Night] = MascotVisualState.Sleep,
     };
 
@@ -180,11 +368,12 @@ internal static class MascotStateMap
         [MascotQuipEvent.Permission] = MascotVisualState.Approval,
         [MascotQuipEvent.Subagents] = MascotVisualState.Subagents,
         [MascotQuipEvent.Error] = MascotVisualState.Error,
-        [MascotQuipEvent.Abort] = MascotVisualState.Error,
-        [MascotQuipEvent.CacheHit] = MascotVisualState.Success,
-        [MascotQuipEvent.ContextHigh] = MascotVisualState.Working,
+        [MascotQuipEvent.Abort] = MascotVisualState.Abort,
+        [MascotQuipEvent.CacheHit] = MascotVisualState.CacheJackpot,
+        [MascotQuipEvent.ContextHigh] = MascotVisualState.HighContext,
         [MascotQuipEvent.LongWait] = MascotVisualState.Working,
-        [MascotQuipEvent.Restored] = MascotVisualState.Success,
+        [MascotQuipEvent.Restored] = MascotVisualState.Restored,
+        [MascotQuipEvent.Undo] = MascotVisualState.Undo,
     };
 
     private static readonly string[] VisualStateNames =
@@ -199,6 +388,17 @@ internal static class MascotStateMap
         "success",
         "sleep",
         "boop",
+        "usertyping",
+        "streaming",
+        "toolread",
+        "tooledit",
+        "toolbash",
+        "cachejackpot",
+        "highcontext",
+        "compacting",
+        "restored",
+        "undo",
+        "abort",
     ];
 
     public static MascotVisualState FromMood(
@@ -252,7 +452,12 @@ internal static class MascotStateMap
             return MascotVisualState.Approval;
         }
 
-        return mode is StatusBarMode.Running or StatusBarMode.Compacting
+        if (mode == StatusBarMode.Compacting)
+        {
+            return MascotVisualState.Compacting;
+        }
+
+        return mode == StatusBarMode.Running
             ? MascotVisualState.Working
             : MascotVisualState.Idle;
     }

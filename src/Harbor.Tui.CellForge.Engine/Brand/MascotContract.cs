@@ -34,21 +34,61 @@ public enum MascotVisualState : byte
 
     /// <summary>Boop reaction is playing.</summary>
     Boop = 9,
+
+    /// <summary>User is typing in the composer.</summary>
+    UserTyping = 10,
+
+    /// <summary>Model tokens are streaming into the response.</summary>
+    Streaming = 11,
+
+    /// <summary>A read/search tool is running.</summary>
+    ToolRead = 12,
+
+    /// <summary>A file or diff edit tool is running.</summary>
+    ToolEdit = 13,
+
+    /// <summary>A shell command tool is running.</summary>
+    ToolBash = 14,
+
+    /// <summary>Prompt cache hit is above the jackpot threshold.</summary>
+    CacheJackpot = 15,
+
+    /// <summary>Context window usage is high.</summary>
+    HighContext = 16,
+
+    /// <summary>Conversation history is being compacted.</summary>
+    Compacting = 17,
+
+    /// <summary>A connection or session was restored.</summary>
+    Restored = 18,
+
+    /// <summary>An undo operation is playing.</summary>
+    Undo = 19,
+
+    /// <summary>The current run was aborted.</summary>
+    Abort = 20,
 }
 
 /// <summary>State metadata and helpers.</summary>
 public static class MascotVisualStateInfo
 {
     /// <summary>Number of declared visual states.</summary>
-    public const int Count = 10;
+    public const int Count = 21;
 
     /// <summary>True for states that represent active streaming/working work.</summary>
     public static bool IsStreaming(MascotVisualState state) =>
-        state is MascotVisualState.Thinking or MascotVisualState.Working or MascotVisualState.Subagents;
+        state is MascotVisualState.Thinking
+            or MascotVisualState.Working
+            or MascotVisualState.Subagents
+            or MascotVisualState.Streaming
+            or MascotVisualState.ToolRead
+            or MascotVisualState.ToolEdit
+            or MascotVisualState.ToolBash
+            or MascotVisualState.Compacting;
 
     /// <summary>True for connection-loss or error states.</summary>
     public static bool IsAlert(MascotVisualState state) =>
-        state is MascotVisualState.Reconnecting or MascotVisualState.Error;
+        state is MascotVisualState.Reconnecting or MascotVisualState.Error or MascotVisualState.Abort;
 
     /// <summary>Clamped array index for a state.</summary>
     public static int Index(MascotVisualState state)
@@ -189,14 +229,20 @@ public readonly struct MascotCell : IEquatable<MascotCell>
 /// <summary>Built-in mascot candidates.</summary>
 public enum MascotCandidateId : byte
 {
-    /// <summary>Harbor Seal: seal in a harness with carabiner and approval stamp.</summary>
-    HarborSeal = 0,
-
-    /// <summary>Portopus: cyber octopus in a porthole helmet.</summary>
-    Portopus = 1,
+    /// <summary>Portopus: cyber octopus in a titanium cyan porthole helmet (default).</summary>
+    Portopus = 0,
 
     /// <summary>Beacon-Buoy: harbor lighthouse buoy with a rotating beam.</summary>
-    BeaconBuoy = 2,
+    BeaconBuoy = 1,
+
+    /// <summary>Bosun-Cat: harbor cat in a tilted cap with an amber anchor.</summary>
+    BosunCat = 2,
+
+    /// <summary>Hermit-Shell: faceted metal crab in a shell with a glowing sigil.</summary>
+    HermitShell = 3,
+
+    /// <summary>Harbor Seal (legacy): seal in a harness with carabiner and approval stamp.</summary>
+    HarborSeal = 4,
 }
 
 /// <summary>Candidate metadata and fixed-width footer glyph fallbacks.</summary>
@@ -206,14 +252,16 @@ public static class MascotCandidates
     public const int FooterWidth = 8;
 
     /// <summary>Candidate count.</summary>
-    public const int Count = 3;
+    public const int Count = 5;
 
     /// <summary>Human-readable candidate name.</summary>
     public static string Name(MascotCandidateId candidate) => candidate switch
     {
         MascotCandidateId.Portopus => "Portopus",
         MascotCandidateId.BeaconBuoy => "Beacon-Buoy",
-        _ => "Harbor Seal",
+        MascotCandidateId.BosunCat => "Bosun-Cat",
+        MascotCandidateId.HermitShell => "Hermit-Shell",
+        MascotCandidateId.HarborSeal => "Harbor Seal",
     };
 
     /// <summary>Caption shown beside the approval stamp when the state is Approval.</summary>
@@ -221,7 +269,9 @@ public static class MascotCandidates
     {
         MascotCandidateId.Portopus => "OCTO APPROVED",
         MascotCandidateId.BeaconBuoy => "BUOY CLEARED",
-        _ => "SEAL OF APPROVAL",
+        MascotCandidateId.BosunCat => "BOSUN APPROVED",
+        MascotCandidateId.HermitShell => "SHELL APPROVED",
+        MascotCandidateId.HarborSeal => "SEAL OF APPROVAL",
     };
 
     /// <summary>Parses a known candidate wire name.</summary>
@@ -229,7 +279,7 @@ public static class MascotCandidates
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
-            candidate = MascotCandidateId.HarborSeal;
+            candidate = MascotCandidateId.Portopus;
             return false;
         }
 
@@ -258,33 +308,127 @@ public static class MascotCandidates
             return true;
         }
 
-        candidate = MascotCandidateId.HarborSeal;
+        if (value.Equals("bosun-cat".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("bosuncat".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("bosun".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("cat".AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = MascotCandidateId.BosunCat;
+            return true;
+        }
+
+        if (value.Equals("hermit-shell".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("hermitshell".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("hermit".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("crab".AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = MascotCandidateId.HermitShell;
+            return true;
+        }
+
+        candidate = MascotCandidateId.Portopus;
         return false;
     }
 
-    /// <summary>Parses a candidate wire name; unknown or empty defaults to Harbor Seal.</summary>
+    /// <summary>Parses a candidate wire name; unknown or empty defaults to Portopus.</summary>
     public static MascotCandidateId Parse(string? raw) =>
-        TryParse(raw, out MascotCandidateId candidate) ? candidate : MascotCandidateId.HarborSeal;
+        TryParse(raw, out MascotCandidateId candidate) ? candidate : MascotCandidateId.Portopus;
 
     /// <summary>Fixed 8-cell Unicode footer glyph for a candidate and state.</summary>
     public static string FooterGlyph(MascotCandidateId candidate, MascotVisualState state) => candidate switch
     {
         MascotCandidateId.Portopus => state switch
         {
+            MascotVisualState.Thinking => "~[o_o]~ ",
             MascotVisualState.Approval => "~[◎_◎]~ ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext => "~[?_?]~ ",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => "~[>_<]~ ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "~[^_^]~ ",
             MascotVisualState.Sleep => "~[-_-]~ ",
-            _ => "~[•_•]~ ",
+            MascotVisualState.CacheJackpot => "~[★_★]~ ",
+            MascotVisualState.Compacting => "~[=_=]~ ",
+            MascotVisualState.Undo => "~[<_<]~ ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "~[•_•]~ ",
         },
         MascotCandidateId.BeaconBuoy => state switch
         {
-            MascotVisualState.Approval or MascotVisualState.Reconnecting or MascotVisualState.Error => "[!_!]   ",
-            _ => "[(•_•)] ",
+            MascotVisualState.Approval or MascotVisualState.Reconnecting or MascotVisualState.Error
+                or MascotVisualState.Abort or MascotVisualState.HighContext => "[!_!]   ",
+            MascotVisualState.Sleep => "[z_z]   ",
+            MascotVisualState.CacheJackpot => "[★_★]   ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "[(^_^)] ",
+            MascotVisualState.ToolBash => "[(>_<)] ",
+            MascotVisualState.Compacting => "[(=_=)] ",
+            MascotVisualState.Undo => "[(<_<)] ",
+            MascotVisualState.Thinking
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.Idle => "[(•_•)] ",
         },
-        _ => state switch
+        MascotCandidateId.BosunCat => state switch
+        {
+            MascotVisualState.Approval or MascotVisualState.CacheJackpot => "( ★ᴥ★ ) ",
+            MascotVisualState.Sleep => "( -ᴥ- )z",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => "( >ᴥ< ) ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext or MascotVisualState.Thinking => "( ?ᴥ? ) ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "( ^ᴥ^ ) ",
+            MascotVisualState.Compacting => "( =ᴥ= ) ",
+            MascotVisualState.Undo => "( <ᴥ< ) ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "( oᴥo ) ",
+        },
+        MascotCandidateId.HermitShell => state switch
+        {
+            MascotVisualState.Approval => ">[>_<]> ",
+            MascotVisualState.Sleep => ">[-_-]> ",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => ">[x_x]> ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext => ">[?_?]> ",
+            MascotVisualState.CacheJackpot => ">[★_★]> ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => ">[^_^]> ",
+            MascotVisualState.Thinking => ">[o_o]> ",
+            MascotVisualState.Compacting => ">[=_=]> ",
+            MascotVisualState.Undo => ">[<_<]> ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => ">[_•_]> ",
+        },
+        MascotCandidateId.HarborSeal => state switch
         {
             MascotVisualState.Approval => "( ■ᴥ■ ) ",
             MascotVisualState.Sleep => "( -ᴥ- )z",
-            _ => "( •ᴥ• ) ",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => "( >ᴥ< ) ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext => "( ?ᴥ? ) ",
+            MascotVisualState.CacheJackpot => "( ★ᴥ★ ) ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "( ^ᴥ^ ) ",
+            MascotVisualState.Thinking => "( oᴥo ) ",
+            MascotVisualState.Compacting => "( =ᴥ= ) ",
+            MascotVisualState.Undo => "( <ᴥ< ) ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "( •ᴥ• ) ",
         },
     };
 
@@ -293,21 +437,94 @@ public static class MascotCandidates
     {
         MascotCandidateId.Portopus => state switch
         {
-            MascotVisualState.Approval => "~[O_O]~ ",
+            MascotVisualState.Approval or MascotVisualState.HighContext => "~[O_O]~ ",
+            MascotVisualState.Reconnecting or MascotVisualState.Thinking => "~[?_?]~ ",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => "~[>_<]~ ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "~[^_^]~ ",
             MascotVisualState.Sleep => "~[-_-]~ ",
-            _ => "~[o_o]~ ",
+            MascotVisualState.CacheJackpot => "~[*_*]~ ",
+            MascotVisualState.Compacting => "~[=_=]~ ",
+            MascotVisualState.Undo => "~[<_<]~ ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "~[o_o]~ ",
         },
         MascotCandidateId.BeaconBuoy => state switch
         {
-            MascotVisualState.Approval or MascotVisualState.Reconnecting or MascotVisualState.Error => "[!_!]   ",
-            _ => "[(o_o)] ",
+            MascotVisualState.Approval or MascotVisualState.Reconnecting or MascotVisualState.Error
+                or MascotVisualState.Abort or MascotVisualState.HighContext => "[!_!]   ",
+            MascotVisualState.Sleep => "[z_z]   ",
+            MascotVisualState.CacheJackpot => "[*_*]   ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "[(^_^)] ",
+            MascotVisualState.ToolBash => "[(>_<)] ",
+            MascotVisualState.Compacting => "[(=_=)] ",
+            MascotVisualState.Undo => "[(<_<)] ",
+            MascotVisualState.Thinking
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.Idle => "[(o_o)] ",
         },
-        _ => state switch
+        MascotCandidateId.BosunCat => state switch
+        {
+            MascotVisualState.Approval or MascotVisualState.CacheJackpot => "( *.* ) ",
+            MascotVisualState.Sleep => "( -.- )z",
+            MascotVisualState.Error or MascotVisualState.ToolBash or MascotVisualState.Abort => "( >.< ) ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext or MascotVisualState.Thinking => "( ?.? ) ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "( ^.^ ) ",
+            MascotVisualState.Compacting => "( =.= ) ",
+            MascotVisualState.Undo => "( <.< ) ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "( o.o ) ",
+        },
+        MascotCandidateId.HermitShell => state switch
+        {
+            MascotVisualState.Approval or MascotVisualState.Error or MascotVisualState.ToolBash
+                or MascotVisualState.Abort => ">[>_<]> ",
+            MascotVisualState.Sleep => ">[-_-]> ",
+            MascotVisualState.Reconnecting or MascotVisualState.HighContext or MascotVisualState.Thinking => ">[?_?]> ",
+            MascotVisualState.CacheJackpot => ">[*_*]> ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => ">[^_^]> ",
+            MascotVisualState.Compacting => ">[=_=]> ",
+            MascotVisualState.Undo => ">[<_<]> ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => ">[o_o]> ",
+        },
+        MascotCandidateId.HarborSeal => state switch
         {
             MascotVisualState.Approval => "( O.O ) ",
             MascotVisualState.Sleep => "( -.- )z",
-            MascotVisualState.Error or MascotVisualState.Reconnecting => "( x.x ) ",
-            _ => "( o.o ) ",
+            MascotVisualState.Error or MascotVisualState.Reconnecting or MascotVisualState.Abort
+                or MascotVisualState.ToolBash or MascotVisualState.HighContext => "( x.x ) ",
+            MascotVisualState.CacheJackpot => "( *.* ) ",
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => "( ^.^ ) ",
+            MascotVisualState.Thinking => "( o.o ) ",
+            MascotVisualState.Compacting => "( =.= ) ",
+            MascotVisualState.Undo => "( <.< ) ",
+            MascotVisualState.Idle
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit => "( o.o ) ",
         },
     };
 
@@ -365,22 +582,32 @@ public static class MascotPalette
     /// <summary>Rim light color for a state, with emerald override for high cache hit ratio.</summary>
     public static MascotColor RimColor(MascotVisualState state, float cacheHitRatio = 0f)
     {
-        if (state is MascotVisualState.Reconnecting or MascotVisualState.Error)
+        if (state is MascotVisualState.Reconnecting
+            or MascotVisualState.Error
+            or MascotVisualState.HighContext
+            or MascotVisualState.Undo
+            or MascotVisualState.Abort)
         {
             return Red;
         }
 
-        if (state == MascotVisualState.Approval)
+        if (state is MascotVisualState.Approval
+            or MascotVisualState.Compacting
+            or MascotVisualState.ToolBash)
         {
             return Amber;
         }
 
-        if (state == MascotVisualState.Success || cacheHitRatio > CacheBoostThreshold)
+        if ((state is MascotVisualState.Success
+                or MascotVisualState.CacheJackpot
+                or MascotVisualState.Restored)
+            || cacheHitRatio > CacheBoostThreshold)
         {
             return Emerald;
         }
 
-        if (MascotVisualStateInfo.IsStreaming(state) || state == MascotVisualState.Boop)
+        if (MascotVisualStateInfo.IsStreaming(state)
+            || state is MascotVisualState.Boop or MascotVisualState.UserTyping or MascotVisualState.ToolEdit)
         {
             return Cyan;
         }

@@ -1,3 +1,6 @@
+using System.Text;
+using Harbor.Tui.CellForge.Brand;
+
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
@@ -88,17 +91,81 @@ public sealed class SpeechBubble
         }
 
         Rect box = new(rect.X, rect.Y, Math.Min(rect.Width, Math.Max(4, UnicodeWidth.Width(_lines[0].AsSpan()) + 2)), Math.Min(rect.Height, _lines.Length + 2));
-        PanelChrome.PaintBorderBox(buffer, box);
+        PaintFramePreservingBackground(buffer, box);
         LastRect = box;
 
         int textX = box.X + 1;
         int textWidth = Math.Max(1, box.Width - 2);
-        var style = new CellStyle(GenericPalette.Text);
         for (int i = 0; i < _lines.Length && i + 1 < box.Height - 1; i++)
         {
+            int y = box.Y + 1 + i;
+            if (y < 0 || y >= buffer.Rows || textX < 0 || textX >= buffer.Cols)
+            {
+                continue;
+            }
+
+            Cell probe = buffer.Get(textX, y);
+            PackedColor background = PackedColor.FromRaw(probe.Bg);
+            var style = new CellStyle(ResolveTextColor(background), background, StyleAttr.Bold);
             string line = _lines[i];
             int limit = Math.Min(line.Length, textWidth);
-            buffer.SetText(textX, box.Y + 1 + i, line.AsSpan(0, limit), style);
+            buffer.SetText(textX, y, line.AsSpan(0, limit), style);
         }
+    }
+
+    private static void PaintFramePreservingBackground(ScreenBuffer buffer, Rect box)
+    {
+        if (box.Width < 2 || box.Height < 2)
+        {
+            return;
+        }
+
+        int x1 = box.X;
+        int y1 = box.Y;
+        int x2 = box.Right - 1;
+        int y2 = box.Bottom - 1;
+        var border = GenericPalette.Border;
+        PaintGlyph(buffer, x1, y1, '╭', border);
+        PaintGlyph(buffer, x2, y1, '╮', border);
+        PaintGlyph(buffer, x1, y2, '╰', border);
+        PaintGlyph(buffer, x2, y2, '╯', border);
+        for (int x = x1 + 1; x < x2; x++)
+        {
+            PaintGlyph(buffer, x, y1, '─', border);
+            PaintGlyph(buffer, x, y2, '─', border);
+        }
+
+        for (int y = y1 + 1; y < y2; y++)
+        {
+            PaintGlyph(buffer, x1, y, '│', border);
+            PaintGlyph(buffer, x2, y, '│', border);
+        }
+    }
+
+    private static void PaintGlyph(ScreenBuffer buffer, int x, int y, char glyph, PackedColor foreground)
+    {
+        if (x < 0 || x >= buffer.Cols || y < 0 || y >= buffer.Rows)
+        {
+            return;
+        }
+
+        Cell existing = buffer.Get(x, y);
+        var style = new CellStyle(foreground, PackedColor.FromRaw(existing.Bg));
+        buffer.SetRune(x, y, new Rune(glyph), in style);
+    }
+
+    private static PackedColor ResolveTextColor(PackedColor background)
+    {
+        if (background.IsRgb)
+        {
+            (byte r, byte g, byte b) = background.RgbChannels;
+            float luminance = ((0.2126f * r) + (0.7152f * g) + (0.0722f * b)) / 255f;
+            if (luminance < 0.5f)
+            {
+                return PackedColor.FromRaw(MascotPalette.White.Raw);
+            }
+        }
+
+        return GenericPalette.Text;
     }
 }
