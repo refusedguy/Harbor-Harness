@@ -156,9 +156,10 @@ public sealed class SpeechBubble
 
     private static PackedColor ResolveTextColor(PackedColor background)
     {
-        if (background.IsRgb)
+        PackedColor surface = background.IsRgb ? background : GenericPalette.Panel;
+        if (surface.IsRgb)
         {
-            (byte r, byte g, byte b) = background.RgbChannels;
+            (byte r, byte g, byte b) = surface.RgbChannels;
             float luminance = ((0.2126f * r) + (0.7152f * g) + (0.0722f * b)) / 255f;
             if (luminance < 0.5f)
             {
