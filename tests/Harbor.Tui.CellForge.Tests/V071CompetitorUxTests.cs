@@ -180,6 +180,7 @@ public class V071CompetitorUxTests
         await Assert.That(window.TryHandleMouse(contentX + 2, contentY + 2)).IsTrue();
         await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
+        box = window.ComputeBox(viewport);
 
         int rightX = box.X + 2 + 19 + 2;
         int themeRow = box.Y + 3;
@@ -191,8 +192,9 @@ public class V071CompetitorUxTests
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(2);
 
-        // Last row in Appearance is the Resume working directory toggle.
-        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 7)).IsTrue();
+        // Last row in Appearance is now the Resume working directory toggle
+        // (theme, tokens, sidebar, mascot, quips, locale, pack, resume).
+        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 10)).IsTrue();
         await Assert.That(controller.Current.ResumeCwd).IsTrue();
         await Assert.That(window.TryHandleMouse(0, 0)).IsFalse();
     }

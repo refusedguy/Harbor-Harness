@@ -900,9 +900,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     private async Task PrintWelcomeAsync()
     {
         string model = $"{host.SessionModel.ProviderId}/{host.SessionModel.Model}";
-        host.Bridge.AppendSystemLine(
-            $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]");
-        host.Bridge.AppendSystemLine($"model: {model} | ввод — текст, /help — команды, Ctrl+C×2 — выход");
+        host.EnableWelcomeSplash($"model: {model}");
 
         // Sidebar context (sprint UI-V2 P4): session identity + model before
         // the first frame paints; tokens arrive via the pipeline feed per turn.

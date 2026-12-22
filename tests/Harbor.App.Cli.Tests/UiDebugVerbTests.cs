@@ -93,6 +93,38 @@ public sealed class UiDebugVerbTests
     }
 
     [Test]
+    public async Task UiDebug_CustomMascotJsonScenario_SwitchesPackAndKeepsBubbleInsideLayout()
+    {
+        string scenarioPath = RepoPaths.Combine(
+            "tests", "Harbor.App.Cli.Tests", "Scenarios", "custom-mascot.ui-debug.json");
+        string outputPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            await Assert.That(File.Exists(scenarioPath)).IsTrue();
+            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            await Assert.That(exit).IsEqualTo(0);
+            string[] lines = await File.ReadAllLinesAsync(outputPath);
+            await Assert.That(lines.Length).IsEqualTo(4);
+            await Assert.That(lines[0]).Contains("\"packId\":\"custom-demo\"");
+            await Assert.That(lines[0]).Contains("\"welcome\"");
+            await Assert.That(lines[0]).Contains("\"bubbleRect\"");
+            await Assert.That(lines[2]).Contains("\"packId\":\"custom-demo\"");
+            await Assert.That(lines[3]).Contains("\"packId\":\"builtin\"");
+            foreach (string line in lines)
+            {
+                await Assert.That(line).Contains("\"quip\"");
+            }
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
+    }
+
+    [Test]
     public async Task UiDebug_MissingScenario_FailsClosed()
     {
         int exit = CafUiDebugCommands.Run(

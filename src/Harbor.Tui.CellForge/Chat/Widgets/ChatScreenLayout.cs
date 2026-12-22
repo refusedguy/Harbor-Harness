@@ -536,6 +536,9 @@ public sealed class StatusPanel : Panel
     /// </summary>
     public bool FooterMascotEnabled { get; set; } = true;
 
+    /// <summary>Custom pack supplying footer glyphs; built-in keeps the cat frames.</summary>
+    public MascotPack FooterPack { get; set; } = MascotPack.BuiltIn;
+
     private readonly StatusSeg[] _compose = new StatusSeg[14];
     private readonly MascotDirector _director;
     private byte _lastMode;
@@ -926,7 +929,12 @@ public sealed class StatusPanel : Panel
         {
             // Footer mode: the footer owns the one-shot event signal.
             MascotReaction signal = Vm.ConsumeMascotSignal();
-            if (reduced)
+            if (!FooterPack.IsBuiltIn)
+            {
+                long glyphMs = reduced ? 0 : (NowMs >= 0 ? NowMs : Tick * 80);
+                mascot = FooterPack.FooterGlyphAt(glyphMs);
+            }
+            else if (reduced)
             {
                 MascotMood mood = _director.Advance(Vm, effectiveMode, 0);
                 mascot = AmbientMascot.Frame(0, mood);
@@ -1323,23 +1331,33 @@ public sealed record ChatScreen(
             tree.Split(TimelineId, SplitDir.Horizontal, 0.74f, sidebar, gap: 0);
         }
 
-        // Panel-mode mascot (mascot-brand T2): sits beside the composer so it
-        // gets composer-height rows while the status row keeps the full width.
-        // The status row spans both because the horizontal split nests INSIDE
-        // the composer branch, below the composer⇄status vertical split.
+        // Panel/3D-mode mascot (mascot-brand T2): with a sidebar it sits at the
+        // bottom of the sidebar; without one it keeps the legacy beside-composer
+        // slot so existing panel-mode tests and goldens stay unchanged. The
+        // status row spans the full width below the composer.
         MascotPanel? mascotPanel = null;
         MascotMode resolved = mascotMode ?? MascotModeEnv.Current;
-        if (resolved is MascotMode.Panel && MascotModeEnv.Current is not MascotMode.Off)
+        if ((resolved is MascotMode.Panel or MascotMode.Kitty) && MascotModeEnv.Current is not MascotMode.Off)
         {
             mascotPanel = new MascotPanel(MascotId, status, priority: 4, timeProvider: timeProvider);
             mascotPanel.SetModeProvider(() => StatusPanel.ResolveMode(statusRow.ProjectedState, status));
+            mascotPanel.ShowQuipBubble = true;
             if (fixedTick is { } mascotTick)
             {
                 mascotPanel.FixedTick = mascotTick;
             }
 
             statusRow.FooterMascotEnabled = false;
-            tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 0);
+            if (sidebar is not null)
+            {
+                mascotPanel.CollapseWithSidebar = true;
+                tree.Split(SidebarId, SplitDir.Vertical, 0.55f, mascotPanel, gap: 0);
+                tree.SetFixedSize(MascotId, 8);
+            }
+            else
+            {
+                tree.Split(ComposerId, SplitDir.Horizontal, 0.88f, mascotPanel, gap: 0);
+            }
         }
         else if (resolved is MascotMode.Off)
         {

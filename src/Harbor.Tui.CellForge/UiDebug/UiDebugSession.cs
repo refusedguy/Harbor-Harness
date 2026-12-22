@@ -77,10 +77,19 @@ public sealed partial class UiDebugSession : IDisposable
     private string? _clipboardText;
     private string? _clipboardSource;
     private int _copyCount;
+    private readonly MascotPack? _customPack;
+    private readonly MascotQuips _mascotQuips;
+    private MascotPack _activePack = MascotPack.BuiltIn;
 
     public UiDebugSession(UiDebugScenario scenario)
+        : this(scenario, null)
+    {
+    }
+
+    public UiDebugSession(UiDebugScenario scenario, MascotPack? customPack)
     {
         _scenario = scenario ?? throw new ArgumentNullException(nameof(scenario));
+        _customPack = customPack;
         _cols = scenario.Cols;
         _rows = scenario.Rows;
         _themeName = scenario.Theme;
@@ -138,6 +147,23 @@ public sealed partial class UiDebugSession : IDisposable
             _screen.Timeline,
             _statusVm,
             autoSubscribe: false);
+        _mascotQuips = new MascotQuips(
+            ParseQuips(scenario.Quips),
+            scenario.QuipLocale,
+            customPack ?? MascotPack.Seal,
+            _clock);
+        _bridge.Quips = _mascotQuips;
+        ApplyMascotPack(customPack ?? MascotPack.BuiltIn);
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        welcome.Enabled = scenario.Welcome;
+        welcome.Banner = "Harbor — modular AI coding agent [cellforge]";
+        welcome.ModelLine = string.IsNullOrEmpty(_modelLabel) ? "model: mock/model" : "model: " + _modelLabel;
+        welcome.Quips = _mascotQuips;
+        if (scenario.Welcome)
+        {
+            _ = _mascotQuips.OnWelcome();
+        }
+
         if (_screen.Tabs is { } tabs)
         {
             tabs.Dispatch = msg => _ = DispatchMessage(msg);
@@ -147,6 +173,26 @@ public sealed partial class UiDebugSession : IDisposable
             scenario.Model,
             scenario.Provider,
             scenario.Agent));
+        _store.DamageAll();
+    }
+
+    private void ApplyMascotPack(MascotPack pack)
+    {
+        _activePack = pack;
+        _mascotQuips.Update(_mascotQuips.Mode, _mascotQuips.Locale, pack);
+        MascotPack panelPack = pack.IsBuiltIn ? MascotPack.Seal : pack;
+        if (_screen.Mascot is { } mascot)
+        {
+            mascot.Pack = panelPack;
+            mascot.Quips = _mascotQuips;
+            mascot.ShowQuipBubble = true;
+            mascot.NowMs = _nowMs;
+        }
+
+        _screen.Status.FooterPack = pack;
+        _screen.Timeline.Welcome.Pack = panelPack;
+        _screen.Timeline.Welcome.Quips = _mascotQuips;
+        _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
 
@@ -200,6 +246,7 @@ public sealed partial class UiDebugSession : IDisposable
             or "palette" or "openpalette" or "closepalette" or "opentab" or "closetab"
             or "activatetab" or "selecttab" or "system" or "mode" or "status"
             or "settings" or "opensettings" or "closesettings"
+            or "mascotpack" or "quip" or "boop"
             or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
@@ -631,6 +678,70 @@ public sealed partial class UiDebugSession : IDisposable
                 _settingsOpen = false;
                 return Result.Success();
 
+            case "mascotpack":
+            {
+                string key = Normalize(step.Name ?? step.Text ?? string.Empty);
+                MascotPack next;
+                if (_customPack is not null
+                    && (key.Length == 0
+                        || key == Normalize(_customPack.Id)
+                        || key is "custom" or "demo"))
+                {
+                    next = _activePack.Id == _customPack.Id
+                        ? (key.Length == 0 ? MascotPack.BuiltIn : _customPack)
+                        : _customPack;
+                }
+                else
+                {
+                    next = MascotPack.BuiltIn;
+                }
+
+                ApplyMascotPack(next);
+                return Result.Success();
+            }
+
+            case "boop":
+            {
+                if (_screen.Mascot is { } boopPanel)
+                {
+                    boopPanel.NowMs = _nowMs;
+                    boopPanel.Boop();
+                }
+                else
+                {
+                    _ = _mascotQuips.OnBoop();
+                    _statusVm.SignalMascot(MascotReaction.SuccessBounce);
+                }
+
+                return Result.Success();
+            }
+
+            case "quip":
+            {
+                string evt = Normalize(step.Name ?? step.Text ?? string.Empty);
+                int count = step.Count ?? 0;
+                bool shown = evt switch
+                {
+                    "welcome" => _mascotQuips.OnWelcome(),
+                    "cache" => _mascotQuips.OnCacheHit(count > 0 ? count : 92),
+                    "permission" => _mascotQuips.OnPermissionRequest(),
+                    "approval" => _mascotQuips.OnApprovalRequest(),
+                    "subagents" => _mascotQuips.OnSubagents(count > 0 ? count : 2),
+                    "longwait" => _mascotQuips.OnWaiting(count > 0 ? count : MascotQuips.LongWaitThresholdMs + 500),
+                    "reconnecting" or "reconnect" => _mascotQuips.OnConnectionLost(),
+                    "restored" or "restore" => _mascotQuips.OnConnectionRestored(),
+                    "context" => _mascotQuips.OnContextUsage(count > 0 ? count : 88),
+                    "undo" => _mascotQuips.OnUndo(),
+                    "abort" => _mascotQuips.OnAbort(),
+                    "error" => _mascotQuips.OnError(),
+                    "sleep" => _mascotQuips.OnSleep(),
+                    "night" => _mascotQuips.Trigger(MascotQuipEvent.Night, 0, true),
+                    _ => false,
+                };
+                _ = shown;
+                return Result.Success();
+            }
+
             case "focuspanel":
             {
                 if (string.IsNullOrWhiteSpace(step.Name))
@@ -824,11 +935,20 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Composer.NowMs = _nowMs;
         _screen.Status.NowMs = _nowMs;
         _screen.Timeline.Timeline.NowMs = _nowMs;
+        if (_screen.Mascot is { } mascotPanel)
+        {
+            mascotPanel.NowMs = _nowMs;
+        }
+
         _screen.Status.ProjectedRetry = null;
 
         _screen.SyncTabStrip(_store.State.Chat.TabStrip, _rows);
         _screen.SyncMarkup(_store.State.Chat.Markup);
         _screen.Tree.Solve(_cols, _rows);
+        if (_screen.Mascot is { } solvedMascot)
+        {
+            _screen.Status.FooterMascotEnabled = solvedMascot.Rect.Height <= 0;
+        }
 
         Rect timelineRect = _screen.Timeline.Rect;
         int timelineWidth = timelineRect.Width > 0 ? timelineRect.Width : _cols;
@@ -1175,6 +1295,8 @@ public sealed partial class UiDebugSession : IDisposable
         UiDebugSidebar sidebar = CaptureSidebar();
         UiDebugTabs tabs = CaptureTabs();
         UiDebugSettings settings = CaptureSettings();
+        UiDebugQuip quip = CaptureQuip();
+        UiDebugWelcome welcome = CaptureWelcome();
         (int X, int Y)? cursor = _session.LastFrame.Cursor;
         var hardwareCursor = new UiDebugHardwareCursor(
             _session.HardwareCursorHidden == true,
@@ -1213,7 +1335,50 @@ public sealed partial class UiDebugSession : IDisposable
             tabs,
             clipboard,
             settings,
-            hardwareCursor);
+            hardwareCursor,
+            quip,
+            welcome);
+    }
+
+    private UiDebugQuip CaptureQuip()
+    {
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        bool welcomeBubble = welcome.Visible && welcome.BubbleText.Length > 0 && welcome.BubbleRect.Width > 0;
+        Rect bubbleRect = welcomeBubble ? welcome.BubbleRect : default;
+        bool panelBubble = false;
+        if (!welcomeBubble && _screen.Mascot is { } mascot && mascot.LastBubbleRect.Width > 0)
+        {
+            bubbleRect = mascot.LastBubbleRect;
+            panelBubble = _mascotQuips.IsVisible;
+        }
+
+        string text = welcomeBubble ? welcome.BubbleText : _mascotQuips.CurrentText;
+        string mode = _mascotQuips.Mode switch
+        {
+            MascotQuipMode.RuMemes => "ru-memes",
+            MascotQuipMode.En => "en",
+            _ => "off",
+        };
+        return new UiDebugQuip(
+            welcomeBubble || panelBubble,
+            text,
+            mode,
+            _mascotQuips.Language,
+            _activePack.Id,
+            _activePack.Name,
+            ToDebugRect(bubbleRect));
+    }
+
+    private UiDebugWelcome CaptureWelcome()
+    {
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        return new UiDebugWelcome(
+            welcome.Enabled,
+            welcome.Visible,
+            ToDebugRect(welcome.HeaderRect),
+            ToDebugRect(welcome.MascotRect),
+            ToDebugRect(welcome.BubbleRect),
+            ToDebugRect(welcome.CheatSheetRect));
     }
 
     private Rect OverlayViewport()
@@ -2356,9 +2521,18 @@ public sealed partial class UiDebugSession : IDisposable
     private static MascotMode ParseMascot(string? raw) =>
         Normalize(raw ?? string.Empty) switch
         {
-            "footer" => MascotMode.Footer,
-            "panel" => MascotMode.Panel,
+            "footer" or "compact" => MascotMode.Footer,
+            "panel" or "3d" => MascotMode.Panel,
+            "kitty" => MascotMode.Kitty,
             _ => MascotMode.Off,
+        };
+
+    private static MascotQuipMode ParseQuips(string? raw) =>
+        Normalize(raw ?? string.Empty) switch
+        {
+            "rumemes" => MascotQuipMode.RuMemes,
+            "en" => MascotQuipMode.En,
+            _ => MascotQuipMode.Off,
         };
 
     private static bool TryParseKey(string spec, out KeyEvent key, out string? error)
@@ -2533,6 +2707,7 @@ public sealed partial class UiDebugSession : IDisposable
         SideBarPanel => "sidebar",
         SessionTabStripPanel => "tabs",
         CellForgeDockPanel => "dock",
+        MascotPanel => "mascot",
         _ => "panel",
     };
 
@@ -2648,6 +2823,12 @@ public sealed partial class UiDebugSession : IDisposable
         _settingsValues["model"] = _modelLabel;
         _settingsValues["showTimestamps"] = "1";
         _settingsValues["mascot"] = _scenario.Mascot;
+        _settingsValues["quips"] = _scenario.Quips;
+        _settingsValues["quipLocale"] = _scenario.QuipLocale;
+        _settingsValues["mascotPack"] = _customPack is null ? MascotPack.BuiltInId : _customPack.Id;
+        IReadOnlyList<string> packChoices = _customPack is null
+            ? new[] { MascotPack.BuiltInId }
+            : new[] { MascotPack.BuiltInId, _customPack.Id };
 
         SettingsPage[] pages =
         [
@@ -2675,7 +2856,10 @@ public sealed partial class UiDebugSession : IDisposable
                         "Display",
                         [
                             SettingEntry.Toggle("showTimestamps", "Show timestamps"),
-                            SettingEntry.Choice("mascot", "Mascot", ["off", "footer", "panel"]),
+                            SettingEntry.Choice("mascot", "Mascot", ["off", "compact", "3d", "kitty"]),
+                            SettingEntry.Choice("quips", "Quips", ["off", "en", "ru-memes"]),
+                            SettingEntry.Choice("quipLocale", "Quip language", ["auto", "en", "ru", "de", "es"]),
+                            SettingEntry.Choice("mascotPack", "Mascot pack", packChoices),
                         ]),
                 ]),
         ];

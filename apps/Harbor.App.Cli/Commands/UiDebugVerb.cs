@@ -1,7 +1,9 @@
 using System.IO;
 using System.Text;
 using ConsoleAppFramework;
+using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.UiDebug;
 
 namespace Harbor.App.Cli.Commands;
@@ -47,7 +49,37 @@ internal static class CafUiDebugCommands
             resolved = resolved with { Provider = provider, Model = model };
         }
 
-        using var session = new UiDebugSession(resolved);
+        MascotPack? customPack = null;
+        if (!string.IsNullOrWhiteSpace(resolved.MascotPackFile))
+        {
+            string packPath = resolved.MascotPackFile;
+            if (!Path.IsPathRooted(packPath))
+            {
+                string? directory = Path.GetDirectoryName(Path.GetFullPath(scenario));
+                if (!string.IsNullOrEmpty(directory))
+                {
+                    packPath = Path.Combine(directory, packPath);
+                }
+            }
+
+            CSharpFunctionalExtensions.Result<MascotPackConfig> loadedPack = MascotPackLoader.LoadFile(packPath);
+            if (loadedPack.IsFailure)
+            {
+                Console.Error.WriteLine("ui-debug: " + loadedPack.Error);
+                return 1;
+            }
+
+            CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(loadedPack.Value);
+            if (baked.IsFailure)
+            {
+                Console.Error.WriteLine("ui-debug: " + baked.Error);
+                return 1;
+            }
+
+            customPack = baked.Value;
+        }
+
+        using var session = new UiDebugSession(resolved, customPack);
         var result = session.Run();
         if (result.IsFailure)
         {

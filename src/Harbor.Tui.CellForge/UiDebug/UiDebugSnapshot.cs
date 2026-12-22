@@ -130,6 +130,25 @@ public sealed record UiDebugMascot(
     string? Mode,
     string? Phase);
 
+/// <summary>Local quip bubble state, pack provenance and painted bubble rect.</summary>
+public sealed record UiDebugQuip(
+    bool Visible,
+    string Text,
+    string Mode,
+    string Language,
+    string PackId,
+    string PackName,
+    UiDebugRect BubbleRect);
+
+/// <summary>Welcome splash visibility and its non-overlapping rects.</summary>
+public sealed record UiDebugWelcome(
+    bool Enabled,
+    bool Visible,
+    UiDebugRect HeaderRect,
+    UiDebugRect MascotRect,
+    UiDebugRect BubbleRect,
+    UiDebugRect CheatSheetRect);
+
 /// <summary>Footer mode, painted row text, segments, parsed facts and mascot state.</summary>
 public sealed record UiDebugStatus(
     string Mode,
@@ -307,7 +326,9 @@ public sealed record UiDebugSnapshot(
     UiDebugTabs? Tabs = null,
     UiDebugClipboard? Clipboard = null,
     UiDebugSettings? Settings = null,
-    UiDebugHardwareCursor? HardwareCursor = null);
+    UiDebugHardwareCursor? HardwareCursor = null,
+    UiDebugQuip? Quip = null,
+    UiDebugWelcome? Welcome = null);
 
 /// <summary>
 ///     Deterministic JSON writer for <see cref="UiDebugSnapshot" />. Uses
@@ -682,6 +703,33 @@ public static class UiDebugSnapshotJson
             WriteNullableNumber(writer, "x", hardwareCursor.X);
             WriteNullableNumber(writer, "y", hardwareCursor.Y);
             writer.WriteBoolean("parked", hardwareCursor.Parked);
+            writer.WriteEndObject();
+        }
+
+        if (snapshot.Quip is { } quip)
+        {
+            writer.WritePropertyName("quip");
+            writer.WriteStartObject();
+            writer.WriteBoolean("visible", quip.Visible);
+            writer.WriteString("text", quip.Text);
+            writer.WriteString("mode", quip.Mode);
+            writer.WriteString("language", quip.Language);
+            writer.WriteString("packId", quip.PackId);
+            writer.WriteString("packName", quip.PackName);
+            WriteRect(writer, "bubbleRect", quip.BubbleRect);
+            writer.WriteEndObject();
+        }
+
+        if (snapshot.Welcome is { } welcome)
+        {
+            writer.WritePropertyName("welcome");
+            writer.WriteStartObject();
+            writer.WriteBoolean("enabled", welcome.Enabled);
+            writer.WriteBoolean("visible", welcome.Visible);
+            WriteRect(writer, "headerRect", welcome.HeaderRect);
+            WriteRect(writer, "mascotRect", welcome.MascotRect);
+            WriteRect(writer, "bubbleRect", welcome.BubbleRect);
+            WriteRect(writer, "cheatSheetRect", welcome.CheatSheetRect);
             writer.WriteEndObject();
         }
 

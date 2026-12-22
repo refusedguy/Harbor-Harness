@@ -136,6 +136,9 @@ public sealed class ChatScreenBridge : IDisposable
 
     public IDisposable Subscription { get; }
 
+    /// <summary>Local quip engine driven by live bridge events; disabled by default.</summary>
+    public MascotQuips Quips { get; set; } = MascotQuips.Disabled;
+
     /// <summary>True when the event most recently accepted belonged to a child
     /// sub-agent session. Parent-session stores and footers must skip it.</summary>
     public bool LastAcceptedEventWasChild => _lastAcceptedEventWasChild;
@@ -156,6 +159,8 @@ public sealed class ChatScreenBridge : IDisposable
         _gates.DrainQueued();
         _cards.NowMs = nowMs;
         _streams.DrainPaced(nowMs);
+        bool waiting = _status.Mode is StatusBarMode.Running or StatusBarMode.Compacting or StatusBarMode.AwaitingApproval;
+        Quips.Tick(waiting);
     }
 
     private ValueTask HandleEvent(AgentEvent evt, CancellationToken ct)
@@ -177,6 +182,11 @@ public sealed class ChatScreenBridge : IDisposable
         _subAgentFeed.Apply(evt);
         _currentEventIsChild = _subAgentFeed.LastEventWasChild;
         _lastAcceptedEventWasChild = _currentEventIsChild;
+        if (evt is AgentStartEvent { Kind: SessionKind.Subagent })
+        {
+            _ = Quips.OnSubagents(_subAgentCard.Count);
+        }
+
         if (_subAgentCardAttached && _currentEventIsChild)
         {
             // The card mutates in place; without this the layout cache keeps its
@@ -497,6 +507,7 @@ public sealed class ChatScreenBridge : IDisposable
                 bridge._status.Phase = AgentPhase.Errored;
                 bridge._status.SignalMascot(MascotReaction.ErrorBlink);
                 bridge._status.Mode = StatusBarMode.Idle;
+                _ = bridge.Quips.OnAbort();
                 return;
             }
 
@@ -522,6 +533,7 @@ public sealed class ChatScreenBridge : IDisposable
             bridge._status.Phase = AgentPhase.Errored;
             bridge._status.SignalMascot(MascotReaction.ErrorBlink);
             bridge._status.Mode = StatusBarMode.Idle;
+            _ = bridge.Quips.OnError();
         }
 
         /// <summary>Sandbox enforcement is audited elsewhere; the feed has no
@@ -606,6 +618,14 @@ public sealed class ChatScreenBridge : IDisposable
                 stats.Metadata.TokensInput,
                 stats.Metadata.TokensCacheRead,
                 stats.Metadata.TokensCacheWrite);
+            long promptTotal = stats.Metadata.TokensInput
+                + stats.Metadata.TokensCacheRead
+                + stats.Metadata.TokensCacheWrite;
+            if (promptTotal > 0 && stats.Metadata.TokensCacheRead + stats.Metadata.TokensCacheWrite > 0)
+            {
+                double hit = (stats.Metadata.TokensCacheRead + stats.Metadata.TokensCacheWrite) * 100.0 / promptTotal;
+                _ = bridge.Quips.OnCacheHit(hit);
+            }
         }
 
         public override void Visit(SessionChangedEvent changed)
@@ -656,6 +676,12 @@ public sealed class ChatScreenBridge : IDisposable
             // #623: prompt tokens of the request just sent = the context
             // window's real occupancy.
             bridge._context.NoteRequestSize(usage.InputTokens);
+            if (bridge._status.ContextWindow > 0
+                && bridge._status.TryGetContextTokens(out int usedTokens))
+            {
+                double percent = usedTokens * 100.0 / bridge._status.ContextWindow;
+                _ = bridge.Quips.OnContextUsage(percent);
+            }
         }
 
         public override void Visit(FinishEvent e) { }
@@ -1032,11 +1058,17 @@ public sealed class ChatScreenBridge : IDisposable
 
     /// <summary>Approval gates live in <see cref="ApprovalGateRouter"/> —
     /// the bridge keeps the public surface (tests + permission asker).</summary>
-    public ApprovalGateView RequestApprovalGate(string toolName, string detail, string? invocationId = null, int generation = 1) =>
-        _gates.RequestApprovalGate(toolName, detail, invocationId, generation);
+    public ApprovalGateView RequestApprovalGate(string toolName, string detail, string? invocationId = null, int generation = 1)
+    {
+        _ = Quips.OnPermissionRequest();
+        return _gates.RequestApprovalGate(toolName, detail, invocationId, generation);
+    }
 
-    public ApprovalGateView BeginApprovalGate(string toolName, string detail, string? invocationId = null, int generation = 1) =>
-        _gates.BeginApprovalGate(toolName, detail, invocationId, generation);
+    public ApprovalGateView BeginApprovalGate(string toolName, string detail, string? invocationId = null, int generation = 1)
+    {
+        _ = Quips.OnApprovalRequest();
+        return _gates.BeginApprovalGate(toolName, detail, invocationId, generation);
+    }
 
     public bool TryRouteApprovalKey(in KeyEvent key) => _gates.TryRouteApprovalKey(key);
 
@@ -1200,7 +1232,9 @@ public sealed class ChatScreenBridge : IDisposable
     /// mascot revives by itself. Allocation-free.
     /// </summary>
     public bool IsMascotAnimating =>
-        (_mascotPanel?.IsMascotAnimating ?? false) || (_statusPanel?.IsMascotAnimating ?? false);
+        (_mascotPanel?.IsMascotAnimating ?? false)
+        || (_statusPanel?.IsMascotAnimating ?? false)
+        || Quips.IsVisible;
 
     public void Dispose()
     {

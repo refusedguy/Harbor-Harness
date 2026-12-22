@@ -194,6 +194,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Composer.VimNormalMode = host._vim.NormalMode;
         host.Screen.Composer.WindowFocused = host._windowFocused;
         host.Screen.Status.WindowFocused = host._windowFocused;
+        if (host.Screen.Mascot is { } mascotPanel)
+        {
+            mascotPanel.NowMs = nowMs;
+        }
+
         if (host.Screen.Sidebar is { } sidebar)
         {
             TokenDetailMode tokenMode = host.Settings.Controller.Current.TokenMode;
@@ -214,6 +219,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // only paints the snapshot — same TEA mirror as the tab strip above.
         host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
         host.Screen.Tree.Solve(cols, rows);
+        if (host.Screen.Mascot is { } solvedMascot)
+        {
+            host.Screen.Status.FooterMascotEnabled = solvedMascot.Rect.Height <= 0;
+        }
 
         // CF-D-002: feed projected state from the view-model snapshot so
         // StatusPanel renders through StatusProjector (glyphs, scroll segment,
