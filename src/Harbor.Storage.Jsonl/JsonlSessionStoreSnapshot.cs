@@ -68,7 +68,13 @@ public sealed partial class JsonlSessionStore
         if (read.IsFailure)
             return read.ConvertFailure<SessionSnapshot>();
 
-        var snapshot = read.Value; // guarded: returned above on failure.
+        MessageReadSnapshot snapshot = read.Value; // guarded: returned above on failure.
+        if (_spillStore is not null)
+        {
+            snapshot = await SessionFileReader.HydrateSnapshotAsync(
+                snapshot, sessionId, _spillStore, _logger, ct).ConfigureAwait(false);
+        }
+
         if (snapshot.Header is null)
             return Result.Failure<SessionSnapshot>(
                 $"Session '{sessionId}' carries no readable header record: {sessionFile}.");

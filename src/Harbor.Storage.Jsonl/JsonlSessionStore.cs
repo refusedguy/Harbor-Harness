@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Tools;
 using Harbor.Storage.Shared;
 using Microsoft.Extensions.Logging;
 namespace Harbor.Storage.Jsonl;
@@ -149,6 +151,8 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     ///     fixed for the life of the store.
     /// </summary>
     private readonly SecretRedactor _redactor;
+    private readonly IToolOutputSpillStore? _spillStore;
+    private readonly int _spillMaxChars;
 
     public JsonlSessionStore(string rootDirectory, ILogger<JsonlSessionStore> logger)
         : this(rootDirectory, logger, SessionLogTier.Local, null)
@@ -174,12 +178,16 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
         string rootDirectory,
         ILogger<JsonlSessionStore> logger,
         SessionLogTier tier,
-        IReadOnlyCollection<string>? literalSecrets = null)
+        IReadOnlyCollection<string>? literalSecrets = null,
+        IToolOutputSpillStore? spillStore = null,
+        int spillMaxChars = ToolOutputSpillPolicy.DefaultMaxInlineChars)
     {
         _rootDirectory = rootDirectory;
         _logger = logger;
         _tier = tier;
         _redactor = new SecretRedactor(literalSecrets);
+        _spillStore = spillStore;
+        _spillMaxChars = Math.Max(0, spillMaxChars);
         _checkpoints = new JsonlCheckpointStore(this, rootDirectory, logger);
         _feedback = new JsonlFeedbackStore(this, rootDirectory, logger);
         _goals = new JsonlGoalStore(this, rootDirectory, logger);
@@ -204,6 +212,49 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     /// </summary>
     private AgentMessage ForWrite(AgentMessage message) =>
         _tier == SessionLogTier.Keyless ? _redactor.Scrub(message) : message;
+
+    /// <summary>
+    ///     Persist an oversized tool output once in the spill store and keep a
+    ///     preview plus the spill locator in the session line. The full text is
+    ///     hydrated back on read, so replay/UI semantics stay unchanged while
+    ///     the session file no longer duplicates the spill bytes.
+    /// </summary>
+    private AgentMessage PrepareForStorage(string sessionId, AgentMessage message)
+    {
+        if (_spillStore is null || ToolOutputSpillPolicy.IsPruneDisabled
+            || message is not ToolResultMessage toolResult)
+        {
+            return message;
+        }
+
+        ToolResultEntry[]? entries = null;
+        IReadOnlyList<ToolResultEntry> results = toolResult.Results;
+        for (int i = 0; i < results.Count; i++)
+        {
+            ToolResultEntry entry = results[i];
+            if (entry.SpillPath is not null
+                || entry.Output.Length <= _spillMaxChars
+                || string.Equals(entry.ToolName, WellKnownTools.SpillRead.Value, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            Result<ToolOutputSpill> spilled = _spillStore.Spill(sessionId, entry.ToolCallId, entry.Output);
+            if (spilled.IsFailure)
+            {
+                continue;
+            }
+
+            entries ??= results.ToArray();
+            entries[i] = entry with
+            {
+                Output = ToolOutputSpillPolicy.FormatPreview(entry.Output, spilled.Value, _spillMaxChars),
+                SpillPath = spilled.Value.Path,
+            };
+        }
+
+        return entries is null ? message : toolResult with { Results = entries };
+    }
 
     /// <summary>
     ///     The text to write, scrubbed in the keyless tier (#1740). The title
@@ -491,13 +542,14 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 if (cached is not null)
                     preStat = SessionFileStat.Read(sessionFile);
 
+                AgentMessage stored = PrepareForStorage(sessionId, ForWrite(message));
                 var entry = new MessageEntry(
                     "message",
                     message.Id,
                     message.ParentId,
                     message.Role,
                     message.CreatedAt,
-                    JsonlMessageCodec.SerializeMessagePayload(ForWrite(message)));
+                    JsonlMessageCodec.SerializeMessagePayload(stored));
 
                 // #177: source-gen straight to UTF-8 bytes + newline byte, async
                 // append — no intermediate string, no Serialize + concat.
@@ -562,13 +614,14 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 var lines = new byte[messages.Count][];
                 for (int i = 0; i < messages.Count; i++)
                 {
+                    AgentMessage stored = PrepareForStorage(sessionId, ForWrite(messages[i]));
                     var entry = new MessageEntry(
                         "message",
                         messages[i].Id,
                         messages[i].ParentId,
                         messages[i].Role,
                         messages[i].CreatedAt,
-                        JsonlMessageCodec.SerializeMessagePayload(ForWrite(messages[i])));
+                        JsonlMessageCodec.SerializeMessagePayload(stored));
                     lines[i] = SessionFileIO.EncodeLine(entry, JsonlCodecContext.Default.MessageEntry);
                 }
 
@@ -648,13 +701,14 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
                 if (cached is not null)
                     preStat = SessionFileStat.Read(sessionFile);
 
+                AgentMessage stored = PrepareForStorage(sessionId, ForWrite(message));
                 var entry = new MessageEntry(
                     "message",
                     message.Id,
                     message.ParentId,
                     message.Role,
                     message.CreatedAt,
-                    JsonlMessageCodec.SerializeMessagePayload(ForWrite(message)));
+                    JsonlMessageCodec.SerializeMessagePayload(stored));
 
                 // #177: source-gen straight to UTF-8 bytes + newline byte, async
                 // append — no intermediate string, no Serialize + concat.
@@ -857,6 +911,11 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
 
             // (parseResult.Value is guarded by the failure check above.)
             var snapshot = parseResult.Value;
+            if (_spillStore is not null)
+            {
+                snapshot = await SessionFileReader.HydrateSnapshotAsync(
+                    snapshot, sessionId, _spillStore, _logger, ct).ConfigureAwait(false);
+            }
             IReadOnlyList<SessionLogEntry> log = snapshot.Log ?? Array.Empty<SessionLogEntry>();
             var surface = SessionLogFold.Fold(log).Current;
             var transcript = BuildTranscript(surface, snapshot);

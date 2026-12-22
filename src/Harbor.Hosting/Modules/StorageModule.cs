@@ -38,7 +38,9 @@ internal static class StorageModule
         // the available set. `Build` also folds in the plugin-contributed backends
         // (IPluginLoadHost.RegisterSessionStore), so those are named too.
         FrozenDictionary<string, ISessionStoreFactory> registry =
-            SessionStoreRegistry.Build(ctx.Registries.SessionStores);
+            SessionStoreRegistry.Build(
+                ctx.Registries.SessionStores,
+                ctx.Harbor.ToolOutput.SpillMaxChars);
         Maybe<ISessionStoreFactory> factory = SessionStoreRegistry.Resolve(registry, requested);
         if (factory.HasNoValue)
         {
