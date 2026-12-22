@@ -95,6 +95,7 @@ public sealed class RewindBlobStore
     /// </summary>
     private static byte[]? ReadObjectBytes(string objectPath)
     {
+        var spin = new SpinWait();
         for (int attempt = 0; ; attempt++)
         {
             try
@@ -119,7 +120,7 @@ public sealed class RewindBlobStore
                 _ = ex;
                 // Back off briefly, then try again while a concurrent rename
                 // finishes publishing the object.
-                Thread.Sleep(1 << attempt);
+                spin.SpinOnce();
             }
         }
     }
