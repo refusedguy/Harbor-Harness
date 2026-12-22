@@ -64,6 +64,7 @@ public sealed class MascotEngine
     private int _clickCursor;
     private int _clickSamples;
     private int _ambientTick;
+    private bool _suppressCellMicroTags;
 
     /// <summary>Creates a mascot engine with sensible defaults for the 28x9 panel rect.</summary>
     public MascotEngine(
@@ -555,6 +556,28 @@ public sealed class MascotEngine
 
     internal MascotParticleSystem ParticleSystem => _particles;
 
+    internal bool SuppressCellMicroTags
+    {
+        get => _suppressCellMicroTags;
+        set
+        {
+            if (_suppressCellMicroTags != value)
+            {
+                _suppressCellMicroTags = value;
+                _dirty = true;
+            }
+        }
+    }
+
+    internal float CellPixelAspect
+    {
+        set
+        {
+            _renderer.SetCellPixelAspect(value);
+            _dirty = true;
+        }
+    }
+
     internal MascotRenderInput BuildRenderInput() => new()
     {
         Candidate = _candidate,
@@ -573,6 +596,7 @@ public sealed class MascotEngine
         IdleMicroScene = IdleMicroScene,
         ArtStyle = _artStyle,
         CustomModel = _customModel,
+        SuppressMicroTags = _suppressCellMicroTags,
     };
 
     private bool RenderCurrent()

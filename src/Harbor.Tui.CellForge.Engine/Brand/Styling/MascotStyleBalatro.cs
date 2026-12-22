@@ -12,10 +12,6 @@ namespace Harbor.Tui.CellForge.Brand;
 internal static class MascotStyleBalatro
 {
     private const uint InkRgb = 0x060A12;
-    private const uint FoilGoldRgb = 0xFFD45Au;
-    private const uint FoilMagentaRgb = 0xFF62D2u;
-    private const uint FoilCyanRgb = 0x5ADBFFu;
-    private const uint FoilHotRgb = 0xFFFFF2u;
     private const uint SuccessGlintRgb = 0xFFE28Au;
     private const uint TagGoldRgb = 0xFFE58Fu;
     private const uint TagCyanRgb = 0x5CEBFFu;
@@ -37,9 +33,9 @@ internal static class MascotStyleBalatro
         }
 
         float osc = scene.ReducedMotion ? 0f : MathF.Sin(scene.Time * 5.2f);
-        float tilt = 0.10f + (0.06f * osc);
-        float scaleX = 1.06f + (0.030f * osc);
-        float scaleY = 0.94f - (0.025f * osc);
+        float tilt = 0.12f + (0.05f * osc);
+        float scaleX = 1.10f + (0.04f * osc);
+        float scaleY = 0.86f - (0.03f * osc);
         return new MascotStyleTransform(tilt, scaleX, scaleY);
     }
 
@@ -165,8 +161,17 @@ internal static class MascotStyleBalatro
         int stride,
         MascotSilhouetteInput input)
     {
-        uint outline = MascotStyleKit.MixRgb(InkRgb, input.RimRgb, 0.46f);
-        MascotStyleKit.ApplyOutline(pixels, hitMask, width, height, stride, input.SceneHeight, outline, 1f);
+        uint outline = MascotStyleKit.MixRgb(InkRgb, input.RimRgb, 0.22f);
+        MascotStyleKit.ApplyOutline(
+            pixels,
+            hitMask,
+            width,
+            height,
+            stride,
+            input.SceneHeight,
+            outline,
+            1f,
+            input.OutlineThickness);
     }
 
     public static uint MicroTagColor(uint baseRgb)
@@ -201,56 +206,16 @@ internal static class MascotStyleBalatro
         float time,
         bool reducedMotion)
     {
-        int limit = Math.Min(height, Math.Min(hitMask.Length / stride, pixels.Length / stride));
-        int rowWidth = Math.Min(width, stride);
-        float motion = reducedMotion ? 0f : time;
-        for (int y = 0; y < limit; y++)
-        {
-            int row = y * stride;
-            for (int x = 0; x < rowWidth; x++)
-            {
-                int index = row + x;
-                if (hitMask[index] == 0)
-                {
-                    continue;
-                }
-
-                uint argb = pixels[index];
-                uint alpha = argb >> 24;
-                if (alpha == 0)
-                {
-                    continue;
-                }
-
-                float phase = ((x + (y * 0.85f)) * 0.055f) - (motion * 1.35f);
-                float wave = 0.5f + (0.5f * MathF.Sin(phase));
-                float band = wave * wave * wave;
-                float intensity = 0.08f + (0.22f * wave * wave) + (band * 0.78f);
-                float hue = (phase * 1.9f) + (y * 0.035f);
-                float cycle = hue * (1f / 6.2831853f);
-                cycle -= MathF.Floor(cycle);
-                float scaledCycle = cycle * 3f;
-                int segment = (int)scaledCycle;
-                if (segment > 2)
-                {
-                    segment = 2;
-                }
-
-                float local = scaledCycle - segment;
-                uint foil = FoilColor(segment, local);
-                if (band > 0.62f)
-                {
-                    float hot = Math.Clamp((band - 0.62f) * 2.2f, 0f, 0.6f);
-                    foil = MascotStyleKit.MixRgb(foil, FoilHotRgb, hot);
-                }
-
-                uint blended = MascotStyleKit.MixRgb(
-                    argb & 0x00FF_FFFFu,
-                    foil,
-                    Math.Clamp(intensity, 0f, 0.86f));
-                pixels[index] = (alpha << 24) | blended;
-            }
-        }
+        MascotStyleKit.ApplyFoilBand(
+            pixels,
+            hitMask,
+            width,
+            height,
+            stride,
+            time,
+            reducedMotion,
+            strength: 0.84f,
+            goldCyanOnly: false);
     }
 
     private static void ApplySuccessGlints(
@@ -311,13 +276,4 @@ internal static class MascotStyleBalatro
         }
     }
 
-    private static uint FoilColor(int segment, float local)
-    {
-        return segment switch
-        {
-            0 => MascotStyleKit.MixRgb(FoilGoldRgb, FoilMagentaRgb, local),
-            1 => MascotStyleKit.MixRgb(FoilMagentaRgb, FoilCyanRgb, local),
-            _ => MascotStyleKit.MixRgb(FoilCyanRgb, FoilGoldRgb, local),
-        };
-    }
 }

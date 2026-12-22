@@ -237,14 +237,19 @@ public sealed class MascotHiResRenderer
             MascotSdfRenderer.RenderWater(width, height, sceneRows, scene, _pixels, width);
         }
 
+        _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), width, height, width, sceneRows);
+
         bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
-        if (particlesEnabled && !input.ReducedMotion)
+        bool drawParticles = particlesEnabled && !input.ReducedMotion;
+        MascotParticleSystem? activeSystem = null;
+        if (drawParticles)
         {
-            MascotParticleSystem system = particles ?? _sceneParticles;
-            system.SyncMicroTags(input.State, MascotMicroTags.CachePercent(input.CacheHitRatio));
-            DrawParticles(width, height, system.Particles, rimRgb, input.ArtStyle);
+            activeSystem = particles ?? _sceneParticles;
+            activeSystem.SyncMicroTags(input.State, MascotMicroTags.CachePercent(input.CacheHitRatio));
+            DrawParticles(width, height, activeSystem.Particles, rimRgb, input.ArtStyle);
         }
 
+        MascotStyleKit.ApplyOverlayDither(_pixels.AsSpan(), _hitMask.AsSpan(), width, height, width);
         MascotStyleKit.ApplyEdgeFade(_pixels.AsSpan(), _hitMask.AsSpan(), width, height, width, 6f);
         MascotStyleKit.SanitizeAlpha(_pixels.AsSpan(), width, height, width);
 
@@ -258,6 +263,7 @@ public sealed class MascotHiResRenderer
             Width = width,
             Height = height,
             SceneHeight = sceneRows,
+            OutlineThickness = 1,
         };
         MascotStyleKernel.ApplySilhouette(
             scene.ArtStyle,
@@ -267,7 +273,10 @@ public sealed class MascotHiResRenderer
             height,
             width,
             silhouetteInput);
-        _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), width, height, width, sceneRows);
+        if (activeSystem is not null)
+        {
+            DrawTagPixels(width, height, activeSystem.Particles, input.ArtStyle);
+        }
 
         ulong hash = 0xCBF2_9CE4_8422_2325UL;
         hash = (hash ^ (ulong)(uint)width) * 0x0000_0100_0000_01B3UL;
@@ -316,25 +325,49 @@ public sealed class MascotHiResRenderer
                 case MascotParticleKind.MicroTagPercent:
                 case MascotParticleKind.MicroTagCheck:
                 case MascotParticleKind.MicroTagLightning:
-                {
-                    uint tagRgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(particle.Kind));
-                    MascotMicroTags.DrawPixels(
-                        _pixels.AsSpan(),
-                        width,
-                        height,
-                        width,
-                        cx,
-                        cy,
-                        particle.Kind,
-                        particle.TagValue,
-                        tagRgb,
-                        MascotStyleKernel.MicroTagAlpha(style));
                     break;
-                }
                 default:
                     DrawDot(width, height, cx, cy, 1.1f * scale, 0x78DCFAu, 0.95f);
                     break;
             }
+        }
+    }
+
+    private void DrawTagPixels(
+        int width,
+        int height,
+        ReadOnlySpan<MascotParticle> particles,
+        MascotArtStyle style)
+    {
+        MascotBounds bounds = _frameInfo.FigureBounds;
+        for (int i = 0; i < particles.Length; i++)
+        {
+            ref readonly MascotParticle particle = ref particles[i];
+            if (!particle.Alive || particle.Kind is not (MascotParticleKind.MicroTagPercent
+                or MascotParticleKind.MicroTagCheck
+                or MascotParticleKind.MicroTagLightning))
+            {
+                continue;
+            }
+
+            int cx = (int)MathF.Round(((particle.X + 1f) * 0.5f) * (width - 1));
+            int cy = (int)MathF.Round(((1f - particle.Y) * 0.5f) * (height - 1));
+            uint tagRgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(particle.Kind));
+            int figureRight = bounds.IsEmpty ? cx : bounds.Right;
+            int figureTop = bounds.IsEmpty ? cy : bounds.Top;
+            int figureBottom = bounds.IsEmpty ? cy : bounds.Bottom;
+            MascotMicroTags.DrawPlaced(
+                _pixels.AsSpan(),
+                width,
+                height,
+                width,
+                figureRight,
+                figureTop,
+                figureBottom,
+                particle.Kind,
+                particle.TagValue,
+                tagRgb,
+                MascotStyleKernel.MicroTagAlpha(style));
         }
     }
 

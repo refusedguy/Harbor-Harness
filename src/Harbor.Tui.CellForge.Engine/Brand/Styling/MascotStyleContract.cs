@@ -149,6 +149,7 @@ internal struct MascotSilhouetteInput
     public int Width;
     public int Height;
     public int SceneHeight;
+    public int OutlineThickness;
 }
 
 /// <summary>
@@ -249,14 +250,10 @@ internal static class MascotStyleKit
         15, 7, 13, 5,
     ];
 
-    private static readonly uint[] FoilRamp =
-    [
-        0xFFC45Au,
-        0xFF6AD5u,
-        0x5AD8FFu,
-        0x7DFF8Au,
-        0xFFC45Au,
-    ];
+    private const uint FoilGoldRgb = 0xFFC45Au;
+    private const uint FoilMagentaRgb = 0xFF6AD5u;
+    private const uint FoilCyanRgb = 0x5AD8FFu;
+    private const uint FoilLimeRgb = 0x7DFF8Au;
 
     public static float BayerOffset(int x, int y)
     {
@@ -346,7 +343,7 @@ internal static class MascotStyleKit
         return MascotColorMath.Pack((byte)Math.Clamp(r, 0, 255), (byte)Math.Clamp(g, 0, 255), (byte)Math.Clamp(b, 0, 255));
     }
 
-    public static void ApplyFoilSweep(
+    public static void ApplyFoilBand(
         Span<uint> pixels,
         ReadOnlySpan<byte> hitMask,
         int width,
@@ -354,18 +351,35 @@ internal static class MascotStyleKit
         int stride,
         float time,
         bool reducedMotion,
-        float strength)
+        float strength,
+        bool goldCyanOnly)
     {
-        if (strength <= 0f)
+        if (strength <= 0f || width <= 0 || height <= 0 || stride <= 0)
         {
             return;
         }
 
-        int limit = Math.Min(height, hitMask.Length / Math.Max(1, stride));
+        float span = width + (height * 0.85f);
+        if (span <= 1f)
+        {
+            return;
+        }
+
+        float travel = reducedMotion ? 0.42f : (time * 0.35f) % 1f;
+        if (travel < 0f)
+        {
+            travel += 1f;
+        }
+
+        float center = travel * span;
+        float halfWidth = MathF.Max(1.2f, width * 0.012f);
+        int limit = Math.Min(height, Math.Min(hitMask.Length / stride, pixels.Length / stride));
+        int rowWidth = Math.Min(width, stride);
         for (int y = 0; y < limit; y++)
         {
             int row = y * stride;
-            for (int x = 0; x < width; x++)
+            float rowDiag = y * 0.85f;
+            for (int x = 0; x < rowWidth; x++)
             {
                 int index = row + x;
                 if (hitMask[index] == 0)
@@ -380,20 +394,120 @@ internal static class MascotStyleKit
                     continue;
                 }
 
-                float phase = ((x + (y * 0.62f)) * 0.022f) - (reducedMotion ? 0f : time * 0.55f);
-                float sweep = 0.5f + (0.5f * MathF.Sin(phase * 6.2831853f));
-                float band = sweep * sweep * sweep * strength;
-                if (band <= 0.01f)
+                float delta = (x + rowDiag) - center;
+                float distance = MathF.Abs(delta);
+                if (distance >= halfWidth)
                 {
                     continue;
                 }
 
-                float rampPos = (phase * 4f) - MathF.Floor(phase * 4f);
-                int segment = (int)MathF.Min(3f, rampPos * 4f);
-                float local = (rampPos * 4f) - segment;
-                uint foil = MixRgb(FoilRamp[segment], FoilRamp[segment + 1], local);
-                uint blended = MixRgb(argb & 0x00FF_FFFFu, foil, Math.Clamp(band, 0f, 0.85f));
+                float edge = 1f - (distance / halfWidth);
+                float intensity = edge * edge * strength;
+                if (intensity <= 0.01f)
+                {
+                    continue;
+                }
+
+                uint rgb = argb & 0x00FF_FFFFu;
+                float luma = MascotColorMath.Luminance(rgb);
+                if (luma < 42f || luma > 205f)
+                {
+                    continue;
+                }
+
+                float along = x - (y * 0.85f);
+                uint blend;
+                if (goldCyanOnly)
+                {
+                    float hue = 0.5f + (0.5f * MathF.Sin(along * 0.35f));
+                    blend = MixRgb(FoilGoldRgb, FoilCyanRgb, hue);
+                }
+                else
+                {
+                    blend = FoilRampColor(along * 0.12f);
+                    if (edge > 0.72f)
+                    {
+                        blend = MixRgb(blend, 0xFFFFF2u, (edge - 0.72f) * 0.9f);
+                    }
+                }
+
+                uint blended = MixRgb(rgb, blend, Math.Clamp(intensity, 0f, 0.86f));
                 pixels[index] = (alpha << 24) | blended;
+            }
+        }
+    }
+
+    public static uint FoilRampColor(float position)
+    {
+        float wrapped = position - MathF.Floor(position);
+        float scaled = wrapped * 4f;
+        int segment = (int)scaled;
+        if (segment > 3)
+        {
+            segment = 3;
+        }
+
+        float local = scaled - segment;
+        uint a = segment switch
+        {
+            0 => FoilGoldRgb,
+            1 => FoilMagentaRgb,
+            2 => FoilCyanRgb,
+            _ => FoilLimeRgb,
+        };
+        uint b = segment switch
+        {
+            0 => FoilMagentaRgb,
+            1 => FoilCyanRgb,
+            2 => FoilLimeRgb,
+            _ => FoilGoldRgb,
+        };
+        return MixRgb(a, b, local);
+    }
+
+    public static void ApplyOverlayDither(
+        Span<uint> pixels,
+        ReadOnlySpan<byte> hitMask,
+        int width,
+        int height,
+        int stride)
+    {
+        if (width <= 0 || height <= 0 || stride <= 0)
+        {
+            return;
+        }
+
+        int limit = Math.Min(height, Math.Min(hitMask.Length / stride, pixels.Length / stride));
+        int rowWidth = Math.Min(width, stride);
+        for (int y = 0; y < limit; y++)
+        {
+            int row = y * stride;
+            for (int x = 0; x < rowWidth; x++)
+            {
+                int index = row + x;
+                if (hitMask[index] != 0)
+                {
+                    continue;
+                }
+
+                uint argb = pixels[index];
+                uint alpha = argb >> 24;
+                if (alpha <= 72u || alpha >= 180u)
+                {
+                    continue;
+                }
+
+                float threshold = BayerOffset(x, y) + 0.5f;
+                float value = (alpha / 255f) * 8f;
+                int step = Math.Clamp((int)MathF.Floor(value + threshold), 0, 8);
+                if (step == 0)
+                {
+                    pixels[index] = 0;
+                    continue;
+                }
+
+                uint quantized = (uint)((step * 255) / 8);
+                pixels[index] = (quantized << 24) | (argb & 0x00FF_FFFFu);
             }
         }
     }
@@ -406,8 +520,10 @@ internal static class MascotStyleKit
         int stride,
         int sceneHeight,
         uint outlineRgb,
-        float alpha)
+        float alpha,
+        int thickness = 1)
     {
+        int radius = Math.Clamp(thickness, 1, 4);
         int yLimit = Math.Min(height, Math.Min(sceneHeight, hitMask.Length / Math.Max(1, stride)));
         uint a = (uint)Math.Clamp((int)(Math.Clamp(alpha, 0f, 1f) * 255f + 0.5f), 0, 255);
         if (a == 0)
@@ -427,10 +543,24 @@ internal static class MascotStyleKit
                     continue;
                 }
 
-                bool neighbor = (x > 0 && hitMask[index - 1] != 0)
-                    || (x + 1 < width && hitMask[index + 1] != 0)
-                    || (y > 0 && hitMask[index - stride] != 0)
-                    || (y + 1 < yLimit && hitMask[index + stride] != 0);
+                bool neighbor = false;
+                int minY = Math.Max(0, y - radius);
+                int maxY = Math.Min(yLimit - 1, y + radius);
+                for (int ny = minY; ny <= maxY && !neighbor; ny++)
+                {
+                    int nrow = ny * stride;
+                    int minX = Math.Max(0, x - radius);
+                    int maxX = Math.Min(width - 1, x + radius);
+                    for (int nx = minX; nx <= maxX; nx++)
+                    {
+                        if (hitMask[nrow + nx] != 0)
+                        {
+                            neighbor = true;
+                            break;
+                        }
+                    }
+                }
+
                 if (neighbor)
                 {
                     pixels[index] = packed;

@@ -108,10 +108,14 @@ public sealed class MascotRenderCommandTests
                 await Assert.That(root.GetProperty("pack").GetString()).IsEqualTo(id);
                 await Assert.That(root.GetProperty("mode").GetString()).IsEqualTo("hybrid");
                 await Assert.That(root.GetProperty("style").GetString()).IsEqualTo("balatro");
+                await Assert.That(root.GetProperty("thumbWidth").GetInt32()).IsEqualTo(168);
+                await Assert.That(root.GetProperty("thumbHeight").GetInt32()).IsEqualTo(108);
+                await Assert.That(root.GetProperty("gridCols").GetInt32()).IsEqualTo(42);
+                await Assert.That(root.GetProperty("gridRows").GetInt32()).IsEqualTo(18);
                 await AssertMetricsPass(root);
                 await Assert.That(root.GetProperty("margins").GetProperty("left").GetDouble()).IsGreaterThan(0.0);
                 await Assert.That(root.GetProperty("margins").GetProperty("right").GetDouble()).IsGreaterThan(0.0);
-                await Assert.That(root.GetProperty("margins").GetProperty("top").GetDouble()).IsGreaterThan(0.0);
+                await Assert.That(root.GetProperty("margins").GetProperty("top").GetDouble()).IsGreaterThanOrEqualTo(8.0);
                 await Assert.That(root.GetProperty("margins").GetProperty("bottom").GetDouble()).IsGreaterThan(0.0);
             }
 
@@ -193,6 +197,31 @@ public sealed class MascotRenderCommandTests
     }
 
     [Test]
+    public async Task Render_DefaultsToSingleBalatroStyle()
+    {
+        string dir = NewTempDir();
+        try
+        {
+            var run = await RunMascot("render", "portopus", "--states", "idle", "--out", dir);
+            await Assert.That(run.Exit).IsEqualTo(0).Because(run.Error);
+            await Assert.That(File.Exists(Path.Combine(dir, "portopus-balatro.png"))).IsTrue();
+            await Assert.That(File.Exists(Path.Combine(dir, "portopus-balatro.json"))).IsTrue();
+            await Assert.That(File.Exists(Path.Combine(dir, "portopus-all.json"))).IsFalse();
+            using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "portopus-balatro.json")));
+            JsonElement root = document.RootElement;
+            await Assert.That(root.GetProperty("style").GetString()).IsEqualTo("balatro");
+            await Assert.That(root.GetProperty("mode").GetString()).IsEqualTo("kitty");
+            await Assert.That(root.GetProperty("thumbWidth").GetInt32()).IsEqualTo(168);
+            await Assert.That(root.GetProperty("thumbHeight").GetInt32()).IsEqualTo(108);
+            await AssertMetricsPass(root);
+        }
+        finally
+        {
+            DeleteTempDir(dir);
+        }
+    }
+
+    [Test]
     public async Task Render_RejectsBadArgumentsAndMissingTargets()
     {
         string dir = NewTempDir();
@@ -259,6 +288,8 @@ public sealed class MascotRenderCommandTests
         await Assert.That(metrics.GetProperty("backgroundEdgeMatch").GetBoolean()).IsTrue();
         await Assert.That(metrics.GetProperty("backgroundMaxDelta").GetInt32()).IsEqualTo(0);
         await Assert.That(metrics.GetProperty("maxJitterPx").GetDouble()).IsLessThan(6.0);
+        await Assert.That(metrics.GetProperty("gridCols").GetInt32()).IsEqualTo(42);
+        await Assert.That(metrics.GetProperty("gridRows").GetInt32()).IsEqualTo(18);
         JsonElement bbox = metrics.GetProperty("tightBbox");
         await Assert.That(bbox.GetProperty("width").GetInt32()).IsGreaterThan(0);
         await Assert.That(bbox.GetProperty("height").GetInt32()).IsGreaterThan(0);

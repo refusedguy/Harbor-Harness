@@ -20,10 +20,10 @@ namespace Harbor.App.Cli.Commands;
 /// </summary>
 public sealed class MascotCommand
 {
-    private const int ThumbWidth = 112;
-    private const int ThumbHeight = 72;
-    private const int HybridCols = 28;
-    private const int HybridRows = 9;
+    private const int ThumbWidth = 168;
+    private const int ThumbHeight = 108;
+    private const int HybridCols = 42;
+    private const int HybridRows = 18;
     private const uint TargetBackgroundRgb = 0x070B12u;
     private const uint LabelRgb = 0x9FB0C8u;
     private const uint HeaderRgb = 0xE2E8F0u;
@@ -352,6 +352,8 @@ public sealed class MascotCommand
             metrics.PackName = resolved.PackName;
             metrics.ThumbWidth = ThumbWidth;
             metrics.ThumbHeight = ThumbHeight;
+            metrics.GridCols = HybridCols;
+            metrics.GridRows = HybridRows;
             metrics.BackgroundRgb = FormatRgb(TargetBackgroundRgb);
 
             string styleName = metrics.Style;
@@ -435,7 +437,8 @@ public sealed class MascotCommand
         writer.WriteLineAsync(
             "Usage: harbor mascot render <id-or-json> [--states all] [--mode kitty|hybrid] " +
             "[--style cel|balatro|mix|all] [--out <dir>]\n" +
-            "  defaults: --states all, --mode kitty, --style balatro, --out ./mascot-render");
+            "  defaults: --states all, --mode kitty, --style balatro (single sheet), --out ./mascot-render\n" +
+            "  --style all renders cel, balatro and mix sheets into one combined metrics file");
 
     private PackResolution ResolvePack(string target)
     {
@@ -512,17 +515,19 @@ public sealed class MascotCommand
     {
         List<SheetItem> items = BuildSheetItems(states);
         var renderer = new MascotHiResRenderer(ThumbWidth, ThumbHeight);
+        bool hybridMode = string.Equals(mode, "hybrid", StringComparison.OrdinalIgnoreCase);
         var frames = new List<FrameSample>(items.Count);
         for (int i = 0; i < items.Count; i++)
         {
             SheetItem item = items[i];
-            MascotEngine engine = CreateEngine(resolved, style, item);
+            MascotEngine engine = CreateEngine(resolved, style, item, hybridMode);
             uint[] raw = new uint[ThumbWidth * ThumbHeight];
             MascotFrameInfo info;
-            if (string.Equals(mode, "hybrid", StringComparison.OrdinalIgnoreCase))
+            if (hybridMode)
             {
                 RenderHybridCells(engine.Cells, raw);
                 info = engine.FrameInfo;
+                DrawHybridMicroTag(engine, style, raw);
                 float gridW = HybridCols * 2;
                 float gridH = HybridRows * 2;
                 frames.Add(new FrameSample(
@@ -558,7 +563,11 @@ public sealed class MascotCommand
         metrics = AnalyzeFrames(frames);
     }
 
-    private static MascotEngine CreateEngine(PackResolution resolved, MascotArtStyle style, SheetItem item)
+    private static MascotEngine CreateEngine(
+        PackResolution resolved,
+        MascotArtStyle style,
+        SheetItem item,
+        bool suppressCellMicroTags)
     {
         var engine = new MascotEngine(
             resolved.Candidate,
@@ -567,6 +576,14 @@ public sealed class MascotCommand
             MascotColorMode.TrueColor,
             reducedMotion: false,
             artStyle: style);
+        engine.SuppressCellMicroTags = suppressCellMicroTags;
+        if (suppressCellMicroTags)
+        {
+            float cellW = (float)ThumbWidth / HybridCols;
+            float cellH = (float)ThumbHeight / HybridRows;
+            engine.CellPixelAspect = cellH / cellW;
+        }
+
         if (resolved.SdfModel is not null)
         {
             engine.SetCustomModel(resolved.SdfModel);
@@ -635,7 +652,6 @@ public sealed class MascotCommand
         int halfW = Math.Max(1, cellW / 2);
         int halfH = Math.Max(1, cellH / 2);
         int dotW = Math.Max(1, cellW / 2);
-        int dotH = Math.Max(1, cellH / 4);
         for (int cy = 0; cy < HybridRows; cy++)
         {
             for (int cx = 0; cx < HybridCols; cx++)
@@ -674,12 +690,14 @@ public sealed class MascotCommand
 
                         int col = dot switch { 0 or 1 or 2 or 6 => 0, _ => 1 };
                         int row = dot switch { 0 or 3 => 0, 1 or 4 => 1, 2 or 5 => 2, _ => 3 };
+                        int y0 = oy + ((row * cellH) / 4);
+                        int y1 = oy + (((row + 1) * cellH) / 4);
                         FillRect(
                             raw,
                             ox + (col * dotW),
-                            oy + (row * dotH),
+                            y0,
                             dotW,
-                            dotH,
+                            Math.Max(1, y1 - y0),
                             fg);
                     }
 
@@ -715,6 +733,51 @@ public sealed class MascotCommand
                 FillRect(raw, ox, oy, cellW, cellH, fg);
             }
         }
+    }
+
+    private static void DrawHybridMicroTag(MascotEngine engine, MascotArtStyle style, uint[] raw)
+    {
+        MascotParticleKind kind;
+        switch (engine.State)
+        {
+            case MascotVisualState.CacheJackpot:
+                kind = MascotParticleKind.MicroTagPercent;
+                break;
+            case MascotVisualState.Success:
+                kind = MascotParticleKind.MicroTagCheck;
+                break;
+            case MascotVisualState.ToolBash:
+                kind = MascotParticleKind.MicroTagLightning;
+                break;
+            default:
+                return;
+        }
+
+        MascotBounds bounds = engine.FrameInfo.FigureBounds;
+        if (bounds.IsEmpty)
+        {
+            return;
+        }
+
+        float gridW = HybridCols * 2;
+        float gridH = HybridRows * 2;
+        int figureRight = (int)MathF.Round(bounds.Right * (ThumbWidth / gridW));
+        int figureTop = (int)MathF.Round(bounds.Top * (ThumbHeight / gridH));
+        int figureBottom = (int)MathF.Round(bounds.Bottom * (ThumbHeight / gridH));
+        byte value = MascotMicroTags.CachePercent(engine.CacheHitRatio);
+        uint rgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(kind));
+        MascotMicroTags.DrawPlaced(
+            raw,
+            ThumbWidth,
+            ThumbHeight,
+            ThumbWidth,
+            figureRight,
+            figureTop,
+            figureBottom,
+            kind,
+            value,
+            rgb,
+            MascotStyleKernel.MicroTagAlpha(style));
     }
 
     private static int RuneQuadrantMask(int rune) => rune switch
@@ -1257,6 +1320,8 @@ public sealed class MascotCommand
             writer.WriteNumber("frames", aggregate.Frames);
             writer.WriteNumber("thumbWidth", aggregate.ThumbWidth);
             writer.WriteNumber("thumbHeight", aggregate.ThumbHeight);
+            writer.WriteNumber("gridCols", aggregate.GridCols);
+            writer.WriteNumber("gridRows", aggregate.GridRows);
             writer.WriteString("backgroundRgb", aggregate.BackgroundRgb);
             writer.WriteBoolean("clipped", aggregate.Clipped);
             writer.WriteNumber("alphaFringe", aggregate.AlphaFringe);
@@ -1283,6 +1348,8 @@ public sealed class MascotCommand
                 writer.WriteString("packName", style.PackName);
                 writer.WriteNumber("states", style.StatesCount);
                 writer.WriteNumber("frames", style.Frames);
+                writer.WriteNumber("gridCols", style.GridCols);
+                writer.WriteNumber("gridRows", style.GridRows);
                 writer.WriteString("backgroundRgb", style.BackgroundRgb);
                 writer.WriteBoolean("clipped", style.Clipped);
                 writer.WriteNumber("alphaFringe", style.AlphaFringe);
@@ -1340,6 +1407,8 @@ public sealed class MascotCommand
             Frames = first.Frames,
             ThumbWidth = first.ThumbWidth,
             ThumbHeight = first.ThumbHeight,
+            GridCols = first.GridCols,
+            GridRows = first.GridRows,
             BackgroundRgb = first.BackgroundRgb,
             Clipped = clipped,
             AlphaFringe = fringe,
@@ -1424,7 +1493,7 @@ public sealed class MascotCommand
                            mascot validate <file.json>   validate a custom mascot pack
                            mascot list                   list packs in ~/.harbor/mascots
                            mascot render <id-or-json> [--states all] [--mode kitty|hybrid] [--style cel|balatro|mix|all] [--out <dir>]
-                                                         render contact sheets and metrics (default out: ./mascot-render, mode: kitty, style: balatro)
+                                                         render contact sheets and metrics (default out: ./mascot-render, mode: kitty, style: balatro; --style all for three sheets)
                          """).ConfigureAwait(false);
         return 2;
     }
@@ -1504,6 +1573,8 @@ public sealed class MascotCommand
         public int Frames { get; set; }
         public int ThumbWidth { get; set; }
         public int ThumbHeight { get; set; }
+        public int GridCols { get; set; }
+        public int GridRows { get; set; }
         public string BackgroundRgb { get; set; } = "#070B12";
         public bool Clipped { get; set; }
         public int AlphaFringe { get; set; }
@@ -1592,18 +1663,7 @@ public sealed class MascotCommand
             for (int i = 0; i < text.Length; i++)
             {
                 char c = char.ToUpperInvariant(text[i]);
-                if (!Glyphs.TryGetValue(c, out string? glyph))
-                {
-                    if (!Glyphs.TryGetValue('?', out glyph))
-                    {
-                        continue;
-                    }
-                }
-
-                if (glyph is null)
-                {
-                    continue;
-                }
+                string glyph = Glyphs.GetValueOrDefault(c) ?? Glyphs["?"];
 
                 for (int row = 0; row < 7; row++)
                 {
