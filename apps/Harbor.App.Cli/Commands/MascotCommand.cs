@@ -1663,7 +1663,7 @@ public sealed class MascotCommand
             for (int i = 0; i < text.Length; i++)
             {
                 char c = char.ToUpperInvariant(text[i]);
-                string glyph = Glyphs.GetValueOrDefault(c) ?? Glyphs["?"];
+                string glyph = Glyphs.GetValueOrDefault(c) ?? Glyphs['?'];
 
                 for (int row = 0; row < 7; row++)
                 {
