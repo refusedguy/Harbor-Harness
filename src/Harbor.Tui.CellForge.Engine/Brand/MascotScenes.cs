@@ -224,14 +224,24 @@ internal static class MascotScenes
         return q;
     }
 
-    public static float Map(Vector3 p, MascotSceneParams scene, out int material) => scene.Candidate switch
+    public static float Map(Vector3 p, MascotSceneParams scene, out int material)
     {
-        MascotCandidateId.Portopus => MapPortopus(p, scene, out material),
-        MascotCandidateId.BeaconBuoy => MapBeacon(p, scene, out material),
-        MascotCandidateId.BosunCat => MapBosunCat(p, scene, out material),
-        MascotCandidateId.HermitShell => MapHermitShell(p, scene, out material),
-        MascotCandidateId.HarborSeal => MapSeal(p, scene, out material),
-    };
+        switch (scene.Candidate)
+        {
+            case MascotCandidateId.Portopus:
+                return MapPortopus(p, scene, out material);
+            case MascotCandidateId.BeaconBuoy:
+                return MapBeacon(p, scene, out material);
+            case MascotCandidateId.BosunCat:
+                return MapBosunCat(p, scene, out material);
+            case MascotCandidateId.HermitShell:
+                return MapHermitShell(p, scene, out material);
+            case MascotCandidateId.HarborSeal:
+                return MapSeal(p, scene, out material);
+        }
+
+        return MapSeal(p, scene, out material);
+    }
 
     public static Vector3 BaseColor(int material, MascotSceneParams scene) => material switch
     {
@@ -282,7 +292,22 @@ internal static class MascotScenes
             MascotVisualState.Approval => new Vector3(1f, 0.68f, 0.20f),
             MascotVisualState.Reconnecting or MascotVisualState.Error or MascotVisualState.Abort => new Vector3(1f, 0.27f, 0.24f),
             MascotVisualState.Sleep => new Vector3(0.55f, 0.62f, 0.70f),
-            _ => new Vector3(0.78f, 0.97f, 1f),
+            MascotVisualState.Idle
+                or MascotVisualState.Thinking
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.Boop
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.ToolBash
+                or MascotVisualState.CacheJackpot
+                or MascotVisualState.HighContext
+                or MascotVisualState.Compacting
+                or MascotVisualState.Success
+                or MascotVisualState.Restored
+                or MascotVisualState.Undo => new Vector3(0.78f, 0.97f, 1f),
         },
         MascotMaterial.Orbiter => new Vector3(0.47f, 0.86f, 0.98f),
         _ => new Vector3(0.5f, 0.5f, 0.5f),

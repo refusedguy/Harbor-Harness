@@ -1383,7 +1383,16 @@ internal sealed class MascotSdfRenderer
             MascotVisualState.Approval or MascotVisualState.Compacting => AmberRgb,
             MascotVisualState.Success or MascotVisualState.Restored => EmeraldRgb,
             MascotVisualState.CacheJackpot => GoldRgb,
-            _ => CatEyeRgb,
+            MascotVisualState.Idle
+                or MascotVisualState.Thinking
+                or MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.ToolBash
+                or MascotVisualState.UserTyping
+                or MascotVisualState.Streaming
+                or MascotVisualState.Boop => CatEyeRgb,
         };
 
         for (int side = -1; side <= 1; side += 2)
