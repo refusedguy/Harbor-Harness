@@ -8,10 +8,10 @@ public sealed class FakeEventBus : IEventBus
     private readonly object _lock = new();
     private readonly List<Func<AgentEvent, CancellationToken, ValueTask>> _handlers = [];
     private readonly Dictionary<long, AgentEvent> _inFlightEvents = [];
-    private TaskCompletionSource _drained = NewDrainSignal();
+    private TaskCompletionSource? _drainSignal;
     private long _nextEventId;
 
-    public List<AgentEvent> Events { get; } = [];
+    public List<AgentEvent> Events { get; } = new(16);
 
     /// <summary>
     ///     Events published but not yet delivered to every subscriber. Zero
@@ -35,26 +35,37 @@ public sealed class FakeEventBus : IEventBus
             id = ++_nextEventId;
             _inFlightEvents.Add(id, @event);
             if (_inFlightEvents.Count == 1)
-                _drained = NewDrainSignal();
+                _drainSignal = null;
         }
 
         try
         {
-            List<Func<AgentEvent, CancellationToken, ValueTask>> snapshot;
-            lock (_lock) { snapshot = [.. _handlers]; }
-            foreach (var handler in snapshot)
+            List<Func<AgentEvent, CancellationToken, ValueTask>>? snapshot = null;
+            lock (_lock)
             {
-                await handler(@event, ct).ConfigureAwait(false);
+                if (_handlers.Count > 0)
+                    snapshot = [.. _handlers];
+            }
+
+            if (snapshot is not null)
+            {
+                foreach (var handler in snapshot)
+                {
+                    await handler(@event, ct).ConfigureAwait(false);
+                }
             }
         }
         finally
         {
+            TaskCompletionSource? signal = null;
             lock (_lock)
             {
                 _inFlightEvents.Remove(id);
                 if (_inFlightEvents.Count == 0)
-                    _drained.TrySetResult();
+                    signal = _drainSignal;
             }
+
+            signal?.TrySetResult();
         }
     }
 
@@ -84,7 +95,7 @@ public sealed class FakeEventBus : IEventBus
             {
                 if (_inFlightEvents.Count == 0)
                     return;
-                signal = _drained.Task;
+                signal = (_drainSignal ??= NewDrainSignal()).Task;
             }
 
             try
