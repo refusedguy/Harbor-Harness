@@ -307,8 +307,7 @@ public sealed class MascotArtDirectionTests
                 {
                     float sideDistance = MascotScenes.Map(new Vector3(side * 0.66f, y, 0.05f), idle, out _);
                     await Assert.That(float.IsFinite(sideDistance)).IsTrue();
-                    await Assert.That(sideDistance > 0f)
-                        .Because($"{MascotCandidates.Name(candidateId)} geometry must stay inside the right/left margin");
+                    await Assert.That(sideDistance > 0f).IsTrue();
                 }
             }
 
@@ -317,8 +316,7 @@ public sealed class MascotArtDirectionTests
                 float x = -0.60f + (step * 0.15f);
                 float topDistance = MascotScenes.Map(new Vector3(x, 0.342f, 0.05f), idle, out _);
                 await Assert.That(float.IsFinite(topDistance)).IsTrue();
-                await Assert.That(topDistance > 0f)
-                    .Because($"{MascotCandidates.Name(candidateId)} geometry must stay below the top margin");
+                await Assert.That(topDistance > 0f).IsTrue();
             }
         }
     }

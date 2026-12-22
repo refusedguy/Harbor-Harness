@@ -86,8 +86,7 @@ public sealed class MascotQuipsPersonalityTests
                     MascotQuips quips = ForCandidate(candidate, mode, locale);
                     List<string> texts = Collect(quips, evt, take: 1);
                     await Assert.That(texts.Count).IsEqualTo(1);
-                    await Assert.That(firsts.Add(texts[0])).IsTrue()
-                        .Because($"{locale} {evt} first phrase repeats across candidates at {candidate}");
+                    await Assert.That(firsts.Add(texts[0])).IsTrue();
                 }
             }
         }

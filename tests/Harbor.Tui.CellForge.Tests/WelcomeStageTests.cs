@@ -1,3 +1,4 @@
+using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.DesignSystem;
 using Harbor.TestKit;

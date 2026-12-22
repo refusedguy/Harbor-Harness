@@ -15,8 +15,6 @@ namespace Harbor.Tui.CellForge.Tests;
 [NotInParallel]
 public sealed class MascotArtStyleRenderTests
 {
-    private static readonly uint BackgroundRgb = 0x070B12u;
-
     [Test]
     public async Task ArtStyles_ParseResolveAndDefaultToBalatroArcade()
     {
