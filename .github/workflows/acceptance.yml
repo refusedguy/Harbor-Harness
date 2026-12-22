@@ -40,7 +40,8 @@ jobs:
           for script in \
             tools/acceptance/measure-memory.sh \
             tools/acceptance/dump-heap.sh \
-            tools/acceptance/live-ui-xvfb.sh
+            tools/acceptance/live-ui-xvfb.sh \
+            tools/measure-tui-ttff.sh
           do
             bash -n "$script"
             "$script" --help >/dev/null
@@ -93,6 +94,50 @@ jobs:
         with:
           name: acceptance-memory-${{ inputs.rid }}-${{ github.run_id }}
           path: ${{ runner.temp }}/acceptance-out
+          if-no-files-found: warn
+          retention-days: 14
+
+  tui-ttff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download dev-diagnostics artifacts
+        env:
+          DIAGNOSTICS_RUN_ID: ${{ inputs.diagnostics_run_id }}
+          RID: ${{ inputs.rid }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin/aot" "$RUNNER_TEMP/bin/coreclr"
+          gh run download "$DIAGNOSTICS_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "dev-diagnostics-aot-${RID}" \
+            --dir "$RUNNER_TEMP/bin/aot"
+          gh run download "$DIAGNOSTICS_RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "dev-diagnostics-coreclr-${RID}" \
+            --dir "$RUNNER_TEMP/bin/coreclr"
+          test -x "$RUNNER_TEMP/bin/aot/Harbor.App.Cli"
+          test -x "$RUNNER_TEMP/bin/coreclr/Harbor.App.Cli"
+
+      - name: Measure TUI time-to-first-frame (report-only)
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/acceptance-tui-out"
+          mkdir -p "$out"
+          bash tools/measure-tui-ttff.sh "$RUNNER_TEMP/bin/aot/Harbor.App.Cli" aot 7 | tee "$out/ttff-aot.md"
+          bash tools/measure-tui-ttff.sh "$RUNNER_TEMP/bin/coreclr/Harbor.App.Cli" coreclr 7 | tee "$out/ttff-coreclr.md"
+          cat "$out/ttff-aot.md" "$out/ttff-coreclr.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload TUI TTFF report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: acceptance-tui-ttff-${{ inputs.rid }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/acceptance-tui-out
           if-no-files-found: warn
           retention-days: 14
 

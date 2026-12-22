@@ -35,6 +35,7 @@ measure-aot-workload.sh	the workload publishes the CLI with NativeAOT and runs i
 measure-build-cpu	the instrument runs `dotnet build` and meters it, so it needs the .NET SDK; the numbers it produces live in docs/BENCHMARKS.md §6
 measure-compile-cost	the instrument reads the performance summary of a `dotnet build`, so it needs the .NET SDK; the numbers it produces live in tools/compile-cost-baseline.txt
 measure-jit-workload.sh	the workload builds the CLI and runs it, so it needs the .NET SDK
+measure-tui-ttff.sh	the workload spawns the built CLI in a PTY and runs it, so it needs the .NET SDK
 measure-project-graph	CI runs only its own self-test: the project graph is read by a human, not by a build
 msbuild-evaluation-cost	the measurement reads the performance summary of a `dotnet build`, so it needs the .NET SDK; the numbers it produces live in docs/BENCHMARKS.md §6
 pr-cost	CI runs only its own self-test: the cost of a pull request is a measurement a human runs over the job list of a run
