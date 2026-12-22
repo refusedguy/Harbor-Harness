@@ -286,6 +286,15 @@ public sealed class InlineImageLayer : IInlineImageSink
         for (int i = 0; i < _count; i++)
         {
             var cells = _placements[i].Cells;
+            // A brand-new or resized placement needs its underlying cells
+            // written once so transparent image pixels blend with the app's
+            // canvas background, not the terminal's default background. Only
+            // an unchanged rect from the previous frame stays Skip.
+            if (!_hasLastFrame || !RectSeenLastFrame(cells))
+            {
+                continue;
+            }
+
             int right = Math.Min(cells.Right, buffer.Cols);
             int bottom = Math.Min(cells.Bottom, buffer.Rows);
             for (int y = Math.Max(0, cells.Y); y < bottom; y++)
@@ -296,6 +305,19 @@ public sealed class InlineImageLayer : IInlineImageSink
                 }
             }
         }
+    }
+
+    private bool RectSeenLastFrame(UIR.Rect cells)
+    {
+        for (int i = 0; i < MaxPlacements; i++)
+        {
+            if (_lastIds[i] != 0 && _lastRects[i] == cells)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
