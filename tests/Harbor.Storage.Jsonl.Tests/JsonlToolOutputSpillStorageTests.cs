@@ -146,11 +146,16 @@ public class JsonlToolOutputSpillStorageTests
             var session = (await store.CreateAsync("/test", "code", "p", "m")).Value;
             string small = new string('s', 50);
             string spillRead = new string('r', 500);
+            var message = TestMessages.ToolResult(
+                [
+                    new ToolResultEntry("call-small", "read", small, false),
+                    new ToolResultEntry("call-spill-read", "spill_read", spillRead, false),
+                ],
+                id: "m-result",
+                sessionId: session.Id,
+                createdAt: CreatedAt);
 
-            await store.AppendMessageAsync(
-                session.Id, ToolResult(session.Id, "call-small", "read", small));
-            await store.AppendMessageAsync(
-                session.Id, ToolResult(session.Id, "call-spill-read", "spill_read", spillRead));
+            await store.AppendMessageAsync(session.Id, message);
 
             await Assert.That(spill.Count).IsEqualTo(0);
             var read = await store.GetMessagesAsync(session.Id);
