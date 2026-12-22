@@ -56,7 +56,7 @@ This block shows how the header would assemble with the favourite candidate. Cop
 
 > Safe Harbor for agents. Tight Harness for your terminal.
 
-[![.NET](https://img.shields.io/badge/.NET-10.0-blue)]()
+[![.NET](https://img.shields.io/badge/.NET-11.0-blue)]()
 [![License](https://img.shields.io/badge/license-MIT-green)]()
 [![Providers](https://img.shields.io/badge/providers-13%20JSON%20configs-blue)]()
 [![Plugins](https://img.shields.io/badge/plugins-4%20samples-orange)]()
