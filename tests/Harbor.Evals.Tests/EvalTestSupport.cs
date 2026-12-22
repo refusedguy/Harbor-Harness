@@ -155,6 +155,16 @@ internal static class EvalTestSupport
             string.Join("\n", lines) + "\n");
     }
 
+    public const string RewindSessionId = "0123456789abcdef0123456789abcdef";
+
+    public static string RewindObjectHash => new string('A', 64);
+
+    public static void WriteHarborRewindState(string workspace)
+    {
+        WriteFile(workspace, $".rewind/{RewindSessionId}/journal.jsonl", "{\"path\":\"a.txt\"}\n");
+        WriteFile(workspace, $".rewind/{RewindSessionId}/objects/{RewindObjectHash}", "pre-image");
+    }
+
     public static EvalTask MinimalTask(string taskDir)
     {
         return new EvalTask

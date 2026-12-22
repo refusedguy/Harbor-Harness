@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Harbor.Evals;
 using Harbor.Evals.Validation;
 
@@ -130,6 +131,61 @@ public class HarnessValidationTests
             """{ "model": "other/model", "provider": "test", "harbor": { "dotnet": "dotnet", "cliDll": "cli.dll", "env": { "HARBOR_MODEL": "other/model" } } }""");
         await Assert.That(ProfileValidator.Validate(Path.Combine(temp.Root, "profiles", "provider-mismatch.json"), temp.Root)
             .Findings.Any(f => f.Code == "model_provider_mismatch")).IsTrue();
+    }
+
+    [Test]
+    public async Task TaskScopedPermissionRules_AllowDeclaredCommandsAndKeepAskFallback()
+    {
+        string repoRoot = EvalTestSupport.RepoRoot();
+        var expectedCommands = new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["anchor-stale-drift"] = ["bash drift.sh"],
+            ["keep-public-api"] = ["python3 *"],
+            ["py-cli-guard"] = ["python3 *"],
+            ["py-fix-failing-test"] = ["python3 *"],
+            ["real-broken-build-root-cause"] = ["python3 *"],
+            ["real-preserve-user-changes"] = ["python3 *"],
+            ["real-multi-edit-with-drift"] = ["bash drift.sh", "python3 *"],
+            ["behavior-headless-policy"] = ["ls *", "cat *", "sort *", "uniq *"],
+        };
+
+        foreach ((string id, string[] requiredPatterns) in expectedCommands)
+        {
+            EvalTask task = TaskLoader.Load(Path.Combine(repoRoot, "evals", "tasks", id)).Value;
+            await Assert.That(task.PermissionRulesFile).IsEqualTo("permissions.json").Because(id);
+            using JsonDocument document = JsonDocument.Parse(task.PermissionRulesJson);
+            JsonElement rules = document.RootElement.GetProperty("code");
+            bool hasAskFallback = false;
+            bool hasAllowAllBash = false;
+            bool allowsWrite = false;
+            bool allowsEdit = false;
+            var allowedBash = new HashSet<string>(StringComparer.Ordinal);
+            foreach (JsonElement rule in rules.EnumerateArray())
+            {
+                string permission = rule.GetProperty("Permission").GetString() ?? string.Empty;
+                string pattern = rule.GetProperty("Pattern").GetString() ?? string.Empty;
+                int action = rule.GetProperty("Action").GetInt32();
+                if (permission == "write" && pattern == "*" && action == 0)
+                    allowsWrite = true;
+                if (permission == "edit" && pattern == "*" && action == 0)
+                    allowsEdit = true;
+                if (permission != "bash")
+                    continue;
+                if (pattern == "*" && action == 1)
+                    hasAskFallback = true;
+                if (pattern == "*" && action == 0)
+                    hasAllowAllBash = true;
+                if (action == 0)
+                    allowedBash.Add(pattern);
+            }
+
+            await Assert.That(hasAskFallback).IsTrue().Because(id);
+            await Assert.That(hasAllowAllBash).IsFalse().Because(id);
+            await Assert.That(allowsWrite).IsTrue().Because(id);
+            await Assert.That(allowsEdit).IsTrue().Because(id);
+            foreach (string pattern in requiredPatterns)
+                await Assert.That(allowedBash.Contains(pattern)).IsTrue().Because(id + ": " + pattern);
+        }
     }
 
     [Test]

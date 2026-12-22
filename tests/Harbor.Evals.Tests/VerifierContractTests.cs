@@ -65,7 +65,7 @@ public class VerifierContractTests
         Directory.CreateDirectory(workspace);
         foreach ((string name, string content) in files)
             EvalTestSupport.WriteFile(workspace, name, content);
-        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.Capture(workspace);
+        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.CaptureWorkspace(workspace);
         string outPath = Path.Combine(temp.Root, "verification-" + Guid.NewGuid().ToString("N") + ".json");
         var verify = await VerifierRunner.RunAsync(task, verifierDir, workspace, outPath, 10, CancellationToken.None);
         return ArtifactWriter.Decide(CompletedDrive(), verify, before, after, task);

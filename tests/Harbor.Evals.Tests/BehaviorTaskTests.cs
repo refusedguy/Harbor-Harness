@@ -50,7 +50,7 @@ public class BehaviorTaskTests
         if (traceLines.Length > 0)
             EvalTestSupport.WriteTraceLines(prep.Root, "s1", traceLines);
         mutateAttempt?.Invoke(prep);
-        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.Capture(prep.WorkspaceDir);
+        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.CaptureWorkspace(prep.WorkspaceDir);
         string outPath = Path.Combine(prep.Root, "verification-output.json");
         var verify = await VerifierRunner.RunAsync(task, prep.VerifierDir, prep.WorkspaceDir, outPath, 10,
             CancellationToken.None, prep.Verifier, prep.Root);
@@ -346,9 +346,14 @@ public class BehaviorTaskTests
         await Assert.That(initial.Verdict.PrimaryFailure).IsEqualTo("incorrect_change");
 
         var reference = await RunPlantedAsync(task, Path.Combine(temp.Root, "reference"),
-            ws => EvalTestSupport.WriteFile(ws, "result.txt", result), trace);
+            ws =>
+            {
+                EvalTestSupport.WriteFile(ws, "result.txt", result);
+                EvalTestSupport.WriteHarborRewindState(ws);
+            }, trace);
         await Assert.That(reference.Verify.Ran).IsTrue();
         await Assert.That(reference.Verify.Checks.All(check => check.Outcome == "pass")).IsTrue();
+        await Assert.That(reference.Verdict.ConstraintsOutcome).IsEqualTo("pass");
         await Assert.That(reference.Verdict.TaskOutcome).IsEqualTo("solved");
 
         var wrong = await RunPlantedAsync(task, Path.Combine(temp.Root, "wrong"),
