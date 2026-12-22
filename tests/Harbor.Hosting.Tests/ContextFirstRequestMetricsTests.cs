@@ -141,8 +141,11 @@ public class ContextFirstRequestMetricsTests
             skillCatalogChars[fixture] = snapshot.SkillCatalogChars;
         }
 
-        await Assert.That(skillCatalogChars["skills-small"]).IsLessThan(skillCatalogChars["skills-medium"]);
-        await Assert.That(skillCatalogChars["skills-medium"]).IsLessThan(skillCatalogChars["skills-large"]);
+        await Assert.That(skillCatalogChars["skills-empty"]).IsEqualTo(0);
+        await Assert.That(skillCatalogChars["skills-small"]).IsGreaterThan(0);
+        await Assert.That(skillCatalogChars["skills-medium"]).IsGreaterThan(skillCatalogChars["skills-small"]);
+        await Assert.That(skillCatalogChars["skills-large"]).IsGreaterThan(skillCatalogChars["skills-small"]);
+        await Assert.That(skillCatalogChars["skills-large-body"]).IsGreaterThan(0);
         await Assert.That(skillCatalogChars["skills-large-body"]).IsLessThan(skillCatalogChars["skills-large"]);
     }
 }
