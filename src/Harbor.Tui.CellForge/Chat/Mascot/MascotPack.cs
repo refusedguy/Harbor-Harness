@@ -430,18 +430,23 @@ public static class MascotPackBaker
             (byte)Math.Clamp(Math.Round(b * factor), 0, 255));
     }
 
-    internal static string StateName(MascotPackState state) => state switch
+    internal static string StateName(MascotPackState state)
     {
-        MascotPackState.Idle => "idle",
-        MascotPackState.Thinking => "thinking",
-        MascotPackState.Working => "working",
-        MascotPackState.Approval => "approval",
-        MascotPackState.Subagents => "subagents",
-        MascotPackState.Reconnecting => "reconnecting",
-        MascotPackState.Error => "error",
-        MascotPackState.Sleep => "sleep",
-        MascotPackState.Boop => "boop",
-    };
+        switch (state)
+        {
+            case MascotPackState.Idle: return "idle";
+            case MascotPackState.Thinking: return "thinking";
+            case MascotPackState.Working: return "working";
+            case MascotPackState.Approval: return "approval";
+            case MascotPackState.Subagents: return "subagents";
+            case MascotPackState.Reconnecting: return "reconnecting";
+            case MascotPackState.Error: return "error";
+            case MascotPackState.Sleep: return "sleep";
+            case MascotPackState.Boop: return "boop";
+        }
+
+        return "idle";
+    }
 }
 
 /// <summary>Fallback half-block art for the three built-in presets; used by custom preset overrides.</summary>

@@ -404,27 +404,32 @@ public sealed class MascotQuips
         return string.Empty;
     }
 
-    private static string EventKey(MascotQuipEvent evt) => evt switch
+    private static string EventKey(MascotQuipEvent evt)
     {
-        MascotQuipEvent.Welcome => "welcome",
-        MascotQuipEvent.Idle => "idle",
-        MascotQuipEvent.Thinking => "thinking",
-        MascotQuipEvent.Working => "working",
-        MascotQuipEvent.Approval => "approval",
-        MascotQuipEvent.Permission => "permission",
-        MascotQuipEvent.Subagents => "subagents",
-        MascotQuipEvent.Reconnecting => "reconnecting",
-        MascotQuipEvent.Restored => "restored",
-        MascotQuipEvent.Error => "error",
-        MascotQuipEvent.Sleep => "sleep",
-        MascotQuipEvent.Boop => "boop",
-        MascotQuipEvent.CacheHit => "cache",
-        MascotQuipEvent.LongWait => "longwait",
-        MascotQuipEvent.ContextHigh => "context",
-        MascotQuipEvent.Undo => "undo",
-        MascotQuipEvent.Abort => "abort",
-        MascotQuipEvent.Night => "night",
-    };
+        switch (evt)
+        {
+            case MascotQuipEvent.Welcome: return "welcome";
+            case MascotQuipEvent.Idle: return "idle";
+            case MascotQuipEvent.Thinking: return "thinking";
+            case MascotQuipEvent.Working: return "working";
+            case MascotQuipEvent.Approval: return "approval";
+            case MascotQuipEvent.Permission: return "permission";
+            case MascotQuipEvent.Subagents: return "subagents";
+            case MascotQuipEvent.Reconnecting: return "reconnecting";
+            case MascotQuipEvent.Restored: return "restored";
+            case MascotQuipEvent.Error: return "error";
+            case MascotQuipEvent.Sleep: return "sleep";
+            case MascotQuipEvent.Boop: return "boop";
+            case MascotQuipEvent.CacheHit: return "cache";
+            case MascotQuipEvent.LongWait: return "longwait";
+            case MascotQuipEvent.ContextHigh: return "context";
+            case MascotQuipEvent.Undo: return "undo";
+            case MascotQuipEvent.Abort: return "abort";
+            case MascotQuipEvent.Night: return "night";
+        }
+
+        return "idle";
+    }
 
     // ── Contextual reactions ───────────────────────────────────────────────
 

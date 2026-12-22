@@ -233,15 +233,7 @@ public sealed class MascotPanel : Panel
                     ? MascotPackState.Reconnecting
                     : Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Approval
                         ? MascotPackState.Approval
-                        : mood switch
-                        {
-                            MascotMood.Idle => MascotPackState.Idle,
-                            MascotMood.Error => MascotPackState.Error,
-                            MascotMood.Awaiting => MascotPackState.Approval,
-                            MascotMood.Thinking => MascotPackState.Thinking,
-                            MascotMood.Working or MascotMood.ToolCall or MascotMood.Success => MascotPackState.Working,
-                            MascotMood.Sleeping => MascotPackState.Sleep,
-                        };
+                        : StateForMood(mood);
         ActiveState = MascotPackBaker.StateName(state);
 
         PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
@@ -295,6 +287,24 @@ public sealed class MascotPanel : Panel
         {
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
         }
+    }
+
+    private static MascotPackState StateForMood(MascotMood mood)
+    {
+        switch (mood)
+        {
+            case MascotMood.Idle: return MascotPackState.Idle;
+            case MascotMood.Error: return MascotPackState.Error;
+            case MascotMood.Awaiting: return MascotPackState.Approval;
+            case MascotMood.Thinking: return MascotPackState.Thinking;
+            case MascotMood.Working:
+            case MascotMood.ToolCall:
+            case MascotMood.Success:
+                return MascotPackState.Working;
+            case MascotMood.Sleeping: return MascotPackState.Sleep;
+        }
+
+        return MascotPackState.Idle;
     }
 
     private void ApplyPostFx(ScreenBuffer buffer)

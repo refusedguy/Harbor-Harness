@@ -153,20 +153,7 @@ public sealed class WelcomeSplashPanel
 
     private MascotCanvasFrame ResolveFrame()
     {
-        MascotPackState state = Quips.LastEvent switch
-        {
-            MascotQuipEvent.Welcome or MascotQuipEvent.Idle or MascotQuipEvent.Restored or MascotQuipEvent.Undo => MascotPackState.Idle,
-            MascotQuipEvent.Approval or MascotQuipEvent.Permission => MascotPackState.Approval,
-            MascotQuipEvent.Error or MascotQuipEvent.Abort => MascotPackState.Error,
-            MascotQuipEvent.Reconnecting => MascotPackState.Reconnecting,
-            MascotQuipEvent.Subagents => MascotPackState.Subagents,
-            MascotQuipEvent.Boop => MascotPackState.Boop,
-            MascotQuipEvent.Working or MascotQuipEvent.LongWait or MascotQuipEvent.CacheHit
-                or MascotQuipEvent.ContextHigh => MascotPackState.Working,
-            MascotQuipEvent.Thinking => MascotPackState.Thinking,
-            MascotQuipEvent.Night or MascotQuipEvent.Sleep => MascotPackState.Sleep,
-        };
-
+        MascotPackState state = StateForQuip(Quips.LastEvent);
         MascotCanvasTrack? track = Pack.TrackFor(state) ?? Pack.TrackFor(MascotPackState.Idle);
         if (track is not null && track.Frames.Length > 0)
         {
@@ -174,6 +161,42 @@ public sealed class WelcomeSplashPanel
         }
 
         return FallbackFrame;
+    }
+
+    private static MascotPackState StateForQuip(MascotQuipEvent evt)
+    {
+        switch (evt)
+        {
+            case MascotQuipEvent.Welcome:
+            case MascotQuipEvent.Idle:
+            case MascotQuipEvent.Restored:
+            case MascotQuipEvent.Undo:
+                return MascotPackState.Idle;
+            case MascotQuipEvent.Thinking:
+                return MascotPackState.Thinking;
+            case MascotQuipEvent.Working:
+            case MascotQuipEvent.LongWait:
+            case MascotQuipEvent.CacheHit:
+            case MascotQuipEvent.ContextHigh:
+                return MascotPackState.Working;
+            case MascotQuipEvent.Approval:
+            case MascotQuipEvent.Permission:
+                return MascotPackState.Approval;
+            case MascotQuipEvent.Subagents:
+                return MascotPackState.Subagents;
+            case MascotQuipEvent.Reconnecting:
+                return MascotPackState.Reconnecting;
+            case MascotQuipEvent.Error:
+            case MascotQuipEvent.Abort:
+                return MascotPackState.Error;
+            case MascotQuipEvent.Sleep:
+            case MascotQuipEvent.Night:
+                return MascotPackState.Sleep;
+            case MascotQuipEvent.Boop:
+                return MascotPackState.Boop;
+        }
+
+        return MascotPackState.Idle;
     }
 
     private void PaintHeader(ScreenBuffer buffer, Rect rect, bool compact, Rect clip)
