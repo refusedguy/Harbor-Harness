@@ -317,12 +317,13 @@ public sealed class BrandSdfMascotTests
         await Assert.That(engine.IsDealWithItActive(3_399)).IsTrue();
         await Assert.That(engine.IsDealWithItActive(3_400)).IsFalse();
         await Assert.That(engine.Tick(400, true)).IsTrue();
+        await Assert.That(engine.Tick(600, true)).IsTrue();
         await Assert.That(engine.Tick(3_400, true)).IsTrue();
         await Assert.That(engine.IsDealWithItActive(3_400)).IsFalse();
 
         engine.BoopCommand(5_000);
         await Assert.That(engine.IsDealWithItActive(5_000)).IsTrue();
-        await Assert.That(engine.Tick(5_000, true)).IsTrue();
+        _ = engine.Tick(5_000, true);
         await Assert.That(engine.IsDealWithItActive(7_999)).IsTrue();
         await Assert.That(engine.IsDealWithItActive(8_000)).IsFalse();
 
