@@ -165,9 +165,18 @@ internal static class MascotStyleCel
         int stride,
         MascotSilhouetteInput input)
     {
-        uint outline = MascotStyleKit.MixRgb(InkRgb, input.RimRgb, 0.66f);
-        outline = MascotStyleKit.ScaleRgb(outline, 0.84f);
-        MascotStyleKit.ApplyOutline(pixels, hitMask, width, height, stride, input.SceneHeight, outline, 1f);
+        uint outline = MascotStyleKit.MixRgb(InkRgb, input.RimRgb, 0.30f);
+        outline = MascotStyleKit.ScaleRgb(outline, 0.90f);
+        MascotStyleKit.ApplyOutline(
+            pixels,
+            hitMask,
+            width,
+            height,
+            stride,
+            input.SceneHeight,
+            outline,
+            1f,
+            input.OutlineThickness);
     }
 
     public static uint MicroTagColor(uint baseRgb) => baseRgb;

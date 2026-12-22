@@ -344,6 +344,231 @@ public sealed class MascotArtStyleRenderTests
     }
 
     [Test]
+    public async Task Outline_IsOnePixelInKitty_AndTwoSubpixelsInHybrid()
+    {
+        const int size = 15;
+        uint[] thinPixels = new uint[size * size];
+        uint[] thickPixels = new uint[size * size];
+        byte[] mask = new byte[size * size];
+        for (int y = 6; y <= 8; y++)
+        {
+            for (int x = 6; x <= 8; x++)
+            {
+                int index = (y * size) + x;
+                mask[index] = 1;
+                thinPixels[index] = 0xFF203040u;
+                thickPixels[index] = 0xFF203040u;
+            }
+        }
+
+        var input = new MascotSilhouetteInput
+        {
+            Candidate = MascotCandidateId.Portopus,
+            State = MascotVisualState.Idle,
+            Time = 0f,
+            ReducedMotion = true,
+            RimRgb = 0x38BDF8u,
+            Width = size,
+            Height = size,
+            SceneHeight = size,
+            OutlineThickness = 1,
+        };
+        MascotStyleKernel.ApplySilhouette(
+            MascotArtStyle.BalatroArcade,
+            thinPixels,
+            mask,
+            size,
+            size,
+            size,
+            input);
+        input.OutlineThickness = 2;
+        MascotStyleKernel.ApplySilhouette(
+            MascotArtStyle.BalatroArcade,
+            thickPixels,
+            mask,
+            size,
+            size,
+            size,
+            input);
+
+        int thinCount = 0;
+        int thickCount = 0;
+        int hitDefects = 0;
+        for (int i = 0; i < mask.Length; i++)
+        {
+            if (mask[i] != 0)
+            {
+                if (thinPixels[i] != 0xFF203040u || thickPixels[i] != 0xFF203040u)
+                {
+                    hitDefects++;
+                }
+
+                continue;
+            }
+
+            if (thinPixels[i] != 0)
+            {
+                thinCount++;
+            }
+
+            if (thickPixels[i] != 0)
+            {
+                thickCount++;
+            }
+        }
+
+        await Assert.That(thinCount).IsEqualTo(12);
+        await Assert.That(thickCount).IsGreaterThan(thinCount + 16);
+        await Assert.That(thickPixels[(4 * size) + 7] >> 24).IsEqualTo(255u);
+        await Assert.That(thinPixels[(4 * size) + 7]).IsEqualTo(0u);
+        await Assert.That(hitDefects).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task FoilBand_IsNarrowAndPreservesDarkAndLightPixels()
+    {
+        const int width = 48;
+        const int height = 32;
+        const uint mid = 0xFF7E8A98u;
+        const uint dark = 0xFF0A0E16u;
+        const uint light = 0xFFF8F8F0u;
+        uint[] pixels = new uint[width * height];
+        byte[] mask = new byte[width * height];
+        Array.Fill(mask, (byte)1);
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = (i % 7) == 0 ? dark : (i % 11) == 0 ? light : mid;
+        }
+
+        var input = new MascotFigurePostInput
+        {
+            Candidate = MascotCandidateId.Portopus,
+            State = MascotVisualState.CacheJackpot,
+            Time = 0.6f,
+            ReducedMotion = false,
+            RimRgb = 0x10B981u,
+            Brightness = 1f,
+            Width = width,
+            Height = height,
+            SceneHeight = height,
+            FrameScale = 1f,
+            FrameTranslateY = 0f,
+        };
+        MascotStyleKernel.ApplyFigurePost(
+            MascotArtStyle.BalatroArcade,
+            pixels,
+            mask,
+            width,
+            height,
+            width,
+            input);
+
+        int changed = 0;
+        int preservedDefects = 0;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            if (pixels[i] != mid)
+            {
+                changed++;
+            }
+
+            if ((i % 7) == 0 && pixels[i] != dark)
+            {
+                preservedDefects++;
+            }
+
+            if ((i % 11) == 0 && (i % 7) != 0 && pixels[i] != light)
+            {
+                preservedDefects++;
+            }
+        }
+
+        await Assert.That(changed).IsGreaterThan(0);
+        await Assert.That(changed).IsLessThan(pixels.Length / 4);
+        await Assert.That(preservedDefects).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task MicroTags_ArePlacedRightOfFigure_WithDarkPad_AndNeverClipped()
+    {
+        uint[] pixels = new uint[168 * 108];
+        MascotMicroTags.DrawPlaced(
+            pixels,
+            168,
+            108,
+            168,
+            figureRight: 100,
+            figureTop: 20,
+            figureBottom: 60,
+            MascotParticleKind.MicroTagPercent,
+            92,
+            0xFFE58Fu,
+            1f);
+
+        int goldPixels = 0;
+        int bodyOverlap = 0;
+        int borderPixels = 0;
+        for (int y = 0; y < 108; y++)
+        {
+            for (int x = 0; x < 168; x++)
+            {
+                uint argb = pixels[(y * 168) + x];
+                if (x == 0 || x == 167 || y == 0 || y == 107)
+                {
+                    if ((argb >> 24) != 0)
+                    {
+                        borderPixels++;
+                    }
+                }
+
+                if (x <= 100 && (argb >> 24) != 0)
+                {
+                    bodyOverlap++;
+                }
+
+                if ((argb >> 24) == 255 && (argb & 0x00FF_FFFFu) != 0x0A1018u
+                    && ((argb >> 16) & 0xFFu) > 150u)
+                {
+                    goldPixels++;
+                }
+            }
+        }
+
+        await Assert.That(borderPixels).IsEqualTo(0);
+        await Assert.That(bodyOverlap).IsEqualTo(0);
+        await Assert.That(goldPixels).IsGreaterThan(8);
+        await Assert.That(pixels[(20 * 168) + 102]).IsEqualTo(0xFF0A1018u);
+
+        uint[] nearEdge = new uint[168 * 108];
+        MascotMicroTags.DrawPlaced(
+            nearEdge,
+            168,
+            108,
+            168,
+            figureRight: 160,
+            figureTop: 30,
+            figureBottom: 80,
+            MascotParticleKind.MicroTagLightning,
+            92,
+            0xFFF4D6u,
+            1f);
+        int nearEdgeBorder = 0;
+        for (int x = 0; x < 168; x++)
+        {
+            nearEdgeBorder += (nearEdge[x] >> 24) != 0 ? 1 : 0;
+            nearEdgeBorder += (nearEdge[(107 * 168) + x] >> 24) != 0 ? 1 : 0;
+        }
+
+        for (int y = 1; y < 107; y++)
+        {
+            nearEdgeBorder += (nearEdge[y * 168] >> 24) != 0 ? 1 : 0;
+            nearEdgeBorder += (nearEdge[(y * 168) + 167] >> 24) != 0 ? 1 : 0;
+        }
+
+        await Assert.That(nearEdgeBorder).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task MicroTags_UseParticleRingBuffer_ForPercentCheckAndLightning()
     {
         var particles = new MascotParticleSystem();

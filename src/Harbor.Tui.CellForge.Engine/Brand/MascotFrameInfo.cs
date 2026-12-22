@@ -36,7 +36,8 @@ internal static class MascotFrameAnalyzerCore
         int width,
         int height,
         int stride,
-        int sceneHeight)
+        int sceneHeight,
+        int padding = 1)
     {
         if (width <= 0 || height <= 0 || stride <= 0)
         {
@@ -92,10 +93,11 @@ internal static class MascotFrameAnalyzerCore
             return MascotFrameInfo.Empty;
         }
 
-        int left = Math.Max(0, minX - 1);
-        int top = Math.Max(0, minY - 1);
-        int right = Math.Min(width, maxX + 2);
-        int bottom = Math.Min(Math.Min(height, sceneHeight), maxY + 2);
+        int pad = Math.Max(0, padding);
+        int left = Math.Max(0, minX - pad);
+        int top = Math.Max(0, minY - pad);
+        int right = Math.Min(width, maxX + pad + 1);
+        int bottom = Math.Min(Math.Min(height, sceneHeight), maxY + pad + 1);
         if (right <= left || bottom <= top)
         {
             right = Math.Min(width, maxX + 1);

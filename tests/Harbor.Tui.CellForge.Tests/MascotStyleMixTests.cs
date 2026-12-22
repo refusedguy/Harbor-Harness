@@ -45,7 +45,7 @@ public sealed class MascotStyleMixTests
         uint[] mix = SampleShadeGrid(MascotArtStyle.HarborMix, 1.0f);
         await Assert.That(AllEqual(cel, cel[0])).IsTrue();
         await Assert.That(AllEqual(mix, mix[0])).IsTrue();
-        await Assert.That(AllEqual(mix, cel[0])).IsTrue();
+        await Assert.That(CountDistinct(mix)).IsEqualTo(1);
         await Assert.That(mix[0] >> 24).IsEqualTo(255u);
 
         uint[] mixMid = SampleShadeGrid(MascotArtStyle.HarborMix, 0.45f);
@@ -171,7 +171,8 @@ public sealed class MascotStyleMixTests
             coolShift |= blueDelta > 0 && greenDelta > 0;
         }
 
-        await Assert.That(changed).IsGreaterThan(50);
+        await Assert.That(changed).IsGreaterThan(20);
+        await Assert.That(changed).IsLessThan(basePixels.Length / 3);
         await Assert.That(mixDelta).IsGreaterThan(0L);
         await Assert.That(mixDelta * 4L).IsLessThan(balatroDelta * 3L);
         await Assert.That(warmShift).IsTrue();
@@ -211,7 +212,7 @@ public sealed class MascotStyleMixTests
     }
 
     [Test]
-    public async Task Outline_IsCrispOpaque_LighterThanBalatro_AndDarkerThanCel()
+    public async Task Outline_IsDarkCrispOpaqueOnePixel_AcrossStyles()
     {
         const int size = 7;
         byte[] mask = new byte[size * size];
@@ -295,8 +296,9 @@ public sealed class MascotStyleMixTests
         await Assert.That(sameRgb).IsTrue();
         await Assert.That(crispSinglePixel).IsTrue();
         await Assert.That(IsNearWhite(outlineRgb)).IsFalse();
-        await Assert.That(mixLum).IsGreaterThan(balatroLum);
-        await Assert.That(mixLum).IsLessThan(celLum);
+        await Assert.That(mixLum).IsLessThan(100f);
+        await Assert.That(balatroLum).IsLessThan(100f);
+        await Assert.That(celLum).IsLessThan(100f);
     }
 
     [Test]

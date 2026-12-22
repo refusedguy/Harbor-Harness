@@ -199,9 +199,9 @@ public sealed class MascotStyleCelTests
             }
         }
 
-        await Assert.That(outlineCount).IsEqualTo(16);
+        await Assert.That(outlineCount).IsEqualTo(12);
         await Assert.That(defects).IsEqualTo(0);
-        await Assert.That(untouched).IsEqualTo(24);
+        await Assert.That(untouched).IsEqualTo(28);
         await Assert.That(RgbOf(outlineRgb, 2)).IsGreaterThan(RgbOf(outlineRgb, 0) + 30);
         await Assert.That(IsNearWhite(outlineRgb)).IsFalse();
 

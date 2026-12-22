@@ -90,28 +90,83 @@ internal static class MascotMicroTags
         return count;
     }
 
-    public static void DrawPixels(
+    public static void DrawPlaced(
         Span<uint> pixels,
         int width,
         int height,
         int stride,
-        int centerX,
-        int centerY,
+        int figureRight,
+        int figureTop,
+        int figureBottom,
         MascotParticleKind kind,
         byte value,
         uint rgb,
         float alpha)
     {
+        if (width <= 0 || height <= 0 || stride <= 0)
+        {
+            return;
+        }
+
         GetTagSize(kind, out int tagWidth, out int tagHeight);
-        int scale = width >= 96 ? 2 : 1;
-        int originX = centerX - ((tagWidth * scale) / 2);
-        int originY = centerY - ((tagHeight * scale) / 2);
+        int maxScale = width >= 96 ? 2 : 1;
+        int gap = Math.Max(1, maxScale);
+        if (!TryPlaceRight(
+                width,
+                height,
+                maxScale,
+                tagWidth,
+                tagHeight,
+                figureRight,
+                figureTop,
+                figureBottom,
+                gap,
+                out int originX,
+                out int originY,
+                out int pad,
+                out int scale))
+        {
+            if (!TryPlaceAbove(
+                    width,
+                    height,
+                    maxScale,
+                    tagWidth,
+                    tagHeight,
+                    figureTop,
+                    out originX,
+                    out originY,
+                    out pad,
+                    out scale))
+            {
+                return;
+            }
+        }
+
+        int glyphW = tagWidth * scale;
+        int glyphH = tagHeight * scale;
+        const uint padRgb = 0x0A1018u;
+        int padX0 = originX;
+        int padY0 = originY;
+        int padX1 = originX + glyphW + (pad * 2);
+        int padY1 = originY + glyphH + (pad * 2);
+        uint padArgb = 0xFF00_0000u | padRgb;
+        for (int y = Math.Max(0, padY0); y < Math.Min(height, padY1); y++)
+        {
+            int row = y * stride;
+            for (int x = Math.Max(0, padX0); x < Math.Min(width, padX1); x++)
+            {
+                pixels[row + x] = padArgb;
+            }
+        }
+
+        int glyphX = originX + pad;
+        int glyphY = originY + pad;
         Span<int> coords = stackalloc int[128];
         int dots = BuildDotCoords(kind, value, coords);
         for (int i = 0; i < dots; i++)
         {
-            int px = originX + (coords[i * 2] * scale);
-            int py = originY + (coords[(i * 2) + 1] * scale);
+            int px = glyphX + (coords[i * 2] * scale);
+            int py = glyphY + (coords[(i * 2) + 1] * scale);
             for (int sy = 0; sy < scale; sy++)
             {
                 int y = py + sy;
@@ -134,6 +189,86 @@ internal static class MascotMicroTags
                 }
             }
         }
+    }
+
+    private static bool TryPlaceRight(
+        int width,
+        int height,
+        int maxScale,
+        int tagWidth,
+        int tagHeight,
+        int figureRight,
+        int figureTop,
+        int figureBottom,
+        int gap,
+        out int originX,
+        out int originY,
+        out int pad,
+        out int scale)
+    {
+        for (scale = maxScale; scale >= 1; scale--)
+        {
+            pad = scale >= 2 ? 2 : 1;
+            int boxW = (tagWidth * scale) + (pad * 2);
+            int boxH = (tagHeight * scale) + (pad * 2);
+            originX = Math.Max(1, figureRight) + gap;
+            if (originX + boxW + 1 > width)
+            {
+                pad = 1;
+                boxW = (tagWidth * scale) + 2;
+                if (originX + boxW + 1 > width)
+                {
+                    continue;
+                }
+            }
+
+            if (boxH + 2 > height)
+            {
+                continue;
+            }
+
+            int anchor = figureTop > 0 ? figureTop : Math.Min(figureBottom, height - boxH - 2);
+            originY = Math.Clamp(anchor, 1, height - 1 - boxH);
+            return true;
+        }
+
+        originX = 1;
+        originY = 1;
+        pad = 1;
+        scale = 1;
+        return false;
+    }
+
+    private static bool TryPlaceAbove(
+        int width,
+        int height,
+        int maxScale,
+        int tagWidth,
+        int tagHeight,
+        int figureTop,
+        out int originX,
+        out int originY,
+        out int pad,
+        out int scale)
+    {
+        for (scale = maxScale; scale >= 1; scale--)
+        {
+            pad = 1;
+            int boxW = (tagWidth * scale) + (pad * 2);
+            int boxH = (tagHeight * scale) + (pad * 2);
+            originX = Math.Max(1, width - 1 - boxW);
+            originY = figureTop - 2 - boxH;
+            if (originX >= 1 && originY >= 1 && boxH + 2 <= height)
+            {
+                return true;
+            }
+        }
+
+        originX = 1;
+        originY = 1;
+        pad = 1;
+        scale = 1;
+        return false;
     }
 
     private static void AppendGlyph(int glyph, int offsetX, int offsetY, Span<int> coords, ref int count)

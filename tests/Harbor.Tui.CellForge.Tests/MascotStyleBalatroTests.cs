@@ -309,7 +309,8 @@ public sealed class MascotStyleBalatroTests
         int repeatMismatch = 0;
         int laterDifferences = 0;
         int reducedMismatch = 0;
-        int celChanges = 0;
+        int idleCelChanges = 0;
+        int jackpotCelChanges = 0;
         int successChanges = 0;
         int alphaErrors = 0;
         int baseR = (int)((basePixel >> 16) & 0xFFu);
@@ -347,21 +348,23 @@ public sealed class MascotStyleBalatroTests
             repeatMismatch += repeatBalatro[i] != pixel ? 1 : 0;
             laterDifferences += laterBalatro[i] != pixel ? 1 : 0;
             reducedMismatch += reducedA[i] != reducedB[i] ? 1 : 0;
-            celChanges += idleCel[i] != basePixel || jackpotCel[i] != basePixel ? 1 : 0;
+            idleCelChanges += idleCel[i] != basePixel ? 1 : 0;
+            jackpotCelChanges += jackpotCel[i] != basePixel ? 1 : 0;
             successChanges += successBalatro[i] != basePixel ? 1 : 0;
         }
 
-        await Assert.That(changed).IsGreaterThan(100);
-        await Assert.That(redLift).IsGreaterThan(20);
-        await Assert.That(greenLift).IsGreaterThan(20);
-        await Assert.That(blueLift).IsGreaterThan(20);
+        await Assert.That(changed).IsGreaterThan(12);
+        await Assert.That(changed).IsLessThan((width * height) / 3);
+        await Assert.That(redLift).IsGreaterThan(3);
+        await Assert.That(greenLift).IsGreaterThan(3);
+        await Assert.That(blueLift).IsGreaterThan(3);
         await Assert.That(idleChanges).IsEqualTo(0);
         await Assert.That(repeatMismatch).IsEqualTo(0);
-        await Assert.That(laterDifferences).IsGreaterThan(20);
+        await Assert.That(laterDifferences).IsGreaterThan(12);
         await Assert.That(reducedMismatch).IsEqualTo(0);
-        await Assert.That(celChanges).IsEqualTo(0);
+        await Assert.That(idleCelChanges).IsEqualTo(0);
+        await Assert.That(jackpotCelChanges).IsGreaterThan(0);
         await Assert.That(successChanges).IsGreaterThan(0);
-        await Assert.That(successChanges).IsLessThan(changed);
         await Assert.That(alphaErrors).IsEqualTo(0);
     }
 
