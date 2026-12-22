@@ -43,6 +43,7 @@ public sealed class MascotEngine
     private MascotCandidateId _candidate;
     private MascotVisualState _state;
     private MascotSdfModel? _customModel;
+    private MascotArtStyle _artStyle;
     private bool _reducedMotion;
     private bool _focused = true;
     private bool _hasFrame;
@@ -70,11 +71,13 @@ public sealed class MascotEngine
         int cols = MascotSdfRenderer.DefaultCols,
         int rows = MascotSdfRenderer.DefaultRows,
         MascotColorMode colorMode = MascotColorMode.TrueColor,
-        bool reducedMotion = false)
+        bool reducedMotion = false,
+        MascotArtStyle artStyle = MascotArtStyles.Default)
     {
         _candidate = candidate;
         _state = MascotVisualState.Idle;
         _reducedMotion = reducedMotion;
+        _artStyle = artStyle;
         _renderer = new MascotSdfRenderer(cols, rows, colorMode);
     }
 
@@ -86,13 +89,15 @@ public sealed class MascotEngine
         MascotCandidateId candidate = MascotCandidateId.Portopus,
         int cols = MascotSdfRenderer.DefaultCols,
         int rows = MascotSdfRenderer.DefaultRows,
-        Func<string, string?>? lookup = null) =>
+        Func<string, string?>? lookup = null,
+        MascotArtStyle? artStyle = null) =>
         new(
             candidate,
             cols,
             rows,
             MascotEnvironment.DetectColorMode(lookup),
-            MascotEnvironment.ResolveReducedMotion(lookup));
+            MascotEnvironment.ResolveReducedMotion(lookup),
+            artStyle ?? MascotEnvironment.ResolveArtStyle(lookup));
 
     /// <summary>Selected built-in candidate.</summary>
     public MascotCandidateId Candidate
@@ -124,6 +129,23 @@ public sealed class MascotEngine
 
     /// <summary>Sets or clears the custom SDF model rendered by this engine.</summary>
     public void SetCustomModel(MascotSdfModel? model) => CustomModel = model;
+
+    /// <summary>Art-direction profile used for cel shading, dithering, foil and outline.</summary>
+    public MascotArtStyle ArtStyle
+    {
+        get => _artStyle;
+        set
+        {
+            if (_artStyle != value)
+            {
+                _artStyle = value;
+                _dirty = true;
+            }
+        }
+    }
+
+    /// <summary>Figure bounds and normalized centroid of the last rendered frame.</summary>
+    public MascotFrameInfo FrameInfo => _renderer.FrameInfo;
 
     /// <summary>Deterministic idle micro scene index in 0..3 for the current simulation time.</summary>
     public int IdleMicroScene => _reducedMotion ? 0 : ResolveIdleMicroScene(_simTimeMs * 0.001f);
@@ -309,6 +331,14 @@ public sealed class MascotEngine
     /// <summary>Marks the frame dirty so the next tick re-renders even while paused.</summary>
     public void Invalidate() => _dirty = true;
 
+    /// <summary>Sets deterministic simulation time in seconds (for headless captures and micro-scenes).</summary>
+    public void Seek(float timeSeconds)
+    {
+        float safe = float.IsNaN(timeSeconds) || timeSeconds < 0f ? 0f : timeSeconds;
+        _simTimeMs = safe * 1000f;
+        _dirty = true;
+    }
+
     /// <summary>True while the Deal With It glasses easter egg is active.</summary>
     public bool IsDealWithItActive(long nowMs) =>
         _glassesUntilMs > _glassesStartMs && nowMs >= _glassesStartMs && nowMs < _glassesUntilMs;
@@ -322,6 +352,7 @@ public sealed class MascotEngine
     {
         _focused = focused;
         SyncGlassesTransient(nowMs);
+        _particles.SyncMicroTags(_state, MascotMicroTags.CachePercent(_cacheHitRatio));
         bool paused = !_focused || _state == MascotVisualState.Sleep || _reducedMotion;
 
         if (!_hasFrame)
@@ -540,11 +571,13 @@ public sealed class MascotEngine
         CacheHitRatio = _cacheHitRatio,
         ReducedMotion = _reducedMotion,
         IdleMicroScene = IdleMicroScene,
+        ArtStyle = _artStyle,
         CustomModel = _customModel,
     };
 
     private bool RenderCurrent()
     {
+        _particles.SyncMicroTags(_state, MascotMicroTags.CachePercent(_cacheHitRatio));
         bool changed = _renderer.Render(BuildRenderInput(), _particles);
         _hasFrame = true;
         _dirty = false;

@@ -9,6 +9,9 @@ internal enum MascotParticleKind : byte
     Spark = 1,
     Sonar = 2,
     Orbiter = 3,
+    MicroTagPercent = 4,
+    MicroTagCheck = 5,
+    MicroTagLightning = 6,
 }
 
 /// <summary>Fixed-size particle slot. Coordinates are canvas-normalized in [-1, 1].</summary>
@@ -23,6 +26,7 @@ internal struct MascotParticle
     public float Phase;
     public float Radius;
     public float Speed;
+    public byte TagValue;
     public bool Alive;
 }
 
@@ -39,6 +43,8 @@ internal sealed class MascotParticleSystem
     private int _next;
     private uint _rng = 0x9E37_79B9u;
     private int _desiredOrbiters;
+    private byte _tagState = 0xFF;
+    private byte _tagValue;
 
     /// <summary>Alive particle count.</summary>
     public int Count
@@ -79,6 +85,51 @@ internal sealed class MascotParticleSystem
     /// <summary>Direct slot view for the renderer.</summary>
     public ReadOnlySpan<MascotParticle> Particles => _particles;
 
+    /// <summary>
+    /// Keeps at most one micro-tag slot in sync with the current state
+    /// (92% on CacheJackpot, checkmark on Success, lightning on ToolBash).
+    /// Steady-state calls allocate nothing and leave unrelated particles alone.
+    /// </summary>
+    public void SyncMicroTags(MascotVisualState state, byte value)
+    {
+        byte stateKey = (byte)state;
+        if (_tagState == stateKey && _tagValue == value)
+        {
+            return;
+        }
+
+        _tagState = stateKey;
+        _tagValue = value;
+        for (int i = 0; i < Capacity; i++)
+        {
+            if ((byte)_particles[i].Kind >= (byte)MascotParticleKind.MicroTagPercent)
+            {
+                _particles[i] = default;
+            }
+        }
+
+        MascotParticleKind kind = state switch
+        {
+            MascotVisualState.CacheJackpot => MascotParticleKind.MicroTagPercent,
+            MascotVisualState.Success => MascotParticleKind.MicroTagCheck,
+            MascotVisualState.ToolBash => MascotParticleKind.MicroTagLightning,
+            _ => MascotParticleKind.Bubble,
+        };
+        if ((byte)kind < (byte)MascotParticleKind.MicroTagPercent)
+        {
+            return;
+        }
+
+        ref MascotParticle particle = ref Acquire();
+        particle = default;
+        particle.Kind = kind;
+        particle.X = 0.42f;
+        particle.Y = 0.30f;
+        particle.TagValue = value;
+        particle.Radius = 1f;
+        particle.Alive = true;
+    }
+
     /// <summary>Sets the requested orbiter count, clamped to <see cref="MaxOrbiters" />.</summary>
     public void SetActiveSubagents(int count)
     {
@@ -93,6 +144,7 @@ internal sealed class MascotParticleSystem
         Array.Clear(_particles, 0, Capacity);
         _next = 0;
         _desiredOrbiters = 0;
+        _tagState = 0xFF;
     }
 
     /// <summary>Adds a single rising bubble.</summary>
@@ -212,6 +264,10 @@ internal sealed class MascotParticleSystem
                         particle.Alive = false;
                     }
 
+                    break;
+                case MascotParticleKind.MicroTagPercent:
+                case MascotParticleKind.MicroTagCheck:
+                case MascotParticleKind.MicroTagLightning:
                     break;
                 default:
                     particle.Phase += particle.Speed * dt;

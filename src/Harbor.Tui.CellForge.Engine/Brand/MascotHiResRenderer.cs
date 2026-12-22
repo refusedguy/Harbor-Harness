@@ -17,7 +17,8 @@ public readonly record struct MascotHiResScene(
     int ActiveSubagents = 0,
     float CacheHitRatio = 0f,
     bool ReducedMotion = false,
-    MascotSdfModel? CustomModel = null);
+    MascotSdfModel? CustomModel = null,
+    MascotArtStyle ArtStyle = MascotArtStyles.Default);
 
 /// <summary>
 /// Preallocated high-resolution RGBA renderer for Kitty graphics placements.
@@ -39,12 +40,16 @@ public sealed class MascotHiResRenderer
     /// <summary>Maximum supported output height in pixels.</summary>
     public const int MaxHeight = 192;
 
-    private const float SceneTop = 0.38f;
-    private const float SceneBottom = -0.32f;
+    private const float SceneHalfHeight = 0.35f;
+    private const float SceneTop = SceneHalfHeight;
+    private const float SceneBottom = -SceneHalfHeight;
 
     private readonly uint[] _pixels = new uint[MaxWidth * MaxHeight];
+    private readonly byte[] _hitMask = new byte[MaxWidth * MaxHeight];
+    private readonly MascotParticleSystem _sceneParticles = new();
     private int _width;
     private int _height;
+    private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
     private ulong _lastHash;
     private bool _hasRendered;
 
@@ -66,6 +71,9 @@ public sealed class MascotHiResRenderer
 
     /// <summary>Hash of the last rendered pixel grid and dimensions.</summary>
     public ulong FrameHash => _lastHash;
+
+    /// <summary>Figure bounds and normalized centroid of the last rendered frame.</summary>
+    public MascotFrameInfo FrameInfo => _frameInfo;
 
     /// <summary>Resizes the output; the next render reports a change.</summary>
     public void Resize(int width, int height)
@@ -108,6 +116,7 @@ public sealed class MascotHiResRenderer
             CacheHitRatio = scene.CacheHitRatio,
             ReducedMotion = scene.ReducedMotion,
             IdleMicroScene = scene.ReducedMotion ? 0 : MascotEngine.ResolveIdleMicroScene(scene.Time),
+            ArtStyle = scene.ArtStyle,
             CustomModel = scene.CustomModel,
         };
         return RenderCore(input, null);
@@ -141,18 +150,25 @@ public sealed class MascotHiResRenderer
             CacheHitRatio = input.CacheHitRatio,
             ReducedMotion = input.ReducedMotion,
             IdleMicroScene = input.IdleMicroScene,
+            ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
         };
         MascotScenes.Prepare(ref scene);
+        scene.ArtStyle = input.ArtStyle;
+        MascotFrameFit fit = MascotFrameFitter.ApplyStyleAndFraming(
+            ref scene,
+            MascotScenes.WorldHalfWidth,
+            SceneHalfHeight);
 
         uint rimRgb = PackMascotColor(MascotPalette.RimColor(input.State, input.CacheHitRatio));
         int width = _width;
         int height = _height;
         Array.Clear(_pixels, 0, _pixels.Length);
+        Array.Clear(_hitMask, 0, _hitMask.Length);
 
         float worldHalfWidth = MascotScenes.WorldHalfWidth;
         float worldPerPixel = (worldHalfWidth * 2f) / width;
-        int sceneRows = (int)MathF.Ceiling((SceneTop - SceneBottom) / worldPerPixel);
+        int sceneRows = (int)MathF.Ceiling(((SceneTop - SceneBottom) / worldPerPixel) - 0.0001f);
         sceneRows = Math.Clamp(sceneRows, 1, height);
         bool custom = scene.CustomModel is not null;
 
@@ -167,11 +183,11 @@ public sealed class MascotHiResRenderer
                 bool hit;
                 if (custom)
                 {
-                    color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, out hit);
+                    color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, x, y, out hit);
                 }
                 else
                 {
-                    color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, out hit);
+                    color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
                 }
 
                 if (!hit)
@@ -186,9 +202,34 @@ public sealed class MascotHiResRenderer
                 Vector3 world = new(wx, wy, 0.25f);
                 Vector3 model = MascotScenes.ToModel(world, scene);
                 color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
-                _pixels[(y * width) + x] = color;
+                int index = (y * width) + x;
+                _pixels[index] = color;
+                _hitMask[index] = hit ? (byte)1 : (byte)0;
             }
         }
+
+        MascotFigurePostInput figureInput = new()
+        {
+            Candidate = input.Candidate,
+            State = scene.State,
+            Time = scene.Time,
+            ReducedMotion = scene.ReducedMotion,
+            RimRgb = rimRgb,
+            Brightness = scene.Brightness,
+            Width = width,
+            Height = height,
+            SceneHeight = sceneRows,
+            FrameScale = fit.Valid ? fit.Scale : 1f,
+            FrameTranslateY = fit.Valid ? fit.TranslateY : 0f,
+        };
+        MascotStyleKernel.ApplyFigurePost(
+            scene.ArtStyle,
+            _pixels.AsSpan(),
+            _hitMask.AsSpan(),
+            width,
+            height,
+            width,
+            figureInput);
 
         bool water = custom ? scene.CustomModel!.Water : true;
         if (water)
@@ -197,10 +238,36 @@ public sealed class MascotHiResRenderer
         }
 
         bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
-        if (particlesEnabled && particles is not null && !input.ReducedMotion)
+        if (particlesEnabled && !input.ReducedMotion)
         {
-            DrawParticles(width, height, particles.Particles, rimRgb);
+            MascotParticleSystem system = particles ?? _sceneParticles;
+            system.SyncMicroTags(input.State, MascotMicroTags.CachePercent(input.CacheHitRatio));
+            DrawParticles(width, height, system.Particles, rimRgb, input.ArtStyle);
         }
+
+        MascotStyleKit.ApplyEdgeFade(_pixels.AsSpan(), _hitMask.AsSpan(), width, height, width, 6f);
+        MascotStyleKit.SanitizeAlpha(_pixels.AsSpan(), width, height, width);
+
+        MascotSilhouetteInput silhouetteInput = new()
+        {
+            Candidate = input.Candidate,
+            State = scene.State,
+            Time = scene.Time,
+            ReducedMotion = scene.ReducedMotion,
+            RimRgb = rimRgb,
+            Width = width,
+            Height = height,
+            SceneHeight = sceneRows,
+        };
+        MascotStyleKernel.ApplySilhouette(
+            scene.ArtStyle,
+            _pixels.AsSpan(),
+            _hitMask.AsSpan(),
+            width,
+            height,
+            width,
+            silhouetteInput);
+        _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), width, height, width, sceneRows);
 
         ulong hash = 0xCBF2_9CE4_8422_2325UL;
         hash = (hash ^ (ulong)(uint)width) * 0x0000_0100_0000_01B3UL;
@@ -217,7 +284,12 @@ public sealed class MascotHiResRenderer
         return changed;
     }
 
-    private void DrawParticles(int width, int height, ReadOnlySpan<MascotParticle> particles, uint rimRgb)
+    private void DrawParticles(
+        int width,
+        int height,
+        ReadOnlySpan<MascotParticle> particles,
+        uint rimRgb,
+        MascotArtStyle style)
     {
         float scale = MathF.Max(1f, width / 64f);
         for (int i = 0; i < particles.Length; i++)
@@ -241,6 +313,24 @@ public sealed class MascotHiResRenderer
                 case MascotParticleKind.Sonar:
                     DrawRing(width, height, cx, cy, particle.Radius * width * 0.5f, rimRgb, 0.75f);
                     break;
+                case MascotParticleKind.MicroTagPercent:
+                case MascotParticleKind.MicroTagCheck:
+                case MascotParticleKind.MicroTagLightning:
+                {
+                    uint tagRgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(particle.Kind));
+                    MascotMicroTags.DrawPixels(
+                        _pixels.AsSpan(),
+                        width,
+                        height,
+                        width,
+                        cx,
+                        cy,
+                        particle.Kind,
+                        particle.TagValue,
+                        tagRgb,
+                        MascotStyleKernel.MicroTagAlpha(style));
+                    break;
+                }
                 default:
                     DrawDot(width, height, cx, cy, 1.1f * scale, 0x78DCFAu, 0.95f);
                     break;

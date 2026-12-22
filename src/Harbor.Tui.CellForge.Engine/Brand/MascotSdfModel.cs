@@ -142,6 +142,15 @@ public sealed class MascotSdfModel
 
     private static readonly MascotSdfPrimitive[] EmptyPrimitives = [];
 
+    private bool _boundsComputed;
+    private bool _boundsValid;
+    private float _minX;
+    private float _minY;
+    private float _minZ;
+    private float _maxX;
+    private float _maxY;
+    private float _maxZ;
+
     /// <summary>Primitive array (bounded by <see cref="MaxPrimitives" />).</summary>
     public MascotSdfPrimitive[] Primitives { get; init; } = EmptyPrimitives;
 
@@ -156,6 +165,170 @@ public sealed class MascotSdfModel
 
     /// <summary>Vertical offset applied to the model.</summary>
     public float OffsetY { get; init; }
+
+    /// <summary>
+    /// Returns the cached world-space bounding box of every primitive including
+    /// scale, offsetY and pulse amplitude. Allocation-free after first call.
+    /// </summary>
+    internal bool TryGetWorldBounds(
+        out float minX,
+        out float minY,
+        out float minZ,
+        out float maxX,
+        out float maxY,
+        out float maxZ)
+    {
+        if (!_boundsComputed)
+        {
+            ComputeWorldBounds();
+        }
+
+        minX = _minX;
+        minY = _minY;
+        minZ = _minZ;
+        maxX = _maxX;
+        maxY = _maxY;
+        maxZ = _maxZ;
+        return _boundsValid;
+    }
+
+    private void ComputeWorldBounds()
+    {
+        MascotSdfPrimitive[] primitives = Primitives;
+        if (primitives is null || primitives.Length == 0)
+        {
+            _boundsComputed = true;
+            _boundsValid = false;
+            return;
+        }
+
+        float loX = float.MaxValue;
+        float loY = float.MaxValue;
+        float loZ = float.MaxValue;
+        float hiX = float.MinValue;
+        float hiY = float.MinValue;
+        float hiZ = float.MinValue;
+        for (int i = 0; i < primitives.Length; i++)
+        {
+            MascotSdfPrimitive primitive = primitives[i];
+            if (primitive is null)
+            {
+                continue;
+            }
+
+            float r1 = MathF.Max(0.001f, primitive.R1);
+            float r2 = MathF.Max(0.001f, primitive.R2);
+            float r3 = MathF.Max(0.001f, primitive.R3);
+            float pulse = MathF.Max(0f, primitive.Pulse);
+            float ax = primitive.X;
+            float ay = primitive.Y;
+            float az = primitive.Z;
+            float bx = primitive.X2;
+            float by = primitive.Y2;
+            float bz = primitive.Z2;
+            float minLocalX;
+            float minLocalY;
+            float minLocalZ;
+            float maxLocalX;
+            float maxLocalY;
+            float maxLocalZ;
+            switch (primitive.Kind)
+            {
+                case MascotSdfPrimitiveKind.Capsule:
+                case MascotSdfPrimitiveKind.Cone:
+                {
+                    float ra = r1;
+                    float rb = primitive.Kind == MascotSdfPrimitiveKind.Capsule ? r1 : MathF.Max(0.001f, primitive.R2);
+                    minLocalX = MathF.Min(ax - ra, bx - rb);
+                    minLocalY = MathF.Min(ay - ra, by - rb);
+                    minLocalZ = MathF.Min(az - ra, bz - rb);
+                    maxLocalX = MathF.Max(ax + ra, bx + rb);
+                    maxLocalY = MathF.Max(ay + ra, by + rb);
+                    maxLocalZ = MathF.Max(az + ra, bz + rb);
+                    break;
+                }
+                case MascotSdfPrimitiveKind.Ellipsoid:
+                case MascotSdfPrimitiveKind.Box:
+                    minLocalX = ax - r1;
+                    minLocalY = ay - r2;
+                    minLocalZ = az - r3;
+                    maxLocalX = ax + r1;
+                    maxLocalY = ay + r2;
+                    maxLocalZ = az + r3;
+                    break;
+                case MascotSdfPrimitiveKind.Torus:
+                {
+                    float major = r1;
+                    float minor = MathF.Max(0.001f, primitive.R2);
+                    minLocalX = ax - major - minor;
+                    minLocalY = ay - major - minor;
+                    minLocalZ = az - minor;
+                    maxLocalX = ax + major + minor;
+                    maxLocalY = ay + major + minor;
+                    maxLocalZ = az + minor;
+                    break;
+                }
+                default:
+                    minLocalX = ax - r1;
+                    minLocalY = ay - r1;
+                    minLocalZ = az - r1;
+                    maxLocalX = ax + r1;
+                    maxLocalY = ay + r1;
+                    maxLocalZ = az + r1;
+                    break;
+            }
+
+            minLocalY -= pulse;
+            maxLocalY += pulse;
+            if (minLocalX < loX)
+            {
+                loX = minLocalX;
+            }
+
+            if (minLocalY < loY)
+            {
+                loY = minLocalY;
+            }
+
+            if (minLocalZ < loZ)
+            {
+                loZ = minLocalZ;
+            }
+
+            if (maxLocalX > hiX)
+            {
+                hiX = maxLocalX;
+            }
+
+            if (maxLocalY > hiY)
+            {
+                hiY = maxLocalY;
+            }
+
+            if (maxLocalZ > hiZ)
+            {
+                hiZ = maxLocalZ;
+            }
+        }
+
+        if (loX > hiX)
+        {
+            _boundsComputed = true;
+            _boundsValid = false;
+            return;
+        }
+
+        float scale = Scale > 0.01f ? Scale : 1f;
+        float offsetY = OffsetY;
+        _minX = loX * scale;
+        _maxX = hiX * scale;
+        _minY = (loY * scale) + offsetY;
+        _maxY = (hiY * scale) + offsetY;
+        _minZ = loZ * scale;
+        _maxZ = hiZ * scale;
+        _boundsValid = true;
+        _boundsComputed = true;
+    }
 
     /// <summary>Evaluates all visible primitives with smooth union.</summary>
     public MascotSdfSample Evaluate(Vector3 p, MascotVisualState state, float time, bool reducedMotion)

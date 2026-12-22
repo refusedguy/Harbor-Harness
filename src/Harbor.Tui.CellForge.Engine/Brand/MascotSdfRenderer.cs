@@ -19,6 +19,7 @@ internal struct MascotRenderInput
     public float CacheHitRatio;
     public bool ReducedMotion;
     public int IdleMicroScene;
+    public MascotArtStyle ArtStyle;
     public MascotSdfModel? CustomModel;
 }
 
@@ -49,9 +50,7 @@ internal sealed class MascotSdfRenderer
     private const float HitEpsilon = 0.0018f;
     private const float MaxDistance = 3.2f;
 
-    private static readonly Vector3 LightDirection = Vector3.Normalize(new Vector3(-0.45f, 0.72f, 0.58f));
     private static readonly Vector3 ViewDirection = Vector3.UnitZ;
-    private static readonly Vector3 HalfVector = Vector3.Normalize(LightDirection + ViewDirection);
 
     private const uint CrestRgb = 0x5AC8F0;
     private const uint BubbleRgb = 0x96E1F5;
@@ -98,6 +97,7 @@ internal sealed class MascotSdfRenderer
     ];
 
     private readonly uint[] _pixels = new uint[MaxPixelWidth * MaxPixelHeight];
+    private readonly byte[] _hitMask = new byte[MaxPixelWidth * MaxPixelHeight];
     private readonly MascotCell[] _cells = new MascotCell[MaxCellCount];
     private readonly byte[] _brailleMask = new byte[MaxCellCount];
     private readonly uint[] _brailleColor = new uint[MaxCellCount];
@@ -111,7 +111,10 @@ internal sealed class MascotSdfRenderer
     private float _worldPerPixelX;
     private float _worldPerPixelY;
     private float _worldHalfHeight;
+    private float _frameScale = 1f;
+    private float _frameTranslateY;
     private MascotColorMode _colorMode;
+    private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
     private ulong _lastHash;
     private bool _hasRendered;
 
@@ -132,6 +135,8 @@ internal sealed class MascotSdfRenderer
     }
 
     public ulong FrameHash => _lastHash;
+
+    public MascotFrameInfo FrameInfo => _frameInfo;
 
     public ReadOnlySpan<MascotCell> Cells => _cells.AsSpan(0, _cols * _rows);
 
@@ -163,9 +168,17 @@ internal sealed class MascotSdfRenderer
             CacheHitRatio = input.CacheHitRatio,
             ReducedMotion = input.ReducedMotion,
             IdleMicroScene = input.IdleMicroScene,
+            ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
         };
         MascotScenes.Prepare(ref scene);
+        scene.ArtStyle = input.ArtStyle;
+        MascotFrameFit fit = MascotFrameFitter.ApplyStyleAndFraming(
+            ref scene,
+            MascotScenes.WorldHalfWidth,
+            _worldHalfHeight);
+        _frameScale = fit.Valid ? fit.Scale : 1f;
+        _frameTranslateY = fit.Valid ? fit.TranslateY : 0f;
 
         uint rimRgb = PackMascotColor(MascotPalette.RimColor(input.State, input.CacheHitRatio));
         int pixelW = _pixelWidth;
@@ -173,6 +186,7 @@ internal sealed class MascotSdfRenderer
         int sceneH = _scenePixelHeight;
 
         Array.Clear(_pixels, 0, _pixels.Length);
+        Array.Clear(_hitMask, 0, _hitMask.Length);
         Array.Clear(_brailleMask, 0, _brailleMask.Length);
         Array.Clear(_brailleColor, 0, _brailleColor.Length);
         Array.Clear(_brailleStrength, 0, _brailleStrength.Length);
@@ -189,11 +203,11 @@ internal sealed class MascotSdfRenderer
                 bool hit;
                 if (custom)
                 {
-                    color = TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, out hit);
+                    color = TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, px, py, out hit);
                 }
                 else
                 {
-                    color = TraceScene(rayOrigin, scene, rimRgb, out hit);
+                    color = TraceScene(rayOrigin, scene, rimRgb, px, py, out hit);
                 }
 
                 if (!hit)
@@ -208,9 +222,34 @@ internal sealed class MascotSdfRenderer
                 Vector3 world = new(wx, wy, 0.25f);
                 Vector3 model = MascotScenes.ToModel(world, scene);
                 color = ApplyOverlay(color, hit, world, model, scene, input);
-                _pixels[(py * MaxPixelWidth) + px] = color;
+                int index = (py * MaxPixelWidth) + px;
+                _pixels[index] = color;
+                _hitMask[index] = hit ? (byte)1 : (byte)0;
             }
         }
+
+        MascotFigurePostInput figureInput = new()
+        {
+            Candidate = input.Candidate,
+            State = scene.State,
+            Time = scene.Time,
+            ReducedMotion = scene.ReducedMotion,
+            RimRgb = rimRgb,
+            Brightness = scene.Brightness,
+            Width = pixelW,
+            Height = pixelH,
+            SceneHeight = sceneH,
+            FrameScale = _frameScale,
+            FrameTranslateY = _frameTranslateY,
+        };
+        MascotStyleKernel.ApplyFigurePost(
+            scene.ArtStyle,
+            _pixels.AsSpan(),
+            _hitMask.AsSpan(),
+            pixelW,
+            pixelH,
+            MaxPixelWidth,
+            figureInput);
 
         bool water = custom ? scene.CustomModel!.Water : true;
         if (water)
@@ -221,8 +260,34 @@ internal sealed class MascotSdfRenderer
         bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
         if (particlesEnabled && !input.ReducedMotion)
         {
-            DrawParticles(pixelW, pixelH, particles.Particles, rimRgb);
+            particles.SyncMicroTags(input.State, MascotMicroTags.CachePercent(input.CacheHitRatio));
+            DrawParticles(pixelW, pixelH, particles.Particles, rimRgb, input.ArtStyle);
         }
+
+        MascotStyleKit.ApplyEdgeFade(_pixels.AsSpan(), _hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth, 6f);
+        MascotStyleKit.SanitizeAlpha(_pixels.AsSpan(), pixelW, pixelH, MaxPixelWidth);
+
+        MascotSilhouetteInput silhouetteInput = new()
+        {
+            Candidate = input.Candidate,
+            State = scene.State,
+            Time = scene.Time,
+            ReducedMotion = scene.ReducedMotion,
+            RimRgb = rimRgb,
+            Width = pixelW,
+            Height = pixelH,
+            SceneHeight = sceneH,
+        };
+        MascotStyleKernel.ApplySilhouette(
+            scene.ArtStyle,
+            _pixels.AsSpan(),
+            _hitMask.AsSpan(),
+            pixelW,
+            pixelH,
+            MaxPixelWidth,
+            silhouetteInput);
+
+        _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth, sceneH);
 
         RasterizeBraille(scene, water);
         return ConvertToCells(input);
@@ -526,7 +591,13 @@ internal sealed class MascotSdfRenderer
         return (alpha << 24) | rgb;
     }
 
-    internal static uint TraceScene(Vector3 rayOrigin, MascotSceneParams scene, uint rimRgb, out bool hit)
+    internal static uint TraceScene(
+        Vector3 rayOrigin,
+        MascotSceneParams scene,
+        uint rimRgb,
+        int pixelX,
+        int pixelY,
+        out bool hit)
     {
         float t = 0f;
         int material = MascotMaterial.None;
@@ -558,13 +629,15 @@ internal sealed class MascotSdfRenderer
         Vector3 normal = NormalAtScene(position, scene);
         Vector3 baseColor = MascotScenes.BaseColor(material, scene);
         return Shade(
+            scene,
             baseColor,
             MascotScenes.IsEmissive(material),
             MascotScenes.Gloss(material),
             MascotScenes.SpecularStrength(material),
             normal,
             rimRgb,
-            scene.Brightness);
+            pixelX,
+            pixelY);
     }
 
     internal static uint TraceCustom(
@@ -572,16 +645,30 @@ internal sealed class MascotSdfRenderer
         MascotSceneParams scene,
         uint rimRgb,
         MascotSdfModel model,
+        int pixelX,
+        int pixelY,
         out bool hit)
     {
         float t = 0f;
         hit = false;
         MascotSdfSample sample = default;
         float time = scene.ReducedMotion ? 0f : scene.Time;
+        float stepScale = MathF.Min(MathF.Abs(scene.ScaleX), MathF.Abs(scene.ScaleY));
+        if (stepScale > 1f)
+        {
+            stepScale = 1f;
+        }
+
+        if (stepScale < 0.05f)
+        {
+            stepScale = 0.05f;
+        }
+
         for (int step = 0; step < MaxSteps; step++)
         {
             Vector3 p = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-            MascotSdfSample current = model.Evaluate(p, scene.State, time, scene.ReducedMotion);
+            Vector3 q = MascotScenes.ToModel(p, scene);
+            MascotSdfSample current = model.Evaluate(q, scene.State, time, scene.ReducedMotion);
             if (!current.Valid)
             {
                 break;
@@ -594,7 +681,7 @@ internal sealed class MascotSdfRenderer
                 break;
             }
 
-            t += MathF.Max(current.Distance, 0.0005f);
+            t += MathF.Max(current.Distance * stepScale, 0.0005f);
             if (t > MaxDistance)
             {
                 break;
@@ -610,13 +697,15 @@ internal sealed class MascotSdfRenderer
         Vector3 normal = NormalAtCustom(position, model, scene, time);
         Vector3 baseColor = new(sample.R, sample.G, sample.B);
         return Shade(
+            scene,
             baseColor,
             sample.Emissive,
             MathF.Max(1f, sample.Gloss),
             sample.Emissive ? 0.75f : 0.35f,
             normal,
             rimRgb,
-            scene.Brightness);
+            pixelX,
+            pixelY);
     }
 
     private static Vector3 NormalAtScene(Vector3 p, MascotSceneParams scene)
@@ -653,41 +742,37 @@ internal sealed class MascotSdfRenderer
         MascotSceneParams scene,
         float time)
     {
-        MascotSdfSample sample = model.Evaluate(p, scene.State, time, scene.ReducedMotion);
+        Vector3 q = MascotScenes.ToModel(p, scene);
+        MascotSdfSample sample = model.Evaluate(q, scene.State, time, scene.ReducedMotion);
         return sample.Valid ? sample.Distance : 4f;
     }
 
     private static uint Shade(
+        MascotSceneParams scene,
         Vector3 baseColor,
         bool emissive,
         float gloss,
         float specularStrength,
         Vector3 normal,
         uint rimRgb,
-        float brightness)
+        int pixelX,
+        int pixelY)
     {
-        float diffuse = MathF.Max(Vector3.Dot(normal, LightDirection), 0f);
-        float specular = MathF.Pow(MathF.Max(Vector3.Dot(normal, HalfVector), 0f), gloss) * specularStrength;
-        float fresnel = MathF.Pow(1f - MathF.Max(Vector3.Dot(normal, ViewDirection), 0f), 2.4f);
-        Vector3 rim = MascotColorMath.ToVector(rimRgb);
-        Vector3 lit;
-        if (emissive)
+        MascotShadeInput input = new()
         {
-            lit = (baseColor * (0.85f + (0.35f * diffuse)))
-                + new Vector3(0.10f, 0.10f, 0.10f)
-                + (Vector3.One * (specular * 0.45f))
-                + (rim * (fresnel * 0.6f));
-        }
-        else
-        {
-            lit = (baseColor * (0.34f + (0.78f * diffuse)))
-                + (Vector3.One * (specular * 0.65f))
-                + (rim * (fresnel * 0.95f))
-                + (new Vector3(0.05f, 0.11f, 0.16f) * (MathF.Max(-normal.Y, 0f) * 0.25f));
-        }
-
-        lit *= brightness;
-        return MascotColorMath.Opaque(MascotColorMath.Pack(lit));
+            BaseColor = baseColor,
+            Normal = normal,
+            RimRgb = rimRgb,
+            Gloss = gloss,
+            SpecularStrength = specularStrength,
+            Brightness = scene.Brightness,
+            Emissive = emissive,
+            PixelX = pixelX,
+            PixelY = pixelY,
+            Time = scene.Time,
+            State = scene.State,
+        };
+        return MascotStyleKernel.Shade(scene.ArtStyle, input);
     }
 
     internal static void RenderWater(
@@ -731,7 +816,14 @@ internal sealed class MascotSdfRenderer
                     }
                 }
 
-                float ray = MathF.Sin((px * 0.23f) + (depth * 1.4f) + (time * 2.1f));
+                float bayer = 0f;
+                if (scene.ArtStyle != MascotArtStyle.HarborCel)
+                {
+                    float strength = scene.ArtStyle == MascotArtStyle.HarborMix ? 0.08f : 0.12f;
+                    bayer = MascotStyleKit.BayerOffset(px, py) * strength;
+                }
+
+                float ray = MathF.Sin((px * 0.23f) + (depth * 1.4f) + (time * 2.1f)) + bayer;
                 if (ray > 0.72f)
                 {
                     float rayStrength = ((ray - 0.72f) / 0.28f) * (0.28f - (depthT * 0.16f));
@@ -741,7 +833,7 @@ internal sealed class MascotSdfRenderer
                     }
                 }
 
-                float crestWave = MathF.Sin((px * 0.31f) - (time * 5.0f) + (depth * 1.25f));
+                float crestWave = MathF.Sin((px * 0.31f) - (time * 5.0f) + (depth * 1.25f)) + bayer;
                 if (crestWave > 0.80f)
                 {
                     float crest = ((crestWave - 0.80f) / 0.20f) * (0.52f - (depthT * 0.28f));
@@ -756,7 +848,12 @@ internal sealed class MascotSdfRenderer
         }
     }
 
-    private void DrawParticles(int pixelW, int pixelH, ReadOnlySpan<MascotParticle> particles, uint rimRgb)
+    private void DrawParticles(
+        int pixelW,
+        int pixelH,
+        ReadOnlySpan<MascotParticle> particles,
+        uint rimRgb,
+        MascotArtStyle style)
     {
         for (int i = 0; i < particles.Length; i++)
         {
@@ -779,12 +876,30 @@ internal sealed class MascotSdfRenderer
                 case MascotParticleKind.Sonar:
                     DrawRingPx(pixelW, pixelH, cx, cy, particle.Radius * pixelW * 0.5f, rimRgb, 0.75f);
                     break;
+                case MascotParticleKind.MicroTagPercent:
+                case MascotParticleKind.MicroTagCheck:
+                case MascotParticleKind.MicroTagLightning:
+                {
+                    uint tagRgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(particle.Kind));
+                    MascotMicroTags.DrawPixels(
+                        _pixels.AsSpan(),
+                        pixelW,
+                        pixelH,
+                        MaxPixelWidth,
+                        cx,
+                        cy,
+                        particle.Kind,
+                        particle.TagValue,
+                        tagRgb,
+                        MascotStyleKernel.MicroTagAlpha(style));
+                    break;
+                }
                 default:
                     DrawDotPx(pixelW, pixelH, cx, cy, 1.1f, OrbiterRgb, 0.95f);
                     break;
             }
 
-            PlotParticleBraille(particle, rimRgb);
+            PlotParticleBraille(particle, rimRgb, style);
         }
     }
 
@@ -2742,7 +2857,7 @@ internal sealed class MascotSdfRenderer
         }
     }
 
-    private void PlotParticleBraille(MascotParticle particle, uint rimRgb)
+    private void PlotParticleBraille(MascotParticle particle, uint rimRgb, MascotArtStyle style)
     {
         int gridW = _cols * 2;
         int gridH = _rows * 4;
@@ -2755,6 +2870,27 @@ internal sealed class MascotSdfRenderer
         int by = (int)MathF.Round(((1f - particle.Y) * 0.5f) * (gridH - 1));
         switch (particle.Kind)
         {
+            case MascotParticleKind.MicroTagPercent:
+            case MascotParticleKind.MicroTagCheck:
+            case MascotParticleKind.MicroTagLightning:
+            {
+                MascotMicroTags.GetTagSize(particle.Kind, out int tagW, out int tagH);
+                uint tagRgb = MascotStyleKernel.MicroTagColor(style, MascotMicroTags.BaseColor(particle.Kind));
+                Span<int> coords = stackalloc int[128];
+                int dots = MascotMicroTags.BuildDotCoords(particle.Kind, particle.TagValue, coords);
+                int originX = bx - (tagW / 2);
+                int originY = by - (tagH / 2);
+                for (int i = 0; i < dots; i++)
+                {
+                    PlotBrailleDot(
+                        originX + coords[i * 2],
+                        originY + coords[(i * 2) + 1],
+                        tagRgb,
+                        255);
+                }
+
+                break;
+            }
             case MascotParticleKind.Bubble:
                 for (int dy = -2; dy <= 2; dy++)
                 {
@@ -2812,7 +2948,7 @@ internal sealed class MascotSdfRenderer
 
         int cx = gx >> 1;
         int cy = gy >> 2;
-        if (cx >= _cols || cy >= _rows)
+        if (cx <= 0 || cy <= 0 || cx >= _cols - 1 || cy >= _rows - 1)
         {
             return;
         }
@@ -2841,8 +2977,10 @@ internal sealed class MascotSdfRenderer
             return;
         }
 
-        float nx = (mx + MascotScenes.WorldHalfWidth) / (MascotScenes.WorldHalfWidth * 2f);
-        float ny = (_worldHalfHeight - my) / (_worldHalfHeight * 2f);
+        float worldX = mx * _frameScale;
+        float worldY = (my * _frameScale) + _frameTranslateY;
+        float nx = (worldX + MascotScenes.WorldHalfWidth) / (MascotScenes.WorldHalfWidth * 2f);
+        float ny = (_worldHalfHeight - worldY) / (_worldHalfHeight * 2f);
         int bx = (int)MathF.Round(nx * (gridW - 1));
         int by = (int)MathF.Round(ny * (sceneGridH - 1));
         PlotBrailleDot(bx, by, rgb, strength);

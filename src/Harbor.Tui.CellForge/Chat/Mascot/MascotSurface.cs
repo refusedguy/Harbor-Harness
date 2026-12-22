@@ -27,15 +27,23 @@ internal sealed class MascotSurface
         MascotColorMode? colorMode = null,
         bool reducedMotion = false,
         IInlineImageSink? images = null,
-        bool kittyMode = false)
+        bool kittyMode = false,
+        MascotArtStyle artStyle = MascotArtStyles.Default)
     {
         MascotColorMode mode = colorMode ?? MascotEnvironment.DetectColorMode();
-        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion);
+        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion, artStyle);
         _images = images;
         _kittyMode = kittyMode;
     }
 
     public MascotEngine Engine => _engine;
+
+    /// <summary>Art-direction profile propagated to the engine and both paint paths.</summary>
+    public MascotArtStyle ArtStyle
+    {
+        get => _engine.ArtStyle;
+        set => _engine.ArtStyle = value;
+    }
 
     /// <summary>Optional inline-image sink for Kitty hi-res placements.</summary>
     public IInlineImageSink? Images
@@ -79,7 +87,8 @@ internal sealed class MascotSurface
         int cols,
         int rows,
         MascotColorMode colorMode,
-        bool reducedMotion)
+        bool reducedMotion,
+        MascotArtStyle? artStyle = null)
     {
         if (_engine.Candidate != candidate)
         {
@@ -94,6 +103,11 @@ internal sealed class MascotSurface
         if (_engine.ReducedMotion != reducedMotion)
         {
             _engine.SetReducedMotion(reducedMotion);
+        }
+
+        if (artStyle is { } style && _engine.ArtStyle != style)
+        {
+            _engine.ArtStyle = style;
         }
 
         if (_engine.Cols != cols || _engine.Rows != rows)
@@ -133,7 +147,8 @@ internal sealed class MascotSurface
 
         int originX = rect.X + Math.Max(0, (rect.Width - cols) / 2);
         int originY = rect.Y + Math.Max(0, (rect.Height - rows) / 2);
-        if (TryPaintKitty(buffer, originX, originY, cols, rows))
+        PackedColor parentBg = ProbeParentBackground(buffer, rect);
+        if (TryPaintKitty(buffer, originX, originY, cols, rows, parentBg))
         {
             return;
         }
@@ -143,7 +158,7 @@ internal sealed class MascotSurface
         for (int y = 0; y < rows; y++)
         {
             int screenY = originY + y;
-            if (screenY < rect.Y || screenY >= rect.Bottom)
+            if (screenY < rect.Y || screenY >= rect.Bottom || screenY < 0 || screenY >= buffer.Rows)
             {
                 continue;
             }
@@ -151,7 +166,7 @@ internal sealed class MascotSurface
             for (int x = 0; x < cols; x++)
             {
                 int screenX = originX + x;
-                if (screenX < rect.X || screenX >= rect.Right)
+                if (screenX < rect.X || screenX >= rect.Right || screenX < 0 || screenX >= buffer.Cols)
                 {
                     continue;
                 }
@@ -159,12 +174,13 @@ internal sealed class MascotSurface
                 MascotCell cell = cells[(y * cols) + x];
                 if (cell.Rune == MascotCell.Space && cell.Fg.IsDefault && cell.Bg.IsDefault)
                 {
+                    var blank = new CellStyle(PackedColor.Default, parentBg);
+                    buffer.SetRune(screenX, screenY, new Rune(' '), in blank);
                     continue;
                 }
 
-                var style = new CellStyle(
-                    PackedColor.FromRaw(cell.Fg.Raw),
-                    PackedColor.FromRaw(cell.Bg.Raw));
+                PackedColor bg = cell.Bg.IsDefault ? parentBg : PackedColor.FromRaw(cell.Bg.Raw);
+                var style = new CellStyle(PackedColor.FromRaw(cell.Fg.Raw), bg);
                 buffer.SetRune(screenX, screenY, new Rune(cell.Rune), in style);
             }
         }
@@ -176,7 +192,13 @@ internal sealed class MascotSurface
             Math.Min(rows, rect.Height));
     }
 
-    private bool TryPaintKitty(ScreenBuffer buffer, int originX, int originY, int cols, int rows)
+    private bool TryPaintKitty(
+        ScreenBuffer buffer,
+        int originX,
+        int originY,
+        int cols,
+        int rows,
+        PackedColor parentBg)
     {
         if (!_kittyMode || _images is not { Enabled: true } sink)
         {
@@ -235,7 +257,7 @@ internal sealed class MascotSurface
 
         if (!_wasKitty)
         {
-            ClearCellsPreservingBackground(buffer, full);
+            ClearCellsPreservingBackground(buffer, full, parentBg);
         }
 
         sink.Place(clipped, encoded, 0);
@@ -254,7 +276,7 @@ internal sealed class MascotSurface
         _wasKitty = false;
     }
 
-    private static void ClearCellsPreservingBackground(ScreenBuffer buffer, Rect rect)
+    private static void ClearCellsPreservingBackground(ScreenBuffer buffer, Rect rect, PackedColor parentBg)
     {
         for (int y = rect.Y; y < rect.Bottom; y++)
         {
@@ -271,10 +293,47 @@ internal sealed class MascotSurface
                 }
 
                 Cell existing = buffer.Get(x, y);
-                var style = new CellStyle(bg: PackedColor.FromRaw(existing.Bg));
+                PackedColor bg = parentBg.IsDefault ? PackedColor.FromRaw(existing.Bg) : parentBg;
+                var style = new CellStyle(bg: bg);
                 buffer.SetRune(x, y, new Rune(' '), in style);
             }
         }
+    }
+
+    private static PackedColor ProbeParentBackground(ScreenBuffer buffer, Rect rect)
+    {
+        int left = rect.X;
+        int top = rect.Y;
+        int right = rect.X + rect.Width - 1;
+        int bottom = rect.Y + rect.Height - 1;
+        if (TryProbeCorner(buffer, left, top, out PackedColor bg)
+            || TryProbeCorner(buffer, right, top, out bg)
+            || TryProbeCorner(buffer, left, bottom, out bg)
+            || TryProbeCorner(buffer, right, bottom, out bg))
+        {
+            return bg;
+        }
+
+        return PackedColor.Default;
+    }
+
+    private static bool TryProbeCorner(ScreenBuffer buffer, int x, int y, out PackedColor bg)
+    {
+        if ((uint)x >= (uint)buffer.Cols || (uint)y >= (uint)buffer.Rows)
+        {
+            bg = PackedColor.Default;
+            return false;
+        }
+
+        Cell cell = buffer.Get(x, y);
+        if (cell.Rune != ' ')
+        {
+            bg = PackedColor.Default;
+            return false;
+        }
+
+        bg = PackedColor.FromRaw(cell.Bg);
+        return true;
     }
 }
 

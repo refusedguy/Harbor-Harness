@@ -53,6 +53,7 @@ internal struct MascotSceneParams
     public float OffsetY;
     public float Tilt;
     public float Brightness;
+    public MascotArtStyle ArtStyle;
     public MascotSdfModel? CustomModel;
 }
 

@@ -45,18 +45,34 @@ internal static class MascotColorMath
 
     public static uint RgbOf(uint argb) => argb & 0x00FF_FFFFu;
 
-    /// <summary>Composites opaque <paramref name="srcRgb"/> with <paramref name="alpha"/> over ARGB <paramref name="dst"/>.</summary>
+    /// <summary>
+    /// Composites opaque <paramref name="srcRgb"/> with <paramref name="alpha"/>
+    /// over straight-alpha ARGB <paramref name="dst"/>. Fully transparent results
+    /// are emitted as exactly 0x00000000 so no dirty RGB survives on alpha 0.
+    /// </summary>
     public static uint BlendRgb(uint dst, uint srcRgb, float alpha)
     {
         float sa = Math.Clamp(alpha, 0f, 1f);
         if (sa <= 0f)
         {
-            return dst;
+            return dst >> 24 == 0 ? 0u : dst;
         }
 
-        float da = (dst >> 24) / 255f;
+        if (sa >= 1f)
+        {
+            return Opaque(srcRgb);
+        }
+
+        uint daBits = dst >> 24;
+        float da = daBits / 255f;
         float outA = sa + (da * (1f - sa));
         if (outA <= 1e-5f)
+        {
+            return 0;
+        }
+
+        int a = (int)((outA * 255f) + 0.5f);
+        if (a <= 0)
         {
             return 0;
         }
@@ -71,8 +87,13 @@ internal static class MascotColorMath
         int r = (int)(((sr * sa) + (dr * dw)) / outA + 0.5f);
         int g = (int)(((sg * sa) + (dg * dw)) / outA + 0.5f);
         int b = (int)(((sb * sa) + (db * dw)) / outA + 0.5f);
-        int a = (int)((outA * 255f) + 0.5f);
-        return ((uint)Math.Clamp(a, 0, 255) << 24)
+        int clampedA = Math.Clamp(a, 0, 255);
+        if (clampedA == 0)
+        {
+            return 0;
+        }
+
+        return ((uint)clampedA << 24)
             | ((uint)Math.Clamp(r, 0, 255) << 16)
             | ((uint)Math.Clamp(g, 0, 255) << 8)
             | (uint)Math.Clamp(b, 0, 255);
