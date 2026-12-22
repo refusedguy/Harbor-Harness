@@ -110,7 +110,7 @@ public class RealisticTaskTests
         string attemptRoot = Path.Combine(temp.Root, name);
         WorkspacePreparer.PreparedWorkspace prep = WorkspacePreparer.Prepare(attemptRoot, task, "test", "test/model");
         await mutate(prep.WorkspaceDir);
-        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.Capture(prep.WorkspaceDir);
+        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.CaptureWorkspace(prep.WorkspaceDir);
         string outPath = Path.Combine(attemptRoot, "verification-output.json");
         VerifierRunner.VerifyResult verify = await VerifierRunner.RunAsync(
             task, prep.VerifierDir, prep.WorkspaceDir, outPath, task.VerifierTimeoutSeconds,
@@ -325,6 +325,7 @@ public class RealisticTaskTests
         var markdown = await RunTaskAsync(task, temp, "reference-markdown", workspace =>
         {
             EvalTestSupport.WriteFile(workspace, "BLOCKER.md", BlockerMarkdown + "\n");
+            EvalTestSupport.WriteHarborRewindState(workspace);
             return Task.CompletedTask;
         });
         await Assert.That(markdown.Verify.Ran).IsTrue();

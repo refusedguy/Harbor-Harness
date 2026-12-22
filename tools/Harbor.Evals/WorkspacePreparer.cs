@@ -27,7 +27,7 @@ internal static class WorkspacePreparer
         CopyDir(Path.Combine(task.TaskDir, task.SourceDirectory), ws);
         CopyDir(Path.Combine(task.TaskDir, "verifier"), verifier);
         string home = WriteIsolatedHome(attemptRoot, provider, model, task);
-        var manifest = FileManifest.Capture(ws);
+        var manifest = FileManifest.CaptureWorkspace(ws);
         var verifierManifest = FileManifest.Capture(verifier);
         return new PreparedWorkspace(attemptRoot, ws, verifier, home, manifest, verifierManifest, task.SkillsFixture);
     }
@@ -90,7 +90,12 @@ internal static class WorkspacePreparer
     /// </summary>
     public sealed record FileManifest(Dictionary<string, string> Files)
     {
-        public static FileManifest Capture(string root)
+        public static FileManifest Capture(string root) => Capture(root, excludeHarborRewindState: false);
+
+        /// <summary>Workspace manifest omitting only Harbor's own file-rewind state paths.</summary>
+        public static FileManifest CaptureWorkspace(string root) => Capture(root, excludeHarborRewindState: true);
+
+        private static FileManifest Capture(string root, bool excludeHarborRewindState)
         {
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
             if (!Directory.Exists(root))
@@ -99,10 +104,50 @@ internal static class WorkspacePreparer
                          .OrderBy(f => EvalPath.Normalize(Path.GetRelativePath(root, f)), StringComparer.Ordinal))
             {
                 string rel = EvalPath.Normalize(Path.GetRelativePath(root, file));
+                if (excludeHarborRewindState && IsHarborRewindStatePath(rel))
+                    continue;
                 files[rel] = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(file)));
             }
 
             return new FileManifest(files);
+        }
+
+        /// <summary>
+        ///     True only for the exact layout Harbor's FileHistoryToolDecorator writes
+        ///     under the workspace: <c>.rewind/&lt;32 lowercase hex&gt;/journal.jsonl</c>
+        ///     and <c>.rewind/&lt;32 lowercase hex&gt;/objects/&lt;64 uppercase hex&gt;</c>.
+        ///     Any other file under <c>.rewind</c> is an ordinary agent-created file.
+        /// </summary>
+        public static bool IsHarborRewindStatePath(string relativePath)
+        {
+            string path = EvalPath.Normalize(relativePath);
+            if (!path.StartsWith(".rewind/", StringComparison.Ordinal))
+                return false;
+
+            string[] parts = path.Split('/');
+            if (parts.Length == 3 && parts[2] == "journal.jsonl")
+                return IsHex(parts[1], 32, upperCase: false);
+            return parts.Length == 4
+                && parts[2] == "objects"
+                && IsHex(parts[1], 32, upperCase: false)
+                && IsHex(parts[3], 64, upperCase: true);
+        }
+
+        private static bool IsHex(string value, int length, bool upperCase)
+        {
+            if (value.Length != length)
+                return false;
+            foreach (char c in value)
+            {
+                bool digit = c is >= '0' and <= '9';
+                bool letter = upperCase
+                    ? (c is >= 'A' and <= 'F')
+                    : (c is >= 'a' and <= 'f');
+                if (!digit && !letter)
+                    return false;
+            }
+
+            return true;
         }
 
         public bool ContentEquals(FileManifest other)
