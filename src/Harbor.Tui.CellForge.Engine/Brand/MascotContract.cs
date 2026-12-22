@@ -155,7 +155,7 @@ public readonly struct MascotCell : IEquatable<MascotCell>
     public readonly MascotColor Bg;
 
     /// <summary>Creates a cell.</summary>
-    public MascotCell(int rune, MascotColor fg, MascotColor bg = default)
+    public MascotCell(int rune, MascotColor fg = default, MascotColor bg = default)
     {
         Rune = rune;
         Fg = fg;
