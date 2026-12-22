@@ -339,7 +339,14 @@ public sealed class TurnChangeOracle : IDisposable
 
         if (_logger is not null)
         {
-            TurnChangeOracleLog.TurnChanges(_logger, sealedReport.TurnIndex, Describe(sealedReport));
+            if (HasChangeOrUnobserved(sealedReport))
+            {
+                TurnChangeOracleLog.TurnChanges(_logger, sealedReport.TurnIndex, Describe(sealedReport));
+            }
+            else
+            {
+                TurnChangeOracleLog.TurnNoChanges(_logger, sealedReport.TurnIndex);
+            }
         }
 
         return ValueTask.CompletedTask;
@@ -634,6 +641,24 @@ public sealed class TurnChangeOracle : IDisposable
 
     private static string SessionKey(string? sessionId) => sessionId ?? string.Empty;
 
+    private static bool HasChangeOrUnobserved(TurnChangeReport report)
+    {
+        if (report.UnobservedTools.Count > 0)
+        {
+            return true;
+        }
+
+        foreach (WorkspaceChange file in report.Files)
+        {
+            if (file.Kind is WorkspaceChangeKind.Created or WorkspaceChangeKind.Modified or WorkspaceChangeKind.Deleted)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>
     ///     One line describing a report, for the log.
     /// </summary>
@@ -721,4 +746,10 @@ internal static partial class TurnChangeOracleLog
         Level = LogLevel.Debug,
         Message = "Turn change oracle: a declared path could not be resolved and was dropped")]
     public static partial void TargetPathRejected(ILogger logger, Exception exception);
+
+    [LoggerMessage(
+        EventId = 4,
+        Level = LogLevel.Debug,
+        Message = "Turn {TurnIndex}: no file changes")]
+    public static partial void TurnNoChanges(ILogger logger, int turnIndex);
 }

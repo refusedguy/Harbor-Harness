@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Tools;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -51,6 +52,7 @@ internal sealed class MemorySessionStoreFactory : ISessionStoreFactory
 internal sealed class JsonlSessionStoreFactory : ISessionStoreFactory
 {
     private readonly SessionLogTier _tier;
+    private readonly int _spillMaxChars;
 
     /// <summary>
     ///     Build the factory.
@@ -63,9 +65,11 @@ internal sealed class JsonlSessionStoreFactory : ISessionStoreFactory
     ///     is the UNSCRUBBED one, so a silent fallback would write a log full
     ///     of credentials into a repository.
     /// </remarks>
-    internal JsonlSessionStoreFactory()
+    internal JsonlSessionStoreFactory(
+        int spillMaxChars = ToolOutputSpillPolicy.DefaultMaxInlineChars)
     {
         _tier = SessionLogEnvironment.ReadTier();
+        _spillMaxChars = spillMaxChars;
     }
 
     public string BackendId => "jsonl";
@@ -75,7 +79,9 @@ internal sealed class JsonlSessionStoreFactory : ISessionStoreFactory
             sessionsDir,
             sp.GetRequiredService<ILogger<JsonlSessionStore>>(),
             _tier,
-            SessionLogEnvironment.ReadSecretValues());
+            SessionLogEnvironment.ReadSecretValues(),
+            sp.GetService<IToolOutputSpillStore>(),
+            _spillMaxChars);
 }
 
 #if HARBOR_WITH_ALL_PROVIDERS
@@ -130,6 +136,11 @@ public static class SessionStoreRegistry
     public static FrozenDictionary<string, ISessionStoreFactory> Build() =>
         Build(ImmutableDictionary<string, Func<ISessionStore>>.Empty);
 
+    internal static FrozenDictionary<string, ISessionStoreFactory> Build(
+        IReadOnlyDictionary<string, Func<ISessionStore>> pluginStores,
+        int spillMaxChars) =>
+        BuildCore(pluginStores, spillMaxChars);
+
     /// <summary>
     ///     Build the id → factory index, folding in plugin-contributed backends.
     /// </summary>
@@ -143,12 +154,17 @@ public static class SessionStoreRegistry
     ///     <c>Func&lt;ISessionStore&gt;</c> runs only when the store is resolved).
     /// </param>
     public static FrozenDictionary<string, ISessionStoreFactory> Build(
-        IReadOnlyDictionary<string, Func<ISessionStore>> pluginStores)
+        IReadOnlyDictionary<string, Func<ISessionStore>> pluginStores) =>
+        BuildCore(pluginStores, ToolOutputSpillPolicy.DefaultMaxInlineChars);
+
+    private static FrozenDictionary<string, ISessionStoreFactory> BuildCore(
+        IReadOnlyDictionary<string, Func<ISessionStore>> pluginStores,
+        int spillMaxChars)
     {
         List<ISessionStoreFactory> factories =
         [
             new MemorySessionStoreFactory(),
-            new JsonlSessionStoreFactory(),
+            new JsonlSessionStoreFactory(spillMaxChars),
 #if HARBOR_WITH_ALL_PROVIDERS
             new SqliteSessionStoreFactory(),
 #endif

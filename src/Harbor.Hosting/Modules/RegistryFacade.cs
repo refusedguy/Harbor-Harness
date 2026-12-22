@@ -81,7 +81,8 @@ internal static class RegistryFacade
         // reads are the same file, not two stores' files.
         var spillStore = new Harbor.Application.Filesystem.FileToolOutputSpillStore(
             ctx.LoggerFactory.CreateLogger<Harbor.Application.Filesystem.FileToolOutputSpillStore>(),
-            ttl: TimeSpan.FromHours(ctx.Harbor.ToolOutput.SpillTtlHours));
+            ttl: TimeSpan.FromHours(ctx.Harbor.ToolOutput.SpillTtlHours),
+            sessionsDirectory: Path.Combine(ctx.Options.HarborDir, "sessions"));
         services.AddSingleton<IToolOutputSpillStore>(spillStore);
 
         // #1735: the skill provider and the registry over it are built HERE,
