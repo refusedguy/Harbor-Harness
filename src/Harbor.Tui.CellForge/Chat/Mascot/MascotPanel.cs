@@ -730,11 +730,6 @@ public sealed class MascotPanel : Panel
         surface.Configure(Candidate, cols, rows, colorMode, reduced);
         _ = surface.Tick(ResolveNowMs(), WindowFocused);
         surface.Paint(buffer, new Rect(innerX, top, innerWidth, mascotHeight));
-
-        if (!reduced && entrance < 1.0)
-        {
-            PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
-        }
     }
 
     private MascotSurface EnsureThreeDSurface(MascotCandidateId candidate, MascotColorMode colorMode, bool reduced)

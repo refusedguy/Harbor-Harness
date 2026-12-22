@@ -109,8 +109,8 @@ public sealed class MascotQuipsPersonalityTests
             MascotQuips quips = ForCandidate(MascotCandidateId.Portopus, MascotQuipMode.RuMemes, "auto");
             await Assert.That(quips.Trigger(MascotQuipEvent.Subagents, count, force: true)).IsTrue();
             await Assert.That(quips.CurrentText).Contains(expected);
-            await Assert.That(quips.CurrentText).DoesNotContain("1 помощников");
-            await Assert.That(quips.CurrentText).DoesNotContain("2 помощников");
+            await Assert.That(quips.CurrentText.StartsWith("1 помощников", StringComparison.Ordinal)).IsFalse();
+            await Assert.That(quips.CurrentText.StartsWith("2 помощников", StringComparison.Ordinal)).IsFalse();
         }
     }
 

@@ -515,6 +515,7 @@ public sealed class WelcomeStageTests
         await Assert.That(window.TryHandleMouse(contentX + 2, contentY + 2)).IsTrue();
         await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
+        box = window.ComputeBox(viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Mascot style");
         await Assert.That(art).Contains("Welcome backdrop");

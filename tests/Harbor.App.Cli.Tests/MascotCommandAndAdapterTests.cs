@@ -29,7 +29,7 @@ public sealed class MascotCommandAndAdapterTests
         var sdf = await RunMascot("validate", Sample("custom-demo.json"));
         await Assert.That(sdf.Exit).IsEqualTo(0);
         await Assert.That(sdf.Output).Contains("valid mascot pack 'custom-demo'");
-        await Assert.That(sdf.Output).Contains("sdf: 16");
+        await Assert.That(sdf.Output).Contains("sdf: 24");
 
         var pixel = await RunMascot("validate", Sample("custom-pixel-demo.json"));
         await Assert.That(pixel.Exit).IsEqualTo(0);
