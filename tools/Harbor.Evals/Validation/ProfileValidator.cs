@@ -59,6 +59,13 @@ internal static class ProfileValidator
             report.Add("profile", fullPath, "model_env_mismatch",
                 $"harbor.env.HARBOR_MODEL '{envModel}' does not match profile.model '{profile.Model}'.");
 
+        if (env.TryGetValue("HARBOR_REASONING_EFFORT", out string? effort)
+            && effort is not null
+            && !string.IsNullOrWhiteSpace(effort)
+            && !IsReasoningEffort(effort))
+            report.Add("profile", fullPath, "reasoning_effort_invalid",
+                $"harbor.env.HARBOR_REASONING_EFFORT '{effort}' must be low, medium, high or max.");
+
         if (!string.IsNullOrWhiteSpace(profile.Provider))
         {
             string providerFile = Path.Combine(repoRoot, "providers", profile.Provider + ".json");
@@ -67,5 +74,14 @@ internal static class ProfileValidator
         }
 
         return report;
+    }
+
+    private static bool IsReasoningEffort(string value)
+    {
+        string normalized = value.Trim();
+        return normalized.Equals("low", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("medium", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("high", StringComparison.OrdinalIgnoreCase)
+            || normalized.Equals("max", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -74,6 +74,18 @@ public class ChunkPropertyNameParityTests
             new Dictionary<int, string>());
         await Assert.That(thinking.OfType<ThinkingDeltaEvent>().Single().Delta).IsEqualTo("r");
 
+        // reasoning
+        var reasoning = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{"reasoning":"r"}}]}"""),
+            new Dictionary<int, string>());
+        await Assert.That(reasoning.OfType<ThinkingDeltaEvent>().Single().Delta).IsEqualTo("r");
+
+        // reasoning_details + type + text + summary
+        var details = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.text","text":"r"},{"type":"reasoning.summary","summary":"s"}]}}]}"""),
+            new Dictionary<int, string>());
+        await Assert.That(details.OfType<ThinkingDeltaEvent>().Select(e => e.Delta).ToArray()).IsEquivalentTo(["r", "s"]);
+
         // tool_calls + index + id + function + name + arguments
         var tool = CompatOpenAiWire.ParseChatChunk(
             Utf8("""{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read","arguments":"{}"}}]}}]}"""),
@@ -95,6 +107,13 @@ public class ChunkPropertyNameParityTests
         await Assert.That(step.Usage!.InputTokens).IsEqualTo(5);
         await Assert.That(step.Usage.OutputTokens).IsEqualTo(3);
         await Assert.That(step.Usage.CacheReadTokens).IsEqualTo(2);
+
+        // completion_tokens_details + reasoning_tokens
+        var usageWithReasoning = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"usage":{"prompt_tokens":7,"completion_tokens":3,"completion_tokens_details":{"reasoning_tokens":2}}}"""),
+            new Dictionary<int, string>());
+        var reasoningStep = usageWithReasoning.OfType<StepFinishEvent>().Single();
+        await Assert.That(reasoningStep.Usage!.ReasoningTokens).IsEqualTo(2);
     }
 
     /// <summary>

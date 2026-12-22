@@ -65,7 +65,8 @@ internal static class ToolsCatalog
         AgentDefinition Declare(AgentDefinition definition)
         {
             AgentDefinition configured = ApplyConfiguredPermissions(definition, ctx.Harbor);
-            return AgentRepeatThreshold.Apply(ctx.Harbor, AgentStepBudget.Apply(ctx.Harbor, configured));
+            configured = AgentRepeatThreshold.Apply(ctx.Harbor, AgentStepBudget.Apply(ctx.Harbor, configured));
+            return ReasoningEffortMode.Apply(configured);
         }
 
         ab.AddAgent(Declare(AgentDefinition.CodeDefault(modelId, providerId)));

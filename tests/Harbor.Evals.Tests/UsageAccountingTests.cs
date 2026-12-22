@@ -64,6 +64,24 @@ public class UsageAccountingTests
     }
 
     [Test]
+    public async Task ReasoningTokens_FlowFromTraceAndLeaveTraceStatsComplete()
+    {
+        using var temp = new TempDirectory();
+        string attempt = Path.Combine(temp.Root, "attempt");
+        EvalTestSupport.WriteTraceLines(attempt, "s1",
+            """{"kind":"llm","session_id":"s1","provider":"openrouter","model":"deepseek/deepseek-v4.1-flash-1214","tokens_in":1000,"tokens_out":100,"tokens_cache_read":0,"tokens_reasoning":250}""");
+
+        AttemptUsage usage = UsageAccumulator.Build(attempt, "openrouter", Model, Snapshot());
+        await Assert.That(usage.Tokens.Reasoning ?? -1).IsEqualTo(250);
+        await Assert.That(usage.Cost.Output ?? -1m).IsEqualTo(0.00006m)
+            .Because("reasoning tokens are not charged a second time as visible output");
+
+        TraceStatsArtifact trace = TraceMetricsBuilder.Build(attempt);
+        await Assert.That(trace.Coverage).IsEqualTo("complete");
+        await Assert.That(trace.Execution.LlmCalls).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ChildSession_IsCountedOnceInTotals()
     {
         using var temp = new TempDirectory();

@@ -9,6 +9,7 @@ using Harbor.Abstractions.Providers;
 using Harbor.Providers.Anthropic;
 using Harbor.Providers.Ollama;
 using Harbor.Providers.OpenAI;
+using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
 using CompatProviderArgs = CompatWire::Harbor.Providers.Internal.ProviderArguments;
@@ -341,6 +342,54 @@ public class ProviderPayloadWireTests
 
         await Assert.That(auto).Contains(
             """tools":[{"type":"function","function":{"name":"read","description":"Read a file.","parameters":{"type":"object","properties":{"path":{"type":"string"}}}}}]""");
+    }
+
+    private static string CompatBody(LlmRequest request, ProviderConfig config) =>
+        Body(new OpenAiCompatibleLlmClient(
+                new HttpClient(),
+                config,
+                new TestAuthResolver(),
+                FakeModelCatalog.Instance,
+                NullLogger<OpenAiCompatibleLlmClient>.Instance)
+            .BuildRequest(request, "test-key"));
+
+    private static ProviderConfig ReasoningCompatConfig(string? capability) => new()
+    {
+        Id = "openrouter",
+        BaseUrl = "https://openrouter.ai/api/v1",
+        Capabilities = capability is null
+            ? null
+            : new Dictionary<string, string>(StringComparer.Ordinal) { ["reasoning"] = capability },
+    };
+
+    [Test]
+    public async Task OpenAiCompatible_ReasoningEffort_EmitsOpenRouterReasoningObjectOnlyWhenCapabilityEnabled()
+    {
+        foreach ((ReasoningEffort effort, string wire) in new[]
+                 {
+                     (ReasoningEffort.Low, "low"),
+                     (ReasoningEffort.Medium, "medium"),
+                     (ReasoningEffort.High, "high"),
+                     (ReasoningEffort.Max, "max"),
+                 })
+        {
+            string body = CompatBody(Request(effort: effort, maxTokens: 4096), ReasoningCompatConfig("auto"));
+
+            await Assert.That(body).Contains($"\"reasoning\":{{\"effort\":\"{wire}\"}}")
+                .Because("OpenRouter reads the unified reasoning.effort object; the model cap stays intact");
+            await Assert.That(body).Contains("\"max_tokens\":4096");
+        }
+
+        string disabledCapability = CompatBody(Request(effort: ReasoningEffort.High), ReasoningCompatConfig("false"));
+        await Assert.That(disabledCapability).DoesNotContain("\"reasoning\"");
+
+        string noCapability = CompatBody(Request(effort: ReasoningEffort.High), ReasoningCompatConfig(null));
+        await Assert.That(noCapability).DoesNotContain("\"reasoning\"")
+            .Because("a provider that has not opted in never receives an unknown reasoning field");
+
+        string noEffort = CompatBody(Request(), ReasoningCompatConfig("auto"));
+        await Assert.That(noEffort).DoesNotContain("\"reasoning\"")
+            .Because("an unset effort keeps the legacy request byte-for-byte unchanged");
     }
 
     // =================================================================
