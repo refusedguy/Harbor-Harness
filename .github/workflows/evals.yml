@@ -1,14 +1,18 @@
 # Harbor evals — live task-solving signal (NOT a merge gate).
 #
 # Model output is nondeterministic and the free tier is rate-limited, so this
-# workflow never blocks PRs: run it manually before a merge (like a tag) or
-# let the weekly schedule collect baselines. Deterministic scripted-provider
-# E2E stays the engineering gate; see docs/EVALS.md.
+# workflow never blocks PRs: run it manually before a merge (like a tag).
+# Deterministic scripted-provider E2E stays the engineering gate; see
+# docs/TESTING.md and docs/EVALS.md.
 name: evals
 
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: "Eval profile path(s) under evals/profiles (comma-separated baseline,treatment pair for paired A/B)"
+        required: false
+        default: "evals/profiles/local.json"
       attempts:
         description: "Attempts per task"
         required: false
@@ -17,14 +21,40 @@ on:
         description: "Task dirs under evals/tasks (comma-separated, empty = all)"
         required: false
         default: ""
-  schedule:
-    - cron: "0 3 * * 1" # weekly baseline, Monday 03:00 UTC
+      suite:
+        description: "Suite manifest id under evals/suites (empty = all tasks)"
+        required: false
+        default: ""
+      batch:
+        description: "Results batch id (empty = UTC timestamp)"
+        required: false
+        default: ""
+      seed:
+        description: "Paired schedule seed (saved in evaluation-plan.json)"
+        required: false
+        default: "12001"
+      max_estimated_cost_usd:
+        description: "Soft estimated-cost budget in USD (0 = stop before the first attempt)"
+        required: false
+        default: "10"
+      max_attempts:
+        description: "Soft maximum attempts started by this dispatch"
+        required: false
+        default: "480"
+      max_duration:
+        description: "Soft batch duration budget (integer with s/m/h suffix, e.g. 120m)"
+        required: false
+        default: "120m"
+      timeout_lane:
+        description: "Per-attempt timeout lane: smoke (cap 240 s), standard (cap 600 s) or extended (task-defined)"
+        required: false
+        default: "standard"
 
 permissions:
   contents: read
 
 concurrency:
-  group: evals-${{ github.ref }}
+  group: evals-${{ github.ref }}-${{ inputs.batch || github.run_id }}
   cancel-in-progress: false
 
 env:
@@ -38,56 +68,256 @@ env:
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     steps:
+      # No `submodules: recursive`: the vendored ConsoleEx submodule left the
+      # product (ADR-019); nothing in this workflow builds contrib/external/.
       - uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
       - name: Check model key (graceful skip)
         id: key
+        timeout-minutes: 5
+        env:
+          PROFILES_INPUT: ${{ inputs.profile }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
-          if [ -z "${{ secrets.KILO_API_KEY }}" ]; then
+          profiles_input="${PROFILES_INPUT:-evals/profiles/local.json}"
+          IFS=',' read -ra requested <<< "$profiles_input"
+          resolved=()
+          missing=()
+          for raw in "${requested[@]}"; do
+            profile="$(echo "$raw" | tr -d '[:space:]')"
+            [ -n "$profile" ] || continue
+            case "$profile" in
+              evals/profiles/*.json) ;;
+              *)
+                echo "::error::profile must be under evals/profiles/: $profile"
+                exit 1
+                ;;
+            esac
+            if [ ! -f "$profile" ]; then
+              echo "::error::profile not found: $profile"
+              exit 1
+            fi
+            provider="$(jq -r '.provider // empty' "$profile")"
+            provider_file="providers/${provider}.json"
+            if [ -z "$provider" ] || [ ! -f "$provider_file" ]; then
+              echo "::error::profile provider config not found: $provider"
+              exit 1
+            fi
+            auth_var="$(jq -r '.authEnvVar // empty' "$provider_file")"
+            if [ -n "$auth_var" ]; then
+              case "$auth_var" in
+                *_API_KEY) ;;
+                *)
+                  echo "::error::unexpected authEnvVar in $provider_file: $auth_var"
+                  exit 1
+                  ;;
+              esac
+              if [ -z "${!auth_var:-}" ]; then
+                missing+=("$auth_var")
+              fi
+            fi
+            resolved+=("$profile")
+          done
+          if [ ${#resolved[@]} -eq 0 ]; then
+            echo "::error::no eval profiles selected"
+            exit 1
+          fi
+          if [ ${#resolved[@]} -gt 2 ]; then
+            echo "::error::expected one profile or a baseline,treatment pair; got ${#resolved[@]}"
+            exit 1
+          fi
+          echo "profiles=$(IFS=,; printf '%s' "${resolved[*]}")" >> "$GITHUB_OUTPUT"
+          if [ ${#resolved[@]} -gt 1 ]; then
+            echo "paired=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "paired=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ ${#missing[@]} -gt 0 ]; then
+            missing_names="$(printf '%s\n' "${missing[@]}" | sort -u | tr '\n' ' ')"
+            missing_names="${missing_names% }"
             echo "available=false" >> "$GITHUB_OUTPUT"
             {
               echo "### Evals skipped (no key)";
               echo "";
-              echo "Live evals need the \`KILO_API_KEY\` repository secret";
+              echo "Live evals need the \`${missing_names}\` repository secret";
               echo "(Settings → Secrets and variables → Actions → New repository secret).";
               echo "Without it this run exits green — live evals are a diagnostic";
-              echo "signal, never a merge gate. See \`docs/EVALS.md\` § CI.";
+              echo "signal, never a merge gate. See \`docs/TESTING.md\` § CI.";
             } >> "$GITHUB_STEP_SUMMARY"
-            echo "::notice::KILO_API_KEY secret is not configured — skipping live evals (green, not a failure). Add it in Settings → Secrets → Actions to enable."
+            echo "::notice::${missing_names} secret is not configured — skipping live evals (green, not a failure). Add it in Settings → Secrets → Actions to enable."
           else
             echo "available=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         if: steps.key.outputs.available == 'true'
-        uses: actions/setup-dotnet@v6
+        uses: ./.github/actions/setup-dotnet
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: "11.0.x"
           cache: true
           cache-dependency-path: "Directory.Packages.props"
 
-      - name: Build CLI (Release)
+      - name: Verify eval toolchain (rg, jq)
         if: steps.key.outputs.available == 'true'
-        run: dotnet build apps/Harbor.App.Cli -c Release --nologo -v q
-
-      - name: Run evals v0
-        if: steps.key.outputs.available == 'true'
-        env:
-          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+        timeout-minutes: 10
         run: |
-          args=(--tasks evals/tasks --profile evals/profiles/local.json --attempts "${{ inputs.attempts || '1' }}")
-          if [ -n "${{ inputs.tasks }}" ]; then args+=(--only "${{ inputs.tasks }}"); fi
+          if ! command -v rg >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep
+          fi
+          if ! command -v jq >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq jq
+          fi
+          rg_version="$(rg --version | head -n 1)"
+          jq_version="$(jq --version)"
+          echo "rg: ${rg_version}"
+          echo "jq: ${jq_version}"
+          echo "EVAL_RG_VERSION=${rg_version}" >> "$GITHUB_ENV"
+          echo "EVAL_JQ_VERSION=${jq_version}" >> "$GITHUB_ENV"
+
+      - name: Build CLI + evals runner (Release)
+        if: steps.key.outputs.available == 'true'
+        timeout-minutes: 40
+        run: |
+          dotnet build apps/Harbor.App.Cli -c Release --nologo -v q
+          dotnet build tools/Harbor.Evals -c Release --nologo -v q
+
+      - name: Validate eval tasks, suites and profiles
+        if: steps.key.outputs.available == 'true'
+        timeout-minutes: 10
+        env:
+          EVAL_PROFILES: ${{ steps.key.outputs.profiles }}
+          EVAL_SUITE: ${{ inputs.suite }}
+        run: |
+          args=(--validate --tasks evals/tasks)
+          if [ -n "$EVAL_SUITE" ]; then args+=(--suite "$EVAL_SUITE"); fi
+          IFS=',' read -ra profiles <<< "$EVAL_PROFILES"
+          for profile in "${profiles[@]}"; do
+            args+=(--profile "$profile")
+          done
           dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"
 
-      - name: Upload results
+      - name: Run evals
+        id: run
+        if: steps.key.outputs.available == 'true'
+        timeout-minutes: 150
+        env:
+          EVAL_PROFILES: ${{ steps.key.outputs.profiles }}
+          EVAL_ATTEMPTS: ${{ inputs.attempts || '1' }}
+          EVAL_TASKS: ${{ inputs.tasks }}
+          EVAL_SUITE: ${{ inputs.suite }}
+          EVAL_BATCH: ${{ inputs.batch }}
+          EVAL_SEED: ${{ inputs.seed || '12001' }}
+          EVAL_MAX_COST: ${{ inputs.max_estimated_cost_usd || '10' }}
+          EVAL_MAX_ATTEMPTS: ${{ inputs.max_attempts || '480' }}
+          EVAL_MAX_DURATION: ${{ inputs.max_duration || '120m' }}
+          EVAL_TIMEOUT_LANE: ${{ inputs.timeout_lane || 'standard' }}
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          batch_base="${EVAL_BATCH:-$(date -u +%Y%m%d-%H%M%S)}"
+          case "$batch_base" in
+            *[!A-Za-z0-9._-]*|'')
+              echo "::error::batch id must use only letters, digits, '.', '_' or '-'"
+              exit 1
+              ;;
+          esac
+          batch_dir="evals/results/${batch_base}"
+          echo "batch=${batch_base}" >> "$GITHUB_OUTPUT"
+          echo "batch_dir=${batch_dir}" >> "$GITHUB_OUTPUT"
+          args=(--tasks evals/tasks --profile "$EVAL_PROFILES" --attempts "$EVAL_ATTEMPTS" --batch "$batch_base")
+          args+=(--seed "$EVAL_SEED" --workers 1 --timeout-lane "$EVAL_TIMEOUT_LANE" --infra-retries 1)
+          args+=(--max-estimated-cost-usd "$EVAL_MAX_COST" --max-attempts "$EVAL_MAX_ATTEMPTS" --max-duration "$EVAL_MAX_DURATION")
+          if [ -n "$EVAL_SUITE" ]; then args+=(--suite "$EVAL_SUITE"); fi
+          if [ -n "$EVAL_TASKS" ]; then args+=(--only "$EVAL_TASKS"); fi
+          echo "== Running evals: profiles=${EVAL_PROFILES} batch=${batch_base} lane=${EVAL_TIMEOUT_LANE}"
+          dotnet run --project tools/Harbor.Evals -c Release --no-build -- "${args[@]}"
+
+      - name: Compare paired arms
+        if: always() && steps.key.outputs.available == 'true' && steps.key.outputs.paired == 'true' && steps.run.outputs.batch != ''
+        timeout-minutes: 15
+        env:
+          EVAL_BATCH_DIR: ${{ steps.run.outputs.batch_dir }}
+        run: |
+          if [ ! -d "$EVAL_BATCH_DIR" ]; then
+            echo "::error::batch directory not found for comparison: $EVAL_BATCH_DIR"
+            exit 1
+          fi
+          dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+            --compare "$EVAL_BATCH_DIR" "$EVAL_BATCH_DIR" \
+            --statistics bootstrap --bootstrap-resamples 2000 --bootstrap-seed 12001 --confidence-level 0.95
+
+      - name: Build job summary and report
+        if: always() && steps.key.outputs.available == 'true' && steps.run.outputs.batch != ''
+        timeout-minutes: 10
+        env:
+          EVAL_BATCH_DIR: ${{ steps.run.outputs.batch_dir }}
+          EVAL_SUMMARY_ARTIFACT: evals-summary-${{ github.sha }}
+          EVAL_RESULTS_ARTIFACT: evals-results-${{ github.sha }}
+        run: |
+          if [ ! -d "$EVAL_BATCH_DIR" ]; then
+            echo "::warning::batch directory not found; skipping report"
+            exit 0
+          fi
+          dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+            --report "$EVAL_BATCH_DIR" \
+            --summary-artifact-name "$EVAL_SUMMARY_ARTIFACT" \
+            --results-artifact-name "$EVAL_RESULTS_ARTIFACT"
+          if [ -f "$EVAL_BATCH_DIR/REPORT.md" ]; then
+            cat "$EVAL_BATCH_DIR/REPORT.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Stage compact summary artifacts
+        if: always() && steps.key.outputs.available == 'true' && steps.run.outputs.batch != ''
+        timeout-minutes: 10
+        env:
+          EVAL_BATCH_DIR: ${{ steps.run.outputs.batch_dir }}
+          EVAL_BATCH_ID: ${{ steps.run.outputs.batch }}
+        run: |
+          if [ ! -d "$EVAL_BATCH_DIR" ]; then
+            echo "::warning::batch directory not found; skipping compact artifact staging"
+            exit 0
+          fi
+          rm -rf evals/summary-artifacts
+          mkdir -p "evals/summary-artifacts"
+          dotnet run --project tools/Harbor.Evals -c Release --no-build -- \
+            --export-summary "$EVAL_BATCH_DIR" --output "evals/summary-artifacts/${EVAL_BATCH_ID}"
+
+      - name: Check evaluation artifacts for secrets
+        id: scan
+        if: always() && steps.key.outputs.available == 'true' && steps.run.outputs.batch != ''
+        timeout-minutes: 15
+        env:
+          KILO_API_KEY: ${{ secrets.KILO_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          if [ -d evals/results ]; then
+            dotnet run --project tools/Harbor.Evals -c Release --no-build -- --scan-secrets evals/results
+          fi
+          if [ -d evals/summary-artifacts ]; then
+            dotnet run --project tools/Harbor.Evals -c Release --no-build -- --scan-secrets evals/summary-artifacts
+          fi
+
+      - name: Upload compact summary artifacts
         uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && steps.key.outputs.available == 'true' && steps.scan.outcome == 'success'
+        with:
+          name: evals-summary-${{ github.sha }}
+          path: evals/summary-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload full results
+        uses: actions/upload-artifact@v7
+        if: always() && steps.key.outputs.available == 'true' && steps.scan.outcome == 'success'
         with:
           name: evals-results-${{ github.sha }}
           path: evals/results/
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 30
