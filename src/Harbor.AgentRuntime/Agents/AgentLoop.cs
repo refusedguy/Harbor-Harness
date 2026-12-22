@@ -209,7 +209,9 @@ public sealed class AgentLoop : IAgentLoop
         // fallback uses a NullLogger because the loop's own typed logger must
         // not be lent out under a foreign category (S6672).
         _toolDispatcher = toolDispatcher
-            ?? new ToolDispatcher(tools, permissions, eventBus, NullLogger<ToolDispatcher>.Instance, coordinator, hookRunner: hookRunner);
+            ?? new ToolDispatcher(
+                tools, permissions, eventBus, NullLogger<ToolDispatcher>.Instance, coordinator,
+                hookRunner: hookRunner, metrics: _metrics);
         // §3.5 pipeline: run-level cross-cutting concerns are middleware over the
         // whole run; per-turn behaviors (compaction, steering, max steps) are
         // extracted classes the core loop calls each turn. The list is the

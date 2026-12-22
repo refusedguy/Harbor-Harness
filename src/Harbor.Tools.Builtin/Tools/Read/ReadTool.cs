@@ -283,8 +283,15 @@ public sealed partial class ReadTool : ITool
 
         if (taken == 0 && skip > 0)
         {
+            if (totalLinesSeen == 0)
+            {
+                return ToolResult.Error(
+                    $"Offset {startLine} is beyond file end: the file has 0 lines (empty file).");
+            }
+
             return ToolResult.Error(
-                $"Offset {startLine} is beyond file end (~{totalLinesSeen} lines read).");
+                $"Offset {startLine} is beyond file end: the file has {totalLinesSeen} lines; " +
+                $"valid offset range is 1..{totalLinesSeen}. Hint: use offset <= {totalLinesSeen} or omit offset.");
         }
 
         if (taken == 0)

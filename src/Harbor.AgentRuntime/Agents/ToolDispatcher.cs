@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
 using Harbor.Abstractions.Extensions;
+using Harbor.Diagnostics;
 using Harbor.Application.Hooks;
 using Harbor.Application.Resilience;
 using Microsoft.Extensions.Logging;
@@ -81,8 +82,13 @@ public sealed class ToolDispatcher(
     TimeProvider? clock = null,
     // PX4: user hooks (PreToolUse/PostToolUse). Null (tests, manual
     // construction, fallback loops) keeps the legacy hooks-free path.
-    IHookRunner? hookRunner = null) : IToolDispatcher
+    IHookRunner? hookRunner = null,
+    // D2: opt-in deterministic repair. Null reads HARBOR_TOOL_REPAIR once.
+    ToolRepairOptions? repairOptions = null,
+    IMetrics? metrics = null) : IToolDispatcher
 {
+    private readonly ToolRepairOptions _repairOptions = repairOptions ?? ToolRepairOptions.FromEnvironment();
+    private readonly IMetrics _repairMetrics = metrics ?? NullMetrics.Instance;
     private static readonly ActivitySource Source = new("Harbor");
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private static readonly bool DebugOptIn =
@@ -193,6 +199,7 @@ public sealed class ToolDispatcher(
         }
 
         bool hasSequential = HasSequentialTool(resolved);
+        ToolRepairTurnBudget? repairBudget = _repairOptions.Enabled ? new ToolRepairTurnBudget(_repairOptions) : null;
 
         var results = new List<ToolResultEntry>(toolCalls.Count);
 
@@ -258,7 +265,7 @@ public sealed class ToolDispatcher(
                 // #401 B2: the in-flight side of the same boundary — a
                 // sequential call that outlives the stop gets the grace, then
                 // Abandoned, instead of holding the run open indefinitely.
-                Task<ToolResultEntry> pending = ExecuteSingleAsync(tc, resolved[i], session, partial, agent, ct, toolExecutionTimeout);
+                Task<ToolResultEntry> pending = ExecuteSingleAsync(tc, resolved[i], session, partial, agent, ct, toolExecutionTimeout, repairBudget);
                 results.Add(await AwaitOneWithAbandonAsync(pending, tc, ct).ConfigureAwait(false));
             }
         }
@@ -283,7 +290,7 @@ public sealed class ToolDispatcher(
                     // inside this loop) rather than theoretical.
                     tasks[i] = ct.IsCancellationRequested
                         ? Task.FromResult(NotStartedBecauseStopped(toolCalls[i]))
-                        : ExecuteSingleAsync(toolCalls[i], resolved[i], session, partial, agent, ct, toolExecutionTimeout);
+                        : ExecuteSingleAsync(toolCalls[i], resolved[i], session, partial, agent, ct, toolExecutionTimeout, repairBudget);
                 }
 
                 var entries = await AwaitAllWithAbandonAsync(
@@ -614,8 +621,10 @@ public sealed class ToolDispatcher(
         AssistantMessage partial,
         AgentDefinition agent,
         CancellationToken ct,
-        TimeSpan? toolExecutionTimeout = null)
+        TimeSpan? toolExecutionTimeout = null,
+        ToolRepairTurnBudget? repairBudget = null)
     {
+        ToolRepairSession? repairSession = null;
         using var activity = Source.StartActivity("Tool.Execute");
         if (activity is not null)
         {
@@ -630,6 +639,13 @@ public sealed class ToolDispatcher(
             if (activity is not null)
             {
                 activity.SetTag("tool.outcome", entry.IsError ? "error" : "ok");
+                if (repairSession is not null)
+                {
+                    activity.SetTag(
+                        "tool.raw_outcome",
+                        repairSession.RawError || entry.IsError ? "error" : "ok");
+                }
+
                 if (entry.IsError)
                 {
                     activity.SetTag("tool.error", entry.Output);
@@ -643,6 +659,12 @@ public sealed class ToolDispatcher(
                 {
                     activity.SetTag("tool.exit_code", exitCode);
                 }
+            }
+
+            if (repairSession is not null)
+            {
+                repairSession.FlushTrace(entry.IsError);
+                repairSession.CompleteMetrics(entry.IsError);
             }
 
             return entry;
@@ -661,6 +683,38 @@ public sealed class ToolDispatcher(
         }
 
         ITool tool = resolved.Value;
+        if (_repairOptions.Enabled)
+        {
+            repairSession = new ToolRepairSession(
+                _repairOptions, repairBudget, _repairMetrics, tool.Name.Value, session.Session.Id);
+        }
+
+        ToolCallPart effectiveCall = toolCall;
+        if (repairSession is not null)
+        {
+            Result rawValidation = tool.ValidateArguments(toolCall.Args);
+            if (rawValidation.IsFailure)
+            {
+                repairSession.MarkRawError();
+                _repairMetrics.Counter(
+                    "invalid_calls_received", 1, new KeyValuePair<string, object?>("tool", tool.Name.Value));
+                if (repairSession.TryConsume("pre_call_normalize", "pre_call", tool.Name.Value + ":validation"))
+                {
+                    ToolRepairPlan plan = ToolRepairEngine.NormalizePreCall(tool, toolCall.Args, ct);
+                    if (plan.Kind == ToolRepairPlanKind.Retry)
+                    {
+                        effectiveCall = toolCall with { Args = plan.Args };
+                        repairSession.RecordApplied(plan.Method, "pre_call", plan.Detail);
+                    }
+                    else
+                    {
+                        repairSession.RecordRejected(plan.Method, "pre_call", plan.Detail);
+                    }
+                }
+            }
+        }
+
+        activity?.SetTag("tool.args", effectiveCall.Args);
 
         // #1760: the tool's own budget wins over the agent's common default
         // (ToolTimeouts.Resolve). The agent's number is a default; the tool's
@@ -672,7 +726,7 @@ public sealed class ToolDispatcher(
         // icon from this field instead of keeping a tool-name-keyed table of its
         // own. Publishing it here is what makes adding a tool touch no UI code.
         await eventBus.PublishAsync(
-            new ToolExecutionStartEvent(toolCall.Id, toolCall.ToolName, toolCall.Args, tool.Glyph),
+            new ToolExecutionStartEvent(toolCall.Id, toolCall.ToolName, effectiveCall.Args, tool.Glyph),
             ct).ConfigureAwait(false);
         ToolDispatcherLog.ToolExecutionStart(logger, toolCall.ToolName, toolCall.Id);
 
@@ -704,53 +758,53 @@ public sealed class ToolDispatcher(
             // Scopes are epoch-scoped (parallel calls share fate), not
             // once-only.
             long commitScope = 0;
-            UnitResult<ToolResult> gates = await _retryPolicy.ValidateArgumentsAsync(tool, toolCall, activity, ct)
+            UnitResult<ToolResult> gates = await _retryPolicy.ValidateArgumentsAsync(tool, effectiveCall, activity, ct)
                 .Bind(() =>
                 {
                     commitScope = coordinator?.BeginApprovalScope() ?? 0;
-                    return _retryPolicy.CheckPermissionAsync(toolCall, agent, effectiveCt, ct, activity);
+                    return _retryPolicy.CheckPermissionAsync(effectiveCall, agent, effectiveCt, ct, activity);
                 })
                 .ConfigureAwait(false);
             if (gates.IsFailure)
             {
-                return Finish(ToolResultEntry.From(toolCall.Id, toolCall.ToolName, gates.Error));
+                return Finish(ToolResultEntry.From(effectiveCall.Id, effectiveCall.ToolName, gates.Error));
             }
 
             // PX4: user PreToolUse hooks run after the policy gate — they can
             // only deny further, ask, or narrow the args, never widen policy.
-            ToolCallPart effectiveCall = toolCall;
+            ToolCallPart hookedCall = effectiveCall;
             if (_hooks is not null)
             {
                 ToolCallGate.HookGate gate = await _gate.ApplyPreToolHooksAsync(
-                    toolCall, session.Session.Id, effectiveCt, ct, activity).ConfigureAwait(false);
+                    effectiveCall, session.Session.Id, effectiveCt, ct, activity).ConfigureAwait(false);
                 if (gate.Refusal is not null)
                 {
                     return Finish(gate.Refusal);
                 }
 
-                effectiveCall = gate.Call;
+                hookedCall = gate.Call;
             }
 
-            if (!ReferenceEquals(effectiveCall, toolCall))
+            if (!ReferenceEquals(hookedCall, effectiveCall))
             {
-                activity?.SetTag("tool.args", effectiveCall.Args);
+                activity?.SetTag("tool.args", hookedCall.Args);
                 // A hook edited the args: re-validate the edited payload the
                 // same way the original was validated above (start event is
                 // already published, so the failure entry pairs correctly).
                 UnitResult<ToolResult> editedValid = await _retryPolicy.ValidateArgumentsAsync(
-                    tool, effectiveCall, activity, ct).ConfigureAwait(false);
+                    tool, hookedCall, activity, ct).ConfigureAwait(false);
                 if (editedValid.IsFailure)
                 {
-                    return Finish(ToolResultEntry.From(effectiveCall.Id, effectiveCall.ToolName, editedValid.Error));
+                    return Finish(ToolResultEntry.From(hookedCall.Id, hookedCall.ToolName, editedValid.Error));
                 }
             }
 
             // Execution runs under the commit barrier with bounded retry
             // (#49 PR2/PR3, #43) — see ExecuteWithRetryAsync.
-            var ctx = CreateToolContext(effectiveCall, session, partial, agent, effectiveCt);
+            var ctx = CreateToolContext(hookedCall, session, partial, agent, effectiveCt);
 
             ToolResultEntry completed = await _retryPolicy.ExecuteWithRetryAsync(
-                tool, effectiveCall, ctx, commitScope, attempts, activity, effectiveCt, ct).ConfigureAwait(false);
+                tool, hookedCall, ctx, commitScope, attempts, activity, effectiveCt, ct, repairSession).ConfigureAwait(false);
 
             // PX4: user PostToolUse hooks are advisory — the runner logs and
             // never throws on its own, so the completed entry is unaffected.
@@ -758,7 +812,7 @@ public sealed class ToolDispatcher(
             {
                 var completedResult = new ToolResult(completed.Output, completed.IsError);
                 await _hooks.RunPostToolUseAsync(
-                    effectiveCall.ToolName, effectiveCall.Args, completedResult,
+                    hookedCall.ToolName, hookedCall.Args, completedResult,
                     session.Session.Id, ct).ConfigureAwait(false);
             }
 
