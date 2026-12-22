@@ -3,20 +3,22 @@
   <desc id="desc">Harbor Seal icon beside a geometric HARBOR wordmark and an amber terminal prompt on an obsidian background.</desc>
   <defs>
     <g id="mark">
-      <polygon points="128,8 232,68 232,188 128,248 24,188 24,68" fill="#38BDF8"/>
-      <polygon points="128,28 215,78 215,178 128,228 41,178 41,78" fill="#070B12"/>
-      <circle cx="128" cy="18" r="5" fill="#070B12"/>
-      <circle cx="222" cy="74" r="5" fill="#070B12"/>
-      <circle cx="222" cy="182" r="5" fill="#070B12"/>
-      <circle cx="128" cy="238" r="5" fill="#070B12"/>
-      <circle cx="34" cy="182" r="5" fill="#070B12"/>
-      <circle cx="34" cy="74" r="5" fill="#070B12"/>
-      <path d="M60 132 C62 110 76 96 94 95 C114 94 126 100 144 103 C164 106 182 112 192 120 L208 106 L198 130 L210 154 C198 166 176 172 152 172 L140 172 L122 198 L104 174 C80 168 62 152 60 132 Z" fill="#E2E8F0"/>
-      <path d="M138 98 L166 174" fill="none" stroke="#F59E0B" stroke-width="16"/>
-      <circle cx="164" cy="176" r="11" fill="none" stroke="#F59E0B" stroke-width="6"/>
-      <circle cx="88" cy="118" r="8" fill="#070B12"/>
-      <circle cx="70" cy="134" r="5" fill="#070B12"/>
-      <path d="M64 140 L46 134 M66 148 L50 154" fill="none" stroke="#070B12" stroke-width="4" stroke-linecap="round"/>
+      <polygon points="128,10 230,69 230,187 128,246 26,187 26,69" fill="#38BDF8"/>
+      <polygon points="128,30 212,79 212,177 128,226 44,177 44,79" fill="#070B12"/>
+      <circle cx="128" cy="20" r="5" fill="#070B12"/>
+      <circle cx="221" cy="74" r="5" fill="#070B12"/>
+      <circle cx="221" cy="182" r="5" fill="#070B12"/>
+      <circle cx="128" cy="236" r="5" fill="#070B12"/>
+      <circle cx="35" cy="182" r="5" fill="#070B12"/>
+      <circle cx="35" cy="74" r="5" fill="#070B12"/>
+      <path d="M60 124 C60 102 78 86 102 82 C128 78 150 88 168 97 C184 105 198 114 203 124 C205 118 208 120 207 127 C205 132 202 135 198 136 C203 140 206 143 207 150 C202 156 192 160 175 163 C161 166 151 172 145 180 C140 191 132 197 122 194 C112 191 110 182 117 172 C102 168 86 159 74 145 C65 136 60 131 60 124 Z" fill="#E2E8F0"/>
+      <path d="M121 176 C128 182 135 184 142 179" fill="none" stroke="#070B12" stroke-width="4" stroke-linecap="round"/>
+      <path d="M158 104 C166 126 166 146 158 164" fill="none" stroke="#F59E0B" stroke-width="13"/>
+      <circle cx="158" cy="182" r="11" fill="none" stroke="#F59E0B" stroke-width="6"/>
+      <circle cx="90" cy="112" r="6.5" fill="#070B12"/>
+      <circle cx="92.5" cy="109.5" r="2" fill="#E2E8F0"/>
+      <ellipse cx="68" cy="125" rx="6" ry="4.5" fill="#070B12"/>
+      <path d="M72 137 q7 6 15 5" fill="none" stroke="#070B12" stroke-width="3.5" stroke-linecap="round"/>
     </g>
     <g id="wordmark" fill="none" stroke="#E2E8F0" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter">
       <path d="M6 64 V0 M36 0 V64 M6 32 H36"/>
