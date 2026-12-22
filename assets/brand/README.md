@@ -45,7 +45,7 @@ GitHub selects the hero version from the reader colour scheme.
 - No text elements. The HARBOR wordmark is drawn with path strokes, so rendering does not depend on a font.
 - No scripts, embedded raster images, external files, or external fonts. The only references are internal fragments in the hero files.
 - Every file carries a title and a description for accessibility.
-- Shapes stay bold and simple so the marks still read at favicon size. Small details such as rivets and whiskers are for the large sizes only.
+- Shapes stay bold and simple so the marks still read at favicon size. Small details such as rivets and facial features are for the large sizes only.
 
 ## Validation
 

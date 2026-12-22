@@ -4,7 +4,7 @@ Draft logo systems for the new README header. The root [README.md](../README.md)
 
 ## Candidate 1: harbor-seal
 
-The favourite. A hexagonal harbor porthole shield holds a seal silhouette with an amber harness strap and ring.
+The favourite. A hexagonal harbor porthole stamp holds a friendly side-profile seal with an amber harness strap and ring.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-seal-hero-dark.svg">
@@ -14,7 +14,7 @@ The favourite. A hexagonal harbor porthole shield holds a seal silhouette with a
 
 <img src="../assets/brand/harbor-seal-icon.svg" alt="Harbor Seal icon" width="128">
 
-The white seal body and the amber strap stay visible at small sizes. The eye, whiskers, and rivets only show at larger sizes.
+The white seal body and the amber strap stay visible at small sizes. The eye, nose, smile, and rivets only show at larger sizes.
 
 ## Candidate 2: portopus
 
@@ -46,7 +46,7 @@ The cyan arch, the white bar, and the amber base pin give three strong shapes at
 
 ## Candidate 4: harbor-beacon-pulse
 
-A minimal lighthouse whose tapered H-shaped tower and amber lantern cast a sharp beam through a terminal prompt.
+A lighthouse with a tapered striped tower, an amber lantern room, and a beam carrying a pulse chevron, standing on waves.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-beacon-pulse-hero-dark.svg">
@@ -56,7 +56,7 @@ A minimal lighthouse whose tapered H-shaped tower and amber lantern cast a sharp
 
 <img src="../assets/brand/harbor-beacon-pulse-icon.svg" alt="Harbor Beacon Pulse icon" width="128">
 
-The cyan H tower, amber beam, and dark prompt cutout stay distinct at small sizes.
+The cyan striped tower, amber lantern beam, and dark gallery stay distinct at small sizes.
 
 ## Candidate 5: harbor-anchor-shackle
 
