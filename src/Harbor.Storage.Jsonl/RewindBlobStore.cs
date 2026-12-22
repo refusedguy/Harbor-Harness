@@ -20,6 +20,8 @@ namespace Harbor.Storage.Jsonl;
 public sealed class RewindBlobStore
 {
     private const string ObjectsDirectoryName = "objects";
+    private const int ReadBufferSize = 64 * 1024;
+    private const int ReadAttempts = 6;
     private readonly string _objectsDirectory;
 
     /// <summary>Creates a store rooted at the given session rewind directory.</summary>
@@ -78,10 +80,48 @@ public sealed class RewindBlobStore
         if (!IsValidHash(hash))
             return null;
         string objectPath = Path.Combine(_objectsDirectory, hash!);
-        if (!File.Exists(objectPath))
-            return null;
-        byte[] content = File.ReadAllBytes(objectPath);
-        return string.Equals(ComputeHash(content), hash, StringComparison.Ordinal) ? content : null;
+        byte[]? content = ReadObjectBytes(objectPath);
+        return content is not null && string.Equals(ComputeHash(content), hash, StringComparison.Ordinal)
+            ? content
+            : null;
+    }
+
+    /// <summary>
+    ///     Opens the object with read/write/delete sharing and retries a
+    ///     transient Windows sharing violation. A concurrent writer publishes
+    ///     the object by renaming a completed temp file over the absent name;
+    ///     the rename can briefly conflict with a reader opening the same name,
+    ///     while the object itself is always whole once visible.
+    /// </summary>
+    private static byte[]? ReadObjectBytes(string objectPath)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var stream = new FileStream(
+                    objectPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete,
+                    ReadBufferSize,
+                    FileOptions.SequentialScan);
+                byte[] content = new byte[checked((int)stream.Length)];
+                stream.ReadExactly(content);
+                return content;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (Exception ex) when ((ex is IOException or UnauthorizedAccessException) && attempt < ReadAttempts - 1)
+            {
+                _ = ex;
+                // Back off briefly, then try again while a concurrent rename
+                // finishes publishing the object.
+                Thread.Sleep(1 << attempt);
+            }
+        }
     }
 
     /// <summary>True when the value is a 64-character upper-case SHA-256 hex string.</summary>
