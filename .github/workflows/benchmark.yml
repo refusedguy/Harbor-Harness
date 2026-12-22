@@ -1,6 +1,6 @@
 # Harbor benchmark gate — BenchmarkDotNet subset, push-triggered with a cooldown.
 #
-# WHY NOT EVERY PR: a BDN run is ~30 minutes, and an agent working a PR waits
+# WHY NOT EVERY PR: a BDN run is ~30-60 minutes, and an agent working a PR waits
 # on it. Agents were blocking for the better part of an hour on a signal they
 # do not act on — a benchmark number does not make a PR reviewable, and the
 # number that matters is the one on the branch, not on the transient merge ref.
@@ -167,7 +167,7 @@ jobs:
     # dependabot action bumps cannot move hot-path numbers.
     if: needs.gate.outputs.should_run == 'true' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
       pull-requests: write
@@ -215,7 +215,7 @@ jobs:
       # whole project graph into .bdn/<partition>/a per invocation, so separate
       # steps would repeat that build seven times and time out on one core.
       - name: Bench curated hot-path subset
-        timeout-minutes: 35
+        timeout-minutes: 80
         working-directory: tests/Harbor.Benchmarks
         run: |
           sudo systemctl stop snapd.service snapd.socket || true
