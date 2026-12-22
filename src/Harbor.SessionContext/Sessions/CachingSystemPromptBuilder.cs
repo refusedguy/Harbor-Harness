@@ -361,6 +361,21 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
             }
         }
 
+        var deferredTools = context.DeferredTools;
+        for (int i = 0; i < deferredTools.Count; i++)
+        {
+            var t = deferredTools[i];
+            AppendField(hash, t.Name.Value);
+            AppendField(hash, t.Description);
+            AppendSchemaField(hash, t.Schema, schemaWriter, schemaBuffer);
+            AppendField(hash, t.PromptSnippet);
+            var guidelines = t.PromptGuidelines;
+            for (int g = 0; g < guidelines.Count; g++)
+            {
+                AppendField(hash, guidelines[g]);
+            }
+        }
+
         var files = context.ContextFiles;
         for (int i = 0; i < files.Count; i++)
         {

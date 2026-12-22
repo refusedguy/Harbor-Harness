@@ -36,9 +36,22 @@ public sealed class SessionForkService;                        // Sessions/ — 
 public sealed record IsolatedWorkspace;                       // Sessions/ — the materialized run worktree
 public static class ToolResultContextTrim;                    // Sessions/ — caps a tool result's context cost
 public static class UnresolvedToolCallRepair;                // Sessions/ — closes a tool_use that never got its tool_result (#1751)
-public static class ContextObservability;                     // Sessions/ — char/byte/local-estimate context breakdown
-public sealed record ContextObservabilitySnapshot;            // Sessions/ — per-request metrics recorded on trace spans
+public static class ContextObservability;                     // Sessions/ - char/byte/local-estimate context breakdown
+public sealed record ContextObservabilitySnapshot;            // Sessions/ - per-request metrics recorded on trace spans
+public readonly record struct ContextBudgetPlan;              // Sessions/ - fixed-overhead + output-reserve budget math
+public sealed record ToolExposureSettings;                    // Sessions/ - lazy tool table cap and always-load list
+public sealed record ToolExposurePlan;                        // Sessions/ - active and deferred tool halves
+public static class ToolExposurePolicy;                       // Sessions/ - baseline + ranked top-N selection
+public static class SkillCatalogPolicy;                       // Sessions/ - bounded skill catalog caps and ranking
 ```
+
+The context budget charges fixed prompt and tool-definition overhead plus the
+model output reserve before history. `ToolExposurePolicy` keeps baseline tools
+(workspace tools plus `ask_user_question` and `goal`) active, promotes a
+deterministic top-N specialized set, and places the rest in the compact
+deferred catalog; the split depends only on the resolved tool set and
+settings, so the provider prefix stays stable across turns. The skill catalog
+is bounded per context window and skill bodies remain lazy.
 
 Also moved beyond the issue's list, because the cohort bound them in code and
 keeping them behind would have flipped the assembly edge into a cycle:

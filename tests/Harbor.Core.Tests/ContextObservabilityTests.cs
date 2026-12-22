@@ -286,7 +286,10 @@ public class ContextObservabilityTests
             await Assert.That(largeCatalog.SkillCatalogChars).IsGreaterThan(first.SkillCatalogChars);
             await Assert.That(largeCatalog.SkillCatalogTokensEstimated).IsGreaterThan(first.SkillCatalogTokensEstimated);
             await Assert.That(largeSkillsPrompt).Contains("large-skill-001");
-            await Assert.That(largeSkillsPrompt).Contains("large-skill-090");
+            await Assert.That(largeSkillsPrompt).Contains("more skills omitted")
+                .Because("the skill catalog is bounded per context window instead of listing all 90 entries");
+            await Assert.That(largeSkillsPrompt).DoesNotContain("large-skill-090")
+                .Because("the largest fixture must not blow up the first prompt");
 
             string largeBodyPrompt = await builder.BuildAsync(
                 new SystemPromptContext(Agent(), model, smallDescriptors, contextFiles, largeBodySkills, null, "/work"));

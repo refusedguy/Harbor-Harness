@@ -101,6 +101,9 @@ Core wiring.
 | `HARBOR_TUI` | Renderer id: `plain`, `ansi`, `cellforge`. `consoleex` is a legacy alias for `cellforge`. | config |
 | `HARBOR_LOGLEVEL` | Minimum console level | config |
 | `HARBOR_SKIP_ONBOARDING` | Skip the first-run wizard | unset |
+| `HARBOR_LAZY_TOOLS` | `0`/`off` restores the full static tool table; unset keeps lazy baseline plus ranked specialized tools | on |
+| `HARBOR_LAZY_TOOL_TOP_N` | Maximum specialized tools promoted into the API tool table | `8` |
+| `HARBOR_LAZY_LOAD_TOOLS` | Comma-separated deferred tool names always promoted for the session | unset |
 | `HARBOR_TOOL_REPAIR` | Opt into deterministic pre-call normalization and bounded tool retries (`1`, `true`, `yes`, `on`) | off |
 
 IPC and daemon: `HARBOR_IPC_PIPE` names the pipe or socket (default

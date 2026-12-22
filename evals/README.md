@@ -329,11 +329,17 @@ Prompt, schema and skill text never reach the artifact.
 Deterministic context-profile tests cover 8k, 16k, 32k and 128k windows
 (first request, large static prompt, many tool definitions, large skill
 catalog, post-compaction history, response reserve, mandatory instructions
-and no repeated recompaction) without provider calls. Reproducible synthetic
-skill catalogs live under `tests/fixtures/skills/`: `skills-empty`,
-`skills-small`, `skills-medium`, `skills-large`, `skills-mixed-visibility`
-and `skills-large-body`. They are generated fixture data, never copies of a
-user's skills.
+and no repeated recompaction) without provider calls. The compaction trigger
+includes fixed system-prompt and tool-definition overhead and reserves output
+tokens; a first prompt whose overhead alone fills the window skips pointless
+compaction rather than looping. Lazy tool exposure keeps baseline tools active
+and bounds specialized/MCP tools behind a deterministic top-N selection and
+compact deferred catalog, with a stable tool table across turns. The skill
+catalog is bounded by context window while skill bodies stay lazy.
+Reproducible synthetic skill catalogs live under `tests/fixtures/skills/`:
+`skills-empty`, `skills-small`, `skills-medium`, `skills-large`,
+`skills-mixed-visibility` and `skills-large-body`. They are generated fixture
+data, never copies of a user's skills.
 
 ### Summary v1
 

@@ -40,7 +40,12 @@ Memory fields are bytes; `harbor trace stats` displays MiB (1 MiB = 1024 * 1024 
 and `estimated_remaining_budget`. Character/byte lengths, local heuristic
 token estimates and provider-reported actual tokens are distinct fields and
 are never mixed; no prompt text, schema text or skill text is copied into a
-trace record.
+trace record. Fixed overhead is `system_prompt_tokens_estimated +
+tool_definition_tokens_estimated`; the skill catalog and project context are
+subsets of the system prompt and are not added twice. Compaction charges that
+fixed overhead and the output reserve against the window, and a compaction
+that cannot bring the view under budget switches the run to strict truncation
+instead of retrying indefinitely.
 
 CLI: `harbor trace tail [session-id] [--lines N]` (default 50 lines), `harbor trace errors [session-id]` and `harbor trace stats [session-id]` (cache hit, cost, average TTFT, error counts by kind, peak memory, record/time range and the first request's context breakdown when present).
 
