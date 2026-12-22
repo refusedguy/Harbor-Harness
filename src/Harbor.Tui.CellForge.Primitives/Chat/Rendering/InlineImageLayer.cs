@@ -221,6 +221,59 @@ public sealed class InlineImageLayer : IInlineImageSink
     }
 
     /// <summary>
+    /// Forces the cells under placements that vanished or moved since the last
+    /// frame to be rewritten by the diff. Without this the cells were marked
+    /// Skip while the image covered them, so the terminal never received their
+    /// text/background and a transparent image leaves its old rectangle behind.
+    /// Must run before <see cref="ApplySkip" /> so new placements still win on
+    /// overlapping cells.
+    /// </summary>
+    public void ArmStaleRepaints(EngineCells.ScreenBuffer buffer)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        if (!_hasLastFrame)
+        {
+            return;
+        }
+
+        for (int i = 0; i < MaxPlacements; i++)
+        {
+            if (_lastIds[i] == 0)
+            {
+                continue;
+            }
+
+            var old = _lastRects[i];
+            int right = Math.Min(old.Right, buffer.Cols);
+            int bottom = Math.Min(old.Bottom, buffer.Rows);
+            for (int y = Math.Max(0, old.Y); y < bottom; y++)
+            {
+                for (int x = Math.Max(0, old.X); x < right; x++)
+                {
+                    if (!CoveredByCurrentPlacement(x, y))
+                    {
+                        buffer.SetDiffOption(x, y, EngineCells.CellDiffOption.AlwaysUpdate);
+                    }
+                }
+            }
+        }
+    }
+
+    private bool CoveredByCurrentPlacement(int x, int y)
+    {
+        for (int i = 0; i < _count; i++)
+        {
+            var cells = _placements[i].Cells;
+            if (x >= cells.X && x < cells.Right && y >= cells.Y && y < cells.Bottom)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Marks every cell under this frame's placements as
     /// <see cref="EngineCells.CellDiffOption.Skip" /> so the cell diff cannot
     /// draw over a bitmap (issue #2222 z-order). Called by the host between

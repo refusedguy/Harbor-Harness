@@ -500,6 +500,7 @@ public sealed class ScreenSession
             CopyPaintToBack();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
+            Images.ArmStaleRepaints(_back);
             Images.ApplySkip(_back);
             _engine.Flush(_back, _writer, Hyperlinks, UnderlineColors);
             // Inline images (issue #387) ride this same write: the escape
@@ -558,6 +559,7 @@ public sealed class ScreenSession
             CopyPaintToBack();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
+            Images.ArmStaleRepaints(_back);
             Images.ApplySkip(_back);
             _engine.Flush(_back, _writer, Hyperlinks, UnderlineColors);
             Images.Emit(_writer);
