@@ -97,8 +97,8 @@ public class EventBusBudgetCtsTests
             await unbudgeted.PublishAsync(evt);
         }
 
-        long budgetedAlloc = await MeasurePublishBytesAsync(budgeted, evt, publishes);
-        long unbudgetedAlloc = await MeasurePublishBytesAsync(unbudgeted, evt, publishes);
+        long budgetedAlloc = MeasurePublishBytes(budgeted, evt, publishes);
+        long unbudgetedAlloc = MeasurePublishBytes(unbudgeted, evt, publishes);
 
         // A fresh CTS (+Timer via CancelAfter) per publish costs several
         // hundred bytes each — well above the slack. The pooled path adds ~0.
@@ -178,8 +178,8 @@ public class EventBusBudgetCtsTests
             await unbudgeted.PublishAsync(evt);
         }
 
-        long budgetedAlloc = await MeasurePublishBytesAsync(budgeted, evt, publishes);
-        long unbudgetedAlloc = await MeasurePublishBytesAsync(unbudgeted, evt, publishes);
+        long budgetedAlloc = MeasurePublishBytes(budgeted, evt, publishes);
+        long unbudgetedAlloc = MeasurePublishBytes(unbudgeted, evt, publishes);
         long nonRecycledSourceBytes = NonRecycledSourceBytes(budget, publishes);
 
         await Assert.That(nonRecycledSourceBytes).IsGreaterThan(0L)
@@ -194,20 +194,21 @@ public class EventBusBudgetCtsTests
     }
 
     /// <summary>
-    ///     Process-wide bytes a publish loop allocates. The loop awaits, so a
-    ///     per-thread counter could hop threads between reads (#741).
+    ///     Per-thread bytes a synchronous publish loop allocates. The loop
+    ///     blocks on each completed publish, so it never suspends and the exact
+    ///     per-thread counter is the right probe: a process-wide window would
+    ///     bill the code-coverage or runner background threads that have
+    ///     nothing to do with publish cost.
     /// </summary>
-    private static async Task<long> MeasurePublishBytesAsync(InMemoryEventBus bus, AgentEvent evt, int publishes)
+    private static long MeasurePublishBytes(InMemoryEventBus bus, AgentEvent evt, int publishes)
     {
         Collect();
-        return await AllocationProbe.MeasureProcessAsync(() =>
+        return AllocationProbe.MeasureThread(() =>
         {
             for (int i = 0; i < publishes; i++)
             {
                 bus.PublishAsync(evt).GetAwaiter().GetResult();
             }
-
-            return Task.CompletedTask;
         });
     }
 

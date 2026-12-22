@@ -9,8 +9,10 @@
 >   time column is not. Marked **[CI-short]** in the tables.
 >   `*PermissionRuleset*` + `*Registry*` match exactly three classes: `PermissionRulesetBenchmark`,
 >   `ProviderRegistryBenchmark`, `ToolRegistryBenchmark`. `*EventBusBenchmark*` matches two more:
->   `EventBusBenchmark` and `EventBusBenchmarkFanout`. No other row in this file is produced by that
->   job — in particular the `*Delivery*` rows of §5.3 are still code-only, the job does not run them.
+>   `EventBusBenchmark` and `EventBusBenchmarkFanout`. The curated job also runs the typed IPC and
+>   JSONL paging classes listed in the pending sections below. Other rows in this file are not
+>   produced by that job; in particular the `*Delivery*` rows of §5.3 are still code-only, the job
+>   does not run them.
 > - **Same-runner A/B (benchmark-only temp branches)** — 2026-12-22, GitHub-hosted `ubuntu-latest`
 >   (one runner, CPU listed inline), .NET 11.0.1, BDN 0.16.0-preview.2, `taskset -c 1`,
 >   `[SimpleJob(warmup 3 / iter 5)]`. Produced only the `*IpcSerializationBenchmark*` rows under
@@ -30,8 +32,9 @@
 > date and the job, or it carries an explicit `⏳ not yet measured` / `⚠️ retracted` marker. There is
 > no unattributed row — that is the litmus for #408.
 >
-> Suite: `tests/Harbor.Benchmarks` — 43 benchmark classes (counted 2026-10-11; the number grew
-> with the #408 split, the #391 EventBus rewrite and the #1239 `DictionaryPoolBenchmark`),
+> Suite: `tests/Harbor.Benchmarks` — 53 benchmark classes across 43 files (counted 2026-12-22; the
+> number grew with the #408 split, the #391 EventBus rewrite, the #1239 `DictionaryPoolBenchmark`,
+> and the typed IPC and JSONL paging coverage added in Wave 11),
 > `[MemoryDiagnoser]`, Release, 0 warnings.
 > Since #408 every class carries its own 7-field measurement contract (Operation / Payload /
 > StateReset / Drain / RetainedState / AwaitSemantics / AllocAttribution), enforced by
@@ -205,6 +208,81 @@ v0.9.1 values on copied fixtures are lower (52.3 / 52.0 / 52.0 / 51.8 MB serve H
 46.8-47.2 MB cold), so the paired delta above is the comparable one. Against both v0.9.1
 sets v4 is lower (paired -5.0..-5.6 MB; baseline report -8.1..-16.6 MB), and startup
 probes stay within the baseline envelope.
+
+## Typed IPC serialization and framing benchmarks (⏳ not yet measured)
+
+The classes below extend the MessagePack 4.1.1 coverage beyond the migration
+comparison above. They use deterministic fixtures built from the real
+`HarborEventData`, `HarborRequest`, `HarborResponse` and `SessionMessagePage`
+types. Each class carries the 7-field measurement contract.
+
+| Class | Rows | What is measured |
+|---|---|---|
+| `IpcEventDataSerializationBenchmark` | 12, pending | `WireCodec.SerializeEventData` and `DeserializeEventData` for `TurnStart`, `MessageUpdate` (text delta), `MessageEnd`, `ToolStart`, `ToolEnd` (serialized result), and `TurnEnd` (assistant and tool-result payload bytes) |
+| `IpcSessionPageBenchmark` | 10 (`MessageCount=50, 500`), pending | `SessionMessagePageCodec.Serialize`, `Deserialize(byte[])`, `Deserialize(ReadOnlySequence<byte>)`, and `OkResponse` union serialize/deserialize carrying the page payload |
+| `IpcRequestResponseBenchmark` | 6, pending | `MessagePackSerializer` union serialize/deserialize for `GetMessagesPageRequest`, `EventEnvelope` carrying a serialized `ToolEnd` event, and `ErrorResponse` |
+| `IpcTypedFramingBenchmark` | 3, pending | `WireCodec` typed request, `OkResponse` (50-message page payload), and `EventEnvelope` write+read round-trips over a persistent in-process `PipeStream` |
+
+**Status: ⏳ pending.** No values are claimed until the benchmark workflow or a
+local run records the machine, SDK, date, and run id. The framing class uses a
+persistent in-process pipe rather than a Unix-domain socket; a real daemon RPC
+latency loop remains a manual or nightly report-only measurement and is not a
+merge gate.
+
+```bash
+dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
+cd tests/Harbor.Benchmarks
+taskset -c 1 dotnet run -c Release --no-build -- --job Short --filter \
+  '*IpcSerializationBenchmark*' \
+  '*IpcEventDataSerializationBenchmark*' \
+  '*IpcSessionPageBenchmark*' \
+  '*IpcRequestResponseBenchmark*' \
+  '*IpcTypedFramingBenchmark*'
+```
+
+`IpcSessionPageBenchmark` keeps `MessageCount=50/500`; `IpcSerializationBenchmark`
+keeps its `MessageCount=16/64` rows for the v3 to v4.1.1 comparison.
+
+## JSONL paging, cache and 5,000-message session benchmarks (⏳ not yet measured)
+
+`JsonlSessionPagingBenchmark` seeds a deterministic 5,000-message session once
+with the store's own line encoder, then measures the paging and cache paths that
+the 100-message store benchmark never reached. The append rows copy the seeded
+file into a fresh per-iteration directory, so file growth cannot contaminate
+later iterations. The existing 100-message rows in `JsonlSessionStoreBenchmark`
+and `JsonlParseBenchmark` remain unchanged.
+
+| Row | Case | Metrics |
+|---|---|---|
+| `PageTail_Cold` | 5,000-message session, limit 50, fresh store with empty tail cache | latency and allocations, pending |
+| `PageTail_Warm` | same tail page with a warmed tail window | latency and allocations, pending |
+| `PageBeforeCursor_Cold` | page before the tail cursor, fresh store with empty tail cache | latency and allocations, pending |
+| `PageBeforeCursor_Warm` | same cursor page with a warmed tail window | latency and allocations, pending |
+| `FullRead_Cold` | `GetMessagesAsync` over all 5,000 messages on a fresh store | latency and allocations, pending |
+| `FullRead_Warm` | `GetMessagesAsync` over the cached 5,000-message surface | latency and allocations, pending |
+| `Stats_Cold` | `GetStatsAsync` streams the 5,000-message file without the full cache | latency and allocations, pending |
+| `Stats_Warm` | `GetStatsAsync` aggregates the warmed parsed cache | latency and allocations, pending |
+| `Append_After5k_Cold` | append message `m5000` after 5,000 messages with a cold cache | latency and allocations, pending |
+| `Append_After5k_CacheRefresh` | append message `m5000` with the warm cache refreshed incrementally | latency and allocations, pending |
+| `AppendThenRead_After5k_CacheRefresh` | append then read the refreshed cached surface | latency and allocations, pending |
+
+**Status: ⏳ pending.** Deterministic behavior for the same 5,000-message shape
+is pinned by `JsonlLargeSessionPagingTests` in `tests/Harbor.Storage.Jsonl.Tests`.
+The existing allocation budget gates and CI shards are unchanged.
+
+```bash
+dotnet run -c Release --project tests/Harbor.Benchmarks -- \
+  --filter '*JsonlSessionPagingBenchmark*' --buildTimeout 600
+```
+
+For the CI-short shape used by `.github/workflows/benchmark.yml`:
+
+```bash
+dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
+cd tests/Harbor.Benchmarks
+taskset -c 1 dotnet run -c Release --no-build -- --job Short \
+  --filter '*JsonlSessionPagingBenchmark*'
+```
 
 ## Bottlenecks (P0→P3, measured)
 
@@ -466,22 +544,104 @@ Table 1: already measured, evidence in this file
 
 Spawn-to-exit and cold start are not time-to-first-frame. The §4.1 median of 966 ms is wall-clock from process spawn to the first stdout byte of `--version`, not to the first rendered frame on a PTY. None of the Table 1 values may be relabeled as TTFF, input latency, or steady-state allocs/op.
 
-Table 2: requested metrics with no run yet, tasks and not estimates
+Table 2: requested metrics with runs recorded in §4.6
+
+Wave 11 added report-only harnesses for every row below and recorded the first runs in §4.6 under CI run 50948074317 (in-process suite, `perf-gate`) and acceptance run 50948078064 (real-PTY TTFF). The rows that still need a specific measurement stay marked partial.
 
 | Metric | Status | Instrument and method | Acceptance when added |
 |---|---|---|---|
-| Time-to-first-frame, JIT and AOT | NOT MEASURED | PTY harness with `HARBOR_TUI=cellforge`; timestamp process spawn and the first `WriteAsync` surfaced through `EngineStageCounters`; report spawn to the first byte of the first frame, not spawn to exit | N >= 7, median plus spread, both modes, run id and machine recorded |
-| Input latency p50/p95/p99 | NOT MEASURED | Timestamp the `InputEvent` in `TerminalInputSource` and the first frame whose diff carries its effect (caret move or prompt delta); measure pacer hysteresis separately so `CommitTickPacer` does not shift p95 | Report the distribution, not the mean; keyboard-to-screen analog of kitty |
-| Frame budget distribution | NOT MEASURED | Per-frame `solve+paint+diff+encode` over the same 120x500 live timeline as `RendererMoatPerfTests`, with a separate line for armed glow | p50/p95/p99, not only the 0.805 ms mean |
-| Steady-state allocs/op | NOT MEASURED | `GC.GetAllocatedBytesForCurrentThread` or BenchmarkDotNet around each scenario: stream token, tool-call delta, spinner tick, mouse wheel, paste, resize, overlay open/close | Bytes per operation per scenario; a 0 B/op claim only where measured |
-| Damage ratio | NOT MEASURED | Count cells emitted against screen area (cols x rows) via `DiffEngine.HintArea()`; count hint hits versus full-scan fallback at the 25% threshold | Emitted/area ratio and fallback frequency, with the run recorded |
-| GC pause / Gen0 over a 30 s stream | NOT MEASURED | `dotnet-counters` against a 30-second stream, Gen0 count and pause histogram; closes the §4.3 gap | Counter output attached and run id recorded |
-| AOT versus JIT at steady state | NOT MEASURED | Same PTY workload in both binaries, compare p95 frame time and Gen0 count | p95 and GC in both modes; no claim inferred from startup numbers |
-| Parser throughput, bytes/s | NOT MEASURED | Feed a bootstrap ANSI stream into `EscapeSequenceParser` with rendering disabled, count input bytes per second | Comparable to kitty throughput with the explicit caveat that this is a parser, not a terminal emulator |
+| Time-to-first-frame, JIT and AOT | MEASURED (§4.6) | `tools/measure-tui-ttff.sh <binary-or-dll> <label> N` spawns the real `HARBOR_TUI=cellforge` CLI under a PTY (`script -qefc`), fresh isolated home per run; reports spawn to first frame byte, not spawn to exit. The dispatch-only `tui-ttff` job of `.github/workflows/acceptance.yml` runs it for the AOT and CoreCLR diagnostics binaries | N >= 7, median plus spread, both modes, run id and machine recorded |
+| Input latency p50/p95/p99 | MEASURED (§4.6) | In-process deterministic `InteractiveMetricsTests.RunInputLatency`: `EscapeSequenceParser` -> `ComposerController` -> 120x500 `ScreenSession` solve+paint+diff+encode; timestamp from raw key bytes to the shipped frame. Pacer is off; `CommitTickPacer` hysteresis is still a separate pending measurement | Report the distribution, not the mean; keyboard-to-screen analog of kitty |
+| Frame budget distribution | MEASURED (§4.6) | `InteractiveMetricsTests.FrameBudget_Distribution_IsReported`: per-frame `solve+paint+diff+encode` over the same 120x500 live timeline as `RendererMoatPerfTests`, separate lines for hinted, full-scan and armed glow | p50/p95/p99, not only the 0.805 ms mean |
+| Steady-state allocs/op | MEASURED (§4.6) | `InteractiveMetricsTests.Allocation_And_GC_Observations_AreReported`: `AllocationProbe.MeasureThread` around steady hinted frame, streaming token push+render, tool-card complete+render, wheel scroll+frame, bracketed paste parse+apply, resize+frame, overlay open/close pair | Bytes per operation per scenario; a 0 B/op claim only where measured |
+| Damage ratio | MEASURED (§4.6) | `InteractiveMetricsTests.InputLatency_And_Damage_AreReported`: changed cells (previous vs next paint buffer) over screen area, `DiffEngine.HintArea()` for requested hint area, and `EngineStageCounters` hint hit/full-scan miss counters for steady hinted and input full-scan frames | Emitted/area ratio and fallback frequency, with the run recorded |
+| GC pause / Gen0 over a 30 s stream | PARTIAL (500-frame window measured; 30 s run pending) | `InteractiveMetricsTests.Allocation_And_GC_Observations_AreReported` runs a deterministic mixed 500-frame input+stream workload and reports Gen0/1/2 deltas, `GC.GetTotalPauseDuration()` delta and allocated bytes/frame. A 30-second wall-clock `dotnet-counters` capture is still manual/pending | Counter output attached and run id recorded |
+| AOT versus JIT at steady state | PARTIAL (TTFF measured; steady-state AOT pending) | `tools/measure-tui-ttff.sh` via the `acceptance.yml` `tui-ttff` job covers TTFF in both binaries. Steady-state AOT versus CoreCLR p95 frame time and Gen0 count still needs an AOT-compiled interactive harness run | p95 and GC in both modes; no claim inferred from startup numbers |
+| Parser throughput, bytes/s | MEASURED (§4.6) | `InteractiveMetricsTests.ParserThroughput_IsReported`: feeds a realistic mixed ANSI/UTF-8/kitty/SGR-mouse/capability/bracketed-paste stream into `EscapeSequenceParser` in 37-byte chunks with rendering disabled; asserts chunk-independent event count and zero malformed sequences, reports median bytes/s and MiB/s over 5 rounds | Comparable to kitty throughput with the explicit caveat that this is a parser, not a terminal emulator |
 
 Verdict on "fast as Rust": unconfirmed. What this file proves is a zero-allocation cell-diff core (0 B over 2 000 frames), a 0.317 ms hinted diff against a 16 ms budget, and a 7 to 8x startup win under AOT. It does not yet prove time-to-first-frame, p95 input latency, or steady-state allocs/op in the form kitty and Ghostty publish. Until Table 2 has recorded runs, the defensible claim is that the engine has measured microbenchmarks and the architectural preconditions, not parity with Rust-grade terminal performance.
 
 This subsection changes no portable threshold and no CI gate. It is documentation only.
+
+### 4.6 TUI interactive metrics harness (report-only, Wave 11)
+
+The existing `perf-gate` contract (`RendererBenchmarkTests`, throughput/p99/allocation ceilings and the relative markdown/tail-render gates) is unchanged. The interactive suite lives in `tests/Harbor.Tui.PerfTests` and prints `[interactive-perf]` lines; it has no wall-clock or allocation ceilings. Deterministic counts and positive controls (state changes, frame writes, hint hits/misses, parser event counts) guard against a dead instrument reporting a zero.
+
+Run the in-process suite locally or in CI:
+
+```bash
+dotnet run -c Release --project tests/Harbor.Tui.PerfTests -- --minimum-expected-tests 1
+HARBOR_TUI_INTERACTIVE_REPORT=/tmp/tui-interactive.txt \
+  dotnet exec tests/Harbor.Tui.PerfTests/bin/Release/net11.0/Harbor.Tui.PerfTests.dll --output Detailed
+```
+
+The in-process scenarios are:
+
+- **Frame budget distribution**: 120x500 populated CellForge screen, 200 warmup then 500 measured frames for hinted steady state and full scan, plus 200 warmup then 300 armed-glow frames; nearest-rank p50/p95/p99 per line.
+- **Input latency**: 200 measured keys (`left`, `right`, insert, backspace cycle) parsed from raw bytes by `EscapeSequenceParser`, applied to `ComposerController`, then solved, painted, diffed and flushed as a full-scan frame; reports p50/p95/p99. Pacer hysteresis is off.
+- **Damage ratio**: changed cells from a previous/next paint-buffer snapshot against total cells, `DiffEngine.HintArea()` for the requested hint area, and `EngineStageCounters.HintHits`/`HintMisses` for a steady hinted frame and an input full-scan frame.
+- **Allocations and GC**: thread-scoped `AllocationProbe.MeasureThread` bytes/op for steady hinted frame, stream token push+render, tool-card complete+render, wheel scroll+frame, bracketed paste parse+apply, resize+frame, and overlay open/close pair; then a mixed 500-frame input+stream workload reports Gen0/1/2 deltas, GC total pause delta and bytes/frame. The 30-second `dotnet-counters` capture remains a manual follow-up.
+- **Parser throughput**: realistic mixed ANSI/UTF-8/kitty/SGR-mouse/capability/bracketed-paste fixture in 37-byte chunks, 2 warmup + 5 measured rounds, median bytes/s; chunk-size independence and zero malformed sequences are asserted.
+
+Time-to-first-frame uses the real CLI over a PTY, report-only, through the dispatch-only `tui-ttff` job of `acceptance.yml`:
+
+```bash
+tools/measure-tui-ttff.sh <Harbor.App.Cli binary-or-dll> <aot|coreclr> 7
+gh workflow run acceptance.yml -f diagnostics_run_id=<run-id> -f rid=linux-x64
+```
+
+Every recorded row in Table 2 and in any future §4.6 results table must name the run id, commit, machine, .NET runtime and sample count; wall-clock numbers are never merge gates.
+
+#### 4.6.1 First recorded runs (2026-12-22)
+
+- **In-process suite:** PR CI run [50948074317](https://github.com/refusedguy/Harbor-Harness/actions/runs/50948074317), `perf-gate` job, commit `c8f73cab7e81ded4e7b98c5423b065f01bf3eb0f`, GitHub-hosted `ubuntu-24.04` (`Ubuntu 24.04.5 LTS`, x64, `.NET 11.0.1`), `taskset -c 1`. The job runs the existing renderer contracts plus the new report-only `[interactive-perf]` lines; the gate itself is unchanged and passed.
+- **Real-PTY TTFF:** acceptance run [50948078064](https://github.com/refusedguy/Harbor-Harness/actions/runs/50948078064), `tui-ttff` job, harness commit `c8f73cab7e81ded4e7b98c5423b065f01bf3eb0f`, binaries from dev-diagnostics run [50885947788](https://github.com/refusedguy/Harbor-Harness/actions/runs/50885947788) on commit `23a2aab04daf4b13e7121acd00930b602f315c8c` (w11/msgpack-v4). Machine: AMD EPYC 9V45 96-Core (4 vCPU), Ubuntu 26.04.1 LTS, Linux 7.0.0-1024-azure, N=7 fresh processes per label. TTFF includes the `script(1)` PTY wrapper overhead.
+
+Frame budget distribution, 120x500 populated timeline (nearest-rank percentiles, ms):
+
+| Profile | Warmup | Samples | p50 | p95 | p99 |
+|---|---:|---:|---:|---:|---:|
+| Steady hinted | 200 | 500 | 1.350 | 1.387 | 1.405 |
+| Full scan | 200 | 500 | 1.602 | 1.658 | 1.699 |
+| Armed glow | 200 | 300 | 1.353 | 1.392 | 1.419 |
+
+Input-to-frame latency, 200 keys through `EscapeSequenceParser` -> `ComposerController` -> full-scan frame (pacer off, ms):
+
+| Samples | p50 | p95 | p99 |
+|---:|---:|---:|---:|
+| 200 | 3.015 | 3.096 | 3.162 |
+
+Damage ratio and redraw efficiency on the 120x500 screen (60 000 cells):
+
+| Scenario | Changed cells | Changed / total | Hint area (cells) | Hint hits | Hint misses | Emitted bytes |
+|---|---:|---:|---:|---:|---:|---:|
+| Steady hinted | 4 | 0.0000667 | 120 | 1 | 0 | 106 |
+| Input full scan | 2 | 0.0000333 | 0 | 0 | 0 | 69 |
+
+Allocations per operation, thread-scoped `AllocationProbe.MeasureThread`:
+
+| Scenario | Ops | Bytes/op |
+|---|---:|---:|
+| Steady hinted frame | 1000 | 0 |
+| Stream token push + render | 500 | 15842.576 |
+| Tool-card complete + render | 500 | 616.000 |
+| Wheel scroll + frame | 200 | 0 |
+| Bracket paste parse + apply | 500 | 120.000 |
+| Resize + frame | 100 | 22168.000 |
+| Overlay open + close pair | 100 | 1248.000 |
+
+GC observation, mixed input + stream over 500 frames: allocated 3,698,576 B (7,397.152 B/frame), Gen0/Gen1/Gen2 collection deltas 0/0/0, `GC.GetTotalPauseDuration()` delta 0.000 ms. No Gen0 collection occurred in this short window, so the zero counts are an observation of this workload, not a claim that it never allocates. The 30-second `dotnet-counters` capture remains pending.
+
+Parser throughput, realistic mixed ANSI/UTF-8/kitty/SGR-mouse/capability/paste fixture in 37-byte chunks, 5 measured rounds: 261,948 bytes and 79,952 events per round, median 23,529,889 bytes/s (22.440 MiB/s), 0 malformed and 0 ignored sequences.
+
+Real-PTY time-to-first-frame (N=7, ms):
+
+| Binary | Median | Min | Max | Spread |
+|---|---:|---:|---:|---:|
+| NativeAOT | 43.203 | 38.653 | 53.416 | 1.38x |
+| CoreCLR | 373.924 | 353.104 | 384.955 | 1.09x |
+
+These are report-only observations. They do not change a required check, a threshold or a gate floor, and AOT steady-state p95 frame time and Gen0 count still need a separate run.
 
 ## 5. Microbenchmarks (BenchmarkDotNet)
 

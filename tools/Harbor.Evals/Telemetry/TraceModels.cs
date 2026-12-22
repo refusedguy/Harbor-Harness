@@ -46,6 +46,9 @@ internal sealed class TraceToolStats
     [JsonPropertyName("denied")] public int Denied { get; set; }
     [JsonPropertyName("non_policy_errors")] public int NonPolicyErrors { get; set; }
     [JsonPropertyName("error_rate")] public double? ErrorRate { get; set; }
+    [JsonPropertyName("raw_errors")] public int RawErrors { get; set; }
+    [JsonPropertyName("raw_error_rate")] public double? RawErrorRate { get; set; }
+    [JsonPropertyName("final_error_rate")] public double? FinalErrorRate { get; set; }
 }
 
 internal sealed class TraceEditingStats

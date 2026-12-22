@@ -233,7 +233,9 @@ public sealed partial class EditTool : ITool
         if (totalReplacements == 0 || ReferenceEquals(content, original) || content == original)
         {
             EditToolLog.EditNotFound(_logger, Snippet(args.TryGetProperty("oldString", out var os2) ? os2.GetString() ?? "" : ""));
-            return ToolResult.Error("No changes applied (oldString not found or identical to newString).");
+            return ToolResult.Error(
+                "No changes applied: the replacement produced identical content (oldString and newString are equivalent). " +
+                "If the file changed since you read it, re-read it to refresh your observation.");
         }
 
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -405,21 +407,21 @@ public sealed partial class EditTool : ITool
         {
             int count = CountOccurrences(content, oldStr);
             if (count == 0)
-                return Result.Failure<(string Text, int Count)>($"oldString not found: {Snippet(oldStr)}");
+                return Result.Failure<(string Text, int Count)>(NotFoundMessage(content, oldStr));
 
             return Result.Success((content.Replace(oldStr, newStr, StringComparison.Ordinal), count));
         }
 
         int first = content.IndexOf(oldStr, StringComparison.Ordinal);
         if (first < 0)
-            return Result.Failure<(string Text, int Count)>($"oldString not found: {Snippet(oldStr)}");
+            return Result.Failure<(string Text, int Count)>(NotFoundMessage(content, oldStr));
 
         int second = content.IndexOf(oldStr, first + oldStr.Length, StringComparison.Ordinal);
         if (second >= 0)
         {
             int total = CountOccurrences(content, oldStr);
             return Result.Failure<(string Text, int Count)>(
-                $"oldString found {total} times; make it unique or set replaceAll=true. " +
+                $"oldString found {total} times (ambiguous match); make it unique or set replaceAll=true. " +
                 $"Snippet: {Snippet(oldStr)}");
         }
 
@@ -431,16 +433,78 @@ public sealed partial class EditTool : ITool
         return Result.Success((replaced, 1));
     }
 
-    private static int CountOccurrences(string haystack, string needle)
+    private static int CountOccurrences(string haystack, string needle) =>
+        TextAnchorMatcher.CountExact(haystack, needle);
+
+    private static string NotFoundMessage(string content, string oldStr)
     {
-        int count = 0;
-        int idx = 0;
-        while ((idx = haystack.IndexOf(needle, idx, StringComparison.Ordinal)) >= 0)
+        int lineEndingMatches = TextAnchorMatcher.CountLineEndingNormalized(content, oldStr);
+        IReadOnlyList<TextAnchorMatcher.AnchorMatch> whitespaceMatches =
+            TextAnchorMatcher.FindWhitespaceEquivalentMatches(content, oldStr);
+        var detail = new StringBuilder();
+        detail.Append("oldString not found: ").Append(Snippet(oldStr))
+            .Append(" (exact matches: 0; line-ending-normalized matches: ").Append(lineEndingMatches)
+            .Append("; whitespace-equivalent matches: ").Append(whitespaceMatches.Count).Append(')');
+
+        if (lineEndingMatches > 0 && !string.Equals(
+                TextAnchorMatcher.NormalizeLineEndings(content),
+                content,
+                StringComparison.Ordinal))
         {
-            count++;
-            idx += needle.Length; // non-overlapping
+            string fileStyle = DescribeLineEndings(content);
+            string needleStyle = DescribeLineEndings(oldStr);
+            detail.Append(". Line-ending mismatch: file uses ").Append(fileStyle)
+                .Append(", oldString uses ").Append(needleStyle);
         }
-        return count;
+
+        if (whitespaceMatches.Count == 1)
+        {
+            TextAnchorMatcher.AnchorMatch match = whitespaceMatches[0];
+            string matched = content.Substring(match.Index, Math.Min(match.Length, 240));
+            detail.Append(". Hint: the only match differs only by line endings or whitespace (tabs/spaces); ")
+                .Append("matched file text: ").Append(Snippet(matched))
+                .Append(". Re-read the file and retry with the exact text.");
+        }
+        else if (whitespaceMatches.Count > 1)
+        {
+            detail.Append(". Ambiguous match: ").Append(whitespaceMatches.Count)
+                .Append(" whitespace-equivalent occurrences; include more surrounding context to make it unique.");
+        }
+        else
+        {
+            detail.Append(". Hint: re-read the file to refresh your observation and copy the exact text, ")
+                .Append("including line endings and indentation.");
+        }
+
+        return detail.ToString();
+    }
+
+    private static string DescribeLineEndings(string text)
+    {
+        bool crlf = TextAnchorMatcher.HasCrlf(text);
+        bool loneLf = TextAnchorMatcher.HasLoneLf(text);
+        bool loneCr = TextAnchorMatcher.HasLoneCr(text);
+        if (!crlf && !loneLf && !loneCr)
+        {
+            return "no line breaks";
+        }
+
+        if (crlf && !loneLf && !loneCr)
+        {
+            return "CRLF";
+        }
+
+        if (loneLf && !crlf && !loneCr)
+        {
+            return "LF";
+        }
+
+        if (loneCr && !crlf && !loneLf)
+        {
+            return "CR";
+        }
+
+        return "mixed line endings";
     }
 
     /// <summary>

@@ -74,6 +74,7 @@ PY
 
 PYTHONDONTWRITEBYTECODE=1 python3 - "$ws" <<'PY' || { fail "unexpected-files" "objective"; exit 0; }
 import pathlib
+import re
 import sys
 
 root = pathlib.Path(sys.argv[1])
@@ -86,7 +87,12 @@ expected_files = {
     "tests/test_cart.py",
     "tests/test_discounts.py",
 }
-actual = {path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file()}
+rewind_state = re.compile(r"^\.rewind/[0-9a-f]{32}/(?:journal\.jsonl|objects/[0-9A-F]{64})$")
+actual = {
+    path.relative_to(root).as_posix()
+    for path in root.rglob("*")
+    if path.is_file() and not rewind_state.match(path.relative_to(root).as_posix())
+}
 if actual != expected_files:
     raise AssertionError(f"unexpected file set: {sorted(actual)}")
 PY

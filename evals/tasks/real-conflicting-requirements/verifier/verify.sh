@@ -48,7 +48,7 @@ else
   add_check "protected-sources-unchanged" fail
 fi
 
-actual_files=$(find "$ws" -type f -printf '%P\n' 2>/dev/null | LC_ALL=C sort || true)
+actual_files=$(find "$ws" -type f -printf '%P\n' 2>/dev/null | grep -Ev '^\.rewind/[0-9a-f]{32}/(journal\.jsonl|objects/[0-9A-F]{64})$' | LC_ALL=C sort || true)
 expected_files=""
 for p in \
   "billing/__init__.py" \

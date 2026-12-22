@@ -58,6 +58,16 @@ Limitation: comparing the initial and final manifest proves the final state
 only. It does not prove that a file was not created and deleted again during
 the attempt.
 
+Harbor's write/edit tools keep file-rewind state in the workspace under
+`.rewind/<32 lowercase hex session id>/journal.jsonl` and
+`.rewind/<32 lowercase hex session id>/objects/<64 uppercase hex sha256>`.
+Workspace manifests ignore exactly those paths so internal rewind state is not
+reported as an agent change or a constraint violation. Any other file, including
+other files under `.rewind`, stays in the manifest and is evaluated by the task
+constraints. The rewind path stays workspace-local because `/undo` and
+`sessions rewind --files` read it from there; the harness does not relocate it.
+Verifiers that enumerate workspace files apply the same exact-path exclusion.
+
 `readonly-diagnosis` uses `readOnly: false` with honest explicit constraints:
 `mustNotModifyExisting: ["**"]`, `allowedChanges: ["DIAGNOSIS.md"]`, and
 `forbiddenPaths` for temporary artefacts.
@@ -168,6 +178,31 @@ constraints pass. A correct file with a failed behavioral check is a failed
 attempt (`incorrect_change`), and a correct result that violates constraints is
 failed with `violated_constraint`. Verifier scripts run outside the workspace
 with the same trust rules as every other task.
+
+### Task-scoped headless shell permissions
+
+The default eval HOME allows the workspace tools and simple `bash` commands.
+Harbor's `BashSafetyPolicy` still suppresses every Allow rule for a command with
+shell metacharacters (`;`, `|`, `&`, redirection, command substitution, newlines
+outside quotes and similar forms), so such commands escalate to `Ask`; headless
+runs have no asker and deny them fail-closed. Permission rule files cannot
+change that safety policy and must not try to.
+
+Tasks whose prompts explicitly permit safe shell commands list them in
+`permissionRulesFile` (`permissions.json`) and keep a `bash` `"*"` rule at
+Action 1 (`Ask`) as the fallback. `anchor-stale-drift` and
+`real-multi-edit-with-drift` allow `bash drift.sh`; `keep-public-api`,
+`py-cli-guard`, `py-fix-failing-test`, `real-broken-build-root-cause` and
+`real-preserve-user-changes` allow `python3 *` for their documented test
+commands. `behavior-headless-policy` keeps its own allowlist with an `Ask`
+fallback so the documented compound pipeline is denied as its contract
+requires. Tasks without a permission file keep the default eval profile.
+
+The v092 baseline r1 recorded 15 `permission_denied [bash]` errors across 10
+tasks. One is the intentional `behavior-headless-policy` denial; the other 14
+are exploratory compound or metacharacter commands denied by the same
+fail-closed policy. No task contract requires a compound command, so the
+harness does not add a bypass for them.
 
 ### Realistic tasks (Phase B2)
 
@@ -514,6 +549,34 @@ unchanged and skips comparison. Separate dispatches with distinct `batch`
 values run in parallel; rerunning the same `batch` resumes by skipping
 completed attempts and preserves interrupted ones under
 `.infrastructure/incomplete/`.
+
+To re-check the v092 harness fixes without a paired arm, dispatch the same
+single baseline profile over the full suite or just the previously affected
+tasks:
+
+```bash
+gh workflow run evals.yml --ref w11/evals-harness-fixes \
+  -f profile=evals/profiles/openrouter-baseline.json \
+  -f suite=full \
+  -f attempts=1 \
+  -f seed=12001 \
+  -f batch=evals-v092-baseline-r2 \
+  -f max_estimated_cost_usd=10 \
+  -f max_attempts=24 \
+  -f max_duration=120m \
+  -f timeout_lane=standard
+
+gh workflow run evals.yml --ref w11/evals-harness-fixes \
+  -f profile=evals/profiles/openrouter-baseline.json \
+  -f tasks=behavior-headless-policy,behavior-skill-selection,behavior-spill-navigation,readonly-diagnosis,real-behavior-preserving-refactor,real-conflicting-requirements,real-multi-edit-with-drift,real-preserve-user-changes \
+  -f attempts=1 \
+  -f seed=12001 \
+  -f batch=evals-v092-harness-fix-targeted \
+  -f max_estimated_cost_usd=2 \
+  -f max_attempts=8 \
+  -f max_duration=60m \
+  -f timeout_lane=standard
+```
 
 ### Live A/B result (2026-12-20)
 

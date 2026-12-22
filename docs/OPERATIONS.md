@@ -104,6 +104,7 @@ Core wiring.
 | `HARBOR_LAZY_TOOLS` | `0`/`off` restores the full static tool table; unset keeps lazy baseline plus ranked specialized tools | on |
 | `HARBOR_LAZY_TOOL_TOP_N` | Maximum specialized tools promoted into the API tool table | `8` |
 | `HARBOR_LAZY_LOAD_TOOLS` | Comma-separated deferred tool names always promoted for the session | unset |
+| `HARBOR_TOOL_REPAIR` | Opt into deterministic pre-call normalization and bounded tool retries (`1`, `true`, `yes`, `on`) | off |
 
 IPC and daemon: `HARBOR_IPC_PIPE` names the pipe or socket (default
 `harbor-ipc`). `HARBOR_LISTEN` opts into a TCP listener (`uds`,

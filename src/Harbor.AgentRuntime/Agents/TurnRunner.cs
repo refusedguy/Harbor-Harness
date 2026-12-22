@@ -272,9 +272,12 @@ internal sealed class TurnRunner(
         LoopDetectionGuard? loopGuard = null)
     {
         using var activity = HarborTelemetry.Source.StartActivity("Turn");
-        activity?.SetTag("session.id", session.Session.Id);
-        activity?.SetTag("turn.id", turn);
-        activity?.SetTag("gen_ai.request.model", model.Id);
+        if (activity is { IsAllDataRequested: true })
+        {
+            activity.SetTag("session.id", session.Session.Id);
+            activity.SetTag("turn.id", turn);
+            activity.SetTag("gen_ai.request.model", model.Id);
+        }
         EmitMemoryDebug(session.Session.Id, turn);
 
         TurnRunnerLog.TurnStart(logger, turn, agent.Name.Value, agent.Model);
@@ -1664,7 +1667,7 @@ internal sealed class TurnRunner(
 
     private static void TagTurnError(Activity? activity, string error)
     {
-        if (activity is null) return;
+        if (activity is null || !activity.IsAllDataRequested) return;
         activity.SetTag("error", error);
         activity.SetTag("turn.stop_reason", "error");
         activity.SetStatus(ActivityStatusCode.Error, error);
@@ -1672,7 +1675,7 @@ internal sealed class TurnRunner(
 
     private static void TagTurnUsage(Activity? activity, Usage? usage, ModelInfo model)
     {
-        if (activity is null || usage is null) return;
+        if (activity is null || !activity.IsAllDataRequested || usage is null) return;
         activity.SetTag("tokens.in", usage.InputTokens);
         activity.SetTag("tokens.out", usage.OutputTokens);
         if (usage.CacheReadTokens is int cacheRead) activity.SetTag("tokens.cache_read", cacheRead);
@@ -1687,7 +1690,7 @@ internal sealed class TurnRunner(
 
     private static void TagContextObservability(Activity? activity, ContextObservabilitySnapshot snapshot)
     {
-        if (activity is null) return;
+        if (activity is null || !activity.IsAllDataRequested) return;
         activity.SetTag("context.system_prompt_chars", snapshot.SystemPromptChars);
         activity.SetTag("context.system_prompt_tokens_estimated", snapshot.SystemPromptTokensEstimated);
         activity.SetTag("context.tool_definition_count", snapshot.ToolDefinitionCount);

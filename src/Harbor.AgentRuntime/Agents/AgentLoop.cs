@@ -211,7 +211,9 @@ public sealed class AgentLoop : IAgentLoop
         // fallback uses a NullLogger because the loop's own typed logger must
         // not be lent out under a foreign category (S6672).
         _toolDispatcher = toolDispatcher
-            ?? new ToolDispatcher(tools, permissions, eventBus, NullLogger<ToolDispatcher>.Instance, coordinator, hookRunner: hookRunner);
+            ?? new ToolDispatcher(
+                tools, permissions, eventBus, NullLogger<ToolDispatcher>.Instance, coordinator,
+                hookRunner: hookRunner, metrics: _metrics);
         // §3.5 pipeline: run-level cross-cutting concerns are middleware over the
         // whole run; per-turn behaviors (compaction, steering, max steps) are
         // extracted classes the core loop calls each turn. The list is the
@@ -335,8 +337,11 @@ public sealed class AgentLoop : IAgentLoop
         ISessionContext session = run.Session;
         AgentDefinition agent = run.Agent;
         using var activity = HarborTelemetry.Source.StartActivity("Agent.Run");
-        activity?.SetTag(GenAiTags.AgentName, agent.Name.Value);
-        activity?.SetTag(GenAiTags.RequestModel, agent.Model);
+        if (activity is { IsAllDataRequested: true })
+        {
+            activity.SetTag(GenAiTags.AgentName, agent.Name.Value);
+            activity.SetTag(GenAiTags.RequestModel, agent.Model);
+        }
         // #403 (mid-stream): declared outside the try so the cancellation
         // filters below can read it, and disposed in the finally so every exit
         // (success, limit, user cancel, provider error) releases the timer.
@@ -360,8 +365,11 @@ public sealed class AgentLoop : IAgentLoop
             // #3384: the run's presence on the shared agent board. The body is
             // the stable, bounded summary of who is running; the board assigns
             // the id and the Pending state, both readable through its API.
-            PostBoardMessage("info", session,
-                $"Agent {agent.Name.Value} started on {model.Id} in session {session.Session.Id}.");
+            if (_agentBoard is not null)
+            {
+                PostBoardMessage("info", session,
+                    $"Agent {agent.Name.Value} started on {model.Id} in session {session.Session.Id}.");
+            }
 
             // PX4 slice 2: the run's start events. UserPromptSubmit is the
             // only new one that can stop the run, so it runs FIRST and its
@@ -600,8 +608,11 @@ public sealed class AgentLoop : IAgentLoop
             await _eventBus.PublishAsync(
                 new AgentEndEvent(SnapshotMessages(session.Messages), Limit: limit), CancellationToken.None).ConfigureAwait(false);
             // #3384: close the run's board entry with its terminal summary.
-            PostBoardMessage("result", session,
-                $"Agent {agent.Name.Value} finished in session {session.Session.Id} (limit: {limit?.ToString() ?? "none"}).");
+            if (_agentBoard is not null)
+            {
+                PostBoardMessage("result", session,
+                    $"Agent {agent.Name.Value} finished in session {session.Session.Id} (limit: {limit?.ToString() ?? "none"}).");
+            }
             await RunSessionEndHooksAsync(session.Session.Id).ConfigureAwait(false);
 
             return Result.Success();

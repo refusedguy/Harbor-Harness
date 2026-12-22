@@ -30,7 +30,7 @@ internal static class TraceMetricsBuilder
 
         int records = 0, corrupt = 0, turns = 0, llmCalls = 0, retries = 0, providerErrors = 0, ttftCount = 0;
         double durationMs = 0, ttftSum = 0;
-        int toolCalls = 0, toolSuccess = 0, toolErrors = 0, toolDenied = 0;
+        int toolCalls = 0, toolSuccess = 0, toolErrors = 0, toolDenied = 0, rawToolErrors = 0;
         int editAttempts = 0, editFailures = 0, anchorFailures = 0, staleFailures = 0;
         int permissionAsks = 0, permissionAllows = 0, permissionDenies = 0;
         int exactRepeatCalls = 0, unchangedRepeatReads = 0, postMutationReads = 0, duplicateReads = 0, duplicateListings = 0, repeatedIdenticalErrors = 0;
@@ -141,6 +141,13 @@ internal static class TraceMetricsBuilder
                     }
                     else if (kind == "tool")
                     {
+                        string? rawOutcome = TraceJson.GetString(root, "raw_outcome");
+                        string? outcome = TraceJson.GetString(root, "outcome");
+                        if (rawOutcome == "error" || (rawOutcome is null && outcome == "error"))
+                        {
+                            rawToolErrors++;
+                        }
+
                         ProcessTool(
                             root, sessionId, ref toolCalls, ref toolSuccess, ref toolErrors, ref toolDenied,
                             ref editAttempts, ref editFailures, ref anchorFailures, ref staleFailures,
@@ -201,6 +208,9 @@ internal static class TraceMetricsBuilder
             Denied = toolDenied,
             NonPolicyErrors = toolErrors - toolDenied,
             ErrorRate = toolCalls > 0 ? (double)toolErrors / toolCalls : null,
+            RawErrors = rawToolErrors,
+            RawErrorRate = toolCalls > 0 ? (double)rawToolErrors / toolCalls : null,
+            FinalErrorRate = toolCalls > 0 ? (double)toolErrors / toolCalls : null,
         };
         stats.Editing = new TraceEditingStats
         {
