@@ -21,7 +21,7 @@ internal readonly struct MascotFrameFit
 
 /// <summary>
 /// Fits either the cached custom SDF bounds or the conservative built-in
-/// model bounds into the scene with 17% horizontal/top margins, aligning the
+/// model bounds into the scene with 20% horizontal/top margins, aligning the
 /// bottom edge to the waterline. Same transform feeds hybrid, Kitty and metrics.
 /// </summary>
 internal static class MascotFrameFitter
@@ -32,7 +32,7 @@ internal static class MascotFrameFitter
     private const float BuiltInMinY = -0.40f;
     private const float BuiltInMaxY = 0.38f;
 
-    public const float MarginFraction = 0.17f;
+    public const float MarginFraction = 0.20f;
 
     public static MascotFrameFit Compute(
         MascotSdfModel? model,

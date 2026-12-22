@@ -221,7 +221,7 @@ public sealed class MascotStyleBalatroTests
             }
         }
 
-        await Assert.That(outlineCount).IsEqualTo(16);
+        await Assert.That(outlineCount).IsEqualTo(20);
         await Assert.That(outlineComplete).IsTrue();
         await Assert.That(outlineTight).IsTrue();
         await Assert.That(outlineOpaque).IsTrue();

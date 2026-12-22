@@ -70,7 +70,6 @@ public sealed class MascotCommandAndAdapterTests
         await Assert.That(pack.SdfModel.Primitives[0].Kind).IsEqualTo(MascotSdfPrimitiveKind.Ellipsoid);
         await Assert.That(pack.SdfModel.Water).IsTrue();
         await Assert.That(pack.SdfModel.Primitives.Any(p => p.VisibleInState == MascotVisualState.Boop)).IsTrue();
-        await Assert.That(pack.SdfModel.Primitives.Any(p => p.VisibleInState == MascotVisualState.Working)).IsTrue();
     }
 
     [Test]

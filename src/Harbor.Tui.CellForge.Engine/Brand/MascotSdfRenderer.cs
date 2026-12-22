@@ -281,6 +281,36 @@ internal sealed class MascotSdfRenderer
             DrawParticles(pixelW, pixelH, particles.Particles, rimRgb, input.ArtStyle, input.SuppressMicroTags);
         }
 
+        if (scene.Candidate == MascotCandidateId.BeaconBuoy && pixelW <= 128)
+        {
+            // Hybrid cell output cannot represent smooth beam alpha; keep the
+            // fallback beam sparse instead of turning it into an opaque wedge.
+            for (int py = 0; py < pixelH; py++)
+            {
+                int row = py * MaxPixelWidth;
+                for (int px = 0; px < pixelW; px++)
+                {
+                    int index = row + px;
+                    if (_hitMask[index] != 0)
+                    {
+                        continue;
+                    }
+
+                    uint argb = _pixels[index];
+                    uint alpha = argb >> 24;
+                    if (alpha == 0)
+                    {
+                        continue;
+                    }
+
+                    uint dimmed = (uint)((alpha * 0.18f) + 0.5f);
+                    _pixels[index] = dimmed < 30u
+                        ? 0u
+                        : (dimmed << 24) | (argb & 0x00FF_FFFFu);
+                }
+            }
+        }
+
         MascotStyleKit.ApplyOverlayDither(_pixels.AsSpan(), _hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth);
         MascotStyleKit.ApplyEdgeFade(_pixels.AsSpan(), _hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth, 4f);
         MascotStyleKit.SanitizeAlpha(_pixels.AsSpan(), pixelW, pixelH, MaxPixelWidth);
@@ -1897,13 +1927,13 @@ internal sealed class MascotSdfRenderer
         dirX /= dirLength;
         dirY /= dirLength;
         float along = (dx * dirX) + (dy * dirY);
-        if (along < 0.06f || along > 1.90f)
+        if (along < 0.06f || along > 1.48f)
         {
             return 0f;
         }
 
         float perp = MathF.Abs((dx * dirY) - (dy * dirX));
-        float width = 0.035f + (along * 0.20f);
+        float width = 0.030f + (along * 0.14f);
         float lateral = 1f - (perp / width);
         if (lateral <= 0f)
         {
@@ -1911,8 +1941,8 @@ internal sealed class MascotSdfRenderer
         }
 
         lateral = lateral * lateral * (3f - (2f * lateral));
-        float radial = 1f - (along / 1.90f);
-        float strength = radial * radial * lateral * (alert ? 0.62f : 0.42f);
+        float radial = 1f - (along / 1.48f);
+        float strength = radial * radial * lateral * (alert ? 0.50f : 0.34f);
         if (scene.State == MascotVisualState.Sleep)
         {
             strength *= 0.20f;
