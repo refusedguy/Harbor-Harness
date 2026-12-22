@@ -555,6 +555,26 @@ public sealed class MascotBrandCustomizationTests
         await Assert.That(switchedQuip.PackId).IsEqualTo("builtin");
     }
 
+    [Test]
+    public async Task MascotQuips_SubagentsPluralizationAndCandidateVoice()
+    {
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero));
+
+        var one = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.Portopus, clock);
+        await Assert.That(one.OnSubagents(1)).IsTrue();
+        await Assert.That(one.CurrentText).Contains("1 помощник на борту");
+        await Assert.That(one.CurrentText).DoesNotContain("1 помощников");
+
+        var two = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.Portopus, clock);
+        await Assert.That(two.OnSubagents(2)).IsTrue();
+        await Assert.That(two.CurrentText).Contains("2 помощника на борту");
+
+        var seal = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.Seal, clock);
+        await Assert.That(seal.OnApprovalRequest("apply_patch")).IsTrue();
+        await Assert.That(seal.CurrentText).Contains("apply_patch");
+        await Assert.That(seal.CurrentText).DoesNotContain("помощник");
+    }
+
     private static async Task AssertNoOverlapWithReservedChrome(UiDebugSnapshot snapshot, UiDebugRect bubble)
     {
         foreach (UiDebugPanel panel in snapshot.Panels)
