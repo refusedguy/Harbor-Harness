@@ -22,6 +22,8 @@ Each system has a square icon and a wide hero banner in dark and light versions.
 | Harbor Seal | [harbor-seal-icon.svg](./harbor-seal-icon.svg) | [harbor-seal-hero-dark.svg](./harbor-seal-hero-dark.svg) | [harbor-seal-hero-light.svg](./harbor-seal-hero-light.svg) |
 | Portopus | [portopus-icon.svg](./portopus-icon.svg) | [portopus-hero-dark.svg](./portopus-hero-dark.svg) | [portopus-hero-light.svg](./portopus-hero-light.svg) |
 | Harbor Shackle H | [harbor-shackle-h-icon.svg](./harbor-shackle-h-icon.svg) | [harbor-shackle-h-hero-dark.svg](./harbor-shackle-h-hero-dark.svg) | [harbor-shackle-h-hero-light.svg](./harbor-shackle-h-hero-light.svg) |
+| Harbor Beacon Pulse | [harbor-beacon-pulse-icon.svg](./harbor-beacon-pulse-icon.svg) | [harbor-beacon-pulse-hero-dark.svg](./harbor-beacon-pulse-hero-dark.svg) | [harbor-beacon-pulse-hero-light.svg](./harbor-beacon-pulse-hero-light.svg) |
+| Harbor Anchor Shackle | [harbor-anchor-shackle-icon.svg](./harbor-anchor-shackle-icon.svg) | [harbor-anchor-shackle-hero-dark.svg](./harbor-anchor-shackle-hero-dark.svg) | [harbor-anchor-shackle-hero-light.svg](./harbor-anchor-shackle-hero-light.svg) |
 
 The icons carry their own obsidian field, so one icon file works on dark and light backgrounds. The hero banners set their own background and wordmark colour per theme.
 
@@ -53,7 +55,7 @@ Run the checks from the repository root. The script needs `xmllint`.
 sh assets/brand/check-svg.sh
 ```
 
-The script checks XML well-formedness, the expected viewBox and size for each of the nine files, a title element in each file, forbidden markup, internal-only references, and the four-colour palette.
+The script checks XML well-formedness, the expected viewBox and size for each of the fifteen files, a title element in each file, forbidden markup, internal-only references, and the four-colour palette.
 
 ## Limits
 

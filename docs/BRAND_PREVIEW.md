@@ -44,6 +44,34 @@ An industrial H formed as a harbor shackle arch. The white crossbar forms the H 
 
 The cyan arch, the white bar, and the amber base pin give three strong shapes at small sizes.
 
+## Candidate 4: harbor-beacon-pulse
+
+A minimal lighthouse whose tapered H-shaped tower and amber lantern cast a sharp beam through a terminal prompt.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-beacon-pulse-hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/brand/harbor-beacon-pulse-hero-light.svg">
+  <img src="../assets/brand/harbor-beacon-pulse-hero-light.svg" alt="Harbor Beacon Pulse hero banner with the HARBOR wordmark">
+</picture>
+
+<img src="../assets/brand/harbor-beacon-pulse-icon.svg" alt="Harbor Beacon Pulse icon" width="128">
+
+The cyan H tower, amber beam, and dark prompt cutout stay distinct at small sizes.
+
+## Candidate 5: harbor-anchor-shackle
+
+A monolithic cyan anchor and bollard with an amber harness ring and a recessed obsidian terminal prompt.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-anchor-shackle-hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="../assets/brand/harbor-anchor-shackle-hero-light.svg">
+  <img src="../assets/brand/harbor-anchor-shackle-hero-light.svg" alt="Harbor Anchor Shackle hero banner with the HARBOR wordmark">
+</picture>
+
+<img src="../assets/brand/harbor-anchor-shackle-icon.svg" alt="Harbor Anchor Shackle icon" width="128">
+
+The cyan anchor mass, amber harness ring, and amber prompt read the same on dark and light backgrounds.
+
 ## Draft README header
 
 This block shows how the header would assemble with the favourite candidate. Copy it into the root README only after the owner makes a choice.
@@ -77,7 +105,7 @@ irm https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install
 
 ## Files and colours
 
-All three systems live in [assets/brand](../assets/brand/README.md). Each system has a square icon plus dark and light hero banners. The palette is obsidian `#070B12`, cyan `#38BDF8`, amber `#F59E0B`, and white `#E2E8F0`. The wordmark in the heroes is drawn with paths. No SVG here uses a text element, a script, an embedded raster, or an external resource.
+All five systems live in [assets/brand](../assets/brand/README.md). Each system has a square icon plus dark and light hero banners. The palette is obsidian `#070B12`, cyan `#38BDF8`, amber `#F59E0B`, and white `#E2E8F0`. The wordmark in the heroes is drawn with paths. No SVG here uses a text element, a script, an embedded raster, or an external resource.
 
 ## Validation
 
@@ -87,7 +115,7 @@ Run the SVG checks from the repository root.
 sh assets/brand/check-svg.sh
 ```
 
-The script needs `xmllint`. It checks XML well-formedness, viewBox and size, titles, forbidden markup, internal-only references, and the palette across all nine SVG files.
+The script needs `xmllint`. It checks XML well-formedness, viewBox and size, titles, forbidden markup, internal-only references, and the palette across all fifteen SVG files.
 
 ## Limits
 

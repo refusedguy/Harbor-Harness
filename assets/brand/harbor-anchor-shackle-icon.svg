@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Harbor Anchor Shackle icon</title>
+  <desc id="desc">Monolithic cyan anchor and bollard with an amber harness ring and a recessed obsidian terminal prompt.</desc>
+  <rect x="16" y="16" width="224" height="224" rx="44" fill="#070B12"/>
+  <circle cx="128" cy="50" r="17" fill="none" stroke="#F59E0B" stroke-width="10"/>
+  <rect x="44" y="70" width="168" height="20" fill="#38BDF8"/>
+  <rect x="88" y="86" width="80" height="130" fill="#38BDF8"/>
+  <path d="M44 160 L96 214 H160 L212 160" fill="none" stroke="#38BDF8" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter"/>
+  <rect x="98" y="121" width="60" height="60" rx="4" fill="#070B12"/>
+  <path d="M114 130 H105 V172 H114 M142 130 H151 V172 H142" fill="none" stroke="#F59E0B" stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter"/>
+  <polygon points="116,140 127,151 116,162 116,156 121,151 116,146" fill="#F59E0B"/>
+  <rect x="131" y="157" width="11" height="5" fill="#F59E0B"/>
+</svg>

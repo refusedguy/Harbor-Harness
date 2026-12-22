@@ -11,7 +11,7 @@ if ! command -v xmllint >/dev/null 2>&1; then
   exit 2
 fi
 
-expected="harbor-seal-icon.svg harbor-seal-hero-dark.svg harbor-seal-hero-light.svg portopus-icon.svg portopus-hero-dark.svg portopus-hero-light.svg harbor-shackle-h-icon.svg harbor-shackle-h-hero-dark.svg harbor-shackle-h-hero-light.svg"
+expected="harbor-seal-icon.svg harbor-seal-hero-dark.svg harbor-seal-hero-light.svg portopus-icon.svg portopus-hero-dark.svg portopus-hero-light.svg harbor-shackle-h-icon.svg harbor-shackle-h-hero-dark.svg harbor-shackle-h-hero-light.svg harbor-beacon-pulse-icon.svg harbor-beacon-pulse-hero-dark.svg harbor-beacon-pulse-hero-light.svg harbor-anchor-shackle-icon.svg harbor-anchor-shackle-hero-dark.svg harbor-anchor-shackle-hero-light.svg"
 
 fail=0
 total=0
@@ -92,8 +92,8 @@ for name in $expected; do
   fi
 done
 
-if [ "$total" -ne 9 ]; then
-  echo "check-svg: expected 9 svg files in $dir, found $total" >&2
+if [ "$total" -ne 15 ]; then
+  echo "check-svg: expected 15 svg files in $dir, found $total" >&2
   fail=1
 fi
 
@@ -102,4 +102,4 @@ if [ "$fail" -ne 0 ]; then
   exit 1
 fi
 
-echo "check-svg: OK, 9 svg files passed."
+echo "check-svg: OK, 15 svg files passed."

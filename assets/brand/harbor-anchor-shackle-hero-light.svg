@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Harbor Anchor Shackle hero banner, light</title>
+  <desc id="desc">Harbor Anchor Shackle icon beside a geometric HARBOR wordmark and an amber terminal prompt on a light background.</desc>
+  <defs>
+    <g id="mark">
+      <circle cx="128" cy="50" r="17" fill="none" stroke="#F59E0B" stroke-width="10"/>
+      <rect x="44" y="70" width="168" height="20" fill="#38BDF8"/>
+      <rect x="88" y="86" width="80" height="130" fill="#38BDF8"/>
+      <path d="M44 160 L96 214 H160 L212 160" fill="none" stroke="#38BDF8" stroke-width="20" stroke-linecap="square" stroke-linejoin="miter"/>
+      <rect x="98" y="121" width="60" height="60" rx="4" fill="#070B12"/>
+      <path d="M114 130 H105 V172 H114 M142 130 H151 V172 H142" fill="none" stroke="#F59E0B" stroke-width="5" stroke-linecap="butt" stroke-linejoin="miter"/>
+      <polygon points="116,140 127,151 116,162 116,156 121,151 116,146" fill="#F59E0B"/>
+      <rect x="131" y="157" width="11" height="5" fill="#F59E0B"/>
+    </g>
+    <g id="wordmark" fill="none" stroke="#070B12" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M6 64 V0 M36 0 V64 M6 32 H36"/>
+      <path d="M60 64 L75 0 L90 64 M67 44 H83"/>
+      <path d="M114 64 V0 H126 C136 0 142 6 142 16 C142 26 136 32 124 32 H114 M122 32 L140 64"/>
+      <path d="M166 64 V0 H178 C188 0 194 6 194 15 C194 24 188 31 178 32 H166 M178 32 C189 32 196 38 196 48 C196 58 189 64 177 64 H166"/>
+      <path d="M229 0 H241 L250 9 V55 L241 64 H229 L220 55 V9 Z"/>
+      <path d="M274 64 V0 H286 C296 0 302 6 302 16 C302 26 296 32 284 32 H274 M282 32 L300 64"/>
+    </g>
+  </defs>
+  <rect width="1200" height="360" fill="#E2E8F0"/>
+  <use href="#mark" transform="translate(54 40) scale(1.09375)"/>
+  <use href="#wordmark" transform="translate(386 96) scale(2.1)"/>
+  <g transform="translate(386 96) scale(2.1)" fill="none" stroke="#F59E0B" stroke-width="11" stroke-linecap="square">
+    <path d="M6 32 H36"/>
+    <path d="M67 44 H83"/>
+  </g>
+  <rect x="390" y="250" width="650" height="5" fill="#070B12"/>
+  <g transform="translate(392 268)">
+    <polygon points="0,0 26,17 0,34 0,24 11,17 0,10" fill="#F59E0B"/>
+    <rect x="36" y="26" width="42" height="9" fill="#F59E0B"/>
+  </g>
+</svg>
