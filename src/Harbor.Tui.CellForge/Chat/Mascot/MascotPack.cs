@@ -253,9 +253,10 @@ public static class MascotPackBaker
             for (int i = 0; i < state.Frames.Count; i++)
             {
                 Result<MascotCanvasFrame> baked = BakeFrame(state.Frames[i], palette, light);
-                if (baked.IsFailure)
+                if (baked.IsSuccess)
+                    frames[i] = baked.Value;
+                else
                     return baked.ConvertFailure<MascotPack>();
-                frames[i] = baked.IsSuccess ? baked.Value : MascotCanvasFrame.Empty;
             }
 
             if (custom[stateIndex])

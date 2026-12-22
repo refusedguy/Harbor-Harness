@@ -728,7 +728,7 @@ internal sealed class CellForgeReplRunner(
             return true;
         }
 
-        Rect status = Screen.Status.Rect;
+        Harbor.Tui.CellForge.Rendering.Rect status = Screen.Status.Rect;
         if (status.Width > 0
             && status.Height > 0
             && status.Contains(column, row)

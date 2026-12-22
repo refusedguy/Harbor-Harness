@@ -23,11 +23,8 @@ public sealed class ChatTimelinePanel : Rendering.Panel
     {
         Timeline.CurrentTick = FixedTick ?? Timeline.CurrentTick + 1;
         Timeline.Paint(buffer, Rect);
-        if (Timeline.Count == 0 && Welcome.Enabled)
-        {
-            Welcome.NowMs = Timeline.NowMs >= 0 ? Timeline.NowMs : Timeline.CurrentTick * 80;
-            Welcome.Paint(buffer, Rect, empty: true);
-        }
+        Welcome.NowMs = Timeline.NowMs >= 0 ? Timeline.NowMs : Timeline.CurrentTick * 80;
+        Welcome.Paint(buffer, Rect, empty: Timeline.Count == 0 && Welcome.Enabled);
     }
 }
 

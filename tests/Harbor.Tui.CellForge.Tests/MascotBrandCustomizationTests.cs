@@ -288,8 +288,9 @@ public sealed class MascotBrandCustomizationTests
         MascotPack pack = baked.IsSuccess ? baked.Value : MascotPack.Seal;
         var quips = new MascotQuips(MascotQuipMode.En, "es", pack, clock);
         _ = quips.Trigger(MascotQuipEvent.Boop, 0, true);
-        screen.Mascot!.Pack = pack;
-        screen.Mascot.Quips = quips;
+        MascotPanel mascotPanel = screen.Mascot ?? throw new InvalidOperationException("missing mascot panel");
+        mascotPanel.Pack = pack;
+        mascotPanel.Quips = quips;
         var welcome = screen.Timeline.Welcome;
         welcome.Enabled = true;
         welcome.Pack = pack;
@@ -357,10 +358,11 @@ public sealed class MascotBrandCustomizationTests
             mascotMode: MascotMode.Panel,
             timeProvider: new ManualTimeProvider());
         screen.Tree.Solve(140, 40);
-        await Assert.That(screen.Mascot).IsNotNull();
-        await Assert.That(screen.Sidebar).IsNotNull();
-        Rect mascot = screen.Mascot!.Rect;
-        Rect sidebar = screen.Sidebar!.Rect;
+        MascotPanel mascotPanel = screen.Mascot ?? throw new InvalidOperationException("missing mascot panel");
+        SideBarPanel sidebarPanel = screen.Sidebar ?? throw new InvalidOperationException("missing sidebar");
+        await Assert.That(mascotPanel.IsVisible).IsTrue();
+        Rect mascot = mascotPanel.Rect;
+        Rect sidebar = sidebarPanel.Rect;
         await Assert.That(mascot.X).IsEqualTo(sidebar.X);
         await Assert.That(mascot.Width).IsEqualTo(sidebar.Width);
         await Assert.That(mascot.Y).IsGreaterThanOrEqualTo(sidebar.Y);
@@ -391,13 +393,13 @@ public sealed class MascotBrandCustomizationTests
             Steps: Array.Empty<UiDebugStep>());
         using var session = new UiDebugSession(scenario, pack);
         UiDebugSnapshot splash = Frame(session);
-        await Assert.That(splash.Welcome).IsNotNull();
-        await Assert.That(splash.Welcome!.Visible).IsTrue();
-        await Assert.That(splash.Quip).IsNotNull();
-        await Assert.That(splash.Quip!.PackId).IsEqualTo("custom-demo");
-        await Assert.That(splash.Quip.Visible).IsTrue();
-        await Assert.That(splash.Quip.BubbleRect.Width).IsGreaterThan(0);
-        await AssertNoOverlapWithReservedChrome(splash, splash.Quip.BubbleRect);
+        UiDebugWelcome splashWelcome = splash.Welcome ?? throw new InvalidOperationException("missing welcome snapshot");
+        UiDebugQuip splashQuip = splash.Quip ?? throw new InvalidOperationException("missing quip snapshot");
+        await Assert.That(splashWelcome.Visible).IsTrue();
+        await Assert.That(splashQuip.PackId).IsEqualTo("custom-demo");
+        await Assert.That(splashQuip.Visible).IsTrue();
+        await Assert.That(splashQuip.BubbleRect.Width).IsGreaterThan(0);
+        await AssertNoOverlapWithReservedChrome(splash, splashQuip.BubbleRect);
 
         Step(session, new UiDebugStep("quip", Name: "boop"));
         Step(session, new UiDebugStep("frame"));
@@ -409,19 +411,21 @@ public sealed class MascotBrandCustomizationTests
         Step(session, new UiDebugStep("tick", Ms: 6000));
         Step(session, new UiDebugStep("quip", Name: "subagents", Count: 2));
         UiDebugSnapshot working = Frame(session);
-        await Assert.That(working.Welcome!.Visible).IsFalse();
-        await Assert.That(working.Quip).IsNotNull();
-        await Assert.That(working.Quip!.Visible).IsTrue();
-        await Assert.That(working.Quip.BubbleRect.Width).IsGreaterThan(0);
-        await AssertNoOverlapWithReservedChrome(working, working.Quip.BubbleRect);
+        UiDebugWelcome workingWelcome = working.Welcome ?? throw new InvalidOperationException("missing welcome snapshot");
+        UiDebugQuip workingQuip = working.Quip ?? throw new InvalidOperationException("missing quip snapshot");
+        await Assert.That(workingWelcome.Visible).IsFalse();
+        await Assert.That(workingQuip.Visible).IsTrue();
+        await Assert.That(workingQuip.BubbleRect.Width).IsGreaterThan(0);
+        await AssertNoOverlapWithReservedChrome(working, workingQuip.BubbleRect);
         UiDebugPanel? mascotPanel = working.Panels.FirstOrDefault(p => p.Kind == "mascot" && p.Visible);
         await Assert.That(mascotPanel).IsNotNull();
-        await Assert.That(Intersects(working.Quip.BubbleRect, mascotPanel!.Rect)).IsTrue();
+        await Assert.That(Intersects(workingQuip.BubbleRect, mascotPanel!.Rect)).IsTrue();
 
         Step(session, new UiDebugStep("mascotPack", Name: "builtin"));
         Step(session, new UiDebugStep("frame"));
         UiDebugSnapshot switched = Frame(session);
-        await Assert.That(switched.Quip!.PackId).IsEqualTo("builtin");
+        UiDebugQuip switchedQuip = switched.Quip ?? throw new InvalidOperationException("missing quip snapshot");
+        await Assert.That(switchedQuip.PackId).IsEqualTo("builtin");
     }
 
     private static async Task AssertNoOverlapWithReservedChrome(UiDebugSnapshot snapshot, UiDebugRect bubble)
