@@ -2765,41 +2765,33 @@ public sealed partial class UiDebugSession : IDisposable
         normalizedKey is "portopus" or "octopus" or "beacon" or "beaconbuoy" or "buoy"
             or "bosuncat" or "bosun" or "hermitshell" or "hermit" or "seal" or "harborseal";
 
+    private static readonly Dictionary<string, MascotVisualState> MascotStateAliases = new(StringComparer.Ordinal)
+    {
+        ["usertyping"] = MascotVisualState.Thinking,
+        ["streaming"] = MascotVisualState.Thinking,
+        ["toolread"] = MascotVisualState.Working,
+        ["tooledit"] = MascotVisualState.Working,
+        ["toolbash"] = MascotVisualState.Working,
+        ["highcontext"] = MascotVisualState.Working,
+        ["compacting"] = MascotVisualState.Working,
+        ["cachejackpot"] = MascotVisualState.Success,
+        ["cache"] = MascotVisualState.Success,
+        ["restored"] = MascotVisualState.Success,
+        ["undo"] = MascotVisualState.Idle,
+        ["aborted"] = MascotVisualState.Error,
+        ["abort"] = MascotVisualState.Error,
+    };
+
     private static bool TryParseMascotState(string raw, out MascotVisualState state)
     {
         if (MascotStateMap.TryParse(raw, out state))
             return true;
 
-        string key = Normalize(raw);
-        switch (key)
-        {
-            case "usertyping":
-            case "streaming":
-                state = MascotVisualState.Thinking;
-                return true;
-            case "toolread":
-            case "tooledit":
-            case "toolbash":
-            case "highcontext":
-            case "compacting":
-                state = MascotVisualState.Working;
-                return true;
-            case "cachejackpot":
-            case "cache":
-            case "restored":
-                state = MascotVisualState.Success;
-                return true;
-            case "undo":
-                state = MascotVisualState.Idle;
-                return true;
-            case "aborted":
-            case "abort":
-                state = MascotVisualState.Error;
-                return true;
-            default:
-                state = MascotVisualState.Idle;
-                return false;
-        }
+        if (MascotStateAliases.TryGetValue(Normalize(raw), out state))
+            return true;
+
+        state = MascotVisualState.Idle;
+        return false;
     }
 
     private static MascotQuipMode ParseQuips(string? raw) =>
