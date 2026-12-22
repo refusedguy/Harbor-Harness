@@ -18,11 +18,16 @@ public sealed class MascotArtStyleRenderTests
     [Test]
     public async Task ArtStyles_ParseResolveAndDefaultToBalatroArcade()
     {
-        await Assert.That((byte)MascotArtStyle.HarborCel).IsEqualTo((byte)0);
-        await Assert.That((byte)MascotArtStyle.BalatroArcade).IsEqualTo((byte)1);
-        await Assert.That((byte)MascotArtStyle.HarborMix).IsEqualTo((byte)2);
-        await Assert.That(MascotArtStyles.Default).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(MascotArtStyles.Count).IsEqualTo(3);
+        byte celOrdinal = (byte)MascotArtStyle.HarborCel;
+        byte balatroOrdinal = (byte)MascotArtStyle.BalatroArcade;
+        byte mixOrdinal = (byte)MascotArtStyle.HarborMix;
+        MascotArtStyle defaultStyle = MascotArtStyles.Default;
+        int styleCount = MascotArtStyles.Count;
+        await Assert.That(celOrdinal).IsEqualTo((byte)0);
+        await Assert.That(balatroOrdinal).IsEqualTo((byte)1);
+        await Assert.That(mixOrdinal).IsEqualTo((byte)2);
+        await Assert.That(defaultStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(styleCount).IsEqualTo(3);
 
         await Assert.That(MascotArtStyles.TryParse("cel", out MascotArtStyle cel)).IsTrue();
         await Assert.That(cel).IsEqualTo(MascotArtStyle.HarborCel);
