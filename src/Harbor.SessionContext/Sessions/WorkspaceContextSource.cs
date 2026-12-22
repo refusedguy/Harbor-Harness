@@ -40,9 +40,9 @@ public static class WorkspaceContextSource
     public static string[] ContextFileNames => WorkspaceContextService.ContextFileNames;
 
     /// <summary>
-    ///     Cached variant of the two per-turn loads. Version = XOR of last-write ticks of
-    ///     AGENTS.md/CLAUDE.md and both skill directories. Fast path reuses the cached
-    ///     lists without touching skill-file contents.
+    ///     Cached variant of the two per-turn loads. Version = fingerprint of context
+    ///     files and the resolved skill roots plus their entry metadata. Fast path
+    ///     reuses the cached lists without reading skill-file contents.
     /// </summary>
     public static (IReadOnlyList<ContextFile> Files, IReadOnlyList<SkillDescriptor> Skills) GetOrLoadCached(
         string workingDirectory) =>

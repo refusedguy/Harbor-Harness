@@ -127,10 +127,10 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     /// <summary>
     ///     Cached variant of the two per-turn loads. The version is a SHA-256
     ///     fingerprint of the context files' metadata (last-write ticks and
-    ///     length) plus the two skill directories' last-write ticks. Unchanged
-    ///     turns therefore do not read or hash context-file contents; an mtime or
-    ///     size change invalidates the snapshot. Fast path reuses the cached lists
-    ///     without enumerating skills.
+    ///     length) plus each resolved skill root path and the metadata of the
+    ///     files and <c>SKILL.md</c> entries inside it. Unchanged turns therefore
+    ///     do not read or hash context-file contents; an mtime, size, root or
+    ///     entry change invalidates the snapshot.
     /// </summary>
     public (IReadOnlyList<ContextFile> Files, IReadOnlyList<SkillDescriptor> Skills) GetOrLoadCached(string workingDirectory)
     {
@@ -149,7 +149,9 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
     /// <summary>
     ///     Metadata-derived snapshot version. Each context file contributes its
     ///     last-write ticks and length, so an mtime or size change invalidates the
-    ///     cache without re-reading file contents on unchanged turns.
+    ///     cache without re-reading file contents on unchanged turns. Skill roots
+    ///     contribute their path plus entry metadata so a global seed, a stale
+    ///     rewrite, or a HARBOR_HOME change cannot be hidden by a cached snapshot.
     /// </summary>
     private long ComputeVersion(string workingDirectory)
     {
@@ -181,8 +183,22 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
 
             foreach (SkillRoot root in SkillRootCatalog.Default(workingDirectory))
             {
-                if (Directory.Exists(root.Directory))
-                    AppendLong(hash, new DirectoryInfo(root.Directory).LastWriteTimeUtc.Ticks, scratch);
+                AppendChars(hash, root.Source);
+                hash.AppendData(Separator);
+                AppendChars(hash, root.Directory);
+                hash.AppendData(Separator);
+                var rootInfo = new DirectoryInfo(root.Directory);
+                if (rootInfo.Exists)
+                {
+                    AppendLong(hash, rootInfo.LastWriteTimeUtc.Ticks, scratch);
+                    hash.AppendData(Separator);
+                    AppendSkillRootEntries(hash, root.Directory, scratch);
+                }
+                else
+                {
+                    AppendLong(hash, -1, scratch);
+                }
+                hash.AppendData(Separator);
             }
         }
         catch (Exception ex)
@@ -195,6 +211,43 @@ public sealed class WorkspaceContextService : IWorkspaceContextSource
         }
 
         return BitConverter.ToInt64(hash.GetHashAndReset(), 0);
+    }
+
+    private static void AppendSkillRootEntries(IncrementalHash hash, string directory, Span<byte> scratch)
+    {
+        string[] files = Directory.GetFiles(directory, "*.md", SearchOption.TopDirectoryOnly);
+        Array.Sort(files, StringComparer.Ordinal);
+        for (int i = 0; i < files.Length; i++)
+        {
+            AppendChars(hash, Path.GetFileName(files[i]) ?? string.Empty);
+            hash.AppendData(Separator);
+            AppendFileStamp(hash, files[i], scratch);
+        }
+
+        string[] subdirs = Directory.GetDirectories(directory);
+        Array.Sort(subdirs, StringComparer.Ordinal);
+        for (int i = 0; i < subdirs.Length; i++)
+        {
+            AppendChars(hash, Path.GetFileName(subdirs[i]) ?? string.Empty);
+            hash.AppendData(Separator);
+            AppendFileStamp(hash, Path.Combine(subdirs[i], SkillFileName), scratch);
+        }
+    }
+
+    private static void AppendFileStamp(IncrementalHash hash, string path, Span<byte> scratch)
+    {
+        var info = new FileInfo(path);
+        if (info.Exists)
+        {
+            AppendLong(hash, info.LastWriteTimeUtc.Ticks, scratch);
+            AppendLong(hash, info.Length, scratch);
+        }
+        else
+        {
+            AppendLong(hash, -1, scratch);
+            AppendLong(hash, -1, scratch);
+        }
+        hash.AppendData(Separator);
     }
 
     /// <summary>
