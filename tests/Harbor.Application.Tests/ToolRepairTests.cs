@@ -718,7 +718,8 @@ public class ToolRepairTests
     [Test]
     public async Task Trace_RepairActivity_IsVisibleWithMethodStatusAndExecutionSuccess()
     {
-        string sessionId = "repair-trace-" + Guid.NewGuid().ToString("N");
+        var session = NewSession(Path.GetTempPath());
+        string sessionId = session.Session.Id;
         var captured = new List<Dictionary<string, object?>>();
         var gate = new object();
         using var listener = new ActivityListener
@@ -753,7 +754,6 @@ public class ToolRepairTests
 
         var tool = new SchemaTool("tool", ShapeSchema, ValidateShape, _ => ToolResult.Success("ok"));
         ToolDispatcher dispatcher = NewDispatcher([tool], new AllowPermissions(), new ToolRepairOptions(true));
-        var session = NewSession(Path.GetTempPath());
         ToolCallPart call = new("tc1", "tool", Parse(JsonString("{\"name\":\"demo\",\"count\":2}")));
         ToolResultMessage message = await dispatcher.ExecuteAsync(
             [call],
