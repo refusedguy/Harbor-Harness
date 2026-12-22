@@ -136,7 +136,10 @@ public sealed partial class GrepTool : ITool
             if (File.Exists(path))
             {
                 if (IsSearchableFile(path, includeRx))
+                {
                     GrepFile(path, regex, results, maxResults, ct, reportUnreadableFile);
+                    ct.ThrowIfCancellationRequested();
+                }
             }
             else if (Directory.Exists(path))
             {
@@ -152,10 +155,6 @@ public sealed partial class GrepTool : ITool
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             return ToolResult.Error("grep cancelled");
-        }
-        catch (OperationCanceledException)
-        {
-            // maxResults short-circuit via linked CTS — fine
         }
 
         if (results.Count == 0)
@@ -181,7 +180,13 @@ public sealed partial class GrepTool : ITool
         Action<string, Exception> reportUnreadableDirectory)
     {
         // Parallel over files; shared results list guarded by lock.
-        // Early stop via cts when maxResults hit.
+        // Early stop is cooperative (maxResults is the normal, successful end
+        // of a search): cancelling a Parallel.ForEach token made the normal
+        // truncated-grep path throw OperationCanceledException and
+        // AggregateException on every worker, which polluted exception counters
+        // and never surfaced to the caller. Workers now leave their scan on the
+        // stop token without throwing; only a real caller cancellation throws,
+        // once, after the loop.
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var stop = linked.Token;
 
@@ -192,12 +197,11 @@ public sealed partial class GrepTool : ITool
             files,
             new ParallelOptions
             {
-                CancellationToken = stop,
                 MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount)
             },
             (file, state) =>
             {
-                if (stop.IsCancellationRequested || results.Count >= maxResults)
+                if (ct.IsCancellationRequested || stop.IsCancellationRequested || results.Count >= maxResults)
                 {
                     state.Stop();
                     return;
@@ -232,6 +236,7 @@ public sealed partial class GrepTool : ITool
                 }
             });
 
+        ct.ThrowIfCancellationRequested();
         return truncated;
     }
 
@@ -294,7 +299,8 @@ public sealed partial class GrepTool : ITool
             int lineNum = 0;
             while (reader.ReadLine() is { } line)
             {
-                ct.ThrowIfCancellationRequested();
+                if (ct.IsCancellationRequested)
+                    return;
                 lineNum++;
 
                 if (sink.Count >= maxResults)
@@ -308,10 +314,6 @@ public sealed partial class GrepTool : ITool
                 string display = line.Length > 400 ? string.Concat(line.AsSpan(0, 400), "…") : line;
                 sink.Add($"{file}:{lineNum}: {display}");
             }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception ex)
         {

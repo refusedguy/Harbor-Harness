@@ -366,6 +366,56 @@ public class GrepToolTests
     }
 
     [Test]
+    [NotInParallel]
+    public async Task ExecuteAsync_MaxResultsEarlyStop_DoesNotThrowCancellationExceptions()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"harbor-grep-truncate-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string body = string.Join('\n', Enumerable.Repeat("needle line with enough text to scan", 500));
+            for (int i = 0; i < 32; i++)
+            {
+                await File.WriteAllTextAsync(Path.Combine(tempDir, $"file-{i}.txt"), body);
+            }
+
+            int cancellationExceptions = 0;
+            void OnFirstChance(object? sender, System.Runtime.ExceptionServices.FirstChanceExceptionEventArgs e)
+            {
+                if (e.Exception is OperationCanceledException or AggregateException)
+                {
+                    Interlocked.Increment(ref cancellationExceptions);
+                }
+            }
+
+            var tool = new GrepTool(NullLogger<GrepTool>.Instance);
+            var args = JsonDocument.Parse(
+                $$"""{"pattern":"needle","path":"{{tempDir.Replace("\\", "\\\\")}}","maxResults":10}""").RootElement;
+            var ctx = TestAgents.CreateToolContext();
+
+            AppDomain.CurrentDomain.FirstChanceException += OnFirstChance;
+            try
+            {
+                var result = await tool.ExecuteAsync(args, ctx);
+
+                await Assert.That(result.IsError).IsFalse();
+                await Assert.That(result.Output).Contains("Found 10+ matches");
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.FirstChanceException -= OnFirstChance;
+            }
+
+            await Assert.That(cancellationExceptions).IsEqualTo(0)
+                .Because("hitting maxResults is the normal truncated-search outcome, not a cancellation failure");
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task GrepTool_UsesPooledBuilder_RelativeGate()
     {
         // #1097 (relative gate, one site): GrepTool.cs must build its result
