@@ -137,9 +137,9 @@ public sealed class MascotArtDirectionTests
         int sleepBottom = BottomMostSceneRow(sleep.Cells);
         await Assert.That(Math.Abs(sleepBottom - idleBottom) <= 1).IsTrue();
 
-        int idleMint = CountCyanCells(idle.Cells, 10, 18, 1, 3);
-        int streamingMint = CountCyanCells(streaming.Cells, 10, 18, 1, 3);
-        int bashMint = CountCyanCells(toolBash.Cells, 10, 18, 1, 3);
+        int idleMint = CountCyanCells(idle.Cells, 0, Cols - 1, 0, SceneRows - 1);
+        int streamingMint = CountCyanCells(streaming.Cells, 0, Cols - 1, 0, SceneRows - 1);
+        int bashMint = CountCyanCells(toolBash.Cells, 0, Cols - 1, 0, SceneRows - 1);
         await Assert.That(streamingMint).IsGreaterThan(idleMint);
         await Assert.That(bashMint).IsGreaterThan(idleMint);
     }

@@ -298,7 +298,7 @@ internal sealed class MascotSdfRenderer
 
                     uint argb = _pixels[index];
                     uint alpha = argb >> 24;
-                    if (alpha == 0)
+                    if (alpha == 0 || alpha > 130u)
                     {
                         continue;
                     }
