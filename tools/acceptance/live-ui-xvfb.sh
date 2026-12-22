@@ -6,7 +6,8 @@
 #     [--mode static|live|all|brand] [--config FILE|DIR] [--home DIR]
 #
 # Mode defaults to $LIVE_UI_MODE or static. Brand mode captures the 3D mascot
-# gallery (all three candidates, states, custom JSON pack, GIF ticks, logos).
+# gallery (all five candidates, states, custom JSON pack, key-state GIF ticks,
+# headless contact sheets for every art style, and logos).
 # Config defaults to $LIVE_UI_CONFIG (file or directory containing config.json).
 # HOME base defaults to $LIVE_UI_HOME or <out-dir>/work.
 #
@@ -34,6 +35,11 @@ Options:
 Environment:
   HARBOR_LIVE=1 and OPENROUTER_API_KEY enable live OpenRouter scenarios.
   LIVE_UI_MODE, LIVE_UI_CONFIG, LIVE_UI_HOME provide the option defaults.
+
+Brand mode captures portopus, seal, beacon, bosun-cat and hermit-shell in 3d
+and kitty modes, GIFs for every candidate/mode, and runs
+`harbor mascot render <id> --states all --mode kitty --style all` for all five
+built-ins plus samples/mascots/custom-demo.json into <out-dir>/contact-sheets.
 EOF
 }
 
@@ -553,7 +559,7 @@ capture_gif() {
   rm -rf "$frames_dir"
   mkdir -p "$frames_dir"
   local i=1
-  while [ "$i" -le 14 ]; do
+  while [ "$i" -le 24 ]; do
     import -window "$wid" "$frames_dir/frame-$(printf '%02d' "$i").png" 2>/dev/null || break
     sleep 0.12
     i=$((i + 1))
@@ -642,8 +648,24 @@ write_brand_animation_scenario() {
       ]
     }
 JSON
+    local phase_working=$((frames / 6))
+    local phase_approval=$((frames / 3))
+    local phase_cache=$((frames / 2))
+    local phase_boop=$(((frames * 2) / 3))
+    local phase_error=$(((frames * 5) / 6))
     local i=0
     while [ "$i" -lt "$frames" ]; do
+      if [ "$i" -eq "$phase_working" ]; then
+        printf ',\n    { "op": "mascotstate", "name": "working" }'
+      elif [ "$i" -eq "$phase_approval" ]; then
+        printf ',\n    { "op": "mascotstate", "name": "approval" }'
+      elif [ "$i" -eq "$phase_cache" ]; then
+        printf ',\n    { "op": "mascotstate", "name": "cachejackpot" }'
+      elif [ "$i" -eq "$phase_boop" ]; then
+        printf ',\n    { "op": "mascotstate", "name": "boop" },\n    { "op": "boop" }'
+      elif [ "$i" -eq "$phase_error" ]; then
+        printf ',\n    { "op": "mascotstate", "name": "error" }'
+      fi
       printf ',\n    { "op": "tick", "ms": 85 },\n    { "op": "frame" }'
       i=$((i + 1))
     done
@@ -766,9 +788,9 @@ render_brand_logos() {
 }
 
 run_brand() {
-  mkdir -p "$OUT_DIR/scenarios"
+  mkdir -p "$OUT_DIR/scenarios" "$OUT_DIR/contact-sheets"
   local candidate state mode
-  local candidates="portopus beacon bosun-cat hermit-shell"
+  local candidates="portopus seal beacon bosun-cat hermit-shell"
   local hybrid_states="welcome after-prompt idle tool-edit subagents approval cache-jackpot high-context compacting aborted dealwithit"
   local kitty_states="welcome tool-edit subagents approval cache-jackpot compacting aborted dealwithit"
   for candidate in $candidates; do
@@ -794,14 +816,21 @@ run_brand() {
   fi
   stop
   run_brand_custom_settings
-  run_brand_gif "portopus" "3d" 160
-  run_brand_gif "portopus" "kitty" 48
+  for candidate in $candidates; do
+    run_brand_gif "$candidate" "3d" 96
+    run_brand_gif "$candidate" "kitty" 40
+  done
+  for candidate in $candidates; do
+    "$BIN" mascot render "$candidate" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
+  done
+  "$BIN" mascot render "$BRAND_PACK" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
   render_brand_logos
   cat >"$OUT_DIR/README.txt" <<EOF
-Harbor brand gallery v2 (Ghostty + Xvfb)
-- brand-{portopus,beacon,bosun-cat,hermit-shell}-{welcome,after-prompt,idle,tool-edit,subagents,approval,cache-jackpot,high-context,compacting,aborted,dealwithit}-3d.png
-- brand-{portopus,beacon,bosun-cat,hermit-shell}-{welcome,tool-edit,subagents,approval,cache-jackpot,compacting,aborted,dealwithit}-kitty.png
-- brand-{portopus}-{3d,kitty}-tick.gif (when ImageMagick is available)
+Harbor brand gallery v3 (Ghostty + Xvfb)
+- brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{welcome,after-prompt,idle,tool-edit,subagents,approval,cache-jackpot,high-context,compacting,aborted,dealwithit}-3d.png
+- brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{welcome,tool-edit,subagents,approval,cache-jackpot,compacting,aborted,dealwithit}-kitty.png
+- brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{3d,kitty}-tick.gif (key states/motion, when ImageMagick is available)
+- contact-sheets/{portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo}-{cel,balatro,mix}.png and {portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo}-all.json
 - brand-custom-present.png / brand-custom-welcome.png / brand-custom-settings-pack.png / brand-custom-working.png
 - logos/*.png (all 15 SVG concepts, when rsvg-convert/ImageMagick is available)
 EOF
