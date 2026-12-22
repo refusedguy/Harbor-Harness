@@ -1,0 +1,28 @@
+{
+  "name": "brand-aborted",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "aborted",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "останови это", "id": "u1" },
+        { "role": "assistant", "text": "Ход отменён.", "id": "a1" }
+      ]
+    },
+    { "op": "quip", "name": "abort" },
+    { "op": "frame" }
+  ]
+}

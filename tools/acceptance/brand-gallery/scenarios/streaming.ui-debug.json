@@ -5,7 +5,7 @@
   "chrome": true,
   "sidebar": true,
   "tabs": false,
-  "mascot": "3d",
+  "mascot": "__MASCOT_MODE__",
   "quips": "off",
   "mascotCandidate": "__CANDIDATE__",
   "mascotState": "thinking",

@@ -1,0 +1,28 @@
+{
+  "name": "brand-cache-jackpot",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "cache-jackpot",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "прогони сборку", "id": "u1" },
+        { "role": "assistant", "text": "Готово, кэш тёплый.", "id": "a1" }
+      ]
+    },
+    { "op": "quip", "name": "cache", "count": 92 },
+    { "op": "frame" }
+  ]
+}

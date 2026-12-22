@@ -151,6 +151,7 @@ internal static class MascotScenes
             MascotCandidateId.BosunCat => 2.1f,
             MascotCandidateId.HermitShell => 3.0f,
             MascotCandidateId.HarborSeal => 0.5f,
+            _ => 0f,
         };
         scene.OffsetY = scene.ReducedMotion ? 0f : 0.010f * MathF.Sin((time * 1.7f) + phase);
 
@@ -275,6 +276,9 @@ internal static class MascotScenes
                 or MascotVisualState.Undo => scene.CacheHitRatio > MascotPalette.CacheBoostThreshold
                     ? new Vector3(1f, 0.86f, 0.42f)
                     : new Vector3(1f, 0.78f, 0.34f),
+            _ => scene.CacheHitRatio > MascotPalette.CacheBoostThreshold
+                ? new Vector3(1f, 0.86f, 0.42f)
+                : new Vector3(1f, 0.78f, 0.34f),
         },
         MascotMaterial.Tower => new Vector3(0.78f, 0.82f, 0.88f),
         MascotMaterial.TowerStripe => new Vector3(0.84f, 0.24f, 0.20f),
@@ -308,6 +312,7 @@ internal static class MascotScenes
                 or MascotVisualState.Success
                 or MascotVisualState.Restored
                 or MascotVisualState.Undo => new Vector3(0.78f, 0.97f, 1f),
+            _ => new Vector3(0.78f, 0.97f, 1f),
         },
         MascotMaterial.Orbiter => new Vector3(0.47f, 0.86f, 0.98f),
         _ => new Vector3(0.5f, 0.5f, 0.5f),

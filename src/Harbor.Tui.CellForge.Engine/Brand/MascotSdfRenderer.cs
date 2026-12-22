@@ -878,6 +878,7 @@ internal sealed class MascotSdfRenderer
             MascotCandidateId.BosunCat => OverlayBosunCat(color, hit, model, scene),
             MascotCandidateId.HermitShell => OverlayHermitShell(color, hit, model, scene),
             MascotCandidateId.HarborSeal => OverlaySeal(color, hit, world, model, scene),
+            _ => OverlaySeal(color, hit, world, model, scene),
         };
 
         color = ApplyStateOverlay(color, world, model, scene);
@@ -1019,6 +1020,7 @@ internal sealed class MascotSdfRenderer
             or MascotVisualState.Streaming
             or MascotVisualState.ToolRead
             or MascotVisualState.ToolEdit => CyanRgb,
+        _ => CyanRgb,
     };
 
     private static uint OverlaySeal(uint color, bool hit, Vector3 world, Vector3 model, MascotSceneParams scene)
@@ -1393,6 +1395,7 @@ internal sealed class MascotSdfRenderer
                 or MascotVisualState.UserTyping
                 or MascotVisualState.Streaming
                 or MascotVisualState.Boop => CatEyeRgb,
+            _ => CatEyeRgb,
         };
 
         for (int side = -1; side <= 1; side += 2)
@@ -1540,6 +1543,7 @@ internal sealed class MascotSdfRenderer
             MascotCandidateId.BosunCat => 0.132f,
             MascotCandidateId.HermitShell => 0.265f,
             MascotCandidateId.HarborSeal => 0.162f,
+            _ => 0.162f,
         };
         float slide = Math.Clamp(input.GlassesSlide, 0f, 1f);
         float centerY = baseY + ((1f - slide) * 0.45f);
@@ -1991,7 +1995,7 @@ internal sealed class MascotSdfRenderer
         }
     }
 
-    private void PlotParticleBraille(in MascotParticle particle, uint rimRgb)
+    private void PlotParticleBraille(MascotParticle particle, uint rimRgb)
     {
         int gridW = _cols * 2;
         int gridH = _rows * 4;

@@ -893,9 +893,9 @@ public static class MascotPackParser
                 errors.Add($"sdfPrimitives[{index}].color '{primitive.Color}' must be #RRGGBB");
                 return false;
             }
-            r = Convert.ToInt32(normalized.AsSpan(1, 2), 16) / 255f;
-            g = Convert.ToInt32(normalized.AsSpan(3, 2), 16) / 255f;
-            b = Convert.ToInt32(normalized.AsSpan(5, 2), 16) / 255f;
+            r = Convert.ToInt32(normalized.Substring(1, 2), 16) / 255f;
+            g = Convert.ToInt32(normalized.Substring(3, 2), 16) / 255f;
+            b = Convert.ToInt32(normalized.Substring(5, 2), 16) / 255f;
             return true;
         }
 

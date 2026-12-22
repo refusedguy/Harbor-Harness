@@ -295,7 +295,7 @@ public sealed class UserSettingsRaw
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
             MascotPack = string.IsNullOrWhiteSpace(MascotPack) ? defaults.MascotPack : MascotPack.Trim(),
-            MascotCandidate = NormalizeMascotCandidate(MascotCandidate),
+            MascotCandidate = UserSettings.NormalizeMascotCandidate(MascotCandidate),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,

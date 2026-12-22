@@ -441,8 +441,9 @@ write_brand_config() {
     "showSidebar": true,
     "sidebarMode": "auto",
     "mascot": "3d",
-    "quips": "en",
-    "quipLocale": "en",
+    "mascotCandidate": "custom:custom-demo",
+    "quips": "ru-memes",
+    "quipLocale": "ru",
     "mascotPack": "custom-demo",
     "resumeByCwd": false,
     "vimMode": false,
@@ -491,6 +492,7 @@ brand_present() {
   local rows="$4"
   local hold_ms="$5"
   local linger_ms="$6"
+  local inline_mode="${7:-off}"
 
   prepare_scenario "brand-$name"
   local log="$OUT_DIR/harbor-brand-$name.log"
@@ -507,6 +509,7 @@ brand_present() {
     XDG_DATA_HOME="$CUR_HOME/.local/share" \
     TMPDIR="$CUR_TMP" \
     HARBOR_TUI=cellforge HARBOR_SKIP_ONBOARDING=1 HARBOR_LOGLEVEL=Error \
+    HARBOR_INLINE_IMAGE="$inline_mode" \
     COLORTERM=truecolor TERM=xterm-256color \
     "$BIN" ui-debug "$scenario_file" --present --hold "$hold_ms" --linger "$linger_ms" \
     >"$log" 2>&1 &
@@ -576,26 +579,34 @@ render_brand_scenario() {
   local template="$1"
   local candidate="$2"
   local dest="$3"
-  sed -e "s/__CANDIDATE__/$candidate/g" -e "s|__PACK__|$BRAND_PACK|g" "$template" >"$dest"
+  local mode="${4:-3d}"
+  sed -e "s/__CANDIDATE__/$candidate/g" \
+      -e "s|__PACK__|$BRAND_PACK|g" \
+      -e "s/__MASCOT_MODE__/$mode/g" "$template" >"$dest"
 }
 
 run_brand_scenario() {
   local candidate="$1"
   local state="$2"
+  local mode="${3:-3d}"
   local template="$BRAND_SCENARIOS/$state.ui-debug.json"
-  local scenario_file="$OUT_DIR/scenarios/${state}-${candidate}.ui-debug.json"
+  local scenario_file="$OUT_DIR/scenarios/${state}-${candidate}-${mode}.ui-debug.json"
   mkdir -p "$OUT_DIR/scenarios"
-  render_brand_scenario "$template" "$candidate" "$scenario_file"
+  render_brand_scenario "$template" "$candidate" "$scenario_file" "$mode"
   local cols rows
   cols="$(scenario_value "$scenario_file" cols)"
   rows="$(scenario_value "$scenario_file" rows)"
   cols="${cols:-140}"
   rows="${rows:-40}"
-  brand_present "$candidate-$state" "$scenario_file" "$cols" "$rows" 400 8000
+  local inline_mode="off"
+  if [ "$mode" = "kitty" ]; then
+    inline_mode="kitty"
+  fi
+  brand_present "$candidate-$state-$mode" "$scenario_file" "$cols" "$rows" 400 8000 "$inline_mode"
   local wid
   wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
   if [ -n "$wid" ]; then
-    capture_window "brand-$candidate-$state" "$wid"
+    capture_window "brand-$candidate-$state-$mode" "$wid"
   fi
   stop
 }
@@ -603,6 +614,8 @@ run_brand_scenario() {
 write_brand_animation_scenario() {
   local candidate="$1"
   local dest="$2"
+  local mode="${3:-3d}"
+  local frames="${4:-160}"
   {
     cat <<JSON
 {
@@ -612,7 +625,7 @@ write_brand_animation_scenario() {
   "chrome": true,
   "sidebar": true,
   "tabs": false,
-  "mascot": "3d",
+  "mascot": "$mode",
   "quips": "off",
   "mascotCandidate": "$candidate",
   "mascotState": "thinking",
@@ -630,7 +643,7 @@ write_brand_animation_scenario() {
     }
 JSON
     local i=0
-    while [ "$i" -lt 160 ]; do
+    while [ "$i" -lt "$frames" ]; do
       printf ',\n    { "op": "tick", "ms": 85 },\n    { "op": "frame" }'
       i=$((i + 1))
     done
@@ -640,20 +653,26 @@ JSON
 
 run_brand_gif() {
   local candidate="$1"
-  local scenario_file="$OUT_DIR/scenarios/animation-${candidate}.ui-debug.json"
-  write_brand_animation_scenario "$candidate" "$scenario_file"
+  local mode="${2:-3d}"
+  local frames="${3:-160}"
+  local scenario_file="$OUT_DIR/scenarios/animation-${candidate}-${mode}.ui-debug.json"
+  write_brand_animation_scenario "$candidate" "$scenario_file" "$mode" "$frames"
   local cols rows
   cols="$(scenario_value "$scenario_file" cols)"
   rows="$(scenario_value "$scenario_file" rows)"
   cols="${cols:-140}"
   rows="${rows:-40}"
-  if ! brand_present "gif-$candidate" "$scenario_file" "$cols" "$rows" 85 15000; then
+  local inline_mode="off"
+  if [ "$mode" = "kitty" ]; then
+    inline_mode="kitty"
+  fi
+  if ! brand_present "gif-$candidate-$mode" "$scenario_file" "$cols" "$rows" 85 15000 "$inline_mode"; then
     return 0
   fi
   local wid
   wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
   if [ -n "$wid" ]; then
-    capture_gif "brand-$candidate-tick" "$wid"
+    capture_gif "brand-$candidate-$mode-tick" "$wid"
   fi
   stop
 }
@@ -748,20 +767,26 @@ render_brand_logos() {
 
 run_brand() {
   mkdir -p "$OUT_DIR/scenarios"
-  local candidate state
-  for candidate in seal portopus beacon; do
-    for state in welcome idle streaming subagents approval reconnecting error boop narrow-footer; do
-      run_brand_scenario "$candidate" "$state"
+  local candidate state mode
+  local candidates="portopus beacon bosun-cat hermit-shell"
+  local hybrid_states="welcome after-prompt idle tool-edit subagents approval cache-jackpot high-context compacting aborted dealwithit"
+  local kitty_states="welcome tool-edit subagents approval cache-jackpot compacting aborted dealwithit"
+  for candidate in $candidates; do
+    for state in $hybrid_states; do
+      run_brand_scenario "$candidate" "$state" "3d"
+    done
+    for state in $kitty_states; do
+      run_brand_scenario "$candidate" "$state" "kitty"
     done
   done
   local custom_scenario="$OUT_DIR/scenarios/custom-welcome.ui-debug.json"
-  render_brand_scenario "$BRAND_SCENARIOS/custom-welcome.ui-debug.json" seal "$custom_scenario"
+  render_brand_scenario "$BRAND_SCENARIOS/custom-welcome.ui-debug.json" portopus "$custom_scenario" "3d"
   local cols rows
   cols="$(scenario_value "$custom_scenario" cols)"
   rows="$(scenario_value "$custom_scenario" rows)"
   cols="${cols:-140}"
   rows="${rows:-40}"
-  brand_present "custom-welcome-present" "$custom_scenario" "$cols" "$rows" 400 8000
+  brand_present "custom-welcome-present" "$custom_scenario" "$cols" "$rows" 400 8000 "off"
   local wid
   wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
   if [ -n "$wid" ]; then
@@ -769,16 +794,16 @@ run_brand() {
   fi
   stop
   run_brand_custom_settings
-  for candidate in seal portopus beacon; do
-    run_brand_gif "$candidate"
-  done
+  run_brand_gif "portopus" "3d" 160
+  run_brand_gif "portopus" "kitty" 48
   render_brand_logos
   cat >"$OUT_DIR/README.txt" <<EOF
-Harbor brand gallery (Ghostty + Xvfb)
-- brand-{seal,portopus,beacon}-{welcome,idle,streaming,subagents,approval,reconnecting,error,boop,narrow-footer}.png
-- brand-{seal,portopus,beacon}-tick.gif (when ImageMagick is available)
+Harbor brand gallery v2 (Ghostty + Xvfb)
+- brand-{portopus,beacon,bosun-cat,hermit-shell}-{welcome,after-prompt,idle,tool-edit,subagents,approval,cache-jackpot,high-context,compacting,aborted,dealwithit}-3d.png
+- brand-{portopus,beacon,bosun-cat,hermit-shell}-{welcome,tool-edit,subagents,approval,cache-jackpot,compacting,aborted,dealwithit}-kitty.png
+- brand-{portopus}-{3d,kitty}-tick.gif (when ImageMagick is available)
 - brand-custom-present.png / brand-custom-welcome.png / brand-custom-settings-pack.png / brand-custom-working.png
-- logos/*.png (when rsvg-convert/ImageMagick is available)
+- logos/*.png (all 15 SVG concepts, when rsvg-convert/ImageMagick is available)
 EOF
 }
 

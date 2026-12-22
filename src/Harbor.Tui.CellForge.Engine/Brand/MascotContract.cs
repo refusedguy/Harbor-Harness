@@ -262,6 +262,7 @@ public static class MascotCandidates
         MascotCandidateId.BosunCat => "Bosun-Cat",
         MascotCandidateId.HermitShell => "Hermit-Shell",
         MascotCandidateId.HarborSeal => "Harbor Seal",
+        _ => "Portopus",
     };
 
     /// <summary>Caption shown beside the approval stamp when the state is Approval.</summary>
@@ -272,6 +273,7 @@ public static class MascotCandidates
         MascotCandidateId.BosunCat => "BOSUN APPROVED",
         MascotCandidateId.HermitShell => "SHELL APPROVED",
         MascotCandidateId.HarborSeal => "SEAL OF APPROVAL",
+        _ => "APPROVED",
     };
 
     /// <summary>Parses a known candidate wire name.</summary>
@@ -355,6 +357,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "~[•_•]~ ",
+            _ => "~[•_•]~ ",
         },
         MascotCandidateId.BeaconBuoy => state switch
         {
@@ -374,6 +377,7 @@ public static class MascotCandidates
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit
                 or MascotVisualState.Idle => "[(•_•)] ",
+            _ => "[(•_•)] ",
         },
         MascotCandidateId.BosunCat => state switch
         {
@@ -391,6 +395,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "( oᴥo ) ",
+            _ => "( oᴥo ) ",
         },
         MascotCandidateId.HermitShell => state switch
         {
@@ -410,6 +415,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => ">[_•_]> ",
+            _ => ">[_•_]> ",
         },
         MascotCandidateId.HarborSeal => state switch
         {
@@ -429,7 +435,9 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "( •ᴥ• ) ",
+            _ => "( •ᴥ• ) ",
         },
+        _ => "( •ᴥ• ) ",
     };
 
     /// <summary>Fixed 8-cell pure-ASCII footer glyph for a candidate and state.</summary>
@@ -452,6 +460,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "~[o_o]~ ",
+            _ => "~[o_o]~ ",
         },
         MascotCandidateId.BeaconBuoy => state switch
         {
@@ -471,6 +480,7 @@ public static class MascotCandidates
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit
                 or MascotVisualState.Idle => "[(o_o)] ",
+            _ => "[(o_o)] ",
         },
         MascotCandidateId.BosunCat => state switch
         {
@@ -488,6 +498,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "( o.o ) ",
+            _ => "( o.o ) ",
         },
         MascotCandidateId.HermitShell => state switch
         {
@@ -506,6 +517,7 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => ">[o_o]> ",
+            _ => ">[o_o]> ",
         },
         MascotCandidateId.HarborSeal => state switch
         {
@@ -525,7 +537,9 @@ public static class MascotCandidates
                 or MascotVisualState.Streaming
                 or MascotVisualState.ToolRead
                 or MascotVisualState.ToolEdit => "( o.o ) ",
+            _ => "( o.o ) ",
         },
+        _ => "( o.o ) ",
     };
 
     /// <summary>

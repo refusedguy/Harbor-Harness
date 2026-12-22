@@ -1,0 +1,28 @@
+{
+  "name": "brand-high-context",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "high-context",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "прочитай весь репо", "id": "u1" },
+        { "role": "assistant", "text": "Контекст почти полон.", "id": "a1" }
+      ]
+    },
+    { "op": "quip", "name": "context", "count": 88 },
+    { "op": "frame" }
+  ]
+}
