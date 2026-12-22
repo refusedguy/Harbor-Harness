@@ -704,6 +704,7 @@ internal static class JsonlLineParser
         string? output = null;
         bool isError = false;
         ToolErrorInfo? errorInfo = null;
+        string? spillPath = null;
 
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
@@ -730,6 +731,9 @@ internal static class JsonlLineParser
                 case ResultEntryProperty.ErrorInfo:
                     errorInfo = ParseErrorInfo(ref reader);
                     break;
+                case ResultEntryProperty.SpillPath:
+                    spillPath = reader.GetString();
+                    break;
                 default:
                     reader.Skip();
                     break;
@@ -742,6 +746,7 @@ internal static class JsonlLineParser
         return Result.Success<ToolResultEntry>(new ToolResultEntry(tcId, tn, output, isError)
         {
             ErrorInfo = errorInfo,
+            SpillPath = spillPath,
         });
     }
 
@@ -1017,7 +1022,7 @@ internal static class JsonlLineParser
     private enum AttachmentProperty : byte { Other, Path, MimeType, Width, Height, Data }
     private enum AssistantProperty : byte { Other, Parts, StopReason, Usage, Model, IsSummary, SummaryFirstKeptId }
     private enum ToolResultProperty : byte { Other, Results }
-    private enum ResultEntryProperty : byte { Other, ToolCallId, ToolName, Output, IsError, ErrorInfo }
+    private enum ResultEntryProperty : byte { Other, ToolCallId, ToolName, Output, IsError, ErrorInfo, SpillPath }
     private enum PartProperty : byte { Other, Type, Text, Id, ToolName, Args, Path, MimeType, SizeBytes }
 
     private static LineProperty MatchLineProperty(ReadOnlySpan<byte> p) => p switch
@@ -1078,6 +1083,7 @@ internal static class JsonlLineParser
         // PascalCase one costs one comparison and keeps a hand-edited file
         // readable.
         var x when x.SequenceEqual("errorInfo"u8) || x.SequenceEqual("ErrorInfo"u8) => ResultEntryProperty.ErrorInfo,
+        var x when x.SequenceEqual("spillPath"u8) || x.SequenceEqual("SpillPath"u8) => ResultEntryProperty.SpillPath,
         _ => ResultEntryProperty.Other
     };
 

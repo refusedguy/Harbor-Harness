@@ -571,6 +571,20 @@ public sealed partial record ToolResultEntry
     public IReadOnlyList<DeferredToolContext>? DeferredContexts { get; init; }
 
     /// <summary>
+    ///     Optional path of the spill file holding the full output when the
+    ///     persisted JSONL output is a preview. Null for ordinary entries.
+    /// </summary>
+    /// <remarks>
+    ///     JSONL persistence writes a preview plus this locator so a large
+    ///     tool result is stored once in the spill file; the reader hydrates
+    ///     the full output from the referenced file. Omitted from the JSON
+    ///     when null so pre-existing session lines keep their byte shape.
+    /// </remarks>
+    [MemoryPackIgnore]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SpillPath { get; init; }
+
+    /// <summary>
     ///     Optional metadata. Excluded from MemoryPack serialization because
     ///     <see cref="object" /> is not safely serializable across assembly boundaries.
     /// </summary>

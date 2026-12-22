@@ -5,6 +5,7 @@
 // records: header decode, full-file message parse, and the line classifiers
 // the rewrite paths reuse.
 
+using Harbor.Abstractions.Tools;
 using Microsoft.Extensions.Logging;
 
 namespace Harbor.Storage.Jsonl;
@@ -339,6 +340,170 @@ internal static class SessionFileReader
 
             return won.Snapshot;
         });
+    }
+
+    /// <summary>
+    ///     Hydrate every spilled tool result in a snapshot from its spill file.
+    ///     A missing spill file leaves the stored preview in place and logs the
+    ///     loss; the rest of the snapshot is still returned.
+    /// </summary>
+    internal static async Task<MessageReadSnapshot> HydrateSnapshotAsync(
+        MessageReadSnapshot snapshot,
+        string sessionId,
+        IToolOutputSpillStore spillStore,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var cache = new Dictionary<AgentMessage, AgentMessage>(
+            ReferenceEqualityComparer.Instance);
+        IReadOnlyList<SessionLogEntry>? log = snapshot.Log;
+        if (log is { Count: > 0 })
+        {
+            var hydratedLog = new List<SessionLogEntry>(log.Count);
+            bool logChanged = false;
+            for (int i = 0; i < log.Count; i++)
+            {
+                SessionLogEntry entry = log[i];
+                if (entry.Message is not { } message)
+                {
+                    hydratedLog.Add(entry);
+                    continue;
+                }
+
+                AgentMessage hydrated = await HydrateCachedAsync(
+                    message, cache, sessionId, spillStore, logger, ct).ConfigureAwait(false);
+                if (!ReferenceEquals(hydrated, message))
+                {
+                    logChanged = true;
+                    hydratedLog.Add(entry with { Message = hydrated });
+                }
+                else
+                {
+                    hydratedLog.Add(entry);
+                }
+            }
+
+            if (logChanged)
+            {
+                log = hydratedLog;
+            }
+        }
+
+        IReadOnlyList<AgentMessage> messages = snapshot.Messages;
+        if (messages.Count > 0)
+        {
+            AgentMessage[]? hydratedMessages = null;
+            for (int i = 0; i < messages.Count; i++)
+            {
+                AgentMessage message = messages[i];
+                AgentMessage hydrated = await HydrateCachedAsync(
+                    message, cache, sessionId, spillStore, logger, ct).ConfigureAwait(false);
+                if (!ReferenceEquals(hydrated, message))
+                {
+                    hydratedMessages ??= messages.ToArray();
+                }
+
+                if (hydratedMessages is not null)
+                {
+                    hydratedMessages[i] = hydrated;
+                }
+            }
+
+            if (hydratedMessages is not null)
+            {
+                messages = hydratedMessages;
+            }
+        }
+
+        return ReferenceEquals(messages, snapshot.Messages) && ReferenceEquals(log, snapshot.Log)
+            ? snapshot
+            : snapshot with { Messages = messages, Log = log };
+    }
+
+    /// <summary>Hydrate a page's messages from their spill files.</summary>
+    internal static async Task<IReadOnlyList<AgentMessage>> HydrateMessagesAsync(
+        IReadOnlyList<AgentMessage> messages,
+        string sessionId,
+        IToolOutputSpillStore spillStore,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        AgentMessage[]? hydratedMessages = null;
+        for (int i = 0; i < messages.Count; i++)
+        {
+            AgentMessage message = messages[i];
+            AgentMessage hydrated = await HydrateMessageAsync(
+                message, sessionId, spillStore, logger, ct).ConfigureAwait(false);
+            if (!ReferenceEquals(hydrated, message))
+            {
+                hydratedMessages ??= messages.ToArray();
+            }
+
+            if (hydratedMessages is not null)
+            {
+                hydratedMessages[i] = hydrated;
+            }
+        }
+
+        return hydratedMessages ?? messages;
+    }
+
+    private static async Task<AgentMessage> HydrateCachedAsync(
+        AgentMessage message,
+        Dictionary<AgentMessage, AgentMessage> cache,
+        string sessionId,
+        IToolOutputSpillStore spillStore,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (cache.TryGetValue(message, out AgentMessage? cached))
+        {
+            return cached;
+        }
+
+        AgentMessage hydrated = await HydrateMessageAsync(
+            message, sessionId, spillStore, logger, ct).ConfigureAwait(false);
+        cache[message] = hydrated;
+        return hydrated;
+    }
+
+    private static async Task<AgentMessage> HydrateMessageAsync(
+        AgentMessage message,
+        string sessionId,
+        IToolOutputSpillStore spillStore,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        if (message is not ToolResultMessage toolResult)
+        {
+            return message;
+        }
+
+        ToolResultEntry[]? entries = null;
+        IReadOnlyList<ToolResultEntry> results = toolResult.Results;
+        for (int i = 0; i < results.Count; i++)
+        {
+            ToolResultEntry entry = results[i];
+            if (string.IsNullOrEmpty(entry.SpillPath))
+            {
+                continue;
+            }
+
+            Result<string> read = await spillStore.ReadAsync(
+                sessionId, entry.SpillPath!, ct).ConfigureAwait(false);
+            if (read.IsSuccess)
+            {
+                entries ??= results.ToArray();
+                entries[i] = entry with { Output = read.Value, SpillPath = null };
+            }
+            else
+            {
+                SessionFileReaderLog.SpillOutputUnavailable(
+                    logger, sessionId, entry.SpillPath!, read.Error);
+            }
+        }
+
+        return entries is null ? message : toolResult with { Results = entries };
     }
 
     /// <summary>
@@ -1039,4 +1204,7 @@ internal static partial class SessionFileReaderLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Session {SessionId} ends with a record that could not be decoded: the write was cut at the tail. The rest of the session was read; the interrupted record is reported as unreadable.")]
     public static partial void TruncatedTailSkipped(ILogger logger, string sessionId);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Session {SessionId} references spill output {Path}, but it could not be read ({Error}); returning the stored preview.")]
+    public static partial void SpillOutputUnavailable(ILogger logger, string sessionId, string path, string error);
 }

@@ -214,6 +214,7 @@ internal static class JsonlMessageCodec
             {
                 DeferredContexts = r.DeferredContexts,
                 ErrorInfo = r.ErrorInfo,
+                SpillPath = r.SpillPath,
             };
         }
 
@@ -519,6 +520,7 @@ internal static class JsonlMessageCodec
             {
                 DeferredContexts = DecodeDeferredContexts(rEl),
                 ErrorInfo = DecodeErrorInfo(rEl),
+                SpillPath = JsonArgs.GetFirstString(rEl, "spillPath", "SpillPath"),
             });
         }
 

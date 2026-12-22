@@ -114,9 +114,67 @@ public static class ToolOutputSpillPolicy
     ///     The default time-to-live of a session's spill directory, in hours.
     /// </summary>
     /// <remarks>
-    ///     The spill area is a scratch pad, not an archive: the full output
-    ///     also lives in the session log, and the file exists so the model can
-    ///     re-read it DURING the run.
+    ///     The spill area is retained while its session log still exists; a
+    ///     session directory whose log is gone is eligible for removal after
+    ///     this window.
     /// </remarks>
     public const int DefaultTtlHours = 24;
+
+    /// <summary>
+    ///     Whether context pruning was disabled for this process. Only an
+    ///     explicit truthy value ("1" or "true", case-insensitive) counts.
+    /// </summary>
+    public static bool IsPruneDisabled
+    {
+        get
+        {
+            string? value = Environment.GetEnvironmentVariable("HARBOR_DISABLE_PRUNE");
+            return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    ///     Build the model-facing preview for an output that was spilled: the
+    ///     head of the output plus the locator to read or grep the spill file.
+    /// </summary>
+    /// <param name="output">The full tool output.</param>
+    /// <param name="spill">The stored spill pointer.</param>
+    /// <param name="maxInlineChars">The inline character budget.</param>
+    /// <returns>The preview text.</returns>
+    public static string FormatPreview(string output, ToolOutputSpill spill, int maxInlineChars)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(spill);
+
+        int lineCount = CountLines(output);
+        string lines = lineCount > 0 ? $" across {lineCount} line(s)" : string.Empty;
+        string note =
+            $"\n…[spilled: this output is {spill.CharCount} chars{lines} and did not fit the context. "
+            + $"Full output: {spill.Path} ({spill.SizeBytes} bytes). "
+            + $"Read it back with spill_read (not read) {{\"path\": \"{spill.Path}\", \"offset\": 1, \"limit\": 200}}, "
+            + $"or search it with grep {{\"pattern\": \"...\", \"path\": \"{spill.Path}\"}}]";
+
+        return output.Length <= maxInlineChars
+            ? string.Concat(output, note)
+            : string.Concat(output.AsSpan(0, maxInlineChars), note);
+    }
+
+    private static int CountLines(string text)
+    {
+        if (text.Length == 0)
+        {
+            return 0;
+        }
+
+        int lines = 1;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                lines++;
+            }
+        }
+
+        return text[^1] == '\n' ? lines - 1 : lines;
+    }
 }

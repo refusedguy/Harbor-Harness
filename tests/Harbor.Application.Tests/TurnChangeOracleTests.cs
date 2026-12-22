@@ -266,6 +266,39 @@ public class TurnChangeOracleTests
         }
     }
 
+    // ── Logging ─────────────────────────────────────────────────────────────
+
+    [Test]
+    public async Task TurnWithoutChanges_LogsAtDebug_NotInformation()
+    {
+        using var temp = new TempDirScope("harbor-1745-log");
+        var bus = new FakeEventBus();
+        var logger = new CapturingLogger<TurnChangeOracle>();
+        using var oracle = new TurnChangeOracle(bus, logger) { Root = temp.Path };
+
+        await RunTurnAsync(bus, temp.Path, 1, new ToolCall("read", "notes.md", null));
+
+        await Assert.That(logger.Capture.MessagesAtOrAbove(Microsoft.Extensions.Logging.LogLevel.Information))
+            .IsEmpty()
+            .Because("a turn with no file changes must not write one INFO line per turn");
+        await Assert.That(logger.Capture.MessagesFor(4)).Contains("Turn 1: no file changes");
+    }
+
+    [Test]
+    public async Task TurnWithChanges_LogsAtInformation()
+    {
+        using var temp = new TempDirScope("harbor-1745-log");
+        var bus = new FakeEventBus();
+        var logger = new CapturingLogger<TurnChangeOracle>();
+        using var oracle = new TurnChangeOracle(bus, logger) { Root = temp.Path };
+
+        await RunTurnAsync(bus, temp.Path, 1, new ToolCall("write", "notes.md", "hello"));
+
+        await Assert.That(logger.Capture.MessagesFor(1)).Contains("Turn 1: 1 file(s) changed");
+        await Assert.That(logger.Capture.MessagesAtOrAbove(Microsoft.Extensions.Logging.LogLevel.Information))
+            .IsNotEmpty();
+    }
+
     // ── The driver ──────────────────────────────────────────────────────────
 
     /// <summary>

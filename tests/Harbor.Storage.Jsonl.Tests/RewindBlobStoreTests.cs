@@ -125,6 +125,35 @@ public class RewindBlobStoreTests
     }
 
     [Test]
+    public async Task Read_OpensObjectWithReadWriteAndDeleteSharing()
+    {
+        string root = NewSessionDirectory();
+        try
+        {
+            var store = new RewindBlobStore(root);
+            byte[] content = "shared-open"u8.ToArray();
+            string hash = store.Store(content)!;
+            string objectPath = Path.Combine(root, "objects", hash);
+
+            // A holder with write access and delete sharing models the Windows
+            // writers/readers racing around the publish rename. File.ReadAllBytes
+            // opens with FileShare.Read only and fails the sharing check here.
+            using (var holder = new FileStream(
+                       objectPath, FileMode.Open, FileAccess.ReadWrite,
+                       FileShare.ReadWrite | FileShare.Delete))
+            {
+                byte[]? read = store.Read(hash);
+                await Assert.That(read).IsNotNull();
+                await Assert.That(read!.SequenceEqual(content)).IsTrue();
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public async Task Store_ConcurrentWritersExposeOnlyWholeObjects()
     {
         string root = NewSessionDirectory();

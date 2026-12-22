@@ -88,6 +88,92 @@ public class SessionSnapshotRetryPolicyTests
     }
 
     [Test]
+    [NotInParallel]
+    public async Task ExecuteAsync_MovingFileRetry_DoesNotStallForTransportBackoff()
+    {
+        // Regression for subagent parent-turn stalls: a concurrent append makes
+        // one snapshot attempt unstable, and the retry used to sleep the 200 ms
+        // transport default. A local file race must settle on the short ladder.
+        int calls = 0;
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+        string result = await SessionSnapshotRetryPolicy.ExecuteAsync(
+            attempt: _ =>
+            {
+                calls++;
+                return Task.FromResult(calls < 2 ? "moving" : "settled");
+            },
+            isComplete: value => value == "settled",
+            CancellationToken.None);
+
+        stopwatch.Stop();
+
+        await Assert.That(result).IsEqualTo("settled");
+        await Assert.That(calls).IsEqualTo(2);
+        await Assert.That(stopwatch.ElapsedMilliseconds)
+            .IsLessThan((long)(TransientFailurePolicy.DefaultFirstRetryDelay.TotalMilliseconds * 0.75))
+            .Because(
+                $"a local snapshot race retried after {stopwatch.ElapsedMilliseconds} ms; "
+                + $"the transport backoff is {TransientFailurePolicy.DefaultFirstRetryDelay.TotalMilliseconds} ms");
+    }
+
+    [Test]
+    [NotInParallel]
+    public async Task ExecuteAsync_FileGrowthRace_RetriesAndSettlesOnTheNewGeneration()
+    {
+        string path = Path.Combine(
+            Path.GetTempPath(), $"harbor-snapshot-race-{Guid.NewGuid():N}.txt");
+        try
+        {
+            await File.WriteAllTextAsync(path, "header\n");
+            int calls = 0;
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
+            string result = await SessionSnapshotRetryPolicy.ExecuteAsync(
+                attempt: _ =>
+                {
+                    calls++;
+                    if (calls == 1)
+                    {
+                        // A concurrent append lands while this attempt is in flight,
+                        // so the reader's pre/post stat pairing reports instability.
+                        File.AppendAllText(path, "appended\n");
+                        return Task.FromResult("header\n");
+                    }
+
+                    return Task.FromResult(File.ReadAllText(path));
+                },
+                isComplete: value => value.Contains("appended", StringComparison.Ordinal),
+                CancellationToken.None);
+
+            stopwatch.Stop();
+            await Assert.That(result).Contains("appended");
+            await Assert.That(calls).IsEqualTo(2);
+            await Assert.That(stopwatch.ElapsedMilliseconds)
+                .IsLessThan((long)(TransientFailurePolicy.DefaultFirstRetryDelay.TotalMilliseconds * 0.75));
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Test]
+    public async Task RetryDelay_StaysInsideTheLocalFileBounds()
+    {
+        for (int attempt = 1; attempt <= TransientFailurePolicy.DefaultMaxAttempts; attempt++)
+        {
+            TimeSpan delay = SessionSnapshotRetryPolicy.RetryDelay(attempt);
+            await Assert.That(delay).IsGreaterThan(TimeSpan.Zero);
+            await Assert.That(delay.TotalMilliseconds)
+                .IsLessThanOrEqualTo(50d)
+                .Because("the snapshot retry step is capped for a local file append race");
+            await Assert.That(delay.TotalMilliseconds)
+                .IsLessThan(TransientFailurePolicy.DefaultFirstRetryDelay.TotalMilliseconds);
+        }
+    }
+
+    [Test]
     public async Task ExecuteAsync_CancelledToken_ThrowsWithoutRunning()
     {
         using var cts = new CancellationTokenSource();

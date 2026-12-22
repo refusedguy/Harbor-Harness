@@ -56,7 +56,7 @@ public sealed partial class JsonlSessionStore : IPagedSessionStore
                 sessionFile, sessionId, limit, beforeMessageId, cachedWindow, ct))
             .ConfigureAwait(false);
 
-        return tail.Map(result =>
+        return await tail.Bind(async result =>
         {
             if (result.Page.IsTailTruncated)
             {
@@ -76,10 +76,17 @@ public sealed partial class JsonlSessionStore : IPagedSessionStore
                 RemoveTailCacheEntry(sessionId);
             }
 
-            return new SessionMessagePage(
-                result.Page.Messages,
+            IReadOnlyList<AgentMessage> pageMessages = result.Page.Messages;
+            if (_spillStore is not null)
+            {
+                pageMessages = await SessionFileReader.HydrateMessagesAsync(
+                    pageMessages, sessionId, _spillStore, _logger, ct).ConfigureAwait(false);
+            }
+
+            return Result.Success(new SessionMessagePage(
+                pageMessages,
                 result.Page.HasEarlier,
-                result.Page.NextCursor);
-        });
+                result.Page.NextCursor));
+        }).ConfigureAwait(false);
     }
 }

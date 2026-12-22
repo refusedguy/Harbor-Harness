@@ -94,6 +94,14 @@ public class TurnRunnerToolTableReuseTests
 
     private static readonly JsonDocument SchemaDoc = JsonDocument.Parse("""{"type":"object"}""");
 
+    private static readonly LlmEvent[][] TextOnlyScripts =
+    [
+        [
+            TestEvents.TextDelta(delta: "done"),
+            TestEvents.StepFinish(usage: new Usage(1, 1)),
+        ],
+    ];
+
     private sealed class NoopTool(string name) : ITool
     {
         public ToolName Name => ToolName.Create(name);
@@ -231,14 +239,7 @@ public class TurnRunnerToolTableReuseTests
         },
     ]);
 
-    private static ScriptedLlmClient TextOnlyClient() => new(
-    [
-        new LlmEvent[]
-        {
-            TestEvents.TextDelta(delta: "done"),
-            TestEvents.StepFinish(usage: new Usage(1, 1)),
-        },
-    ]);
+    private static ScriptedLlmClient TextOnlyClient() => new(TextOnlyScripts);
 
     [Test]
     public async Task RunAsync_ReusesToolTableAcrossTurns()
@@ -376,6 +377,12 @@ public class TurnRunnerToolTableReuseTests
             Skip.Test("GC accounting varies across OS runtimes; this Linux-only wall-time/allocation tripwire is skipped here.");
             return;
         }
+
+        // TUnit's HTML reporter attaches a listener to every ActivitySource for
+        // the test's own ambient span. Detach that ambient activity so the
+        // budget measures the runner's own turn cost rather than test-runner
+        // span propagation.
+        Activity.Current = null;
 
         var agent = ToolAgent(maxSteps: 5);
         var registry = new StableToolRegistry(NumberedTools(ToolCount));

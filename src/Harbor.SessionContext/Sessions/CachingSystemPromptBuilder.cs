@@ -314,9 +314,10 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
     /// </remarks>
     private static string ComputeKey(SystemPromptContext context)
     {
-        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        var schemaBuffer = new ArrayBufferWriter<byte>(256);
-        using var schemaWriter = new Utf8JsonWriter(schemaBuffer, new JsonWriterOptions { SkipValidation = true });
+        KeyHashScratch scratch = KeyHashScratch.ThreadInstance;
+        IncrementalHash hash = scratch.Hash;
+        ArrayBufferWriter<byte> schemaBuffer = scratch.SchemaBuffer;
+        Utf8JsonWriter schemaWriter = scratch.SchemaWriter;
 
         AppendField(hash, context.Agent.Name.Value);
         AppendField(hash, context.Agent.DisplayName);
@@ -378,7 +379,34 @@ public sealed class CachingSystemPromptBuilder(ISystemPromptBuilder inner) : ISy
         AppendField(hash, context.McpInstructions);
         AppendField(hash, context.WorkingDirectory);
 
-        return Convert.ToHexString(hash.GetHashAndReset());
+        Span<byte> digest = stackalloc byte[32];
+        hash.GetHashAndReset(digest);
+        return Convert.ToHexString(digest);
+    }
+
+    /// <summary>
+    ///     Per-thread reusable hash scratch so cache-key derivation does not
+    ///     allocate an IncrementalHash, ArrayBufferWriter and Utf8JsonWriter on
+    ///     every turn. The objects are reset per key and never escape.
+    /// </summary>
+    private sealed class KeyHashScratch
+    {
+        [ThreadStatic]
+        private static KeyHashScratch? t_instance;
+
+        private KeyHashScratch()
+        {
+            SchemaBuffer = new ArrayBufferWriter<byte>(256);
+            SchemaWriter = new Utf8JsonWriter(SchemaBuffer, new JsonWriterOptions { SkipValidation = true });
+        }
+
+        public static KeyHashScratch ThreadInstance => t_instance ??= new KeyHashScratch();
+
+        public IncrementalHash Hash { get; } = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        public ArrayBufferWriter<byte> SchemaBuffer { get; }
+
+        public Utf8JsonWriter SchemaWriter { get; }
     }
 
     /// <summary>

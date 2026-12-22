@@ -110,58 +110,8 @@ public static class ToolResultContextTrim
     /// <param name="spill">Where the full output went.</param>
     /// <param name="maxInlineChars">The inline budget, in characters.</param>
     /// <returns>The preview and the locator.</returns>
-    private static string Preview(string output, ToolOutputSpill spill, int maxInlineChars)
-    {
-        int lineCount = CountLines(output);
-        string lines = lineCount > 0 ? $" across {lineCount} line(s)" : string.Empty;
-        string note =
-            $"\n…[spilled: this output is {spill.CharCount} chars{lines} and did not fit the context. "
-            + $"Full output: {spill.Path} ({spill.SizeBytes} bytes). "
-            + $"Read it back with spill_read (not read) {{\"path\": \"{spill.Path}\", \"offset\": 1, \"limit\": 200}}, "
-            + $"or search it with grep {{\"pattern\": \"...\", \"path\": \"{spill.Path}\"}}]";
+    private static string Preview(string output, ToolOutputSpill spill, int maxInlineChars) =>
+        ToolOutputSpillPolicy.FormatPreview(output, spill, maxInlineChars);
 
-        // The head is concatenated as a SPAN: the preview is a fresh string
-        // either way, and slicing the source would allocate a second one.
-        return output.Length <= maxInlineChars
-            ? string.Concat(output, note)
-            : string.Concat(output.AsSpan(0, maxInlineChars), note);
-    }
-
-    /// <summary>
-    ///     Line count matching the spill reader's numbering: a trailing newline
-    ///     terminates the last line instead of opening an empty one.
-    /// </summary>
-    private static int CountLines(string text)
-    {
-        if (text.Length == 0)
-        {
-            return 0;
-        }
-
-        int lines = 1;
-        for (int i = 0; i < text.Length; i++)
-        {
-            if (text[i] == '\n')
-            {
-                lines++;
-            }
-        }
-
-        return text[^1] == '\n' ? lines - 1 : lines;
-    }
-
-    /// <summary>
-    ///     Whether context pruning was disabled for this process. Only an
-    ///     explicit truthy value ("1" or "true", case-insensitive) counts; unset
-    ///     keeps the historical cap so a stray variable cannot change what the
-    ///     model sees.
-    /// </summary>
-    private static bool PruneDisabled
-    {
-        get
-        {
-            string? value = Environment.GetEnvironmentVariable("HARBOR_DISABLE_PRUNE");
-            return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
-        }
-    }
+    private static bool PruneDisabled => ToolOutputSpillPolicy.IsPruneDisabled;
 }

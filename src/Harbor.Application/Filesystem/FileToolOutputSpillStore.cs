@@ -48,6 +48,7 @@ public sealed class FileToolOutputSpillStore : IToolOutputSpillStore
 
     private readonly string _root;
     private readonly TimeSpan _ttl;
+    private readonly string? _sessionsDirectory;
     private readonly ILogger<FileToolOutputSpillStore> _logger;
 
     /// <summary>
@@ -56,14 +57,21 @@ public sealed class FileToolOutputSpillStore : IToolOutputSpillStore
     /// <param name="logger">Logger for the failure trail.</param>
     /// <param name="root">The root of the spill area; defaults to <c>$HARBOR_HOME/spill</c>.</param>
     /// <param name="ttl">How long a session's spill directory is kept; defaults to 24 hours.</param>
+    /// <param name="sessionsDirectory">
+    ///     The JSONL sessions directory. When set, a spill directory whose
+    ///     session log still exists is never swept, because the session line
+    ///     references it for replay; orphan directories age out on the TTL.
+    /// </param>
     public FileToolOutputSpillStore(
         ILogger<FileToolOutputSpillStore> logger,
         string? root = null,
-        TimeSpan? ttl = null)
+        TimeSpan? ttl = null,
+        string? sessionsDirectory = null)
     {
         _logger = logger;
         _root = root ?? ToolOutputSpillLayout.DefaultRoot;
         _ttl = ttl ?? TimeSpan.FromHours(ToolOutputSpillPolicy.DefaultTtlHours);
+        _sessionsDirectory = sessionsDirectory;
     }
 
     /// <inheritdoc />
@@ -188,6 +196,20 @@ public sealed class FileToolOutputSpillStore : IToolOutputSpillStore
             }
 
             DateTime cutoff = DateTime.UtcNow - _ttl;
+            HashSet<string>? liveSessions = null;
+            if (_sessionsDirectory is not null && Directory.Exists(_sessionsDirectory))
+            {
+                liveSessions = new HashSet<string>(StringComparer.Ordinal);
+                foreach (string sessionFile in Directory.EnumerateFiles(_sessionsDirectory, "*.jsonl"))
+                {
+                    string sessionId = Path.GetFileNameWithoutExtension(sessionFile);
+                    if (sessionId.Length > 0)
+                    {
+                        liveSessions.Add(ToolOutputSpillLayout.SessionKey(sessionId));
+                    }
+                }
+            }
+
             int removed = 0;
             foreach (string directory in Directory.EnumerateDirectories(_root))
             {
@@ -196,6 +218,11 @@ public sealed class FileToolOutputSpillStore : IToolOutputSpillStore
                 // A link is never followed out of the spill area: the area holds
                 // what this store wrote, and a link inside it is not that.
                 if (info.LinkTarget is not null)
+                {
+                    continue;
+                }
+
+                if (liveSessions is not null && liveSessions.Contains(info.Name))
                 {
                     continue;
                 }
