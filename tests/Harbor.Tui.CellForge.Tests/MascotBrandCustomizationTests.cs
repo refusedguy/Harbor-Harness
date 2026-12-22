@@ -136,7 +136,7 @@ public sealed class MascotBrandCustomizationTests
         Cell frameCell = buffer.Get(bubble.LastRect.X, bubble.LastRect.Y);
         await Assert.That(PackedColor.FromRaw(frameCell.Bg)).IsEqualTo(GenericPalette.Panel);
         Cell textCell = buffer.Get(bubble.LastRect.X + 1, bubble.LastRect.Y + 1);
-        await Assert.That(PackedColor.FromRaw(textCell.Fg)).IsEqualTo(PackedColor.FromRaw(MascotPalette.White.Raw));
+        await Assert.That(PackedColor.FromRaw(textCell.Fg)).IsEqualTo(PackedColor.FromRaw(Harbor.Tui.CellForge.Brand.MascotPalette.White.Raw));
         await Assert.That(PackedColor.FromRaw(textCell.Bg)).IsEqualTo(GenericPalette.Panel);
 
         MascotCanvasFrame frame = MascotPack.Seal.TrackFor(MascotPackState.Idle)!.Frames[0];
