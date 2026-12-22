@@ -280,17 +280,23 @@ public sealed class InlineImageLayer : IInlineImageSink
     /// copying the painted grid into BACK and diffing it — Skip mirrors
     /// silently, so FRONT still matches BACK after the frame.
     /// </summary>
-    public void ApplySkip(EngineCells.ScreenBuffer buffer)
+    public void ApplySkip(EngineCells.ScreenBuffer buffer) => ApplySkipCore(buffer, skipFreshPlacements: true);
+
+    /// <summary>
+    /// Frame-path variant: a brand-new or resized placement leaves its
+    /// underlying cells to the diff for one frame so transparent image pixels
+    /// blend with the app's canvas background, not the terminal default.
+    /// Unchanged rects from the previous frame still take Skip.
+    /// </summary>
+    public void ApplySkipForFrame(EngineCells.ScreenBuffer buffer) => ApplySkipCore(buffer, skipFreshPlacements: false);
+
+    private void ApplySkipCore(EngineCells.ScreenBuffer buffer, bool skipFreshPlacements)
     {
         ArgumentNullException.ThrowIfNull(buffer);
         for (int i = 0; i < _count; i++)
         {
             var cells = _placements[i].Cells;
-            // A brand-new or resized placement needs its underlying cells
-            // written once so transparent image pixels blend with the app's
-            // canvas background, not the terminal's default background. Only
-            // an unchanged rect from the previous frame stays Skip.
-            if (!_hasLastFrame || !RectSeenLastFrame(cells))
+            if (!skipFreshPlacements && (!_hasLastFrame || !RectSeenLastFrame(cells)))
             {
                 continue;
             }
