@@ -3458,6 +3458,7 @@ internal sealed class MascotSdfRenderer
             return;
         }
 
+        bool hybrid = _pixelWidth <= 128;
         for (int gy = 0; gy < sceneGridH; gy++)
         {
             float my = _worldHalfHeight - (((float)gy / (sceneGridH - 1)) * _worldHalfHeight * 2f);
@@ -3468,7 +3469,14 @@ internal sealed class MascotSdfRenderer
                 float beam = BeaconBeamIntensity(new Vector3(mx, my, 0f), scene, out uint beamColor);
                 if (beam > 0.06f)
                 {
-                    PlotBrailleDot(gx, gy, beamColor, (byte)Math.Clamp((int)(beam * 400f), 60, 255));
+                    if (!hybrid || (((gx + gy) & 1) == 0))
+                    {
+                        PlotBrailleDot(
+                            gx,
+                            gy,
+                            beamColor,
+                            (byte)Math.Clamp((int)(beam * (hybrid ? 220f : 400f)), hybrid ? 40 : 60, 255));
+                    }
                 }
                 else if (MascotVisualStateInfo.IsAlert(scene.State))
                 {

@@ -471,6 +471,6 @@ public sealed class MascotArtDirectionTests
         }
 
         (byte r, byte g, byte b) = color.RgbChannels;
-        return g > 100 && b > 100 && g > r + 25 && b > r + 20;
+        return g > 60 && b > 80 && g > r + 10 && b > r + 20;
     }
 }
