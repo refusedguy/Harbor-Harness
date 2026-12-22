@@ -1,3 +1,4 @@
+#nullable enable
 using BenchmarkDotNet.Attributes;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;

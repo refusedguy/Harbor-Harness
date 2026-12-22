@@ -1,3 +1,4 @@
+#nullable enable
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using BenchmarkDotNet.Attributes;
@@ -275,12 +276,12 @@ public class AgentRuntimeE2EBenchmark
         TestEvents.StepFinish(1, "tool_use", new Usage(12, 6)),
     ];
 
-    private static int CountAssistantMessages(IReadOnlyList<AgentMessage> messages)
+    private static int CountAssistantMessages(IReadOnlyList<LlmMessage> messages)
     {
         int count = 0;
         for (int i = 0; i < messages.Count; i++)
         {
-            if (messages[i] is AssistantMessage)
+            if (messages[i] is LlmAssistantMessage)
             {
                 count++;
             }
