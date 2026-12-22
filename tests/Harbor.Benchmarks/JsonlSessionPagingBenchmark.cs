@@ -173,47 +173,41 @@ public class JsonlSessionPagingBenchmark
     }
 
     [Benchmark(Description = "GetMessagesPageAsync tail limit 50 (cold tail cache, 5k session)")]
-    public async Task<int> PageTail_Cold()
-    {
-        var page = await _coldStore.GetMessagesPageAsync(_sessionId, PageLimit).ConfigureAwait(false);
-        if (page.IsFailure)
-        {
-            throw new InvalidOperationException(page.Error);
-        }
-
-        return page.Value.Messages.Count;
-    }
+    public Task<int> PageTail_Cold() => PageCountAsync(_coldStore, beforeCursor: null);
 
     [Benchmark(Description = "GetMessagesPageAsync tail limit 50 (warm tail cache, 5k session)")]
-    public async Task<int> PageTail_Warm()
-    {
-        var page = await _warmPagingStore.GetMessagesPageAsync(_sessionId, PageLimit).ConfigureAwait(false);
-        if (page.IsFailure)
-        {
-            throw new InvalidOperationException(page.Error);
-        }
-
-        return page.Value.Messages.Count;
-    }
+    public Task<int> PageTail_Warm() => PageCountAsync(_warmPagingStore, beforeCursor: null);
 
     [Benchmark(Description = "GetMessagesPageAsync before tail cursor (cold tail cache, 5k session)")]
-    public async Task<int> PageBeforeCursor_Cold()
-    {
-        var page = await _coldStore.GetMessagesPageAsync(_sessionId, PageLimit, _beforeCursor)
-            .ConfigureAwait(false);
-        if (page.IsFailure)
-        {
-            throw new InvalidOperationException(page.Error);
-        }
-
-        return page.Value.Messages.Count;
-    }
+    public Task<int> PageBeforeCursor_Cold() => PageCountAsync(_coldStore, _beforeCursor);
 
     [Benchmark(Description = "GetMessagesPageAsync before tail cursor (warm tail cache, 5k session)")]
-    public async Task<int> PageBeforeCursor_Warm()
+    public Task<int> PageBeforeCursor_Warm() => PageCountAsync(_warmPagingStore, _beforeCursor);
+
+    [Benchmark(Description = "GetMessagesAsync full 5k read (cold cache)")]
+    public Task<int> FullRead_Cold() => ReadCountAsync(_coldStore, stats: false);
+
+    [Benchmark(Description = "GetMessagesAsync full 5k read (warm cache)")]
+    public Task<int> FullRead_Warm() => ReadCountAsync(_warmReadStore, stats: false);
+
+    [Benchmark(Description = "GetStatsAsync 5k session (cold stats scan)")]
+    public Task<int> Stats_Cold() => ReadCountAsync(_coldStore, stats: true);
+
+    [Benchmark(Description = "GetStatsAsync 5k session (warm parsed cache)")]
+    public Task<int> Stats_Warm() => ReadCountAsync(_warmReadStore, stats: true);
+
+    [Benchmark(Description = "AppendMessageAsync after 5k (cold cache)")]
+    public Task<int> Append_After5k_Cold() => AppendAsync(expectRefresh: false);
+
+    [Benchmark(Description = "AppendMessageAsync after 5k (warm cache incremental refresh)")]
+    public Task<int> Append_After5k_CacheRefresh() => AppendAsync(expectRefresh: true);
+
+    [Benchmark(Description = "AppendMessageAsync after 5k + cached read (warm refresh)")]
+    public Task<int> AppendThenRead_After5k_CacheRefresh() => AppendThenReadAsync();
+
+    private async Task<int> PageCountAsync(JsonlSessionStore store, string? beforeCursor)
     {
-        var page = await _warmPagingStore.GetMessagesPageAsync(_sessionId, PageLimit, _beforeCursor)
-            .ConfigureAwait(false);
+        var page = await store.GetMessagesPageAsync(_sessionId, PageLimit, beforeCursor).ConfigureAwait(false);
         if (page.IsFailure)
         {
             throw new InvalidOperationException(page.Error);
@@ -222,56 +216,23 @@ public class JsonlSessionPagingBenchmark
         return page.Value.Messages.Count;
     }
 
-    [Benchmark(Description = "GetMessagesAsync full 5k read (cold cache)")]
-    public async Task<int> FullRead_Cold()
+    private async Task<int> ReadCountAsync(JsonlSessionStore store, bool stats)
     {
-        var messages = await _coldStore.GetMessagesAsync(_sessionId).ConfigureAwait(false);
-        if (messages.IsFailure)
+        if (stats)
         {
-            throw new InvalidOperationException(messages.Error);
+            var statsResult = await store.GetStatsAsync(_sessionId).ConfigureAwait(false);
+            return statsResult.IsSuccess
+                ? statsResult.Value.MessageCount
+                : throw new InvalidOperationException(statsResult.Error);
         }
 
-        return messages.Value.Count;
+        var messages = await store.GetMessagesAsync(_sessionId).ConfigureAwait(false);
+        return messages.IsSuccess
+            ? messages.Value.Count
+            : throw new InvalidOperationException(messages.Error);
     }
 
-    [Benchmark(Description = "GetMessagesAsync full 5k read (warm cache)")]
-    public async Task<int> FullRead_Warm()
-    {
-        var messages = await _warmReadStore.GetMessagesAsync(_sessionId).ConfigureAwait(false);
-        if (messages.IsFailure)
-        {
-            throw new InvalidOperationException(messages.Error);
-        }
-
-        return messages.Value.Count;
-    }
-
-    [Benchmark(Description = "GetStatsAsync 5k session (cold stats scan)")]
-    public async Task<int> Stats_Cold()
-    {
-        var stats = await _coldStore.GetStatsAsync(_sessionId).ConfigureAwait(false);
-        if (stats.IsFailure)
-        {
-            throw new InvalidOperationException(stats.Error);
-        }
-
-        return stats.Value.MessageCount;
-    }
-
-    [Benchmark(Description = "GetStatsAsync 5k session (warm parsed cache)")]
-    public async Task<int> Stats_Warm()
-    {
-        var stats = await _warmReadStore.GetStatsAsync(_sessionId).ConfigureAwait(false);
-        if (stats.IsFailure)
-        {
-            throw new InvalidOperationException(stats.Error);
-        }
-
-        return stats.Value.MessageCount;
-    }
-
-    [Benchmark(Description = "AppendMessageAsync after 5k (cold cache)")]
-    public async Task<int> Append_After5k_Cold()
+    private async Task<int> AppendAsync(bool expectRefresh)
     {
         var appended = await _appendStore.AppendMessageAsync(_sessionId, _appendMessage).ConfigureAwait(false);
         if (appended.IsFailure)
@@ -279,14 +240,7 @@ public class JsonlSessionPagingBenchmark
             throw new InvalidOperationException(appended.Error);
         }
 
-        return _appendStore.CachedSessionCount;
-    }
-
-    [Benchmark(Description = "AppendMessageAsync after 5k (warm cache incremental refresh)")]
-    public async Task<int> Append_After5k_CacheRefresh()
-    {
-        var appended = await _appendStore.AppendMessageAsync(_sessionId, _appendMessage).ConfigureAwait(false);
-        if (appended.IsFailure || _appendStore.CachedSessionCount != 1)
+        if (expectRefresh && _appendStore.CachedSessionCount != 1)
         {
             throw new InvalidOperationException("warm append did not refresh the cached surface");
         }
@@ -294,8 +248,7 @@ public class JsonlSessionPagingBenchmark
         return _appendStore.CachedSessionCount;
     }
 
-    [Benchmark(Description = "AppendMessageAsync after 5k + cached read (warm refresh)")]
-    public async Task<int> AppendThenRead_After5k_CacheRefresh()
+    private async Task<int> AppendThenReadAsync()
     {
         var appended = await _appendStore.AppendMessageAsync(_sessionId, _appendMessage).ConfigureAwait(false);
         if (appended.IsFailure)
