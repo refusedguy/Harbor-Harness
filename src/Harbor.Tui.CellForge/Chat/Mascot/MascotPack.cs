@@ -139,7 +139,8 @@ public sealed class MascotPack
         ["(=•ω•=)", "(=-ω-=)"],
         isBuiltIn: false,
         BuiltInMascotPresets.Build("bosun-cat", MascotPalette.Default, MascotLight.Default),
-        NoQuips));
+        NoQuips,
+        MascotCandidateId.BosunCat));
 
     private static readonly Lazy<MascotPack> HermitShellPack = new(() => new MascotPack(
         "hermit-shell",
@@ -147,9 +148,10 @@ public sealed class MascotPack
         ["(◕(oo)◕)", "(◡(oo)◡)"],
         isBuiltIn: false,
         BuiltInMascotPresets.Build("hermit-shell", MascotPalette.Default, MascotLight.Default),
-        NoQuips));
+        NoQuips,
+        MascotCandidateId.HermitShell));
 
-    /// <summary>Default half-block seal preset used by 3D mode when no custom pack is selected.</summary>
+    /// <summary>Legacy half-block seal preset; kept selectable but no longer the default.</summary>
     public static MascotPack Seal => SealPack.Value;
 
     /// <summary>Portopus preset used when the Portopus candidate is selected.</summary>
@@ -173,18 +175,21 @@ public sealed class MascotPack
     {
         MascotCandidateId.Portopus => Portopus,
         MascotCandidateId.BeaconBuoy => BeaconBuoy,
-        _ => Seal,
+        MascotCandidateId.BosunCat => BosunCat,
+        MascotCandidateId.HermitShell => HermitShell,
+        MascotCandidateId.HarborSeal => Seal,
+        _ => Portopus,
     };
 
-    /// <summary>Resolves a named built-in candidate (including 2D candidates); unknown names fall back to Seal.</summary>
+    /// <summary>Resolves a named built-in candidate; unknown names fall back to the Portopus default.</summary>
     public static MascotPack ForCandidateName(string? name) => name?.Trim().ToLowerInvariant() switch
     {
-        "portopus" or "octopus" => Portopus,
+        "portopus" or "octopus" or "portopus-3d" => Portopus,
         "beacon" or "beacon-buoy" or "beaconbuoy" or "buoy" => BeaconBuoy,
         "bosun-cat" or "bosuncat" or "bosun" => BosunCat,
         "hermit-shell" or "hermitshell" or "hermit" => HermitShell,
         "seal" or "harbor-seal" or "harborseal" => Seal,
-        _ => Seal,
+        _ => Portopus,
     };
 
     /// <summary>True when this pack selects the procedural 3D SDF engine (built-in candidate or custom SDF model).</summary>
@@ -231,7 +236,7 @@ public sealed class MascotPack
         Tracks = tracks;
         Quips = quips;
         SdfModel = sdfModel;
-        ThreeDCandidate = threeDCandidate ?? MascotCandidateId.HarborSeal;
+        ThreeDCandidate = threeDCandidate ?? MascotCandidateId.Portopus;
         IsThreeD = threeDCandidate.HasValue || sdfModel is not null;
     }
 

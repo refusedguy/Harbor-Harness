@@ -45,18 +45,21 @@ public static class MascotModeEnv
     /// <summary>Pure resolver (unit-testable): unknown values fall back to the footer default.</summary>
     internal static MascotMode Resolve(string? mascot, string? mode)
     {
-        if (string.Equals(mascot, "off", StringComparison.OrdinalIgnoreCase))
+        string? primary = string.IsNullOrWhiteSpace(mascot) ? null : mascot.Trim().ToLowerInvariant();
+        if (primary == "off")
         {
             return MascotMode.Off;
         }
 
-        return mode?.Trim().ToLowerInvariant() switch
+        string? overrideMode = string.IsNullOrWhiteSpace(mode) ? null : mode.Trim().ToLowerInvariant();
+        return (overrideMode ?? primary) switch
         {
             "off" => MascotMode.Off,
             "auto" => ResolveAuto(),
             "panel" or "3d" => MascotMode.Panel,
             "kitty" => MascotMode.Kitty,
             "compact" => MascotMode.Compact,
+            "footer" => MascotMode.Footer,
             _ => MascotMode.Footer,
         };
     }

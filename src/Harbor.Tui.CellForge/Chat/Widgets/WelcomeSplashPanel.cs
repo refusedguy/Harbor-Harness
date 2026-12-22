@@ -324,6 +324,7 @@ public sealed class WelcomeSplashPanel
             ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
             : MascotVisualState.Idle;
         MascotEngine engine = _threeD.Engine;
+        engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;
         engine.SetActiveSubagents(
             Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Subagents ? Quips.LastCount : 0);

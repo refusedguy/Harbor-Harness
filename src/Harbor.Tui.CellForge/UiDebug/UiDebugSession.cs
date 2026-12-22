@@ -152,6 +152,7 @@ public sealed partial class UiDebugSession : IDisposable
             _rows,
             null,
             ScreenSession.ScreenCapabilities.None);
+        _session.Images.Kind = Harbor.Tui.CellForge.Capabilities.InlineImageProbe.Detect();
         _statusVm = new StatusViewModel
         {
             Model = _modelLabel,
@@ -223,6 +224,7 @@ public sealed partial class UiDebugSession : IDisposable
             ? threeDMode ? MascotPack.ForCandidate(_mascotCandidate) : MascotPack.BuiltIn
             : pack;
         _mascotQuips.Update(_mascotQuips.Mode, _mascotQuips.Locale, pack);
+        bool kittyMode = MascotModeEnv.Current == MascotMode.Kitty;
         if (_screen.Mascot is { } mascot)
         {
             mascot.Pack = renderPack;
@@ -233,6 +235,8 @@ public sealed partial class UiDebugSession : IDisposable
             mascot.StateOverride = _mascotState;
             mascot.ColorModeOverride = _mascotColor;
             mascot.WindowFocused = true;
+            mascot.Images = _session.Images;
+            mascot.KittyMode = kittyMode;
         }
 
         _screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? renderPack : pack;
@@ -240,6 +244,8 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Timeline.Welcome.Quips = _mascotQuips;
         _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
         _screen.Timeline.Welcome.WindowFocused = true;
+        _screen.Timeline.Welcome.Images = _session.Images;
+        _screen.Timeline.Welcome.KittyMode = kittyMode;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -1071,12 +1077,14 @@ public sealed partial class UiDebugSession : IDisposable
 
         _screen.Status.ProjectedRetry = null;
 
+        bool welcomeEmpty = _screen.Timeline.Timeline.Count == 0 && _screen.Timeline.Welcome.Enabled;
+        _screen.SetWelcomeSidebarHidden(welcomeEmpty);
         _screen.SyncTabStrip(_store.State.Chat.TabStrip, _rows);
         _screen.SyncMarkup(_store.State.Chat.Markup);
         _screen.Tree.Solve(_cols, _rows);
         if (_screen.Mascot is { } solvedMascot)
         {
-            _screen.Status.FooterMascotEnabled = solvedMascot.Rect.Height <= 0;
+            _screen.Status.FooterMascotEnabled = !welcomeEmpty && solvedMascot.Rect.Height <= 0;
         }
 
         Rect timelineRect = _screen.Timeline.Rect;

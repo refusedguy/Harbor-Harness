@@ -4,8 +4,8 @@ namespace Harbor.Tui.CellForge.Mascot;
 
 /// <summary>
 /// Env-resolved built-in candidate — read once per process, never per frame.
-/// <c>HARBOR_MASCOT_CANDIDATE</c> selects <c>seal</c> (default), <c>portopus</c>
-/// or <c>beacon</c>; unknown values fall back to Harbor Seal.
+/// <c>HARBOR_MASCOT_CANDIDATE</c> selects a built-in candidate; unknown or
+/// empty values fall back to the Portopus default.
 /// </summary>
 public static class MascotCandidateEnv
 {

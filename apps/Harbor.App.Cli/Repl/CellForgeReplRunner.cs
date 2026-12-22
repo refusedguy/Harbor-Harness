@@ -719,6 +719,7 @@ internal sealed class CellForgeReplRunner(
             ? MascotModeEnv.ResolveAuto()
             : current.Mascot;
         bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
+        bool kittyMode = effectiveMode == MascotMode.Kitty;
         string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
         MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
@@ -731,6 +732,8 @@ internal sealed class CellForgeReplRunner(
             mascot.Candidate = panelPack.ThreeDCandidate;
             mascot.Quips = engine;
             mascot.ShowQuipBubble = true;
+            mascot.Images = ScreenSession.Images;
+            mascot.KittyMode = kittyMode;
         }
 
         Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
@@ -740,6 +743,8 @@ internal sealed class CellForgeReplRunner(
             || Screen.Mascot.Rect.Height <= 0;
         Screen.Timeline.Welcome.Pack = panelPack;
         Screen.Timeline.Welcome.Quips = engine;
+        Screen.Timeline.Welcome.Images = ScreenSession.Images;
+        Screen.Timeline.Welcome.KittyMode = kittyMode;
         Bridge.Quips = engine;
         if (Screen.Timeline.Welcome.ModelLine.Length > 0)
         {

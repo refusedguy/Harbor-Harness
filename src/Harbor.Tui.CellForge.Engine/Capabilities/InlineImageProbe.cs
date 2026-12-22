@@ -100,7 +100,10 @@ public static class InlineImageProbe
     private static bool IsKittyFamily(Func<string, string?> lookup) =>
         !string.IsNullOrEmpty(lookup("KITTY_WINDOW_ID"))
         || !string.IsNullOrEmpty(lookup("KITTY_PID"))
-        || lookup("TERM")?.Contains("kitty", StringComparison.OrdinalIgnoreCase) == true;
+        || lookup("TERM")?.Contains("kitty", StringComparison.OrdinalIgnoreCase) == true
+        || !string.IsNullOrEmpty(lookup("GHOSTTY_RESOURCES_DIR"))
+        || string.Equals(lookup("TERM_PROGRAM"), "ghostty", StringComparison.OrdinalIgnoreCase)
+        || lookup("TERM")?.Contains("ghostty", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>TERM values that advertise Sixel without also owning an OSC
     /// 1337 stack. WezTerm speaks Sixel but is deliberately left on OSC 1337

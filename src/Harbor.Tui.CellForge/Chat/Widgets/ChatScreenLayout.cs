@@ -1518,6 +1518,24 @@ public sealed record ChatScreen(
     ///     a store message the reducer folds.
     /// </summary>
     public void SyncMarkup(MarkupOverlayState snapshot) => Markup.Sync(snapshot);
+
+    /// <summary>
+    ///     Hides the sidebar and its embedded mascot while the empty Welcome
+    ///     Splash owns the screen, so the splash shows one centered mascot and
+    ///     no dead sidebar chrome. Restores both panels after the first prompt.
+    /// </summary>
+    public void SetWelcomeSidebarHidden(bool hidden)
+    {
+        if (Sidebar is not null)
+        {
+            Tree.SetVisible(SidebarId, !hidden);
+        }
+
+        if (Mascot is not null)
+        {
+            Tree.SetVisible(MascotId, !hidden);
+        }
+    }
 }
 
 /// <summary>

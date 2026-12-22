@@ -709,6 +709,7 @@ public sealed class MascotPanel : Panel
         surface.Images = Images;
         surface.KittyMode = KittyMode;
         MascotEngine engine = surface.Engine;
+        engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;
         engine.SetActiveSubagents(subagents);
         engine.SetActiveTools(ActiveTools > 0 ? ActiveTools : mood == MascotMood.ToolCall ? 1 : 0);
