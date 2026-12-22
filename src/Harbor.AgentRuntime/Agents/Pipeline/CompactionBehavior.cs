@@ -91,19 +91,20 @@ public sealed class CompactionBehavior(
         ModelInfo model,
         bool truncationFallback,
         CancellationToken ct,
-        int? turn = null)
+        int? turn = null,
+        int fixedOverheadTokens = 0)
     {
         // Never retried once the fallback is engaged — the summarizer just
         // failed, so every turn after the failure derives its request from
         // truncation below.
-        if (truncationFallback || !tokenTracker.ShouldCompact(turnMessages, model))
+        if (truncationFallback || !ShouldCompactWithOverhead(turnMessages, model, fixedOverheadTokens))
         {
             // #2225: below the hard threshold there is still headroom to warm
             // a summary in the background. No fallback: a run already on the
             // destructive truncation path has no use for a prepared summary.
             if (!truncationFallback)
             {
-                StartPrecomputeIfNeeded(session.Session.Id, turnMessages, model, ct);
+                StartPrecomputeIfNeeded(session.Session.Id, turnMessages, model, fixedOverheadTokens, ct);
             }
 
             return new CompactionOutcome(turnMessages, truncationFallback);
@@ -114,6 +115,8 @@ public sealed class CompactionBehavior(
             ? StartTriggerDebug(session.Session.Id, "preventive", tokenTracker.EstimateTokens(turnMessages))
             : null;
         CompactionBehaviorLog.CompactionTriggered(logger, session.Session.Id);
+        metrics.Counter("session.context.compaction", 1,
+            new KeyValuePair<string, object?>("context.trigger", "preventive"));
 
         // #1767: THE LOCK. The compaction is a BRACKET in the session log —
         // the start record is appended FIRST and the end record LAST — and a
@@ -167,7 +170,8 @@ public sealed class CompactionBehavior(
         }
 
         Result<IReadOnlyList<AgentMessage>, string> outcome =
-            await CompactAndPublishAsync(session, turnMessages, model, ct, compactionEvents, turn).ConfigureAwait(false);
+            await CompactAndPublishAsync(
+                session, turnMessages, model, ct, compactionEvents, turn, fixedOverheadTokens).ConfigureAwait(false);
 
         // Railway Oriented Programming: Match dispatches to the
         // success or failure branch without an explicit
@@ -175,7 +179,18 @@ public sealed class CompactionBehavior(
         // happy-path/error-path split structural rather than
         // control-flow.
         return await outcome.Match(
-            compacted => Task.FromResult(new CompactionOutcome(compacted, truncationFallback)),
+            compacted =>
+            {
+                bool stillOver = fixedOverheadTokens > 0
+                    && ShouldCompactWithOverhead(compacted, model, fixedOverheadTokens);
+                if (stillOver)
+                {
+                    CompactionBehaviorLog.CompactionStillOverBudget(logger, session.Session.Id);
+                }
+
+                return Task.FromResult(new CompactionOutcome(
+                    compacted, truncationFallback || stillOver));
+            },
             error =>
             {
                 // F17: a cancelled run surfaces as a compaction
@@ -218,6 +233,7 @@ public sealed class CompactionBehavior(
         string sessionId,
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
+        int fixedOverheadTokens,
         CancellationToken ct)
     {
         if (ct.IsCancellationRequested)
@@ -234,12 +250,14 @@ public sealed class CompactionBehavior(
             }
 
             if (compaction is not CompactionService precomputer
-                || !precomputer.ShouldPrecompute(messages, model))
+                || !precomputer.ShouldPrecompute(messages, model, fixedOverheadTokens))
             {
                 return;
             }
 
-            task = precomputer.TryPrecomputeAsync(sessionId, messages, model, ct);
+            task = fixedOverheadTokens > 0
+                ? precomputer.TryPrecomputeAsync(sessionId, messages, model, fixedOverheadTokens, ct)
+                : precomputer.TryPrecomputeAsync(sessionId, messages, model, ct);
             _precomputeTask = task;
         }
 
@@ -278,7 +296,8 @@ public sealed class CompactionBehavior(
         ModelInfo model,
         CancellationToken ct,
         ICompactionEventStore? compactionEvents,
-        int? turn)
+        int? turn,
+        int fixedOverheadTokens = 0)
     {
         await eventBus.PublishAsync(new CompactionStartedEvent(session.Session.Id), ct).ConfigureAwait(false);
         // O9/T.6: record the PRE-compaction context size so the drop
@@ -289,7 +308,10 @@ public sealed class CompactionBehavior(
             new KeyValuePair<string, object?>("session.id", session.Session.Id));
 
         Result<CompactionResult> compactionResult =
-            await compaction.CompactAsync(session.Session.Id, messages, model, ct).ConfigureAwait(false);
+            compaction is IContextBudgetCompactionService budgetCompaction && fixedOverheadTokens > 0
+                ? await budgetCompaction.CompactAsync(
+                    session.Session.Id, messages, model, fixedOverheadTokens, ct).ConfigureAwait(false)
+                : await compaction.CompactAsync(session.Session.Id, messages, model, ct).ConfigureAwait(false);
 
         // Railway Oriented Programming: Match dispatches to the
         // success or failure branch without an explicit
@@ -404,9 +426,12 @@ public sealed class CompactionBehavior(
         IReadOnlyList<AgentMessage> overfullMessages,
         ModelInfo model,
         CancellationToken ct,
-        int? turn = null)
+        int? turn = null,
+        int fixedOverheadTokens = 0)
     {
         int tokensBefore = tokenTracker.EstimateTokens(overfullMessages);
+        metrics.Counter("session.context.compaction", 1,
+            new KeyValuePair<string, object?>("context.trigger", "overflow"));
         using Activity? triggerDebug = DebugOptIn && DebugSource.HasListeners()
             ? StartTriggerDebug(session.Session.Id, "overflow", tokensBefore)
             : null;
@@ -445,7 +470,8 @@ public sealed class CompactionBehavior(
         }
 
         Result<IReadOnlyList<AgentMessage>, string> outcome =
-            await CompactAndPublishAsync(session, overfullMessages, model, ct, compactionEvents, turn).ConfigureAwait(false);
+            await CompactAndPublishAsync(
+                session, overfullMessages, model, ct, compactionEvents, turn, fixedOverheadTokens).ConfigureAwait(false);
 
         return await outcome.Match(
             compacted =>
@@ -492,6 +518,14 @@ public sealed class CompactionBehavior(
                     $"the compaction failed: {error}");
             }).ConfigureAwait(false);
     }
+
+    private bool ShouldCompactWithOverhead(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens) =>
+        tokenTracker is TokenTracker tracker
+            ? tracker.ShouldCompact(messages, model, fixedOverheadTokens)
+            : tokenTracker.ShouldCompact(messages, model);
 
     private static Activity? StartTriggerDebug(string sessionId, string trigger, int estimateTokens)
     {
@@ -709,5 +743,8 @@ internal static partial class CompactionBehaviorLog
 
     [LoggerMessage(EventId = 12, Level = LogLevel.Warning, Message = "Background compaction precompute failed for session {SessionId}")]
     public static partial void PrecompactionFailed(ILogger logger, Exception ex, string sessionId);
+
+    [LoggerMessage(EventId = 13, Level = LogLevel.Warning, Message = "Compaction of session {SessionId} still exceeds the overhead-aware budget; switching to strict truncation for this run")]
+    public static partial void CompactionStillOverBudget(ILogger logger, string sessionId);
 
 }

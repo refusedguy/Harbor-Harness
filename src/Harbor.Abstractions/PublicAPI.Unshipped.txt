@@ -93,6 +93,8 @@ Harbor.Abstractions.Sessions.SkillDescriptor.ModelInvocable.get -> bool
 Harbor.Abstractions.Sessions.SkillDescriptor.ModelInvocable.init -> void
 Harbor.Abstractions.Sessions.SkillDescriptor.UserInvocable.get -> bool
 Harbor.Abstractions.Sessions.SkillDescriptor.UserInvocable.init -> void
+Harbor.Abstractions.Sessions.SystemPromptContext.DeferredTools.get -> System.Collections.Generic.IReadOnlyList<Harbor.Abstractions.Tools.ToolDescriptor!>!
+Harbor.Abstractions.Sessions.SystemPromptContext.DeferredTools.init -> void
 Harbor.Abstractions.Plugins.PluginConfigField
 Harbor.Abstractions.Plugins.PluginConfigField.AllowedValues.get -> System.Collections.Generic.IReadOnlyList<string!>?
 Harbor.Abstractions.Plugins.PluginConfigField.AllowedValues.init -> void

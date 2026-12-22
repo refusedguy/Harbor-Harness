@@ -97,12 +97,15 @@ internal sealed class TurnRunner(
     // #2212: hard-stop windowed loop detection. Off by default: the shipped
     // advisory RepeatToolGuard keeps its behaviour and no new event is
     // published until a host opts in. The loop owns the guard per run.
-    bool hardStopOnLoop = false)
+    bool hardStopOnLoop = false,
+    // Lazy tool table settings. Null reads the process defaults once.
+    ToolExposureSettings? toolExposure = null)
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private static readonly bool DebugOptIn =
         Environment.GetEnvironmentVariable("HARBOR_DEBUG")?.ToLowerInvariant() is "1" or "true" or "yes" or "on";
     private readonly bool _hardStopOnLoop = hardStopOnLoop;
+    private readonly ToolExposureSettings _toolExposure = toolExposure ?? ToolExposureSettings.FromEnvironment();
 
     // #1735: the registry the model-facing catalog comes from. Null keeps the
     // pre-registry behaviour (every discovered skill is offered), which is
@@ -144,18 +147,21 @@ internal sealed class TurnRunner(
     // would be the §OOP-001 shape (unsynchronised mutable state in shared code).
     private readonly object _toolTableGate = new();
     private IReadOnlyList<ToolDescriptor>? _lastResolvedTools;
-    private ToolDefinition[]? _lastToolDefinitions;
+    private ToolExposureSettings? _lastToolExposureSettings;
+    private BuiltToolTable? _lastToolTable;
 
-    // Tool-definition sizes depend only on the resolved descriptor set, which
-    // frozen registries return as one stable reference. A process-wide weak
-    // cache keeps fresh loops over the same frozen set from re-serializing the
-    // table every turn, while the weak key lets an unfrozen list be collected.
-    private static readonly ConditionalWeakTable<object, ToolDefinitionMetricsHolder> ToolDefinitionMetricsCache = new();
+    private sealed record BuiltToolTable(
+        IReadOnlyList<ToolDescriptor> ActiveTools,
+        IReadOnlyList<ToolDescriptor> DeferredTools,
+        ToolDefinition[] Definitions,
+        ToolDefinitionMetrics Metrics);
 
-    private sealed class ToolDefinitionMetricsHolder(ToolDefinitionMetrics value)
-    {
-        public ToolDefinitionMetrics Value { get; } = value;
-    }
+    // The default exposure plan depends only on the resolved descriptor set,
+    // which frozen registries return as one stable reference. A process-wide
+    // weak cache keeps fresh loops over the same frozen set from re-ranking and
+    // re-serializing the table, while the weak key lets an unfrozen list be
+    // collected.
+    private static readonly ConditionalWeakTable<object, BuiltToolTable> DefaultToolTableCache = new();
 
     // #1612: the history-shaping seam — truncation and the compacted view run
     // through this contract, never through the CompactionPolicy statics directly.
@@ -317,9 +323,12 @@ internal sealed class TurnRunner(
 
         // 6. Stream LLM — retry policy + reactive overflow recovery live in
         // StreamWithOverflowRecoveryAsync; this method only reads the verdict.
+        int fixedOverheadTokens = plan.ContextSnapshot is { } planSnapshot
+            ? ContextObservability.FixedOverheadTokens(planSnapshot)
+            : 0;
         TurnStreamAttempt attempt = await StreamWithOverflowRecoveryAsync(
             client, model, session, turn, turnMessages, request, plan.RebuildRequest,
-            plan.ContextSnapshot, activity, budget, ct).ConfigureAwait(false);
+            plan.ContextSnapshot, fixedOverheadTokens, activity, budget, ct).ConfigureAwait(false);
         Result<TurnStreamResult, StreamFailure> outcome = attempt.Outcome;
         string? overflowNote = attempt.OverflowNote;
         AssistantMessage? lastPartial = attempt.LastPartial;
@@ -610,29 +619,10 @@ internal sealed class TurnRunner(
         // not re-trigger on every subsequent turn.
         IReadOnlyList<AgentMessage> turnMessages = _compactionView.MaterializeCompactedView(session.Messages);
 
-        // 2. Compaction check + truncation fallback — the per-turn
-        // CompactionBehavior owns threshold check, summarization,
-        // events/metrics and the fallback decision (§3.5).
-        CompactionOutcome compactionOutcome = await compactionBehavior
-            .BeforeTurnAsync(session, turnMessages, model, truncationFallback, ct, turn)
-            .ConfigureAwait(false);
-        turnMessages = compactionOutcome.TurnMessages;
-        truncationFallback = compactionOutcome.TruncationFallback;
-
-        // A compaction failure — including one earlier in this very
-        // turn — leaves the history known-overfull: derive THIS
-        // request from a strictly reduced recent tail instead.
-        if (truncationFallback)
-        {
-            turnMessages = _compactionView.TruncateToFitStrict(turnMessages, model, tokenTracker);
-            metrics.Histogram(
-                "session.context.size", tokenTracker.EstimateTokens(turnMessages),
-                new KeyValuePair<string, object?>("context.phase", "truncated"),
-                new KeyValuePair<string, object?>("session.id", session.Session.Id));
-        }
-
-        // 3. Build system prompt
+        // 2. Resolve tools and prompt first: their fixed overhead is part of
+        // the context budget, so compaction must see it before choosing to fold.
         var resolvedTools = tools.ResolveTools(agent.Name.Value, agent.Permission);
+        BuiltToolTable toolTable = GetOrBuildToolTable(resolvedTools);
         // Cached per-directory: avoids File.Exists/Directory.GetFiles on every turn (50x regression).
         var (contextFiles, workspaceSkills) = WorkspaceContextSource.GetOrLoadCached(session.Session.Directory);
         // #1735: the model-facing catalog comes from the skill registry, which
@@ -647,29 +637,54 @@ internal sealed class TurnRunner(
         var promptContext = new SystemPromptContext(
             agent,
             model,
-            resolvedTools,
+            toolTable.ActiveTools,
             contextFiles,
             skills,
             WorkspaceContextSource.FormatMcpInstructions(mcpRegistry?.GetInstructions()),
-            session.Session.Directory);
+            session.Session.Directory)
+        {
+            DeferredTools = toolTable.DeferredTools,
+        };
         string systemPrompt = await promptBuilder.BuildAsync(promptContext, ct).ConfigureAwait(false);
 
-        // 4/5. Build request — the ToolDefinition array is built once per resolved
-        // set and shared across turns (#1100); a new set rebuilds once.
-        var toolDefs = GetOrBuildToolDefinitions(resolvedTools);
-        ContextObservabilitySnapshot? contextSnapshot = null;
-        if (activity is not null)
+        ToolDefinition[] toolDefs = toolTable.Definitions;
+        ContextObservabilitySnapshot overheadSnapshot = ContextObservability.Measure(
+            systemPrompt,
+            toolTable.Metrics,
+            skills,
+            contextFiles,
+            Array.Empty<AgentMessage>(),
+            model);
+        int fixedOverheadTokens = ContextObservability.FixedOverheadTokens(overheadSnapshot);
+
+        // 3. Compaction check + truncation fallback — fixed prompt/tool
+        // overhead is included and the output slice is reserved.
+        CompactionOutcome compactionOutcome = await compactionBehavior
+            .BeforeTurnAsync(
+                session, turnMessages, model, truncationFallback, ct, turn, fixedOverheadTokens)
+            .ConfigureAwait(false);
+        turnMessages = compactionOutcome.TurnMessages;
+        truncationFallback = compactionOutcome.TruncationFallback;
+
+        // A compaction failure — including one earlier in this very
+        // turn — leaves the history known-overfull: derive THIS
+        // request from a strictly reduced recent tail instead.
+        if (truncationFallback)
         {
-            ToolDefinitionMetrics toolMetrics = GetOrMeasureToolDefinitions(toolDefs, resolvedTools);
-            contextSnapshot = ContextObservability.Measure(
-                systemPrompt,
-                toolMetrics,
-                skills,
-                contextFiles,
-                turnMessages,
-                model);
-            TagContextObservability(activity, contextSnapshot);
+            turnMessages = _compactionView is IContextBudgetCompactionView budgetView
+                ? budgetView.TruncateToFitStrictWithOverhead(
+                    turnMessages, model, tokenTracker, fixedOverheadTokens)
+                : _compactionView.TruncateToFitStrict(turnMessages, model, tokenTracker);
+            metrics.Histogram(
+                "session.context.size", tokenTracker.EstimateTokens(turnMessages),
+                new KeyValuePair<string, object?>("context.phase", "truncated"),
+                new KeyValuePair<string, object?>("session.id", session.Session.Id));
         }
+
+        ContextObservabilitySnapshot contextSnapshot =
+            ContextObservability.WithMessageHistory(overheadSnapshot, turnMessages);
+        TagContextObservability(activity, contextSnapshot);
+        EmitContextMetrics(contextSnapshot);
         // Ф6/A1: the system prompt is stable across turns (tools/agent rarely change
         // mid-run and A2 memoizes rebuilds), so every request is a prefix-cache
         // candidate — flag it Ephemeral for providers that support cache_control.
@@ -712,6 +727,7 @@ internal sealed class TurnRunner(
         LlmRequest request,
         Func<IReadOnlyList<AgentMessage>, LlmRequest> rebuildRequest,
         ContextObservabilitySnapshot? contextSnapshot,
+        int fixedOverheadTokens,
         Activity? activity,
         RunBudgetTracker? budget,
         CancellationToken ct)
@@ -772,7 +788,7 @@ internal sealed class TurnRunner(
 
             overflowRetries++;
             OverflowRecoveryOutcome recovery = await compactionBehavior
-                .RecoverFromOverflowAsync(session, turnMessages, model, ct, turn)
+                .RecoverFromOverflowAsync(session, turnMessages, model, ct, turn, fixedOverheadTokens)
                 .ConfigureAwait(false);
 
             if (!recovery.SurfaceShrunk)
@@ -1554,44 +1570,54 @@ internal sealed class TurnRunner(
     ///     never mix generations. The returned array is shared across turns and
     ///     must be treated as read-only (providers serialise it; nothing mutates it).
     /// </remarks>
-    private ToolDefinition[] GetOrBuildToolDefinitions(IReadOnlyList<ToolDescriptor> resolvedTools)
+    private BuiltToolTable GetOrBuildToolTable(IReadOnlyList<ToolDescriptor> resolvedTools)
     {
+        if (ReferenceEquals(_toolExposure, ToolExposureSettings.Default)
+            && DefaultToolTableCache.TryGetValue(resolvedTools, out BuiltToolTable? cachedDefault))
+        {
+            return cachedDefault;
+        }
+
         lock (_toolTableGate)
         {
-            if (_lastToolDefinitions is not null && ReferenceEquals(_lastResolvedTools, resolvedTools))
+            if (ReferenceEquals(_lastResolvedTools, resolvedTools)
+                && ReferenceEquals(_lastToolExposureSettings, _toolExposure)
+                && _lastToolTable is not null)
             {
-                return _lastToolDefinitions;
+                return _lastToolTable;
             }
         }
 
-        ToolDefinition[] built = ToolTableBuilder.BuildToolDefinitions(resolvedTools);
+        ToolExposurePlan plan = ToolExposurePolicy.BuildPlan(resolvedTools, _toolExposure);
+        ToolDefinition[] definitions = ToolTableBuilder.BuildToolDefinitions(plan.ActiveTools);
+        var built = new BuiltToolTable(
+            plan.ActiveTools,
+            plan.DeferredTools,
+            definitions,
+            ContextObservability.MeasureToolDefinitions(definitions));
+
+        if (ReferenceEquals(_toolExposure, ToolExposureSettings.Default))
+        {
+            return DefaultToolTableCache.GetValue(resolvedTools, _ => built);
+        }
 
         lock (_toolTableGate)
         {
             _lastResolvedTools = resolvedTools;
-            _lastToolDefinitions = built;
+            _lastToolExposureSettings = _toolExposure;
+            _lastToolTable = built;
         }
 
         return built;
     }
 
-    /// <summary>
-    ///     Cold-path measurement of the API tool table, cached by the resolved
-    ///     descriptor set reference so a frozen set is measured once per process.
-    /// </summary>
-    private static ToolDefinitionMetrics GetOrMeasureToolDefinitions(
-        ToolDefinition[] toolDefs,
-        IReadOnlyList<ToolDescriptor> resolvedTools)
+    private void EmitContextMetrics(ContextObservabilitySnapshot snapshot)
     {
-        if (ToolDefinitionMetricsCache.TryGetValue(resolvedTools, out ToolDefinitionMetricsHolder? cached))
+        metrics.Histogram("session.context.fixed_overhead", ContextObservability.FixedOverheadTokens(snapshot));
+        if (snapshot.EstimatedRemainingBudget is int remaining)
         {
-            return cached.Value;
+            metrics.Histogram("session.context.remaining_budget", remaining);
         }
-
-        ToolDefinitionMetrics measured = ContextObservability.MeasureToolDefinitions(toolDefs);
-        return ToolDefinitionMetricsCache
-            .GetValue(resolvedTools, _ => new ToolDefinitionMetricsHolder(measured))
-            .Value;
     }
 
     /// <summary>

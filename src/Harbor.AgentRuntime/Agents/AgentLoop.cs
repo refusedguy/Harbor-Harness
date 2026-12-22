@@ -182,7 +182,9 @@ public sealed class AgentLoop : IAgentLoop
         // direct-construction caller keeps compiling unchanged; null keeps
         // the board-free path, while the composition root injects the one
         // process-wide instance.
-        IAgentBoard? agentBoard = null)
+        IAgentBoard? agentBoard = null,
+        // Lazy/deferred tool table settings. Null keeps the process defaults.
+        ToolExposureSettings? toolExposure = null)
     {
         _providers = providers;
         _tools = tools;
@@ -241,7 +243,7 @@ public sealed class AgentLoop : IAgentLoop
             providers, tools, _promptBuilder, messageConverter, eventBus, logger,
             _metrics, tokenTracker, retryPolicy, _toolDispatcher, mcpRegistry,
             _compactionBehavior, _steering, _backgroundDrain, view,
-            updateFlushPolicy, _clock, skillRegistry, scopedProviders, _hardStopOnLoop);
+            updateFlushPolicy, _clock, skillRegistry, scopedProviders, _hardStopOnLoop, toolExposure);
         // #1761: the goal axis is a SEPARATE seam from the session store
         // itself — only a durable backend implements it — so the driver is
         // built from the store's goal view, and from nothing at all when the

@@ -31,7 +31,7 @@ public sealed class CompactionService(
     string? secondaryModel = null,
     IRetryPolicy? retryPolicy = null,
     int keepRecentTokens = 20000,
-    int tailTurns = 2) : ICompactionService
+    int tailTurns = 2) : ICompactionService, IContextBudgetCompactionService
 {
     private static readonly ActivitySource DebugSource = new("Harbor.Debug");
     private static readonly bool DebugOptIn =
@@ -396,21 +396,34 @@ public sealed class CompactionService(
         return tokenTracker.ShouldCompact(messages, model);
     }
 
+    /// <inheritdoc />
+    public bool ShouldCompact(IReadOnlyList<AgentMessage> messages, ModelInfo model, int fixedOverheadTokens) =>
+        tokenTracker is TokenTracker tracker
+            ? tracker.ShouldCompact(messages, model, fixedOverheadTokens)
+            : tokenTracker.ShouldCompact(messages, model);
+
     /// <summary>
     ///     Whether a background summary is worth warming for this history
     ///     (#2225, opencode <c>PRECOMPUTE_LEAD</c>). Pure and cheap.
     /// </summary>
-    public bool ShouldPrecompute(IReadOnlyList<AgentMessage> messages, ModelInfo model)
+    public bool ShouldPrecompute(IReadOnlyList<AgentMessage> messages, ModelInfo model) =>
+        ShouldPrecompute(messages, model, fixedOverheadTokens: 0);
+
+    /// <summary>Overhead-aware lead-band check for background precompaction.</summary>
+    public bool ShouldPrecompute(IReadOnlyList<AgentMessage> messages, ModelInfo model, int fixedOverheadTokens)
     {
         // Only warm a summary in the lead band: below it the next few messages
         // would invalidate the cache before it could ever be used, and at or
         // above the threshold the preventive pass summarizes synchronously.
-        if (messages.Count < PrecomputeMinMessages || tokenTracker.ShouldCompact(messages, model))
+        int threshold = HistoryThreshold(model, fixedOverheadTokens);
+        bool overThreshold = fixedOverheadTokens > 0
+            ? ShouldCompact(messages, model, fixedOverheadTokens)
+            : tokenTracker.ShouldCompact(messages, model);
+        if (messages.Count < PrecomputeMinMessages || overThreshold)
         {
             return false;
         }
 
-        int threshold = model.ContextWindow - ReserveTokensFor(model);
         if (threshold <= 0)
         {
             return false;
@@ -418,6 +431,20 @@ public sealed class CompactionService(
 
         int estimated = EstimateCached(messages);
         return estimated >= (int)(threshold * PrecomputeTriggerShare) && estimated < threshold;
+    }
+
+    private int HistoryThreshold(ModelInfo model, int fixedOverheadTokens)
+    {
+        if (fixedOverheadTokens <= 0)
+        {
+            return model.ContextWindow - ReserveTokensFor(model);
+        }
+
+        int reserveFloor = tokenTracker is TokenTracker tracker
+            ? tracker.ReserveTokens
+            : CompactionPolicy.DefaultReserveTokens;
+        return ContextObservability.ComputeBudget(model, fixedOverheadTokens, reserveFloor)
+            .HistoryBudgetTokens;
     }
 
     /// <summary>
@@ -438,7 +465,8 @@ public sealed class CompactionService(
     private bool ReusingSummaryFits(
         IReadOnlyList<AgentMessage> messages,
         PrecomputedSummary cached,
-        ModelInfo model)
+        ModelInfo model,
+        int fixedOverheadTokens = 0)
     {
         int tailStart = cached.Result.PrunedMessageCount;
         if (tailStart < 0 || tailStart > cached.MessageCount || tailStart > messages.Count)
@@ -454,7 +482,7 @@ public sealed class CompactionService(
             }
         }
 
-        int threshold = model.ContextWindow - ReserveTokensFor(model);
+        int threshold = HistoryThreshold(model, fixedOverheadTokens);
         if (threshold <= 0)
         {
             return false;
@@ -470,13 +498,30 @@ public sealed class CompactionService(
     ///     the next <see cref="CompactAsync" /> of the same session. Never
     ///     throws: a failed warm-up is simply not cached.
     /// </summary>
-    public async Task<bool> TryPrecomputeAsync(
+    public Task<bool> TryPrecomputeAsync(
         string sessionId,
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        TryPrecomputeCoreAsync(sessionId, messages, model, 0, ct);
+
+    /// <summary>Overhead-aware background precompaction warm-up.</summary>
+    public Task<bool> TryPrecomputeAsync(
+        string sessionId,
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens,
+        CancellationToken ct = default) =>
+        TryPrecomputeCoreAsync(sessionId, messages, model, fixedOverheadTokens, ct);
+
+    private async Task<bool> TryPrecomputeCoreAsync(
+        string sessionId,
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens,
+        CancellationToken ct)
     {
-        if (!ShouldPrecompute(messages, model))
+        if (!ShouldPrecompute(messages, model, fixedOverheadTokens))
         {
             return false;
         }
@@ -486,7 +531,7 @@ public sealed class CompactionService(
         if (_precomputed.TryGetValue(sessionId, out PrecomputedSummary? existing)
             && existing is not null
             && existing.MatchesPrefix(messages)
-            && ReusingSummaryFits(messages, existing, model))
+            && ReusingSummaryFits(messages, existing, model, fixedOverheadTokens))
         {
             return false;
         }
@@ -502,7 +547,7 @@ public sealed class CompactionService(
         try
         {
             _precomputed.TryRemove(sessionId, out _);
-            int tailStart = FindCutPoint(messages, model, KeepRecentTokens, TailTurns);
+            int tailStart = FindCutPoint(messages, model, KeepRecentTokens, TailTurns, fixedOverheadTokens);
             if (tailStart == 0)
             {
                 return false;
@@ -539,11 +584,28 @@ public sealed class CompactionService(
     }
 
     /// <inheritdoc />
-    public async Task<Result<CompactionResult>> CompactAsync(
+    public Task<Result<CompactionResult>> CompactAsync(
         string sessionId,
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        CompactCoreAsync(sessionId, messages, model, 0, ct);
+
+    /// <inheritdoc />
+    public Task<Result<CompactionResult>> CompactAsync(
+        string sessionId,
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens,
+        CancellationToken ct = default) =>
+        CompactCoreAsync(sessionId, messages, model, fixedOverheadTokens, ct);
+
+    private async Task<Result<CompactionResult>> CompactCoreAsync(
+        string sessionId,
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens,
+        CancellationToken ct)
     {
         // #1767: the in-process guard. A second compaction of the SAME
         // session is refused while one is running: two summaries in one
@@ -565,14 +627,15 @@ public sealed class CompactionService(
                 if (_precomputed.TryRemove(sessionId, out PrecomputedSummary? cached)
                     && cached is not null
                     && cached.MatchesPrefix(messages)
-                    && ReusingSummaryFits(messages, cached, model))
+                    && ReusingSummaryFits(messages, cached, model, fixedOverheadTokens))
                 {
                     CompactionServiceLog.PrecomputedSummaryReused(logger, sessionId);
                     return Result.Success(cached.Result);
                 }
 
                 // 1. Find cut point (index-based; no List allocations)
-                int tailStart = FindCutPoint(messages, model, KeepRecentTokens, TailTurns);
+                int tailStart = FindCutPoint(
+                    messages, model, KeepRecentTokens, TailTurns, fixedOverheadTokens);
 
                 if (tailStart == 0)
                 {
@@ -918,14 +981,28 @@ public sealed class CompactionService(
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
         int keepRecentTokens,
-        int tailTurns)
+        int tailTurns,
+        int fixedOverheadTokens = 0)
     {
-        int baseBudget = ClampTailBudget(model, keepRecentTokens);
+        int overhead = Math.Max(0, fixedOverheadTokens);
+        int baseBudget = ClampTailBudget(model, keepRecentTokens, overhead);
         // The compacted view is the summary the service prepends plus the kept
         // tail. Both must fit BELOW the reserve the verdict holds under the
         // window; reserving the summary's full output slice up front keeps the
         // first compaction from re-overfilling the window it is meant to free.
-        int safeTail = model.ContextWindow - ReserveTokensFor(model) - SummaryMaxOutputTokens;
+        int effectiveReserve = ReserveTokensFor(model);
+        int safeTail;
+        if (overhead > 0 && model.ContextWindow <= effectiveReserve)
+        {
+            int available = model.ContextWindow - model.MaxOutputTokens - overhead;
+            int adaptiveReserve = Math.Min(effectiveReserve, Math.Max(0, available) / 2);
+            safeTail = available - adaptiveReserve - SummaryMaxOutputTokens;
+        }
+        else
+        {
+            safeTail = model.ContextWindow - effectiveReserve - model.MaxOutputTokens
+                - SummaryMaxOutputTokens - overhead;
+        }
 
         int tailStart = ComputeCut(messages, baseBudget, tailTurns);
         if (safeTail > 0 && EstimateTail(messages, tailStart) > safeTail)
@@ -1020,9 +1097,22 @@ public sealed class CompactionService(
     /// <param name="model">The model the request goes to.</param>
     /// <param name="keepRecentTokens">The configured tail budget.</param>
     /// <returns>The tail budget to compact with.</returns>
-    private int ClampTailBudget(ModelInfo model, int keepRecentTokens)
+    private int ClampTailBudget(ModelInfo model, int keepRecentTokens, int fixedOverheadTokens = 0)
     {
-        int budget = model.ContextWindow - ReserveTokensFor(model) - model.MaxOutputTokens;
+        int overhead = Math.Max(0, fixedOverheadTokens);
+        int effectiveReserve = ReserveTokensFor(model);
+        int budget;
+        if (overhead > 0 && model.ContextWindow <= effectiveReserve)
+        {
+            int available = model.ContextWindow - model.MaxOutputTokens - overhead;
+            int adaptiveReserve = Math.Min(effectiveReserve, Math.Max(0, available) / 2);
+            budget = available - adaptiveReserve;
+        }
+        else
+        {
+            budget = model.ContextWindow - effectiveReserve - model.MaxOutputTokens - overhead;
+        }
+
         if (budget <= 0)
         {
             // The window is smaller than the reserve — the tracker's own guard

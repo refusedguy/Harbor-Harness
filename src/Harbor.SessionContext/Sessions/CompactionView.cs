@@ -18,7 +18,18 @@ namespace Harbor.Application.Sessions;
 ///         <see cref="Instance" />: there is no state to isolate per consumer.
 ///     </para>
 /// </remarks>
-public sealed class CompactionView : ICompactionView
+public interface IContextBudgetCompactionView : ICompactionView
+{
+    /// <summary>Overhead-aware strict truncation for the compaction-failure fallback.</summary>
+    IReadOnlyList<AgentMessage> TruncateToFitStrictWithOverhead(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens = ICompactionView.DefaultReserveTokens);
+}
+
+public sealed class CompactionView : IContextBudgetCompactionView
 {
     /// <summary>Shared instance — the forwarder holds no state.</summary>
     public static readonly CompactionView Instance = new();
@@ -38,6 +49,16 @@ public sealed class CompactionView : ICompactionView
         ITokenTracker tokenTracker,
         int reserveTokens = ICompactionView.DefaultReserveTokens) =>
         CompactionPolicy.TruncateToFitStrict(messages, model, tokenTracker, reserveTokens);
+
+    /// <inheritdoc />
+    public IReadOnlyList<AgentMessage> TruncateToFitStrictWithOverhead(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens = ICompactionView.DefaultReserveTokens) =>
+        CompactionPolicy.TruncateToFitStrictWithOverhead(
+            messages, model, tokenTracker, fixedOverheadTokens, reserveTokens);
 
     /// <inheritdoc />
     public IReadOnlyList<AgentMessage> MaterializeCompactedView(IReadOnlyList<AgentMessage> messages) =>
