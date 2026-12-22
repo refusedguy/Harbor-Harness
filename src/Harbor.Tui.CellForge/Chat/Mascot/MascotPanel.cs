@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Rendering;
@@ -166,7 +167,7 @@ public sealed class MascotPanel : Panel
         long now = ResolveNowMs();
         if (_pack.IsThreeD)
         {
-            EnsureThreeD().Engine.BoopCommand(now);
+            EnsureThreeD().BoopCommand(now);
         }
 
         ArmBoop();
