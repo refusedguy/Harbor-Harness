@@ -57,7 +57,15 @@ public sealed record SystemPromptContext(
     IReadOnlyList<ContextFile> ContextFiles,
     IReadOnlyList<SkillDescriptor> Skills,
     string? McpInstructions,
-    string WorkingDirectory);
+    string WorkingDirectory)
+{
+    /// <summary>
+    ///     Specialized tools held back from the API tool table for this turn.
+    ///     Rendered as a compact catalog rather than full definitions, so the
+    ///     model can see what exists without paying the schema cost.
+    /// </summary>
+    public IReadOnlyList<ToolDescriptor> DeferredTools { get; init; } = Array.Empty<ToolDescriptor>();
+}
 
 /// <summary>
 ///     A project context file to embed in the system prompt.

@@ -211,7 +211,14 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
             builder.AppendLine();
         }
 
-        // 5b. Peer-supervision recipe (#165, #793): only when at least one
+        // 5b. Deferred tools: a compact catalog for specialized and MCP tools
+        //     kept out of the API definition table to preserve prefix cache.
+        if (context.DeferredTools.Count > 0)
+        {
+            AppendDeferredToolsSection(builder, context.DeferredTools);
+        }
+
+        // 5c. Peer-supervision recipe (#165, #793): only when at least one
         // supervision tool resolved for this turn, and it names only the ones
         // that did. The cache key already covers tool names, so cached prompts
         // stay consistent.
@@ -232,7 +239,7 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
         //    bytes per prompt — negligible vs. the per-skill description text.
         if (context.Skills.Count > 0)
         {
-            AppendSkillsSection(builder, context.Skills);
+            AppendSkillsSection(builder, context.Skills, context.Model.ContextWindow);
         }
 
         // 8. Project context (dynamic tail — kept after the separator so the
@@ -247,34 +254,114 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
         return Task.FromResult(builder.ToString());
     }
 
+    /// <summary>Deferred catalog descriptions longer than this are truncated to one compact line.</summary>
+    public const int MaxDeferredDescriptionLength = 112;
+
+    /// <summary>Bound on deferred catalog lines rendered in the prompt.</summary>
+    public const int MaxDeferredToolsShown = 24;
+
     /// <summary>
     ///     Renders the model-facing skill catalog section. Shared by the prompt
     ///     builder and the context measurement so the reported size is the text
     ///     the model actually receives.
     /// </summary>
-    internal static void AppendSkillsSection(StringBuilder builder, IReadOnlyList<SkillDescriptor> skills)
+    internal static void AppendSkillsSection(StringBuilder builder, IReadOnlyList<SkillDescriptor> skills) =>
+        AppendSkillsSection(builder, skills, contextWindow: 0);
+
+    /// <summary>
+    ///     Window-aware variant used by the prompt builder and measurement. The
+    ///     catalog is ranked by name and bounded to the window's entry cap; a
+    ///     short note reports omitted skills without listing their bodies.
+    /// </summary>
+    internal static void AppendSkillsSection(
+        StringBuilder builder,
+        IReadOnlyList<SkillDescriptor> skills,
+        int contextWindow)
     {
         builder.AppendLine("## Available Skills");
         builder.AppendLine("The following skills provide specialized instructions:");
         builder.AppendLine();
         builder.AppendLine("<available_skills>");
         // #1240: same pre-sorted contract as the tools section above.
-        IReadOnlyList<SkillDescriptor> sorted = IsSortedBySkillName(skills)
-            ? skills
-            : SortedSkillsCopy(skills);
-        for (int i = 0; i < sorted.Count; i++)
+        SkillDescriptor[] sorted = SkillCatalogPolicy.Rank(skills);
+        int maxEntries = SkillCatalogPolicy.MaxEntriesForWindow(contextWindow);
+        int shown = Math.Min(sorted.Length, maxEntries);
+        for (int i = 0; i < shown; i++)
         {
             SkillDescriptor skill = sorted[i];
-            builder.Append("  <skill>").AppendLine();
-            builder.Append("    <name>").Append(skill.Name).AppendLine("</name>");
-            builder.Append("    <description>").Append(skill.Description).AppendLine("</description>");
-            builder.Append("    <location>").Append(skill.FilePath).AppendLine("</location>");
-            builder.AppendLine("  </skill>");
+            builder.Append("  <skill name=\"").Append(skill.Name)
+                .Append("\" location=\"").Append(skill.FilePath).Append("\">")
+                .Append(CompactSkillDescription(skill.Description))
+                .AppendLine("</skill>");
         }
+
+        int omitted = sorted.Length - shown;
+        if (omitted > 0)
+        {
+            builder.Append("  <!-- ").Append(omitted)
+                .AppendLine(" more skills omitted; catalog bounded for this context window. -->");
+        }
+
         builder.AppendLine("</available_skills>");
         builder.AppendLine();
         builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
         builder.AppendLine();
+    }
+
+    private static string CompactSkillDescription(string description)
+    {
+        if (string.IsNullOrEmpty(description))
+        {
+            return "No description provided.";
+        }
+
+        ReadOnlySpan<char> span = description.AsSpan().Trim();
+        int length = Math.Min(span.Length, SkillCatalogPolicy.MaxDescriptionLength);
+        return length == span.Length
+            ? span.ToString()
+            : span[..length].ToString() + "…";
+    }
+
+    private static void AppendDeferredToolsSection(StringBuilder builder, IReadOnlyList<ToolDescriptor> deferredTools)
+    {
+        builder.AppendLine("## Deferred Tools");
+        builder.AppendLine("Specialized tools are deferred to keep the tool table small; they are not callable in this session unless loaded by the host.");
+        builder.AppendLine();
+        IReadOnlyList<ToolDescriptor> sorted = IsSortedByToolName(deferredTools)
+            ? deferredTools
+            : SortedToolsCopy(deferredTools);
+        int shown = Math.Min(sorted.Count, MaxDeferredToolsShown);
+        for (int i = 0; i < shown; i++)
+        {
+            ToolDescriptor tool = sorted[i];
+            builder.Append("- `").Append(tool.Name.Value).Append("`: ")
+                .AppendLine(CompactDeferredToolDescription(tool));
+        }
+
+        int omitted = sorted.Count - shown;
+        if (omitted > 0)
+        {
+            builder.Append("- ... and ").Append(omitted).AppendLine(" more deferred tools not shown.");
+        }
+
+        builder.AppendLine();
+    }
+
+    private static string CompactDeferredToolDescription(ToolDescriptor tool)
+    {
+        string text = string.IsNullOrWhiteSpace(tool.PromptSnippet)
+            ? tool.Description
+            : tool.PromptSnippet!;
+        if (string.IsNullOrEmpty(text))
+        {
+            return tool.DisplayName;
+        }
+
+        ReadOnlySpan<char> span = text.AsSpan().Trim();
+        int length = Math.Min(span.Length, MaxDeferredDescriptionLength);
+        return length == span.Length
+            ? span.ToString()
+            : span[..length].ToString() + "…";
     }
 
     /// <summary>
@@ -433,23 +520,6 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
         return true;
     }
 
-    /// <summary>
-    ///     O(n) pre-sorted probe for the skills section (#1240).
-    ///     <see cref="WorkspaceContextSource" /> sorts at load time.
-    /// </summary>
-    private static bool IsSortedBySkillName(IReadOnlyList<SkillDescriptor> skills)
-    {
-        for (int i = 1; i < skills.Count; i++)
-        {
-            if (string.CompareOrdinal(skills[i - 1].Name, skills[i].Name) > 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     /// <summary>Unsorted-input fallback: one copy + one sort, no LINQ.</summary>
     private static ToolDescriptor[] SortedToolsCopy(IReadOnlyList<ToolDescriptor> tools)
     {
@@ -463,24 +533,8 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
         return copy;
     }
 
-    /// <summary>Unsorted-input fallback: one copy + one sort, no LINQ.</summary>
-    private static SkillDescriptor[] SortedSkillsCopy(IReadOnlyList<SkillDescriptor> skills)
-    {
-        var copy = new SkillDescriptor[skills.Count];
-        for (int i = 0; i < skills.Count; i++)
-        {
-            copy[i] = skills[i];
-        }
-
-        Array.Sort(copy, CompareSkillsByName);
-        return copy;
-    }
-
     private static int CompareToolsByName(ToolDescriptor left, ToolDescriptor right) =>
         string.CompareOrdinal(left.Name.Value, right.Name.Value);
-
-    private static int CompareSkillsByName(SkillDescriptor left, SkillDescriptor right) =>
-        string.CompareOrdinal(left.Name, right.Name);
 
     /// <summary>
     ///     Whether <paramref name="toolName" /> is among the turn's resolved

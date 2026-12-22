@@ -521,6 +521,41 @@ additions. Evals copies the first request's breakdown into
 `trace-stats.json` under `context.first_request`. Prompt contents stay out of
 the metrics.
 
+Compaction uses the same fixed overhead. The tracker charges
+`system_prompt_tokens_estimated + tool_definition_tokens_estimated` against the
+window, reserves the model output slice, and keeps a bounded safety reserve
+before it gives the remaining budget to message history. Small windows adapt
+the safety reserve instead of silently disabling compaction when the historical
+16k floor is larger than the window. If the fixed overhead alone fills the
+window, compaction is skipped because folding history cannot free overhead; a
+compaction that still leaves the view over budget switches the run to strict
+truncation instead of retrying forever.
+
+### Deferred tools and bounded skills
+
+Lazy tool exposure is on by default. Baseline workspace tools (`read`, `write`,
+`edit`, `patch`, `bash`, `glob`, `grep`, `ls`, `skill`, `spill_read`) and the
+core interaction tools (`ask_user_question`, `goal`) stay in the
+API tool table with short prompt snippets. Specialized and MCP tools are ranked
+deterministically and capped at eight promoted tools by default; the rest are
+listed in a compact `## Deferred Tools` catalog capped at 24 lines. Selection
+depends only on the resolved tool set and settings, so every turn of a session
+builds the same tool table and byte-identical prompt prefix. Deferred tools are
+not callable in that session; load one by name before starting the session or
+widen the cap. The knobs are `HARBOR_LAZY_TOOLS=0` (full static table),
+`HARBOR_LAZY_TOOL_TOP_N=<n>` (specialized promotion cap), and
+`HARBOR_LAZY_LOAD_TOOLS=name1,name2` (always promote listed names).
+
+The skill catalog stays metadata-only, skill bodies remain lazy, and the
+catalog is bounded by context window (12 entries up to 8k, 16 up to 16k, 24 up
+to 32k, 32 above that). Omitted skills are counted in a short note; entries are
+ordered by name and descriptions are capped. Context metrics emit
+`session.context.fixed_overhead`, `session.context.remaining_budget`,
+`session.context.compaction` (tagged `context.trigger`) and
+`session.context.size` (tagged `context.phase`) through the existing
+`IMetrics` meter. Local estimates never overwrite provider-reported
+`provider_input_tokens_actual`.
+
 `harbor doctor` reports daemon PID/uptime/endpoint/version agreement and
 RSS/threads, `HARBOR_HOME` and trace-directory writability, provider key
 presence as yes/no only, loaded provider JSON count, config parse

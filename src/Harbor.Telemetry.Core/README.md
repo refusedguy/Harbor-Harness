@@ -37,6 +37,14 @@ contract; rename them only with a deliberate migration.
 | `eventbus.queue.oldest.pending.age.ms` | histogram | age of the oldest still-pending publish (monotonic stamp; 0 once inflight drains) |
 | `eventbus.publish.inflight` | histogram | publishes submitted but not yet fanned out |
 | `eventbus.publish.count` | counter | queued publishes, advanced by the delta since the previous report |
+| `session.context.size` | histogram | estimated message-history tokens, tagged `context.phase` (`pre-compaction`, `post-compaction`, `truncated`) |
+| `session.context.fixed_overhead` | histogram | local estimate of system prompt plus API tool-definition table; the system prompt already includes the skill catalog and project context |
+| `session.context.remaining_budget` | histogram | signed local estimate of `context_window - reserved_output_tokens - fixed_overhead - history`, emitted only when the window is known |
+| `session.context.compaction` | counter | compaction triggers, tagged `context.trigger` (`preventive` or `overflow`) |
+
+Context instruments report local heuristic estimates. Provider-reported usage
+stays on `llm.tokens` and trace `provider_input_tokens_actual`; the two never
+share a field.
 
 The visible sink publishes its own health on the same meter, so a collector
 sees the export next to the telemetry it exported:

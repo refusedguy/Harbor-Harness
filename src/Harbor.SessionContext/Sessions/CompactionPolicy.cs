@@ -100,14 +100,35 @@ public static class CompactionPolicy
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
         ITokenTracker tokenTracker,
-        int reserveTokens = DefaultReserveTokens)
+        int reserveTokens = DefaultReserveTokens) =>
+        TruncateToFitCore(messages, model, tokenTracker, 0, reserveTokens);
+
+    /// <summary>
+    ///     Overhead-aware truncation used by the compaction-failure fallback.
+    ///     The fixed prompt and tool-definition cost is charged against the
+    ///     history budget so the fallback does not keep an overfull tail.
+    /// </summary>
+    public static IReadOnlyList<AgentMessage> TruncateToFitWithOverhead(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens = DefaultReserveTokens) =>
+        TruncateToFitCore(messages, model, tokenTracker, fixedOverheadTokens, reserveTokens);
+
+    private static IReadOnlyList<AgentMessage> TruncateToFitCore(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens)
     {
         if (messages.Count == 0)
         {
             return messages;
         }
 
-        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens);
+        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens, fixedOverheadTokens);
 
         // Walk backwards accumulating the newest messages until the budget is hit.
         int tailTokens = 0;
@@ -173,7 +194,24 @@ public static class CompactionPolicy
         IReadOnlyList<AgentMessage> messages,
         ModelInfo model,
         ITokenTracker tokenTracker,
-        int reserveTokens = DefaultReserveTokens)
+        int reserveTokens = DefaultReserveTokens) =>
+        TruncateToFitStrictCore(messages, model, tokenTracker, 0, reserveTokens);
+
+    /// <summary>Overhead-aware variant of <see cref="TruncateToFitStrict" />.</summary>
+    public static IReadOnlyList<AgentMessage> TruncateToFitStrictWithOverhead(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens = DefaultReserveTokens) =>
+        TruncateToFitStrictCore(messages, model, tokenTracker, fixedOverheadTokens, reserveTokens);
+
+    private static IReadOnlyList<AgentMessage> TruncateToFitStrictCore(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int fixedOverheadTokens,
+        int reserveTokens)
     {
         if (messages.Count == 0)
         {
@@ -185,7 +223,7 @@ public static class CompactionPolicy
 
         // Budget-fit ceiling: size of the newest run that fits the token
         // budget; at least one message is always kept.
-        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens);
+        int budget = ComputeTruncationBudget(model, tokenTracker, reserveTokens, fixedOverheadTokens);
         int budgetFit = 0;
         int tailTokens = 0;
         for (int i = total - 1; i >= 0; i--)
@@ -391,13 +429,27 @@ public static class CompactionPolicy
     ///     still keep a usable slice. The reserve never drops below the
     ///     tracker's own compaction reserve.
     /// </summary>
-    private static int ComputeTruncationBudget(ModelInfo model, ITokenTracker tokenTracker, int reserveTokens)
+    private static int ComputeTruncationBudget(
+        ModelInfo model,
+        ITokenTracker tokenTracker,
+        int reserveTokens,
+        int fixedOverheadTokens)
     {
+        int overhead = Math.Max(0, fixedOverheadTokens);
         int effectiveReserve = Math.Max(reserveTokens, EffectiveReserveTokens(tokenTracker, model));
-        int budget = model.ContextWindow - effectiveReserve - model.MaxOutputTokens;
+        if (overhead > 0 && model.ContextWindow <= effectiveReserve)
+        {
+            int available = model.ContextWindow - model.MaxOutputTokens - overhead;
+            int adaptiveReserve = Math.Min(effectiveReserve, Math.Max(0, available) / 2);
+            return available - adaptiveReserve;
+        }
+
+        int budget = model.ContextWindow - effectiveReserve - model.MaxOutputTokens - overhead;
         if (budget < MinimumTruncationBudget)
         {
-            budget = Math.Max(MinimumTruncationBudget, model.ContextWindow / 2);
+            budget = overhead > 0
+                ? Math.Max(1, Math.Min(MinimumTruncationBudget, model.ContextWindow - model.MaxOutputTokens - overhead))
+                : Math.Max(MinimumTruncationBudget, model.ContextWindow / 2);
         }
 
         return budget;

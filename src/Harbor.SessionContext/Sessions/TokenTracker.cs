@@ -86,10 +86,18 @@ public sealed class TokenTracker : ITokenTracker
     /// </remarks>
     /// <param name="model">The model whose context window sizes the reserve.</param>
     /// <returns>The effective reserve, never below <see cref="ReserveTokens" />.</returns>
-    public int EffectiveReserveTokens(ModelInfo model)
+    public int EffectiveReserveTokens(ModelInfo model) =>
+        ResolveEffectiveReserve(model, ReserveTokens);
+
+    /// <summary>
+    ///     Computes the window-scaled reserve from an explicit configured floor.
+    ///     Shared by the tracker and the budget observability math so both use
+    ///     the same rule.
+    /// </summary>
+    public static int ResolveEffectiveReserve(ModelInfo model, int reserveTokens)
     {
         Ensure.NotNull(model);
-        return Math.Max(ReserveTokens, (int)(model.ContextWindow * ContextReserveShare));
+        return Math.Max(reserveTokens, (int)(model.ContextWindow * ContextReserveShare));
     }
 
     public void RecordTurnUsage(Usage usage)
@@ -221,6 +229,52 @@ public sealed class TokenTracker : ITokenTracker
         }
 
         return estimated > model.ContextWindow - reserve;
+    }
+
+    /// <summary>
+    ///     Overhead-aware compaction verdict. Uses the same cached history
+    ///     estimate as the legacy <c>ShouldCompact</c> overload,
+    ///     but charges the system prompt, tool definitions, skill catalog and
+    ///     project context against the window and reserves the model's output
+    ///     slice. The 2-argument overload keeps the legacy history-only verdict
+    ///     for existing callers.
+    /// </summary>
+    /// <param name="messages">The compacted history view for this turn.</param>
+    /// <param name="model">The model whose window and output cap bound the budget.</param>
+    /// <param name="fixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
+    /// <returns>True when compaction should run.</returns>
+    public bool ShouldCompact(
+        IReadOnlyList<AgentMessage> messages,
+        ModelInfo model,
+        int fixedOverheadTokens)
+    {
+        Ensure.NotNull(messages);
+        Ensure.NotNull(model);
+        if (AutoCompactDisabled)
+        {
+            return false;
+        }
+
+        if (model.ContextWindow <= 0)
+        {
+            TokenTrackerLog.UnknownContextWindow(_logger, model.Id, model.ProviderId);
+            return false;
+        }
+
+        if (messages.Count == 0)
+        {
+            return false;
+        }
+
+        ContextBudgetPlan budget =
+            ContextObservability.ComputeBudget(model, fixedOverheadTokens, ReserveTokens);
+        if (!budget.CanCompactHistory)
+        {
+            return false;
+        }
+
+        int estimated = GetOrEstimate(messages);
+        return estimated > budget.HistoryBudgetTokens;
     }
 
     /// <summary>

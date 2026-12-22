@@ -19,6 +19,34 @@ namespace Harbor.Application.Sessions;
 public readonly record struct ToolDefinitionMetrics(int Count, long Bytes, int TokensEstimated);
 
 /// <summary>
+///     Fixed-overhead budget math for a request. The fixed overhead is the
+///     assembled system prompt (which already includes the skill catalog and
+///     project context) plus the API tool-definition table. Output tokens and
+///     a safety reserve are subtracted before history gets a share.
+/// </summary>
+/// <param name="ContextWindow">Model context window; 0 means unknown.</param>
+/// <param name="ReservedOutputTokens">Tokens reserved for the model response.</param>
+/// <param name="FixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
+/// <param name="SafetyReserveTokens">Headroom kept below the usable input budget.</param>
+/// <param name="AvailableInputTokens">Window minus output reserve and fixed overhead before the safety reserve.</param>
+/// <param name="HistoryBudgetTokens">Maximum estimated history before compaction triggers.</param>
+/// <param name="RemainingBudgetTokens">Available input tokens minus the supplied history estimate.</param>
+/// <param name="FitsWithEmptyHistory">Whether overhead and output reserve leave any room for history.</param>
+public readonly record struct ContextBudgetPlan(
+    int ContextWindow,
+    int ReservedOutputTokens,
+    int FixedOverheadTokens,
+    int SafetyReserveTokens,
+    int AvailableInputTokens,
+    int HistoryBudgetTokens,
+    int RemainingBudgetTokens,
+    bool FitsWithEmptyHistory)
+{
+    /// <summary>Whether room remains for at least some history after overhead and output reserve.</summary>
+    public bool CanCompactHistory => FitsWithEmptyHistory;
+}
+
+/// <summary>
 ///     Per-request context breakdown for observability. The fields stay in
 ///     three distinct units: character lengths, local token estimates, and the
 ///     provider's actual input-token count when it reported one.
@@ -32,7 +60,7 @@ public readonly record struct ToolDefinitionMetrics(int Count, long Bytes, int T
 /// <param name="ToolDefinitionCount">Number of API tool definitions sent with the request.</param>
 /// <param name="ToolDefinitionBytes">Canonical JSON UTF-8 byte length of the tool-definition table.</param>
 /// <param name="ToolDefinitionTokensEstimated">Local token estimate of the tool-definition table.</param>
-/// <param name="SkillCatalogCount">Number of model-facing skill entries in the prompt catalog.</param>
+/// <param name="SkillCatalogCount">Number of model-facing skills available; the rendered catalog may be bounded below this count for small windows.</param>
 /// <param name="SkillCatalogChars">Character length of the rendered skill catalog section.</param>
 /// <param name="SkillCatalogTokensEstimated">Local token estimate of the rendered skill catalog section.</param>
 /// <param name="ProjectContextTokensEstimated">
@@ -195,7 +223,7 @@ public static class ContextObservability
         if (skills.Count > 0)
         {
             using StringBuilderPool.PooledStringBuilder rented = StringBuilderPool.Rent(256);
-            SystemPromptBuilder.AppendSkillsSection(rented.Builder, skills);
+            SystemPromptBuilder.AppendSkillsSection(rented.Builder, skills, model.ContextWindow);
             string catalog = rented.Builder.ToString();
             skillCatalogChars = catalog.Length;
             skillCatalogTokens = estimator.Estimate(catalog);
@@ -291,5 +319,60 @@ public static class ContextObservability
             - systemPromptTokensEstimated
             - toolDefinitionTokensEstimated
             - messageHistoryTokensEstimated;
+    }
+
+    /// <summary>
+    ///     Computes the fixed-overhead budget plan. The skill catalog and project
+    ///     context are subsets of the system prompt and are never added again.
+    /// </summary>
+    /// <param name="model">The model whose window and output cap bound the budget.</param>
+    /// <param name="fixedOverheadTokens">System prompt estimate plus tool-definition table estimate.</param>
+    /// <param name="reserveTokens">Configured compaction reserve floor.</param>
+    /// <param name="messageHistoryTokens">Estimated history tokens, or 0 for the overhead-only plan.</param>
+    /// <returns>The budget plan; all fields are signed except the clamped safety reserve.</returns>
+    public static ContextBudgetPlan ComputeBudget(
+        ModelInfo model,
+        int fixedOverheadTokens,
+        int reserveTokens = CompactionPolicy.DefaultReserveTokens,
+        int messageHistoryTokens = 0)
+    {
+        Ensure.NotNull(model);
+        int window = model.ContextWindow;
+        int reserved = Math.Max(0, model.MaxOutputTokens);
+        int overhead = Math.Max(0, fixedOverheadTokens);
+        int history = Math.Max(0, messageHistoryTokens);
+
+        if (window <= 0)
+        {
+            return new ContextBudgetPlan(0, reserved, overhead, 0, 0, 0, 0, false);
+        }
+
+        int available = window - reserved - overhead;
+        bool fits = available > 0;
+        int safety = 0;
+        int historyBudget = 0;
+        if (fits)
+        {
+            int effectiveReserve = TokenTracker.ResolveEffectiveReserve(model, reserveTokens);
+            safety = Math.Min(effectiveReserve, available / 2);
+            historyBudget = available - safety;
+        }
+
+        return new ContextBudgetPlan(
+            window,
+            reserved,
+            overhead,
+            safety,
+            available,
+            historyBudget,
+            available - history,
+            fits);
+    }
+
+    /// <summary>Returns the fixed overhead estimate carried by an existing snapshot.</summary>
+    public static int FixedOverheadTokens(ContextObservabilitySnapshot snapshot)
+    {
+        Ensure.NotNull(snapshot);
+        return snapshot.SystemPromptTokensEstimated + snapshot.ToolDefinitionTokensEstimated;
     }
 }
