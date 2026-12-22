@@ -8,6 +8,8 @@
   href: ARCH_RULES.md
 - name: Benchmarks
   href: BENCHMARKS.md
+- name: Brand preview
+  href: BRAND_PREVIEW.md
 - name: Ci and gates
   href: CI_AND_GATES.md
 - name: Ci gates

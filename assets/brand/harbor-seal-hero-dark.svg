@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Harbor Seal hero banner, dark</title>
+  <desc id="desc">Harbor Seal icon beside a geometric HARBOR wordmark and an amber terminal prompt on an obsidian background.</desc>
+  <defs>
+    <g id="mark">
+      <polygon points="128,8 232,68 232,188 128,248 24,188 24,68" fill="#38BDF8"/>
+      <polygon points="128,28 215,78 215,178 128,228 41,178 41,78" fill="#070B12"/>
+      <circle cx="128" cy="18" r="5" fill="#070B12"/>
+      <circle cx="222" cy="74" r="5" fill="#070B12"/>
+      <circle cx="222" cy="182" r="5" fill="#070B12"/>
+      <circle cx="128" cy="238" r="5" fill="#070B12"/>
+      <circle cx="34" cy="182" r="5" fill="#070B12"/>
+      <circle cx="34" cy="74" r="5" fill="#070B12"/>
+      <path d="M60 132 C62 110 76 96 94 95 C114 94 126 100 144 103 C164 106 182 112 192 120 L208 106 L198 130 L210 154 C198 166 176 172 152 172 L140 172 L122 198 L104 174 C80 168 62 152 60 132 Z" fill="#E2E8F0"/>
+      <path d="M138 98 L166 174" fill="none" stroke="#F59E0B" stroke-width="16"/>
+      <circle cx="164" cy="176" r="11" fill="none" stroke="#F59E0B" stroke-width="6"/>
+      <circle cx="88" cy="118" r="8" fill="#070B12"/>
+      <circle cx="70" cy="134" r="5" fill="#070B12"/>
+      <path d="M64 140 L46 134 M66 148 L50 154" fill="none" stroke="#070B12" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <g id="wordmark" fill="none" stroke="#E2E8F0" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M6 64 V0 M36 0 V64 M6 32 H36"/>
+      <path d="M60 64 L75 0 L90 64 M67 44 H83"/>
+      <path d="M114 64 V0 H126 C136 0 142 6 142 16 C142 26 136 32 124 32 H114 M122 32 L140 64"/>
+      <path d="M168 64 V0 H180 C190 0 196 6 196 15 C196 24 190 31 180 32 H168 M180 32 C191 32 198 38 198 48 C198 58 191 64 179 64 H168"/>
+      <path d="M228 0 H270 L282 12 V52 L270 64 H228 L216 52 V12 Z"/>
+      <path d="M276 64 V0 H288 C298 0 304 6 304 16 C304 26 298 32 286 32 H276 M284 32 L302 64"/>
+    </g>
+  </defs>
+  <rect width="1200" height="360" fill="#070B12"/>
+  <use href="#mark" transform="translate(54 40) scale(1.09375)"/>
+  <use href="#wordmark" transform="translate(386 96) scale(2.1)"/>
+  <g transform="translate(386 96) scale(2.1)" fill="none" stroke="#F59E0B" stroke-width="11" stroke-linecap="square">
+    <path d="M6 32 H36"/>
+    <path d="M67 44 H83"/>
+  </g>
+  <rect x="390" y="250" width="650" height="5" fill="#38BDF8"/>
+  <g transform="translate(392 268)">
+    <polygon points="0,0 26,17 0,34 0,24 11,17 0,10" fill="#F59E0B"/>
+    <rect x="36" y="26" width="42" height="9" fill="#F59E0B"/>
+  </g>
+</svg>
