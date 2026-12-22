@@ -74,7 +74,7 @@ internal static class MascotBehavior
         }
 
         float local = MicroSceneLocalTime(scene);
-        return Math.Clamp(0.55f + (0.40f * MathF.Sin(local * 1.9f)), 0f, 1f);
+        return Math.Clamp(0.50f + (0.45f * MathF.Sin(local * 1.9f)), 0f, 1f);
     }
 
     /// <summary>Yawn envelope in [0,1] cycling every five seconds inside the yawn micro scene.</summary>
@@ -109,7 +109,7 @@ internal static class MascotBehavior
         out bool bubbleVisible)
     {
         pop = 0f;
-        radius = 0.030f;
+        radius = 0.034f;
         bubbleVisible = true;
         x = 0.34f;
         y = 0.27f;
@@ -127,7 +127,7 @@ internal static class MascotBehavior
             float ease = t * t * (3f - (2f * t));
             x = 0.34f + ((0.13f - 0.34f) * ease) + bob;
             y = 0.29f + ((0.16f - 0.29f) * ease) + (0.010f * MathF.Cos(local * 4.3f));
-            radius = 0.030f + (0.004f * MathF.Sin(local * 6.4f));
+            radius = 0.034f + (0.005f * MathF.Sin(local * 6.4f));
             bubbleVisible = true;
         }
         else if (p < 2.3f)
@@ -142,7 +142,7 @@ internal static class MascotBehavior
             float t = (p - 2.3f) / 1.7f;
             x = 0.37f + ((0.29f - 0.37f) * t) + bob;
             y = 0.30f + ((0.24f - 0.30f) * t) + (0.008f * MathF.Cos(local * 4.3f));
-            radius = 0.026f;
+            radius = 0.030f;
             bubbleVisible = true;
         }
     }

@@ -1030,14 +1030,14 @@ internal sealed class MascotSdfRenderer
             return EyeKind.Closed;
         }
 
-        if (state == MascotVisualState.Error || state == MascotVisualState.ToolBash)
-        {
-            return EyeKind.Squeeze;
-        }
-
-        if (state == MascotVisualState.Abort)
+        if (state == MascotVisualState.Error || state == MascotVisualState.Abort)
         {
             return EyeKind.Cross;
+        }
+
+        if (state == MascotVisualState.ToolBash)
+        {
+            return EyeKind.Squeeze;
         }
 
         if (state == MascotVisualState.Compacting)
@@ -1409,28 +1409,112 @@ internal sealed class MascotSdfRenderer
         _ => CatEyeRgb,
     };
 
-    private static uint OverlaySeal(uint color, bool hit, Vector3 world, Vector3 model, MascotSceneParams scene)
+    private static uint DrawSealEye(
+        uint color,
+        float px,
+        float py,
+        float cx,
+        float cy,
+        float rx,
+        float ry,
+        int side,
+        EyeKind kind,
+        uint lineRgb,
+        MascotSceneParams scene)
     {
-        if (scene.State == MascotVisualState.Abort)
+        float dx = px - cx;
+        float dy = py - cy;
+        if (kind is EyeKind.Normal or EyeKind.Round)
         {
-            return OverlaySealSplash(color, world, scene);
+            if (rx <= 1e-5f || ry <= 1e-5f)
+            {
+                return color;
+            }
+
+            float nx = dx / rx;
+            float ny = dy / ry;
+            float r2 = (nx * nx) + (ny * ny);
+            if (r2 > 1f)
+            {
+                return color;
+            }
+
+            if (r2 > 0.84f)
+            {
+                return MascotColorMath.Opaque(0x0C1118u);
+            }
+
+            if (r2 > 0.70f)
+            {
+                return MascotColorMath.Opaque(ScleraRgb);
+            }
+
+            color = MascotColorMath.Opaque(EyeInkRgb);
+            float radius = MathF.Sqrt(r2);
+            if (kind == EyeKind.Round)
+            {
+                if (radius >= 0.34f && radius <= 0.62f)
+                {
+                    color = MascotColorMath.Opaque(EyeColorForState(scene));
+                }
+                else if (radius < 0.30f)
+                {
+                    color = MascotColorMath.Opaque(EyeInkRgb);
+                }
+            }
+            else if (radius >= 0.42f && radius <= 0.62f)
+            {
+                color = MascotColorMath.Opaque(0x1B3346u);
+            }
+
+            float gx = nx + 0.28f;
+            float gy = ny - 0.30f;
+            if ((gx * gx) + (gy * gy) < 0.060f)
+            {
+                color = MascotColorMath.Opaque(GlintRgb);
+            }
+
+            float hx = nx - 0.30f;
+            float hy = ny + 0.26f;
+            if ((hx * hx) + (hy * hy) < 0.014f)
+            {
+                color = MascotColorMath.Opaque(0xDCEBFFu);
+            }
+
+            return color;
         }
 
-        float lookX = scene.LookX * 0.018f;
-        float lookY = scene.LookY * 0.008f;
+        if (EyeShape(kind, dx, dy, rx, ry, side))
+        {
+            return MascotColorMath.Opaque(lineRgb);
+        }
+
+        return color;
+    }
+
+    private static uint OverlaySeal(uint color, bool hit, Vector3 world, Vector3 model, MascotSceneParams scene)
+    {
+        bool abort = scene.State == MascotVisualState.Abort;
+        Vector3 local = abort
+            ? MascotScenes.SealAbortQuery(new Vector3(model.X, model.Y, 0f), scene)
+            : model;
+        float lx = local.X;
+        float ly = local.Y;
+        float lookX = scene.LookX * 0.026f;
+        float lookY = scene.LookY * 0.012f;
         float muzzleShiftX = lookX * 0.70f;
         float muzzleShiftY = lookY * 0.70f;
 
         for (int side = -1; side <= 1; side += 2)
         {
-            float startX = (side * 0.085f) + muzzleShiftX;
-            float startY = 0.078f + muzzleShiftY;
-            float endX = side * 0.255f;
-            if (SegmentDistance2D(model.X, model.Y, startX, startY, endX, 0.112f + muzzleShiftY) < 0.0045f
-                || SegmentDistance2D(model.X, model.Y, startX, startY, endX, 0.078f + muzzleShiftY) < 0.0045f
-                || SegmentDistance2D(model.X, model.Y, startX, startY, endX, 0.044f + muzzleShiftY) < 0.0045f)
+            float startX = (side * 0.090f) + muzzleShiftX;
+            float startY = 0.071f + muzzleShiftY;
+            float endX = side * 0.305f;
+            if (SegmentDistance2D(lx, ly, startX, startY, endX, 0.120f + muzzleShiftY) < 0.0060f
+                || SegmentDistance2D(lx, ly, startX, startY, endX, 0.071f + muzzleShiftY) < 0.0060f
+                || SegmentDistance2D(lx, ly, startX, startY, endX, 0.028f + muzzleShiftY) < 0.0060f)
             {
-                color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.92f);
+                color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.94f);
             }
         }
 
@@ -1445,40 +1529,46 @@ internal sealed class MascotSdfRenderer
             uint lineColor = alert ? RedRgb : EyeInkRgb;
             for (int side = -1; side <= 1; side += 2)
             {
-                color = DrawGlossyEye(
+                color = DrawSealEye(
                     color,
-                    model.X,
-                    model.Y,
-                    (side * 0.074f) + lookX,
-                    0.136f + lookY,
-                    0.043f,
+                    lx,
+                    ly,
+                    (side * 0.076f) + lookX,
+                    0.133f + lookY,
                     0.050f,
+                    0.058f,
                     side,
                     kind,
-                    lineColor);
+                    lineColor,
+                    scene);
             }
 
-            float noseX = model.X - (muzzleShiftX * 0.92f);
-            float noseY = model.Y - (0.094f + muzzleShiftY);
-            if (((noseX * noseX) / (0.030f * 0.030f)) + ((noseY * noseY) / (0.019f * 0.019f)) <= 1f)
+            float noseX = lx - (muzzleShiftX * 0.92f);
+            float noseY = ly - (0.087f + muzzleShiftY);
+            if (((noseX * noseX) / (0.032f * 0.032f)) + ((noseY * noseY) / (0.020f * 0.020f)) <= 1f)
             {
                 color = MascotColorMath.Opaque(0x0B0E16u);
             }
 
-            if (SegmentDistance2D(model.X, model.Y, muzzleShiftX, 0.078f + muzzleShiftY, muzzleShiftX, 0.064f + muzzleShiftY) < 0.0045f
-                || SegmentDistance2D(model.X, model.Y, muzzleShiftX, 0.064f + muzzleShiftY, muzzleShiftX + 0.032f, 0.052f + muzzleShiftY) < 0.0042f
-                || SegmentDistance2D(model.X, model.Y, muzzleShiftX, 0.064f + muzzleShiftY, muzzleShiftX - 0.032f, 0.052f + muzzleShiftY) < 0.0042f)
+            if (SegmentDistance2D(lx, ly, muzzleShiftX, 0.071f + muzzleShiftY, muzzleShiftX, 0.057f + muzzleShiftY) < 0.0048f
+                || SegmentDistance2D(lx, ly, muzzleShiftX, 0.057f + muzzleShiftY, muzzleShiftX + 0.034f, 0.044f + muzzleShiftY) < 0.0045f
+                || SegmentDistance2D(lx, ly, muzzleShiftX, 0.057f + muzzleShiftY, muzzleShiftX - 0.034f, 0.044f + muzzleShiftY) < 0.0045f)
             {
                 color = MascotColorMath.BlendRgb(color, NoseRgb, 0.88f);
             }
 
-            float ringDx = model.X - 0.165f;
-            float ringDy = model.Y + 0.012f;
+            float ringDx = lx - 0.165f;
+            float ringDy = ly + 0.032f;
             float ringDist = MathF.Sqrt((ringDx * ringDx) + (ringDy * ringDy));
-            if (MathF.Abs(ringDist - 0.052f) < 0.011f && model.X > 0.09f && model.Y > -0.08f && model.Y < 0.055f)
+            if (MathF.Abs(ringDist - 0.052f) < 0.012f && lx > 0.09f && ly > -0.10f && ly < 0.035f)
             {
-                color = MascotColorMath.BlendRgb(color, 0xFFD874u, 0.62f);
+                color = MascotColorMath.BlendRgb(color, 0xFFD874u, 0.66f);
             }
+        }
+
+        if (abort)
+        {
+            return OverlaySealSplash(color, world, scene);
         }
 
         return OverlaySealStamp(color, world, scene);
@@ -1487,22 +1577,37 @@ internal sealed class MascotSdfRenderer
     private static uint OverlaySealSplash(uint color, Vector3 world, MascotSceneParams scene)
     {
         float time = scene.ReducedMotion ? 0f : scene.Time;
-        float bob = scene.ReducedMotion ? 0f : 0.012f * MathF.Sin(time * 4f);
+        float bob = scene.ReducedMotion ? 0f : 0.010f * MathF.Sin(time * 4f);
         for (int side = -1; side <= 1; side += 2)
         {
-            if (SegmentDistance2D(world.X, world.Y, side * 0.20f, -0.27f, side * 0.31f, -0.17f) < 0.013f
-                || SegmentDistance2D(world.X, world.Y, side * 0.31f, -0.17f, side * 0.38f, -0.23f) < 0.012f
-                || SegmentDistance2D(world.X, world.Y, side * 0.16f, -0.28f, side * 0.24f, -0.09f + bob) < 0.011f
-                || SegmentDistance2D(world.X, world.Y, side * 0.24f, -0.09f + bob, side * 0.30f, -0.16f) < 0.010f)
+            float cx = side * 0.18f;
+            float baseY = -0.315f;
+            float minAngle = side > 0 ? 0.35f : 1.65f;
+            float maxAngle = side > 0 ? 1.45f : 2.80f;
+            if (ArcBand(world.X, world.Y, cx, baseY, 0.150f, minAngle, maxAngle, 0.008f)
+                || ArcBand(world.X, world.Y, cx, baseY, 0.205f, minAngle + 0.18f, maxAngle - 0.18f, 0.007f))
             {
-                color = MascotColorMath.BlendRgb(color, BubbleRgb, 0.90f);
+                color = MascotColorMath.BlendRgb(color, BubbleRgb, 0.78f);
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                float t = (i + 0.5f) / 4f;
+                float angle = side > 0
+                    ? 0.45f + (t * 0.95f)
+                    : 3.1415927f - 0.45f - (t * 0.95f);
+                float radius = 0.145f + ((i & 1) * 0.045f);
+                float dx = cx + (MathF.Cos(angle) * radius);
+                float dy = baseY + (MathF.Sin(angle) * radius * 0.90f) + (bob * (0.4f + (t * 0.6f)));
+                float dropR = 0.016f + ((i & 1) * 0.006f);
+                color = DrawDroplet(color, world, dx, dy, dropR, i % 2 == 0 ? BubbleRgb : 0xBDEFFF, 0.88f);
             }
         }
 
-        color = DrawDroplet(color, world, 0.36f, -0.08f + bob, 0.024f, BubbleRgb, 0.86f);
-        color = DrawDroplet(color, world, -0.34f, -0.05f - (bob * 0.7f), 0.020f, 0xBDEFFF, 0.84f);
-        color = DrawDroplet(color, world, 0.27f, -0.02f + (bob * 0.5f), 0.016f, 0xFFFFFF, 0.78f);
-        color = DrawDroplet(color, world, -0.25f, -0.12f + bob, 0.018f, BubbleRgb, 0.80f);
+        color = DrawDroplet(color, world, 0.10f, -0.10f + bob, 0.020f, BubbleRgb, 0.86f);
+        color = DrawDroplet(color, world, -0.12f, -0.13f - (bob * 0.4f), 0.017f, 0xBDEFFF, 0.82f);
+        color = DrawDroplet(color, world, 0.26f, -0.02f + (bob * 0.5f), 0.014f, 0xFFFFFF, 0.78f);
+        color = DrawDroplet(color, world, -0.28f, -0.04f - (bob * 0.5f), 0.015f, BubbleRgb, 0.80f);
         return color;
     }
 
@@ -1606,8 +1711,17 @@ internal sealed class MascotSdfRenderer
             return color;
         }
 
-        float lookX = scene.LookX * 0.028f;
-        float lookY = scene.LookY * 0.014f;
+        // Keep the cyan helmet rim readable even in tinted states.
+        float rimDx = model.X;
+        float rimDy = model.Y - 0.070f;
+        float rimDist = MathF.Sqrt((rimDx * rimDx) + (rimDy * rimDy));
+        if (rimDist > 0.216f && rimDist < 0.248f)
+        {
+            color = MascotColorMath.BlendRgb(color, 0x2BB3D6u, 0.65f);
+        }
+
+        float lookX = scene.LookX * 0.032f;
+        float lookY = scene.LookY * 0.015f;
         EyeKind kind = EyeKindForState(scene);
         uint eyeColor = EyeColorForState(scene);
         bool alert = scene.State is MascotVisualState.Error
@@ -1630,24 +1744,24 @@ internal sealed class MascotSdfRenderer
         };
 
         // Diagonal glass reflection on the upper-left of the porthole.
-        if (SegmentDistance2D(model.X, model.Y, -0.100f, 0.140f, -0.062f, 0.112f) < 0.010f
-            || SegmentDistance2D(model.X, model.Y, -0.085f, 0.155f, -0.048f, 0.130f) < 0.007f)
+        if (SegmentDistance2D(model.X, model.Y, -0.115f, 0.150f, -0.075f, 0.118f) < 0.012f
+            || SegmentDistance2D(model.X, model.Y, -0.098f, 0.166f, -0.058f, 0.136f) < 0.008f)
         {
-            color = MascotColorMath.BlendRgb(color, 0xDCEBFF, 0.32f);
+            color = MascotColorMath.BlendRgb(color, 0xDCEBFF, 0.30f);
         }
 
         for (int side = -1; side <= 1; side += 2)
         {
-            float centerX = (side * 0.064f) + lookX;
-            float centerY = 0.086f + lookY;
+            float centerX = (side * 0.070f) + lookX;
+            float centerY = 0.070f + lookY;
             color = DrawEye(
                 color,
                 model.X,
                 model.Y,
                 centerX,
                 centerY,
-                0.043f,
-                0.047f,
+                0.048f,
+                0.054f,
                 side,
                 kind,
                 ScleraRgb,
@@ -1659,15 +1773,31 @@ internal sealed class MascotSdfRenderer
 
             if (kind is EyeKind.Normal or EyeKind.Round or EyeKind.Closed)
             {
-                float browLift = kind == EyeKind.Round ? 0.004f : 0f;
-                float slope = alert ? 0.008f : 0.004f;
-                float innerX = side * 0.072f + lookX;
-                float outerX = side * 0.108f + lookX;
-                float innerY = centerY + 0.040f + browLift - (alert ? slope : 0f);
-                float outerY = centerY + 0.040f + browLift + (alert ? slope : 0f);
-                if (SegmentDistance2D(model.X, model.Y, innerX, innerY, outerX, outerY) < 0.008f)
+                float browLift = kind == EyeKind.Round ? 0.007f : kind == EyeKind.Closed ? -0.010f : 0f;
+                float slope = alert ? 0.012f : 0.005f;
+                float innerX = side * 0.080f + lookX;
+                float outerX = side * 0.122f + lookX;
+                float innerY = centerY + 0.068f + browLift - (alert ? slope : 0f);
+                float outerY = centerY + 0.068f + browLift + (alert ? slope : 0f);
+                if (SegmentDistance2D(model.X, model.Y, innerX, innerY, outerX, outerY) < 0.010f)
                 {
                     color = MascotColorMath.Opaque(lineColor);
+                }
+            }
+        }
+
+        if (scene.State == MascotVisualState.Subagents)
+        {
+            int drones = Math.Clamp(scene.ActiveSubagents, 0, 8);
+            for (int i = 0; i < drones; i++)
+            {
+                MascotScenes.PortopusTentacle(i, scene, out _, out _, out _, out _, out Vector3 dronePos);
+                float dx = model.X - dronePos.X;
+                float dy = model.Y - dronePos.Y;
+                float distance = MathF.Sqrt((dx * dx) + (dy * dy));
+                if (distance > 0.040f && distance < 0.056f)
+                {
+                    color = MascotColorMath.BlendRgb(color, 0xFFE08Au, 0.38f);
                 }
             }
         }
@@ -1682,7 +1812,7 @@ internal sealed class MascotSdfRenderer
             || scene.CacheHitRatio > MascotPalette.CacheBoostThreshold;
         beamColor = alert ? RedRgb : cacheFlash ? GoldRgb : 0xFFD27Au;
         float time = scene.ReducedMotion ? 0f : scene.Time;
-        float originY = 0.250f;
+        float originY = 0.225f;
         float dx = model.X;
         float dy = model.Y - originY;
         float angle = scene.ReducedMotion ? 0.4f : time * 1.5f;
@@ -1735,7 +1865,7 @@ internal sealed class MascotSdfRenderer
         }
 
         float time = scene.ReducedMotion ? 0f : scene.Time;
-        const float lensY = 0.225f;
+        const float lensY = 0.216f;
         bool cacheFlash = scene.State == MascotVisualState.CacheJackpot
             || scene.CacheHitRatio > MascotPalette.CacheBoostThreshold;
         if (cacheFlash)
@@ -1744,17 +1874,17 @@ internal sealed class MascotSdfRenderer
             float dx = model.X;
             float dy = model.Y - lensY;
             float distance = MathF.Sqrt((dx * dx) + (dy * dy));
-            if (distance < 0.20f)
+            if (distance < 0.22f)
             {
-                float halo = (1f - (distance / 0.20f)) * 0.55f * pulse;
+                float halo = (1f - (distance / 0.22f)) * 0.55f * pulse;
                 color = MascotColorMath.BlendRgb(color, GoldRgb, halo);
             }
 
             for (int i = 0; i < 4; i++)
             {
                 float angle = (i * 1.5707964f) + 0.7853982f;
-                float inner = 0.09f;
-                float outer = 0.16f + (0.04f * pulse);
+                float inner = 0.10f;
+                float outer = 0.18f + (0.04f * pulse);
                 float sx = MathF.Cos(angle) * inner;
                 float sy = lensY + (MathF.Sin(angle) * inner);
                 float ex = MathF.Cos(angle) * outer;
@@ -1769,12 +1899,12 @@ internal sealed class MascotSdfRenderer
         if (MascotVisualStateInfo.IsAlert(scene.State))
         {
             float phase = scene.ReducedMotion ? 0f : time * 0.7f;
-            float ring1 = 0.14f + (phase % 0.45f);
-            float ring2 = 0.14f + ((phase + 0.225f) % 0.45f);
+            float ring1 = 0.12f + (phase % 0.27f);
+            float ring2 = 0.12f + ((phase + 0.135f) % 0.27f);
             float dx = model.X;
             float dy = model.Y - lensY;
             float ringDistance = MathF.Sqrt((dx * dx) + (dy * dy));
-            if (MathF.Abs(ringDistance - ring1) < 0.020f || MathF.Abs(ringDistance - ring2) < 0.020f)
+            if (MathF.Abs(ringDistance - ring1) < 0.018f || MathF.Abs(ringDistance - ring2) < 0.018f)
             {
                 color = MascotColorMath.BlendRgb(color, RedRgb, 0.78f);
             }
@@ -1787,23 +1917,31 @@ internal sealed class MascotSdfRenderer
 
         float lx = model.X;
         float ly = model.Y - lensY;
-        float lensR2 = (lx * lx) + (ly * ly);
-        if (lensR2 < 0.066f * 0.066f)
+        float lensDistance = MathF.Sqrt((lx * lx) + (ly * ly));
+        if (lensDistance < 0.090f)
         {
-            float ridge = MathF.Abs(lx);
-            if (ridge < 0.006f
-                || MathF.Abs(ridge - 0.028f) < 0.005f
-                || MathF.Abs(ridge - 0.050f) < 0.004f
-                || MathF.Abs(ly) < 0.005f)
+            if (lensDistance > 0.075f)
             {
-                color = MascotColorMath.BlendRgb(color, 0xFFE7A6u, 0.28f);
+                color = MascotColorMath.BlendRgb(color, 0xE8B44Eu, 0.72f);
             }
-
-            float hlX = model.X + 0.020f;
-            float hlY = model.Y - 0.258f;
-            if ((hlX * hlX) + (hlY * hlY) < 0.00011f)
+            else
             {
-                color = MascotColorMath.BlendRgb(color, 0xFFFFFFu, 0.62f);
+                float warm = 1f - (lensDistance / 0.075f);
+                color = MascotColorMath.BlendRgb(color, warm > 0.45f ? 0xFFD070u : 0xFFB347u, 0.30f + (0.20f * warm));
+                if (MathF.Abs(MathF.Abs(lx) - 0.044f) < 0.005f && MathF.Abs(ly) < 0.055f)
+                {
+                    color = MascotColorMath.BlendRgb(color, 0xFFE8B0u, 0.35f);
+                }
+
+                if (MathF.Abs(ly) < 0.004f && MathF.Abs(lx) < 0.060f)
+                {
+                    color = MascotColorMath.BlendRgb(color, 0xFFE8B0u, 0.28f);
+                }
+
+                if (ArcBand(lx, ly, 0f, 0f, 0.060f, 2.25f, 2.95f, 0.008f))
+                {
+                    color = MascotColorMath.BlendRgb(color, 0xFFFFFFu, 0.45f);
+                }
             }
         }
 
@@ -1814,23 +1952,23 @@ internal sealed class MascotSdfRenderer
             ? RedRgb
             : scene.State switch
             {
-                MascotVisualState.Sleep => 0xCBD5E1u,
+                MascotVisualState.Sleep => 0x3A1C08u,
                 MascotVisualState.ToolBash or MascotVisualState.Compacting => 0x3A1C08u,
                 _ => irisColor,
             };
-        float eyeLookX = scene.LookX * 0.011f;
-        float eyeLookY = scene.LookY * 0.007f;
-        const float eyeY = 0.225f;
+        float eyeLookX = scene.LookX * 0.016f;
+        float eyeLookY = scene.LookY * 0.009f;
+        const float eyeY = 0.216f;
         for (int side = -1; side <= 1; side += 2)
         {
             color = DrawEye(
                 color,
                 model.X,
                 model.Y,
-                (side * 0.028f) + eyeLookX,
+                (side * 0.032f) + eyeLookX,
                 eyeY + eyeLookY,
                 0.030f,
-                0.062f,
+                0.043f,
                 side,
                 kind,
                 WarmScleraRgb,
@@ -1847,20 +1985,20 @@ internal sealed class MascotSdfRenderer
     private static uint OverlayBosunCat(uint color, bool hit, Vector3 model, MascotSceneParams scene)
     {
         bool sleep = scene.State == MascotVisualState.Sleep;
-        float lookX = scene.LookX * 0.022f;
-        float lookY = scene.LookY * 0.009f;
+        float lookX = scene.LookX * 0.036f;
+        float lookY = scene.LookY * 0.014f;
 
         if (sleep)
         {
             for (int side = -1; side <= 1; side += 2)
             {
                 float startX = side * 0.058f;
-                float startY = -0.122f;
-                if (SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.205f, -0.104f) < 0.0042f
-                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.212f, -0.127f) < 0.0042f
-                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.196f, -0.150f) < 0.0042f)
+                float startY = -0.125f;
+                if (SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.205f, -0.107f) < 0.0045f
+                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.212f, -0.130f) < 0.0045f
+                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.196f, -0.153f) < 0.0045f)
                 {
-                    color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.86f);
+                    color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.90f);
                 }
             }
         }
@@ -1871,12 +2009,12 @@ internal sealed class MascotSdfRenderer
             for (int side = -1; side <= 1; side += 2)
             {
                 float startX = (side * 0.080f) + rootShiftX;
-                float startY = 0.078f + rootShiftY;
-                if (SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.275f, 0.108f + rootShiftY) < 0.0042f
-                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.284f, 0.074f + rootShiftY) < 0.0042f
-                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.266f, 0.040f + rootShiftY) < 0.0042f)
+                float startY = 0.065f + rootShiftY;
+                if (SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.280f, 0.098f + rootShiftY) < 0.0045f
+                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.288f, 0.064f + rootShiftY) < 0.0045f
+                    || SegmentDistance2D(model.X, model.Y, startX, startY, side * 0.270f, 0.030f + rootShiftY) < 0.0045f)
                 {
-                    color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.88f);
+                    color = MascotColorMath.BlendRgb(color, WhiskerRgb, 0.90f);
                 }
             }
         }
@@ -1892,7 +2030,7 @@ internal sealed class MascotSdfRenderer
             for (int side = -1; side <= 1; side += 2)
             {
                 float lensX = (side * 0.066f) + lookX;
-                float lensY = 0.142f + lookY;
+                float lensY = 0.129f + lookY;
                 float dx = model.X - lensX;
                 float dy = model.Y - lensY;
                 float r2 = ((dx * dx) / (0.068f * 0.068f)) + ((dy * dy) / (0.052f * 0.052f));
@@ -1923,12 +2061,12 @@ internal sealed class MascotSdfRenderer
                 }
             }
 
-            if (MathF.Abs(model.X - lookX) < 0.020f && MathF.Abs(model.Y - (0.142f + lookY)) < 0.012f)
+            if (MathF.Abs(model.X - lookX) < 0.020f && MathF.Abs(model.Y - (0.129f + lookY)) < 0.012f)
             {
                 color = MascotColorMath.Opaque(0x0B1018u);
             }
 
-            if (MathF.Abs(model.Y - (0.146f + lookY)) < 0.009f
+            if (MathF.Abs(model.Y - (0.133f + lookY)) < 0.009f
                 && MathF.Abs(model.X) > 0.124f
                 && MathF.Abs(model.X) < 0.190f)
             {
@@ -1949,14 +2087,14 @@ internal sealed class MascotSdfRenderer
                 MascotVisualState.Approval or MascotVisualState.Compacting => AmberRgb,
                 MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => EmeraldRgb,
                 MascotVisualState.CacheJackpot => GoldRgb,
-                MascotVisualState.Sleep => 0xE2E8F0u,
+                MascotVisualState.Sleep => 0x4A3525u,
                 _ => EyeInkRgb,
             };
             float eyeXOffset = sleep ? 0f : lookX;
-            float eyeY = sleep ? -0.085f : 0.142f + lookY;
-            float eyeSeparation = sleep ? 0.048f : 0.065f;
-            float rx = sleep ? 0.034f : 0.040f;
-            float ry = sleep ? 0.040f : 0.050f;
+            float eyeY = sleep ? -0.100f : 0.129f + lookY;
+            float eyeSeparation = sleep ? 0.054f : 0.066f;
+            float rx = sleep ? 0.038f : 0.042f;
+            float ry = sleep ? 0.044f : 0.052f;
             for (int side = -1; side <= 1; side += 2)
             {
                 color = DrawEye(
@@ -1981,14 +2119,14 @@ internal sealed class MascotSdfRenderer
         float muzzleShiftX = sleep ? 0f : lookX * 0.72f;
         float muzzleShiftY = sleep ? 0f : lookY * 0.70f;
         float noseX = model.X - muzzleShiftX;
-        float noseY = model.Y - (sleep ? -0.132f : 0.070f + muzzleShiftY);
+        float noseY = model.Y - (sleep ? -0.136f : 0.057f + muzzleShiftY);
         if (((noseX * noseX) / (0.022f * 0.022f)) + ((noseY * noseY) / (0.015f * 0.015f)) <= 1f)
         {
             color = MascotColorMath.Opaque(PinkNoseRgb);
         }
 
         float mouthX = muzzleShiftX;
-        float mouthY = sleep ? -0.145f : 0.056f + muzzleShiftY;
+        float mouthY = sleep ? -0.149f : 0.043f + muzzleShiftY;
         if (SegmentDistance2D(model.X, model.Y, mouthX, mouthY + 0.012f, mouthX, mouthY) < 0.004f
             || SegmentDistance2D(model.X, model.Y, mouthX, mouthY, mouthX + 0.032f, mouthY - 0.010f) < 0.004f
             || SegmentDistance2D(model.X, model.Y, mouthX, mouthY, mouthX - 0.032f, mouthY - 0.010f) < 0.004f)
@@ -2007,32 +2145,42 @@ internal sealed class MascotSdfRenderer
         float time = scene.ReducedMotion ? 0f : scene.Time;
         float pulse = scene.ReducedMotion ? 1f : 0.7f + (0.3f * MathF.Sin(time * 3.2f));
 
-        Vector3 s = SdfMath.RotateZ(new Vector3(model.X, model.Y, 0f), new Vector3(0.02f, 0.075f, 0f), 0.349f);
-        if (hit && s.Y > 0.01f && (s.X * s.X) + (s.Y * s.Y) < 0.115f)
+        Vector3 s = MascotScenes.HermitShellLocal(new Vector3(model.X, model.Y, 0f), scene);
+        if (hit && hidden && model.Y > -0.030f)
         {
-            bool ridge = ArcBand(s.X, s.Y, 0.02f, 0.015f, 0.175f, -2.4f, 0.9f, 0.014f)
-                || ArcBand(s.X, s.Y, 0.04f, 0.04f, 0.115f, -1.8f, 1.9f, 0.013f)
-                || ArcBand(s.X, s.Y, 0.055f, 0.065f, 0.058f, -1.0f, 2.4f, 0.011f);
+            color = MascotColorMath.BlendRgb(color, 0x2A1D17u, 0.32f);
+        }
+
+        if (hit && s.Y > 0.020f && (s.X * s.X) + (s.Y * s.Y) < 0.064f)
+        {
+            bool ridge = ArcBand(s.X, s.Y, -0.015f, 0.055f, 0.125f, 0.45f, 2.65f, 0.015f)
+                || ArcBand(s.X, s.Y, 0.040f, 0.080f, 0.080f, 0.45f, 2.55f, 0.013f)
+                || ArcBand(s.X, s.Y, 0.062f, 0.098f, 0.040f, 0.40f, 2.45f, 0.011f);
             if (ridge)
             {
-                color = MascotColorMath.BlendRgb(color, ShellCreamRgb, 0.58f);
+                color = MascotColorMath.BlendRgb(color, ShellCreamRgb, hidden ? 0.18f : 0.50f);
             }
         }
 
-        if (hit && model.Y > 0.002f && model.Y < 0.092f && model.X > -0.135f && model.X < 0.095f)
+        if (hit && model.Y > -0.025f && model.Y < 0.100f && model.X > -0.155f && model.X < 0.125f)
         {
-            float dChevron1 = SegmentDistance2D(model.X, model.Y, -0.075f, 0.070f, -0.025f, 0.042f);
-            float dChevron2 = SegmentDistance2D(model.X, model.Y, -0.025f, 0.042f, -0.075f, 0.014f);
-            float dUnder = SegmentDistance2D(model.X, model.Y, -0.005f, 0.022f, 0.055f, 0.022f);
+            float dChevron1 = SegmentDistance2D(model.X, model.Y, -0.085f, 0.070f, -0.030f, 0.038f);
+            float dChevron2 = SegmentDistance2D(model.X, model.Y, -0.030f, 0.038f, -0.085f, 0.006f);
+            float dUnder = SegmentDistance2D(model.X, model.Y, 0.000f, 0.006f, 0.075f, 0.006f);
             float glow = MathF.Min(MathF.Min(dChevron1, dChevron2), dUnder);
-            if (glow < 0.024f)
+            if (glow < 0.030f)
             {
-                color = MascotColorMath.BlendRgb(color, ShellGlowRgb, 0.30f * pulse);
+                color = MascotColorMath.BlendRgb(color, ShellGlowRgb, 0.38f * pulse);
             }
 
-            if (glow < 0.0105f)
+            if (glow < 0.015f)
             {
-                color = MascotColorMath.Opaque(0xFFB340u);
+                color = MascotColorMath.Opaque(0xFFCF66u);
+            }
+
+            if (glow < 0.0075f)
+            {
+                color = MascotColorMath.Opaque(0xFFF0B8u);
             }
         }
 
@@ -2041,22 +2189,22 @@ internal sealed class MascotSdfRenderer
             uint eyeAccent = EyeColorForState(scene);
             uint lineColor = scene.State == MascotVisualState.Approval ? 0xFFD27Au : 0xFF8C7Cu;
             EyeKind kind = EyeKindForState(scene);
-            float lookX = scene.LookX * 0.012f;
-            float lookY = scene.LookY * 0.008f;
+            float lookX = scene.LookX * 0.010f;
+            float lookY = scene.LookY * 0.006f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float centerX = (side * 0.054f) + lookX;
-                float centerY = -0.090f + lookY;
+                float centerX = (side * 0.050f) + lookX;
+                float centerY = -0.138f + lookY;
                 float dx = model.X - centerX;
                 float dy = model.Y - centerY;
                 float distance = MathF.Sqrt((dx * dx) + (dy * dy));
-                if (hit && distance < 0.054f)
+                if (hit && distance < 0.058f)
                 {
-                    float halo = (1f - (distance / 0.054f)) * 0.32f * pulse;
+                    float halo = (1f - (distance / 0.058f)) * 0.32f * pulse;
                     color = MascotColorMath.BlendRgb(color, eyeAccent, halo);
                 }
 
-                if (hit && distance < 0.048f)
+                if (hit && distance < 0.050f)
                 {
                     color = DrawEye(
                         color,
@@ -2064,8 +2212,8 @@ internal sealed class MascotSdfRenderer
                         model.Y,
                         centerX,
                         centerY,
-                        0.034f,
-                        0.042f,
+                        0.038f,
+                        0.048f,
                         side,
                         kind,
                         0xFFF3D2u,
@@ -2077,6 +2225,13 @@ internal sealed class MascotSdfRenderer
                 }
             }
 
+            if (hit
+                && (SegmentDistance2D(model.X, model.Y, -0.026f + lookX, -0.185f + lookY, lookX, -0.195f + lookY) < 0.0075f
+                    || SegmentDistance2D(model.X, model.Y, lookX, -0.195f + lookY, 0.026f + lookX, -0.185f + lookY) < 0.0075f))
+            {
+                color = MascotColorMath.BlendRgb(color, 0x3A2418u, 0.90f);
+            }
+
             return color;
         }
 
@@ -2086,7 +2241,6 @@ internal sealed class MascotSdfRenderer
         }
 
         EyeKind visibleKind = EyeKindForState(scene);
-        uint irisColor = EyeColorForState(scene);
         uint visibleLine = scene.State switch
         {
             MascotVisualState.Error
@@ -2097,37 +2251,33 @@ internal sealed class MascotSdfRenderer
             MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => EmeraldRgb,
             MascotVisualState.CacheJackpot => GoldRgb,
             MascotVisualState.Approval or MascotVisualState.Compacting or MascotVisualState.ToolBash => AmberRgb,
-            MascotVisualState.Sleep => 0x94A3B8u,
+            MascotVisualState.Sleep => 0x475569u,
             _ => EyeInkRgb,
         };
-        float eyeLookX = scene.LookX * 0.020f;
-        float eyeLookY = scene.LookY * 0.010f;
+        float eyeLookX = scene.LookX * 0.022f;
+        float eyeLookY = scene.LookY * 0.012f;
         for (int side = -1; side <= 1; side += 2)
         {
-            color = DrawEye(
+            color = DrawGlossyEye(
                 color,
                 model.X,
                 model.Y,
-                (side * 0.054f) + eyeLookX,
-                -0.078f + eyeLookY,
-                0.036f,
-                0.052f,
+                (side * 0.060f) + eyeLookX,
+                -0.120f + eyeLookY,
+                0.048f,
+                0.056f,
                 side,
                 visibleKind,
-                ScleraRgb,
-                irisColor,
-                EyeInkRgb,
-                GlintRgb,
-                visibleLine,
-                false);
+                visibleLine);
         }
 
         if (visibleKind is EyeKind.Normal or EyeKind.Round or EyeKind.Happy)
         {
-            if (SegmentDistance2D(model.X, model.Y, -0.026f + eyeLookX, -0.145f + eyeLookY, eyeLookX, -0.156f + eyeLookY) < 0.0065f
-                || SegmentDistance2D(model.X, model.Y, eyeLookX, -0.156f + eyeLookY, 0.026f + eyeLookX, -0.145f + eyeLookY) < 0.0065f)
+            float mouthY = -0.170f + eyeLookY;
+            if (SegmentDistance2D(model.X, model.Y, -0.030f + eyeLookX, mouthY + 0.010f, eyeLookX, mouthY) < 0.0075f
+                || SegmentDistance2D(model.X, model.Y, eyeLookX, mouthY, 0.030f + eyeLookX, mouthY + 0.010f) < 0.0075f)
             {
-                color = MascotColorMath.BlendRgb(color, 0x4A2A18u, 0.90f);
+                color = MascotColorMath.BlendRgb(color, 0x3A2418u, 0.90f);
             }
         }
 
@@ -2154,34 +2304,34 @@ internal sealed class MascotSdfRenderer
         switch (input.Candidate)
         {
             case MascotCandidateId.Portopus:
-                baseY = 0.086f;
-                lensOffset = 0.064f;
-                halfWidth = 0.056f;
-                halfHeight = 0.038f;
+                baseY = 0.070f;
+                lensOffset = 0.072f;
+                halfWidth = 0.060f;
+                halfHeight = 0.042f;
                 break;
             case MascotCandidateId.BeaconBuoy:
-                baseY = 0.225f;
-                lensOffset = 0.028f;
-                halfWidth = 0.034f;
-                halfHeight = 0.044f;
+                baseY = 0.216f;
+                lensOffset = 0.032f;
+                halfWidth = 0.036f;
+                halfHeight = 0.048f;
                 break;
             case MascotCandidateId.BosunCat:
-                baseY = 0.142f;
+                baseY = 0.129f;
                 lensOffset = 0.066f;
-                halfWidth = 0.056f;
-                halfHeight = 0.040f;
+                halfWidth = 0.058f;
+                halfHeight = 0.042f;
                 break;
             case MascotCandidateId.HermitShell:
-                baseY = -0.082f;
-                lensOffset = 0.054f;
-                halfWidth = 0.040f;
-                halfHeight = 0.032f;
+                baseY = -0.120f;
+                lensOffset = 0.064f;
+                halfWidth = 0.048f;
+                halfHeight = 0.036f;
                 break;
             case MascotCandidateId.HarborSeal:
-                baseY = 0.136f;
-                lensOffset = 0.074f;
-                halfWidth = 0.055f;
-                halfHeight = 0.038f;
+                baseY = 0.133f;
+                lensOffset = 0.076f;
+                halfWidth = 0.058f;
+                halfHeight = 0.040f;
                 break;
             default:
                 baseY = 0.136f;
@@ -2353,27 +2503,27 @@ internal sealed class MascotSdfRenderer
                         {
                             case MascotCandidateId.Portopus:
                                 mouthX = 0f;
-                                mouthY = 0.028f;
-                                mouthRx = 0.035f;
-                                mouthRy = 0.004f + (0.022f * yawn);
+                                mouthY = 0.012f;
+                                mouthRx = 0.045f;
+                                mouthRy = 0.005f + (0.028f * yawn);
                                 break;
                             case MascotCandidateId.HarborSeal:
                                 mouthX = 0f;
-                                mouthY = 0.050f;
-                                mouthRx = 0.030f;
-                                mouthRy = 0.004f + (0.020f * yawn);
+                                mouthY = 0.042f;
+                                mouthRx = 0.038f;
+                                mouthRy = 0.004f + (0.026f * yawn);
                                 break;
                             case MascotCandidateId.HermitShell:
                                 mouthX = 0f;
-                                mouthY = -0.138f;
-                                mouthRx = 0.026f;
-                                mouthRy = 0.004f + (0.018f * yawn);
+                                mouthY = -0.170f;
+                                mouthRx = 0.030f;
+                                mouthRy = 0.004f + (0.024f * yawn);
                                 break;
                             default:
                                 mouthX = 0f;
-                                mouthY = 0.044f;
-                                mouthRx = 0.026f;
-                                mouthRy = 0.004f + (0.018f * yawn);
+                                mouthY = 0.043f;
+                                mouthRx = 0.030f;
+                                mouthRy = 0.005f + (0.022f * yawn);
                                 break;
                         }
 
@@ -2490,10 +2640,10 @@ internal sealed class MascotSdfRenderer
             case MascotVisualState.Reconnecting:
             {
                 float phase = scene.ReducedMotion ? 0f : time * 0.7f;
-                float ring1 = 0.14f + (phase % 0.45f);
-                float ring2 = 0.14f + ((phase + 0.225f) % 0.45f);
+                float ring1 = 0.12f + (phase % 0.27f);
+                float ring2 = 0.12f + ((phase + 0.135f) % 0.27f);
                 float distance = MathF.Sqrt((world.X * world.X) + (world.Y * world.Y));
-                if (MathF.Abs(distance - ring1) < 0.020f || MathF.Abs(distance - ring2) < 0.020f)
+                if (MathF.Abs(distance - ring1) < 0.016f || MathF.Abs(distance - ring2) < 0.016f)
                 {
                     color = MascotColorMath.BlendRgb(color, RedRgb, 0.68f);
                 }
@@ -3055,10 +3205,10 @@ internal sealed class MascotSdfRenderer
 
     private void RasterizePortopusBraille(MascotSceneParams scene)
     {
-        PlotBrailleModel(0.176f, 0.062f, GoldRgb, 220);
-        PlotBrailleModel(-0.176f, 0.062f, GoldRgb, 220);
-        PlotBrailleModel(0f, 0.238f, GoldRgb, 210);
-        PlotBrailleModel(0f, -0.114f, GoldRgb, 200);
+        PlotBrailleModel(0.287f, 0.070f, GoldRgb, 220);
+        PlotBrailleModel(-0.287f, 0.070f, GoldRgb, 220);
+        PlotBrailleModel(0f, 0.314f, GoldRgb, 210);
+        PlotBrailleModel(0f, -0.100f, GoldRgb, 200);
         float time = scene.Time;
         float bubbleSway = scene.ReducedMotion ? 0f : 0.025f * MathF.Sin(time * 1.4f);
         PlotBrailleModel(0.40f + bubbleSway, 0.14f, BubbleRgb, 190);
@@ -3067,15 +3217,12 @@ internal sealed class MascotSdfRenderer
         int drones = scene.State == MascotVisualState.Subagents
             ? Math.Clamp(scene.ActiveSubagents, 0, 8)
             : 0;
-        float toolLift = Math.Clamp(scene.ActiveTools, 0, 6) * 0.011f;
         for (int i = 0; i < drones; i++)
         {
-            float baseX = -0.28f + (i * 0.08f);
-            float phase = (i * 0.78f) + (time * (1.5f + ((i % 3) * 0.18f)));
-            float tipX = (baseX * 1.95f) + (scene.ReducedMotion ? 0f : MathF.Sin(phase + 1.15f) * 0.060f);
-            tipX = Math.Clamp(tipX, -0.56f, 0.56f);
-            float tipY = Math.Max(-0.312f + (toolLift * 0.35f) + (scene.ReducedMotion ? 0f : MathF.Cos(phase + 1.15f) * 0.026f), -0.325f);
-            PlotBrailleModel(tipX, tipY + 0.020f, GoldRgb, 255);
+            MascotScenes.PortopusTentacle(i, scene, out _, out _, out _, out _, out Vector3 dronePos);
+            PlotBrailleModel(dronePos.X, dronePos.Y, GoldRgb, 255);
+            PlotBrailleModel(dronePos.X + 0.014f, dronePos.Y, GoldRgb, 200);
+            PlotBrailleModel(dronePos.X - 0.014f, dronePos.Y, GoldRgb, 200);
         }
     }
 
@@ -3085,9 +3232,9 @@ internal sealed class MascotSdfRenderer
         {
             for (int side = -1; side <= 1; side += 2)
             {
-                PlotBrailleLineModel(side * 0.058f, -0.122f, side * 0.205f, -0.104f, WhiskerRgb, 190, 7);
-                PlotBrailleLineModel(side * 0.058f, -0.122f, side * 0.212f, -0.127f, WhiskerRgb, 190, 7);
-                PlotBrailleLineModel(side * 0.058f, -0.122f, side * 0.196f, -0.150f, WhiskerRgb, 170, 7);
+                PlotBrailleLineModel(side * 0.058f, -0.125f, side * 0.205f, -0.107f, WhiskerRgb, 190, 7);
+                PlotBrailleLineModel(side * 0.058f, -0.125f, side * 0.212f, -0.130f, WhiskerRgb, 190, 7);
+                PlotBrailleLineModel(side * 0.058f, -0.125f, side * 0.196f, -0.153f, WhiskerRgb, 170, 7);
             }
 
             return;
@@ -3095,28 +3242,44 @@ internal sealed class MascotSdfRenderer
 
         if (!cat && scene.State == MascotVisualState.Abort)
         {
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float cx = side * 0.18f;
+                for (int i = 0; i < 4; i++)
+                {
+                    float t = (i + 0.5f) / 4f;
+                    float angle = side > 0
+                        ? 0.45f + (t * 0.95f)
+                        : 3.1415927f - 0.45f - (t * 0.95f);
+                    float radius = 0.145f + ((i & 1) * 0.045f);
+                    float wx = cx + (MathF.Cos(angle) * radius);
+                    float wy = -0.315f + (MathF.Sin(angle) * radius * 0.90f);
+                    PlotBrailleModelWorld(wx, wy, BubbleRgb, 190);
+                }
+            }
+
             return;
         }
 
-        float lookX = cat ? scene.LookX * 0.016f : scene.LookX * 0.018f;
-        float lookY = cat ? scene.LookY * 0.007f : scene.LookY * 0.008f;
+        float lookX = cat ? scene.LookX * 0.026f : scene.LookX * 0.018f;
+        float lookY = cat ? scene.LookY * 0.010f : scene.LookY * 0.008f;
         for (int side = -1; side <= 1; side += 2)
         {
             if (cat)
             {
                 float sx = (side * 0.080f) + lookX;
-                float sy = 0.078f + lookY;
-                PlotBrailleLineModel(sx, sy, side * 0.275f, 0.108f + lookY, WhiskerRgb, 210, 10);
-                PlotBrailleLineModel(sx, sy, side * 0.284f, 0.074f + lookY, WhiskerRgb, 210, 10);
-                PlotBrailleLineModel(sx, sy, side * 0.266f, 0.040f + lookY, WhiskerRgb, 190, 10);
+                float sy = 0.065f + lookY;
+                PlotBrailleLineModel(sx, sy, side * 0.280f, 0.098f + lookY, WhiskerRgb, 210, 10);
+                PlotBrailleLineModel(sx, sy, side * 0.288f, 0.064f + lookY, WhiskerRgb, 210, 10);
+                PlotBrailleLineModel(sx, sy, side * 0.270f, 0.030f + lookY, WhiskerRgb, 190, 10);
             }
             else
             {
-                float sx = (side * 0.085f) + lookX;
-                float sy = 0.078f + lookY;
-                PlotBrailleLineModel(sx, sy, side * 0.255f, 0.112f + lookY, WhiskerRgb, 210, 9);
-                PlotBrailleLineModel(sx, sy, side * 0.255f, 0.078f + lookY, WhiskerRgb, 210, 9);
-                PlotBrailleLineModel(sx, sy, side * 0.255f, 0.044f + lookY, WhiskerRgb, 190, 9);
+                float sx = (side * 0.090f) + lookX;
+                float sy = 0.071f + lookY;
+                PlotBrailleLineModel(sx, sy, side * 0.305f, 0.120f + lookY, WhiskerRgb, 210, 10);
+                PlotBrailleLineModel(sx, sy, side * 0.305f, 0.071f + lookY, WhiskerRgb, 210, 10);
+                PlotBrailleLineModel(sx, sy, side * 0.305f, 0.028f + lookY, WhiskerRgb, 190, 10);
             }
         }
     }
@@ -3129,24 +3292,24 @@ internal sealed class MascotSdfRenderer
         if (hidden)
         {
             uint eyeColor = scene.State == MascotVisualState.Approval ? AmberRgb : RedRgb;
-            PlotBrailleModel(0.054f, -0.090f, eyeColor, 255);
-            PlotBrailleModel(-0.054f, -0.090f, eyeColor, 255);
+            PlotBrailleModel(0.050f, -0.138f, eyeColor, 255);
+            PlotBrailleModel(-0.050f, -0.138f, eyeColor, 255);
         }
         else
         {
             uint eyeColor = EyeColorForState(scene);
-            PlotBrailleModel(0.054f, -0.078f, 0xFFFFFFu, 235);
-            PlotBrailleModel(-0.054f, -0.078f, 0xFFFFFFu, 235);
+            PlotBrailleModel(0.060f, -0.120f, 0xFFFFFFu, 235);
+            PlotBrailleModel(-0.060f, -0.120f, 0xFFFFFFu, 235);
             if (eyeColor != 0xFFFFFFu)
             {
-                PlotBrailleModel(0.054f, -0.098f, eyeColor, 200);
-                PlotBrailleModel(-0.054f, -0.098f, eyeColor, 200);
+                PlotBrailleModel(0.060f, -0.136f, eyeColor, 200);
+                PlotBrailleModel(-0.060f, -0.136f, eyeColor, 200);
             }
         }
 
-        PlotBrailleLineModel(-0.075f, 0.070f, -0.025f, 0.042f, ShellGlowRgb, 240, 5);
-        PlotBrailleLineModel(-0.025f, 0.042f, -0.075f, 0.014f, ShellGlowRgb, 240, 5);
-        PlotBrailleLineModel(-0.005f, 0.022f, 0.055f, 0.022f, ShellGlowRgb, 240, 5);
+        PlotBrailleLineModel(-0.085f, 0.070f, -0.030f, 0.038f, ShellGlowRgb, 240, 5);
+        PlotBrailleLineModel(-0.030f, 0.038f, -0.085f, 0.006f, ShellGlowRgb, 240, 5);
+        PlotBrailleLineModel(0.000f, 0.006f, 0.075f, 0.006f, ShellGlowRgb, 240, 6);
     }
 
     private void RasterizeBeaconBraille(MascotSceneParams scene)
@@ -3173,11 +3336,11 @@ internal sealed class MascotSdfRenderer
                 else if (MascotVisualStateInfo.IsAlert(scene.State))
                 {
                     float dx = mx;
-                    float dy = my - 0.225f;
+                    float dy = my - 0.216f;
                     float distance = MathF.Sqrt((dx * dx) + (dy * dy));
                     float phase = scene.ReducedMotion ? 0f : scene.Time * 0.7f;
-                    float ring1 = 0.14f + (phase % 0.45f);
-                    if (MathF.Abs(distance - ring1) < 0.030f)
+                    float ring1 = 0.12f + (phase % 0.27f);
+                    if (MathF.Abs(distance - ring1) < 0.024f)
                     {
                         PlotBrailleDot(gx, gy, RedRgb, 180);
                     }

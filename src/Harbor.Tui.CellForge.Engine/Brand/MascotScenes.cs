@@ -33,6 +33,9 @@ internal static class MascotMaterial
     public const int Brass = 25;
     public const int Drone = 26;
     public const int Nose = 27;
+    public const int ShellGroove = 28;
+    public const int ClawTip = 29;
+    public const int HelmetRim = 30;
 }
 
 internal struct MascotSceneParams
@@ -183,8 +186,8 @@ internal static class MascotScenes
 
         if (scene.State == MascotVisualState.Sleep)
         {
-            scene.Brightness = 0.62f;
-            scene.OffsetY += 0.010f;
+            scene.Brightness = 0.74f;
+            scene.OffsetY += 0.004f;
             if (!scene.ReducedMotion)
             {
                 scene.ScaleY *= 1f + (0.014f * MathF.Sin(time * 1.4f));
@@ -203,8 +206,8 @@ internal static class MascotScenes
         }
         else if (scene.State == MascotVisualState.Compacting)
         {
-            scene.ScaleX *= scene.ReducedMotion ? 0.78f : 0.77f + (0.025f * MathF.Sin(time * 5f));
-            scene.ScaleY *= 1.04f;
+            scene.ScaleX *= scene.ReducedMotion ? 0.87f : 0.86f + (0.020f * MathF.Sin(time * 5f));
+            scene.ScaleY *= 1.03f;
         }
         else if (scene.State == MascotVisualState.CacheJackpot)
         {
@@ -233,9 +236,9 @@ internal static class MascotScenes
             switch (scene.IdleMicroScene)
             {
                 case MascotBehavior.LookAroundScene:
-                    scene.ScaleY *= 1f + (0.010f * MathF.Sin(time * 1.5f));
-                    scene.LookX = Math.Clamp(scene.LookX + (0.78f * MathF.Sin(local * 1.35f)), -1f, 1f);
-                    scene.LookY = Math.Clamp(scene.LookY + (0.12f * MathF.Sin(local * 0.9f)), -1f, 1f);
+                    scene.ScaleY *= 1f + (0.012f * MathF.Sin(time * 1.5f));
+                    scene.LookX = Math.Clamp(scene.LookX + (0.95f * MathF.Sin(local * 1.45f)), -1f, 1f);
+                    scene.LookY = Math.Clamp(scene.LookY + (0.20f * MathF.Sin(local * 0.9f)), -1f, 1f);
                     break;
                 case MascotBehavior.CatchBubbleScene:
                 {
@@ -251,8 +254,8 @@ internal static class MascotScenes
                 default:
                 {
                     float yawn = MascotBehavior.YawnAmount(scene);
-                    scene.ScaleY *= 1.028f + (0.036f * yawn);
-                    scene.LookY = Math.Clamp(scene.LookY - (0.16f * yawn), -1f, 1f);
+                    scene.ScaleY *= 1.032f + (0.050f * yawn);
+                    scene.LookY = Math.Clamp(scene.LookY - (0.22f * yawn), -1f, 1f);
                     break;
                 }
             }
@@ -297,8 +300,8 @@ internal static class MascotScenes
         MascotMaterial.Brass => new Vector3(0.82f, 0.56f, 0.18f),
         MascotMaterial.Glass => new Vector3(0.02f, 0.07f, 0.12f),
         MascotMaterial.Metal => new Vector3(0.56f, 0.65f, 0.74f),
-        MascotMaterial.Tentacle => new Vector3(0.74f, 0.27f, 0.20f),
-        MascotMaterial.Tentacle2 => new Vector3(0.96f, 0.50f, 0.24f),
+        MascotMaterial.Tentacle => new Vector3(0.68f, 0.22f, 0.24f),
+        MascotMaterial.Tentacle2 => new Vector3(0.99f, 0.56f, 0.20f),
         MascotMaterial.Lamp => scene.State switch
         {
             MascotVisualState.Sleep => new Vector3(0.62f, 0.45f, 0.20f),
@@ -312,15 +315,26 @@ internal static class MascotScenes
         MascotMaterial.Tower => new Vector3(0.88f, 0.90f, 0.91f),
         MascotMaterial.TowerStripe => new Vector3(0.86f, 0.22f, 0.18f),
         MascotMaterial.Base => new Vector3(0.42f, 0.13f, 0.16f),
-        MascotMaterial.Helmet => new Vector3(0.12f, 0.30f, 0.36f),
+        MascotMaterial.Helmet => new Vector3(0.08f, 0.21f, 0.27f),
+        MascotMaterial.HelmetRim => new Vector3(0.18f, 0.62f, 0.76f),
         MascotMaterial.CatFur => new Vector3(0.94f, 0.54f, 0.18f),
         MascotMaterial.CatBelly => new Vector3(0.99f, 0.92f, 0.78f),
         MascotMaterial.Cap => new Vector3(0.09f, 0.16f, 0.32f),
-        MascotMaterial.Shell => new Vector3(0.86f, 0.56f, 0.32f),
-        MascotMaterial.ShellRidge => new Vector3(0.99f, 0.84f, 0.62f),
-        MascotMaterial.ShellOpening => new Vector3(0.06f, 0.04f, 0.06f),
-        MascotMaterial.Face => new Vector3(0.99f, 0.88f, 0.72f),
-        MascotMaterial.Claw => new Vector3(0.94f, 0.34f, 0.20f),
+        MascotMaterial.Shell => HermitHidden(scene)
+            ? new Vector3(0.21f, 0.15f, 0.13f)
+            : new Vector3(0.74f, 0.41f, 0.20f),
+        MascotMaterial.ShellRidge => HermitHidden(scene)
+            ? new Vector3(0.33f, 0.26f, 0.22f)
+            : new Vector3(0.98f, 0.84f, 0.60f),
+        MascotMaterial.ShellGroove => HermitHidden(scene)
+            ? new Vector3(0.08f, 0.06f, 0.07f)
+            : new Vector3(0.24f, 0.13f, 0.09f),
+        MascotMaterial.ShellOpening => new Vector3(0.04f, 0.03f, 0.04f),
+        MascotMaterial.Face => HermitHidden(scene)
+            ? new Vector3(0.80f, 0.68f, 0.54f)
+            : new Vector3(0.99f, 0.88f, 0.72f),
+        MascotMaterial.Claw => new Vector3(0.93f, 0.38f, 0.22f),
+        MascotMaterial.ClawTip => new Vector3(0.99f, 0.68f, 0.42f),
         MascotMaterial.EyeStalk => new Vector3(0.94f, 0.76f, 0.46f),
         MascotMaterial.EyeGlow => scene.State switch
         {
@@ -335,6 +349,12 @@ internal static class MascotScenes
         _ => new Vector3(0.5f, 0.5f, 0.5f),
     };
 
+    private static bool HermitHidden(MascotSceneParams scene) =>
+        scene.Candidate == MascotCandidateId.HermitShell
+        && (scene.State is MascotVisualState.Approval
+            or MascotVisualState.Error
+            or MascotVisualState.Abort);
+
     public static bool IsEmissive(int material) =>
         material is MascotMaterial.Lamp or MascotMaterial.EyeGlow or MascotMaterial.Orbiter or MascotMaterial.Drone;
 
@@ -342,8 +362,10 @@ internal static class MascotScenes
     {
         MascotMaterial.Glass => 64f,
         MascotMaterial.Helmet => 54f,
+        MascotMaterial.HelmetRim => 50f,
         MascotMaterial.Shell => 48f,
         MascotMaterial.ShellRidge => 42f,
+        MascotMaterial.ShellGroove => 16f,
         MascotMaterial.Gold => 42f,
         MascotMaterial.Brass => 44f,
         MascotMaterial.Metal => 36f,
@@ -363,8 +385,11 @@ internal static class MascotScenes
     {
         MascotMaterial.Glass => 1.05f,
         MascotMaterial.Helmet => 1.0f,
+        MascotMaterial.HelmetRim => 0.9f,
         MascotMaterial.Shell => 0.98f,
         MascotMaterial.ShellRidge => 0.85f,
+        MascotMaterial.ShellGroove => 0.25f,
+        MascotMaterial.ClawTip => 0.4f,
         MascotMaterial.Gold => 0.9f,
         MascotMaterial.Brass => 0.86f,
         MascotMaterial.Drone => 0.8f,
@@ -380,6 +405,26 @@ internal static class MascotScenes
         _ => 0.16f,
     };
 
+    public const float SealAbortTilt = 0.28f;
+    public const float SealAbortPivotY = -0.100f;
+    public const float SealAbortDive = 0.150f;
+
+    public static Vector3 SealAbortQuery(Vector3 modelPoint, MascotSceneParams scene)
+    {
+        Vector3 q = SdfMath.RotateZ(modelPoint, new Vector3(0f, SealAbortPivotY, 0f), SealAbortTilt);
+        q.Y += SealAbortDive + (scene.ReducedMotion ? 0f : 0.012f * MathF.Sin(scene.Time * 5f));
+        return q;
+    }
+
+    public const float HermitShellPivotY = 0.100f;
+    public const float HermitShellTiltBase = 0.349f;
+
+    public static float HermitShellTilt(MascotSceneParams scene) =>
+        HermitShellTiltBase + (scene.ReducedMotion ? 0f : 0.015f * MathF.Sin(scene.Time * 1.2f));
+
+    public static Vector3 HermitShellLocal(Vector3 modelPoint, MascotSceneParams scene) =>
+        SdfMath.RotateZ(modelPoint, new Vector3(0f, HermitShellPivotY, 0f), HermitShellTilt(scene));
+
     private static float MapSeal(Vector3 p, MascotSceneParams scene, out int material)
     {
         Vector3 q = ToModel(p, scene);
@@ -388,24 +433,23 @@ internal static class MascotScenes
         bool approval = scene.State == MascotVisualState.Approval;
         if (abort)
         {
-            float dive = 0.34f + (scene.ReducedMotion ? 0f : 0.014f * MathF.Sin(time * 5f));
-            q.Y += dive;
+            q = SealAbortQuery(q, scene);
         }
 
-        Vector3 headOffset = new(scene.LookX * 0.026f, scene.LookY * 0.011f, 0f);
-        Vector3 headCenter = new Vector3(0f, 0.105f, 0.04f) + headOffset;
-        Vector3 muzzleCenter = new Vector3(0f, 0.072f, 0.205f) + (headOffset * 0.70f);
+        Vector3 headOffset = new(scene.LookX * 0.036f, scene.LookY * 0.016f, 0f);
+        Vector3 headCenter = new Vector3(0f, 0.100f, 0.04f) + headOffset;
+        Vector3 muzzleCenter = new Vector3(0f, 0.067f, 0.205f) + (headOffset * 0.70f);
         float flipperWave = scene.ReducedMotion ? 0f : 0.012f * MathF.Sin((time * 2.2f) + 0.5f);
         float tailWave = scene.ReducedMotion ? 0f : 0.012f * MathF.Sin((time * 2.8f) + 0.4f);
         float gear = MascotBehavior.GearAdjust(scene);
-        float harnessReach = gear > 0f ? 0.085f * gear : 0f;
+        float harnessReach = gear > 0f ? 0.115f * gear : 0f;
 
-        float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.105f, 0f), new Vector3(0.30f, 0.235f, 0.225f));
+        float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.130f, 0f), new Vector3(0.30f, 0.248f, 0.225f));
         int mat = MascotMaterial.Fur;
         SdfMath.SmoothUnion(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, -0.075f, 0.155f), new Vector3(0.19f, 0.165f, 0.09f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.095f, 0.155f), new Vector3(0.19f, 0.170f, 0.09f)),
             MascotMaterial.Belly,
             0.025f);
         SdfMath.SmoothUnion(
@@ -423,7 +467,7 @@ internal static class MascotScenes
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, 0.092f, 0.288f) + (headOffset * 0.70f), new Vector3(0.028f, 0.019f, 0.024f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, 0.087f, 0.288f) + (headOffset * 0.70f), new Vector3(0.028f, 0.019f, 0.024f)),
             MascotMaterial.Nose);
 
         // Left flipper (viewer's left) rests low, sweeps, and reaches the harness while adjusting.
@@ -491,18 +535,18 @@ internal static class MascotScenes
         }
 
         // Forked tail flukes curl to one side for a clear silhouette.
-        Vector3 tailBase = new(0.18f, -0.275f, -0.09f);
-        Vector3 tailMid = new(0.34f, -0.255f + (tailWave * 0.4f), -0.06f);
+        Vector3 tailBase = new(0.18f, -0.300f, -0.09f);
+        Vector3 tailMid = new(0.34f, -0.285f + (tailWave * 0.4f), -0.06f);
         SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailBase, tailMid, 0.060f), MascotMaterial.Fur);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Capsule(q, tailMid, new Vector3(0.47f, -0.21f + tailWave, -0.05f), 0.045f),
+            SdfMath.Capsule(q, tailMid, new Vector3(0.47f, -0.245f + tailWave, -0.05f), 0.045f),
             MascotMaterial.Fur);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Capsule(q, tailMid, new Vector3(0.47f, -0.30f + (tailWave * 0.5f), -0.05f), 0.040f),
+            SdfMath.Capsule(q, tailMid, new Vector3(0.47f, -0.325f + (tailWave * 0.5f), -0.05f), 0.040f),
             MascotMaterial.Fur);
 
         // Amber harbor harness belt with a brass ring and buckle.
@@ -511,8 +555,8 @@ internal static class MascotScenes
             ref mat,
             SdfMath.Capsule(
                 q,
-                new Vector3(-0.245f, -0.060f, 0.115f),
-                new Vector3(0f, -0.072f, 0.224f),
+                new Vector3(-0.245f, -0.080f, 0.115f),
+                new Vector3(0f, -0.092f, 0.224f),
                 0.027f),
             MascotMaterial.Leather);
         SdfMath.Union(
@@ -520,8 +564,8 @@ internal static class MascotScenes
             ref mat,
             SdfMath.Capsule(
                 q,
-                new Vector3(0f, -0.072f, 0.224f),
-                new Vector3(0.245f, -0.060f, 0.115f),
+                new Vector3(0f, -0.092f, 0.224f),
+                new Vector3(0.245f, -0.080f, 0.115f),
                 0.027f),
             MascotMaterial.Leather);
         SdfMath.Union(
@@ -529,62 +573,133 @@ internal static class MascotScenes
             ref mat,
             SdfMath.Capsule(
                 q,
-                new Vector3(-0.16f, 0.005f, 0.185f),
-                new Vector3(0.16f, -0.005f, 0.245f),
+                new Vector3(-0.16f, -0.015f, 0.185f),
+                new Vector3(0.16f, -0.025f, 0.245f),
                 0.024f),
             MascotMaterial.Leather);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.TorusZ(q, new Vector3(0.165f, -0.012f, 0.252f), 0.052f, 0.016f),
+            SdfMath.TorusZ(q, new Vector3(0.165f, -0.032f, 0.252f), 0.052f, 0.016f),
             MascotMaterial.Brass);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, -0.074f, 0.238f), new Vector3(0.034f, 0.030f, 0.020f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.094f, 0.238f), new Vector3(0.034f, 0.030f, 0.020f)),
             MascotMaterial.Gold);
 
         material = mat;
         return d;
     }
 
-    private static float MapPortopus(Vector3 p, MascotSceneParams scene, out int material)
+    public static void PortopusTentacle(
+        int index,
+        MascotSceneParams scene,
+        out Vector3 start,
+        out Vector3 mid,
+        out Vector3 tip,
+        out Vector3 curl,
+        out Vector3 drone)
     {
-        Vector3 q = ToModel(p, scene);
         float time = scene.Time;
         bool sleep = scene.State == MascotVisualState.Sleep;
         bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
-        float gear = MascotBehavior.GearAdjust(scene);
         bool catchBubble = MascotBehavior.IsIdleMicro(scene, MascotBehavior.CatchBubbleScene);
+        float toolLift = Math.Clamp(scene.ActiveTools, 0, 6) * 0.011f;
+        float baseX = -0.155f + (index * 0.0442857f);
+        float phase = (index * 0.78f) + (time * (1.5f + ((index % 3) * 0.18f)));
+        float swayScale = sleep ? 0.35f : 1f;
+        float swayX = scene.ReducedMotion ? 0f : MathF.Sin(phase) * 0.038f * swayScale;
+        float swayCoil = scene.ReducedMotion ? 0f : MathF.Cos(phase) * 0.024f * swayScale;
+        start = new Vector3(baseX, -0.148f, 0.040f + ((index & 1) * 0.030f));
+        if (gearAdjust && (index == 2 || index == 5))
+        {
+            int side = index == 2 ? -1 : 1;
+            float tap = scene.ReducedMotion ? 0f : 0.012f * MathF.Sin((time * 6f) + index);
+            mid = new Vector3(side * 0.300f, -0.190f, 0.100f);
+            tip = new Vector3(side * 0.228f, 0.005f + tap, 0.170f);
+        }
+        else if (catchBubble && index == 7)
+        {
+            mid = new Vector3(0.290f, -0.215f, 0.105f);
+            tip = new Vector3(0.225f, 0.040f, 0.175f);
+        }
+        else if (sleep)
+        {
+            mid = new Vector3(
+                baseX * 1.18f,
+                -0.235f + swayCoil,
+                0.060f + (MathF.Cos(phase) * 0.025f));
+            tip = new Vector3(
+                baseX * 1.45f,
+                -0.318f + swayCoil,
+                0.050f + (MathF.Sin(phase) * 0.030f));
+        }
+        else
+        {
+            float spread = baseX * 2.25f;
+            float reach = (index & 1) == 0 ? 1.06f : 0.92f;
+            mid = new Vector3(
+                (spread * 0.60f) + (swayX * 0.55f),
+                -0.240f - (toolLift * 0.45f) + (swayCoil * 0.5f),
+                0.095f + (scene.ReducedMotion ? 0f : MathF.Cos(phase) * 0.035f));
+            tip = new Vector3(
+                (spread * reach) + (scene.ReducedMotion ? 0f : MathF.Sin(phase + 1.15f) * 0.045f),
+                -0.342f + (toolLift * 0.35f) + (scene.ReducedMotion ? 0f : MathF.Cos(phase + 1.15f) * 0.022f),
+                0.085f + (scene.ReducedMotion ? 0f : MathF.Sin(phase) * 0.040f));
+        }
 
-        float d = SdfMath.Ellipsoid(q, new Vector3(0f, 0.075f, 0.01f), new Vector3(0.225f, 0.215f, 0.215f));
+        tip.X = Math.Clamp(tip.X, -0.500f, 0.500f);
+        tip.Y = Math.Clamp(tip.Y, -0.372f, 0.080f);
+
+        float curlSign = tip.X > 0.025f ? 1f : tip.X < -0.025f ? -1f : (index < 4 ? -1f : 1f);
+        float curlLift = sleep ? 0.020f : 0.052f;
+        curl = new Vector3(
+            Math.Clamp(tip.X + (curlSign * (sleep ? 0.010f : 0.026f)), -0.520f, 0.520f),
+            Math.Clamp(tip.Y + curlLift, -0.365f, 0.150f),
+            tip.Z + 0.012f);
+        drone = new Vector3(curl.X, curl.Y + (sleep ? 0.050f : 0.075f), curl.Z + 0.055f);
+    }
+
+    private static float MapPortopus(Vector3 p, MascotSceneParams scene, out int material)
+    {
+        Vector3 q = ToModel(p, scene);
+        bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
+        float gear = MascotBehavior.GearAdjust(scene);
+
+        float d = SdfMath.Ellipsoid(q, new Vector3(0f, 0.070f, 0.005f), new Vector3(0.262f, 0.228f, 0.232f));
         int mat = MascotMaterial.Helmet;
 
-        // Deep glass face with a strong brass porthole boundary.
+        // Deep glass face with a brass porthole accent and cyan helmet rim.
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, 0.062f, 0.155f), new Vector3(0.150f, 0.125f, 0.085f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, 0.070f, 0.175f), new Vector3(0.155f, 0.130f, 0.085f)),
             MascotMaterial.Glass);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.TorusZ(q, new Vector3(0f, 0.062f, 0.158f), 0.176f, 0.030f),
+            SdfMath.TorusZ(q, new Vector3(0f, 0.070f, 0.185f), 0.174f, 0.028f),
             MascotMaterial.Brass);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.TorusZ(q, new Vector3(0f, 0.062f, 0.180f), 0.150f, 0.012f),
+            SdfMath.TorusZ(q, new Vector3(0f, 0.070f, 0.200f), 0.148f, 0.011f),
             MascotMaterial.Gold);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(q, new Vector3(0f, 0.070f, 0.145f), 0.232f, 0.018f),
+            MascotMaterial.HelmetRim);
 
         for (int i = 0; i < 8; i++)
         {
-            float angle = i * 0.7853982f;
+            float angle = (i * 0.7853982f) + 0.3926991f;
             Vector3 bolt = new(
                 MathF.Cos(angle) * 0.176f,
-                0.062f + (MathF.Sin(angle) * 0.176f),
-                0.186f);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, bolt, 0.017f), MascotMaterial.Gold);
+                0.070f + (MathF.Sin(angle) * 0.176f),
+                0.205f);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, bolt, 0.016f), MascotMaterial.Gold);
         }
 
         // Side valves and the top valve knob (the knob lifts during the gear micro scene).
@@ -593,12 +708,12 @@ internal static class MascotScenes
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Sphere(q, new Vector3(side * 0.222f, 0.078f, 0.015f), 0.034f),
+                SdfMath.Sphere(q, new Vector3(side * 0.270f, 0.070f, 0.012f), 0.032f),
                 MascotMaterial.Metal);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Sphere(q, new Vector3(side * 0.238f, 0.078f, 0.020f), 0.018f),
+                SdfMath.Sphere(q, new Vector3(side * 0.287f, 0.070f, 0.016f), 0.017f),
                 MascotMaterial.Gold);
         }
 
@@ -606,86 +721,41 @@ internal static class MascotScenes
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.CylinderY(q, new Vector3(0f, 0.290f + (knobLift * 0.5f), 0.01f), 0.014f, 0.016f),
+            SdfMath.CylinderY(q, new Vector3(0f, 0.298f + (knobLift * 0.5f), 0.005f), 0.014f, 0.016f),
             MascotMaterial.Metal);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Sphere(q, new Vector3(0f, 0.305f + knobLift, 0.01f), 0.022f),
+            SdfMath.Sphere(q, new Vector3(0f, 0.314f + knobLift, 0.005f), 0.020f),
             MascotMaterial.Gold);
 
         // Heavy collar into the mantle.
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.CylinderY(q, new Vector3(0f, -0.125f, 0.01f), 0.145f, 0.032f),
+            SdfMath.CylinderY(q, new Vector3(0f, -0.120f, 0.005f), 0.165f, 0.030f),
             MascotMaterial.Metal);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.CylinderY(q, new Vector3(0f, -0.102f, 0.01f), 0.150f, 0.011f),
+            SdfMath.CylinderY(q, new Vector3(0f, -0.100f, 0.005f), 0.172f, 0.011f),
             MascotMaterial.Gold);
 
-        float toolLift = Math.Clamp(scene.ActiveTools, 0, 6) * 0.011f;
         int drones = scene.State == MascotVisualState.Subagents
             ? Math.Clamp(scene.ActiveSubagents, 0, 8)
             : 0;
         for (int i = 0; i < 8; i++)
         {
-            float baseX = -0.28f + (i * 0.08f);
-            float phase = (i * 0.78f) + (time * (1.5f + ((i % 3) * 0.18f)));
-            float swayScale = sleep ? 0.35f : 1f;
-            float swayX = scene.ReducedMotion ? 0f : MathF.Sin(phase) * (0.046f * swayScale);
-            float swayCoil = scene.ReducedMotion ? 0f : MathF.Cos(phase) * (0.026f * swayScale);
-            Vector3 start = new(baseX * 0.88f, -0.135f, 0.03f + ((i & 1) * 0.03f));
-            Vector3 mid;
-            Vector3 tip;
-            if (gearAdjust && (i == 2 || i == 5))
-            {
-                int side = i == 2 ? -1 : 1;
-                float tap = 0.012f * MathF.Sin((time * 6f) + i);
-                mid = new Vector3(side * 0.30f, -0.12f, 0.09f);
-                tip = new Vector3(side * (0.218f + (tap * 0.4f)), 0.03f + tap, 0.165f);
-            }
-            else if (catchBubble && i == 7)
-            {
-                mid = new Vector3(0.26f, -0.16f, 0.11f);
-                tip = new Vector3(0.20f, 0.02f, 0.16f);
-            }
-            else if (sleep)
-            {
-                mid = new Vector3(
-                    baseX * 1.15f,
-                    -0.225f + swayCoil,
-                    0.045f + (MathF.Cos(phase) * 0.025f));
-                tip = new Vector3(
-                    baseX * 1.45f,
-                    -0.295f + swayCoil,
-                    0.035f + (MathF.Sin(phase) * 0.03f));
-            }
-            else
-            {
-                mid = new Vector3(
-                    (baseX * 1.42f) + swayX,
-                    -0.232f - (toolLift * 0.45f) + (swayCoil * 0.5f),
-                    0.06f + (MathF.Cos(phase) * 0.035f));
-                tip = new Vector3(
-                    (baseX * 1.95f) + (scene.ReducedMotion ? 0f : MathF.Sin(phase + 1.15f) * 0.060f),
-                    -0.312f + (toolLift * 0.35f) + (scene.ReducedMotion ? 0f : MathF.Cos(phase + 1.15f) * 0.026f),
-                    0.04f + (MathF.Sin(phase) * 0.045f));
-            }
-
-            tip.X = Math.Clamp(tip.X, -0.56f, 0.56f);
-            tip.Y = Math.Max(tip.Y, -0.325f);
+            PortopusTentacle(i, scene, out Vector3 start, out Vector3 mid, out Vector3 tip, out Vector3 curl, out Vector3 dronePos);
             int tentacleMat = (i & 1) == 0 ? MascotMaterial.Tentacle : MascotMaterial.Tentacle2;
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, start, mid, 0.028f), tentacleMat);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, mid, tip, 0.025f), tentacleMat);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, tip, 0.022f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, start, mid, 0.026f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, mid, tip, 0.023f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tip, curl, 0.019f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, curl, 0.018f), tentacleMat);
 
             if (i < drones)
             {
-                Vector3 dronePos = new(tip.X, tip.Y + 0.020f, tip.Z + 0.050f);
-                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, dronePos, 0.029f), MascotMaterial.Drone);
+                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, dronePos, 0.043f), MascotMaterial.Drone);
             }
         }
 
@@ -699,53 +769,57 @@ internal static class MascotScenes
         float time = scene.Time;
         float gear = MascotBehavior.GearAdjust(scene);
 
-        float d = SdfMath.CylinderY(q, new Vector3(0f, -0.262f, 0f), 0.195f, 0.052f);
+        float d = SdfMath.CylinderY(q, new Vector3(0f, -0.314f, 0f), 0.195f, 0.058f);
         int mat = MascotMaterial.Base;
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.283f, 0f), 0.199f, 0.016f), MascotMaterial.TowerStripe);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.212f, 0f), 0.202f, 0.013f), MascotMaterial.Metal);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.336f, 0f), 0.199f, 0.016f), MascotMaterial.TowerStripe);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.258f, 0f), 0.202f, 0.013f), MascotMaterial.Metal);
         for (int side = -1; side <= 1; side += 2)
         {
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Sphere(q, new Vector3(side * 0.125f, -0.258f, 0.178f), 0.016f),
+                SdfMath.Sphere(q, new Vector3(side * 0.125f, -0.305f, 0.178f), 0.016f),
                 MascotMaterial.Gold);
         }
 
         // Tapered architectural tower with red bands and two dark windows.
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.120f, 0f), 0.140f, 0.085f), MascotMaterial.Tower);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.085f, 0f), 0.147f, 0.022f), MascotMaterial.TowerStripe);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.020f, 0f), 0.100f, 0.075f), MascotMaterial.Tower);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.052f, 0f), 0.106f, 0.016f), MascotMaterial.TowerStripe);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.115f, 0f), 0.070f, 0.032f), MascotMaterial.Tower);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.140f, 0f), 0.142f, 0.105f), MascotMaterial.Tower);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.095f, 0f), 0.148f, 0.022f), MascotMaterial.TowerStripe);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.010f, 0f), 0.102f, 0.080f), MascotMaterial.Tower);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.045f, 0f), 0.108f, 0.016f), MascotMaterial.TowerStripe);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.105f, 0f), 0.072f, 0.036f), MascotMaterial.Tower);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, -0.135f, 0.126f), new Vector3(0.034f, 0.058f, 0.022f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.155f, 0.128f), new Vector3(0.034f, 0.058f, 0.022f)),
             MascotMaterial.Glass);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, 0.018f, 0.092f), new Vector3(0.024f, 0.042f, 0.022f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, 0.010f, 0.094f), new Vector3(0.024f, 0.042f, 0.022f)),
             MascotMaterial.Glass);
 
         // Gallery deck and railing.
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.150f, 0f), 0.125f, 0.012f), MascotMaterial.Metal);
-        SdfMath.Union(ref d, ref mat, SdfMath.TorusY(q, new Vector3(0f, 0.175f, 0f), 0.112f, 0.007f), MascotMaterial.Brass);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.148f, 0f), 0.132f, 0.012f), MascotMaterial.Metal);
+        SdfMath.Union(ref d, ref mat, SdfMath.TorusY(q, new Vector3(0f, 0.174f, 0f), 0.120f, 0.008f), MascotMaterial.Brass);
         for (int i = 0; i < 4; i++)
         {
             float angle = (i * 1.5707964f) + 0.7853982f;
-            Vector3 post = new(MathF.Cos(angle) * 0.112f, 0f, MathF.Sin(angle) * 0.112f);
+            Vector3 post = new(MathF.Cos(angle) * 0.120f, 0f, MathF.Sin(angle) * 0.120f);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, post + new Vector3(0f, 0.162f, 0f), post + new Vector3(0f, 0.176f, 0f), 0.006f),
+                SdfMath.Capsule(q, post + new Vector3(0f, 0.160f, 0f), post + new Vector3(0f, 0.176f, 0f), 0.007f),
                 MascotMaterial.Brass);
         }
 
-        // Lantern room with warm Fresnel lens and dark ribs.
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.172f, 0f), 0.084f, 0.011f), MascotMaterial.Metal);
-        SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(0f, 0.225f, 0.004f), 0.066f), MascotMaterial.Lamp);
+        // Lantern room with a large warm Fresnel lens and brass ribs.
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.176f, 0f), 0.098f, 0.012f), MascotMaterial.Metal);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.Ellipsoid(q, new Vector3(0f, 0.216f, 0.008f), new Vector3(0.092f, 0.090f, 0.092f)),
+            MascotMaterial.Lamp);
         for (int side = -1; side <= 1; side += 2)
         {
             SdfMath.Union(
@@ -753,20 +827,20 @@ internal static class MascotScenes
                 ref mat,
                 SdfMath.Capsule(
                     q,
-                    new Vector3(side * 0.055f, 0.168f, 0.042f),
-                    new Vector3(side * 0.049f, 0.282f, 0.036f),
-                    0.008f),
+                    new Vector3(side * 0.068f, 0.160f, 0.058f),
+                    new Vector3(side * 0.060f, 0.296f, 0.048f),
+                    0.009f),
                 MascotMaterial.Brass);
         }
 
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.281f, 0f), 0.084f, 0.009f), MascotMaterial.Brass);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, 0.302f, 0f), 0.102f, 0.009f), MascotMaterial.Brass);
 
-        float roofWobble = gear > 0f ? 0.10f * (gear - 0.5f) : 0f;
-        Vector3 roofCenter = new(0f, 0.292f, 0f);
+        float roofWobble = gear > 0f ? 0.14f * (gear - 0.5f) : 0f;
+        Vector3 roofCenter = new(0f, 0.318f, 0f);
         Vector3 rq = SdfMath.RotateZ(q, roofCenter, roofWobble);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(rq, new Vector3(0f, 0.006f, 0f), 0.078f, 0.012f), MascotMaterial.TowerStripe);
-        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(rq, new Vector3(0f, 0.022f, 0f), 0.044f, 0.010f), MascotMaterial.TowerStripe);
-        SdfMath.Union(ref d, ref mat, SdfMath.Sphere(rq, new Vector3(0f, 0.026f, 0f), 0.007f), MascotMaterial.Gold);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(rq, new Vector3(0f, -0.004f, 0f), 0.094f, 0.010f), MascotMaterial.TowerStripe);
+        SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(rq, new Vector3(0f, 0.008f, 0f), 0.052f, 0.007f), MascotMaterial.TowerStripe);
+        SdfMath.Union(ref d, ref mat, SdfMath.Sphere(rq, new Vector3(0f, 0.014f, 0f), 0.006f), MascotMaterial.Gold);
 
         material = mat;
         return d;
@@ -782,16 +856,16 @@ internal static class MascotScenes
 
         if (!sleep)
         {
-            Vector3 headOffset = new(scene.LookX * 0.022f, scene.LookY * 0.009f, 0f);
-            Vector3 headCenter = new Vector3(0f, 0.105f, 0.045f) + headOffset;
-            Vector3 muzzleCenter = new Vector3(0f, 0.066f, 0.195f) + (headOffset * 0.75f);
+            Vector3 headOffset = new(scene.LookX * 0.038f, scene.LookY * 0.015f, 0f);
+            Vector3 headCenter = new Vector3(0f, 0.092f, 0.045f) + headOffset;
+            Vector3 muzzleCenter = new Vector3(0f, 0.053f, 0.195f) + (headOffset * 0.75f);
 
-            float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.080f, 0f), new Vector3(0.225f, 0.205f, 0.205f));
+            float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.115f, 0f), new Vector3(0.225f, 0.215f, 0.205f));
             int mat = MascotMaterial.CatFur;
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.055f, 0.165f), new Vector3(0.135f, 0.140f, 0.085f)),
+                SdfMath.Ellipsoid(q, new Vector3(0f, -0.095f, 0.165f), new Vector3(0.135f, 0.145f, 0.085f)),
                 MascotMaterial.CatBelly);
             SdfMath.Union(
                 ref d,
@@ -806,12 +880,12 @@ internal static class MascotScenes
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(-0.105f, -0.245f, 0.115f), new Vector3(0.072f, 0.044f, 0.075f)),
+                SdfMath.Ellipsoid(q, new Vector3(-0.105f, -0.335f, 0.115f), new Vector3(0.072f, 0.048f, 0.075f)),
                 MascotMaterial.CatBelly);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0.105f, -0.245f, 0.115f), new Vector3(0.072f, 0.044f, 0.075f)),
+                SdfMath.Ellipsoid(q, new Vector3(0.105f, -0.335f, 0.115f), new Vector3(0.072f, 0.048f, 0.075f)),
                 MascotMaterial.CatBelly);
 
             for (int side = -1; side <= 1; side += 2)
@@ -822,10 +896,10 @@ internal static class MascotScenes
                         + (scene.State is MascotVisualState.Error or MascotVisualState.Abort or MascotVisualState.ToolBash
                             ? 0.010f * MathF.Abs(MathF.Sin((time * 9f) + side))
                             : 0f);
-                Vector3 earBase = new((side * 0.108f) + headOffset.X, 0.218f + headOffset.Y, 0.020f);
+                Vector3 earBase = new((side * 0.108f) + headOffset.X, 0.205f + headOffset.Y, 0.020f);
                 Vector3 earTip = new(
                     (side * 0.146f) + headOffset.X + (side * twitch),
-                    0.288f + headOffset.Y,
+                    0.275f + headOffset.Y,
                     0.005f);
                 SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, earBase, earTip, 0.036f), MascotMaterial.CatFur);
                 SdfMath.Union(
@@ -840,28 +914,26 @@ internal static class MascotScenes
             }
 
             float tailPhase = time * 2.7f;
-            Vector3 tailBase = new(0.17f, -0.20f, -0.06f);
-            Vector3 tailMid = new(
-                0.36f + (scene.ReducedMotion ? 0f : MathF.Sin(tailPhase) * 0.050f),
-                -0.12f + (scene.ReducedMotion ? 0f : MathF.Cos(tailPhase) * 0.028f),
-                -0.03f);
-            Vector3 tailTip = new(
-                0.50f + (scene.ReducedMotion ? 0f : MathF.Sin(tailPhase + 0.8f) * 0.040f),
-                -0.01f + (scene.ReducedMotion ? 0f : MathF.Sin(tailPhase + 0.8f) * 0.045f),
-                0.01f);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailBase, tailMid, 0.048f), MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailMid, tailTip, 0.032f), MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, tailTip, 0.030f), MascotMaterial.CatBelly);
+            float tailSway = scene.ReducedMotion ? 0f : MathF.Sin(tailPhase) * 0.024f;
+            float tailCurl = scene.ReducedMotion ? 0f : MathF.Cos(tailPhase) * 0.020f;
+            Vector3 tailBase = new(0.185f, -0.225f, -0.05f);
+            Vector3 tailMid = new(0.300f + tailSway, -0.150f + tailCurl, -0.035f);
+            Vector3 tailUp = new(0.330f + (tailSway * 0.5f), -0.025f + (tailCurl * 0.6f), 0.005f);
+            Vector3 tailTip = new(0.275f - (tailSway * 0.4f), 0.055f + (tailCurl * 0.5f), 0.030f);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailBase, tailMid, 0.044f), MascotMaterial.CatFur);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailMid, tailUp, 0.036f), MascotMaterial.CatFur);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailUp, tailTip, 0.028f), MascotMaterial.CatFur);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, tailTip, 0.028f), MascotMaterial.CatBelly);
 
             // Tilted captain cap; lifts and rocks while adjusting.
-            float lift = gearAdjust ? 0.020f * gear : 0f;
+            float lift = gearAdjust ? 0.026f * gear : 0f;
             float tilt = -0.22f + (scene.ReducedMotion ? 0f : 0.035f * MathF.Sin(time * 1.3f));
             if (gearAdjust)
             {
-                tilt += -0.12f * (gear - 0.55f);
+                tilt += -0.18f * (gear - 0.55f);
             }
 
-            Vector3 capCenter = new(0f, 0.252f + lift, 0.02f);
+            Vector3 capCenter = new(0f, 0.239f + lift, 0.02f);
             Vector3 cq = SdfMath.RotateZ(q, capCenter, tilt);
             SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.132f, 0.036f), MascotMaterial.Cap);
             SdfMath.Union(
@@ -873,70 +945,71 @@ internal static class MascotScenes
             SdfMath.Union(ref d, ref mat, SdfMath.Sphere(cq, new Vector3(0f, 0.004f, 0.136f), 0.024f), MascotMaterial.Gold);
 
             // Gold anchor on the cream chest.
-            Vector3 anchor = new(0f, -0.018f, 0.252f);
-            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.012f, 0f), 0.024f, 0.010f), MascotMaterial.Gold);
+            Vector3 anchor = new(0f, -0.005f, 0.252f);
+            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.016f, 0f), 0.032f, 0.011f), MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.010f, 0f), anchor + new Vector3(0f, -0.108f, 0f), 0.014f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.010f, 0f), anchor + new Vector3(0f, -0.122f, 0f), 0.016f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(-0.058f, -0.044f, 0f), anchor + new Vector3(0.058f, -0.044f, 0f), 0.013f),
+                SdfMath.Capsule(q, anchor + new Vector3(-0.070f, -0.050f, 0f), anchor + new Vector3(0.070f, -0.050f, 0f), 0.015f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.108f, 0f), anchor + new Vector3(-0.066f, -0.060f, 0f), 0.014f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.122f, 0f), anchor + new Vector3(-0.078f, -0.066f, 0f), 0.016f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.108f, 0f), anchor + new Vector3(0.066f, -0.060f, 0f), 0.014f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.122f, 0f), anchor + new Vector3(0.078f, -0.066f, 0f), 0.016f),
                 MascotMaterial.Gold);
 
             material = mat;
             return d;
         }
 
-        // Compact tucked sleeping ball.
+        // Compact tucked sleeping ball resting on the waterline.
         {
-            float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.160f, 0f), new Vector3(0.245f, 0.175f, 0.210f));
+            float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.205f, 0f), new Vector3(0.255f, 0.175f, 0.215f));
             int mat = MascotMaterial.CatFur;
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.185f, 0.160f), new Vector3(0.150f, 0.100f, 0.070f)),
+                SdfMath.Ellipsoid(q, new Vector3(0f, -0.225f, 0.150f), new Vector3(0.165f, 0.105f, 0.075f)),
                 MascotMaterial.CatBelly);
+            SdfMath.SmoothUnion(
+                ref d,
+                ref mat,
+                SdfMath.Ellipsoid(q, new Vector3(0f, -0.105f, 0.135f), new Vector3(0.145f, 0.135f, 0.130f)),
+                MascotMaterial.CatFur,
+                0.025f);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.110f, 0.115f), new Vector3(0.125f, 0.115f, 0.120f)),
-                MascotMaterial.CatFur);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.135f, 0.200f), new Vector3(0.062f, 0.045f, 0.055f)),
+                SdfMath.Ellipsoid(q, new Vector3(0f, -0.125f, 0.230f), new Vector3(0.070f, 0.050f, 0.055f)),
                 MascotMaterial.CatBelly);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 earBase = new(side * 0.085f, -0.028f, 0.10f);
-                Vector3 earTip = new(side * 0.135f, -0.004f, 0.09f);
-                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, earBase, earTip, 0.030f), MascotMaterial.CatFur);
+                Vector3 earBase = new(side * 0.092f, -0.005f, 0.105f);
+                Vector3 earTip = new(side * 0.145f, 0.075f, 0.085f);
+                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, earBase, earTip, 0.033f), MascotMaterial.CatFur);
                 SdfMath.Union(
                     ref d,
                     ref mat,
                     SdfMath.Capsule(
                         q,
-                        earBase + new Vector3(0f, 0f, 0.020f),
-                        earTip + new Vector3(0f, -0.006f, 0.020f),
-                        0.015f),
+                        earBase + new Vector3(0f, 0.010f, 0.020f),
+                        earTip + new Vector3(0f, -0.012f, 0.020f),
+                        0.016f),
                     MascotMaterial.CatBelly);
                 SdfMath.Union(
                     ref d,
                     ref mat,
-                    SdfMath.Ellipsoid(q, new Vector3(side * 0.080f, -0.230f, 0.160f), new Vector3(0.060f, 0.035f, 0.050f)),
+                    SdfMath.Ellipsoid(q, new Vector3(side * 0.080f, -0.270f, 0.165f), new Vector3(0.062f, 0.036f, 0.050f)),
                     MascotMaterial.CatBelly);
             }
 
@@ -944,29 +1017,53 @@ internal static class MascotScenes
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, new Vector3(0.210f, -0.190f, 0.120f), new Vector3(0.100f, -0.245f, 0.190f), 0.045f),
+                SdfMath.Capsule(q, new Vector3(0.225f, -0.225f, 0.105f), new Vector3(0.105f, -0.285f, 0.185f), 0.046f),
                 MascotMaterial.CatFur);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, new Vector3(0.100f, -0.245f, 0.190f), new Vector3(-0.120f, -0.245f, 0.180f), 0.043f),
+                SdfMath.Capsule(q, new Vector3(0.105f, -0.285f, 0.185f), new Vector3(-0.130f, -0.285f, 0.178f), 0.044f),
                 MascotMaterial.CatFur);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, new Vector3(-0.120f, -0.245f, 0.180f), new Vector3(-0.220f, -0.200f, 0.125f), 0.040f),
+                SdfMath.Capsule(q, new Vector3(-0.130f, -0.285f, 0.178f), new Vector3(-0.235f, -0.235f, 0.125f), 0.040f),
                 MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(-0.222f, -0.198f, 0.130f), 0.030f), MascotMaterial.CatBelly);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(-0.240f, -0.232f, 0.130f), 0.031f), MascotMaterial.CatBelly);
 
-            Vector3 capCenter = new(0.03f, 0.004f, 0.04f);
+            Vector3 capCenter = new(0.02f, 0.018f, 0.095f);
             Vector3 cq = SdfMath.RotateZ(q, capCenter, 0.24f);
-            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.130f, 0.032f), MascotMaterial.Cap);
+            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.128f, 0.030f), MascotMaterial.Cap);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(cq, new Vector3(0f, -0.032f, 0.100f), new Vector3(0.158f, 0.020f, 0.082f)),
+                SdfMath.Ellipsoid(cq, new Vector3(0f, -0.032f, 0.098f), new Vector3(0.155f, 0.020f, 0.080f)),
                 MascotMaterial.Cap);
-            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.026f, 0f), 0.134f, 0.009f), MascotMaterial.Gold);
+            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.026f, 0f), 0.132f, 0.009f), MascotMaterial.Gold);
+
+            // Small gold anchor hint on the chest.
+            Vector3 anchor = new(0f, -0.185f, 0.245f);
+            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.010f, 0f), 0.022f, 0.008f), MascotMaterial.Gold);
+            SdfMath.Union(
+                ref d,
+                ref mat,
+                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.008f, 0f), anchor + new Vector3(0f, -0.062f, 0f), 0.010f),
+                MascotMaterial.Gold);
+            SdfMath.Union(
+                ref d,
+                ref mat,
+                SdfMath.Capsule(q, anchor + new Vector3(-0.040f, -0.026f, 0f), anchor + new Vector3(0.040f, -0.026f, 0f), 0.009f),
+                MascotMaterial.Gold);
+            SdfMath.Union(
+                ref d,
+                ref mat,
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.062f, 0f), anchor + new Vector3(-0.044f, -0.036f, 0f), 0.010f),
+                MascotMaterial.Gold);
+            SdfMath.Union(
+                ref d,
+                ref mat,
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.062f, 0f), anchor + new Vector3(0.044f, -0.036f, 0f), 0.010f),
+                MascotMaterial.Gold);
 
             material = mat;
             return d;
@@ -983,100 +1080,167 @@ internal static class MascotScenes
         float breathe = !scene.ReducedMotion ? 0.006f * MathF.Sin(time * 2.2f) : 0f;
         float gear = MascotBehavior.GearAdjust(scene);
 
-        // Four smoothly blended rounded nautilus coils tilted ~20 degrees.
-        Vector3 shellPivot = new(0.02f, 0.075f, 0f);
-        float tilt = 0.349f + (!scene.ReducedMotion ? 0.015f * MathF.Sin(time * 1.2f) : 0f);
-        Vector3 s = SdfMath.RotateZ(q, shellPivot, tilt);
-
+        // Three smoothly blended nautilus coils tilted ~20 degrees over a dark swirl field.
+        Vector3 s = HermitShellLocal(q, scene);
         float d = SdfMath.Ellipsoid(
             s,
-            new Vector3(-0.035f, -0.035f, -0.020f),
-            new Vector3(0.225f + breathe, 0.205f + breathe, 0.190f));
+            new Vector3(0f, 0.065f, -0.020f),
+            new Vector3(0.225f + breathe, 0.170f + breathe, 0.185f));
         int mat = MascotMaterial.Shell;
         SdfMath.SmoothUnion(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(s, new Vector3(0.085f, 0.035f, 0.010f), new Vector3(0.170f, 0.155f, 0.160f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.190f, 0.015f), new Vector3(0.215f, 0.185f + breathe, 0.165f)),
             MascotMaterial.Shell,
-            0.045f);
-        SdfMath.SmoothUnion(
-            ref d,
-            ref mat,
-            SdfMath.Ellipsoid(s, new Vector3(0.000f, 0.125f, 0.030f), new Vector3(0.120f, 0.105f, 0.130f)),
-            MascotMaterial.Shell,
-            0.040f);
-        SdfMath.SmoothUnion(
-            ref d,
-            ref mat,
-            SdfMath.Ellipsoid(s, new Vector3(0.070f, 0.075f, 0.055f), new Vector3(0.085f, 0.080f, 0.100f)),
-            MascotMaterial.ShellRidge,
-            0.032f);
+            0.050f);
 
-        // Cream brim arches over the dark opening; wobbles during the gear micro scene.
-        Vector3 sb = s;
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.Ellipsoid(s, new Vector3(0.015f, 0.075f, 0.125f), new Vector3(0.160f, 0.125f, 0.055f)),
+            MascotMaterial.ShellGroove,
+            0.020f);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(-0.015f, 0.055f, 0.145f), 0.125f, 0.042f),
+            MascotMaterial.ShellGroove);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(0.040f, 0.080f, 0.158f), 0.080f, 0.038f),
+            MascotMaterial.ShellGroove);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(0.062f, 0.098f, 0.166f), 0.040f, 0.032f),
+            MascotMaterial.ShellGroove);
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(-0.015f, 0.055f, 0.172f), 0.125f, 0.028f),
+            MascotMaterial.ShellRidge,
+            0.012f);
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(0.040f, 0.080f, 0.185f), 0.080f, 0.024f),
+            MascotMaterial.ShellRidge,
+            0.012f);
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.TorusZ(s, new Vector3(0.062f, 0.098f, 0.192f), 0.040f, 0.020f),
+            MascotMaterial.ShellRidge,
+            0.010f);
+
+        // Cream brim arches over the dark visor and opening; wobbles during the gear micro scene.
+        Vector3 qb = q;
         if (gear > 0f)
         {
-            sb.Y -= 0.022f * gear;
-            sb.X += 0.010f * (gear - 0.55f);
+            qb.Y -= 0.020f * gear;
+            qb.X += 0.008f * (gear - 0.55f);
         }
 
         SdfMath.SmoothUnion(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(sb, new Vector3(0f, -0.035f, 0.155f), new Vector3(0.235f, 0.070f, 0.105f)),
+            SdfMath.Ellipsoid(qb, new Vector3(0f, 0.035f, 0.170f), new Vector3(0.248f, 0.052f, 0.095f)),
             MascotMaterial.ShellRidge,
-            0.034f);
-
-        // Rim ring and dark shell opening under the brim.
+            0.030f);
         SdfMath.Union(
             ref d,
             ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, -0.110f, 0.075f), new Vector3(0.195f, 0.140f, 0.115f)),
-            MascotMaterial.ShellRidge);
-        SdfMath.Union(
-            ref d,
-            ref mat,
-            SdfMath.Ellipsoid(q, new Vector3(0f, -0.110f, 0.130f), new Vector3(0.158f, 0.105f, 0.095f)),
+            SdfMath.Ellipsoid(q, new Vector3(0f, 0.038f, 0.242f), new Vector3(0.140f, 0.046f, 0.032f)),
             MascotMaterial.ShellOpening);
 
-        if (!hidden)
-        {
-            SdfMath.SmoothUnion(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.100f, 0.190f), new Vector3(0.110f, 0.098f, 0.085f)),
-                MascotMaterial.Face,
-                0.015f);
+        // Cream rim ring and dark shell opening under the brim.
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.115f, 0.060f), new Vector3(0.200f, 0.150f, 0.125f)),
+            MascotMaterial.ShellRidge,
+            0.035f);
+        SdfMath.Union(
+            ref d,
+            ref mat,
+            SdfMath.Ellipsoid(q, new Vector3(0f, -0.120f, 0.115f), new Vector3(0.172f, 0.128f, 0.108f)),
+            MascotMaterial.ShellOpening);
 
-            for (int side = -1; side <= 1; side += 2)
+        float faceY = hidden ? -0.138f : -0.122f;
+        float faceRx = hidden ? 0.104f : 0.135f;
+        float faceRy = hidden ? 0.085f : 0.112f;
+        float faceZ = hidden ? 0.190f : 0.212f;
+        SdfMath.SmoothUnion(
+            ref d,
+            ref mat,
+            SdfMath.Ellipsoid(q, new Vector3(0f, faceY, faceZ), new Vector3(faceRx, faceRy, 0.060f)),
+            MascotMaterial.Face,
+            0.015f);
+
+        // Two chubby rounded pincer claws near the waterline at front.
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float snap = scene.ReducedMotion ? 0f : 0.014f * MathF.Sin((time * 4.4f) + (side * 1.3f));
+            if (hidden)
             {
-                float snap = scene.ReducedMotion ? 0f : 0.014f * MathF.Sin((time * 4.4f) + (side * 1.3f));
-                Vector3 shoulder = new(side * 0.170f, -0.165f, 0.090f);
-                Vector3 elbow = new(side * 0.205f, -0.205f, 0.120f);
-                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, shoulder, elbow, 0.046f), MascotMaterial.Claw);
+                Vector3 shoulder = new(side * 0.165f, -0.165f, 0.100f);
+                Vector3 elbow = new(side * 0.215f, -0.190f, 0.140f);
+                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, shoulder, elbow, 0.050f), MascotMaterial.Claw);
                 SdfMath.Union(
                     ref d,
                     ref mat,
-                    SdfMath.Ellipsoid(q, new Vector3(side * 0.255f, -0.245f, 0.155f), new Vector3(0.082f, 0.070f, 0.078f)),
+                    SdfMath.Ellipsoid(q, new Vector3(side * 0.285f, -0.195f, 0.185f), new Vector3(0.082f, 0.070f, 0.078f)),
                     MascotMaterial.Claw);
                 SdfMath.Union(
                     ref d,
                     ref mat,
                     SdfMath.Capsule(
                         q,
-                        new Vector3(side * 0.225f, -0.225f, 0.165f),
-                        new Vector3(side * 0.305f, -0.200f + snap, 0.170f),
+                        new Vector3(side * 0.270f, -0.155f, 0.200f),
+                        new Vector3(side * 0.208f, -0.122f + snap, 0.215f),
+                        0.028f),
+                    MascotMaterial.ClawTip);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    SdfMath.Capsule(
+                        q,
+                        new Vector3(side * 0.265f, -0.215f, 0.200f),
+                        new Vector3(side * 0.212f, -0.205f - snap, 0.215f),
                         0.030f),
                     MascotMaterial.Claw);
+            }
+            else
+            {
+                Vector3 shoulder = new(side * 0.170f, -0.200f, 0.100f);
+                Vector3 elbow = new(side * 0.225f, -0.270f, 0.135f);
+                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, shoulder, elbow, 0.052f), MascotMaterial.Claw);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    SdfMath.Ellipsoid(q, new Vector3(side * 0.292f, -0.300f, 0.180f), new Vector3(0.084f, 0.078f, 0.080f)),
+                    MascotMaterial.Claw);
                 SdfMath.Union(
                     ref d,
                     ref mat,
                     SdfMath.Capsule(
                         q,
-                        new Vector3(side * 0.225f, -0.265f, 0.165f),
-                        new Vector3(side * 0.300f, -0.278f - snap, 0.170f),
+                        new Vector3(side * 0.272f, -0.268f, 0.200f),
+                        new Vector3(side * 0.365f, -0.225f + snap, 0.205f),
                         0.028f),
+                    MascotMaterial.ClawTip);
+                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(side * 0.368f, -0.221f + snap, 0.205f), 0.026f), MascotMaterial.ClawTip);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    SdfMath.Capsule(
+                        q,
+                        new Vector3(side * 0.275f, -0.320f, 0.200f),
+                        new Vector3(side * 0.372f, -0.300f - snap, 0.205f),
+                        0.030f),
                     MascotMaterial.Claw);
+                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(side * 0.376f, -0.296f - snap, 0.205f), 0.028f), MascotMaterial.Claw);
             }
         }
 
