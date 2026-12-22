@@ -144,6 +144,9 @@ public class ContextFirstRequestMetricsTests
         await Assert.That(skillCatalogChars["skills-empty"]).IsEqualTo(0);
         await Assert.That(skillCatalogChars["skills-small"]).IsGreaterThan(0);
         await Assert.That(skillCatalogChars["skills-medium"]).IsGreaterThan(skillCatalogChars["skills-small"]);
+        // skills-medium and skills-large both hit the per-window catalog cap, so
+        // their rendered character counts depend on the ranked subset, not on
+        // the raw fixture size. Both must still exceed the uncapped small case.
         await Assert.That(skillCatalogChars["skills-large"]).IsGreaterThan(skillCatalogChars["skills-small"]);
         await Assert.That(skillCatalogChars["skills-large-body"]).IsGreaterThan(0);
         await Assert.That(skillCatalogChars["skills-large-body"]).IsLessThan(skillCatalogChars["skills-large"]);
