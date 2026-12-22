@@ -1746,13 +1746,16 @@ internal sealed class MascotSdfRenderer
                 {
                     float drift = scene.ReducedMotion ? 0f : (time * 0.22f) % 0.12f;
                     float y = 0.15f - (i * 0.10f);
-                    if (SegmentDistance2D(world.X, world.Y, 0.32f + drift, y, 0.55f + drift, y) < 0.009f
-                        || SegmentDistance2D(world.X, world.Y, -0.55f - drift, y, -0.32f - drift, y) < 0.009f)
+                    if (SegmentDistance2D(world.X, world.Y, 0.32f + drift, y, 0.55f + drift, y) < 0.018f
+                        || SegmentDistance2D(world.X, world.Y, -0.55f - drift, y, -0.32f - drift, y) < 0.018f)
                     {
-                        color = MascotColorMath.BlendRgb(color, CyanRgb, 0.68f);
+                        color = MascotColorMath.BlendRgb(color, CyanRgb, 0.78f);
                     }
                 }
 
+                color = DrawSparkle(color, world, 0.42f, 0.30f, 0.050f, CyanRgb, 0.9f);
+                color = DrawSparkle(color, world, -0.42f, 0.30f, 0.045f, WhiteRgb, 0.85f);
+                color = DrawSparkle(color, world, 0.48f, -0.18f, 0.035f, CyanRgb, 0.8f);
                 break;
 
             case MascotVisualState.ToolRead:

@@ -693,16 +693,6 @@ internal sealed class CellForgeReplRunner(
             return ResolveMascotPack(candidate["custom:".Length..]);
         }
 
-        if (!string.IsNullOrWhiteSpace(current.MascotPack)
-            && !string.Equals(current.MascotPack, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
-        {
-            MascotPack legacyPack = ResolveMascotPack(current.MascotPack);
-            if (!legacyPack.IsBuiltIn)
-            {
-                return legacyPack;
-            }
-        }
-
         return MascotPack.ForCandidateName(candidate);
     }
 

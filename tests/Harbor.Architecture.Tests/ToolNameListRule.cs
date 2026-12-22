@@ -188,6 +188,11 @@ public sealed class ToolNameListRule
             + "path-declaring tool) would hash every file a read touches, twice, to report that "
             + "nothing changed.",
 
+        ["src/Harbor.Tui.CellForge/Chat/Mascot/MascotQuips.cs"] =
+            "Mascot quip grouping: the renderer chooses a reaction class (read/edit/bash/working) "
+            + "for a tool name so local quips can fire. Tool declarations do not carry a mascot "
+            + "reaction class, so the grouping is presentation policy.",
+
         ["src/Harbor.Tui.CellForge/Chat/Panels/PermissionPresentation.cs"] =
             "Per-tool permission presentation (opencode steal #1170): which gate "
             + "renders a diff, a command, a pattern or file:line:col. A tool does "

@@ -57,6 +57,9 @@ public sealed class WelcomeSplashPanel
     /// <summary>When true and <see cref="Images" /> is enabled, place the hi-res PNG; otherwise paint hybrid cells.</summary>
     public bool KittyMode { get; set; }
 
+    /// <summary>Deterministic visual-state pin for gallery/preview captures.</summary>
+    internal MascotVisualState? StateOverride { get; set; }
+
     /// <summary>True when the selected pack renders with the procedural 3D engine.</summary>
     public bool IsThreeD => Pack.IsThreeD;
 
@@ -320,9 +323,10 @@ public sealed class WelcomeSplashPanel
 
         _threeD.Images = Images;
         _threeD.KittyMode = KittyMode;
-        MascotVisualState state = Quips.IsVisible
-            ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
-            : MascotVisualState.Idle;
+        MascotVisualState state = StateOverride
+            ?? (Quips.IsVisible
+                ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
+                : MascotVisualState.Idle);
         MascotEngine engine = _threeD.Engine;
         engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;

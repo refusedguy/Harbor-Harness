@@ -36,7 +36,16 @@ public sealed class MascotCommand
 
     private async Task<int> ValidateAsync(string[] args)
     {
-        string? path = args.FirstOrDefault(a => !a.StartsWith('-'));
+        string? path = null;
+        foreach (string arg in args)
+        {
+            if (!arg.StartsWith('-'))
+            {
+                path = arg;
+                break;
+            }
+        }
+
         if (string.IsNullOrWhiteSpace(path))
         {
             await _error.WriteLineAsync("Usage: harbor mascot validate <file.json>").ConfigureAwait(false);

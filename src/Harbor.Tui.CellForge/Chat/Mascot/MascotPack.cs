@@ -615,11 +615,11 @@ internal static class BuiltInMascotPresets
         },
         "hermit-shell" => state switch
         {
-            MascotPackState.Approval => ["  ╭───╮  ", " ( ◉  ◉ )", " (  ω  )", "  ╰───╯ "],
-            MascotPackState.Sleep => ["  ╭───╮  ", " ( -  - )", " (  ω  )", "  ╰-z-╯ "],
-            MascotPackState.Boop => ["  ╭───╮  ", " ( ^  ^ )", " (  ω  )", "  ╰-♥-╯ "],
-            MascotPackState.Error => ["  ╭───╮  ", " ( ×  × )", " (  ω  )", "  ╰-!-╯ "],
-            _ => ["  ╭───╮  ", " ( •  • )", " (  ω  )", "  ╰───╯ "],
+            MascotPackState.Approval => ["  /---\\  ", " ( ◉  ◉ )", " (  ω  )", "  \\---/ "],
+            MascotPackState.Sleep => ["  /---\\  ", " ( -  - )", " (  ω  )", "  \\-z-/ "],
+            MascotPackState.Boop => ["  /---\\  ", " ( ^  ^ )", " (  ω  )", "  \\-♥-/ "],
+            MascotPackState.Error => ["  /---\\  ", " ( ×  × )", " (  ω  )", "  \\-!-/ "],
+            _ => ["  /---\\  ", " ( •  • )", " (  ω  )", "  \\---/ "],
         },
         _ => state switch
         {

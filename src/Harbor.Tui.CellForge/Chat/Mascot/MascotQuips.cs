@@ -585,7 +585,7 @@ public sealed class MascotQuips
         if (name.Length == 0)
             return MascotQuipEvent.Working;
 
-        if (name is "edit" or "write" or "patch" or "apply_patch" or "notebook" or "multi_edit"
+        if (name is "edit" or "write" or "patch" or "notebook"
             || name.Contains("edit", StringComparison.Ordinal)
             || name.Contains("write", StringComparison.Ordinal)
             || name.Contains("patch", StringComparison.Ordinal))

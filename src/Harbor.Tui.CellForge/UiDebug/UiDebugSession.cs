@@ -246,6 +246,7 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Timeline.Welcome.WindowFocused = true;
         _screen.Timeline.Welcome.Images = _session.Images;
         _screen.Timeline.Welcome.KittyMode = kittyMode;
+        _screen.Timeline.Welcome.StateOverride = _mascotState;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -1074,6 +1075,7 @@ public sealed partial class UiDebugSession : IDisposable
 
         _screen.Timeline.Welcome.WindowFocused = true;
         _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
+        _screen.Timeline.Welcome.StateOverride = _mascotState;
 
         _screen.Status.ProjectedRetry = null;
 
@@ -1911,6 +1913,27 @@ public sealed partial class UiDebugSession : IDisposable
 
     private UiDebugMascot CaptureMascot(string statusMode, string statusRow)
     {
+        WelcomeSplashPanel splash = _screen.Timeline.Welcome;
+        if (splash.Visible && splash.IsThreeD && splash.MascotRect.Width > 0 && splash.MascotRect.Height > 0)
+        {
+            MascotVisualState splashState = _mascotState
+                ?? MascotStateMap.FromQuipEvent(_mascotQuips.LastEvent);
+            string splashCandidate = IsNamedCanvasPack(splash.Pack)
+                ? splash.Pack.Id
+                : (splash.CandidateOverride ?? splash.Pack.ThreeDCandidate).ToString();
+            string splashStateName = splashState.ToString();
+            return new UiDebugMascot(
+                true,
+                splashStateName,
+                null,
+                splashState == MascotVisualState.Sleep,
+                _statusVm.Mode.ToString(),
+                _statusVm.Phase.ToString(),
+                splashCandidate,
+                splashStateName,
+                splash.FrameHash);
+        }
+
         if (_screen.Mascot is { } threePanel
             && threePanel.IsThreeD
             && threePanel.Rect.Width > 0
@@ -2717,6 +2740,9 @@ public sealed partial class UiDebugSession : IDisposable
 
     private Result ApplyQuipStep(UiDebugStep step, string evt)
     {
+        // Scenario quips are synthetic demos; advance the injected clock past
+        // the cooldown so each requested event can be observed in one script.
+        _clock.AdvanceMs(MascotQuips.GlobalCooldownMs + 500);
         int count = step.Count ?? 0;
         string tool = string.IsNullOrWhiteSpace(step.Tool)
             ? (string.IsNullOrWhiteSpace(step.Text) ? string.Empty : step.Text!)
