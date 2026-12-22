@@ -122,6 +122,15 @@ public class HarnessValidationTests
             """{ "HARBOR_MODEL": "test/model", "OPENAI_API_KEY": "sk-not-allowed" }""");
         await Assert.That(ProfileValidator.Validate(secret, temp.Root).Findings.Any(f => f.Code == "profile_secret_env")).IsTrue();
 
+        string goodEffort = EvalTestSupport.WriteProfile(temp.Root, "profiles/good-effort.json", "test", "test/model",
+            """{ "HARBOR_MODEL": "test/model", "HARBOR_REASONING_EFFORT": "high" }""");
+        await Assert.That(ProfileValidator.Validate(goodEffort, temp.Root).IsValid).IsTrue();
+
+        string badEffort = EvalTestSupport.WriteProfile(temp.Root, "profiles/bad-effort.json", "test", "test/model",
+            """{ "HARBOR_MODEL": "test/model", "HARBOR_REASONING_EFFORT": "extreme" }""");
+        await Assert.That(ProfileValidator.Validate(badEffort, temp.Root)
+            .Findings.Any(f => f.Code == "reasoning_effort_invalid")).IsTrue();
+
         EvalTestSupport.WriteFile(temp.Root, "profiles/unknown-provider.json",
             """{ "model": "missing/model", "provider": "missing", "harbor": { "dotnet": "dotnet", "cliDll": "cli.dll", "env": { "HARBOR_MODEL": "missing/model" } } }""");
         await Assert.That(ProfileValidator.Validate(Path.Combine(temp.Root, "profiles", "unknown-provider.json"), temp.Root)

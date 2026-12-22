@@ -97,8 +97,8 @@ The table shows the 40 seams with the most in-tree implementations and consumers
 | `IEventBus` | [`src/Harbor.Abstractions/Events/IEventBus.cs`](../src/Harbor.Abstractions/Events/IEventBus.cs) | `DeferredEventBus`, `IpcEventBus`, `NullEventBus`, `InMemoryEventBus`, `NullDebugEventBus` / `CancelHonoringBus`, `CancelOnTurnStartBus`, `ThrowingUpdateBus` (+4 more) | 70 | a factory | 9 |
 | `IProviderRegistry` | [`src/Harbor.Abstractions/Providers/IProviderRegistry.cs`](../src/Harbor.Abstractions/Providers/IProviderRegistry.cs) | `ClientProviderRegistry`, `ProviderRegistry (Harbor.Registries)`, `InstrumentedProviderRegistry` / `StubProviderRegistry (Harbor.App.Cli.Tests)`, `StubProviderRegistry (Harbor.Application.Tests)`, `FakeRegistry` (+6 more) | 61 | a factory | 7 |
 | `ILlmClient` | [`src/Harbor.Abstractions/Providers/ILlmClient.cs`](../src/Harbor.Abstractions/Providers/ILlmClient.cs) | `RetryLlmClientDecorator`, `InstrumentedLlmClient` / `HangingLlmClient (Harbor.Application.Tests)`, `TokenCapturingLlmClient`, `ScriptedStreamClient` (+18 more) | 59 | none | 2 |
+| `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `ClientAgentRegistry`, `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 54 | a factory | 7 |
 | `IAgent` | [`src/Harbor.Abstractions/Agents/IAgent.cs`](../src/Harbor.Abstractions/Agents/IAgent.cs) | `ThinAttachAgent`, `RemoteAgent`, `DefaultAgent`, `TracingAgentProxy` / `FakeAgent (Harbor.App.Cli.Tests)`, `ScriptedAgent`, `FaultingAgent` (+6 more) | 51 | a factory | 6 |
-| `IAgentRegistry` | [`src/Harbor.Abstractions/Agents/AgentDefinition.cs`](../src/Harbor.Abstractions/Agents/AgentDefinition.cs) | `ClientAgentRegistry`, `AgentRegistry` / `FixedRegistry`, `FixedOrderAgentRegistry`, `BenchAgentRegistry` (+2 more) | 53 | a factory | 7 |
 | `IToolRegistry` | [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abstractions/Tools/IToolRegistry.cs) | `ClientToolRegistry`, `CompositeToolRegistry`, `ToolRegistry`, `InstrumentedToolRegistry` / `StableRegistry`, `CountingRegistry`, `StableToolRegistry` (+4 more) | 48 | a factory | 6 |
 | `IConfigStore` | [`src/Harbor.PolicyConfig/Configuration/ConfigStore.cs`](../src/Harbor.PolicyConfig/Configuration/ConfigStore.cs) | `JsonConfigStore` / `InMemoryConfigStore`, `StubConfigStore`, `RecordingConfigStore` (+5 more) | 46 | a factory, a factory | 5 |
 | `ITuiRenderer` | [`src/Harbor.Terminal.Abstractions/ITuiRenderer.cs`](../src/Harbor.Terminal.Abstractions/ITuiRenderer.cs) | `BaseTuiRenderer`, `IInteractiveTuiRenderer` / `ScriptedInputRenderer`, `ScriptedRenderer`, `CapturingRenderer` (+5 more) | 37 | a factory | 0 |
@@ -159,10 +159,10 @@ Declared in [`src/Harbor.Abstractions/Tools/IToolRegistry.cs`](../src/Harbor.Abs
 - **Bypassed**: 3 direct construction(s) of the concrete type, 3 signature(s) naming the concrete type where the interface was the contract:
   - `ClientToolRegistry` instead of `IToolRegistry`, construction at [`apps/Harbor.App.Cli/Commands/AttachRunner.cs`](../apps/Harbor.App.Cli/Commands/AttachRunner.cs):84
   - `InstrumentedToolRegistry` instead of `IToolRegistry`, construction at [`src/Harbor.Hosting/Modules/RegistryFacade.cs`](../src/Harbor.Hosting/Modules/RegistryFacade.cs):207
-  - `ToolRegistry` instead of `IToolRegistry`, construction at [`src/Harbor.Hosting/Modules/ToolsCatalog.cs`](../src/Harbor.Hosting/Modules/ToolsCatalog.cs):231
+  - `ToolRegistry` instead of `IToolRegistry`, construction at [`src/Harbor.Hosting/Modules/ToolsCatalog.cs`](../src/Harbor.Hosting/Modules/ToolsCatalog.cs):232
   - `ToolRegistry` instead of `IToolRegistry`, signature at [`src/Harbor.Hosting/HarborCompositionContext.cs`](../src/Harbor.Hosting/HarborCompositionContext.cs):199
   - `ToolRegistry` instead of `IToolRegistry`, signature at [`src/Harbor.Hosting/HarborCompositionContext.cs`](../src/Harbor.Hosting/HarborCompositionContext.cs):211
-  - `ToolRegistry` instead of `IToolRegistry`, signature at [`src/Harbor.Hosting/Modules/ToolsCatalog.cs`](../src/Harbor.Hosting/Modules/ToolsCatalog.cs):218
+  - `ToolRegistry` instead of `IToolRegistry`, signature at [`src/Harbor.Hosting/Modules/ToolsCatalog.cs`](../src/Harbor.Hosting/Modules/ToolsCatalog.cs):219
 
 ### `ILlmClient`
 

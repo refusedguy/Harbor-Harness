@@ -7,6 +7,7 @@
     "env": {
       "HARBOR_TUI": "plain",
       "HARBOR_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+      "HARBOR_REASONING_EFFORT": "medium",
       "DOTNET_NOLOGO": "1",
       "PYTHONDONTWRITEBYTECODE": "1"
     }

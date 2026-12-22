@@ -60,12 +60,25 @@ internal static class OpenAiWire
         bool inToolCalls = false;
         bool inUsage = false;
         bool inPromptTokensDetails = false;
+        bool inCompletionTokensDetails = false;
+        bool inReasoningDetails = false;
+        bool inReasoningDetail = false;
 
         string? finishReason = null;
         bool sawUsageObject = false;
         int promptTokens = 0;
         int completionTokens = 0;
         int? cachedTokens = null;
+        int? reasoningTokens = null;
+
+        // Thinking aliases and reasoning_details items within one delta are
+        // normalized at the delta boundary so the same chunk is not emitted
+        // twice under `reasoning` and `reasoning_content`.
+        string? deltaReasoningAlias = null;
+        List<string>? deltaDetailThinking = null;
+        string? reasoningDetailType = null;
+        string? reasoningDetailText = null;
+        string? reasoningDetailSummary = null;
 
         // Per-tool-call buffers, emitted at the tc EndObject (id may precede
         // function in any order on the wire).
@@ -138,6 +151,14 @@ internal static class OpenAiWire
                         tcName = null;
                         tcArgs = null;
                     }
+                    else if (inReasoningDetails && depth == 5)
+                    {
+                        depth++;
+                        inReasoningDetail = true;
+                        reasoningDetailType = null;
+                        reasoningDetailText = null;
+                        reasoningDetailSummary = null;
+                    }
                     else
                     {
                         reader.Skip();
@@ -156,12 +177,27 @@ internal static class OpenAiWire
                         ProviderToolCallEmitter.Emit(events, emitState, tcIndex, tcWireId, tcName, tcArgs);
                         inTc = false;
                     }
+                    else if (depth == 6 && inReasoningDetail && reader.TokenType == JsonTokenType.EndObject)
+                    {
+                        if (reasoningDetailType == "reasoning.summary")
+                            AddDetailThinking(ref deltaDetailThinking, reasoningDetailSummary);
+                        else if (reasoningDetailType is "reasoning.text" or null)
+                            AddDetailThinking(ref deltaDetailThinking, reasoningDetailText ?? reasoningDetailSummary);
+                        inReasoningDetail = false;
+                    }
                     else if (depth == 5 && inToolCalls && reader.TokenType == JsonTokenType.EndArray)
                     {
                         inToolCalls = false;
                     }
+                    else if (depth == 5 && inReasoningDetails && reader.TokenType == JsonTokenType.EndArray)
+                    {
+                        inReasoningDetails = false;
+                    }
                     else if (depth == 4 && inDelta)
                     {
+                        EmitDeltaThinking(events, deltaReasoningAlias, deltaDetailThinking);
+                        deltaReasoningAlias = null;
+                        deltaDetailThinking = null;
                         inDelta = false;
                     }
                     else if (depth == 3 && inChoice)
@@ -171,6 +207,10 @@ internal static class OpenAiWire
                     else if (depth == 3 && inPromptTokensDetails)
                     {
                         inPromptTokensDetails = false;
+                    }
+                    else if (depth == 3 && inCompletionTokensDetails)
+                    {
+                        inCompletionTokensDetails = false;
                     }
                     else if (depth == 2 && inUsage)
                     {
@@ -197,11 +237,15 @@ internal static class OpenAiWire
                     if (!reader.Read())
                         throw new JsonException("Truncated chunk: property without value.");
                     HandleValue(ref reader, depth, prop,
-                        inChoice, inDelta, inTc, inFunction, inUsage, inPromptTokensDetails,
+                        inChoice, inDelta, inTc, inFunction, inUsage, inPromptTokensDetails, inCompletionTokensDetails,
+                        inReasoningDetail,
                         events,
-                        ref sawChoicesArray, ref inChoicesArray, ref inDelta, ref inToolCalls, ref inFunction, ref inUsage, ref inPromptTokensDetails,
+                        ref sawChoicesArray, ref inChoicesArray, ref inDelta, ref inToolCalls, ref inFunction, ref inUsage, ref inPromptTokensDetails, ref inCompletionTokensDetails,
+                        ref inReasoningDetails, ref inReasoningDetail,
                         ref depth,
-                        ref finishReason, ref promptTokens, ref completionTokens, ref cachedTokens,
+                        ref finishReason, ref promptTokens, ref completionTokens, ref cachedTokens, ref reasoningTokens,
+                        ref deltaReasoningAlias, ref deltaDetailThinking,
+                        ref reasoningDetailType, ref reasoningDetailText, ref reasoningDetailSummary,
                         ref tcIndex, ref tcWireId, ref tcName, ref tcArgs);
                     break;
             }
@@ -212,7 +256,7 @@ internal static class OpenAiWire
             // No choices array: usage-only chunk (DOM parity).
             if (sawUsageObject)
             {
-                events.Add(new StepFinishEvent(0, "stop", BuildUsage(promptTokens, completionTokens, cachedTokens)));
+                events.Add(new StepFinishEvent(0, "stop", BuildUsage(promptTokens, completionTokens, cachedTokens, reasoningTokens)));
                 state?.MarkStepFinish("stop", hasUsage: true);
             }
 
@@ -222,7 +266,7 @@ internal static class OpenAiWire
         if (finishReason is not null)
         {
             events.Add(new StepFinishEvent(0, finishReason,
-                sawUsageObject ? BuildUsage(promptTokens, completionTokens, cachedTokens) : null));
+                sawUsageObject ? BuildUsage(promptTokens, completionTokens, cachedTokens, reasoningTokens) : null));
             state?.MarkStepFinish(finishReason, sawUsageObject);
         }
         else if (sawUsageObject && state?.UsageDelivered != true)
@@ -236,7 +280,7 @@ internal static class OpenAiWire
             // reason and skip tool execution; the coalescer already drained,
             // so re-finalizing only stamps usage.
             string reason = state?.LastFinishReason ?? "stop";
-            events.Add(new StepFinishEvent(0, reason, BuildUsage(promptTokens, completionTokens, cachedTokens)));
+            events.Add(new StepFinishEvent(0, reason, BuildUsage(promptTokens, completionTokens, cachedTokens, reasoningTokens)));
             state?.MarkStepFinish(reason, hasUsage: true);
         }
         else if (sawUsageObject)
@@ -272,21 +316,32 @@ internal static class OpenAiWire
         var x when x.SequenceEqual("function"u8) => "function",
         var x when x.SequenceEqual("name"u8) => "name",
         var x when x.SequenceEqual("arguments"u8) => "arguments",
+        var x when x.SequenceEqual("reasoning"u8) => "reasoning",
         var x when x.SequenceEqual("reasoning_content"u8) => "reasoning_content",
+        var x when x.SequenceEqual("reasoning_details"u8) => "reasoning_details",
         var x when x.SequenceEqual("prompt_tokens"u8) => "prompt_tokens",
         var x when x.SequenceEqual("completion_tokens"u8) => "completion_tokens",
         var x when x.SequenceEqual("prompt_tokens_details"u8) => "prompt_tokens_details",
+        var x when x.SequenceEqual("completion_tokens_details"u8) => "completion_tokens_details",
         var x when x.SequenceEqual("cached_tokens"u8) => "cached_tokens",
+        var x when x.SequenceEqual("reasoning_tokens"u8) => "reasoning_tokens",
+        var x when x.SequenceEqual("type"u8) => "type",
+        var x when x.SequenceEqual("text"u8) => "text",
+        var x when x.SequenceEqual("summary"u8) => "summary",
         _ => null
     };
 
     private static void HandleValue(
         ref Utf8JsonReader reader, int depth, string prop,
-        bool inChoice, bool inDelta, bool inTc, bool inFunction, bool inUsage, bool inPromptTokensDetails,
+        bool inChoice, bool inDelta, bool inTc, bool inFunction, bool inUsage, bool inPromptTokensDetails, bool inCompletionTokensDetails,
+        bool inReasoningDetail,
         List<LlmEvent> events,
-        ref bool rSawChoicesArray, ref bool rInChoicesArray, ref bool rInDelta, ref bool rInToolCalls, ref bool rInFunction, ref bool rInUsage, ref bool rInPromptTokensDetails,
+        ref bool rSawChoicesArray, ref bool rInChoicesArray, ref bool rInDelta, ref bool rInToolCalls, ref bool rInFunction, ref bool rInUsage, ref bool rInPromptTokensDetails, ref bool rInCompletionTokensDetails,
+        ref bool rInReasoningDetails, ref bool rInReasoningDetail,
         ref int rDepth,
-        ref string? rFinishReason, ref int rPromptTokens, ref int rCompletionTokens, ref int? rCachedTokens,
+        ref string? rFinishReason, ref int rPromptTokens, ref int rCompletionTokens, ref int? rCachedTokens, ref int? rReasoningTokens,
+        ref string? rDeltaReasoningAlias, ref List<string>? rDeltaDetailThinking,
+        ref string? rReasoningDetailType, ref string? rReasoningDetailText, ref string? rReasoningDetailSummary,
         ref int rTcIndex, ref string? rTcWireId, ref string? rTcName, ref string? rTcArgs)
     {
         // Depth-1 root properties.
@@ -333,6 +388,8 @@ internal static class OpenAiWire
                 if (reader.TokenType == JsonTokenType.StartObject)
                 {
                     rInDelta = true;
+                    rDeltaReasoningAlias = null;
+                    rDeltaDetailThinking = null;
                     rDepth++;
                 }
                 else
@@ -362,11 +419,23 @@ internal static class OpenAiWire
                 if (!string.IsNullOrEmpty(text))
                     events.Add(new TextDeltaEvent("0", text!));
             }
-            else if (prop == "reasoning_content")
+            else if (prop is "reasoning" or "reasoning_content")
             {
                 string? text = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
-                if (!string.IsNullOrEmpty(text))
-                    events.Add(new ThinkingDeltaEvent("0", text!));
+                if (!string.IsNullOrEmpty(text) && rDeltaReasoningAlias is null)
+                    rDeltaReasoningAlias = text;
+            }
+            else if (prop == "reasoning_details")
+            {
+                if (reader.TokenType == JsonTokenType.StartArray)
+                {
+                    rInReasoningDetails = true;
+                    rDepth++;
+                }
+                else
+                {
+                    Utf8JsonReaderExtensions.SkipContainer(ref reader);
+                }
             }
             else if (prop == "tool_calls")
             {
@@ -379,6 +448,29 @@ internal static class OpenAiWire
                 {
                     Utf8JsonReaderExtensions.SkipContainer(ref reader);
                 }
+            }
+            else
+            {
+                Utf8JsonReaderExtensions.SkipContainer(ref reader);
+            }
+
+            return;
+        }
+
+        // Depth-6 reasoning_details item properties.
+        if (depth == 6 && inReasoningDetail)
+        {
+            if (prop == "type")
+            {
+                rReasoningDetailType = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+            }
+            else if (prop == "text")
+            {
+                rReasoningDetailText = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+            }
+            else if (prop == "summary")
+            {
+                rReasoningDetailSummary = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
             }
             else
             {
@@ -453,6 +545,21 @@ internal static class OpenAiWire
             return;
         }
 
+        // Depth-3 completion_tokens_details properties.
+        if (depth == 3 && inCompletionTokensDetails)
+        {
+            if (prop == "reasoning_tokens")
+            {
+                rReasoningTokens = Utf8JsonReaderExtensions.ReadTolerantNullableInt(ref reader);
+            }
+            else
+            {
+                Utf8JsonReaderExtensions.SkipContainer(ref reader);
+            }
+
+            return;
+        }
+
         // Depth-2 usage properties.
         if (depth == 2 && inUsage)
         {
@@ -464,11 +571,27 @@ internal static class OpenAiWire
             {
                 rCompletionTokens = Utf8JsonReaderExtensions.ReadTolerantInt(ref reader);
             }
+            else if (prop == "reasoning_tokens")
+            {
+                rReasoningTokens = Utf8JsonReaderExtensions.ReadTolerantNullableInt(ref reader);
+            }
             else if (prop == "prompt_tokens_details")
             {
                 if (reader.TokenType == JsonTokenType.StartObject)
                 {
                     rInPromptTokensDetails = true;
+                    rDepth++;
+                }
+                else
+                {
+                    Utf8JsonReaderExtensions.SkipContainer(ref reader);
+                }
+            }
+            else if (prop == "completion_tokens_details")
+            {
+                if (reader.TokenType == JsonTokenType.StartObject)
+                {
+                    rInCompletionTokensDetails = true;
                     rDepth++;
                 }
                 else
@@ -487,12 +610,59 @@ internal static class OpenAiWire
         Utf8JsonReaderExtensions.SkipContainer(ref reader);
     }
 
-    private static Usage BuildUsage(int promptTokens, int completionTokens, int? cachedTokens)
+    private static void AddDetailThinking(ref List<string>? details, string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return;
+        details ??= new List<string>(1);
+        details.Add(text!);
+    }
+
+    private static void EmitDeltaThinking(List<LlmEvent> events, string? alias, List<string>? details)
+    {
+        if (alias is not null)
+        {
+            if (details is not null && details.Count > 0)
+            {
+                string combined = details.Count == 1 ? details[0] : string.Concat(details);
+                if (string.Equals(combined, alias, StringComparison.Ordinal))
+                {
+                    events.Add(new ThinkingDeltaEvent("0", alias));
+                    return;
+                }
+            }
+
+            events.Add(new ThinkingDeltaEvent("0", alias));
+        }
+
+        if (details is null)
+            return;
+        for (int i = 0; i < details.Count; i++)
+        {
+            string candidate = details[i];
+            if (string.IsNullOrEmpty(candidate) || string.Equals(candidate, alias, StringComparison.Ordinal))
+                continue;
+            bool duplicate = false;
+            for (int j = 0; j < i; j++)
+            {
+                if (string.Equals(details[j], candidate, StringComparison.Ordinal))
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+
+            if (!duplicate)
+                events.Add(new ThinkingDeltaEvent("0", candidate));
+        }
+    }
+
+    private static Usage BuildUsage(int promptTokens, int completionTokens, int? cachedTokens, int? reasoningTokens)
     {
         int billableInput = cachedTokens is > 0
             ? Math.Max(0, promptTokens - cachedTokens.Value)
             : promptTokens;
-        return new Usage(billableInput, completionTokens, CacheReadTokens: cachedTokens);
+        return new Usage(billableInput, completionTokens, reasoningTokens, CacheReadTokens: cachedTokens);
     }
 
     /// <summary>

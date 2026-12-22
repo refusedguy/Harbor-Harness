@@ -144,6 +144,26 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
 
         ProviderPayloadWriter.WriteTools(writer, request.Tools);
 
+        if (request.ReasoningEffort is { } effort
+            && SupportsReasoningRequest()
+            && !QuirkOmits("reasoning", request, quirks))
+        {
+            string? wireEffort = effort switch
+            {
+                ReasoningEffort.Low => "low",
+                ReasoningEffort.Medium => "medium",
+                ReasoningEffort.High => "high",
+                ReasoningEffort.Max => "max",
+                _ => null,
+            };
+            if (wireEffort is not null)
+            {
+                writer.WriteStartObject("reasoning");
+                writer.WriteString("effort", wireEffort);
+                writer.WriteEndObject();
+            }
+        }
+
         if (request.ToolChoice is not null)
         {
             switch (request.ToolChoice)
@@ -206,6 +226,20 @@ public sealed class OpenAiCompatibleLlmClient : ProviderLlmClientBase, ILlmClien
         msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
 
         return msg;
+    }
+
+    private bool SupportsReasoningRequest()
+    {
+        if (_config.Capabilities is null
+            || !_config.Capabilities.TryGetValue("reasoning", out string? capability)
+            || string.IsNullOrWhiteSpace(capability))
+        {
+            return false;
+        }
+
+        return !capability.Equals("false", StringComparison.OrdinalIgnoreCase)
+            && !capability.Equals("off", StringComparison.OrdinalIgnoreCase)
+            && !capability.Equals("none", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool QuirkOmits(string propertyName, LlmRequest request, IReadOnlyList<IProviderCompatFlag>? quirks)

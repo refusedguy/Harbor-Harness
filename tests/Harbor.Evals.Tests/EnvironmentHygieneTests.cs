@@ -44,6 +44,7 @@ public class EnvironmentHygieneTests
         {
             ["HARBOR_TUI"] = "plain",
             ["HARBOR_HASHLINE"] = "1",
+            ["HARBOR_REASONING_EFFORT"] = "medium",
         };
 
         Dictionary<string, string> env = ProcessDriver.BuildChildEnvironment(host, profileEnv, isolated);
@@ -54,6 +55,7 @@ public class EnvironmentHygieneTests
         await Assert.That(env.ContainsKey("SECRET_TOKEN")).IsFalse();
         await Assert.That(env["HARBOR_TUI"]).IsEqualTo("plain");
         await Assert.That(env["HARBOR_HASHLINE"]).IsEqualTo("1");
+        await Assert.That(env["HARBOR_REASONING_EFFORT"]).IsEqualTo("medium");
         await Assert.That(env["HOME"]).IsEqualTo(Path.GetFullPath(isolated));
         await Assert.That(env["USERPROFILE"]).IsEqualTo(Path.GetFullPath(isolated));
         await Assert.That(env["HARBOR_HOME"]).IsEqualTo(Path.Combine(Path.GetFullPath(isolated), ".harbor"));

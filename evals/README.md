@@ -502,8 +502,12 @@ dotnet run --project tools/Harbor.Evals -c Release -- \
 ```
 
 The two OpenRouter profiles differ only by `HARBOR_HASHLINE=1` in the
-treatment profile `harbor.env`. The model is deliberately not the OpenRouter
-provider default (`anthropic/claude-3.5-sonnet` in `providers/openrouter.json`);
+treatment profile `harbor.env`. Both set `HARBOR_REASONING_EFFORT=medium`
+so the `code` agent requests reasoning from OpenRouter and the plain output
+(and trace usage) carries the thinking text and reasoning tokens; reasoning
+tokens count against the model's output-token cap. The model is deliberately
+not the OpenRouter provider default (`anthropic/claude-3.5-sonnet` in
+`providers/openrouter.json`);
 `DefaultModelDocClaimTests` records that divergence for both fields of both
 profiles so a one-sided edit cannot pass quietly. All eval profiles set
 `PYTHONDONTWRITEBYTECODE=1` so Python test runs do not create `__pycache__`,

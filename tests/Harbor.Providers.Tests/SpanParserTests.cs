@@ -40,6 +40,53 @@ public class SpanParserTests
     }
 
     [Test]
+    public async Task OpenAiWire_ReasoningAliases_AreDeduplicatedPerDelta()
+    {
+        var events = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{"reasoning":"think","reasoning_content":"think","reasoning_details":[{"type":"reasoning.text","text":"think","id":"r1","index":0}]}}]}"""),
+            new Dictionary<int, string>());
+
+        var thinking = events.OfType<ThinkingDeltaEvent>().ToList();
+        await Assert.That(thinking.Count).IsEqualTo(1);
+        await Assert.That(thinking[0].Delta).IsEqualTo("think");
+    }
+
+    [Test]
+    public async Task OpenAiWire_ReasoningDetails_EmitsSafeTextSummaryAndIgnoresEncrypted()
+    {
+        var events = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.summary","summary":"summary"},{"type":"reasoning.text","text":"raw"},{"type":"reasoning.encrypted","data":"c2VjcmV0"}]}}]}"""),
+            new Dictionary<int, string>());
+
+        await Assert.That(events.OfType<ThinkingDeltaEvent>().Select(e => e.Delta).ToArray())
+            .IsEquivalentTo(["summary", "raw"]);
+    }
+
+    [Test]
+    public async Task OpenAiWire_CompletionTokensDetails_CarriesReasoningTokens()
+    {
+        var events = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":1000,"completion_tokens":100,"completion_tokens_details":{"reasoning_tokens":40},"prompt_tokens_details":{"cached_tokens":800}}}"""),
+            new Dictionary<int, string>());
+
+        Usage usage = events.OfType<StepFinishEvent>().Single().Usage!;
+        await Assert.That(usage.InputTokens).IsEqualTo(200);
+        await Assert.That(usage.OutputTokens).IsEqualTo(100);
+        await Assert.That(usage.ReasoningTokens).IsEqualTo(40);
+        await Assert.That(usage.CacheReadTokens).IsEqualTo(800);
+    }
+
+    [Test]
+    public async Task OpenAiWire_MissingReasoningDetails_LeavesReasoningTokensNull()
+    {
+        var events = CompatOpenAiWire.ParseChatChunk(
+            Utf8("""{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2}}"""),
+            new Dictionary<int, string>());
+
+        await Assert.That(events.OfType<StepFinishEvent>().Single().Usage!.ReasoningTokens).IsNull();
+    }
+
+    [Test]
     public async Task OpenAiWire_ToolCall_KeepsStableIdAcrossChunks()
     {
         var map = new Dictionary<int, string>();

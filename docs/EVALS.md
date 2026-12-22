@@ -52,6 +52,28 @@ The workflow scans both archives for configured `*_API_KEY` values and common
 credential shapes before upload. Findings fail the workflow and print only
 the path, line and finding kind.
 
+## Reasoning capture
+
+OpenAI-compatible providers receive OpenRouter's unified reasoning request
+(`reasoning: { "effort": "low|medium|high|max" }`) only when the provider
+config declares `capabilities.reasoning` (`providers/openrouter.json` declares
+`auto`) and the request carries a reasoning effort. Set
+`HARBOR_REASONING_EFFORT=low|medium|high|max` to apply it to the built-in
+`code` agent; unset keeps the legacy request unchanged. The OpenRouter eval
+profiles set `HARBOR_REASONING_EFFORT=medium`.
+
+Streaming captures `delta.reasoning`, `delta.reasoning_content`, and the
+text/summary items of `delta.reasoning_details` as thinking deltas while
+ignoring encrypted details and duplicate aliases in the same chunk. Usage
+`completion_tokens_details.reasoning_tokens` becomes `Usage.ReasoningTokens`,
+which reaches trace `tokens_reasoning`, `usage.json` `tokens.reasoning`, and
+plain-renderer output in `stdout.raw.log`.
+
+Reasoning tokens count against the request's output-token cap (`max_tokens` or
+`max_completion_tokens`). High or max effort can consume that cap and return
+`finish_reason: "length"` with little or no visible answer; lower the effort
+or raise the model's output cap.
+
 ## Deterministic contracts
 
 The runner stays model-free for validation, summarization, comparison and
