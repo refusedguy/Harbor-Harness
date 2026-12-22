@@ -84,6 +84,7 @@ public sealed class CompactionBehavior(
     ///     The turn the compaction runs in — the OWNER of the compaction lock
     ///     (#1767). Null for a standalone attempt.
     /// </param>
+    /// <param name="fixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
     /// <returns>The turn's message view and the (possibly newly engaged) fallback flag.</returns>
     public async Task<CompactionOutcome> BeforeTurnAsync(
         ISessionContext session,
@@ -289,6 +290,7 @@ public sealed class CompactionBehavior(
     /// <param name="ct">Caller cancellation token.</param>
     /// <param name="compactionEvents">The session's compaction-record seam, or null when it has none.</param>
     /// <param name="turn">The turn that owns the lock, or null for a standalone attempt.</param>
+    /// <param name="fixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
     /// <returns>The compacted view, or the failure text.</returns>
     private async Task<Result<IReadOnlyList<AgentMessage>, string>> CompactAndPublishAsync(
         ISessionContext session,
@@ -417,6 +419,7 @@ public sealed class CompactionBehavior(
     ///     The turn whose overflow triggered the recovery — the OWNER of the
     ///     compaction lock (#1767). Null for a standalone attempt.
     /// </param>
+    /// <param name="fixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
     /// <returns>
     ///     The recovery outcome: the view a retry must be built from, and
     ///     whether the surface actually shrank.
