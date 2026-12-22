@@ -165,7 +165,9 @@ public sealed partial class SkillTool : ITool
             if (gate.IsFailure)
             {
                 SkillToolLog.SkillRefused(_logger, name, gate.Error);
-                return ToolResult.Error(gate.Error, new { name, scope });
+                return ToolResult.Error(
+                    gate.Error + " " + AvailableSkillsHint(roots, _registry),
+                    new { name, scope });
             }
         }
 
@@ -195,7 +197,8 @@ public sealed partial class SkillTool : ITool
             SkillToolLog.SkillNotFound(_logger, name, scope);
             return ToolResult.Error(
                 $"Skill '{name}' not found (scope='{scope}'). " +
-                "Available skills are listed in the system prompt's <available_skills> block.",
+                "Available skills are listed in the system prompt's <available_skills> block. " +
+                AvailableSkillsHint(roots, _registry),
                 new { name, scope });
         }
 
@@ -205,6 +208,102 @@ public sealed partial class SkillTool : ITool
             : body;
         SkillToolLog.SkillLoaded(_logger, name, foundScope, body.Length);
         return ToolResult.Success(content, new { name, scope = foundScope, chars = body.Length, truncated });
+    }
+
+    private static string AvailableSkillsHint(SkillRoots roots, ISkillRegistry? registry)
+    {
+        List<string> names = [];
+        if (registry is not null && roots.WorkingDirectory is not null)
+        {
+            IReadOnlyList<SkillDescriptor> skills = registry.GetSkills(roots.WorkingDirectory, SkillCaller.Model);
+            for (int i = 0; i < skills.Count; i++)
+            {
+                names.Add(skills[i].Name);
+            }
+
+            names = DistinctSorted(names);
+            if (names.Count == 0)
+            {
+                return "Available model-invocable skills: none.";
+            }
+
+            return "Available model-invocable skills: " + JoinNames(names) + ".";
+        }
+
+        CollectRootNames(roots.Project, names);
+        CollectRootNames(roots.Global, names);
+        for (int i = 0; i < roots.ExtraGlobal.Count; i++)
+        {
+            CollectRootNames(roots.ExtraGlobal[i], names);
+        }
+
+        names = DistinctSorted(names);
+        string label = names.Count == 0
+            ? "Available skills: none."
+            : "Available skills in configured roots: " + JoinNames(names) + ".";
+        return label;
+    }
+
+    private static List<string> DistinctSorted(List<string> names)
+    {
+        names.Sort(StringComparer.Ordinal);
+        var distinct = new List<string>(names.Count);
+        for (int i = 0; i < names.Count; i++)
+        {
+            if (distinct.Count == 0
+                || !string.Equals(distinct[^1], names[i], StringComparison.Ordinal))
+            {
+                distinct.Add(names[i]);
+            }
+        }
+
+        return distinct;
+    }
+
+    private static void CollectRootNames(string? root, List<string> names)
+    {
+        if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (string dir in Directory.EnumerateDirectories(root))
+            {
+                if (File.Exists(Path.Combine(dir, "SKILL.md")))
+                {
+                    string name = Path.GetFileName(dir);
+                    if (!string.IsNullOrEmpty(name))
+                    {
+                        names.Add(name);
+                    }
+                }
+            }
+
+            foreach (string file in Directory.EnumerateFiles(root, "*.md"))
+            {
+                string name = Path.GetFileNameWithoutExtension(file);
+                if (!string.IsNullOrEmpty(name))
+                {
+                    names.Add(name);
+                }
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static string JoinNames(List<string> names)
+    {
+        const int max = 50;
+        int count = Math.Min(names.Count, max);
+        string joined = string.Join(", ", names.GetRange(0, count));
+        return names.Count > max ? joined + $", … (+{names.Count - max} more)" : joined;
     }
 
     private async Task<SkillRoots> ResolveRootsAsync(

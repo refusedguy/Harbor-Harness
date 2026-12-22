@@ -101,6 +101,7 @@ Core wiring.
 | `HARBOR_TUI` | Renderer id: `plain`, `ansi`, `cellforge`. `consoleex` is a legacy alias for `cellforge`. | config |
 | `HARBOR_LOGLEVEL` | Minimum console level | config |
 | `HARBOR_SKIP_ONBOARDING` | Skip the first-run wizard | unset |
+| `HARBOR_TOOL_REPAIR` | Opt into deterministic pre-call normalization and bounded tool retries (`1`, `true`, `yes`, `on`) | off |
 
 IPC and daemon: `HARBOR_IPC_PIPE` names the pipe or socket (default
 `harbor-ipc`). `HARBOR_LISTEN` opts into a TCP listener (`uds`,

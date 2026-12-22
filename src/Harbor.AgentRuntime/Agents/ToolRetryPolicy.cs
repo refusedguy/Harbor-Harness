@@ -206,7 +206,7 @@ internal sealed class ToolRetryPolicy(
         else
         {
             code = ToolErrorCodes.PermissionDenied;
-            reason = "Permission denied";
+            reason = "Permission denied" + PermissionDenyHint(toolCall);
         }
 
         var denied = ToolResult.Failed(
@@ -215,6 +215,37 @@ internal sealed class ToolRetryPolicy(
         await eventBus.PublishAsync(new ToolExecutionEndEvent(
             toolCall.Id, denied, true), TerminalEventToken).ConfigureAwait(false);
         return UnitResult.Failure<ToolResult>(denied);
+    }
+
+    /// <summary>
+    ///     A deny is final and is never repaired or bypassed. For compound shell
+    ///     commands, point at the allowed course of action: separate simple
+    ///     commands in order, without shell metacharacters.
+    /// </summary>
+    private static string PermissionDenyHint(ToolCallPart toolCall)
+    {
+        if (!string.Equals(toolCall.ToolName, WellKnownTools.Bash.Value, StringComparison.OrdinalIgnoreCase)
+            || toolCall.Args.ValueKind != JsonValueKind.Object
+            || !toolCall.Args.TryGetProperty("command", out JsonElement commandElement)
+            || commandElement.ValueKind != JsonValueKind.String)
+        {
+            return string.Empty;
+        }
+
+        string command = commandElement.GetString() ?? string.Empty;
+        if (BashArgMatcher.IsDestructiveCommand(command))
+        {
+            return ". Hint: destructive recursive/force deletion is always denied; choose a safe non-destructive command. This deny cannot be repaired or bypassed.";
+        }
+
+        if (BashArgMatcher.HasShellMetacharacters(command))
+        {
+            return ". Hint: compound shell commands with metacharacters (" + ";, &&, ||, |, redirects) are denied. " +
+                "Run the operations as separate simple bash calls in the required order, or use read/grep/glob/edit tools. " +
+                "This deny cannot be repaired or bypassed.";
+        }
+
+        return ". Hint: choose a command or path permitted by the policy; this deny cannot be repaired or bypassed.";
     }
 
     /// <summary>
@@ -234,8 +265,10 @@ internal sealed class ToolRetryPolicy(
         AttemptCount attempts,
         Activity? activity,
         CancellationToken effectiveCt,
-        CancellationToken ct)
+        CancellationToken ct,
+        ToolRepairSession? repairSession = null)
     {
+        ToolCallPart currentCall = toolCall;
         bool committed = false;
         try
         {
@@ -267,7 +300,7 @@ internal sealed class ToolRetryPolicy(
                 committed = true;
                 try
                 {
-                    result = await tool.ExecuteAsync(toolCall.Args, ctx, effectiveCt).ConfigureAwait(false);
+                    result = await tool.ExecuteAsync(currentCall.Args, ctx, effectiveCt).ConfigureAwait(false);
                     result = NormalizeErrorCode(result);
                     if (ct.IsCancellationRequested)
                     {
@@ -288,8 +321,6 @@ internal sealed class ToolRetryPolicy(
                             toolCall.Id, abandonedAfterFinish, true), TerminalEventToken).ConfigureAwait(false);
                         return ToolResultEntry.From(toolCall.Id, toolCall.ToolName, abandonedAfterFinish);
                     }
-
-                    break;
                 }
                 catch (Exception ex) when (retryDecider is not null
                     && !effectiveCt.IsCancellationRequested
@@ -311,7 +342,40 @@ internal sealed class ToolRetryPolicy(
                         retryDecider.Options.MaxAttempts,
                         backoff.TotalSeconds), ct).ConfigureAwait(false);
                     await Task.Delay(backoff, effectiveCt).ConfigureAwait(false);
+                    continue;
                 }
+
+                if (result.IsError && repairSession is not null)
+                {
+                    repairSession.MarkRawError();
+                    if (ToolRepairEngine.IsPostFailureCandidate(currentCall.ToolName, result))
+                    {
+                        string fingerprint = BuildRepairFingerprint(currentCall.ToolName, result);
+                        if (repairSession.TryConsume("post_failure", "post_failure", fingerprint))
+                        {
+                            ToolRepairPlan plan = await ToolRepairEngine.PlanPostFailureAsync(
+                                tool, currentCall, result, ctx, effectiveCt).ConfigureAwait(false);
+                            if (plan.Kind == ToolRepairPlanKind.Retry)
+                            {
+                                currentCall = currentCall with { Args = plan.Args };
+                                activity?.SetTag("tool.args", currentCall.Args);
+                                repairSession.RecordApplied(plan.Method, "post_failure", plan.Detail);
+                                continue;
+                            }
+
+                            if (plan.Kind == ToolRepairPlanKind.ReplaceResult && plan.Replacement is not null)
+                            {
+                                repairSession.RecordApplied(plan.Method, "post_failure", plan.Detail);
+                                result = plan.Replacement;
+                                break;
+                            }
+
+                            repairSession.RecordRejected(plan.Method, "post_failure", plan.Detail);
+                        }
+                    }
+                }
+
+                break;
             }
 
             // #1763: the tool's second exit. A tool that PROMISED a deferred
@@ -338,5 +402,18 @@ internal sealed class ToolRetryPolicy(
                 coordinator?.CompleteInvocation(toolCall.Id);
             }
         }
+    }
+
+    private static string BuildRepairFingerprint(string toolName, ToolResult result)
+    {
+        string output = result.Output;
+        int lineEnd = output.IndexOf('\n');
+        string firstLine = lineEnd > 0 ? output[..lineEnd] : output;
+        if (firstLine.Length > 160)
+        {
+            firstLine = firstLine[..160];
+        }
+
+        return toolName + "|" + (result.ErrorInfo?.Code ?? "error") + "|" + firstLine;
     }
 }
