@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Portopus icon</title>
+  <desc id="desc">Porthole helmet with the letter H, four geometric tentacles, and an amber terminal prompt.</desc>
+  <g fill="none" stroke="#38BDF8" stroke-width="20" stroke-linejoin="bevel" stroke-linecap="square">
+    <path d="M66 142 L30 158 L30 200 L52 216"/>
+    <path d="M190 142 L226 158 L226 200 L204 216"/>
+    <path d="M92 168 L68 196 L84 222 L110 226"/>
+    <path d="M164 168 L188 196 L172 222 L146 226"/>
+  </g>
+  <circle cx="30" cy="200" r="6" fill="#F59E0B"/>
+  <circle cx="226" cy="200" r="6" fill="#F59E0B"/>
+  <circle cx="68" cy="196" r="6" fill="#F59E0B"/>
+  <circle cx="188" cy="196" r="6" fill="#F59E0B"/>
+  <circle cx="128" cy="104" r="80" fill="#38BDF8"/>
+  <circle cx="128" cy="104" r="64" fill="#070B12"/>
+  <circle cx="128" cy="32" r="5" fill="#070B12"/>
+  <circle cx="200" cy="104" r="5" fill="#070B12"/>
+  <circle cx="128" cy="176" r="5" fill="#070B12"/>
+  <circle cx="56" cy="104" r="5" fill="#070B12"/>
+  <rect x="92" y="64" width="20" height="80" fill="#E2E8F0"/>
+  <rect x="144" y="64" width="20" height="80" fill="#E2E8F0"/>
+  <rect x="92" y="94" width="72" height="20" fill="#E2E8F0"/>
+  <path d="M86 66 A52 52 0 0 1 116 54" fill="none" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+  <rect x="84" y="188" width="88" height="44" rx="10" fill="#070B12"/>
+  <polygon points="102,198 122,210 102,222 102,214 112,210 102,206" fill="#F59E0B"/>
+  <rect x="128" y="218" width="32" height="8" fill="#F59E0B"/>
+</svg>
