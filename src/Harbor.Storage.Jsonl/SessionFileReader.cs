@@ -491,15 +491,16 @@ internal static class SessionFileReader
 
             Result<string> read = await spillStore.ReadAsync(
                 sessionId, entry.SpillPath!, ct).ConfigureAwait(false);
-            if (read.IsFailure)
+            if (read.IsSuccess)
+            {
+                entries ??= results.ToArray();
+                entries[i] = entry with { Output = read.Value, SpillPath = null };
+            }
+            else
             {
                 SessionFileReaderLog.SpillOutputUnavailable(
                     logger, sessionId, entry.SpillPath!, read.Error);
-                continue;
             }
-
-            entries ??= results.ToArray();
-            entries[i] = entry with { Output = read.Value, SpillPath = null };
         }
 
         return entries is null ? message : toolResult with { Results = entries };

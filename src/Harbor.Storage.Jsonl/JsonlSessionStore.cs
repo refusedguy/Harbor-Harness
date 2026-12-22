@@ -174,6 +174,13 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
     ///     every occurrence of them, which is what removes a provider key
     ///     whose shape no rule could recognise.
     /// </param>
+    /// <param name="spillStore">
+    ///     Optional tool-output spill store used to persist oversized tool
+    ///     results once and hydrate them on read.
+    /// </param>
+    /// <param name="spillMaxChars">
+    ///     Inline tool-output budget matching the context converter.
+    /// </param>
     public JsonlSessionStore(
         string rootDirectory,
         ILogger<JsonlSessionStore> logger,
@@ -240,17 +247,15 @@ public sealed partial class JsonlSessionStore : ISessionStore, ISessionCheckpoin
             }
 
             Result<ToolOutputSpill> spilled = _spillStore.Spill(sessionId, entry.ToolCallId, entry.Output);
-            if (spilled.IsFailure)
+            if (spilled.IsSuccess)
             {
-                continue;
+                entries ??= results.ToArray();
+                entries[i] = entry with
+                {
+                    Output = ToolOutputSpillPolicy.FormatPreview(entry.Output, spilled.Value, _spillMaxChars),
+                    SpillPath = spilled.Value.Path,
+                };
             }
-
-            entries ??= results.ToArray();
-            entries[i] = entry with
-            {
-                Output = ToolOutputSpillPolicy.FormatPreview(entry.Output, spilled.Value, _spillMaxChars),
-                SpillPath = spilled.Value.Path,
-            };
         }
 
         return entries is null ? message : toolResult with { Results = entries };
