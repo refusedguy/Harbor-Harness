@@ -2,6 +2,7 @@ using ConsoleAppFramework;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Commands;
 
