@@ -14,6 +14,20 @@ public sealed class BuiltinSkillsTests
         await Assert.That(content).Contains("name: mascot-maker");
         await Assert.That(content).Contains("harbor mascot validate");
         await Assert.That(content).Contains("custom:");
+        await Assert.That(content).Contains("сделай се маскота бро");
+        await Assert.That(content).Contains("сделай мне маскота");
+        await Assert.That(content).Contains("make me a mascot");
+        await Assert.That(content).Contains("custom mascot");
+        await Assert.That(content).Contains("mascot pack");
+        await Assert.That(content).Contains("harbor mascot render");
+        await Assert.That(content).Contains("--states all");
+        await Assert.That(content).Contains("clipped=false");
+        await Assert.That(content).Contains("alphaFringe=0");
+        await Assert.That(content).Contains("maxJitterPx");
+        await Assert.That(content).Contains("contact-sheet");
+        await Assert.That(content).Contains("cyber-frog");
+        await Assert.That(content).Contains("Cyber Frog");
+        await Assert.That(content.Length).IsLessThan(9000);
 
         string root = Directory.CreateTempSubdirectory("harbor-builtin-skill").FullName;
         string? previousHome = Environment.GetEnvironmentVariable(HarborPaths.HarborHomeVariable);
