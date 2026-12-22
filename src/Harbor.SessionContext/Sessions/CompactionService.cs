@@ -1096,6 +1096,7 @@ public sealed class CompactionService(
     /// </remarks>
     /// <param name="model">The model the request goes to.</param>
     /// <param name="keepRecentTokens">The configured tail budget.</param>
+    /// <param name="fixedOverheadTokens">Estimated system prompt plus tool-definition tokens.</param>
     /// <returns>The tail budget to compact with.</returns>
     private int ClampTailBudget(ModelInfo model, int keepRecentTokens, int fixedOverheadTokens = 0)
     {
