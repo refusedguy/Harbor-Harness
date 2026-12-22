@@ -303,11 +303,12 @@ public class ContextBudgetOverheadTests
         [
             Tool("read"), Tool("write"), Tool("edit"), Tool("patch"), Tool("bash"),
             Tool("glob"), Tool("grep"), Tool("ls"), Tool("skill"), Tool("spill_read"),
+            Tool("ask_user_question"), Tool("goal"),
         ];
         ToolDescriptor[] specialized =
         [
-            Tool("mcp_alpha"), Tool("mcp_beta"), Tool("custom_tool"), Tool("ask_user_question"),
-            Tool("goal"), Tool("notebook"), Tool("lsp"), Tool("tree"), Tool("ripgrep"),
+            Tool("mcp_alpha"), Tool("mcp_beta"), Tool("custom_tool"),
+            Tool("notebook"), Tool("lsp"), Tool("tree"), Tool("ripgrep"),
             Tool("webfetch"), Tool("task"), Tool("session_read"), Tool("session_steer"),
         ];
         ToolDescriptor[] all = [.. baseline, .. specialized];
@@ -363,6 +364,48 @@ public class ContextBudgetOverheadTests
         await Assert.That(badMax.MaxSpecializedTools).IsEqualTo(ToolExposureSettings.DefaultMaxSpecializedTools);
         ToolExposureSettings blank = ToolExposureSettings.Parse(null, null, null);
         await Assert.That(ReferenceEquals(blank, ToolExposureSettings.Default)).IsTrue();
+    }
+
+    [Test]
+    public async Task DefaultToolExposure_PinsInteractiveBaselineAndDefersOnlySpecializedTools()
+    {
+        ToolDescriptor[] all =
+        [
+            Tool("read"), Tool("write"), Tool("edit"), Tool("patch"), Tool("bash"),
+            Tool("glob"), Tool("grep"), Tool("ls"), Tool("skill"), Tool("spill_read"),
+            Tool("ask_user_question"), Tool("goal"),
+            Tool("task"), Tool("webfetch"), Tool("ripgrep"), Tool("tree"), Tool("lsp"),
+            Tool("notebook"), Tool("session_read"), Tool("session_steer"),
+            Tool("harbor_inspect"), Tool("plugin_manager"),
+            Tool("mcp"), Tool("mcp_prompt"), Tool("read_mcp_resource"),
+            Tool("mcp_alpha"), Tool("mcp_beta"),
+        ];
+
+        ToolExposurePlan plan = ToolExposurePolicy.BuildPlan(all, ToolExposureSettings.Default);
+        string[] active = plan.ActiveTools.Select(t => t.Name.Value).ToArray();
+        string[] deferred = plan.DeferredTools.Select(t => t.Name.Value).ToArray();
+
+        foreach (string baseline in new[]
+                 {
+                     "read", "write", "edit", "patch", "bash", "glob", "grep", "ls",
+                     "skill", "spill_read", "ask_user_question", "goal",
+                 })
+        {
+            await Assert.That(active).Contains(baseline)
+                .Because("interactive and workspace baseline tools stay active by default");
+        }
+
+        await Assert.That(active).Contains("task");
+        await Assert.That(active).Contains("webfetch");
+        await Assert.That(active).Contains("session_read");
+        await Assert.That(active).Contains("session_steer");
+        await Assert.That(active.Length).IsEqualTo(20)
+            .Because("12 baseline tools plus the default top-8 specialized set");
+        await Assert.That(active.SequenceEqual(active.OrderBy(n => n, StringComparer.Ordinal))).IsTrue();
+        await Assert.That(deferred).IsEquivalentTo(
+            new[] { "harbor_inspect", "mcp", "mcp_alpha", "mcp_beta", "mcp_prompt", "plugin_manager", "read_mcp_resource" });
+        await Assert.That(ToolExposurePolicy.IsBaseline("ask_user_question")).IsTrue();
+        await Assert.That(ToolExposurePolicy.IsBaseline("goal")).IsTrue();
     }
 
     [Test]

@@ -47,10 +47,11 @@ public static class SkillCatalogPolicy;                       // Sessions/ - bou
 
 The context budget charges fixed prompt and tool-definition overhead plus the
 model output reserve before history. `ToolExposurePolicy` keeps baseline tools
-active, promotes a deterministic top-N specialized set, and places the rest in
-the compact deferred catalog; the split depends only on the resolved tool set
-and settings, so the provider prefix stays stable across turns. The skill
-catalog is bounded per context window and skill bodies remain lazy.
+(workspace tools plus `ask_user_question` and `goal`) active, promotes a
+deterministic top-N specialized set, and places the rest in the compact
+deferred catalog; the split depends only on the resolved tool set and
+settings, so the provider prefix stays stable across turns. The skill catalog
+is bounded per context window and skill bodies remain lazy.
 
 Also moved beyond the issue's list, because the cohort bound them in code and
 keeping them behind would have flipped the assembly edge into a cycle:

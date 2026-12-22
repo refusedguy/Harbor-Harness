@@ -534,7 +534,8 @@ truncation instead of retrying forever.
 ### Deferred tools and bounded skills
 
 Lazy tool exposure is on by default. Baseline workspace tools (`read`, `write`,
-`edit`, `patch`, `bash`, `glob`, `grep`, `ls`, `skill`, `spill_read`) stay in the
+`edit`, `patch`, `bash`, `glob`, `grep`, `ls`, `skill`, `spill_read`) and the
+core interaction tools (`ask_user_question`, `goal`) stay in the
 API tool table with short prompt snippets. Specialized and MCP tools are ranked
 deterministically and capped at eight promoted tools by default; the rest are
 listed in a compact `## Deferred Tools` catalog capped at 24 lines. Selection

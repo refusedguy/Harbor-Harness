@@ -144,6 +144,9 @@ public class ContextLazyToolsTurnTests
             new NamedTool("notebook", "Edit notebooks"),
             new NamedTool("goal", "Report goal verdict"),
             new NamedTool("ask_user_question", "Ask the human"),
+            new NamedTool("session_read", "Read a peer session"),
+            new NamedTool("session_steer", "Steer a peer session"),
+            new NamedTool("harbor_inspect", "Read the runtime catalog"),
             new NamedTool("mcp_alpha", "First MCP tool"),
             new NamedTool("mcp_beta", "Second MCP tool"),
         };
@@ -173,10 +176,12 @@ public class ContextLazyToolsTurnTests
         await Assert.That(toolNames).Contains("read");
         await Assert.That(toolNames).Contains("bash");
         await Assert.That(toolNames).Contains("task");
+        await Assert.That(toolNames).Contains("ask_user_question");
+        await Assert.That(toolNames).Contains("goal");
         await Assert.That(toolNames).DoesNotContain("mcp_alpha")
             .Because("MCP tools stay in the deferred catalog when the specialized cap is reached");
         await Assert.That(toolNames).DoesNotContain("mcp_beta");
-        await Assert.That(toolNames.Length).IsEqualTo(10);
+        await Assert.That(toolNames.Length).IsEqualTo(12);
         await Assert.That(first.SystemPrompt).Contains("## Deferred Tools");
         await Assert.That(first.SystemPrompt).Contains("mcp_alpha");
         await Assert.That(first.SystemPrompt).Contains("Rules: read before edit");

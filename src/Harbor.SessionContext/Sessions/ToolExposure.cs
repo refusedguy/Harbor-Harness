@@ -121,6 +121,8 @@ public static class ToolExposurePolicy
         WellKnownTools.Ls.Value,
         WellKnownTools.Skill.Value,
         WellKnownTools.SpillRead.Value,
+        WellKnownTools.AskUserQuestion.Value,
+        WellKnownTools.Goal.Value,
     }.ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     private static readonly string[] SpecializedPriority =
@@ -133,8 +135,6 @@ public static class ToolExposurePolicy
         WellKnownTools.Tree.Value,
         WellKnownTools.Lsp.Value,
         WellKnownTools.Notebook.Value,
-        WellKnownTools.Goal.Value,
-        WellKnownTools.AskUserQuestion.Value,
         WellKnownTools.HarborInspect.Value,
         WellKnownTools.PluginManager.Value,
     ];
