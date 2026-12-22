@@ -224,7 +224,6 @@ jobs:
             '*CellSimd*' \
             '*CellStyle*' \
             '*CachingPrompt*' \
-            '*IpcSerializationBenchmark*' \
             '*IpcEventDataSerializationBenchmark*' \
             '*IpcSessionPageBenchmark*' \
             '*IpcRequestResponseBenchmark*' \
