@@ -81,7 +81,7 @@ public sealed class MascotPanel : Panel
     public MascotCandidateId Candidate { get; set; } = MascotCandidateEnv.Current;
 
     /// <summary>Deterministic visual-state pin for gallery/preview captures.</summary>
-    public MascotVisualState? StateOverride { get; set; }
+    internal MascotVisualState? StateOverride { get; set; }
 
     /// <summary>Host-reported reconnect state; drives the red radar/rim accent.</summary>
     public bool Reconnecting { get; set; }
@@ -93,7 +93,7 @@ public sealed class MascotPanel : Panel
     public int ActiveTools { get; set; }
 
     /// <summary>Deterministic color-capability override; null detects from the environment.</summary>
-    public MascotColorMode? ColorModeOverride { get; set; }
+    internal MascotColorMode? ColorModeOverride { get; set; }
 
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;
@@ -554,6 +554,7 @@ public sealed class MascotPanel : Panel
 
     private static MascotVisualState VisualStateForPackState(MascotPackState state) => state switch
     {
+        MascotPackState.Idle => MascotVisualState.Idle,
         MascotPackState.Thinking => MascotVisualState.Thinking,
         MascotPackState.Working => MascotVisualState.Working,
         MascotPackState.Approval => MascotVisualState.Approval,
@@ -562,7 +563,6 @@ public sealed class MascotPanel : Panel
         MascotPackState.Error => MascotVisualState.Error,
         MascotPackState.Sleep => MascotVisualState.Sleep,
         MascotPackState.Boop => MascotVisualState.Boop,
-        _ => MascotVisualState.Idle,
     };
 
     private static MascotPackState StateForMood(MascotMood mood)

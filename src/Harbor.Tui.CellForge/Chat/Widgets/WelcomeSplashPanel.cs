@@ -43,7 +43,7 @@ public sealed class WelcomeSplashPanel
     public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
 
     /// <summary>Deterministic color-capability override; null detects from the environment.</summary>
-    public MascotColorMode? ColorModeOverride { get; set; }
+    internal MascotColorMode? ColorModeOverride { get; set; }
 
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;

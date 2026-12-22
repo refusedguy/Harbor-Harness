@@ -176,27 +176,30 @@ internal static class MascotStateMap
             MascotMood.ToolCall => MascotVisualState.Working,
             MascotMood.Working => MascotVisualState.Working,
             MascotMood.Success => MascotVisualState.Success,
-            _ => mode switch
+            MascotMood.Idle => mode switch
             {
                 StatusBarMode.AwaitingApproval => MascotVisualState.Approval,
                 StatusBarMode.Running or StatusBarMode.Compacting => MascotVisualState.Working,
-                _ => MascotVisualState.Idle,
+                StatusBarMode.Idle => MascotVisualState.Idle,
             },
         };
     }
 
     public static MascotVisualState FromQuipEvent(MascotQuipEvent evt) => evt switch
     {
+        MascotQuipEvent.Welcome => MascotVisualState.Idle,
+        MascotQuipEvent.Idle => MascotVisualState.Idle,
         MascotQuipEvent.Thinking => MascotVisualState.Thinking,
         MascotQuipEvent.Working or MascotQuipEvent.LongWait or MascotQuipEvent.ContextHigh => MascotVisualState.Working,
         MascotQuipEvent.CacheHit => MascotVisualState.Success,
         MascotQuipEvent.Approval or MascotQuipEvent.Permission => MascotVisualState.Approval,
         MascotQuipEvent.Subagents => MascotVisualState.Subagents,
         MascotQuipEvent.Reconnecting => MascotVisualState.Reconnecting,
+        MascotQuipEvent.Restored => MascotVisualState.Success,
         MascotQuipEvent.Error or MascotQuipEvent.Abort => MascotVisualState.Error,
         MascotQuipEvent.Sleep or MascotQuipEvent.Night => MascotVisualState.Sleep,
         MascotQuipEvent.Boop => MascotVisualState.Boop,
-        _ => MascotVisualState.Idle,
+        MascotQuipEvent.Undo => MascotVisualState.Idle,
     };
 
     public static MascotVisualState ApplyQuipOverlay(
@@ -218,20 +221,28 @@ internal static class MascotStateMap
             MascotQuipEvent.CacheHit => MascotVisualState.Success,
             MascotQuipEvent.ContextHigh or MascotQuipEvent.LongWait => MascotVisualState.Working,
             MascotQuipEvent.Restored => MascotVisualState.Success,
-            _ => state,
+            MascotQuipEvent.Welcome
+                or MascotQuipEvent.Idle
+                or MascotQuipEvent.Thinking
+                or MascotQuipEvent.Working
+                or MascotQuipEvent.Sleep
+                or MascotQuipEvent.Boop
+                or MascotQuipEvent.Undo
+                or MascotQuipEvent.Night => state,
         };
     }
 
     public static MascotVisualState? FromReaction(MascotReaction reaction) => reaction switch
     {
+        MascotReaction.None => null,
         MascotReaction.ErrorBlink => MascotVisualState.Error,
         MascotReaction.SuccessBounce => MascotVisualState.Success,
         MascotReaction.ApprovalWiggle => MascotVisualState.Approval,
-        _ => null,
     };
 
     public static string StateName(MascotVisualState state) => state switch
     {
+        MascotVisualState.Idle => "idle",
         MascotVisualState.Thinking => "thinking",
         MascotVisualState.Working => "working",
         MascotVisualState.Approval => "approval",
@@ -241,7 +252,6 @@ internal static class MascotStateMap
         MascotVisualState.Success => "success",
         MascotVisualState.Sleep => "sleep",
         MascotVisualState.Boop => "boop",
-        _ => "idle",
     };
 
     public static bool TryParse(string? raw, out MascotVisualState state)
