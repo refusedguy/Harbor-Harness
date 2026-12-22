@@ -481,26 +481,34 @@ public sealed class WelcomeSplashPanel
                     glyph = WaterLevels[Math.Min(level, WaterLevels.Length - 1)];
                 }
 
-                PackedColor color = palette[level];
-                float beamDistance = MathF.Abs(x - beamCenter);
-                if (beamDistance <= 1.1f + (row * 0.6f))
+                PackedColor color;
+                if (reduced)
                 {
-                    color = beamDistance <= 0.55f ? beamWhite : beam;
-                    glyph = glyph == ' ' || row == 0 ? '≋' : '≈';
+                    color = palette[row == 0 ? 2 : 4];
                 }
-
-                float mascotDistance = MathF.Abs(x - mascotCenter);
-                if (MathF.Abs(mascotDistance - rippleRadius) <= 0.8f)
+                else
                 {
-                    color = ring;
-                    glyph = row == 0 ? '○' : glyph == ' ' ? '≈' : glyph;
-                }
+                    color = palette[level];
+                    float beamDistance = MathF.Abs(x - beamCenter);
+                    if (beamDistance <= 1.1f + (row * 0.6f))
+                    {
+                        color = beamDistance <= 0.55f ? beamWhite : beam;
+                        glyph = glyph == ' ' || row == 0 ? '≋' : '≈';
+                    }
 
-                uint hash = Mix((uint)x, (uint)(y + 1), sparkSalt);
-                if ((hash & 0x3Fu) == 0u)
-                {
-                    color = (hash & 0x100u) != 0u ? beam : spark;
-                    glyph = '✦';
+                    float mascotDistance = MathF.Abs(x - mascotCenter);
+                    if (MathF.Abs(mascotDistance - rippleRadius) <= 0.8f)
+                    {
+                        color = ring;
+                        glyph = row == 0 ? '○' : glyph == ' ' ? '≈' : glyph;
+                    }
+
+                    uint hash = Mix((uint)x, (uint)(y + 1), sparkSalt);
+                    if ((hash & 0x3Fu) == 0u)
+                    {
+                        color = (hash & 0x100u) != 0u ? beam : spark;
+                        glyph = '✦';
+                    }
                 }
 
                 if (glyph == ' ')

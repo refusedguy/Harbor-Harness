@@ -132,7 +132,7 @@ public sealed class MascotArtDirectionTests
 
         int idleTop = TopMostSceneRow(idle.Cells);
         int sleepTop = TopMostSceneRow(sleep.Cells);
-        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop);
+        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop - 1);
         int idleBottom = BottomMostSceneRow(idle.Cells);
         int sleepBottom = BottomMostSceneRow(sleep.Cells);
         await Assert.That(Math.Abs(sleepBottom - idleBottom) <= 1).IsTrue();

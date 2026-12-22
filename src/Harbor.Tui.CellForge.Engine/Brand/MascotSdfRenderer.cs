@@ -304,7 +304,7 @@ internal sealed class MascotSdfRenderer
                     }
 
                     uint dimmed = (uint)((alpha * 0.18f) + 0.5f);
-                    _pixels[index] = dimmed < 30u
+                    _pixels[index] = dimmed < 60u
                         ? 0u
                         : (dimmed << 24) | (argb & 0x00FF_FFFFu);
                 }
