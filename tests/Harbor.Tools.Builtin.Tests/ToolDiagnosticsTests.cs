@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.TestKit;
 using Microsoft.Extensions.Logging.Abstractions;
