@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Generic;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Mascot;
@@ -539,8 +540,14 @@ public sealed class StatusPanel : Panel
     /// <summary>Custom pack supplying footer glyphs; built-in keeps the cat frames.</summary>
     public MascotPack FooterPack { get; set; } = MascotPack.BuiltIn;
 
+    private static readonly MascotColorMode FooterColorMode = MascotEnvironment.DetectColorMode();
+
     private readonly StatusSeg[] _compose = new StatusSeg[14];
     private readonly MascotDirector _director;
+    private string? _footerRetrySource;
+    private bool _footerRetryReconnecting;
+    private MascotVisualState? _footerSignalState;
+    private int _footerSignalFramesLeft;
     private byte _lastMode;
     private bool _modeSeen;
     private long _modeFlipMs = long.MinValue;
@@ -929,7 +936,42 @@ public sealed class StatusPanel : Panel
         {
             // Footer mode: the footer owns the one-shot event signal.
             MascotReaction signal = Vm.ConsumeMascotSignal();
-            if (!FooterPack.IsBuiltIn)
+            if (FooterPack.IsThreeD)
+            {
+                if (!reduced && signal != MascotReaction.None)
+                {
+                    _director.Notify(signal, Tick);
+                    _footerSignalState = MascotStateMap.FromReaction(signal);
+                    _footerSignalFramesLeft = MascotDirector.ReactionFrames;
+                }
+
+                MascotMood mood = reduced
+                    ? _director.Advance(Vm, effectiveMode, 0)
+                    : _director.Advance(Vm, effectiveMode, Tick);
+                bool reconnecting = SyncFooterRetryReconnecting();
+                MascotVisualState state = MascotStateMap.FromMood(mood, effectiveMode, reconnecting);
+                if (_footerSignalState is { } reactionState && _footerSignalFramesLeft > 0)
+                {
+                    state = reactionState;
+                    _footerSignalFramesLeft--;
+                    if (_footerSignalFramesLeft == 0)
+                    {
+                        _footerSignalState = null;
+                    }
+                }
+
+                mascot = FooterColorMode == MascotColorMode.Ascii
+                    ? MascotCandidates.FooterAsciiGlyph(FooterPack.ThreeDCandidate, state)
+                    : MascotCandidates.FooterGlyph(FooterPack.ThreeDCandidate, state);
+                mascotStyle = state switch
+                {
+                    MascotVisualState.Error or MascotVisualState.Reconnecting => new CellStyle(ChatPalette.Error),
+                    MascotVisualState.Approval => new CellStyle(ChatPalette.Warning),
+                    MascotVisualState.Success => new CellStyle(ChatPalette.Success),
+                    _ => ChatPalette.Dim,
+                };
+            }
+            else if (!FooterPack.IsBuiltIn)
             {
                 long glyphMs = reduced ? 0 : (NowMs >= 0 ? NowMs : Tick * 80);
                 mascot = FooterPack.FooterGlyphAt(glyphMs);
@@ -1029,6 +1071,25 @@ public sealed class StatusPanel : Panel
                 _ = _director.BlendMoodCrossfade(buffer, mascotRect, Tick);
             }
         }
+    }
+
+    private bool SyncFooterRetryReconnecting()
+    {
+        string? retry = Vm.Retry;
+        if (string.IsNullOrEmpty(retry))
+        {
+            _footerRetrySource = null;
+            _footerRetryReconnecting = false;
+            return false;
+        }
+
+        if (!string.Equals(retry, _footerRetrySource, StringComparison.Ordinal))
+        {
+            _footerRetrySource = retry;
+            _footerRetryReconnecting = retry.Contains("reconnecting", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return _footerRetryReconnecting;
     }
 
     private void TruncateModelSegment(Span<StatusSeg> segments, int modelIndex, int budget)
@@ -1352,7 +1413,7 @@ public sealed record ChatScreen(
             {
                 mascotPanel.CollapseWithSidebar = true;
                 tree.Split(SidebarId, SplitDir.Vertical, 0.55f, mascotPanel, gap: 0);
-                tree.SetFixedSize(MascotId, 8);
+                tree.SetFixedSize(MascotId, 12);
             }
             else
             {

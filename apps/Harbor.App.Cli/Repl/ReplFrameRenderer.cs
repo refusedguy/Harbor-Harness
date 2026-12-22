@@ -197,7 +197,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         if (host.Screen.Mascot is { } mascotPanel)
         {
             mascotPanel.NowMs = nowMs;
+            mascotPanel.WindowFocused = host._windowFocused;
+            mascotPanel.Reconnecting = host.ConnectionStatus.IsReconnecting;
         }
+
+        host.Screen.Timeline.Welcome.WindowFocused = host._windowFocused;
 
         if (host.Screen.Sidebar is { } sidebar)
         {

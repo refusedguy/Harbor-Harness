@@ -168,7 +168,7 @@ jobs:
           set -euo pipefail
           sudo env DEBIAN_FRONTEND=noninteractive apt-get update -qq
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
-            xvfb xdotool imagemagick fontconfig fonts-dejavu-core curl ca-certificates ripgrep
+            xvfb xdotool imagemagick librsvg2-bin fontconfig fonts-dejavu-core curl ca-certificates ripgrep
           . /etc/os-release
           arch="$(dpkg --print-architecture)"
           case "${VERSION_ID}:${arch}" in
@@ -224,5 +224,26 @@ jobs:
         with:
           name: acceptance-ui-static-${{ inputs.rid }}-${{ github.run_id }}
           path: ${{ runner.temp }}/acceptance-ui-out
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Capture brand mascot gallery
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/acceptance-brand-out"
+          tools/acceptance/live-ui-xvfb.sh \
+            "$RUNNER_TEMP/bin/aot/Harbor.App.Cli" \
+            "$RUNNER_TEMP/acceptance-brand-ws" \
+            "$out" \
+            --mode brand
+          ls -lh "$out"/*.png
+
+      - name: Upload brand mascot gallery
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: acceptance-brand-gallery-${{ inputs.rid }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/acceptance-brand-out
           if-no-files-found: warn
           retention-days: 14

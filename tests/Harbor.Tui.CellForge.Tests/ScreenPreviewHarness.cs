@@ -6,6 +6,8 @@ using System.Text;
 using Harbor.Abstractions.Models;
 using Harbor.DesignSystem;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.StarNag;
 using Harbor.Tui.CellForge.Widgets;
@@ -37,6 +39,7 @@ internal enum PreviewKind
     PanelChrome,
     StreamingMarkdown,
     ToastOverlay,
+    Brand,
 }
 
 internal sealed record PreviewScenario(
@@ -55,12 +58,18 @@ internal sealed record PreviewScenario(
     bool LongCollapsed = false,
     bool Streaming = false,
     int ElapsedSeconds = 0,
-    string OverlayKind = "");
+    string OverlayKind = "",
+    string MascotCandidate = "",
+    string MascotState = "",
+    bool Welcome = false,
+    string Quips = "off",
+    bool CustomPack = false,
+    bool Boop = false);
 
 /// <summary>
 /// Deterministic fixture screens shared by the preview workflow and tests.
-/// Uses only APIs present on the PR base so the workflow can copy this file
-/// and GridDump.cs into a base worktree and render both sides with one harness.
+/// The brand scenarios use PR-only engine types; the workflow renders the base
+/// side with the base worktree's own harness.
 /// </summary>
 internal static class ScreenPreviewHarness
 {
@@ -103,7 +112,84 @@ internal static class ScreenPreviewHarness
         new("t3-panel-chrome", 24, 6, false, MascotMode.Off, Kind: PreviewKind.PanelChrome),
         new("t3-streaming-markdown", 40, 8, false, MascotMode.Off, Kind: PreviewKind.StreamingMarkdown),
         new("t3-toast-overlay", 40, 6, false, MascotMode.Off, Kind: PreviewKind.ToastOverlay),
+        .. BuildBrandScenarios(),
     ];
+
+    private static PreviewScenario[] BuildBrandScenarios()
+    {
+        var scenarios = new List<PreviewScenario>();
+        string[] candidates = ["seal", "portopus", "beacon"];
+        string[] states = ["idle", "streaming", "subagents", "approval", "reconnecting", "error"];
+        foreach (string candidate in candidates)
+        {
+            scenarios.Add(new PreviewScenario(
+                $"brand-{candidate}-welcome",
+                140,
+                40,
+                true,
+                MascotMode.Panel,
+                Kind: PreviewKind.Brand,
+                MascotCandidate: candidate,
+                Welcome: true,
+                Quips: "en"));
+            foreach (string state in states)
+            {
+                scenarios.Add(new PreviewScenario(
+                    $"brand-{candidate}-{state}",
+                    140,
+                    40,
+                    true,
+                    MascotMode.Panel,
+                    Kind: PreviewKind.Brand,
+                    MascotCandidate: candidate,
+                    MascotState: state,
+                    Quips: "en"));
+            }
+
+            scenarios.Add(new PreviewScenario(
+                $"brand-{candidate}-boop",
+                140,
+                40,
+                true,
+                MascotMode.Panel,
+                Kind: PreviewKind.Brand,
+                MascotCandidate: candidate,
+                Quips: "en",
+                Boop: true));
+            scenarios.Add(new PreviewScenario(
+                $"brand-{candidate}-narrow-footer",
+                80,
+                24,
+                true,
+                MascotMode.Panel,
+                Kind: PreviewKind.Brand,
+                MascotCandidate: candidate,
+                MascotState: "approval",
+                Quips: "en"));
+        }
+
+        scenarios.Add(new PreviewScenario(
+            "brand-custom-demo-welcome",
+            140,
+            40,
+            true,
+            MascotMode.Panel,
+            Kind: PreviewKind.Brand,
+            Welcome: true,
+            Quips: "en",
+            CustomPack: true));
+        scenarios.Add(new PreviewScenario(
+            "brand-custom-demo-working",
+            140,
+            40,
+            true,
+            MascotMode.Panel,
+            Kind: PreviewKind.Brand,
+            MascotState: "working",
+            Quips: "en",
+            CustomPack: true));
+        return scenarios.ToArray();
+    }
 
     private static ScreenBuffer NewBuffer(int cols, int rows)
     {
@@ -139,6 +225,7 @@ internal static class ScreenPreviewHarness
                 PreviewKind.PanelChrome => RenderPanelChrome(scenario),
                 PreviewKind.StreamingMarkdown => RenderStreamingMarkdown(scenario),
                 PreviewKind.ToastOverlay => RenderToastOverlay(scenario),
+                PreviewKind.Brand => RenderBrand(scenario),
                 _ => RenderChat(scenario),
             };
         }
@@ -441,6 +528,230 @@ internal static class ScreenPreviewHarness
         var overlayBuffer = NewBuffer(scenario.Cols, scenario.Rows);
         screen.Tree.PaintAll(overlayBuffer);
         return overlayBuffer;
+    }
+
+    private static ScreenBuffer RenderBrand(PreviewScenario scenario)
+    {
+        var composer = new ComposerController();
+        composer.Buffer.InsertText("fix the parser|");
+        MascotCandidateId candidate = string.IsNullOrWhiteSpace(scenario.MascotCandidate)
+            ? MascotCandidateId.HarborSeal
+            : MascotCandidates.Parse(scenario.MascotCandidate);
+        MascotPack renderPack = scenario.CustomPack ? BuildCustomDemoPack() : MascotPack.ForCandidate(candidate);
+        MascotVisualState? pinned = null;
+        if (!string.IsNullOrWhiteSpace(scenario.MascotState)
+            && MascotStateMap.TryParse(scenario.MascotState, out MascotVisualState parsedState))
+        {
+            pinned = parsedState;
+        }
+
+        StatusBarMode mode = pinned switch
+        {
+            MascotVisualState.Thinking => StatusBarMode.Running,
+            MascotVisualState.Working or MascotVisualState.Subagents => StatusBarMode.Running,
+            MascotVisualState.Approval => StatusBarMode.AwaitingApproval,
+            _ => StatusBarMode.Idle,
+        };
+        AgentPhase phase = pinned switch
+        {
+            MascotVisualState.Thinking => AgentPhase.Thinking,
+            MascotVisualState.Working or MascotVisualState.Subagents => AgentPhase.ToolCall,
+            MascotVisualState.Error => AgentPhase.Errored,
+            MascotVisualState.Success => AgentPhase.Succeeded,
+            _ => AgentPhase.Auto,
+        };
+        var status = new StatusViewModel
+        {
+            Model = "kilocode/tencent/hy3:free",
+            Mode = mode,
+            Phase = phase,
+        };
+        status.SetContext(4300, 10_000);
+        status.SetUsage(12_400, 5_200, 0.0021m);
+        status.SetCache(paidInputTokens: 700, cacheReadTokens: 9_300, cacheWriteTokens: 1_200);
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero));
+        var screen = ChatScreen.Build(
+            composer,
+            status,
+            includeSidebar: true,
+            includeTabStrip: false,
+            mascotMode: scenario.MascotMode,
+            timeProvider: clock,
+            enableEntranceFx: false,
+            fixedTick: 0);
+        screen.Composer.ShowChrome = true;
+        screen.Composer.ShowFeedback = true;
+        screen.Status.ShowChrome = true;
+        screen.Timeline.Timeline.ShowSeparators = true;
+        screen.Timeline.Timeline.ShowScrollbar = true;
+        if (screen.Sidebar is not null)
+        {
+            screen.Sidebar.State = new SideBarState(
+                SessionTitle: "fix parser",
+                SessionId: "0123456789abcdef",
+                Model: "kilocode/tencent/hy3:free",
+                TokensIn: 12_400,
+                TokensOut: 5_200,
+                CostUsd: 0.0021,
+                ModifiedFiles: ["src/app.cs", "src/parser.cs"],
+                LspErrors: 1,
+                LspWarnings: 3,
+                McpServers:
+                [
+                    new McpServerStatus("git", McpServerState.Connected),
+                    new McpServerStatus("fs", McpServerState.Error),
+                ],
+                Agent: "code",
+                MessageCount: 16,
+                ContextWindow: 10_000,
+                TokensCacheRead: 9_300,
+                TokensCacheWrite: 1_200);
+        }
+
+        var quips = new MascotQuips(UiSettings.ParseQuips(scenario.Quips), "en", renderPack, clock);
+        if (screen.Mascot is not null)
+        {
+            screen.Mascot.Pack = renderPack;
+            screen.Mascot.Candidate = candidate;
+            screen.Mascot.Quips = quips;
+            screen.Mascot.ShowQuipBubble = true;
+            screen.Mascot.ColorModeOverride = MascotColorMode.TrueColor;
+            screen.Mascot.NowMs = 1000;
+            screen.Mascot.WindowFocused = true;
+            screen.Mascot.StateOverride = scenario.Boop ? null : pinned;
+            screen.Mascot.Reconnecting = pinned == MascotVisualState.Reconnecting;
+            screen.Mascot.ActiveSubagents = pinned == MascotVisualState.Subagents ? 2 : 0;
+        }
+
+        WelcomeSplashPanel welcome = screen.Timeline.Welcome;
+        welcome.Enabled = scenario.Welcome;
+        welcome.Pack = renderPack;
+        welcome.Quips = quips;
+        welcome.ColorModeOverride = MascotColorMode.TrueColor;
+        welcome.WindowFocused = true;
+        welcome.Banner = "Harbor — modular AI coding agent [cellforge]";
+        welcome.ModelLine = "model: kilocode/tencent/hy3:free";
+        if (scenario.Welcome)
+        {
+            _ = quips.OnWelcome();
+        }
+        else if (pinned == MascotVisualState.Subagents)
+        {
+            _ = quips.OnSubagents(2);
+        }
+        else if (pinned == MascotVisualState.Approval)
+        {
+            _ = quips.OnApprovalRequest();
+        }
+        else if (pinned == MascotVisualState.Reconnecting)
+        {
+            _ = quips.OnConnectionLost();
+        }
+        else if (pinned == MascotVisualState.Error)
+        {
+            _ = quips.OnError();
+        }
+
+        screen.Status.FooterPack = renderPack;
+        screen.Tree.Solve(scenario.Cols, scenario.Rows);
+        if (screen.Mascot is { } solvedMascot)
+        {
+            screen.Status.FooterMascotEnabled = solvedMascot.Rect.Height <= 0;
+        }
+
+        VirtualizedChatTimeline timeline = screen.Timeline.Timeline;
+        timeline.NowMs = 1000;
+        if (!scenario.Welcome)
+        {
+            timeline.BudgetBytes = Math.Max(timeline.BudgetBytes, 16L << 20);
+            timeline.Append(new UserBlock("please fix the parser"));
+            timeline.Append(new AssistantMarkdownBlock("## Parser patch\n- wired the new path\n`dotnet test` stays green.\n"));
+            if (pinned == MascotVisualState.Thinking)
+            {
+                var stream = new StreamingMarkdownBlock();
+                stream.Push("## Live answer\nLooking **at** it.\n- step one\n");
+                timeline.Append(stream);
+            }
+            else if (pinned == MascotVisualState.Working || pinned == MascotVisualState.Subagents)
+            {
+                timeline.Append(new ToolCallBlock(new ToolCallInfo("tc-live", "edit", "{\"path\":\"src/app.cs\"}")));
+            }
+        }
+
+        if (screen.Mascot is not null && scenario.Boop)
+        {
+            screen.Mascot.NowMs = 1000;
+            screen.Mascot.BoopCommand();
+            screen.Mascot.NowMs = 1300;
+        }
+
+        _ = timeline.PrepareFrame(screen.Timeline.Rect.Width, screen.Timeline.Rect.Height);
+        var buffer = NewBuffer(scenario.Cols, scenario.Rows);
+        for (int frame = 0; frame < 2; frame++)
+        {
+            screen.Tree.PaintAll(buffer);
+        }
+
+        return buffer;
+    }
+
+    private static MascotPack BuildCustomDemoPack()
+    {
+        static MascotFrameSpec Frame(string[] lines, string glyph, string color) => new()
+        {
+            Lines = lines,
+            Colors = new Dictionary<string, string> { [glyph] = color },
+        };
+
+        var states = new List<MascotStateSpec>();
+        foreach (MascotPackState state in new[]
+                 {
+                     MascotPackState.Idle, MascotPackState.Thinking, MascotPackState.Working,
+                     MascotPackState.Approval, MascotPackState.Subagents, MascotPackState.Reconnecting,
+                     MascotPackState.Error, MascotPackState.Sleep, MascotPackState.Boop,
+                 })
+        {
+            string face = state switch
+            {
+                MascotPackState.Thinking => "● ?",
+                MascotPackState.Working => "> <",
+                MascotPackState.Approval => "★ ★",
+                MascotPackState.Subagents => "o o",
+                MascotPackState.Reconnecting => "! !",
+                MascotPackState.Error => "× ×",
+                MascotPackState.Sleep => "z z",
+                MascotPackState.Boop => "♥ ♥",
+                _ => "● ●",
+            };
+            string color = state is MascotPackState.Error or MascotPackState.Reconnecting ? "#FF6B6B" : "#E2E8F0";
+            states.Add(new MascotStateSpec
+            {
+                State = state,
+                Fps = 4,
+                Frames =
+                [
+                    Frame([" ▄▄▄▄ ", "▐ " + face + " ▌", " ▀▀▀▀ "], face[..1], color),
+                ],
+            });
+        }
+
+        var spec = new MascotPackSpec
+        {
+            Id = "custom-demo",
+            Name = "Harbor Otter",
+            FooterGlyphs = ["[o_o]", "[-_-]"],
+            States = states,
+            Quips = new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["en"] = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+                {
+                    ["welcome"] = ["Otter aboard. Let us ship something."],
+                    ["boop"] = ["Boop! Otter approved."],
+                },
+            },
+        };
+        var baked = MascotPackBaker.Bake(spec);
+        return baked.IsSuccess ? baked.Value : MascotPack.Seal;
     }
 
     private static ScreenBuffer RenderChat(PreviewScenario scenario)

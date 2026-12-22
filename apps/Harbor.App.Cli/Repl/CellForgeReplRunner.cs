@@ -19,6 +19,7 @@ using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
 using Harbor.Hosting.Rendering;
 using Harbor.Hosting.Themes;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Ui.Framework.Projection;
@@ -387,6 +388,7 @@ internal sealed class CellForgeReplRunner(
     private MascotPackCatalog? _mascotCatalog;
     private readonly Dictionary<string, MascotPack> _bakedMascotPacks = new(StringComparer.OrdinalIgnoreCase);
     private MascotPack? _activeMascotPack;
+    private MascotPack _activePanelPack = MascotPack.BuiltIn;
     private MascotQuips? _mascotQuips;
     private SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
@@ -658,7 +660,11 @@ internal sealed class CellForgeReplRunner(
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
-        MascotPack panelPack = pack.IsBuiltIn ? MascotPack.Seal : pack;
+        bool threeDMode = current.Mascot is MascotMode.Panel or MascotMode.Kitty;
+        MascotPack panelPack = pack.IsBuiltIn
+            ? threeDMode ? MascotPack.ForCandidate(MascotEnvironment.ResolveCandidate()) : MascotPack.BuiltIn
+            : pack;
+        _activePanelPack = panelPack;
         if (Screen.Mascot is { } mascot)
         {
             mascot.Pack = panelPack;
@@ -666,7 +672,7 @@ internal sealed class CellForgeReplRunner(
             mascot.ShowQuipBubble = true;
         }
 
-        Screen.Status.FooterPack = pack;
+        Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
         Screen.Timeline.Welcome.Pack = panelPack;
         Screen.Timeline.Welcome.Quips = engine;
         Bridge.Quips = engine;
@@ -682,7 +688,7 @@ internal sealed class CellForgeReplRunner(
         welcome.Enabled = true;
         welcome.Banner = $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]";
         welcome.ModelLine = modelLine;
-        welcome.Pack = _activeMascotPack is { IsBuiltIn: false } pack ? pack : MascotPack.Seal;
+        welcome.Pack = _activePanelPack;
         welcome.Quips = MascotQuipsEngine;
         _ = MascotQuipsEngine.OnWelcome();
     }
@@ -708,6 +714,31 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
+    /// <summary><c>/boop</c>: boop reaction plus the Deal With It glasses easter egg.</summary>
+    internal void BoopCommand()
+    {
+        long now = Environment.TickCount64;
+        if (Screen.Mascot is { } mascot)
+        {
+            mascot.NowMs = now;
+            mascot.BoopCommand();
+        }
+
+        WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
+        if (welcome.Visible && welcome.IsThreeD)
+        {
+            welcome.BoopCommand(now);
+        }
+
+        if (Screen.Mascot is null)
+        {
+            _ = MascotQuipsEngine.OnBoop();
+            _status.SignalMascot(MascotReaction.SuccessBounce);
+        }
+
+        _wake.Writer.TryWrite(null);
+    }
+
     internal bool TryHandleMascotClick(int column, int row)
     {
         WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
@@ -716,7 +747,28 @@ internal sealed class CellForgeReplRunner(
             && welcome.MascotRect.Height > 0
             && welcome.MascotRect.Contains(column, row))
         {
-            Boop();
+            if (welcome.IsThreeD)
+            {
+                long now = Environment.TickCount64;
+                _ = welcome.HandleClick(column, row, now);
+                if (Screen.Mascot is { } panel && panel.IsThreeD)
+                {
+                    panel.NowMs = now;
+                    _ = panel.BoopAt(column, row);
+                }
+                else
+                {
+                    _ = MascotQuipsEngine.OnBoop();
+                    _status.SignalMascot(MascotReaction.SuccessBounce);
+                }
+
+                _wake.Writer.TryWrite(null);
+            }
+            else
+            {
+                Boop();
+            }
+
             return true;
         }
 
@@ -726,7 +778,17 @@ internal sealed class CellForgeReplRunner(
             && mascot.Rect.Height > 0
             && mascot.Rect.Contains(column, row))
         {
-            Boop();
+            if (mascot.IsThreeD)
+            {
+                mascot.NowMs = Environment.TickCount64;
+                _ = mascot.BoopAt(column, row);
+                _wake.Writer.TryWrite(null);
+            }
+            else
+            {
+                Boop();
+            }
+
             return true;
         }
 

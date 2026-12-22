@@ -1,0 +1,26 @@
+{
+  "name": "brand-idle",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "quips": "off",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "idle",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "please fix the parser", "id": "u1" },
+        { "role": "assistant", "text": "Parser patch is ready.", "id": "a1" }
+      ]
+    },
+    { "op": "frame" }
+  ]
+}

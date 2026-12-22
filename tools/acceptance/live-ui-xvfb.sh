@@ -3,11 +3,12 @@
 #
 # Usage:
 #   tools/acceptance/live-ui-xvfb.sh <binary> <workspace-dir> <out-dir> \
-#     [--mode static|live|all] [--config FILE|DIR] [--home DIR]
+#     [--mode static|live|all|brand] [--config FILE|DIR] [--home DIR]
 #
-# Mode defaults to $LIVE_UI_MODE or static. Config defaults to
-# $LIVE_UI_CONFIG (file or directory containing config.json). HOME base
-# defaults to $LIVE_UI_HOME or <out-dir>/work.
+# Mode defaults to $LIVE_UI_MODE or static. Brand mode captures the 3D mascot
+# gallery (all three candidates, states, custom JSON pack, GIF ticks, logos).
+# Config defaults to $LIVE_UI_CONFIG (file or directory containing config.json).
+# HOME base defaults to $LIVE_UI_HOME or <out-dir>/work.
 #
 # Live scenarios run only when HARBOR_LIVE=1 and OPENROUTER_API_KEY is set.
 # The key is inherited by the live Harbor process and is never printed or
@@ -24,7 +25,7 @@ Usage: tools/acceptance/live-ui-xvfb.sh <binary> <workspace-dir> <out-dir> [opti
   out-dir        output directory for screenshots, logs, and work state
 
 Options:
-  --mode MODE    static, live, or all (default: $LIVE_UI_MODE or static)
+  --mode MODE    static, live, all, or brand (default: $LIVE_UI_MODE or static)
   --config PATH  config file or directory containing config.json
                  (default: $LIVE_UI_CONFIG or built-in cellforge template)
   --home DIR     parent directory for fresh per-scenario HOME trees
@@ -110,9 +111,9 @@ WORKSPACE_DIR="${positionals[1]}"
 OUT_DIR="${positionals[2]}"
 
 case "$MODE" in
-  static|live|all) ;;
+  static|live|all|brand) ;;
   *)
-    echo "live-ui-xvfb: mode must be static, live, or all: $MODE" >&2
+    echo "live-ui-xvfb: mode must be static, live, all, or brand: $MODE" >&2
     exit 2
     ;;
 esac
@@ -414,6 +415,373 @@ run_static() {
   stop
 }
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd -P)"
+BRAND_SCENARIOS="$REPO_ROOT/tools/acceptance/brand-gallery/scenarios"
+BRAND_PACK="$REPO_ROOT/samples/mascots/custom-demo.json"
+
+write_brand_config() {
+  local dest="$1"
+  cat >"$dest" <<JSON
+{
+  "provider": "openrouter",
+  "model": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "agent": "code",
+  "tui": "cellforge",
+  "storage": "jsonl",
+  "onboarded": true,
+  "onboardingCompleted": true,
+  "defaultProvider": "openrouter",
+  "defaultModel": "openrouter/deepseek/deepseek-v4.1-flash-1214",
+  "storageBackend": "jsonl",
+  "ui": null,
+  "settings": {
+    "theme": "harbor-dark",
+    "tokenDisplayMode": "compact",
+    "showSidebar": true,
+    "sidebarMode": "auto",
+    "mascot": "3d",
+    "quips": "en",
+    "quipLocale": "en",
+    "mascotPack": "custom-demo",
+    "resumeByCwd": false,
+    "vimMode": false,
+    "lastSettingsCategory": "general",
+    "showTimestamps": false,
+    "compactToolOutput": false,
+    "autoReloadPlugins": true,
+    "pluginsEnabled": true,
+    "skillFreshnessPill": true,
+    "showDiagnostics": true,
+    "showTrace": true
+  },
+  "apiKeys": {},
+  "providers": {},
+  "enabledPlugins": [],
+  "disabledTools": [],
+  "maxSteps": 50,
+  "costLimit": 10,
+  "permissions": {
+    "code": [
+      {"Permission":"bash","Pattern":"*","Action":0},
+      {"Permission":"write","Pattern":"*","Action":0},
+      {"Permission":"edit","Pattern":"*","Action":0},
+      {"Permission":"read","Pattern":"*","Action":0},
+      {"Permission":"glob","Pattern":"*","Action":0},
+      {"Permission":"grep","Pattern":"*","Action":0},
+      {"Permission":"patch","Pattern":"*","Action":0},
+      {"Permission":"tree","Pattern":"*","Action":0},
+      {"Permission":"lsp","Pattern":"*","Action":0}
+    ]
+  }
+}
+JSON
+}
+
+scenario_value() {
+  local file="$1"
+  local key="$2"
+  sed -n "s/.*\"$key\"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p" "$file" | head -n 1
+}
+
+brand_present() {
+  local name="$1"
+  local scenario_file="$2"
+  local cols="$3"
+  local rows="$4"
+  local hold_ms="$5"
+  local linger_ms="$6"
+
+  prepare_scenario "brand-$name"
+  local log="$OUT_DIR/harbor-brand-$name.log"
+  local width=$((cols * 9 + 20))
+  local height=$((rows * 20 + 30))
+  cd "$CUR_WS"
+  ghostty --gtk-single-instance=false --window-decoration=false \
+    --window-width=1400 --window-height=900 --font-size=11 \
+    -e env -u HARBOR_HOME -u OPENROUTER_API_KEY \
+    -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u DEEPSEEK_API_KEY \
+    HOME="$CUR_HOME" \
+    XDG_CONFIG_HOME="$CUR_HOME/.config" \
+    XDG_CACHE_HOME="$CUR_HOME/.cache" \
+    XDG_DATA_HOME="$CUR_HOME/.local/share" \
+    TMPDIR="$CUR_TMP" \
+    HARBOR_TUI=cellforge HARBOR_SKIP_ONBOARDING=1 HARBOR_LOGLEVEL=Error \
+    COLORTERM=truecolor TERM=xterm-256color \
+    "$BIN" ui-debug "$scenario_file" --present --hold "$hold_ms" --linger "$linger_ms" \
+    >"$log" 2>&1 &
+  GPID=$!
+
+  sleep 2
+  local wid="" tries=0
+  while [ -z "$wid" ] && [ "$tries" -lt 20 ]; do
+    wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+    if [ -z "$wid" ]; then
+      sleep 0.3
+      tries=$((tries + 1))
+    fi
+  done
+  if [ -z "$wid" ]; then
+    echo "live-ui-xvfb: brand-$name: ghostty window not found" >&2
+    tail -n 20 "$log" >&2 || true
+    return 1
+  fi
+  xdotool windowactivate "$wid" 2>/dev/null || true
+  xdotool windowfocus "$wid" 2>/dev/null || true
+  xdotool windowsize "$wid" "$width" "$height" 2>/dev/null || true
+  xdotool windowmove "$wid" 0 0 2>/dev/null || true
+  sleep 1.2
+}
+
+capture_window() {
+  local name="$1"
+  local wid="$2"
+  if ! import -window "$wid" "$OUT_DIR/$name.png" 2>/dev/null; then
+    shoot "$name"
+  else
+    echo "shot $name"
+  fi
+}
+
+capture_gif() {
+  local name="$1"
+  local wid="$2"
+  local frames_dir="$OUT_DIR/.frames-$name"
+  rm -rf "$frames_dir"
+  mkdir -p "$frames_dir"
+  local i=1
+  while [ "$i" -le 14 ]; do
+    import -window "$wid" "$frames_dir/frame-$(printf '%02d' "$i").png" 2>/dev/null || break
+    sleep 0.12
+    i=$((i + 1))
+  done
+  if [ ! -f "$frames_dir/frame-02.png" ]; then
+    echo "live-ui-xvfb: gif frames unavailable: $name" >&2
+    rm -rf "$frames_dir"
+    return 0
+  fi
+  if command -v magick >/dev/null 2>&1; then
+    magick -delay 10 -loop 0 "$frames_dir"/frame-*.png "$OUT_DIR/$name.gif"
+    echo "gif $name"
+  elif command -v convert >/dev/null 2>&1; then
+    convert -delay 10 -loop 0 "$frames_dir"/frame-*.png "$OUT_DIR/$name.gif"
+    echo "gif $name"
+  else
+    echo "live-ui-xvfb: no ImageMagick convert/magick; GIF skipped: $name" >&2
+  fi
+  rm -rf "$frames_dir"
+}
+
+render_brand_scenario() {
+  local template="$1"
+  local candidate="$2"
+  local dest="$3"
+  sed -e "s/__CANDIDATE__/$candidate/g" -e "s|__PACK__|$BRAND_PACK|g" "$template" >"$dest"
+}
+
+run_brand_scenario() {
+  local candidate="$1"
+  local state="$2"
+  local template="$BRAND_SCENARIOS/$state.ui-debug.json"
+  local scenario_file="$OUT_DIR/scenarios/${state}-${candidate}.ui-debug.json"
+  mkdir -p "$OUT_DIR/scenarios"
+  render_brand_scenario "$template" "$candidate" "$scenario_file"
+  local cols rows
+  cols="$(scenario_value "$scenario_file" cols)"
+  rows="$(scenario_value "$scenario_file" rows)"
+  cols="${cols:-140}"
+  rows="${rows:-40}"
+  brand_present "$candidate-$state" "$scenario_file" "$cols" "$rows" 400 8000
+  local wid
+  wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+  if [ -n "$wid" ]; then
+    capture_window "brand-$candidate-$state" "$wid"
+  fi
+  stop
+}
+
+write_brand_animation_scenario() {
+  local candidate="$1"
+  local dest="$2"
+  {
+    cat <<JSON
+{
+  "name": "brand-animation",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "quips": "off",
+  "mascotCandidate": "$candidate",
+  "mascotState": "thinking",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "please fix the parser", "id": "u1" },
+        { "role": "assistant", "text": "Parser patch is ready.", "id": "a1" }
+      ]
+    }
+JSON
+    local i=0
+    while [ "$i" -lt 160 ]; do
+      printf ',\n    { "op": "tick", "ms": 85 },\n    { "op": "frame" }'
+      i=$((i + 1))
+    done
+    printf '\n  ]\n}\n'
+  } >"$dest"
+}
+
+run_brand_gif() {
+  local candidate="$1"
+  local scenario_file="$OUT_DIR/scenarios/animation-${candidate}.ui-debug.json"
+  write_brand_animation_scenario "$candidate" "$scenario_file"
+  local cols rows
+  cols="$(scenario_value "$scenario_file" cols)"
+  rows="$(scenario_value "$scenario_file" rows)"
+  cols="${cols:-140}"
+  rows="${rows:-40}"
+  if ! brand_present "gif-$candidate" "$scenario_file" "$cols" "$rows" 85 15000; then
+    return 0
+  fi
+  local wid
+  wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+  if [ -n "$wid" ]; then
+    capture_gif "brand-$candidate-tick" "$wid"
+  fi
+  stop
+}
+
+run_brand_custom_settings() {
+  prepare_scenario "brand-custom-settings"
+  write_brand_config "$CUR_HOME/.harbor/config.json"
+  mkdir -p "$CUR_HOME/.harbor/mascots"
+  cp "$BRAND_PACK" "$CUR_HOME/.harbor/mascots/custom-demo.json"
+  local log="$OUT_DIR/harbor-brand-custom-settings.log"
+  cd "$CUR_WS"
+  ghostty --gtk-single-instance=false --window-decoration=false \
+    --window-width=160 --window-height=42 --font-size=11 \
+    -e env -u HARBOR_HOME -u OPENROUTER_API_KEY \
+    -u OPENAI_API_KEY -u ANTHROPIC_API_KEY -u DEEPSEEK_API_KEY \
+    HOME="$CUR_HOME" \
+    XDG_CONFIG_HOME="$CUR_HOME/.config" \
+    XDG_CACHE_HOME="$CUR_HOME/.cache" \
+    XDG_DATA_HOME="$CUR_HOME/.local/share" \
+    TMPDIR="$CUR_TMP" \
+    HARBOR_TUI=cellforge HARBOR_SKIP_ONBOARDING=1 HARBOR_LOGLEVEL=Error \
+    COLORTERM=truecolor TERM=xterm-256color \
+    "$BIN" >"$log" 2>&1 &
+  GPID=$!
+  sleep 4
+  local wid="" tries=0
+  while [ -z "$wid" ] && [ "$tries" -lt 20 ]; do
+    wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+    if [ -z "$wid" ]; then
+      sleep 0.5
+      tries=$((tries + 1))
+    fi
+  done
+  if [ -z "$wid" ]; then
+    echo "live-ui-xvfb: brand-custom-settings: ghostty window not found" >&2
+    tail -n 20 "$log" >&2 || true
+    return 1
+  fi
+  xdotool windowactivate "$wid" 2>/dev/null || true
+  xdotool windowfocus "$wid" 2>/dev/null || true
+  xdotool windowsize "$wid" 1400 900 2>/dev/null || true
+  xdotool windowmove "$wid" 0 0 2>/dev/null || true
+  sleep 1.2
+  capture_window "brand-custom-welcome" "$wid"
+  send_text "/settings"
+  send_key Return
+  sleep 0.5
+  send_key Down
+  send_key Tab
+  for _ in 1 2 3 4 5 6; do
+    send_key Down
+  done
+  sleep 0.5
+  capture_window "brand-custom-settings-pack" "$wid"
+  send_key Escape
+  sleep 0.5
+  send_text "!echo harbor"
+  send_key Return
+  sleep 1.2
+  capture_window "brand-custom-working" "$wid"
+  stop
+}
+
+render_brand_logos() {
+  local logos_dir="$OUT_DIR/logos"
+  mkdir -p "$logos_dir"
+  local tool=""
+  if command -v rsvg-convert >/dev/null 2>&1; then
+    tool="rsvg-convert"
+  elif command -v magick >/dev/null 2>&1; then
+    tool="magick"
+  elif command -v convert >/dev/null 2>&1; then
+    tool="convert"
+  fi
+  if [ -z "$tool" ]; then
+    echo "live-ui-xvfb: no SVG rasterizer (rsvg-convert/ImageMagick); logo PNGs skipped" >"$OUT_DIR/logos-NOTE.txt"
+    return 0
+  fi
+  local svg name png
+  for svg in "$REPO_ROOT"/assets/brand/*.svg; do
+    [ -e "$svg" ] || continue
+    name="$(basename "$svg" .svg)"
+    png="$logos_dir/$name.png"
+    case "$tool" in
+      rsvg-convert) rsvg-convert -o "$png" "$svg" ;;
+      magick) magick "$svg" "$png" ;;
+      convert) convert "$svg" "$png" ;;
+    esac
+  done
+  echo "rendered logos with $tool" >"$OUT_DIR/logos-NOTE.txt"
+}
+
+run_brand() {
+  mkdir -p "$OUT_DIR/scenarios"
+  local candidate state
+  for candidate in seal portopus beacon; do
+    for state in welcome idle streaming subagents approval reconnecting error boop narrow-footer; do
+      run_brand_scenario "$candidate" "$state"
+    done
+  done
+  local custom_scenario="$OUT_DIR/scenarios/custom-welcome.ui-debug.json"
+  render_brand_scenario "$BRAND_SCENARIOS/custom-welcome.ui-debug.json" seal "$custom_scenario"
+  local cols rows
+  cols="$(scenario_value "$custom_scenario" cols)"
+  rows="$(scenario_value "$custom_scenario" rows)"
+  cols="${cols:-140}"
+  rows="${rows:-40}"
+  brand_present "custom-welcome-present" "$custom_scenario" "$cols" "$rows" 400 8000
+  local wid
+  wid="$(xdotool search --onlyvisible --class ghostty 2>/dev/null | head -n 1 || true)"
+  if [ -n "$wid" ]; then
+    capture_window "brand-custom-present" "$wid"
+  fi
+  stop
+  run_brand_custom_settings
+  for candidate in seal portopus beacon; do
+    run_brand_gif "$candidate"
+  done
+  render_brand_logos
+  cat >"$OUT_DIR/README.txt" <<EOF
+Harbor brand gallery (Ghostty + Xvfb)
+- brand-{seal,portopus,beacon}-{welcome,idle,streaming,subagents,approval,reconnecting,error,boop,narrow-footer}.png
+- brand-{seal,portopus,beacon}-tick.gif (when ImageMagick is available)
+- brand-custom-present.png / brand-custom-welcome.png / brand-custom-settings-pack.png / brand-custom-working.png
+- logos/*.png (when rsvg-convert/ImageMagick is available)
+EOF
+}
+
 run_live_edit() {
   launch live-edit live
   shoot 20-live-edit-initial
@@ -473,8 +841,12 @@ case "$MODE" in
     run_live_edit
     run_live_subagents
     ;;
+  brand)
+    run_brand
+    ;;
   all)
     run_static
+    run_brand
     if live_enabled; then
       run_live_edit
       run_live_subagents

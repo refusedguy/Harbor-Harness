@@ -1,4 +1,6 @@
+using System.Globalization;
 using Harbor.Tui.CellForge;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
@@ -18,7 +20,18 @@ public sealed class MascotPanel : Panel
     private readonly PostFxPipeline _postFx = new();
     private readonly GlowEffect _glow = new();
     private readonly SpeechBubble _bubble = new();
-    private readonly MascotCanvas _canvas = new();
+    private readonly BakedFramePlayer _bakedPlayer = new();
+    private MascotPack? _bakedPack;
+    private MascotVisualState _bakedState;
+    private bool _bakedStateSeeded;
+    private MascotPack _pack = MascotPack.BuiltIn;
+    private MascotSurface? _threeD;
+    private string? _cacheSource;
+    private float _cacheRatio;
+    private string? _retrySource;
+    private bool _retryReconnecting;
+    private MascotVisualState? _signalState;
+    private int _signalFramesLeft;
     private bool _entranceArmed;
     private string _lastQuipText = string.Empty;
     private long _boopUntilMs = long.MinValue;
@@ -46,7 +59,52 @@ public sealed class MascotPanel : Panel
     public StatusViewModel Vm { get; }
 
     /// <summary>Baked mascot pack painted by this panel; built-in keeps the legacy cat.</summary>
-    public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
+    public MascotPack Pack
+    {
+        get => _pack;
+        set
+        {
+            _pack = value ?? MascotPack.BuiltIn;
+            if (_pack.IsThreeD)
+            {
+                Candidate = _pack.ThreeDCandidate;
+            }
+            else if (!_pack.IsBuiltIn)
+            {
+                ConfigureBakedPack(_pack);
+            }
+        }
+    }
+
+    /// <summary>Built-in 3D candidate rendered when the pack selects the SDF engine.</summary>
+    public MascotCandidateId Candidate { get; set; } = MascotCandidateEnv.Current;
+
+    /// <summary>Deterministic visual-state pin for gallery/preview captures.</summary>
+    public MascotVisualState? StateOverride { get; set; }
+
+    /// <summary>Host-reported reconnect state; drives the red radar/rim accent.</summary>
+    public bool Reconnecting { get; set; }
+
+    /// <summary>Active subagent count mapped to engine orbiters.</summary>
+    public int ActiveSubagents { get; set; }
+
+    /// <summary>Explicit active tool count; derived from the mood when zero.</summary>
+    public int ActiveTools { get; set; }
+
+    /// <summary>Deterministic color-capability override; null detects from the environment.</summary>
+    public MascotColorMode? ColorModeOverride { get; set; }
+
+    /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
+    public bool WindowFocused { get; set; } = true;
+
+    /// <summary>Last visual state painted by the 3D engine.</summary>
+    public MascotVisualState VisualState { get; private set; }
+
+    /// <summary>True when the selected pack renders with the procedural 3D engine.</summary>
+    public bool IsThreeD => _pack.IsThreeD;
+
+    /// <summary>True while the Deal With It glasses easter egg is active.</summary>
+    public bool DealWithItActive => _threeD is not null && _threeD.Engine.IsDealWithItActive(ResolveNowMs());
 
     /// <summary>Local quip engine whose bubble is painted inside the panel rect.</summary>
     public MascotQuips Quips { get; set; } = MascotQuips.Disabled;
@@ -63,23 +121,55 @@ public sealed class MascotPanel : Panel
     /// <summary>Monotonic wall-clock ms supplied by the host frame loop (-1 in tests).</summary>
     public long NowMs { get; set; } = -1;
 
-    /// <summary>Last state name painted by the custom canvas.</summary>
+    /// <summary>Last state name painted by the custom canvas or 3D engine.</summary>
     public string ActiveState { get; private set; } = "idle";
 
     /// <summary>Speech bubble rect from the last paint (empty when no bubble is shown).</summary>
     public Rect LastBubbleRect { get; private set; }
 
-    /// <summary>Triggers the boop spring/quip reaction.</summary>
+    /// <summary>Engine facade for tests and debug snapshots; null until 3D activates.</summary>
+    internal MascotEngine? Engine => _threeD?.Engine;
+
+    /// <summary>Screen rect of the last painted 3D frame (empty before first paint).</summary>
+    internal Rect Mascot3DRect => _threeD?.LastRect ?? default;
+
+    /// <summary>Triggers the boop spring/quip reaction (mouse click at the mascot center).</summary>
     public void Boop()
     {
-        _boopTicks = 6;
-        if (NowMs >= 0)
+        long now = ResolveNowMs();
+        if (_pack.IsThreeD)
         {
-            _boopUntilMs = NowMs + 700;
+            MascotEngine engine = EnsureThreeD();
+            _ = engine.HandleClick(engine.Cols * 0.5f, engine.Rows * 0.5f, now);
         }
 
-        _ = Quips.OnBoop();
-        Vm.SignalMascot(MascotReaction.SuccessBounce);
+        ArmBoop();
+    }
+
+    /// <summary>Triggers a click boop at a screen cell; returns true when the mascot was hit.</summary>
+    public bool BoopAt(int column, int row)
+    {
+        long now = ResolveNowMs();
+        bool hit = false;
+        if (_pack.IsThreeD)
+        {
+            hit = EnsureThreeD().HandleClick(column, row, now);
+        }
+
+        ArmBoop();
+        return hit;
+    }
+
+    /// <summary>Triggers the <c>/boop</c> command: boop burst plus Deal With It glasses.</summary>
+    public void BoopCommand()
+    {
+        long now = ResolveNowMs();
+        if (_pack.IsThreeD)
+        {
+            EnsureThreeD().Engine.BoopCommand(now);
+        }
+
+        ArmBoop();
     }
 
     /// <summary>True while a boop animation is still armed.</summary>
@@ -102,9 +192,35 @@ public sealed class MascotPanel : Panel
     /// Animation debt for the frame-loop heartbeat (#170): a reaction is armed
     /// or the mood latch is live. The bridge polls this (same assembly).
     /// </summary>
-    internal bool IsMascotAnimating =>
-        !MotionPreference.ReducedMotion
-        && (_director.HasActiveAnimation || _boopTicks > 0 || (ShowQuipBubble && Quips.IsVisible));
+    internal bool IsMascotAnimating
+    {
+        get
+        {
+            if (MotionPreference.ReducedMotion)
+            {
+                return false;
+            }
+
+            bool quip = ShowQuipBubble && Quips.IsVisible;
+            if (_pack.IsThreeD)
+            {
+                if (!WindowFocused)
+                {
+                    return false;
+                }
+
+                if (_threeD is { Engine.Paused: true } surface
+                    && !surface.Engine.IsDealWithItActive(ResolveNowMs()))
+                {
+                    return quip || _boopTicks > 0;
+                }
+
+                return true;
+            }
+
+            return _director.HasActiveAnimation || _boopTicks > 0 || quip;
+        }
+    }
 
     public override void Paint(ScreenBuffer buffer)
     {
@@ -137,7 +253,13 @@ public sealed class MascotPanel : Panel
         StatusBarMode mode = _modeProvider is not null
             ? _modeProvider()
             : StatusPanel.ResolveMode(ProjectedState, Vm);
-        if (!Pack.IsBuiltIn)
+        if (_pack.IsThreeD)
+        {
+            PaintThreeD(buffer, mode, reduced, entrance);
+            return;
+        }
+
+        if (!_pack.IsBuiltIn)
         {
             PaintCanvas(buffer, mode, reduced, entrance);
             return;
@@ -271,23 +393,176 @@ public sealed class MascotPanel : Panel
             mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
         }
 
-        MascotCanvasTrack? track = Pack.TrackFor(state) ?? Pack.TrackFor(MascotPackState.Idle);
+        MascotPackState paintState = Pack.TrackFor(state) is null ? MascotPackState.Idle : state;
+        MascotCanvasTrack? track = Pack.TrackFor(paintState);
         if (track is null || track.Frames.Length == 0)
         {
             return;
         }
 
+        if (!ReferenceEquals(_bakedPack, Pack))
+        {
+            ConfigureBakedPack(Pack);
+        }
+
         long frameMs = reduced ? 0 : (NowMs >= 0 ? NowMs : Tick * 80);
-        _canvas.Background = PackedColor.Default;
-        _canvas.Center = true;
-        _canvas.Frame = track.FrameAt(frameMs);
-        _canvas.Paint(buffer, new Rect(innerX, top, Math.Max(0, innerWidth), Math.Max(0, mascotHeight)));
+        MascotVisualState visual = VisualStateForPackState(paintState);
+        if (!_bakedStateSeeded || _bakedState != visual)
+        {
+            _ = _bakedPlayer.Advance(0, visual);
+            _bakedState = visual;
+            _bakedStateSeeded = true;
+        }
+
+        _ = _bakedPlayer.Advance(frameMs, visual);
+        ReadOnlySpan<MascotCell> frame = _bakedPlayer.CurrentFrame;
+        int cols = _bakedPlayer.Cols;
+        int rows = _bakedPlayer.Rows;
+        if (!frame.IsEmpty && cols > 0 && rows > 0)
+        {
+            var area = new Rect(innerX, top, Math.Max(0, innerWidth), Math.Max(0, mascotHeight));
+            if (area.Width > 0 && area.Height > 0)
+            {
+                int originX = area.X + Math.Max(0, (area.Width - cols) / 2);
+                int originY = area.Y + Math.Max(0, (area.Height - rows) / 2);
+                for (int y = 0; y < rows; y++)
+                {
+                    int screenY = originY + y;
+                    if (screenY < area.Y || screenY >= area.Bottom)
+                    {
+                        continue;
+                    }
+
+                    for (int x = 0; x < cols; x++)
+                    {
+                        int screenX = originX + x;
+                        if (screenX < area.X || screenX >= area.Right)
+                        {
+                            continue;
+                        }
+
+                        MascotCell cell = frame[(y * cols) + x];
+                        if (cell.Rune == 0 || cell.Rune == ' ')
+                        {
+                            continue;
+                        }
+
+                        var style = new CellStyle(PackedColor.FromRaw(cell.Fg.Raw));
+                        buffer.SetRune(screenX, screenY, new Rune(cell.Rune), in style);
+                    }
+                }
+            }
+        }
 
         if (!reduced && entrance < 1.0)
         {
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
         }
     }
+
+    private void ConfigureBakedPack(MascotPack pack)
+    {
+        if (pack.IsBuiltIn || pack.IsThreeD)
+        {
+            _bakedPack = pack;
+            _bakedPlayer.Reset();
+            _bakedStateSeeded = false;
+            return;
+        }
+
+        if (ReferenceEquals(_bakedPack, pack))
+        {
+            return;
+        }
+
+        _bakedPack = pack;
+        _bakedPlayer.Reset();
+        _bakedStateSeeded = false;
+        for (int i = 0; i < MascotBakeLimits.StateCount; i++)
+        {
+            var state = (MascotPackState)i;
+            MascotVisualState visual = VisualStateForPackState(state);
+            MascotCanvasTrack? track = pack.TrackFor(state);
+            if (track is null || track.Frames.Length == 0)
+            {
+                _bakedPlayer.Register(visual, null);
+                continue;
+            }
+
+            int cols = 0;
+            int rows = 0;
+            for (int f = 0; f < track.Frames.Length; f++)
+            {
+                MascotCanvasFrame frame = track.Frames[f];
+                if (frame.Width > cols)
+                {
+                    cols = frame.Width;
+                }
+
+                if (frame.Height > rows)
+                {
+                    rows = frame.Height;
+                }
+            }
+
+            if (cols <= 0
+                || rows <= 0
+                || cols > BakedFrameTable.MaxCols
+                || rows > BakedFrameTable.MaxRows
+                || track.Frames.Length > BakedFrameTable.MaxFrames)
+            {
+                _bakedPlayer.Register(visual, null);
+                continue;
+            }
+
+            int cellsPerFrame = cols * rows;
+            var cells = new MascotCell[track.Frames.Length * cellsPerFrame];
+            Array.Fill(cells, MascotCell.Blank);
+            for (int f = 0; f < track.Frames.Length; f++)
+            {
+                MascotCanvasFrame frame = track.Frames[f];
+                int frameBase = f * cellsPerFrame;
+                for (int y = 0; y < frame.Height && y < rows; y++)
+                {
+                    for (int x = 0; x < frame.Width && x < cols; x++)
+                    {
+                        MascotCanvasCell cell = frame.CellAt(x, y);
+                        if (cell.Glyph.Value == 0 || cell.Glyph.Value == ' ')
+                        {
+                            continue;
+                        }
+
+                        PackedColor color = cell.Color;
+                        MascotColor fg = color.IsRgb
+                            ? MascotColor.Rgb(color.RgbChannels.R, color.RgbChannels.G, color.RgbChannels.B)
+                            : color.IsDefault ? MascotColor.Default : MascotColor.Indexed(color.Index);
+                        cells[frameBase + (y * cols) + x] = new MascotCell(cell.Glyph.Value, fg);
+                    }
+                }
+            }
+
+            BakedFrameTable table = BakedFrameTable.Create(
+                cols,
+                rows,
+                Math.Clamp(track.Fps, 1, BakedFrameTable.MaxFps),
+                BakedGlyphStyle.HalfBlock,
+                cells);
+            _bakedPlayer.Register(visual, table);
+        }
+    }
+
+    private static MascotVisualState VisualStateForPackState(MascotPackState state) => state switch
+    {
+        MascotPackState.Thinking => MascotVisualState.Thinking,
+        MascotPackState.Working => MascotVisualState.Working,
+        MascotPackState.Approval => MascotVisualState.Approval,
+        MascotPackState.Subagents => MascotVisualState.Subagents,
+        MascotPackState.Reconnecting => MascotVisualState.Reconnecting,
+        MascotPackState.Error => MascotVisualState.Error,
+        MascotPackState.Sleep => MascotVisualState.Sleep,
+        MascotPackState.Boop => MascotVisualState.Boop,
+        _ => MascotVisualState.Idle,
+    };
 
     private static MascotPackState StateForMood(MascotMood mood)
     {
@@ -305,6 +580,221 @@ public sealed class MascotPanel : Panel
         }
 
         return MascotPackState.Idle;
+    }
+
+    private void ArmBoop()
+    {
+        _boopTicks = 6;
+        if (NowMs >= 0)
+        {
+            _boopUntilMs = NowMs + 700;
+        }
+
+        _ = Quips.OnBoop();
+        Vm.SignalMascot(MascotReaction.SuccessBounce);
+    }
+
+    private long ResolveNowMs() => NowMs >= 0 ? NowMs : Tick * MascotEngine.TickIntervalMs;
+
+    private MascotEngine EnsureThreeD()
+    {
+        MascotColorMode colorMode = ColorModeOverride
+            ?? _threeD?.Engine.ColorMode
+            ?? MascotEnvironment.DetectColorMode();
+        return EnsureThreeDSurface(Candidate, colorMode, MotionPreference.ReducedMotion).Engine;
+    }
+
+    private void PaintThreeD(ScreenBuffer buffer, StatusBarMode mode, bool reduced, double entrance)
+    {
+        MascotReaction signal = Vm.ConsumeMascotSignal();
+        if (signal != MascotReaction.None)
+        {
+            _director.Notify(signal, Tick);
+            _signalState = MascotStateMap.FromReaction(signal);
+            _signalFramesLeft = MascotDirector.ReactionFrames;
+        }
+
+        MascotMood mood = reduced ? _director.Advance(Vm, mode, 0) : _director.Advance(Vm, mode, Tick);
+        bool boop = _boopTicks > 0 || (NowMs >= 0 && NowMs < _boopUntilMs);
+        if (_boopTicks > 0)
+        {
+            _boopTicks--;
+        }
+
+        int subagents = ActiveSubagents;
+        if (Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Subagents && Quips.LastCount > subagents)
+        {
+            subagents = Quips.LastCount;
+        }
+
+        bool reconnecting = Reconnecting || SyncRetryReconnecting();
+        MascotVisualState state = MascotStateMap.FromMood(mood, mode, reconnecting, StateOverride);
+        if (StateOverride is null)
+        {
+            if (boop)
+            {
+                state = MascotVisualState.Boop;
+            }
+            else
+            {
+                state = MascotStateMap.ApplyQuipOverlay(state, Quips.LastEvent, Quips.IsVisible);
+                if (_signalState is { } reactionState && _signalFramesLeft > 0)
+                {
+                    state = reactionState;
+                    _signalFramesLeft--;
+                    if (_signalFramesLeft == 0)
+                    {
+                        _signalState = null;
+                    }
+                }
+                else if (subagents > 0
+                    && state is (MascotVisualState.Idle
+                        or MascotVisualState.Thinking
+                        or MascotVisualState.Working
+                        or MascotVisualState.Success))
+                {
+                    state = MascotVisualState.Subagents;
+                }
+            }
+        }
+
+        VisualState = state;
+        ActiveState = MascotStateMap.StateName(state);
+
+        PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
+        LastBubbleRect = default;
+        int innerX = Rect.X + 1;
+        int innerWidth = Math.Max(0, Rect.Width - 1);
+        int top = Rect.Y;
+        int mascotHeight = Rect.Height;
+
+        if (ShowQuipBubble && Quips.IsVisible && Rect.Height >= 6)
+        {
+            int bubbleRows = Math.Clamp(Rect.Height / 3, 3, 4);
+            var bubbleRect = new Rect(innerX + 1, top, Math.Max(0, innerWidth - 2), bubbleRows);
+            PaintThreeDQuipBubble(buffer, bubbleRect);
+            top += bubbleRows;
+            mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
+        }
+
+        if (innerWidth <= 0 || mascotHeight <= 0)
+        {
+            return;
+        }
+
+        int maxCols = Math.Clamp(innerWidth, 8, 48);
+        int maxRows = Math.Clamp(mascotHeight, 4, 24);
+        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 24);
+        int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
+
+        MascotColorMode colorMode = ColorModeOverride ?? _threeD?.Engine.ColorMode ?? MascotEnvironment.DetectColorMode();
+        MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
+        MascotEngine engine = surface.Engine;
+        engine.State = state;
+        engine.SetActiveSubagents(subagents);
+        engine.SetActiveTools(ActiveTools > 0 ? ActiveTools : mood == MascotMood.ToolCall ? 1 : 0);
+        SyncCacheRatio(engine);
+        surface.Configure(Candidate, cols, rows, colorMode, reduced);
+        _ = surface.Tick(ResolveNowMs(), WindowFocused);
+        surface.Paint(buffer, new Rect(innerX, top, innerWidth, mascotHeight));
+
+        if (!reduced && entrance < 1.0)
+        {
+            PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
+        }
+    }
+
+    private MascotSurface EnsureThreeDSurface(MascotCandidateId candidate, MascotColorMode colorMode, bool reduced)
+    {
+        if (_threeD is null)
+        {
+            _threeD = new MascotSurface(candidate, colorMode, reduced);
+        }
+
+        return _threeD;
+    }
+
+    private bool SyncRetryReconnecting()
+    {
+        string? retry = Vm.Retry;
+        if (string.IsNullOrEmpty(retry))
+        {
+            _retrySource = null;
+            _retryReconnecting = false;
+            return false;
+        }
+
+        if (!ReferenceEquals(retry, _retrySource) && !string.Equals(retry, _retrySource, StringComparison.Ordinal))
+        {
+            _retrySource = retry;
+            _retryReconnecting = retry.Contains("reconnecting", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return _retryReconnecting;
+    }
+
+    private void SyncCacheRatio(MascotEngine engine)
+    {
+        string? cache = Vm.Cache;
+        if (!string.Equals(cache, _cacheSource, StringComparison.Ordinal))
+        {
+            _cacheSource = cache;
+            _cacheRatio = ParseCacheRatio(cache);
+        }
+
+        engine.SetCacheHitRatio(_cacheRatio);
+    }
+
+    private static float ParseCacheRatio(string? cache)
+    {
+        if (string.IsNullOrEmpty(cache))
+        {
+            return 0f;
+        }
+
+        int percent = cache.IndexOf('%');
+        if (percent <= 0)
+        {
+            return 0f;
+        }
+
+        int space = cache.LastIndexOf(' ', percent);
+        int start = space >= 0 ? space + 1 : 0;
+        if (percent <= start)
+        {
+            return 0f;
+        }
+
+        return int.TryParse(
+            cache.AsSpan(start, percent - start),
+            NumberStyles.None,
+            CultureInfo.InvariantCulture,
+            out int value)
+            ? Math.Clamp(value / 100f, 0f, 1f)
+            : 0f;
+    }
+
+    private void PaintThreeDQuipBubble(ScreenBuffer buffer, Rect bubbleRect)
+    {
+        string text = Quips.CurrentText;
+        if (!string.Equals(text, _lastQuipText, StringComparison.Ordinal))
+        {
+            _lastQuipText = text;
+            if (text.Length == 0)
+            {
+                _bubble.Clear();
+            }
+            else
+            {
+                _bubble.Set(text, bubbleRect.Width);
+            }
+        }
+
+        if (_bubble.IsVisible)
+        {
+            _bubble.Paint(buffer, bubbleRect);
+            LastBubbleRect = _bubble.LastRect;
+        }
     }
 
     private void ApplyPostFx(ScreenBuffer buffer)

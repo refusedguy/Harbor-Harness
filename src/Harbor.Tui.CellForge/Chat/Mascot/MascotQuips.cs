@@ -127,6 +127,9 @@ public sealed class MascotQuips
     /// <summary>Event that produced the last shown quip.</summary>
     public MascotQuipEvent LastEvent { get; private set; } = MascotQuipEvent.Idle;
 
+    /// <summary>Count passed to the last shown quip (for example active subagents).</summary>
+    public int LastCount { get; private set; }
+
     /// <summary>Reconfigures mode, locale and pack; clears the bubble when turned off.</summary>
     public void Update(MascotQuipMode mode, string locale, MascotPack? pack = null)
     {
@@ -255,6 +258,7 @@ public sealed class MascotQuips
         _eventLastMs[index] = now;
         _globalLastMs = now;
         LastEvent = evt;
+        LastCount = count;
         Language = language;
         return true;
     }

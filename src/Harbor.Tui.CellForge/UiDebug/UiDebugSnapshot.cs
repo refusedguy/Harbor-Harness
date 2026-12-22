@@ -128,7 +128,10 @@ public sealed record UiDebugMascot(
     string? Art,
     bool Sleeping,
     string? Mode,
-    string? Phase);
+    string? Phase,
+    string? Candidate = null,
+    string? VisualState = null,
+    ulong? FrameHash = null);
 
 /// <summary>Local quip bubble state, pack provenance and painted bubble rect.</summary>
 public sealed record UiDebugQuip(
@@ -527,6 +530,17 @@ public static class UiDebugSnapshotJson
             writer.WriteBoolean("sleeping", mascot.Sleeping);
             WriteNullableString(writer, "mode", mascot.Mode);
             WriteNullableString(writer, "phase", mascot.Phase);
+            WriteNullableString(writer, "candidate", mascot.Candidate);
+            WriteNullableString(writer, "visualState", mascot.VisualState);
+            if (mascot.FrameHash is { } frameHash)
+            {
+                writer.WriteNumber("frameHash", frameHash);
+            }
+            else
+            {
+                writer.WriteNull("frameHash");
+            }
+
             writer.WriteEndObject();
         }
         else

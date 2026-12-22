@@ -1,0 +1,20 @@
+{
+  "name": "brand-welcome",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "welcome": true,
+  "quips": "en",
+  "quipLocale": "en",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "frame" }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "name": "brand-streaming",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "quips": "off",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "thinking",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "please fix the parser", "id": "u1" }
+      ]
+    },
+    { "op": "mode", "text": "running", "detail": "thinking" },
+    { "op": "startstream" },
+    { "op": "delta", "text": "Looking at the parser now" },
+    { "op": "frame" }
+  ]
+}

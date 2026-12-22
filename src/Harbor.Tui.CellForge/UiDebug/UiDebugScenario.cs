@@ -72,7 +72,11 @@ public sealed record UiDebugScenario(
     bool Welcome = false,
     string Quips = "off",
     string QuipLocale = "auto",
-    string MascotPackFile = "")
+    string MascotPackFile = "",
+    string MascotCandidate = "",
+    string MascotState = "",
+    string MascotColor = "",
+    long? MascotTick = null)
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -146,6 +150,10 @@ public static class UiDebugScenarioParser
         string quips = "off";
         string quipLocale = "auto";
         string mascotPackFile = string.Empty;
+        string mascotCandidate = string.Empty;
+        string mascotState = string.Empty;
+        string mascotColor = string.Empty;
+        long? mascotTick = null;
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -160,7 +168,8 @@ public static class UiDebugScenarioParser
                 return Result.Success(new UiDebugScenario(
                     name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
-                    welcome, quips, quipLocale, mascotPackFile));
+                    welcome, quips, quipLocale, mascotPackFile, mascotCandidate, mascotState,
+                    mascotColor, mascotTick));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -343,6 +352,39 @@ public static class UiDebugScenarioParser
                     }
 
                     mascotPackFile = packFileValue ?? string.Empty;
+                    break;
+                case "mascotCandidate":
+                    if (!TryString(ref reader, out string? candidateValue, out string? candidateError))
+                    {
+                        return Result.Failure<UiDebugScenario>(candidateError!);
+                    }
+
+                    mascotCandidate = candidateValue ?? string.Empty;
+                    break;
+                case "mascotState":
+                case "mascotMood":
+                    if (!TryString(ref reader, out string? stateValue, out string? stateError))
+                    {
+                        return Result.Failure<UiDebugScenario>(stateError!);
+                    }
+
+                    mascotState = stateValue ?? string.Empty;
+                    break;
+                case "mascotColor":
+                    if (!TryString(ref reader, out string? colorValue, out string? colorError))
+                    {
+                        return Result.Failure<UiDebugScenario>(colorError!);
+                    }
+
+                    mascotColor = colorValue ?? string.Empty;
+                    break;
+                case "mascotTick":
+                    if (!TryNullableLong(ref reader, out long? tickValue, out string? tickError))
+                    {
+                        return Result.Failure<UiDebugScenario>(tickError!);
+                    }
+
+                    mascotTick = tickValue;
                     break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)

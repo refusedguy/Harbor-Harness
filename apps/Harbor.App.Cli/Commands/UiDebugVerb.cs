@@ -4,6 +4,7 @@ using ConsoleAppFramework;
 using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.UiDebug;
 
 namespace Harbor.App.Cli.Commands;
@@ -18,7 +19,15 @@ internal static class CafUiDebugCommands
     /// </summary>
     /// <param name="scenario">Path to a JSON scenario file.</param>
     /// <param name="output">Optional path to write JSONL snapshots; stdout when omitted.</param>
-    public static int Run([Argument] string scenario, string? output = null)
+    /// <param name="present">Render the scenario live through the CellForge terminal backend instead of JSONL.</param>
+    /// <param name="hold">Milliseconds to hold each presented frame.</param>
+    /// <param name="linger">Milliseconds to keep the final presented frame on screen.</param>
+    public static int Run(
+        [Argument] string scenario,
+        string? output = null,
+        bool present = false,
+        int hold = 600,
+        int linger = 8000)
     {
         if (string.IsNullOrWhiteSpace(scenario) || !File.Exists(scenario))
         {
@@ -79,6 +88,11 @@ internal static class CafUiDebugCommands
             customPack = baked.Value;
         }
 
+        if (present)
+        {
+            return Present(resolved, customPack, hold, linger);
+        }
+
         using var session = new UiDebugSession(resolved, customPack);
         var result = session.Run();
         if (result.IsFailure)
@@ -105,5 +119,44 @@ internal static class CafUiDebugCommands
         }
 
         return 0;
+    }
+
+    private static int Present(UiDebugScenario scenario, MascotPack? customPack, int holdMs, int lingerMs)
+    {
+        int hold = Math.Clamp(holdMs, 0, 60_000);
+        int linger = Math.Clamp(lingerMs, 0, 120_000);
+        Stream output = Console.OpenStandardOutput();
+        try
+        {
+            output.Write("\x1b[?1049h\x1b[?25l\x1b[2J\x1b[H"u8);
+            output.Flush();
+            using var session = new UiDebugSession(scenario, customPack, new StdoutBackend());
+            foreach (UiDebugStep step in scenario.StepList)
+            {
+                var applied = session.Apply(step);
+                if (applied.IsFailure)
+                {
+                    Console.Error.WriteLine("ui-debug: " + applied.Error);
+                    return 1;
+                }
+
+                if (string.Equals(step.Op.Trim(), "frame", StringComparison.OrdinalIgnoreCase) && hold > 0)
+                {
+                    Thread.Sleep(hold);
+                }
+            }
+
+            if (linger > 0)
+            {
+                Thread.Sleep(linger);
+            }
+
+            return 0;
+        }
+        finally
+        {
+            output.Write("\x1b[?25h\x1b[?1049l"u8);
+            output.Flush();
+        }
     }
 }

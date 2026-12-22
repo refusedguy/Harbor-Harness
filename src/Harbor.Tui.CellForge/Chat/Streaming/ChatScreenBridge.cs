@@ -182,6 +182,11 @@ public sealed class ChatScreenBridge : IDisposable
         _subAgentFeed.Apply(evt);
         _currentEventIsChild = _subAgentFeed.LastEventWasChild;
         _lastAcceptedEventWasChild = _currentEventIsChild;
+        if (_mascotPanel is not null)
+        {
+            _mascotPanel.ActiveSubagents = _subAgentCard.RunningCount;
+        }
+
         if (evt is AgentStartEvent { Kind: SessionKind.Subagent })
         {
             _ = Quips.OnSubagents(_subAgentCard.Count);
@@ -1223,6 +1228,10 @@ public sealed class ChatScreenBridge : IDisposable
     {
         _mascotPanel = panel;
         _statusPanel = status;
+        if (panel is not null)
+        {
+            panel.ActiveSubagents = _subAgentCard.RunningCount;
+        }
     }
 
     /// <summary>

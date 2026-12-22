@@ -125,6 +125,46 @@ public sealed class UiDebugVerbTests
     }
 
     [Test]
+    public async Task UiDebug_BrandMascotScenario_RendersAllCandidatesStatesAndFooter()
+    {
+        string scenarioPath = RepoPaths.Combine(
+            "tests", "Harbor.App.Cli.Tests", "Scenarios", "brand-mascot.ui-debug.json");
+        string outputPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            await Assert.That(File.Exists(scenarioPath)).IsTrue();
+            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            await Assert.That(exit).IsEqualTo(0);
+            string[] lines = await File.ReadAllLinesAsync(outputPath);
+            await Assert.That(lines.Length).IsEqualTo(8);
+            await Assert.That(lines[0]).Contains("\"candidate\":\"HarborSeal\"");
+            await Assert.That(lines[0]).Contains("\"visualState\":\"Idle\"");
+            await Assert.That(lines[0]).Contains("\"welcome\"");
+            await Assert.That(lines[1]).Contains("\"visualState\":\"Thinking\"");
+            await Assert.That(lines[2]).Contains("\"visualState\":\"Subagents\"");
+            await Assert.That(lines[3]).Contains("\"visualState\":\"Approval\"");
+            await Assert.That(lines[4]).Contains("\"candidate\":\"Portopus\"");
+            await Assert.That(lines[4]).Contains("\"visualState\":\"Reconnecting\"");
+            await Assert.That(lines[5]).Contains("\"visualState\":\"Error\"");
+            await Assert.That(lines[6]).Contains("\"candidate\":\"BeaconBuoy\"");
+            await Assert.That(lines[6]).Contains("\"visualState\":\"Boop\"");
+            await Assert.That(lines[7]).Contains("\"candidate\":\"BeaconBuoy\"");
+            await Assert.That(lines[7]).Contains("\"frameHash\":");
+            foreach (string line in lines)
+            {
+                await Assert.That(line).Contains("\"mascot\"");
+            }
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
+    }
+
+    [Test]
     public async Task UiDebug_MissingScenario_FailsClosed()
     {
         int exit = CafUiDebugCommands.Run(

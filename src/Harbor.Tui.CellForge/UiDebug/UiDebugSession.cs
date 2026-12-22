@@ -7,6 +7,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.DesignSystem;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
@@ -80,13 +81,14 @@ public sealed partial class UiDebugSession : IDisposable
     private readonly MascotPack? _customPack;
     private readonly MascotQuips _mascotQuips;
     private MascotPack _activePack = MascotPack.BuiltIn;
+    private MascotCandidateId _mascotCandidate;
+    private MascotVisualState? _mascotState;
+    private MascotColorMode? _mascotColor;
 
-    public UiDebugSession(UiDebugScenario scenario)
-        : this(scenario, null)
-    {
-    }
-
-    public UiDebugSession(UiDebugScenario scenario, MascotPack? customPack)
+    public UiDebugSession(
+        UiDebugScenario scenario,
+        MascotPack? customPack = null,
+        ISyncTerminalBackend? liveBackend = null)
     {
         _scenario = scenario ?? throw new ArgumentNullException(nameof(scenario));
         _customPack = customPack;
@@ -108,10 +110,36 @@ public sealed partial class UiDebugSession : IDisposable
         _previousTheme = TerminalColorPalette.Current;
         TerminalColorPalette.Apply(HarborTheme.ByName(_themeName));
         MotionPreference.SetOverrideForTests(_reducedMotion);
+        _mascotCandidate = string.IsNullOrWhiteSpace(scenario.MascotCandidate)
+            ? MascotCandidateEnv.Value
+            : MascotCandidateEnv.Parse(scenario.MascotCandidate);
+        MascotCandidateEnv.SetOverrideForTests(_mascotCandidate);
+        if (!string.IsNullOrWhiteSpace(scenario.MascotState)
+            && MascotStateMap.TryParse(scenario.MascotState, out MascotVisualState parsedState))
+        {
+            _mascotState = parsedState;
+        }
+
+        if (!string.IsNullOrWhiteSpace(scenario.MascotColor)
+            && MascotStateMap.TryParseColorMode(scenario.MascotColor, out MascotColorMode parsedColor))
+        {
+            _mascotColor = parsedColor;
+        }
+
+        long initialMs = scenario.MascotTick ?? 0;
+        if (initialMs > 0)
+        {
+            _nowMs = initialMs;
+            _clock.AdvanceMs(initialMs);
+        }
+
         MascotMode mascot = ParseMascot(scenario.Mascot);
         MascotModeEnv.SetOverrideForTests(mascot);
 
-        _writer = new AnsiWriter(_backend, syncUpdates: true);
+        ISyncTerminalBackend writerBackend = liveBackend is null
+            ? _backend
+            : new TeeTerminalBackend(_backend, liveBackend);
+        _writer = new AnsiWriter(writerBackend, syncUpdates: true);
         _session = new ScreenSession(
             _writer,
             _cols,
@@ -147,10 +175,11 @@ public sealed partial class UiDebugSession : IDisposable
             _screen.Timeline,
             _statusVm,
             autoSubscribe: false);
+        _bridge.TrackMascot(_screen.Mascot, _screen.Status);
         _mascotQuips = new MascotQuips(
             ParseQuips(scenario.Quips),
             scenario.QuipLocale,
-            customPack ?? MascotPack.Seal,
+            customPack ?? MascotPack.ForCandidate(_mascotCandidate),
             _clock);
         _bridge.Quips = _mascotQuips;
         ApplyMascotPack(customPack ?? MascotPack.BuiltIn);
@@ -159,6 +188,8 @@ public sealed partial class UiDebugSession : IDisposable
         welcome.Banner = "Harbor — modular AI coding agent [cellforge]";
         welcome.ModelLine = string.IsNullOrEmpty(_modelLabel) ? "model: mock/model" : "model: " + _modelLabel;
         welcome.Quips = _mascotQuips;
+        welcome.ColorModeOverride = _mascotColor;
+        welcome.WindowFocused = true;
         if (scenario.Welcome)
         {
             _ = _mascotQuips.OnWelcome();
@@ -179,19 +210,28 @@ public sealed partial class UiDebugSession : IDisposable
     private void ApplyMascotPack(MascotPack pack)
     {
         _activePack = pack;
+        bool threeDMode = MascotModeEnv.Current is MascotMode.Panel or MascotMode.Kitty;
+        MascotPack renderPack = pack.IsBuiltIn
+            ? threeDMode ? MascotPack.ForCandidate(_mascotCandidate) : MascotPack.BuiltIn
+            : pack;
         _mascotQuips.Update(_mascotQuips.Mode, _mascotQuips.Locale, pack);
-        MascotPack panelPack = pack.IsBuiltIn ? MascotPack.Seal : pack;
         if (_screen.Mascot is { } mascot)
         {
-            mascot.Pack = panelPack;
+            mascot.Pack = renderPack;
+            mascot.Candidate = _mascotCandidate;
             mascot.Quips = _mascotQuips;
             mascot.ShowQuipBubble = true;
             mascot.NowMs = _nowMs;
+            mascot.StateOverride = _mascotState;
+            mascot.ColorModeOverride = _mascotColor;
+            mascot.WindowFocused = true;
         }
 
-        _screen.Status.FooterPack = pack;
-        _screen.Timeline.Welcome.Pack = panelPack;
+        _screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? renderPack : pack;
+        _screen.Timeline.Welcome.Pack = renderPack;
         _screen.Timeline.Welcome.Quips = _mascotQuips;
+        _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
+        _screen.Timeline.Welcome.WindowFocused = true;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -232,6 +272,7 @@ public sealed partial class UiDebugSession : IDisposable
     {
         _bridge.Dispose();
         MascotModeEnv.SetOverrideForTests(null);
+        MascotCandidateEnv.SetOverrideForTests(null);
         MotionPreference.SetOverrideForTests(null);
         TerminalColorPalette.Apply(_previousTheme);
     }
@@ -247,6 +288,7 @@ public sealed partial class UiDebugSession : IDisposable
             or "activatetab" or "selecttab" or "system" or "mode" or "status"
             or "settings" or "opensettings" or "closesettings"
             or "mascotpack" or "quip" or "boop"
+            or "mascotstate" or "mascotcandidate" or "mascotcolor"
             or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
@@ -705,7 +747,7 @@ public sealed partial class UiDebugSession : IDisposable
                 if (_screen.Mascot is { } boopPanel)
                 {
                     boopPanel.NowMs = _nowMs;
-                    boopPanel.Boop();
+                    boopPanel.BoopCommand();
                 }
                 else
                 {
@@ -713,6 +755,90 @@ public sealed partial class UiDebugSession : IDisposable
                     _statusVm.SignalMascot(MascotReaction.SuccessBounce);
                 }
 
+                return Result.Success();
+            }
+
+            case "mascotstate":
+            {
+                string raw = step.Name ?? step.Text ?? step.Kind ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    _mascotState = null;
+                }
+                else if (MascotStateMap.TryParse(raw, out MascotVisualState parsed))
+                {
+                    _mascotState = parsed;
+                }
+                else
+                {
+                    return Result.Failure($"unknown mascot state '{raw}'");
+                }
+
+                if (_screen.Mascot is { } statePanel)
+                {
+                    statePanel.StateOverride = _mascotState;
+                }
+
+                return Result.Success();
+            }
+
+            case "mascotcandidate":
+            {
+                string raw = step.Name ?? step.Text ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw)
+                    || !MascotCandidates.TryParse(raw, out MascotCandidateId candidate))
+                {
+                    return Result.Failure($"unknown mascot candidate '{raw}'");
+                }
+
+                _mascotCandidate = candidate;
+                MascotCandidateEnv.SetOverrideForTests(candidate);
+                bool threeDMode = MascotModeEnv.Current is MascotMode.Panel or MascotMode.Kitty;
+                MascotPack renderPack = _activePack.IsBuiltIn
+                    ? threeDMode ? MascotPack.ForCandidate(candidate) : MascotPack.BuiltIn
+                    : _activePack;
+                if (_screen.Mascot is { } candidatePanel)
+                {
+                    candidatePanel.Candidate = candidate;
+                    if (_activePack.IsBuiltIn)
+                    {
+                        candidatePanel.Pack = renderPack;
+                    }
+
+                    candidatePanel.WindowFocused = true;
+                }
+
+                if (_activePack.IsBuiltIn)
+                {
+                    _screen.Timeline.Welcome.Pack = renderPack;
+                    _screen.Status.FooterPack = threeDMode ? renderPack : _activePack;
+                }
+
+                return Result.Success();
+            }
+
+            case "mascotcolor":
+            {
+                string raw = step.Name ?? step.Text ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    _mascotColor = null;
+                }
+                else if (MascotStateMap.TryParseColorMode(raw, out MascotColorMode parsed))
+                {
+                    _mascotColor = parsed;
+                }
+                else
+                {
+                    return Result.Failure($"unknown mascot color mode '{raw}'");
+                }
+
+                if (_screen.Mascot is { } colorPanel)
+                {
+                    colorPanel.ColorModeOverride = _mascotColor;
+                }
+
+                _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
                 return Result.Success();
             }
 
@@ -938,7 +1064,13 @@ public sealed partial class UiDebugSession : IDisposable
         if (_screen.Mascot is { } mascotPanel)
         {
             mascotPanel.NowMs = _nowMs;
+            mascotPanel.WindowFocused = true;
+            mascotPanel.StateOverride = _mascotState;
+            mascotPanel.ColorModeOverride = _mascotColor;
         }
+
+        _screen.Timeline.Welcome.WindowFocused = true;
+        _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
 
         _screen.Status.ProjectedRetry = null;
 
@@ -1772,6 +1904,50 @@ public sealed partial class UiDebugSession : IDisposable
 
     private UiDebugMascot CaptureMascot(string statusMode, string statusRow)
     {
+        if (_screen.Mascot is { } threePanel
+            && threePanel.IsThreeD
+            && threePanel.Rect.Width > 0
+            && threePanel.Rect.Height > 0)
+        {
+            MascotVisualState visual = threePanel.VisualState;
+            string stateName = visual.ToString();
+            return new UiDebugMascot(
+                true,
+                stateName,
+                null,
+                visual == MascotVisualState.Sleep,
+                _statusVm.Mode.ToString(),
+                _statusVm.Phase.ToString(),
+                threePanel.Candidate.ToString(),
+                stateName,
+                threePanel.Engine?.FrameHash);
+        }
+
+        if (_screen.Status.FooterPack.IsThreeD)
+        {
+            MascotCandidateId candidate = _screen.Status.FooterPack.ThreeDCandidate;
+            for (int i = 0; i < MascotVisualStateInfo.Count; i++)
+            {
+                var state = (MascotVisualState)i;
+                string glyph = MascotCandidates.FooterGlyph(candidate, state).TrimEnd();
+                string ascii = MascotCandidates.FooterAsciiGlyph(candidate, state).TrimEnd();
+                if (statusRow.Contains(glyph, StringComparison.Ordinal)
+                    || statusRow.Contains(ascii, StringComparison.Ordinal))
+                {
+                    string stateName = state.ToString();
+                    return new UiDebugMascot(
+                        true,
+                        stateName,
+                        glyph,
+                        state == MascotVisualState.Sleep,
+                        _statusVm.Mode.ToString(),
+                        _statusVm.Phase.ToString(),
+                        candidate.ToString(),
+                        stateName);
+                }
+            }
+        }
+
         string? art = null;
         if (_screen.Mascot is { } panel && panel.Rect.Width > 0 && panel.Rect.Height > 0)
         {
@@ -2947,6 +3123,23 @@ public sealed partial class UiDebugSession : IDisposable
 
             buffer.Fill(Bounds, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
             _panel.Paint(buffer, Bounds);
+        }
+    }
+
+    private sealed class TeeTerminalBackend(
+        DebugRecordingBackend debug,
+        ISyncTerminalBackend live) : ISyncTerminalBackend
+    {
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default)
+        {
+            debug.Write(bytes.Span);
+            return live.WriteAsync(bytes, cancellationToken);
+        }
+
+        public void Write(ReadOnlySpan<byte> bytes)
+        {
+            debug.Write(bytes);
+            live.Write(bytes);
         }
     }
 

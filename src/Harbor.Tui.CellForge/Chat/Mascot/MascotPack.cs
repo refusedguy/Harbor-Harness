@@ -1,5 +1,6 @@
 using System.Text;
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 
@@ -108,10 +109,49 @@ public sealed class MascotPack
         ["( •ᴥ• )", "( -ᴥ- )"],
         isBuiltIn: false,
         BuiltInMascotPresets.Build("seal", MascotPalette.Default, MascotLight.Default),
-        NoQuips));
+        NoQuips,
+        MascotCandidateId.HarborSeal));
+
+    private static readonly Lazy<MascotPack> PortopusPack = new(() => new MascotPack(
+        "portopus",
+        "Portopus",
+        ["~[•_•]~", "~[-_-]~"],
+        isBuiltIn: false,
+        BuiltInMascotPresets.Build("portopus", MascotPalette.Default, MascotLight.Default),
+        NoQuips,
+        MascotCandidateId.Portopus));
+
+    private static readonly Lazy<MascotPack> BeaconPack = new(() => new MascotPack(
+        "beacon",
+        "Beacon-Buoy",
+        ["[(•_•)]", "[!_!]"],
+        isBuiltIn: false,
+        BuiltInMascotPresets.Build("beacon", MascotPalette.Default, MascotLight.Default),
+        NoQuips,
+        MascotCandidateId.BeaconBuoy));
 
     /// <summary>Default half-block seal preset used by 3D mode when no custom pack is selected.</summary>
     public static MascotPack Seal => SealPack.Value;
+
+    /// <summary>Portopus preset used when the Portopus candidate is selected.</summary>
+    public static MascotPack Portopus => PortopusPack.Value;
+
+    /// <summary>Beacon-Buoy preset used when the Beacon-Buoy candidate is selected.</summary>
+    public static MascotPack BeaconBuoy => BeaconPack.Value;
+
+    /// <summary>Built-in 3D candidate preset for a candidate id.</summary>
+    public static MascotPack ForCandidate(MascotCandidateId candidate) => candidate switch
+    {
+        MascotCandidateId.Portopus => Portopus,
+        MascotCandidateId.BeaconBuoy => BeaconBuoy,
+        _ => Seal,
+    };
+
+    /// <summary>True when this pack selects the procedural 3D SDF engine.</summary>
+    public bool IsThreeD { get; }
+
+    /// <summary>Built-in candidate rendered by the 3D engine when <see cref="IsThreeD"/>.</summary>
+    public MascotCandidateId ThreeDCandidate { get; }
 
     /// <summary>Stable pack id (file name without extension or <c>builtin</c>).</summary>
     public string Id { get; }
@@ -137,7 +177,8 @@ public sealed class MascotPack
         IReadOnlyList<string> footerGlyphs,
         bool isBuiltIn,
         MascotCanvasTrack[] tracks,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> quips)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> quips,
+        MascotCandidateId? threeDCandidate = null)
     {
         Id = id;
         Name = name;
@@ -145,6 +186,8 @@ public sealed class MascotPack
         IsBuiltIn = isBuiltIn;
         Tracks = tracks;
         Quips = quips;
+        ThreeDCandidate = threeDCandidate ?? MascotCandidateId.HarborSeal;
+        IsThreeD = threeDCandidate.HasValue;
     }
 
     internal static MascotPack Create(

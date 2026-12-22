@@ -16,7 +16,7 @@ internal sealed class BoopCommand : IReplCommand
         Ensure.NotNull(ctx);
         if (ctx.Host is CellForgeReplRunner runner)
         {
-            runner.Boop();
+            runner.BoopCommand();
         }
         else
         {

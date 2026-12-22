@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -33,11 +34,25 @@ public sealed class WelcomeSplashPanel
 
     private static readonly MascotCanvasFrame FallbackFrame = BuildFallbackFrame();
 
+    private MascotSurface? _threeD;
+
     /// <summary>True when the splash may paint on an empty session.</summary>
     public bool Enabled { get; set; }
 
     /// <summary>Selected baked pack used for the live mascot preview.</summary>
     public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
+
+    /// <summary>Deterministic color-capability override; null detects from the environment.</summary>
+    public MascotColorMode? ColorModeOverride { get; set; }
+
+    /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
+    public bool WindowFocused { get; set; } = true;
+
+    /// <summary>True when the selected pack renders with the procedural 3D engine.</summary>
+    public bool IsThreeD => Pack.IsThreeD;
+
+    /// <summary>Last rendered 3D frame hash, or null when the splash is 2D.</summary>
+    internal ulong? FrameHash => _threeD?.Engine.FrameHash;
 
     /// <summary>Local quip engine whose current text feeds the bubble.</summary>
     public MascotQuips Quips { get; set; } = MascotQuips.Disabled;
@@ -71,6 +86,19 @@ public sealed class WelcomeSplashPanel
 
     /// <summary>Bubble text painted on the last frame (empty when hidden).</summary>
     public string BubbleText { get; private set; } = string.Empty;
+
+    /// <summary>Routes a click on the splash mascot to the 3D engine; returns true on hit.</summary>
+    public bool HandleClick(int column, int row, long nowMs) =>
+        _threeD is not null && _threeD.HandleClick(column, row, nowMs);
+
+    /// <summary>Triggers the <c>/boop</c> glasses reaction on the splash engine.</summary>
+    public void BoopCommand(long nowMs)
+    {
+        if (_threeD is not null)
+        {
+            _threeD.Engine.BoopCommand(nowMs);
+        }
+    }
 
     /// <summary>Paints the splash inside <paramref name="area"/> when enabled and not empty.</summary>
     public void Paint(ScreenBuffer buffer, Rect area, bool empty)
@@ -108,38 +136,66 @@ public sealed class WelcomeSplashPanel
 
         int footerHeight = BannerRows + CheatRows;
         int middleHeight = Math.Max(4, bottom - y - footerHeight - 2);
-        int mascotHeight = Math.Min(compact ? 4 : 6, Math.Max(3, middleHeight));
-        var mascotFrame = ResolveFrame();
-        int frameWidth = Math.Max(1, mascotFrame.Width);
-        int frameHeight = Math.Max(1, mascotFrame.Height);
-        int mascotWidth = Math.Min(contentWidth, Math.Max(12, frameWidth + 2));
-
-        int mascotX;
-        int mascotY = y;
-        int bubbleX;
-        int bubbleY;
-        int bubbleWidth;
-        bool sideBySide = contentWidth >= 52 && middleHeight >= 6;
-        if (sideBySide)
+        bool threeD = Pack.IsThreeD;
+        if (threeD)
         {
-            mascotX = left + 2;
-            bubbleX = left + mascotWidth + 3;
-            bubbleWidth = Math.Max(20, left + contentWidth - bubbleX);
-            bubbleY = y;
-            MascotRect = Clip(new Rect(mascotX, mascotY, mascotWidth, Math.Min(mascotHeight, middleHeight)), area);
-            BubbleRect = Clip(new Rect(bubbleX, bubbleY, bubbleWidth, Math.Min(5, middleHeight)), area);
+            int desiredRows = Math.Min(compact ? 5 : 10, Math.Max(4, middleHeight));
+            int desiredCols = Math.Min(contentWidth, Math.Min(48, Math.Max(8, 4 * (desiredRows - 2))));
+            int mascotWidth3D = Math.Min(contentWidth, desiredCols + 2);
+            int mascotX3D;
+            int mascotY = y;
+            bool sideBySide3D = contentWidth >= 56 && middleHeight >= desiredRows + 2;
+            if (sideBySide3D)
+            {
+                mascotX3D = left + 1;
+                int bubbleX3D = left + mascotWidth3D + 3;
+                int bubbleWidth3D = Math.Max(20, left + contentWidth - bubbleX3D);
+                MascotRect = Clip(new Rect(mascotX3D, mascotY, mascotWidth3D, Math.Min(desiredRows, middleHeight)), area);
+                BubbleRect = Clip(new Rect(bubbleX3D, y, bubbleWidth3D, Math.Min(5, middleHeight)), area);
+            }
+            else
+            {
+                int stackedMascot = Math.Min(desiredRows, Math.Max(4, middleHeight - 4));
+                mascotX3D = left + Math.Max(0, (contentWidth - mascotWidth3D) / 2);
+                MascotRect = Clip(new Rect(mascotX3D, mascotY, mascotWidth3D, stackedMascot), area);
+                int bubbleTop = mascotY + stackedMascot + 1;
+                int availableBubble = Math.Max(0, bottom - bubbleTop - footerHeight - 1);
+                BubbleRect = Clip(new Rect(left, bubbleTop, contentWidth, Math.Min(5, availableBubble)), area);
+            }
+
+            PaintThreeDMascot(buffer);
         }
         else
         {
-            mascotX = left + Math.Max(0, (contentWidth - mascotWidth) / 2);
-            int stackedMascot = Math.Min(mascotHeight, Math.Max(3, middleHeight - 4));
-            MascotRect = Clip(new Rect(mascotX, mascotY, mascotWidth, stackedMascot), area);
-            int bubbleTop = mascotY + stackedMascot + 1;
-            int availableBubble = Math.Max(0, bottom - bubbleTop - footerHeight - 1);
-            BubbleRect = Clip(new Rect(left, bubbleTop, contentWidth, Math.Min(5, availableBubble)), area);
+            int mascotHeight = Math.Min(compact ? 4 : 6, Math.Max(3, middleHeight));
+            var mascotFrame = ResolveFrame();
+            int frameWidth = Math.Max(1, mascotFrame.Width);
+            int frameHeight = Math.Max(1, mascotFrame.Height);
+            int mascotWidth = Math.Min(contentWidth, Math.Max(12, frameWidth + 2));
+            int mascotX;
+            int mascotY = y;
+            bool sideBySide = contentWidth >= 52 && middleHeight >= 6;
+            if (sideBySide)
+            {
+                mascotX = left + 2;
+                int bubbleX = left + mascotWidth + 3;
+                int bubbleWidth = Math.Max(20, left + contentWidth - bubbleX);
+                MascotRect = Clip(new Rect(mascotX, mascotY, mascotWidth, Math.Min(mascotHeight, middleHeight)), area);
+                BubbleRect = Clip(new Rect(bubbleX, y, bubbleWidth, Math.Min(5, middleHeight)), area);
+            }
+            else
+            {
+                mascotX = left + Math.Max(0, (contentWidth - mascotWidth) / 2);
+                int stackedMascot = Math.Min(mascotHeight, Math.Max(3, middleHeight - 4));
+                MascotRect = Clip(new Rect(mascotX, mascotY, mascotWidth, stackedMascot), area);
+                int bubbleTop = mascotY + stackedMascot + 1;
+                int availableBubble = Math.Max(0, bottom - bubbleTop - footerHeight - 1);
+                BubbleRect = Clip(new Rect(left, bubbleTop, contentWidth, Math.Min(5, availableBubble)), area);
+            }
+
+            PaintMascot(buffer, mascotFrame);
         }
 
-        PaintMascot(buffer, mascotFrame);
         PaintBubble(buffer);
 
         int footerTop = bottom - footerHeight;
@@ -230,6 +286,38 @@ public sealed class WelcomeSplashPanel
 
             buffer.SetText(x, y, line, row is 1 or 3 ? secondary : primary);
         }
+    }
+
+    private void PaintThreeDMascot(ScreenBuffer buffer)
+    {
+        if (MascotRect.Width <= 0 || MascotRect.Height <= 0 || !Pack.IsThreeD)
+        {
+            return;
+        }
+
+        int maxCols = Math.Clamp(MascotRect.Width, 8, 48);
+        int maxRows = Math.Clamp(MascotRect.Height, 4, 24);
+        int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 24);
+        int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
+        MascotColorMode colorMode = ColorModeOverride
+            ?? _threeD?.Engine.ColorMode
+            ?? MascotEnvironment.DetectColorMode();
+        bool reduced = MotionPreference.ReducedMotion;
+        if (_threeD is null)
+        {
+            _threeD = new MascotSurface(Pack.ThreeDCandidate, colorMode, reduced);
+        }
+
+        MascotVisualState state = Quips.IsVisible
+            ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
+            : MascotVisualState.Idle;
+        MascotEngine engine = _threeD.Engine;
+        engine.State = state;
+        engine.SetActiveSubagents(
+            Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Subagents ? Quips.LastCount : 0);
+        _threeD.Configure(Pack.ThreeDCandidate, cols, rows, colorMode, reduced);
+        _ = _threeD.Tick(NowMs >= 0 ? NowMs : 0, WindowFocused);
+        _threeD.Paint(buffer, MascotRect);
     }
 
     private void PaintMascot(ScreenBuffer buffer, MascotCanvasFrame frame)

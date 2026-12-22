@@ -224,6 +224,48 @@ public static class MascotCandidates
         _ => "SEAL OF APPROVAL",
     };
 
+    /// <summary>Parses a known candidate wire name.</summary>
+    public static bool TryParse(string? raw, out MascotCandidateId candidate)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            candidate = MascotCandidateId.HarborSeal;
+            return false;
+        }
+
+        ReadOnlySpan<char> value = raw.AsSpan().Trim();
+        if (value.Equals("seal".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("harbor-seal".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("harborseal".AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = MascotCandidateId.HarborSeal;
+            return true;
+        }
+
+        if (value.Equals("portopus".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("octopus".AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = MascotCandidateId.Portopus;
+            return true;
+        }
+
+        if (value.Equals("beacon".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("beacon-buoy".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("beaconbuoy".AsSpan(), StringComparison.OrdinalIgnoreCase)
+            || value.Equals("buoy".AsSpan(), StringComparison.OrdinalIgnoreCase))
+        {
+            candidate = MascotCandidateId.BeaconBuoy;
+            return true;
+        }
+
+        candidate = MascotCandidateId.HarborSeal;
+        return false;
+    }
+
+    /// <summary>Parses a candidate wire name; unknown or empty defaults to Harbor Seal.</summary>
+    public static MascotCandidateId Parse(string? raw) =>
+        TryParse(raw, out MascotCandidateId candidate) ? candidate : MascotCandidateId.HarborSeal;
+
     /// <summary>Fixed 8-cell Unicode footer glyph for a candidate and state.</summary>
     public static string FooterGlyph(MascotCandidateId candidate, MascotVisualState state) => candidate switch
     {
@@ -355,6 +397,16 @@ public static class MascotEnvironment
 
     /// <summary>Force ASCII output environment variable.</summary>
     public const string AsciiVariable = "HARBOR_MASCOT_ASCII";
+
+    /// <summary>Built-in mascot candidate selection environment variable.</summary>
+    public const string CandidateVariable = "HARBOR_MASCOT_CANDIDATE";
+
+    /// <summary>Resolves the selected built-in candidate from an injectable environment lookup.</summary>
+    public static MascotCandidateId ResolveCandidate(Func<string, string?>? lookup = null)
+    {
+        Func<string, string?> get = lookup ?? Environment.GetEnvironmentVariable;
+        return MascotCandidates.Parse(get(CandidateVariable));
+    }
 
     /// <summary>Resolving reduced motion from an injectable environment lookup.</summary>
     public static bool ResolveReducedMotion(Func<string, string?>? lookup = null)
