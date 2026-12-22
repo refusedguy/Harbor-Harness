@@ -218,6 +218,27 @@ public sealed class SettingsController
     /// <summary>Raised after a successful persisted change with the previous and next snapshots.</summary>
     public event EventHandler<UiSettingsChangedEventArgs>? Changed;
 
+    /// <summary>Re-reads persisted preferences after an external config edit.</summary>
+    public Result<UiSettings> Reload()
+    {
+        Result<UiSettings> loaded = _store.Load();
+        if (loaded.IsFailure)
+        {
+            LastError = loaded.Error;
+            return loaded;
+        }
+
+        UiSettings previous = Current;
+        Current = loaded.Value;
+        LastError = string.Empty;
+        if (previous != Current)
+        {
+            Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, Current));
+        }
+
+        return Result.Success(Current);
+    }
+
     /// <summary>Persists a new snapshot immediately and applies side effects.</summary>
     public bool Update(UiSettings next)
     {

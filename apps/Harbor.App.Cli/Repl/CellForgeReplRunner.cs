@@ -5,6 +5,7 @@ using System.Linq;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
+using Harbor.Abstractions.Filesystem;
 using Harbor.Abstractions.Git;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
@@ -645,6 +646,10 @@ internal sealed class CellForgeReplRunner(
             _settingsWindow.UpdateContext(BuildMascotSettingsContext(catalog));
         }
 
+        // A live agent may rewrite config.json (for example to select
+        // custom:<slug>) along with the pack file; reload the persisted
+        // settings before applying so the new mascot appears without restart.
+        _ = Settings.Controller.Reload();
         ApplyMascotSettings(Settings.Controller.Current);
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
@@ -752,7 +757,8 @@ internal sealed class CellForgeReplRunner(
             {
                 _mascotReloadRequested = true;
                 _wake.Writer.TryWrite(null);
-            });
+            },
+            Path.Combine(HarborPaths.GetHarborHome(), "config.json"));
     }
 
     internal void EnableWelcomeSplash(string modelLine)

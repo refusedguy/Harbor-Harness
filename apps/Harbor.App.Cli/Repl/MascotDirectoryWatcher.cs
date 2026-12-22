@@ -13,16 +13,18 @@ internal sealed class MascotDirectoryWatcher : IDisposable
     public static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(750);
 
     private readonly string _directory;
+    private readonly string? _extraFile;
     private readonly Action _onChanged;
     private readonly Timer _timer;
     private readonly object _gate = new();
     private string _fingerprint;
 
-    public MascotDirectoryWatcher(string directory, Action onChanged)
+    public MascotDirectoryWatcher(string directory, Action onChanged, string? extraFile = null)
     {
         _directory = directory ?? throw new ArgumentNullException(nameof(directory));
+        _extraFile = extraFile;
         _onChanged = onChanged ?? throw new ArgumentNullException(nameof(onChanged));
-        _fingerprint = Snapshot(_directory);
+        _fingerprint = SnapshotWithExtra(_directory, _extraFile);
         _timer = new Timer(_ => Poll(), null, Interval, Interval);
     }
 
@@ -32,7 +34,7 @@ internal sealed class MascotDirectoryWatcher : IDisposable
         bool changed;
         lock (_gate)
         {
-            string next = Snapshot(_directory);
+            string next = SnapshotWithExtra(_directory, _extraFile);
             changed = !string.Equals(next, _fingerprint, StringComparison.Ordinal);
             if (changed)
             {
@@ -85,6 +87,30 @@ internal sealed class MascotDirectoryWatcher : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return string.Empty;
+        }
+    }
+
+    private static string SnapshotWithExtra(string directory, string? extraFile)
+    {
+        string snapshot = Snapshot(directory);
+        if (string.IsNullOrWhiteSpace(extraFile))
+        {
+            return snapshot;
+        }
+
+        try
+        {
+            var info = new FileInfo(extraFile);
+            if (!info.Exists)
+            {
+                return snapshot + "\nconfig|missing";
+            }
+
+            return snapshot + "\nconfig|" + info.Length + "|" + info.LastWriteTimeUtc.Ticks;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            return snapshot;
         }
     }
 
