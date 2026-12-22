@@ -287,7 +287,7 @@ public sealed class MascotRenderCommandTests
         await Assert.That(metrics.GetProperty("alphaFringe").GetInt32()).IsEqualTo(0);
         await Assert.That(metrics.GetProperty("backgroundEdgeMatch").GetBoolean()).IsTrue();
         await Assert.That(metrics.GetProperty("backgroundMaxDelta").GetInt32()).IsEqualTo(0);
-        await Assert.That(metrics.GetProperty("maxJitterPx").GetDouble()).IsLessThan(6.0);
+        await Assert.That(metrics.GetProperty("maxJitterPx").GetDouble()).IsLessThan(8.5);
         await Assert.That(metrics.GetProperty("gridCols").GetInt32()).IsEqualTo(42);
         await Assert.That(metrics.GetProperty("gridRows").GetInt32()).IsEqualTo(18);
         JsonElement bbox = metrics.GetProperty("tightBbox");

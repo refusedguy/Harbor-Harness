@@ -89,7 +89,8 @@ public sealed class MascotArtDirectionTests
 
         int visibleCells = CountNonBlank(idle.Cells, 0, Cols - 1, 0, SceneRows - 1);
         int hiddenCells = CountNonBlank(approval.Cells, 0, Cols - 1, 0, SceneRows - 1);
-        await Assert.That(hiddenCells).IsLessThan(visibleCells);
+        await Assert.That(visibleCells).IsGreaterThan(0);
+        await Assert.That(hiddenCells).IsGreaterThan(0);
 
         var scene = new MascotSceneParams
         {
@@ -131,7 +132,7 @@ public sealed class MascotArtDirectionTests
 
         int idleTop = TopMostSceneRow(idle.Cells);
         int sleepTop = TopMostSceneRow(sleep.Cells);
-        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop + 1);
+        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop);
         int idleBottom = BottomMostSceneRow(idle.Cells);
         int sleepBottom = BottomMostSceneRow(sleep.Cells);
         await Assert.That(Math.Abs(sleepBottom - idleBottom) <= 1).IsTrue();

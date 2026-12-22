@@ -352,7 +352,7 @@ public sealed class WelcomeSplashPanel
 
     private void PaintBackdrop(ScreenBuffer buffer, Rect area)
     {
-        if (Backdrop == WelcomeBackdropMode.Swirl)
+        if (Backdrop == WelcomeBackdropMode.Swirl && !MotionPreference.ReducedMotion)
         {
             PaintSwirl(buffer, area);
         }

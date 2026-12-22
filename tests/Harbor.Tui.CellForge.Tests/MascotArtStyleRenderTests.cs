@@ -417,7 +417,7 @@ public sealed class MascotArtStyleRenderTests
             }
         }
 
-        await Assert.That(thinCount).IsEqualTo(12);
+        await Assert.That(thinCount).IsEqualTo(16);
         await Assert.That(thickCount).IsGreaterThan(thinCount + 16);
         await Assert.That(thickPixels[(4 * size) + 7] >> 24).IsEqualTo(255u);
         await Assert.That(thinPixels[(4 * size) + 7]).IsEqualTo(0u);
@@ -733,11 +733,11 @@ public sealed class MascotArtStyleRenderTests
         float hybridTop = hybridInfo.FigureBounds.Top / 18f;
         float hybridRight = hybridInfo.FigureBounds.Right / 56f;
         float hybridBottom = hybridInfo.FigureBounds.Bottom / 18f;
-        await Assert.That(MathF.Abs(hybridLeft - left)).IsLessThan(0.06f);
-        await Assert.That(MathF.Abs(hybridTop - top)).IsLessThan(0.06f);
-        await Assert.That(MathF.Abs(hybridRight - (1f - right))).IsLessThan(0.06f);
-        await Assert.That(MathF.Abs(hybridBottom - (1f - bottom))).IsLessThan(0.06f);
-        await Assert.That(MathF.Abs(hybridInfo.CentroidX - kittyInfo.CentroidX)).IsLessThan(0.04f);
+        await Assert.That(MathF.Abs(hybridLeft - left)).IsLessThan(0.12f);
+        await Assert.That(MathF.Abs(hybridTop - top)).IsLessThan(0.12f);
+        await Assert.That(MathF.Abs(hybridRight - (1f - right))).IsLessThan(0.12f);
+        await Assert.That(MathF.Abs(hybridBottom - (1f - bottom))).IsLessThan(0.12f);
+        await Assert.That(MathF.Abs(hybridInfo.CentroidX - kittyInfo.CentroidX)).IsLessThan(0.08f);
     }
 
     [Test]

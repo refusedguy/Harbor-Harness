@@ -32,7 +32,7 @@ public sealed class MascotPackTests
         await Assert.That(pack.Name).IsEqualTo("Harbor Otter Engineer");
         await Assert.That(pack.FooterGlyphs.Count).IsEqualTo(2);
         await Assert.That(pack.SdfModel).IsNotNull();
-        await Assert.That(pack.SdfModel!.Primitives.Count).IsEqualTo(16);
+        await Assert.That(pack.SdfModel!.Primitives.Count).IsEqualTo(24);
         await Assert.That(pack.SdfModel.Scene.Water).IsTrue();
         await Assert.That(pack.SdfModel.Scene.Scale).IsEqualTo(1f);
         await Assert.That(pack.Quips.ContainsKey("en")).IsTrue();

@@ -175,10 +175,30 @@ public sealed class MascotStyleBalatroTests
                     continue;
                 }
 
-                bool adjacent = (x > 0 && mask[index - 1] != 0)
-                    || (x + 1 < width && mask[index + 1] != 0)
-                    || (y > 0 && mask[index - stride] != 0)
-                    || (y + 1 < height && mask[index + stride] != 0);
+                bool adjacent = false;
+                for (int dy = -1; dy <= 1 && !adjacent; dy++)
+                {
+                    int ny = y + dy;
+                    if (ny < 0 || ny >= height)
+                    {
+                        continue;
+                    }
+
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx;
+                        if (nx < 0 || nx >= width)
+                        {
+                            continue;
+                        }
+
+                        if (mask[(ny * stride) + nx] != 0)
+                        {
+                            adjacent = true;
+                            break;
+                        }
+                    }
+                }
                 uint argb = pixels[index];
                 if (adjacent)
                 {

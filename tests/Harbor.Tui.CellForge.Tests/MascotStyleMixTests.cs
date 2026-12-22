@@ -258,10 +258,30 @@ public sealed class MascotStyleMixTests
                     continue;
                 }
 
-                bool neighbor = (x > 0 && mask[index - 1] != 0)
-                    || (x + 1 < size && mask[index + 1] != 0)
-                    || (y > 0 && mask[index - size] != 0)
-                    || (y + 1 < size && mask[index + size] != 0);
+                bool neighbor = false;
+                for (int dy = -1; dy <= 1 && !neighbor; dy++)
+                {
+                    int ny = y + dy;
+                    if (ny < 0 || ny >= size)
+                    {
+                        continue;
+                    }
+
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx;
+                        if (nx < 0 || nx >= size)
+                        {
+                            continue;
+                        }
+
+                        if (mask[(ny * size) + nx] != 0)
+                        {
+                            neighbor = true;
+                            break;
+                        }
+                    }
+                }
                 if (neighbor)
                 {
                     uint argb = mixPixels[index];
@@ -291,7 +311,7 @@ public sealed class MascotStyleMixTests
         float balatroLum = MascotColorMath.Luminance(balatroOutline);
         float celLum = MascotColorMath.Luminance(celOutline);
 
-        await Assert.That(outlined).IsEqualTo(12);
+        await Assert.That(outlined).IsEqualTo(16);
         await Assert.That(opaque).IsTrue();
         await Assert.That(sameRgb).IsTrue();
         await Assert.That(crispSinglePixel).IsTrue();

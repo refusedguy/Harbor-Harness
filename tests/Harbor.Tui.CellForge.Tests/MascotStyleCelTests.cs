@@ -180,10 +180,30 @@ public sealed class MascotStyleCelTests
                     continue;
                 }
 
-                bool neighbor = (x > 0 && hitMask[index - 1] != 0)
-                    || (x + 1 < size && hitMask[index + 1] != 0)
-                    || (y > 0 && hitMask[index - size] != 0)
-                    || (y + 1 < size && hitMask[index + size] != 0);
+                bool neighbor = false;
+                for (int dy = -1; dy <= 1 && !neighbor; dy++)
+                {
+                    int ny = y + dy;
+                    if (ny < 0 || ny >= size)
+                    {
+                        continue;
+                    }
+
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx;
+                        if (nx < 0 || nx >= size)
+                        {
+                            continue;
+                        }
+
+                        if (hitMask[(ny * size) + nx] != 0)
+                        {
+                            neighbor = true;
+                            break;
+                        }
+                    }
+                }
                 if (neighbor)
                 {
                     if ((pixels[index] >> 24) != 255u) defects++;
@@ -199,9 +219,9 @@ public sealed class MascotStyleCelTests
             }
         }
 
-        await Assert.That(outlineCount).IsEqualTo(12);
+        await Assert.That(outlineCount).IsEqualTo(16);
         await Assert.That(defects).IsEqualTo(0);
-        await Assert.That(untouched).IsEqualTo(28);
+        await Assert.That(untouched).IsEqualTo(24);
         await Assert.That(RgbOf(outlineRgb, 2)).IsGreaterThan(RgbOf(outlineRgb, 0) + 30);
         await Assert.That(IsNearWhite(outlineRgb)).IsFalse();
 

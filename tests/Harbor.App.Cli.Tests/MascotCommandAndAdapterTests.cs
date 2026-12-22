@@ -66,7 +66,7 @@ public sealed class MascotCommandAndAdapterTests
         MascotPack pack = baked.Value;
         await Assert.That(pack.IsThreeD).IsTrue();
         await Assert.That(pack.SdfModel).IsNotNull();
-        await Assert.That(pack.SdfModel!.Primitives.Length).IsEqualTo(16);
+        await Assert.That(pack.SdfModel!.Primitives.Length).IsEqualTo(24);
         await Assert.That(pack.SdfModel.Primitives[0].Kind).IsEqualTo(MascotSdfPrimitiveKind.Ellipsoid);
         await Assert.That(pack.SdfModel.Water).IsTrue();
         await Assert.That(pack.SdfModel.Primitives.Any(p => p.VisibleInState == MascotVisualState.Boop)).IsTrue();
