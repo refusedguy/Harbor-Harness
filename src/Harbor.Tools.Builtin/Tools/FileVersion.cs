@@ -234,10 +234,10 @@ internal static class FileVersion
         $"Rejected: \"{path}\" changed on disk since you read it " +
         $"(your version {Token(expectedHex)}, current version {Token(currentDigest)}). " +
         "Something outside this session changed the file after you observed it — another " +
-        "process, a git checkout, or an editor. Re-read the file and re-apply your change " +
-        "against the current content; retrying with the same expectedVersion will keep " +
-        "failing. If the change was expected and you want to overwrite it anyway, " +
-        "re-issue the call without expectedVersion.";
+        "process, a git checkout, or an editor. Refresh your observation: Re-read the file, " +
+        "then re-issue your change against the current content and current expectedVersion; " +
+        "retrying with the same expectedVersion will keep failing. If the change was expected " +
+        "and you want to overwrite it anyway, re-issue the call without expectedVersion.";
 
     /// <summary>
     ///     Diagnostic for a write rejected because the file is gone.
@@ -248,8 +248,8 @@ internal static class FileVersion
     internal static string MissingMessage(string path, string expectedHex) =>
         $"Rejected: \"{path}\" no longer exists (your version {Token(expectedHex)}). " +
         "It was deleted after you read it, so writing now would recreate a file whose " +
-        "current state you never saw. Confirm the deletion was intended; if it was, " +
-        "re-issue the call without expectedVersion.";
+        "current state you never saw. Refresh your observation before writing; confirm the " +
+        "deletion was intended and, if it was, re-issue the call without expectedVersion.";
 
     internal static string ToHex(byte[] hash) => DigestFormat.Hex(hash);
 }

@@ -444,6 +444,51 @@ applies to all of them, which is the behaviour before #1760. A builtin should
 adopt one when its own domain names a bound; a number invented here would be
 a guess dressed as a fact.
 
+### Tool diagnostics and deterministic repair
+
+Diagnostics are always on. A failed tool call names its cause instead of only
+saying "error":
+
+- `edit` reports exact, line-ending-normalized, and whitespace-equivalent match
+  counts, the CRLF/LF mismatch when one exists, ambiguity when more than one
+  whitespace-equivalent match exists, and a snippet of the only match.
+- `read` reports the file's actual line count and valid offset range when an
+  offset is past EOF.
+- `skill` lists the available model-invocable skill names when a skill is not
+  found or is refused by the invocation policy. It never substitutes a similar
+  name.
+- A permission deny stays a deny. A compound `bash` command gets a hint to run
+  separate simple commands in the required order, and a destructive command
+  gets the destructive-command hint. Tool repair never bypasses permissions.
+
+Deterministic repair is off by default and enabled with
+`HARBOR_TOOL_REPAIR=1` (`true`, `yes`, `on` also enable it):
+
+- Pre-call schema normalization runs only when raw argument validation fails.
+  It accepts stringified JSON, a sole `{"arguments": ...}` wrapper, markdown
+  JSON fences, string-to-number and string-to-boolean conversions, removing
+  schema-defined optional `null` properties, and aliases declared in the
+  schema's `"aliases"` map. Unknown fields are preserved, required fields are
+  never invented, ambiguous values are left untouched, and every repaired call
+  is revalidated before execution. Valid arguments are byte-identical.
+- Post-failure repair covers: an `edit` line-number prefix strip and a unique
+  whitespace-equivalent anchor (CRLF/LF, tabs/spaces) with replacement line
+  endings adapted to the file; a `read` range clamp to the reported bounds; and
+  a stale `write`/`edit` observation refresh plus a bounded nearby-lines refresh
+  for a `patch` context mismatch. A stale refresh returns the fresh observation
+  in the error and never silently overwrites the file; the model must re-issue
+  the mutation.
+- Limits are two repairs per tool call, eight per dispatch turn, and two
+  attempts per identical error fingerprint. Exhaustion returns the original
+  error and records `repair_exhausted`.
+- Repair emits `Tool.Repair` spans (`kind: "repair"` in the trace with method,
+  phase, status, and execution success) and these metrics:
+  `invalid_calls_received`, `repair_attempted`, `repair_applied`,
+  `repair_rejected`, `repair_exhausted`, `post_repair_execution_success`,
+  `tool_calls_total`, `raw_tool_error`, and `final_tool_error`. Trace tool
+  records also carry `raw_outcome`, so trace statistics can report raw and
+  final tool error rates separately.
+
 ### Reading an older session file
 
 A session file written before the structured code existed carries no

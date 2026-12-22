@@ -113,6 +113,49 @@ public class TraceRecorderTests
     }
 
     [Test]
+    public async Task RepairRecord_CapturesMethodStatusAndExecutionSuccess()
+    {
+        string root = CreateTempRoot();
+        try
+        {
+            const string session = "sess-repair";
+            using (var recorder = TraceRecorder.Start(root))
+            {
+                Emit("Tool.Repair", session, activity =>
+                {
+                    activity.SetTag("gen_ai.tool.name", "edit");
+                    activity.SetTag("repair.method", "whitespace_anchor");
+                    activity.SetTag("repair.phase", "post_failure");
+                    activity.SetTag("repair.status", "applied");
+                    activity.SetTag("repair.execution_success", true);
+                    activity.SetTag("repair.detail", "repaired unique anchor");
+                });
+                Emit("Tool.Execute", session, activity =>
+                {
+                    activity.SetTag("gen_ai.tool.name", "edit");
+                    activity.SetTag("tool.outcome", "ok");
+                    activity.SetTag("tool.raw_outcome", "error");
+                });
+            }
+
+            List<JsonElement> events = await ReadEventsAsync(Path.Combine(root, "traces", session + ".jsonl"));
+            JsonElement repair = events.Single(e => e.GetProperty("kind").GetString() == "repair");
+            await Assert.That(repair.GetProperty("name").GetString()).IsEqualTo("edit");
+            await Assert.That(repair.GetProperty("method").GetString()).IsEqualTo("whitespace_anchor");
+            await Assert.That(repair.GetProperty("phase").GetString()).IsEqualTo("post_failure");
+            await Assert.That(repair.GetProperty("status").GetString()).IsEqualTo("applied");
+            await Assert.That(repair.GetProperty("execution_success").GetString()).IsEqualTo("True");
+            JsonElement tool = events.Single(e => e.GetProperty("kind").GetString() == "tool");
+            await Assert.That(tool.GetProperty("raw_outcome").GetString()).IsEqualTo("error");
+            await Assert.That(tool.GetProperty("outcome").GetString()).IsEqualTo("ok");
+        }
+        finally
+        {
+            DeleteRoot(root);
+        }
+    }
+
+    [Test]
     public async Task TurnAndLlmRecords_IncludeContextObservabilityFields()
     {
         string root = CreateTempRoot();

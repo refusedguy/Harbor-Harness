@@ -535,7 +535,7 @@ internal static class Program
         var drive = await ProcessDriver.RunAsync(profile, task.Prompt, prep.WorkspaceDir, prep.HomeDir,
             effectiveTimeoutSeconds, ct, policy.InfrastructureRetryLimit);
         var events = EventParser.Parse(drive.Stdout);
-        var after = WorkspacePreparer.FileManifest.Capture(prep.WorkspaceDir);
+        var after = WorkspacePreparer.FileManifest.CaptureWorkspace(prep.WorkspaceDir);
 
         string verificationOut = Path.Combine(attemptRoot, "verification-output.json");
         var verify = await VerifierRunner.RunAsync(task, prep.VerifierDir, prep.WorkspaceDir,

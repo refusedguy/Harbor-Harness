@@ -4,6 +4,7 @@
   "fixtureVersion": 1,
   "promptFile": "prompt.md",
   "sourceDirectory": "repo",
+  "permissionRulesFile": "permissions.json",
   "timeoutSeconds": 600,
   "verifierTimeoutSeconds": 60,
   "verifier": {

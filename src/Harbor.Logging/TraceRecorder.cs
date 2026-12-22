@@ -227,11 +227,20 @@ public sealed class TraceRecorder : IDisposable
                 return;
             }
 
-            string kind = activity.OperationName switch
+            string kind;
+            string operation = activity.OperationName;
+            if (string.Equals(operation, "Tool.Repair", StringComparison.Ordinal))
             {
-                "Turn" => "turn", "LLM.Call" => "llm", "Tool.Execute" => "tool", "Permission.Check" => "permission",
-                _ => string.Empty,
-            };
+                kind = "repair";
+            }
+            else
+            {
+                kind = operation switch
+                {
+                    "Turn" => "turn", "LLM.Call" => "llm", "Tool.Execute" => "tool", "Permission.Check" => "permission",
+                    _ => string.Empty,
+                };
+            }
             if (kind.Length == 0) return;
             string sessionId = SanitizeSessionId(TagText(activity, "session.id"));
             Enqueue(sessionId, BuildRecord(activity, kind, sessionId));
@@ -307,6 +316,7 @@ public sealed class TraceRecorder : IDisposable
                 object? rawArgs = activity.GetTagItem("tool.args");
                 WriteText(writer, "args", rawArgs is null ? null : TraceRedaction.FormatArgs(rawArgs));
                 WriteText(writer, "outcome", TagText(activity, "tool.outcome"));
+                WriteText(writer, "raw_outcome", TagText(activity, "tool.raw_outcome"));
                 if (_debug)
                 {
                     WriteSafeText(writer, "call_id", TagText(activity, "gen_ai.tool.call.id"));
@@ -314,6 +324,16 @@ public sealed class TraceRecorder : IDisposable
                     WriteSafeText(writer, "error_code", TagText(activity, "tool.error_code"));
                 }
                 error = TagText(activity, "tool.error") ?? TagText(activity, "error") ?? StatusError(activity);
+            }
+            else if (kind == "repair")
+            {
+                WriteText(writer, "name", TagText(activity, "gen_ai.tool.name"));
+                WriteSafeText(writer, "method", TagText(activity, "repair.method"));
+                WriteSafeText(writer, "phase", TagText(activity, "repair.phase"));
+                WriteSafeText(writer, "status", TagText(activity, "repair.status"));
+                WriteSafeText(writer, "detail", TagText(activity, "repair.detail"));
+                WriteSafeText(writer, "execution_success", TagText(activity, "repair.execution_success"));
+                error = TagText(activity, "error") ?? StatusError(activity);
             }
             else if (kind == "permission")
             {

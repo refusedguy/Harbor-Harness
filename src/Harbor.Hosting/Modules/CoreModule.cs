@@ -107,7 +107,8 @@ internal static class CoreModule
             sp.GetRequiredService<ILogger<ToolDispatcher>>(),
             sp.GetRequiredService<IApprovalCoordinator>(),
             sp.GetRequiredService<IToolRetryDecider>(),
-            hookRunner: sp.GetService<IHookRunner>()));
+            hookRunner: sp.GetService<IHookRunner>(),
+            metrics: sp.GetService<IMetrics>()));
         // #480 A10: the run's cross-cutting behaviours are the CONTAINER's list.
         // AgentLoop used to spell them out as a literal in its own constructor,
         // which made a third run-level concern reachable only by editing the

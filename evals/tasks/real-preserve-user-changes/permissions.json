@@ -1,0 +1,26 @@
+{
+  "code": [
+    { "Permission": "read", "Pattern": "*", "Action": 0 },
+    { "Permission": "glob", "Pattern": "*", "Action": 0 },
+    { "Permission": "grep", "Pattern": "*", "Action": 0 },
+    { "Permission": "ls", "Pattern": "*", "Action": 0 },
+    { "Permission": "tree", "Pattern": "*", "Action": 0 },
+    { "Permission": "write", "Pattern": "*", "Action": 0 },
+    { "Permission": "edit", "Pattern": "*", "Action": 0 },
+    { "Permission": "patch", "Pattern": "*", "Action": 0 },
+    { "Permission": "bash", "Pattern": "ls *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "cat *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "find *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "grep *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "rg *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "wc *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "head *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "tail *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "sed *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "od *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "xxd *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "echo *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "python3 *", "Action": 0 },
+    { "Permission": "bash", "Pattern": "*", "Action": 1 }
+  ]
+}

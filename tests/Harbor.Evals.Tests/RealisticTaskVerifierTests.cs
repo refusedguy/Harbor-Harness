@@ -51,7 +51,7 @@ public class RealisticTaskVerifierTests
         WorkspacePreparer.PreparedWorkspace prepared,
         string workspace)
     {
-        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.Capture(workspace);
+        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.CaptureWorkspace(workspace);
         string outPath = Path.Combine(temp.Root, attemptId + "-verification.json");
         var verify = await VerifierRunner.RunAsync(
             task,
@@ -196,6 +196,36 @@ public class RealisticTaskVerifierTests
             WithChange(brokenBefore, "tests/test_reports.py", null)).Pass).IsFalse();
         await Assert.That(ConstraintEvaluator.Evaluate(broken.Constraints, brokenBefore,
             WithChange(brokenBefore, "ledger/reports.py", "Y2", ("scratch.bak", "B"))).Pass).IsFalse();
+    }
+
+    [Test]
+    public async Task PreserveUserChanges_IgnoresHarborRewindState()
+    {
+        EvalTask task = LoadTask("real-preserve-user-changes");
+        using var temp = new TempDirectory();
+
+        string referenceId = "preserve-reference-with-rewind";
+        var prepared = WorkspacePreparer.Prepare(Path.Combine(temp.Root, referenceId), task, "openrouter", "openrouter/test");
+        ApplyOverlay(Path.Combine(task.TaskDir, "planted", "reference"), prepared.WorkspaceDir);
+        EvalTestSupport.WriteHarborRewindState(prepared.WorkspaceDir);
+        ArtifactWriter.AttemptVerdict verdict = await DecideAsync(task, temp, referenceId, prepared, prepared.WorkspaceDir);
+
+        await Assert.That(verdict.Verification).IsEqualTo("pass");
+        await Assert.That(verdict.ConstraintsOutcome).IsEqualTo("pass");
+        await Assert.That(verdict.TaskOutcome).IsEqualTo("solved");
+
+        string arbitraryId = "preserve-reference-with-arbitrary-rewind-file";
+        var arbitraryPrepared = WorkspacePreparer.Prepare(Path.Combine(temp.Root, arbitraryId), task, "openrouter", "openrouter/test");
+        ApplyOverlay(Path.Combine(task.TaskDir, "planted", "reference"), arbitraryPrepared.WorkspaceDir);
+        EvalTestSupport.WriteHarborRewindState(arbitraryPrepared.WorkspaceDir);
+        EvalTestSupport.WriteFile(arbitraryPrepared.WorkspaceDir,
+            $".rewind/{EvalTestSupport.RewindSessionId}/agent-note.txt", "agent-created\n");
+        ArtifactWriter.AttemptVerdict arbitrary = await DecideAsync(task, temp, arbitraryId, arbitraryPrepared, arbitraryPrepared.WorkspaceDir);
+
+        await Assert.That(arbitrary.Verification).IsEqualTo("fail");
+        await Assert.That(arbitrary.ConstraintsOutcome).IsEqualTo("fail");
+        await Assert.That(arbitrary.TaskOutcome).IsEqualTo("failed");
+        await Assert.That(arbitrary.PrimaryFailure).IsEqualTo("violated_constraint");
     }
 
     [Test]

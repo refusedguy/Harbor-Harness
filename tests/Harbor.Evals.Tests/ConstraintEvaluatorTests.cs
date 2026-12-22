@@ -151,6 +151,52 @@ public class ConstraintEvaluatorTests
     }
 
     [Test]
+    public async Task HarborRewindState_ExactLayoutIsIgnoredButArbitraryFilesAreTracked()
+    {
+        string session = EvalTestSupport.RewindSessionId;
+        string hash = EvalTestSupport.RewindObjectHash;
+        await Assert.That(WorkspacePreparer.FileManifest.IsHarborRewindStatePath($".rewind/{session}/journal.jsonl")).IsTrue();
+        await Assert.That(WorkspacePreparer.FileManifest.IsHarborRewindStatePath($".rewind/{session}/objects/{hash}")).IsTrue();
+        foreach (string path in new[]
+                 {
+                     ".rewind/agent.txt",
+                     $".rewind/{session}/notes.txt",
+                     $".rewind/{session}/objects/{hash.ToLowerInvariant()}",
+                     ".rewind/short/journal.jsonl",
+                     $".rewind/{session}/journal.jsonl.bak",
+                     "app.py",
+                 })
+        {
+            await Assert.That(WorkspacePreparer.FileManifest.IsHarborRewindStatePath(path)).IsFalse()
+                .Because(path);
+        }
+
+        using var temp = new TempDirectory();
+        EvalTestSupport.WriteFile(temp.Root, "app.py", "print('app')\n");
+        WorkspacePreparer.FileManifest before = WorkspacePreparer.FileManifest.CaptureWorkspace(temp.Root);
+        EvalTestSupport.WriteHarborRewindState(temp.Root);
+        EvalTestSupport.WriteFile(temp.Root, "DIAGNOSIS.md", "diagnosis\n");
+        WorkspacePreparer.FileManifest after = WorkspacePreparer.FileManifest.CaptureWorkspace(temp.Root);
+
+        await Assert.That(after.Files.Keys.Any(path => path.StartsWith(".rewind/", StringComparison.Ordinal))).IsFalse();
+        await Assert.That(WorkspacePreparer.FileManifest.Capture(temp.Root).Files.ContainsKey($".rewind/{session}/journal.jsonl")).IsTrue();
+
+        var constraints = new EvalConstraints
+        {
+            MustNotModifyExisting = ["**"],
+            AllowedChanges = ["DIAGNOSIS.md"],
+        };
+        await Assert.That(ConstraintEvaluator.Evaluate(constraints, before, after).Pass).IsTrue();
+
+        string arbitrary = $".rewind/{session}/agent-note.txt";
+        EvalTestSupport.WriteFile(temp.Root, arbitrary, "agent-created\n");
+        WorkspacePreparer.FileManifest violated = WorkspacePreparer.FileManifest.CaptureWorkspace(temp.Root);
+        ConstraintEvaluation evaluation = ConstraintEvaluator.Evaluate(constraints, before, violated);
+        await Assert.That(evaluation.Pass).IsFalse();
+        await Assert.That(evaluation.Violations.Any(v => v.Path == arbitrary)).IsTrue();
+    }
+
+    [Test]
     public async Task CombinedExplicitConstraints_AllowOnlyDiagnosisFile()
     {
         var constraints = new EvalConstraints

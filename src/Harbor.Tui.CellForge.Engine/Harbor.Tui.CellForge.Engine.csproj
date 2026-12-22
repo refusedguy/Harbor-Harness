@@ -31,6 +31,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge"/>
     <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
+    <InternalsVisibleTo Include="Harbor.Tui.PerfTests"/>
   </ItemGroup>
 
 </Project>
