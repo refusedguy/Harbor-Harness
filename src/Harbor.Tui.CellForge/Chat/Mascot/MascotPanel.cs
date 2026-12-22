@@ -154,7 +154,7 @@ public sealed class MascotPanel : Panel
         bool hit = false;
         if (_pack.IsThreeD)
         {
-            hit = EnsureThreeD().HandleClick(column, row, now);
+            hit = EnsureThreeDSurface().HandleClick(column, row, now);
         }
 
         ArmBoop();
@@ -597,12 +597,14 @@ public sealed class MascotPanel : Panel
 
     private long ResolveNowMs() => NowMs >= 0 ? NowMs : Tick * MascotEngine.TickIntervalMs;
 
-    private MascotEngine EnsureThreeD()
+    private MascotEngine EnsureThreeD() => EnsureThreeDSurface().Engine;
+
+    private MascotSurface EnsureThreeDSurface()
     {
         MascotColorMode colorMode = ColorModeOverride
             ?? _threeD?.Engine.ColorMode
             ?? MascotEnvironment.DetectColorMode();
-        return EnsureThreeDSurface(Candidate, colorMode, MotionPreference.ReducedMotion).Engine;
+        return EnsureThreeDSurface(Candidate, colorMode, MotionPreference.ReducedMotion);
     }
 
     private void PaintThreeD(ScreenBuffer buffer, StatusBarMode mode, bool reduced, double entrance)
