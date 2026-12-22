@@ -263,6 +263,7 @@ internal static class MascotScenes
     {
         Vector3 q = p;
         q.Y += scene.OffsetY;
+        q.X += (q.Y - WorldPivotY) * scene.Tilt;
         q.X /= scene.ScaleX;
         q.Y = ((q.Y - WorldPivotY) / scene.ScaleY) + WorldPivotY;
         return q;
