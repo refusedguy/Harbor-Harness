@@ -9,7 +9,13 @@ prompt building, projection and cell-diff rendering.
 - ~40 benchmark classes / 120+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
 - `IpcSerializationBenchmark` measures the MessagePack v4 `WireCodec` domain and
   event serialize/deserialize rows; see `docs/BENCHMARKS.md` for the comparison
-  procedure against a v3.1.12 checkout.
+  procedure against a v3.1.12 checkout. `IpcEventDataSerializationBenchmark`,
+  `IpcSessionPageBenchmark` (`MessageCount=50/500`), `IpcRequestResponseBenchmark`,
+  and `IpcTypedFramingBenchmark` cover the typed event lifecycle, session pages,
+  request/response unions, and typed in-process framing round-trips.
+- `JsonlSessionPagingBenchmark` measures paging, cold/warm cache reads, stats
+  derivation, and append cache refresh on a deterministic 5,000-message JSONL
+  session; `JsonlLargeSessionPagingTests` pins the same shape in tests.
 - Every class carries its own **7-field measurement contract** in its doc comment
   (#408): `Operation` / `Payload` / `StateReset` / `Drain` / `RetainedState` /
   `AwaitSemantics` / `AllocAttribution`. Read it before quoting a number — it says
