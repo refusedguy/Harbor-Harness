@@ -486,7 +486,7 @@ public sealed class MascotEngine
             CacheHitRatio = _cacheHitRatio,
             ReducedMotion = _reducedMotion,
         };
-        bool changed = _renderer.Render(in input, _particles);
+        bool changed = _renderer.Render(input, _particles);
         _hasFrame = true;
         _dirty = false;
         return changed;

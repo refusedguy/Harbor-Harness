@@ -102,7 +102,7 @@ internal sealed class MascotSdfRenderer
         _hasRendered = false;
     }
 
-    public bool Render(in MascotRenderInput input, MascotParticleSystem particles)
+    public bool Render(MascotRenderInput input, MascotParticleSystem particles)
     {
         MascotSceneParams scene = new()
         {
@@ -131,29 +131,29 @@ internal sealed class MascotSdfRenderer
             {
                 float wx = -MascotScenes.WorldHalfWidth + ((px + 0.5f) * _worldPerPixelX);
                 Vector3 rayOrigin = new(wx, wy, 2.4f);
-                uint color = Trace(rayOrigin, in scene, rimRgb, out bool hit);
+                uint color = Trace(rayOrigin, scene, rimRgb, out bool hit);
                 if (!hit)
                 {
                     color = SkyColor(px, py, sceneH);
                 }
 
                 Vector3 world = new(wx, wy, 0.25f);
-                Vector3 model = MascotScenes.ToModel(world, in scene);
-                color = ApplyOverlay(color, world, model, in scene, in input);
+                Vector3 model = MascotScenes.ToModel(world, scene);
+                color = ApplyOverlay(color, world, model, scene, input);
                 _pixels[(py * MaxCols) + px] = color;
             }
         }
 
-        RenderWater(pixelW, pixelH, sceneH, in scene);
+        RenderWater(pixelW, pixelH, sceneH, scene);
         if (!input.ReducedMotion)
         {
             DrawParticles(pixelW, pixelH, particles.Particles, rimRgb);
         }
 
-        return ConvertToCells(in input);
+        return ConvertToCells(input);
     }
 
-    private bool ConvertToCells(in MascotRenderInput input)
+    private bool ConvertToCells(MascotRenderInput input)
     {
         ulong hash = FnvOffset;
         int cellIndex = 0;
@@ -204,7 +204,7 @@ internal sealed class MascotSdfRenderer
         return changed;
     }
 
-    private static uint Trace(Vector3 rayOrigin, in MascotSceneParams scene, uint rimRgb, out bool hit)
+    private static uint Trace(Vector3 rayOrigin, MascotSceneParams scene, uint rimRgb, out bool hit)
     {
         float t = 0f;
         int material = MascotMaterial.None;
@@ -212,7 +212,7 @@ internal sealed class MascotSdfRenderer
         for (int step = 0; step < MaxSteps; step++)
         {
             Vector3 p = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-            float distance = MascotScenes.Map(p, in scene, out int found);
+            float distance = MascotScenes.Map(p, scene, out int found);
             if (distance < HitEpsilon)
             {
                 hit = true;
@@ -233,8 +233,8 @@ internal sealed class MascotSdfRenderer
         }
 
         Vector3 position = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-        Vector3 normal = NormalAt(position, in scene);
-        Vector3 baseColor = MascotScenes.BaseColor(material, in scene);
+        Vector3 normal = NormalAt(position, scene);
+        Vector3 baseColor = MascotScenes.BaseColor(material, scene);
         float diffuse = MathF.Max(Vector3.Dot(normal, LightDirection), 0f);
         Vector3 halfVector = Vector3.Normalize(LightDirection + ViewDirection);
         float gloss = MascotScenes.Gloss(material);
@@ -255,15 +255,15 @@ internal sealed class MascotSdfRenderer
         return MascotColorMath.Pack(lit);
     }
 
-    private static Vector3 NormalAt(Vector3 p, in MascotSceneParams scene)
+    private static Vector3 NormalAt(Vector3 p, MascotSceneParams scene)
     {
         const float e = 0.0025f;
-        float dx = MascotScenes.Map(new Vector3(p.X + e, p.Y, p.Z), in scene, out _)
-            - MascotScenes.Map(new Vector3(p.X - e, p.Y, p.Z), in scene, out _);
-        float dy = MascotScenes.Map(new Vector3(p.X, p.Y + e, p.Z), in scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y - e, p.Z), in scene, out _);
-        float dz = MascotScenes.Map(new Vector3(p.X, p.Y, p.Z + e), in scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y, p.Z - e), in scene, out _);
+        float dx = MascotScenes.Map(new Vector3(p.X + e, p.Y, p.Z), scene, out _)
+            - MascotScenes.Map(new Vector3(p.X - e, p.Y, p.Z), scene, out _);
+        float dy = MascotScenes.Map(new Vector3(p.X, p.Y + e, p.Z), scene, out _)
+            - MascotScenes.Map(new Vector3(p.X, p.Y - e, p.Z), scene, out _);
+        float dz = MascotScenes.Map(new Vector3(p.X, p.Y, p.Z + e), scene, out _)
+            - MascotScenes.Map(new Vector3(p.X, p.Y, p.Z - e), scene, out _);
         Vector3 normal = new(dx, dy, dz);
         float length = normal.Length();
         return length > 1e-6f ? normal / length : ViewDirection;
@@ -275,7 +275,7 @@ internal sealed class MascotSdfRenderer
         return MascotColorMath.Blend(SkyTopRgb, SkyBottomRgb, t * 0.85f);
     }
 
-    private void RenderWater(int pixelW, int pixelH, int sceneH, in MascotSceneParams scene)
+    private void RenderWater(int pixelW, int pixelH, int sceneH, MascotSceneParams scene)
     {
         float time = scene.Time;
         int waterRows = pixelH - sceneH;
@@ -406,31 +406,31 @@ internal sealed class MascotSdfRenderer
         uint color,
         Vector3 world,
         Vector3 model,
-        in MascotSceneParams scene,
-        in MascotRenderInput input)
+        MascotSceneParams scene,
+        MascotRenderInput input)
     {
         switch (input.Candidate)
         {
             case MascotCandidateId.Portopus:
-                color = OverlayPortopus(color, model, in scene);
+                color = OverlayPortopus(color, model, scene);
                 break;
             case MascotCandidateId.BeaconBuoy:
-                color = OverlayBeacon(color, model, in scene);
+                color = OverlayBeacon(color, model, scene);
                 break;
             default:
-                color = OverlaySeal(color, world, model, in scene);
+                color = OverlaySeal(color, world, model, scene);
                 break;
         }
 
         if (input.GlassesActive)
         {
-            color = OverlayGlasses(color, model, in scene, in input);
+            color = OverlayGlasses(color, model, scene, input);
         }
 
         return color;
     }
 
-    private static uint OverlaySeal(uint color, Vector3 world, Vector3 model, in MascotSceneParams scene)
+    private static uint OverlaySeal(uint color, Vector3 world, Vector3 model, MascotSceneParams scene)
     {
         float lookX = scene.LookX * 0.026f;
         float lookY = scene.LookY * 0.012f;
@@ -519,7 +519,7 @@ internal sealed class MascotSdfRenderer
         return color;
     }
 
-    private static uint OverlayPortopus(uint color, Vector3 model, in MascotSceneParams scene)
+    private static uint OverlayPortopus(uint color, Vector3 model, MascotSceneParams scene)
     {
         float lookX = scene.LookX * 0.020f;
         float lookY = scene.LookY * 0.010f;
@@ -560,7 +560,7 @@ internal sealed class MascotSdfRenderer
         return color;
     }
 
-    private static uint OverlayBeacon(uint color, Vector3 model, in MascotSceneParams scene)
+    private static uint OverlayBeacon(uint color, Vector3 model, MascotSceneParams scene)
     {
         float originY = 0.20f;
         float dx = model.X;
@@ -604,7 +604,7 @@ internal sealed class MascotSdfRenderer
         return color;
     }
 
-    private static uint OverlayGlasses(uint color, Vector3 model, in MascotSceneParams scene, in MascotRenderInput input)
+    private static uint OverlayGlasses(uint color, Vector3 model, MascotSceneParams scene, MascotRenderInput input)
     {
         float centerX = scene.LookX * 0.018f;
         float baseY = input.Candidate switch

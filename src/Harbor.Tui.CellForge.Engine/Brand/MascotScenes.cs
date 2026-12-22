@@ -126,7 +126,7 @@ internal static class MascotScenes
         }
     }
 
-    public static Vector3 ToModel(Vector3 p, in MascotSceneParams scene)
+    public static Vector3 ToModel(Vector3 p, MascotSceneParams scene)
     {
         Vector3 q = p;
         q.Y += scene.OffsetY;
@@ -135,20 +135,20 @@ internal static class MascotScenes
         return q;
     }
 
-    public static float Map(Vector3 p, in MascotSceneParams scene, out int material)
+    public static float Map(Vector3 p, MascotSceneParams scene, out int material)
     {
         switch (scene.Candidate)
         {
             case MascotCandidateId.Portopus:
-                return MapPortopus(p, in scene, out material);
+                return MapPortopus(p, scene, out material);
             case MascotCandidateId.BeaconBuoy:
-                return MapBeacon(p, in scene, out material);
+                return MapBeacon(p, scene, out material);
             default:
-                return MapSeal(p, in scene, out material);
+                return MapSeal(p, scene, out material);
         }
     }
 
-    public static Vector3 BaseColor(int material, in MascotSceneParams scene) => material switch
+    public static Vector3 BaseColor(int material, MascotSceneParams scene) => material switch
     {
         MascotMaterial.Fur => new Vector3(0.46f, 0.58f, 0.69f),
         MascotMaterial.Belly => new Vector3(0.86f, 0.83f, 0.72f),
@@ -189,9 +189,9 @@ internal static class MascotScenes
         _ => 0.16f,
     };
 
-    private static float MapSeal(Vector3 p, in MascotSceneParams scene, out int material)
+    private static float MapSeal(Vector3 p, MascotSceneParams scene, out int material)
     {
-        Vector3 q = ToModel(p, in scene);
+        Vector3 q = ToModel(p, scene);
         Vector3 headOffset = new(scene.LookX * 0.026f, scene.LookY * 0.012f, 0f);
         Vector3 headCenter = new Vector3(0f, 0.14f, 0.04f) + headOffset;
         Vector3 muzzleCenter = new Vector3(0f, 0.09f, 0.20f) + (headOffset * 0.75f);
@@ -224,9 +224,9 @@ internal static class MascotScenes
         return d;
     }
 
-    private static float MapPortopus(Vector3 p, in MascotSceneParams scene, out int material)
+    private static float MapPortopus(Vector3 p, MascotSceneParams scene, out int material)
     {
-        Vector3 q = ToModel(p, in scene);
+        Vector3 q = ToModel(p, scene);
         float d = SdfMath.Sphere(q, new Vector3(0f, 0.09f, 0.01f), 0.24f);
         int mat = MascotMaterial.Glass;
         SdfMath.Union(
@@ -259,9 +259,9 @@ internal static class MascotScenes
         return d;
     }
 
-    private static float MapBeacon(Vector3 p, in MascotSceneParams scene, out int material)
+    private static float MapBeacon(Vector3 p, MascotSceneParams scene, out int material)
     {
-        Vector3 q = ToModel(p, in scene);
+        Vector3 q = ToModel(p, scene);
         float d = SdfMath.CylinderY(q, new Vector3(0f, -0.24f, 0f), 0.23f, 0.055f);
         int mat = MascotMaterial.Base;
         SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(q, new Vector3(0f, -0.04f, 0f), 0.125f, 0.16f), MascotMaterial.Tower);
