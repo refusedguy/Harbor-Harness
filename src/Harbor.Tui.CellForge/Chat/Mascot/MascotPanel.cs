@@ -17,7 +17,12 @@ public sealed class MascotPanel : Panel
     private readonly SpringFx _entranceSpring = new(0.0);
     private readonly PostFxPipeline _postFx = new();
     private readonly GlowEffect _glow = new();
+    private readonly SpeechBubble _bubble = new();
+    private readonly MascotCanvas _canvas = new();
     private bool _entranceArmed;
+    private string _lastQuipText = string.Empty;
+    private long _boopUntilMs = long.MinValue;
+    private int _boopTicks;
 
     /// <summary>Creates a panel-mode mascot bound to <paramref name="status"/>.</summary>
     /// <param name="id">Panel id.</param>
@@ -40,6 +45,46 @@ public sealed class MascotPanel : Panel
 
     public StatusViewModel Vm { get; }
 
+    /// <summary>Baked mascot pack painted by this panel; built-in keeps the legacy cat.</summary>
+    public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
+
+    /// <summary>Local quip engine whose bubble is painted inside the panel rect.</summary>
+    public MascotQuips Quips { get; set; } = MascotQuips.Disabled;
+
+    /// <summary>Reserve the top rows for a 1-2 line speech bubble.</summary>
+    public bool ShowQuipBubble { get; set; }
+
+    /// <summary>Collapse with the sidebar below the compact breakpoint.</summary>
+    public bool CollapseWithSidebar { get; set; }
+
+    /// <inheritdoc />
+    public override int CollapseBelowHeight => CollapseWithSidebar ? SideBarLayout.AutoShowMinHeight : 0;
+
+    /// <summary>Monotonic wall-clock ms supplied by the host frame loop (-1 in tests).</summary>
+    public long NowMs { get; set; } = -1;
+
+    /// <summary>Last state name painted by the custom canvas.</summary>
+    public string ActiveState { get; private set; } = "idle";
+
+    /// <summary>Speech bubble rect from the last paint (empty when no bubble is shown).</summary>
+    public Rect LastBubbleRect { get; private set; }
+
+    /// <summary>Triggers the boop spring/quip reaction.</summary>
+    public void Boop()
+    {
+        _boopTicks = 6;
+        if (NowMs >= 0)
+        {
+            _boopUntilMs = NowMs + 700;
+        }
+
+        _ = Quips.OnBoop();
+        Vm.SignalMascot(MascotReaction.SuccessBounce);
+    }
+
+    /// <summary>True while a boop animation is still armed.</summary>
+    public bool IsBoopActive => _boopTicks > 0 || (NowMs >= 0 && NowMs < _boopUntilMs);
+
     /// <summary>Projected snapshot shared with the status bar when present.</summary>
     internal UiState? ProjectedState { get; set; }
 
@@ -57,7 +102,9 @@ public sealed class MascotPanel : Panel
     /// Animation debt for the frame-loop heartbeat (#170): a reaction is armed
     /// or the mood latch is live. The bridge polls this (same assembly).
     /// </summary>
-    internal bool IsMascotAnimating => !MotionPreference.ReducedMotion && _director.HasActiveAnimation;
+    internal bool IsMascotAnimating =>
+        !MotionPreference.ReducedMotion
+        && (_director.HasActiveAnimation || _boopTicks > 0 || (ShowQuipBubble && Quips.IsVisible));
 
     public override void Paint(ScreenBuffer buffer)
     {
@@ -90,6 +137,16 @@ public sealed class MascotPanel : Panel
         StatusBarMode mode = _modeProvider is not null
             ? _modeProvider()
             : StatusPanel.ResolveMode(ProjectedState, Vm);
+        if (!Pack.IsBuiltIn)
+        {
+            PaintCanvas(buffer, mode, reduced, entrance);
+            return;
+        }
+
+        if (_boopTicks > 0)
+        {
+            _boopTicks--;
+        }
         MascotMood mood;
         string ears, face, paws;
         var style = ChatPalette.Dim;
@@ -150,6 +207,93 @@ public sealed class MascotPanel : Panel
         if (!reduced && entrance >= 1.0)
         {
             ApplyPostFx(buffer);
+        }
+    }
+
+    private void PaintCanvas(ScreenBuffer buffer, StatusBarMode mode, bool reduced, double entrance)
+    {
+        MascotReaction signal = Vm.ConsumeMascotSignal();
+        if (!reduced && signal != MascotReaction.None)
+        {
+            _director.Notify(signal, Tick);
+        }
+
+        MascotMood mood = reduced ? _director.Advance(Vm, mode, 0) : _director.Advance(Vm, mode, Tick);
+        bool boop = _boopTicks > 0 || (NowMs >= 0 && NowMs < _boopUntilMs);
+        if (_boopTicks > 0)
+        {
+            _boopTicks--;
+        }
+
+        MascotPackState state = boop
+            ? MascotPackState.Boop
+            : Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Subagents
+                ? MascotPackState.Subagents
+                : Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Reconnecting
+                    ? MascotPackState.Reconnecting
+                    : Quips.IsVisible && Quips.LastEvent == MascotQuipEvent.Approval
+                        ? MascotPackState.Approval
+                        : mood switch
+                        {
+                            MascotMood.Error => MascotPackState.Error,
+                            MascotMood.Awaiting => MascotPackState.Approval,
+                            MascotMood.Thinking => MascotPackState.Thinking,
+                            MascotMood.Working or MascotMood.ToolCall or MascotMood.Success => MascotPackState.Working,
+                            MascotMood.Sleeping => MascotPackState.Sleep,
+                            _ => MascotPackState.Idle,
+                        };
+        ActiveState = MascotPackBaker.StateName(state);
+
+        PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
+        LastBubbleRect = default;
+        int innerX = Rect.X + 1;
+        int innerWidth = Math.Max(0, Rect.Width - 1);
+        int top = Rect.Y;
+        int mascotHeight = Rect.Height;
+
+        if (ShowQuipBubble && Rect.Height >= 6)
+        {
+            int bubbleRows = Math.Min(4, Math.Max(3, Rect.Height / 2));
+            var bubbleRect = new Rect(innerX + 1, top, Math.Max(0, innerWidth - 2), bubbleRows);
+            string text = Quips.CurrentText;
+            if (!string.Equals(text, _lastQuipText, StringComparison.Ordinal))
+            {
+                _lastQuipText = text;
+                if (text.Length == 0)
+                {
+                    _bubble.Clear();
+                }
+                else
+                {
+                    _bubble.Set(text, bubbleRect.Width);
+                }
+            }
+
+            if (_bubble.IsVisible)
+            {
+                _bubble.Paint(buffer, bubbleRect);
+                LastBubbleRect = _bubble.LastRect;
+            }
+
+            top += bubbleRows;
+            mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
+        }
+
+        MascotCanvasTrack? track = Pack.TrackFor(state) ?? Pack.TrackFor(MascotPackState.Idle);
+        if (track is null || track.Frames.Length == 0)
+        {
+            return;
+        }
+
+        long frameMs = reduced ? 0 : (NowMs >= 0 ? NowMs : Tick * 80);
+        _canvas.Background = PackedColor.Default;
+        _canvas.Center = true;
+        _canvas.Frame = track.FrameAt(frameMs);
+        _canvas.Paint(buffer, new Rect(innerX, top, Math.Max(0, innerWidth), Math.Max(0, mascotHeight)));
+
+        if (!reduced && entrance < 1.0)
+        {
+            PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
         }
     }
 

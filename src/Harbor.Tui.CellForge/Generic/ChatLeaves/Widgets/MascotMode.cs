@@ -6,11 +6,14 @@ public enum MascotMode : byte
     /// <summary>One trailing-edge row inside the status footer (default).</summary>
     Footer = 0,
 
-    /// <summary>A dedicated 3-row cat panel beside the composer.</summary>
+    /// <summary>A dedicated 3-row cat panel beside the composer, or the 3D sidebar canvas.</summary>
     Panel,
 
     /// <summary>No mascot at all.</summary>
     Off,
+
+    /// <summary>Kitty graphics experiment; the half-block canvas is the safe fallback.</summary>
+    Kitty,
 }
 
 /// <summary>
@@ -44,7 +47,8 @@ public static class MascotModeEnv
         return mode?.Trim().ToLowerInvariant() switch
         {
             "off" => MascotMode.Off,
-            "panel" => MascotMode.Panel,
+            "panel" or "3d" => MascotMode.Panel,
+            "kitty" => MascotMode.Kitty,
             _ => MascotMode.Footer,
         };
     }

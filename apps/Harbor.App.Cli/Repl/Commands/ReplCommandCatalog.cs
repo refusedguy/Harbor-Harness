@@ -114,6 +114,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new ContextCommand());
         catalog.Register(new EditorCommand());
         catalog.Register(new UndoCommand());
+        catalog.Register(new BoopCommand());
         return catalog;
     }
 }

@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Repl;
@@ -24,7 +25,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
         Mascot: stored.Mascot switch
         {
-            MascotDisplay.Panel => MascotMode.Panel,
+            MascotDisplay.Panel or MascotDisplay.ThreeD => MascotMode.Panel,
+            MascotDisplay.Kitty => MascotMode.Kitty,
             MascotDisplay.Off => MascotMode.Off,
             _ => MascotMode.Footer,
         },
@@ -34,7 +36,15 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         PluginsEnabled: stored.PluginsEnabled,
         SkillFreshnessPill: stored.SkillFreshnessPill,
         ShowDiagnostics: stored.ShowDiagnostics,
-        ShowTrace: stored.ShowTrace);
+        ShowTrace: stored.ShowTrace,
+        Quips: stored.Quips switch
+        {
+            QuipsDisplay.RuMemes => MascotQuipMode.RuMemes,
+            QuipsDisplay.En => MascotQuipMode.En,
+            _ => MascotQuipMode.Off,
+        },
+        QuipLocale: string.IsNullOrWhiteSpace(stored.QuipLocale) ? "auto" : stored.QuipLocale,
+        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack);
 
     public Result Save(UiSettings settings)
     {
@@ -51,10 +61,19 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
                 Mascot = settings.Mascot switch
                 {
-                    MascotMode.Panel => MascotDisplay.Panel,
+                    MascotMode.Panel => MascotDisplay.ThreeD,
+                    MascotMode.Kitty => MascotDisplay.Kitty,
                     MascotMode.Off => MascotDisplay.Off,
                     _ => MascotDisplay.Footer,
                 },
+                Quips = settings.Quips switch
+                {
+                    MascotQuipMode.RuMemes => QuipsDisplay.RuMemes,
+                    MascotQuipMode.En => QuipsDisplay.En,
+                    _ => QuipsDisplay.Off,
+                },
+                QuipLocale = settings.QuipLocale,
+                MascotPack = settings.MascotPack,
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

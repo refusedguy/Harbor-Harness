@@ -1,4 +1,5 @@
 using System.Text;
+using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -45,6 +46,9 @@ public sealed class SettingsWindow
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
     private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
+    private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
+    private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
+    private static readonly string[] PackChoices = [MascotPack.BuiltInId];
 
     private static readonly Control[][] ControlsByCategory =
     [
@@ -58,6 +62,9 @@ public sealed class SettingsWindow
             new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
             new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
             new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
+            new("quips", "Quips", ControlKind.Choice, QuipChoices),
+            new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
+            new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
             new("resumeCwd", "Resume working directory", ControlKind.Toggle),
         ],
         [
@@ -283,8 +290,8 @@ public sealed class SettingsWindow
             return false;
         }
 
-        IReadOnlyList<string>? options = control.Options;
-        if (options is null || options.Count == 0)
+        IReadOnlyList<string> options = OptionsOf(control);
+        if (options.Count == 0)
         {
             return false;
         }
@@ -304,6 +311,37 @@ public sealed class SettingsWindow
         return SetValue(control, options[next]);
     }
 
+    private IReadOnlyList<string> OptionsOf(Control control)
+    {
+        if (control.Id == "mascotPack")
+        {
+            var packs = new List<string>(1 + _context.MascotPacks.Count) { MascotPack.BuiltInId };
+            foreach (string pack in _context.MascotPacks)
+            {
+                if (!string.IsNullOrWhiteSpace(pack) && !packs.Contains(pack, StringComparer.OrdinalIgnoreCase))
+                {
+                    packs.Add(pack);
+                }
+            }
+            return packs;
+        }
+
+        if (control.Id == "quipLocale" && _context.QuipLocales.Count > 0)
+        {
+            var locales = new List<string>(QuipLocaleChoices);
+            foreach (string locale in _context.QuipLocales)
+            {
+                if (!string.IsNullOrWhiteSpace(locale) && !locales.Contains(locale, StringComparer.OrdinalIgnoreCase))
+                {
+                    locales.Add(locale);
+                }
+            }
+            return locales;
+        }
+
+        return control.Options ?? Array.Empty<string>();
+    }
+
     private bool SetValue(Control control, string value)
     {
         UiSettings current = _controller.Current;
@@ -313,6 +351,9 @@ public sealed class SettingsWindow
             "tokenDetail" => current with { TokenMode = UiSettings.ParseTokenMode(value) },
             "sidebar" => current with { Sidebar = UiSettings.ParseSidebar(value) },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
+            "quips" => current with { Quips = UiSettings.ParseQuips(value) },
+            "quipLocale" => current with { QuipLocale = value },
+            "mascotPack" => current with { MascotPack = value },
             "resumeCwd" => current with { ResumeCwd = value == "1" },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
@@ -333,12 +374,10 @@ public sealed class SettingsWindow
         "theme" => settings.Theme,
         "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
         "sidebar" => UiSettings.ToWire(settings.Sidebar),
-        "mascot" => settings.Mascot switch
-        {
-            MascotMode.Panel => "panel",
-            MascotMode.Off => "off",
-            _ => "footer",
-        },
+        "mascot" => UiSettings.ToWire(settings.Mascot),
+        "quips" => UiSettings.ToWire(settings.Quips),
+        "quipLocale" => settings.QuipLocale,
+        "mascotPack" => settings.MascotPack,
         "resumeCwd" => settings.ResumeCwd ? "1" : "0",
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",

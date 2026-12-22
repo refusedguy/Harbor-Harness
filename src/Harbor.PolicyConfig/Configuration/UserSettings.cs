@@ -17,15 +17,44 @@ public enum TokenDisplayMode
 [JsonConverter(typeof(JsonStringEnumConverter<MascotDisplay>))]
 public enum MascotDisplay
 {
-    /// <summary>Trailing edge of the status footer.</summary>
+    /// <summary>Compact 8x1 mascot at the trailing edge of the status footer.</summary>
     [JsonStringEnumMemberName("footer")]
     Footer,
 
-    /// <summary>Dedicated panel beside the composer.</summary>
+    /// <summary>Legacy dedicated 3-row cat panel beside the composer.</summary>
     [JsonStringEnumMemberName("panel")]
     Panel,
 
+    /// <summary>Animated 3D/half-block canvas at the bottom of the sidebar.</summary>
+    [JsonStringEnumMemberName("3d")]
+    ThreeD,
+
+    /// <summary>Compact 8x1 footer spelling.</summary>
+    [JsonStringEnumMemberName("compact")]
+    Compact,
+
+    /// <summary>Kitty graphics experiment with half-block fallback.</summary>
+    [JsonStringEnumMemberName("kitty")]
+    Kitty,
+
     /// <summary>No mascot.</summary>
+    [JsonStringEnumMemberName("off")]
+    Off,
+}
+
+/// <summary>Local mascot quip mode (no LLM call).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<QuipsDisplay>))]
+public enum QuipsDisplay
+{
+    /// <summary>Russian meme quips.</summary>
+    [JsonStringEnumMemberName("ru-memes")]
+    RuMemes,
+
+    /// <summary>Neutral English/localized quips.</summary>
+    [JsonStringEnumMemberName("en")]
+    En,
+
+    /// <summary>No quips.</summary>
     [JsonStringEnumMemberName("off")]
     Off,
 }
@@ -53,9 +82,21 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "auto";
 
-    /// <summary>Footer, panel, or off.</summary>
+    /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
     public MascotDisplay Mascot { get; init; } = MascotDisplay.Footer;
+
+    /// <summary>Local quip mode: RU-memes, EN or off.</summary>
+    [JsonPropertyName("quips")]
+    public QuipsDisplay Quips { get; init; } = QuipsDisplay.Off;
+
+    /// <summary>Quip locale override (<c>auto</c> or a locale such as <c>en</c>, <c>ru</c>, <c>de</c>).</summary>
+    [JsonPropertyName("quipLocale")]
+    public string QuipLocale { get; init; } = "auto";
+
+    /// <summary>Selected custom mascot pack id, or <c>builtin</c>.</summary>
+    [JsonPropertyName("mascotPack")]
+    public string MascotPack { get; init; } = "builtin";
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
@@ -109,7 +150,13 @@ public sealed record UserSettings
         if (!Enum.IsDefined(TokenDisplay))
             (errors ??= new List<string>(2)).Add("settings.tokenDisplayMode must be compact or detailed");
         if (!Enum.IsDefined(Mascot))
-            (errors ??= new List<string>(2)).Add("settings.mascot must be footer, panel or off");
+            (errors ??= new List<string>(2)).Add("settings.mascot must be footer, panel, 3d, compact, kitty or off");
+        if (!Enum.IsDefined(Quips))
+            (errors ??= new List<string>(2)).Add("settings.quips must be ru-memes, en or off");
+        if (string.IsNullOrWhiteSpace(QuipLocale))
+            (errors ??= new List<string>(2)).Add("settings.quipLocale must not be empty");
+        if (string.IsNullOrWhiteSpace(MascotPack))
+            (errors ??= new List<string>(2)).Add("settings.mascotPack must not be empty");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
@@ -139,8 +186,17 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar visibility mode.</summary>
     [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
 
-    /// <summary>Footer, panel, or off.</summary>
+    /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
+
+    /// <summary>Local quip mode: RU-memes, EN or off.</summary>
+    [JsonPropertyName("quips")] public QuipsDisplay? Quips { get; set; }
+
+    /// <summary>Quip locale override.</summary>
+    [JsonPropertyName("quipLocale")] public string? QuipLocale { get; set; }
+
+    /// <summary>Selected custom mascot pack id.</summary>
+    [JsonPropertyName("mascotPack")] public string? MascotPack { get; set; }
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
@@ -183,6 +239,9 @@ public sealed class UserSettingsRaw
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
             SidebarMode = SidebarMode ?? defaults.SidebarMode,
             Mascot = Mascot ?? defaults.Mascot,
+            Quips = Quips ?? defaults.Quips,
+            QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
+            MascotPack = string.IsNullOrWhiteSpace(MascotPack) ? defaults.MascotPack : MascotPack.Trim(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -204,6 +263,9 @@ public sealed class UserSettingsRaw
         ShowSidebar = settings.ShowSidebar,
         SidebarMode = settings.SidebarMode,
         Mascot = settings.Mascot,
+        Quips = settings.Quips,
+        QuipLocale = settings.QuipLocale,
+        MascotPack = settings.MascotPack,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

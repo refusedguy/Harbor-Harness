@@ -92,13 +92,18 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
         await Assert.That(store.Saves).IsEqualTo(2);
 
-        // Down to toggle and flip it.
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        // Down to the new Appearance controls, then to the Resume toggle.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quip locale
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot pack
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // resume toggle
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.ResumeCwd).IsTrue();
-        await Assert.That(store.Saves).IsEqualTo(3);
+        await Assert.That(store.Saves).IsEqualTo(4);
 
         var buffer = TestRender.Buffer(100, 30);
         window.Paint(buffer, new Rect(0, 0, 100, 30));
@@ -110,6 +115,31 @@ public class SettingsAndOverlayTests
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task SettingsWindow_AppearanceSelectsCustomMascotPackAndModes()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var context = new SettingsContext { MascotPacks = ["custom-demo"], QuipLocales = ["es"] };
+        var window = new SettingsWindow(controller, context);
+        window.Open();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // tokens
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left)); // compact -> 3d
+        await Assert.That(UiSettings.ToWire(controller.Current.Mascot)).IsEqualTo("3d");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> ru-memes
+        await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // locale
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // pack
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // builtin -> custom-demo
+        await Assert.That(controller.Current.MascotPack).IsEqualTo("custom-demo");
+        await Assert.That(store.Value.MascotPack).IsEqualTo("custom-demo");
     }
 
     [Test]

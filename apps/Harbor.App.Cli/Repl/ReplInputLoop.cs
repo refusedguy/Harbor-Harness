@@ -6,6 +6,7 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Attachments;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -426,6 +427,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // or the sidebar beneath.
                 if (HasModalBarrierForMouse())
                 {
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
+                    && host.TryHandleMascotClick(evt.Mouse.Column, evt.Mouse.Row))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
                     break;
                 }
 
@@ -1404,6 +1413,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             host._lastIdleAbortMs = -1;
             host.Coordinator.RequestCancel(host.Agent);
             host.Pipeline.AbortAndRestoreQueuedToComposer(); // abort drops the queue but returns the newest payload to the composer (O7 #1176) — never sent after a kill
+            host.NotifyMascotQuip(MascotQuipEvent.Abort);
             host.Bridge.AppendSystemLine(resolved == ChatAction.Abort
                 ? "^C — прерываю текущий ход…"
                 : "Esc — прерываю текущий ход…");

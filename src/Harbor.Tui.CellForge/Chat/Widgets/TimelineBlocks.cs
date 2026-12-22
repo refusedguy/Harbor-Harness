@@ -13,6 +13,9 @@ public sealed class ChatTimelinePanel : Rendering.Panel
 
     public VirtualizedChatTimeline Timeline { get; } = new();
 
+    /// <summary>Empty-session welcome splash painted inside this timeline rect.</summary>
+    public WelcomeSplashPanel Welcome { get; } = new();
+
     /// <summary>Deterministic test seam: when set, every paint reads this tick instead of advancing.</summary>
     internal long? FixedTick { get; set; }
 
@@ -20,6 +23,11 @@ public sealed class ChatTimelinePanel : Rendering.Panel
     {
         Timeline.CurrentTick = FixedTick ?? Timeline.CurrentTick + 1;
         Timeline.Paint(buffer, Rect);
+        if (Timeline.Count == 0 && Welcome.Enabled)
+        {
+            Welcome.NowMs = Timeline.NowMs >= 0 ? Timeline.NowMs : Timeline.CurrentTick * 80;
+            Welcome.Paint(buffer, Rect, empty: true);
+        }
     }
 }
 

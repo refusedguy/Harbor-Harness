@@ -1,0 +1,32 @@
+{
+  "name": "custom-mascot",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "welcome": true,
+  "quips": "en",
+  "quipLocale": "es",
+  "mascotPackFile": "../../../samples/mascots/custom-demo.json",
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "frame" },
+    { "op": "quip", "name": "subagents", "count": 2 },
+    { "op": "frame" },
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "hello", "id": "u1" },
+        { "role": "assistant", "text": "world", "id": "a1" }
+      ]
+    },
+    { "op": "tick", "ms": 6000 },
+    { "op": "quip", "name": "boop" },
+    { "op": "frame" },
+    { "op": "mascotPack", "name": "builtin" },
+    { "op": "frame" }
+  ]
+}

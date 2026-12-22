@@ -68,7 +68,11 @@ public sealed record UiDebugScenario(
     string SessionId = "s1",
     string SessionTitle = "headless session",
     int ContextWindow = 0,
-    IReadOnlyList<UiDebugStep>? Steps = null)
+    IReadOnlyList<UiDebugStep>? Steps = null,
+    bool Welcome = false,
+    string Quips = "off",
+    string QuipLocale = "auto",
+    string MascotPackFile = "")
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -138,6 +142,10 @@ public static class UiDebugScenarioParser
         string sessionId = "s1";
         string sessionTitle = "headless session";
         int contextWindow = 0;
+        bool welcome = false;
+        string quips = "off";
+        string quipLocale = "auto";
+        string mascotPackFile = string.Empty;
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -151,7 +159,8 @@ public static class UiDebugScenarioParser
 
                 return Result.Success(new UiDebugScenario(
                     name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
-                    model, provider, agent, sessionId, sessionTitle, contextWindow, steps));
+                    model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
+                    welcome, quips, quipLocale, mascotPackFile));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -302,6 +311,38 @@ public static class UiDebugScenarioParser
                     }
 
                     contextWindow = windowValue;
+                    break;
+                case "welcome":
+                    if (!TryBool(ref reader, out bool welcomeValue, out string? welcomeError))
+                    {
+                        return Result.Failure<UiDebugScenario>(welcomeError!);
+                    }
+
+                    welcome = welcomeValue;
+                    break;
+                case "quips":
+                    if (!TryString(ref reader, out string? quipsValue, out string? quipsError))
+                    {
+                        return Result.Failure<UiDebugScenario>(quipsError!);
+                    }
+
+                    quips = quipsValue ?? "off";
+                    break;
+                case "quipLocale":
+                    if (!TryString(ref reader, out string? localeValue, out string? localeError))
+                    {
+                        return Result.Failure<UiDebugScenario>(localeError!);
+                    }
+
+                    quipLocale = localeValue ?? "auto";
+                    break;
+                case "mascotPackFile":
+                    if (!TryString(ref reader, out string? packFileValue, out string? packFileError))
+                    {
+                        return Result.Failure<UiDebugScenario>(packFileError!);
+                    }
+
+                    mascotPackFile = packFileValue ?? string.Empty;
                     break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)

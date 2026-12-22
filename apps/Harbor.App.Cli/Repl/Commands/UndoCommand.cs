@@ -3,6 +3,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Sessions;
 using Harbor.App.Cli.Commands;
+using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -107,6 +108,10 @@ internal sealed class UndoCommand : IReplCommand
 
         host.Bridge.AppendSystemLine(
             $"↶ undone {removed} message{(removed == 1 ? string.Empty : "s")}");
+        if (host is CellForgeReplRunner undoRunner)
+        {
+            undoRunner.NotifyMascotQuip(MascotQuipEvent.Undo);
+        }
 
         // A session that edited files through the write decorator keeps its
         // pre-image journal under <workspace>/.rewind/<session-id>; restore it

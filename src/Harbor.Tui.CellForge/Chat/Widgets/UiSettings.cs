@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -33,7 +34,10 @@ public sealed record UiSettings(
     bool PluginsEnabled = true,
     bool SkillFreshnessPill = true,
     bool ShowDiagnostics = true,
-    bool ShowTrace = true)
+    bool ShowTrace = true,
+    MascotQuipMode Quips = MascotQuipMode.Off,
+    string QuipLocale = "auto",
+    string MascotPack = MascotPack.BuiltInId)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -49,7 +53,38 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
 
     /// <summary>Mascot choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> MascotChoices = ["footer", "panel", "off"];
+    public static readonly IReadOnlyList<string> MascotChoices = ["3d", "compact", "kitty", "off"];
+
+    /// <summary>Quip choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> QuipChoices = ["ru-memes", "en", "off"];
+
+    /// <summary>Built-in quip locales offered before any custom pack locales.</summary>
+    public static readonly IReadOnlyList<string> QuipLocaleChoices = ["auto", "en", "ru", "de", "es", "fr", "ja", "zh"];
+
+    /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
+    public static string ToWire(MascotMode mode) => mode switch
+    {
+        MascotMode.Panel => "3d",
+        MascotMode.Kitty => "kitty",
+        MascotMode.Off => "off",
+        _ => "compact",
+    };
+
+    /// <summary>Wire spelling of <see cref="Quips"/>.</summary>
+    public static string ToWire(MascotQuipMode mode) => mode switch
+    {
+        MascotQuipMode.RuMemes => "ru-memes",
+        MascotQuipMode.En => "en",
+        _ => "off",
+    };
+
+    /// <summary>Parses a quip mode wire value.</summary>
+    public static MascotQuipMode ParseQuips(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "ru-memes" or "rumemes" => MascotQuipMode.RuMemes,
+        "en" => MascotQuipMode.En,
+        _ => MascotQuipMode.Off,
+    };
 
     /// <summary>Wire spelling of <see cref="TokenMode"/>.</summary>
     public static string ToWire(TokenDetailMode mode) =>
@@ -77,10 +112,11 @@ public sealed record UiSettings(
         _ => SidebarMode.Auto,
     };
 
-    /// <summary>Parses a persisted mascot value; unknown values fall back to footer.</summary>
+    /// <summary>Parses a persisted mascot value; unknown values fall back to compact footer.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch
     {
-        "panel" => MascotMode.Panel,
+        "3d" or "panel" => MascotMode.Panel,
+        "kitty" => MascotMode.Kitty,
         "off" => MascotMode.Off,
         _ => MascotMode.Footer,
     };
@@ -101,7 +137,14 @@ public interface ISettingsStore
 }
 
 /// <summary>Read-only context shown on the Model settings page.</summary>
-public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "");
+public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "")
+{
+    /// <summary>Custom pack ids discovered under ~/.harbor/mascots.</summary>
+    public IReadOnlyList<string> MascotPacks { get; init; } = Array.Empty<string>();
+
+    /// <summary>Additional locales declared by discovered packs.</summary>
+    public IReadOnlyList<string> QuipLocales { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>
 public sealed class UiSettingsChangedEventArgs(UiSettings previous, UiSettings current) : EventArgs

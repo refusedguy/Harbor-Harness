@@ -34,6 +34,7 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Tui.CellForge.Mascot;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
@@ -383,6 +384,10 @@ internal sealed class CellForgeReplRunner(
 
     private SettingsWindow? _settingsWindow;
     private SettingsWindowLayer? _settingsLayer;
+    private MascotPackCatalog? _mascotCatalog;
+    private readonly Dictionary<string, MascotPack> _bakedMascotPacks = new(StringComparer.OrdinalIgnoreCase);
+    private MascotPack? _activeMascotPack;
+    private MascotQuips? _mascotQuips;
     private SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
 
@@ -573,11 +578,167 @@ internal sealed class CellForgeReplRunner(
     private SettingsWindow CreateSettingsWindow()
     {
         var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
-        var window = new SettingsWindow(
-            controller,
-            new SettingsContext(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
+        MascotPackCatalog catalog = LoadMascotCatalog();
+        var packIds = new List<string>(catalog.Packs.Count);
+        var locales = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (MascotPackConfig pack in catalog.Packs)
+        {
+            packIds.Add(pack.Id);
+            foreach (string locale in pack.Quips.Keys)
+            {
+                _ = locales.Add(locale);
+            }
+        }
+
+        var context = new SettingsContext(
+            sessionModel.Model,
+            sessionModel.ProviderId,
+            sessionModel.Agent)
+        {
+            MascotPacks = packIds,
+            QuipLocales = new List<string>(locales),
+        };
+        var window = new SettingsWindow(controller, context);
         controller.Changed += ApplySettingsChanged;
         return window;
+    }
+
+    private MascotPackCatalog LoadMascotCatalog()
+    {
+        if (_mascotCatalog is not null)
+        {
+            return _mascotCatalog;
+        }
+
+        Result<MascotPackCatalog> loaded = MascotPackLoader.LoadDirectory();
+        _mascotCatalog = loaded.IsSuccess ? loaded.Value : MascotPackCatalog.Empty;
+        return _mascotCatalog;
+    }
+
+    private MascotPack ResolveMascotPack(string packId)
+    {
+        if (string.IsNullOrWhiteSpace(packId)
+            || string.Equals(packId, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
+        {
+            return MascotPack.BuiltIn;
+        }
+
+        if (_bakedMascotPacks.TryGetValue(packId, out MascotPack? cached))
+        {
+            return cached;
+        }
+
+        MascotPackCatalog catalog = LoadMascotCatalog();
+        foreach (MascotPackConfig config in catalog.Packs)
+        {
+            if (!string.Equals(config.Id, packId, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Result<MascotPack> baked = MascotPackAdapter.Bake(config);
+            if (baked.IsSuccess)
+            {
+                _bakedMascotPacks[packId] = baked.Value;
+                return baked.Value;
+            }
+        }
+
+        return MascotPack.BuiltIn;
+    }
+
+    internal MascotQuips MascotQuipsEngine =>
+        _mascotQuips ??= new MascotQuips(MascotQuipMode.Off, "auto", MascotPack.BuiltIn, TimeProvider.System);
+
+    internal void ApplyMascotSettings(UiSettings current)
+    {
+        MascotPack pack = ResolveMascotPack(current.MascotPack);
+        _activeMascotPack = pack;
+        MascotQuips engine = MascotQuipsEngine;
+        engine.Update(current.Quips, current.QuipLocale, pack);
+        MascotPack panelPack = pack.IsBuiltIn ? MascotPack.Seal : pack;
+        if (Screen.Mascot is { } mascot)
+        {
+            mascot.Pack = panelPack;
+            mascot.Quips = engine;
+            mascot.ShowQuipBubble = true;
+        }
+
+        Screen.Status.FooterPack = pack;
+        Screen.Timeline.Welcome.Pack = panelPack;
+        Screen.Timeline.Welcome.Quips = engine;
+        Bridge.Quips = engine;
+        if (Screen.Timeline.Welcome.ModelLine.Length > 0)
+        {
+            EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
+        }
+    }
+
+    internal void EnableWelcomeSplash(string modelLine)
+    {
+        WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
+        welcome.Enabled = true;
+        welcome.Banner = $"Harbor — modular AI coding agent [{Harbor.App.Cli.Hosting.TuiMode.CellForgeId}]";
+        welcome.ModelLine = modelLine;
+        welcome.Pack = _activeMascotPack is { IsBuiltIn: false } pack ? pack : MascotPack.Seal;
+        welcome.Quips = MascotQuipsEngine;
+        _ = MascotQuipsEngine.OnWelcome();
+    }
+
+    internal void NotifyMascotQuip(MascotQuipEvent evt, int count = 0)
+    {
+        _ = MascotQuipsEngine.Trigger(evt, count);
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void Boop()
+    {
+        if (Screen.Mascot is { } mascot)
+        {
+            mascot.Boop();
+        }
+        else
+        {
+            _ = MascotQuipsEngine.OnBoop();
+            _status.SignalMascot(MascotReaction.SuccessBounce);
+        }
+
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal bool TryHandleMascotClick(int column, int row)
+    {
+        WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
+        if (welcome.Visible
+            && welcome.MascotRect.Width > 0
+            && welcome.MascotRect.Height > 0
+            && welcome.MascotRect.Contains(column, row))
+        {
+            Boop();
+            return true;
+        }
+
+        if (Screen.Mascot is { } mascot
+            && mascot.IsVisible
+            && mascot.Rect.Width > 0
+            && mascot.Rect.Height > 0
+            && mascot.Rect.Contains(column, row))
+        {
+            Boop();
+            return true;
+        }
+
+        Rect status = Screen.Status.Rect;
+        if (status.Width > 0
+            && status.Height > 0
+            && status.Contains(column, row)
+            && column >= status.Right - 16)
+        {
+            Boop();
+            return true;
+        }
+
+        return false;
     }
 
     private SessionPickerOverlay CreateSessionPicker()
@@ -638,6 +799,7 @@ internal sealed class CellForgeReplRunner(
         UiSettings current = Settings.Controller.Current;
         _vim.Enabled = current.VimEnabled;
         UpdateSidebarTokenMode(current.TokenMode);
+        ApplyMascotSettings(current);
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {
             TerminalColorPalette.Apply(HarborTheme.ByName(current.Theme));
@@ -659,6 +821,7 @@ internal sealed class CellForgeReplRunner(
         }
 
         UpdateSidebarTokenMode(next.TokenMode);
+        ApplyMascotSettings(next);
         Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
@@ -732,6 +895,8 @@ internal sealed class CellForgeReplRunner(
     internal void ApplyConnectionStatus(ReconnectStatus status)
     {
         bool changed;
+        bool lost = false;
+        bool restored = false;
         lock (_connectionLock)
         {
             changed = _connectionStatus != status;
@@ -744,17 +909,28 @@ internal sealed class CellForgeReplRunner(
                     if (!wasReconnecting)
                     {
                         _pendingDisconnectNotice = true;
+                        lost = true;
                     }
                 }
                 else if (wasReconnecting)
                 {
                     _pendingReconnectNotice = true;
+                    restored = true;
                 }
             }
         }
 
         if (changed)
         {
+            if (lost)
+            {
+                NotifyMascotQuip(MascotQuipEvent.Reconnecting);
+            }
+            else if (restored)
+            {
+                NotifyMascotQuip(MascotQuipEvent.Restored);
+            }
+
             _wake.Writer.TryWrite(null);
         }
     }

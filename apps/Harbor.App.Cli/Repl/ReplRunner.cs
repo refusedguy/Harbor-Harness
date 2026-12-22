@@ -436,12 +436,17 @@ internal sealed class ReplRunner
         // Explicit environment overrides win; settings only fill the default.
         if (Environment.GetEnvironmentVariable("HARBOR_MASCOT") is not null
             || Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE") is not null
-            || config.Settings.Mascot == MascotDisplay.Footer)
+            || config.Settings.Mascot is MascotDisplay.Footer or MascotDisplay.Compact)
         {
             return;
         }
 
-        string mode = config.Settings.Mascot == MascotDisplay.Panel ? "panel" : "off";
+        string mode = config.Settings.Mascot switch
+        {
+            MascotDisplay.ThreeD or MascotDisplay.Panel => "3d",
+            MascotDisplay.Kitty => "kitty",
+            _ => "off",
+        };
         Environment.SetEnvironmentVariable("HARBOR_MASCOT_MODE", mode);
     }
 
