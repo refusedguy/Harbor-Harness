@@ -552,18 +552,26 @@ public sealed class MascotPanel : Panel
         }
     }
 
-    private static MascotVisualState VisualStateForPackState(MascotPackState state) => state switch
+    private static readonly MascotVisualState[] PackVisualStates =
+    [
+        MascotVisualState.Idle,
+        MascotVisualState.Thinking,
+        MascotVisualState.Working,
+        MascotVisualState.Approval,
+        MascotVisualState.Subagents,
+        MascotVisualState.Reconnecting,
+        MascotVisualState.Error,
+        MascotVisualState.Sleep,
+        MascotVisualState.Boop,
+    ];
+
+    private static MascotVisualState VisualStateForPackState(MascotPackState state)
     {
-        MascotPackState.Idle => MascotVisualState.Idle,
-        MascotPackState.Thinking => MascotVisualState.Thinking,
-        MascotPackState.Working => MascotVisualState.Working,
-        MascotPackState.Approval => MascotVisualState.Approval,
-        MascotPackState.Subagents => MascotVisualState.Subagents,
-        MascotPackState.Reconnecting => MascotVisualState.Reconnecting,
-        MascotPackState.Error => MascotVisualState.Error,
-        MascotPackState.Sleep => MascotVisualState.Sleep,
-        MascotPackState.Boop => MascotVisualState.Boop,
-    };
+        int index = (int)state;
+        return (uint)index < (uint)PackVisualStates.Length
+            ? PackVisualStates[index]
+            : MascotVisualState.Idle;
+    }
 
     private static MascotPackState StateForMood(MascotMood mood)
     {
