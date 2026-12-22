@@ -118,8 +118,25 @@ internal static class ScreenPreviewHarness
     private static PreviewScenario[] BuildBrandScenarios()
     {
         var scenarios = new List<PreviewScenario>();
-        string[] candidates = ["seal", "portopus", "beacon"];
+        string[] candidates = ["portopus", "beacon", "bosun-cat", "hermit-shell", "seal"];
         string[] states = ["idle", "streaming", "subagents", "approval", "reconnecting", "error"];
+        string[] witnessStates =
+        [
+            "thinking",
+            "working",
+            "tool-read",
+            "tool-edit",
+            "tool-bash",
+            "cache-jackpot",
+            "high-context",
+            "compacting",
+            "restored",
+            "undo",
+            "aborted",
+            "usertyping",
+            "success",
+            "sleep",
+        ];
         foreach (string candidate in candidates)
         {
             scenarios.Add(new PreviewScenario(
@@ -165,6 +182,20 @@ internal static class ScreenPreviewHarness
                 Kind: PreviewKind.Brand,
                 MascotCandidate: candidate,
                 MascotState: "approval",
+                Quips: "en"));
+        }
+
+        foreach (string state in witnessStates)
+        {
+            scenarios.Add(new PreviewScenario(
+                $"brand-portopus-{state}",
+                140,
+                40,
+                true,
+                MascotMode.Panel,
+                Kind: PreviewKind.Brand,
+                MascotCandidate: "portopus",
+                MascotState: state,
                 Quips: "en"));
         }
 
@@ -535,7 +566,7 @@ internal static class ScreenPreviewHarness
         var composer = new ComposerController();
         composer.Buffer.InsertText("fix the parser|");
         MascotCandidateId candidate = string.IsNullOrWhiteSpace(scenario.MascotCandidate)
-            ? MascotCandidateId.HarborSeal
+            ? MascotCandidateId.Portopus
             : MascotCandidates.Parse(scenario.MascotCandidate);
         MascotPack renderPack = scenario.CustomPack ? BuildCustomDemoPack() : MascotPack.ForCandidate(candidate);
         MascotVisualState? pinned = null;
@@ -547,17 +578,26 @@ internal static class ScreenPreviewHarness
 
         StatusBarMode mode = pinned switch
         {
-            MascotVisualState.Thinking => StatusBarMode.Running,
-            MascotVisualState.Working or MascotVisualState.Subagents => StatusBarMode.Running,
+            MascotVisualState.Thinking or MascotVisualState.Streaming => StatusBarMode.Running,
+            MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.ToolBash => StatusBarMode.Running,
             MascotVisualState.Approval => StatusBarMode.AwaitingApproval,
+            MascotVisualState.Compacting => StatusBarMode.Compacting,
             _ => StatusBarMode.Idle,
         };
         AgentPhase phase = pinned switch
         {
-            MascotVisualState.Thinking => AgentPhase.Thinking,
-            MascotVisualState.Working or MascotVisualState.Subagents => AgentPhase.ToolCall,
-            MascotVisualState.Error => AgentPhase.Errored,
-            MascotVisualState.Success => AgentPhase.Succeeded,
+            MascotVisualState.Thinking or MascotVisualState.Streaming => AgentPhase.Thinking,
+            MascotVisualState.Working
+                or MascotVisualState.Subagents
+                or MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.ToolBash => AgentPhase.ToolCall,
+            MascotVisualState.Error or MascotVisualState.Abort => AgentPhase.Errored,
+            MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.CacheJackpot => AgentPhase.Succeeded,
             _ => AgentPhase.Auto,
         };
         var status = new StatusViewModel
@@ -621,11 +661,17 @@ internal static class ScreenPreviewHarness
             screen.Mascot.StateOverride = scenario.Boop ? null : pinned;
             screen.Mascot.Reconnecting = pinned == MascotVisualState.Reconnecting;
             screen.Mascot.ActiveSubagents = pinned == MascotVisualState.Subagents ? 2 : 0;
+            screen.Mascot.ActiveTools = (pinned is MascotVisualState.ToolRead
+                or MascotVisualState.ToolEdit
+                or MascotVisualState.ToolBash)
+                ? 1
+                : 0;
         }
 
         WelcomeSplashPanel welcome = screen.Timeline.Welcome;
         welcome.Enabled = scenario.Welcome;
         welcome.Pack = renderPack;
+        welcome.CandidateOverride = candidate;
         welcome.Quips = quips;
         welcome.ColorModeOverride = MascotColorMode.TrueColor;
         welcome.WindowFocused = true;
@@ -650,6 +696,26 @@ internal static class ScreenPreviewHarness
         else if (pinned == MascotVisualState.Error)
         {
             _ = quips.OnError();
+        }
+        else if (pinned == MascotVisualState.CacheJackpot)
+        {
+            _ = quips.OnCacheHit(92);
+        }
+        else if (pinned == MascotVisualState.HighContext)
+        {
+            _ = quips.OnContextUsage(85);
+        }
+        else if (pinned == MascotVisualState.Restored)
+        {
+            _ = quips.OnConnectionRestored();
+        }
+        else if (pinned == MascotVisualState.Undo)
+        {
+            _ = quips.OnUndo();
+        }
+        else if (pinned == MascotVisualState.Abort)
+        {
+            _ = quips.OnAbort();
         }
 
         screen.Status.FooterPack = renderPack;

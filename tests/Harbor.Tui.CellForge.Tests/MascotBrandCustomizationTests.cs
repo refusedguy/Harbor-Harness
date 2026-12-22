@@ -127,10 +127,17 @@ public sealed class MascotBrandCustomizationTests
         await Assert.That(bubble.Lines.Count).IsGreaterThanOrEqualTo(1);
         await Assert.That(bubble.Lines.Count).IsLessThanOrEqualTo(2);
         var buffer = TestRender.Buffer(40, 10);
+        Cell panelCell = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: GenericPalette.Panel));
+        buffer.FillAll(panelCell);
         bubble.Paint(buffer, new Rect(1, 1, 30, 4));
         await Assert.That(bubble.LastRect.Width).IsGreaterThan(0);
         await Assert.That(bubble.LastRect.X).IsEqualTo(1);
         await Assert.That(bubble.LastRect.Y).IsEqualTo(1);
+        Cell frameCell = buffer.Get(bubble.LastRect.X, bubble.LastRect.Y);
+        await Assert.That(PackedColor.FromRaw(frameCell.Bg)).IsEqualTo(GenericPalette.Panel);
+        Cell textCell = buffer.Get(bubble.LastRect.X + 1, bubble.LastRect.Y + 1);
+        await Assert.That(PackedColor.FromRaw(textCell.Fg)).IsEqualTo(PackedColor.FromRaw(MascotPalette.White.Raw));
+        await Assert.That(PackedColor.FromRaw(textCell.Bg)).IsEqualTo(GenericPalette.Panel);
 
         MascotCanvasFrame frame = MascotPack.Seal.TrackFor(MascotPackState.Idle)!.Frames[0];
         var canvas = new MascotCanvas { Frame = frame, Center = true };

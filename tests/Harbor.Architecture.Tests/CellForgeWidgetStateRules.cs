@@ -118,6 +118,7 @@ public sealed class CellForgeWidgetStateRules
         ["ImageBlock.Dimensions"] = "detected dimensions of a present image; null = not detected yet",
         ["LeaderKeyRouter.PendingMsg"] = "converted with the TakePendingMsg() method return — a different form",
         ["ListPromptItem.Parent"] = "tree-structure link; null means root node, non-null means child of that group",
+        ["MascotPanel.Images"] = "host-injected image sink; null or disabled keeps the hybrid cell fallback",
         ["SessionTabStripPanel.Dispatch"] = "host callback — nothing to branch on, only to invoke",
         ["SideBarPanel.Slots"] = "plugin-contributed slots; null means no plugin contributed any",
         ["StatusPanel.AnimationClock"] = "host-injected clock driving transitions",
@@ -127,6 +128,8 @@ public sealed class CellForgeWidgetStateRules
         ["ToolCallBlock.LiveSuffix"] = "settable one-shot status suffix; empty draws nothing",
         ["ToolResultBody.DiffText"] = "'this tool produced no diff' is data about a present result body",
         ["VirtualizedChatTimeline.InlineImages"] = "host-injected image sink",
+        ["WelcomeSplashPanel.CandidateOverride"] = "host-selected 3D candidate override; null falls back to the pack's candidate",
+        ["WelcomeSplashPanel.Images"] = "host-injected image sink; null or disabled keeps the hybrid cell fallback",
     };
 
     /// <summary>

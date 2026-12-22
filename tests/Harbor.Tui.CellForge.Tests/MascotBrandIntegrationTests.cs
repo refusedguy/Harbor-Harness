@@ -51,17 +51,23 @@ public sealed class MascotBrandIntegrationTests
     }
 
     [Test]
-    public async Task CandidateEnvironment_ResolvesSealDefaultAndAllThreeCandidates()
+    public async Task CandidateEnvironment_ResolvesPortopusDefaultAndAllFiveCandidates()
     {
-        await Assert.That(MascotEnvironment.ResolveCandidate(_ => null)).IsEqualTo(MascotCandidateId.HarborSeal);
+        await Assert.That(MascotEnvironment.ResolveCandidate(_ => null)).IsEqualTo(MascotCandidateId.Portopus);
         await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "portopus" : null))
             .IsEqualTo(MascotCandidateId.Portopus);
         await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "beacon-buoy" : null))
             .IsEqualTo(MascotCandidateId.BeaconBuoy);
+        await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "bosun-cat" : null))
+            .IsEqualTo(MascotCandidateId.BosunCat);
+        await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "hermit-shell" : null))
+            .IsEqualTo(MascotCandidateId.HermitShell);
         await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "unknown" : null))
-            .IsEqualTo(MascotCandidateId.HarborSeal);
+            .IsEqualTo(MascotCandidateId.Portopus);
         await Assert.That(MascotCandidates.TryParse("seal", out MascotCandidateId seal)).IsTrue();
         await Assert.That(seal).IsEqualTo(MascotCandidateId.HarborSeal);
+        await Assert.That(MascotCandidates.TryParse("crab", out MascotCandidateId crab)).IsTrue();
+        await Assert.That(crab).IsEqualTo(MascotCandidateId.HermitShell);
         await Assert.That(MascotCandidates.TryParse("nope", out _)).IsFalse();
         await Assert.That(MascotPack.BuiltIn.IsThreeD).IsFalse();
         await Assert.That(MascotPack.Seal.IsThreeD).IsTrue();
@@ -87,17 +93,20 @@ public sealed class MascotBrandIntegrationTests
             MascotEngine engine = panel.Engine ?? throw new InvalidOperationException("missing engine");
             ulong idleHash = engine.FrameHash;
             hashes.Add(idleHash);
-            bool hasBlock = false;
+            bool hasHybridGlyph = false;
             for (int y = panel.Mascot3DRect.Y; y < panel.Mascot3DRect.Bottom; y++)
             {
                 for (int x = panel.Mascot3DRect.X; x < panel.Mascot3DRect.Right; x++)
                 {
                     Cell cell = buffer.Get(x, y);
-                    hasBlock |= cell.Rune is MascotCell.UpperHalfBlock or MascotCell.LowerHalfBlock or MascotCell.FullBlock;
+                    int rune = cell.Rune;
+                    hasHybridGlyph |= (rune is MascotCell.UpperHalfBlock or MascotCell.LowerHalfBlock or MascotCell.FullBlock)
+                        || (rune >= 0x258C && rune <= 0x259F)
+                        || (rune >= 0x2800 && rune <= 0x28FF);
                 }
             }
 
-            await Assert.That(hasBlock).IsTrue();
+            await Assert.That(hasHybridGlyph).IsTrue();
 
             panel.StateOverride = MascotVisualState.Approval;
             panel.NowMs += 85;
@@ -241,6 +250,7 @@ public sealed class MascotBrandIntegrationTests
             WelcomeSplashPanel welcome = screen.Timeline.Welcome;
             welcome.Enabled = true;
             welcome.Pack = MascotPack.ForCandidate(candidate);
+            welcome.CandidateOverride = candidate;
             welcome.Quips = quips;
             welcome.ColorModeOverride = MascotColorMode.TrueColor;
             welcome.WindowFocused = true;
@@ -275,6 +285,105 @@ public sealed class MascotBrandIntegrationTests
         }
 
         await Assert.That(hashes.Count).IsEqualTo(MascotCandidates.Count);
+    }
+
+    [Test]
+    public async Task MascotSurface_KittyModePlacesHiResPng_AndFallsBackToCells()
+    {
+        var surface = new MascotSurface(MascotCandidateId.Portopus, MascotColorMode.TrueColor, reducedMotion: true);
+        _ = surface.Tick(0, true);
+        var buffer = TestRender.Buffer(40, 20);
+        var sink = new RecordingImageSink();
+        surface.SetInlineImages(sink, kittyMode: true);
+        var rect = new Rect(0, 0, 40, 20);
+        surface.Paint(buffer, rect);
+        await Assert.That(sink.EncodeCalls).IsEqualTo(1);
+        await Assert.That(sink.PlaceCalls).IsEqualTo(1);
+        await Assert.That(sink.LastMime).IsEqualTo("image/png");
+        await Assert.That(sink.LastPayload).IsNotNull();
+        await Assert.That(sink.LastPayload!.AsSpan(0, 8).SequenceEqual(MascotPngEncoder.Signature)).IsTrue();
+        await Assert.That(sink.LastRect.Width).IsEqualTo(28);
+        await Assert.That(sink.LastRect.Height).IsEqualTo(9);
+
+        surface.Paint(buffer, rect);
+        await Assert.That(sink.EncodeCalls).IsEqualTo(1);
+        await Assert.That(sink.PlaceCalls).IsEqualTo(2);
+
+        sink.Enabled = false;
+        surface.Paint(buffer, rect);
+        await Assert.That(sink.PlaceCalls).IsEqualTo(2);
+        bool hasHybridGlyph = false;
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 40; x++)
+            {
+                int rune = buffer.Get(x, y).Rune;
+                hasHybridGlyph |= rune is MascotCell.UpperHalfBlock or MascotCell.LowerHalfBlock or MascotCell.FullBlock
+                    || (rune >= 0x258C && rune <= 0x259F)
+                    || (rune >= 0x2800 && rune <= 0x28FF);
+            }
+        }
+
+        await Assert.That(hasHybridGlyph).IsTrue();
+
+        var failing = new RecordingImageSink { FailEncode = true };
+        surface.SetInlineImages(failing, kittyMode: true);
+        var fallbackBuffer = TestRender.Buffer(40, 20);
+        surface.Paint(fallbackBuffer, rect);
+        await Assert.That(failing.PlaceCalls).IsEqualTo(0);
+        await Assert.That(GridDump.Cells(fallbackBuffer)).IsNotEqualTo(GridDump.Cells(TestRender.Buffer(40, 20)));
+    }
+
+    private sealed class RecordingImageSink : IInlineImageSink
+    {
+        public bool Enabled { get; set; } = true;
+
+        public bool FailEncode { get; set; }
+
+        public int EncodeCalls { get; private set; }
+
+        public int PlaceCalls { get; private set; }
+
+        public string LastMime { get; private set; } = string.Empty;
+
+        public byte[]? LastPayload { get; private set; }
+
+        public Rect LastRect { get; private set; }
+
+        public bool TryEncode(string name, string mimeType, ReadOnlySpan<byte> data, int cols, int rows, out byte[]? payload) =>
+            TryEncode(name, mimeType, data, cols, rows, 0, out payload);
+
+        public bool TryEncode(
+            string name,
+            string mimeType,
+            ReadOnlySpan<byte> data,
+            int cols,
+            int rows,
+            int zIndex,
+            out byte[]? payload)
+        {
+            EncodeCalls++;
+            LastMime = mimeType;
+            if (FailEncode || data.IsEmpty)
+            {
+                payload = null;
+                return false;
+            }
+
+            payload = data.ToArray();
+            return true;
+        }
+
+        public Rect ClipToFrame(Rect cellRect) => cellRect;
+
+        public void Place(Rect cellRect, ReadOnlyMemory<byte> payload) => Place(cellRect, payload, 0);
+
+        public void Place(Rect cellRect, ReadOnlyMemory<byte> payload, int zIndex)
+        {
+            PlaceCalls++;
+            LastRect = cellRect;
+            LastPayload = payload.ToArray();
+        }
     }
 
     [Test]

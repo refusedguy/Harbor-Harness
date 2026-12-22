@@ -1,4 +1,8 @@
 using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Text;
 using Harbor.Tui.CellForge.Brand;
 using TUnit.Assertions;
@@ -9,7 +13,8 @@ namespace Harbor.Tui.CellForge.Tests;
 /// <summary>
 /// Brand mascot engine contract tests: fixed 8-cell footers, adaptive color
 /// fallbacks, deterministic frame output, paused/reduced-motion behavior,
-/// micro-physics easter eggs, baked frame tables/player and Kitty guard.
+/// micro-physics easter eggs, baked frame tables/player, custom SDF model,
+/// hi-res PNG/Kitty encoding and the Kitty environment guard.
 /// </summary>
 public sealed class BrandSdfMascotTests
 {
@@ -30,8 +35,18 @@ public sealed class BrandSdfMascotTests
             .IsEqualTo("[(•_•)]");
         await Assert.That(MascotCandidates.FooterGlyph(MascotCandidateId.BeaconBuoy, MascotVisualState.Reconnecting).TrimEnd())
             .IsEqualTo("[!_!]");
+        await Assert.That(MascotCandidates.FooterGlyph(MascotCandidateId.BosunCat, MascotVisualState.Approval).TrimEnd())
+            .IsEqualTo("( ★ᴥ★ )");
+        await Assert.That(MascotCandidates.FooterGlyph(MascotCandidateId.BosunCat, MascotVisualState.Sleep).TrimEnd())
+            .IsEqualTo("( -ᴥ- )z");
+        await Assert.That(MascotCandidates.FooterGlyph(MascotCandidateId.HermitShell, MascotVisualState.Idle).TrimEnd())
+            .IsEqualTo(">[_•_]>");
+        await Assert.That(MascotCandidates.FooterGlyph(MascotCandidateId.HermitShell, MascotVisualState.Approval).TrimEnd())
+            .IsEqualTo(">[>_<]>");
         await Assert.That(MascotCandidates.ApprovalCaption(MascotCandidateId.HarborSeal))
             .IsEqualTo("SEAL OF APPROVAL");
+        await Assert.That(MascotCandidates.Name(MascotCandidateId.BosunCat)).IsEqualTo("Bosun-Cat");
+        await Assert.That(MascotCandidates.Name(MascotCandidateId.HermitShell)).IsEqualTo("Hermit-Shell");
 
         for (int candidate = 0; candidate < MascotCandidates.Count; candidate++)
         {
@@ -57,6 +72,95 @@ public sealed class BrandSdfMascotTests
             MascotVisualState.Idle);
         await Assert.That(written).IsEqualTo(MascotCandidates.FooterWidth);
         await Assert.That(new string(buffer)).IsEqualTo(MascotCandidates.FooterGlyph(MascotCandidateId.HarborSeal, MascotVisualState.Idle));
+    }
+
+    [Test]
+    public async Task CandidateContract_DefaultsToPortopus_AndAcceptsAliases()
+    {
+        int candidateCount = MascotCandidates.Count;
+        int portopusId = (int)MascotCandidateId.Portopus;
+        int beaconId = (int)MascotCandidateId.BeaconBuoy;
+        int bosunId = (int)MascotCandidateId.BosunCat;
+        int hermitId = (int)MascotCandidateId.HermitShell;
+        int sealId = (int)MascotCandidateId.HarborSeal;
+        await Assert.That(candidateCount).IsEqualTo(5);
+        await Assert.That(portopusId).IsEqualTo(0);
+        await Assert.That(beaconId).IsEqualTo(1);
+        await Assert.That(bosunId).IsEqualTo(2);
+        await Assert.That(hermitId).IsEqualTo(3);
+        await Assert.That(sealId).IsEqualTo(4);
+
+        await Assert.That(MascotEnvironment.ResolveCandidate(_ => null)).IsEqualTo(MascotCandidateId.Portopus);
+        await Assert.That(MascotEnvironment.ResolveCandidate(k => k == MascotEnvironment.CandidateVariable ? "unknown" : null))
+            .IsEqualTo(MascotCandidateId.Portopus);
+        await Assert.That(MascotCandidates.Parse(null)).IsEqualTo(MascotCandidateId.Portopus);
+        await Assert.That(MascotCandidates.Parse("bogus")).IsEqualTo(MascotCandidateId.Portopus);
+        await Assert.That(MascotCandidates.TryParse("nope", out MascotCandidateId unknown)).IsFalse();
+        await Assert.That(unknown).IsEqualTo(MascotCandidateId.Portopus);
+        await Assert.That(MascotCandidates.TryParse("", out MascotCandidateId empty)).IsFalse();
+        await Assert.That(empty).IsEqualTo(MascotCandidateId.Portopus);
+
+        (string Raw, MascotCandidateId Expected)[] aliases =
+        [
+            ("portopus", MascotCandidateId.Portopus),
+            ("octopus", MascotCandidateId.Portopus),
+            ("beacon", MascotCandidateId.BeaconBuoy),
+            ("beacon-buoy", MascotCandidateId.BeaconBuoy),
+            ("buoy", MascotCandidateId.BeaconBuoy),
+            ("bosun-cat", MascotCandidateId.BosunCat),
+            ("bosuncat", MascotCandidateId.BosunCat),
+            ("cat", MascotCandidateId.BosunCat),
+            ("hermit-shell", MascotCandidateId.HermitShell),
+            ("hermitshell", MascotCandidateId.HermitShell),
+            ("crab", MascotCandidateId.HermitShell),
+            ("hermit", MascotCandidateId.HermitShell),
+            ("seal", MascotCandidateId.HarborSeal),
+            ("harbor-seal", MascotCandidateId.HarborSeal),
+        ];
+        foreach ((string raw, MascotCandidateId expected) in aliases)
+        {
+            await Assert.That(MascotCandidates.TryParse(raw, out MascotCandidateId parsed)).IsTrue();
+            await Assert.That(parsed).IsEqualTo(expected);
+            await Assert.That(MascotCandidates.Parse(" " + raw.ToUpperInvariant() + " ")).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task VisualStateContract_HasTwentyOneStatesAndMetadata()
+    {
+        int stateCount = MascotVisualStateInfo.Count;
+        int userTyping = (int)MascotVisualState.UserTyping;
+        int streaming = (int)MascotVisualState.Streaming;
+        int toolRead = (int)MascotVisualState.ToolRead;
+        int toolEdit = (int)MascotVisualState.ToolEdit;
+        int toolBash = (int)MascotVisualState.ToolBash;
+        int cacheJackpot = (int)MascotVisualState.CacheJackpot;
+        int highContext = (int)MascotVisualState.HighContext;
+        int compacting = (int)MascotVisualState.Compacting;
+        int restored = (int)MascotVisualState.Restored;
+        int undo = (int)MascotVisualState.Undo;
+        int abort = (int)MascotVisualState.Abort;
+        await Assert.That(stateCount).IsEqualTo(21);
+        await Assert.That(userTyping).IsEqualTo(10);
+        await Assert.That(streaming).IsEqualTo(11);
+        await Assert.That(toolRead).IsEqualTo(12);
+        await Assert.That(toolEdit).IsEqualTo(13);
+        await Assert.That(toolBash).IsEqualTo(14);
+        await Assert.That(cacheJackpot).IsEqualTo(15);
+        await Assert.That(highContext).IsEqualTo(16);
+        await Assert.That(compacting).IsEqualTo(17);
+        await Assert.That(restored).IsEqualTo(18);
+        await Assert.That(undo).IsEqualTo(19);
+        await Assert.That(abort).IsEqualTo(20);
+
+        await Assert.That(MascotVisualStateInfo.IsStreaming(MascotVisualState.Streaming)).IsTrue();
+        await Assert.That(MascotVisualStateInfo.IsStreaming(MascotVisualState.ToolRead)).IsTrue();
+        await Assert.That(MascotVisualStateInfo.IsStreaming(MascotVisualState.ToolEdit)).IsTrue();
+        await Assert.That(MascotVisualStateInfo.IsStreaming(MascotVisualState.ToolBash)).IsTrue();
+        await Assert.That(MascotVisualStateInfo.IsStreaming(MascotVisualState.Sleep)).IsFalse();
+        await Assert.That(MascotVisualStateInfo.IsAlert(MascotVisualState.Abort)).IsTrue();
+        await Assert.That(MascotVisualStateInfo.IsAlert(MascotVisualState.HighContext)).IsFalse();
+        await Assert.That(MascotVisualStateInfo.Index((MascotVisualState)200)).IsEqualTo(0);
     }
 
     [Test]
@@ -89,6 +193,7 @@ public sealed class BrandSdfMascotTests
                 ("COLORTERM", "truecolor")));
         await Assert.That(fromEnvironment.ReducedMotion).IsTrue();
         await Assert.That(fromEnvironment.ColorMode).IsEqualTo(MascotColorMode.TrueColor);
+        await Assert.That(fromEnvironment.Candidate).IsEqualTo(MascotCandidateId.Portopus);
     }
 
     [Test]
@@ -103,12 +208,22 @@ public sealed class BrandSdfMascotTests
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Reconnecting)).IsEqualTo(MascotPalette.Red);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Error)).IsEqualTo(MascotPalette.Red);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Sleep)).IsEqualTo(MascotPalette.Muted);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.CacheJackpot)).IsEqualTo(MascotPalette.Emerald);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.HighContext)).IsEqualTo(MascotPalette.Red);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Compacting)).IsEqualTo(MascotPalette.Amber);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.ToolEdit)).IsEqualTo(MascotPalette.Cyan);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.ToolBash)).IsEqualTo(MascotPalette.Amber);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Undo)).IsEqualTo(MascotPalette.Red);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Abort)).IsEqualTo(MascotPalette.Red);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Restored)).IsEqualTo(MascotPalette.Emerald);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.UserTyping)).IsEqualTo(MascotPalette.Cyan);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Streaming)).IsEqualTo(MascotPalette.Cyan);
     }
 
     [Test]
-    public async Task Engine_RendersHalfBlockTrueColorForAllThreeCandidates()
+    public async Task Engine_RendersHybridGlyphsForAllFiveCandidates()
     {
-        ulong sealHash = 0;
+        var outerHashes = new HashSet<ulong>();
         for (int candidate = 0; candidate < MascotCandidates.Count; candidate++)
         {
             var engine = new MascotEngine((MascotCandidateId)candidate, 28, 9, MascotColorMode.TrueColor);
@@ -120,33 +235,62 @@ public sealed class BrandSdfMascotTests
             await Assert.That(engine.Cells.Length).IsEqualTo(28 * 9);
 
             bool anyRgb = false;
-            int rune0 = engine.Cells[0].Rune;
+            bool anyNonBlank = false;
             for (int i = 0; i < engine.Cells.Length; i++)
             {
                 MascotCell cell = engine.Cells[i];
-                await Assert.That(
-                    cell.Rune == MascotCell.UpperHalfBlock
-                    || cell.Rune == MascotCell.LowerHalfBlock
-                    || cell.Rune == MascotCell.FullBlock).IsTrue();
+                await Assert.That(IsHybridRune(cell.Rune)).IsTrue();
                 anyRgb |= cell.Fg.IsRgb || cell.Bg.IsRgb;
+                anyNonBlank |= cell.Rune != MascotCell.Space || !cell.Fg.IsDefault || !cell.Bg.IsDefault;
             }
 
             await Assert.That(anyRgb).IsTrue();
-            await Assert.That(rune0 == MascotCell.UpperHalfBlock
-                || rune0 == MascotCell.LowerHalfBlock
-                || rune0 == MascotCell.FullBlock).IsTrue();
-            if (candidate == 0)
-            {
-                sealHash = engine.FrameHash;
-            }
-            else
-            {
-                await Assert.That(engine.FrameHash != sealHash).IsTrue();
-            }
+            await Assert.That(anyNonBlank).IsTrue();
+            await Assert.That(outerHashes.Add(engine.FrameHash)).IsTrue();
 
             int footerWritten = WriteFooterIntoBuffer(engine);
             await Assert.That(footerWritten).IsEqualTo(MascotCandidates.FooterWidth);
         }
+
+        await Assert.That(outerHashes.Count).IsEqualTo(MascotCandidates.Count);
+    }
+
+    [Test]
+    public async Task BackgroundIsTransparent_AndHybridEmitsQuadrantsAndBraille()
+    {
+        var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        await Assert.That(engine.Tick(0, true)).IsTrue();
+        MascotCell corner = engine.Cells[0];
+        await Assert.That(corner.Rune).IsEqualTo(MascotCell.Space);
+        await Assert.That(corner.Fg.IsDefault).IsTrue();
+        await Assert.That(corner.Bg.IsDefault).IsTrue();
+
+        bool anyQuadrant = false;
+        bool anyBraille = false;
+        int transparentCells = 0;
+        for (int i = 0; i < engine.Cells.Length; i++)
+        {
+            MascotCell cell = engine.Cells[i];
+            if (cell.Rune >= 0x2596 && cell.Rune <= 0x259F)
+            {
+                anyQuadrant = true;
+            }
+
+            if (cell.Rune >= 0x2800 && cell.Rune <= 0x28FF)
+            {
+                anyBraille = true;
+                await Assert.That(cell.Bg.IsDefault).IsTrue();
+            }
+
+            if (cell.Rune == MascotCell.Space && cell.Fg.IsDefault && cell.Bg.IsDefault)
+            {
+                transparentCells++;
+            }
+        }
+
+        await Assert.That(anyQuadrant).IsTrue();
+        await Assert.That(anyBraille).IsTrue();
+        await Assert.That(transparentCells).IsGreaterThan(0);
     }
 
     [Test]
@@ -214,6 +358,7 @@ public sealed class BrandSdfMascotTests
     {
         var engine = new MascotEngine(MascotCandidateId.HarborSeal, 28, 9, MascotColorMode.TrueColor, reducedMotion: true);
         await Assert.That(engine.ReducedMotion).IsTrue();
+        await Assert.That(engine.IdleMicroScene).IsEqualTo(0);
         await Assert.That(engine.Tick(0, true)).IsTrue();
         MascotCell[] snapshot = Capture(engine);
         ulong hash = engine.FrameHash;
@@ -226,6 +371,27 @@ public sealed class BrandSdfMascotTests
         await Assert.That(second.Tick(9_999, true)).IsTrue();
         await Assert.That(AreEqual(second.Cells, snapshot)).IsTrue();
         await Assert.That(second.FrameHash).IsEqualTo(hash);
+    }
+
+    [Test]
+    public async Task IdleMicroScenes_AreDeterministicAndChangeOnSchedule()
+    {
+        int microSceneCount = MascotEngine.IdleMicroSceneCount;
+        await Assert.That(microSceneCount).IsEqualTo(4);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(0f)).IsEqualTo(0);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(17.9f)).IsEqualTo(0);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(18.1f)).IsEqualTo(1);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(40.1f)).IsEqualTo(2);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(56.1f)).IsEqualTo(3);
+        await Assert.That(MascotEngine.ResolveIdleMicroScene(80.1f)).IsEqualTo(0);
+
+        var first = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        var second = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        await Assert.That(first.IdleMicroScene).IsEqualTo(0);
+        _ = first.Tick(0, true);
+        _ = second.Tick(0, true);
+        await Assert.That(first.FrameHash).IsEqualTo(second.FrameHash);
+        await Assert.That(AreEqual(first.Cells, second.Cells)).IsTrue();
     }
 
     [Test]
@@ -390,6 +556,191 @@ public sealed class BrandSdfMascotTests
     }
 
     [Test]
+    public async Task AllVisualStates_ProduceDistinctFramesForDefaultCandidate()
+    {
+        var hashes = new HashSet<ulong>();
+        for (int state = 0; state < MascotVisualStateInfo.Count; state++)
+        {
+            var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+            engine.State = (MascotVisualState)state;
+            _ = engine.Tick(0, true);
+            await Assert.That(hashes.Add(engine.FrameHash))
+                .IsTrue()
+                .Because($"state {(MascotVisualState)state} collided with a previous state frame");
+        }
+
+        await Assert.That(hashes.Count).IsEqualTo(MascotVisualStateInfo.Count);
+    }
+
+    [Test]
+    public async Task CustomModel_RendersThroughSameRaymarch_AndEmptyModelIsSafe()
+    {
+        var model = new MascotSdfModel
+        {
+            Water = true,
+            Particles = false,
+            Primitives =
+            [
+                new MascotSdfPrimitive
+                {
+                    Kind = MascotSdfPrimitiveKind.Sphere,
+                    X = 0f,
+                    Y = 0.02f,
+                    Z = 0.10f,
+                    R1 = 0.22f,
+                    ColorR = 0.95f,
+                    ColorG = 0.25f,
+                    ColorB = 0.20f,
+                    Gloss = 32f,
+                },
+            ],
+        };
+        var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor, reducedMotion: true);
+        _ = engine.Tick(0, true);
+        ulong baseline = engine.FrameHash;
+        engine.SetCustomModel(model);
+        await Assert.That(engine.CustomModel).IsEqualTo(model);
+        await Assert.That(engine.Tick(0, true)).IsTrue();
+        await Assert.That(engine.FrameHash != baseline).IsTrue();
+        bool anyRgb = false;
+        for (int i = 0; i < engine.Cells.Length; i++)
+        {
+            anyRgb |= engine.Cells[i].Fg.IsRgb;
+        }
+
+        await Assert.That(anyRgb).IsTrue();
+
+        var empty = new MascotSdfModel
+        {
+            Water = false,
+            Particles = false,
+            Primitives = [],
+        };
+        engine.SetCustomModel(empty);
+        await Assert.That(engine.Tick(0, true)).IsTrue();
+        for (int i = 0; i < engine.Cells.Length; i++)
+        {
+            MascotCell cell = engine.Cells[i];
+            await Assert.That(cell.Rune).IsEqualTo(MascotCell.Space);
+            await Assert.That(cell.Fg.IsDefault).IsTrue();
+            await Assert.That(cell.Bg.IsDefault).IsTrue();
+        }
+
+        var withParticles = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        withParticles.SetActiveSubagents(2);
+        withParticles.SetCustomModel(new MascotSdfModel { Water = false, Particles = true, Primitives = [] });
+        _ = withParticles.Tick(0, true);
+        var withoutParticles = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        withoutParticles.SetActiveSubagents(2);
+        withoutParticles.SetCustomModel(new MascotSdfModel { Water = false, Particles = false, Primitives = [] });
+        _ = withoutParticles.Tick(0, true);
+        await Assert.That(withParticles.FrameHash).IsNotEqualTo(withoutParticles.FrameHash);
+    }
+
+    [Test]
+    public async Task HiResRenderer_ReturnsValidTransparentPngOnlyOnChange()
+    {
+        var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
+        _ = engine.Tick(0, true);
+        var renderer = new MascotHiResRenderer();
+        await Assert.That(renderer.Width).IsEqualTo(MascotHiResRenderer.DefaultWidth);
+        await Assert.That(renderer.Height).IsEqualTo(MascotHiResRenderer.DefaultHeight);
+        byte[]? first = renderer.RenderPng(engine);
+        await Assert.That(first).IsNotNull();
+        byte[] png = first!;
+        await Assert.That(png.Length > 32).IsTrue();
+        byte[] signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        await Assert.That(png.AsSpan(0, 8).SequenceEqual(signature)).IsTrue();
+        await Assert.That(png[12] == (byte)'I' && png[13] == (byte)'H' && png[14] == (byte)'D' && png[15] == (byte)'R').IsTrue();
+        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16, 4))).IsEqualTo(192);
+        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20, 4))).IsEqualTo(128);
+        await Assert.That(png[24]).IsEqualTo((byte)8);
+        await Assert.That(png[25]).IsEqualTo((byte)6);
+        await Assert.That(png[^8] == (byte)'I' && png[^7] == (byte)'E' && png[^6] == (byte)'N' && png[^5] == (byte)'D').IsTrue();
+
+        bool anyTransparent = false;
+        bool anyOpaque = false;
+        for (int i = 0; i < renderer.Pixels.Length; i++)
+        {
+            uint alpha = renderer.Pixels[i] >> 24;
+            anyTransparent |= alpha == 0;
+            anyOpaque |= alpha > 0;
+        }
+
+        await Assert.That(anyTransparent).IsTrue();
+        await Assert.That(anyOpaque).IsTrue();
+        await Assert.That(renderer.RenderPng(engine)).IsNull();
+
+        engine.State = MascotVisualState.Success;
+        byte[]? changed = renderer.RenderPng(engine);
+        await Assert.That(changed).IsNotNull();
+        renderer.Resize(96, 64);
+        byte[]? resized = renderer.RenderPng(engine);
+        await Assert.That(resized).IsNotNull();
+        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(resized!.AsSpan(16, 4))).IsEqualTo(96);
+        await Assert.That(BinaryPrimitives.ReadInt32BigEndian(resized.AsSpan(20, 4))).IsEqualTo(64);
+
+        var sceneRenderer = new MascotHiResRenderer(64, 64);
+        var scene = new MascotHiResScene(
+            MascotCandidateId.BeaconBuoy,
+            MascotVisualState.CacheJackpot,
+            Time: 1.5f,
+            ReducedMotion: true);
+        byte[]? scenePng = sceneRenderer.RenderPng(scene);
+        await Assert.That(scenePng).IsNotNull();
+        await Assert.That(sceneRenderer.RenderPng(scene)).IsNull();
+        await Assert.That(sceneRenderer.Render(scene)).IsFalse();
+        await Assert.That(sceneRenderer.EncodePng().Length > 32).IsTrue();
+    }
+
+    [Test]
+    public async Task PngEncoder_EmitsRgbaColorType6_WithAlphaChannel()
+    {
+        uint[] pixels = new uint[] { 0x00FF0000u, 0x8000FF00u, 0x000000FFu, 0xFFFFFFFFu };
+        byte[] png = MascotPngEncoder.EncodeArgb(pixels, 2, 2);
+        await Assert.That(png.Length > 40).IsTrue();
+        await Assert.That(png[25]).IsEqualTo((byte)6);
+        await Assert.That(png[24]).IsEqualTo((byte)8);
+
+        int offset = 8;
+        int idatStart = -1;
+        int idatLength = 0;
+        while (offset + 12 <= png.Length)
+        {
+            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(offset, 4));
+            string type = Encoding.ASCII.GetString(png, offset + 4, 4);
+            if (type == "IDAT")
+            {
+                idatStart = offset + 8;
+                idatLength = length;
+                break;
+            }
+
+            offset += 12 + length;
+        }
+
+        await Assert.That(idatStart >= 0).IsTrue();
+        using var compressed = new MemoryStream(png, idatStart, idatLength, writable: false);
+        using var zlib = new ZLibStream(compressed, CompressionMode.Decompress);
+        using var raw = new MemoryStream();
+        zlib.CopyTo(raw);
+        byte[] decompressed = raw.ToArray();
+        await Assert.That(decompressed.Length).IsEqualTo(2 * (1 + (2 * 4)));
+        await Assert.That(decompressed[0]).IsEqualTo((byte)0);
+        await Assert.That(decompressed[1]).IsEqualTo((byte)0xFF);
+        await Assert.That(decompressed[2]).IsEqualTo((byte)0x00);
+        await Assert.That(decompressed[3]).IsEqualTo((byte)0x00);
+        await Assert.That(decompressed[4]).IsEqualTo((byte)0x00);
+        await Assert.That(decompressed[5]).IsEqualTo((byte)0x00);
+        await Assert.That(decompressed[6]).IsEqualTo((byte)0xFF);
+        await Assert.That(decompressed[7]).IsEqualTo((byte)0x00);
+        await Assert.That(decompressed[8]).IsEqualTo((byte)0x80);
+
+        byte[] rgbaPng = MascotPngEncoder.EncodeRgba(new byte[] { 0xFF, 0x00, 0x00, 0x00 }, 1, 1);
+        await Assert.That(rgbaPng.AsSpan(0, 8).SequenceEqual(MascotPngEncoder.Signature)).IsTrue();
+    }
+
+    [Test]
     public async Task Resize_ClampsAndReusesFixedBuffers()
     {
         var engine = new MascotEngine(MascotCandidateId.HarborSeal, 28, 9, MascotColorMode.TrueColor);
@@ -399,10 +750,10 @@ public sealed class BrandSdfMascotTests
         await Assert.That(engine.Rows).IsEqualTo(8);
         await Assert.That(engine.Tick(0, true)).IsTrue();
         await Assert.That(engine.Cells.Length).IsEqualTo(160);
-        engine.Resize(1_000, 1_000);
-        await Assert.That(engine.Cols).IsEqualTo(48);
-        await Assert.That(engine.Rows).IsEqualTo(24);
-        await Assert.That(engine.Cells.Length).IsEqualTo(48 * 24);
+        engine.Resize(128, 64);
+        await Assert.That(engine.Cols).IsEqualTo(64);
+        await Assert.That(engine.Rows).IsEqualTo(32);
+        await Assert.That(engine.Cells.Length).IsEqualTo(64 * 32);
     }
 
     [Test]
@@ -476,7 +827,7 @@ public sealed class BrandSdfMascotTests
     }
 
     [Test]
-    public async Task KittyGuard_RejectsTmuxSshAndWritesDeleteSequence()
+    public async Task KittyGuard_RejectsTmuxSshAndWritesRealPlacementSequences()
     {
         await Assert.That(KittyGraphicsAdapter.ShouldFallback(false, "xterm-kitty", null, null)).IsTrue();
         await Assert.That(KittyGraphicsAdapter.ShouldFallback(true, "xterm-kitty", null, null)).IsFalse();
@@ -485,6 +836,14 @@ public sealed class BrandSdfMascotTests
         await Assert.That(KittyGraphicsAdapter.ShouldFallback(true, "dumb", null, null)).IsTrue();
         await Assert.That(KittyGraphicsAdapter.ShouldFallback(true, "tmux-256color", null, null)).IsTrue();
 
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM", "xterm-kitty")))).IsFalse();
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM", "xterm-ghostty")))).IsFalse();
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM_PROGRAM", "ghostty"), ("TERM", "xterm-256color")))).IsFalse();
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM", "xterm-kitty"), ("TMUX", "/tmp/tmux-1/default,1,0")))).IsTrue();
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM", "xterm-kitty"), ("SSH_CONNECTION", "1 2 3 4")))).IsTrue();
+        await Assert.That(KittyGraphicsAdapter.ShouldFallback(Lookup(("TERM", "xterm-256color")))).IsTrue();
+        await Assert.That(KittyGraphicsAdapter.IsKittyEnvironment(Lookup(("TERM", "xterm-kitty")))).IsTrue();
+
         byte[] buffer = new byte[KittyGraphicsAdapter.MaxDeleteSequenceBytes];
         int written = KittyGraphicsAdapter.WriteDelete(buffer, 42);
         string sequence = Encoding.ASCII.GetString(buffer, 0, written);
@@ -492,7 +851,58 @@ public sealed class BrandSdfMascotTests
         await Assert.That(KittyGraphicsAdapter.WriteDelete(buffer, 0)).IsEqualTo(0);
         byte[] small = new byte[4];
         await Assert.That(KittyGraphicsAdapter.WriteDelete(small, 42)).IsEqualTo(0);
+        await Assert.That(Encoding.ASCII.GetString(KittyGraphicsAdapter.DeleteSequence(42))).IsEqualTo(sequence);
+
+        byte[] png = MascotPngEncoder.EncodeArgb(
+            new uint[] { 0xFF112233u, 0x00000000u, 0xFF445566u, 0x80AABBCCu },
+            2,
+            2);
+        byte[] placement = KittyGraphicsAdapter.PngPlacement(png, 4, 3, 42, 2);
+        string apc = Encoding.ASCII.GetString(placement);
+        await Assert.That(apc).Contains("\u001b_Gf=100,a=T,q=2,C=1,i=42,c=4,r=3,z=2,m=0;");
+        await Assert.That(apc.EndsWith("\u001b\\", StringComparison.Ordinal)).IsTrue();
+        byte[] at = KittyGraphicsAdapter.PngPlacementAt(png, 7, 5, 4, 3, 42, 2);
+        await Assert.That(Encoding.ASCII.GetString(at)).StartsWith("\u001b[5;7H\u001b_G", StringComparison.Ordinal);
+
+        byte[] largePng = new byte[4000];
+        largePng[0] = 0x89;
+        largePng[1] = (byte)'P';
+        largePng[2] = (byte)'N';
+        largePng[3] = (byte)'G';
+        largePng[4] = 0x0D;
+        largePng[5] = 0x0A;
+        largePng[6] = 0x1A;
+        largePng[7] = 0x0A;
+        largePng[12] = (byte)'I';
+        largePng[13] = (byte)'H';
+        largePng[14] = (byte)'D';
+        largePng[15] = (byte)'R';
+        BinaryPrimitives.WriteInt32BigEndian(largePng.AsSpan(16, 4), 32);
+        BinaryPrimitives.WriteInt32BigEndian(largePng.AsSpan(20, 4), 32);
+        string chunked = Encoding.ASCII.GetString(KittyGraphicsAdapter.PngPlacement(largePng, 8, 4, 9));
+        int chunks = 0;
+        int index = 0;
+        while ((index = chunked.IndexOf("\u001b_G", index, StringComparison.Ordinal)) >= 0)
+        {
+            chunks++;
+            index += 3;
+        }
+
+        await Assert.That(chunks).IsEqualTo(2);
+        int chunkLimit = KittyGraphicsAdapter.ChunkBase64Chars;
+        await Assert.That(chunkLimit).IsEqualTo(4096);
+        await Assert.That(chunked).Contains("i=9,c=8,r=4,z=0,m=1;");
+        await Assert.That(chunked).Contains("i=9,c=8,r=4,z=0,m=0;");
+        await Assert.That(KittyGraphicsAdapter.PngPlacement(new byte[] { 1, 2, 3 }, 4, 3, 1).Length).IsEqualTo(0);
     }
+
+    private static bool IsHybridRune(int rune) =>
+        rune == MascotCell.Space
+        || rune == MascotCell.UpperHalfBlock
+        || rune == MascotCell.LowerHalfBlock
+        || rune == MascotCell.FullBlock
+        || (rune >= 0x258C && rune <= 0x259F)
+        || (rune >= 0x2800 && rune <= 0x28FF);
 
     private static Func<string, string?> Lookup(params (string Key, string Value)[] entries) =>
         key =>

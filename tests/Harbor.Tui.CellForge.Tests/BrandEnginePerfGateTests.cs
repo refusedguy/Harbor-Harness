@@ -8,8 +8,9 @@ using TUnit.Core;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-/// Hard allocation gates for the brand mascot engine: SDF render/tick and the
-/// baked frame player must allocate zero bytes per frame in steady state.
+/// Hard allocation gates for the brand mascot engine: SDF render/tick (default
+/// Portopus scene with overlays and hybrid glyph conversion) and the baked
+/// frame player must allocate zero bytes per frame in steady state.
 /// Time travel is reported through PerfGate but the byte budget is the hard
 /// machine-independent verdict.
 /// </summary>
@@ -20,7 +21,7 @@ public sealed class BrandEnginePerfGateTests
     [Timeout(300_000)]
     public async Task SdfTick_SteadyState_AllocatesZeroBytesPerFrame()
     {
-        var engine = new MascotEngine(MascotCandidateId.HarborSeal, 28, 9, MascotColorMode.TrueColor);
+        var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor);
         engine.State = MascotVisualState.Approval;
         engine.SetActiveSubagents(2);
         engine.SetActiveTools(2);
