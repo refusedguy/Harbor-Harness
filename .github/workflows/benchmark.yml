@@ -203,6 +203,10 @@ jobs:
       # #1524/#1532: CellStyle covers the diff hot path style compare, and
       # CachingPrompt covers Build_Hit/Build_Miss for the prompt-cache key.
       #
+      # Runtime and first-request coverage stays report-only: AgentRuntimeE2E
+      # covers offline multi-turn/tool/streaming/sub-agent shapes, ContextFirstRequest
+      # covers the real builtin catalog + skill fixtures + context metrics, and
+      # IpcRpcRoundTrip covers a real client/server request round-trip.
       # Typed IPC rows cover the real event/request/response/session-page wire
       # shapes and framing round-trips; JsonlSessionPagingBenchmark covers
       # paging/cache refresh on a realistic 5,000-message session.
@@ -224,6 +228,9 @@ jobs:
             '*CellSimd*' \
             '*CellStyle*' \
             '*CachingPrompt*' \
+            '*AgentRuntimeE2EBenchmark*' \
+            '*ContextFirstRequestBenchmark*' \
+            '*IpcRpcRoundTripBenchmark*' \
             '*IpcEventDataSerializationBenchmark*' \
             '*IpcSessionPageBenchmark*' \
             '*IpcRequestResponseBenchmark*' \

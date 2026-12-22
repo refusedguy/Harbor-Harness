@@ -9,9 +9,11 @@
 >   time column is not. Marked **[CI-short]** in the tables.
 >   `*PermissionRuleset*` + `*Registry*` match exactly three classes: `PermissionRulesetBenchmark`,
 >   `ProviderRegistryBenchmark`, `ToolRegistryBenchmark`. `*EventBusBenchmark*` matches two more:
->   `EventBusBenchmark` and `EventBusBenchmarkFanout`. The curated job also runs the typed IPC and
->   JSONL paging classes listed in the pending sections below. Other rows in this file are not
->   produced by that job; in particular the `*Delivery*` rows of §5.3 are still code-only, the job
+>   `EventBusBenchmark` and `EventBusBenchmarkFanout`. The curated job also runs the Wave 11
+>   report-only `*AgentRuntimeE2EBenchmark*`, `*ContextFirstRequestBenchmark*` and
+>   `*IpcRpcRoundTripBenchmark*` filters, and the typed IPC and JSONL paging classes listed in the
+>   pending sections below. Other rows in this file are not produced by that job; in particular the
+>   `*Delivery*` rows of §5.3 are still code-only, the job
 >   does not run them.
 > - **Same-runner A/B (benchmark-only temp branches)** — 2026-12-22, GitHub-hosted `ubuntu-latest`
 >   (one runner, CPU listed inline), .NET 11.0.1, BDN 0.16.0-preview.2, `taskset -c 1`,
@@ -32,9 +34,9 @@
 > date and the job, or it carries an explicit `⏳ not yet measured` / `⚠️ retracted` marker. There is
 > no unattributed row — that is the litmus for #408.
 >
-> Suite: `tests/Harbor.Benchmarks` — 53 benchmark classes across 43 files (counted 2026-12-22; the
+> Suite: `tests/Harbor.Benchmarks` — 56 benchmark classes across 46 files (counted 2026-12-22; the
 > number grew with the #408 split, the #391 EventBus rewrite, the #1239 `DictionaryPoolBenchmark`,
-> and the typed IPC and JSONL paging coverage added in Wave 11),
+> and the Wave 11 runtime/context/IPC, typed IPC and JSONL paging additions),
 > `[MemoryDiagnoser]`, Release, 0 warnings.
 > Since #408 every class carries its own 7-field measurement contract (Operation / Payload /
 > StateReset / Drain / RetainedState / AwaitSemantics / AllocAttribution), enforced by
@@ -208,6 +210,97 @@ v0.9.1 values on copied fixtures are lower (52.3 / 52.0 / 52.0 / 51.8 MB serve H
 46.8-47.2 MB cold), so the paired delta above is the comparable one. Against both v0.9.1
 sets v4 is lower (paired -5.0..-5.6 MB; baseline report -8.1..-16.6 MB), and startup
 probes stay within the baseline envelope.
+
+## Agent runtime, first-request context, and IPC round-trip benchmarks
+
+Wave 11 adds three offline benchmark classes in `tests/Harbor.Benchmarks` to close the runtime and
+context construction gaps recorded in the benchmark coverage audit. They are report-only: no
+absolute wall-clock CI gate or required check changed, and the `perf-gate` stays untouched.
+
+- `AgentRuntimeE2EBenchmark.cs` extends the single-turn stub coverage of `AgentLoopBenchmark` with:
+  `MultiTurnToolLoop_3Turns` (three tool-call turns plus final text), `StreamingText_500Deltas`
+  (500 text deltas in one turn), `ParallelTools_8Calls` (eight parallel tool calls in one step),
+  `Subagent_Single` (real `SubAgentRunner` over `MemorySessionStore`), and `Subagents_2Parallel`
+  (two concurrent child runs). The LLM client, event bus, permission service, tool and clock-free
+  scripts are in-process deterministic stubs; no provider or network call is made.
+- `ContextFirstRequestBenchmark.cs` uses the full 25-tool builtin catalog with generated schemas,
+  the committed `tests/fixtures/skills/skills-*` fixtures (`skills-empty` through
+  `skills-large-body`), and a fixed 25 KiB project-context tail. It builds the first-request prompt
+  per fixture, measures `ContextObservability.Measure`, builds the OpenAI-compatible request payload
+  (`MessageConverter.ToLlmMessages` + `LlmRequestBuilder.ForTurn` + `OpenAiCompatibleLlmClient.BuildRequest`),
+  and prices caching prompt hits/misses over the real catalog. Setup prints `[context-first-request]`
+  lines with tool byte/token counts, prompt chars/tokens, skill catalog chars/tokens, project-context
+  and history token estimates, remaining budget, and provider request bytes.
+- `IpcRpcRoundTripBenchmark.cs` starts a real `HarborIpcServer` and `IpcHarborClient` over a local
+  Unix-domain socket/named pipe and measures `ListSessionsAsync` and `GetMessagesAsync` (50 seeded
+  messages) round-trips. Connection setup is excluded from the rows; codec-level measurements remain
+  in `IpcFramingBenchmark` and `IpcSerializationBenchmark`.
+
+Deterministic invariants (builtin tool count, fixture skill counts, prompt/context metric arithmetic
+and fixture monotonicity) are checked in PR CI by
+`tests/Harbor.Hosting.Tests/ContextFirstRequestMetricsTests.cs`; no fragile latency threshold is
+asserted.
+
+Commands:
+
+```bash
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*AgentRuntimeE2EBenchmark*' --buildTimeout 900
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*ContextFirstRequestBenchmark*' --buildTimeout 900
+dotnet run -c Release --project tests/Harbor.Benchmarks -- --filter '*IpcRpcRoundTripBenchmark*' --buildTimeout 900
+```
+
+The curated `benchmark.yml` subset runs the same three filters alongside the existing hot-path
+classes in one BDN invocation, still report-only.
+
+### Wave 11 CI run (2026-12-22, run 50949263526)
+
+- **Run:** [50949263526](https://github.com/refusedguy/Harbor-Harness/actions/runs/50949263526),
+  `benchmark.yml` `workflow_dispatch` on `w11/bench-runtime` at commit `3d0b2f65`.
+- **Environment:** GitHub-hosted `ubuntu-latest`, AMD EPYC 7763 2.57 GHz (1 CPU pinned with
+  `taskset -c 1`, 4 logical / 2 physical cores), Ubuntu 26.04.1, .NET SDK 11.0.101, runtime 11.0.1
+  (`X64 RyuJIT x86-64-v3`), BDN 0.16.0-preview.2, `SimpleJob(warmup 3 / iteration 5)` plus the
+  paired `ShortRun` pass.
+- **Artifacts:** `benchmarkdotnet-results` (`Harbor.Benchmarks.AgentRuntimeE2EBenchmark`,
+  `Harbor.Benchmarks.ContextFirstRequestBenchmark`, `Harbor.Benchmarks.IpcRpcRoundTripBenchmark`
+  CSV/HTML/GitHub Markdown reports and logs).
+
+`Job-NTRUNJ` mean and allocated bytes (the paired `ShortRun` pass agrees within its wider shared
+runner error bars):
+
+| Class / row | Mean | Allocated |
+|---|---:|---:|
+| `AgentRuntimeE2EBenchmark.MultiTurnToolLoop_3Turns` | 168.36 µs | 48.07 KB |
+| `AgentRuntimeE2EBenchmark.StreamingText_500Deltas` | 83.01 µs | 61.23 KB |
+| `AgentRuntimeE2EBenchmark.ParallelTools_8Calls` | 105.39 µs | 53.52 KB |
+| `AgentRuntimeE2EBenchmark.Subagent_Single` | 111.05 µs | 25.08 KB |
+| `AgentRuntimeE2EBenchmark.Subagents_2Parallel` | 216.79 µs | 49.61 KB |
+| `ContextFirstRequestBenchmark.BuildPrompt_SkillsEmpty` | 19.44 µs | 243.31 KB |
+| `ContextFirstRequestBenchmark.BuildPrompt_SkillsSmall` | 19.46 µs | 253.52 KB |
+| `ContextFirstRequestBenchmark.BuildPrompt_SkillsMedium` | 23.17 µs | 290.46 KB |
+| `ContextFirstRequestBenchmark.BuildPrompt_SkillsLarge` | 28.65 µs | 346.62 KB |
+| `ContextFirstRequestBenchmark.BuildPrompt_SkillsLargeBody` | 20.86 µs | 248.84 KB |
+| `ContextFirstRequestBenchmark.MeasureFirstRequest` | 129.45 µs | 319.84 KB |
+| `ContextFirstRequestBenchmark.SerializeProviderRequest` | 164.30 µs | 207.35 KB |
+| `ContextFirstRequestBenchmark.CachingPrompt_Hit` | 124.56 µs | 124.98 KB |
+| `ContextFirstRequestBenchmark.CachingPrompt_Miss` | 137.22 µs | 274.32 KB |
+| `IpcRpcRoundTripBenchmark.ListSessions_RoundTrip` | 54.83 µs | 3.85 KB |
+| `IpcRpcRoundTripBenchmark.GetMessages50_RoundTrip` | 131.70 µs | 113.04 KB |
+
+First-request size metrics from the same run (`[context-first-request]` setup lines, 25 builtin
+tools: 17,445 canonical JSON bytes / 4,362 estimated tokens; 25 KiB project context: 6,431
+estimated tokens; one-message history: 116 estimated tokens; 131,072-token model window, 4,096
+output reserve; provider request payload for `skills-large`: 88,570 bytes):
+
+| Skill fixture | Skills | Prompt chars | Prompt tokens (est.) | Skill chars | Skill tokens (est.) | Remaining budget (est.) |
+|---|---:|---:|---:|---:|---:|---:|
+| `skills-empty` | 0 | 34,797 | 8,700 | 0 | 0 | 113,798 |
+| `skills-small` | 8 | 37,409 | 9,353 | 2,612 | 653 | 113,145 |
+| `skills-medium` | 40 | 46,849 | 11,713 | 12,052 | 3,013 | 110,785 |
+| `skills-large` | 90 | 61,189 | 15,298 | 26,392 | 6,598 | 107,200 |
+| `skills-large-body` | 4 | 36,213 | 9,054 | 1,416 | 354 | 113,444 |
+
+The curated job (existing hot-path cases plus these 16 cases) completed green in 29m47s on the
+shared runner. These rows remain report-only and are not CI latency thresholds.
 
 ## Typed IPC serialization and framing benchmarks (⏳ not yet measured)
 

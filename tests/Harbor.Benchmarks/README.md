@@ -6,13 +6,17 @@ prompt building, projection and cell-diff rendering.
 
 ## What's covered
 
-- ~40 benchmark classes / 120+ rows, all `[MemoryDiagnoser]`, Release, zero warnings.
+- 56 benchmark classes across 46 files, all `[MemoryDiagnoser]`, Release, zero warnings.
 - `IpcSerializationBenchmark` measures the MessagePack v4 `WireCodec` domain and
   event serialize/deserialize rows; see `docs/BENCHMARKS.md` for the comparison
   procedure against a v3.1.12 checkout. `IpcEventDataSerializationBenchmark`,
   `IpcSessionPageBenchmark` (`MessageCount=50/500`), `IpcRequestResponseBenchmark`,
   and `IpcTypedFramingBenchmark` cover the typed event lifecycle, session pages,
   request/response unions, and typed in-process framing round-trips.
+- `AgentRuntimeE2EBenchmark`, `ContextFirstRequestBenchmark`, and
+  `IpcRpcRoundTripBenchmark` add offline multi-turn/tool/streaming/sub-agent shapes,
+  real builtin-catalog first-request metrics over the committed skill fixtures, and
+  a real client/server IPC request round-trip.
 - `JsonlSessionPagingBenchmark` measures paging, cold/warm cache reads, stats
   derivation, and append cache refresh on a deterministic 5,000-message JSONL
   session; `JsonlLargeSessionPagingTests` pins the same shape in tests.
