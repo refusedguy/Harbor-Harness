@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96844,
+    "tree_lines": 96854,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -313,7 +313,7 @@
       "kind": "guard",
       "note": null,
       "tests": 5,
-      "file_lines": 324,
+      "file_lines": 334,
       "subject": "Every benchmark class carries a written measurement contract.",
       "checks": "Enumerates the benchmark sources and requires the seven contract fields (Operation / Payload / StateReset / Drain / RetainedState / AwaitSemantics / AllocAttribution) on each class.",
       "defect_signal": "#408: a number that nobody can attribute cannot answer 'is this faster than before?', and a benchmark that carries state between iterations measures the wrong thing while looking fine.",

@@ -9,8 +9,10 @@
 >   time column is not. Marked **[CI-short]** in the tables.
 >   `*PermissionRuleset*` + `*Registry*` match exactly three classes: `PermissionRulesetBenchmark`,
 >   `ProviderRegistryBenchmark`, `ToolRegistryBenchmark`. `*EventBusBenchmark*` matches two more:
->   `EventBusBenchmark` and `EventBusBenchmarkFanout`. No other row in this file is produced by that
->   job — in particular the `*Delivery*` rows of §5.3 are still code-only, the job does not run them.
+>   `EventBusBenchmark` and `EventBusBenchmarkFanout`. The curated job also runs the typed IPC and
+>   JSONL paging classes listed in the pending sections below. Other rows in this file are not
+>   produced by that job; in particular the `*Delivery*` rows of §5.3 are still code-only, the job
+>   does not run them.
 > - **Same-runner A/B (benchmark-only temp branches)** — 2026-12-22, GitHub-hosted `ubuntu-latest`
 >   (one runner, CPU listed inline), .NET 11.0.1, BDN 0.16.0-preview.2, `taskset -c 1`,
 >   `[SimpleJob(warmup 3 / iter 5)]`. Produced only the `*IpcSerializationBenchmark*` rows under
@@ -30,8 +32,9 @@
 > date and the job, or it carries an explicit `⏳ not yet measured` / `⚠️ retracted` marker. There is
 > no unattributed row — that is the litmus for #408.
 >
-> Suite: `tests/Harbor.Benchmarks` — 43 benchmark classes (counted 2026-10-11; the number grew
-> with the #408 split, the #391 EventBus rewrite and the #1239 `DictionaryPoolBenchmark`),
+> Suite: `tests/Harbor.Benchmarks` — 53 benchmark classes across 43 files (counted 2026-12-22; the
+> number grew with the #408 split, the #391 EventBus rewrite, the #1239 `DictionaryPoolBenchmark`,
+> and the typed IPC and JSONL paging coverage added in Wave 11),
 > `[MemoryDiagnoser]`, Release, 0 warnings.
 > Since #408 every class carries its own 7-field measurement contract (Operation / Payload /
 > StateReset / Drain / RetainedState / AwaitSemantics / AllocAttribution), enforced by
@@ -205,6 +208,81 @@ v0.9.1 values on copied fixtures are lower (52.3 / 52.0 / 52.0 / 51.8 MB serve H
 46.8-47.2 MB cold), so the paired delta above is the comparable one. Against both v0.9.1
 sets v4 is lower (paired -5.0..-5.6 MB; baseline report -8.1..-16.6 MB), and startup
 probes stay within the baseline envelope.
+
+## Typed IPC serialization and framing benchmarks (⏳ not yet measured)
+
+The classes below extend the MessagePack 4.1.1 coverage beyond the migration
+comparison above. They use deterministic fixtures built from the real
+`HarborEventData`, `HarborRequest`, `HarborResponse` and `SessionMessagePage`
+types. Each class carries the 7-field measurement contract.
+
+| Class | Rows | What is measured |
+|---|---|---|
+| `IpcEventDataSerializationBenchmark` | 12, pending | `WireCodec.SerializeEventData` and `DeserializeEventData` for `TurnStart`, `MessageUpdate` (text delta), `MessageEnd`, `ToolStart`, `ToolEnd` (serialized result), and `TurnEnd` (assistant and tool-result payload bytes) |
+| `IpcSessionPageBenchmark` | 10 (`MessageCount=50, 500`), pending | `SessionMessagePageCodec.Serialize`, `Deserialize(byte[])`, `Deserialize(ReadOnlySequence<byte>)`, and `OkResponse` union serialize/deserialize carrying the page payload |
+| `IpcRequestResponseBenchmark` | 6, pending | `MessagePackSerializer` union serialize/deserialize for `GetMessagesPageRequest`, `EventEnvelope` carrying a serialized `ToolEnd` event, and `ErrorResponse` |
+| `IpcTypedFramingBenchmark` | 3, pending | `WireCodec` typed request, `OkResponse` (50-message page payload), and `EventEnvelope` write+read round-trips over a persistent in-process `PipeStream` |
+
+**Status: ⏳ pending.** No values are claimed until the benchmark workflow or a
+local run records the machine, SDK, date, and run id. The framing class uses a
+persistent in-process pipe rather than a Unix-domain socket; a real daemon RPC
+latency loop remains a manual or nightly report-only measurement and is not a
+merge gate.
+
+```bash
+dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
+cd tests/Harbor.Benchmarks
+taskset -c 1 dotnet run -c Release --no-build -- --job Short --filter \
+  '*IpcSerializationBenchmark*' \
+  '*IpcEventDataSerializationBenchmark*' \
+  '*IpcSessionPageBenchmark*' \
+  '*IpcRequestResponseBenchmark*' \
+  '*IpcTypedFramingBenchmark*'
+```
+
+`IpcSessionPageBenchmark` keeps `MessageCount=50/500`; `IpcSerializationBenchmark`
+keeps its `MessageCount=16/64` rows for the v3 to v4.1.1 comparison.
+
+## JSONL paging, cache and 5,000-message session benchmarks (⏳ not yet measured)
+
+`JsonlSessionPagingBenchmark` seeds a deterministic 5,000-message session once
+with the store's own line encoder, then measures the paging and cache paths that
+the 100-message store benchmark never reached. The append rows copy the seeded
+file into a fresh per-iteration directory, so file growth cannot contaminate
+later iterations. The existing 100-message rows in `JsonlSessionStoreBenchmark`
+and `JsonlParseBenchmark` remain unchanged.
+
+| Row | Case | Metrics |
+|---|---|---|
+| `PageTail_Cold` | 5,000-message session, limit 50, fresh store with empty tail cache | latency and allocations, pending |
+| `PageTail_Warm` | same tail page with a warmed tail window | latency and allocations, pending |
+| `PageBeforeCursor_Cold` | page before the tail cursor, fresh store with empty tail cache | latency and allocations, pending |
+| `PageBeforeCursor_Warm` | same cursor page with a warmed tail window | latency and allocations, pending |
+| `FullRead_Cold` | `GetMessagesAsync` over all 5,000 messages on a fresh store | latency and allocations, pending |
+| `FullRead_Warm` | `GetMessagesAsync` over the cached 5,000-message surface | latency and allocations, pending |
+| `Stats_Cold` | `GetStatsAsync` streams the 5,000-message file without the full cache | latency and allocations, pending |
+| `Stats_Warm` | `GetStatsAsync` aggregates the warmed parsed cache | latency and allocations, pending |
+| `Append_After5k_Cold` | append message `m5000` after 5,000 messages with a cold cache | latency and allocations, pending |
+| `Append_After5k_CacheRefresh` | append message `m5000` with the warm cache refreshed incrementally | latency and allocations, pending |
+| `AppendThenRead_After5k_CacheRefresh` | append then read the refreshed cached surface | latency and allocations, pending |
+
+**Status: ⏳ pending.** Deterministic behavior for the same 5,000-message shape
+is pinned by `JsonlLargeSessionPagingTests` in `tests/Harbor.Storage.Jsonl.Tests`.
+The existing allocation budget gates and CI shards are unchanged.
+
+```bash
+dotnet run -c Release --project tests/Harbor.Benchmarks -- \
+  --filter '*JsonlSessionPagingBenchmark*' --buildTimeout 600
+```
+
+For the CI-short shape used by `.github/workflows/benchmark.yml`:
+
+```bash
+dotnet build tests/Harbor.Benchmarks -c Release -p:ContinuousIntegrationBuild=true
+cd tests/Harbor.Benchmarks
+taskset -c 1 dotnet run -c Release --no-build -- --job Short \
+  --filter '*JsonlSessionPagingBenchmark*'
+```
 
 ## Bottlenecks (P0→P3, measured)
 

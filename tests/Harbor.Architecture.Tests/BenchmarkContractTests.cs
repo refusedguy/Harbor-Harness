@@ -72,6 +72,10 @@ public class BenchmarkContractTests
         ("EventBroadcasterDeliveryBenchmark", "[IterationCleanup]"),
         // A single Pipe is shared by write-then-read rows.
         ("IpcFramingBenchmark", "[IterationCleanup]"),
+        // A single Pipe is shared by typed request/response/event round-trip rows.
+        ("IpcTypedFramingBenchmark", "[IterationCleanup]"),
+        // Append rows copy the seeded 5k JSONL file into a per-iteration root.
+        ("JsonlSessionPagingBenchmark", "[IterationCleanup]"),
         // Every row allocates a disposable StreamingCoalescer and overwrites the field.
         ("StreamingCoalescerBenchmark", "[IterationCleanup]"),
         // Build_Miss mints a unique cache key per call, so the cache would grow forever.
@@ -142,6 +146,12 @@ public class BenchmarkContractTests
             "ProviderRegistryBenchmark",
             "JsonlSessionStoreBenchmark",
             "JsonlParseBenchmark",
+            "JsonlSessionPagingBenchmark",
+            "IpcSerializationBenchmark",
+            "IpcEventDataSerializationBenchmark",
+            "IpcSessionPageBenchmark",
+            "IpcRequestResponseBenchmark",
+            "IpcTypedFramingBenchmark",
             "StringBuilderPoolBenchmark",
             "BodyLinesBenchmark",
             "DictionaryPoolBenchmark",
