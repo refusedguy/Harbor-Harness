@@ -52,6 +52,44 @@ public sealed class BrandEnginePerfGateTests
 
     [Test]
     [Timeout(300_000)]
+    public async Task SdfTick_AllArtStyles_SteadyState_AllocatesZeroBytesPerFrame()
+    {
+        MascotEngine[] engines =
+        [
+            CreateSteadyEngine(MascotArtStyle.HarborCel),
+            CreateSteadyEngine(MascotArtStyle.BalatroArcade),
+            CreateSteadyEngine(MascotArtStyle.HarborMix),
+        ];
+        long now = 0;
+        for (int i = 0; i < 25; i++)
+        {
+            for (int e = 0; e < engines.Length; e++)
+            {
+                _ = engines[e].Tick(now, true);
+            }
+
+            now += MascotEngine.TickIntervalMs;
+        }
+
+        long[] clock = [now];
+        PerfGateResult result = await PerfGate.MeasureAsync(
+            work: frames => Task.FromResult(MeasureStyles(engines, frames, clock)),
+            units: 40,
+            options: new PerfGateOptions
+            {
+                Label = "brand-sdf-tick-all-styles",
+                MaxBytesPerUnit = 0,
+                RequirePositiveBytes = false,
+                MaxProbeUnitsPerUnit = double.PositiveInfinity,
+                WarmupRounds = 1,
+                Rounds = 5,
+            });
+
+        await result.AssertWithinBudgetsAsync("brand mascot SDF render/tick per frame across styles");
+    }
+
+    [Test]
+    [Timeout(300_000)]
     public async Task BakedFramePlayer_SteadyState_AllocatesZeroBytesPerFrame()
     {
         BakedFrameTable table = BuildTable();
@@ -85,6 +123,32 @@ public sealed class BrandEnginePerfGateTests
             for (int i = 0; i < frames; i++)
             {
                 _ = engine.Tick(now, true);
+                now += MascotEngine.TickIntervalMs;
+            }
+
+            clock[0] = now;
+        });
+
+    private static MascotEngine CreateSteadyEngine(MascotArtStyle style)
+    {
+        var engine = new MascotEngine(MascotCandidateId.Portopus, 28, 9, MascotColorMode.TrueColor, false, style);
+        engine.State = MascotVisualState.CacheJackpot;
+        engine.SetCacheHitRatio(0.92f);
+        engine.SetActiveSubagents(2);
+        return engine;
+    }
+
+    private static PerfGateLeg MeasureStyles(MascotEngine[] engines, int frames, long[] clock) =>
+        AllocationProbe.MeasureThreadLeg(() =>
+        {
+            long now = clock[0];
+            for (int i = 0; i < frames; i++)
+            {
+                for (int e = 0; e < engines.Length; e++)
+                {
+                    _ = engines[e].Tick(now, true);
+                }
+
                 now += MascotEngine.TickIntervalMs;
             }
 

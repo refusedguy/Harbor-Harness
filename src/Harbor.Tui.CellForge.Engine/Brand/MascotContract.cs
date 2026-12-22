@@ -642,11 +642,21 @@ public static class MascotEnvironment
     /// <summary>Built-in mascot candidate selection environment variable.</summary>
     public const string CandidateVariable = "HARBOR_MASCOT_CANDIDATE";
 
+    /// <summary>Art-direction profile selection environment variable.</summary>
+    public const string ArtStyleVariable = "HARBOR_MASCOT_STYLE";
+
     /// <summary>Resolves the selected built-in candidate from an injectable environment lookup.</summary>
     public static MascotCandidateId ResolveCandidate(Func<string, string?>? lookup = null)
     {
         Func<string, string?> get = lookup ?? Environment.GetEnvironmentVariable;
         return MascotCandidates.Parse(get(CandidateVariable));
+    }
+
+    /// <summary>Resolves the art-direction profile from an injectable environment lookup.</summary>
+    public static MascotArtStyle ResolveArtStyle(Func<string, string?>? lookup = null)
+    {
+        Func<string, string?> get = lookup ?? Environment.GetEnvironmentVariable;
+        return MascotArtStyles.Parse(get(ArtStyleVariable));
     }
 
     /// <summary>Resolving reduced motion from an injectable environment lookup.</summary>
