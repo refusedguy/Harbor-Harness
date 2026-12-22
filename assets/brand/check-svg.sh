@@ -46,6 +46,11 @@ for name in $expected; do
     fail=1
   fi
 
+  if ! awk '/<desc/{ ok = 1 } END { exit !ok }' "$file"; then
+    echo "check-svg: $name has no desc element" >&2
+    fail=1
+  fi
+
   for pat in '<script' '<image' '<text' '<foreignObject' '<link' 'font-family' '@font-face' 'href="http' "href='http" 'url(http' 'href="/'; do
     if awk -v pat="$pat" 'index($0, pat) { found = 1 } END { exit !found }' "$file"; then
       echo "check-svg: $name contains forbidden markup: $pat" >&2
@@ -54,9 +59,10 @@ for name in $expected; do
   done
 
   if ! awk '
+    BEGIN { sq = sprintf("%c", 39); pat = "href=\"[^\"]*\"|href=" sq "[^" sq "]*" sq }
     {
       rest = $0
-      while (match(rest, /href="[^"]*"/)) {
+      while (match(rest, pat)) {
         token = substr(rest, RSTART, RLENGTH)
         value = substr(token, 7, length(token) - 7)
         if (substr(value, 1, 1) != "#") { bad = 1 }
@@ -76,8 +82,9 @@ for name in $expected; do
       for (i = 1; i + 6 <= n; i++) {
         if (substr(line, i, 1) == "#") {
           token = substr(line, i, 7)
-          if (token ~ /^#[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]$/) {
-            if (!(token == "#070B12" || token == "#38BDF8" || token == "#F59E0B" || token == "#E2E8F0")) {
+          if (token ~ /^#[0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f][0-9A-Fa-f]$/) {
+            upper = toupper(token)
+            if (!(upper == "#070B12" || upper == "#38BDF8" || upper == "#F59E0B" || upper == "#E2E8F0")) {
               print token > "/dev/stderr"
               bad = 1
             }
