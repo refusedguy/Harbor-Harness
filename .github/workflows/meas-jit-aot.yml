@@ -45,28 +45,12 @@ jobs:
           DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
         run: bash tools/measure-jit-workload.sh "${{ inputs.runs }}"
 
-      - name: Measure TUI time-to-first-frame (JIT, report-only)
-        env:
-          DOTNET_NOLOGO: true
-          DOTNET_CLI_TELEMETRY_OPTOUT: true
-        run: |
-          set -euo pipefail
-          bash -n tools/measure-tui-ttff.sh
-          if [ -x meas/jit-fx/Harbor.App.Cli ]; then
-            bin=meas/jit-fx/Harbor.App.Cli
-          else
-            bin=meas/jit-fx/Harbor.App.Cli.dll
-          fi
-          bash tools/measure-tui-ttff.sh "$bin" jit "${{ inputs.runs }}" | tee meas/tui-ttff-jit.log
-
       - name: Upload measurement log (JIT)
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: jit-workload-log
-          path: |
-            meas/jit-workload.log
-            meas/tui-ttff-jit.log
+          path: meas/jit-workload.log
           retention-days: 30
           if-no-files-found: error
 
@@ -97,19 +81,11 @@ jobs:
           DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
         run: bash tools/measure-aot-workload.sh "${{ inputs.runs }}"
 
-      - name: Measure TUI time-to-first-frame (AOT, report-only)
-        run: |
-          set -euo pipefail
-          bash -n tools/measure-tui-ttff.sh
-          bash tools/measure-tui-ttff.sh meas/aot-fx/Harbor.App.Cli aot "${{ inputs.runs }}" | tee meas/tui-ttff-aot.log
-
       - name: Upload measurement log (AOT)
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: aot-workload-log
-          path: |
-            meas/aot-workload.log
-            meas/tui-ttff-aot.log
+          path: meas/aot-workload.log
           retention-days: 30
           if-no-files-found: error
