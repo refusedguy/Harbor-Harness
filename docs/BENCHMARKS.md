@@ -466,22 +466,53 @@ Table 1: already measured, evidence in this file
 
 Spawn-to-exit and cold start are not time-to-first-frame. The §4.1 median of 966 ms is wall-clock from process spawn to the first stdout byte of `--version`, not to the first rendered frame on a PTY. None of the Table 1 values may be relabeled as TTFF, input latency, or steady-state allocs/op.
 
-Table 2: requested metrics with no run yet, tasks and not estimates
+Table 2: requested metrics — harness added, runs pending
+
+Wave 11 added report-only harnesses for every row below. No measured numbers are recorded in this file yet: each row stays pending until a run id, commit, machine and sample output are attached, as required by the §4.6 methodology.
 
 | Metric | Status | Instrument and method | Acceptance when added |
 |---|---|---|---|
-| Time-to-first-frame, JIT and AOT | NOT MEASURED | PTY harness with `HARBOR_TUI=cellforge`; timestamp process spawn and the first `WriteAsync` surfaced through `EngineStageCounters`; report spawn to the first byte of the first frame, not spawn to exit | N >= 7, median plus spread, both modes, run id and machine recorded |
-| Input latency p50/p95/p99 | NOT MEASURED | Timestamp the `InputEvent` in `TerminalInputSource` and the first frame whose diff carries its effect (caret move or prompt delta); measure pacer hysteresis separately so `CommitTickPacer` does not shift p95 | Report the distribution, not the mean; keyboard-to-screen analog of kitty |
-| Frame budget distribution | NOT MEASURED | Per-frame `solve+paint+diff+encode` over the same 120x500 live timeline as `RendererMoatPerfTests`, with a separate line for armed glow | p50/p95/p99, not only the 0.805 ms mean |
-| Steady-state allocs/op | NOT MEASURED | `GC.GetAllocatedBytesForCurrentThread` or BenchmarkDotNet around each scenario: stream token, tool-call delta, spinner tick, mouse wheel, paste, resize, overlay open/close | Bytes per operation per scenario; a 0 B/op claim only where measured |
-| Damage ratio | NOT MEASURED | Count cells emitted against screen area (cols x rows) via `DiffEngine.HintArea()`; count hint hits versus full-scan fallback at the 25% threshold | Emitted/area ratio and fallback frequency, with the run recorded |
-| GC pause / Gen0 over a 30 s stream | NOT MEASURED | `dotnet-counters` against a 30-second stream, Gen0 count and pause histogram; closes the §4.3 gap | Counter output attached and run id recorded |
-| AOT versus JIT at steady state | NOT MEASURED | Same PTY workload in both binaries, compare p95 frame time and Gen0 count | p95 and GC in both modes; no claim inferred from startup numbers |
-| Parser throughput, bytes/s | NOT MEASURED | Feed a bootstrap ANSI stream into `EscapeSequenceParser` with rendering disabled, count input bytes per second | Comparable to kitty throughput with the explicit caveat that this is a parser, not a terminal emulator |
+| Time-to-first-frame, JIT and AOT | HARNESS ADDED — RUN PENDING | `tools/measure-tui-ttff.sh <binary-or-dll> <jit\|aot> N` spawns the real `HARBOR_TUI=cellforge` CLI under a PTY (`script -qefc`), fresh isolated home per run; reports spawn to first frame byte, not spawn to exit. Wired into dispatch-only `.github/workflows/meas-jit-aot.yml` | N >= 7, median plus spread, both modes, run id and machine recorded |
+| Input latency p50/p95/p99 | HARNESS ADDED — RUN PENDING | In-process deterministic `InteractiveMetricsTests.RunInputLatency`: `EscapeSequenceParser` -> `ComposerController` -> 120x500 `ScreenSession` solve+paint+diff+encode; timestamp from raw key bytes to the shipped frame. Pacer is off; `CommitTickPacer` hysteresis is still a separate pending measurement | Report the distribution, not the mean; keyboard-to-screen analog of kitty |
+| Frame budget distribution | HARNESS ADDED — RUN PENDING | `InteractiveMetricsTests.FrameBudget_Distribution_IsReported`: per-frame `solve+paint+diff+encode` over the same 120x500 live timeline as `RendererMoatPerfTests`, separate lines for hinted, full-scan and armed glow | p50/p95/p99, not only the 0.805 ms mean |
+| Steady-state allocs/op | HARNESS ADDED — RUN PENDING | `InteractiveMetricsTests.Allocation_And_GC_Observations_AreReported`: `AllocationProbe.MeasureThread` around steady hinted frame, streaming token push+render, tool-card complete+render, wheel scroll+frame, bracketed paste parse+apply, resize+frame, overlay open/close pair | Bytes per operation per scenario; a 0 B/op claim only where measured |
+| Damage ratio | HARNESS ADDED — RUN PENDING | `InteractiveMetricsTests.InputLatency_And_Damage_AreReported`: changed cells (previous vs next paint buffer) over screen area, `DiffEngine.HintArea()` for requested hint area, and `EngineStageCounters` hint hit/full-scan miss counters for steady hinted and input full-scan frames | Emitted/area ratio and fallback frequency, with the run recorded |
+| GC pause / Gen0 over a 30 s stream | PARTIAL HARNESS ADDED — 30 s RUN PENDING | `InteractiveMetricsTests.Allocation_And_GC_Observations_AreReported` runs a deterministic mixed 500-frame input+stream workload and reports Gen0/1/2 deltas, `GC.GetTotalPauseDuration()` delta and allocated bytes/frame. A 30-second wall-clock `dotnet-counters` capture is still manual/pending | Counter output attached and run id recorded |
+| AOT versus JIT at steady state | PARTIAL HARNESS ADDED — RUN PENDING | `tools/measure-tui-ttff.sh` via `meas-jit-aot.yml` covers TTFF in both binaries. Steady-state AOT versus CoreCLR p95 frame time and Gen0 count still needs an AOT-compiled interactive harness run | p95 and GC in both modes; no claim inferred from startup numbers |
+| Parser throughput, bytes/s | HARNESS ADDED — RUN PENDING | `InteractiveMetricsTests.ParserThroughput_IsReported`: feeds a realistic mixed ANSI/UTF-8/kitty/SGR-mouse/capability/bracketed-paste stream into `EscapeSequenceParser` in 37-byte chunks with rendering disabled; asserts chunk-independent event count and zero malformed sequences, reports median bytes/s and MiB/s over 5 rounds | Comparable to kitty throughput with the explicit caveat that this is a parser, not a terminal emulator |
 
 Verdict on "fast as Rust": unconfirmed. What this file proves is a zero-allocation cell-diff core (0 B over 2 000 frames), a 0.317 ms hinted diff against a 16 ms budget, and a 7 to 8x startup win under AOT. It does not yet prove time-to-first-frame, p95 input latency, or steady-state allocs/op in the form kitty and Ghostty publish. Until Table 2 has recorded runs, the defensible claim is that the engine has measured microbenchmarks and the architectural preconditions, not parity with Rust-grade terminal performance.
 
 This subsection changes no portable threshold and no CI gate. It is documentation only.
+
+### 4.6 TUI interactive metrics harness (report-only, Wave 11)
+
+The existing `perf-gate` contract (`RendererBenchmarkTests`, throughput/p99/allocation ceilings and the relative markdown/tail-render gates) is unchanged. The interactive suite lives in `tests/Harbor.Tui.PerfTests` and prints `[interactive-perf]` lines; it has no wall-clock or allocation ceilings. Deterministic counts and positive controls (state changes, frame writes, hint hits/misses, parser event counts) guard against a dead instrument reporting a zero.
+
+Run the in-process suite locally or in CI:
+
+```bash
+dotnet run -c Release --project tests/Harbor.Tui.PerfTests -- --minimum-expected-tests 1
+HARBOR_TUI_INTERACTIVE_REPORT=/tmp/tui-interactive.txt \
+  dotnet exec tests/Harbor.Tui.PerfTests/bin/Release/net11.0/Harbor.Tui.PerfTests.dll --output Detailed
+```
+
+The in-process scenarios are:
+
+- **Frame budget distribution**: 120x500 populated CellForge screen, 200 warmup then 500 measured frames for hinted steady state and full scan, plus 200 warmup then 300 armed-glow frames; nearest-rank p50/p95/p99 per line.
+- **Input latency**: 200 measured keys (`left`, `right`, insert, backspace cycle) parsed from raw bytes by `EscapeSequenceParser`, applied to `ComposerController`, then solved, painted, diffed and flushed as a full-scan frame; reports p50/p95/p99. Pacer hysteresis is off.
+- **Damage ratio**: changed cells from a previous/next paint-buffer snapshot against total cells, `DiffEngine.HintArea()` for the requested hint area, and `EngineStageCounters.HintHits`/`HintMisses` for a steady hinted frame and an input full-scan frame.
+- **Allocations and GC**: thread-scoped `AllocationProbe.MeasureThread` bytes/op for steady hinted frame, stream token push+render, tool-card complete+render, wheel scroll+frame, bracketed paste parse+apply, resize+frame, and overlay open/close pair; then a mixed 500-frame input+stream workload reports Gen0/1/2 deltas, GC total pause delta and bytes/frame. The 30-second `dotnet-counters` capture remains a manual follow-up.
+- **Parser throughput**: realistic mixed ANSI/UTF-8/kitty/SGR-mouse/capability/bracketed-paste fixture in 37-byte chunks, 2 warmup + 5 measured rounds, median bytes/s; chunk-size independence and zero malformed sequences are asserted.
+
+Time-to-first-frame uses the real CLI over a PTY, report-only, through the dispatch-only `meas-jit-aot` workflow:
+
+```bash
+tools/measure-tui-ttff.sh <Harbor.App.Cli binary-or-dll> <jit|aot> 7
+gh workflow run meas-jit-aot.yml -f runs=7
+```
+
+Every recorded row in Table 2 and in any future §4.6 results table must name the run id, commit, machine, .NET runtime and sample count; wall-clock numbers are never merge gates.
 
 ## 5. Microbenchmarks (BenchmarkDotNet)
 
