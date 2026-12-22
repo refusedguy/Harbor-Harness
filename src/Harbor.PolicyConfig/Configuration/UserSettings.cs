@@ -109,6 +109,14 @@ public sealed record UserSettings
     [JsonPropertyName("mascotCandidate")]
     public string MascotCandidate { get; init; } = "portopus";
 
+    /// <summary>Mascot art direction: <c>cel</c>, <c>balatro</c> or <c>mix</c>.</summary>
+    [JsonPropertyName("mascotStyle")]
+    public string MascotStyle { get; init; } = "balatro";
+
+    /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c> or <c>off</c>.</summary>
+    [JsonPropertyName("welcomeBackdrop")]
+    public string WelcomeBackdrop { get; init; } = "swirl";
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
     public bool ResumeByCwd { get; init; }
@@ -173,6 +181,10 @@ public sealed record UserSettings
                 "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
+        if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
+            (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
+        if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "off"))
+            (errors ??= new List<string>(2)).Add("settings.welcomeBackdrop must be swirl, waves or off");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
@@ -251,6 +263,12 @@ public sealed class UserSettingsRaw
     /// <summary>Selected mascot candidate (built-in name or <c>custom:&lt;id&gt;</c>).</summary>
     [JsonPropertyName("mascotCandidate")] public string? MascotCandidate { get; set; }
 
+    /// <summary>Mascot art direction.</summary>
+    [JsonPropertyName("mascotStyle")] public string? MascotStyle { get; set; }
+
+    /// <summary>Welcome stage backdrop mode.</summary>
+    [JsonPropertyName("welcomeBackdrop")] public string? WelcomeBackdrop { get; set; }
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
 
@@ -296,6 +314,8 @@ public sealed class UserSettingsRaw
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
             MascotPack = string.IsNullOrWhiteSpace(MascotPack) ? defaults.MascotPack : MascotPack.Trim(),
             MascotCandidate = UserSettings.NormalizeMascotCandidate(MascotCandidate),
+            MascotStyle = string.IsNullOrWhiteSpace(MascotStyle) ? defaults.MascotStyle : MascotStyle.Trim().ToLowerInvariant(),
+            WelcomeBackdrop = string.IsNullOrWhiteSpace(WelcomeBackdrop) ? defaults.WelcomeBackdrop : WelcomeBackdrop.Trim().ToLowerInvariant(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -321,6 +341,8 @@ public sealed class UserSettingsRaw
         QuipLocale = settings.QuipLocale,
         MascotPack = settings.MascotPack,
         MascotCandidate = settings.MascotCandidate,
+        MascotStyle = settings.MascotStyle,
+        WelcomeBackdrop = settings.WelcomeBackdrop,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

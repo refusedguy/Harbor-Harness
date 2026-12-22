@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
@@ -16,6 +17,19 @@ public enum SidebarMode : byte
     Auto = 0,
     Always = 1,
     Hidden = 2,
+}
+
+/// <summary>Welcome stage backdrop mode.</summary>
+public enum WelcomeBackdropMode : byte
+{
+    /// <summary>Subtle sea-current plasma plus the animated water horizon.</summary>
+    Swirl = 0,
+
+    /// <summary>Water horizon only.</summary>
+    Waves = 1,
+
+    /// <summary>No animated welcome backdrop.</summary>
+    Off = 2,
 }
 
 /// <summary>
@@ -38,7 +52,9 @@ public sealed record UiSettings(
     MascotQuipMode Quips = MascotQuipMode.Off,
     string QuipLocale = "auto",
     string MascotPack = MascotPack.BuiltInId,
-    string MascotCandidate = "portopus")
+    string MascotCandidate = "portopus",
+    MascotArtStyle MascotStyle = MascotArtStyle.BalatroArcade,
+    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -66,6 +82,12 @@ public sealed record UiSettings(
     /// <summary>Built-in quip locales offered before any custom pack locales.</summary>
     public static readonly IReadOnlyList<string> QuipLocaleChoices = ["auto", "en", "ru", "de", "es", "fr", "ja", "zh"];
 
+    /// <summary>Mascot art-direction choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> MascotStyleChoices = ["cel", "balatro", "mix"];
+
+    /// <summary>Welcome backdrop choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeBackdropChoices = ["swirl", "waves", "off"];
+
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
     {
@@ -83,6 +105,38 @@ public sealed record UiSettings(
         MascotQuipMode.RuMemes => "ru-memes",
         MascotQuipMode.En => "en",
         _ => "off",
+    };
+
+    /// <summary>Wire spelling of <see cref="MascotStyle"/>.</summary>
+    public static string ToWire(MascotArtStyle style) => style switch
+    {
+        MascotArtStyle.HarborCel => "cel",
+        MascotArtStyle.HarborMix => "mix",
+        _ => "balatro",
+    };
+
+    /// <summary>Parses a persisted art-style value; unknown values fall back to balatro.</summary>
+    public static MascotArtStyle ParseMascotStyle(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "cel" => MascotArtStyle.HarborCel,
+        "mix" => MascotArtStyle.HarborMix,
+        _ => MascotArtStyle.BalatroArcade,
+    };
+
+    /// <summary>Wire spelling of <see cref="WelcomeBackdrop"/>.</summary>
+    public static string ToWire(WelcomeBackdropMode mode) => mode switch
+    {
+        WelcomeBackdropMode.Waves => "waves",
+        WelcomeBackdropMode.Off => "off",
+        _ => "swirl",
+    };
+
+    /// <summary>Parses a persisted welcome-backdrop value; unknown values fall back to swirl.</summary>
+    public static WelcomeBackdropMode ParseWelcomeBackdrop(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "waves" => WelcomeBackdropMode.Waves,
+        "off" => WelcomeBackdropMode.Off,
+        _ => WelcomeBackdropMode.Swirl,
     };
 
     /// <summary>Parses a quip mode wire value.</summary>

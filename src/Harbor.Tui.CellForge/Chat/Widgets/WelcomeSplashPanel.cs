@@ -1,14 +1,15 @@
 using System.Text;
+using Harbor.DesignSystem;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-/// Empty-session welcome surface painted inside the timeline rect: large
-/// half-block HARBOR wordmark, live mascot canvas, local quip bubble and a
-/// compact cheat sheet. It disappears on the first timeline block because
-/// the caller paints it only while the timeline is empty.
+/// Empty-session welcome surface painted inside the timeline rect: a stylized
+/// HARBOR wordmark, live mascot canvas, local quip bubble, animated water
+/// horizon and a compact cheat sheet. It disappears on the first timeline
+/// block because the caller paints it only while the timeline is empty.
 /// </summary>
 public sealed class WelcomeSplashPanel
 {
@@ -16,15 +17,7 @@ public sealed class WelcomeSplashPanel
     private const int CompactHeaderRows = 1;
     private const int BannerRows = 2;
     private const int CheatRows = 2;
-
-    private static readonly string[] LargeHeader =
-    [
-        "█  █  ██  ███  ███  ███  ███ ",
-        "█  █ █  █ █  █ █  █ █  █ █  █",
-        "████ ████ ███  ███  █  █ ███ ",
-        "█  █ █  █ █ █  █  █ █  █ █ █ ",
-        "█  █ █  █ █  █ ███  ███  █  █",
-    ];
+    private const string WaterLevels = "▁▂▃▄▅▆▇";
 
     private static readonly string[] CheatLines =
     [
@@ -33,14 +26,25 @@ public sealed class WelcomeSplashPanel
     ];
 
     private static readonly MascotCanvasFrame FallbackFrame = BuildFallbackFrame();
+    private static readonly MascotCanvasFrame Wordmark = BuildWordmark();
 
+    private readonly SpeechBubble _bubble = new();
+    private readonly MascotCanvas _canvas = new();
     private MascotSurface? _threeD;
+    private string _lastBubbleText = string.Empty;
+    private int _lastBubbleWidth = -1;
 
     /// <summary>True when the splash may paint on an empty session.</summary>
     public bool Enabled { get; set; }
 
     /// <summary>Selected baked pack used for the live mascot preview.</summary>
     public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
+
+    /// <summary>Selected art direction for the procedural mascot engine.</summary>
+    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.BalatroArcade;
+
+    /// <summary>Welcome backdrop mode: swirl, waves or off.</summary>
+    public WelcomeBackdropMode Backdrop { get; set; } = WelcomeBackdropMode.Swirl;
 
     /// <summary>Deterministic color-capability override; null detects from the environment.</summary>
     internal MascotColorMode? ColorModeOverride { get; set; }
@@ -66,6 +70,9 @@ public sealed class WelcomeSplashPanel
     /// <summary>Last rendered 3D frame hash, or null when the splash is 2D.</summary>
     internal ulong? FrameHash => _threeD?.Engine.FrameHash;
 
+    /// <summary>Engine facade for tests and debug snapshots; null until 3D activates.</summary>
+    internal MascotEngine? Engine => _threeD?.Engine;
+
     /// <summary>Local quip engine whose current text feeds the bubble.</summary>
     public MascotQuips Quips { get; set; } = MascotQuips.Disabled;
 
@@ -89,6 +96,9 @@ public sealed class WelcomeSplashPanel
 
     /// <summary>Speech bubble rect from the last paint.</summary>
     public Rect BubbleRect { get; private set; }
+
+    /// <summary>Water horizon rect from the last paint.</summary>
+    public Rect WaterRect { get; private set; }
 
     /// <summary>Cheat sheet rect from the last paint.</summary>
     public Rect CheatSheetRect { get; private set; }
@@ -121,6 +131,7 @@ public sealed class WelcomeSplashPanel
         HeaderRect = default;
         MascotRect = default;
         BubbleRect = default;
+        WaterRect = default;
         CheatSheetRect = default;
         BannerRect = default;
         if (!Enabled || !empty || area.Width < 24 || area.Height < 10)
@@ -141,13 +152,20 @@ public sealed class WelcomeSplashPanel
         int headerRows = compact ? CompactHeaderRows : HeaderRows;
 
         int y = top + Math.Max(0, (area.Height - (headerRows + BannerRows + CheatRows + 9)) / 4);
+        PaintBackdrop(buffer, area);
+
         Rect header = new(left, y, contentWidth, headerRows);
         HeaderRect = Clip(header, area);
         PaintHeader(buffer, header, compact, area);
         y += headerRows + 1;
 
         int footerHeight = BannerRows + CheatRows;
-        int middleHeight = Math.Max(4, bottom - y - footerHeight - 2);
+        int footerTop = bottom - footerHeight;
+        int waterRows = compact ? 1 : 2;
+        int waterTop = footerTop - waterRows - 1;
+        int waterRectY = waterTop >= y + 4 ? waterTop : -1;
+        int compositionBottom = waterRectY >= 0 ? waterRectY - 1 : footerTop - 1;
+        int middleHeight = Math.Max(4, compositionBottom - y);
         bool threeD = Pack.IsThreeD;
         if (threeD)
         {
@@ -156,7 +174,7 @@ public sealed class WelcomeSplashPanel
             int mascotWidth3D = Math.Min(contentWidth, desiredCols + 2);
             int mascotX3D;
             int mascotY = y;
-            bool sideBySide3D = contentWidth >= 56 && middleHeight >= desiredRows + 2;
+            bool sideBySide3D = contentWidth >= 56 && middleHeight >= desiredRows;
             if (sideBySide3D)
             {
                 mascotX3D = left + 1;
@@ -171,7 +189,7 @@ public sealed class WelcomeSplashPanel
                 mascotX3D = left + Math.Max(0, (contentWidth - mascotWidth3D) / 2);
                 MascotRect = Clip(new Rect(mascotX3D, mascotY, mascotWidth3D, stackedMascot), area);
                 int bubbleTop = mascotY + stackedMascot + 1;
-                int availableBubble = Math.Max(0, bottom - bubbleTop - footerHeight - 1);
+                int availableBubble = Math.Max(0, compositionBottom - bubbleTop);
                 BubbleRect = Clip(new Rect(left, bubbleTop, contentWidth, Math.Min(5, availableBubble)), area);
             }
 
@@ -182,7 +200,6 @@ public sealed class WelcomeSplashPanel
             int mascotHeight = Math.Min(compact ? 4 : 6, Math.Max(3, middleHeight));
             var mascotFrame = ResolveFrame();
             int frameWidth = Math.Max(1, mascotFrame.Width);
-            int frameHeight = Math.Max(1, mascotFrame.Height);
             int mascotWidth = Math.Min(contentWidth, Math.Max(12, frameWidth + 2));
             int mascotX;
             int mascotY = y;
@@ -201,7 +218,7 @@ public sealed class WelcomeSplashPanel
                 int stackedMascot = Math.Min(mascotHeight, Math.Max(3, middleHeight - 4));
                 MascotRect = Clip(new Rect(mascotX, mascotY, mascotWidth, stackedMascot), area);
                 int bubbleTop = mascotY + stackedMascot + 1;
-                int availableBubble = Math.Max(0, bottom - bubbleTop - footerHeight - 1);
+                int availableBubble = Math.Max(0, compositionBottom - bubbleTop);
                 BubbleRect = Clip(new Rect(left, bubbleTop, contentWidth, Math.Min(5, availableBubble)), area);
             }
 
@@ -209,8 +226,15 @@ public sealed class WelcomeSplashPanel
         }
 
         PaintBubble(buffer);
+        if (waterRectY >= 0)
+        {
+            WaterRect = Clip(new Rect(left, waterRectY, contentWidth, waterRows), area);
+            if (Backdrop != WelcomeBackdropMode.Off)
+            {
+                PaintWater(buffer);
+            }
+        }
 
-        int footerTop = bottom - footerHeight;
         BannerRect = Clip(new Rect(left, footerTop, contentWidth, BannerRows), area);
         CheatSheetRect = Clip(new Rect(left, footerTop + BannerRows, contentWidth, CheatRows), area);
         PaintBanner(buffer);
@@ -269,34 +293,223 @@ public sealed class WelcomeSplashPanel
 
     private void PaintHeader(ScreenBuffer buffer, Rect rect, bool compact, Rect clip)
     {
-        if (compact)
+        if (rect.Width <= 0 || rect.Height <= 0)
         {
-            int width = 6;
-            int x = rect.X + Math.Max(0, (rect.Width - width) / 2);
-            var style = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-            buffer.SetText(x, rect.Y, "HARBOR", style);
             return;
         }
 
-        var primary = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        var secondary = new CellStyle(ChatPalette.Text, attrs: StyleAttr.Bold);
-        for (int row = 0; row < LargeHeader.Length && row < rect.Height; row++)
+        if (compact || Wordmark.Width > rect.Width)
         {
-            string line = LargeHeader[row];
-            int width = UnicodeWidth.Width(line.AsSpan());
-            if (width > rect.Width)
+            PaintCompactHeader(buffer, rect, clip);
+            return;
+        }
+
+        int originX = rect.X + ((rect.Width - Wordmark.Width) / 2);
+        for (int row = 0; row < Wordmark.Height && row < rect.Height; row++)
+        {
+            int y = rect.Y + row;
+            if (y < clip.Y || y >= clip.Bottom || y < 0 || y >= buffer.Rows)
             {
                 continue;
             }
 
-            int x = rect.X + ((rect.Width - width) / 2);
-            int y = rect.Y + row;
+            for (int col = 0; col < Wordmark.Width; col++)
+            {
+                MascotCanvasCell cell = Wordmark.CellAt(col, row);
+                if (cell.Glyph.Value == 0 || cell.Glyph.Value == ' ')
+                {
+                    continue;
+                }
+
+                int x = originX + col;
+                if (x < rect.X || x >= rect.Right || x < clip.X || x >= clip.Right || x < 0 || x >= buffer.Cols)
+                {
+                    continue;
+                }
+
+                var style = new CellStyle(ProjectColor(cell.Color), attrs: StyleAttr.Bold);
+                buffer.SetRune(x, y, cell.Glyph, in style);
+            }
+        }
+    }
+
+    private static void PaintCompactHeader(ScreenBuffer buffer, Rect rect, Rect clip)
+    {
+        const int width = 6;
+        int x = rect.X + Math.Max(0, (rect.Width - width) / 2);
+        int y = rect.Y;
+        if (y < clip.Y || y >= clip.Bottom)
+        {
+            return;
+        }
+
+        var left = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        var right = new CellStyle(ChatPalette.Warning, attrs: StyleAttr.Bold);
+        buffer.SetText(x, y, "HAR", left);
+        buffer.SetText(x + 3, y, "BOR", right);
+    }
+
+    private void PaintBackdrop(ScreenBuffer buffer, Rect area)
+    {
+        if (Backdrop == WelcomeBackdropMode.Swirl)
+        {
+            PaintSwirl(buffer, area);
+        }
+    }
+
+    private void PaintSwirl(ScreenBuffer buffer, Rect area)
+    {
+        Rect clip = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 0 || clip.Height <= 0)
+        {
+            return;
+        }
+
+        bool reduced = MotionPreference.ReducedMotion;
+        float phase = reduced || NowMs < 0 ? 0f : NowMs * 0.00045f;
+        Span<PackedColor> palette = stackalloc PackedColor[16];
+        for (int i = 0; i < palette.Length; i++)
+        {
+            byte r = (byte)(7 + ((i * 8) / 15));
+            byte g = (byte)(11 + ((i * 14) / 15));
+            byte b = (byte)(18 + ((i * 17) / 15));
+            palette[i] = ProjectRgb(r, g, b);
+        }
+
+        var space = new Rune(' ');
+        for (int y = clip.Y; y < clip.Bottom; y++)
+        {
+            float fy = y * 0.24f;
+            for (int x = clip.X; x < clip.Right; x++)
+            {
+                float fx = x * 0.18f;
+                float v = MathF.Sin(fx + (fy * 0.6f) + phase)
+                    + MathF.Sin((fy * 1.35f) - (fx * 0.35f) - (phase * 0.7f))
+                    + (0.5f * MathF.Sin(((fx + fy) * 0.8f) + (phase * 1.3f)));
+                int index = (int)((v + 2.5f) * (15f / 5f));
+                if (index < 0)
+                {
+                    index = 0;
+                }
+                else if (index > 15)
+                {
+                    index = 15;
+                }
+
+                var style = new CellStyle(bg: palette[index]);
+                buffer.SetRune(x, y, space, in style);
+            }
+        }
+    }
+
+    private void PaintWater(ScreenBuffer buffer)
+    {
+        Rect water = WaterRect;
+        if (water.Width <= 0 || water.Height <= 0)
+        {
+            return;
+        }
+
+        Rect clip = water.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 0 || clip.Height <= 0)
+        {
+            return;
+        }
+
+        bool reduced = MotionPreference.ReducedMotion;
+        float phase = reduced || NowMs < 0 ? 0f : NowMs * 0.0019f;
+        int baseCenter = water.X + (water.Width / 2);
+        int mascotCenter = MascotRect.Width > 0 ? MascotRect.X + (MascotRect.Width / 2) : baseCenter;
+        float beamOffset = reduced ? 0f : MathF.Sin(phase * 0.55f) * MathF.Min(6f, water.Width * 0.07f);
+        float beamCenter = baseCenter + beamOffset;
+        float maxRadius = MathF.Max(4f, water.Width * 0.42f);
+        float rippleRadius = reduced ? MathF.Min(water.Width * 0.16f, 12f) : (phase * 6f) % maxRadius;
+        uint sparkSalt = reduced || NowMs < 0 ? 0u : (uint)(NowMs / 140);
+
+        Span<PackedColor> palette = stackalloc PackedColor[7];
+        for (int i = 0; i < palette.Length; i++)
+        {
+            float t = i / 6f;
+            palette[i] = ProjectRgb(
+                LerpChannel(0x14, 0x38, t),
+                LerpChannel(0x3A, 0xBD, t),
+                LerpChannel(0x5C, 0xF8, t));
+        }
+
+        PackedColor beam = ProjectRgb(0xFB, 0xBF, 0x24);
+        PackedColor beamWhite = ProjectRgb(0xFE, 0xF3, 0xC7);
+        PackedColor ring = ProjectRgb(0x67, 0xE8, 0xF9);
+        PackedColor spark = ProjectRgb(0xF8, 0xFA, 0xFC);
+        for (int row = 0; row < water.Height; row++)
+        {
+            int y = water.Y + row;
             if (y < clip.Y || y >= clip.Bottom)
             {
                 continue;
             }
 
-            buffer.SetText(x, y, line, row is 1 or 3 ? secondary : primary);
+            float rowBias = row * 0.9f;
+            for (int col = 0; col < water.Width; col++)
+            {
+                int x = water.X + col;
+                if (x < clip.X || x >= clip.Right)
+                {
+                    continue;
+                }
+
+                float nx = col * 0.16f;
+                float wave = MathF.Sin(nx + (phase * 1.6f) + rowBias)
+                    + (0.45f * MathF.Sin((nx * 2.2f) - (phase * 2.0f) + (row * 0.5f)));
+                int level = (int)((wave + 1.45f) * (6f / 2.9f));
+                if (level < 0)
+                {
+                    level = 0;
+                }
+                else if (level > 6)
+                {
+                    level = 6;
+                }
+
+                char glyph;
+                if (row == 0)
+                {
+                    glyph = level >= 5 ? '≈' : level >= 3 ? '~' : ' ';
+                }
+                else
+                {
+                    glyph = WaterLevels[Math.Min(level, WaterLevels.Length - 1)];
+                }
+
+                PackedColor color = palette[level];
+                float beamDistance = MathF.Abs(x - beamCenter);
+                if (beamDistance <= 1.1f + (row * 0.6f))
+                {
+                    color = beamDistance <= 0.55f ? beamWhite : beam;
+                    glyph = glyph == ' ' || row == 0 ? '≋' : '≈';
+                }
+
+                float mascotDistance = MathF.Abs(x - mascotCenter);
+                if (MathF.Abs(mascotDistance - rippleRadius) <= 0.8f)
+                {
+                    color = ring;
+                    glyph = row == 0 ? '○' : glyph == ' ' ? '≈' : glyph;
+                }
+
+                uint hash = Mix((uint)x, (uint)(y + 1), sparkSalt);
+                if ((hash & 0x3Fu) == 0u)
+                {
+                    color = (hash & 0x100u) != 0u ? beam : spark;
+                    glyph = '✦';
+                }
+
+                if (glyph == ' ')
+                {
+                    continue;
+                }
+
+                var style = new CellStyle(color);
+                buffer.SetRune(x, y, new Rune(glyph), in style);
+            }
         }
     }
 
@@ -328,6 +541,7 @@ public sealed class WelcomeSplashPanel
                 ? MascotStateMap.FromQuipEvent(Quips.LastEvent)
                 : MascotVisualState.Idle);
         MascotEngine engine = _threeD.Engine;
+        engine.ArtStyle = ArtStyle;
         engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;
         engine.SetActiveSubagents(
@@ -344,10 +558,9 @@ public sealed class WelcomeSplashPanel
             return;
         }
 
-        // Scale-free fallback: show the frame when it fits, otherwise clip it
-        // through the generic canvas inside the reserved rect.
-        var canvas = new MascotCanvas { Frame = frame, Center = true };
-        canvas.Paint(buffer, MascotRect);
+        _canvas.Frame = frame;
+        _canvas.Center = true;
+        _canvas.Paint(buffer, MascotRect);
     }
 
     private void PaintBubble(ScreenBuffer buffer)
@@ -363,14 +576,19 @@ public sealed class WelcomeSplashPanel
             return;
         }
 
-        var bubble = new SpeechBubble();
-        bubble.Set(text, BubbleRect.Width);
-        if (!bubble.IsVisible)
+        if (!string.Equals(text, _lastBubbleText, StringComparison.Ordinal) || BubbleRect.Width != _lastBubbleWidth)
+        {
+            _lastBubbleText = text;
+            _lastBubbleWidth = BubbleRect.Width;
+            _bubble.Set(text, BubbleRect.Width);
+        }
+
+        if (!_bubble.IsVisible)
         {
             return;
         }
 
-        bubble.Paint(buffer, BubbleRect);
+        _bubble.Paint(buffer, BubbleRect);
         BubbleText = text;
     }
 
@@ -413,6 +631,146 @@ public sealed class WelcomeSplashPanel
 
     private static Rect Clip(Rect rect, Rect area) =>
         rect.Width <= 0 || rect.Height <= 0 ? default : rect.Intersect(area);
+
+    private static PackedColor ProjectColor(PackedColor color)
+    {
+        if (!color.IsRgb)
+        {
+            return color;
+        }
+
+        (byte r, byte g, byte b) = color.RgbChannels;
+        return ProjectRgb(r, g, b);
+    }
+
+    private static PackedColor ProjectRgb(byte r, byte g, byte b) =>
+        TerminalColorOutput.Project(new RgbColor(r, g, b), TerminalColorPalette.ColorMode);
+
+    private static byte LerpChannel(byte from, byte to, float t)
+    {
+        float value = from + ((to - from) * t);
+        int rounded = (int)MathF.Round(value);
+        return (byte)Math.Clamp(rounded, 0, 255);
+    }
+
+    private static uint Mix(uint x, uint y, uint z)
+    {
+        unchecked
+        {
+            uint h = (x * 374761393u) + (y * 668265263u) + (z * 2246822519u);
+            h ^= h >> 13;
+            h *= 1274126177u;
+            h ^= h >> 16;
+            return h;
+        }
+    }
+
+    private static MascotCanvasFrame BuildWordmark()
+    {
+        string[][] letters =
+        [
+            [
+                "▐▌ ▐▌",
+                "▐▌ ▐▌",
+                "▐▛▀▜▌",
+                "▐▌ ▐▌",
+                "▀▘ ▝▀",
+            ],
+            [
+                " ▛▀▜ ",
+                "▐▌ ▐▌",
+                "▐▛▀▜▌",
+                "▐▌ ▐▌",
+                "▀▘ ▝▀",
+            ],
+            [
+                "▛▀▀▄ ",
+                "▐▌ ▐▌",
+                "▛▀▀▘ ",
+                "▐▌▐▌ ",
+                "▀▘ ▝▀",
+            ],
+            [
+                "▛▀▀▄ ",
+                "▐▌ ▐▌",
+                "▛▀▀▘ ",
+                "▐▌ ▐▌",
+                "▀▀▀▘ ",
+            ],
+            [
+                " ▛▀▜ ",
+                "▐▌ ▐▌",
+                "▐▌ ▐▌",
+                "▐▌ ▐▌",
+                "▀▘ ▝▀",
+            ],
+            [
+                "▛▀▀▄ ",
+                "▐▌ ▐▌",
+                "▛▀▀▘ ",
+                "▐▌▐▌ ",
+                "▀▘ ▝▀",
+            ],
+        ];
+
+        const int letterWidth = 5;
+        const int letterHeight = 5;
+        const int gap = 2;
+        int width = (letters.Length * letterWidth) + ((letters.Length - 1) * gap);
+        var cells = new MascotCanvasCell[width * letterHeight];
+        for (int li = 0; li < letters.Length; li++)
+        {
+            string[] rows = letters[li];
+            for (int y = 0; y < letterHeight; y++)
+            {
+                string row = rows[y];
+                for (int cx = 0; cx < letterWidth; cx++)
+                {
+                    char ch = row[cx];
+                    if (ch == ' ')
+                    {
+                        continue;
+                    }
+
+                    int x = (li * (letterWidth + gap)) + cx;
+                    float t = (0.68f * (x / (float)(width - 1))) + (0.32f * (y / (float)(letterHeight - 1)));
+                    byte r = LerpChannel(0x22, 0xF5, t);
+                    byte g = LerpChannel(0xD3, 0x9E, t);
+                    byte b = LerpChannel(0xEE, 0x0B, t);
+                    if (cx <= 1 && y <= 2)
+                    {
+                        r = Brighten(r, 0.18f);
+                        g = Brighten(g, 0.18f);
+                        b = Brighten(b, 0.18f);
+                    }
+
+                    if (cx >= 4 || y >= 4)
+                    {
+                        r = (byte)(r * 0.70f);
+                        g = (byte)(g * 0.70f);
+                        b = (byte)(b * 0.70f);
+                    }
+
+                    if (((x + (y * 3)) % 17) == 0)
+                    {
+                        r = 0xFE;
+                        g = 0xF3;
+                        b = 0xC7;
+                    }
+
+                    cells[(y * width) + x] = new MascotCanvasCell(new Rune(ch), PackedColor.Rgb(r, g, b));
+                }
+            }
+        }
+
+        return new MascotCanvasFrame(width, letterHeight, cells);
+    }
+
+    private static byte Brighten(byte channel, float amount)
+    {
+        int value = channel + (int)((255 - channel) * amount);
+        return (byte)Math.Clamp(value, 0, 255);
+    }
 
     private static MascotCanvasFrame BuildFallbackFrame()
     {

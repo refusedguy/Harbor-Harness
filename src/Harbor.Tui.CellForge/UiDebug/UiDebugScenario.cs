@@ -77,7 +77,9 @@ public sealed record UiDebugScenario(
     string MascotState = "",
     string MascotColor = "",
     long? MascotTick = null,
-    string MascotPack = "")
+    string MascotPack = "",
+    string MascotStyle = "balatro",
+    string WelcomeBackdrop = "swirl")
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -156,6 +158,8 @@ public static class UiDebugScenarioParser
         string mascotState = string.Empty;
         string mascotColor = string.Empty;
         long? mascotTick = null;
+        string mascotStyle = "balatro";
+        string welcomeBackdrop = "swirl";
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -171,7 +175,7 @@ public static class UiDebugScenarioParser
                     name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
                     welcome, quips, quipLocale, mascotPackFile, mascotCandidate, mascotState,
-                    mascotColor, mascotTick, mascotPack));
+                    mascotColor, mascotTick, mascotPack, mascotStyle, welcomeBackdrop));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -395,6 +399,22 @@ public static class UiDebugScenarioParser
                     }
 
                     mascotTick = tickValue;
+                    break;
+                case "mascotStyle":
+                    if (!TryString(ref reader, out string? styleValue, out string? styleError))
+                    {
+                        return Result.Failure<UiDebugScenario>(styleError!);
+                    }
+
+                    mascotStyle = styleValue ?? "balatro";
+                    break;
+                case "welcomeBackdrop":
+                    if (!TryString(ref reader, out string? backdropValue, out string? backdropError))
+                    {
+                        return Result.Failure<UiDebugScenario>(backdropError!);
+                    }
+
+                    welcomeBackdrop = backdropValue ?? "swirl";
                     break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)

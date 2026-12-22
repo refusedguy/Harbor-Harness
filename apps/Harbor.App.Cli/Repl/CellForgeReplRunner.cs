@@ -729,6 +729,7 @@ internal sealed class CellForgeReplRunner(
             mascot.ShowQuipBubble = true;
             mascot.Images = ScreenSession.Images;
             mascot.KittyMode = kittyMode;
+            mascot.ArtStyle = current.MascotStyle;
         }
 
         Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
@@ -740,6 +741,8 @@ internal sealed class CellForgeReplRunner(
         Screen.Timeline.Welcome.Quips = engine;
         Screen.Timeline.Welcome.Images = ScreenSession.Images;
         Screen.Timeline.Welcome.KittyMode = kittyMode;
+        Screen.Timeline.Welcome.ArtStyle = current.MascotStyle;
+        Screen.Timeline.Welcome.Backdrop = current.WelcomeBackdrop;
         Bridge.Quips = engine;
         if (Screen.Timeline.Welcome.ModelLine.Length > 0)
         {
@@ -769,6 +772,9 @@ internal sealed class CellForgeReplRunner(
         welcome.ModelLine = modelLine;
         welcome.Pack = _activePanelPack;
         welcome.Quips = MascotQuipsEngine;
+        UiSettings current = Settings.Controller.Current;
+        welcome.ArtStyle = current.MascotStyle;
+        welcome.Backdrop = current.WelcomeBackdrop;
         _ = MascotQuipsEngine.OnWelcome();
     }
 

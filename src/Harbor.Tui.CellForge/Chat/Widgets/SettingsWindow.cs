@@ -49,6 +49,8 @@ public sealed class SettingsWindow
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
     private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
+    private static readonly string[] MascotStyleChoices = [.. UiSettings.MascotStyleChoices];
+    private static readonly string[] WelcomeBackdropChoices = [.. UiSettings.WelcomeBackdropChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
 
     private static readonly Control[][] ControlsByCategory =
@@ -68,6 +70,8 @@ public sealed class SettingsWindow
             new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
             new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
             new("resumeCwd", "Resume working directory", ControlKind.Toggle),
+            new("mascotStyle", "Mascot style", ControlKind.Choice, MascotStyleChoices),
+            new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
         ],
         [
             new("vim", "Vim mode", ControlKind.Toggle),
@@ -387,6 +391,8 @@ public sealed class SettingsWindow
             "quipLocale" => current with { QuipLocale = value },
             "mascotPack" => ApplyPack(current, value),
             "resumeCwd" => current with { ResumeCwd = value == "1" },
+            "mascotStyle" => current with { MascotStyle = UiSettings.ParseMascotStyle(value) },
+            "welcomeBackdrop" => current with { WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(value) },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
             "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
@@ -412,6 +418,8 @@ public sealed class SettingsWindow
         "quipLocale" => settings.QuipLocale,
         "mascotPack" => settings.MascotPack,
         "resumeCwd" => settings.ResumeCwd ? "1" : "0",
+        "mascotStyle" => UiSettings.ToWire(settings.MascotStyle),
+        "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",

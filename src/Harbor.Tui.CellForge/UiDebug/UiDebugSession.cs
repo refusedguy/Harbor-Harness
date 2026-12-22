@@ -84,6 +84,8 @@ public sealed partial class UiDebugSession : IDisposable
     private MascotCandidateId _mascotCandidate;
     private MascotVisualState? _mascotState;
     private MascotColorMode? _mascotColor;
+    private readonly MascotArtStyle _mascotArtStyle;
+    private readonly WelcomeBackdropMode _welcomeBackdrop;
 
     public UiDebugSession(
         UiDebugScenario scenario,
@@ -102,6 +104,8 @@ public sealed partial class UiDebugSession : IDisposable
                 : scenario.Provider + "/" + scenario.Model;
         _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
+        _mascotArtStyle = UiSettings.ParseMascotStyle(scenario.MascotStyle);
+        _welcomeBackdrop = UiSettings.ParseWelcomeBackdrop(scenario.WelcomeBackdrop);
         _settings = CreateSettingsPanel();
         _settingsLayer = new DebugSettingsLayer(_settings);
         _contextWindow = scenario.ContextWindow;
@@ -237,6 +241,7 @@ public sealed partial class UiDebugSession : IDisposable
             mascot.WindowFocused = true;
             mascot.Images = _session.Images;
             mascot.KittyMode = kittyMode;
+            mascot.ArtStyle = _mascotArtStyle;
         }
 
         _screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? renderPack : pack;
@@ -247,6 +252,8 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Timeline.Welcome.Images = _session.Images;
         _screen.Timeline.Welcome.KittyMode = kittyMode;
         _screen.Timeline.Welcome.StateOverride = _mascotState;
+        _screen.Timeline.Welcome.ArtStyle = _mascotArtStyle;
+        _screen.Timeline.Welcome.Backdrop = _welcomeBackdrop;
         _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
@@ -1519,7 +1526,9 @@ public sealed partial class UiDebugSession : IDisposable
             ToDebugRect(welcome.HeaderRect),
             ToDebugRect(welcome.MascotRect),
             ToDebugRect(welcome.BubbleRect),
-            ToDebugRect(welcome.CheatSheetRect));
+            ToDebugRect(welcome.CheatSheetRect),
+            UiSettings.ToWire(welcome.Backdrop),
+            UiSettings.ToWire(welcome.ArtStyle));
     }
 
     private Rect OverlayViewport()
@@ -3120,6 +3129,8 @@ public sealed partial class UiDebugSession : IDisposable
         _settingsValues["quipLocale"] = _scenario.QuipLocale;
         _settingsValues["mascotCandidate"] = _scenario.MascotCandidate;
         _settingsValues["mascotPack"] = _customPack is null ? MascotPack.BuiltInId : _customPack.Id;
+        _settingsValues["mascotStyle"] = UiSettings.ToWire(_mascotArtStyle);
+        _settingsValues["welcomeBackdrop"] = UiSettings.ToWire(_welcomeBackdrop);
         IReadOnlyList<string> packChoices = _customPack is null
             ? new[] { MascotPack.BuiltInId }
             : new[] { MascotPack.BuiltInId, _customPack.Id };
@@ -3135,6 +3146,8 @@ public sealed partial class UiDebugSession : IDisposable
                         [
                             SettingEntry.Choice("theme", "Theme", ["harbor-dark", "harbor-light"]),
                             SettingEntry.Toggle("reducedMotion", "Reduced motion"),
+                            SettingEntry.Choice("mascotStyle", "Mascot style", ["cel", "balatro", "mix"]),
+                            SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", ["swirl", "waves", "off"]),
                         ]),
                     new SettingsGroup(
                         "Model",

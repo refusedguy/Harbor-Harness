@@ -134,10 +134,10 @@ public sealed class MascotBrandCustomizationTests
         await Assert.That(bubble.LastRect.X).IsEqualTo(1);
         await Assert.That(bubble.LastRect.Y).IsEqualTo(1);
         Cell frameCell = buffer.Get(bubble.LastRect.X, bubble.LastRect.Y);
-        await Assert.That(PackedColor.FromRaw(frameCell.Bg)).IsEqualTo(GenericPalette.Panel);
+        await Assert.That(PackedColor.FromRaw(frameCell.Bg)).IsEqualTo(PackedColor.Rgb(0x0B, 0x10, 0x18));
         Cell textCell = buffer.Get(bubble.LastRect.X + 1, bubble.LastRect.Y + 1);
-        await Assert.That(PackedColor.FromRaw(textCell.Fg)).IsEqualTo(PackedColor.FromRaw(Harbor.Tui.CellForge.Brand.MascotPalette.White.Raw));
-        await Assert.That(PackedColor.FromRaw(textCell.Bg)).IsEqualTo(GenericPalette.Panel);
+        await Assert.That(PackedColor.FromRaw(textCell.Fg)).IsEqualTo(PackedColor.Rgb(0xF8, 0xFA, 0xFC));
+        await Assert.That(PackedColor.FromRaw(textCell.Bg)).IsEqualTo(PackedColor.Rgb(0x0B, 0x10, 0x18));
 
         MascotCanvasFrame frame = MascotPack.Seal.TrackFor(MascotPackState.Idle)!.Frames[0];
         var canvas = new MascotCanvas { Frame = frame, Center = true };
@@ -453,7 +453,8 @@ public sealed class MascotBrandCustomizationTests
 
         string art = TestRender.Art(buffer);
         await Assert.That(welcome.HeaderRect.Height).IsEqualTo(5);
-        await Assert.That(art.Contains('█')).IsTrue();
+        await Assert.That(art.Contains('▛') || art.Contains('▜') || art.Contains('▐')).IsTrue();
+        await Assert.That(art).DoesNotContain("█  █  ██");
         await Assert.That(art.ToUpperInvariant()).Contains("HARBOR");
         await Assert.That(art).Contains("@file");
         await Assert.That(art).Contains("/settings");

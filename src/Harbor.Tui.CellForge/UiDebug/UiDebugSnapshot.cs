@@ -153,7 +153,9 @@ public sealed record UiDebugWelcome(
     UiDebugRect HeaderRect,
     UiDebugRect MascotRect,
     UiDebugRect BubbleRect,
-    UiDebugRect CheatSheetRect);
+    UiDebugRect CheatSheetRect,
+    string? Backdrop = null,
+    string? ArtStyle = null);
 
 /// <summary>Footer mode, painted row text, segments, parsed facts and mascot state.</summary>
 public sealed record UiDebugStatus(
@@ -753,6 +755,10 @@ public static class UiDebugSnapshotJson
             WriteRect(writer, "mascotRect", welcome.MascotRect);
             WriteRect(writer, "bubbleRect", welcome.BubbleRect);
             WriteRect(writer, "cheatSheetRect", welcome.CheatSheetRect);
+            if (welcome.Backdrop is { } backdrop)
+                writer.WriteString("backdrop", backdrop);
+            if (welcome.ArtStyle is { } artStyle)
+                writer.WriteString("artStyle", artStyle);
             writer.WriteEndObject();
         }
 

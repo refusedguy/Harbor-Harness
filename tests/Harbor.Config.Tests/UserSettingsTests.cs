@@ -36,6 +36,8 @@ public class UserSettingsTests
         await Assert.That(settings.CompactToolOutput).IsFalse();
         await Assert.That(settings.SidebarMode).IsEqualTo("auto");
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
+        await Assert.That(settings.MascotStyle).IsEqualTo("balatro");
+        await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
         await Assert.That(settings.AutoReloadPlugins).IsTrue();
         await Assert.That(settings.PluginsEnabled).IsTrue();
         await Assert.That(settings.SkillFreshnessPill).IsTrue();
@@ -50,6 +52,18 @@ public class UserSettingsTests
 
         await Assert.That(result.IsFailure).IsTrue();
         await Assert.That(result.Error).Contains("settings.sidebarMode");
+    }
+
+    [Test]
+    public async Task Validate_UnknownMascotStyleAndWelcomeBackdrop_AreRefused()
+    {
+        Result<UserSettings> style = new UserSettings { MascotStyle = "pixel" }.Validate();
+        await Assert.That(style.IsFailure).IsTrue();
+        await Assert.That(style.Error).Contains("settings.mascotStyle");
+
+        Result<UserSettings> backdrop = new UserSettings { WelcomeBackdrop = "rain" }.Validate();
+        await Assert.That(backdrop.IsFailure).IsTrue();
+        await Assert.That(backdrop.Error).Contains("settings.welcomeBackdrop");
     }
 
     [Test]
@@ -100,6 +114,8 @@ public class UserSettingsTests
                 CompactToolOutput = true,
                 MascotCandidate = "hermit-shell",
                 Mascot = MascotDisplay.Auto,
+                MascotStyle = "mix",
+                WelcomeBackdrop = "off",
             };
             var config = new HarborConfig { Settings = settings };
 
@@ -110,6 +126,8 @@ public class UserSettingsTests
             await Assert.That(text).Contains("\"tokenDisplayMode\":\"detailed\"");
             await Assert.That(text).Contains("\"mascot\":\"auto\"");
             await Assert.That(text).Contains("\"mascotCandidate\":\"hermit-shell\"");
+            await Assert.That(text).Contains("\"mascotStyle\":\"mix\"");
+            await Assert.That(text).Contains("\"welcomeBackdrop\":\"off\"");
 
             var loaded = await store.LoadAsync();
             await Assert.That(loaded.IsSuccess).IsTrue();
