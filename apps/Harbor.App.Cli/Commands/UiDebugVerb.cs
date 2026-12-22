@@ -22,7 +22,7 @@ internal static class CafUiDebugCommands
     /// <param name="present">Render the scenario live through the CellForge terminal backend instead of JSONL.</param>
     /// <param name="hold">Milliseconds to hold each presented frame.</param>
     /// <param name="linger">Milliseconds to keep the final presented frame on screen.</param>
-    public static int Run(
+    public static async Task<int> Run(
         [Argument] string scenario,
         string? output = null,
         bool present = false,
@@ -90,7 +90,7 @@ internal static class CafUiDebugCommands
 
         if (present)
         {
-            return Present(resolved, customPack, hold, linger);
+            return await Present(resolved, customPack, hold, linger).ConfigureAwait(false);
         }
 
         using var session = new UiDebugSession(resolved, customPack);
@@ -121,7 +121,7 @@ internal static class CafUiDebugCommands
         return 0;
     }
 
-    private static int Present(UiDebugScenario scenario, MascotPack? customPack, int holdMs, int lingerMs)
+    private static async Task<int> Present(UiDebugScenario scenario, MascotPack? customPack, int holdMs, int lingerMs)
     {
         int hold = Math.Clamp(holdMs, 0, 60_000);
         int linger = Math.Clamp(lingerMs, 0, 120_000);
@@ -142,13 +142,13 @@ internal static class CafUiDebugCommands
 
                 if (string.Equals(step.Op.Trim(), "frame", StringComparison.OrdinalIgnoreCase) && hold > 0)
                 {
-                    Thread.Sleep(hold);
+                    await Task.Delay(hold).ConfigureAwait(false);
                 }
             }
 
             if (linger > 0)
             {
-                Thread.Sleep(linger);
+                await Task.Delay(linger).ConfigureAwait(false);
             }
 
             return 0;

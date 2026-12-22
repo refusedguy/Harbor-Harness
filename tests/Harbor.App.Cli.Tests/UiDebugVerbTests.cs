@@ -40,7 +40,7 @@ public sealed class UiDebugVerbTests
         try
         {
             File.WriteAllText(scenarioPath, scenario);
-            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            int exit = await CafUiDebugCommands.Run(scenarioPath, outputPath);
             await Assert.That(exit).IsEqualTo(0);
             string[] lines = File.ReadAllLines(outputPath);
             await Assert.That(lines.Length).IsEqualTo(2);
@@ -74,7 +74,7 @@ public sealed class UiDebugVerbTests
         try
         {
             await Assert.That(File.Exists(scenarioPath)).IsTrue();
-            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            int exit = await CafUiDebugCommands.Run(scenarioPath, outputPath);
             await Assert.That(exit).IsEqualTo(0);
             string[] lines = await File.ReadAllLinesAsync(outputPath);
             await Assert.That(lines.Length).IsEqualTo(3);
@@ -103,7 +103,7 @@ public sealed class UiDebugVerbTests
         try
         {
             await Assert.That(File.Exists(scenarioPath)).IsTrue();
-            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            int exit = await CafUiDebugCommands.Run(scenarioPath, outputPath);
             await Assert.That(exit).IsEqualTo(0);
             string[] lines = await File.ReadAllLinesAsync(outputPath);
             await Assert.That(lines.Length).IsEqualTo(4);
@@ -135,7 +135,7 @@ public sealed class UiDebugVerbTests
         try
         {
             await Assert.That(File.Exists(scenarioPath)).IsTrue();
-            int exit = CafUiDebugCommands.Run(scenarioPath, outputPath);
+            int exit = await CafUiDebugCommands.Run(scenarioPath, outputPath);
             await Assert.That(exit).IsEqualTo(0);
             string[] lines = await File.ReadAllLinesAsync(outputPath);
             await Assert.That(lines.Length).IsEqualTo(8);
@@ -167,7 +167,7 @@ public sealed class UiDebugVerbTests
     [Test]
     public async Task UiDebug_MissingScenario_FailsClosed()
     {
-        int exit = CafUiDebugCommands.Run(
+        int exit = await CafUiDebugCommands.Run(
             Path.Combine(Path.GetTempPath(), "harbor-ui-debug-missing-" + Guid.NewGuid().ToString("N") + ".json"),
             null);
         await Assert.That(exit).IsEqualTo(1);
