@@ -47,7 +47,9 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         },
         QuipLocale: string.IsNullOrWhiteSpace(stored.QuipLocale) ? "auto" : stored.QuipLocale,
         MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
-        MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate));
+        MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate),
+        MascotStyle: UiSettings.ParseMascotStyle(stored.MascotStyle),
+        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop));
 
     public Result Save(UiSettings settings)
     {
@@ -80,6 +82,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 QuipLocale = settings.QuipLocale,
                 MascotPack = settings.MascotPack,
                 MascotCandidate = UiSettings.NormalizeMascotCandidate(settings.MascotCandidate),
+                MascotStyle = UiSettings.ToWire(settings.MascotStyle),
+                WelcomeBackdrop = UiSettings.ToWire(settings.WelcomeBackdrop),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

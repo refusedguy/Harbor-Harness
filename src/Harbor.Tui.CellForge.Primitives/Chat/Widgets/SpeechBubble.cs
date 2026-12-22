@@ -1,12 +1,11 @@
 using System.Text;
-using Harbor.Tui.CellForge.Brand;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
 /// <summary>
-/// Generic 1-2 line speech bubble primitive. It owns only wrapped lines and
-/// paint geometry; quip selection, cooldowns and event mapping live in the
-/// chat shell, so this widget stays free of chat and LLM vocabulary.
+/// Generic one-to-two-line speech bubble primitive. It owns wrapped lines,
+/// paint geometry and inline accent coloring; callers supply the text, so
+/// this widget stays free of application vocabulary.
 /// </summary>
 public sealed class SpeechBubble
 {
@@ -15,6 +14,22 @@ public sealed class SpeechBubble
 
     /// <summary>Minimum bubble width including the frame.</summary>
     public const int MinWidth = 12;
+
+    private static readonly PackedColor CardSurface = PackedColor.Rgb(0x0B, 0x10, 0x18);
+    private static readonly PackedColor BevelWarm = PackedColor.Rgb(0x8A, 0x4B, 0x12);
+    private static readonly PackedColor BevelCool = PackedColor.Rgb(0x15, 0x5A, 0x6E);
+    private static readonly PackedColor TextBright = PackedColor.Rgb(0xF8, 0xFA, 0xFC);
+    private static readonly PackedColor AccentGold = PackedColor.Rgb(0xFB, 0xBF, 0x24);
+    private static readonly PackedColor AccentCoral = PackedColor.Rgb(0xFB, 0x71, 0x85);
+    private static readonly PackedColor AccentCyan = PackedColor.Rgb(0x38, 0xBD, 0xF8);
+
+    private static readonly string[] CommandTokens =
+    [
+        "bash", "sh", "zsh", "shell", "rm", "rg", "git", "grep", "ls", "cat",
+        "sed", "awk", "make", "npm", "dotnet", "go", "curl", "wget", "python",
+        "python3", "cargo", "node", "docker", "kubectl", "ssh", "chmod", "mv",
+        "cp", "find", "pwd", "cd", "echo",
+    ];
 
     private string[] _lines = Array.Empty<string>();
 
@@ -66,21 +81,15 @@ public sealed class SpeechBubble
         int inner = Math.Max(1, maxWidth - 2);
         string[] wrapped = PanelChrome.WrapOverlayText(text, inner);
         int lines = Math.Min(MaxLines, Math.Max(1, wrapped.Length));
-        int textWidth = 0;
-        for (int i = 0; i < lines; i++)
-        {
-            int width = UnicodeWidth.Width(wrapped[i].AsSpan());
-            if (width > textWidth)
-            {
-                textWidth = width;
-            }
-        }
-
-        int boxWidth = Math.Min(maxWidth, Math.Max(MinWidth, textWidth + 2));
+        int boxWidth = Math.Max(4, maxWidth);
         return new Rect(0, 0, boxWidth, lines + 2);
     }
 
-    /// <summary>Paints the bubble inside <paramref name="rect"/> (clipped to the rect).</summary>
+    /// <summary>
+    /// Paints the dark tooltip card inside <paramref name="rect"/>. The card
+    /// keeps the full supplied rect so its geometry does not bounce with the
+    /// wrapped text length; the rect clips through the grid bounds.
+    /// </summary>
     public void Paint(ScreenBuffer buffer, Rect rect)
     {
         ArgumentNullException.ThrowIfNull(buffer);
@@ -90,12 +99,18 @@ public sealed class SpeechBubble
             return;
         }
 
-        Rect box = new(rect.X, rect.Y, Math.Min(rect.Width, Math.Max(4, UnicodeWidth.Width(_lines[0].AsSpan()) + 2)), Math.Min(rect.Height, _lines.Length + 2));
-        PaintFramePreservingBackground(buffer, box);
+        Rect box = rect;
         LastRect = box;
+        buffer.Fill(box, Cell.From(new Rune(' '), new CellStyle(bg: CardSurface)));
+        PaintFrame(buffer, box);
 
         int textX = box.X + 1;
         int textWidth = Math.Max(1, box.Width - 2);
+        PackedColor textColor = ResolveTextColor(CardSurface);
+        var baseStyle = new CellStyle(textColor, CardSurface, StyleAttr.Bold);
+        var goldStyle = new CellStyle(AccentGold, CardSurface, StyleAttr.Bold);
+        var coralStyle = new CellStyle(AccentCoral, CardSurface, StyleAttr.Bold);
+        var cyanStyle = new CellStyle(AccentCyan, CardSurface, StyleAttr.Bold);
         for (int i = 0; i < _lines.Length && i + 1 < box.Height - 1; i++)
         {
             int y = box.Y + 1 + i;
@@ -104,16 +119,20 @@ public sealed class SpeechBubble
                 continue;
             }
 
-            Cell probe = buffer.Get(textX, y);
-            PackedColor background = PackedColor.FromRaw(probe.Bg);
-            var style = new CellStyle(ResolveTextColor(background), background, StyleAttr.Bold);
-            string line = _lines[i];
-            int limit = Math.Min(line.Length, textWidth);
-            buffer.SetText(textX, y, line.AsSpan(0, limit), style);
+            PaintStyledLine(
+                buffer,
+                textX,
+                y,
+                _lines[i].AsSpan(),
+                textWidth,
+                in baseStyle,
+                in goldStyle,
+                in coralStyle,
+                in cyanStyle);
         }
     }
 
-    private static void PaintFramePreservingBackground(ScreenBuffer buffer, Rect box)
+    private static void PaintFrame(ScreenBuffer buffer, Rect box)
     {
         if (box.Width < 2 || box.Height < 2)
         {
@@ -124,21 +143,20 @@ public sealed class SpeechBubble
         int y1 = box.Y;
         int x2 = box.Right - 1;
         int y2 = box.Bottom - 1;
-        var border = GenericPalette.Border;
-        PaintGlyph(buffer, x1, y1, '╭', border);
-        PaintGlyph(buffer, x2, y1, '╮', border);
-        PaintGlyph(buffer, x1, y2, '╰', border);
-        PaintGlyph(buffer, x2, y2, '╯', border);
+        PaintGlyph(buffer, x1, y1, '╭', BevelWarm);
+        PaintGlyph(buffer, x2, y1, '╮', BevelWarm);
+        PaintGlyph(buffer, x1, y2, '╰', BevelCool);
+        PaintGlyph(buffer, x2, y2, '╯', BevelCool);
         for (int x = x1 + 1; x < x2; x++)
         {
-            PaintGlyph(buffer, x, y1, '─', border);
-            PaintGlyph(buffer, x, y2, '─', border);
+            PaintGlyph(buffer, x, y1, '─', BevelWarm);
+            PaintGlyph(buffer, x, y2, '─', BevelCool);
         }
 
         for (int y = y1 + 1; y < y2; y++)
         {
-            PaintGlyph(buffer, x1, y, '│', border);
-            PaintGlyph(buffer, x2, y, '│', border);
+            PaintGlyph(buffer, x1, y, '│', BevelWarm);
+            PaintGlyph(buffer, x2, y, '│', BevelCool);
         }
     }
 
@@ -149,24 +167,179 @@ public sealed class SpeechBubble
             return;
         }
 
-        Cell existing = buffer.Get(x, y);
-        var style = new CellStyle(foreground, PackedColor.FromRaw(existing.Bg));
+        var style = new CellStyle(foreground, CardSurface);
         buffer.SetRune(x, y, new Rune(glyph), in style);
+    }
+
+    private enum AccentKind : byte
+    {
+        Default,
+        Gold,
+        Coral,
+        Cyan,
+    }
+
+    private static void PaintStyledLine(
+        ScreenBuffer buffer,
+        int x,
+        int y,
+        ReadOnlySpan<char> line,
+        int maxCells,
+        in CellStyle baseStyle,
+        in CellStyle goldStyle,
+        in CellStyle coralStyle,
+        in CellStyle cyanStyle)
+    {
+        int col = x;
+        int remaining = maxCells;
+        int index = 0;
+        while (index < line.Length && remaining > 0)
+        {
+            int start = index;
+            int end;
+            AccentKind kind;
+            char first = line[start];
+            if (first == '`')
+            {
+                int close = line[(start + 1)..].IndexOf('`');
+                end = close >= 0 ? start + 1 + close + 1 : line.Length;
+                kind = AccentKind.Coral;
+            }
+            else if (first is >= '0' and <= '9')
+            {
+                int j = start;
+                while (j < line.Length && line[j] is >= '0' and <= '9')
+                {
+                    j++;
+                }
+
+                if (j < line.Length && line[j] == '%')
+                {
+                    end = j + 1;
+                    kind = AccentKind.Gold;
+                }
+                else if (j < line.Length && line[j] == ' ')
+                {
+                    int k = j + 1;
+                    while (k < line.Length && char.IsLetter(line[k]))
+                    {
+                        k++;
+                    }
+
+                    if (k > j + 1)
+                    {
+                        end = k;
+                        kind = AccentKind.Cyan;
+                    }
+                    else
+                    {
+                        end = j;
+                        kind = AccentKind.Default;
+                    }
+                }
+                else
+                {
+                    end = j;
+                    kind = AccentKind.Default;
+                }
+            }
+            else if (char.IsLetter(first))
+            {
+                int j = start;
+                while (j < line.Length && (char.IsLetterOrDigit(line[j]) || line[j] is '_' or '-'))
+                {
+                    j++;
+                }
+
+                end = j;
+                kind = IsCommandToken(line[start..end]) ? AccentKind.Coral : AccentKind.Default;
+            }
+            else
+            {
+                end = Rune.DecodeFromUtf16(line[start..], out _, out int consumed)
+                    == System.Buffers.OperationStatus.Done && consumed > 0
+                    ? start + consumed
+                    : start + 1;
+                kind = AccentKind.Default;
+            }
+
+            if (end <= start)
+            {
+                end = start + 1;
+            }
+
+            CellStyle style = kind switch
+            {
+                AccentKind.Gold => goldStyle,
+                AccentKind.Coral => coralStyle,
+                AccentKind.Cyan => cyanStyle,
+                _ => baseStyle,
+            };
+
+            int cursor = start;
+            while (cursor < end && remaining > 0)
+            {
+                int consumed = 1;
+                Rune rune = Rune.ReplacementChar;
+                if (Rune.DecodeFromUtf16(line[cursor..end], out Rune decoded, out int decodedConsumed)
+                    == System.Buffers.OperationStatus.Done)
+                {
+                    rune = decoded;
+                    consumed = decodedConsumed;
+                }
+
+                cursor += consumed;
+                int width = UnicodeWidth.Width(rune);
+                if (width <= 0)
+                {
+                    continue;
+                }
+
+                if (width > remaining)
+                {
+                    remaining = 0;
+                    break;
+                }
+
+                if (!buffer.SetRune(col, y, rune, in style))
+                {
+                    remaining = 0;
+                    break;
+                }
+
+                col += width;
+                remaining -= width;
+            }
+
+            index = end;
+        }
+    }
+
+    private static bool IsCommandToken(ReadOnlySpan<char> word)
+    {
+        for (int i = 0; i < CommandTokens.Length; i++)
+        {
+            if (word.Equals(CommandTokens[i].AsSpan(), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static PackedColor ResolveTextColor(PackedColor background)
     {
-        PackedColor surface = background.IsRgb ? background : GenericPalette.Panel;
-        if (surface.IsRgb)
+        if (!background.IsDefault && background.IsRgb)
         {
-            (byte r, byte g, byte b) = surface.RgbChannels;
+            (byte r, byte g, byte b) = background.RgbChannels;
             float luminance = ((0.2126f * r) + (0.7152f * g) + (0.0722f * b)) / 255f;
-            if (luminance < 0.5f)
+            if (luminance >= 0.5f)
             {
-                return PackedColor.FromRaw(MascotPalette.White.Raw);
+                return CardSurface;
             }
         }
 
-        return GenericPalette.Text;
+        return TextBright;
     }
 }

@@ -7,6 +7,7 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Storage.Memory;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Rendering;
@@ -326,7 +327,9 @@ public class SessionDirectoryAndTabsTests
                 PluginsEnabled: false,
                 SkillFreshnessPill: false,
                 ShowDiagnostics: false,
-                ShowTrace: false);
+                ShowTrace: false,
+                MascotStyle: MascotArtStyle.HarborCel,
+                WelcomeBackdrop: WelcomeBackdropMode.Waves);
 
             await Assert.That(store.Save(settings).IsSuccess).IsTrue();
             await Assert.That(store.Load().Value).IsEqualTo(settings);
@@ -336,6 +339,8 @@ public class SessionDirectoryAndTabsTests
             await Assert.That(config.Value.Settings.SidebarMode).IsEqualTo("always");
             await Assert.That(config.Value.Settings.ShowSidebar).IsTrue();
             await Assert.That(config.Value.Settings.VimMode).IsTrue();
+            await Assert.That(config.Value.Settings.MascotStyle).IsEqualTo("cel");
+            await Assert.That(config.Value.Settings.WelcomeBackdrop).IsEqualTo("waves");
         }
         finally
         {

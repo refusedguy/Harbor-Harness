@@ -80,6 +80,9 @@ public sealed class MascotPanel : Panel
     /// <summary>Built-in 3D candidate rendered when the pack selects the SDF engine.</summary>
     public MascotCandidateId Candidate { get; set; } = MascotCandidateEnv.Current;
 
+    /// <summary>Selected art direction for the procedural mascot engine.</summary>
+    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.BalatroArcade;
+
     /// <summary>Deterministic visual-state pin for gallery/preview captures.</summary>
     internal MascotVisualState? StateOverride { get; set; }
 
@@ -249,7 +252,7 @@ public sealed class MascotPanel : Panel
             return;
         }
 
-        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
 
         double entrance = reduced ? 1.0 : _entranceSpring.Step();
         if (!reduced && entrance < 1.0)
@@ -685,11 +688,20 @@ public sealed class MascotPanel : Panel
         int top = Rect.Y;
         int mascotHeight = Rect.Height;
 
-        if (ShowQuipBubble && Quips.IsVisible && Rect.Height >= 6)
+        if (ShowQuipBubble && Rect.Height >= 6)
         {
             int bubbleRows = Math.Clamp(Rect.Height / 3, 3, 4);
             var bubbleRect = new Rect(innerX + 1, top, Math.Max(0, innerWidth - 2), bubbleRows);
-            PaintThreeDQuipBubble(buffer, bubbleRect);
+            if (Quips.IsVisible)
+            {
+                PaintThreeDQuipBubble(buffer, bubbleRect);
+            }
+            else
+            {
+                _lastQuipText = string.Empty;
+                _bubble.Clear();
+            }
+
             top += bubbleRows;
             mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
         }
@@ -709,6 +721,7 @@ public sealed class MascotPanel : Panel
         surface.Images = Images;
         surface.KittyMode = KittyMode;
         MascotEngine engine = surface.Engine;
+        engine.ArtStyle = ArtStyle;
         engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;
         engine.SetActiveSubagents(subagents);
@@ -731,6 +744,7 @@ public sealed class MascotPanel : Panel
             _threeD = new MascotSurface(candidate, colorMode, reduced);
         }
 
+        _threeD.Engine.ArtStyle = ArtStyle;
         return _threeD;
     }
 
