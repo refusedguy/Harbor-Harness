@@ -82,6 +82,9 @@ public sealed class MascotPackSpec
     public IReadOnlyList<MascotStateSpec> States { get; init; } = Array.Empty<MascotStateSpec>();
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> Quips { get; init; } =
         new Dictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Optional bounded custom SDF model; when present the pack renders through the 3D engine.</summary>
+    public MascotSdfModel? SdfModel { get; init; }
 }
 
 /// <summary>Baked, immutable mascot pack ready for zero-allocation frame lookup.</summary>
@@ -130,6 +133,22 @@ public sealed class MascotPack
         NoQuips,
         MascotCandidateId.BeaconBuoy));
 
+    private static readonly Lazy<MascotPack> BosunCatPack = new(() => new MascotPack(
+        "bosun-cat",
+        "Bosun Cat",
+        ["(=•ω•=)", "(=-ω-=)"],
+        isBuiltIn: false,
+        BuiltInMascotPresets.Build("bosun-cat", MascotPalette.Default, MascotLight.Default),
+        NoQuips));
+
+    private static readonly Lazy<MascotPack> HermitShellPack = new(() => new MascotPack(
+        "hermit-shell",
+        "Hermit Shell",
+        ["(◕(oo)◕)", "(◡(oo)◡)"],
+        isBuiltIn: false,
+        BuiltInMascotPresets.Build("hermit-shell", MascotPalette.Default, MascotLight.Default),
+        NoQuips));
+
     /// <summary>Default half-block seal preset used by 3D mode when no custom pack is selected.</summary>
     public static MascotPack Seal => SealPack.Value;
 
@@ -139,6 +158,16 @@ public sealed class MascotPack
     /// <summary>Beacon-Buoy preset used when the Beacon-Buoy candidate is selected.</summary>
     public static MascotPack BeaconBuoy => BeaconPack.Value;
 
+    /// <summary>Bosun Cat pixel/canvas preset.</summary>
+    public static MascotPack BosunCat => BosunCatPack.Value;
+
+    /// <summary>Hermit Shell pixel/canvas preset.</summary>
+    public static MascotPack HermitShell => HermitShellPack.Value;
+
+    /// <summary>English names of built-in candidates offered by settings.</summary>
+    public static readonly IReadOnlyList<string> CandidateChoices =
+        ["portopus", "beacon", "bosun-cat", "hermit-shell", "seal"];
+
     /// <summary>Built-in 3D candidate preset for a candidate id.</summary>
     public static MascotPack ForCandidate(MascotCandidateId candidate) => candidate switch
     {
@@ -147,8 +176,22 @@ public sealed class MascotPack
         _ => Seal,
     };
 
-    /// <summary>True when this pack selects the procedural 3D SDF engine.</summary>
+    /// <summary>Resolves a named built-in candidate (including 2D candidates); unknown names fall back to Seal.</summary>
+    public static MascotPack ForCandidateName(string? name) => name?.Trim().ToLowerInvariant() switch
+    {
+        "portopus" or "octopus" => Portopus,
+        "beacon" or "beacon-buoy" or "beaconbuoy" or "buoy" => BeaconBuoy,
+        "bosun-cat" or "bosuncat" or "bosun" => BosunCat,
+        "hermit-shell" or "hermitshell" or "hermit" => HermitShell,
+        "seal" or "harbor-seal" or "harborseal" => Seal,
+        _ => Seal,
+    };
+
+    /// <summary>True when this pack selects the procedural 3D SDF engine (built-in candidate or custom SDF model).</summary>
     public bool IsThreeD { get; }
+
+    /// <summary>Optional bounded custom SDF model; non-null implies <see cref="IsThreeD" />.</summary>
+    public MascotSdfModel? SdfModel { get; }
 
     /// <summary>Built-in candidate rendered by the 3D engine when <see cref="IsThreeD"/>.</summary>
     public MascotCandidateId ThreeDCandidate { get; }
@@ -178,7 +221,8 @@ public sealed class MascotPack
         bool isBuiltIn,
         MascotCanvasTrack[] tracks,
         IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> quips,
-        MascotCandidateId? threeDCandidate = null)
+        MascotCandidateId? threeDCandidate = null,
+        MascotSdfModel? sdfModel = null)
     {
         Id = id;
         Name = name;
@@ -186,8 +230,9 @@ public sealed class MascotPack
         IsBuiltIn = isBuiltIn;
         Tracks = tracks;
         Quips = quips;
+        SdfModel = sdfModel;
         ThreeDCandidate = threeDCandidate ?? MascotCandidateId.HarborSeal;
-        IsThreeD = threeDCandidate.HasValue;
+        IsThreeD = threeDCandidate.HasValue || sdfModel is not null;
     }
 
     internal static MascotPack Create(
@@ -195,8 +240,9 @@ public sealed class MascotPack
         string name,
         IReadOnlyList<string> footerGlyphs,
         MascotCanvasTrack[] tracks,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> quips) =>
-        new(id, name, footerGlyphs, isBuiltIn: false, tracks, quips);
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> quips,
+        MascotSdfModel? sdfModel = null) =>
+        new(id, name, footerGlyphs, isBuiltIn: false, tracks, quips, sdfModel: sdfModel);
 
     /// <summary>Returns the baked track for <paramref name="state"/>, or null when absent.</summary>
     public MascotCanvasTrack? TrackFor(MascotPackState state)
@@ -258,7 +304,7 @@ public static class MascotPackBaker
             return Result.Failure<MascotPack>(lightError);
 
         string preset = (spec.Preset ?? string.Empty).Trim().ToLowerInvariant();
-        if (preset.Length > 0 && preset is not ("seal" or "portopus" or "beacon"))
+        if (preset.Length > 0 && preset is not ("seal" or "portopus" or "beacon" or "bosun-cat" or "hermit-shell" or "builtin"))
             return Result.Failure<MascotPack>($"unknown mascot preset '{spec.Preset}'");
 
         MascotCanvasTrack[] tracks;
@@ -322,6 +368,8 @@ public static class MascotPackBaker
             {
                 "portopus" => "~[•_•]~",
                 "beacon" => "[(•_•)]",
+                "bosun-cat" => "(=•ω•=)",
+                "hermit-shell" => "(◕(oo)◕)",
                 _ => "( •ᴥ• )",
             });
         }
@@ -337,7 +385,7 @@ public static class MascotPackBaker
             quips[locale] = copied;
         }
 
-        return Result.Success(MascotPack.Create(id, name, footerGlyphs, tracks, quips));
+        return Result.Success(MascotPack.Create(id, name, footerGlyphs, tracks, quips, spec.SdfModel));
     }
 
     private static MascotPalette ReadPalette(MascotPackSpec spec, out string? error)
@@ -551,6 +599,22 @@ internal static class BuiltInMascotPresets
             MascotPackState.Reconnecting => ["  ╔════╗  ", "  ║ ◉  ◉ ║  ", "  ╚═╦══╝  ", "  ~~[!]~~ "],
             MascotPackState.Error => ["  ╔════╗  ", "  ║ ×  × ║  ", "  ╚═╦══╝  ", "  ~~[ ]~~ "],
             _ => ["  ╔════╗  ", "  ║ •  • ║  ", "  ╚═╦══╝  ", "  ~~[ ]~~ "],
+        },
+        "bosun-cat" => state switch
+        {
+            MascotPackState.Approval => ["  /\\_/\\  ", " ( ★  ★ )", " (  ω  )", "  (=✧=) "],
+            MascotPackState.Sleep => ["  /\\_/\\  ", " ( -  - )", " (  ω  )", "  ( z ) "],
+            MascotPackState.Boop => ["  /\\_/\\  ", " ( ^  ^ )", " (  ω  )", "  ( ♥ ) "],
+            MascotPackState.Error => ["  /\\_/\\  ", " ( ×  × )", " (  ω  )", "  ( ! ) "],
+            _ => ["  /\\_/\\  ", " ( •  • )", " (  ω  )", "  ( = ) "],
+        },
+        "hermit-shell" => state switch
+        {
+            MascotPackState.Approval => ["  ╭───╮  ", " ( ◉  ◉ )", " (  ω  )", "  ╰───╯ "],
+            MascotPackState.Sleep => ["  ╭───╮  ", " ( -  - )", " (  ω  )", "  ╰-z-╯ "],
+            MascotPackState.Boop => ["  ╭───╮  ", " ( ^  ^ )", " (  ω  )", "  ╰-♥-╯ "],
+            MascotPackState.Error => ["  ╭───╮  ", " ( ×  × )", " (  ω  )", "  ╰-!-╯ "],
+            _ => ["  ╭───╮  ", " ( •  • )", " (  ω  )", "  ╰───╯ "],
         },
         _ => state switch
         {

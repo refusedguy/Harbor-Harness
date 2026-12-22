@@ -184,6 +184,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal async ValueTask RenderFrameAsync(CancellationToken ct)
     {
         host.ScreenSession.CheckAutoSize();
+        if (host._mascotReloadRequested)
+        {
+            host._mascotReloadRequested = false;
+            host.ReloadMascotCatalog();
+        }
         long nowMs = Environment.TickCount64;
         host._timeline.NowMs = nowMs;
         host.Screen.Status.NowMs = nowMs;

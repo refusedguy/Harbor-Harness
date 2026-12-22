@@ -25,9 +25,11 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
         Mascot: stored.Mascot switch
         {
+            MascotDisplay.Auto => MascotMode.Auto,
             MascotDisplay.Panel or MascotDisplay.ThreeD => MascotMode.Panel,
             MascotDisplay.Kitty => MascotMode.Kitty,
             MascotDisplay.Off => MascotMode.Off,
+            MascotDisplay.Compact => MascotMode.Compact,
             _ => MascotMode.Footer,
         },
         ResumeCwd: stored.ResumeByCwd,
@@ -44,7 +46,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
             _ => MascotQuipMode.Off,
         },
         QuipLocale: string.IsNullOrWhiteSpace(stored.QuipLocale) ? "auto" : stored.QuipLocale,
-        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack);
+        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
+        MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate));
 
     public Result Save(UiSettings settings)
     {
@@ -61,9 +64,11 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
                 Mascot = settings.Mascot switch
                 {
+                    MascotMode.Auto => MascotDisplay.Auto,
                     MascotMode.Panel => MascotDisplay.ThreeD,
                     MascotMode.Kitty => MascotDisplay.Kitty,
                     MascotMode.Off => MascotDisplay.Off,
+                    MascotMode.Compact => MascotDisplay.Compact,
                     _ => MascotDisplay.Footer,
                 },
                 Quips = settings.Quips switch
@@ -74,6 +79,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 },
                 QuipLocale = settings.QuipLocale,
                 MascotPack = settings.MascotPack,
+                MascotCandidate = UiSettings.NormalizeMascotCandidate(settings.MascotCandidate),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

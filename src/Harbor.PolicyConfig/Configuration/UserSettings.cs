@@ -40,6 +40,10 @@ public enum MascotDisplay
     /// <summary>No mascot.</summary>
     [JsonStringEnumMemberName("off")]
     Off,
+
+    /// <summary>Pick Kitty in confirmed Ghostty/Kitty terminals, otherwise 3D; tmux/SSH stays 3D.</summary>
+    [JsonStringEnumMemberName("auto")]
+    Auto,
 }
 
 /// <summary>Local mascot quip mode (no LLM call).</summary>
@@ -98,6 +102,13 @@ public sealed record UserSettings
     [JsonPropertyName("mascotPack")]
     public string MascotPack { get; init; } = "builtin";
 
+    /// <summary>
+    /// Selected mascot candidate: <c>portopus</c>, <c>beacon</c>,
+    /// <c>bosun-cat</c>, <c>hermit-shell</c>, <c>seal</c> or <c>custom:&lt;id&gt;</c>.
+    /// </summary>
+    [JsonPropertyName("mascotCandidate")]
+    public string MascotCandidate { get; init; } = "portopus";
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
     public bool ResumeByCwd { get; init; }
@@ -150,13 +161,16 @@ public sealed record UserSettings
         if (!Enum.IsDefined(TokenDisplay))
             (errors ??= new List<string>(2)).Add("settings.tokenDisplayMode must be compact or detailed");
         if (!Enum.IsDefined(Mascot))
-            (errors ??= new List<string>(2)).Add("settings.mascot must be footer, panel, 3d, compact, kitty or off");
+            (errors ??= new List<string>(2)).Add("settings.mascot must be auto, footer, panel, 3d, compact, kitty or off");
         if (!Enum.IsDefined(Quips))
             (errors ??= new List<string>(2)).Add("settings.quips must be ru-memes, en or off");
         if (string.IsNullOrWhiteSpace(QuipLocale))
             (errors ??= new List<string>(2)).Add("settings.quipLocale must not be empty");
         if (string.IsNullOrWhiteSpace(MascotPack))
             (errors ??= new List<string>(2)).Add("settings.mascotPack must not be empty");
+        if (!string.IsNullOrWhiteSpace(MascotCandidate) && !IsValidMascotCandidate(MascotCandidate))
+            (errors ??= new List<string>(2)).Add(
+                "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
@@ -164,6 +178,42 @@ public sealed record UserSettings
         return errors is null
             ? Result.Success(this)
             : Result.Failure<UserSettings>(string.Join("; ", errors));
+    }
+
+    /// <summary>Normalizes an empty candidate to the default and known names to lowercase.</summary>
+    public static string NormalizeMascotCandidate(string? raw)
+    {
+        string value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+            return "portopus";
+        if (value.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = value["custom:".Length..].Trim();
+            return id.Length == 0 ? "portopus" : "custom:" + id;
+        }
+        return value.ToLowerInvariant();
+    }
+
+    /// <summary>True for a known built-in candidate or a well-formed <c>custom:&lt;id&gt;</c> selector.</summary>
+    public static bool IsValidMascotCandidate(string? raw)
+    {
+        string value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+            return false;
+        if (value.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = value["custom:".Length..].Trim();
+            if (id.Length is < 1 or > 64)
+                return false;
+            foreach (char c in id)
+            {
+                bool ok = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-' or '_' or '.';
+                if (!ok)
+                    return false;
+            }
+            return true;
+        }
+        return value.ToLowerInvariant() is "portopus" or "beacon" or "bosun-cat" or "hermit-shell" or "seal";
     }
 }
 
@@ -197,6 +247,9 @@ public sealed class UserSettingsRaw
 
     /// <summary>Selected custom mascot pack id.</summary>
     [JsonPropertyName("mascotPack")] public string? MascotPack { get; set; }
+
+    /// <summary>Selected mascot candidate (built-in name or <c>custom:&lt;id&gt;</c>).</summary>
+    [JsonPropertyName("mascotCandidate")] public string? MascotCandidate { get; set; }
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
@@ -242,6 +295,7 @@ public sealed class UserSettingsRaw
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
             MascotPack = string.IsNullOrWhiteSpace(MascotPack) ? defaults.MascotPack : MascotPack.Trim(),
+            MascotCandidate = NormalizeMascotCandidate(MascotCandidate),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -266,6 +320,7 @@ public sealed class UserSettingsRaw
         Quips = settings.Quips,
         QuipLocale = settings.QuipLocale,
         MascotPack = settings.MascotPack,
+        MascotCandidate = settings.MascotCandidate,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

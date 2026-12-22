@@ -434,6 +434,13 @@ internal sealed class ReplRunner
     private static void ApplyConfiguredMascot(HarborConfig config)
     {
         // Explicit environment overrides win; settings only fill the default.
+        if (Environment.GetEnvironmentVariable("HARBOR_MASCOT_CANDIDATE") is null
+            && !string.IsNullOrWhiteSpace(config.Settings.MascotCandidate)
+            && !config.Settings.MascotCandidate.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            Environment.SetEnvironmentVariable("HARBOR_MASCOT_CANDIDATE", config.Settings.MascotCandidate.Trim());
+        }
+
         if (Environment.GetEnvironmentVariable("HARBOR_MASCOT") is not null
             || Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE") is not null
             || config.Settings.Mascot is MascotDisplay.Footer or MascotDisplay.Compact)
@@ -443,6 +450,7 @@ internal sealed class ReplRunner
 
         string mode = config.Settings.Mascot switch
         {
+            MascotDisplay.Auto => "auto",
             MascotDisplay.ThreeD or MascotDisplay.Panel => "3d",
             MascotDisplay.Kitty => "kitty",
             _ => "off",

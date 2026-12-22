@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "name": "Harbor Otter",
-  "footerGlyphs": ["[o_o]", "[-_-]"],
+  "name": "Harbor Otter Engineer",
+  "footerGlyphs": ["(^•ᴥ•^)", "(=•ᴥ•=)"],
   "palette": {
     "primary": "#38BDF8",
     "accent": "#F59E0B",
@@ -11,118 +11,56 @@
     "direction": "top-left",
     "intensity": 0.7
   },
-  "states": {
-    "idle": {
-      "fps": 3,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ● ● ▌", " ▀▀▀▀ "],
-          "colors": { "●": "#E2E8F0", "▐": "#38BDF8", "▌": "#38BDF8" }
-        },
-        {
-          "lines": [" ▄▄▄▄ ", "▐ - - ▌", " ▀▀▀▀ "],
-          "colors": { "-": "#E2E8F0", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "thinking": {
-      "fps": 4,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ● ? ▌", " ▀▀▀▀ "],
-          "colors": { "?": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "working": {
-      "fps": 6,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ > < ▌", " ▀▀▀▀ "],
-          "colors": { ">": "#F59E0B", "<": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        },
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ^ ^ ▌", " ▀▀▀▀ "],
-          "colors": { "^": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "approval": {
-      "fps": 4,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ★ ★ ▌", " ▀▀▀▀ "],
-          "colors": { "★": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "subagents": {
-      "fps": 6,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ o o ▌", " ▀▀▀▀ "],
-          "colors": { "o": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "reconnecting": {
-      "fps": 8,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ! ! ▌", " ▀▀▀▀ "],
-          "colors": { "!": "#FF6B6B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "error": {
-      "fps": 5,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ × × ▌", " ▀▀▀▀ "],
-          "colors": { "×": "#FF6B6B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "sleep": {
-      "fps": 2,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ z z ▌", " ▀▀▀▀ "],
-          "colors": { "z": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    },
-    "boop": {
-      "fps": 10,
-      "frames": [
-        {
-          "lines": [" ▄▄▄▄ ", "▐ ♥ ♥ ▌", " ▀▀▀▀ "],
-          "colors": { "♥": "#F59E0B", "▐": "#38BDF8", "▌": "#38BDF8" }
-        }
-      ]
-    }
+  "sdfPrimitives": [
+    { "kind": "ellipsoid", "x": 0, "y": -0.10, "z": 0, "r1": 0.52, "r2": 0.62, "r3": 0.36, "smoothK": 0.12, "color": "#6B4F3A", "gloss": 18 },
+    { "kind": "ellipsoid", "x": 0, "y": -0.16, "z": 0.22, "r1": 0.34, "r2": 0.42, "r3": 0.18, "smoothK": 0.10, "color": "#D9B38C", "gloss": 12 },
+    { "kind": "sphere", "x": 0, "y": 0.55, "z": 0.05, "r1": 0.40, "smoothK": 0.14, "color": "#8B6B4F", "gloss": 22 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.42, "z": 0.36, "r1": 0.24, "r2": 0.14, "r3": 0.19, "smoothK": 0.10, "color": "#D9B38C", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.49, "z": 0.55, "r1": 0.08, "r2": 0.055, "r3": 0.06, "color": "#2A211C", "gloss": 64 },
+    { "kind": "sphere", "x": -0.17, "y": 0.63, "z": 0.40, "r1": 0.055, "color": "#090D14", "gloss": 96, "emissive": true },
+    { "kind": "sphere", "x": 0.17, "y": 0.63, "z": 0.40, "r1": 0.055, "color": "#090D14", "gloss": 96, "emissive": true },
+    { "kind": "sphere", "x": -0.33, "y": 0.89, "z": 0.02, "r1": 0.09, "smoothK": 0.08, "color": "#6B4F3A", "gloss": 8 },
+    { "kind": "sphere", "x": 0.33, "y": 0.89, "z": 0.02, "r1": 0.09, "smoothK": 0.08, "color": "#6B4F3A", "gloss": 8 },
+    { "kind": "capsule", "x": -0.10, "y": -0.42, "z": -0.26, "x2": 0.62, "y2": -0.06, "z2": -0.24, "r1": 0.13, "smoothK": 0.12, "color": "#6B4F3A", "gloss": 10, "pulse": 0.03 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.94, "z": 0.04, "r1": 0.43, "r2": 0.16, "r3": 0.40, "smoothK": 0.08, "color": "#F59E0B", "gloss": 25 },
+    { "kind": "box", "x": 0, "y": 0.86, "z": 0.06, "r1": 0.48, "r2": 0.035, "r3": 0.38, "color": "#D97706", "gloss": 18 },
+    { "kind": "box", "x": 0, "y": 0.98, "z": 0.43, "r1": 0.12, "r2": 0.045, "r3": 0.025, "color": "#FDE68A", "emissive": true, "gloss": 80 },
+    { "kind": "capsule", "x": -0.42, "y": -0.05, "z": 0.20, "x2": -0.56, "y2": 0.22, "z2": 0.28, "r1": 0.055, "color": "#38BDF8", "gloss": 48, "visibleInState": "working" },
+    { "kind": "sphere", "x": 0.02, "y": 1.20, "z": 0.10, "r1": 0.075, "color": "#F43F5E", "emissive": true, "gloss": 64, "visibleInState": "boop" },
+    { "kind": "sphere", "x": 0.44, "y": 0.76, "z": 0.14, "r1": 0.055, "color": "#38BDF8", "emissive": true, "gloss": 64, "visibleInState": "error" }
+  ],
+  "scene": {
+    "water": true,
+    "particles": true,
+    "scale": 1.0,
+    "offsetY": 0.0
   },
   "quips": {
     "en": {
-      "welcome": ["Otter aboard. Let us ship something."],
-      "boop": ["Boop! Otter approved."],
-      "cache": ["Cache hit {n}%. Slippery fast."],
+      "welcome": ["Otter engineer aboard. Let us build something seaworthy."],
+      "boop": ["Boop! Otter approved.", "Hard hat stays on. Boop approved."],
+      "cache": ["Cache hit {cache}%. Slippery fast."],
       "subagents": ["{n} otters paddling beside you."],
-      "permission": ["May I borrow that tool?"]
+      "permission": ["May I borrow that tool?"],
+      "approval": ["Sign off on {tool} and I will tighten the bolts."],
+      "toolread": ["Reading {tool} with otter focus."],
+      "tooledit": ["Editing {tool}. Paws steady."],
+      "toolbash": ["Running {tool}. Helmets on."],
+      "compacting": ["Packing the hold. Otter style."],
+      "dealwithit": ["Glasses on. Deal with it."]
     },
     "ru": {
-      "welcome": ["Выдра на борту. Погнали."],
-      "boop": ["Буп! Выдра одобряет."],
-      "cache": ["Кэш {n}%. Скользко и быстро."],
+      "welcome": ["Выдра-инженер на борту. Погнали."],
+      "boop": ["Буп! Выдра одобряет.", "Каска на месте, буп принят."],
+      "cache": ["Кэш {cache}%. Скользко и быстро."],
       "subagents": ["{n} выдр гребут рядом."],
-      "permission": ["Можно взять инструмент?"]
-    },
-    "es": {
-      "welcome": ["Nutria a bordo. A trabajar."],
-      "boop": ["¡Boop! Nutria aprobada."],
-      "cache": ["Caché al {n}%. Muy rápido."],
-      "subagents": ["{n} nutrias remando contigo."],
-      "permission": ["¿Puedo usar esa herramienta?"]
+      "permission": ["Можно взять инструмент?"],
+      "approval": ["Подпиши {tool}, и я затяну болты."],
+      "toolread": ["Читаю {tool} с выдриной внимательностью."],
+      "tooledit": ["Правлю {tool}. Лапы не дрожат."],
+      "toolbash": ["Запускаю {tool}. Каска на голове."],
+      "compacting": ["Упаковываю трюм по-выдриному."],
+      "dealwithit": ["Очки надел. Deal with it."]
     }
   }
 }

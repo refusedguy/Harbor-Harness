@@ -291,6 +291,12 @@ internal sealed class CellForgeReplRunner(
     internal SessionTitleService Titles => _titles ??= new SessionTitleService(this, core.Logger);
     internal ThemeFileWatcher? _themeWatcher;
 
+    /// <summary>Polls <c>~/.harbor/mascots</c> for live mascot pack reload.</summary>
+    internal MascotDirectoryWatcher? _mascotWatcher;
+
+    /// <summary>Set by the mascot watcher thread; drained on the frame thread.</summary>
+    internal volatile bool _mascotReloadRequested;
+
     /// <summary>Themes-directory live-reload (#622) — the additive half of the
     /// theme axis: a theme is a file in <c>~/.harbor/themes</c>, so adding one
     /// edits no code. Mutually exclusive with <see cref="_themeWatcher" />, which
@@ -581,6 +587,14 @@ internal sealed class CellForgeReplRunner(
     {
         var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
         MascotPackCatalog catalog = LoadMascotCatalog();
+        SettingsContext context = BuildMascotSettingsContext(catalog);
+        var window = new SettingsWindow(controller, context);
+        controller.Changed += ApplySettingsChanged;
+        return window;
+    }
+
+    private SettingsContext BuildMascotSettingsContext(MascotPackCatalog catalog)
+    {
         var packIds = new List<string>(catalog.Packs.Count);
         var locales = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (MascotPackConfig pack in catalog.Packs)
@@ -592,7 +606,7 @@ internal sealed class CellForgeReplRunner(
             }
         }
 
-        var context = new SettingsContext(
+        return new SettingsContext(
             sessionModel.Model,
             sessionModel.ProviderId,
             sessionModel.Agent)
@@ -600,12 +614,9 @@ internal sealed class CellForgeReplRunner(
             MascotPacks = packIds,
             QuipLocales = new List<string>(locales),
         };
-        var window = new SettingsWindow(controller, context);
-        controller.Changed += ApplySettingsChanged;
-        return window;
     }
 
-    private MascotPackCatalog LoadMascotCatalog()
+    internal MascotPackCatalog LoadMascotCatalog()
     {
         if (_mascotCatalog is not null)
         {
@@ -617,7 +628,29 @@ internal sealed class CellForgeReplRunner(
         return _mascotCatalog;
     }
 
-    private MascotPack ResolveMascotPack(string packId)
+    /// <summary>Drops cached catalog and baked packs so the next resolve reads disk again.</summary>
+    internal void InvalidateMascotCatalog()
+    {
+        _mascotCatalog = null;
+        _bakedMascotPacks.Clear();
+    }
+
+    /// <summary>Re-reads <c>~/.harbor/mascots</c> and re-applies the active mascot in place.</summary>
+    internal void ReloadMascotCatalog()
+    {
+        InvalidateMascotCatalog();
+        MascotPackCatalog catalog = LoadMascotCatalog();
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.UpdateContext(BuildMascotSettingsContext(catalog));
+        }
+
+        ApplyMascotSettings(Settings.Controller.Current);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal MascotPack ResolveMascotPack(string packId)
     {
         if (string.IsNullOrWhiteSpace(packId)
             || string.Equals(packId, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
@@ -651,28 +684,60 @@ internal sealed class CellForgeReplRunner(
         return MascotPack.BuiltIn;
     }
 
+    /// <summary>Resolves the requested candidate, supporting <c>custom:&lt;id&gt;</c> and legacy <c>mascotPack</c>.</summary>
+    internal MascotPack ResolveActiveMascotPack(UiSettings current)
+    {
+        string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
+        if (candidate.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            return ResolveMascotPack(candidate["custom:".Length..]);
+        }
+
+        if (!string.IsNullOrWhiteSpace(current.MascotPack)
+            && !string.Equals(current.MascotPack, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
+        {
+            MascotPack legacyPack = ResolveMascotPack(current.MascotPack);
+            if (!legacyPack.IsBuiltIn)
+            {
+                return legacyPack;
+            }
+        }
+
+        return MascotPack.ForCandidateName(candidate);
+    }
+
     internal MascotQuips MascotQuipsEngine =>
         _mascotQuips ??= new MascotQuips(MascotQuipMode.Off, "auto", MascotPack.BuiltIn, TimeProvider.System);
 
     internal void ApplyMascotSettings(UiSettings current)
     {
-        MascotPack pack = ResolveMascotPack(current.MascotPack);
+        MascotPack pack = ResolveActiveMascotPack(current);
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
-        bool threeDMode = current.Mascot is MascotMode.Panel or MascotMode.Kitty;
+        MascotMode effectiveMode = current.Mascot == MascotMode.Auto
+            ? MascotModeEnv.ResolveAuto()
+            : current.Mascot;
+        bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
+        string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
+        MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
-            ? threeDMode ? MascotPack.ForCandidate(MascotEnvironment.ResolveCandidate()) : MascotPack.BuiltIn
+            ? threeDMode ? candidatePack : MascotPack.BuiltIn
             : pack;
         _activePanelPack = panelPack;
         if (Screen.Mascot is { } mascot)
         {
             mascot.Pack = panelPack;
+            mascot.Candidate = panelPack.ThreeDCandidate;
             mascot.Quips = engine;
             mascot.ShowQuipBubble = true;
         }
 
         Screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? panelPack : pack;
+        Screen.Status.FooterMascotEnabled = Screen.Mascot is null
+            || !threeDMode
+            || !Screen.Mascot.IsThreeD
+            || Screen.Mascot.Rect.Height <= 0;
         Screen.Timeline.Welcome.Pack = panelPack;
         Screen.Timeline.Welcome.Quips = engine;
         Bridge.Quips = engine;
@@ -680,6 +745,19 @@ internal sealed class CellForgeReplRunner(
         {
             EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
         }
+    }
+
+    private void ArmMascotWatcher()
+    {
+        if (_mascotWatcher is not null)
+            return;
+        _mascotWatcher = new MascotDirectoryWatcher(
+            MascotPackLoader.DefaultDirectory,
+            () =>
+            {
+                _mascotReloadRequested = true;
+                _wake.Writer.TryWrite(null);
+            });
     }
 
     internal void EnableWelcomeSplash(string modelLine)
@@ -723,6 +801,7 @@ internal sealed class CellForgeReplRunner(
             mascot.NowMs = now;
             mascot.BoopCommand();
         }
+        _ = MascotQuipsEngine.OnDealWithIt();
 
         WelcomeSplashPanel welcome = Screen.Timeline.Welcome;
         if (welcome.Visible && welcome.IsThreeD)
@@ -782,6 +861,8 @@ internal sealed class CellForgeReplRunner(
             {
                 mascot.NowMs = Environment.TickCount64;
                 _ = mascot.BoopAt(column, row);
+                if (mascot.DealWithItActive)
+                    _ = MascotQuipsEngine.OnDealWithIt();
                 _wake.Writer.TryWrite(null);
             }
             else
@@ -864,6 +945,7 @@ internal sealed class CellForgeReplRunner(
         _vim.Enabled = current.VimEnabled;
         UpdateSidebarTokenMode(current.TokenMode);
         ApplyMascotSettings(current);
+        ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {
             TerminalColorPalette.Apply(HarborTheme.ByName(current.Theme));

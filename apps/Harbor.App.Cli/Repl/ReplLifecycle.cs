@@ -259,6 +259,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             host.DisposePipeline();
             host._themeWatcher?.Dispose();
             host._themeDirectoryWatcher?.Dispose();
+            host._mascotWatcher?.Dispose();
             // #674: stop pushing core diagnostics into a store the REPL is
             // leaving. The aggregator outlives the REPL (it is a process
             // singleton), so the handler has to come off explicitly.

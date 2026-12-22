@@ -32,6 +32,7 @@ internal static partial class HostBuilder
     public static IHost Build(params string[] args)
     {
         string harborDir = EnsureHarborLayout();
+        _ = Harbor.Application.Skills.BuiltinSkills.SeedGlobalSkills(Path.Combine(harborDir, "skills"));
         StartupProbe.Checkpoint("ensure-layout");
         StartupDebug.Mark("harbor-layout");
         var builder = CreateLeanBuilder(args);

@@ -46,6 +46,7 @@ public sealed class SettingsWindow
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
     private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
+    private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
     private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
@@ -62,6 +63,7 @@ public sealed class SettingsWindow
             new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
             new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
             new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
+            new("mascotCandidate", "Mascot candidate", ControlKind.Choice, MascotCandidateChoices),
             new("quips", "Quips", ControlKind.Choice, QuipChoices),
             new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
             new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
@@ -82,7 +84,7 @@ public sealed class SettingsWindow
     ];
 
     private readonly SettingsController _controller;
-    private readonly SettingsContext _context;
+    private SettingsContext _context;
     private int _categoryIndex;
     private int _controlIndex;
     private bool _focusControls;
@@ -115,6 +117,13 @@ public sealed class SettingsWindow
 
     /// <summary>Settings controller backing the window.</summary>
     public SettingsController Controller => _controller;
+
+    /// <summary>Updates the discovered mascot packs and locales after a catalog reload.</summary>
+    public void UpdateContext(SettingsContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        _context = context;
+    }
 
     /// <summary>Opens the window.</summary>
     public void Open()
@@ -326,6 +335,28 @@ public sealed class SettingsWindow
             return packs;
         }
 
+        if (control.Id == "mascotCandidate")
+        {
+            var candidates = new List<string>(MascotCandidateChoices.Length + _context.MascotPacks.Count);
+            candidates.AddRange(MascotCandidateChoices);
+            foreach (string pack in _context.MascotPacks)
+            {
+                if (string.IsNullOrWhiteSpace(pack))
+                    continue;
+                string custom = "custom:" + pack;
+                if (!candidates.Contains(custom, StringComparer.OrdinalIgnoreCase))
+                {
+                    candidates.Add(custom);
+                }
+            }
+            string current = NormalizeCandidate(_controller.Current.MascotCandidate);
+            if (current.Length > 0 && !candidates.Contains(current, StringComparer.OrdinalIgnoreCase))
+            {
+                candidates.Add(current);
+            }
+            return candidates;
+        }
+
         if (control.Id == "quipLocale" && _context.QuipLocales.Count > 0)
         {
             var locales = new List<string>(QuipLocaleChoices);
@@ -351,9 +382,10 @@ public sealed class SettingsWindow
             "tokenDetail" => current with { TokenMode = UiSettings.ParseTokenMode(value) },
             "sidebar" => current with { Sidebar = UiSettings.ParseSidebar(value) },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
+            "mascotCandidate" => ApplyCandidate(current, value),
             "quips" => current with { Quips = UiSettings.ParseQuips(value) },
             "quipLocale" => current with { QuipLocale = value },
-            "mascotPack" => current with { MascotPack = value },
+            "mascotPack" => ApplyPack(current, value),
             "resumeCwd" => current with { ResumeCwd = value == "1" },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
@@ -375,6 +407,7 @@ public sealed class SettingsWindow
         "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
         "sidebar" => UiSettings.ToWire(settings.Sidebar),
         "mascot" => UiSettings.ToWire(settings.Mascot),
+        "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
         "quips" => UiSettings.ToWire(settings.Quips),
         "quipLocale" => settings.QuipLocale,
         "mascotPack" => settings.MascotPack,
@@ -500,6 +533,33 @@ public sealed class SettingsWindow
             ControlKind.Choice => control.Label + ": < " + value + " >",
             _ => control.Label + ": " + value,
         };
+    }
+
+    private static string NormalizeCandidate(string? candidate) =>
+        UiSettings.NormalizeMascotCandidate(candidate);
+
+    private static UiSettings ApplyCandidate(UiSettings current, string value)
+    {
+        string normalized = NormalizeCandidate(value);
+        if (normalized.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = normalized["custom:".Length..];
+            return current with { MascotCandidate = normalized, MascotPack = id };
+        }
+        return current with { MascotCandidate = normalized, MascotPack = MascotPack.BuiltInId };
+    }
+
+    private static UiSettings ApplyPack(UiSettings current, string value)
+    {
+        string pack = string.IsNullOrWhiteSpace(value) ? MascotPack.BuiltInId : value.Trim();
+        if (string.Equals(pack, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
+        {
+            string candidate = NormalizeCandidate(current.MascotCandidate);
+            if (candidate.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+                candidate = "portopus";
+            return current with { MascotPack = MascotPack.BuiltInId, MascotCandidate = candidate };
+        }
+        return current with { MascotPack = pack, MascotCandidate = "custom:" + pack };
     }
 }
 

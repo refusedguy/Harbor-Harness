@@ -165,6 +165,39 @@ public sealed class UiDebugVerbTests
     }
 
     [Test]
+    public async Task UiDebug_MascotStatesScenario_CoversNewQuipsCandidatesAndAutoMode()
+    {
+        string scenarioPath = RepoPaths.Combine(
+            "tests", "Harbor.App.Cli.Tests", "Scenarios", "mascot-states.ui-debug.json");
+        string outputPath = Path.Combine(
+            Path.GetTempPath(),
+            "harbor-ui-debug-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            await Assert.That(File.Exists(scenarioPath)).IsTrue();
+            int exit = await CafUiDebugCommands.Run(scenarioPath, outputPath);
+            await Assert.That(exit).IsEqualTo(0);
+            string[] lines = await File.ReadAllLinesAsync(outputPath);
+            await Assert.That(lines.Length).IsGreaterThanOrEqualTo(10);
+            string all = string.Join("\n", lines);
+            await Assert.That(all).Contains("\"visualState\"");
+            await Assert.That(all).Contains("\"event\":\"tooledit\"");
+            await Assert.That(all).Contains("\"event\":\"compacting\"");
+            await Assert.That(all).Contains("\"event\":\"dealwithit\"");
+            await Assert.That(all).Contains("\"candidate\":\"Portopus\"");
+            await Assert.That(all).Contains("\"packId\":\"bosun-cat\"");
+            await Assert.That(all).Contains("\"packId\":\"hermit-shell\"");
+            await Assert.That(all).Contains("\"candidate\":\"BeaconBuoy\"");
+            await Assert.That(all).Contains("\"visualState\":\"Approval\"");
+        }
+        finally
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+        }
+    }
+
+    [Test]
     public async Task UiDebug_MissingScenario_FailsClosed()
     {
         int exit = await CafUiDebugCommands.Run(

@@ -141,7 +141,10 @@ public sealed record UiDebugQuip(
     string Language,
     string PackId,
     string PackName,
-    UiDebugRect BubbleRect);
+    UiDebugRect BubbleRect,
+    string? Event = null,
+    int? Count = null,
+    string? Tool = null);
 
 /// <summary>Welcome splash visibility and its non-overlapping rects.</summary>
 public sealed record UiDebugWelcome(
@@ -730,6 +733,12 @@ public static class UiDebugSnapshotJson
             writer.WriteString("language", quip.Language);
             writer.WriteString("packId", quip.PackId);
             writer.WriteString("packName", quip.PackName);
+            if (quip.Event is { } quipEvent)
+                writer.WriteString("event", quipEvent);
+            if (quip.Count is { } quipCount)
+                writer.WriteNumber("count", quipCount);
+            if (quip.Tool is { } quipTool)
+                writer.WriteString("tool", quipTool);
             WriteRect(writer, "bubbleRect", quip.BubbleRect);
             writer.WriteEndObject();
         }

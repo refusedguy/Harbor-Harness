@@ -47,6 +47,42 @@ public static class MascotPackLimits
     /// <summary>Maximum color overrides per frame.</summary>
     public const int MaxColorsPerFrame = 16;
 
+    /// <summary>Maximum named sprite colors in a pack palette.</summary>
+    public const int MaxPixelPaletteEntries = 16;
+
+    /// <summary>Maximum SDF primitives per custom 3D mascot.</summary>
+    public const int MaxSdfPrimitives = 24;
+
+    /// <summary>Largest accepted SDF coordinate or capsule endpoint.</summary>
+    public const double MaxSdfCoordinate = 4.0;
+
+    /// <summary>Smallest accepted SDF radius or half-extent.</summary>
+    public const double MinSdfRadius = 0.01;
+
+    /// <summary>Largest accepted SDF radius or half-extent.</summary>
+    public const double MaxSdfRadius = 2.0;
+
+    /// <summary>Largest accepted smooth-union blend radius.</summary>
+    public const double MaxSdfSmoothK = 1.0;
+
+    /// <summary>Smallest accepted Phong gloss exponent.</summary>
+    public const double MinSdfGloss = 1.0;
+
+    /// <summary>Largest accepted Phong gloss exponent.</summary>
+    public const double MaxSdfGloss = 128.0;
+
+    /// <summary>Largest accepted pulse amplitude.</summary>
+    public const double MaxSdfPulse = 0.5;
+
+    /// <summary>Smallest accepted scene scale.</summary>
+    public const double MinSceneScale = 0.25;
+
+    /// <summary>Largest accepted scene scale.</summary>
+    public const double MaxSceneScale = 3.0;
+
+    /// <summary>Largest accepted vertical scene offset.</summary>
+    public const double MaxSceneOffsetY = 2.0;
+
     /// <summary>Minimum animation frame rate.</summary>
     public const int MinFps = 1;
 
@@ -66,10 +102,13 @@ public sealed class MascotPackDto
     /// <summary>Compact footer glyphs (8x1 fallback).</summary>
     [JsonPropertyName("footerGlyphs")] public List<string>? FooterGlyphs { get; set; }
 
-    /// <summary>Built-in preset id: <c>seal</c>, <c>portopus</c> or <c>beacon</c>.</summary>
+    /// <summary>Built-in preset id: <c>seal</c>, <c>portopus</c>, <c>beacon</c>, <c>bosun-cat</c> or <c>hermit-shell</c>.</summary>
     [JsonPropertyName("preset")] public string? Preset { get; set; }
 
-    /// <summary>Palette overrides (<c>primary</c>, <c>accent</c>, <c>body</c>) as <c>#RRGGBB</c>.</summary>
+    /// <summary>
+    /// Palette overrides (<c>primary</c>, <c>accent</c>, <c>body</c>) as
+    /// <c>#RRGGBB</c>, plus single-rune sprite symbols mapped to colors.
+    /// </summary>
     [JsonPropertyName("palette")] public Dictionary<string, string>? Palette { get; set; }
 
     /// <summary>Light direction and intensity override.</summary>
@@ -78,8 +117,94 @@ public sealed class MascotPackDto
     /// <summary>Per-state custom frame animations.</summary>
     [JsonPropertyName("states")] public Dictionary<string, MascotPackStateDto>? States { get; set; }
 
+    /// <summary>Bounded custom 3D SDF primitives.</summary>
+    [JsonPropertyName("sdfPrimitives")] public List<MascotSdfPrimitiveDto>? SdfPrimitives { get; set; }
+
+    /// <summary>Optional SDF scene flags, scale and vertical offset.</summary>
+    [JsonPropertyName("scene")] public MascotPackSceneDto? Scene { get; set; }
+
     /// <summary>Locale-keyed quip phrases: locale → event → phrases.</summary>
     [JsonPropertyName("quips")] public Dictionary<string, Dictionary<string, List<string>>>? Quips { get; set; }
+}
+
+/// <summary>Wire shape of one bounded SDF primitive.</summary>
+public sealed class MascotSdfPrimitiveDto
+{
+    /// <summary>Primitive kind: sphere, capsule, ellipsoid, box, torus or cone.</summary>
+    [JsonPropertyName("kind")] public string? Kind { get; set; }
+
+    /// <summary>Primary center X.</summary>
+    [JsonPropertyName("x")] public double? X { get; set; }
+
+    /// <summary>Primary center Y.</summary>
+    [JsonPropertyName("y")] public double? Y { get; set; }
+
+    /// <summary>Primary center Z.</summary>
+    [JsonPropertyName("z")] public double? Z { get; set; }
+
+    /// <summary>Secondary endpoint X (capsule/cone).</summary>
+    [JsonPropertyName("x2")] public double? X2 { get; set; }
+
+    /// <summary>Secondary endpoint Y (capsule/cone).</summary>
+    [JsonPropertyName("y2")] public double? Y2 { get; set; }
+
+    /// <summary>Secondary endpoint Z (capsule/cone).</summary>
+    [JsonPropertyName("z2")] public double? Z2 { get; set; }
+
+    /// <summary>Primary radius or half-extent X.</summary>
+    [JsonPropertyName("r1")] public double? R1 { get; set; }
+
+    /// <summary>Secondary radius or half-extent Y.</summary>
+    [JsonPropertyName("r2")] public double? R2 { get; set; }
+
+    /// <summary>Tertiary radius or half-extent Z, or cone end radius.</summary>
+    [JsonPropertyName("r3")] public double? R3 { get; set; }
+
+    /// <summary>Smooth-union blend radius.</summary>
+    [JsonPropertyName("smoothK")] public double? SmoothK { get; set; }
+
+    /// <summary>Color as <c>#RRGGBB</c>.</summary>
+    [JsonPropertyName("color")] public string? Color { get; set; }
+
+    /// <summary>Color red channel in [0, 1].</summary>
+    [JsonPropertyName("r")] public double? R { get; set; }
+
+    /// <summary>Color green channel in [0, 1].</summary>
+    [JsonPropertyName("g")] public double? G { get; set; }
+
+    /// <summary>Color blue channel in [0, 1].</summary>
+    [JsonPropertyName("b")] public double? B { get; set; }
+
+    /// <summary>True for self-lit primitives.</summary>
+    [JsonPropertyName("emissive")] public bool? Emissive { get; set; }
+
+    /// <summary>Phong gloss exponent.</summary>
+    [JsonPropertyName("gloss")] public double? Gloss { get; set; }
+
+    /// <summary>Visual state this primitive is visible in.</summary>
+    [JsonPropertyName("visibleInState")] public string? VisibleInState { get; set; }
+
+    /// <summary>Alias for <see cref="VisibleInState" />.</summary>
+    [JsonPropertyName("state")] public string? State { get; set; }
+
+    /// <summary>Optional animation pulse amplitude.</summary>
+    [JsonPropertyName("pulse")] public double? Pulse { get; set; }
+}
+
+/// <summary>Wire shape of the optional SDF scene settings.</summary>
+public sealed class MascotPackSceneDto
+{
+    /// <summary>Whether the shared water strip is drawn.</summary>
+    [JsonPropertyName("water")] public bool? Water { get; set; }
+
+    /// <summary>Whether shared particles are emitted.</summary>
+    [JsonPropertyName("particles")] public bool? Particles { get; set; }
+
+    /// <summary>Uniform model scale.</summary>
+    [JsonPropertyName("scale")] public double? Scale { get; set; }
+
+    /// <summary>Vertical model offset.</summary>
+    [JsonPropertyName("offsetY")] public double? OffsetY { get; set; }
 }
 
 /// <summary>Wire shape of the optional light override.</summary>
@@ -108,6 +233,12 @@ public sealed class MascotPackFrameDto
     /// <summary>Frame rows of text/half-block glyphs.</summary>
     [JsonPropertyName("lines")] public List<string>? Lines { get; set; }
 
+    /// <summary>Compact pixel-sprite rows using palette symbols.</summary>
+    [JsonPropertyName("grid")] public List<string>? Grid { get; set; }
+
+    /// <summary>Optional per-frame palette symbol overrides.</summary>
+    [JsonPropertyName("palette")] public Dictionary<string, string>? Palette { get; set; }
+
     /// <summary>Optional per-rune foreground color map (rune text → <c>#RRGGBB</c>).</summary>
     [JsonPropertyName("colors")] public Dictionary<string, string>? Colors { get; set; }
 }
@@ -117,7 +248,48 @@ public sealed record MascotPaletteConfig(string Primary, string Accent, string B
 {
     /// <summary>No palette overrides.</summary>
     public static MascotPaletteConfig Empty => new(string.Empty, string.Empty, string.Empty);
+
+    /// <summary>Sprite symbol map (single-rune key → normalized <c>#RRGGBB</c>).</summary>
+    public IReadOnlyDictionary<string, string> Symbols { get; init; } =
+        new Dictionary<string, string>(StringComparer.Ordinal);
 }
+
+/// <summary>One validated SDF primitive in config-layer form.</summary>
+public sealed record MascotSdfPrimitiveConfig(
+    string Kind,
+    float X,
+    float Y,
+    float Z,
+    float X2,
+    float Y2,
+    float Z2,
+    float R1,
+    float R2,
+    float R3,
+    float SmoothK,
+    float ColorR,
+    float ColorG,
+    float ColorB,
+    bool Emissive,
+    float Gloss,
+    string? VisibleInState,
+    float Pulse);
+
+/// <summary>Validated SDF scene settings.</summary>
+public sealed record MascotSceneConfig(
+    bool Water,
+    bool Particles,
+    float Scale,
+    float OffsetY)
+{
+    /// <summary>Default scene flags and identity transform.</summary>
+    public static MascotSceneConfig Default => new(true, true, 1f, 0f);
+}
+
+/// <summary>Validated bounded SDF model definition.</summary>
+public sealed record MascotSdfModelConfig(
+    IReadOnlyList<MascotSdfPrimitiveConfig> Primitives,
+    MascotSceneConfig Scene);
 
 /// <summary>Validated light override; null members mean "preset/default".</summary>
 public sealed record MascotLightConfig(string? Direction, double? Intensity)
@@ -143,7 +315,8 @@ public sealed record MascotPackConfig(
     MascotPaletteConfig Palette,
     MascotLightConfig Light,
     IReadOnlyDictionary<string, MascotAnimationConfig> States,
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> Quips);
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, IReadOnlyList<string>>> Quips,
+    MascotSdfModelConfig? SdfModel = null);
 
 /// <summary>Outcome of loading a directory of packs: valid packs plus per-file errors.</summary>
 public sealed record MascotPackCatalog(
@@ -165,6 +338,8 @@ public sealed record MascotPackCatalog(
 [JsonSerializable(typeof(MascotPackLightDto))]
 [JsonSerializable(typeof(MascotPackStateDto))]
 [JsonSerializable(typeof(MascotPackFrameDto))]
+[JsonSerializable(typeof(MascotSdfPrimitiveDto))]
+[JsonSerializable(typeof(MascotPackSceneDto))]
 internal sealed partial class MascotPackJsonContext : JsonSerializerContext
 {
 }
@@ -187,11 +362,20 @@ public static class MascotPackParser
         "welcome", "idle", "thinking", "working", "approval", "permission",
         "subagents", "reconnecting", "restored", "error", "sleep", "boop",
         "cache", "longwait", "context", "undo", "abort", "night",
+        "toolread", "tooledit", "toolbash", "compacting", "dealwithit",
     ];
 
-    private static readonly string[] KnownPresets = ["seal", "portopus", "beacon"];
+    private static readonly string[] KnownPresets = ["seal", "portopus", "beacon", "bosun-cat", "hermit-shell", "builtin"];
     private static readonly string[] KnownPaletteKeys = ["primary", "accent", "body"];
     private static readonly string[] KnownLightDirections = ["top-left", "top", "top-right", "left", "right", "none"];
+    private static readonly string[] KnownSdfKinds = ["sphere", "capsule", "ellipsoid", "box", "torus", "cone"];
+    private static readonly string[] KnownSdfStates =
+    [
+        "idle", "thinking", "working", "approval", "subagents", "reconnecting",
+        "error", "success", "sleep", "boop", "usertyping", "streaming",
+        "toolread", "tooledit", "toolbash", "cachejackpot", "highcontext",
+        "compacting", "restored", "undo", "abort",
+    ];
 
     /// <summary>Parses one pack JSON text with an explicit pack id.</summary>
     public static Result<MascotPackConfig> Parse(string json, string id = "custom")
@@ -217,7 +401,7 @@ public static class MascotPackParser
         {
             dto = JsonSerializer.Deserialize(json, MascotPackJsonContext.Default.MascotPackDto);
         }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or NotSupportedException)
         {
             return Result.Failure<MascotPackConfig>("invalid mascot pack JSON: " + ex.Message);
         }
@@ -270,6 +454,7 @@ public static class MascotPackParser
 
         MascotPaletteConfig palette = ReadPalette(dto.Palette, errors);
         MascotLightConfig light = ReadLight(dto.Light, errors);
+        MascotSdfModelConfig? sdfModel = ReadSdfModel(dto, errors);
 
         var states = new Dictionary<string, MascotAnimationConfig>(StringComparer.Ordinal);
         int totalFrames = 0;
@@ -316,9 +501,17 @@ public static class MascotPackParser
                         continue;
                     }
 
-                    if (frame.Lines is not { Count: > 0 } lines)
+                    if (frame.Lines is not null && frame.Grid is not null)
                     {
-                        errors.Add($"state '{stateName}' frame {i} must contain at least one line");
+                        errors.Add($"state '{stateName}' frame {i} must use either lines or grid, not both");
+                        continue;
+                    }
+
+                    List<string>? lines = frame.Grid ?? frame.Lines;
+                    bool isGrid = frame.Grid is not null;
+                    if (lines is not { Count: > 0 })
+                    {
+                        errors.Add($"state '{stateName}' frame {i} must contain at least one line or grid row");
                         continue;
                     }
 
@@ -334,6 +527,18 @@ public static class MascotPackParser
                         if (ContainsControlCharacter(line))
                             errors.Add($"state '{stateName}' frame {i} row {row} contains control characters");
                         bakedLines.Add(line);
+                    }
+
+                    var frameSymbols = new Dictionary<string, string>(StringComparer.Ordinal);
+                    foreach (var (symbol, symbolColor) in palette.Symbols)
+                    {
+                        frameSymbols[symbol] = symbolColor;
+                    }
+                    if (frame.Palette is { } framePalette)
+                    {
+                        if (framePalette.Count > MascotPackLimits.MaxPixelPaletteEntries)
+                            errors.Add($"state '{stateName}' frame {i} frame palette exceeds {MascotPackLimits.MaxPixelPaletteEntries} entries");
+                        ReadSpriteSymbols(framePalette, frameSymbols, errors, $"state '{stateName}' frame {i} palette");
                     }
 
                     var colors = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -358,6 +563,59 @@ public static class MascotPackParser
                         }
                     }
 
+                    if (isGrid && frameSymbols.Count == 0 && colors.Count == 0)
+                    {
+                        errors.Add($"state '{stateName}' frame {i} grid requires a palette or colors map");
+                    }
+
+                    for (int row = 0; row < bakedLines.Count; row++)
+                    {
+                        string line = bakedLines[row];
+                        if (!isGrid)
+                        {
+                            foreach (Rune rune in line.EnumerateRunes())
+                            {
+                                string symbol = rune.ToString();
+                                if (frameSymbols.TryGetValue(symbol, out string? symbolColor)
+                                    && !colors.ContainsKey(symbol))
+                                {
+                                    colors[symbol] = symbolColor;
+                                }
+                            }
+
+                            continue;
+                        }
+
+                        var normalizedRow = new System.Text.StringBuilder(line.Length);
+                        foreach (Rune rune in line.EnumerateRunes())
+                        {
+                            string symbol = rune.ToString();
+                            if (frameSymbols.TryGetValue(symbol, out string? symbolColor))
+                            {
+                                colors[symbol] = symbolColor;
+                                normalizedRow.Append(rune.ToString());
+                            }
+                            else if (colors.ContainsKey(symbol))
+                            {
+                                normalizedRow.Append(rune.ToString());
+                            }
+                            else if (symbol == "." || symbol == " ")
+                            {
+                                normalizedRow.Append(' ');
+                            }
+                            else
+                            {
+                                errors.Add($"state '{stateName}' frame {i} row {row} grid symbol '{symbol}' is missing from palette");
+                                normalizedRow.Append(rune.ToString());
+                            }
+                        }
+
+                        bakedLines[row] = normalizedRow.ToString();
+                    }
+
+                    if (colors.Count > MascotPackLimits.MaxColorsPerFrame)
+                        errors.Add($"state '{stateName}' frame {i} exceeds {MascotPackLimits.MaxColorsPerFrame} colors");
+
                     bakedFrames.Add(new MascotFrameConfig(bakedLines, colors));
                 }
 
@@ -369,8 +627,8 @@ public static class MascotPackParser
         if (totalFrames > MascotPackLimits.MaxTotalFrames)
             errors.Add($"pack exceeds {MascotPackLimits.MaxTotalFrames} total frames");
 
-        if (preset.Length == 0 && states.Count == 0)
-            errors.Add("pack must declare a preset or at least one custom state");
+        if (preset.Length == 0 && states.Count == 0 && sdfModel is null)
+            errors.Add("pack must declare a preset, sdfPrimitives or at least one custom state");
 
         var quips = ReadQuips(dto.Quips, errors);
 
@@ -387,7 +645,8 @@ public static class MascotPackParser
             palette,
             light,
             states,
-            quips));
+            quips,
+            sdfModel));
     }
 
     private static MascotPaletteConfig ReadPalette(Dictionary<string, string>? raw, List<string> errors)
@@ -398,26 +657,285 @@ public static class MascotPackParser
         string primary = string.Empty;
         string accent = string.Empty;
         string body = string.Empty;
+        var symbols = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var (keyRaw, value) in raw)
         {
             string key = keyRaw.Trim().ToLowerInvariant();
-            if (!Contains(KnownPaletteKeys, key))
+            if (Contains(KnownPaletteKeys, key))
+            {
+                if (!TryNormalizeHex(value, out string normalized))
+                {
+                    errors.Add($"palette '{key}' must be #RRGGBB");
+                    continue;
+                }
+
+                if (key == "primary") primary = normalized;
+                else if (key == "accent") accent = normalized;
+                else body = normalized;
+                continue;
+            }
+
+            if (!IsSingleRune(keyRaw))
             {
                 errors.Add($"unknown palette key '{keyRaw}'");
                 continue;
             }
-            if (!TryNormalizeHex(value, out string normalized))
+            ReadSpriteSymbols(new Dictionary<string, string> { [keyRaw] = value ?? string.Empty }, symbols, errors, "palette");
+        }
+
+        if (symbols.Count > MascotPackLimits.MaxPixelPaletteEntries)
+            errors.Add($"palette exceeds {MascotPackLimits.MaxPixelPaletteEntries} sprite symbols");
+
+        return new MascotPaletteConfig(primary, accent, body) { Symbols = symbols };
+    }
+
+    private static void ReadSpriteSymbols(
+        Dictionary<string, string> raw,
+        Dictionary<string, string> symbols,
+        List<string> errors,
+        string label)
+    {
+        foreach (var (symbolRaw, color) in raw)
+        {
+            string symbol = symbolRaw ?? string.Empty;
+            if (!IsSingleRune(symbol))
             {
-                errors.Add($"palette '{key}' must be #RRGGBB");
+                errors.Add($"{label} symbol '{symbolRaw}' must be one character");
+                continue;
+            }
+            if (ContainsControlCharacter(symbol))
+            {
+                errors.Add($"{label} symbol contains control characters");
+                continue;
+            }
+            if (!TryNormalizeHex(color, out string normalized))
+            {
+                errors.Add($"{label} '{symbolRaw}' must be #RRGGBB");
                 continue;
             }
 
-            if (key == "primary") primary = normalized;
-            else if (key == "accent") accent = normalized;
-            else body = normalized;
+            symbols[symbol] = normalized;
+        }
+    }
+
+    private static bool IsSingleRune(string text)
+    {
+        if (text.Length == 0)
+            return false;
+        System.Buffers.OperationStatus status = Rune.DecodeFromUtf16(text.AsSpan(), out Rune rune, out int consumed);
+        return status == System.Buffers.OperationStatus.Done
+            && consumed == text.Length
+            && rune.Value != (int)' ';
+    }
+
+    private static MascotSdfModelConfig? ReadSdfModel(MascotPackDto dto, List<string> errors)
+    {
+        if (dto.SdfPrimitives is null)
+        {
+            if (dto.Scene is not null)
+                errors.Add("scene requires sdfPrimitives");
+            return null;
         }
 
-        return new MascotPaletteConfig(primary, accent, body);
+        if (dto.SdfPrimitives.Count == 0)
+        {
+            errors.Add("sdfPrimitives must contain at least one primitive");
+            return null;
+        }
+
+        if (dto.SdfPrimitives.Count > MascotPackLimits.MaxSdfPrimitives)
+        {
+            errors.Add($"sdfPrimitives exceeds {MascotPackLimits.MaxSdfPrimitives} entries");
+        }
+
+        int count = Math.Min(dto.SdfPrimitives.Count, MascotPackLimits.MaxSdfPrimitives);
+        var primitives = new List<MascotSdfPrimitiveConfig>(count);
+        for (int i = 0; i < count; i++)
+        {
+            MascotSdfPrimitiveDto? primitive = dto.SdfPrimitives[i];
+            if (primitive is null)
+            {
+                errors.Add($"sdfPrimitives[{i}] must not be null");
+                continue;
+            }
+
+            string kind = (primitive.Kind ?? string.Empty).Trim().ToLowerInvariant();
+            if (!Contains(KnownSdfKinds, kind))
+            {
+                errors.Add($"sdfPrimitives[{i}] unknown kind '{primitive.Kind}'");
+                continue;
+            }
+
+            double x = ReadBounded(primitive.X, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].x", errors, out bool xOk);
+            double y = ReadBounded(primitive.Y, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].y", errors, out bool yOk);
+            double z = ReadBounded(primitive.Z, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].z", errors, out bool zOk);
+            double x2 = ReadBounded(primitive.X2, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].x2", errors, out bool x2Ok);
+            double y2 = ReadBounded(primitive.Y2, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].y2", errors, out bool y2Ok);
+            double z2 = ReadBounded(primitive.Z2, 0, -MascotPackLimits.MaxSdfCoordinate, MascotPackLimits.MaxSdfCoordinate,
+                $"sdfPrimitives[{i}].z2", errors, out bool z2Ok);
+            double r1 = ReadBounded(primitive.R1, 0.1, MascotPackLimits.MinSdfRadius, MascotPackLimits.MaxSdfRadius,
+                $"sdfPrimitives[{i}].r1", errors, out bool r1Ok);
+            double r2 = ReadBounded(primitive.R2, 0.1, MascotPackLimits.MinSdfRadius, MascotPackLimits.MaxSdfRadius,
+                $"sdfPrimitives[{i}].r2", errors, out bool r2Ok);
+            double r3 = ReadBounded(primitive.R3, 0.1, MascotPackLimits.MinSdfRadius, MascotPackLimits.MaxSdfRadius,
+                $"sdfPrimitives[{i}].r3", errors, out bool r3Ok);
+            double smoothK = ReadBounded(primitive.SmoothK, 0, 0, MascotPackLimits.MaxSdfSmoothK,
+                $"sdfPrimitives[{i}].smoothK", errors, out bool smoothOk);
+            double gloss = ReadBounded(primitive.Gloss, 16, MascotPackLimits.MinSdfGloss, MascotPackLimits.MaxSdfGloss,
+                $"sdfPrimitives[{i}].gloss", errors, out bool glossOk);
+            double pulse = ReadBounded(primitive.Pulse, 0, 0, MascotPackLimits.MaxSdfPulse,
+                $"sdfPrimitives[{i}].pulse", errors, out bool pulseOk);
+
+            bool colorOk = ReadSdfColor(primitive, i, errors, out float colorR, out float colorG, out float colorB);
+
+            string? stateKey = null;
+            string? rawState = primitive.VisibleInState ?? primitive.State;
+            if (!string.IsNullOrWhiteSpace(rawState))
+            {
+                stateKey = NormalizeStateKey(rawState);
+                if (!Contains(KnownSdfStates, stateKey))
+                    errors.Add($"sdfPrimitives[{i}] unknown visibleInState '{rawState}'");
+            }
+
+            if (xOk && yOk && zOk && x2Ok && y2Ok && z2Ok && r1Ok && r2Ok && r3Ok
+                && smoothOk && glossOk && pulseOk && colorOk)
+            {
+                primitives.Add(new MascotSdfPrimitiveConfig(
+                    kind,
+                    (float)x, (float)y, (float)z,
+                    (float)x2, (float)y2, (float)z2,
+                    (float)r1, (float)r2, (float)r3,
+                    (float)smoothK,
+                    colorR, colorG, colorB,
+                    primitive.Emissive ?? false,
+                    (float)gloss,
+                    stateKey,
+                    (float)pulse));
+            }
+        }
+
+        bool water = true;
+        bool particles = true;
+        double scale = 1;
+        double offsetY = 0;
+        if (dto.Scene is { } scene)
+        {
+            water = scene.Water ?? true;
+            particles = scene.Particles ?? true;
+            scale = ReadBounded(scene.Scale, 1, MascotPackLimits.MinSceneScale, MascotPackLimits.MaxSceneScale,
+                "scene.scale", errors, out _);
+            offsetY = ReadBounded(scene.OffsetY, 0, -MascotPackLimits.MaxSceneOffsetY, MascotPackLimits.MaxSceneOffsetY,
+                "scene.offsetY", errors, out _);
+        }
+
+        var config = new MascotSceneConfig(water, particles, (float)scale, (float)offsetY);
+        if (primitives.Count == 0)
+            return null;
+        return new MascotSdfModelConfig(primitives, config);
+    }
+
+    private static double ReadBounded(
+        double? raw,
+        double defaultValue,
+        double min,
+        double max,
+        string field,
+        List<string> errors,
+        out bool ok)
+    {
+        ok = true;
+        if (raw is null)
+            return defaultValue;
+        double value = raw.Value;
+        if (!double.IsFinite(value))
+        {
+            errors.Add($"{field} must be a finite number");
+            ok = false;
+            return defaultValue;
+        }
+        if (value < min || value > max)
+        {
+            errors.Add($"{field} must be between {min} and {max}");
+            ok = false;
+            return defaultValue;
+        }
+        return value;
+    }
+
+    private static bool ReadSdfColor(
+        MascotSdfPrimitiveDto primitive,
+        int index,
+        List<string> errors,
+        out float r,
+        out float g,
+        out float b)
+    {
+        r = 0.5f;
+        g = 0.5f;
+        b = 0.5f;
+        bool hasHex = !string.IsNullOrWhiteSpace(primitive.Color);
+        bool hasComponents = primitive.R is not null || primitive.G is not null || primitive.B is not null;
+        if (hasHex && hasComponents)
+        {
+            errors.Add($"sdfPrimitives[{index}] must use either color or r/g/b, not both");
+            return false;
+        }
+
+        if (hasHex)
+        {
+            if (!TryNormalizeHex(primitive.Color, out string normalized))
+            {
+                errors.Add($"sdfPrimitives[{index}].color '{primitive.Color}' must be #RRGGBB");
+                return false;
+            }
+            r = Convert.ToInt32(normalized.AsSpan(1, 2), 16) / 255f;
+            g = Convert.ToInt32(normalized.AsSpan(3, 2), 16) / 255f;
+            b = Convert.ToInt32(normalized.AsSpan(5, 2), 16) / 255f;
+            return true;
+        }
+
+        if (!hasComponents)
+            return true;
+
+        if (primitive.R is null || primitive.G is null || primitive.B is null)
+        {
+            errors.Add($"sdfPrimitives[{index}] r, g and b must be provided together");
+            return false;
+        }
+
+        r = (float)ReadUnit(primitive.R.Value, $"sdfPrimitives[{index}].r", errors, out bool rOk);
+        g = (float)ReadUnit(primitive.G.Value, $"sdfPrimitives[{index}].g", errors, out bool gOk);
+        b = (float)ReadUnit(primitive.B.Value, $"sdfPrimitives[{index}].b", errors, out bool bOk);
+        return rOk && gOk && bOk;
+    }
+
+    private static double ReadUnit(double value, string field, List<string> errors, out bool ok)
+    {
+        if (!double.IsFinite(value) || value < 0 || value > 1)
+        {
+            errors.Add($"{field} must be between 0 and 1");
+            ok = false;
+            return 0.5;
+        }
+        ok = true;
+        return value;
+    }
+
+    private static string NormalizeStateKey(string raw)
+    {
+        var builder = new StringBuilder(raw.Length);
+        foreach (char c in raw.Trim())
+        {
+            if (c is '-' or '_' or ' ')
+                continue;
+            builder.Append(char.ToLowerInvariant(c));
+        }
+        return builder.ToString();
     }
 
     private static MascotLightConfig ReadLight(MascotPackLightDto? raw, List<string> errors)

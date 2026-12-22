@@ -398,6 +398,8 @@ public sealed class ChatScreenBridge : IDisposable
                 return;
             }
 
+            _ = bridge.Quips.OnTool(execStart.ToolName);
+
             // [UX5] #265: while a task card runs, non-task executions
             // are its child tools — they feed the live suffix and the
             // transcript instead of opening their own cards.
@@ -554,6 +556,7 @@ public sealed class ChatScreenBridge : IDisposable
 
             bridge.AppendSystem("compacting history…");
             bridge._status.Mode = StatusBarMode.Compacting;
+            _ = bridge.Quips.OnCompacting();
         }
 
         public override void Visit(CompactionCompletedEvent completed)

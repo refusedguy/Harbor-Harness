@@ -21,7 +21,7 @@ public sealed class MascotPackTests
     }
 
     [Test]
-    public async Task DemoFixture_ParsesCustomStatesAndMultipleLocales()
+    public async Task DemoFixture_ParsesSdfPrimitivesSceneAndMultipleLocales()
     {
         string path = FindRepoFile("samples", "mascots", "custom-demo.json");
         var loaded = MascotPackLoader.LoadFile(path);
@@ -29,15 +29,109 @@ public sealed class MascotPackTests
         await Assert.That(loaded.IsSuccess).IsTrue();
         MascotPackConfig pack = loaded.Value;
         await Assert.That(pack.Id).IsEqualTo("custom-demo");
-        await Assert.That(pack.Name).IsEqualTo("Harbor Otter");
+        await Assert.That(pack.Name).IsEqualTo("Harbor Otter Engineer");
         await Assert.That(pack.FooterGlyphs.Count).IsEqualTo(2);
-        await Assert.That(pack.States.Count).IsEqualTo(9);
-        await Assert.That(pack.States.ContainsKey("boop")).IsTrue();
-        await Assert.That(pack.States["idle"].Fps).IsEqualTo(3);
+        await Assert.That(pack.SdfModel).IsNotNull();
+        await Assert.That(pack.SdfModel!.Primitives.Count).IsEqualTo(16);
+        await Assert.That(pack.SdfModel.Scene.Water).IsTrue();
+        await Assert.That(pack.SdfModel.Scene.Scale).IsEqualTo(1f);
         await Assert.That(pack.Quips.ContainsKey("en")).IsTrue();
         await Assert.That(pack.Quips.ContainsKey("ru")).IsTrue();
-        await Assert.That(pack.Quips.ContainsKey("es")).IsTrue();
-        await Assert.That(pack.Quips["es"].ContainsKey("boop")).IsTrue();
+        await Assert.That(pack.Quips["en"].ContainsKey("tooledit")).IsTrue();
+        await Assert.That(pack.Quips["ru"].ContainsKey("dealwithit")).IsTrue();
+    }
+
+    [Test]
+    public async Task PixelDemoFixture_ParsesPaletteGridFrames()
+    {
+        string path = FindRepoFile("samples", "mascots", "custom-pixel-demo.json");
+        var loaded = MascotPackLoader.LoadFile(path);
+
+        await Assert.That(loaded.IsSuccess).IsTrue();
+        MascotPackConfig pack = loaded.Value;
+        await Assert.That(pack.Id).IsEqualTo("custom-pixel-demo");
+        await Assert.That(pack.Name).IsEqualTo("Captain Whale Pixel");
+        await Assert.That(pack.States.Count).IsEqualTo(9);
+        await Assert.That(pack.States["idle"].Fps).IsEqualTo(3);
+        await Assert.That(pack.States["idle"].Frames.Count).IsEqualTo(2);
+        await Assert.That(pack.States.ContainsKey("boop")).IsTrue();
+        await Assert.That(pack.Palette.Symbols.ContainsKey("y")).IsTrue();
+        MascotFrameConfig frame = pack.States["idle"].Frames[0];
+        await Assert.That(frame.Lines.Count).IsEqualTo(12);
+        await Assert.That(frame.Colors["y"]).IsEqualTo("#F59E0B");
+        await Assert.That(frame.Lines[0].StartsWith(' ')).IsTrue();
+    }
+
+    [Test]
+    public async Task Parser_ValidatesSdfColorsBoundsAndScene()
+    {
+        const string ok = """
+            {
+              "name": "Sdf Cat",
+              "sdfPrimitives": [
+                { "kind": "sphere", "x": 0.1, "y": 0.2, "z": 0.3, "r1": 0.4, "color": "#FF8800", "visibleInState": "tool-edit" },
+                { "kind": "capsule", "x": -0.1, "x2": 0.2, "y2": 0.4, "r1": 0.1, "r": 0.25, "g": 0.5, "b": 0.75, "gloss": 32, "pulse": 0.1 }
+              ],
+              "scene": { "water": false, "particles": false, "scale": 1.5, "offsetY": -0.25 }
+            }
+            """;
+        var parsed = MascotPackParser.Parse(ok, "sdf-cat");
+        await Assert.That(parsed.IsSuccess).IsTrue();
+        MascotSdfModelConfig model = parsed.Value.SdfModel!;
+        await Assert.That(model.Primitives.Count).IsEqualTo(2);
+        await Assert.That(model.Primitives[0].Kind).IsEqualTo("sphere");
+        await Assert.That(model.Primitives[0].VisibleInState).IsEqualTo("tooledit");
+        await Assert.That(model.Primitives[0].ColorR).IsGreaterThan(0.99f);
+        await Assert.That(model.Primitives[1].ColorG).IsEqualTo(0.5f);
+        await Assert.That(model.Scene.Water).IsFalse();
+        await Assert.That(model.Scene.OffsetY).IsEqualTo(-0.25f);
+    }
+
+    [Test]
+    public async Task Parser_RejectsSdfLimitsUnknownKindAndBadColors()
+    {
+        string over = string.Join(",", Enumerable.Repeat("{\"kind\":\"sphere\",\"r1\":0.2}", MascotPackLimits.MaxSdfPrimitives + 1));
+        var overResult = MascotPackParser.Parse("{\"name\":\"Too many\",\"sdfPrimitives\":[" + over + "]}", "over");
+        await Assert.That(overResult.IsFailure).IsTrue();
+        await Assert.That(overResult.Error).Contains("sdfPrimitives exceeds");
+
+        const string unknownKind = """{"name":"Bad","sdfPrimitives":[{"kind":"pyramid"}]}""";
+        var kindResult = MascotPackParser.Parse(unknownKind, "kind");
+        await Assert.That(kindResult.IsFailure).IsTrue();
+        await Assert.That(kindResult.Error).Contains("unknown kind");
+
+        const string badHex = """{"name":"Bad","sdfPrimitives":[{"kind":"sphere","color":"orange"}]}""";
+        var hexResult = MascotPackParser.Parse(badHex, "hex");
+        await Assert.That(hexResult.IsFailure).IsTrue();
+        await Assert.That(hexResult.Error).Contains("#RRGGBB");
+
+        const string outOfRange = """{"name":"Bad","sdfPrimitives":[{"kind":"sphere","x":99}]}""";
+        var boundsResult = MascotPackParser.Parse(outOfRange, "bounds");
+        await Assert.That(boundsResult.IsFailure).IsTrue();
+        await Assert.That(boundsResult.Error).Contains("between");
+
+        const string nan = """{"name":"Bad","sdfPrimitives":[{"kind":"sphere","x":1e999}]}""";
+        var nanResult = MascotPackParser.Parse(nan, "nan");
+        await Assert.That(nanResult.IsFailure).IsTrue();
+
+        const string mixedColor = """{"name":"Bad","sdfPrimitives":[{"kind":"sphere","color":"#FFFFFF","r":1}]}""";
+        var mixedResult = MascotPackParser.Parse(mixedColor, "mixed");
+        await Assert.That(mixedResult.IsFailure).IsTrue();
+    }
+
+    [Test]
+    public async Task Parser_RejectsGridSymbolMissingFromPalette()
+    {
+        const string json = """
+            {
+              "name": "Bad Pixel",
+              "palette": { "x": "#FF0000" },
+              "states": { "idle": { "frames": [ { "grid": ["x?"] } ] } }
+            }
+            """;
+        var result = MascotPackParser.Parse(json, "bad-pixel");
+        await Assert.That(result.IsFailure).IsTrue();
+        await Assert.That(result.Error).Contains("missing from palette");
     }
 
     [Test]
@@ -136,6 +230,7 @@ public sealed class MascotPackTests
             Quips = QuipsDisplay.RuMemes,
             QuipLocale = "es",
             MascotPack = "custom-demo",
+            MascotCandidate = "custom:custom-demo",
         };
 
         var validation = settings.Validate();

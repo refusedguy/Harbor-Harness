@@ -76,7 +76,8 @@ public sealed record UiDebugScenario(
     string MascotCandidate = "",
     string MascotState = "",
     string MascotColor = "",
-    long? MascotTick = null)
+    long? MascotTick = null,
+    string MascotPack = "")
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -150,6 +151,7 @@ public static class UiDebugScenarioParser
         string quips = "off";
         string quipLocale = "auto";
         string mascotPackFile = string.Empty;
+        string mascotPack = string.Empty;
         string mascotCandidate = string.Empty;
         string mascotState = string.Empty;
         string mascotColor = string.Empty;
@@ -169,7 +171,7 @@ public static class UiDebugScenarioParser
                     name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
                     welcome, quips, quipLocale, mascotPackFile, mascotCandidate, mascotState,
-                    mascotColor, mascotTick));
+                    mascotColor, mascotTick, mascotPack));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -352,6 +354,14 @@ public static class UiDebugScenarioParser
                     }
 
                     mascotPackFile = packFileValue ?? string.Empty;
+                    break;
+                case "mascotPack":
+                    if (!TryString(ref reader, out string? packValue, out string? packError))
+                    {
+                        return Result.Failure<UiDebugScenario>(packError!);
+                    }
+
+                    mascotPack = packValue ?? string.Empty;
                     break;
                 case "mascotCandidate":
                     if (!TryString(ref reader, out string? candidateValue, out string? candidateError))

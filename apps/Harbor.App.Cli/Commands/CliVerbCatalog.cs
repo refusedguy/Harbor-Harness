@@ -33,6 +33,7 @@ internal static class CliVerbCatalog
         new("setup", []),
         new("auth", []),
         new("config", []),
+        new("mascot", []),
         new("doctor", []),
         new("pr", []),
         new("project", []),

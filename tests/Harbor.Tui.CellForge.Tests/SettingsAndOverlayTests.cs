@@ -95,6 +95,7 @@ public class SettingsAndOverlayTests
         // Down to the new Appearance controls, then to the Resume toggle.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot candidate
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
         await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
@@ -130,8 +131,9 @@ public class SettingsAndOverlayTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // tokens
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left)); // compact -> 3d
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left)); // footer -> 3d
         await Assert.That(UiSettings.ToWire(controller.Current.Mascot)).IsEqualTo("3d");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // candidate
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> ru-memes
         await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
@@ -139,6 +141,7 @@ public class SettingsAndOverlayTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // pack
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // builtin -> custom-demo
         await Assert.That(controller.Current.MascotPack).IsEqualTo("custom-demo");
+        await Assert.That(controller.Current.MascotCandidate).IsEqualTo("custom:custom-demo");
         await Assert.That(store.Value.MascotPack).IsEqualTo("custom-demo");
     }
 

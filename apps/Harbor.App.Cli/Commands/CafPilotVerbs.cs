@@ -65,6 +65,7 @@ internal static class CafPilotVerbs
         app.Add("models preflight", CafProviderOptionCommands.Preflight);
         app.Add("auth", CafAuthCommands.Auth);
         app.Add("config", CafConfigCommands.Config);
+        app.Add("mascot", CafMascotCommands.Mascot);
         app.Add("daemon", CafDaemonCommands.Daemon);
 #if HARBOR_WITH_DAEMON
         app.Add("status", CafStatusCommands.Status);

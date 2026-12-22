@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.App.Cli.Repl;
@@ -84,8 +85,80 @@ internal static class MascotPackAdapter
             LightIntensity = config.Light.Intensity ?? -1,
             States = states,
             Quips = quips,
+            SdfModel = BuildSdfModel(config.SdfModel),
         };
     }
+
+    private static MascotSdfModel? BuildSdfModel(MascotSdfModelConfig? config)
+    {
+        if (config is null || config.Primitives.Count == 0)
+        {
+            return null;
+        }
+
+        int count = Math.Min(config.Primitives.Count, MascotSdfModel.MaxPrimitives);
+        var primitives = new MascotSdfPrimitive[count];
+        for (int i = 0; i < count; i++)
+        {
+            MascotSdfPrimitiveConfig source = config.Primitives[i];
+            primitives[i] = new MascotSdfPrimitive
+            {
+                Kind = ParsePrimitiveKind(source.Kind),
+                X = source.X,
+                Y = source.Y,
+                Z = source.Z,
+                X2 = source.X2,
+                Y2 = source.Y2,
+                Z2 = source.Z2,
+                R1 = source.R1,
+                R2 = source.R2,
+                R3 = source.R3,
+                SmoothK = source.SmoothK,
+                ColorR = source.ColorR,
+                ColorG = source.ColorG,
+                ColorB = source.ColorB,
+                Emissive = source.Emissive,
+                Gloss = source.Gloss,
+                VisibleInState = ParseVisibleState(source.VisibleInState),
+                Pulse = source.Pulse,
+            };
+        }
+
+        return new MascotSdfModel
+        {
+            Primitives = primitives,
+            Water = config.Scene.Water,
+            Particles = config.Scene.Particles,
+            Scale = config.Scene.Scale,
+            OffsetY = config.Scene.OffsetY,
+        };
+    }
+
+    private static MascotSdfPrimitiveKind ParsePrimitiveKind(string kind) => kind switch
+    {
+        "capsule" => MascotSdfPrimitiveKind.Capsule,
+        "ellipsoid" => MascotSdfPrimitiveKind.Ellipsoid,
+        "box" => MascotSdfPrimitiveKind.Box,
+        "torus" => MascotSdfPrimitiveKind.Torus,
+        "cone" => MascotSdfPrimitiveKind.Cone,
+        _ => MascotSdfPrimitiveKind.Sphere,
+    };
+
+    private static MascotVisualState? ParseVisibleState(string? state) => state switch
+    {
+        "idle" => MascotVisualState.Idle,
+        "thinking" or "usertyping" or "streaming" => MascotVisualState.Thinking,
+        "working" or "toolread" or "tooledit" or "toolbash" or "highcontext" or "compacting" => MascotVisualState.Working,
+        "approval" => MascotVisualState.Approval,
+        "subagents" => MascotVisualState.Subagents,
+        "reconnecting" => MascotVisualState.Reconnecting,
+        "error" or "abort" => MascotVisualState.Error,
+        "success" or "cachejackpot" or "restored" => MascotVisualState.Success,
+        "sleep" => MascotVisualState.Sleep,
+        "boop" => MascotVisualState.Boop,
+        "undo" => MascotVisualState.Idle,
+        _ => null,
+    };
 
     public static Result<MascotPack> Bake(MascotPackConfig config) =>
         MascotPackBaker.Bake(ToSpec(config));

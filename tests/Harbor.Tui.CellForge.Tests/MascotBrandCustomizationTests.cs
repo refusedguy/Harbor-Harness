@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.UiDebug;
@@ -262,6 +263,125 @@ public sealed class MascotBrandCustomizationTests
         await Assert.That(events.OnAbort()).IsTrue();
         clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
         await Assert.That(events.OnError()).IsTrue();
+    }
+
+    [Test]
+    public async Task Baker_CustomSdfModel_MarksPackAsThreeD()
+    {
+        var spec = new MascotPackSpec
+        {
+            Id = "sdf-demo",
+            Name = "SDF Demo",
+            SdfModel = new MascotSdfModel
+            {
+                Primitives =
+                [
+                    new MascotSdfPrimitive { Kind = MascotSdfPrimitiveKind.Sphere, R1 = 0.4f, ColorR = 1f },
+                ],
+                Water = false,
+            },
+        };
+
+        Result<MascotPack> baked = MascotPackBaker.Bake(spec);
+
+        await Assert.That(baked.IsSuccess).IsTrue();
+        MascotPack pack = baked.Value;
+        await Assert.That(pack.IsThreeD).IsTrue();
+        await Assert.That(pack.SdfModel).IsNotNull();
+        await Assert.That(pack.SdfModel!.Primitives.Length).IsEqualTo(1);
+        await Assert.That(pack.SdfModel.Water).IsFalse();
+        await Assert.That(MascotPack.BosunCat.Id).IsEqualTo("bosun-cat");
+        await Assert.That(MascotPack.HermitShell.Id).IsEqualTo("hermit-shell");
+        await Assert.That(MascotPack.ForCandidateName("bosun-cat").Id).IsEqualTo("bosun-cat");
+        await Assert.That(MascotPack.ForCandidateName("hermit-shell").Id).IsEqualTo("hermit-shell");
+    }
+
+    [Test]
+    public async Task MascotQuips_NewEventsPlaceholdersToolClassificationAndAntiRepeat()
+    {
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero));
+        var quips = new MascotQuips(MascotQuipMode.En, "en", MascotPack.BuiltIn, clock);
+
+        await Assert.That(quips.OnTool("read_file")).IsTrue();
+        await Assert.That(quips.LastEvent).IsEqualTo(MascotQuipEvent.ToolRead);
+        await Assert.That(quips.CurrentText).Contains("read_file");
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnTool("edit")).IsTrue();
+        await Assert.That(quips.LastEvent).IsEqualTo(MascotQuipEvent.ToolEdit);
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnTool("bash")).IsTrue();
+        await Assert.That(quips.LastEvent).IsEqualTo(MascotQuipEvent.ToolBash);
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnCompacting()).IsTrue();
+        await Assert.That(quips.LastEvent).IsEqualTo(MascotQuipEvent.Compacting);
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnDealWithIt()).IsTrue();
+        await Assert.That(quips.LastEvent).IsEqualTo(MascotQuipEvent.DealWithIt);
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnApprovalRequest("apply_patch")).IsTrue();
+        await Assert.That(quips.CurrentText).Contains("apply_patch");
+
+        clock.AdvanceMs(MascotQuips.AutoHideMs + MascotQuips.EventCooldownMs);
+        await Assert.That(quips.OnCacheHit(93)).IsTrue();
+        await Assert.That(quips.CurrentText).Contains("93");
+        await Assert.That(quips.CurrentText).Contains("%");
+
+        var memes = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        string first = string.Empty;
+        for (int i = 0; i < 3; i++)
+        {
+            await Assert.That(memes.Trigger(MascotQuipEvent.ToolEdit, 0, true)).IsTrue();
+            if (i == 0)
+                first = memes.CurrentText;
+            else
+                await Assert.That(memes.CurrentText).IsNotEqualTo(first);
+        }
+
+        await Assert.That(MascotQuips.ClassifyTool("web_fetch")).IsEqualTo(MascotQuipEvent.ToolRead);
+        await Assert.That(MascotQuips.ClassifyTool("notebook")).IsEqualTo(MascotQuipEvent.ToolEdit);
+        await Assert.That(MascotQuips.ClassifyTool("shell")).IsEqualTo(MascotQuipEvent.ToolBash);
+        await Assert.That(MascotQuips.ClassifyTool("task")).IsEqualTo(MascotQuipEvent.Working);
+    }
+
+    [Test]
+    public async Task MascotQuips_RuMemes_IncludesOwnerMandatoryPhrasesAndPlaceholders()
+    {
+        var clock = new ManualTimeProvider(new DateTimeOffset(2026, 1, 2, 12, 0, 0, TimeSpan.Zero));
+        var welcome = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(welcome.OnWelcome()).IsTrue();
+        await Assert.That(welcome.CurrentText).IsEqualTo("Швартовы отданы. Что сегодня чиним, а что сносим?");
+
+        var cache = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(cache.OnCacheHit(93)).IsTrue();
+        await Assert.That(cache.CurrentText).Contains("93%");
+        await Assert.That(cache.CurrentText).Contains("шаурму");
+
+        var context = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(context.OnContextUsage(87)).IsTrue();
+        await Assert.That(context.CurrentText).Contains("node_modules");
+        await Assert.That(context.CurrentText).Contains("87%");
+
+        var subagents = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(subagents.OnSubagents(4)).IsTrue();
+        await Assert.That(subagents.CurrentText).Contains("4");
+
+        var approval = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(approval.OnApprovalRequest("apply_patch")).IsTrue();
+        await Assert.That(approval.CurrentText).Contains("apply_patch");
+
+        var deal = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(deal.OnDealWithIt()).IsTrue();
+        await Assert.That(deal.CurrentText).IsEqualTo("Окей, бро, погнали на стиле 😎");
+
+        var tool = new MascotQuips(MascotQuipMode.RuMemes, "auto", MascotPack.BuiltIn, clock);
+        await Assert.That(tool.OnTool("write")).IsTrue();
+        await Assert.That(tool.LastEvent).IsEqualTo(MascotQuipEvent.ToolEdit);
+        await Assert.That(tool.CurrentText).Contains("Варим патч");
     }
 
     [Test]

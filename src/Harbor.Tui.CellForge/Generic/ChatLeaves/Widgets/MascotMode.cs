@@ -14,6 +14,12 @@ public enum MascotMode : byte
 
     /// <summary>Kitty graphics experiment; the half-block canvas is the safe fallback.</summary>
     Kitty,
+
+    /// <summary>Auto: Kitty in confirmed Ghostty/Kitty, 3D elsewhere; tmux/SSH stays 3D.</summary>
+    Auto,
+
+    /// <summary>Explicit compact spelling for the footer mascot.</summary>
+    Compact,
 }
 
 /// <summary>
@@ -47,9 +53,32 @@ public static class MascotModeEnv
         return mode?.Trim().ToLowerInvariant() switch
         {
             "off" => MascotMode.Off,
+            "auto" => ResolveAuto(),
             "panel" or "3d" => MascotMode.Panel,
             "kitty" => MascotMode.Kitty,
+            "compact" => MascotMode.Compact,
             _ => MascotMode.Footer,
         };
+    }
+
+    /// <summary>
+    /// Resolves <c>auto</c>: Kitty when the environment proves Ghostty/Kitty,
+    /// 3D hybrid otherwise; tmux/screen and SSH always stay on 3D.
+    /// </summary>
+    public static MascotMode ResolveAuto(Func<string, string?>? lookup = null)
+    {
+        Func<string, string?> get = lookup ?? Environment.GetEnvironmentVariable;
+        if (!string.IsNullOrEmpty(get("TMUX")) || !string.IsNullOrEmpty(get("STY"))
+            || !string.IsNullOrEmpty(get("SSH_CONNECTION")) || !string.IsNullOrEmpty(get("SSH_TTY")))
+        {
+            return MascotMode.Panel;
+        }
+
+        bool kitty = !string.IsNullOrEmpty(get("KITTY_WINDOW_ID"))
+            || !string.IsNullOrEmpty(get("KITTY_PID"))
+            || (get("TERM")?.Contains("kitty", StringComparison.OrdinalIgnoreCase) == true);
+        bool ghostty = !string.IsNullOrEmpty(get("GHOSTTY_RESOURCES_DIR"))
+            || string.Equals(get("TERM_PROGRAM"), "ghostty", StringComparison.OrdinalIgnoreCase);
+        return kitty || ghostty ? MascotMode.Kitty : MascotMode.Panel;
     }
 }

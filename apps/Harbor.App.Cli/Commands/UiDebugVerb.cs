@@ -87,6 +87,32 @@ internal static class CafUiDebugCommands
 
             customPack = baked.Value;
         }
+        else if (!string.IsNullOrWhiteSpace(resolved.MascotPack)
+            && !string.Equals(resolved.MascotPack, MascotPack.BuiltInId, StringComparison.OrdinalIgnoreCase))
+        {
+            CSharpFunctionalExtensions.Result<MascotPackCatalog> catalog = MascotPackLoader.LoadDirectory();
+            MascotPackConfig? match = null;
+            if (catalog.IsSuccess)
+            {
+                foreach (MascotPackConfig candidate in catalog.Value.Packs)
+                {
+                    if (string.Equals(candidate.Id, resolved.MascotPack, StringComparison.OrdinalIgnoreCase))
+                    {
+                        match = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (match is not null)
+            {
+                CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(match);
+                if (baked.IsSuccess)
+                {
+                    customPack = baked.Value;
+                }
+            }
+        }
 
         if (present)
         {

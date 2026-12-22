@@ -35,6 +35,7 @@ public class UserSettingsTests
         await Assert.That(settings.ShowTimestamps).IsFalse();
         await Assert.That(settings.CompactToolOutput).IsFalse();
         await Assert.That(settings.SidebarMode).IsEqualTo("auto");
+        await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
         await Assert.That(settings.AutoReloadPlugins).IsTrue();
         await Assert.That(settings.PluginsEnabled).IsTrue();
         await Assert.That(settings.SkillFreshnessPill).IsTrue();
@@ -92,12 +93,13 @@ public class UserSettingsTests
                 Theme = "dark",
                 TokenDisplay = TokenDisplayMode.Detailed,
                 ShowSidebar = false,
-                Mascot = MascotDisplay.Panel,
                 ResumeByCwd = true,
                 VimMode = true,
                 LastSettingsCategory = "display",
                 ShowTimestamps = true,
                 CompactToolOutput = true,
+                MascotCandidate = "hermit-shell",
+                Mascot = MascotDisplay.Auto,
             };
             var config = new HarborConfig { Settings = settings };
 
@@ -106,7 +108,8 @@ public class UserSettingsTests
 
             string text = await File.ReadAllTextAsync(path);
             await Assert.That(text).Contains("\"tokenDisplayMode\":\"detailed\"");
-            await Assert.That(text).Contains("\"mascot\":\"panel\"");
+            await Assert.That(text).Contains("\"mascot\":\"auto\"");
+            await Assert.That(text).Contains("\"mascotCandidate\":\"hermit-shell\"");
 
             var loaded = await store.LoadAsync();
             await Assert.That(loaded.IsSuccess).IsTrue();
@@ -163,6 +166,22 @@ public class UserSettingsTests
         {
             Cleanup(path);
         }
+    }
+
+    [Test]
+    public async Task MascotCandidate_EmptyNormalizesAndInvalidIsRefused()
+    {
+        UserSettingsRaw raw = new() { MascotCandidate = "  " };
+        await Assert.That(raw.ToSettings().MascotCandidate).IsEqualTo("portopus");
+        UserSettingsRaw custom = new() { MascotCandidate = "custom:my-otter" };
+        await Assert.That(custom.ToSettings().MascotCandidate).IsEqualTo("custom:my-otter");
+        await Assert.That(new UserSettings { MascotCandidate = "custom:my-otter" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { MascotCandidate = "bosun-cat" }.Validate().IsSuccess).IsTrue();
+        Result<UserSettings> bad = new UserSettings { MascotCandidate = "dragon" }.Validate();
+        await Assert.That(bad.IsFailure).IsTrue();
+        await Assert.That(bad.Error).Contains("settings.mascotCandidate");
+        Result<UserSettings> badCustom = new UserSettings { MascotCandidate = "custom:../evil" }.Validate();
+        await Assert.That(badCustom.IsFailure).IsTrue();
     }
 
     [Test]

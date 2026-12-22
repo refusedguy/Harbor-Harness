@@ -37,7 +37,8 @@ public sealed record UiSettings(
     bool ShowTrace = true,
     MascotQuipMode Quips = MascotQuipMode.Off,
     string QuipLocale = "auto",
-    string MascotPack = MascotPack.BuiltInId)
+    string MascotPack = MascotPack.BuiltInId,
+    string MascotCandidate = "portopus")
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -53,7 +54,11 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
 
     /// <summary>Mascot choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> MascotChoices = ["3d", "compact", "kitty", "off"];
+    public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
+
+    /// <summary>Built-in mascot candidate names in cycle order.</summary>
+    public static readonly IReadOnlyList<string> MascotCandidateChoices =
+        ["portopus", "beacon", "bosun-cat", "hermit-shell", "seal"];
 
     /// <summary>Quip choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> QuipChoices = ["ru-memes", "en", "off"];
@@ -67,7 +72,9 @@ public sealed record UiSettings(
         MascotMode.Panel => "3d",
         MascotMode.Kitty => "kitty",
         MascotMode.Off => "off",
-        _ => "compact",
+        MascotMode.Auto => "auto",
+        MascotMode.Compact => "compact",
+        _ => "footer",
     };
 
     /// <summary>Wire spelling of <see cref="Quips"/>.</summary>
@@ -112,14 +119,31 @@ public sealed record UiSettings(
         _ => SidebarMode.Auto,
     };
 
-    /// <summary>Parses a persisted mascot value; unknown values fall back to compact footer.</summary>
+    /// <summary>Parses a persisted mascot value; unknown values fall back to the footer default.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch
     {
+        "auto" => MascotMode.Auto,
         "3d" or "panel" => MascotMode.Panel,
         "kitty" => MascotMode.Kitty,
         "off" => MascotMode.Off,
+        "compact" => MascotMode.Compact,
+        "footer" => MascotMode.Footer,
         _ => MascotMode.Footer,
     };
+
+    /// <summary>Normalizes a mascot candidate wire value, defaulting empty to portopus.</summary>
+    public static string NormalizeMascotCandidate(string? value)
+    {
+        string trimmed = (value ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+            return "portopus";
+        if (trimmed.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = trimmed["custom:".Length..].Trim();
+            return id.Length == 0 ? "portopus" : "custom:" + id;
+        }
+        return trimmed.ToLowerInvariant();
+    }
 }
 
 /// <summary>
