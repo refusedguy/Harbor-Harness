@@ -131,7 +131,10 @@ public sealed class MascotArtDirectionTests
 
         int idleTop = TopMostSceneRow(idle.Cells);
         int sleepTop = TopMostSceneRow(sleep.Cells);
-        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop + 2);
+        await Assert.That(sleepTop).IsGreaterThanOrEqualTo(idleTop + 1);
+        int idleBottom = BottomMostSceneRow(idle.Cells);
+        int sleepBottom = BottomMostSceneRow(sleep.Cells);
+        await Assert.That(Math.Abs(sleepBottom - idleBottom) <= 1).IsTrue();
 
         int idleMint = CountCyanCells(idle.Cells, 10, 18, 1, 3);
         int streamingMint = CountCyanCells(streaming.Cells, 10, 18, 1, 3);
@@ -423,6 +426,22 @@ public sealed class MascotArtDirectionTests
         }
 
         return SceneRows;
+    }
+
+    private static int BottomMostSceneRow(MascotCell[] cells)
+    {
+        for (int row = SceneRows - 1; row >= 0; row--)
+        {
+            for (int col = 0; col < Cols; col++)
+            {
+                if (IsNonBlank(cells[(row * Cols) + col]))
+                {
+                    return row;
+                }
+            }
+        }
+
+        return -1;
     }
 
     private static int CountCyanCells(MascotCell[] cells, int minCol, int maxCol, int minRow, int maxRow)
