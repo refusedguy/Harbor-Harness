@@ -69,20 +69,14 @@ internal static class CafUiDebugCommands
                 return 1;
             }
 
-            if (loadedPack.IsSuccess)
+            CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(loadedPack.Value);
+            if (baked.IsFailure)
             {
-                CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(loadedPack.Value);
-                if (baked.IsFailure)
-                {
-                    Console.Error.WriteLine("ui-debug: " + baked.Error);
-                    return 1;
-                }
-
-                if (baked.IsSuccess)
-                {
-                    customPack = baked.Value;
-                }
+                Console.Error.WriteLine("ui-debug: " + baked.Error);
+                return 1;
             }
+
+            customPack = baked.Value;
         }
 
         using var session = new UiDebugSession(resolved, customPack);

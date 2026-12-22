@@ -441,7 +441,6 @@ public static class MascotPackBaker
         MascotPackState.Error => "error",
         MascotPackState.Sleep => "sleep",
         MascotPackState.Boop => "boop",
-        _ => "idle",
     };
 }
 
@@ -493,10 +492,10 @@ internal static class BuiltInMascotPresets
     {
         "portopus" => state switch
         {
-            MascotPackState.Approval => ["  ╭────╮  ", "  │ ◎  ◎ │  ", "  ╰─┬──╯  ", "  ~[✓]~   "],
-            MascotPackState.Error => ["  ╭────╮  ", "  │ ×  × │  ", "  ╰─┬──╯  ", "  ~[!]~   "],
-            MascotPackState.Boop => ["  ╭────╮  ", "  │ ^  ^ │  ", "  ╰─┬──╯  ", "  ~[♥]~   "],
-            _ => ["  ╭────╮  ", "  │ •  • │  ", "  ╰─┬──╯  ", "  ~[ ]~   "],
+            MascotPackState.Approval => ["  ▄▄▄▄▄▄  ", " █ ◎  ◎ █ ", " █─┬──┬─█ ", "  ~[✓]~   "],
+            MascotPackState.Error => ["  ▄▄▄▄▄▄  ", " █ ×  × █ ", " █─┬──┬─█ ", "  ~[!]~   "],
+            MascotPackState.Boop => ["  ▄▄▄▄▄▄  ", " █ ^  ^ █ ", " █─┬──┬─█ ", "  ~[♥]~   "],
+            _ => ["  ▄▄▄▄▄▄  ", " █ •  • █ ", " █─┬──┬─█ ", "  ~[ ]~   "],
         },
         "beacon" => state switch
         {

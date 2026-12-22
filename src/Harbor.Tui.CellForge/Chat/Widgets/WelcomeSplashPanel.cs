@@ -155,15 +155,16 @@ public sealed class WelcomeSplashPanel
     {
         MascotPackState state = Quips.LastEvent switch
         {
+            MascotQuipEvent.Welcome or MascotQuipEvent.Idle or MascotQuipEvent.Restored or MascotQuipEvent.Undo => MascotPackState.Idle,
             MascotQuipEvent.Approval or MascotQuipEvent.Permission => MascotPackState.Approval,
-            MascotQuipEvent.Error => MascotPackState.Error,
+            MascotQuipEvent.Error or MascotQuipEvent.Abort => MascotPackState.Error,
             MascotQuipEvent.Reconnecting => MascotPackState.Reconnecting,
             MascotQuipEvent.Subagents => MascotPackState.Subagents,
             MascotQuipEvent.Boop => MascotPackState.Boop,
-            MascotQuipEvent.Working or MascotQuipEvent.LongWait => MascotPackState.Working,
+            MascotQuipEvent.Working or MascotQuipEvent.LongWait or MascotQuipEvent.CacheHit
+                or MascotQuipEvent.ContextHigh => MascotPackState.Working,
             MascotQuipEvent.Thinking => MascotPackState.Thinking,
             MascotQuipEvent.Night or MascotQuipEvent.Sleep => MascotPackState.Sleep,
-            _ => MascotPackState.Idle,
         };
 
         MascotCanvasTrack? track = Pack.TrackFor(state) ?? Pack.TrackFor(MascotPackState.Idle);

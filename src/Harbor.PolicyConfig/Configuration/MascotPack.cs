@@ -196,7 +196,7 @@ public static class MascotPackParser
     /// <summary>Parses one pack JSON text with an explicit pack id.</summary>
     public static Result<MascotPackConfig> Parse(string json, string id = "custom")
     {
-        if (string.IsNullOrWhiteSpace(json))
+        if (json is null)
         {
             return Result.Failure<MascotPackConfig>("mascot pack is empty");
         }
@@ -205,6 +205,11 @@ public static class MascotPackParser
         {
             return Result.Failure<MascotPackConfig>(
                 $"mascot pack exceeds {MascotPackLimits.MaxFileBytes} bytes");
+        }
+
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return Result.Failure<MascotPackConfig>("mascot pack is empty");
         }
 
         MascotPackDto? dto;

@@ -235,12 +235,12 @@ public sealed class MascotPanel : Panel
                         ? MascotPackState.Approval
                         : mood switch
                         {
+                            MascotMood.Idle => MascotPackState.Idle,
                             MascotMood.Error => MascotPackState.Error,
                             MascotMood.Awaiting => MascotPackState.Approval,
                             MascotMood.Thinking => MascotPackState.Thinking,
                             MascotMood.Working or MascotMood.ToolCall or MascotMood.Success => MascotPackState.Working,
                             MascotMood.Sleeping => MascotPackState.Sleep,
-                            _ => MascotPackState.Idle,
                         };
         ActiveState = MascotPackBaker.StateName(state);
 

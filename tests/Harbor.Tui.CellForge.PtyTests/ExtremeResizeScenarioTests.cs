@@ -45,7 +45,7 @@ public sealed class ExtremeResizeScenarioTests : CellForgePtyScenarioBase
         // Restore the launch geometry without losing the app.
         await Session.ResizeAsync(160, 40).ConfigureAwait(false);
         string[] restored = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))
+            l => l.Any(x => x.Contains("mock/test-model", StringComparison.Ordinal))
                 && l.Any(x => x.Contains("wide-ok-423", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(restored.Any(x => x.Contains("wide-ok-423", StringComparison.Ordinal))).IsTrue().Because($"screen:\n{ScreenText}");

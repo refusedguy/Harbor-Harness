@@ -424,7 +424,6 @@ public sealed class MascotQuips
         MascotQuipEvent.Undo => "undo",
         MascotQuipEvent.Abort => "abort",
         MascotQuipEvent.Night => "night",
-        _ => "idle",
     };
 
     // ── Contextual reactions ───────────────────────────────────────────────

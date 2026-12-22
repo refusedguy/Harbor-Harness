@@ -623,7 +623,7 @@ internal sealed class CellForgeReplRunner(
             return MascotPack.BuiltIn;
         }
 
-        if (_bakedMascotPacks.TryGetValue(packId, out MascotPack? cached))
+        if (_bakedMascotPacks.TryGetValue(packId, out MascotPack cached))
         {
             return cached;
         }
@@ -637,11 +637,13 @@ internal sealed class CellForgeReplRunner(
             }
 
             Result<MascotPack> baked = MascotPackAdapter.Bake(config);
-            if (baked.IsSuccess)
+            if (baked.IsFailure)
             {
-                _bakedMascotPacks[packId] = baked.Value;
-                return baked.Value;
+                continue;
             }
+
+            _bakedMascotPacks[packId] = baked.Value;
+            return baked.Value;
         }
 
         return MascotPack.BuiltIn;
