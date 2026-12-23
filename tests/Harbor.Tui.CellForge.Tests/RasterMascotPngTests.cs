@@ -12,7 +12,7 @@ public sealed class RasterMascotPngTests
     private static MascotHiResScene Scene(float time = 0f, bool reducedMotion = false) =>
         new(MascotCandidateId.Portopus, MascotVisualState.Idle, time, ReducedMotion: reducedMotion);
 
-    private static int NonBlackInside(Canvas canvas, Rect area)
+    private static int NonBlackInside(Canvas canvas, EngineCells.Rect area)
     {
         int count = 0;
         for (int y = area.Y; y < area.Bottom; y++)
@@ -35,7 +35,7 @@ public sealed class RasterMascotPngTests
         var layer = new MascotLayer(32, 32);
         var canvas = new Canvas(64, 48);
         canvas.Clear(Black);
-        var dest = new Rect(10, 8, 32, 32);
+        var dest = new EngineCells.Rect(10, 8, 32, 32);
         layer.Render(canvas, Scene(), 10, 8);
         await Assert.That(NonBlackInside(canvas, dest)).IsGreaterThan(0);
 
@@ -61,14 +61,14 @@ public sealed class RasterMascotPngTests
         var layer = new MascotLayer(32, 32);
         var canvas = new Canvas(80, 80);
         canvas.Clear(Black);
-        layer.Render(canvas, Scene(), new Rect(4, 4, 64, 64), new Rect(4, 4, 64, 64));
-        await Assert.That(NonBlackInside(canvas, new Rect(0, 0, 80, 80))).IsEqualTo(0);
+        layer.Render(canvas, Scene(), new EngineCells.Rect(4, 4, 64, 64), new EngineCells.Rect(4, 4, 64, 64));
+        await Assert.That(NonBlackInside(canvas, new EngineCells.Rect(0, 0, 80, 80))).IsEqualTo(0);
 
         var partial = new Canvas(64, 48);
         partial.Clear(Black);
-        layer.Render(partial, Scene(), new Rect(0, 0, 32, 32), new Rect(16, 0, 16, 32));
-        await Assert.That(NonBlackInside(partial, new Rect(16, 0, 16, 32))).IsEqualTo(0);
-        await Assert.That(NonBlackInside(partial, new Rect(0, 0, 16, 32))).IsGreaterThan(0);
+        layer.Render(partial, Scene(), new EngineCells.Rect(0, 0, 32, 32), new EngineCells.Rect(16, 0, 16, 32));
+        await Assert.That(NonBlackInside(partial, new EngineCells.Rect(16, 0, 16, 32))).IsEqualTo(0);
+        await Assert.That(NonBlackInside(partial, new EngineCells.Rect(0, 0, 16, 32))).IsGreaterThan(0);
     }
 
     [Test]
@@ -83,7 +83,7 @@ public sealed class RasterMascotPngTests
         layerA.Render(a, Scene(time: 0f, reducedMotion: true), 4, 4);
         layerB.Render(b, Scene(time: 9f, reducedMotion: true), 4, 4);
         await Assert.That(a.ComputeHash()).IsEqualTo(b.ComputeHash());
-        await Assert.That(NonBlackInside(a, new Rect(0, 0, 48, 48))).IsGreaterThan(0);
+        await Assert.That(NonBlackInside(a, new EngineCells.Rect(0, 0, 48, 48))).IsGreaterThan(0);
     }
 
     [Test]

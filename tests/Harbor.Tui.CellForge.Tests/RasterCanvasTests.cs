@@ -85,7 +85,7 @@ public sealed class RasterCanvasTests
     {
         var canvas = new Canvas(64, 48);
         canvas.Clear(Black);
-        var rect = new Rect(2, 2, 40, 20);
+        var rect = new EngineCells.Rect(2, 2, 40, 20);
 
         for (int i = 0; i < 200; i++)
         {

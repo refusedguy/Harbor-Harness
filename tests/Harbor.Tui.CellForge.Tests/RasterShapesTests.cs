@@ -27,13 +27,13 @@ public sealed class RasterShapesTests
     public async Task FillRect_AndStrokeRect()
     {
         var canvas = new Canvas(20, 12);
-        Shapes.FillRect(canvas, new Rect(2, 3, 6, 4), Ink);
+        Shapes.FillRect(canvas, new EngineCells.Rect(2, 3, 6, 4), Ink);
         await Assert.That(Count(canvas, Ink)).IsEqualTo(24);
         await Assert.That(canvas.GetPixel(1, 3)).IsEqualTo(0u);
         await Assert.That(canvas.GetPixel(8, 3)).IsEqualTo(0u);
 
         var outline = new Canvas(20, 12);
-        Shapes.StrokeRect(outline, new Rect(2, 2, 6, 5), Ink, 1);
+        Shapes.StrokeRect(outline, new EngineCells.Rect(2, 2, 6, 5), Ink, 1);
         await Assert.That(outline.GetPixel(2, 2)).IsEqualTo(Ink);
         await Assert.That(outline.GetPixel(4, 4)).IsEqualTo(0u);
         await Assert.That(Count(outline, Ink)).IsEqualTo(18);
@@ -43,12 +43,12 @@ public sealed class RasterShapesTests
     public async Task RoundedRect_Capsule_Circle()
     {
         var canvas = new Canvas(24, 16);
-        Shapes.FillRoundedRect(canvas, new Rect(0, 0, 24, 16), 8, Ink);
+        Shapes.FillRoundedRect(canvas, new EngineCells.Rect(0, 0, 24, 16), 8, Ink);
         await Assert.That(canvas.GetPixel(0, 0)).IsEqualTo(0u);
         await Assert.That(canvas.GetPixel(12, 8)).IsEqualTo(Ink);
 
         var capsule = new Canvas(24, 8);
-        Shapes.FillCapsule(capsule, new Rect(0, 0, 24, 8), Ink);
+        Shapes.FillCapsule(capsule, new EngineCells.Rect(0, 0, 24, 8), Ink);
         await Assert.That(capsule.GetPixel(0, 0)).IsEqualTo(0u);
         await Assert.That(capsule.GetPixel(12, 4)).IsEqualTo(Ink);
         await Assert.That(capsule.GetPixel(0, 4)).IsEqualTo(Ink);

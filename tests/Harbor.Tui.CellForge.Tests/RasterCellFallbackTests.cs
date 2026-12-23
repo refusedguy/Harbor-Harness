@@ -23,10 +23,10 @@ public sealed class RasterCellFallbackTests
         public void Render(Canvas canvas, WelcomeSceneId id, WelcomeSceneFrame frame)
         {
             LastFrame = frame;
-            Shapes.FillRect(canvas, new Rect(0, 0, canvas.Width, canvas.Height), 0xFF102030u);
+            Shapes.FillRect(canvas, new EngineCells.Rect(0, 0, canvas.Width, canvas.Height), 0xFF102030u);
         }
 
-        public IReadOnlyList<Harbor.Tui.CellForge.Rendering.Rect> GetOverlayExclusions(WelcomeSceneId id) => [];
+        public IReadOnlyList<EngineCells.Rect> GetOverlayExclusions(WelcomeSceneId id) => [];
     }
 
     [Test]
@@ -49,21 +49,21 @@ public sealed class RasterCellFallbackTests
             }
         }
 
-        var dest = new ScreenBuffer(4, 2);
+        var dest = new EngineCells.ScreenBuffer(4, 2);
         var adapter = new SceneCellAdapter();
-        adapter.RenderCanvas(source, dest, new Rect(0, 0, 1, 1), CellFallbackOptions.Default);
-        Cell cell = dest.Get(0, 0);
+        adapter.RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        EngineCells.Cell cell = dest.Get(0, 0);
         await Assert.That(cell.Rune).IsEqualTo(0x2580);
-        await Assert.That(cell.Fg).IsEqualTo(PackedColor.Rgb(255, 0, 0).Value);
-        await Assert.That(cell.Bg).IsEqualTo(PackedColor.Rgb(0, 0, 255).Value);
+        await Assert.That(cell.Fg).IsEqualTo(EngineCells.PackedColor.Rgb(255, 0, 0).Value);
+        await Assert.That(cell.Bg).IsEqualTo(EngineCells.PackedColor.Rgb(0, 0, 255).Value);
     }
 
     [Test]
     public async Task HalfBlock_TransparentSourceStaysBlank()
     {
         var source = new Canvas(8, 8);
-        var dest = new ScreenBuffer(2, 2);
-        new SceneCellAdapter().RenderCanvas(source, dest, new Rect(0, 0, 2, 2), CellFallbackOptions.Default);
+        var dest = new EngineCells.ScreenBuffer(2, 2);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 2, 2), CellFallbackOptions.Default);
         await Assert.That(dest.Get(0, 0).Rune).IsEqualTo((int)' ');
         await Assert.That(dest.Get(1, 1).Rune).IsEqualTo((int)' ');
     }
@@ -73,9 +73,9 @@ public sealed class RasterCellFallbackTests
     {
         var source = new Canvas(16, 16);
         source.Clear(0xFFFFFFFFu);
-        var dest = new ScreenBuffer(2, 2);
+        var dest = new EngineCells.ScreenBuffer(2, 2);
         var options = new CellFallbackOptions(CellFallbackMode.Braille, TrueColor: true, ReducedMotion: false, Intensity: 1f);
-        new SceneCellAdapter().RenderCanvas(source, dest, new Rect(0, 0, 1, 1), options);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), options);
         await Assert.That(dest.Get(0, 0).Rune).IsEqualTo(0x28FF);
     }
 
@@ -83,13 +83,13 @@ public sealed class RasterCellFallbackTests
     public async Task RenderScene_UsesFakeRenderer_AndHonorsReducedMotion()
     {
         var fake = new FakeSceneRenderer();
-        var dest = new ScreenBuffer(4, 2);
+        var dest = new EngineCells.ScreenBuffer(4, 2);
         var adapter = new SceneCellAdapter();
         var options = new CellFallbackOptions(CellFallbackMode.HalfBlock, TrueColor: true, ReducedMotion: true, Intensity: 1f);
-        adapter.RenderScene(fake, WelcomeSceneId.BeaconHeart, WelcomeSceneFrame.Default, dest, new Rect(0, 0, 4, 2), options);
+        adapter.RenderScene(fake, WelcomeSceneId.BeaconHeart, WelcomeSceneFrame.Default, dest, new EngineCells.Rect(0, 0, 4, 2), options);
         await Assert.That(fake.LastFrame.ReducedMotion).IsTrue();
         await Assert.That(dest.Get(0, 0).Rune).IsEqualTo(0x2580);
-        await Assert.That(dest.Get(0, 0).Fg).IsEqualTo(PackedColor.Rgb(0x10, 0x20, 0x30).Value);
+        await Assert.That(dest.Get(0, 0).Fg).IsEqualTo(EngineCells.PackedColor.Rgb(0x10, 0x20, 0x30).Value);
     }
 
     [Test]
@@ -98,10 +98,10 @@ public sealed class RasterCellFallbackTests
         var adapter = new SceneCellAdapter();
         var layer = new MascotLayer(64, 64);
         var scene = new MascotHiResScene(MascotCandidateId.Portopus, MascotVisualState.Idle, 0f);
-        var dest = new ScreenBuffer(10, 8);
-        adapter.RenderMascot(layer, scene, dest, new Rect(0, 0, 10, 8), CellFallbackOptions.Default);
+        var dest = new EngineCells.ScreenBuffer(10, 8);
+        adapter.RenderMascot(layer, scene, dest, new EngineCells.Rect(0, 0, 10, 8), CellFallbackOptions.Default);
         uint[] scratch = adapter.ScratchForTests.BackingForTests;
-        adapter.RenderMascot(layer, scene, dest, new Rect(0, 0, 10, 8), CellFallbackOptions.Default);
+        adapter.RenderMascot(layer, scene, dest, new EngineCells.Rect(0, 0, 10, 8), CellFallbackOptions.Default);
         await Assert.That(ReferenceEquals(scratch, adapter.ScratchForTests.BackingForTests)).IsTrue();
 
         bool anyPainted = false;

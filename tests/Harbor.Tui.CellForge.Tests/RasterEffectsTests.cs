@@ -14,7 +14,7 @@ public sealed class RasterEffectsTests
     public async Task LinearAndRadialGradients_HitTheirStops()
     {
         var canvas = new Canvas(16, 4);
-        Gradients.FillHorizontal(canvas, new Rect(0, 0, 16, 4), 0xFFFF0000u, 0xFF0000FFu);
+        Gradients.FillHorizontal(canvas, new EngineCells.Rect(0, 0, 16, 4), 0xFFFF0000u, 0xFF0000FFu);
         await Assert.That(canvas.GetPixel(0, 0)).IsEqualTo(0xFFFF0000u);
         await Assert.That(canvas.GetPixel(15, 0)).IsEqualTo(0xFF0000FFu);
         byte midRed = Blend.RedOf(canvas.GetPixel(8, 0));
@@ -32,7 +32,7 @@ public sealed class RasterEffectsTests
     {
         var canvas = new Canvas(16, 2);
         canvas.Clear(White);
-        Gradients.ApplyAlphaGradient(canvas, new Rect(0, 0, 16, 2), new ShapePoint(0, 0), new ShapePoint(15, 0), 1f, 0f);
+        Gradients.ApplyAlphaGradient(canvas, new EngineCells.Rect(0, 0, 16, 2), new ShapePoint(0, 0), new ShapePoint(15, 0), 1f, 0f);
         await Assert.That(Blend.AlphaOf(canvas.GetPixel(0, 0))).IsEqualTo((byte)255);
         await Assert.That(Blend.AlphaOf(canvas.GetPixel(15, 0))).IsEqualTo((byte)0);
     }

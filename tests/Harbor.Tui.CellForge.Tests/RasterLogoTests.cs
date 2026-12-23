@@ -39,7 +39,7 @@ public sealed class RasterLogoTests
     {
         var canvas = new Canvas(220, 48);
         var logo = new HarborPlate();
-        logo.Draw(canvas, new Rect(10, 4, 200, 40), Ink);
+        logo.Draw(canvas, new EngineCells.Rect(10, 4, 200, 40), Ink);
         var (count, minX, minY, maxX, maxY) = Bounds(canvas);
         await Assert.That(count).IsGreaterThan(200);
         await Assert.That(canvas.GetPixel(0, 0)).IsEqualTo(0u);
@@ -53,7 +53,7 @@ public sealed class RasterLogoTests
     {
         var canvas = new Canvas(220, 32);
         var logo = new HarborPlate();
-        logo.DrawSidebarCut(canvas, new Rect(12, 9, 196, 14), Ink);
+        logo.DrawSidebarCut(canvas, new EngineCells.Rect(12, 9, 196, 14), Ink);
         var (count, _, minY, _, maxY) = Bounds(canvas);
         await Assert.That(count).IsGreaterThan(50);
         await Assert.That(minY >= 9 && maxY < 23).IsTrue();
@@ -64,7 +64,7 @@ public sealed class RasterLogoTests
     public async Task HarborPlateMonogram_FitsOneCell()
     {
         var canvas = new Canvas(32, 32);
-        new HarborPlate().DrawMonogram(canvas, new Rect(0, 0, 32, 32), Ink);
+        new HarborPlate().DrawMonogram(canvas, new EngineCells.Rect(0, 0, 32, 32), Ink);
         var (count, minX, minY, maxX, maxY) = Bounds(canvas);
         await Assert.That(count).IsGreaterThan(20);
         await Assert.That(maxX - minX < 32 && maxY - minY < 32).IsTrue();
@@ -77,7 +77,7 @@ public sealed class RasterLogoTests
     {
         var canvas = new Canvas(160, 64);
         var logo = new BeamMark();
-        logo.Draw(canvas, new Rect(0, 0, 160, 64), Ink);
+        logo.Draw(canvas, new EngineCells.Rect(0, 0, 160, 64), Ink);
         var (count, _, _, maxX, _) = Bounds(canvas);
         await Assert.That(count).IsGreaterThan(200);
         await Assert.That(maxX).IsGreaterThan(150);
@@ -92,13 +92,13 @@ public sealed class RasterLogoTests
         var logo = new BeamMark();
 
         var sidebar = new Canvas(160, 24);
-        logo.DrawSidebarCut(sidebar, new Rect(0, 5, 160, 14), Ink);
+        logo.DrawSidebarCut(sidebar, new EngineCells.Rect(0, 5, 160, 14), Ink);
         var (sidebarCount, _, sidebarMinY, _, sidebarMaxY) = Bounds(sidebar);
         await Assert.That(sidebarCount).IsGreaterThan(50);
         await Assert.That(sidebarMinY >= 5 && sidebarMaxY < 19).IsTrue();
 
         var mono = new Canvas(24, 24);
-        logo.DrawMonogram(mono, new Rect(0, 0, 24, 24), Ink);
+        logo.DrawMonogram(mono, new EngineCells.Rect(0, 0, 24, 24), Ink);
         var (monoCount, _, _, _, _) = Bounds(mono);
         await Assert.That(monoCount).IsGreaterThan(10);
         await Assert.That(mono.GetPixel(0, 0)).IsEqualTo(0u);
