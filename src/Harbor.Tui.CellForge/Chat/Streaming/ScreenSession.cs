@@ -611,7 +611,7 @@ public sealed class ScreenSession
         }
 
         float deltaMs = NextEffectDeltaMs();
-        PreDiffEffects.Process(deltaMs, _back, FrameArea);
+        PreDiffEffects.Process(deltaMs, _back, new EngineCells.Rect(0, 0, _back.Cols, _back.Rows));
         _back.InvalidateAll();
         _engine.ClearHints();
         LastEffectState = new EffectFrameState(true, deltaMs);
