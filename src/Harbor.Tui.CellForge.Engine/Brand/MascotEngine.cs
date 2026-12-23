@@ -627,7 +627,7 @@ public sealed class MascotEngine
         ActiveSubagents = _activeSubagents,
         CacheHitRatio = _cacheHitRatio,
         ReducedMotion = _reducedMotion,
-        IdleMicroScene = IdleMicroScene,
+        IdleMicroScene = _suppressParticles ? -1 : IdleMicroScene,
         ArtStyle = _artStyle,
         CustomModel = _customModel,
         SuppressMicroTags = _suppressCellMicroTags,
