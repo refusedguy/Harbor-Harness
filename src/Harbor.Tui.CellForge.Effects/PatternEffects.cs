@@ -66,7 +66,12 @@ public sealed class Coalesce : Effect
         _timer.Process(deltaMs);
         float threshold = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         Rect clipped = FadeOps.Clip(buffer, area);
-        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        if (_snapshot is null)
+        {
+            _snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        }
+
+        Cell[] snapshot = _snapshot;
         PatternOps.Reveal(buffer, clipped, Filter, _pattern, _seed, threshold, snapshot);
     }
 

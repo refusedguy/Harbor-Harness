@@ -22,7 +22,12 @@ public sealed class Expand : Effect
         _timer.Process(deltaMs);
         float threshold = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         Rect clipped = FadeOps.Clip(buffer, area);
-        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        if (_snapshot is null)
+        {
+            _snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        }
+
+        Cell[] snapshot = _snapshot;
         ExpandOps.Radial(buffer, clipped, Filter, threshold, snapshot);
     }
 
@@ -56,7 +61,12 @@ public sealed class Stretch : Effect
         _timer.Process(deltaMs);
         float threshold = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         Rect clipped = FadeOps.Clip(buffer, area);
-        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        if (_snapshot is null)
+        {
+            _snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        }
+
+        Cell[] snapshot = _snapshot;
         ExpandOps.Axial(buffer, clipped, Filter, _direction, threshold, snapshot);
     }
 

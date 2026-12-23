@@ -56,7 +56,12 @@ public sealed class FadeFrom : Effect
         float t = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         float opacity = Math.Clamp((_start + ((1f - _start) * t)) * Alpha, 0f, 1f);
         Rect clipped = FadeOps.Clip(buffer, area);
-        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        if (_snapshot is null)
+        {
+            _snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        }
+
+        Cell[] snapshot = _snapshot;
         FadeOps.ApplyFromSnapshot(buffer, clipped, Filter, snapshot, opacity);
     }
 
@@ -115,7 +120,12 @@ public sealed class FadeFromFg : Effect
         _timer.Process(deltaMs);
         float t = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         Rect clipped = FadeOps.Clip(buffer, area);
-        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        if (_snapshot is null)
+        {
+            _snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        }
+
+        Cell[] snapshot = _snapshot;
         FadeOps.ApplyFgFromSnapshot(buffer, clipped, Filter, snapshot, _start, 1f - t);
     }
 
