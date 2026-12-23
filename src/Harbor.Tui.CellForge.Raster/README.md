@@ -16,12 +16,18 @@ stay in `Harbor.Tui.CellForge`.
 ## Public API
 
 - `Canvas` - reusable ARGB pixel canvas with fixed maximum dimensions.
+- `Drawing/*` - blend modes, shapes, gradients, glow blur and bloom, grain,
+  Bayer and dissolve dithering, and scalable block vector text.
 - `WelcomeSceneId`, `WelcomeSceneFrame`, `IWelcomeScene` and
   `IWelcomeSceneRenderer` - shared welcome scene contract and frame data.
 - `MascotLayer` - adapts the engine high-resolution mascot renderer into a
-  scene layer.
-- `PngOutput` - encodes ARGB canvas pixels through `MascotPngEncoder`.
-- `Logo/IHarborLogo` - vector logo draw contract for Harbor Plate and Beam Mark.
+  scene layer, with keep-out rectangles and reduced-motion handling.
+- `PngOutput` - encodes ARGB canvas pixels through `MascotPngEncoder`, with a
+  hash-gated encode that skips steady frames.
+- `Logo/IHarborLogo`, `Logo/HarborPlate`, `Logo/BeamMark` - vector logo assets
+  with full, one-row sidebar and one-cell monogram cuts.
+- `SceneCellAdapter` and `ICellFallbackRenderer` - truecolor half-block and
+  Braille downsampling into cells for terminals without a pixel protocol.
 
 ## Wiring
 
@@ -45,6 +51,6 @@ var canvas = new Canvas(640, 360);
 
 ## Known limitations
 
-- T0 lands the contracts and minimal stubs only; drawing primitives, logos and
-  scene painters land in T2 and T3.
+- Scene painters land in T3 and the welcome stage in T4. The cell fallback
+  contract lands here; deeper filtering and Sixel work stays in T2b.
 - AOT-compatible: no reflection, no dynamic code, no new packages.
