@@ -1170,10 +1170,10 @@ internal static class MascotScenes
             SdfMath.Ellipsoid(q, new Vector3(0f, -0.120f, 0.115f), new Vector3(0.172f, 0.128f, 0.108f)),
             MascotMaterial.ShellOpening);
 
-        float faceY = hidden ? -0.138f : -0.122f;
-        float faceRx = hidden ? 0.120f : 0.135f;
-        float faceRy = hidden ? 0.102f : 0.112f;
-        float faceZ = hidden ? 0.200f : 0.212f;
+        float faceY = hidden ? -0.136f : -0.122f;
+        float faceRx = hidden ? 0.155f : 0.135f;
+        float faceRy = hidden ? 0.135f : 0.112f;
+        float faceZ = hidden ? 0.215f : 0.212f;
         SdfMath.SmoothUnion(
             ref d,
             ref mat,
