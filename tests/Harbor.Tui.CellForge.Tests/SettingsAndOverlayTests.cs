@@ -131,7 +131,7 @@ public class SettingsAndOverlayTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // tokens
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left)); // footer -> 3d
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // auto -> 3d
         await Assert.That(UiSettings.ToWire(controller.Current.Mascot)).IsEqualTo("3d");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // candidate
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips

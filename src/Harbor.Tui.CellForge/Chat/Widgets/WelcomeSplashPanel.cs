@@ -476,6 +476,22 @@ public sealed class WelcomeSplashPanel
                 int level = (int)((crest01 * 7f) + 0.5f);
                 level = Math.Clamp(level, 0, 7);
 
+                if (reduced)
+                {
+                    if (row == 0)
+                    {
+                        var stillStyle = new CellStyle(crest[4], deepTop);
+                        buffer.SetRune(x, y, new Rune(WaterLevels[level]), in stillStyle);
+                    }
+                    else
+                    {
+                        var stillStyle = new CellStyle(bg: row == 1 ? deepMid : deepBottom);
+                        buffer.SetRune(x, y, new Rune(' '), in stillStyle);
+                    }
+
+                    continue;
+                }
+
                 PackedColor baseColor = row == 0 ? deepTop : row == 1 ? deepMid : deepBottom;
                 PackedColor bg = baseColor;
                 if (row > 0)

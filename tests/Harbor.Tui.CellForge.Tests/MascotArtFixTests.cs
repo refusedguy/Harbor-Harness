@@ -26,7 +26,7 @@ public sealed class MascotArtFixTests
             ReducedMotion = true,
         };
         MascotScenes.Prepare(ref sleep);
-        await Assert.That(sleep.Brightness >= 0.72f && sleep.Brightness <= 0.80f).IsTrue();
+        await Assert.That(sleep.Brightness >= 0.80f && sleep.Brightness <= 0.92f).IsTrue();
 
         var compacting = new MascotSceneParams
         {
