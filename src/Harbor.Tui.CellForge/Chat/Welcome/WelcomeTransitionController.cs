@@ -405,7 +405,7 @@ public sealed class WelcomeTransitionController
             }
         }
 
-        const int radius = 2;
+        const int radius = 4;
         for (int y = 0; y < rows; y++)
         {
             for (int x = 0; x < cols; x++)
@@ -416,7 +416,7 @@ public sealed class WelcomeTransitionController
                     continue;
                 }
 
-                int sr = 0, sg = 0, sb = 0, br = 0, bg = 0, bb = 0, samples = 0;
+                int sr = 0, sg = 0, sb = 0, samples = 0;
                 for (int ny = Math.Max(0, y - radius); ny <= Math.Min(rows - 1, y + radius); ny++)
                 {
                     for (int nx = Math.Max(0, x - radius); nx <= Math.Min(cols - 1, x + radius); nx++)
@@ -438,13 +438,10 @@ public sealed class WelcomeTransitionController
 
                         (byte tr, byte tg, byte tb) = tc.RgbChannels;
                         (byte brc, byte bgc, byte bbc) = bc.RgbChannels;
-                        sr += tr;
-                        sg += tg;
-                        sb += tb;
-                        br += brc;
-                        bg += bgc;
-                        bb += bbc;
-                        samples++;
+                        sr += tr + brc;
+                        sg += tg + bgc;
+                        sb += tb + bbc;
+                        samples += 2;
                     }
                 }
 
@@ -453,11 +450,9 @@ public sealed class WelcomeTransitionController
                     continue;
                 }
 
-                uint topColor = EngineCells.PackedColor.Rgb((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples)).Value;
-                uint bottomColor = EngineCells.PackedColor.Rgb((byte)(br / samples), (byte)(bg / samples), (byte)(bb / samples)).Value;
-                uint softenedTop = SoftenColor(topColor, bgRaw);
-                uint softenedBottom = SoftenColor(bottomColor, bgRaw);
-                snapshot.At(x, y) = EngineCells.Cell.FromRaw(0x2580, softenedTop, softenedBottom, 0, EngineCells.Cell.Narrow);
+                uint color = EngineCells.PackedColor.Rgb((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples)).Value;
+                uint softened = SoftenColor(color, bgRaw);
+                snapshot.At(x, y) = EngineCells.Cell.FromRaw(' ', softened, softened, 0, EngineCells.Cell.Narrow);
             }
         }
     }

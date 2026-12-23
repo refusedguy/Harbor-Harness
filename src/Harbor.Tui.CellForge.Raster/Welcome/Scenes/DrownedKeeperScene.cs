@@ -354,22 +354,17 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         Rect stackPx = CellToPixel(StackCellRect, w, h);
         Rect logoPx = CellToPixel(LogoCellRect, w, h);
 
-        DrawSky(canvas, pal, w, h, light);
-        DrawSea(canvas, pal, w, h, water, light, t, frame.ReducedMotion, stackPx);
-
-        if (light > 0f)
-        {
-            DrawBeam(canvas, pal, w, h, light, BeamSweep(frame), particles);
-        }
-
+        // The clean root keeps its lighthouse lens, beam, wheel and sea lines
+        // even when the animated light/water layers are switched off.
+        float rootLight = Math.Max(0.60f, light);
+        float rootWater = Math.Max(0.60f, water);
+        DrawSky(canvas, pal, w, h, rootLight);
+        DrawSea(canvas, pal, w, h, rootWater, rootLight, t, frame.ReducedMotion, stackPx);
+        DrawBeam(canvas, pal, w, h, rootLight, BeamSweep(frame), Math.Max(0.4f, particles));
         DrawLensHousing(canvas, pal, w, h);
-        if (light > 0f)
-        {
-            DrawLens(canvas, pal, w, h, light, lensGlow, frame.ReducedMotion, t);
-        }
-
-        DrawQuayAndRail(canvas, pal, w, h, water);
-        DrawGear(canvas, pal, w, h, light, GearAngle(frame));
+        DrawLens(canvas, pal, w, h, rootLight, lensGlow, frame.ReducedMotion, t);
+        DrawQuayAndRail(canvas, pal, w, h, rootWater);
+        DrawGear(canvas, pal, w, h, rootLight, GearAngle(frame));
 
         if (mascotI > 0f)
         {
