@@ -281,8 +281,8 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 
 ### Post-release — Welcome Backdrop FX (post-v0.9.2)
 
-- [ ] Add selectable Welcome `Backdrop FX` modes beyond `swirl`: cozy fireplace, Doom-style fire, Matrix rain, and confetti, sharing one palette/theme hook and the existing `WelcomeBackdropMode` setting.
-- [ ] Keep each backdrop deterministic and static under `HARBOR_REDUCED_MOTION=1`, disable it with `welcomeBackdrop=off`, and keep steady-state paint allocation-free. Ship this after v0.9.2, not in the brand release.
+- [x] Add selectable Welcome `Backdrop FX` modes beyond `swirl`: cozy fireplace, Doom-style fire, Matrix rain, and confetti, sharing one palette/theme hook and the existing `WelcomeBackdropMode` setting.
+- [x] Keep each backdrop deterministic and static under `HARBOR_REDUCED_MOTION=1`, disable it with `welcomeBackdrop=off`, and keep steady-state paint allocation-free. Landed in the post-v0.9.2 wave.
 
 ### v0.9.0 — Two-Process Architecture
 

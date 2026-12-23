@@ -67,6 +67,20 @@ public class UserSettingsTests
     }
 
     [Test]
+    public async Task WelcomeBackdropFxModes_ValidateAndRoundTrip()
+    {
+        foreach (string mode in new[] { "fireplace", "doom-fire", "matrix", "confetti" })
+        {
+            Result<UserSettings> valid = new UserSettings { WelcomeBackdrop = mode }.Validate();
+            await Assert.That(valid.IsSuccess).IsTrue().Because(mode);
+        }
+
+        UserSettingsRaw raw = new() { WelcomeBackdrop = "  MATRIX " };
+        UserSettings normalized = raw.ToSettings();
+        await Assert.That(normalized.WelcomeBackdrop).IsEqualTo("matrix");
+    }
+
+    [Test]
     public async Task Normalize_AbsentSettings_KeepsDefaults()
     {
         var result = ConfigNormalizer.Normalize(new RawConfigDto());

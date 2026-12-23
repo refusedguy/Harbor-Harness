@@ -190,6 +190,44 @@ public sealed class WelcomeStageTests
     }
 
     [Test]
+    public async Task WelcomeBackdropFxModes_AreDistinctAndStaticUnderReducedMotion()
+    {
+        WelcomeBackdropMode[] fxModes =
+        [
+            WelcomeBackdropMode.Fireplace,
+            WelcomeBackdropMode.DoomFire,
+            WelcomeBackdropMode.Matrix,
+            WelcomeBackdropMode.Confetti,
+        ];
+        var arts = new List<string>();
+        foreach (WelcomeBackdropMode mode in fxModes)
+        {
+            ScreenBuffer frame = RenderWelcome(mode, 2000);
+            string art = GridDump.Cells(frame);
+            arts.Add(art);
+            await Assert.That(art).IsNotEqualTo(GridDump.Cells(RenderWelcome(WelcomeBackdropMode.Off, 2000)));
+            Cell corner = frame.Get(0, 0);
+            await Assert.That(PackedColor.FromRaw(corner.Bg)).IsEqualTo(ChatPalette.Bg);
+            await Assert.That(UiSettings.ParseWelcomeBackdrop(UiSettings.ToWire(mode))).IsEqualTo(mode);
+
+            MotionPreference.SetOverrideForTests(true);
+            WelcomeSplashPanel staticPanel = NewWelcomePanel(mode, MascotArtStyle.HarborMix, 1000, reducedMotion: true);
+            var a = TestRender.Buffer(140, 36);
+            var b = TestRender.Buffer(140, 36);
+            staticPanel.Paint(a, new Rect(0, 0, 140, 36), empty: true);
+            staticPanel.NowMs = 9000;
+            staticPanel.Paint(b, new Rect(0, 0, 140, 36), empty: true);
+            await Assert.That(GridDump.Cells(b)).IsEqualTo(GridDump.Cells(a));
+        }
+
+        await Assert.That(arts.Distinct().Count()).IsEqualTo(fxModes.Length);
+        await Assert.That(UiSettings.WelcomeBackdropChoices).Contains("fireplace");
+        await Assert.That(UiSettings.WelcomeBackdropChoices).Contains("doom-fire");
+        await Assert.That(UiSettings.WelcomeBackdropChoices).Contains("matrix");
+        await Assert.That(UiSettings.WelcomeBackdropChoices).Contains("confetti");
+    }
+
+    [Test]
     public async Task WelcomeStage_SteadyPaint_IsAllocationFree()
     {
         WelcomeSplashPanel panel = NewWelcomePanel(
