@@ -41,7 +41,7 @@ public sealed record UiSettings(
     string Theme = "system",
     TokenDetailMode TokenMode = TokenDetailMode.Compact,
     SidebarMode Sidebar = SidebarMode.Auto,
-    MascotMode Mascot = MascotMode.Footer,
+    MascotMode Mascot = MascotMode.Auto,
     bool ResumeCwd = false,
     bool VimEnabled = false,
     bool AutoReloadPlugins = true,

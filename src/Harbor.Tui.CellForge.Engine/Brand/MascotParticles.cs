@@ -163,12 +163,12 @@ internal sealed class MascotParticleSystem
         particle.Alive = true;
     }
 
-    /// <summary>Adds an ambient bubble below the mascot.</summary>
+    /// <summary>Adds an ambient bubble at the waterline.</summary>
     public void SpawnAmbientBubble()
     {
         float x = ((NextUnit() * 2f) - 1f) * 0.55f;
-        float speed = 0.20f + (NextUnit() * 0.18f);
-        SpawnBubble(x, -0.95f, speed, 2.4f + (NextUnit() * 1.2f));
+        float speed = 0.24f + (NextUnit() * 0.18f);
+        SpawnBubble(x, -0.46f, speed, 2.4f + (NextUnit() * 1.2f));
     }
 
     /// <summary>Adds a spark with an explicit velocity.</summary>

@@ -618,7 +618,7 @@ public sealed class MascotCommand
                 engine.State = MascotVisualState.Idle;
                 engine.Seek(0.50f);
                 engine.TriggerDealWithIt(0);
-                _ = engine.Tick(160, true);
+                _ = engine.Tick(320, true);
                 break;
             case SheetItemKind.AnimCompacting:
                 engine.State = MascotVisualState.Compacting;

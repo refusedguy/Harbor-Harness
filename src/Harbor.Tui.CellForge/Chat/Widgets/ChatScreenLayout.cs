@@ -1413,7 +1413,8 @@ public sealed record ChatScreen(
             {
                 mascotPanel.CollapseWithSidebar = true;
                 tree.Split(SidebarId, SplitDir.Vertical, 0.55f, mascotPanel, gap: 0);
-                tree.SetFixedSize(MascotId, 18);
+                // Four bubble rows plus ten mascot rows fill the panel; both hug the sidebar bottom.
+                tree.SetFixedSize(MascotId, 14);
             }
             else
             {

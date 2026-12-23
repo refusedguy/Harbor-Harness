@@ -250,7 +250,7 @@ public sealed class MascotHiResRenderer
         {
             activeSystem = particles ?? _sceneParticles;
             activeSystem.SyncMicroTags(input.State, MascotMicroTags.CachePercent(input.CacheHitRatio));
-            DrawParticles(width, height, activeSystem.Particles, rimRgb, input.ArtStyle);
+            DrawParticles(width, height, sceneRows, activeSystem.Particles, rimRgb, input.ArtStyle);
         }
 
         MascotStyleKit.ApplyOverlayDither(_pixels.AsSpan(), _hitMask.AsSpan(), width, height, width);
@@ -300,6 +300,7 @@ public sealed class MascotHiResRenderer
     private void DrawParticles(
         int width,
         int height,
+        int sceneHeight,
         ReadOnlySpan<MascotParticle> particles,
         uint rimRgb,
         MascotArtStyle style)
@@ -315,6 +316,11 @@ public sealed class MascotHiResRenderer
 
             int cx = (int)MathF.Round(((particle.X + 1f) * 0.5f) * (width - 1));
             int cy = (int)MathF.Round(((1f - particle.Y) * 0.5f) * (height - 1));
+            if (cy >= sceneHeight)
+            {
+                continue;
+            }
+
             switch (particle.Kind)
             {
                 case MascotParticleKind.Bubble:

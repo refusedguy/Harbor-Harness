@@ -74,11 +74,15 @@ The cyan anchor mass, amber harness ring, and amber prompt read the same on dark
 
 ## README header
 
-The root README uses the transparent Harbor Beacon Pulse hero PNG above its badges and demo GIF:
+The root README selects the transparent Harbor Beacon Pulse hero PNG from `prefers-color-scheme`:
 
 ```html
 <p align="center">
-  <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-beacon-pulse-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-beacon-pulse-hero-light.png">
+    <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  </picture>
 </p>
 ```
 

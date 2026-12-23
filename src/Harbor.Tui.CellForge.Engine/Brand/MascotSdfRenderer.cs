@@ -54,7 +54,6 @@ internal sealed class MascotSdfRenderer
 
     private static readonly Vector3 ViewDirection = Vector3.UnitZ;
 
-    private const uint CrestRgb = 0x3F8EA8u;
     private const uint BubbleRgb = 0x96E1F5;
     private const uint SparkRgb = 0xFFC45A;
     private const uint OrbiterRgb = 0x78DCFA;
@@ -341,7 +340,7 @@ internal sealed class MascotSdfRenderer
             Width = pixelW,
             Height = pixelH,
             SceneHeight = sceneH,
-            OutlineThickness = 2,
+            OutlineThickness = scene.ArtStyle == MascotArtStyle.HarborMix ? 1 : 2,
         };
         MascotStyleKernel.ApplySilhouette(
             scene.ArtStyle,
@@ -357,7 +356,7 @@ internal sealed class MascotSdfRenderer
             DrawTagPixels(pixelW, pixelH, particles.Particles, input.ArtStyle, input.SuppressMicroTags);
         }
 
-        RasterizeBraille(scene, water);
+        RasterizeBraille(scene);
         return ConvertToCells(input);
     }
 
@@ -853,71 +852,80 @@ internal sealed class MascotSdfRenderer
     {
         float time = scene.ReducedMotion ? 0f : scene.Time;
         int waterRows = pixelH - sceneH;
-        if (waterRows <= 0)
+        if (waterRows <= 0 || pixelW <= 0)
         {
             return;
         }
 
         bool cel = scene.ArtStyle == MascotArtStyle.HarborCel;
-        for (int py = sceneH; py < pixelH; py++)
+        float waveScale = MathF.Min(3.5f, MathF.Max(1f, waterRows * 0.28f));
+        uint deepTop = cel ? 0x0A2F43u : 0x0D3B52u;
+        uint deepBottom = 0x06121Eu;
+        uint crestCool = cel ? 0x4FB6D8u : 0x6FDDF8u;
+        uint crestHot = cel ? 0x8FE6FAu : 0x9EEBFFu;
+        uint beamColor = 0xFBBF24u;
+        uint beamBright = 0xFDE68Au;
+        float beamCenter = (pixelW - 1) * 0.5f;
+        if (!scene.ReducedMotion)
         {
-            int depth = py - sceneH;
-            float depthT = waterRows <= 1 ? 0f : (float)depth / (waterRows - 1);
-            for (int px = 0; px < pixelW; px++)
+            beamCenter += MathF.Sin(time * 1.1f) * pixelW * 0.055f;
+        }
+
+        for (int px = 0; px < pixelW; px++)
+        {
+            float nx = px * 0.15f;
+            float wave = (0.55f * MathF.Sin(nx + (time * 3.4f)))
+                + (0.32f * MathF.Sin((nx * 0.53f) - (time * 2.1f) + 1.2f))
+                + (0.13f * MathF.Sin((nx * 1.7f) + (time * 4.2f)));
+            float crest01 = Math.Clamp((wave * 0.5f) + 0.5f, 0f, 1f);
+            int surfaceRow = sceneH + (int)MathF.Round((1f - crest01) * waveScale);
+            surfaceRow = Math.Clamp(surfaceRow, sceneH, pixelH - 1);
+            float beamDist = MathF.Abs(px - beamCenter);
+            float beam = Math.Clamp(1f - (beamDist / MathF.Max(4f, pixelW * 0.065f)), 0f, 1f);
+            beam *= beam;
+
+            for (int py = sceneH; py < pixelH; py++)
             {
-                uint water = 0;
-                int mirrorSpan = Math.Max(1, sceneH);
-                int mirrorRow = sceneH - 1 - (((depth * 2) + (px & 1)) % mirrorSpan);
-                mirrorRow = Math.Clamp(mirrorRow, 0, sceneH - 1);
-                float waveShift = MathF.Sin((px * 0.42f) + (time * 3.5f) + (depth * 0.9f));
-                int sampleX = px + (int)MathF.Round(waveShift * (1.2f + (depth * 0.35f)));
-                sampleX = Math.Clamp(sampleX, 0, pixelW - 1);
-                uint reflection = pixels[(mirrorRow * stride) + sampleX];
-                if ((reflection >> 24) > 24)
+                if (py < surfaceRow)
                 {
-                    float reflectionAlpha = ((cel ? 0.13f : 0.20f) - (depthT * (cel ? 0.06f : 0.10f)))
-                        * (0.55f + (waveShift * 0.25f));
-                    if (reflectionAlpha > 0f)
-                    {
-                        water = MascotColorMath.BlendRgb(
-                            water,
-                            reflection & 0x00FF_FFFFu,
-                            Math.Clamp(reflectionAlpha, 0f, 0.35f));
-                    }
+                    pixels[(py * stride) + px] = 0u;
+                    continue;
                 }
 
-                float bayer = 0f;
-                if (!cel)
+                int depth = py - sceneH;
+                float depthT = waterRows <= 1 ? 0f : (float)depth / (waterRows - 1);
+                uint color = LerpWaterRgb(deepTop, deepBottom, Math.Clamp((depthT * 0.8f) + (0.2f * (1f - crest01)), 0f, 1f));
+                float ripple = 0.5f + (0.5f * MathF.Sin((nx * 1.7f) + (time * 3.0f) + (depth * 1.15f)));
+                color = LerpWaterRgb(color, 0x1C6888u, 0.10f + (0.18f * ripple * (1f - (depthT * 0.45f))));
+                if (py == surfaceRow)
                 {
-                    float strength = scene.ArtStyle == MascotArtStyle.HarborMix ? 0.16f : 0.22f;
-                    bayer = MascotStyleKit.BayerOffset(px, py) * strength;
+                    uint crest = LerpWaterRgb(crestCool, crestHot, crest01);
+                    color = LerpWaterRgb(color, crest, cel ? 0.78f : 0.92f);
+                }
+                else if (py == surfaceRow + 1)
+                {
+                    color = LerpWaterRgb(color, 0x4FC3E8u, cel ? 0.30f : 0.44f);
                 }
 
-                float ray = MathF.Sin((px * 0.23f) + (depth * 1.4f) + (time * 2.1f)) + bayer;
-                if (!cel && ray > 0.82f)
+                if (beam > 0.01f)
                 {
-                    float rayStrength = ((ray - 0.82f) / 0.18f) * (0.15f - (depthT * 0.07f));
-                    if (rayStrength > 0.01f)
-                    {
-                        water = MascotColorMath.BlendRgb(water, CrestRgb, rayStrength);
-                    }
+                    uint highlight = py == surfaceRow ? beamBright : beamColor;
+                    float alpha = beam * ((py == surfaceRow ? 0.85f : 0.52f) - (depthT * 0.18f));
+                    color = LerpWaterRgb(color, highlight, Math.Clamp(alpha, 0f, 0.92f));
                 }
 
-                float crestWave = MathF.Sin((px * 0.31f) - (time * 5.0f) + (depth * 1.25f)) + bayer;
-                float crestThreshold = cel ? 0.93f : 0.88f;
-                if (crestWave > crestThreshold)
-                {
-                    float crest = ((crestWave - crestThreshold) / (1f - crestThreshold))
-                        * ((cel ? 0.13f : 0.22f) - (depthT * (cel ? 0.06f : 0.10f)));
-                    if (crest > 0.01f)
-                    {
-                        water = MascotColorMath.BlendRgb(water, CrestRgb, crest);
-                    }
-                }
-
-                pixels[(py * stride) + px] = water;
+                pixels[(py * stride) + px] = MascotColorMath.Opaque(color);
             }
         }
+    }
+
+    private static uint LerpWaterRgb(uint from, uint to, float t)
+    {
+        float clamped = Math.Clamp(t, 0f, 1f);
+        int r = (int)((((from >> 16) & 0xFFu) * (1f - clamped)) + (((to >> 16) & 0xFFu) * clamped) + 0.5f);
+        int g = (int)((((from >> 8) & 0xFFu) * (1f - clamped)) + (((to >> 8) & 0xFFu) * clamped) + 0.5f);
+        int b = (int)(((from & 0xFFu) * (1f - clamped)) + ((to & 0xFFu) * clamped) + 0.5f);
+        return ((uint)Math.Clamp(r, 0, 255) << 16) | ((uint)Math.Clamp(g, 0, 255) << 8) | (uint)Math.Clamp(b, 0, 255);
     }
 
     private void DrawParticles(
@@ -938,6 +946,11 @@ internal sealed class MascotSdfRenderer
 
             int cx = (int)MathF.Round(((particle.X + 1f) * 0.5f) * (pixelW - 1));
             int cy = (int)MathF.Round(((1f - particle.Y) * 0.5f) * (pixelH - 1));
+            if (cy >= _scenePixelHeight)
+            {
+                continue;
+            }
+
             bool tag = particle.Kind is MascotParticleKind.MicroTagPercent
                 or MascotParticleKind.MicroTagCheck
                 or MascotParticleKind.MicroTagLightning;
@@ -2421,9 +2434,9 @@ internal sealed class MascotSdfRenderer
         {
             case MascotCandidateId.Portopus:
                 baseY = 0.070f;
-                lensOffset = 0.072f;
+                lensOffset = 0.070f;
                 halfWidth = 0.060f;
-                halfHeight = 0.042f;
+                halfHeight = 0.046f;
                 break;
             case MascotCandidateId.BeaconBuoy:
                 baseY = 0.216f;
@@ -2435,19 +2448,19 @@ internal sealed class MascotSdfRenderer
                 baseY = 0.129f;
                 lensOffset = 0.066f;
                 halfWidth = 0.058f;
-                halfHeight = 0.042f;
+                halfHeight = 0.046f;
                 break;
             case MascotCandidateId.HermitShell:
                 baseY = -0.120f;
-                lensOffset = 0.064f;
-                halfWidth = 0.048f;
-                halfHeight = 0.036f;
+                lensOffset = 0.060f;
+                halfWidth = 0.052f;
+                halfHeight = 0.050f;
                 break;
             case MascotCandidateId.HarborSeal:
                 baseY = 0.133f;
                 lensOffset = 0.076f;
-                halfWidth = 0.058f;
-                halfHeight = 0.040f;
+                halfWidth = 0.060f;
+                halfHeight = 0.052f;
                 break;
             default:
                 baseY = 0.136f;
@@ -3102,13 +3115,8 @@ internal sealed class MascotSdfRenderer
         return color;
     }
 
-    private void RasterizeBraille(MascotSceneParams scene, bool water)
+    private void RasterizeBraille(MascotSceneParams scene)
     {
-        if (water)
-        {
-            RasterizeWaterBraille(scene);
-        }
-
         if (scene.CustomModel is not null)
         {
             return;
@@ -3320,42 +3328,6 @@ internal sealed class MascotSdfRenderer
         }
     }
 
-    private void RasterizeWaterBraille(MascotSceneParams scene)
-    {
-        int gridW = _cols * 2;
-        int sceneGridH = (_rows - WaterRows) * 4;
-        int gridH = _rows * 4;
-        if (gridW <= 1 || gridH <= sceneGridH)
-        {
-            return;
-        }
-
-        float time = scene.ReducedMotion ? 0f : scene.Time;
-        bool cel = scene.ArtStyle == MascotArtStyle.HarborCel;
-        int waterGridRows = gridH - sceneGridH;
-        for (int gy = sceneGridH; gy < gridH; gy++)
-        {
-            int depth = gy - sceneGridH;
-            float depthT = waterGridRows <= 1 ? 0f : (float)depth / (waterGridRows - 1);
-            for (int gx = 0; gx < gridW; gx++)
-            {
-                float crestWave = MathF.Sin((gx * 0.31f) - (time * 5.0f) + (depth * 1.0f));
-                float ray = MathF.Sin((gx * 0.23f) + (depth * 1.4f) + (time * 2.1f));
-                float crestThreshold = cel ? 0.97f : 0.93f;
-                if (crestWave > crestThreshold)
-                {
-                    int strength = cel ? 70 : 100;
-                    strength += (int)((crestWave - crestThreshold) * 250f * (1f - (depthT * 0.5f)));
-                    PlotBrailleDot(gx, gy, CrestRgb, (byte)Math.Clamp(strength, 40, 220));
-                }
-                else if (!cel && ray > 0.97f && depthT > 0.35f)
-                {
-                    PlotBrailleDot(gx, gy, CrestRgb, 70);
-                }
-            }
-        }
-    }
-
     private void RasterizePortopusBraille(MascotSceneParams scene)
     {
         PlotBrailleModel(0.287f, 0.070f, GoldRgb, 220);
@@ -3366,7 +3338,7 @@ internal sealed class MascotSdfRenderer
         float bubbleSway = scene.ReducedMotion ? 0f : 0.025f * MathF.Sin(time * 1.4f);
         PlotBrailleModel(0.40f + bubbleSway, 0.14f, BubbleRgb, 190);
         PlotBrailleModel(-0.42f - bubbleSway, 0.04f, BubbleRgb, 180);
-        PlotBrailleModel(0.32f, -0.20f + bubbleSway, BubbleRgb, 170);
+        PlotBrailleModel(0.32f, -0.04f + bubbleSway, BubbleRgb, 170);
         int drones = scene.State == MascotVisualState.Subagents
             ? Math.Clamp(scene.ActiveSubagents, 0, 8)
             : 0;

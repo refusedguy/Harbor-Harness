@@ -18,7 +18,7 @@ public sealed class WelcomeSplashPanel
     private const int CompactHeaderRows = 1;
     private const int BannerRows = 2;
     private const int CheatRows = 2;
-    private const string WaterLevels = "▁▂▃▄▅▆▇";
+    private const string WaterLevels = "▁▂▃▄▅▆▇█";
 
     private static readonly string[] CheatLines =
     [
@@ -369,19 +369,15 @@ public sealed class WelcomeSplashPanel
 
         bool reduced = MotionPreference.ReducedMotion;
         float phase = reduced || NowMs < 0 ? 0f : NowMs * 0.00045f;
-        Span<PackedColor> palette = stackalloc PackedColor[16];
-        for (int i = 0; i < palette.Length; i++)
-        {
-            byte r = (byte)(7 + ((i * 8) / 15));
-            byte g = (byte)(11 + ((i * 14) / 15));
-            byte b = (byte)(18 + ((i * 17) / 15));
-            palette[i] = ProjectRgb(r, g, b);
-        }
-
+        PackedColor canvasBg = ProjectColor(ChatPalette.Bg);
+        (byte bgR, byte bgG, byte bgB) = canvasBg.IsRgb ? canvasBg.RgbChannels : ((byte)11, (byte)19, (byte)28);
+        int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
         var space = new Rune(' ');
         for (int y = clip.Y; y < clip.Bottom; y++)
         {
             float fy = y * 0.24f;
+            int top = y - area.Y;
+            int bottom = area.Bottom - 1 - y;
             for (int x = clip.X; x < clip.Right; x++)
             {
                 float fx = x * 0.18f;
@@ -398,7 +394,15 @@ public sealed class WelcomeSplashPanel
                     index = 15;
                 }
 
-                var style = new CellStyle(bg: palette[index]);
+                int left = x - area.X;
+                int right = area.Right - 1 - x;
+                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
+                float blend = Math.Clamp(edge, 0f, 1f);
+                blend = blend * blend * (3f - (2f * blend));
+                byte r = LerpChannel(bgR, (byte)(7 + ((index * 8) / 15)), blend);
+                byte g = LerpChannel(bgG, (byte)(11 + ((index * 14) / 15)), blend);
+                byte b = LerpChannel(bgB, (byte)(18 + ((index * 17) / 15)), blend);
+                var style = new CellStyle(bg: ProjectRgb(r, g, b));
                 buffer.SetRune(x, y, space, in style);
             }
         }
@@ -419,29 +423,32 @@ public sealed class WelcomeSplashPanel
         }
 
         bool reduced = MotionPreference.ReducedMotion;
-        float phase = reduced || NowMs < 0 ? 0f : NowMs * 0.0019f;
+        float phase = reduced || NowMs < 0 ? 0f : NowMs * 0.0017f;
         int baseCenter = water.X + (water.Width / 2);
         int mascotCenter = MascotRect.Width > 0 ? MascotRect.X + (MascotRect.Width / 2) : baseCenter;
-        float beamOffset = reduced ? 0f : MathF.Sin(phase * 0.55f) * MathF.Min(6f, water.Width * 0.07f);
+        float beamOffset = reduced ? 0f : MathF.Sin(phase * 0.62f) * MathF.Min(6f, water.Width * 0.07f);
         float beamCenter = baseCenter + beamOffset;
         float maxRadius = MathF.Max(4f, water.Width * 0.42f);
-        float rippleRadius = reduced ? MathF.Min(water.Width * 0.16f, 12f) : (phase * 6f) % maxRadius;
-        uint sparkSalt = reduced || NowMs < 0 ? 0u : (uint)(NowMs / 140);
+        float rippleRadius = reduced ? MathF.Min(water.Width * 0.16f, 12f) : (phase * 7f) % maxRadius;
+        uint sparkSalt = reduced || NowMs < 0 ? 0u : (uint)(NowMs / 170);
 
-        Span<PackedColor> palette = stackalloc PackedColor[7];
-        for (int i = 0; i < palette.Length; i++)
+        Span<PackedColor> crest = stackalloc PackedColor[8];
+        for (int i = 0; i < crest.Length; i++)
         {
-            float t = i / 6f;
-            palette[i] = ProjectRgb(
-                LerpChannel(0x14, 0x38, t),
-                LerpChannel(0x3A, 0xBD, t),
-                LerpChannel(0x5C, 0xF8, t));
+            float t = i / 7f;
+            crest[i] = ProjectRgb(
+                LerpChannel(0x1D, 0x9E, t),
+                LerpChannel(0x6E, 0xEB, t),
+                LerpChannel(0x8A, 0xFF, t));
         }
 
+        PackedColor deepTop = ProjectRgb(0x0D, 0x3B, 0x52);
+        PackedColor deepMid = ProjectRgb(0x0A, 0x2B, 0x3F);
+        PackedColor deepBottom = ProjectRgb(0x06, 0x12, 0x1E);
         PackedColor beam = ProjectRgb(0xFB, 0xBF, 0x24);
-        PackedColor beamWhite = ProjectRgb(0xFE, 0xF3, 0xC7);
+        PackedColor beamBright = ProjectRgb(0xFD, 0xE6, 0x8A);
         PackedColor ring = ProjectRgb(0x67, 0xE8, 0xF9);
-        PackedColor spark = ProjectRgb(0xF8, 0xFA, 0xFC);
+        PackedColor spark = ProjectRgb(0xD9, 0xF5, 0xFF);
         for (int row = 0; row < water.Height; row++)
         {
             int y = water.Y + row;
@@ -450,7 +457,7 @@ public sealed class WelcomeSplashPanel
                 continue;
             }
 
-            float rowBias = row * 0.9f;
+            float rowBias = row * 0.55f;
             for (int col = 0; col < water.Width; col++)
             {
                 int x = water.X + col;
@@ -460,67 +467,92 @@ public sealed class WelcomeSplashPanel
                 }
 
                 float nx = col * 0.16f;
-                float wave = MathF.Sin(nx + (phase * 1.6f) + rowBias)
-                    + (0.45f * MathF.Sin((nx * 2.2f) - (phase * 2.0f) + (row * 0.5f)));
-                int level = (int)((wave + 1.45f) * (6f / 2.9f));
-                if (level < 0)
+                float wave = (0.55f * MathF.Sin(nx + (phase * 1.7f) + rowBias))
+                    + (0.30f * MathF.Sin((nx * 0.52f) - (phase * 1.4f) + (row * 0.4f)))
+                    + (0.15f * MathF.Sin((nx * 2.0f) + (phase * 2.3f) + (row * 0.25f)));
+                float crest01 = Math.Clamp((wave * 0.5f) + 0.5f, 0f, 1f);
+                int level = (int)((crest01 * 7f) + 0.5f);
+                level = Math.Clamp(level, 0, 7);
+
+                PackedColor baseColor = row == 0 ? deepTop : row == 1 ? deepMid : deepBottom;
+                PackedColor bg = baseColor;
+                if (row > 0)
                 {
-                    level = 0;
-                }
-                else if (level > 6)
-                {
-                    level = 6;
+                    bg = BlendColor(bg, crest[Math.Min(level, 4)], 0.08f + (0.12f * crest01 * (1f - (row * 0.3f))));
                 }
 
-                char glyph;
+                PackedColor fg = crest[level];
+                float beamDistance = MathF.Abs(x - beamCenter);
+                if (beamDistance <= 1.1f + (row * 0.45f))
+                {
+                    float beamMix = Math.Clamp(1f - (beamDistance / (1.6f + (row * 0.5f))), 0f, 1f);
+                    if (row == 0)
+                    {
+                        fg = BlendColor(fg, beamBright, 0.85f * beamMix);
+                        bg = BlendColor(bg, beam, 0.26f * beamMix);
+                    }
+                    else
+                    {
+                        bg = BlendColor(bg, beam, 0.30f * beamMix);
+                    }
+                }
+
+                float mascotDistance = MathF.Abs(x - mascotCenter);
+                if (MathF.Abs(mascotDistance - rippleRadius) <= 0.85f)
+                {
+                    if (row == 0)
+                    {
+                        fg = BlendColor(fg, ring, 0.72f);
+                    }
+                    else
+                    {
+                        bg = BlendColor(bg, ring, row == 1 ? 0.44f : 0.28f);
+                    }
+                }
+
+                if (!reduced)
+                {
+                    uint hash = Mix((uint)x, (uint)(y + 1), sparkSalt);
+                    if ((hash & 0x7Fu) == 0u)
+                    {
+                        if (row == 0)
+                        {
+                            fg = BlendColor(fg, spark, 0.80f);
+                        }
+                        else
+                        {
+                            bg = BlendColor(bg, (hash & 0x100u) != 0u ? beam : spark, 0.26f);
+                        }
+                    }
+                }
+
                 if (row == 0)
                 {
-                    glyph = level >= 5 ? '≈' : level >= 3 ? '~' : ' ';
+                    var style = new CellStyle(fg, bg);
+                    buffer.SetRune(x, y, new Rune(WaterLevels[level]), in style);
                 }
                 else
                 {
-                    glyph = WaterLevels[Math.Min(level, WaterLevels.Length - 1)];
+                    var style = new CellStyle(bg: bg);
+                    buffer.SetRune(x, y, new Rune(' '), in style);
                 }
-
-                PackedColor color;
-                if (reduced)
-                {
-                    color = palette[row == 0 ? 2 : 4];
-                }
-                else
-                {
-                    color = palette[level];
-                    float beamDistance = MathF.Abs(x - beamCenter);
-                    if (beamDistance <= 1.1f + (row * 0.6f))
-                    {
-                        color = beamDistance <= 0.55f ? beamWhite : beam;
-                        glyph = glyph == ' ' || row == 0 ? '≋' : '≈';
-                    }
-
-                    float mascotDistance = MathF.Abs(x - mascotCenter);
-                    if (MathF.Abs(mascotDistance - rippleRadius) <= 0.8f)
-                    {
-                        color = ring;
-                        glyph = row == 0 ? '○' : glyph == ' ' ? '≈' : glyph;
-                    }
-
-                    uint hash = Mix((uint)x, (uint)(y + 1), sparkSalt);
-                    if ((hash & 0x3Fu) == 0u)
-                    {
-                        color = (hash & 0x100u) != 0u ? beam : spark;
-                        glyph = '✦';
-                    }
-                }
-
-                if (glyph == ' ')
-                {
-                    continue;
-                }
-
-                var style = new CellStyle(color);
-                buffer.SetRune(x, y, new Rune(glyph), in style);
             }
         }
+    }
+
+    private static PackedColor BlendColor(PackedColor from, PackedColor to, float t)
+    {
+        if (!from.IsRgb || !to.IsRgb)
+        {
+            return from;
+        }
+
+        (byte fr, byte fg, byte fb) = from.RgbChannels;
+        (byte tr, byte tg, byte tb) = to.RgbChannels;
+        return ProjectRgb(
+            LerpChannel(fr, tr, t),
+            LerpChannel(fg, tg, t),
+            LerpChannel(fb, tb, t));
     }
 
     private void PaintThreeDMascot(ScreenBuffer buffer)

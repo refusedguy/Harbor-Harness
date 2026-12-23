@@ -8,7 +8,11 @@
 [![Plugins](https://img.shields.io/badge/plugins-4%20samples-orange)]()
 
 <p align="center">
-  <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-beacon-pulse-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-beacon-pulse-hero-light.png">
+    <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  </picture>
 </p>
 
 Harbor is a from-scratch reimagining of AI coding agents (kilocode, opencode, pi-agent, crush) built on .NET 10. The goal: maximum modularity (every concern behind an interface, swappable via DI), NativeAOT-readiness for the core, and performance-first engineering — without the 1GB+ RAM footprint of Node.js equivalents.

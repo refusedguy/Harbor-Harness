@@ -27,23 +27,28 @@ Each system has a square icon and a wide hero banner in dark and light versions.
 
 The icons carry their own obsidian field, so one icon file works on dark and light backgrounds. The hero banners set their own background and wordmark colour per theme.
 
-The selected Beacon Pulse assets also ship as PNG for places that do not render SVG:
+The selected Beacon Pulse assets also ship as transparent PNG for places that do not render SVG:
 
-- [harbor-beacon-pulse-hero-dark.png](./harbor-beacon-pulse-hero-dark.png): transparent 1200x360 hero for the README header.
+- [harbor-beacon-pulse-hero-dark.png](./harbor-beacon-pulse-hero-dark.png): transparent 1200x360 hero for dark backgrounds and the README header.
+- [harbor-beacon-pulse-hero-light.png](./harbor-beacon-pulse-hero-light.png): transparent 1200x360 hero for light backgrounds and the README header.
 - [harbor-beacon-pulse-icon.png](./harbor-beacon-pulse-icon.png): 256x256 icon for square avatar use.
 - [harbor-beacon-pulse-favicon-32.png](./harbor-beacon-pulse-favicon-32.png): 32x32 favicon export.
 
 ## Usage in markdown
 
-The root README embeds the transparent dark hero:
+The root README selects the transparent PNG hero from the reader colour scheme:
 
 ```html
 <p align="center">
-  <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-beacon-pulse-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-beacon-pulse-hero-light.png">
+    <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  </picture>
 </p>
 ```
 
-GitHub selects a theme-specific SVG hero from the reader colour scheme when needed:
+The SVG heroes carry transparent backgrounds too, so `<picture>` can point at the SVG files when vector scaling is preferred:
 
 ```html
 <picture>
@@ -73,4 +78,4 @@ The script checks XML well-formedness, the expected viewBox and size for each of
 
 ## Limits
 
-The PNG files are rendered from the selected Beacon Pulse SVGs. The gallery records the 16 pixel favicon readability check.
+The PNG files are rendered from the transparent Beacon Pulse SVGs. The gallery records the 16 pixel favicon readability check.

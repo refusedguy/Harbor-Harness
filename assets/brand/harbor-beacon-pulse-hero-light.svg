@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
   <title id="title">Harbor Beacon Pulse hero banner, light</title>
-  <desc id="desc">Harbor Beacon Pulse icon beside a geometric HARBOR wordmark and an amber terminal prompt on a light background.</desc>
+  <desc id="desc">Harbor Beacon Pulse icon beside a geometric HARBOR wordmark and an amber terminal prompt on a transparent background.</desc>
   <defs>
     <g id="mark">
       <polygon points="126,80 226,56 226,122 126,104" fill="#F59E0B"/>
@@ -26,7 +26,6 @@
       <path d="M274 64 V0 H286 C296 0 302 6 302 16 C302 26 296 32 284 32 H274 M282 32 L300 64"/>
     </g>
   </defs>
-  <rect width="1200" height="360" fill="#E2E8F0"/>
   <use href="#mark" transform="translate(54 40) scale(1.09375)"/>
   <use href="#wordmark" transform="translate(386 96) scale(2.1)"/>
   <g transform="translate(386 96) scale(2.1)" fill="none" stroke="#F59E0B" stroke-width="11" stroke-linecap="square">

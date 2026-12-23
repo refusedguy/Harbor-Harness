@@ -28,7 +28,7 @@ public class UserSettingsTests
         await Assert.That(settings.Theme).IsEqualTo("system");
         await Assert.That(settings.TokenDisplay).IsEqualTo(TokenDisplayMode.Compact);
         await Assert.That(settings.ShowSidebar).IsTrue();
-        await Assert.That(settings.Mascot).IsEqualTo(MascotDisplay.Footer);
+        await Assert.That(settings.Mascot).IsEqualTo(MascotDisplay.Auto);
         await Assert.That(settings.ResumeByCwd).IsFalse();
         await Assert.That(settings.VimMode).IsFalse();
         await Assert.That(settings.LastSettingsCategory).IsEqualTo("general");

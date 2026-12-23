@@ -86,9 +86,9 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "auto";
 
-    /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
+    /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
-    public MascotDisplay Mascot { get; init; } = MascotDisplay.Footer;
+    public MascotDisplay Mascot { get; init; } = MascotDisplay.Auto;
 
     /// <summary>Local quip mode: RU-memes, EN or off.</summary>
     [JsonPropertyName("quips")]

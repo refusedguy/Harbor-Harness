@@ -3,7 +3,7 @@ namespace Harbor.Tui.CellForge.Widgets;
 /// <summary>Where the mascot lives (sprint mascot-brand T2).</summary>
 public enum MascotMode : byte
 {
-    /// <summary>One trailing-edge row inside the status footer (default).</summary>
+    /// <summary>One trailing-edge row inside the status footer (legacy mode).</summary>
     Footer = 0,
 
     /// <summary>A dedicated 3-row cat panel beside the composer, or the 3D sidebar canvas.</summary>

@@ -186,7 +186,7 @@ internal static class MascotScenes
 
         if (scene.State == MascotVisualState.Sleep)
         {
-            scene.Brightness = 0.74f;
+            scene.Brightness = scene.Candidate == MascotCandidateId.BosunCat ? 0.88f : 0.74f;
             scene.OffsetY += 0.004f;
             if (!scene.ReducedMotion)
             {
@@ -319,7 +319,9 @@ internal static class MascotScenes
         MascotMaterial.HelmetRim => new Vector3(0.18f, 0.62f, 0.76f),
         MascotMaterial.CatFur => new Vector3(0.94f, 0.54f, 0.18f),
         MascotMaterial.CatBelly => new Vector3(0.99f, 0.92f, 0.78f),
-        MascotMaterial.Cap => new Vector3(0.09f, 0.16f, 0.32f),
+        MascotMaterial.Cap => scene.State == MascotVisualState.Sleep
+            ? new Vector3(0.20f, 0.36f, 0.64f)
+            : new Vector3(0.09f, 0.16f, 0.32f),
         MascotMaterial.Shell => HermitHidden(scene)
             ? new Vector3(0.21f, 0.15f, 0.13f)
             : new Vector3(0.74f, 0.41f, 0.20f),
@@ -748,10 +750,10 @@ internal static class MascotScenes
         {
             PortopusTentacle(i, scene, out Vector3 start, out Vector3 mid, out Vector3 tip, out Vector3 curl, out Vector3 dronePos);
             int tentacleMat = (i & 1) == 0 ? MascotMaterial.Tentacle : MascotMaterial.Tentacle2;
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, start, mid, 0.026f), tentacleMat);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, mid, tip, 0.023f), tentacleMat);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tip, curl, 0.019f), tentacleMat);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, curl, 0.018f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, start, mid, 0.030f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, mid, tip, 0.027f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tip, curl, 0.023f), tentacleMat);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, curl, 0.022f), tentacleMat);
 
             if (i < drones)
             {
@@ -1040,29 +1042,30 @@ internal static class MascotScenes
                 SdfMath.Ellipsoid(cq, new Vector3(0f, -0.032f, 0.098f), new Vector3(0.155f, 0.020f, 0.080f)),
                 MascotMaterial.Cap);
             SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.026f, 0f), 0.132f, 0.009f), MascotMaterial.Gold);
+            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(cq, new Vector3(0f, -0.002f, 0.128f), 0.021f), MascotMaterial.Gold);
 
-            // Small gold anchor hint on the chest.
-            Vector3 anchor = new(0f, -0.185f, 0.245f);
-            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.010f, 0f), 0.022f, 0.008f), MascotMaterial.Gold);
+            // Gold anchor on the chest; larger and layered forward for the sleeping pose.
+            Vector3 anchor = new(0f, -0.180f, 0.258f);
+            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.012f, 0f), 0.027f, 0.010f), MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.008f, 0f), anchor + new Vector3(0f, -0.062f, 0f), 0.010f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.010f, 0f), anchor + new Vector3(0f, -0.072f, 0f), 0.013f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(-0.040f, -0.026f, 0f), anchor + new Vector3(0.040f, -0.026f, 0f), 0.009f),
+                SdfMath.Capsule(q, anchor + new Vector3(-0.048f, -0.030f, 0f), anchor + new Vector3(0.048f, -0.030f, 0f), 0.012f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.062f, 0f), anchor + new Vector3(-0.044f, -0.036f, 0f), 0.010f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.072f, 0f), anchor + new Vector3(-0.052f, -0.042f, 0f), 0.013f),
                 MascotMaterial.Gold);
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.062f, 0f), anchor + new Vector3(0.044f, -0.036f, 0f), 0.010f),
+                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.072f, 0f), anchor + new Vector3(0.052f, -0.042f, 0f), 0.013f),
                 MascotMaterial.Gold);
 
             material = mat;
