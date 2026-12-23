@@ -52,7 +52,7 @@ public sealed class WelcomeInputCard
 
     private static readonly CellStyle LogoStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
     private static readonly CellStyle ModelStyle = new(ChatPalette.Text);
-    private static readonly CellStyle HintStyle = new(ChatPalette.Muted, attrs: StyleAttr.Dim);
+    private static readonly CellStyle HintStyle = new(ChatPalette.Muted);
 
     /// <summary>Placeholder for the empty prompt.</summary>
     public string Placeholder { get; set; } = DefaultPlaceholder;
@@ -68,6 +68,15 @@ public sealed class WelcomeInputCard
 
     /// <summary>True when the last paint produced a card.</summary>
     public bool Visible { get; private set; }
+
+    /// <summary>Exact cells painted by the HARBOR wordmark on the last frame.</summary>
+    public Rect LastLogoPaint { get; private set; }
+
+    /// <summary>Exact cells painted by the model line on the last frame.</summary>
+    public Rect LastModelPaint { get; private set; }
+
+    /// <summary>Exact cells painted by the hints line on the last frame.</summary>
+    public Rect LastHintsPaint { get; private set; }
 
     /// <summary>
     /// Computes the overlay layout for <paramref name="area"/>. Without a
@@ -128,86 +137,100 @@ public sealed class WelcomeInputCard
         ArgumentNullException.ThrowIfNull(buffer);
         ArgumentNullException.ThrowIfNull(composer);
         Visible = false;
+        LastLogoPaint = default;
+        LastModelPaint = default;
+        LastHintsPaint = default;
         LastLayout = ComputeLayout(area, composer);
         if (!LastLayout.IsValid)
         {
             return;
         }
 
-        PaintLogo(buffer, LastLayout.Logo);
+        LastLogoPaint = PaintLogo(buffer, LastLayout.Logo);
         ComposerCardPainter.PaintSurface(buffer, LastLayout.Card, focused);
         ComposerCardPainter.PaintPrompt(buffer, LastLayout.PromptContent, composer, Placeholder, focused);
-        if (ModelLine.Length > 0)
-        {
-            PaintCenteredPreservingBg(buffer, LastLayout.ModelLine, ModelLine, ModelStyle);
-        }
-
-        if (Hints.Length > 0)
-        {
-            PaintCenteredPreservingBg(buffer, LastLayout.Hints, Hints, HintStyle);
-        }
+        LastModelPaint = ModelLine.Length > 0
+            ? PaintCenteredLine(buffer, LastLayout.ModelLine, ModelLine, ModelStyle)
+            : default;
+        LastHintsPaint = Hints.Length > 0
+            ? PaintCenteredLine(buffer, LastLayout.Hints, Hints, HintStyle)
+            : default;
 
         Visible = true;
     }
 
-    private static void PaintLogo(ScreenBuffer buffer, Rect logo)
+    private static Rect PaintLogo(ScreenBuffer buffer, Rect logo)
     {
         if (logo.Width <= 0 || logo.Height <= 0)
         {
-            return;
+            return default;
         }
 
         const string wordmark = "HARBOR";
         int y = logo.Y + (logo.Height / 2);
         int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);
+        if (x < 0 || x + wordmark.Length > buffer.Cols || y < 0 || y >= buffer.Rows)
+        {
+            return default;
+        }
+
         for (int i = 0; i < wordmark.Length; i++)
         {
             int cx = x + i;
-            if (cx < logo.X || cx >= logo.Right || cx < 0 || cx >= buffer.Cols || y < 0 || y >= buffer.Rows)
-            {
-                continue;
-            }
-
-            // Keep the scene cell background under each letter.
-            Cell existing = buffer.Get(cx, y);
-            var style = new CellStyle(LogoStyle.Fg, PackedColor.FromRaw(existing.Bg), LogoStyle.Attrs);
+            var style = new CellStyle(LogoStyle.Fg, ChatPalette.Bg, LogoStyle.Attrs);
             buffer.SetRune(cx, y, new Rune(wordmark[i]), in style);
         }
+
+        return new Rect(x, y, wordmark.Length, 1);
     }
 
-    private static void PaintCenteredPreservingBg(ScreenBuffer buffer, Rect row, string text, in CellStyle template)
+    private static Rect PaintCenteredLine(ScreenBuffer buffer, Rect row, string text, in CellStyle template)
     {
         if (row.Width <= 0 || row.Height <= 0 || text.Length == 0)
         {
-            return;
+            return default;
         }
 
         ReadOnlySpan<char> span = text.AsSpan();
-        int chars = ComposerCardPainter.FitDisplayCells(span, row.Width);
-        int width = PromptBuffer.DisplayCells(span[..chars]);
-        int startX = row.X + Math.Max(0, (row.Width - width) / 2);
-        int x = startX;
-        var rest = span[..chars];
-        while (!rest.IsEmpty)
+        int chars = ComposerCardPainter.FitDisplayCells(span, Math.Max(1, row.Width - 2));
+        if (chars <= 0)
         {
-            if (Rune.DecodeFromUtf16(rest, out var rune, out int size) != OperationStatus.Done)
+            return default;
+        }
+
+        ReadOnlySpan<char> shown = span[..chars];
+        int width = PromptBuffer.DisplayCells(shown);
+        int pillWidth = width + 2;
+        int startX = row.X + Math.Max(0, (row.Width - pillWidth) / 2);
+        if (startX < 0 || startX + pillWidth > buffer.Cols || row.Y < 0 || row.Y >= buffer.Rows)
+        {
+            return default;
+        }
+
+        var backdrop = Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg));
+        buffer.Fill(new Rect(startX, row.Y, pillWidth, 1), backdrop);
+        var style = new CellStyle(template.Fg, ChatPalette.Bg, template.Attrs);
+        int x = startX + 1;
+        while (!shown.IsEmpty)
+        {
+            if (Rune.DecodeFromUtf16(shown, out var rune, out int size) != OperationStatus.Done)
             {
                 rune = Rune.ReplacementChar;
                 size = 1;
             }
 
             int w = UnicodeWidth.Width(rune);
-            if (x + w > row.Right || x < 0 || x >= buffer.Cols || row.Y < 0 || row.Y >= buffer.Rows)
+            if (x + w > startX + 1 + width)
             {
                 break;
             }
 
-            Cell existing = buffer.Get(x, row.Y);
-            var style = new CellStyle(template.Fg, PackedColor.FromRaw(existing.Bg), template.Attrs);
             buffer.SetRune(x, row.Y, rune, in style);
             x += w;
-            rest = rest[size..];
+            shown = shown[size..];
         }
+
+        return new Rect(startX, row.Y, pillWidth, 1);
     }
 
     private static int Scale(int value, int part, int whole) => (value * part + (whole / 2)) / whole;

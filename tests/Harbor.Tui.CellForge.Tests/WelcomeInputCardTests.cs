@@ -95,9 +95,10 @@ public sealed class WelcomeInputCardTests
         await Assert.That(TestRender.Art(typed)).Contains("hello harbor");
 
         WelcomeOverlayLayout layout = card.LastLayout;
-        // Left accent rail on a prompt row.
+        // Inner accent rail on a prompt row; the rounded border stays intact.
         int accentY = layout.PromptContent.Y;
-        await Assert.That(typed.Get(layout.Card.X, accentY).Rune).IsEqualTo((int)'▌');
+        await Assert.That(typed.Get(layout.Card.X, accentY).Rune).IsEqualTo((int)'│');
+        await Assert.That(typed.Get(layout.Card.X + 1, accentY).Rune).IsEqualTo((int)'▌');
         // Caret sits right after the typed text, reversed.
         int caretX = layout.PromptContent.X + PromptBuffer.DisplayCells("hello harbor".AsSpan());
         await Assert.That((typed.Get(caretX, accentY).Style.Attrs & StyleAttr.Reverse) != 0).IsTrue();

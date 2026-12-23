@@ -86,7 +86,7 @@ public readonly record struct Transmission01LayerMotion(
 /// Keep-out rectangles use reference terminal cells (150 by 40); the centered
 /// stack zone is columns 54-95, rows 26-34 and stays readable for the card.
 /// </summary>
-public sealed class Transmission01Scene : IWelcomeScene
+public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Reference terminal width the cell keep-outs are authored against.</summary>
     public const int ReferenceCols = 150;
@@ -152,6 +152,9 @@ public sealed class Transmission01Scene : IWelcomeScene
     private readonly MascotLayer _mascot = new();
     private Canvas? _bloomScratch;
     private uint[]? _bloomRows;
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(100, 6, 46, 26), cols, rows);
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.Transmission01;
@@ -347,19 +350,14 @@ public sealed class Transmission01Scene : IWelcomeScene
         v.FillRect(0f, 524f, 1494f, 22f, Blend.WithAlpha(p.SeaMid, (byte)(bandAlpha * 0.12f)));
         v.FillRect(0f, 600f, 1494f, 28f, Blend.WithAlpha(p.SeaDeep, (byte)(bandAlpha * 0.16f)));
 
-        // Calm dark water at the centered stack zone, with no hot highlights.
-        int sx0 = v.Sx(510);
-        int sy0 = v.Sy(528);
-        int sx1 = v.Sx(960);
-        int sy1 = Math.Max(sy0 + 1, v.Canvas.Height - v.Sy(40));
-        Gradients.ApplyAlphaGradient(
+        // Soft calm pocket under the centered stack; no hard edges.
+        Gradients.FillRadial(
             v.Canvas,
-            new Rect(sx0, sy0, Math.Max(1, sx1 - sx0), Math.Max(1, sy1 - sy0)),
-            new ShapePoint(sx0, sy0),
-            new ShapePoint(sx0, sy1),
-            0.38f,
-            0.58f);
-        v.FillRect(510f, 640f, 450f, 190f, Blend.WithAlpha(p.StackCalm, (byte)(80f * frame.Layers.Water)));
+            v.Sx(735f),
+            v.Sy(640f),
+            Math.Max(1, v.Sx(430f)),
+            Blend.WithAlpha(p.StackCalm, (byte)(96f * frame.Layers.Water)),
+            Blend.WithAlpha(p.StackCalm, 0));
 
         // Long water lines across the harbor.
         for (int i = 0; i < 40; i++)
@@ -631,7 +629,6 @@ public sealed class Transmission01Scene : IWelcomeScene
         int radius = Math.Max(1, v.Sx(4f));
         Glow.Bloom(canvas, _bloomScratch, radius, 190, bloomStrength, _bloomRows);
         Grain.Apply(canvas, 0x54524E31u, 0.016f);
-        Dither.Ordered(canvas, 48);
     }
 
     private readonly struct View
@@ -718,4 +715,11 @@ public sealed class Transmission01Scene : IWelcomeScene
                 color,
                 Math.Max(1, (int)MathF.Round(ScaleWidth(width))));
     }
+
+    private static Rect ScaleCellRect(Rect reference, int cols, int rows) =>
+        new(
+            Math.Max(0, reference.X * cols / ReferenceCols),
+            Math.Max(0, reference.Y * rows / ReferenceRows),
+            Math.Max(1, reference.Width * cols / ReferenceCols),
+            Math.Max(1, reference.Height * rows / ReferenceRows));
 }

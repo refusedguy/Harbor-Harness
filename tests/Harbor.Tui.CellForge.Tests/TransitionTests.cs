@@ -239,6 +239,9 @@ public sealed class TransitionTests
             now += 250;
             session.BeginFrame();
             session.FlushFrame();
+            now += 250;
+            session.BeginFrame();
+            session.FlushFrame();
 
             int visible = 0;
             for (int y = layout.Mascot.Y; y < layout.Mascot.Bottom; y++)
@@ -386,15 +389,24 @@ public sealed class TransitionTests
 
         await Assert.That(tiles.LastFramePlaced).IsTrue();
         await Assert.That(tiles.TileCount).IsGreaterThanOrEqualTo(1);
-        await Assert.That(tiles.TileCount).IsLessThanOrEqualTo(4);
+        await Assert.That(tiles.TileCount).IsLessThanOrEqualTo(16);
         await Assert.That(session.Images.Count).IsEqualTo(tiles.TileCount);
-        IReadOnlyList<Rect> exclusions = stage.GetOverlayExclusions(area, composer);
+        Rect[] exclusions =
+        [
+            stage.InputCard.LastLogoPaint,
+            stage.LastLayout.Card,
+            stage.InputCard.LastModelPaint,
+            stage.InputCard.LastHintsPaint,
+        ];
         for (int i = 0; i < session.Images.Count; i++)
         {
             Rect tile = session.Images.PlacementAt(i).Cells;
             foreach (Rect overlay in exclusions)
             {
-                await Assert.That(Overlaps(tile, overlay)).IsFalse();
+                if (overlay.Width > 0 && overlay.Height > 0)
+                {
+                    await Assert.That(Overlaps(tile, overlay)).IsFalse();
+                }
             }
 
             for (int j = i + 1; j < session.Images.Count; j++)

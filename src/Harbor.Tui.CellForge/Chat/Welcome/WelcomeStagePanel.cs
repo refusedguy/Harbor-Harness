@@ -268,6 +268,13 @@ public sealed class WelcomeStagePanel
             _rowBuffer = new EngineCells.Cell[clipped.Width];
         }
 
+        Rect mascot = default;
+        if (SceneRenderer.GetScene(LastSceneId) is IWelcomeMascotProtection protection)
+        {
+            Harbor.Tui.CellForge.Rendering.Rect cells = protection.GetMascotCellRect(clipped.Width, clipped.Height);
+            mascot = new Rect(cells.X, cells.Y, cells.Width, cells.Height);
+        }
+
         long bucket = timeMs / 90;
         for (int y = 0; y < clipped.Height; y++)
         {
@@ -288,7 +295,8 @@ public sealed class WelcomeStagePanel
 
             for (int x = 0; x < clipped.Width; x++)
             {
-                if (IsOverlayCell(layout, clipped, x, y))
+                if (IsOverlayCell(layout, clipped, x, y)
+                    || (mascot.Width > 0 && mascot.Height > 0 && Contains(mascot, x, y)))
                 {
                     continue;
                 }

@@ -30,7 +30,7 @@ public static class ComposerCardPainter
     public static CellStyle PromptStyle => new(ChatPalette.Text, ChatPalette.Surface);
 
     /// <summary>Placeholder text style on the card surface.</summary>
-    public static CellStyle PlaceholderStyle => new(ChatPalette.Muted, ChatPalette.Surface, StyleAttr.Dim);
+    public static CellStyle PlaceholderStyle => new(ChatPalette.Muted, ChatPalette.Surface);
 
     /// <summary>Focused caret style: accent foreground reversed over the surface.</summary>
     public static CellStyle CaretStyle => new(ChatPalette.Accent, ChatPalette.Surface, StyleAttr.Reverse);
@@ -44,8 +44,8 @@ public static class ComposerCardPainter
 
     /// <summary>
     /// Content area inside the card border and padding: one border row top and
-    /// bottom, accent rail plus one padding column on the left, border plus
-    /// one padding column on the right.
+    /// bottom, an inner accent rail plus one padding column on the left, border
+    /// plus one padding column on the right.
     /// </summary>
     public static Rect ContentInset(Rect card)
     {
@@ -54,9 +54,9 @@ public static class ComposerCardPainter
             return default;
         }
 
-        int width = Math.Max(0, card.Width - 4);
+        int width = Math.Max(0, card.Width - 5);
         int height = Math.Max(0, card.Height - 2);
-        return new Rect(card.X + 2, card.Y + 1, width, height);
+        return new Rect(card.X + 3, card.Y + 1, width, height);
     }
 
     /// <summary>
@@ -100,14 +100,12 @@ public static class ComposerCardPainter
             buffer.SetRune(card.Right - 1, card.Bottom - 1, BottomRight, in border);
         }
 
+        // Keep the rounded border intact and seat the focus rail one cell
+        // inside it, matching the workspace composer card.
+        int railX = Math.Min(card.Right - 2, card.X + 1);
         for (int y = card.Y + 1; y < card.Bottom - 1; y++)
         {
-            buffer.SetRune(card.X, y, AccentBar, in accent);
-        }
-
-        if (card.Height == 1)
-        {
-            buffer.SetRune(card.X, card.Y, AccentBar, in accent);
+            buffer.SetRune(railX, y, AccentBar, in accent);
         }
     }
 
@@ -140,9 +138,9 @@ public static class ComposerCardPainter
 
         if (snapshot.IsEmpty)
         {
-            if (!string.IsNullOrEmpty(placeholder))
+            if (!string.IsNullOrEmpty(placeholder) && content.Width > 1)
             {
-                PaintFitted(buffer, content.X, content.Y, placeholder, content.Width, PlaceholderStyle);
+                PaintFitted(buffer, content.X + 1, content.Y, placeholder, content.Width - 1, PlaceholderStyle);
             }
 
             caretStyleX = content.X;

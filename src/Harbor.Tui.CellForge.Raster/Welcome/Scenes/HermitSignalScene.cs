@@ -22,7 +22,7 @@ public readonly record struct HermitSignalLayer(string Id, string Hook, bool Ani
 /// mid-depth submarine, right tidepool shelf with radio and Hermit-Shell, kelp
 /// and caustics. The centered stack zone stays a dark readable water pocket.
 /// </summary>
-public sealed class HermitSignalScene : IWelcomeScene
+public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Design-space width for keep-out and placement rectangles.</summary>
     public const int BaseWidth = 747;
@@ -75,6 +75,10 @@ public sealed class HermitSignalScene : IWelcomeScene
     private static readonly Dictionary<string, uint> RoleMap = BuildRoleMap();
 
     private readonly MascotLayer _mascot = new();
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) =>
+        new(Math.Max(0, (cols * 74) / 100), Math.Max(0, (rows * 55) / 100), Math.Max(1, (cols * 26) / 100), Math.Max(1, (rows * 33) / 100));
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.HermitSignal;
@@ -136,10 +140,6 @@ public sealed class HermitSignalScene : IWelcomeScene
 
         canvas.Clear(0xFF070A18u);
         DrawWater(canvas, view, water);
-        if (water > 0.01f)
-        {
-            Dither.OrderedArea(canvas, view.R(0, 56, 747, 356), 128);
-        }
 
         DrawShafts(canvas, view, light, motion);
         DrawCaustics(canvas, view, light, motion);
@@ -313,12 +313,9 @@ public sealed class HermitSignalScene : IWelcomeScene
 
     private static void DrawPocket(Canvas canvas, in View v)
     {
+        uint peak = A(0xFF090D1Eu, 0.72f);
         uint edge = A(0xFF090D1Eu, 0f);
-        uint peak = A(0xFF090D1Eu, 0.86f);
-        Gradients.FillLinear(canvas, v.R(190, 246, 170, 150), v.P(190, 0), v.P(360, 0), edge, peak);
-        Gradients.FillLinear(canvas, v.R(360, 246, 170, 150), v.P(360, 0), v.P(530, 0), peak, edge);
-        Gradients.FillLinear(canvas, v.R(210, 246, 300, 20), v.P(0, 246), v.P(0, 266), edge, peak);
-        Gradients.FillLinear(canvas, v.R(210, 376, 300, 20), v.P(0, 376), v.P(0, 396), peak, edge);
+        Gradients.FillRadial(canvas, v.X(360f), v.Y(320f), v.Rad(190f), peak, edge);
     }
 
     private static void DrawKelp(Canvas canvas, in View v, HermitSignalMotion motion)

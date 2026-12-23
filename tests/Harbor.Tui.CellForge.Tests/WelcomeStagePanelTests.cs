@@ -5,6 +5,7 @@ using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Raster;
 using Harbor.Tui.CellForge.Raster.Drawing;
 using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Tui.CellForge.Raster.Welcome.Scenes;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -139,6 +140,23 @@ public sealed class WelcomeStagePanelTests
         WelcomeOverlayLayout layout = glitched.LastLayout;
         await Assert.That(CellsEqual(cleanBuffer, glitchBuffer, layout.Stack)).IsTrue();
         await Assert.That(CellsEqual(cleanBuffer, glitchBuffer, new Rect(0, 0, 120, 36))).IsFalse();
+    }
+
+    [Test]
+    public async Task PostFx_NeverTouchesMascotCells()
+    {
+        var composer = new ComposerController();
+        var clean = new WelcomeStagePanel();
+        ScreenBuffer cleanBuffer = PaintStage(clean, 150, 40, WelcomeSceneId.BeaconHeart, 1234, reduced: false, composer);
+
+        var glitched = new WelcomeStagePanel();
+        glitched.Layers.SetEnabled(WelcomeLayerId.PostFx, true);
+        glitched.Layers.SetIntensity(WelcomeLayerId.PostFx, 1f);
+        ScreenBuffer glitchBuffer = PaintStage(glitched, 150, 40, WelcomeSceneId.BeaconHeart, 1234, reduced: false, composer);
+
+        EngineRect cells = new BeaconHeartScene().GetMascotCellRect(150, 40);
+        var mascot = new Rect(cells.X, cells.Y, cells.Width, cells.Height);
+        await Assert.That(CellsEqual(cleanBuffer, glitchBuffer, mascot)).IsTrue();
     }
 
     [Test]

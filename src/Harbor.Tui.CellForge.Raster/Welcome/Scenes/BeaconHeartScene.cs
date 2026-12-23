@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Raster.Drawing;
 using Harbor.Tui.CellForge.Rendering;
@@ -7,7 +8,7 @@ using Harbor.Tui.CellForge.Rendering;
 namespace Harbor.Tui.CellForge.Raster.Welcome.Scenes;
 
 /// <summary>Beacon Heart: a living lighthouse-buoy over a quiet night harbor, in flat woodcut bands.</summary>
-public sealed class BeaconHeartScene : IWelcomeScene
+public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Deepest sky ink.</summary>
     public const uint SkyTop = 0xFF0B1626u;
@@ -35,6 +36,12 @@ public sealed class BeaconHeartScene : IWelcomeScene
     public const uint Moon = 0xFFF2DFA8;
 
     private static readonly Rect[] KeepOutArray = [new Rect(54, 26, 42, 9)];
+
+    private readonly MascotLayer _mascot = new();
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) =>
+        new(Math.Max(0, (cols * 66) / 100), Math.Max(0, (rows * 16) / 100), Math.Max(1, (cols * 18) / 100), Math.Max(1, (rows * 54) / 100));
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.BeaconHeart;
@@ -108,8 +115,9 @@ public sealed class BeaconHeartScene : IWelcomeScene
         DrawBeam(canvas, w, h, beamAngle, pulse);
         DrawDistantShore(canvas, w, horizon);
         DrawWater(canvas, w, h, horizon, phase);
-        DrawTower(canvas, w, h, horizon, pulse, motion, frame.TimeMs);
+        DrawTower(canvas, frame, w, h, horizon);
         DrawForeground(canvas, w, h);
+        Grain.Apply(canvas, 0xBEA1u, 0.008f);
     }
 
     private static void DrawSky(Canvas canvas, int w, int horizon)
@@ -282,67 +290,22 @@ public sealed class BeaconHeartScene : IWelcomeScene
         }
     }
 
-    private static void DrawTower(Canvas canvas, int w, int h, int horizon, float pulse, bool motion, long timeMs)
+    private void DrawTower(Canvas canvas, WelcomeSceneFrame frame, int w, int h, int horizon)
     {
         float cx = w * 0.75f;
-        int towerTop = Math.Max(2, (int)(h * 0.34f));
-        int towerBot = horizon;
-        int halfTop = Math.Max(2, w / 46);
-        int halfBot = Math.Max(3, w / 26);
-        // Tapered shaft in cream, then rust bands sliced by interpolated half-widths.
-        ShapePoint[] shaft =
-        [
-            new(cx - halfTop, towerTop), new(cx + halfTop, towerTop),
-            new(cx + halfBot, towerBot), new(cx - halfBot, towerBot),
-        ];
-        Shapes.FillPolygon(canvas, shaft, Cream);
-        DrawBand(canvas, cx, towerTop, towerBot, halfTop, halfBot, 0.18f, 0.34f, Rust);
-        DrawBand(canvas, cx, towerTop, towerBot, halfTop, halfBot, 0.52f, 0.68f, Rust);
-        // Woodcut seams and ink outline.
-        for (int i = 1; i < 4; i++)
-        {
-            float f = i / 4f;
-            float y = towerTop + ((towerBot - towerTop) * f);
-            float hw = halfTop + ((halfBot - halfTop) * f);
-            Shapes.StrokeLine(canvas, new ShapePoint(cx - hw, y), new ShapePoint(cx + hw, y), Ink, 1f);
-        }
-        float seamX1 = cx - (halfTop * 0.35f);
-        float seamX2 = cx + (halfTop * 0.35f);
-        Shapes.StrokeLine(canvas, new ShapePoint(seamX1, towerTop), new ShapePoint(cx - (halfBot * 0.35f), towerBot), Blend.WithAlpha(Ink, 110), 1f);
-        Shapes.StrokeLine(canvas, new ShapePoint(seamX2, towerTop), new ShapePoint(cx + (halfBot * 0.35f), towerBot), Blend.WithAlpha(Ink, 110), 1f);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx - halfBot, towerBot), new ShapePoint(cx - halfTop, towerTop), Ink, 1.5f);
-        Shapes.StrokePolyline(canvas, shaft, Ink, 1.5f);
-        DrawWindows(canvas, cx, towerTop, towerBot);
-        DrawRockBase(canvas, cx, towerBot, halfBot);
-        DrawLamp(canvas, (int)cx, (int)(h * 0.24f), Math.Max(4, w / 34), pulse, motion, timeMs);
-    }
-
-    private static void DrawBand(Canvas canvas, float cx, int top, int bot, int halfTop, int halfBot, float f0, float f1, uint color)
-    {
-        float y0 = top + ((bot - top) * f0);
-        float y1 = top + ((bot - top) * f1);
-        float h0 = halfTop + ((halfBot - halfTop) * f0);
-        float h1 = halfTop + ((halfBot - halfTop) * f1);
-        Shapes.FillPolygon(canvas,
-            [new(cx - h0, y0), new(cx + h0, y0), new(cx + h1, y1), new(cx - h1, y1)], color);
-    }
-
-    private static void DrawWindows(Canvas canvas, float cx, int top, int bot)
-    {
-        DrawWindow(canvas, cx, top + ((bot - top) * 0.26f));
-        DrawWindow(canvas, cx, top + ((bot - top) * 0.60f));
-    }
-
-    private static void DrawWindow(Canvas canvas, float cx, float cyF)
-    {
-        int cy = (int)cyF;
-        int s = Math.Max(2, Math.Min(canvas.Width, canvas.Height) / 90);
-        int x = (int)cx - s;
-        int y = cy - s;
-        Shapes.FillRect(canvas, new Rect(x - 1, y - 1, s * 2 + 2, s * 2 + 2), Ink);
-        Shapes.FillRect(canvas, new Rect(x, y, s * 2, s * 2), Amber);
-        Shapes.FillRect(canvas, new Rect(x + s - 1, y, 1, s * 2), Ink);
-        Shapes.FillRect(canvas, new Rect(x, y + s - 1, s * 2, 1), Ink);
+        DrawRockBase(canvas, cx, horizon, Math.Max(3, w / 26));
+        var scene = new MascotHiResScene(
+            frame.MascotCandidate,
+            frame.MascotState,
+            frame.ReducedMotion ? 0f : frame.TimeMs / 1000f,
+            ReducedMotion: frame.ReducedMotion,
+            ArtStyle: frame.MascotStyle);
+        Rect destination = new(
+            (int)(w * 0.52f),
+            (int)(h * 0.20f),
+            Math.Max(16, (int)(w * 0.46f)),
+            Math.Max(16, horizon - (int)(h * 0.20f)));
+        _mascot.Render(canvas, scene, destination);
     }
 
     private static void DrawRockBase(Canvas canvas, float cx, int baseY, int halfBot)
@@ -356,44 +319,6 @@ public sealed class BeaconHeartScene : IWelcomeScene
             ], Ink);
         Shapes.StrokeLine(canvas,
             new ShapePoint(cx - spread, baseY), new ShapePoint(cx + spread, baseY), Ink, 1f);
-    }
-
-    private static void DrawLamp(Canvas canvas, int cx, int cy, int r, float pulse, bool motion, long timeMs)
-    {
-        // Soft halo, then ink housing, teal ring and the living amber face.
-        uint halo = Blend.WithAlpha(Amber, (byte)(70 * pulse));
-        Gradients.FillRadial(canvas, cx, cy, r * 2, halo, Blend.WithAlpha(Amber, 0));
-        Shapes.FillCircle(canvas, cx, cy, r, Ink);
-        Shapes.FillCircle(canvas, cx, cy, (int)(r * 0.88f), Teal);
-        Shapes.FillCircle(canvas, cx, cy, (int)(r * 0.80f), Face);
-        Shapes.FillCircle(canvas, cx, cy, (int)(r * 0.68f), Blend.Lerp(Face, Amber, 0.35f * pulse));
-        float bob = motion ? MathF.Sin(timeMs % 3000L / 3000f * MathF.Tau) * r * 0.06f : 0f;
-        int ey = cy + (int)bob - r / 6;
-        int ex = Math.Max(1, r / 3);
-        Shapes.FillCircle(canvas, cx - ex, ey, Math.Max(1, r / 9), Ink);
-        Shapes.FillCircle(canvas, cx + ex, ey, Math.Max(1, r / 9), Ink);
-        // Brows and a small contented smile: no text, just two strokes.
-        Shapes.StrokeLine(canvas, new ShapePoint(cx - ex - r / 5, ey - r / 3), new ShapePoint(cx - ex + r / 6, ey - r / 4), Ink, 1f);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx + ex - r / 6, ey - r / 4), new ShapePoint(cx + ex + r / 5, ey - r / 3), Ink, 1f);
-        Shapes.StrokeQuadraticBezier(canvas,
-            new ShapePoint(cx - r / 3, cy + r / 4 + bob), new ShapePoint(cx, cy + r / 2 + bob),
-            new ShapePoint(cx + r / 3, cy + r / 4 + bob), Ink, 1f);
-        // Cap, finial and gallery rail.
-        int capY = cy - r - Math.Max(1, r / 3);
-        Shapes.FillPolygon(canvas,
-            [
-                new(cx - r - 2, cy - r * 0.82f), new(cx, capY - r / 2), new(cx + r + 2, cy - r * 0.82f),
-            ], Ink);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx - r - 3, cy - r * 0.80f), new ShapePoint(cx + r + 3, cy - r * 0.80f), Amber, 1f);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx, capY - r / 2), new ShapePoint(cx, capY - r), Ink, 1f);
-        Shapes.FillCircle(canvas, cx, capY - r, Math.Max(1, r / 8), Amber);
-        int gy = cy + r + Math.Max(1, r / 6);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx - r - 2, gy), new ShapePoint(cx + r + 2, gy), Ink, 2f);
-        for (int i = -2; i <= 2; i++)
-        {
-            int px = cx + (i * r * 2 / 5);
-            Shapes.StrokeLine(canvas, new ShapePoint(px, gy), new ShapePoint(px, gy - Math.Max(1, r / 3)), Ink, 1f);
-        }
     }
 
     private static void DrawForeground(Canvas canvas, int w, int h)

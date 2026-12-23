@@ -735,7 +735,7 @@ internal sealed class CellForgeReplRunner(
             mascot.Pack = panelPack;
             mascot.Candidate = panelPack.ThreeDCandidate;
             mascot.Quips = engine;
-            mascot.ShowQuipBubble = true;
+            mascot.ShowQuipBubble = engine.IsEnabled;
             mascot.Images = ScreenSession.Images;
             mascot.KittyMode = kittyMode;
             mascot.ArtStyle = current.MascotStyle;

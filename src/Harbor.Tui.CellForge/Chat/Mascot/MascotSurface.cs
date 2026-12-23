@@ -31,7 +31,7 @@ internal sealed class MascotSurface
         MascotArtStyle artStyle = MascotArtStyles.Default)
     {
         MascotColorMode mode = colorMode ?? MascotEnvironment.DetectColorMode();
-        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion, artStyle);
+        _engine = new MascotEngine(candidate, 28, 9, mode, reducedMotion, artStyle) { HideWater = true };
         _images = images;
         _kittyMode = kittyMode;
     }

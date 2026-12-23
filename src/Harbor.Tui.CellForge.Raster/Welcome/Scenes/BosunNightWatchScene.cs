@@ -75,7 +75,7 @@ public readonly record struct BosunNightWatchLayerMotion(
 /// bakes in no text, logo, input, glitch, CRT or tear effects. Keep-out
 /// rectangles use reference terminal cells (150 by 40).
 /// </summary>
-public sealed class BosunNightWatchScene : IWelcomeScene
+public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Reference terminal width the cell keep-outs are authored against.</summary>
     public const int ReferenceCols = 150;
@@ -138,6 +138,9 @@ public sealed class BosunNightWatchScene : IWelcomeScene
     private readonly MascotLayer _mascot = new();
     private Canvas? _bloomScratch;
     private uint[]? _bloomRows;
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(96, 18, 44, 22), cols, rows);
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.BosunNightWatch;
@@ -666,38 +669,11 @@ public sealed class BosunNightWatchScene : IWelcomeScene
             Glow.Bloom(canvas, _bloomScratch, bloomRadius, 175, 0.40f * light, _bloomRows!);
         }
 
-        // Hi-bit quantization and a whisper of grain, both kept out of the stack.
-        int stackTop = stackPx.Y;
-        int stackBottom = stackPx.Bottom;
-        int stackLeft = stackPx.X;
-        int stackRight = stackPx.Right;
-        if (stackTop > 0)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, 0, w, stackTop), 48);
-        }
+        Grain.Apply(canvas, 0x6A17u, 0.010f);
 
-        if (stackBottom < h)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, stackBottom, w, h - stackBottom), 48);
-        }
-
-        if (stackBottom > stackTop)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, stackTop, stackLeft, stackBottom - stackTop), 48);
-            Dither.OrderedArea(canvas, new Rect(stackRight, stackTop, w - stackRight, stackBottom - stackTop), 48);
-        }
-
-        int grainBottom = h - Y(h, 0.665f);
-        if (grainBottom > 0)
-        {
-            Grain.ApplyArea(canvas, new Rect(0, 0, w, Y(h, 0.636f)), 0x6A17u, 0.012f);
-            Grain.ApplyArea(canvas, new Rect(0, Y(h, 0.665f), stackLeft, grainBottom), 0x6A17u, 0.012f);
-            Grain.ApplyArea(canvas, new Rect(stackRight, Y(h, 0.665f), w - stackRight, grainBottom), 0x6A17u, 0.012f);
-        }
-
-        // Quiet dark pockets under the centered stack and logo zones.
-        DarkPocket(canvas, stackPx, pal.StackCalm, 242, Math.Max(2, (int)(0.060f * w)), Math.Max(2, (int)(0.040f * h)));
-        DarkPocket(canvas, logoPx, pal.StackCalm, 178, Math.Max(2, (int)(0.045f * w)), Math.Max(2, (int)(0.030f * h)));
+        // Soft radial pockets under the centered stack and logo zones.
+        SoftPocket(canvas, stackPx, pal.StackCalm, 190);
+        SoftPocket(canvas, logoPx, pal.StackCalm, 120);
 
         // Deck shadow under the Bosun, then the watchkeeper sprite.
         if (mascotI > 0f)
@@ -825,29 +801,18 @@ public sealed class BosunNightWatchScene : IWelcomeScene
         }
     }
 
-    private static void DarkPocket(Canvas canvas, Rect core, uint color, byte coreAlpha, int featherX, int featherY)
+    private static void SoftPocket(Canvas canvas, Rect core, uint color, byte coreAlpha)
     {
         if (core.Width <= 0 || core.Height <= 0)
         {
             return;
         }
 
-        int fx = Math.Max(1, featherX);
-        int fy = Math.Max(1, featherY);
-        uint rgb = color & 0x00FF_FFFFu;
-        Gradients.FillHorizontal(canvas, new Rect(core.X - fx, core.Y, fx, core.Height),
-            Blend.Argb(0, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)),
-            Blend.Argb(coreAlpha, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)));
-        Shapes.FillRect(canvas, core, Blend.Argb(coreAlpha, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)));
-        Gradients.FillHorizontal(canvas, new Rect(core.Right, core.Y, fx, core.Height),
-            Blend.Argb(coreAlpha, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)),
-            Blend.Argb(0, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)));
-        Gradients.FillVertical(canvas, new Rect(core.X, core.Y - fy, core.Width, fy),
-            Blend.Argb(0, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)),
-            Blend.Argb((byte)(coreAlpha * 0.8f), Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)));
-        Gradients.FillVertical(canvas, new Rect(core.X, core.Bottom, core.Width, fy),
-            Blend.Argb((byte)(coreAlpha * 0.8f), Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)),
-            Blend.Argb(0, Blend.RedOf(rgb), Blend.GreenOf(rgb), Blend.BlueOf(rgb)));
+        int cx = core.X + (core.Width / 2);
+        int cy = core.Y + (core.Height / 2);
+        int radius = Math.Max(core.Width, core.Height) + (canvas.Width / 9);
+        Gradients.FillRadial(canvas, cx, cy, radius,
+            Blend.WithAlpha(color, coreAlpha), Blend.WithAlpha(color, 0));
     }
 
     private static int X(int width, float fraction) => (int)MathF.Round(fraction * width);
@@ -864,5 +829,11 @@ public sealed class BosunNightWatchScene : IWelcomeScene
         int height = Math.Max(1, Y(pixelHeight, cell.Height / (float)ReferenceRows));
         return new Rect(x, y, width, height);
     }
-}
 
+    private static Rect ScaleCellRect(Rect reference, int cols, int rows) =>
+        new(
+            Math.Max(0, reference.X * cols / ReferenceCols),
+            Math.Max(0, reference.Y * rows / ReferenceRows),
+            Math.Max(1, reference.Width * cols / ReferenceCols),
+            Math.Max(1, reference.Height * rows / ReferenceRows));
+}

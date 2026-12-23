@@ -52,6 +52,7 @@ public sealed class MascotHiResRenderer
     private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
     private ulong _lastHash;
     private bool _hasRendered;
+    private bool _hideWater;
 
     /// <summary>Creates a renderer at the requested pixel dimensions.</summary>
     public MascotHiResRenderer(int width = DefaultWidth, int height = DefaultHeight)
@@ -74,6 +75,20 @@ public sealed class MascotHiResRenderer
 
     /// <summary>Figure bounds and normalized centroid of the last rendered frame.</summary>
     public MascotFrameInfo FrameInfo => _frameInfo;
+
+    /// <summary>When true, omit the engine-owned water strip from explicit scene renders.</summary>
+    public bool HideWater
+    {
+        get => _hideWater;
+        set
+        {
+            if (_hideWater != value)
+            {
+                _hideWater = value;
+                _hasRendered = false;
+            }
+        }
+    }
 
     /// <summary>Resizes the output; the next render reports a change.</summary>
     public void Resize(int width, int height)
@@ -118,6 +133,7 @@ public sealed class MascotHiResRenderer
             IdleMicroScene = scene.ReducedMotion ? 0 : MascotEngine.ResolveIdleMicroScene(scene.Time),
             ArtStyle = scene.ArtStyle,
             CustomModel = scene.CustomModel,
+            HideWater = _hideWater,
         };
         return RenderCore(input, null);
     }

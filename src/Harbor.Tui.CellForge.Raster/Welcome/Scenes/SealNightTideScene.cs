@@ -78,7 +78,7 @@ public readonly record struct SealNightTideLayerMotion(
 /// reference terminal cells (150 by 40); the centered stack zone is columns
 /// 54-95, rows 26-34, kept flat dark water so the card and caret stay readable.
 /// </summary>
-public sealed class SealNightTideScene : IWelcomeScene
+public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Reference terminal width the cell keep-outs are authored against.</summary>
     public const int ReferenceCols = 150;
@@ -131,6 +131,9 @@ public sealed class SealNightTideScene : IWelcomeScene
     private readonly MascotLayer _mascot = new();
     private Canvas? _bloomScratch;
     private uint[]? _bloomRows;
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(2, 11, 44, 17), cols, rows);
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.SealNightTide;
@@ -591,34 +594,8 @@ public sealed class SealNightTideScene : IWelcomeScene
             Glow.Bloom(canvas, _bloomScratch, bloomRadius, 175, 0.45f * light, _bloomRows!);
         }
 
-        // Hi-bit quantization and a whisper of grain, both kept out of the stack.
-        int stackTop = stackPx.Y;
-        int stackBottom = stackPx.Bottom;
-        int stackLeft = stackPx.X;
-        int stackRight = stackPx.Right;
-        if (stackTop > 0)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, 0, w, stackTop), 48);
-        }
-
-        if (stackBottom < h)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, stackBottom, w, h - stackBottom), 48);
-        }
-
-        if (stackBottom > stackTop)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, stackTop, stackLeft, stackBottom - stackTop), 48);
-            Dither.OrderedArea(canvas, new Rect(stackRight, stackTop, w - stackRight, stackBottom - stackTop), 48);
-        }
-
-        int grainBottom = h - Y(h, 0.665f);
-        if (grainBottom > 0)
-        {
-            Grain.ApplyArea(canvas, new Rect(0, 0, w, Y(h, 0.636f)), 0x6A17u, 0.012f);
-            Grain.ApplyArea(canvas, new Rect(0, Y(h, 0.665f), stackLeft, grainBottom), 0x6A17u, 0.012f);
-            Grain.ApplyArea(canvas, new Rect(stackRight, Y(h, 0.665f), w - stackRight, grainBottom), 0x6A17u, 0.012f);
-        }
+        // Whisper of grain across the root, with no rectangular seam.
+        Grain.Apply(canvas, 0x6A17u, 0.010f);
 
         // Harbor Seal sprite riding the wave, clear of the stack zone.
         if (mascotI > 0f)
@@ -665,4 +642,11 @@ public sealed class SealNightTideScene : IWelcomeScene
         int height = Math.Max(1, Y(pixelHeight, cell.Height / (float)ReferenceRows));
         return new Rect(x, y, width, height);
     }
+
+    private static Rect ScaleCellRect(Rect reference, int cols, int rows) =>
+        new(
+            Math.Max(0, reference.X * cols / ReferenceCols),
+            Math.Max(0, reference.Y * rows / ReferenceRows),
+            Math.Max(1, reference.Width * cols / ReferenceCols),
+            Math.Max(1, reference.Height * rows / ReferenceRows));
 }

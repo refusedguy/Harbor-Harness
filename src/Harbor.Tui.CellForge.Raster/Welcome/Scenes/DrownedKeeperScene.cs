@@ -84,7 +84,7 @@ public readonly record struct DrownedKeeperLayerMotion(
 /// CRT, tear or heavy grain. Keep-outs use reference terminal cells (150 by 40);
 /// the stack zone is columns 54-95, rows 26-34, painted as a calm dark pocket.
 /// </summary>
-public sealed class DrownedKeeperScene : IWelcomeScene
+public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
 {
     /// <summary>Reference terminal width the cell keep-outs are authored against.</summary>
     public const int ReferenceCols = 150;
@@ -171,6 +171,9 @@ public sealed class DrownedKeeperScene : IWelcomeScene
     private readonly MascotLayer _mascot = new();
     private Canvas? _bloomScratch;
     private uint[]? _bloomRows;
+
+    /// <inheritdoc />
+    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(96, 17, 46, 23), cols, rows);
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.DrownedKeeper;
@@ -380,7 +383,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene
         }
 
         DrawInputPocket(canvas, pal, w, h, stackPx, logoPx);
-        FinishGrade(canvas, w, h, light, stackPx);
+        FinishGrade(canvas, w, h, light);
     }
 
     private static void DrawSky(Canvas canvas, DrownedKeeperPalette pal, int w, int h, float light)
@@ -970,25 +973,18 @@ public sealed class DrownedKeeperScene : IWelcomeScene
 
     private static void DrawInputPocket(Canvas canvas, DrownedKeeperPalette pal, int w, int h, Rect stackPx, Rect logoPx)
     {
-        int top = Y(h, 0.555f);
-        if (top < h)
-        {
-            Gradients.FillVertical(canvas, new Rect(0, top, X(w, 0.70f), h - top),
-                Blend.WithAlpha(pal.StackCalm, 0), Blend.WithAlpha(pal.StackCalm, 236));
-            Gradients.FillHorizontal(canvas, new Rect(X(w, 0.62f), top, X(w, 0.14f), h - top),
-                Blend.WithAlpha(pal.StackCalm, 190), Blend.WithAlpha(pal.StackCalm, 0));
-        }
-
-        Shapes.FillRect(canvas, stackPx, Blend.WithAlpha(pal.StackCalm, 224));
-        Shapes.FillRect(canvas, logoPx, Blend.WithAlpha(pal.StackCalm, 70));
+        int cx = stackPx.X + (stackPx.Width / 2);
+        int cy = stackPx.Y + (stackPx.Height / 2);
+        int radius = Math.Max(stackPx.Width * 3 / 4, stackPx.Height * 2);
+        Gradients.FillRadial(canvas, cx, cy, radius,
+            Blend.WithAlpha(pal.StackCalm, 128), Blend.WithAlpha(pal.StackCalm, 0));
     }
 
     private void FinishGrade(
         Canvas canvas,
         int w,
         int h,
-        float light,
-        Rect stackPx)
+        float light)
     {
         if (_bloomScratch is null || _bloomScratch.Width != w || _bloomScratch.Height != h)
         {
@@ -1003,56 +999,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene
         int bloomRadius = Math.Clamp(w / 170, 2, 10);
         Glow.Bloom(canvas, _bloomScratch, bloomRadius, 180, (0.28f * light) + 0.04f, _bloomRows!);
 
-        int stackTop = stackPx.Y;
-        int stackBottom = stackPx.Bottom;
-        int stackLeft = stackPx.X;
-        int stackRight = stackPx.Right;
-        if (stackTop > 0)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, 0, w, stackTop), 48);
-        }
-
-        if (stackBottom < h)
-        {
-            Dither.OrderedArea(canvas, new Rect(0, stackBottom, w, h - stackBottom), 48);
-        }
-
-        if (stackBottom > stackTop)
-        {
-            if (stackLeft > 0)
-            {
-                Dither.OrderedArea(canvas, new Rect(0, stackTop, stackLeft, stackBottom - stackTop), 48);
-            }
-
-            if (stackRight < w)
-            {
-                Dither.OrderedArea(canvas, new Rect(stackRight, stackTop, w - stackRight, stackBottom - stackTop), 48);
-            }
-        }
-
-        // Whisper-light grain outside the stack so the card and caret stay flat.
-        if (stackTop > 0)
-        {
-            Grain.ApplyArea(canvas, new Rect(0, 0, w, stackTop), 0xD40Fu, 0.006f);
-        }
-
-        if (stackBottom < h)
-        {
-            Grain.ApplyArea(canvas, new Rect(0, stackBottom, w, h - stackBottom), 0xD40Fu, 0.006f);
-        }
-
-        if (stackBottom > stackTop)
-        {
-            if (stackLeft > 0)
-            {
-                Grain.ApplyArea(canvas, new Rect(0, stackTop, stackLeft, stackBottom - stackTop), 0xD40Fu, 0.006f);
-            }
-
-            if (stackRight < w)
-            {
-                Grain.ApplyArea(canvas, new Rect(stackRight, stackTop, w - stackRight, stackBottom - stackTop), 0xD40Fu, 0.006f);
-            }
-        }
+        Grain.Apply(canvas, 0xD40Fu, 0.006f);
 
     }
 
@@ -1072,4 +1019,11 @@ public sealed class DrownedKeeperScene : IWelcomeScene
         int height = Math.Max(1, Y(pixelHeight, cell.Height / (float)ReferenceRows));
         return new Rect(x, y, width, height);
     }
+
+    private static Rect ScaleCellRect(Rect reference, int cols, int rows) =>
+        new(
+            Math.Max(0, reference.X * cols / ReferenceCols),
+            Math.Max(0, reference.Y * rows / ReferenceRows),
+            Math.Max(1, reference.Width * cols / ReferenceCols),
+            Math.Max(1, reference.Height * rows / ReferenceRows));
 }

@@ -17,7 +17,7 @@ public sealed class MascotLayer
         int width = MascotHiResRenderer.DefaultWidth,
         int height = MascotHiResRenderer.DefaultHeight)
     {
-        _renderer = new MascotHiResRenderer(width, height);
+        _renderer = new MascotHiResRenderer(width, height) { HideWater = true };
     }
 
     /// <summary>Current source width in pixels.</summary>
