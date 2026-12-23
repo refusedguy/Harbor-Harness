@@ -8,7 +8,8 @@ public sealed class WelcomeLayerStackTests
     [Test]
     public async Task PaintOrder_RootFirstOverlayLast_OnePostFx()
     {
-        await Assert.That(WelcomeLayerStack.Count).IsEqualTo(7);
+        int declaredCount = WelcomeLayerStack.Count;
+        await Assert.That(declaredCount).IsEqualTo(7);
         await Assert.That(WelcomeLayerStack.PaintOrder[0]).IsEqualTo(WelcomeLayerId.SceneRoot);
         await Assert.That(WelcomeLayerStack.PaintOrder[^1]).IsEqualTo(WelcomeLayerId.Overlay);
         int postFxCount = 0;

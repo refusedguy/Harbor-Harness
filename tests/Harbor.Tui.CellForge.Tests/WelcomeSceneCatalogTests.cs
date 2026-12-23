@@ -10,7 +10,8 @@ public sealed class WelcomeSceneCatalogTests
     [Test]
     public async Task Catalog_HasSixScenesInDeclarationOrder()
     {
-        await Assert.That(WelcomeSceneCatalog.Count).IsEqualTo(6);
+        int declaredCount = WelcomeSceneCatalog.Count;
+        await Assert.That(declaredCount).IsEqualTo(6);
         await Assert.That(WelcomeSceneCatalog.All.Count).IsEqualTo(6);
         await Assert.That(WelcomeSceneCatalog.All[0].Id).IsEqualTo(WelcomeSceneId.BeaconHeart);
         await Assert.That(WelcomeSceneCatalog.All[1].Id).IsEqualTo(WelcomeSceneId.SealNightTide);
