@@ -27,7 +27,7 @@ public readonly record struct CellFallbackOptions(
     float Intensity = 1f)
 {
     /// <summary>Default options: truecolor half-block, full intensity.</summary>
-    public static CellFallbackOptions Default { get; } = new();
+    public static CellFallbackOptions Default { get; } = new(CellFallbackMode.HalfBlock, TrueColor: true, ReducedMotion: false, Intensity: 1f);
 }
 
 /// <summary>

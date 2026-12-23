@@ -283,14 +283,16 @@ public static class Shapes
             return true;
         }
 
-        int left = bounds.X + r;
-        int right = bounds.Right - 1 - r;
-        int top = bounds.Y + r;
-        int bottom = bounds.Bottom - 1 - r;
-        int cx = x < left ? left : x > right ? right : x;
-        int cy = y < top ? top : y > bottom ? bottom : y;
-        long dx = x - cx;
-        long dy = y - cy;
-        return (dx * dx) + (dy * dy) <= (long)r * r;
+        float fx = x + 0.5f;
+        float fy = y + 0.5f;
+        float left = bounds.X + r;
+        float right = bounds.Right - r;
+        float top = bounds.Y + r;
+        float bottom = bounds.Bottom - r;
+        float cx = fx < left ? left : fx > right ? right : fx;
+        float cy = fy < top ? top : fy > bottom ? bottom : fy;
+        float dx = fx - cx;
+        float dy = fy - cy;
+        return (dx * dx) + (dy * dy) <= (float)r * r;
     }
 }
