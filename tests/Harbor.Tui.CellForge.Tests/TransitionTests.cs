@@ -82,6 +82,7 @@ public sealed class TransitionTests
                 }
 
                 sb.Append(cell.Rune is >= 0x20 and <= 0x7E ? (char)cell.Rune : '?');
+                sb.Append(cell.Fg).Append('/').Append(cell.Bg).Append(',');
             }
 
             sb.Append('\n');

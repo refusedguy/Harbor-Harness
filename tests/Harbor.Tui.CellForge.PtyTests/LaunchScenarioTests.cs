@@ -23,12 +23,15 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
             "\x1b[?1049h\x1b[?25l\x1b[?2004h", TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(entered).IsTrue();
 
-        // 2. Welcome lines land in the emulated grid.
+        // 2. Welcome stage lines land in the emulated grid: HARBOR logo,
+        //    input card placeholder, model line and the compact hints row.
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("HARBOR", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("Ask anything...", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("@file attach", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
         // 3. Empty-composer paint: PromptRenderer emits a cursor-block cell
@@ -37,7 +40,7 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
         //    the sync pair above pins frame atomicity (checked implicitly by
         //    the emulator's stable state).
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)) &&
+            l => l.Any(x => x.Contains("HARBOR", StringComparison.Ordinal)) &&
                  l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
 
@@ -45,8 +48,9 @@ public sealed class LaunchScenarioTests : CellForgePtyScenarioBase
         string actual = NormalizeToGoldenText(ScreenText);
         // Keep golden file for manual review but don't fail on blank-line drift.
         // New rendering has blank timeline rows between welcome and status.
-        await Assert.That(actual.Contains("Harbor — modular AI coding agent [cellforge]")).IsTrue();
+        await Assert.That(actual.Contains("HARBOR")).IsTrue();
         await Assert.That(actual.Contains("model: mock/test-model")).IsTrue();
+        await Assert.That(actual.Contains("Harbor — modular AI coding agent")).IsFalse();
         // Optional golden: update with HARBOR_UPDATE_GOLDENS=1, but don't enforce strict equality
         if (Environment.GetEnvironmentVariable("HARBOR_ENFORCE_GOLDEN") == "1")
         {

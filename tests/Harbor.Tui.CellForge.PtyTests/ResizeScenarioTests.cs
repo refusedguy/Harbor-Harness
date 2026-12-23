@@ -79,7 +79,7 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
         // Deterministic idle frame at the new geometry — functional check only.
         // Golden is layout-sensitive (8 panels, wrapping) — relax for CI stability.
         string actual = NormalizeToGoldenText(ScreenText);
-        await Assert.That(actual.Contains("Harbor — modular AI coding agent [cellforge]") || actual.Contains("model: mock/test-model")).IsTrue();
+        await Assert.That(actual.Contains("model: mock/test-model")).IsTrue();
         if (Environment.GetEnvironmentVariable("HARBOR_ENFORCE_GOLDEN") == "1")
         {
             string expected = Golden.VerifyText(Golden.FixtureDir("consoleex-pty"), "resize-60x30", actual);
@@ -89,7 +89,7 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
         // Grow back: full repaint, content intact, bounds respected.
         await Session.ResizeAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         string[] grown = NormalizedLines();
         await Assert.That(grown.All(x => x.Length <= 100)).IsTrue();

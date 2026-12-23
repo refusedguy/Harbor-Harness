@@ -52,7 +52,12 @@ public sealed class ResizeGeometryScenarioTests : CellForgePtyScenarioBase
         Server.SetResponse("test-model", "ok");
         await StartAppAsync(100, 24, screenRows: 32).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
-            l => l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1).ConfigureAwait(false);
+            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
+        SubmitLine("grow");
+        _ = await WaitForScreenAsync(
+            l => l.Any(x => x.Contains("ok", StringComparison.Ordinal))
+                && l.Count(x => x.Contains("○ idle", StringComparison.Ordinal)) == 1,
+            TimeSpan.FromSeconds(15)).ConfigureAwait(false);
 
         string[] before = NormalizedLines();
         int oldStatusRow = Array.FindIndex(before, x => x.Contains("○ idle", StringComparison.Ordinal));
