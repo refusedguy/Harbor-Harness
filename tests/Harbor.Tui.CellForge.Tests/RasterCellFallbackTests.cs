@@ -115,4 +115,68 @@ public sealed class RasterCellFallbackTests
 
         await Assert.That(anyPainted).IsTrue();
     }
+
+    [Test]
+    public async Task HalfBlock_AreaFilterBlendsMixedBlock()
+    {
+        var source = new Canvas(8, 8);
+        for (int y = 0; y < 4; y++)
+        {
+            for (int x = 0; x < 8; x++)
+            {
+                source.SetPixel(x, y, x < 4 ? Red : Blue);
+            }
+        }
+
+        for (int y = 4; y < 8; y++)
+        {
+            for (int x = 0; x < 8; x++)
+            {
+                source.SetPixel(x, y, Red);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        EngineCells.Cell cell = dest.Get(0, 0);
+        uint fg = cell.Fg;
+        byte r = (byte)(fg >> 16);
+        byte g = (byte)(fg >> 8);
+        byte b = (byte)fg;
+        await Assert.That(r > 100 && b > 100).IsTrue();
+        await Assert.That(g < 40).IsTrue();
+    }
+
+    [Test]
+    public async Task NonTrueColor_Uses256GrayRampWithDithering()
+    {
+        var source = new Canvas(32, 16);
+        source.Clear(0xFF808080u);
+        var dest = new EngineCells.ScreenBuffer(4, 1);
+        var options = new CellFallbackOptions(CellFallbackMode.HalfBlock, TrueColor: false, ReducedMotion: false, Intensity: 1f);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 4, 1), options);
+        var levels = new HashSet<byte>();
+        for (int x = 0; x < 4; x++)
+        {
+            byte index = EngineCells.PackedColor.FromRaw(dest.Get(x, 0).Fg).Index;
+            await Assert.That(index >= 232).IsTrue();
+            await Assert.That(index <= 255).IsTrue();
+            levels.Add(index);
+        }
+
+        await Assert.That(levels.Count > 1).IsTrue();
+    }
+
+    [Test]
+    public async Task Braille_DithersMidtoneInsteadOfHardThreshold()
+    {
+        var source = new Canvas(16, 16);
+        source.Clear(0xFF808080u);
+        var dest = new EngineCells.ScreenBuffer(2, 2);
+        var options = new CellFallbackOptions(CellFallbackMode.Braille, TrueColor: true, ReducedMotion: false, Intensity: 1f);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), options);
+        int rune = dest.Get(0, 0).Rune;
+        await Assert.That(rune >= 0x2801).IsTrue();
+        await Assert.That(rune < 0x28FF).IsTrue();
+    }
 }
