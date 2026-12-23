@@ -1415,7 +1415,7 @@ public sealed record ChatScreen(
             // column on the right owns tabs, timeline, composer and status.
             tree.AddRoot(sidebar);
             tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
-            tree.SetFixedSize(SidebarId, SideBarLayout.DefaultWidth);
+            tree.SetFixedSize(SidebarId, SideBarLayout.DefaultWidth, SplitDir.Horizontal);
         }
         else
         {
@@ -1426,7 +1426,7 @@ public sealed record ChatScreen(
         tree.Split(ComposerId, SplitDir.Vertical, ratio: 1f - (1f / Math.Max(2, minComposerRows)), statusRow, gap: 0);
         // Flush single-row footer: the status row never grows into dead panel
         // rows below the status line; the extra rows stay in the transcript.
-        tree.SetFixedSize(StatusId, 1);
+        tree.SetFixedSize(StatusId, 1, SplitDir.Vertical);
 
         // Issue #389 — the session strip, split off the timeline leaf AFTER the
         // composer and status splits, so it lands inside the band the transcript
@@ -1468,7 +1468,7 @@ public sealed record ChatScreen(
             {
                 mascotPanel.CollapseWithSidebar = true;
                 tree.Split(SidebarId, SplitDir.Vertical, 1f, mascotPanel, gap: 0);
-                tree.SetFixedSize(MascotId, SideBarLayout.MascotDockRows);
+                tree.SetFixedSize(MascotId, SideBarLayout.MascotDockRows, SplitDir.Vertical);
             }
             else
             {

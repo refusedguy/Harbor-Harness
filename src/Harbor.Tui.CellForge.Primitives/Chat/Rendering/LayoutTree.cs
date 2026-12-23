@@ -57,6 +57,9 @@ public abstract class Panel
     /// </summary>
     public int? FixedSize { get; set; }
 
+    /// <summary>Split axis <see cref="FixedSize"/> applies to (null when unset).</summary>
+    internal SplitDir? FixedAxis { get; set; }
+
     /// <summary>
     /// Cell Measure/Render contract (#1209, epic #1195): content width range
     /// at <paramref name="width"/> (Spectre <c>Measurement</c> analogue).
@@ -405,18 +408,27 @@ public sealed class LayoutTree
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is negative.</exception>
     public void SetFixedSize(string panelId, int? size)
     {
+        SplitDir axis = FindOwningSplit(_root, panelId)?.Dir ?? SplitDir.Horizontal;
+        SetFixedSize(panelId, size, axis);
+    }
+
+    /// <summary>Sets the fixed size for a leaf along an explicit split axis.</summary>
+    public void SetFixedSize(string panelId, int? size, SplitDir axis)
+    {
         if (size.HasValue)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(size.Value);
         }
 
         var panel = GetPanel(panelId);
-        if (panel.FixedSize == size)
+        SplitDir? nextAxis = size.HasValue ? axis : null;
+        if (panel.FixedSize == size && panel.FixedAxis == nextAxis)
         {
             return;
         }
 
         panel.FixedSize = size;
+        panel.FixedAxis = nextAxis;
         _capsVer++;
     }
 
@@ -1008,7 +1020,40 @@ public sealed class LayoutTree
     /// subtrees never carry one — chrome with exact rows/columns (tab strip,
     /// status bar) is always a leaf.
     /// </summary>
-    private static int? FixedOf(SplitNode node) => node.Leaf?.FixedSize;
+    private static int? FixedOf(SplitNode node, SplitDir dir)
+    {
+        if (node.Leaf is not null)
+        {
+            return node.Leaf.FixedAxis == dir ? node.Leaf.FixedSize : null;
+        }
+
+        if (node.Children is not null)
+        {
+            foreach (SplitNode child in node.Children)
+            {
+                int? fixedChild = FixedOf(child, dir);
+                if (fixedChild.HasValue)
+                {
+                    return fixedChild;
+                }
+            }
+
+            return null;
+        }
+
+        if (node.Dir != dir)
+        {
+            int? fixedA = FixedOf(node.A!, dir);
+            if (fixedA.HasValue)
+            {
+                return fixedA;
+            }
+
+            return FixedOf(node.B!, dir);
+        }
+
+        return null;
+    }
 
     private UIR.Rect SolveNode(SplitNode node, UIR.Rect avail)
     {
@@ -1084,7 +1129,7 @@ public sealed class LayoutTree
             return SolveNode(winner, avail);
         }
 
-        SplitRatio.Resolve(usable, node.Ratio, FixedOf(childA), FixedOf(childB), minA, minB, out int sizeA, out int sizeB);
+        SplitRatio.Resolve(usable, node.Ratio, FixedOf(childA, node.Dir), FixedOf(childB, node.Dir), minA, minB, out int sizeA, out int sizeB);
 
         UIR.Rect rectA, rectB;
         if (horizontal)
@@ -1120,7 +1165,7 @@ public sealed class LayoutTree
             return max;
         }
 
-        return int.MinValue;
+        return Math.Max(PriorityOf(n.A!), PriorityOf(n.B!));
     }
 
     private static void CollapseAll(SplitNode node)

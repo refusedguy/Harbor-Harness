@@ -641,12 +641,12 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         };
         if (shown)
         {
-            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, SideBarLayout.DefaultWidth);
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, SideBarLayout.DefaultWidth, SplitDir.Horizontal);
             host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, SideBarLayout.DefaultWidth);
         }
         else
         {
-            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, 0);
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, 0, SplitDir.Horizontal);
             host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, 0);
         }
     }
