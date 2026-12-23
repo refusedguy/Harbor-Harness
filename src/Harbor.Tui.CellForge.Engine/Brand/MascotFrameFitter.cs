@@ -37,7 +37,9 @@ internal static class MascotFrameFitter
     public static MascotFrameFit Compute(
         MascotSdfModel? model,
         float sceneHalfWidth,
-        float sceneHalfHeight)
+        float sceneHalfHeight,
+        MascotCandidateId candidate = MascotCandidateId.Portopus,
+        MascotVisualState state = MascotVisualState.Idle)
     {
         bool hasBounds;
         float minX;
@@ -47,6 +49,15 @@ internal static class MascotFrameFitter
         if (model is not null)
         {
             hasBounds = model.TryGetWorldBounds(out minX, out minY, out _, out maxX, out maxY, out _);
+        }
+        else if (candidate == MascotCandidateId.BosunCat && state == MascotVisualState.Sleep)
+        {
+            // Tucked loaf is much shorter than the awake cat; tighter bounds zoom it to fill the frame.
+            hasBounds = true;
+            minX = -0.34f;
+            maxX = 0.34f;
+            minY = -0.39f;
+            maxY = 0.13f;
         }
         else
         {
@@ -97,7 +108,7 @@ internal static class MascotFrameFitter
         scene.Tilt += styleTransform.Tilt;
         scene.ScaleX *= styleTransform.ScaleX;
         scene.ScaleY *= styleTransform.ScaleY;
-        MascotFrameFit fit = Compute(scene.CustomModel, sceneHalfWidth, sceneHalfHeight);
+        MascotFrameFit fit = Compute(scene.CustomModel, sceneHalfWidth, sceneHalfHeight, scene.Candidate, scene.State);
         ApplyToScene(ref scene, fit);
         return fit;
     }

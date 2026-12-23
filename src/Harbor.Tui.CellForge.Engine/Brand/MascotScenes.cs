@@ -333,7 +333,7 @@ internal static class MascotScenes
             : new Vector3(0.24f, 0.13f, 0.09f),
         MascotMaterial.ShellOpening => new Vector3(0.04f, 0.03f, 0.04f),
         MascotMaterial.Face => HermitHidden(scene)
-            ? new Vector3(0.80f, 0.68f, 0.54f)
+            ? new Vector3(1.00f, 0.91f, 0.78f)
             : new Vector3(0.99f, 0.88f, 0.72f),
         MascotMaterial.Claw => new Vector3(0.93f, 0.38f, 0.22f),
         MascotMaterial.ClawTip => new Vector3(0.99f, 0.68f, 0.42f),
@@ -1170,10 +1170,10 @@ internal static class MascotScenes
             SdfMath.Ellipsoid(q, new Vector3(0f, -0.120f, 0.115f), new Vector3(0.172f, 0.128f, 0.108f)),
             MascotMaterial.ShellOpening);
 
-        float faceY = hidden ? -0.138f : -0.122f;
-        float faceRx = hidden ? 0.104f : 0.135f;
-        float faceRy = hidden ? 0.085f : 0.112f;
-        float faceZ = hidden ? 0.190f : 0.212f;
+        float faceY = hidden ? -0.136f : -0.122f;
+        float faceRx = hidden ? 0.155f : 0.135f;
+        float faceRy = hidden ? 0.135f : 0.112f;
+        float faceZ = hidden ? 0.215f : 0.212f;
         SdfMath.SmoothUnion(
             ref d,
             ref mat,
