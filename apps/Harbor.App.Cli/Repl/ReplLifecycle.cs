@@ -639,16 +639,15 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             SidebarMode.Hidden => false,
             _ => cols >= SideBarLayout.AutoShowMinWidth,
         };
-        int usable = Math.Max(1, cols - 1); // split gap 1
         if (shown)
         {
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, SideBarLayout.DefaultWidth);
             host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, SideBarLayout.DefaultWidth);
-            host.Screen.Tree.AnimateRatio(ChatScreen.TimelineId, (usable - SideBarLayout.DefaultWidth) / (float)usable);
         }
         else
         {
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, 0);
             host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, 0);
-            host.Screen.Tree.AnimateRatio(ChatScreen.TimelineId, 1f);
         }
     }
 

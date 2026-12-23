@@ -202,21 +202,25 @@ public class ScreenRenderMatrixTests
             Rect composer = screen.Composer.Rect;
             Rect status = screen.Status.Rect;
 
-            await Assert.That(timeline.X).IsEqualTo(0);
+            int mainX = cols >= SideBarLayout.AutoShowMinWidth ? SideBarLayout.DefaultWidth : 0;
+            int mainWidth = cols - mainX;
+
+            await Assert.That(timeline.X).IsEqualTo(mainX);
             await Assert.That(timeline.Y).IsEqualTo(0);
             await Assert.That(timeline.Right).IsLessThanOrEqualTo(cols);
             await Assert.That(composer.Y).IsEqualTo(timeline.Bottom);
             await Assert.That(status.Y).IsEqualTo(composer.Bottom);
             await Assert.That(status.Bottom).IsEqualTo(rows);
-            await Assert.That(composer.Width).IsEqualTo(cols);
-            await Assert.That(status.Width).IsEqualTo(cols);
+            await Assert.That(composer.Width).IsEqualTo(mainWidth);
+            await Assert.That(status.Width).IsEqualTo(mainWidth);
 
             if (cols >= SideBarLayout.AutoShowMinWidth)
             {
                 await Assert.That(screen.Sidebar).IsNotNull();
                 await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(SideBarLayout.DefaultWidth);
-                await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(cols);
-                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(timeline.Right);
+                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(0);
+                await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(SideBarLayout.DefaultWidth);
+                await Assert.That(timeline.X).IsEqualTo(screen.Sidebar.Rect.Right);
                 await Assert.That(timeline.Width + screen.Sidebar.Rect.Width).IsEqualTo(cols);
             }
             else
@@ -225,23 +229,19 @@ public class ScreenRenderMatrixTests
                 await Assert.That(timeline.Width).IsEqualTo(cols);
             }
 
-            if (composer.Height >= 4)
+            if (composer.Height >= ComposerCardPainter.MinHeight && composer.Width >= ComposerCardPainter.MinWidth)
             {
-                await Assert.That(screen.Composer.ContentRect.Height).IsEqualTo(composer.Height - 2);
-                await Assert.That(buffer.Get(composer.X, composer.Y).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
-                await Assert.That(buffer.Get(composer.Right - 1, composer.Y).Rune).IsEqualTo((int)PanelChrome.RuleGlyph);
-                string top = ScreenFixtures.Row(buffer, composer.Y, cols);
+                await Assert.That(screen.Composer.UsesCard).IsTrue();
+                Rect card = ComposerCardPainter.CardRect(composer);
+                Rect content = screen.Composer.ContentRect;
+                await Assert.That(content.X).IsGreaterThan(composer.X);
+                await Assert.That(content.Right).IsLessThan(composer.Right);
+                await Assert.That(content.Y).IsGreaterThan(composer.Y);
+                await Assert.That(content.Bottom).IsLessThan(composer.Bottom);
+                await Assert.That(buffer.Get(card.X, card.Y).Rune).IsEqualTo((int)'╭');
+                await Assert.That(buffer.Get(card.Right - 1, card.Bottom - 1).Rune).IsEqualTo((int)'╯');
+                string top = ScreenFixtures.Row(buffer, card.Y, cols);
                 await Assert.That(top).Contains("INPUT");
-                int bottomRuleMismatches = 0;
-                for (int x = composer.X; x < composer.Right; x++)
-                {
-                    if (buffer.Get(x, composer.Bottom - 1).Rune != (int)PanelChrome.RuleGlyph)
-                    {
-                        bottomRuleMismatches++;
-                    }
-                }
-
-                await Assert.That(bottomRuleMismatches).IsEqualTo(0);
             }
             else
             {
@@ -332,13 +332,13 @@ public class ScreenRenderMatrixTests
         await Assert.That(ContainsMascotFrame(StatusRowArt(80, 24, chrome: false, mascotMode: MascotMode.Footer))).IsFalse();
         await Assert.That(ContainsMascotFrame(StatusRowArt(99, 24, chrome: false, mascotMode: MascotMode.Footer))).IsFalse();
         await Assert.That(ContainsMascotFrame(StatusRowArt(100, 24, chrome: false, mascotMode: MascotMode.Footer))).IsTrue();
-        await Assert.That(ContainsMascotFrame(StatusRowArt(120, 36, chrome: false, mascotMode: MascotMode.Footer))).IsTrue();
+        await Assert.That(ContainsMascotFrame(StatusRowArt(120, 36, chrome: false, mascotMode: MascotMode.Footer))).IsFalse();
         await Assert.That(ContainsMascotFrame(StatusRowArt(160, 48, chrome: false, mascotMode: MascotMode.Footer))).IsTrue();
 
         // Chrome on: live 80-column floor.
         await Assert.That(ContainsMascotFrame(StatusRowArt(79, 24, chrome: true, mascotMode: MascotMode.Footer))).IsFalse();
         await Assert.That(ContainsMascotFrame(StatusRowArt(80, 24, chrome: true, mascotMode: MascotMode.Footer))).IsTrue();
-        await Assert.That(ContainsMascotFrame(StatusRowArt(120, 36, chrome: true, mascotMode: MascotMode.Footer))).IsTrue();
+        await Assert.That(ContainsMascotFrame(StatusRowArt(120, 36, chrome: true, mascotMode: MascotMode.Footer))).IsFalse();
         await Assert.That(ContainsMascotFrame(StatusRowArt(160, 48, chrome: true, mascotMode: MascotMode.Footer))).IsTrue();
 
         var panelScreen = BuildScreen(120, 36, chrome: true, mascotMode: MascotMode.Panel, blocks: 6);

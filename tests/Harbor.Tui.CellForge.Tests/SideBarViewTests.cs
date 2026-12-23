@@ -110,12 +110,13 @@ public class SideBarViewTests
     }
 
     [Test]
-    public async Task Area_DocksRight_AboveStatusRow()
+    public async Task Area_DocksLeft_FullHeight()
     {
         var area = SideBarView.Area(160, 40);
         await Assert.That(area.Width).IsEqualTo(42);
-        await Assert.That(area.Right).IsEqualTo(160);
-        await Assert.That(area.Height).IsEqualTo(39);
+        await Assert.That(area.X).IsEqualTo(0);
+        await Assert.That(area.Right).IsEqualTo(42);
+        await Assert.That(area.Height).IsEqualTo(40);
     }
 
     [Test]

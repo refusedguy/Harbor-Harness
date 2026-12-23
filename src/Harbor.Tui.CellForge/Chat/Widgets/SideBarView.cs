@@ -166,18 +166,20 @@ public static class SideBarView
         var fillStyle = new CellStyle(bg: ChatPalette.Panel);
         buffer.Fill(rect, Cell.From(new Rune(' '), fillStyle));
 
-        // Small rects during the sidebar show/hide glide still get the panel
-        // fill above; skip the section chrome until enough room for a title.
-        if (rect.Width < 12 || rect.Height < 6)
-        {
-            return;
-        }
-
-        // Left hairline — the sidebar's separator from the chat column.
+        // Left hairline — the sidebar's separator from the chat column. It
+        // always runs the full resolved height to the viewport floor, including
+        // tiny glide frames where only the border fit.
         var borderStyle = new CellStyle(ChatPalette.Border, ChatPalette.Panel);
         for (int row = rect.Y; row < rect.Bottom; row++)
         {
             buffer.At(rect.X, row) = Cell.From(new Rune('│'), borderStyle);
+        }
+
+        // Small rects during the sidebar show/hide glide still get the panel
+        // fill and border above; skip the section chrome until enough room.
+        if (rect.Width < 12 || rect.Height < 6)
+        {
+            return;
         }
 
         int labelX = rect.X + 2;
@@ -1072,9 +1074,9 @@ public static class SideBarView
         }
     }
 
-    /// <summary>42-column sidebar area docked to the right edge above the status row.</summary>
+    /// <summary>42-column sidebar area docked to the left edge, full viewport height.</summary>
     public static Rect Area(int terminalWidth, int terminalHeight) =>
-        new(terminalWidth - SideBarLayout.DefaultWidth, 0, SideBarLayout.DefaultWidth, Math.Max(0, terminalHeight - 1));
+        new(0, 0, Math.Min(SideBarLayout.DefaultWidth, Math.Max(0, terminalWidth)), Math.Max(0, terminalHeight));
 
     /// <summary>
     ///     Projects <see cref="UiState"/> session data into a <see cref="SideBarState"/>.
@@ -1344,6 +1346,9 @@ public static class SideBarLayout
 
     /// <summary>Compact-chrome height threshold: shorter terminals drop the sidebar.</summary>
     public const int AutoShowMinHeight = 30;
+
+    /// <summary>Fixed bottom rows reserved for the sidebar mascot dock (bubble + art).</summary>
+    public const int MascotDockRows = 14;
 
     /// <summary>True when the terminal is wide enough to dock the sidebar.</summary>
     public static bool ShouldShow(int terminalWidth) => terminalWidth >= AutoShowMinWidth;
