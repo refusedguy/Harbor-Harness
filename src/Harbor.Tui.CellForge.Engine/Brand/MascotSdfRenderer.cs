@@ -2232,7 +2232,7 @@ internal sealed class MascotSdfRenderer
                 }
             }
 
-            if (MathF.Abs(model.X - lookX) < 0.020f && MathF.Abs(model.Y - (0.129f + lookY)) < 0.012f)
+            if (MathF.Abs(model.X - lookX) < 0.032f && MathF.Abs(model.Y - (0.129f + lookY)) < 0.030f)
             {
                 color = MascotColorMath.Opaque(0x0B1018u);
             }
@@ -2241,7 +2241,7 @@ internal sealed class MascotSdfRenderer
                 && MathF.Abs(model.X) > 0.124f
                 && MathF.Abs(model.X) < 0.190f)
             {
-                color = MascotColorMath.Opaque(0x0B1018u);
+                color = MascotColorMath.Opaque(0x38BDF8u);
             }
         }
         else
