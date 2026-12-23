@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Welcome;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -15,6 +16,16 @@ public sealed class ChatTimelinePanel : Rendering.Panel
 
     /// <summary>Empty-session welcome splash painted inside this timeline rect.</summary>
     public WelcomeSplashPanel Welcome { get; } = new();
+
+    /// <summary>
+    /// Full-viewport welcome stage (T4a). Not painted here yet: T4b/T6 wire
+    /// <see cref="WelcomeStagePanel.PaintStage"/> from the frame renderer with
+    /// a <see cref="WelcomeStageFrame"/> (scene id, clock, reduced motion,
+    /// fallback mode) and the live composer, then hide timeline, composer,
+    /// status and sidebar chrome for the Welcome mode. <see cref="Welcome"/>
+    /// stays the legacy timeline-local splash until that swap lands.
+    /// </summary>
+    public WelcomeStagePanel Stage { get; } = new();
 
     /// <summary>Deterministic test seam: when set, every paint reads this tick instead of advancing.</summary>
     internal long? FixedTick { get; set; }
