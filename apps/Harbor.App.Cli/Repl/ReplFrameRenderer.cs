@@ -63,9 +63,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     private bool _welcomeStagePainted;
     private int _transitionCols = -1;
     private int _transitionRows = -1;
-    private bool WelcomeStageAnimating =>
-        host.Screen.Timeline.Welcome.Enabled
+    private bool WelcomeEmpty =>
+        host._timeline.Count == 0
         && host._replStore.State.Chat.Lines.Length == 0
+        && host.Screen.Timeline.Welcome.Enabled;
+
+    private bool WelcomeStageAnimating =>
+        WelcomeEmpty
         && !MotionPreference.ReducedMotion;
 
     /// <summary>
@@ -243,7 +247,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ApplySidebarResizePolicy(cols);
         // Welcome owns the full viewport through ChatScreenMode.Welcome; the
         // workspace chrome is hidden until the first prompt lands.
-        bool welcomeActive = host._replStore.State.Chat.Lines.Length == 0 && host.Screen.Timeline.Welcome.Enabled;
+        bool welcomeActive = WelcomeEmpty;
         bool leavingWelcome = !welcomeActive && host.Screen.Mode == ChatScreenMode.Welcome;
         if (welcomeActive)
         {
@@ -479,6 +483,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeStagePanel stage = host.Screen.Timeline.Stage;
         WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
         stage.InputCard.ModelLine = legacy.ModelLine;
+        stage.InputCard.Hints = host.ConnectionBannerText ?? WelcomeInputCard.DefaultHints;
         stage.ArtStyle = legacy.ArtStyle;
         stage.SceneId = host.ResolvedWelcomeScene;
         stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(

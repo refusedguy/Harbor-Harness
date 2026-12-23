@@ -42,6 +42,8 @@ public sealed class WelcomeStageKittyTiles
     private byte _sceneWater;
     private byte _sceneParticles;
     private byte _sceneMascot;
+    private byte _scenePostFx;
+    private uint[] _postFxRow = [];
 
     /// <summary>Number of tiles placed on the last painted frame.</summary>
     public int TileCount { get; private set; }
@@ -230,6 +232,7 @@ public sealed class WelcomeStageKittyTiles
         byte water = Quantize(intensities.Water);
         byte particles = Quantize(intensities.Particles);
         byte mascot = Quantize(intensities.Mascot);
+        byte postFx = Quantize(intensities.PostFx);
         uint ink = Project(theme.Text);
         uint paper = Project(theme.Background);
         uint accent = Project(theme.Accent);
@@ -244,6 +247,7 @@ public sealed class WelcomeStageKittyTiles
             && _sceneWater == water
             && _sceneParticles == particles
             && _sceneMascot == mascot
+            && _scenePostFx == postFx
             && _sceneInk == ink
             && _scenePaper == paper
             && _sceneAccent == accent)
@@ -278,6 +282,11 @@ public sealed class WelcomeStageKittyTiles
             stage.ArtStyle,
             intensities);
         stage.SceneRenderer.Render(_sceneCanvas, frame.SceneId, sceneFrame);
+        if (!reduced && postFx > 0)
+        {
+            ApplyRasterPostFx(_sceneCanvas, intensities.PostFx, bucket, paper);
+        }
+
         _canvasHash = _sceneCanvas.ComputeHash();
         _sceneValid = true;
         _sceneId = frame.SceneId;
@@ -290,6 +299,7 @@ public sealed class WelcomeStageKittyTiles
         _sceneWater = water;
         _sceneParticles = particles;
         _sceneMascot = mascot;
+        _scenePostFx = postFx;
         _sceneInk = ink;
         _scenePaper = paper;
         _sceneAccent = accent;
@@ -344,6 +354,66 @@ public sealed class WelcomeStageKittyTiles
             out byte[]? payload)
             ? payload
             : null;
+    }
+
+
+    /// <summary>
+    /// Raster twin of the cell post-effect: sparse horizontal row shear plus
+    /// dark tear rows on the scene bitmap before it is tiled around the overlay.
+    /// Overlay cells are never part of any tile, so logo/card/text stay clean.
+    /// </summary>
+    private void ApplyRasterPostFx(Canvas canvas, float intensity, long timeMs, uint paper)
+    {
+        int width = canvas.Width;
+        int height = canvas.Height;
+        if (width <= 0 || height <= 0 || intensity <= 0f)
+        {
+            return;
+        }
+
+        float clamped = Math.Clamp(intensity, 0f, 1f);
+        long bucket = timeMs / 90;
+        int scale = Math.Max(1, width / 150);
+        int maxShift = Math.Max(1, (int)((3f * clamped) + 0.5f) * scale);
+        if (_postFxRow.Length < width)
+        {
+            _postFxRow = new uint[width];
+        }
+
+        Span<uint> pixels = canvas.Pixels;
+        for (int y = 0; y < height; y++)
+        {
+            uint hash = PostFxMix((uint)y, (uint)bucket, 0x51u);
+            int shift = (int)(hash % (uint)((maxShift * 2) + 1)) - maxShift;
+            bool tearRow = (hash & 0x1Fu) == 0u && clamped > 0.4f;
+            if (shift == 0 && !tearRow)
+            {
+                continue;
+            }
+
+            int rowStart = y * width;
+            pixels.Slice(rowStart, width).CopyTo(_postFxRow);
+            for (int x = 0; x < width; x++)
+            {
+                int sourceX = Math.Clamp(x - shift, 0, width - 1);
+                uint source = _postFxRow[sourceX];
+                if (tearRow && (PostFxMix((uint)x, (uint)y, (uint)bucket) & 0x7u) == 0u)
+                {
+                    source = paper;
+                }
+
+                pixels[rowStart + x] = source;
+            }
+        }
+    }
+
+    private static uint PostFxMix(uint x, uint y, uint z)
+    {
+        uint h = (x * 374761393u) + (y * 668265263u) + (z * 2246822519u);
+        h ^= h >> 13;
+        h *= 1274126177u;
+        h ^= h >> 16;
+        return h;
     }
 
     private static int SceneScaleX(Rect area) =>

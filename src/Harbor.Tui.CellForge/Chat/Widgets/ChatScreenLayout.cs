@@ -1382,7 +1382,7 @@ public sealed record ChatScreen(
         int timelineMinWidth = includeSidebar
             ? SideBarLayout.AutoShowMinWidth - SideBarLayout.DefaultWidth
             : 20;
-        var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: 10);
+        var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: int.MaxValue);
         var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50)
         {
             ShowCard = true,
