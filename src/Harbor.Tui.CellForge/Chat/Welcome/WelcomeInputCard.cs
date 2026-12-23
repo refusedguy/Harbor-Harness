@@ -111,13 +111,15 @@ public sealed class WelcomeInputCard
         }
 
         var card = new Rect(cardX, cardY, cardWidth, cardHeight);
+        int lineWidth = Math.Min(area.Width, Math.Max(cardWidth, 56));
+        int lineX = area.X + ((area.Width - lineWidth) / 2);
         return new WelcomeOverlayLayout(
             area,
             new Rect(logoX, logoY, logoWidth, logoHeight),
             card,
             ComposerCardPainter.ContentInset(card),
-            new Rect(cardX, modelY, cardWidth, 1),
-            new Rect(cardX, hintsY, cardWidth, 1));
+            new Rect(lineX, modelY, lineWidth, 1),
+            new Rect(lineX, hintsY, lineWidth, 1));
     }
 
     /// <summary>Paints logo, card and lines into <paramref name="buffer"/> over the scene.</summary>

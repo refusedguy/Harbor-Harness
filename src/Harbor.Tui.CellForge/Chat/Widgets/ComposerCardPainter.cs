@@ -15,10 +15,10 @@ namespace Harbor.Tui.CellForge.Widgets;
 public static class ComposerCardPainter
 {
     private static readonly Rune Space = new(' ');
-    private static readonly Rune TopLeft = new('╭');
-    private static readonly Rune TopRight = new('╮');
-    private static readonly Rune BottomLeft = new('╰');
-    private static readonly Rune BottomRight = new('╯');
+    private static readonly Rune TopLeft = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[0]);
+    private static readonly Rune TopRight = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[1]);
+    private static readonly Rune BottomLeft = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[2]);
+    private static readonly Rune BottomRight = new(PanelChrome.CornersFor(BoxStyle.RoundedPanel)[3]);
     private static readonly Rune Horizontal = new('─');
     private static readonly Rune Vertical = new('│');
     private static readonly Rune AccentBar = new('▌');
@@ -426,10 +426,10 @@ public static class ComposerCardPainter
         int y1 = card.Y;
         int x2 = card.Right - 1;
         int y2 = card.Bottom - 1;
-        buffer.SetRune(x1, y1, new Rune('╭'), border);
-        buffer.SetRune(x2, y1, new Rune('╮'), border);
-        buffer.SetRune(x1, y2, new Rune('╰'), border);
-        buffer.SetRune(x2, y2, new Rune('╯'), border);
+        buffer.SetRune(x1, y1, TopLeft, in border);
+        buffer.SetRune(x2, y1, TopRight, in border);
+        buffer.SetRune(x1, y2, BottomLeft, in border);
+        buffer.SetRune(x2, y2, BottomRight, in border);
 
         var rule = new Rune(PanelChrome.RuleGlyph);
         for (int x = x1 + 1; x < x2; x++)

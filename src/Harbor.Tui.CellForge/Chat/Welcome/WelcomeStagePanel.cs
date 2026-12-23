@@ -308,7 +308,8 @@ public sealed class WelcomeStagePanel
     {
         int absX = clipped.X + x;
         int absY = clipped.Y + y;
-        return Contains(layout.Logo, absX, absY)
+        return Contains(layout.Stack, absX, absY)
+            || Contains(layout.Logo, absX, absY)
             || Contains(layout.Card, absX, absY)
             || Contains(layout.ModelLine, absX, absY)
             || Contains(layout.Hints, absX, absY);

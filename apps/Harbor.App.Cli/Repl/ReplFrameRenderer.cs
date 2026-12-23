@@ -65,7 +65,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     private int _transitionRows = -1;
     private bool WelcomeStageAnimating =>
         host.Screen.Timeline.Welcome.Enabled
-        && host._timeline.Count == 0
+        && host._replStore.State.Chat.Lines.Length == 0
         && !MotionPreference.ReducedMotion;
 
     /// <summary>
@@ -243,7 +243,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ApplySidebarResizePolicy(cols);
         // Welcome owns the full viewport through ChatScreenMode.Welcome; the
         // workspace chrome is hidden until the first prompt lands.
-        bool welcomeActive = host._timeline.Count == 0 && host.Screen.Timeline.Welcome.Enabled;
+        bool welcomeActive = host._replStore.State.Chat.Lines.Length == 0 && host.Screen.Timeline.Welcome.Enabled;
         bool leavingWelcome = !welcomeActive && host.Screen.Mode == ChatScreenMode.Welcome;
         if (welcomeActive)
         {
