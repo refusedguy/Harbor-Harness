@@ -369,8 +369,7 @@ public sealed class WelcomeTransitionController
 
     private void BlendSnapshot(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, EngineCells.Rect area, float p)
     {
-        EngineCells.Rect clipped = Clip(area, buffer.Cols, buffer.Rows)
-            .Intersect(new EngineCells.Rect(0, 0, snapshot.Cols, snapshot.Rows));
+        EngineCells.Rect clipped = area.Intersect(new EngineCells.Rect(0, 0, snapshot.Cols, snapshot.Rows));
         if (clipped.Width <= 0 || clipped.Height <= 0)
         {
             return;
