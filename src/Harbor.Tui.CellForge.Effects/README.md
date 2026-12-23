@@ -29,7 +29,8 @@ effect, scene and I/O code.
 - `EffectRng` - deterministic xorshift generator seeded per effect.
 - Effects: `FadeTo`, `FadeFrom`, `FadeToFg`, `FadeFromFg`, `PaintBg`,
   `Dissolve`, `Coalesce`, `SweepIn`, `SweepOut`, `SlideIn`, `SlideOut`,
-  `Expand`, `Stretch` and the `WideCellGuard` pair-repair helper.
+  `Expand`, `Stretch`, `GlitchEffect`, `SnapshotCrossfade` and the
+  `WideCellGuard` pair-repair helper.
 
 ## Wiring
 
