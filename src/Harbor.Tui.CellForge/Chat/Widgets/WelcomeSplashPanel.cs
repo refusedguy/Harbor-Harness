@@ -449,6 +449,8 @@ public sealed class WelcomeSplashPanel
         PackedColor beamBright = ProjectRgb(0xFD, 0xE6, 0x8A);
         PackedColor ring = ProjectRgb(0x67, 0xE8, 0xF9);
         PackedColor spark = ProjectRgb(0xD9, 0xF5, 0xFF);
+        PackedColor canvasBg = ProjectColor(ChatPalette.Bg);
+        int fadeCols = Math.Min(4, Math.Max(1, water.Width / 8));
         for (int row = 0; row < water.Height; row++)
         {
             int y = water.Y + row;
@@ -525,6 +527,12 @@ public sealed class WelcomeSplashPanel
                         }
                     }
                 }
+
+                int edgeCol = Math.Min(col, water.Width - 1 - col);
+                float edgeFade = Math.Clamp((edgeCol + 0.5f) / fadeCols, 0f, 1f);
+                edgeFade = edgeFade * edgeFade * (3f - (2f * edgeFade));
+                fg = BlendColor(canvasBg, fg, edgeFade);
+                bg = BlendColor(canvasBg, bg, edgeFade);
 
                 if (row == 0)
                 {

@@ -283,7 +283,7 @@ internal sealed class MascotSdfRenderer
         bool water = !input.HideWater && (custom ? scene.CustomModel!.Water : true);
         if (water)
         {
-            RenderWater(pixelW, pixelH, sceneH, scene, _pixels, MaxPixelWidth);
+            RenderWater(pixelW, pixelH, sceneH, scene, _pixels, MaxPixelWidth, cellInset: true);
         }
 
         _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth, sceneH, 2);
@@ -848,11 +848,19 @@ internal sealed class MascotSdfRenderer
         int sceneH,
         MascotSceneParams scene,
         uint[] pixels,
-        int stride)
+        int stride,
+        bool cellInset = false)
     {
         float time = scene.ReducedMotion ? 0f : scene.Time;
         int waterRows = pixelH - sceneH;
         if (waterRows <= 0 || pixelW <= 0)
+        {
+            return;
+        }
+
+        int insetX = cellInset ? 2 : 0;
+        int maxPy = pixelH - (cellInset ? 1 : 0);
+        if (pixelW <= insetX * 2 || sceneH >= maxPy)
         {
             return;
         }
@@ -871,7 +879,7 @@ internal sealed class MascotSdfRenderer
             beamCenter += MathF.Sin(time * 1.1f) * pixelW * 0.055f;
         }
 
-        for (int px = 0; px < pixelW; px++)
+        for (int px = insetX; px < pixelW - insetX; px++)
         {
             float nx = px * 0.15f;
             float wave = (0.55f * MathF.Sin(nx + (time * 3.4f)))
@@ -879,12 +887,12 @@ internal sealed class MascotSdfRenderer
                 + (0.13f * MathF.Sin((nx * 1.7f) + (time * 4.2f)));
             float crest01 = Math.Clamp((wave * 0.5f) + 0.5f, 0f, 1f);
             int surfaceRow = sceneH + (int)MathF.Round((1f - crest01) * waveScale);
-            surfaceRow = Math.Clamp(surfaceRow, sceneH, pixelH - 1);
+            surfaceRow = Math.Clamp(surfaceRow, sceneH, maxPy - 1);
             float beamDist = MathF.Abs(px - beamCenter);
             float beam = Math.Clamp(1f - (beamDist / MathF.Max(4f, pixelW * 0.065f)), 0f, 1f);
             beam *= beam;
 
-            for (int py = sceneH; py < pixelH; py++)
+            for (int py = sceneH; py < maxPy; py++)
             {
                 if (py < surfaceRow)
                 {
