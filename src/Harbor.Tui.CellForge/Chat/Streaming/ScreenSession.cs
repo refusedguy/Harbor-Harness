@@ -29,6 +29,7 @@ public sealed class ScreenSession
     private bool _eraseBeforeNextFrame;
     private Func<long>? _deltaClock;
     private long _lastEffectClockMs = -1;
+    private bool _effectSettlePending;
 
     // R6 frame contract (ratatui draw order): cursor requested for the
     // in-flight frame — placed after the diff, before the backend write.
@@ -356,6 +357,7 @@ public sealed class ScreenSession
         _paint.InvalidateAll();
         _engine.Front.InvalidateAll();
         _engine.ClearHints();
+        _effectSettlePending = false;
         // A different grid means the terminal may no longer hold our bitmaps.
         Images.InvalidateEmitted();
 
@@ -387,6 +389,7 @@ public sealed class ScreenSession
         _paint.InvalidateAll();
         _engine.Front.InvalidateAll();
         _engine.ClearHints();
+        _effectSettlePending = false;
         // A resize reflows the terminal's own cell grid, so the bitmaps we
         // placed are no longer guaranteed to sit where we left them. Any
         // geometry change can preserve or reflow old terminal cells (growth
@@ -606,6 +609,17 @@ public sealed class ScreenSession
     {
         if (!PreDiffEffects.IsRunning)
         {
+            if (_effectSettlePending)
+            {
+                // The first frame after the effect finished repaints fully so
+                // no cell left behind by the last transformed frame survives.
+                _effectSettlePending = false;
+                _back.InvalidateAll();
+                _engine.ClearHints();
+                LastEffectState = new EffectFrameState(false, 0f, Settled: true);
+                return;
+            }
+
             LastEffectState = new EffectFrameState(false, 0f);
             return;
         }
@@ -614,7 +628,9 @@ public sealed class ScreenSession
         PreDiffEffects.Process(deltaMs, _back, new EngineCells.Rect(0, 0, _back.Cols, _back.Rows));
         _back.InvalidateAll();
         _engine.ClearHints();
-        LastEffectState = new EffectFrameState(true, deltaMs);
+        bool settled = !PreDiffEffects.IsRunning;
+        _effectSettlePending = settled;
+        LastEffectState = new EffectFrameState(true, deltaMs, Settled: settled);
     }
 
     private float NextEffectDeltaMs()
@@ -762,4 +778,4 @@ public sealed class ScreenSession
 }
 
 /// <summary>Frame-level state of the pre-diff effect stage.</summary>
-public readonly record struct EffectFrameState(bool Active, float DeltaMs);
+public readonly record struct EffectFrameState(bool Active, float DeltaMs, bool Settled = false);

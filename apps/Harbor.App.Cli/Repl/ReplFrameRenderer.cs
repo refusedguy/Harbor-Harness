@@ -4,6 +4,7 @@ using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Application.Configuration;
 using Harbor.DesignSystem;
 using Harbor.Hosting.Themes;
+using Harbor.Tui.CellForge;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Ui.Framework.Projection;
@@ -13,6 +14,9 @@ using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Tui.CellForge.Welcome;
+using Harbor.Tui.CellForge.Raster;
+using Harbor.Tui.CellForge.Raster.Welcome;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Providers;
 // #436: same shared-name pins as Harbor.Tui.CellForge/GlobalUsings.cs — the
@@ -54,6 +58,15 @@ namespace Harbor.App.Cli.Repl;
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
     private DecscusrCursorShape.Shape? _lastCursorShape;
+    private readonly WelcomeTransitionController _welcomeTransition = new();
+    private readonly WelcomeStageKittyTiles _welcomeTiles = new();
+    private bool _welcomeStagePainted;
+    private int _transitionCols = -1;
+    private int _transitionRows = -1;
+    private bool WelcomeStageAnimating =>
+        host.Screen.Timeline.Welcome.Enabled
+        && host._timeline.Count == 0
+        && !MotionPreference.ReducedMotion;
 
     /// <summary>
     /// ENG7 (issue #278) gated frame — render on tick, not on event. A wake
@@ -84,6 +97,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             || host.Screen.Status.IsAnimating
             || host.Screen.Composer.IsAnimating
             || !host.Screen.Toasts.IsEmpty
+            || WelcomeStageAnimating
+            || _welcomeTransition.IsActive
             || cols != host._lastFrameCols
             || rows != host._lastFrameRows;
 
@@ -184,6 +199,14 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal async ValueTask RenderFrameAsync(CancellationToken ct)
     {
         host.ScreenSession.CheckAutoSize();
+        int cols = host.ScreenSession.CurrentCols;
+        int rows = host.ScreenSession.CurrentRows;
+        if (_welcomeTransition.IsActive && (cols != _transitionCols || rows != _transitionRows))
+        {
+            _welcomeTransition.Cancel(host.ScreenSession);
+            _welcomeTiles.Reset();
+        }
+
         if (host._mascotReloadRequested)
         {
             host._mascotReloadRequested = false;
@@ -217,13 +240,20 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             }
         }
 
-        int cols = host.ScreenSession.CurrentCols;
-        int rows = host.ScreenSession.CurrentRows;
         host.Lifecycle.ApplySidebarResizePolicy(cols);
-        // Welcome Splash owns the full viewport: hide the empty sidebar (and
-        // the duplicate sidebar mascot) until the first prompt lands.
-        bool welcomeEmpty = host._timeline.Count == 0 && host.Screen.Timeline.Welcome.Enabled;
-        host.Screen.SetWelcomeSidebarHidden(welcomeEmpty);
+        // Welcome owns the full viewport through ChatScreenMode.Welcome; the
+        // workspace chrome is hidden until the first prompt lands.
+        bool welcomeActive = host._timeline.Count == 0 && host.Screen.Timeline.Welcome.Enabled;
+        bool leavingWelcome = !welcomeActive && host.Screen.Mode == ChatScreenMode.Welcome;
+        if (welcomeActive)
+        {
+            host.Screen.SetMode(ChatScreenMode.Welcome);
+        }
+        else
+        {
+            host.Screen.SetMode(ChatScreenMode.Workspace);
+            host.Screen.SetWelcomeSidebarHidden(false);
+        }
         // Issue #389: claim the strip's rows before the solve, so it is part of
         // this frame's layout rather than a post-paint overlay, and so a resize
         // re-derives the row count from the new height.
@@ -232,9 +262,31 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // only paints the snapshot — same TEA mirror as the tab strip above.
         host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
         host.Screen.Tree.Solve(cols, rows);
+        if (leavingWelcome)
+        {
+            if (host.WelcomeTransitionEnabled && _welcomeStagePainted)
+            {
+                WelcomeTransitionLayout layout = WelcomeTransitionLayout.From(
+                    host.Screen, host.Screen.Timeline.Stage.LastLayout);
+                _welcomeTransition.Begin(host.ScreenSession, layout, MotionPreference.ReducedMotion);
+                if (_welcomeTransition.IsActive)
+                {
+                    _transitionCols = cols;
+                    _transitionRows = rows;
+                }
+            }
+            else
+            {
+                _welcomeTransition.Cancel(host.ScreenSession);
+            }
+
+            _welcomeTiles.Reset();
+            _welcomeStagePainted = false;
+        }
+
         if (host.Screen.Mascot is { } solvedMascot)
         {
-            host.Screen.Status.FooterMascotEnabled = !welcomeEmpty && solvedMascot.Rect.Height <= 0;
+            host.Screen.Status.FooterMascotEnabled = !welcomeActive && solvedMascot.Rect.Height <= 0;
         }
 
         // CF-D-002: feed projected state from the view-model snapshot so
@@ -363,6 +415,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host._palette.Hide();
         }
 
+        bool welcomeOverlay = HasNonInputOverlay();
+        if (welcomeActive)
+        {
+            PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
+        }
+
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the
@@ -393,10 +451,53 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        ApplyFrameDamageHints(cols);
+        if (welcomeActive || _welcomeTransition.IsActive)
+        {
+            host.ScreenSession.DamageAll();
+        }
+        else
+        {
+            ApplyFrameDamageHints(cols);
+        }
+
         host.Lifecycle.ArmGateGlow();
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
+        if (welcomeActive && !MotionPreference.ReducedMotion)
+        {
+            host._wake.Writer.TryWrite(null);
+        }
+
+        if (_welcomeTransition.IsActive)
+        {
+            host._wake.Writer.TryWrite(null);
+        }
+    }
+
+    private void PaintWelcomeStage(int cols, int rows, long nowMs, bool overlayUp)
+    {
+        WelcomeStagePanel stage = host.Screen.Timeline.Stage;
+        WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
+        stage.InputCard.ModelLine = legacy.ModelLine;
+        stage.ArtStyle = legacy.ArtStyle;
+        if (WelcomeSceneCatalog.TryParse(host.Settings.Controller.Current.WelcomeScene, out WelcomeSceneId sceneId))
+        {
+            stage.SceneId = sceneId;
+        }
+
+        bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
+        stage.KittyAvailable = kitty;
+        var area = new Rect(0, 0, cols, rows);
+        var frame = new WelcomeStageFrame(
+            stage.SceneId,
+            nowMs,
+            MotionPreference.ReducedMotion,
+            CellFallbackMode.HalfBlock,
+            TrueColor: true,
+            Focused: host._windowFocused && !overlayUp);
+        stage.PaintStage(host.ScreenSession.PaintBuffer, area, frame, host._composer);
+        _welcomeTiles.Paint(host.ScreenSession.Images, stage, frame, area, kitty && !overlayUp);
+        _welcomeStagePainted = true;
     }
 
     private bool HasNonInputOverlay() =>

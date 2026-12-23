@@ -296,6 +296,7 @@ public class AttachTests
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController());
+        runner.WelcomeTransitionEnabled = false;
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         Task<int> run = runner.RunAsync(cts.Token);
