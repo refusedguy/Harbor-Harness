@@ -1,13 +1,18 @@
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Raster;
 
-/// <summary>Adapts the engine high-resolution mascot renderer into a scene layer.</summary>
+/// <summary>
+/// Adapts the engine high-resolution mascot renderer into a scene layer.
+/// Transparent source pixels leave the canvas untouched. Pixels inside a
+/// keep-out rectangle are never written, so scene overlays stay clear.
+/// </summary>
 public sealed class MascotLayer
 {
     private readonly MascotHiResRenderer _renderer;
 
-    /// <summary>Creates a mascot layer with the given source pixel dimensions.</summary>
+    /// <summary>Creates a mascot layer with the given source pixel dimensions (clamped by the engine renderer).</summary>
     public MascotLayer(
         int width = MascotHiResRenderer.DefaultWidth,
         int height = MascotHiResRenderer.DefaultHeight)
@@ -24,13 +29,68 @@ public sealed class MascotLayer
     /// <summary>Hash of the last rendered source frame.</summary>
     public ulong FrameHash => _renderer.FrameHash;
 
-    /// <summary>Renders and blits the mascot into <paramref name="canvas"/> at the given position.</summary>
-    public void Render(Canvas canvas, in MascotHiResScene scene, int x, int y)
+    /// <summary>Pixels of the last rendered source frame, packed ARGB.</summary>
+    public ReadOnlySpan<uint> LastPixels => _renderer.Pixels;
+
+    /// <summary>Resizes the source renderer. The next render reports a new frame.</summary>
+    public void Resize(int width, int height) => _renderer.Resize(width, height);
+
+    /// <summary>Renders and blits the mascot 1:1 into <paramref name="canvas"/> at (x,y).</summary>
+    public void Render(Canvas canvas, in MascotHiResScene scene, int x, int y) =>
+        Render(canvas, scene, new Rect(x, y, Width, Height), default);
+
+    /// <summary>
+    /// Renders the mascot nearest-neighbour scaled into <paramref name="destination"/>
+    /// (canvas pixels) and blits it over the canvas. <paramref name="keepOut"/> uses the
+    /// same canvas coordinates; an empty rect disables it. Reduced-motion scenes render
+    /// at time zero through the engine renderer.
+    /// </summary>
+    public void Render(Canvas canvas, in MascotHiResScene scene, Rect destination, Rect keepOut = default)
     {
         ArgumentNullException.ThrowIfNull(canvas);
-        _ = scene;
-        _ = x;
-        _ = y;
-        throw new NotImplementedException("MascotLayer rendering is implemented by T2.");
+        if (destination.Width <= 0 || destination.Height <= 0)
+        {
+            return;
+        }
+
+        MascotHiResScene effective = scene.ReducedMotion ? scene with { Time = 0f } : scene;
+        _renderer.Render(effective);
+        ReadOnlySpan<uint> source = _renderer.Pixels;
+        int sourceWidth = _renderer.Width;
+        int sourceHeight = _renderer.Height;
+        for (int dy = 0; dy < destination.Height; dy++)
+        {
+            int canvasY = destination.Y + dy;
+            if ((uint)canvasY >= (uint)canvas.Height)
+            {
+                continue;
+            }
+
+            int sy = (dy * sourceHeight) / destination.Height;
+            int sourceRow = sy * sourceWidth;
+            for (int dx = 0; dx < destination.Width; dx++)
+            {
+                int canvasX = destination.X + dx;
+                if ((uint)canvasX >= (uint)canvas.Width)
+                {
+                    continue;
+                }
+
+                if (keepOut.Width > 0 && keepOut.Height > 0 && keepOut.Contains(canvasX, canvasY))
+                {
+                    continue;
+                }
+
+                int sx = (dx * sourceWidth) / destination.Width;
+                uint pixel = source[sourceRow + sx];
+                if ((pixel >> 24) != 0)
+                {
+                    canvas.Plot(canvasX, canvasY, pixel);
+                }
+            }
+        }
     }
+
+    /// <summary>Encodes the last rendered mascot frame as PNG through the engine encoder.</summary>
+    public byte[] EncodePng() => _renderer.EncodePng();
 }
