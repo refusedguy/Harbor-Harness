@@ -480,10 +480,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
         stage.InputCard.ModelLine = legacy.ModelLine;
         stage.ArtStyle = legacy.ArtStyle;
-        if (WelcomeSceneCatalog.TryParse(host.Settings.Controller.Current.WelcomeScene, out WelcomeSceneId sceneId))
-        {
-            stage.SceneId = sceneId;
-        }
+        stage.SceneId = host.ResolvedWelcomeScene;
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
+            host.Settings.Controller.Current.WelcomeEffects,
+            MotionPreference.ReducedMotion));
 
         bool kitty = host._inlineImage == InlineImageKind.KittyApc && host.ScreenSession.Images.Enabled;
         stage.KittyAvailable = kitty;

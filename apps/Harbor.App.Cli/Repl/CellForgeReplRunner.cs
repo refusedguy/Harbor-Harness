@@ -40,7 +40,6 @@ using Harbor.Tui.CellForge.Widgets;
 using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Raster.Welcome;
-using Harbor.Tui.CellForge.Welcome;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
@@ -785,10 +784,8 @@ internal sealed class CellForgeReplRunner(
         WelcomeStagePanel stage = Screen.Timeline.Stage;
         stage.InputCard.ModelLine = modelLine;
         stage.ArtStyle = current.MascotStyle;
-        if (WelcomeSceneCatalog.TryParse(current.WelcomeScene, out var sceneId))
-        {
-            stage.SceneId = sceneId;
-        }
+        stage.SceneId = ResolvedWelcomeScene;
+        ApplyWelcomeStageLayers(current);
 
         _ = MascotQuipsEngine.OnWelcome();
     }
@@ -977,6 +974,17 @@ internal sealed class CellForgeReplRunner(
         {
             _ = Settings.Controller.Update(current with { LastWelcomeScene = wire });
         }
+
+        ApplyWelcomeStageLayers(current);
+        Screen.Timeline.Stage.SceneId = ResolvedWelcomeScene;
+        Screen.Timeline.Stage.InvalidateSceneCache();
+    }
+
+    private void ApplyWelcomeStageLayers(UiSettings current)
+    {
+        WelcomeStagePanel stage = Screen.Timeline.Stage;
+        stage.SceneId = ResolvedWelcomeScene;
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, MotionPreference.ReducedMotion));
     }
 
     /// <summary>Applies persisted settings once before the first frame paints.</summary>
@@ -1009,10 +1017,17 @@ internal sealed class CellForgeReplRunner(
         }
 
         UpdateSidebarTokenMode(next.TokenMode);
-        if (!string.Equals(e.Previous.WelcomeScene, next.WelcomeScene, StringComparison.OrdinalIgnoreCase))
+        bool sceneAffecting = !string.Equals(e.Previous.WelcomeScene, next.WelcomeScene, StringComparison.OrdinalIgnoreCase)
+            || e.Previous.Mascot != next.Mascot
+            || !string.Equals(e.Previous.MascotCandidate, next.MascotCandidate, StringComparison.OrdinalIgnoreCase);
+        if (sceneAffecting)
         {
-            using RandomNumberGenerator rng = RandomNumberGenerator.Create();
-            ResolvedWelcomeScene = WelcomeScenePicker.Resolve(next, explicitMascot: null, rng);
+            ResolveAndPersistWelcomeScene(next);
+        }
+        else
+        {
+            ApplyWelcomeStageLayers(next);
+            Screen.Timeline.Stage.InvalidateSceneCache();
         }
 
         ApplyMascotSettings(next);
