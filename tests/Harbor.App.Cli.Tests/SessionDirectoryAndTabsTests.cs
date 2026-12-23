@@ -329,7 +329,10 @@ public class SessionDirectoryAndTabsTests
                 ShowDiagnostics: false,
                 ShowTrace: false,
                 MascotStyle: MascotArtStyle.HarborCel,
-                WelcomeBackdrop: WelcomeBackdropMode.Waves);
+                WelcomeBackdrop: WelcomeBackdropMode.Waves,
+                WelcomeScene: "drowned-keeper",
+                LastWelcomeScene: "transmission-01",
+                WelcomeEffects: WelcomeEffectsMode.Light);
 
             await Assert.That(store.Save(settings).IsSuccess).IsTrue();
             await Assert.That(store.Load().Value).IsEqualTo(settings);
@@ -341,6 +344,9 @@ public class SessionDirectoryAndTabsTests
             await Assert.That(config.Value.Settings.VimMode).IsTrue();
             await Assert.That(config.Value.Settings.MascotStyle).IsEqualTo("cel");
             await Assert.That(config.Value.Settings.WelcomeBackdrop).IsEqualTo("waves");
+            await Assert.That(config.Value.Settings.WelcomeScene).IsEqualTo("drowned-keeper");
+            await Assert.That(config.Value.Settings.LastWelcomeScene).IsEqualTo("transmission-01");
+            await Assert.That(config.Value.Settings.WelcomeEffects).IsEqualTo("light");
         }
         finally
         {

@@ -79,7 +79,11 @@ public sealed record UiDebugScenario(
     long? MascotTick = null,
     string MascotPack = "",
     string MascotStyle = "mix",
-    string WelcomeBackdrop = "swirl")
+    string WelcomeBackdrop = "swirl",
+    string WelcomeScene = "auto",
+    string WelcomeEffects = "full",
+    string LastWelcomeScene = "",
+    long? WelcomeTimeMs = null)
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
 }
@@ -160,6 +164,10 @@ public static class UiDebugScenarioParser
         long? mascotTick = null;
         string mascotStyle = "mix";
         string welcomeBackdrop = "swirl";
+        string welcomeScene = "auto";
+        string welcomeEffects = "full";
+        string lastWelcomeScene = string.Empty;
+        long? welcomeTimeMs = null;
         var steps = new List<UiDebugStep>();
 
         while (reader.Read())
@@ -175,7 +183,8 @@ public static class UiDebugScenarioParser
                     name, cols, rows, theme, reducedMotion, chrome, sidebar, tabs, mascot, grid, cellGrid,
                     model, provider, agent, sessionId, sessionTitle, contextWindow, steps,
                     welcome, quips, quipLocale, mascotPackFile, mascotCandidate, mascotState,
-                    mascotColor, mascotTick, mascotPack, mascotStyle, welcomeBackdrop));
+                    mascotColor, mascotTick, mascotPack, mascotStyle, welcomeBackdrop,
+                    welcomeScene, welcomeEffects, lastWelcomeScene, welcomeTimeMs));
             }
 
             if (reader.TokenType != JsonTokenType.PropertyName)
@@ -415,6 +424,38 @@ public static class UiDebugScenarioParser
                     }
 
                     welcomeBackdrop = backdropValue ?? "swirl";
+                    break;
+                case "welcomeScene":
+                    if (!TryString(ref reader, out string? sceneValue, out string? sceneError))
+                    {
+                        return Result.Failure<UiDebugScenario>(sceneError!);
+                    }
+
+                    welcomeScene = sceneValue ?? "auto";
+                    break;
+                case "welcomeEffects":
+                    if (!TryString(ref reader, out string? effectsValue, out string? effectsError))
+                    {
+                        return Result.Failure<UiDebugScenario>(effectsError!);
+                    }
+
+                    welcomeEffects = effectsValue ?? "full";
+                    break;
+                case "lastWelcomeScene":
+                    if (!TryString(ref reader, out string? lastSceneValue, out string? lastSceneError))
+                    {
+                        return Result.Failure<UiDebugScenario>(lastSceneError!);
+                    }
+
+                    lastWelcomeScene = lastSceneValue ?? string.Empty;
+                    break;
+                case "welcomeTimeMs":
+                    if (!TryNullableLong(ref reader, out long? welcomeTimeValue, out string? welcomeTimeError))
+                    {
+                        return Result.Failure<UiDebugScenario>(welcomeTimeError!);
+                    }
+
+                    welcomeTimeMs = welcomeTimeValue;
                     break;
                 case "steps":
                     if (reader.TokenType != JsonTokenType.StartArray)

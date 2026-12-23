@@ -51,6 +51,8 @@ public sealed class SettingsWindow
     private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
     private static readonly string[] MascotStyleChoices = [.. UiSettings.MascotStyleChoices];
     private static readonly string[] WelcomeBackdropChoices = [.. UiSettings.WelcomeBackdropChoices];
+    private static readonly string[] WelcomeSceneChoices = [.. UiSettings.WelcomeSceneChoices];
+    private static readonly string[] WelcomeEffectsChoices = [.. UiSettings.WelcomeEffectsChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
 
     private static readonly Control[][] ControlsByCategory =
@@ -72,6 +74,8 @@ public sealed class SettingsWindow
             new("resumeCwd", "Resume working directory", ControlKind.Toggle),
             new("mascotStyle", "Mascot style", ControlKind.Choice, MascotStyleChoices),
             new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
+            new("welcomeScene", "Welcome scene", ControlKind.Choice, WelcomeSceneChoices),
+            new("welcomeEffects", "Welcome effects", ControlKind.Choice, WelcomeEffectsChoices),
         ],
         [
             new("vim", "Vim mode", ControlKind.Toggle),
@@ -393,6 +397,8 @@ public sealed class SettingsWindow
             "resumeCwd" => current with { ResumeCwd = value == "1" },
             "mascotStyle" => current with { MascotStyle = UiSettings.ParseMascotStyle(value) },
             "welcomeBackdrop" => current with { WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(value) },
+            "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
+            "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
             "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
@@ -420,6 +426,8 @@ public sealed class SettingsWindow
         "resumeCwd" => settings.ResumeCwd ? "1" : "0",
         "mascotStyle" => UiSettings.ToWire(settings.MascotStyle),
         "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
+        "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
+        "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",

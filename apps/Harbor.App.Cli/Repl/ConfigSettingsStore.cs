@@ -49,7 +49,10 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
         MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate),
         MascotStyle: UiSettings.ParseMascotStyle(stored.MascotStyle),
-        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop));
+        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop),
+        WelcomeScene: UiSettings.ParseWelcomeScene(stored.WelcomeScene),
+        LastWelcomeScene: UiSettings.ParseLastWelcomeScene(stored.LastWelcomeScene),
+        WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects));
 
     public Result Save(UiSettings settings)
     {
@@ -84,6 +87,9 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 MascotCandidate = UiSettings.NormalizeMascotCandidate(settings.MascotCandidate),
                 MascotStyle = UiSettings.ToWire(settings.MascotStyle),
                 WelcomeBackdrop = UiSettings.ToWire(settings.WelcomeBackdrop),
+                WelcomeScene = UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
+                LastWelcomeScene = UiSettings.ParseLastWelcomeScene(settings.LastWelcomeScene),
+                WelcomeEffects = UiSettings.ToWire(settings.WelcomeEffects),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

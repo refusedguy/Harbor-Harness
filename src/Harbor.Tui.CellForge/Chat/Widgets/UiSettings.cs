@@ -44,6 +44,19 @@ public enum WelcomeBackdropMode : byte
     Confetti = 6,
 }
 
+/// <summary>Welcome stage effect intensity preset.</summary>
+public enum WelcomeEffectsMode : byte
+{
+    /// <summary>Clean scene root only; no animated effect layers.</summary>
+    Off = 0,
+
+    /// <summary>Animated layers on, optional post-effect low.</summary>
+    Light = 1,
+
+    /// <summary>Animated layers on, optional post-effect at default strength.</summary>
+    Full = 2,
+}
+
 /// <summary>
 /// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
 /// The presentation layer owns the model; the host owns the bytes through
@@ -68,7 +81,8 @@ public sealed record UiSettings(
     MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
     WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl,
     string WelcomeScene = "auto",
-    string LastWelcomeScene = "")
+    string LastWelcomeScene = "",
+    WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -106,6 +120,9 @@ public sealed record UiSettings(
     /// <summary>Welcome scene choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> WelcomeSceneChoices =
         ["auto", "beacon-heart", "seal-night-tide", "transmission-01", "drowned-keeper", "bosun-night-watch", "hermit-signal"];
+
+    /// <summary>Welcome effects choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeEffectsChoices = ["off", "light", "full"];
 
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
@@ -184,6 +201,29 @@ public sealed record UiSettings(
     /// <summary>Wire spelling of a concrete welcome scene id.</summary>
     public static string ToWire(Harbor.Tui.CellForge.Raster.Welcome.WelcomeSceneId scene) =>
         Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(scene);
+
+    /// <summary>Wire spelling of <see cref="WelcomeEffects"/>.</summary>
+    public static string ToWire(WelcomeEffectsMode mode) => mode switch
+    {
+        WelcomeEffectsMode.Off => "off",
+        WelcomeEffectsMode.Light => "light",
+        _ => "full",
+    };
+
+    /// <summary>Parses a persisted welcome-effects value; unknown values fall back to full.</summary>
+    public static WelcomeEffectsMode ParseWelcomeEffects(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "off" => WelcomeEffectsMode.Off,
+        "light" => WelcomeEffectsMode.Light,
+        _ => WelcomeEffectsMode.Full,
+    };
+
+    /// <summary>Canonical wire spelling of a persisted <c>lastWelcomeScene</c>; empty for unset or unknown values.</summary>
+    public static string ParseLastWelcomeScene(string? value)
+    {
+        string parsed = ParseWelcomeScene(value);
+        return parsed == "auto" ? string.Empty : parsed;
+    }
 
     /// <summary>Parses a quip mode wire value.</summary>
     public static MascotQuipMode ParseQuips(string? value) => value?.Trim().ToLowerInvariant() switch
