@@ -95,14 +95,17 @@ public sealed class EffectsTimerTests
         await Assert.That(first).IsNotEqualTo(0u);
         await Assert.That(b.Next()).IsEqualTo(first);
         var c = new EffectRng(12345u);
+        var d = new EffectRng(12345u);
         for (int i = 0; i < 32; i++)
         {
             uint value = c.Next();
-            await Assert.That(value).IsEqualTo(a.Next());
+            await Assert.That(value).IsEqualTo(d.Next());
             float f = c.NextFloat();
+            await Assert.That(f).IsEqualTo(d.NextFloat());
             await Assert.That(f).IsGreaterThanOrEqualTo(0f);
             await Assert.That(f).IsLessThan(1f);
             int n = c.NextInt(7);
+            await Assert.That(n).IsEqualTo(d.NextInt(7));
             await Assert.That(n).IsGreaterThanOrEqualTo(0);
             await Assert.That(n).IsLessThan(7);
         }

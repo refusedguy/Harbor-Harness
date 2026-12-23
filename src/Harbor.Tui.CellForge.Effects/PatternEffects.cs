@@ -42,6 +42,7 @@ public sealed class Coalesce : Effect
     private readonly EffectTimer _timer;
     private readonly Pattern _pattern;
     private readonly uint _seed;
+    private Cell[]? _snapshot;
 
     public Coalesce(
         float durationMs = 500f,
@@ -64,10 +65,16 @@ public sealed class Coalesce : Effect
     {
         _timer.Process(deltaMs);
         float threshold = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
-        PatternOps.Hide(buffer, area, Filter, _pattern, _seed, threshold, hideBelow: false);
+        Rect clipped = FadeOps.Clip(buffer, area);
+        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        PatternOps.Reveal(buffer, clipped, Filter, _pattern, _seed, threshold, snapshot);
     }
 
-    public override void Reset() => _timer.Reset();
+    public override void Reset()
+    {
+        _timer.Reset();
+        _snapshot = null;
+    }
 }
 
 internal static class PatternOps
@@ -92,6 +99,30 @@ internal static class PatternOps
                 float sample = sampler.Sample(x, y);
                 bool hide = hideBelow ? threshold >= 1f || sample < threshold : sample > threshold;
                 if (hide) cell = Cell.Blank;
+            }
+        }
+        WideCellGuard.Repair(buffer, clipped);
+    }
+
+    internal static void Reveal(
+        ScreenBuffer buffer,
+        Rect clipped,
+        CellFilter filter,
+        Pattern pattern,
+        uint seed,
+        float threshold,
+        Cell[] snapshot)
+    {
+        var sampler = new PatternSampler(pattern, clipped, seed);
+        for (int y = clipped.Y; y < clipped.Bottom; y++)
+        {
+            int row = (y - clipped.Y) * clipped.Width;
+            for (int x = clipped.X; x < clipped.Right; x++)
+            {
+                Cell source = snapshot[row + (x - clipped.X)];
+                if (!filter.Matches(in source, x, y, clipped)) continue;
+                bool hide = sampler.Sample(x, y) > threshold;
+                buffer.At(x, y) = hide ? Cell.Blank : source;
             }
         }
         WideCellGuard.Repair(buffer, clipped);

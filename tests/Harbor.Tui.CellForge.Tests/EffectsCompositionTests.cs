@@ -161,7 +161,7 @@ public sealed class EffectsCompositionTests
         var timerInner = new AlphaEffect();
         var timed = new RemapAlphaEffect(timerInner, new EffectTimer(100f), 0.2f, 1f);
         timed.Process(50f, buffer, rect);
-        await Assert.That(MathF.Abs(timerInner.LastAlpha - 0.4f)).IsLessThan(0.0001f);
+        await Assert.That(MathF.Abs(timerInner.LastAlpha - 0.6f)).IsLessThan(0.0001f);
     }
 
     private sealed class AlphaEffect : Effect

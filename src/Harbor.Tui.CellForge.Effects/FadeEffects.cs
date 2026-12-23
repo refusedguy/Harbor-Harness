@@ -37,6 +37,7 @@ public sealed class FadeFrom : Effect
 {
     private readonly EffectTimer _timer;
     private readonly float _start;
+    private Cell[]? _snapshot;
 
     public FadeFrom(float startAlpha, float durationMs = 300f, Ease ease = Ease.Linear, CellFilter filter = default)
         : base(default, filter)
@@ -54,10 +55,16 @@ public sealed class FadeFrom : Effect
         _timer.Process(deltaMs);
         float t = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
         float opacity = Math.Clamp((_start + ((1f - _start) * t)) * Alpha, 0f, 1f);
-        FadeOps.Apply(buffer, area, Filter, opacity);
+        Rect clipped = FadeOps.Clip(buffer, area);
+        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        FadeOps.ApplyFromSnapshot(buffer, clipped, Filter, snapshot, opacity);
     }
 
-    public override void Reset() => _timer.Reset();
+    public override void Reset()
+    {
+        _timer.Reset();
+        _snapshot = null;
+    }
 }
 
 /// <summary>Fades cell foregrounds toward a target color.</summary>
@@ -91,6 +98,7 @@ public sealed class FadeFromFg : Effect
 {
     private readonly EffectTimer _timer;
     private readonly PackedColor _start;
+    private Cell[]? _snapshot;
 
     public FadeFromFg(uint fgColor, float durationMs = 300f, Ease ease = Ease.Linear, CellFilter filter = default)
         : base(default, filter)
@@ -106,8 +114,14 @@ public sealed class FadeFromFg : Effect
     {
         _timer.Process(deltaMs);
         float t = Reversed ? 1f - _timer.Alpha : _timer.Alpha;
-        FadeOps.ApplyFg(buffer, area, Filter, _start, 1f - t);
+        Rect clipped = FadeOps.Clip(buffer, area);
+        Cell[] snapshot = FadeOps.EnsureSnapshot(buffer, clipped, ref _snapshot);
+        FadeOps.ApplyFgFromSnapshot(buffer, clipped, Filter, snapshot, _start, 1f - t);
     }
 
-    public override void Reset() => _timer.Reset();
+    public override void Reset()
+    {
+        _timer.Reset();
+        _snapshot = null;
+    }
 }
