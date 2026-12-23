@@ -155,26 +155,30 @@ public sealed class MascotHiResRenderer
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
-        MascotFrameFit fit = MascotFrameFitter.ApplyStyleAndFraming(
-            ref scene,
-            MascotScenes.WorldHalfWidth,
-            SceneHalfHeight);
-
-        uint rimRgb = PackMascotColor(MascotPalette.RimColor(input.State, input.CacheHitRatio));
         int width = _width;
         int height = _height;
+        float worldHalfWidth = MascotScenes.WorldHalfWidth;
+        float worldPerPixel = (worldHalfWidth * 2f) / width;
+        float sceneHalfHeight = input.HideWater ? worldPerPixel * height * 0.5f : SceneHalfHeight;
+        float sceneTop = input.HideWater ? sceneHalfHeight : SceneTop;
+        MascotFrameFit fit = MascotFrameFitter.ApplyStyleAndFraming(
+            ref scene,
+            worldHalfWidth,
+            sceneHalfHeight);
+
+        uint rimRgb = PackMascotColor(MascotPalette.RimColor(input.State, input.CacheHitRatio));
         Array.Clear(_pixels, 0, _pixels.Length);
         Array.Clear(_hitMask, 0, _hitMask.Length);
 
-        float worldHalfWidth = MascotScenes.WorldHalfWidth;
-        float worldPerPixel = (worldHalfWidth * 2f) / width;
-        int sceneRows = (int)MathF.Ceiling(((SceneTop - SceneBottom) / worldPerPixel) - 0.0001f);
+        int sceneRows = input.HideWater
+            ? height
+            : (int)MathF.Ceiling(((SceneTop - SceneBottom) / worldPerPixel) - 0.0001f);
         sceneRows = Math.Clamp(sceneRows, 1, height);
         bool custom = scene.CustomModel is not null;
 
         for (int y = 0; y < sceneRows; y++)
         {
-            float wy = SceneTop - ((y + 0.5f) * worldPerPixel);
+            float wy = sceneTop - ((y + 0.5f) * worldPerPixel);
             for (int x = 0; x < width; x++)
             {
                 float wx = -worldHalfWidth + ((x + 0.5f) * worldPerPixel);

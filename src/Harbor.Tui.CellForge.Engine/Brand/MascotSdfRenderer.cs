@@ -120,11 +120,26 @@ internal sealed class MascotSdfRenderer
     private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
     private ulong _lastHash;
     private bool _hasRendered;
+    private bool _hideWater;
 
     public MascotSdfRenderer(int cols, int rows, MascotColorMode colorMode)
     {
         _colorMode = colorMode;
         Resize(cols, rows);
+    }
+
+    /// <summary>When true, reclaim the reserved water rows for the scene.</summary>
+    public bool HideWater
+    {
+        get => _hideWater;
+        set
+        {
+            if (_hideWater != value)
+            {
+                _hideWater = value;
+                Resize(_cols, _rows);
+            }
+        }
     }
 
     public int Cols => _cols;
@@ -149,7 +164,7 @@ internal sealed class MascotSdfRenderer
         _rows = Math.Clamp(rows, MinRows, MaxRows);
         _pixelWidth = _cols * 2;
         _pixelHeight = _rows * 2;
-        _scenePixelHeight = (_rows - WaterRows) * 2;
+        _scenePixelHeight = (_rows - (_hideWater ? 0 : WaterRows)) * 2;
         _worldPerPixelX = (MascotScenes.WorldHalfWidth * 2f) / _pixelWidth;
         _worldPerPixelY = _worldPerPixelX * _cellPixelAspect;
         _worldHalfHeight = _scenePixelHeight * _worldPerPixelY * 0.5f;

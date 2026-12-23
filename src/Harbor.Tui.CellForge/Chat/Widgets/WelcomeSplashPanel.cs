@@ -181,7 +181,8 @@ public sealed class WelcomeSplashPanel
                 mascotX3D = left + 1;
                 int bubbleX3D = left + mascotWidth3D + 3;
                 int bubbleWidth3D = Math.Max(20, left + contentWidth - bubbleX3D);
-                MascotRect = Clip(new Rect(mascotX3D, mascotY, mascotWidth3D, Math.Min(desiredRows, middleHeight)), area);
+                int mascotRows3D = Math.Min(desiredRows + 2, middleHeight);
+                MascotRect = Clip(new Rect(mascotX3D, mascotY, mascotWidth3D, mascotRows3D), area);
                 BubbleRect = Clip(new Rect(bubbleX3D, y, bubbleWidth3D, Math.Min(5, middleHeight)), area);
             }
             else
@@ -545,6 +546,7 @@ public sealed class WelcomeSplashPanel
 
         _threeD.Images = Images;
         _threeD.KittyMode = KittyMode;
+        _threeD.AnchorBottom = true;
         MascotVisualState state = StateOverride
             ?? (Quips.IsVisible
                 ? MascotStateMap.FromQuipEvent(Quips.LastEvent)

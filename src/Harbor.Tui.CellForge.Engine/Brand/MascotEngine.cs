@@ -220,6 +220,7 @@ public sealed class MascotEngine
             if (_hideWater != value)
             {
                 _hideWater = value;
+                _renderer.HideWater = value;
                 _dirty = true;
             }
         }
