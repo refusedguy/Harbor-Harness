@@ -1279,7 +1279,7 @@ internal sealed class MascotSdfRenderer
                 return MathF.Min(d1, d2) < 0.24f;
             }
             case EyeKind.Closed:
-                return MathF.Abs(nx) <= 0.92f && MathF.Abs(ny - (0.16f * MathF.Abs(nx))) <= 0.18f;
+                return MathF.Abs(nx) <= 0.92f && MathF.Abs(ny - (0.16f * MathF.Abs(nx))) <= 0.24f;
             default:
             {
                 if (MathF.Abs(nx) > 0.95f || MathF.Abs(ny) > 0.95f)
@@ -2094,6 +2094,11 @@ internal sealed class MascotSdfRenderer
             }
         }
 
+        if (hit && MathF.Abs(model.X) < 0.110f && MathF.Abs(model.Y - lensY) < 0.072f)
+        {
+            color = MascotColorMath.BlendRgb(color, 0xFFF1CCu, 0.58f);
+        }
+
         EyeKind kind = EyeKindForState(scene);
         uint irisColor = EyeColorForState(scene);
         bool alertState = MascotVisualStateInfo.IsAlert(scene.State) || scene.State == MascotVisualState.HighContext;
@@ -2121,20 +2126,11 @@ internal sealed class MascotSdfRenderer
             {
                 float dx = model.X - centerX;
                 float dy = model.Y - centerY;
-                float nx = dx / 0.032f;
+                float nx = dx / 0.033f;
                 float ny = dy / 0.050f;
-                float r2 = (nx * nx) + (ny * ny);
-                if (r2 <= 1f)
+                if ((nx * nx) + (ny * ny) <= 1f)
                 {
-                    color = r2 > 0.68f || r2 < 0.34f
-                        ? MascotColorMath.Opaque(EyeInkRgb)
-                        : MascotColorMath.Opaque(irisColor);
-                    float gx = dx + 0.018f;
-                    float gy = dy - 0.022f;
-                    if ((gx * gx) + (gy * gy) < 0.00018f)
-                    {
-                        color = MascotColorMath.Opaque(GlintRgb);
-                    }
+                    color = MascotColorMath.Opaque(EyeInkRgb);
                 }
 
                 continue;
@@ -2269,7 +2265,7 @@ internal sealed class MascotSdfRenderer
                     or MascotVisualState.Undo
                     or MascotVisualState.Abort => RedRgb,
                 MascotVisualState.Approval => AmberRgb,
-                MascotVisualState.Compacting or MascotVisualState.Sleep => 0x2E1C10u,
+                MascotVisualState.Compacting or MascotVisualState.Sleep => 0x120A06u,
                 MascotVisualState.Success or MascotVisualState.Restored or MascotVisualState.Boop => EmeraldRgb,
                 MascotVisualState.CacheJackpot => GoldRgb,
                 _ => EyeInkRgb,
