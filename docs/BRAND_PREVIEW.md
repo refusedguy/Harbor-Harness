@@ -1,6 +1,6 @@
 # Brand preview
 
-Draft logo systems for the new README header. The root [README.md](../README.md) is unchanged in this proposal. The owner picks the winner from the Batch 2 gallery before any header change lands.
+Logo systems for the README header. The selected Harbor Beacon Pulse mark is in the root [README.md](../README.md), with transparent PNG exports in [assets/brand](../assets/brand/README.md). The other four systems stay available as alternatives.
 
 ## Candidate 1: harbor-seal
 
@@ -44,9 +44,9 @@ An industrial H formed as a harbor shackle arch. The white crossbar forms the H 
 
 The cyan arch, the white bar, and the amber base pin give three strong shapes at small sizes.
 
-## Candidate 4: harbor-beacon-pulse
+## Candidate 4: harbor-beacon-pulse (selected)
 
-A lighthouse with a tapered striped tower, an amber lantern room, and a beam carrying a pulse chevron, standing on waves.
+A lighthouse with a tapered striped tower, an amber lantern room, and a beam carrying a pulse chevron, standing on waves. The selected PNG exports are [harbor-beacon-pulse-hero-dark.png](../assets/brand/harbor-beacon-pulse-hero-dark.png) and [harbor-beacon-pulse-icon.png](../assets/brand/harbor-beacon-pulse-icon.png).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-beacon-pulse-hero-dark.svg">
@@ -72,35 +72,14 @@ A monolithic cyan anchor and bollard with an amber harness ring and a recessed o
 
 The cyan anchor mass, amber harness ring, and amber prompt read the same on dark and light backgrounds.
 
-## Draft README header
+## README header
 
-This block shows how the header would assemble with the favourite candidate. Copy it into the root README only after the owner makes a choice.
+The root README uses the transparent Harbor Beacon Pulse hero PNG above its badges and demo GIF:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../assets/brand/harbor-seal-hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="../assets/brand/harbor-seal-hero-light.svg">
-  <img src="../assets/brand/harbor-seal-hero-light.svg" alt="Harbor Seal hero banner with the HARBOR wordmark">
-</picture>
-
-> Safe Harbor for agents. Tight Harness for your terminal.
-
-[![.NET](https://img.shields.io/badge/.NET-11.0-blue)]()
-[![License](https://img.shields.io/badge/license-MIT-green)]()
-[![Providers](https://img.shields.io/badge/providers-13%20JSON%20configs-blue)]()
-[![Plugins](https://img.shields.io/badge/plugins-4%20samples-orange)]()
-
+```html
 <p align="center">
-  <img src="../assets/demo/hero-compressed.gif" alt="Harbor main demo GIF placeholder" width="100%">
+  <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
 </p>
-
-The main demo GIF keeps the slot directly under the header.
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.sh | sh
-```
-
-```powershell
-irm https://raw.githubusercontent.com/refusedguy/Harbor-Harness/dev/dist/install.ps1 | iex
 ```
 
 ## Files and colours
@@ -119,4 +98,4 @@ The script needs `xmllint`. It checks XML well-formedness, viewBox and size, tit
 
 ## Limits
 
-PNG renders belong to Batch 2. They come from CI artifacts in the Ghostty gallery, not from a local render. The 16 pixel favicon check also waits for Batch 2. Until then, small-size readability rests on the bold shapes in each icon.
+The Beacon Pulse PNGs are rendered from the SVG sources and committed under `assets/brand/`. Other PNG concept renders come from CI artifacts in the Ghostty gallery. The 16 pixel favicon check runs in that gallery.

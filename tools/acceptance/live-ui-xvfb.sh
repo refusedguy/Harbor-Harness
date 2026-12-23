@@ -824,13 +824,15 @@ run_brand() {
     "$BIN" mascot render "$candidate" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
   done
   "$BIN" mascot render "$BRAND_PACK" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
+  "$BIN" mascot render "$REPO_ROOT/samples/mascots/lantern-owl.json" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
+  "$BIN" mascot render "$REPO_ROOT/samples/mascots/coral-crab.json" --states all --mode kitty --style all --out "$OUT_DIR/contact-sheets"
   render_brand_logos
   cat >"$OUT_DIR/README.txt" <<EOF
-Harbor brand gallery v3 (Ghostty + Xvfb)
+Harbor brand gallery v4 (Ghostty + Xvfb)
 - brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{welcome,after-prompt,idle,tool-edit,subagents,approval,cache-jackpot,high-context,compacting,aborted,dealwithit}-3d.png
 - brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{welcome,tool-edit,subagents,approval,cache-jackpot,compacting,aborted,dealwithit}-kitty.png
 - brand-{portopus,seal,beacon,bosun-cat,hermit-shell}-{3d,kitty}-tick.gif (key states/motion, when ImageMagick is available)
-- contact-sheets/{portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo}-{cel,balatro,mix}.png and {portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo}-all.json
+- contact-sheets/{portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo,lantern-owl,coral-crab}-{cel,balatro,mix}.png and {portopus,seal,beacon-buoy,bosun-cat,hermit-shell,custom-demo,lantern-owl,coral-crab}-all.json
 - brand-custom-present.png / brand-custom-welcome.png / brand-custom-settings-pack.png / brand-custom-working.png
 - logos/*.png (all 15 SVG concepts, when rsvg-convert/ImageMagick is available)
 EOF

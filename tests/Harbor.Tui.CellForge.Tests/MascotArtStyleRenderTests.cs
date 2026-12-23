@@ -16,7 +16,7 @@ namespace Harbor.Tui.CellForge.Tests;
 public sealed class MascotArtStyleRenderTests
 {
     [Test]
-    public async Task ArtStyles_ParseResolveAndDefaultToBalatroArcade()
+    public async Task ArtStyles_ParseResolveAndDefaultToHarborMix()
     {
         byte celOrdinal = (byte)MascotArtStyle.HarborCel;
         byte balatroOrdinal = (byte)MascotArtStyle.BalatroArcade;
@@ -671,6 +671,46 @@ public sealed class MascotArtStyleRenderTests
         sink.Enabled = false;
         surface.Paint(kittyBuffer, rect);
         await Assert.That(kittyBuffer.Get(0, 0).Bg).IsEqualTo(parentRgb);
+    }
+
+    [Test]
+    public async Task MascotSurface_PreservesPerCellBackdrop_AndAnchorsToBottom()
+    {
+        var surface = new MascotSurface(MascotCandidateId.Portopus, MascotColorMode.TrueColor, reducedMotion: true);
+        surface.ArtStyle = MascotArtStyle.HarborMix;
+        surface.AnchorBottom = true;
+        _ = surface.Tick(0, true);
+        var rect = new Rect(0, 0, 40, 20);
+        var buffer = TestRender.Buffer(40, 20);
+        uint[] original = new uint[40 * 20];
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 40; x++)
+            {
+                uint bg = PackedColor.Rgb(
+                    (byte)(0x10 + (x % 4) * 0x20),
+                    (byte)(0x20 + (y % 3) * 0x20),
+                    (byte)(0x30 + ((x + y) % 2) * 0x30)).Value;
+                original[(y * 40) + x] = bg;
+                var style = new CellStyle(bg: PackedColor.FromRaw(bg));
+                buffer.SetRune(x, y, new Rune(' '), in style);
+            }
+        }
+
+        surface.Paint(buffer, rect);
+        int rows = surface.Engine.Rows;
+        await Assert.That(surface.LastRect.Y).IsEqualTo(20 - rows);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 40; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Rune == ' ' && cell.Width != Cell.WSkip)
+                {
+                    await Assert.That(cell.Bg).IsEqualTo(original[(y * 40) + x]);
+                }
+            }
+        }
     }
 
     [Test]

@@ -1,6 +1,6 @@
 # Harbor brand assets
 
-Draft brand assets for the logo selection in [docs/BRAND_PREVIEW.md](../../docs/BRAND_PREVIEW.md). The root README still uses the old header. Nothing here replaces it until the owner picks a winner from the Batch 2 gallery.
+Brand assets for the logo systems in [docs/BRAND_PREVIEW.md](../../docs/BRAND_PREVIEW.md). The selected Harbor Beacon Pulse mark is the root [README](../../README.md) header and supplies the PNG icon for favicon use.
 
 ## Palette
 
@@ -27,15 +27,28 @@ Each system has a square icon and a wide hero banner in dark and light versions.
 
 The icons carry their own obsidian field, so one icon file works on dark and light backgrounds. The hero banners set their own background and wordmark colour per theme.
 
+The selected Beacon Pulse assets also ship as PNG for places that do not render SVG:
+
+- [harbor-beacon-pulse-hero-dark.png](./harbor-beacon-pulse-hero-dark.png): transparent 1200x360 hero for the README header.
+- [harbor-beacon-pulse-icon.png](./harbor-beacon-pulse-icon.png): 256x256 icon for favicon and square avatar use.
+
 ## Usage in markdown
 
-GitHub selects the hero version from the reader colour scheme.
+The root README embeds the transparent dark hero:
+
+```html
+<p align="center">
+  <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+</p>
+```
+
+GitHub selects a theme-specific SVG hero from the reader colour scheme when needed:
 
 ```html
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-seal-hero-dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-seal-hero-light.svg">
-  <img src="assets/brand/harbor-seal-hero-light.svg" alt="Harbor Seal hero banner">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-beacon-pulse-hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-beacon-pulse-hero-light.svg">
+  <img src="assets/brand/harbor-beacon-pulse-hero-light.svg" alt="Harbor Beacon Pulse hero banner">
 </picture>
 ```
 
@@ -55,8 +68,8 @@ Run the checks from the repository root. The script needs `xmllint`.
 sh assets/brand/check-svg.sh
 ```
 
-The script checks XML well-formedness, the expected viewBox and size for each of the fifteen files, a title element in each file, forbidden markup, internal-only references, and the four-colour palette.
+The script checks XML well-formedness, the expected viewBox and size for each of the fifteen SVG files, a title element in each file, forbidden markup, internal-only references, and the four-colour palette.
 
 ## Limits
 
-PNG renders and a 16 pixel favicon check belong to Batch 2. They run from CI artifacts in the Ghostty gallery, not locally. Until then, favicon readability rests on the bold silhouette design only.
+The PNG files are rendered from the selected Beacon Pulse SVGs. The gallery records the 16 pixel favicon readability check.

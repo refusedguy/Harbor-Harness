@@ -243,6 +243,8 @@ public sealed class WelcomeStageTests
         welcome.Paint(welcomeBuffer, new Rect(0, 0, 140, 40), empty: true);
         await Assert.That(welcome.Engine).IsNotNull();
         await Assert.That(welcome.Engine!.ArtStyle).IsEqualTo(MascotArtStyle.HarborMix);
+        await Assert.That(welcome.Engine.HideWater).IsTrue();
+        await Assert.That(welcome.WaterRect.Height).IsEqualTo(3);
     }
 
     [Test]

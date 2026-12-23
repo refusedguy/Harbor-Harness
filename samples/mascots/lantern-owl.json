@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "name": "Lantern Owl",
+  "footerGlyphs": ["(•ᴥ•)", "(^•ᴥ•^)"],
+  "palette": {
+    "primary": "#38BDF8",
+    "accent": "#F59E0B",
+    "body": "#E2E8F0"
+  },
+  "light": {
+    "direction": "top-left",
+    "intensity": 0.68
+  },
+  "sdfPrimitives": [
+    { "kind": "ellipsoid", "x": 0, "y": -0.04, "z": 0, "r1": 0.24, "r2": 0.26, "r3": 0.20, "smoothK": 0, "color": "#7A5235", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0, "y": -0.07, "z": 0.13, "r1": 0.15, "r2": 0.18, "r3": 0.10, "smoothK": 0, "color": "#F3D9A4", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.18, "z": 0.02, "r1": 0.23, "r2": 0.19, "r3": 0.19, "smoothK": 0, "color": "#8A5A36", "gloss": 14 },
+    { "kind": "ellipsoid", "x": -0.085, "y": 0.19, "z": 0.15, "r1": 0.095, "r2": 0.105, "r3": 0.06, "smoothK": 0, "color": "#F0D9AE", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0.085, "y": 0.19, "z": 0.15, "r1": 0.095, "r2": 0.105, "r3": 0.06, "smoothK": 0, "color": "#F0D9AE", "gloss": 10 },
+    { "kind": "sphere", "x": -0.085, "y": 0.20, "z": 0.195, "r1": 0.058, "smoothK": 0, "color": "#FFF9E8", "gloss": 22 },
+    { "kind": "sphere", "x": 0.085, "y": 0.20, "z": 0.195, "r1": 0.058, "smoothK": 0, "color": "#FFF9E8", "gloss": 22 },
+    { "kind": "sphere", "x": -0.085, "y": 0.20, "z": 0.235, "r1": 0.034, "smoothK": 0, "color": "#0A0E16", "gloss": 64 },
+    { "kind": "sphere", "x": 0.085, "y": 0.20, "z": 0.235, "r1": 0.034, "smoothK": 0, "color": "#0A0E16", "gloss": 64 },
+    { "kind": "sphere", "x": -0.076, "y": 0.214, "z": 0.262, "r1": 0.010, "smoothK": 0, "color": "#FFFFFF", "emissive": true, "gloss": 128 },
+    { "kind": "sphere", "x": 0.076, "y": 0.214, "z": 0.262, "r1": 0.010, "smoothK": 0, "color": "#FFFFFF", "emissive": true, "gloss": 128 },
+    { "kind": "cone", "x": 0, "y": 0.16, "z": 0.18, "x2": 0, "y2": 0.10, "z2": 0.30, "r1": 0.042, "r2": 0.014, "smoothK": 0, "color": "#F59E0B", "gloss": 26 },
+    { "kind": "cone", "x": -0.16, "y": 0.31, "z": 0.01, "x2": -0.25, "y2": 0.43, "z2": 0.01, "r1": 0.06, "r2": 0.014, "smoothK": 0, "color": "#6B452B", "gloss": 10 },
+    { "kind": "cone", "x": 0.16, "y": 0.31, "z": 0.01, "x2": 0.25, "y2": 0.43, "z2": 0.01, "r1": 0.06, "r2": 0.014, "smoothK": 0, "color": "#6B452B", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.345, "z": 0.02, "r1": 0.20, "r2": 0.085, "r3": 0.17, "smoothK": 0, "color": "#F59E0B", "gloss": 28 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.305, "z": 0.06, "r1": 0.25, "r2": 0.025, "r3": 0.22, "smoothK": 0, "color": "#D97706", "gloss": 22 },
+    { "kind": "sphere", "x": 0, "y": 0.435, "z": 0.04, "r1": 0.045, "smoothK": 0, "color": "#FDE68A", "emissive": true, "gloss": 96 },
+    { "kind": "ellipsoid", "x": -0.235, "y": 0.0, "z": 0.0, "r1": 0.10, "r2": 0.18, "r3": 0.12, "smoothK": 0, "color": "#6B452B", "gloss": 10 },
+    { "kind": "ellipsoid", "x": 0.235, "y": 0.0, "z": 0.0, "r1": 0.10, "r2": 0.18, "r3": 0.12, "smoothK": 0, "color": "#6B452B", "gloss": 10 },
+    { "kind": "sphere", "x": -0.11, "y": -0.35, "z": 0.10, "r1": 0.045, "smoothK": 0, "color": "#F59E0B", "gloss": 18 },
+    { "kind": "sphere", "x": 0.11, "y": -0.35, "z": 0.10, "r1": 0.045, "smoothK": 0, "color": "#F59E0B", "gloss": 18 },
+    { "kind": "capsule", "x": -0.235, "y": -0.03, "z": 0.12, "x2": -0.36, "y2": -0.13, "z2": 0.20, "r1": 0.028, "smoothK": 0, "color": "#6B452B", "gloss": 12 },
+    { "kind": "sphere", "x": -0.38, "y": -0.15, "z": 0.22, "r1": 0.06, "smoothK": 0, "color": "#FB923C", "emissive": true, "gloss": 72, "pulse": 0.012 },
+    { "kind": "capsule", "x": -0.42, "y": -0.37, "z": 0.02, "x2": 0.42, "y2": -0.37, "z2": 0.02, "r1": 0.022, "smoothK": 0, "color": "#3F2A1D", "gloss": 10 }
+  ],
+  "scene": {
+    "water": true,
+    "particles": true,
+    "scale": 1.0,
+    "offsetY": 0.0
+  },
+  "quips": {
+    "en": {
+      "welcome": ["Lantern Owl on watch. The harbor is clear."],
+      "boop": ["Hoot! Bright eyes, brighter lantern."],
+      "cache": ["Cache hit {cache}%. Nothing escapes the night watch."],
+      "subagents": ["{n} {n:owl|owls} gliding beside you."],
+      "permission": ["May I take that tool under wing?"],
+      "approval": ["Approve {tool} and I will keep the lamp steady."],
+      "toolread": ["Reading {tool} by lantern light."],
+      "tooledit": ["Editing {tool}. Talons steady."],
+      "toolbash": ["Running {tool}. Lantern lit."],
+      "compacting": ["Tidying the nest. Owl order."],
+      "dealwithit": ["Shades down. Night vision engaged."]
+    },
+    "ru": {
+      "welcome": ["Сова с фонарём на вахте. В гавани тихо."],
+      "boop": ["Угу! Глаза горят, фонарь светит."],
+      "cache": ["Кэш {cache}%. Ночной дозор ничего не упустит."],
+      "subagents": ["{n} {n:сова|совы|сов} летят рядом."],
+      "permission": ["Можно взять инструмент под крыло?"],
+      "approval": ["Подпиши {tool}, и фонарь не погаснет."],
+      "toolread": ["Читаю {tool} при свете фонаря."],
+      "tooledit": ["Правлю {tool}. Когти уверенно держат."],
+      "toolbash": ["Запускаю {tool}. Фонарь зажжён."],
+      "compacting": ["Собираю гнездо по-совиному."],
+      "dealwithit": ["Очки надеты. Ночное зрение включено."]
+    }
+  }
+}

@@ -42,6 +42,26 @@ public sealed class MascotPackTests
     }
 
     [Test]
+    public async Task VariantFixtures_ParseAsBoundedSdfPacksWithQuips()
+    {
+        string[] names = ["lantern-owl", "coral-crab"];
+        foreach (string name in names)
+        {
+            string path = FindRepoFile("samples", "mascots", $"{name}.json");
+            var loaded = MascotPackLoader.LoadFile(path);
+
+            await Assert.That(loaded.IsSuccess).IsTrue().Because($"{name}: {loaded.Error}");
+            MascotPackConfig pack = loaded.Value;
+            await Assert.That(pack.Id).IsEqualTo(name);
+            await Assert.That(pack.SdfModel).IsNotNull();
+            await Assert.That(pack.SdfModel!.Primitives.Count).IsEqualTo(24);
+            await Assert.That(pack.Quips.ContainsKey("en")).IsTrue();
+            await Assert.That(pack.Quips.ContainsKey("ru")).IsTrue();
+            await Assert.That(pack.Quips["ru"].ContainsKey("subagents")).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task PixelDemoFixture_ParsesPaletteGridFrames()
     {
         string path = FindRepoFile("samples", "mascots", "custom-pixel-demo.json");
