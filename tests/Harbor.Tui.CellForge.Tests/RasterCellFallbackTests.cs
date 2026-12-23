@@ -26,7 +26,7 @@ public sealed class RasterCellFallbackTests
             Shapes.FillRect(canvas, new Rect(0, 0, canvas.Width, canvas.Height), 0xFF102030u);
         }
 
-        public IReadOnlyList<Rect> GetOverlayExclusions(WelcomeSceneId id) => [];
+        public IReadOnlyList<Harbor.Tui.CellForge.Rendering.Rect> GetOverlayExclusions(WelcomeSceneId id) => [];
     }
 
     [Test]
