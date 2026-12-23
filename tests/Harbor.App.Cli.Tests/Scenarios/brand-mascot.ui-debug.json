@@ -1,0 +1,46 @@
+{
+  "name": "brand-mascot",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "3d",
+  "welcome": true,
+  "quips": "en",
+  "quipLocale": "en",
+  "mascotCandidate": "seal",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "frame" },
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "hello", "id": "u1" },
+        { "role": "assistant", "text": "world", "id": "a1" }
+      ]
+    },
+    { "op": "mode", "text": "running", "detail": "thinking" },
+    { "op": "frame" },
+    { "op": "subagentstart", "id": "sub-a", "name": "explore", "title": "gpt-a" },
+    { "op": "subagentstart", "id": "sub-b", "name": "plan", "title": "gpt-b" },
+    { "op": "frame" },
+    { "op": "mascotstate", "name": "approval" },
+    { "op": "frame" },
+    { "op": "mascotcandidate", "name": "portopus" },
+    { "op": "mascotstate", "name": "reconnecting" },
+    { "op": "frame" },
+    { "op": "mascotstate", "name": "error" },
+    { "op": "frame" },
+    { "op": "mascotcandidate", "name": "beacon" },
+    { "op": "mascotstate", "name": "" },
+    { "op": "boop" },
+    { "op": "tick", "ms": 300 },
+    { "op": "frame" },
+    { "op": "resize", "cols": 80, "rows": 24 },
+    { "op": "frame" }
+  ]
+}

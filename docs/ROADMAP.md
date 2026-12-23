@@ -279,6 +279,11 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 - [ ] Refresh existing demo GIFs (`hero`, `markdown`, `approval`, `plain`) and add UI-only GIFs for v0.8.0 features (queued prompts, inline diffs/compaction/`/context`, interactive `/settings`, subagent cards/transcripts); no GIFs for memory work or the Windows installer.
 - [ ] Generate and verify UI showcase scenarios through `harbor ui-debug`, and fix the low-FPS/laggy GIF recording (vhs/ttyd pacing, capture rate, compression).
 
+### Post-release — Welcome Backdrop FX (post-v0.9.2)
+
+- [ ] Add selectable Welcome `Backdrop FX` modes beyond `swirl`: cozy fireplace, Doom-style fire, Matrix rain, and confetti, sharing one palette/theme hook and the existing `WelcomeBackdropMode` setting.
+- [ ] Keep each backdrop deterministic and static under `HARBOR_REDUCED_MOTION=1`, disable it with `welcomeBackdrop=off`, and keep steady-state paint allocation-free. Ship this after v0.9.2, not in the brand release.
+
 ### v0.9.0 — Two-Process Architecture
 
 > **Status (updated 2026-12-20):** the daemon half shipped early in Wave 6

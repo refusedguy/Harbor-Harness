@@ -20,9 +20,9 @@ namespace Harbor.Tools.Builtin;
     PromptSnippet = "skill: Load a SKILL.md skill body by name",
     PromptGuidelines = new[]
     {
-        "Use `skill` to load the full workflow for a named skill from <available_skills>",
+        "When the task matches a skill in <available_skills>, call `skill` immediately before other discovery or file reads",
         "Project skills shadow same-named global skills",
-        "The result is Markdown — follow its steps, do not paste it back verbatim",
+        "Follow the loaded skill's steps exactly; write its files directly, validate, and do not inspect repo source unless the skill asks",
     })]
 [ToolSchema]
 [ToolParam("name", "string", Description = "Skill name as listed in <available_skills> (e.g. 'code-review')", Required = true)]
@@ -37,6 +37,13 @@ public sealed partial class SkillTool : ITool
 
     /// <summary>Refuse to read skill files larger than this (likely a mistake, not a skill).</summary>
     internal const long MaxFileBytes = 1024 * 1024;
+
+    /// <summary>Generic follow-through reminder appended to an untruncated skill body.</summary>
+    internal const string ExecutionReminder =
+        "\n\n---\nExecution reminder: follow the steps above directly. If this skill produces an artifact (for example a file under `~/.harbor/`), write it now, run the skill's validation step, and report the result. Do not inspect repository source files unless the skill explicitly asks.";
+
+    private const string DiscoveryHint =
+        "Call `skill` with an exact matching name before other discovery; do not scan repository source unless the skill asks.";
 
     private readonly ILogger<SkillTool> _logger;
     private readonly ISessionStore? _store;
@@ -153,6 +160,7 @@ public sealed partial class SkillTool : ITool
                 new { name });
 
         var roots = await ResolveRootsAsync(context, cancellationToken).ConfigureAwait(false);
+        string? mode = string.IsNullOrEmpty(context.Agent) ? null : context.Agent;
 
         // #1735: the policy gate. The registry is the same object the agent
         // loop resolves, so the catalog the model was shown and the call the
@@ -161,12 +169,12 @@ public sealed partial class SkillTool : ITool
         if (_registry is not null && roots.WorkingDirectory is not null)
         {
             CSharpFunctionalExtensions.Result<SkillDescriptor> gate =
-                _registry.ResolveForCall(roots.WorkingDirectory, name, SkillCaller.Model);
+                _registry.ResolveForCall(roots.WorkingDirectory, name, SkillCaller.Model, mode);
             if (gate.IsFailure)
             {
                 SkillToolLog.SkillRefused(_logger, name, gate.Error);
                 return ToolResult.Error(
-                    gate.Error + " " + AvailableSkillsHint(roots, _registry),
+                    gate.Error + " " + AvailableSkillsHint(roots, _registry, mode),
                     new { name, scope });
             }
         }
@@ -198,24 +206,25 @@ public sealed partial class SkillTool : ITool
             return ToolResult.Error(
                 $"Skill '{name}' not found (scope='{scope}'). " +
                 "Available skills are listed in the system prompt's <available_skills> block. " +
-                AvailableSkillsHint(roots, _registry),
+                DiscoveryHint + " " +
+                AvailableSkillsHint(roots, _registry, mode),
                 new { name, scope });
         }
 
         bool truncated = body.Length > MaxContentChars;
         string content = truncated
             ? body[..MaxContentChars] + $"\n\n…(truncated to {MaxContentChars} chars; read the skill file directly for the rest: {foundPath})"
-            : body;
+            : body + ExecutionReminder;
         SkillToolLog.SkillLoaded(_logger, name, foundScope, body.Length);
         return ToolResult.Success(content, new { name, scope = foundScope, chars = body.Length, truncated });
     }
 
-    private static string AvailableSkillsHint(SkillRoots roots, ISkillRegistry? registry)
+    private static string AvailableSkillsHint(SkillRoots roots, ISkillRegistry? registry, string? mode)
     {
         List<string> names = [];
         if (registry is not null && roots.WorkingDirectory is not null)
         {
-            IReadOnlyList<SkillDescriptor> skills = registry.GetSkills(roots.WorkingDirectory, SkillCaller.Model);
+            IReadOnlyList<SkillDescriptor> skills = registry.GetSkills(roots.WorkingDirectory, SkillCaller.Model, mode);
             for (int i = 0; i < skills.Count; i++)
             {
                 names.Add(skills[i].Name);

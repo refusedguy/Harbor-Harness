@@ -132,7 +132,7 @@ public static class Graphics
         {
             int len = Math.Min(KittyChunkChars, b64.Length - offset);
             sb.Append(EscChar).Append("_Gf=100,a=T,C=1,").Append(box);
-            sb.Append("m=");
+            sb.Append("q=2,m=");
             sb.Append(offset + len < b64.Length ? '1' : '0');
             sb.Append(';').Append(b64, offset, len);
             sb.Append(EscChar).Append('\\');

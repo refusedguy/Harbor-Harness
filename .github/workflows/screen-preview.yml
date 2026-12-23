@@ -94,14 +94,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview/base" "$RUNNER_TEMP/preview/after"
           git diff --name-only "$merge_base" "$head_sha" -- tests/fixtures > "$RUNNER_TEMP/preview/changed-goldens.txt" || true
 
-      - name: Create base worktree with the preview harness
+      - name: Create base worktree
         run: |
           set -euo pipefail
           base_worktree="$RUNNER_TEMP/base-worktree"
           git worktree add --detach "$base_worktree" "${{ steps.base.outputs.sha }}"
-          cp tests/Harbor.Tui.CellForge.Tests/GridDump.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/GridDump.cs"
-          cp tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarness.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarness.cs"
-          cp tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarnessTests.cs "$base_worktree/tests/Harbor.Tui.CellForge.Tests/ScreenPreviewHarnessTests.cs"
+          # The PR harness references brand-engine types that do not exist on
+          # the merge base; render base with its own harness so new brand
+          # scenarios appear as added rather than breaking the base build.
 
       - name: Render base preview
         env:

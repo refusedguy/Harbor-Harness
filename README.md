@@ -7,6 +7,14 @@
 [![Providers](https://img.shields.io/badge/providers-13%20JSON%20configs-blue)]()
 [![Plugins](https://img.shields.io/badge/plugins-4%20samples-orange)]()
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/harbor-beacon-pulse-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/harbor-beacon-pulse-hero-light.png">
+    <img src="assets/brand/harbor-beacon-pulse-hero-dark.png" alt="Harbor Beacon Pulse logo" width="520">
+  </picture>
+</p>
+
 Harbor is a from-scratch reimagining of AI coding agents (kilocode, opencode, pi-agent, crush) built on .NET 10. The goal: maximum modularity (every concern behind an interface, swappable via DI), NativeAOT-readiness for the core, and performance-first engineering — without the 1GB+ RAM footprint of Node.js equivalents.
 
 <p align="center">
@@ -48,6 +56,7 @@ CI regenerates the GIFs on TUI changes (`.github/workflows/demo.yml`).
   - Additional interactive renderers (`Spectre.Tui` shell, `Fullscreen`, `Terminal.Gui`, `Termina`, `RazorConsole`) physically live in [`contrib/tui/`](./contrib/tui) but are compiled into the default CLI build
   - `Notifications` renderer (desktop OS notifications), Avalonia desktop app (`apps/Harbor.App.Avalonia`)
   - The SharpConsoleUI renderer (`Harbor.Tui.NickConsoleEx`) is **not** part of the product any more. It and the vendored `nickprotop/ConsoleEx` submodule moved to [`contrib/`](./contrib) (unmaintained, not built by CI, not published). `HARBOR_TUI=nickconsoleex` selects nothing. See [ADR-019](./docs/adr/ADR-019-vendored-sharpconsoleui-renderer-leaves-the-product.md).
+- **Harbor mascots** — five built-in 3D candidates with `Portopus` as the default, selectable `mix` (default), `cel`, and `balatro` art styles, a Welcome Stage with water and backdrop controls, and custom SDF or pixel packs in [`samples/mascots/`](./samples/mascots/)
 - **25 builtin tools** under [`src/Harbor.Tools.Builtin`](./src/Harbor.Tools.Builtin): `read`, `write`, `edit`, `bash`, `glob`, `grep`, `ls`, `skill`, `patch`, `notebook`, `tree`, `lsp`, `task` (sub-agent delegation), `webfetch`, `ripgrep`, `mcp` (plus `read_mcp_resource`, `mcp_prompt`, `session_read`, `session_steer`, `harbor_inspect`, `plugin_manager` — plugin management with a per-change approval gate, `goal` — the agent's verdict on the session's goal, `ask_user_question` — the model asks the human a structured question, `spill_read` — read back a tool output that did not fit the context)
 - **MCP support** — Model Context Protocol servers over stdio in an out-of-process host: registry, JSON-RPC transport, argv parsing, source-generated serialization ([AOT-safe](./docs/DEVELOPMENT.md)); a single `mcp` tool surface maps any configured server's tools into the agent; server instructions are aggregated into the system prompt
 - **Sub-agents** — builtin agents `code`, `plan`, `explore` (own permissions per `PermissionRuleset`); the `task` tool delegates to child agents through `IAgentRegistry`

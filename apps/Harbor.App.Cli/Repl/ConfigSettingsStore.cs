@@ -1,5 +1,6 @@
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
+using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Repl;
@@ -24,8 +25,11 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
         Mascot: stored.Mascot switch
         {
-            MascotDisplay.Panel => MascotMode.Panel,
+            MascotDisplay.Auto => MascotMode.Auto,
+            MascotDisplay.Panel or MascotDisplay.ThreeD => MascotMode.Panel,
+            MascotDisplay.Kitty => MascotMode.Kitty,
             MascotDisplay.Off => MascotMode.Off,
+            MascotDisplay.Compact => MascotMode.Compact,
             _ => MascotMode.Footer,
         },
         ResumeCwd: stored.ResumeByCwd,
@@ -34,7 +38,18 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         PluginsEnabled: stored.PluginsEnabled,
         SkillFreshnessPill: stored.SkillFreshnessPill,
         ShowDiagnostics: stored.ShowDiagnostics,
-        ShowTrace: stored.ShowTrace);
+        ShowTrace: stored.ShowTrace,
+        Quips: stored.Quips switch
+        {
+            QuipsDisplay.RuMemes => MascotQuipMode.RuMemes,
+            QuipsDisplay.En => MascotQuipMode.En,
+            _ => MascotQuipMode.Off,
+        },
+        QuipLocale: string.IsNullOrWhiteSpace(stored.QuipLocale) ? "auto" : stored.QuipLocale,
+        MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
+        MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate),
+        MascotStyle: UiSettings.ParseMascotStyle(stored.MascotStyle),
+        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop));
 
     public Result Save(UiSettings settings)
     {
@@ -51,10 +66,24 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
                 Mascot = settings.Mascot switch
                 {
-                    MascotMode.Panel => MascotDisplay.Panel,
+                    MascotMode.Auto => MascotDisplay.Auto,
+                    MascotMode.Panel => MascotDisplay.ThreeD,
+                    MascotMode.Kitty => MascotDisplay.Kitty,
                     MascotMode.Off => MascotDisplay.Off,
+                    MascotMode.Compact => MascotDisplay.Compact,
                     _ => MascotDisplay.Footer,
                 },
+                Quips = settings.Quips switch
+                {
+                    MascotQuipMode.RuMemes => QuipsDisplay.RuMemes,
+                    MascotQuipMode.En => QuipsDisplay.En,
+                    _ => QuipsDisplay.Off,
+                },
+                QuipLocale = settings.QuipLocale,
+                MascotPack = settings.MascotPack,
+                MascotCandidate = UiSettings.NormalizeMascotCandidate(settings.MascotCandidate),
+                MascotStyle = UiSettings.ToWire(settings.MascotStyle),
+                WelcomeBackdrop = UiSettings.ToWire(settings.WelcomeBackdrop),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

@@ -1,0 +1,23 @@
+{
+  "name": "brand-subagents",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "subagents",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "mode", "text": "running", "detail": "toolcall" },
+    { "op": "subagentstart", "id": "sub-a", "name": "explore", "title": "gpt-a" },
+    { "op": "subagentstart", "id": "sub-b", "name": "plan", "title": "gpt-b" },
+    { "op": "frame" }
+  ]
+}

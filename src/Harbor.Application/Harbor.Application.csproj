@@ -54,6 +54,12 @@
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
   </ItemGroup>
 
+  <!-- Built-in skills ship inside the binary and are seeded into ~/.harbor/skills at startup. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../skills/mascot-maker/SKILL.md"
+                      LogicalName="Harbor.Application.Skills.mascot-maker.SKILL.md"/>
+  </ItemGroup>
+
   <ItemGroup>
     <!-- #957: Microsoft.Extensions.Logging removed — project uses only ILogger<T>/LoggerExtensions (Logging.Abstractions types). -->
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>

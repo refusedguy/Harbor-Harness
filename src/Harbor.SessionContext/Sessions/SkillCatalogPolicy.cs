@@ -1,4 +1,5 @@
 using Harbor.Abstractions.Sessions;
+using Harbor.Application.Skills;
 
 namespace Harbor.Application.Sessions;
 
@@ -22,8 +23,11 @@ public static class SkillCatalogPolicy
     /// <summary>Catalog cap for windows above 32k.</summary>
     public const int DefaultMaxEntries = 32;
 
-    /// <summary>Rendered description ceiling for one catalog entry.</summary>
-    public const int MaxDescriptionLength = 120;
+    /// <summary>
+    ///     Rendered description ceiling for one catalog entry. Matches the
+    ///     workspace loader's cap so trigger phrases survive into the prompt.
+    /// </summary>
+    public const int MaxDescriptionLength = 160;
 
     /// <summary>Maximum number of skill entries rendered for a model window.</summary>
     public static int MaxEntriesForWindow(int contextWindow) =>
@@ -33,9 +37,10 @@ public static class SkillCatalogPolicy
         : DefaultMaxEntries;
 
     /// <summary>
-    ///     Deterministic stable ranking used by the rendered catalog. The input
-    ///     is already ordinal by name for registry and workspace loads; this
-    ///     method makes the order total for unsorted callers too.
+    ///     Deterministic stable ranking used by the rendered catalog. Built-in
+    ///     skills rank ahead of workspace skills so a small-window entry cap
+    ///     cannot omit the workflows shipped with the binary; each group keeps
+    ///     ordinal name order so unsorted callers render the same total order.
     /// </summary>
     public static SkillDescriptor[] Rank(IReadOnlyList<SkillDescriptor> skills)
     {
@@ -46,7 +51,25 @@ public static class SkillCatalogPolicy
             copy[i] = skills[i];
         }
 
-        Array.Sort(copy, static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        Array.Sort(copy, static (left, right) =>
+        {
+            int byGroup = BuiltinGroup(left.Name).CompareTo(BuiltinGroup(right.Name));
+            return byGroup != 0 ? byGroup : string.CompareOrdinal(left.Name, right.Name);
+        });
         return copy;
+    }
+
+    private static int BuiltinGroup(string name)
+    {
+        IReadOnlyList<BuiltinSkill> builtins = BuiltinSkills.All;
+        for (int i = 0; i < builtins.Count; i++)
+        {
+            if (string.Equals(builtins[i].Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+        }
+
+        return 1;
     }
 }

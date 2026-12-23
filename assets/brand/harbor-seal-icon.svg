@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">Harbor Seal icon</title>
+  <desc id="desc">Hexagonal harbor porthole stamp with a friendly side-profile seal wearing an amber harness strap and ring.</desc>
+  <polygon points="128,10 230,69 230,187 128,246 26,187 26,69" fill="#38BDF8"/>
+  <polygon points="128,30 212,79 212,177 128,226 44,177 44,79" fill="#070B12"/>
+  <circle cx="128" cy="20" r="5" fill="#070B12"/>
+  <circle cx="221" cy="74" r="5" fill="#070B12"/>
+  <circle cx="221" cy="182" r="5" fill="#070B12"/>
+  <circle cx="128" cy="236" r="5" fill="#070B12"/>
+  <circle cx="35" cy="182" r="5" fill="#070B12"/>
+  <circle cx="35" cy="74" r="5" fill="#070B12"/>
+  <path d="M60 124 C60 102 78 86 102 82 C128 78 150 88 168 97 C184 105 198 114 203 124 C205 118 208 120 207 127 C205 132 202 135 198 136 C203 140 206 143 207 150 C202 156 192 160 175 163 C161 166 151 172 145 180 C140 191 132 197 122 194 C112 191 110 182 117 172 C102 168 86 159 74 145 C65 136 60 131 60 124 Z" fill="#E2E8F0"/>
+  <path d="M121 176 C128 182 135 184 142 179" fill="none" stroke="#070B12" stroke-width="4" stroke-linecap="round"/>
+  <path d="M158 104 C166 126 166 146 158 164" fill="none" stroke="#F59E0B" stroke-width="13"/>
+  <circle cx="158" cy="182" r="11" fill="none" stroke="#F59E0B" stroke-width="6"/>
+  <circle cx="90" cy="112" r="6.5" fill="#070B12"/>
+  <circle cx="92.5" cy="109.5" r="2" fill="#E2E8F0"/>
+  <ellipse cx="68" cy="125" rx="6" ry="4.5" fill="#070B12"/>
+  <path d="M72 137 q7 6 15 5" fill="none" stroke="#070B12" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

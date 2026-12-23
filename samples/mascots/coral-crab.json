@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "name": "Coral Crab",
+  "footerGlyphs": ["<(^_^)>", "<(^_^)>"],
+  "palette": {
+    "primary": "#38BDF8",
+    "accent": "#F59E0B",
+    "body": "#E2E8F0"
+  },
+  "light": {
+    "direction": "top-left",
+    "intensity": 0.68
+  },
+  "sdfPrimitives": [
+    { "kind": "ellipsoid", "x": 0, "y": 0.0, "z": 0.02, "r1": 0.26, "r2": 0.18, "r3": 0.18, "smoothK": 0, "color": "#F97316", "gloss": 18 },
+    { "kind": "ellipsoid", "x": 0, "y": -0.02, "z": 0.14, "r1": 0.15, "r2": 0.11, "r3": 0.08, "smoothK": 0, "color": "#FDBA74", "gloss": 12 },
+    { "kind": "capsule", "x": -0.10, "y": 0.10, "z": 0.13, "x2": -0.10, "y2": 0.19, "z2": 0.14, "r1": 0.025, "smoothK": 0, "color": "#FB923C", "gloss": 14 },
+    { "kind": "capsule", "x": 0.10, "y": 0.10, "z": 0.13, "x2": 0.10, "y2": 0.19, "z2": 0.14, "r1": 0.025, "smoothK": 0, "color": "#FB923C", "gloss": 14 },
+    { "kind": "sphere", "x": -0.10, "y": 0.21, "z": 0.15, "r1": 0.05, "smoothK": 0, "color": "#FFF9E8", "gloss": 22 },
+    { "kind": "sphere", "x": 0.10, "y": 0.21, "z": 0.15, "r1": 0.05, "smoothK": 0, "color": "#FFF9E8", "gloss": 22 },
+    { "kind": "sphere", "x": -0.10, "y": 0.21, "z": 0.19, "r1": 0.028, "smoothK": 0, "color": "#0A0E16", "gloss": 64 },
+    { "kind": "sphere", "x": 0.10, "y": 0.21, "z": 0.19, "r1": 0.028, "smoothK": 0, "color": "#0A0E16", "gloss": 64 },
+    { "kind": "sphere", "x": -0.092, "y": 0.222, "z": 0.212, "r1": 0.010, "smoothK": 0, "color": "#FFFFFF", "emissive": true, "gloss": 128 },
+    { "kind": "sphere", "x": 0.092, "y": 0.222, "z": 0.212, "r1": 0.010, "smoothK": 0, "color": "#FFFFFF", "emissive": true, "gloss": 128 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.19, "z": 0.02, "r1": 0.19, "r2": 0.08, "r3": 0.16, "smoothK": 0, "color": "#38BDF8", "gloss": 28 },
+    { "kind": "ellipsoid", "x": 0, "y": 0.15, "z": 0.10, "r1": 0.24, "r2": 0.025, "r3": 0.19, "smoothK": 0, "color": "#0EA5E9", "gloss": 22 },
+    { "kind": "sphere", "x": 0, "y": 0.215, "z": 0.185, "r1": 0.035, "smoothK": 0, "color": "#F59E0B", "emissive": true, "gloss": 64 },
+    { "kind": "capsule", "x": -0.22, "y": -0.02, "z": 0.05, "x2": -0.36, "y2": 0.05, "z2": 0.15, "r1": 0.035, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "capsule", "x": 0.22, "y": -0.02, "z": 0.05, "x2": 0.36, "y2": 0.05, "z2": 0.15, "r1": 0.035, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "ellipsoid", "x": -0.40, "y": 0.07, "z": 0.18, "r1": 0.10, "r2": 0.075, "r3": 0.075, "smoothK": 0, "color": "#F97316", "gloss": 25 },
+    { "kind": "ellipsoid", "x": 0.40, "y": 0.07, "z": 0.18, "r1": 0.10, "r2": 0.075, "r3": 0.075, "smoothK": 0, "color": "#F97316", "gloss": 25 },
+    { "kind": "cone", "x": -0.43, "y": 0.11, "z": 0.20, "x2": -0.50, "y2": 0.18, "z2": 0.21, "r1": 0.035, "r2": 0.012, "smoothK": 0, "color": "#FDBA74", "gloss": 20 },
+    { "kind": "cone", "x": 0.43, "y": 0.11, "z": 0.20, "x2": 0.50, "y2": 0.18, "z2": 0.21, "r1": 0.035, "r2": 0.012, "smoothK": 0, "color": "#FDBA74", "gloss": 20 },
+    { "kind": "capsule", "x": -0.16, "y": -0.12, "z": 0.02, "x2": -0.34, "y2": -0.28, "z2": 0.06, "r1": 0.028, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "capsule", "x": 0.16, "y": -0.12, "z": 0.02, "x2": 0.34, "y2": -0.28, "z2": 0.06, "r1": 0.028, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "capsule", "x": -0.10, "y": -0.13, "z": 0.04, "x2": -0.20, "y2": -0.32, "z2": 0.08, "r1": 0.026, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "capsule", "x": 0.10, "y": -0.13, "z": 0.04, "x2": 0.20, "y2": -0.32, "z2": 0.08, "r1": 0.026, "smoothK": 0, "color": "#DC2626", "gloss": 12 },
+    { "kind": "sphere", "x": 0, "y": 0.0, "z": 0.20, "r1": 0.018, "smoothK": 0, "color": "#7F1D1D", "gloss": 30 }
+  ],
+  "scene": {
+    "water": true,
+    "particles": true,
+    "scale": 1.0,
+    "offsetY": 0.0
+  },
+  "quips": {
+    "en": {
+      "welcome": ["Coral Crab reporting. Claws ready, deck clear."],
+      "boop": ["Snip snip! Friendly crab boop."],
+      "cache": ["Cache hit {cache}%. Claws snapped that up."],
+      "subagents": ["{n} {n:crab|crabs} scuttling beside you."],
+      "permission": ["Mind if these claws take the tool?"],
+      "approval": ["Approve {tool} and I will pinch the bugs away."],
+      "toolread": ["Reading {tool}. Sideways, as crabs do."],
+      "tooledit": ["Editing {tool}. Steady claws."],
+      "toolbash": ["Running {tool}. Shell up."],
+      "compacting": ["Stacking the tide pool. Crab neat."],
+      "dealwithit": ["Shades on. Coral cool."]
+    },
+    "ru": {
+      "welcome": ["Коралловый краб на связи. Клешни готовы."],
+      "boop": ["Щёлк-щёлк! Дружеский краб-буп."],
+      "cache": ["Кэш {cache}%. Клешни мигом схватили."],
+      "subagents": ["{n} {n:краб|краба|крабов} рядом с тобой."],
+      "permission": ["Можно клешнями взять инструмент?"],
+      "approval": ["Подпиши {tool}, и я уберу баги клешнями."],
+      "toolread": ["Читаю {tool}. По-крабьи, сбоку."],
+      "tooledit": ["Правлю {tool}. Клешни не дрожат."],
+      "toolbash": ["Запускаю {tool}. Панцирь наверх."],
+      "compacting": ["Складываю приливную лужу аккуратно."],
+      "dealwithit": ["Очки надеты. Коралловый стиль."]
+    }
+  }
+}

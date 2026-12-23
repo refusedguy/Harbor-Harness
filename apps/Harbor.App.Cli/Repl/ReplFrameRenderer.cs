@@ -184,6 +184,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
     internal async ValueTask RenderFrameAsync(CancellationToken ct)
     {
         host.ScreenSession.CheckAutoSize();
+        if (host._mascotReloadRequested)
+        {
+            host._mascotReloadRequested = false;
+            host.ReloadMascotCatalog();
+        }
         long nowMs = Environment.TickCount64;
         host._timeline.NowMs = nowMs;
         host.Screen.Status.NowMs = nowMs;
@@ -194,6 +199,15 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Screen.Composer.VimNormalMode = host._vim.NormalMode;
         host.Screen.Composer.WindowFocused = host._windowFocused;
         host.Screen.Status.WindowFocused = host._windowFocused;
+        if (host.Screen.Mascot is { } mascotPanel)
+        {
+            mascotPanel.NowMs = nowMs;
+            mascotPanel.WindowFocused = host._windowFocused;
+            mascotPanel.Reconnecting = host.ConnectionStatus.IsReconnecting;
+        }
+
+        host.Screen.Timeline.Welcome.WindowFocused = host._windowFocused;
+
         if (host.Screen.Sidebar is { } sidebar)
         {
             TokenDetailMode tokenMode = host.Settings.Controller.Current.TokenMode;
@@ -206,6 +220,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         int cols = host.ScreenSession.CurrentCols;
         int rows = host.ScreenSession.CurrentRows;
         host.Lifecycle.ApplySidebarResizePolicy(cols);
+        // Welcome Splash owns the full viewport: hide the empty sidebar (and
+        // the duplicate sidebar mascot) until the first prompt lands.
+        bool welcomeEmpty = host._timeline.Count == 0 && host.Screen.Timeline.Welcome.Enabled;
+        host.Screen.SetWelcomeSidebarHidden(welcomeEmpty);
         // Issue #389: claim the strip's rows before the solve, so it is part of
         // this frame's layout rather than a post-paint overlay, and so a resize
         // re-derives the row count from the new height.
@@ -214,6 +232,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // only paints the snapshot — same TEA mirror as the tab strip above.
         host.Screen.SyncMarkup(host._replStore.State.Chat.Markup);
         host.Screen.Tree.Solve(cols, rows);
+        if (host.Screen.Mascot is { } solvedMascot)
+        {
+            host.Screen.Status.FooterMascotEnabled = !welcomeEmpty && solvedMascot.Rect.Height <= 0;
+        }
 
         // CF-D-002: feed projected state from the view-model snapshot so
         // StatusPanel renders through StatusProjector (glyphs, scroll segment,

@@ -17,15 +17,48 @@ public enum TokenDisplayMode
 [JsonConverter(typeof(JsonStringEnumConverter<MascotDisplay>))]
 public enum MascotDisplay
 {
-    /// <summary>Trailing edge of the status footer.</summary>
+    /// <summary>Compact 8x1 mascot at the trailing edge of the status footer.</summary>
     [JsonStringEnumMemberName("footer")]
     Footer,
 
-    /// <summary>Dedicated panel beside the composer.</summary>
+    /// <summary>Legacy dedicated 3-row cat panel beside the composer.</summary>
     [JsonStringEnumMemberName("panel")]
     Panel,
 
+    /// <summary>Animated 3D/half-block canvas at the bottom of the sidebar.</summary>
+    [JsonStringEnumMemberName("3d")]
+    ThreeD,
+
+    /// <summary>Compact 8x1 footer spelling.</summary>
+    [JsonStringEnumMemberName("compact")]
+    Compact,
+
+    /// <summary>Kitty graphics experiment with half-block fallback.</summary>
+    [JsonStringEnumMemberName("kitty")]
+    Kitty,
+
     /// <summary>No mascot.</summary>
+    [JsonStringEnumMemberName("off")]
+    Off,
+
+    /// <summary>Pick Kitty in confirmed Ghostty/Kitty terminals, otherwise 3D; tmux/SSH stays 3D.</summary>
+    [JsonStringEnumMemberName("auto")]
+    Auto,
+}
+
+/// <summary>Local mascot quip mode (no LLM call).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<QuipsDisplay>))]
+public enum QuipsDisplay
+{
+    /// <summary>Russian meme quips.</summary>
+    [JsonStringEnumMemberName("ru-memes")]
+    RuMemes,
+
+    /// <summary>Neutral English/localized quips.</summary>
+    [JsonStringEnumMemberName("en")]
+    En,
+
+    /// <summary>No quips.</summary>
     [JsonStringEnumMemberName("off")]
     Off,
 }
@@ -53,9 +86,36 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "auto";
 
-    /// <summary>Footer, panel, or off.</summary>
+    /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
-    public MascotDisplay Mascot { get; init; } = MascotDisplay.Footer;
+    public MascotDisplay Mascot { get; init; } = MascotDisplay.Auto;
+
+    /// <summary>Local quip mode: RU-memes, EN or off.</summary>
+    [JsonPropertyName("quips")]
+    public QuipsDisplay Quips { get; init; } = QuipsDisplay.Off;
+
+    /// <summary>Quip locale override (<c>auto</c> or a locale such as <c>en</c>, <c>ru</c>, <c>de</c>).</summary>
+    [JsonPropertyName("quipLocale")]
+    public string QuipLocale { get; init; } = "auto";
+
+    /// <summary>Selected custom mascot pack id, or <c>builtin</c>.</summary>
+    [JsonPropertyName("mascotPack")]
+    public string MascotPack { get; init; } = "builtin";
+
+    /// <summary>
+    /// Selected mascot candidate: <c>portopus</c>, <c>beacon</c>,
+    /// <c>bosun-cat</c>, <c>hermit-shell</c>, <c>seal</c> or <c>custom:&lt;id&gt;</c>.
+    /// </summary>
+    [JsonPropertyName("mascotCandidate")]
+    public string MascotCandidate { get; init; } = "portopus";
+
+    /// <summary>Mascot art direction: <c>cel</c>, <c>balatro</c> or <c>mix</c>.</summary>
+    [JsonPropertyName("mascotStyle")]
+    public string MascotStyle { get; init; } = "mix";
+
+    /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c> or <c>off</c>.</summary>
+    [JsonPropertyName("welcomeBackdrop")]
+    public string WelcomeBackdrop { get; init; } = "swirl";
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
@@ -109,14 +169,63 @@ public sealed record UserSettings
         if (!Enum.IsDefined(TokenDisplay))
             (errors ??= new List<string>(2)).Add("settings.tokenDisplayMode must be compact or detailed");
         if (!Enum.IsDefined(Mascot))
-            (errors ??= new List<string>(2)).Add("settings.mascot must be footer, panel or off");
+            (errors ??= new List<string>(2)).Add("settings.mascot must be auto, footer, panel, 3d, compact, kitty or off");
+        if (!Enum.IsDefined(Quips))
+            (errors ??= new List<string>(2)).Add("settings.quips must be ru-memes, en or off");
+        if (string.IsNullOrWhiteSpace(QuipLocale))
+            (errors ??= new List<string>(2)).Add("settings.quipLocale must not be empty");
+        if (string.IsNullOrWhiteSpace(MascotPack))
+            (errors ??= new List<string>(2)).Add("settings.mascotPack must not be empty");
+        if (!string.IsNullOrWhiteSpace(MascotCandidate) && !IsValidMascotCandidate(MascotCandidate))
+            (errors ??= new List<string>(2)).Add(
+                "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
+        if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
+            (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
+        if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "off"))
+            (errors ??= new List<string>(2)).Add("settings.welcomeBackdrop must be swirl, waves or off");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
             ? Result.Success(this)
             : Result.Failure<UserSettings>(string.Join("; ", errors));
+    }
+
+    /// <summary>Normalizes an empty candidate to the default and known names to lowercase.</summary>
+    public static string NormalizeMascotCandidate(string? raw)
+    {
+        string value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+            return "portopus";
+        if (value.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = value["custom:".Length..].Trim();
+            return id.Length == 0 ? "portopus" : "custom:" + id;
+        }
+        return value.ToLowerInvariant();
+    }
+
+    /// <summary>True for a known built-in candidate or a well-formed <c>custom:&lt;id&gt;</c> selector.</summary>
+    public static bool IsValidMascotCandidate(string? raw)
+    {
+        string value = (raw ?? string.Empty).Trim();
+        if (value.Length == 0)
+            return false;
+        if (value.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = value["custom:".Length..].Trim();
+            if (id.Length is < 1 or > 64)
+                return false;
+            foreach (char c in id)
+            {
+                bool ok = c is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '-' or '_' or '.';
+                if (!ok)
+                    return false;
+            }
+            return true;
+        }
+        return value.ToLowerInvariant() is "portopus" or "beacon" or "bosun-cat" or "hermit-shell" or "seal";
     }
 }
 
@@ -139,8 +248,26 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar visibility mode.</summary>
     [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
 
-    /// <summary>Footer, panel, or off.</summary>
+    /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
+
+    /// <summary>Local quip mode: RU-memes, EN or off.</summary>
+    [JsonPropertyName("quips")] public QuipsDisplay? Quips { get; set; }
+
+    /// <summary>Quip locale override.</summary>
+    [JsonPropertyName("quipLocale")] public string? QuipLocale { get; set; }
+
+    /// <summary>Selected custom mascot pack id.</summary>
+    [JsonPropertyName("mascotPack")] public string? MascotPack { get; set; }
+
+    /// <summary>Selected mascot candidate (built-in name or <c>custom:&lt;id&gt;</c>).</summary>
+    [JsonPropertyName("mascotCandidate")] public string? MascotCandidate { get; set; }
+
+    /// <summary>Mascot art direction.</summary>
+    [JsonPropertyName("mascotStyle")] public string? MascotStyle { get; set; }
+
+    /// <summary>Welcome stage backdrop mode.</summary>
+    [JsonPropertyName("welcomeBackdrop")] public string? WelcomeBackdrop { get; set; }
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
@@ -183,6 +310,12 @@ public sealed class UserSettingsRaw
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
             SidebarMode = SidebarMode ?? defaults.SidebarMode,
             Mascot = Mascot ?? defaults.Mascot,
+            Quips = Quips ?? defaults.Quips,
+            QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
+            MascotPack = string.IsNullOrWhiteSpace(MascotPack) ? defaults.MascotPack : MascotPack.Trim(),
+            MascotCandidate = UserSettings.NormalizeMascotCandidate(MascotCandidate),
+            MascotStyle = string.IsNullOrWhiteSpace(MascotStyle) ? defaults.MascotStyle : MascotStyle.Trim().ToLowerInvariant(),
+            WelcomeBackdrop = string.IsNullOrWhiteSpace(WelcomeBackdrop) ? defaults.WelcomeBackdrop : WelcomeBackdrop.Trim().ToLowerInvariant(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -204,6 +337,12 @@ public sealed class UserSettingsRaw
         ShowSidebar = settings.ShowSidebar,
         SidebarMode = settings.SidebarMode,
         Mascot = settings.Mascot,
+        Quips = settings.Quips,
+        QuipLocale = settings.QuipLocale,
+        MascotPack = settings.MascotPack,
+        MascotCandidate = settings.MascotCandidate,
+        MascotStyle = settings.MascotStyle,
+        WelcomeBackdrop = settings.WelcomeBackdrop,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

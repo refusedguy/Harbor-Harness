@@ -1,0 +1,20 @@
+{
+  "name": "brand-custom-welcome",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "welcome": true,
+  "quips": "en",
+  "quipLocale": "es",
+  "mascotPackFile": "__PACK__",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "frame" }
+  ]
+}

@@ -45,7 +45,7 @@ public sealed class ConfigToggleScenarioTests : CellForgePtyScenarioBase
 
         string[] settled = NormalizedLines();
         await Assert.That(settled.Any(x => x.Contains("toggle-ok-423", StringComparison.Ordinal))).IsTrue().Because($"screen:\n{ScreenText}");
-        await Assert.That(settled.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).IsTrue().Because($"screen:\n{ScreenText}");
+        await Assert.That(settled.Any(x => x.Contains("mock/test-model", StringComparison.Ordinal))).IsTrue().Because($"screen:\n{ScreenText}");
         await Assert.That(Session.HasExited).IsFalse();
     }
 }

@@ -304,7 +304,8 @@ public sealed class SystemPromptBuilder : ISystemPromptBuilder
 
         builder.AppendLine("</available_skills>");
         builder.AppendLine();
-        builder.AppendLine("Use the `skill` tool with a name listed in <available_skills> when the task matches a description; do not scan the filesystem or read skill files directly to discover skills.");
+        builder.AppendLine("When the task matches a skill description, call the `skill` tool immediately with the exact name listed in <available_skills>; follow its steps and write the requested artifacts directly.");
+        builder.AppendLine("Do not scan the filesystem, read skill files directly, or inspect repository source unless the loaded skill explicitly asks you to.");
         builder.AppendLine();
     }
 

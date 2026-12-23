@@ -1,0 +1,28 @@
+{
+  "name": "brand-dealwithit",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "сделай красиво", "id": "u1" },
+        { "role": "assistant", "text": "Стиль включён.", "id": "a1" }
+      ]
+    },
+    { "op": "boop" },
+    { "op": "tick", "ms": 160 },
+    { "op": "frame" }
+  ]
+}

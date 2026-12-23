@@ -110,6 +110,27 @@ public sealed class SubAgentCardBlock : ICollapsibleChatBlock
         get { lock (_gate) return _entries.Count; }
     }
 
+    /// <summary>Number of child runs still working.</summary>
+    public int RunningCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                int count = 0;
+                for (int i = 0; i < _entries.Count; i++)
+                {
+                    if (_entries[i].Status == SessionStatus.Working)
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
+            }
+        }
+    }
+
     public bool IsTranscriptOpen
     {
         get { lock (_gate) return _transcriptSessionId is not null; }

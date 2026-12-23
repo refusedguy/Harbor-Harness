@@ -25,9 +25,10 @@ public sealed class CrashRecoveryScenarioTests : CellForgePtyScenarioBase
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
 
+        int requestsBefore = Server.ReceivedRequests.Count;
         SubmitLine("crash-me");
         bool running = await Session.WaitForOutputAsync(
-            text => text.Contains("ход", StringComparison.Ordinal) || text.Contains("…", StringComparison.Ordinal),
+            _ => Server.ReceivedRequests.Count > requestsBefore,
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
         await Assert.That(running).IsTrue();
 

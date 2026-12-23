@@ -1,0 +1,27 @@
+{
+  "name": "brand-reconnecting",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "en",
+  "quipLocale": "en",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "reconnecting",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "please fix the parser", "id": "u1" }
+      ]
+    },
+    { "op": "quip", "name": "reconnecting" },
+    { "op": "frame" }
+  ]
+}

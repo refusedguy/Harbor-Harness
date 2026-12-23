@@ -1,4 +1,6 @@
 using CSharpFunctionalExtensions;
+using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Mascot;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -17,6 +19,19 @@ public enum SidebarMode : byte
     Hidden = 2,
 }
 
+/// <summary>Welcome stage backdrop mode.</summary>
+public enum WelcomeBackdropMode : byte
+{
+    /// <summary>Subtle sea-current plasma plus the animated water horizon.</summary>
+    Swirl = 0,
+
+    /// <summary>Water horizon only.</summary>
+    Waves = 1,
+
+    /// <summary>No animated welcome backdrop.</summary>
+    Off = 2,
+}
+
 /// <summary>
 /// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
 /// The presentation layer owns the model; the host owns the bytes through
@@ -26,14 +41,20 @@ public sealed record UiSettings(
     string Theme = "system",
     TokenDetailMode TokenMode = TokenDetailMode.Compact,
     SidebarMode Sidebar = SidebarMode.Auto,
-    MascotMode Mascot = MascotMode.Footer,
+    MascotMode Mascot = MascotMode.Auto,
     bool ResumeCwd = false,
     bool VimEnabled = false,
     bool AutoReloadPlugins = true,
     bool PluginsEnabled = true,
     bool SkillFreshnessPill = true,
     bool ShowDiagnostics = true,
-    bool ShowTrace = true)
+    bool ShowTrace = true,
+    MascotQuipMode Quips = MascotQuipMode.Off,
+    string QuipLocale = "auto",
+    string MascotPack = MascotPack.BuiltInId,
+    string MascotCandidate = "portopus",
+    MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
+    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -49,7 +70,82 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
 
     /// <summary>Mascot choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> MascotChoices = ["footer", "panel", "off"];
+    public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
+
+    /// <summary>Built-in mascot candidate names in cycle order.</summary>
+    public static readonly IReadOnlyList<string> MascotCandidateChoices =
+        ["portopus", "beacon", "bosun-cat", "hermit-shell", "seal"];
+
+    /// <summary>Quip choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> QuipChoices = ["ru-memes", "en", "off"];
+
+    /// <summary>Built-in quip locales offered before any custom pack locales.</summary>
+    public static readonly IReadOnlyList<string> QuipLocaleChoices = ["auto", "en", "ru", "de", "es", "fr", "ja", "zh"];
+
+    /// <summary>Mascot art-direction choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> MascotStyleChoices = ["cel", "balatro", "mix"];
+
+    /// <summary>Welcome backdrop choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeBackdropChoices = ["swirl", "waves", "off"];
+
+    /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
+    public static string ToWire(MascotMode mode) => mode switch
+    {
+        MascotMode.Panel => "3d",
+        MascotMode.Kitty => "kitty",
+        MascotMode.Off => "off",
+        MascotMode.Auto => "auto",
+        MascotMode.Compact => "compact",
+        _ => "footer",
+    };
+
+    /// <summary>Wire spelling of <see cref="Quips"/>.</summary>
+    public static string ToWire(MascotQuipMode mode) => mode switch
+    {
+        MascotQuipMode.RuMemes => "ru-memes",
+        MascotQuipMode.En => "en",
+        _ => "off",
+    };
+
+    /// <summary>Wire spelling of <see cref="MascotStyle"/>.</summary>
+    public static string ToWire(MascotArtStyle style) => style switch
+    {
+        MascotArtStyle.HarborCel => "cel",
+        MascotArtStyle.HarborMix => "mix",
+        _ => "balatro",
+    };
+
+    /// <summary>Parses a persisted art-style value; unknown values fall back to mix.</summary>
+    public static MascotArtStyle ParseMascotStyle(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "cel" => MascotArtStyle.HarborCel,
+        "balatro" => MascotArtStyle.BalatroArcade,
+        _ => MascotArtStyle.HarborMix,
+    };
+
+    /// <summary>Wire spelling of <see cref="WelcomeBackdrop"/>.</summary>
+    public static string ToWire(WelcomeBackdropMode mode) => mode switch
+    {
+        WelcomeBackdropMode.Waves => "waves",
+        WelcomeBackdropMode.Off => "off",
+        _ => "swirl",
+    };
+
+    /// <summary>Parses a persisted welcome-backdrop value; unknown values fall back to swirl.</summary>
+    public static WelcomeBackdropMode ParseWelcomeBackdrop(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "waves" => WelcomeBackdropMode.Waves,
+        "off" => WelcomeBackdropMode.Off,
+        _ => WelcomeBackdropMode.Swirl,
+    };
+
+    /// <summary>Parses a quip mode wire value.</summary>
+    public static MascotQuipMode ParseQuips(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "ru-memes" or "rumemes" => MascotQuipMode.RuMemes,
+        "en" => MascotQuipMode.En,
+        _ => MascotQuipMode.Off,
+    };
 
     /// <summary>Wire spelling of <see cref="TokenMode"/>.</summary>
     public static string ToWire(TokenDetailMode mode) =>
@@ -77,13 +173,31 @@ public sealed record UiSettings(
         _ => SidebarMode.Auto,
     };
 
-    /// <summary>Parses a persisted mascot value; unknown values fall back to footer.</summary>
+    /// <summary>Parses a persisted mascot value; unknown values fall back to the footer default.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch
     {
-        "panel" => MascotMode.Panel,
+        "auto" => MascotMode.Auto,
+        "3d" or "panel" => MascotMode.Panel,
+        "kitty" => MascotMode.Kitty,
         "off" => MascotMode.Off,
+        "compact" => MascotMode.Compact,
+        "footer" => MascotMode.Footer,
         _ => MascotMode.Footer,
     };
+
+    /// <summary>Normalizes a mascot candidate wire value, defaulting empty to portopus.</summary>
+    public static string NormalizeMascotCandidate(string? value)
+    {
+        string trimmed = (value ?? string.Empty).Trim();
+        if (trimmed.Length == 0)
+            return "portopus";
+        if (trimmed.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            string id = trimmed["custom:".Length..].Trim();
+            return id.Length == 0 ? "portopus" : "custom:" + id;
+        }
+        return trimmed.ToLowerInvariant();
+    }
 }
 
 /// <summary>
@@ -101,7 +215,14 @@ public interface ISettingsStore
 }
 
 /// <summary>Read-only context shown on the Model settings page.</summary>
-public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "");
+public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "")
+{
+    /// <summary>Custom pack ids discovered under ~/.harbor/mascots.</summary>
+    public IReadOnlyList<string> MascotPacks { get; init; } = Array.Empty<string>();
+
+    /// <summary>Additional locales declared by discovered packs.</summary>
+    public IReadOnlyList<string> QuipLocales { get; init; } = Array.Empty<string>();
+}
 
 /// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>
 public sealed class UiSettingsChangedEventArgs(UiSettings previous, UiSettings current) : EventArgs
@@ -150,6 +271,27 @@ public sealed class SettingsController
 
     /// <summary>Raised after a successful persisted change with the previous and next snapshots.</summary>
     public event EventHandler<UiSettingsChangedEventArgs>? Changed;
+
+    /// <summary>Re-reads persisted preferences after an external config edit.</summary>
+    public Result<UiSettings> Reload()
+    {
+        Result<UiSettings> loaded = _store.Load();
+        if (loaded.IsFailure)
+        {
+            LastError = loaded.Error;
+            return loaded;
+        }
+
+        UiSettings previous = Current;
+        Current = loaded.Value;
+        LastError = string.Empty;
+        if (previous != Current)
+        {
+            Changed?.Invoke(this, new UiSettingsChangedEventArgs(previous, Current));
+        }
+
+        return Result.Success(Current);
+    }
 
     /// <summary>Persists a new snapshot immediately and applies side effects.</summary>
     public bool Update(UiSettings next)

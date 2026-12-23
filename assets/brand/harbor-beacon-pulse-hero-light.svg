@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Harbor Beacon Pulse hero banner, light</title>
+  <desc id="desc">Harbor Beacon Pulse icon beside a geometric HARBOR wordmark and an amber terminal prompt on a transparent background.</desc>
+  <defs>
+    <g id="mark">
+      <polygon points="126,80 226,56 226,122 126,104" fill="#F59E0B"/>
+      <polyline points="196,70 210,89 196,108" fill="none" stroke="#070B12" stroke-width="6" stroke-linecap="butt" stroke-linejoin="miter"/>
+      <polygon points="72,206 152,206 162,218 62,218" fill="#E2E8F0"/>
+      <polygon points="88,118 136,118 148,206 76,206" fill="#38BDF8"/>
+      <polygon points="85,138 139,138 141,151 83,151" fill="#070B12"/>
+      <polygon points="81,169 143,169 145,182 79,182" fill="#070B12"/>
+      <path d="M104 206 L104 197 A8 8 0 0 1 120 197 L120 206 Z" fill="#070B12"/>
+      <rect x="92" y="74" width="40" height="32" fill="#F59E0B"/>
+      <rect x="76" y="104" width="72" height="14" fill="#070B12"/>
+      <rect x="110" y="74" width="4" height="30" fill="#070B12"/>
+      <path d="M86 74 A26 26 0 0 1 138 74 Z" fill="#38BDF8"/>
+      <circle cx="112" cy="42" r="6" fill="#F59E0B"/>
+      <path d="M60 230 q12 -9 24 0 t24 0 t24 0 t24 0 t24 0" fill="none" stroke="#38BDF8" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="wordmark" fill="none" stroke="#070B12" stroke-width="11" stroke-linecap="square" stroke-linejoin="miter">
+      <path d="M6 64 V0 M36 0 V64 M6 32 H36"/>
+      <path d="M60 64 L75 0 L90 64 M67 44 H83"/>
+      <path d="M114 64 V0 H126 C136 0 142 6 142 16 C142 26 136 32 124 32 H114 M122 32 L140 64"/>
+      <path d="M166 64 V0 H178 C188 0 194 6 194 15 C194 24 188 31 178 32 H166 M178 32 C189 32 196 38 196 48 C196 58 189 64 177 64 H166"/>
+      <path d="M229 0 H241 L250 9 V55 L241 64 H229 L220 55 V9 Z"/>
+      <path d="M274 64 V0 H286 C296 0 302 6 302 16 C302 26 296 32 284 32 H274 M282 32 L300 64"/>
+    </g>
+  </defs>
+  <use href="#mark" transform="translate(54 40) scale(1.09375)"/>
+  <use href="#wordmark" transform="translate(386 96) scale(2.1)"/>
+  <g transform="translate(386 96) scale(2.1)" fill="none" stroke="#F59E0B" stroke-width="11" stroke-linecap="square">
+    <path d="M6 32 H36"/>
+    <path d="M67 44 H83"/>
+  </g>
+  <rect x="390" y="250" width="650" height="5" fill="#070B12"/>
+  <g transform="translate(392 268)">
+    <polygon points="0,0 26,17 0,34 0,24 11,17 0,10" fill="#F59E0B"/>
+    <rect x="36" y="26" width="42" height="9" fill="#F59E0B"/>
+  </g>
+</svg>

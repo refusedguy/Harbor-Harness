@@ -7,6 +7,7 @@ using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.DesignSystem;
+using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
@@ -77,10 +78,22 @@ public sealed partial class UiDebugSession : IDisposable
     private string? _clipboardText;
     private string? _clipboardSource;
     private int _copyCount;
+    private readonly MascotPack? _customPack;
+    private readonly MascotQuips _mascotQuips;
+    private MascotPack _activePack = MascotPack.BuiltIn;
+    private MascotCandidateId _mascotCandidate;
+    private MascotVisualState? _mascotState;
+    private MascotColorMode? _mascotColor;
+    private readonly MascotArtStyle _mascotArtStyle;
+    private readonly WelcomeBackdropMode _welcomeBackdrop;
 
-    public UiDebugSession(UiDebugScenario scenario)
+    public UiDebugSession(
+        UiDebugScenario scenario,
+        MascotPack? customPack = null,
+        ISyncTerminalBackend? liveBackend = null)
     {
         _scenario = scenario ?? throw new ArgumentNullException(nameof(scenario));
+        _customPack = customPack;
         _cols = scenario.Cols;
         _rows = scenario.Rows;
         _themeName = scenario.Theme;
@@ -91,6 +104,8 @@ public sealed partial class UiDebugSession : IDisposable
                 : scenario.Provider + "/" + scenario.Model;
         _paletteLayer = new DebugPaletteLayer(_palette);
         _reducedMotion = scenario.ReducedMotion;
+        _mascotArtStyle = UiSettings.ParseMascotStyle(scenario.MascotStyle);
+        _welcomeBackdrop = UiSettings.ParseWelcomeBackdrop(scenario.WelcomeBackdrop);
         _settings = CreateSettingsPanel();
         _settingsLayer = new DebugSettingsLayer(_settings);
         _contextWindow = scenario.ContextWindow;
@@ -99,16 +114,49 @@ public sealed partial class UiDebugSession : IDisposable
         _previousTheme = TerminalColorPalette.Current;
         TerminalColorPalette.Apply(HarborTheme.ByName(_themeName));
         MotionPreference.SetOverrideForTests(_reducedMotion);
+        string candidateRequest = (scenario.MascotCandidate ?? string.Empty).Trim();
+        bool namedCandidate = IsNamedCanvasCandidate(candidateRequest);
+        _mascotCandidate = string.IsNullOrWhiteSpace(candidateRequest) || namedCandidate
+            ? MascotCandidateEnv.Value
+            : MascotCandidateEnv.Parse(candidateRequest);
+        MascotCandidateEnv.SetOverrideForTests(_mascotCandidate);
+        if (!string.IsNullOrWhiteSpace(scenario.MascotState)
+            && TryParseMascotState(scenario.MascotState, out MascotVisualState parsedState))
+        {
+            _mascotState = parsedState;
+        }
+
+        if (!string.IsNullOrWhiteSpace(scenario.MascotColor)
+            && MascotStateMap.TryParseColorMode(scenario.MascotColor, out MascotColorMode parsedColor))
+        {
+            _mascotColor = parsedColor;
+        }
+
+        long initialMs = scenario.MascotTick ?? 0;
+        if (initialMs > 0)
+        {
+            _nowMs = initialMs;
+            _clock.AdvanceMs(initialMs);
+        }
+
         MascotMode mascot = ParseMascot(scenario.Mascot);
+        if (mascot == MascotMode.Auto)
+        {
+            mascot = MascotModeEnv.ResolveAuto();
+        }
         MascotModeEnv.SetOverrideForTests(mascot);
 
-        _writer = new AnsiWriter(_backend, syncUpdates: true);
+        ISyncTerminalBackend writerBackend = liveBackend is null
+            ? _backend
+            : new TeeTerminalBackend(_backend, liveBackend);
+        _writer = new AnsiWriter(writerBackend, syncUpdates: true);
         _session = new ScreenSession(
             _writer,
             _cols,
             _rows,
             null,
             ScreenSession.ScreenCapabilities.None);
+        _session.Images.Kind = Harbor.Tui.CellForge.Capabilities.InlineImageProbe.Detect();
         _statusVm = new StatusViewModel
         {
             Model = _modelLabel,
@@ -138,6 +186,28 @@ public sealed partial class UiDebugSession : IDisposable
             _screen.Timeline,
             _statusVm,
             autoSubscribe: false);
+        _bridge.TrackMascot(_screen.Mascot, _screen.Status);
+        MascotPack initialPack = customPack
+            ?? (namedCandidate ? MascotPack.ForCandidateName(candidateRequest) : MascotPack.BuiltIn);
+        _mascotQuips = new MascotQuips(
+            ParseQuips(scenario.Quips),
+            scenario.QuipLocale,
+            customPack ?? (namedCandidate ? initialPack : MascotPack.ForCandidate(_mascotCandidate)),
+            _clock);
+        _bridge.Quips = _mascotQuips;
+        ApplyMascotPack(initialPack);
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        welcome.Enabled = scenario.Welcome;
+        welcome.Banner = "Harbor — modular AI coding agent [cellforge]";
+        welcome.ModelLine = string.IsNullOrEmpty(_modelLabel) ? "model: mock/model" : "model: " + _modelLabel;
+        welcome.Quips = _mascotQuips;
+        welcome.ColorModeOverride = _mascotColor;
+        welcome.WindowFocused = true;
+        if (scenario.Welcome)
+        {
+            _ = _mascotQuips.OnWelcome();
+        }
+
         if (_screen.Tabs is { } tabs)
         {
             tabs.Dispatch = msg => _ = DispatchMessage(msg);
@@ -147,6 +217,44 @@ public sealed partial class UiDebugSession : IDisposable
             scenario.Model,
             scenario.Provider,
             scenario.Agent));
+        _store.DamageAll();
+    }
+
+    private void ApplyMascotPack(MascotPack pack)
+    {
+        _activePack = pack;
+        bool threeDMode = MascotModeEnv.Current is MascotMode.Panel or MascotMode.Kitty;
+        MascotPack renderPack = pack.IsBuiltIn
+            ? threeDMode ? MascotPack.ForCandidate(_mascotCandidate) : MascotPack.BuiltIn
+            : pack;
+        _mascotQuips.Update(_mascotQuips.Mode, _mascotQuips.Locale, pack);
+        bool kittyMode = MascotModeEnv.Current == MascotMode.Kitty;
+        if (_screen.Mascot is { } mascot)
+        {
+            mascot.Pack = renderPack;
+            mascot.Candidate = _mascotCandidate;
+            mascot.Quips = _mascotQuips;
+            mascot.ShowQuipBubble = true;
+            mascot.NowMs = _nowMs;
+            mascot.StateOverride = _mascotState;
+            mascot.ColorModeOverride = _mascotColor;
+            mascot.WindowFocused = true;
+            mascot.Images = _session.Images;
+            mascot.KittyMode = kittyMode;
+            mascot.ArtStyle = _mascotArtStyle;
+        }
+
+        _screen.Status.FooterPack = threeDMode && pack.IsBuiltIn ? renderPack : pack;
+        _screen.Timeline.Welcome.Pack = renderPack;
+        _screen.Timeline.Welcome.Quips = _mascotQuips;
+        _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
+        _screen.Timeline.Welcome.WindowFocused = true;
+        _screen.Timeline.Welcome.Images = _session.Images;
+        _screen.Timeline.Welcome.KittyMode = kittyMode;
+        _screen.Timeline.Welcome.StateOverride = _mascotState;
+        _screen.Timeline.Welcome.ArtStyle = _mascotArtStyle;
+        _screen.Timeline.Welcome.Backdrop = _welcomeBackdrop;
+        _bridge.Quips = _mascotQuips;
         _store.DamageAll();
     }
 
@@ -186,6 +294,7 @@ public sealed partial class UiDebugSession : IDisposable
     {
         _bridge.Dispose();
         MascotModeEnv.SetOverrideForTests(null);
+        MascotCandidateEnv.SetOverrideForTests(null);
         MotionPreference.SetOverrideForTests(null);
         TerminalColorPalette.Apply(_previousTheme);
     }
@@ -200,6 +309,10 @@ public sealed partial class UiDebugSession : IDisposable
             or "palette" or "openpalette" or "closepalette" or "opentab" or "closetab"
             or "activatetab" or "selecttab" or "system" or "mode" or "status"
             or "settings" or "opensettings" or "closesettings"
+            or "mascotpack" or "quip" or "boop"
+            or "toolread" or "tooledit" or "toolbash" or "compacting" or "dealwithit"
+            or "cachehit" or "highcontext"
+            or "mascotstate" or "mascotcandidate" or "mascotcolor"
             or "subagentstart" or "subagenttool" or "subagentstats" or "subagenttranscript" or "subagentend")
         {
             // Mirrors the host: input, chrome and sidebar/usage updates take
@@ -631,6 +744,141 @@ public sealed partial class UiDebugSession : IDisposable
                 _settingsOpen = false;
                 return Result.Success();
 
+            case "mascotpack":
+            {
+                string key = Normalize(step.Name ?? step.Text ?? string.Empty);
+                MascotPack next;
+                if (_customPack is not null
+                    && (key.Length == 0
+                        || key == Normalize(_customPack.Id)
+                        || key is "custom" or "demo"))
+                {
+                    next = _activePack.Id == _customPack.Id
+                        ? (key.Length == 0 ? MascotPack.BuiltIn : _customPack)
+                        : _customPack;
+                }
+                else if (key.Length > 0 && key != "builtin" && IsNamedStartupPack(key))
+                {
+                    next = MascotPack.ForCandidateName(key);
+                }
+                else
+                {
+                    next = MascotPack.BuiltIn;
+                }
+
+                ApplyMascotPack(next);
+                return Result.Success();
+            }
+
+            case "boop":
+            {
+                if (_screen.Mascot is { } boopPanel)
+                {
+                    boopPanel.NowMs = _nowMs;
+                    boopPanel.BoopCommand();
+                }
+                else
+                {
+                    _ = _mascotQuips.OnBoop();
+                    _statusVm.SignalMascot(MascotReaction.SuccessBounce);
+                }
+
+                _ = _mascotQuips.OnDealWithIt();
+                return Result.Success();
+            }
+
+            case "mascotstate":
+            {
+                string raw = step.Name ?? step.Text ?? step.Kind ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    _mascotState = null;
+                }
+                else if (TryParseMascotState(raw, out MascotVisualState parsed))
+                {
+                    _mascotState = parsed;
+                }
+                else
+                {
+                    return Result.Failure($"unknown mascot state '{raw}'");
+                }
+
+                if (_screen.Mascot is { } statePanel)
+                {
+                    statePanel.StateOverride = _mascotState;
+                }
+
+                return Result.Success();
+            }
+
+            case "mascotcandidate":
+            {
+                string raw = step.Name ?? step.Text ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return Result.Failure($"unknown mascot candidate '{raw}'");
+                }
+
+                if (IsNamedCanvasCandidate(raw))
+                {
+                    MascotPack named = MascotPack.ForCandidateName(raw);
+                    ApplyMascotPack(named);
+                    return Result.Success();
+                }
+
+                if (!MascotCandidates.TryParse(raw, out MascotCandidateId candidate))
+                {
+                    return Result.Failure($"unknown mascot candidate '{raw}'");
+                }
+
+                _mascotCandidate = candidate;
+                MascotCandidateEnv.SetOverrideForTests(candidate);
+                if (_activePack.IsBuiltIn || IsNamedCanvasPack(_activePack))
+                {
+                    ApplyMascotPack(MascotPack.BuiltIn);
+                }
+
+                if (_screen.Mascot is { } candidatePanel)
+                {
+                    candidatePanel.Candidate = candidate;
+                    candidatePanel.WindowFocused = true;
+                }
+
+                return Result.Success();
+            }
+
+            case "mascotcolor":
+            {
+                string raw = step.Name ?? step.Text ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    _mascotColor = null;
+                }
+                else if (MascotStateMap.TryParseColorMode(raw, out MascotColorMode parsed))
+                {
+                    _mascotColor = parsed;
+                }
+                else
+                {
+                    return Result.Failure($"unknown mascot color mode '{raw}'");
+                }
+
+                if (_screen.Mascot is { } colorPanel)
+                {
+                    colorPanel.ColorModeOverride = _mascotColor;
+                }
+
+                _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
+                return Result.Success();
+            }
+
+            case "quip":
+                return ApplyQuipStep(step, Normalize(step.Name ?? step.Text ?? string.Empty));
+
+            case "toolread" or "tooledit" or "toolbash" or "compacting" or "dealwithit"
+                or "cachehit" or "highcontext":
+                return ApplyQuipStep(step, op);
+
             case "focuspanel":
             {
                 if (string.IsNullOrWhiteSpace(step.Name))
@@ -824,11 +1072,29 @@ public sealed partial class UiDebugSession : IDisposable
         _screen.Composer.NowMs = _nowMs;
         _screen.Status.NowMs = _nowMs;
         _screen.Timeline.Timeline.NowMs = _nowMs;
+        if (_screen.Mascot is { } mascotPanel)
+        {
+            mascotPanel.NowMs = _nowMs;
+            mascotPanel.WindowFocused = true;
+            mascotPanel.StateOverride = _mascotState;
+            mascotPanel.ColorModeOverride = _mascotColor;
+        }
+
+        _screen.Timeline.Welcome.WindowFocused = true;
+        _screen.Timeline.Welcome.ColorModeOverride = _mascotColor;
+        _screen.Timeline.Welcome.StateOverride = _mascotState;
+
         _screen.Status.ProjectedRetry = null;
 
+        bool welcomeEmpty = _screen.Timeline.Timeline.Count == 0 && _screen.Timeline.Welcome.Enabled;
+        _screen.SetWelcomeSidebarHidden(welcomeEmpty);
         _screen.SyncTabStrip(_store.State.Chat.TabStrip, _rows);
         _screen.SyncMarkup(_store.State.Chat.Markup);
         _screen.Tree.Solve(_cols, _rows);
+        if (_screen.Mascot is { } solvedMascot)
+        {
+            _screen.Status.FooterMascotEnabled = !welcomeEmpty && solvedMascot.Rect.Height <= 0;
+        }
 
         Rect timelineRect = _screen.Timeline.Rect;
         int timelineWidth = timelineRect.Width > 0 ? timelineRect.Width : _cols;
@@ -1175,6 +1441,8 @@ public sealed partial class UiDebugSession : IDisposable
         UiDebugSidebar sidebar = CaptureSidebar();
         UiDebugTabs tabs = CaptureTabs();
         UiDebugSettings settings = CaptureSettings();
+        UiDebugQuip quip = CaptureQuip();
+        UiDebugWelcome welcome = CaptureWelcome();
         (int X, int Y)? cursor = _session.LastFrame.Cursor;
         var hardwareCursor = new UiDebugHardwareCursor(
             _session.HardwareCursorHidden == true,
@@ -1213,7 +1481,54 @@ public sealed partial class UiDebugSession : IDisposable
             tabs,
             clipboard,
             settings,
-            hardwareCursor);
+            hardwareCursor,
+            quip,
+            welcome);
+    }
+
+    private UiDebugQuip CaptureQuip()
+    {
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        bool welcomeBubble = welcome.Visible && welcome.BubbleText.Length > 0 && welcome.BubbleRect.Width > 0;
+        Rect bubbleRect = welcomeBubble ? welcome.BubbleRect : default;
+        bool panelBubble = false;
+        if (!welcomeBubble && _screen.Mascot is { } mascot && mascot.LastBubbleRect.Width > 0)
+        {
+            bubbleRect = mascot.LastBubbleRect;
+            panelBubble = _mascotQuips.IsVisible;
+        }
+
+        string text = welcomeBubble ? welcome.BubbleText : _mascotQuips.CurrentText;
+        string mode = _mascotQuips.Mode switch
+        {
+            MascotQuipMode.RuMemes => "ru-memes",
+            MascotQuipMode.En => "en",
+            _ => "off",
+        };
+        return new UiDebugQuip(
+            welcomeBubble || panelBubble,
+            text,
+            mode,
+            _mascotQuips.Language,
+            _activePack.Id,
+            _activePack.Name,
+            ToDebugRect(bubbleRect),
+            MascotQuips.EventKeyOf(_mascotQuips.LastEvent),
+            _mascotQuips.LastCount);
+    }
+
+    private UiDebugWelcome CaptureWelcome()
+    {
+        WelcomeSplashPanel welcome = _screen.Timeline.Welcome;
+        return new UiDebugWelcome(
+            welcome.Enabled,
+            welcome.Visible,
+            ToDebugRect(welcome.HeaderRect),
+            ToDebugRect(welcome.MascotRect),
+            ToDebugRect(welcome.BubbleRect),
+            ToDebugRect(welcome.CheatSheetRect),
+            UiSettings.ToWire(welcome.Backdrop),
+            UiSettings.ToWire(welcome.ArtStyle));
     }
 
     private Rect OverlayViewport()
@@ -1607,6 +1922,74 @@ public sealed partial class UiDebugSession : IDisposable
 
     private UiDebugMascot CaptureMascot(string statusMode, string statusRow)
     {
+        WelcomeSplashPanel splash = _screen.Timeline.Welcome;
+        if (splash.Visible && splash.IsThreeD && splash.MascotRect.Width > 0 && splash.MascotRect.Height > 0)
+        {
+            MascotVisualState splashState = _mascotState
+                ?? MascotStateMap.FromQuipEvent(_mascotQuips.LastEvent);
+            string splashCandidate = IsNamedCanvasPack(splash.Pack)
+                ? splash.Pack.Id
+                : (splash.CandidateOverride ?? splash.Pack.ThreeDCandidate).ToString();
+            string splashStateName = splashState.ToString();
+            return new UiDebugMascot(
+                true,
+                splashStateName,
+                null,
+                splashState == MascotVisualState.Sleep,
+                _statusVm.Mode.ToString(),
+                _statusVm.Phase.ToString(),
+                splashCandidate,
+                splashStateName,
+                splash.FrameHash);
+        }
+
+        if (_screen.Mascot is { } threePanel
+            && threePanel.IsThreeD
+            && threePanel.Rect.Width > 0
+            && threePanel.Rect.Height > 0)
+        {
+            MascotVisualState visual = threePanel.VisualState;
+            string stateName = visual.ToString();
+            string candidateName = IsNamedCanvasPack(_activePack)
+                ? _activePack.Id
+                : threePanel.Candidate.ToString();
+            return new UiDebugMascot(
+                true,
+                stateName,
+                null,
+                visual == MascotVisualState.Sleep,
+                _statusVm.Mode.ToString(),
+                _statusVm.Phase.ToString(),
+                candidateName,
+                stateName,
+                threePanel.Engine?.FrameHash);
+        }
+
+        if (_screen.Status.FooterPack.IsThreeD)
+        {
+            MascotCandidateId candidate = _screen.Status.FooterPack.ThreeDCandidate;
+            for (int i = 0; i < MascotVisualStateInfo.Count; i++)
+            {
+                var state = (MascotVisualState)i;
+                string glyph = MascotCandidates.FooterGlyph(candidate, state).TrimEnd();
+                string ascii = MascotCandidates.FooterAsciiGlyph(candidate, state).TrimEnd();
+                if (statusRow.Contains(glyph, StringComparison.Ordinal)
+                    || statusRow.Contains(ascii, StringComparison.Ordinal))
+                {
+                    string stateName = state.ToString();
+                    return new UiDebugMascot(
+                        true,
+                        stateName,
+                        glyph,
+                        state == MascotVisualState.Sleep,
+                        _statusVm.Mode.ToString(),
+                        _statusVm.Phase.ToString(),
+                        candidate.ToString(),
+                        stateName);
+                }
+            }
+        }
+
         string? art = null;
         if (_screen.Mascot is { } panel && panel.Rect.Width > 0 && panel.Rect.Height > 0)
         {
@@ -2356,9 +2739,102 @@ public sealed partial class UiDebugSession : IDisposable
     private static MascotMode ParseMascot(string? raw) =>
         Normalize(raw ?? string.Empty) switch
         {
+            "auto" => MascotMode.Auto,
             "footer" => MascotMode.Footer,
-            "panel" => MascotMode.Panel,
+            "compact" => MascotMode.Compact,
+            "panel" or "3d" => MascotMode.Panel,
+            "kitty" => MascotMode.Kitty,
             _ => MascotMode.Off,
+        };
+
+    private Result ApplyQuipStep(UiDebugStep step, string evt)
+    {
+        // Scenario quips are synthetic demos; advance the injected clock past
+        // the cooldown so each requested event can be observed in one script.
+        _clock.AdvanceMs(MascotQuips.GlobalCooldownMs + 500);
+        int count = step.Count ?? 0;
+        string tool = string.IsNullOrWhiteSpace(step.Tool)
+            ? (string.IsNullOrWhiteSpace(step.Text) ? string.Empty : step.Text!)
+            : step.Tool!;
+        bool shown = evt switch
+        {
+            "welcome" => _mascotQuips.OnWelcome(),
+            "idle" => _mascotQuips.Trigger(MascotQuipEvent.Idle, count, true),
+            "thinking" => _mascotQuips.Trigger(MascotQuipEvent.Thinking, count, true),
+            "working" => _mascotQuips.Trigger(MascotQuipEvent.Working, count, true),
+            "cache" or "cachehit" => _mascotQuips.OnCacheHit(count > 0 ? count : 92),
+            "permission" => _mascotQuips.OnPermissionRequest(),
+            "approval" => string.IsNullOrWhiteSpace(tool)
+                ? _mascotQuips.OnApprovalRequest()
+                : _mascotQuips.OnApprovalRequest(tool),
+            "subagents" => _mascotQuips.OnSubagents(count > 0 ? count : 2),
+            "longwait" => _mascotQuips.OnWaiting(count > 0 ? count : MascotQuips.LongWaitThresholdMs + 500),
+            "reconnecting" or "reconnect" => _mascotQuips.OnConnectionLost(),
+            "restored" or "restore" => _mascotQuips.OnConnectionRestored(),
+            "context" or "highcontext" => _mascotQuips.OnContextUsage(count > 0 ? count : 88),
+            "undo" => _mascotQuips.OnUndo(),
+            "abort" => _mascotQuips.OnAbort(),
+            "error" => _mascotQuips.OnError(),
+            "sleep" => _mascotQuips.OnSleep(),
+            "boop" => _mascotQuips.Trigger(MascotQuipEvent.Boop, 0, true),
+            "night" => _mascotQuips.Trigger(MascotQuipEvent.Night, 0, true),
+            "toolread" or "read" => _mascotQuips.OnTool(string.IsNullOrWhiteSpace(tool) ? "read" : tool),
+            "tooledit" or "edit" => _mascotQuips.OnTool(string.IsNullOrWhiteSpace(tool) ? "edit" : tool),
+            "toolbash" or "bash" => _mascotQuips.OnTool(string.IsNullOrWhiteSpace(tool) ? "bash" : tool),
+            "compacting" or "compact" => _mascotQuips.OnCompacting(),
+            "dealwithit" => _mascotQuips.OnDealWithIt(),
+            _ => false,
+        };
+        _ = shown;
+        return Result.Success();
+    }
+
+    private static bool IsNamedCanvasCandidate(string? raw) =>
+        Normalize(raw ?? string.Empty) is "bosuncat" or "bosun" or "hermitshell" or "hermit";
+
+    private static bool IsNamedCanvasPack(MascotPack? pack) =>
+        pack is { IsBuiltIn: false }
+        && pack.Id is "bosun-cat" or "hermit-shell";
+
+    private static bool IsNamedStartupPack(string normalizedKey) =>
+        normalizedKey is "portopus" or "octopus" or "beacon" or "beaconbuoy" or "buoy"
+            or "bosuncat" or "bosun" or "hermitshell" or "hermit" or "seal" or "harborseal";
+
+    private static readonly Dictionary<string, MascotVisualState> MascotStateAliases = new(StringComparer.Ordinal)
+    {
+        ["usertyping"] = MascotVisualState.Thinking,
+        ["streaming"] = MascotVisualState.Thinking,
+        ["toolread"] = MascotVisualState.Working,
+        ["tooledit"] = MascotVisualState.Working,
+        ["toolbash"] = MascotVisualState.Working,
+        ["highcontext"] = MascotVisualState.Working,
+        ["compacting"] = MascotVisualState.Working,
+        ["cachejackpot"] = MascotVisualState.Success,
+        ["cache"] = MascotVisualState.Success,
+        ["restored"] = MascotVisualState.Success,
+        ["undo"] = MascotVisualState.Idle,
+        ["aborted"] = MascotVisualState.Error,
+        ["abort"] = MascotVisualState.Error,
+    };
+
+    private static bool TryParseMascotState(string raw, out MascotVisualState state)
+    {
+        if (MascotStateMap.TryParse(raw, out state))
+            return true;
+
+        if (MascotStateAliases.TryGetValue(Normalize(raw), out state))
+            return true;
+
+        state = MascotVisualState.Idle;
+        return false;
+    }
+
+    private static MascotQuipMode ParseQuips(string? raw) =>
+        Normalize(raw ?? string.Empty) switch
+        {
+            "rumemes" => MascotQuipMode.RuMemes,
+            "en" => MascotQuipMode.En,
+            _ => MascotQuipMode.Off,
         };
 
     private static bool TryParseKey(string spec, out KeyEvent key, out string? error)
@@ -2533,6 +3009,7 @@ public sealed partial class UiDebugSession : IDisposable
         SideBarPanel => "sidebar",
         SessionTabStripPanel => "tabs",
         CellForgeDockPanel => "dock",
+        MascotPanel => "mascot",
         _ => "panel",
     };
 
@@ -2648,6 +3125,15 @@ public sealed partial class UiDebugSession : IDisposable
         _settingsValues["model"] = _modelLabel;
         _settingsValues["showTimestamps"] = "1";
         _settingsValues["mascot"] = _scenario.Mascot;
+        _settingsValues["quips"] = _scenario.Quips;
+        _settingsValues["quipLocale"] = _scenario.QuipLocale;
+        _settingsValues["mascotCandidate"] = _scenario.MascotCandidate;
+        _settingsValues["mascotPack"] = _customPack is null ? MascotPack.BuiltInId : _customPack.Id;
+        _settingsValues["mascotStyle"] = UiSettings.ToWire(_mascotArtStyle);
+        _settingsValues["welcomeBackdrop"] = UiSettings.ToWire(_welcomeBackdrop);
+        IReadOnlyList<string> packChoices = _customPack is null
+            ? new[] { MascotPack.BuiltInId }
+            : new[] { MascotPack.BuiltInId, _customPack.Id };
 
         SettingsPage[] pages =
         [
@@ -2660,6 +3146,8 @@ public sealed partial class UiDebugSession : IDisposable
                         [
                             SettingEntry.Choice("theme", "Theme", ["harbor-dark", "harbor-light"]),
                             SettingEntry.Toggle("reducedMotion", "Reduced motion"),
+                            SettingEntry.Choice("mascotStyle", "Mascot style", ["cel", "balatro", "mix"]),
+                            SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", ["swirl", "waves", "off"]),
                         ]),
                     new SettingsGroup(
                         "Model",
@@ -2675,7 +3163,10 @@ public sealed partial class UiDebugSession : IDisposable
                         "Display",
                         [
                             SettingEntry.Toggle("showTimestamps", "Show timestamps"),
-                            SettingEntry.Choice("mascot", "Mascot", ["off", "footer", "panel"]),
+                            SettingEntry.Choice("mascot", "Mascot", ["off", "auto", "footer", "compact", "3d", "kitty"]),
+                            SettingEntry.Choice("quips", "Quips", ["off", "en", "ru-memes"]),
+                            SettingEntry.Choice("quipLocale", "Quip language", ["auto", "en", "ru", "de", "es"]),
+                            SettingEntry.Choice("mascotPack", "Mascot pack", packChoices),
                         ]),
                 ]),
         ];
@@ -2763,6 +3254,23 @@ public sealed partial class UiDebugSession : IDisposable
 
             buffer.Fill(Bounds, Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
             _panel.Paint(buffer, Bounds);
+        }
+    }
+
+    private sealed class TeeTerminalBackend(
+        DebugRecordingBackend debug,
+        ISyncTerminalBackend live) : ISyncTerminalBackend
+    {
+        public ValueTask WriteAsync(ReadOnlyMemory<byte> bytes, CancellationToken cancellationToken = default)
+        {
+            debug.Write(bytes.Span);
+            return live.WriteAsync(bytes, cancellationToken);
+        }
+
+        public void Write(ReadOnlySpan<byte> bytes)
+        {
+            debug.Write(bytes);
+            live.Write(bytes);
         }
     }
 

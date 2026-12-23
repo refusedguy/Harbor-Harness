@@ -1,0 +1,31 @@
+{
+  "name": "brand-after-prompt",
+  "cols": 140,
+  "rows": 40,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "welcome": true,
+  "quips": "ru-memes",
+  "quipLocale": "ru",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotState": "tool-edit",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    { "op": "frame" },
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "почини парсер", "id": "u1" },
+        { "role": "assistant", "text": "Патч парсера готов.", "id": "a1" }
+      ]
+    },
+    { "op": "mode", "text": "running", "detail": "toolcall" },
+    { "op": "quip", "name": "tooledit", "tool": "edit" },
+    { "op": "frame" }
+  ]
+}

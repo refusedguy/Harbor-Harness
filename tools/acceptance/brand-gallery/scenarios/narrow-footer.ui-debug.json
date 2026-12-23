@@ -1,0 +1,25 @@
+{
+  "name": "brand-narrow-footer",
+  "cols": 80,
+  "rows": 24,
+  "chrome": true,
+  "sidebar": true,
+  "tabs": false,
+  "mascot": "__MASCOT_MODE__",
+  "quips": "off",
+  "mascotCandidate": "__CANDIDATE__",
+  "mascotColor": "truecolor",
+  "mascotTick": 1000,
+  "model": "test/model",
+  "provider": "kilocode",
+  "steps": [
+    {
+      "op": "history",
+      "messages": [
+        { "role": "user", "text": "please fix the parser", "id": "u1" },
+        { "role": "assistant", "text": "Parser patch is ready.", "id": "a1" }
+      ]
+    },
+    { "op": "frame" }
+  ]
+}

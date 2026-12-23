@@ -1,0 +1,270 @@
+{
+  "schemaVersion": 1,
+  "name": "Captain Whale Pixel",
+  "footerGlyphs": ["(^•ᴥ^)", "(=•ᴥ=)"],
+  "palette": {
+    "primary": "#38BDF8",
+    "accent": "#F59E0B",
+    "body": "#E2E8F0",
+    "b": "#1D4ED8",
+    "s": "#0EA5E9",
+    "w": "#E2E8F0",
+    "k": "#0B1220",
+    "y": "#F59E0B",
+    "r": "#F43F5E",
+    "g": "#10B981"
+  },
+  "light": {
+    "direction": "top-left",
+    "intensity": 0.65
+  },
+  "states": {
+    "idle": {
+      "fps": 3,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s....s......",
+            "....s....s......"
+          ]
+        },
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "...s......s.....",
+            "...s......s....."
+          ]
+        }
+      ]
+    },
+    "thinking": {
+      "fps": 4,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwkkwwkky....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s....s...y..",
+            "....s....s..y..."
+          ]
+        }
+      ]
+    },
+    "working": {
+      "fps": 6,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy..rr.yy....",
+            "....s..ry.s.....",
+            "....s...y.s....."
+          ]
+        },
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy.rr..yy....",
+            "....s.ry..s.....",
+            "....s..y..s....."
+          ]
+        }
+      ]
+    },
+    "approval": {
+      "fps": 4,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywyywwyywy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy.yy.yy.....",
+            "....s.yy..s.....",
+            "....s....s......"
+          ]
+        }
+      ]
+    },
+    "subagents": {
+      "fps": 6,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "..g.s..g..s.....",
+            "..g.s..g..s...g."
+          ]
+        }
+      ]
+    },
+    "reconnecting": {
+      "fps": 8,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s.rr.s......",
+            "....s....s......"
+          ]
+        }
+      ]
+    },
+    "error": {
+      "fps": 5,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwrrwwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s....s......",
+            "....s....s......"
+          ]
+        }
+      ]
+    },
+    "sleep": {
+      "fps": 2,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwsswwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s....s...y..",
+            "....s....s..y..."
+          ]
+        }
+      ]
+    },
+    "boop": {
+      "fps": 10,
+      "frames": [
+        {
+          "grid": [
+            "....yyyyyy......",
+            "...ywwwwwwy.....",
+            "..ywwwwwwwwy....",
+            "..ywkkwwkkwy....",
+            "..ywwwwrrwwy....",
+            "..ywwwwwwwwy.bb.",
+            "..ybbbbbbbbybbb.",
+            ".yyggggggggyyb..",
+            "..yggggggggy....",
+            "...yy....yy.....",
+            "....s..r.s..r...",
+            "....s.rrr.s....."
+          ]
+        }
+      ]
+    }
+  },
+  "quips": {
+    "en": {
+      "welcome": ["Captain Whale on deck. Full steam ahead."],
+      "boop": ["Boop! Whale approved."],
+      "cache": ["Cache {cache}%. Fast as a tide."],
+      "subagents": ["{n} small fish helping out."],
+      "permission": ["May I use that tool?"],
+      "toolread": ["Reading {tool}. Deep dive."],
+      "tooledit": ["Editing {tool}. Smooth strokes."],
+      "toolbash": ["Running {tool}. Sonar clear."],
+      "compacting": ["Packing the cargo hold."],
+      "dealwithit": ["Shades on. Deal with it."]
+    },
+    "ru": {
+      "welcome": ["Капитан Кит на мостике. Полный вперёд."],
+      "boop": ["Буп! Кит одобряет."],
+      "cache": ["Кэш {cache}%. Быстро, как прилив."],
+      "subagents": ["{n} рыбок помогают на борту."],
+      "permission": ["Можно взять инструмент?"],
+      "toolread": ["Читаю {tool}. Глубокое погружение."],
+      "tooledit": ["Правлю {tool}. Плавно и точно."],
+      "toolbash": ["Запускаю {tool}. Сонар чист."],
+      "compacting": ["Упаковываю трюм."],
+      "dealwithit": ["Очки надел. Deal with it."]
+    }
+  }
+}
