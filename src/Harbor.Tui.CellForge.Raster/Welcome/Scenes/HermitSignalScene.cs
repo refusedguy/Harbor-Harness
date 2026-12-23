@@ -382,7 +382,7 @@ public sealed class HermitSignalScene : IWelcomeScene
         (float X, float Y, float R)[] bubbles = [(132f, 148f, 2.2f), (140f, 132f, 1.5f), (256f, 214f, 2f), (264f, 198f, 1.2f), (420f, 124f, 1.5f), (616f, 174f, 1.8f), (626f, 160f, 1f)];
         foreach ((float bx, float by, float br) in bubbles)
         {
-            Shapes.StrokeCircle(canvas, v.X(bx), v.Y(by), v.Rad(br), A(0xFF56D5C6u, 0.55f * MathF.Max(particles, 0.25f)), v.W(1.2f));
+            Shapes.StrokeCircle(canvas, v.X(bx), v.Y(by), v.Rad(br), A(0xFF56D5C6u, 0.55f * MathF.Max(particles, 0.25f)), Math.Max(1, (int)MathF.Round(v.W(1.2f))));
         }
 
         if (particles > 0.01f)
@@ -425,12 +425,12 @@ public sealed class HermitSignalScene : IWelcomeScene
         Shapes.StrokeLine(canvas, v.P(116, cy), v.P(98, cy), 0xFF090B18u, v.W(7f));
         Shapes.StrokeLine(canvas, v.P(116, cy), v.P(98, cy), A(0xFF56D5C6u, 0.75f), v.W(2.2f));
         float[] finAngles = [-0.7f, 0f, 0.7f];
+        Span<ShapePoint> fin = stackalloc ShapePoint[4];
+        Span<ShapePoint> local = [new(0, -2), new(-12, -7), new(-12, 7), new(0, 2)];
         foreach (float a in finAngles)
         {
             float c = MathF.Cos(a);
             float s = MathF.Sin(a);
-            Span<ShapePoint> fin = stackalloc ShapePoint[4];
-            Span<ShapePoint> local = [new(0, -2), new(-12, -7), new(-12, 7), new(0, 2)];
             for (int i = 0; i < 4; i++)
             {
                 fin[i] = v.P(100f + (local[i].X * c) - (local[i].Y * s), cy + (local[i].X * s) + (local[i].Y * c));

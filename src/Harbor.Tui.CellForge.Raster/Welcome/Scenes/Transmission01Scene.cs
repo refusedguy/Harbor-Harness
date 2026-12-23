@@ -251,7 +251,7 @@ public sealed class Transmission01Scene : IWelcomeScene
                 : 0.45f + 0.25f * MathF.Sin((frame.TimeMs / 1700f) + i);
             if (twinkle > 0.46f)
             {
-                v.Plot(x, y, Palette.ArgbOf(p.HarborWindow, (byte)(40 + 70 * twinkle * frame.Layers.Particles)));
+                v.Plot(x, y, Blend.WithAlpha(p.HarborWindow, (byte)(40 + 70 * twinkle * frame.Layers.Particles)));
             }
         }
     }
@@ -317,10 +317,10 @@ public sealed class Transmission01Scene : IWelcomeScene
             float pulse = frame.ReducedMotion || frame.Layers.Particles <= 0f
                 ? 0.45f
                 : 0.32f + 0.2f * MathF.Sin((frame.TimeMs / 2300f) + i * 0.7f);
-            v.Plot(lx, ly, Palette.ArgbOf(p.HarborWindow, (byte)(255f * pulse * frame.Layers.Particles)));
+            v.Plot(lx, ly, Blend.WithAlpha(p.HarborWindow, (byte)(255f * pulse * frame.Layers.Particles)));
         }
 
-        v.FillRect(0f, 470f, 1494f, 16f, Palette.ArgbOf(p.HarborHaze, (byte)(90 * frame.Layers.Light)));
+        v.FillRect(0f, 470f, 1494f, 16f, Blend.WithAlpha(p.HarborHaze, (byte)(90 * frame.Layers.Light)));
     }
 
     private static void DrawCrane(View v, float bx, float hz, float top, float reach, uint color)
@@ -343,9 +343,9 @@ public sealed class Transmission01Scene : IWelcomeScene
         Gradients.FillVertical(v.Canvas, new Rect(0, midY, v.Canvas.Width, Math.Max(1, v.Canvas.Height - midY)), p.SeaMid, p.SeaAbyss);
 
         byte bandAlpha = (byte)Math.Clamp(255f * frame.Layers.Water, 0f, 255f);
-        v.FillRect(0f, 478f, 1494f, 16f, Palette.ArgbOf(p.WaterRim, (byte)(bandAlpha * 0.07f)));
-        v.FillRect(0f, 524f, 1494f, 22f, Palette.ArgbOf(p.SeaMid, (byte)(bandAlpha * 0.12f)));
-        v.FillRect(0f, 600f, 1494f, 28f, Palette.ArgbOf(p.SeaDeep, (byte)(bandAlpha * 0.16f)));
+        v.FillRect(0f, 478f, 1494f, 16f, Blend.WithAlpha(p.WaterRim, (byte)(bandAlpha * 0.07f)));
+        v.FillRect(0f, 524f, 1494f, 22f, Blend.WithAlpha(p.SeaMid, (byte)(bandAlpha * 0.12f)));
+        v.FillRect(0f, 600f, 1494f, 28f, Blend.WithAlpha(p.SeaDeep, (byte)(bandAlpha * 0.16f)));
 
         // Calm dark water at the centered stack zone, with no hot highlights.
         int sx0 = v.Sx(510);
@@ -359,7 +359,7 @@ public sealed class Transmission01Scene : IWelcomeScene
             new ShapePoint(sx0, sy1),
             0.38f,
             0.58f);
-        v.FillRect(510f, 640f, 450f, 190f, Palette.ArgbOf(p.StackCalm, (byte)(80f * frame.Layers.Water)));
+        v.FillRect(510f, 640f, 450f, 190f, Blend.WithAlpha(p.StackCalm, (byte)(80f * frame.Layers.Water)));
 
         // Long water lines across the harbor.
         for (int i = 0; i < 40; i++)
@@ -374,13 +374,13 @@ public sealed class Transmission01Scene : IWelcomeScene
                 continue;
             }
 
-            v.Line(x + sway * 4f, y, x + len + sway * 4f, y + sway, Palette.ArgbOf(p.WaterRim, (byte)(255f * alpha * frame.Layers.Water)), 1.5f);
+            v.Line(x + sway * 4f, y, x + len + sway * 4f, y + sway, Blend.WithAlpha(p.WaterRim, (byte)(255f * alpha * frame.Layers.Water)), 1.5f);
         }
 
         // A few vertical depth strokes near the right edge.
         for (int i = 0; i < 5; i++)
         {
-            v.FillRect(1300f + i * 34f, 520f + i * 44f, 22f, 120f, Palette.ArgbOf(p.Ultramarine, (byte)(16 * frame.Layers.Water)));
+            v.FillRect(1300f + i * 34f, 520f + i * 44f, 22f, 120f, Blend.WithAlpha(p.Ultramarine, (byte)(16 * frame.Layers.Water)));
         }
 
     }
@@ -414,13 +414,13 @@ public sealed class Transmission01Scene : IWelcomeScene
 
         // Cabin block, roof line and warm lit windows.
         v.FillRect(1030f, 452f - bob, 58f, 33f, p.ShipCabin);
-        v.FillRect(1034f, 456f - bob, 50f, 5f, Palette.ArgbOf(p.Ultramarine, 220));
+        v.FillRect(1034f, 456f - bob, 50f, 5f, Blend.WithAlpha(p.Ultramarine, 220));
         byte cabinAlpha = (byte)Math.Clamp(255f * light * flicker, 0f, 255f);
-        v.FillRect(1045f, 462f - bob, 17f, 13f, Palette.ArgbOf(p.BulbAmber, cabinAlpha));
-        v.FillRect(1068f, 463f - bob, 8f, 8f, Palette.ArgbOf(p.ShipCabinLight, (byte)(cabinAlpha * 0.8f)));
+        v.FillRect(1045f, 462f - bob, 17f, 13f, Blend.WithAlpha(p.BulbAmber, cabinAlpha));
+        v.FillRect(1068f, 463f - bob, 8f, 8f, Blend.WithAlpha(p.ShipCabinLight, (byte)(cabinAlpha * 0.8f)));
         if (light > 0.05f)
         {
-            v.FillRect(1048f, 465f - bob, 11f, 7f, Palette.ArgbOf(p.BulbCore, (byte)(cabinAlpha * 0.8f)));
+            v.FillRect(1048f, 465f - bob, 11f, 7f, Blend.WithAlpha(p.BulbCore, (byte)(cabinAlpha * 0.8f)));
         }
 
         // Mast, rigging line and stack.
@@ -436,7 +436,7 @@ public sealed class Transmission01Scene : IWelcomeScene
             float sx = 1068f + i * 13f + puffPhase * 8f;
             float sy = 412f - i * 10f - puffPhase * 12f - bob;
             float rx = 11f + i * 3f;
-            v.FillEllipse(sx, sy, rx, rx * 0.62f, Palette.ArgbOf(p.HarborSilhouette, (byte)(28 * frame.Layers.Particles * smoke)));
+            v.FillEllipse(sx, sy, rx, rx * 0.62f, Blend.WithAlpha(p.HarborSilhouette, (byte)(28 * frame.Layers.Particles * smoke)));
         }
 
         // Ship reflection broken into cool-warm dashes.
@@ -448,7 +448,7 @@ public sealed class Transmission01Scene : IWelcomeScene
                 float w = 22f + i * 4f;
                 float x = 1061f - w * 0.5f + ((i % 3) - 1) * 4f;
                 byte alpha = (byte)Math.Clamp(255f * Math.Max(0.05f, 0.26f - i * 0.018f) * water, 0f, 255f);
-                v.FillRect(x, y, w, 3f, Palette.ArgbOf(p.Reflection, alpha));
+                v.FillRect(x, y, w, 3f, Blend.WithAlpha(p.Reflection, alpha));
             }
         }
     }
@@ -482,15 +482,15 @@ public sealed class Transmission01Scene : IWelcomeScene
 
         // Mantle body and cool rim.
         v.FillEllipse(1200f, 416f, 152f, 100f, p.SkyTop);
-        v.FillEllipse(1200f, 416f, 145f, 94f, Palette.ArgbOf(p.Ultramarine, 170));
+        v.FillEllipse(1200f, 416f, 145f, 94f, Blend.WithAlpha(p.Ultramarine, 170));
         v.FillEllipse(1186f, 398f, 104f, 54f, p.Cobalt);
 
         // Dark operator backing and signal halo; MascotLayer supplies the Portopus figure.
         v.FillCircle(1210f, 284f, 138f, p.SkyTop);
-        v.StrokeCircle(1210f, 284f, 128f, Palette.ArgbOf(p.HelmetLight, (byte)(110 * mascot)), 4f);
+        v.StrokeCircle(1210f, 284f, 128f, Blend.WithAlpha(p.HelmetLight, (byte)(110 * mascot)), 4f);
         if (light > 0.02f)
         {
-            v.StrokeCircle(1210f, 284f, 122f, Palette.ArgbOf(p.BulbRim, (byte)(130 * light * mascot)), 3f);
+            v.StrokeCircle(1210f, 284f, 122f, Blend.WithAlpha(p.BulbRim, (byte)(130 * light * mascot)), 3f);
         }
 
         // Antenna mast and amber signal blip above the console.
@@ -498,7 +498,7 @@ public sealed class Transmission01Scene : IWelcomeScene
         v.FillRect(1200f, 120f, 20f, 18f, p.Cobalt);
         v.Line(1210f, 120f, 1210f, 104f, p.TentacleTealHi, 4f);
         float pulse = frame.ReducedMotion ? 1f : 0.7f + 0.3f * MathF.Sin((frame.TimeMs / 900f) * MathF.PI * 2f);
-        v.FillCircle(1210f, 100f, 6f, Palette.ArgbOf(p.BulbRim, (byte)Math.Clamp(255f * pulse, 0f, 255f)));
+        v.FillCircle(1210f, 100f, 6f, Blend.WithAlpha(p.BulbRim, (byte)Math.Clamp(255f * pulse, 0f, 255f)));
 
         // Arm holding the bulb reaches left from the mantle.
         StrokeTentacle(v, 1124f, 398f, 1070f, 348f, 1024f, 406f, 994f, 386f, 46f, 11f, p.TentacleCoral);
@@ -555,7 +555,7 @@ public sealed class Transmission01Scene : IWelcomeScene
 
         // Socket and glass globe.
         v.FillRect(962f, 401f, 20f, 8f, p.SkyTop);
-        v.FillRect(965f, 402f, 14f, 2f, Palette.ArgbOf(p.TentacleGold, 190));
+        v.FillRect(965f, 402f, 14f, 2f, Blend.WithAlpha(p.TentacleGold, 190));
         v.StrokeCircle(972f, 378f, 26f, p.Ultramarine, 4f);
         v.FillCircle(972f, 378f, 24f, p.BulbRim);
         v.FillCircle(972f, 376f, 20f, p.BulbAmber);
@@ -576,7 +576,7 @@ public sealed class Transmission01Scene : IWelcomeScene
                 float w = 16f + i * 2f;
                 float x = 972f - w * 0.5f + ((i % 3) - 1) * 4f;
                 byte alpha = (byte)Math.Clamp(255f * Math.Max(0.05f, 0.20f - i * 0.012f) * frame.Layers.Water * beacon, 0f, 255f);
-                v.FillRect(x, y, w, 3f, Palette.ArgbOf(p.BulbAmber, alpha));
+                v.FillRect(x, y, w, 3f, Blend.WithAlpha(p.BulbAmber, alpha));
             }
         }
     }

@@ -550,7 +550,7 @@ public sealed class BosunNightWatchScene : IWelcomeScene
             int rr = Math.Max(1, ropeR - (k * Math.Max(1, (int)(0.004f * w))));
             Shapes.StrokeCircle(canvas, ropeCx, ropeCy + (k * Math.Max(1, (int)(0.005f * h))), rr,
                 k == 0 ? Blend.WithAlpha(pal.RopeParchment, 242) : Blend.WithAlpha(0xFFB69361u, 242),
-                Math.Max(1f, w / 180f));
+                Math.Max(1, w / 180));
         }
 
         // Tall mast and rigging at the far right edge.

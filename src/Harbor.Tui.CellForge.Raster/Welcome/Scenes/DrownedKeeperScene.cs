@@ -391,7 +391,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene
         Gradients.FillVertical(canvas, new Rect(0, split1, w, split2 - split1), pal.SkyMid, pal.SkyLow);
         Shapes.FillRect(canvas, new Rect(0, split2, w, h - split2), Blend.Lerp(pal.SkyLow, pal.SeaDeep, 0.35f));
 
-        int bandAlpha = (byte)Math.Clamp((int)(128f * Math.Max(0.45f, light)), 40, 150);
+        byte bandAlpha = (byte)Math.Clamp((int)(128f * Math.Max(0.45f, light)), 40, 150);
         uint cloud = Blend.WithAlpha(pal.StormCloud, bandAlpha);
         Span<ShapePoint> pts = stackalloc ShapePoint[8];
         foreach ((float cx, float cy, float cw, float ch) in CloudBands)
