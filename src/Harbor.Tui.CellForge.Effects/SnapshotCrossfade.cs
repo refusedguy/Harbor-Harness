@@ -99,7 +99,8 @@ public sealed class SnapshotCrossfade : Effect
                 }
 
                 float local = LocalProgress(sampler.Sample(x, y), p);
-                dest = Mix(in _snapshot.Get(x, y), in dest, local);
+                Cell snap = _snapshot.Get(x, y);
+                dest = Mix(in snap, in dest, local);
             }
         }
 
