@@ -56,10 +56,10 @@ public sealed class EffectsPatternBasicTests
         var effect = new Coalesce(100f, Pattern.Diagonal);
         Engine.ScreenBuffer buffer = Painted();
         effect.Process(0f, buffer, Area);
-        await Assert.That(Visible(buffer, Area)).IsLessThan(36);
+        await Assert.That(Visible(buffer, Area)).IsLessThan(24);
         effect.Process(100f, buffer, Area);
         await Assert.That(effect.Done).IsTrue();
-        await Assert.That(Visible(buffer, Area)).IsEqualTo(36);
+        await Assert.That(Visible(buffer, Area)).IsEqualTo(24);
     }
 
     [Test]

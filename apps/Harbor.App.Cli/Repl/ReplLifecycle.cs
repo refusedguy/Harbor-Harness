@@ -141,6 +141,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         await host.Backend.WriteAsync(Utf8(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
 
         host.ApplyStartupSettings();
+        host.ScreenSession.SetDeltaClock(() => Environment.TickCount64);
         await PrintWelcomeAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
         await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);

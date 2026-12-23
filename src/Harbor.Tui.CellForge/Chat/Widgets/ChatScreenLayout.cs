@@ -1364,7 +1364,7 @@ public sealed record ChatScreen(
         Rendering.ComposerController composer,
         StatusViewModel status,
         float timelineRatio = 0.89f,
-        int minComposerRows = 3,
+        int minComposerRows = 4,
         bool includeSidebar = true,
         MascotMode? mascotMode = null,
         bool includeTabStrip = true,
