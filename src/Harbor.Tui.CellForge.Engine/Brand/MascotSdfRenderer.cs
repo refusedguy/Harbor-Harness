@@ -2216,17 +2216,13 @@ internal sealed class MascotSdfRenderer
                 float r2 = ((dx * dx) / (0.068f * 0.068f)) + ((dy * dy) / (0.052f * 0.052f));
                 if (r2 <= 1f)
                 {
-                    if (r2 > 0.82f)
+                    if (r2 > 0.90f || r2 < 0.40f)
                     {
                         color = MascotColorMath.Opaque(0x0B1018u);
-                    }
-                    else if (r2 > 0.64f)
-                    {
-                        color = MascotColorMath.Opaque(0x38BDF8u);
                     }
                     else
                     {
-                        color = MascotColorMath.Opaque(0x0B1018u);
+                        color = MascotColorMath.Opaque(0x38BDF8u);
                     }
 
                     if (SegmentDistance2D(dx, dy, -0.027f, 0.018f, 0.018f, -0.014f) < 0.010f)
