@@ -66,7 +66,9 @@ public sealed record UiSettings(
     string MascotPack = MascotPack.BuiltInId,
     string MascotCandidate = "portopus",
     MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
-    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl)
+    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl,
+    string WelcomeScene = "auto",
+    string LastWelcomeScene = "")
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -100,6 +102,10 @@ public sealed record UiSettings(
     /// <summary>Welcome backdrop choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> WelcomeBackdropChoices =
         ["swirl", "waves", "fireplace", "doom-fire", "matrix", "confetti", "off"];
+
+    /// <summary>Welcome scene choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeSceneChoices =
+        ["auto", "beacon-heart", "seal-night-tide", "transmission-01", "drowned-keeper", "bosun-night-watch", "hermit-signal"];
 
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
@@ -159,6 +165,25 @@ public sealed record UiSettings(
         "confetti" => WelcomeBackdropMode.Confetti,
         _ => WelcomeBackdropMode.Swirl,
     };
+
+    /// <summary>Parses a persisted welcome-scene value; unknown values fall back to auto.</summary>
+    public static string ParseWelcomeScene(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "beacon-heart" or "beaconheart" => "beacon-heart",
+        "seal-night-tide" or "sealnighttide" => "seal-night-tide",
+        "transmission-01" or "transmission01" => "transmission-01",
+        "drowned-keeper" or "drownedkeeper" => "drowned-keeper",
+        "bosun-night-watch" or "bosunnightwatch" => "bosun-night-watch",
+        "hermit-signal" or "hermitsignal" => "hermit-signal",
+        _ => "auto",
+    };
+
+    /// <summary>Canonical wire spelling of a welcome-scene setting or scene id.</summary>
+    public static string ToWireWelcomeScene(string? value) => ParseWelcomeScene(value);
+
+    /// <summary>Wire spelling of a concrete welcome scene id.</summary>
+    public static string ToWire(Harbor.Tui.CellForge.Raster.Welcome.WelcomeSceneId scene) =>
+        Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(scene);
 
     /// <summary>Parses a quip mode wire value.</summary>
     public static MascotQuipMode ParseQuips(string? value) => value?.Trim().ToLowerInvariant() switch

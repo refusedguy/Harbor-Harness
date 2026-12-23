@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>Harbor.Tui.CellForge.Raster</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackageId>Harbor.Tui.CellForge.Raster</PackageId>
+    <Description>Harbor TUI raster — software 2D ARGB canvas, scene renderer contracts, mascot layer, logo contracts and PNG output. BCL-only, AOT-compatible, over the CellForge engine.</Description>
+    <PackageTags>harbor;tui;cellforge;raster;welcome</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge"/>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
+  </ItemGroup>
+
+</Project>

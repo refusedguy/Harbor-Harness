@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Capabilities;
+using Harbor.Tui.CellForge.Effects;
 using Harbor.Tui.CellForge.Rendering;
 // #436: the diff side of this session speaks the ENGINE grid (DiffEngine,
 // BufferSwapChain and the swap offers are engine APIs), qualified explicitly
@@ -26,6 +27,8 @@ public sealed class ScreenSession
     private readonly BufferSwapChain _swapChain = new();
     private readonly Func<(int Cols, int Rows)>? _sizeSource;
     private bool _eraseBeforeNextFrame;
+    private Func<long>? _deltaClock;
+    private long _lastEffectClockMs = -1;
 
     // R6 frame contract (ratatui draw order): cursor requested for the
     // in-flight frame — placed after the diff, before the backend write.
@@ -179,6 +182,12 @@ public sealed class ScreenSession
     /// </summary>
     public PostFxPipeline Effects { get; } = new();
 
+    /// <summary>Pre-diff effect batch applied to BACK after paint copy and before the diff.</summary>
+    public EffectBatch PreDiffEffects { get; } = new();
+
+    /// <summary>Result of the last pre-diff effect stage.</summary>
+    public EffectFrameState LastEffectState { get; private set; } = new(false, 0f);
+
     public int CurrentCols { get; private set; }
     public int CurrentRows { get; private set; }
 
@@ -188,6 +197,13 @@ public sealed class ScreenSession
     /// assume a (0,0) origin of their own.
     /// </summary>
     public Rect FrameArea => new(0, 0, CurrentCols, CurrentRows);
+
+    /// <summary>Supplies the monotonic millisecond clock used to advance pre-diff effects.</summary>
+    public void SetDeltaClock(Func<long>? clock)
+    {
+        _deltaClock = clock;
+        _lastEffectClockMs = -1;
+    }
 
     /// <summary>Cursor requested for the in-flight frame, if any.</summary>
     public (int X, int Y)? CursorPosition => _pendingCursor;
@@ -498,6 +514,7 @@ public sealed class ScreenSession
             ArmEffects();
             NormalizeCanvasBackground();
             CopyPaintToBack();
+            ApplyPreDiffEffects();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
             Images.ArmStaleRepaints(_back);
@@ -557,6 +574,7 @@ public sealed class ScreenSession
             ArmEffects();
             NormalizeCanvasBackground();
             CopyPaintToBack();
+            ApplyPreDiffEffects();
             // Issue #2222 z-order: cells under a bitmap are Skip so the diff
             // cannot overdraw it. Skip mirrors silently, FRONT still == BACK.
             Images.ArmStaleRepaints(_back);
@@ -583,6 +601,40 @@ public sealed class ScreenSession
     /// (zero perf regression on non-effect frames).</summary>
     private void ArmEffects() =>
         _engine.Effects = Effects.Count > 0 ? Effects : null;
+
+    private void ApplyPreDiffEffects()
+    {
+        if (!PreDiffEffects.IsRunning)
+        {
+            LastEffectState = new EffectFrameState(false, 0f);
+            return;
+        }
+
+        float deltaMs = NextEffectDeltaMs();
+        PreDiffEffects.Process(deltaMs, _back, FrameArea);
+        _back.InvalidateAll();
+        _engine.ClearHints();
+        LastEffectState = new EffectFrameState(true, deltaMs);
+    }
+
+    private float NextEffectDeltaMs()
+    {
+        long now = _deltaClock?.Invoke() ?? -1;
+        if (now < 0)
+        {
+            return 16f;
+        }
+
+        if (_lastEffectClockMs < 0)
+        {
+            _lastEffectClockMs = now;
+            return 16f;
+        }
+
+        long elapsed = now - _lastEffectClockMs;
+        _lastEffectClockMs = now;
+        return elapsed > 0 ? elapsed : 16f;
+    }
 
     /// <summary>
     ///     Stages a window title built by <see cref="TerminalTitleWriter" />
@@ -708,3 +760,6 @@ public sealed class ScreenSession
         dst.InvalidateAll();
     }
 }
+
+/// <summary>Frame-level state of the pre-diff effect stage.</summary>
+public readonly record struct EffectFrameState(bool Active, float DeltaMs);

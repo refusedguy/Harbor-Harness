@@ -117,6 +117,14 @@ public sealed record UserSettings
     [JsonPropertyName("welcomeBackdrop")]
     public string WelcomeBackdrop { get; init; } = "swirl";
 
+    /// <summary>Welcome scene selection: <c>auto</c> or one of the six scene wire ids.</summary>
+    [JsonPropertyName("welcomeScene")]
+    public string WelcomeScene { get; init; } = "auto";
+
+    /// <summary>Last welcome scene shown, used to avoid an immediate repeat on launch.</summary>
+    [JsonPropertyName("lastWelcomeScene")]
+    public string LastWelcomeScene { get; init; } = string.Empty;
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
     public bool ResumeByCwd { get; init; }
@@ -186,6 +194,13 @@ public sealed record UserSettings
         if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
             (errors ??= new List<string>(2)).Add(
                 "settings.welcomeBackdrop must be swirl, waves, fireplace, doom-fire, matrix, confetti or off");
+        if (WelcomeScene?.Trim().ToLowerInvariant() is not ("auto" or "beacon-heart" or "seal-night-tide" or "transmission-01" or "drowned-keeper" or "bosun-night-watch" or "hermit-signal"))
+            (errors ??= new List<string>(2)).Add(
+                "settings.welcomeScene must be auto, beacon-heart, seal-night-tide, transmission-01, drowned-keeper, bosun-night-watch or hermit-signal");
+        if (!string.IsNullOrWhiteSpace(LastWelcomeScene)
+            && LastWelcomeScene.Trim().ToLowerInvariant() is not ("beacon-heart" or "seal-night-tide" or "transmission-01" or "drowned-keeper" or "bosun-night-watch" or "hermit-signal"))
+            (errors ??= new List<string>(2)).Add(
+                "settings.lastWelcomeScene must be empty or a known welcome scene id");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
@@ -270,6 +285,12 @@ public sealed class UserSettingsRaw
     /// <summary>Welcome stage backdrop mode.</summary>
     [JsonPropertyName("welcomeBackdrop")] public string? WelcomeBackdrop { get; set; }
 
+    /// <summary>Welcome scene selection.</summary>
+    [JsonPropertyName("welcomeScene")] public string? WelcomeScene { get; set; }
+
+    /// <summary>Last welcome scene shown.</summary>
+    [JsonPropertyName("lastWelcomeScene")] public string? LastWelcomeScene { get; set; }
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
 
@@ -317,6 +338,8 @@ public sealed class UserSettingsRaw
             MascotCandidate = UserSettings.NormalizeMascotCandidate(MascotCandidate),
             MascotStyle = string.IsNullOrWhiteSpace(MascotStyle) ? defaults.MascotStyle : MascotStyle.Trim().ToLowerInvariant(),
             WelcomeBackdrop = string.IsNullOrWhiteSpace(WelcomeBackdrop) ? defaults.WelcomeBackdrop : WelcomeBackdrop.Trim().ToLowerInvariant(),
+            WelcomeScene = string.IsNullOrWhiteSpace(WelcomeScene) ? defaults.WelcomeScene : WelcomeScene.Trim().ToLowerInvariant(),
+            LastWelcomeScene = string.IsNullOrWhiteSpace(LastWelcomeScene) ? defaults.LastWelcomeScene : LastWelcomeScene.Trim().ToLowerInvariant(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -344,6 +367,8 @@ public sealed class UserSettingsRaw
         MascotCandidate = settings.MascotCandidate,
         MascotStyle = settings.MascotStyle,
         WelcomeBackdrop = settings.WelcomeBackdrop,
+        WelcomeScene = settings.WelcomeScene,
+        LastWelcomeScene = settings.LastWelcomeScene,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,
