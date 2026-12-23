@@ -64,7 +64,6 @@ public sealed class WelcomeTransitionController
     private EffectBatch? _batch;
     private EffectKey _key;
     private bool _active;
-    private WelcomeTransitionLayout _layout;
     private float _durationMs = DefaultDurationMs;
     private uint[] _softTop = [];
     private uint[] _softBottom = [];
@@ -150,7 +149,6 @@ public sealed class WelcomeTransitionController
         Cancel(session);
 
         LastWasReducedMotion = reducedMotion;
-        _layout = layout;
         _durationMs = reducedMotion ? ReducedMotionDurationMs : ClampDuration(durationMs ?? DefaultDurationMs);
         _crossfade.Timer.Ease = Ease.SineInOut;
         _crossfade.Timer.Reset(_durationMs);
@@ -206,96 +204,14 @@ public sealed class WelcomeTransitionController
         float p = _crossfade.Timer.Alpha;
         EngineCells.ScreenBuffer snapshot = _crossfade.Snapshot;
         BlendSnapshot(buffer, snapshot, area, p);
-
         if (p < 1f)
         {
-            RevealComposerCard(buffer, snapshot, p);
-            RevealStatus(buffer, snapshot, p);
             WideCellGuard.Repair(buffer, area);
         }
 
         if (_crossfade.Timer.Done)
         {
             Finish();
-        }
-    }
-
-    private void RevealComposerCard(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, float p)
-    {
-        Rect rect = _layout.WorkspaceComposer;
-        if (rect.Width <= 0 || rect.Height <= 0)
-        {
-            return;
-        }
-
-        float reveal = Phase(p, 0.10f, 0.95f);
-        if (reveal >= 1f)
-        {
-            return;
-        }
-
-        EngineCells.Rect clipped = Clip(rect, buffer.Cols, buffer.Rows);
-        for (int y = clipped.Y; y < clipped.Bottom; y++)
-        {
-            for (int x = clipped.X; x < clipped.Right; x++)
-            {
-                ref EngineCells.Cell dest = ref buffer.At(x, y);
-                EngineCells.Cell from = SnapshotCell(snapshot, x, y);
-                EngineCells.Cell to = dest;
-                dest = MixCell(in from, in to, reveal);
-            }
-        }
-    }
-
-    private void RevealStatus(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, float p)
-    {
-        Rect rect = _layout.Status;
-        if (rect.Width <= 0 || rect.Height <= 0)
-        {
-            return;
-        }
-
-        float reveal = Phase(p, 0.25f, 1f);
-        if (reveal >= 1f)
-        {
-            return;
-        }
-
-        int offset = (int)MathF.Round((1f - reveal) * rect.Width);
-        SlideAndFade(buffer, snapshot, rect, offset, 0, reveal);
-    }
-
-    private static void SlideAndFade(
-        EngineCells.ScreenBuffer buffer,
-        EngineCells.ScreenBuffer snapshot,
-        Rect rect,
-        int dx,
-        int dy,
-        float reveal)
-    {
-        EngineCells.Rect clipped = Clip(rect, buffer.Cols, buffer.Rows);
-        if (clipped.Width <= 0 || clipped.Height <= 0)
-        {
-            return;
-        }
-
-        for (int y = clipped.Y; y < clipped.Bottom; y++)
-        {
-            for (int x = clipped.Right - 1; x >= clipped.X; x--)
-            {
-                int sx = x - dx;
-                int sy = y - dy;
-                ref EngineCells.Cell dest = ref buffer.At(x, y);
-                EngineCells.Cell from = SnapshotCell(snapshot, x, y);
-                if (sx < clipped.X || sx >= clipped.Right || sy < clipped.Y || sy >= clipped.Bottom)
-                {
-                    dest = from;
-                    continue;
-                }
-
-                EngineCells.Cell shifted = buffer.Get(sx, sy);
-                dest = MixCell(in from, in shifted, reveal);
-            }
         }
     }
 
@@ -307,36 +223,10 @@ public sealed class WelcomeTransitionController
             return;
         }
 
-        Rect sidebarColumn = default;
-        if (_layout.Sidebar.Width > 0 && _layout.Sidebar.Height > 0)
-        {
-            Rect sidebar = _layout.Sidebar;
-            if (_layout.HasMascot)
-            {
-                int left = Math.Min(sidebar.X, _layout.Mascot.X);
-                int top = Math.Min(sidebar.Y, _layout.Mascot.Y);
-                int right = Math.Max(sidebar.Right, _layout.Mascot.Right);
-                int bottom = Math.Max(sidebar.Bottom, _layout.Mascot.Bottom);
-                sidebar = new Rect(left, top, right - left, bottom - top);
-            }
-
-            sidebarColumn = sidebar;
-        }
-
-        Rect overlay = default;
-        if (_layout.WelcomeCard.Width > 0 && _layout.WelcomeCard.Height > 0)
-        {
-            Rect card = _layout.WelcomeCard;
-            Rect logo = _layout.WelcomeLogo.Width > 0 ? _layout.WelcomeLogo : card;
-            int left = Math.Min(card.X, logo.X);
-            int top = Math.Min(card.Y, logo.Y);
-            int right = Math.Max(card.Right, logo.Right);
-            int bottom = Math.Max(card.Bottom + 2, logo.Bottom);
-            overlay = new Rect(left, top, right - left, bottom - top);
-        }
-
-        float sidebarProgress = Phase(p, 0.08f, 0.55f);
-        float overlayProgress = Phase(p, 0.0f, 0.42f);
+        uint bgRaw = ChatPalette.Bg.Value;
+        EngineCells.Cell blank = EngineCells.Cell.FromRaw(' ', bgRaw, bgRaw, 0, EngineCells.Cell.Narrow);
+        float outProgress = Phase(p, 0f, 0.45f);
+        float inProgress = Phase(p, 0.45f, 1f);
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -348,17 +238,14 @@ public sealed class WelcomeTransitionController
                 }
 
                 EngineCells.Cell snap = SnapshotCell(snapshot, x, y);
-                float local = p;
-                if (sidebarColumn.Width > 0 && sidebarColumn.Height > 0 && x >= sidebarColumn.X && x < sidebarColumn.Right && y >= sidebarColumn.Y && y < sidebarColumn.Bottom)
+                if (p <= 0.45f)
                 {
-                    local = sidebarProgress;
+                    dest = MixCell(in snap, in blank, outProgress);
                 }
-                else if (overlay.Width > 0 && overlay.Height > 0 && x >= overlay.X && x < overlay.Right && y >= overlay.Y && y < overlay.Bottom)
+                else
                 {
-                    local = overlayProgress;
+                    dest = MixCell(in blank, in dest, inProgress);
                 }
-
-                dest = MixCell(in snap, in dest, local);
             }
         }
     }
@@ -497,15 +384,6 @@ public sealed class WelcomeTransitionController
         }
 
         return Math.Clamp((p - start) / (end - start), 0f, 1f);
-    }
-
-    private static Rect LerpRect(Rect from, Rect to, float t)
-    {
-        int x = (int)MathF.Round(from.X + ((to.X - from.X) * t));
-        int y = (int)MathF.Round(from.Y + ((to.Y - from.Y) * t));
-        int w = (int)MathF.Round(from.Width + ((to.Width - from.Width) * t));
-        int h = (int)MathF.Round(from.Height + ((to.Height - from.Height) * t));
-        return new Rect(x, y, Math.Max(1, w), Math.Max(1, h));
     }
 
     private static EngineCells.Cell SnapshotCell(EngineCells.ScreenBuffer snapshot, int x, int y) =>
