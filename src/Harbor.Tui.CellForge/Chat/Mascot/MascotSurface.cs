@@ -80,6 +80,9 @@ internal sealed class MascotSurface
         KittyMode = kittyMode;
     }
 
+    /// <summary>Pins the rendered grid to the bottom of the paint rect (sidebar mode).</summary>
+    public bool AnchorBottom { get; set; }
+
     public Rect LastRect { get; private set; }
 
     public void Configure(
@@ -146,7 +149,9 @@ internal sealed class MascotSurface
         }
 
         int originX = rect.X + Math.Max(0, (rect.Width - cols) / 2);
-        int originY = rect.Y + Math.Max(0, (rect.Height - rows) / 2);
+        int originY = AnchorBottom
+            ? rect.Y + Math.Max(0, rect.Height - rows)
+            : rect.Y + Math.Max(0, (rect.Height - rows) / 2);
         PackedColor parentBg = ProbeParentBackground(buffer, rect);
         if (TryPaintKitty(buffer, originX, originY, cols, rows, parentBg))
         {
@@ -171,15 +176,22 @@ internal sealed class MascotSurface
                     continue;
                 }
 
+                Cell existing = buffer.Get(screenX, screenY);
+                PackedColor existingBg = PackedColor.FromRaw(existing.Bg);
+                if (existingBg.IsDefault)
+                {
+                    existingBg = parentBg;
+                }
+
                 MascotCell cell = cells[(y * cols) + x];
                 if (cell.Rune == MascotCell.Space && cell.Fg.IsDefault && cell.Bg.IsDefault)
                 {
-                    var blank = new CellStyle(PackedColor.Default, parentBg);
+                    var blank = new CellStyle(PackedColor.Default, existingBg);
                     buffer.SetRune(screenX, screenY, new Rune(' '), in blank);
                     continue;
                 }
 
-                PackedColor bg = cell.Bg.IsDefault ? parentBg : PackedColor.FromRaw(cell.Bg.Raw);
+                PackedColor bg = cell.Bg.IsDefault ? existingBg : PackedColor.FromRaw(cell.Bg.Raw);
                 var style = new CellStyle(PackedColor.FromRaw(cell.Fg.Raw), bg);
                 buffer.SetRune(screenX, screenY, new Rune(cell.Rune), in style);
             }
@@ -293,7 +305,12 @@ internal sealed class MascotSurface
                 }
 
                 Cell existing = buffer.Get(x, y);
-                PackedColor bg = parentBg.IsDefault ? PackedColor.FromRaw(existing.Bg) : parentBg;
+                PackedColor bg = PackedColor.FromRaw(existing.Bg);
+                if (bg.IsDefault)
+                {
+                    bg = parentBg;
+                }
+
                 var style = new CellStyle(bg: bg);
                 buffer.SetRune(x, y, new Rune(' '), in style);
             }

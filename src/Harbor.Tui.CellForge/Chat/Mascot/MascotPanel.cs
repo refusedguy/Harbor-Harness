@@ -81,7 +81,7 @@ public sealed class MascotPanel : Panel
     public MascotCandidateId Candidate { get; set; } = MascotCandidateEnv.Current;
 
     /// <summary>Selected art direction for the procedural mascot engine.</summary>
-    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.BalatroArcade;
+    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.HarborMix;
 
     /// <summary>Deterministic visual-state pin for gallery/preview captures.</summary>
     internal MascotVisualState? StateOverride { get; set; }
@@ -720,6 +720,7 @@ public sealed class MascotPanel : Panel
         MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
         surface.Images = Images;
         surface.KittyMode = KittyMode;
+        surface.AnchorBottom = true;
         MascotEngine engine = surface.Engine;
         engine.ArtStyle = ArtStyle;
         engine.SetCustomModel(Pack.SdfModel);

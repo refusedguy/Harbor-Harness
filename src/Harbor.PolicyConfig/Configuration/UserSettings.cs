@@ -111,7 +111,7 @@ public sealed record UserSettings
 
     /// <summary>Mascot art direction: <c>cel</c>, <c>balatro</c> or <c>mix</c>.</summary>
     [JsonPropertyName("mascotStyle")]
-    public string MascotStyle { get; init; } = "balatro";
+    public string MascotStyle { get; init; } = "mix";
 
     /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c> or <c>off</c>.</summary>
     [JsonPropertyName("welcomeBackdrop")]

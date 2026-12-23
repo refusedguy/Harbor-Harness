@@ -53,7 +53,7 @@ public sealed record UiSettings(
     string QuipLocale = "auto",
     string MascotPack = MascotPack.BuiltInId,
     string MascotCandidate = "portopus",
-    MascotArtStyle MascotStyle = MascotArtStyle.BalatroArcade,
+    MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
     WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl)
 {
     /// <summary>Default preferences.</summary>
@@ -115,12 +115,12 @@ public sealed record UiSettings(
         _ => "balatro",
     };
 
-    /// <summary>Parses a persisted art-style value; unknown values fall back to balatro.</summary>
+    /// <summary>Parses a persisted art-style value; unknown values fall back to mix.</summary>
     public static MascotArtStyle ParseMascotStyle(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "cel" => MascotArtStyle.HarborCel,
-        "mix" => MascotArtStyle.HarborMix,
-        _ => MascotArtStyle.BalatroArcade,
+        "balatro" => MascotArtStyle.BalatroArcade,
+        _ => MascotArtStyle.HarborMix,
     };
 
     /// <summary>Wire spelling of <see cref="WelcomeBackdrop"/>.</summary>

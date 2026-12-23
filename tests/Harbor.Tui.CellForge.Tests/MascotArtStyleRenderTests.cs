@@ -26,7 +26,7 @@ public sealed class MascotArtStyleRenderTests
         await Assert.That(celOrdinal).IsEqualTo((byte)0);
         await Assert.That(balatroOrdinal).IsEqualTo((byte)1);
         await Assert.That(mixOrdinal).IsEqualTo((byte)2);
-        await Assert.That(defaultStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(defaultStyle).IsEqualTo(MascotArtStyle.HarborMix);
         await Assert.That(styleCount).IsEqualTo(3);
 
         await Assert.That(MascotArtStyles.TryParse("cel", out MascotArtStyle cel)).IsTrue();
@@ -38,27 +38,27 @@ public sealed class MascotArtStyleRenderTests
         await Assert.That(MascotArtStyles.TryParse("harbor-cel", out MascotArtStyle fullCel)).IsTrue();
         await Assert.That(fullCel).IsEqualTo(MascotArtStyle.HarborCel);
         await Assert.That(MascotArtStyles.TryParse("all", out MascotArtStyle all)).IsFalse();
-        await Assert.That(all).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(MascotArtStyles.Parse("unknown")).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(MascotArtStyles.Parse(null)).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(all).IsEqualTo(MascotArtStyle.HarborMix);
+        await Assert.That(MascotArtStyles.Parse("unknown")).IsEqualTo(MascotArtStyle.HarborMix);
+        await Assert.That(MascotArtStyles.Parse(null)).IsEqualTo(MascotArtStyle.HarborMix);
         await Assert.That(MascotArtStyles.Name(MascotArtStyle.HarborCel)).IsEqualTo("cel");
         await Assert.That(MascotArtStyles.Name(MascotArtStyle.BalatroArcade)).IsEqualTo("balatro");
         await Assert.That(MascotArtStyles.Name(MascotArtStyle.HarborMix)).IsEqualTo("mix");
         await Assert.That(MascotArtStyles.At(0)).IsEqualTo(MascotArtStyle.HarborCel);
         await Assert.That(MascotArtStyles.At(1)).IsEqualTo(MascotArtStyle.BalatroArcade);
         await Assert.That(MascotArtStyles.At(2)).IsEqualTo(MascotArtStyle.HarborMix);
-        await Assert.That(MascotArtStyles.At(9)).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(MascotArtStyles.At(9)).IsEqualTo(MascotArtStyle.HarborMix);
         await Assert.That(MascotArtStyles.Resolve("mix")).IsEqualTo(MascotArtStyle.HarborMix);
-        await Assert.That(MascotEnvironment.ResolveArtStyle(_ => null)).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(MascotEnvironment.ResolveArtStyle(_ => null)).IsEqualTo(MascotArtStyle.HarborMix);
         await Assert.That(MascotEnvironment.ResolveArtStyle(k => k == MascotEnvironment.ArtStyleVariable ? "cel" : null))
             .IsEqualTo(MascotArtStyle.HarborCel);
         MascotEngine fromEnvironment = MascotEngine.CreateFromEnvironment(
             lookup: key => key == MascotEnvironment.ArtStyleVariable ? "mix" : null);
         await Assert.That(fromEnvironment.ArtStyle).IsEqualTo(MascotArtStyle.HarborMix);
         var defaultEngine = new MascotEngine();
-        await Assert.That(defaultEngine.ArtStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(defaultEngine.ArtStyle).IsEqualTo(MascotArtStyle.HarborMix);
         var defaultScene = new MascotHiResScene(MascotCandidateId.Portopus, MascotVisualState.Idle, 0f);
-        await Assert.That(defaultScene.ArtStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
+        await Assert.That(defaultScene.ArtStyle).IsEqualTo(MascotArtStyle.HarborMix);
     }
 
     [Test]

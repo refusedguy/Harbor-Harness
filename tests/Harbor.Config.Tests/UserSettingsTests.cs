@@ -36,7 +36,7 @@ public class UserSettingsTests
         await Assert.That(settings.CompactToolOutput).IsFalse();
         await Assert.That(settings.SidebarMode).IsEqualTo("auto");
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
-        await Assert.That(settings.MascotStyle).IsEqualTo("balatro");
+        await Assert.That(settings.MascotStyle).IsEqualTo("mix");
         await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
         await Assert.That(settings.AutoReloadPlugins).IsTrue();
         await Assert.That(settings.PluginsEnabled).IsTrue();

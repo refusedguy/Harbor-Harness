@@ -78,7 +78,7 @@ public sealed record UiDebugScenario(
     string MascotColor = "",
     long? MascotTick = null,
     string MascotPack = "",
-    string MascotStyle = "balatro",
+    string MascotStyle = "mix",
     string WelcomeBackdrop = "swirl")
 {
     public IReadOnlyList<UiDebugStep> StepList => Steps ?? Array.Empty<UiDebugStep>();
@@ -158,7 +158,7 @@ public static class UiDebugScenarioParser
         string mascotState = string.Empty;
         string mascotColor = string.Empty;
         long? mascotTick = null;
-        string mascotStyle = "balatro";
+        string mascotStyle = "mix";
         string welcomeBackdrop = "swirl";
         var steps = new List<UiDebugStep>();
 
@@ -406,7 +406,7 @@ public static class UiDebugScenarioParser
                         return Result.Failure<UiDebugScenario>(styleError!);
                     }
 
-                    mascotStyle = styleValue ?? "balatro";
+                    mascotStyle = styleValue ?? "mix";
                     break;
                 case "welcomeBackdrop":
                     if (!TryString(ref reader, out string? backdropValue, out string? backdropError))

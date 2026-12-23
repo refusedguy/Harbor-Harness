@@ -172,7 +172,7 @@ public sealed class MascotCommand
     {
         string statesArg = "all";
         string mode = "kitty";
-        string styleArg = "balatro";
+        string styleArg = "mix";
         string? outDir = null;
         string? target = null;
 
@@ -437,7 +437,7 @@ public sealed class MascotCommand
         writer.WriteLineAsync(
             "Usage: harbor mascot render <id-or-json> [--states all] [--mode kitty|hybrid] " +
             "[--style cel|balatro|mix|all] [--out <dir>]\n" +
-            "  defaults: --states all, --mode kitty, --style balatro (single sheet), --out ./mascot-render\n" +
+            "  defaults: --states all, --mode kitty, --style mix (single sheet), --out ./mascot-render\n" +
             "  --style all renders cel, balatro and mix sheets into one combined metrics file");
 
     private PackResolution ResolvePack(string target)
@@ -1493,7 +1493,7 @@ public sealed class MascotCommand
                            mascot validate <file.json>   validate a custom mascot pack
                            mascot list                   list packs in ~/.harbor/mascots
                            mascot render <id-or-json> [--states all] [--mode kitty|hybrid] [--style cel|balatro|mix|all] [--out <dir>]
-                                                         render contact sheets and metrics (default out: ./mascot-render, mode: kitty, style: balatro; --style all for three sheets)
+                                                         render contact sheets and metrics (default out: ./mascot-render, mode: kitty, style: mix; --style all for three sheets)
                          """).ConfigureAwait(false);
         return 2;
     }

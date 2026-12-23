@@ -13,7 +13,7 @@ internal static class MascotStyleMix
     private const uint TagGoldRgb = 0xFFD166u;
     private const uint TagCyanRgb = 0x67E8F9u;
     private const uint TagWhiteRgb = 0xFFF4D6u;
-    private const float FoilStrength = 0.28f;
+    private const float FoilStrength = 0.34f;
 
     public static MascotStyleTransform Transform(MascotSceneParams scene)
     {
@@ -30,8 +30,8 @@ internal static class MascotStyleMix
     public static uint Shade(MascotShadeInput input) => MascotStyleKit.CelShade(
         input,
         bayer: true,
-        bayerStrength: 0.55f,
-        bayerMaxLit: 0.34f,
+        bayerStrength: 0.72f,
+        bayerMaxLit: 0.38f,
         rimThreshold: 0.68f,
         rimMix: 0.62f,
         specThreshold: 0.43f,

@@ -42,7 +42,7 @@ public sealed class WelcomeSplashPanel
     public MascotPack Pack { get; set; } = MascotPack.BuiltIn;
 
     /// <summary>Selected art direction for the procedural mascot engine.</summary>
-    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.BalatroArcade;
+    public MascotArtStyle ArtStyle { get; set; } = MascotArtStyle.HarborMix;
 
     /// <summary>Welcome backdrop mode: swirl, waves or off.</summary>
     public WelcomeBackdropMode Backdrop { get; set; } = WelcomeBackdropMode.Swirl;
@@ -162,7 +162,7 @@ public sealed class WelcomeSplashPanel
 
         int footerHeight = BannerRows + CheatRows;
         int footerTop = bottom - footerHeight;
-        int waterRows = compact ? 1 : 2;
+        int waterRows = compact ? 1 : 3;
         int waterTop = footerTop - waterRows - 1;
         int waterRectY = waterTop >= y + 4 ? waterTop : -1;
         int compositionBottom = waterRectY >= 0 ? waterRectY - 1 : footerTop - 1;
@@ -551,6 +551,7 @@ public sealed class WelcomeSplashPanel
                 : MascotVisualState.Idle);
         MascotEngine engine = _threeD.Engine;
         engine.ArtStyle = ArtStyle;
+        engine.HideWater = true;
         engine.SetCustomModel(Pack.SdfModel);
         engine.State = state;
         engine.SetActiveSubagents(

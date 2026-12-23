@@ -551,7 +551,7 @@ public sealed class WelcomeStageTests
         Result<UiDebugScenario> defaults = UiDebugScenarioParser.Parse(
             """{"steps":[{"op":"frame"}]}""");
         await Assert.That(defaults.IsSuccess).IsTrue();
-        await Assert.That(defaults.Value.MascotStyle).IsEqualTo("balatro");
+        await Assert.That(defaults.Value.MascotStyle).IsEqualTo("mix");
         await Assert.That(defaults.Value.WelcomeBackdrop).IsEqualTo("swirl");
     }
 

@@ -231,7 +231,7 @@ public sealed class MascotHiResRenderer
             width,
             figureInput);
 
-        bool water = custom ? scene.CustomModel!.Water : true;
+        bool water = !input.HideWater && (custom ? scene.CustomModel!.Water : true);
         if (water)
         {
             MascotSdfRenderer.RenderWater(width, height, sceneRows, scene, _pixels, width);

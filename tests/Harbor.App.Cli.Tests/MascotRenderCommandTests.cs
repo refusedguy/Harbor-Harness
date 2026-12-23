@@ -31,13 +31,13 @@ public sealed class MascotRenderCommandTests
             await Assert.That(run.Exit).IsEqualTo(0);
             await Assert.That(run.Output).Contains("clipped=false");
             await Assert.That(run.Output).Contains("style=cel");
-            await Assert.That(run.Output).Contains("style=balatro");
+            await Assert.That(run.Output).Contains("style=mix");
             await Assert.That(run.Output).Contains("style=mix");
 
             string[] expectedPngs =
             [
                 Path.Combine(dir, "portopus-cel.png"),
-                Path.Combine(dir, "portopus-balatro.png"),
+                Path.Combine(dir, "portopus-mix.png"),
                 Path.Combine(dir, "portopus-mix.png"),
             ];
             foreach (string pngPath in expectedPngs)
@@ -197,19 +197,19 @@ public sealed class MascotRenderCommandTests
     }
 
     [Test]
-    public async Task Render_DefaultsToSingleBalatroStyle()
+    public async Task Render_DefaultsToSingleMixStyle()
     {
         string dir = NewTempDir();
         try
         {
             var run = await RunMascot("render", "portopus", "--states", "idle", "--out", dir);
             await Assert.That(run.Exit).IsEqualTo(0).Because(run.Error);
-            await Assert.That(File.Exists(Path.Combine(dir, "portopus-balatro.png"))).IsTrue();
-            await Assert.That(File.Exists(Path.Combine(dir, "portopus-balatro.json"))).IsTrue();
+            await Assert.That(File.Exists(Path.Combine(dir, "portopus-mix.png"))).IsTrue();
+            await Assert.That(File.Exists(Path.Combine(dir, "portopus-mix.json"))).IsTrue();
             await Assert.That(File.Exists(Path.Combine(dir, "portopus-all.json"))).IsFalse();
-            using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "portopus-balatro.json")));
+            using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(dir, "portopus-mix.json")));
             JsonElement root = document.RootElement;
-            await Assert.That(root.GetProperty("style").GetString()).IsEqualTo("balatro");
+            await Assert.That(root.GetProperty("style").GetString()).IsEqualTo("mix");
             await Assert.That(root.GetProperty("mode").GetString()).IsEqualTo("kitty");
             await Assert.That(root.GetProperty("thumbWidth").GetInt32()).IsEqualTo(168);
             await Assert.That(root.GetProperty("thumbHeight").GetInt32()).IsEqualTo(108);

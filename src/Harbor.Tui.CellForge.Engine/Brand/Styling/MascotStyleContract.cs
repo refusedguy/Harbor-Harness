@@ -20,7 +20,7 @@ public enum MascotArtStyle : byte
 public static class MascotArtStyles
 {
     /// <summary>Default art style when none is selected.</summary>
-    public const MascotArtStyle Default = MascotArtStyle.BalatroArcade;
+    public const MascotArtStyle Default = MascotArtStyle.HarborMix;
 
     /// <summary>Number of declared art styles.</summary>
     public const int Count = 3;

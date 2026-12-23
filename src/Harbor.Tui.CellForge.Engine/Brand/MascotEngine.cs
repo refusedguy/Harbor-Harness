@@ -65,6 +65,7 @@ public sealed class MascotEngine
     private int _clickSamples;
     private int _ambientTick;
     private bool _suppressCellMicroTags;
+    private bool _hideWater;
 
     /// <summary>Creates a mascot engine with sensible defaults for the 28x9 panel rect.</summary>
     public MascotEngine(
@@ -209,6 +210,20 @@ public sealed class MascotEngine
 
     /// <summary>When true, render a single static 3D frame and never tick animation.</summary>
     public bool ReducedMotion => _reducedMotion;
+
+    /// <summary>When true, omit the engine-owned water strip (Welcome paints its own wide wave).</summary>
+    public bool HideWater
+    {
+        get => _hideWater;
+        set
+        {
+            if (_hideWater != value)
+            {
+                _hideWater = value;
+                _dirty = true;
+            }
+        }
+    }
 
     /// <summary>Current output width in cells.</summary>
     public int Cols => _renderer.Cols;
@@ -597,6 +612,7 @@ public sealed class MascotEngine
         ArtStyle = _artStyle,
         CustomModel = _customModel,
         SuppressMicroTags = _suppressCellMicroTags,
+        HideWater = _hideWater,
     };
 
     private bool RenderCurrent()

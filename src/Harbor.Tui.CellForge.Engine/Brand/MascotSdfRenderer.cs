@@ -22,6 +22,7 @@ internal struct MascotRenderInput
     public MascotArtStyle ArtStyle;
     public MascotSdfModel? CustomModel;
     public bool SuppressMicroTags;
+    public bool HideWater;
 }
 
 /// <summary>
@@ -265,7 +266,7 @@ internal sealed class MascotSdfRenderer
             MaxPixelWidth,
             figureInput);
 
-        bool water = custom ? scene.CustomModel!.Water : true;
+        bool water = !input.HideWater && (custom ? scene.CustomModel!.Water : true);
         if (water)
         {
             RenderWater(pixelW, pixelH, sceneH, scene, _pixels, MaxPixelWidth);
