@@ -96,7 +96,8 @@ internal static class CellForgeModule
         {
             var screen = ChatScreen.Build(
                 sp.GetRequiredService<ComposerController>(),
-                sp.GetRequiredService<StatusViewModel>());
+                sp.GetRequiredService<StatusViewModel>(),
+                minComposerRows: 4);
 
             // Panel chrome (zone separation: feed⇄input⇄status borders, panel
             // titles, chrome surfaces, inter-message separators). Enabled here
@@ -110,6 +111,7 @@ internal static class CellForgeModule
             screen.Timeline.Timeline.ShowScrollbar = true;
             screen.Composer.ShowChrome = true;
             screen.Composer.ShowFeedback = true;
+            screen.Composer.Placeholder = "Type your message...";
             screen.Status.ShowChrome = true;
             return screen;
         });

@@ -384,8 +384,9 @@ public sealed class WelcomeStageKittyTiles
         for (int y = 0; y < height; y++)
         {
             uint hash = PostFxMix((uint)y, (uint)bucket, 0x51u);
-            int shift = (int)(hash % (uint)((maxShift * 2) + 1)) - maxShift;
-            bool tearRow = (hash & 0x1Fu) == 0u && clamped > 0.4f;
+            bool displaced = (hash & 0x7u) == 0u;
+            int shift = displaced ? (int)(hash % (uint)((maxShift * 2) + 1)) - maxShift : 0;
+            bool tearRow = displaced && (hash & 0x1Fu) == 0u && clamped > 0.4f;
             if (shift == 0 && !tearRow)
             {
                 continue;

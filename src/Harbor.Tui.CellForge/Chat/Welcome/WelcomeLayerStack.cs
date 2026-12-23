@@ -128,7 +128,9 @@ public sealed class WelcomeLayerStack
             case WelcomeEffectsMode.Off:
                 foreach (WelcomeLayerId id in PaintOrder)
                 {
-                    if (id is WelcomeLayerId.SceneRoot or WelcomeLayerId.Overlay)
+                    if (id is WelcomeLayerId.SceneRoot
+                        or WelcomeLayerId.Overlay
+                        or WelcomeLayerId.MascotAccents)
                     {
                         continue;
                     }
