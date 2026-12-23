@@ -28,6 +28,16 @@ public class MascotModeEnvTests
     }
 
     [Test]
+    public async Task UiSettings_DefaultMascotIsAutoForGhosttyKittyAndHybridFallback()
+    {
+        await Assert.That(UiSettings.Default.Mascot).IsEqualTo(MascotMode.Auto);
+        await Assert.That(MascotModeEnv.ResolveAuto(k => k == "TERM_PROGRAM" ? "ghostty" : null))
+            .IsEqualTo(MascotMode.Kitty);
+        await Assert.That(MascotModeEnv.ResolveAuto(k => k == "TMUX" ? "1" : null))
+            .IsEqualTo(MascotMode.Panel);
+    }
+
+    [Test]
     public async Task Auto_PrefersKittyOnlyInConfirmedTerminalAndStays3DInTmuxSsh()
     {
         await Assert.That(MascotModeEnv.ResolveAuto(_ => null)).IsEqualTo(MascotMode.Panel);

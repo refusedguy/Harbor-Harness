@@ -50,7 +50,7 @@ public sealed class MascotPackTests
             string path = FindRepoFile("samples", "mascots", $"{name}.json");
             var loaded = MascotPackLoader.LoadFile(path);
 
-            await Assert.That(loaded.IsSuccess).IsTrue().Because($"{name}: {loaded.Error}");
+            await Assert.That(loaded.IsSuccess).IsTrue();
             MascotPackConfig pack = loaded.Value;
             await Assert.That(pack.Id).IsEqualTo(name);
             await Assert.That(pack.SdfModel).IsNotNull();
