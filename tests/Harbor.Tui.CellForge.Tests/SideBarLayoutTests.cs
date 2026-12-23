@@ -47,9 +47,10 @@ public class SideBarLayoutTests
         screen.Tree.Solve(160, 40);
 
         await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(42);
-        await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(160);
+        await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(0);
+        await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(42);
         await Assert.That(screen.Timeline.Rect.Width).IsEqualTo(160 - 42);
-        await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(screen.Timeline.Rect.Right);
+        await Assert.That(screen.Timeline.Rect.X).IsEqualTo(screen.Sidebar.Rect.Right);
     }
 
     [Test]
@@ -73,12 +74,14 @@ public class SideBarLayoutTests
     }
 
     [Test]
-    public async Task Solve_WideTerminal_StatusRowSpansFullWidth()
+    public async Task Solve_WideTerminal_StatusRowStaysInsideMainColumn()
     {
         var screen = Build();
         screen.Tree.Solve(160, 40);
-        await Assert.That(screen.Status.Rect.Width).IsEqualTo(160);
-        await Assert.That(screen.Composer.Rect.Width).IsEqualTo(160);
+        await Assert.That(screen.Status.Rect.X).IsEqualTo(42);
+        await Assert.That(screen.Status.Rect.Width).IsEqualTo(160 - 42);
+        await Assert.That(screen.Composer.Rect.X).IsEqualTo(42);
+        await Assert.That(screen.Composer.Rect.Width).IsEqualTo(160 - 42);
     }
 
     [Test]

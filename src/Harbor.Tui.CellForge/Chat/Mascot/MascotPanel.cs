@@ -317,10 +317,19 @@ public sealed class MascotPanel : Panel
         }
 
         PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
+        LastBubbleRect = default;
+        int innerX = Rect.X + 1;
         int innerWidth = Math.Max(0, Rect.Width - 1);
+        if (ShowQuipBubble && Rect.Height >= 6)
+        {
+            int bubbleRows = Math.Min(4, Math.Max(3, Rect.Height / 3));
+            var bubbleRect = new Rect(innerX + 1, Rect.Y, Math.Max(0, innerWidth - 2), bubbleRows);
+            PaintQuipBubble(buffer, bubbleRect);
+        }
+
         int artWidth = AmbientMascot.Width(face);
         int artX = Rect.X + 1 + Math.Max(0, (innerWidth - artWidth) / 2);
-        int artY = Rect.Y + Math.Max(0, (Rect.Height - AmbientMascot.PanelRows) / 2);
+        int artY = Math.Max(Rect.Y, Rect.Bottom - AmbientMascot.PanelRows);
         buffer.SetText(artX, artY, ears, style);
         buffer.SetText(artX, artY + 1, face, style);
         if (Rect.Height > 2)
@@ -434,7 +443,7 @@ public sealed class MascotPanel : Panel
             if (area.Width > 0 && area.Height > 0)
             {
                 int originX = area.X + Math.Max(0, (area.Width - cols) / 2);
-                int originY = area.Y + Math.Max(0, (area.Height - rows) / 2);
+                int originY = Math.Max(area.Y, area.Bottom - rows);
                 for (int y = 0; y < rows; y++)
                 {
                     int screenY = originY + y;
@@ -467,6 +476,29 @@ public sealed class MascotPanel : Panel
         if (!reduced && entrance < 1.0)
         {
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
+        }
+    }
+
+    private void PaintQuipBubble(ScreenBuffer buffer, Rect bubbleRect)
+    {
+        string text = Quips.CurrentText;
+        if (!string.Equals(text, _lastQuipText, StringComparison.Ordinal))
+        {
+            _lastQuipText = text;
+            if (text.Length == 0)
+            {
+                _bubble.Clear();
+            }
+            else
+            {
+                _bubble.Set(text, bubbleRect.Width);
+            }
+        }
+
+        if (_bubble.IsVisible)
+        {
+            _bubble.Paint(buffer, bubbleRect);
+            LastBubbleRect = _bubble.LastRect;
         }
     }
 

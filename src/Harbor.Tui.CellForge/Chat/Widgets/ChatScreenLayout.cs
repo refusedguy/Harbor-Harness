@@ -65,11 +65,19 @@ public sealed class ComposerPanel : Panel
     /// <summary>
     /// Content area inside the chrome (ratatui <c>Block::inner</c>): chromed
     /// and tall enough ⇒ the top title-rule row and bottom rule row are
-    /// reserved. <see cref="Paint"/> derives text/caret geometry from this,
-    /// never from <see cref="Panel.Rect"/> plus hand-rolled pads.
+    /// reserved; card mode subtracts its inset and border. <see cref="Paint"/>
+    /// derives text/caret geometry from this, never from <see cref="Panel.Rect"/>
+    /// plus hand-rolled pads.
     /// </summary>
     public override Rect ContentRect =>
-        ShowChrome && Rect.Height >= 4 ? PanelChrome.Inset(Rect, 0, 1, 0, 1) : Rect;
+        UsesCard ? ComposerCardPainter.ContentRect(Rect)
+        : ShowChrome && Rect.Height >= 4 ? PanelChrome.Inset(Rect, 0, 1, 0, 1) : Rect;
+
+    /// <summary>Card surface look (shared with the welcome input card); enabled by Build.</summary>
+    public bool ShowCard { get; set; }
+
+    /// <summary>True when the panel paints the inset card surface.</summary>
+    public bool UsesCard => ShowCard && ShowChrome && ComposerCardPainter.Fits(Rect);
 
     /// <summary>
     /// Stronger composer feedback (mode badge, prompt glyph, accent caret,
@@ -135,8 +143,30 @@ public sealed class ComposerPanel : Panel
             }
         }
 
-        bool chrome = content.Height != Rect.Height;
-        if (chrome)
+        bool card = UsesCard;
+        bool chrome = !card && content.Height != Rect.Height;
+        bool elevated = card || chrome;
+        if (card)
+        {
+            string? badge = null;
+            CellStyle badgeStyle = default;
+            if (ShowFeedback)
+            {
+                badge = BadgeText(out badgeStyle);
+            }
+
+            string? queued = Composer.QueuedCounterText();
+            _ = ComposerCardPainter.Paint(
+                buffer,
+                Rect,
+                WindowFocused,
+                PanelChrome.ComposerTitle,
+                badge,
+                ShowFeedback ? badgeStyle : null,
+                queued is { Length: > 0 } ? queued : null,
+                QueuedCounterStyle);
+        }
+        else if (chrome)
         {
             PanelChrome.FillPanelBackground(buffer, new Rect(Rect.X, Rect.Y, Rect.Width, 1));
             PanelChrome.PaintTitleRow(buffer, Rect.X, Rect.Y, Rect.Width, PanelChrome.ComposerTitle);
@@ -145,10 +175,10 @@ public sealed class ComposerPanel : Panel
             PanelChrome.PaintBottomRule(buffer, Rect);
         }
 
-        const int gutter = 2;
-        const int leftPad = 2;
+        const int gutter = ComposerCardPainter.Gutter;
+        const int leftPad = ComposerCardPainter.PadLeft;
         bool feedback = ShowFeedback;
-        int pad = chrome ? leftPad : 0;
+        int pad = elevated ? leftPad : 0;
         int textBaseX = content.X + pad;
         int textX = feedback ? textBaseX + gutter : textBaseX;
         int textWidth = Math.Max(0, content.Width - pad - (feedback ? gutter : 0));
@@ -157,7 +187,9 @@ public sealed class ComposerPanel : Panel
         // live char span directly; no SnapshotText(), Split or per-frame string.
         ReadOnlySpan<char> snapshot = Composer.Buffer.AsSpan();
         int caret = Composer.Buffer.Cursor;
-        int textRows = Math.Max(0, content.Height);
+        int textRows = card
+            ? Math.Min(ComposerCardPainter.MaxTextRows, Math.Max(0, content.Height))
+            : Math.Max(0, content.Height);
 
         // Erase the previous frame's composer content first: the back buffer
         // persists across frames and SetText("") is a no-op, so any shrink
@@ -167,9 +199,18 @@ public sealed class ComposerPanel : Panel
         // focus rail on the left; legacy mode keeps the plain canvas.
         buffer.Fill(
             new Rect(content.X, content.Y, content.Width, textRows),
-            chrome ? surfaceCell : CanvasCell());
+            elevated ? surfaceCell : CanvasCell());
 
-        if (chrome && textRows > 0)
+        if (card && textRows > 0)
+        {
+            var railStyle = WindowFocused ? ComposerCardPainter.AccentRailStyle : ComposerCardPainter.BlurRailStyle;
+            var railGlyph = new Rune(WindowFocused ? PanelChrome.FocusBarGlyph : PanelChrome.SideGlyph);
+            for (int i = 0; i < textRows; i++)
+            {
+                buffer.SetRune(content.X, content.Y + i, railGlyph, railStyle);
+            }
+        }
+        else if (chrome && textRows > 0)
         {
             PanelChrome.PaintFocusBar(buffer, content.X, content.Y, textRows, WindowFocused);
         }
@@ -231,7 +272,7 @@ public sealed class ComposerPanel : Panel
         // nothing, so every existing golden stays byte-identical. With chrome on
         // (the interactive host) row 0 is the "─ INPUT ──" rule, so the counter
         // sits on dedicated chrome, never over a typed draft.
-        if (Composer.QueuedCounterText() is { Length: > 0 } counter)
+        if (!card && Composer.QueuedCounterText() is { Length: > 0 } counter)
         {
             int width = PromptBuffer.DisplayCells(counter.AsSpan());
             buffer.SetText(Math.Max(Rect.X, Rect.Right - width), Rect.Y, counter, QueuedCounterStyle);
@@ -1220,6 +1261,9 @@ public sealed record ChatScreen(
     public const string MascotId = MascotPanel.DefaultId;
     public const string TabsId = SessionTabStripPanel.DefaultId;
 
+    /// <summary>Active top-level screen mode; see <see cref="SetMode"/>.</summary>
+    public ChatScreenMode Mode { get; private set; } = ChatScreenMode.Workspace;
+
     /// <summary>
     ///     Transcript share of its band, mirroring the <c>timelineRatio</c> passed
     ///     to <see cref="Build" />. Read back by <see cref="SyncTabStrip" /> to
@@ -1326,7 +1370,8 @@ public sealed record ChatScreen(
         bool includeTabStrip = true,
         TimeProvider? timeProvider = null,
         bool enableEntranceFx = true,
-        long? fixedTick = null)
+        long? fixedTick = null,
+        ChatScreenMode mode = ChatScreenMode.Workspace)
     {
         var tree = new LayoutTree();
         // Pin the auto-show policy (SideBarLayout.AutoShowMinWidth = 120):
@@ -1338,7 +1383,10 @@ public sealed record ChatScreen(
             ? SideBarLayout.AutoShowMinWidth - SideBarLayout.DefaultWidth
             : 20;
         var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: 10);
-        var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50);
+        var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50)
+        {
+            ShowCard = true,
+        };
         var statusRow = new StatusPanel(StatusId, status, minWidth: 10, minHeight: 1, priority: int.MaxValue, timeProvider: timeProvider);
         if (enableEntranceFx)
         {
@@ -1361,7 +1409,19 @@ public sealed record ChatScreen(
 
         var tabStrip = includeTabStrip ? new SessionTabStripPanel() : null;
 
-        tree.AddRoot(timeline);
+        if (sidebar is not null)
+        {
+            // Sidebar is the fixed-width root column on the left; the main
+            // column on the right owns tabs, timeline, composer and status.
+            tree.AddRoot(sidebar);
+            tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
+            tree.SetFixedSize(SidebarId, SideBarLayout.DefaultWidth);
+        }
+        else
+        {
+            tree.AddRoot(timeline);
+        }
+
         tree.Split(TimelineId, SplitDir.Vertical, timelineRatio, composerPanel, gap: 0);
         tree.Split(ComposerId, SplitDir.Vertical, ratio: 1f - (1f / Math.Max(2, minComposerRows)), statusRow, gap: 0);
         // Flush single-row footer: the status row never grows into dead panel
@@ -1387,15 +1447,10 @@ public sealed record ChatScreen(
             tree.Split(TimelineId, SplitDir.Vertical, 1f, tabStrip, gap: 0);
         }
 
-        if (sidebar is not null)
-        {
-            tree.Split(TimelineId, SplitDir.Horizontal, 0.74f, sidebar, gap: 0);
-        }
-
-        // Panel/3D-mode mascot (mascot-brand T2): with a sidebar it sits at the
-        // bottom of the sidebar; without one it keeps the legacy beside-composer
-        // slot so existing panel-mode tests and goldens stay unchanged. The
-        // status row spans the full width below the composer.
+        // Panel/3D-mode mascot (mascot-brand T2): with a sidebar it anchors
+        // inside a fixed bottom dock of the sidebar column; without one it
+        // keeps the legacy beside-composer slot. The status row sits inside the
+        // main column below the composer.
         MascotPanel? mascotPanel = null;
         MascotMode resolved = mascotMode ?? MascotModeEnv.Current;
         if ((resolved is MascotMode.Panel or MascotMode.Kitty) && MascotModeEnv.Current is not MascotMode.Off)
@@ -1412,9 +1467,8 @@ public sealed record ChatScreen(
             if (sidebar is not null)
             {
                 mascotPanel.CollapseWithSidebar = true;
-                tree.Split(SidebarId, SplitDir.Vertical, 0.55f, mascotPanel, gap: 0);
-                // Four bubble rows plus ten mascot rows fill the panel; both hug the sidebar bottom.
-                tree.SetFixedSize(MascotId, 14);
+                tree.Split(SidebarId, SplitDir.Vertical, 1f, mascotPanel, gap: 0);
+                tree.SetFixedSize(MascotId, SideBarLayout.MascotDockRows);
             }
             else
             {
@@ -1436,13 +1490,19 @@ public sealed record ChatScreen(
         composition.Add(new PanelNodeAdapter(composerPanel), composerPanel.Id, FlexTrack.Fill());
         composition.Add(new PanelNodeAdapter(statusRow), statusRow.Id, FlexTrack.Fill());
 
-        return new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip)
+        var screen = new ChatScreen(tree, timeline, composerPanel, statusRow, sidebar, mascotPanel, tabStrip)
         {
             TimelineRatio = timelineRatio,
             TimelineMinRows = timeline.Min.Height,
             ChromeMinRows = composerPanel.Min.Height + statusRow.Min.Height,
             CompositionRoot = composition
         };
+        if (mode == ChatScreenMode.Welcome)
+        {
+            screen.SetMode(ChatScreenMode.Welcome);
+        }
+
+        return screen;
     }
 
     /// <summary>
@@ -1535,6 +1595,38 @@ public sealed record ChatScreen(
         if (Mascot is not null)
         {
             Tree.SetVisible(MascotId, !hidden);
+        }
+    }
+
+    /// <summary>
+    /// Switches the top-level mode. Welcome hides every workspace panel so the
+    /// full-viewport stage owns the screen; Workspace restores the chrome.
+    /// </summary>
+    public void SetMode(ChatScreenMode mode)
+    {
+        if (Mode == mode)
+        {
+            return;
+        }
+
+        Mode = mode;
+        bool visible = mode == ChatScreenMode.Workspace;
+        Tree.SetVisible(TimelineId, visible);
+        Tree.SetVisible(ComposerId, visible);
+        Tree.SetVisible(StatusId, visible);
+        if (Tabs is not null)
+        {
+            Tree.SetVisible(TabsId, visible);
+        }
+
+        if (Sidebar is not null)
+        {
+            Tree.SetVisible(SidebarId, visible);
+        }
+
+        if (Mascot is not null)
+        {
+            Tree.SetVisible(MascotId, visible);
         }
     }
 }
