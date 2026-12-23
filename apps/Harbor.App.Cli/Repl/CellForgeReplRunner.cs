@@ -712,7 +712,11 @@ internal sealed class CellForgeReplRunner(
 
     internal void ApplyMascotSettings(UiSettings current)
     {
-        MascotPack pack = ResolveActiveMascotPack(current);
+        string configured = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
+        bool custom = configured.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
+        MascotCandidateId sceneMascot = WelcomeSceneCatalog.MascotFor(ResolvedWelcomeScene);
+        string candidate = custom ? configured : CandidateWire(sceneMascot);
+        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(candidate);
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
@@ -721,7 +725,6 @@ internal sealed class CellForgeReplRunner(
             : current.Mascot;
         bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
         bool kittyMode = effectiveMode == MascotMode.Kitty;
-        string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
         MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
             ? threeDMode ? candidatePack : MascotPack.BuiltIn
@@ -755,6 +758,15 @@ internal sealed class CellForgeReplRunner(
             EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
         }
     }
+
+    private static string CandidateWire(MascotCandidateId candidate) => candidate switch
+    {
+        MascotCandidateId.BeaconBuoy => "beacon",
+        MascotCandidateId.BosunCat => "bosun-cat",
+        MascotCandidateId.HermitShell => "hermit-shell",
+        MascotCandidateId.HarborSeal => "seal",
+        _ => "portopus",
+    };
 
     private void ArmMascotWatcher()
     {
