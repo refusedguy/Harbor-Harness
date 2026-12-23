@@ -40,6 +40,24 @@ public static class WelcomeSceneCatalog
     /// <summary>Returns the mascot mapped to <paramref name="id"/>.</summary>
     public static MascotCandidateId MascotFor(WelcomeSceneId id) => Get(id).Mascot;
 
+    /// <summary>True when <paramref name="id"/> is one of the six catalog scenes.</summary>
+    public static bool IsKnown(WelcomeSceneId id) => (uint)id < Count;
+
+    /// <summary>Scenes painted with <paramref name="mascot"/>, in catalog order; empty for unknown candidates.</summary>
+    public static IReadOnlyList<WelcomeSceneDescriptor> ScenesFor(MascotCandidateId mascot)
+    {
+        var matches = new List<WelcomeSceneDescriptor>(Count);
+        for (int i = 0; i < Scenes.Length; i++)
+        {
+            if (Scenes[i].Mascot == mascot)
+            {
+                matches.Add(Scenes[i]);
+            }
+        }
+
+        return matches;
+    }
+
     /// <summary>Wire spelling of a scene id.</summary>
     public static string ToWire(WelcomeSceneId id) => Get(id).WireName;
 

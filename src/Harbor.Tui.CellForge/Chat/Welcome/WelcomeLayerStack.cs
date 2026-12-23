@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.Tui.CellForge.Welcome;
 
@@ -101,6 +102,53 @@ public sealed class WelcomeLayerStack
 
     /// <summary>Default stack: scene layers on, the optional post-effect off.</summary>
     public static WelcomeLayerStack Default => new();
+
+    /// <summary>Default stack for a motion preference; reduced motion keeps the post-effect off.</summary>
+    public static WelcomeLayerStack DefaultFor(bool reducedMotion)
+    {
+        var stack = new WelcomeLayerStack();
+        if (reducedMotion)
+        {
+            stack.SetEnabled(WelcomeLayerId.PostFx, false);
+        }
+
+        return stack;
+    }
+
+    /// <summary>
+    /// Stack for a welcome-effects preset: off zeroes every animated layer
+    /// (clean root identity), light and full enable the post-effect at low
+    /// and default strength. Reduced motion always disables the post-effect.
+    /// </summary>
+    public static WelcomeLayerStack ForEffects(WelcomeEffectsMode mode, bool reducedMotion)
+    {
+        var stack = new WelcomeLayerStack();
+        switch (mode)
+        {
+            case WelcomeEffectsMode.Off:
+                foreach (WelcomeLayerId id in PaintOrder)
+                {
+                    if (id is WelcomeLayerId.SceneRoot or WelcomeLayerId.Overlay)
+                    {
+                        continue;
+                    }
+
+                    stack.SetIntensity(id, 0f);
+                }
+
+                break;
+            case WelcomeEffectsMode.Light:
+                stack.SetEnabled(WelcomeLayerId.PostFx, !reducedMotion);
+                stack.SetIntensity(WelcomeLayerId.PostFx, 0.3f);
+                break;
+            default:
+                stack.SetEnabled(WelcomeLayerId.PostFx, !reducedMotion);
+                stack.SetIntensity(WelcomeLayerId.PostFx, 0.6f);
+                break;
+        }
+
+        return stack;
+    }
 
     /// <summary>Copies stored enable and intensity state from <paramref name="other"/>.</summary>
     public void CopyFrom(WelcomeLayerStack other)

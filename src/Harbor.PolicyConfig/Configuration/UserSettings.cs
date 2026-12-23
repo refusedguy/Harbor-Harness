@@ -125,6 +125,10 @@ public sealed record UserSettings
     [JsonPropertyName("lastWelcomeScene")]
     public string LastWelcomeScene { get; init; } = string.Empty;
 
+    /// <summary>Welcome stage effect preset: <c>off</c>, <c>light</c> or <c>full</c>.</summary>
+    [JsonPropertyName("welcomeEffects")]
+    public string WelcomeEffects { get; init; } = "full";
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
     public bool ResumeByCwd { get; init; }
@@ -201,6 +205,8 @@ public sealed record UserSettings
             && LastWelcomeScene.Trim().ToLowerInvariant() is not ("beacon-heart" or "seal-night-tide" or "transmission-01" or "drowned-keeper" or "bosun-night-watch" or "hermit-signal"))
             (errors ??= new List<string>(2)).Add(
                 "settings.lastWelcomeScene must be empty or a known welcome scene id");
+        if (WelcomeEffects?.Trim().ToLowerInvariant() is not ("off" or "light" or "full"))
+            (errors ??= new List<string>(2)).Add("settings.welcomeEffects must be off, light or full");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
@@ -291,6 +297,9 @@ public sealed class UserSettingsRaw
     /// <summary>Last welcome scene shown.</summary>
     [JsonPropertyName("lastWelcomeScene")] public string? LastWelcomeScene { get; set; }
 
+    /// <summary>Welcome stage effect preset.</summary>
+    [JsonPropertyName("welcomeEffects")] public string? WelcomeEffects { get; set; }
+
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
 
@@ -340,6 +349,7 @@ public sealed class UserSettingsRaw
             WelcomeBackdrop = string.IsNullOrWhiteSpace(WelcomeBackdrop) ? defaults.WelcomeBackdrop : WelcomeBackdrop.Trim().ToLowerInvariant(),
             WelcomeScene = string.IsNullOrWhiteSpace(WelcomeScene) ? defaults.WelcomeScene : WelcomeScene.Trim().ToLowerInvariant(),
             LastWelcomeScene = string.IsNullOrWhiteSpace(LastWelcomeScene) ? defaults.LastWelcomeScene : LastWelcomeScene.Trim().ToLowerInvariant(),
+            WelcomeEffects = string.IsNullOrWhiteSpace(WelcomeEffects) ? defaults.WelcomeEffects : WelcomeEffects.Trim().ToLowerInvariant(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -369,6 +379,7 @@ public sealed class UserSettingsRaw
         WelcomeBackdrop = settings.WelcomeBackdrop,
         WelcomeScene = settings.WelcomeScene,
         LastWelcomeScene = settings.LastWelcomeScene,
+        WelcomeEffects = settings.WelcomeEffects,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

@@ -57,7 +57,7 @@ public sealed class WelcomeStagePanel
     private byte _cachePostFx;
 
     /// <summary>Layer enable and intensity switches for this stage.</summary>
-    public WelcomeLayerStack Layers { get; } = WelcomeLayerStack.Default;
+    public WelcomeLayerStack Layers { get; } = WelcomeLayerStack.DefaultFor(MotionPreference.ReducedMotion);
 
     /// <summary>Logo and input card overlay painter.</summary>
     public WelcomeInputCard InputCard { get; } = new();
@@ -120,7 +120,7 @@ public sealed class WelcomeStagePanel
             return;
         }
 
-        bool reduced = frame.ReducedMotion;
+        bool reduced = frame.ReducedMotion || MotionPreference.ReducedMotion;
         long effectiveTime = reduced ? 0 : frame.TimeMs;
         WelcomeOverlayLayout layout = WelcomeInputCard.ComputeLayout(clipped, composer);
         LastLayout = layout;

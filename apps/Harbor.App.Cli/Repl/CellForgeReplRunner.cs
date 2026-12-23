@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Collections.Immutable;
 using System.Threading.Channels;
@@ -37,6 +38,8 @@ using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Tui.CellForge.Welcome;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
@@ -945,6 +948,25 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
+    /// <summary>Welcome scene resolved for this launch.</summary>
+    internal WelcomeSceneId ResolvedWelcomeScene { get; private set; } = WelcomeSceneId.BeaconHeart;
+
+    /// <summary>
+    /// Resolves the launch welcome scene and persists it as
+    /// <c>lastWelcomeScene</c> so the next launch avoids an immediate repeat.
+    /// </summary>
+    internal void ResolveAndPersistWelcomeScene(UiSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        using RandomNumberGenerator rng = RandomNumberGenerator.Create();
+        ResolvedWelcomeScene = WelcomeScenePicker.Resolve(current, explicitMascot: null, rng);
+        string wire = UiSettings.ToWire(ResolvedWelcomeScene);
+        if (!string.Equals(wire, UiSettings.ParseLastWelcomeScene(current.LastWelcomeScene), StringComparison.Ordinal))
+        {
+            _ = Settings.Controller.Update(current with { LastWelcomeScene = wire });
+        }
+    }
+
     /// <summary>Applies persisted settings once before the first frame paints.</summary>
     internal void ApplyStartupSettings()
     {
@@ -952,6 +974,7 @@ internal sealed class CellForgeReplRunner(
         _vim.Enabled = current.VimEnabled;
         UpdateSidebarTokenMode(current.TokenMode);
         ApplyMascotSettings(current);
+        ResolveAndPersistWelcomeScene(current);
         ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {
@@ -974,6 +997,12 @@ internal sealed class CellForgeReplRunner(
         }
 
         UpdateSidebarTokenMode(next.TokenMode);
+        if (!string.Equals(e.Previous.WelcomeScene, next.WelcomeScene, StringComparison.OrdinalIgnoreCase))
+        {
+            using RandomNumberGenerator rng = RandomNumberGenerator.Create();
+            ResolvedWelcomeScene = WelcomeScenePicker.Resolve(next, explicitMascot: null, rng);
+        }
+
         ApplyMascotSettings(next);
         Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         _replStore.DamageAll();

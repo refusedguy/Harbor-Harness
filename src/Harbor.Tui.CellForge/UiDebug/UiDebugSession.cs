@@ -12,7 +12,9 @@ using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Raster.Welcome;
 using Harbor.Tui.CellForge.Streaming;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
@@ -86,6 +88,10 @@ public sealed partial class UiDebugSession : IDisposable
     private MascotColorMode? _mascotColor;
     private readonly MascotArtStyle _mascotArtStyle;
     private readonly WelcomeBackdropMode _welcomeBackdrop;
+    private readonly string _welcomeSceneSetting;
+    private readonly WelcomeEffectsMode _welcomeEffects;
+    private readonly long _welcomeFrameTimeMs;
+    private WelcomeSceneId _resolvedWelcomeScene;
 
     public UiDebugSession(
         UiDebugScenario scenario,
@@ -106,6 +112,10 @@ public sealed partial class UiDebugSession : IDisposable
         _reducedMotion = scenario.ReducedMotion;
         _mascotArtStyle = UiSettings.ParseMascotStyle(scenario.MascotStyle);
         _welcomeBackdrop = UiSettings.ParseWelcomeBackdrop(scenario.WelcomeBackdrop);
+        _welcomeSceneSetting = UiSettings.ParseWelcomeScene(scenario.WelcomeScene);
+        _welcomeEffects = UiSettings.ParseWelcomeEffects(scenario.WelcomeEffects);
+        _welcomeFrameTimeMs = scenario.WelcomeTimeMs ?? scenario.MascotTick ?? 0;
+        _resolvedWelcomeScene = ResolveWelcomeScene(_welcomeSceneSetting);
         _settings = CreateSettingsPanel();
         _settingsLayer = new DebugSettingsLayer(_settings);
         _contextWindow = scenario.ContextWindow;
@@ -1528,7 +1538,49 @@ public sealed partial class UiDebugSession : IDisposable
             ToDebugRect(welcome.BubbleRect),
             ToDebugRect(welcome.CheatSheetRect),
             UiSettings.ToWire(welcome.Backdrop),
-            UiSettings.ToWire(welcome.ArtStyle));
+            UiSettings.ToWire(welcome.ArtStyle),
+            _settingsValues.TryGetValue("welcomeScene", out string? sceneSetting)
+                ? sceneSetting
+                : _welcomeSceneSetting,
+            _settingsValues.TryGetValue("welcomeEffects", out string? effectsSetting)
+                ? effectsSetting
+                : UiSettings.ToWire(_welcomeEffects),
+            WelcomeSceneCatalog.ToWire(_resolvedWelcomeScene),
+            ResolvedWelcomeEffects(),
+            _welcomeFrameTimeMs);
+    }
+
+    private WelcomeSceneId ResolveWelcomeScene(string welcomeSceneSetting)
+    {
+        var settings = UiSettings.Default with
+        {
+            WelcomeScene = welcomeSceneSetting,
+            LastWelcomeScene = UiSettings.ParseLastWelcomeScene(_scenario.LastWelcomeScene),
+            Mascot = ParseMascot(_scenario.Mascot),
+            MascotCandidate = string.IsNullOrWhiteSpace(_scenario.MascotCandidate)
+                ? UiSettings.Default.MascotCandidate
+                : _scenario.MascotCandidate,
+        };
+        MascotCandidateId? explicitMascot = MascotCandidates.TryParse(_scenario.MascotCandidate, out MascotCandidateId parsed)
+            ? parsed
+            : null;
+        int seed = unchecked((int)(_welcomeFrameTimeMs ^ (_welcomeFrameTimeMs >> 32)));
+        return WelcomeScenePicker.Resolve(settings, explicitMascot, seed, _scenario.LastWelcomeScene);
+    }
+
+    private string ResolvedWelcomeEffects()
+    {
+        WelcomeEffectsMode mode = _settingsValues.TryGetValue("welcomeEffects", out string? raw)
+            ? UiSettings.ParseWelcomeEffects(raw)
+            : _welcomeEffects;
+        WelcomeLayerStack stack = WelcomeLayerStack.ForEffects(mode, _reducedMotion);
+        var intensities = stack.ToSceneIntensities(_reducedMotion);
+        if (intensities.Light <= 0f && intensities.Water <= 0f && intensities.Particles <= 0f && intensities.PostFx <= 0f)
+        {
+            return "off";
+        }
+
+        return _reducedMotion ? "static" : UiSettings.ToWire(mode);
     }
 
     private Rect OverlayViewport()
@@ -3131,6 +3183,8 @@ public sealed partial class UiDebugSession : IDisposable
         _settingsValues["mascotPack"] = _customPack is null ? MascotPack.BuiltInId : _customPack.Id;
         _settingsValues["mascotStyle"] = UiSettings.ToWire(_mascotArtStyle);
         _settingsValues["welcomeBackdrop"] = UiSettings.ToWire(_welcomeBackdrop);
+        _settingsValues["welcomeScene"] = _welcomeSceneSetting;
+        _settingsValues["welcomeEffects"] = UiSettings.ToWire(_welcomeEffects);
         IReadOnlyList<string> packChoices = _customPack is null
             ? new[] { MascotPack.BuiltInId }
             : new[] { MascotPack.BuiltInId, _customPack.Id };
@@ -3148,6 +3202,8 @@ public sealed partial class UiDebugSession : IDisposable
                             SettingEntry.Toggle("reducedMotion", "Reduced motion"),
                             SettingEntry.Choice("mascotStyle", "Mascot style", ["cel", "balatro", "mix"]),
                             SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", [.. UiSettings.WelcomeBackdropChoices]),
+                            SettingEntry.Choice("welcomeScene", "Welcome scene", [.. UiSettings.WelcomeSceneChoices]),
+                            SettingEntry.Choice("welcomeEffects", "Welcome effects", [.. UiSettings.WelcomeEffectsChoices]),
                         ]),
                     new SettingsGroup(
                         "Model",
@@ -3178,6 +3234,10 @@ public sealed partial class UiDebugSession : IDisposable
             (entry, value) =>
             {
                 _settingsValues[entry.Id] = value;
+                if (entry.Id == "welcomeScene")
+                {
+                    _resolvedWelcomeScene = ResolveWelcomeScene(UiSettings.ParseWelcomeScene(value));
+                }
             });
     }
 
