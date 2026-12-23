@@ -45,6 +45,45 @@ public static class Graphics
         [0xB3, 0xB9, 0xC5], // 9 text grey
     ];
 
+    /// <summary>
+    /// Quantization palette: the fixed theme slots first so exact theme colors
+    /// keep their historical numbers, then a 5x5x5 RGB cube (125 colors) for
+    /// photographic gradients. 135 colors total, dithered with a 4x4 Bayer
+    /// matrix at quantization time.
+    /// </summary>
+    private static readonly byte[][] SixelQuantPalette = BuildSixelQuantPalette();
+
+    private static readonly byte[] SixelBayer4 =
+    [
+        0, 8, 2, 10,
+        12, 4, 14, 6,
+        3, 11, 1, 9,
+        15, 7, 13, 5,
+    ];
+
+    private static byte[][] BuildSixelQuantPalette()
+    {
+        var palette = new List<byte[]>(SixelPalette.Length + 125);
+        foreach (byte[] entry in SixelPalette)
+        {
+            palette.Add([entry[0], entry[1], entry[2]]);
+        }
+
+        byte[] levels = [0, 64, 128, 191, 255];
+        foreach (byte r in levels)
+        {
+            foreach (byte g in levels)
+            {
+                foreach (byte b in levels)
+                {
+                    palette.Add([r, g, b]);
+                }
+            }
+        }
+
+        return [.. palette];
+    }
+
     /// <summary>PNG dimensions from the IHDR header (width @16, height @20, big-endian).</summary>
     public static (int Width, int Height)? PngSize(ReadOnlySpan<byte> png)
     {
@@ -171,13 +210,15 @@ public static class Graphics
         }
 
         int bandCount = (height + SixelBandRows - 1) / SixelBandRows;
+        byte[] slotMap = QuantizeSixel(rgb24, width, height);
 
-        var sb = new StringBuilder((bandCount * width * 3) + 128);
+        var sb = new StringBuilder((bandCount * width * 3) + (SixelQuantPalette.Length * 16) + 128);
         sb.Append(EscChar).Append("Pq\"1;1;").Append(width).Append(';').Append(height);
 
-        foreach (var p in SixelPalette)
+        for (int i = 0; i < SixelQuantPalette.Length; i++)
         {
-            sb.Append($"#{Array.IndexOf(SixelPalette, p)};2;");
+            byte[] p = SixelQuantPalette[i];
+            sb.Append('#').Append(i).Append(";2;");
             sb.Append((p[0] * 100) / 255).Append(';')
               .Append((p[1] * 100) / 255).Append(';')
               .Append((p[2] * 100) / 255);
@@ -186,9 +227,9 @@ public static class Graphics
 
         for (int band = 0; band < bandCount; band++)
         {
-            var slotsUsed = SlotsUsedInBand(rgb24, width, height, band);
+            bool[] slotsUsed = SlotsUsedInBand(slotMap, width, height, band, SixelQuantPalette.Length);
             bool firstPass = true;
-            for (int slot = 0; slot < SixelPalette.Length; slot++)
+            for (int slot = 0; slot < SixelQuantPalette.Length; slot++)
             {
                 if (!slotsUsed[slot])
                 {
@@ -202,7 +243,7 @@ public static class Graphics
 
                 firstPass = false;
                 sb.Append('#').Append(slot);
-                AppendMaskRun(sb, rgb24, width, height, band, slot);
+                AppendMaskRun(sb, slotMap, width, height, band, slot);
             }
 
             sb.Append('-'); // next band
@@ -212,17 +253,62 @@ public static class Graphics
         return Encoding.ASCII.GetBytes(sb.ToString());
     }
 
-    private static bool[] SlotsUsedInBand(ReadOnlySpan<byte> rgb24, int width, int height, int band)
+    private static byte[] QuantizeSixel(ReadOnlySpan<byte> rgb24, int width, int height)
     {
-        var used = new bool[SixelPalette.Length];
-        int yStart = band * SixelBandRows;
-        int yEnd = Math.Min(height, yStart + SixelBandRows);
-        for (int y = yStart; y < yEnd; y++)
+        var slotMap = new byte[width * height];
+        byte[][] palette = SixelQuantPalette;
+        for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
                 int off = ((y * width) + x) * 3;
-                used[NearestSlot(rgb24[off], rgb24[off + 1], rgb24[off + 2])] = true;
+                byte r = rgb24[off];
+                byte g = rgb24[off + 1];
+                byte b = rgb24[off + 2];
+                int exact = ExactFixedSlot(r, g, b);
+                if (exact >= 0)
+                {
+                    slotMap[(y * width) + x] = (byte)exact;
+                    continue;
+                }
+
+                float bayer = (SixelBayer4[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
+                float offset = (bayer - 0.5f) * 64f;
+                int dr = Math.Clamp(r + (int)MathF.Round(offset), 0, 255);
+                int dg = Math.Clamp(g + (int)MathF.Round(offset), 0, 255);
+                int db = Math.Clamp(b + (int)MathF.Round(offset), 0, 255);
+                slotMap[(y * width) + x] = (byte)NearestSlot(dr, dg, db, palette);
+            }
+        }
+
+        return slotMap;
+    }
+
+    private static int ExactFixedSlot(byte r, byte g, byte b)
+    {
+        for (int i = 0; i < SixelPalette.Length; i++)
+        {
+            byte[] entry = SixelPalette[i];
+            if (entry[0] == r && entry[1] == g && entry[2] == b)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool[] SlotsUsedInBand(byte[] slotMap, int width, int height, int band, int paletteSize)
+    {
+        var used = new bool[paletteSize];
+        int yStart = band * SixelBandRows;
+        int yEnd = Math.Min(height, yStart + SixelBandRows);
+        for (int y = yStart; y < yEnd; y++)
+        {
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                used[slotMap[row + x]] = true;
             }
         }
 
@@ -230,7 +316,7 @@ public static class Graphics
     }
 
     /// <summary>Emits one slot's masked band with '!'-run compression and '?' fillers.</summary>
-    private static void AppendMaskRun(StringBuilder sb, ReadOnlySpan<byte> rgb24, int width, int height, int band, int slot)
+    private static void AppendMaskRun(StringBuilder sb, byte[] slotMap, int width, int height, int band, int slot)
     {
         int runLen = 0;
         char runVal = '?';
@@ -252,15 +338,14 @@ public static class Graphics
             runLen = 0;
         }
 
+        int yStart = band * SixelBandRows;
+        int yEnd = Math.Min(height, yStart + SixelBandRows);
         for (int x = 0; x < width; x++)
         {
             int bits = 0;
-            int yStart = band * SixelBandRows;
-            int yEnd = Math.Min(height, yStart + SixelBandRows);
             for (int y = yStart; y < yEnd; y++)
             {
-                int off = ((y * width) + x) * 3;
-                if (NearestSlot(rgb24[off], rgb24[off + 1], rgb24[off + 2]) == slot)
+                if (slotMap[(y * width) + x] == slot)
                 {
                     bits |= 1 << (y - yStart); // LSB = topmost row of the band
                 }
@@ -280,15 +365,19 @@ public static class Graphics
     }
 
     /// <summary>Squared-distance nearest match against <see cref="SixelPalette" />.</summary>
-    internal static int NearestSlot(byte r, byte g, byte b)
+    internal static int NearestSlot(byte r, byte g, byte b) =>
+        NearestSlot((int)r, (int)g, (int)b, SixelPalette);
+
+    private static int NearestSlot(int r, int g, int b, byte[][] palette)
     {
         int best = 0;
         long bestDist = long.MaxValue;
-        for (int i = 0; i < SixelPalette.Length; i++)
+        for (int i = 0; i < palette.Length; i++)
         {
-            long dr = r - SixelPalette[i][0];
-            long dg = g - SixelPalette[i][1];
-            long db = b - SixelPalette[i][2];
+            byte[] entry = palette[i];
+            long dr = r - entry[0];
+            long dg = g - entry[1];
+            long db = b - entry[2];
             long dist = (dr * dr) + (dg * dg) + (db * db);
             if (dist < bestDist)
             {
