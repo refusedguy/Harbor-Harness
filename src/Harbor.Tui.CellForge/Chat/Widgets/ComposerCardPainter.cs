@@ -382,7 +382,7 @@ public static class ComposerCardPainter
 
     public static Rect CardRect(Rect area)
     {
-        int vertical = area.Height >= MinHeight + 2 ? Inset : 0;
+        int vertical = area.Height >= MinHeight + 4 ? Inset : 0;
         return PanelChrome.Inset(area, Inset, vertical, Inset, vertical);
     }
 

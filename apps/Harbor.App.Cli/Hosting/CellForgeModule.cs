@@ -97,7 +97,7 @@ internal static class CellForgeModule
             var screen = ChatScreen.Build(
                 sp.GetRequiredService<ComposerController>(),
                 sp.GetRequiredService<StatusViewModel>(),
-                minComposerRows: 4);
+                minComposerRows: 5);
 
             // Panel chrome (zone separation: feed⇄input⇄status borders, panel
             // titles, chrome surfaces, inter-message separators). Enabled here
