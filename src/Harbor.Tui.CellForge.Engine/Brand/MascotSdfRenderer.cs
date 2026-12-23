@@ -1892,22 +1892,43 @@ internal sealed class MascotSdfRenderer
         {
             float centerX = (side * 0.070f) + lookX;
             float centerY = 0.070f + lookY;
-            color = DrawEye(
-                color,
-                model.X,
-                model.Y,
-                centerX,
-                centerY,
-                0.048f,
-                0.054f,
-                side,
-                kind,
-                ScleraRgb,
-                eyeColor,
-                EyeInkRgb,
-                GlintRgb,
-                lineColor,
-                false);
+            if (kind is EyeKind.Normal or EyeKind.Round)
+            {
+                float dx = model.X - centerX;
+                float dy = model.Y - centerY;
+                float nx = dx / 0.058f;
+                float ny = dy / 0.038f;
+                float r2 = (nx * nx) + (ny * ny);
+                if (r2 <= 1f)
+                {
+                    color = MascotColorMath.Opaque(r2 > 0.80f || r2 < 0.20f ? EyeInkRgb : eyeColor);
+                    float gx = dx + 0.016f;
+                    float gy = dy - 0.012f;
+                    if ((gx * gx) + (gy * gy) < 0.00008f)
+                    {
+                        color = MascotColorMath.Opaque(GlintRgb);
+                    }
+                }
+            }
+            else
+            {
+                color = DrawEye(
+                    color,
+                    model.X,
+                    model.Y,
+                    centerX,
+                    centerY,
+                    0.048f,
+                    0.054f,
+                    side,
+                    kind,
+                    ScleraRgb,
+                    eyeColor,
+                    EyeInkRgb,
+                    GlintRgb,
+                    lineColor,
+                    false);
+            }
 
             if (kind is EyeKind.Normal or EyeKind.Round or EyeKind.Closed)
             {
@@ -2024,7 +2045,7 @@ internal sealed class MascotSdfRenderer
             }
         }
 
-        if (MascotVisualStateInfo.IsAlert(scene.State))
+        if (MascotVisualStateInfo.IsAlert(scene.State) && scene.State != MascotVisualState.Reconnecting)
         {
             float phase = scene.ReducedMotion ? 0f : time * 0.7f;
             float ring1 = 0.12f + (phase % 0.27f);
@@ -2094,22 +2115,20 @@ internal sealed class MascotSdfRenderer
         float mouthY = eyeY - 0.064f + eyeLookY;
         for (int side = -1; side <= 1; side += 2)
         {
-            float centerX = (side * 0.048f) + eyeLookX;
+            float centerX = (side * 0.052f) + eyeLookX;
             float centerY = eyeY + eyeLookY;
             if (kind is EyeKind.Normal or EyeKind.Round)
             {
                 float dx = model.X - centerX;
                 float dy = model.Y - centerY;
-                float nx = dx / 0.050f;
-                float ny = dy / 0.058f;
+                float nx = dx / 0.032f;
+                float ny = dy / 0.050f;
                 float r2 = (nx * nx) + (ny * ny);
                 if (r2 <= 1f)
                 {
-                    color = r2 > 0.58f
+                    color = r2 > 0.68f || r2 < 0.34f
                         ? MascotColorMath.Opaque(EyeInkRgb)
-                        : r2 < 0.22f
-                            ? MascotColorMath.Opaque(EyeInkRgb)
-                            : MascotColorMath.Opaque(irisColor);
+                        : MascotColorMath.Opaque(irisColor);
                     float gx = dx + 0.018f;
                     float gy = dy - 0.022f;
                     if ((gx * gx) + (gy * gy) < 0.00018f)
@@ -2205,13 +2224,13 @@ internal sealed class MascotSdfRenderer
                     {
                         color = MascotColorMath.Opaque(0x0B1018u);
                     }
-                    else if (r2 > 0.56f)
+                    else if (r2 > 0.64f)
                     {
-                        color = MascotColorMath.Opaque(VisorGlintRgb);
+                        color = MascotColorMath.Opaque(0x38BDF8u);
                     }
                     else
                     {
-                        color = MascotColorMath.Opaque(0x1FB9D6u);
+                        color = MascotColorMath.Opaque(0x0B1018u);
                     }
 
                     if (SegmentDistance2D(dx, dy, -0.027f, 0.018f, 0.018f, -0.014f) < 0.010f)
@@ -2256,7 +2275,8 @@ internal sealed class MascotSdfRenderer
                 _ => EyeInkRgb,
             };
             float eyeXOffset = sleep ? 0f : lookX;
-            float eyeY = sleep ? -0.100f : 0.129f + lookY;
+            float compactLift = scene.State == MascotVisualState.Compacting ? 0.018f : 0f;
+            float eyeY = sleep ? -0.100f : 0.129f + lookY + compactLift;
             float eyeSeparation = sleep ? 0.054f : 0.066f;
             float rx = sleep ? 0.038f : 0.042f;
             float ry = sleep ? 0.044f : 0.052f;
@@ -2374,30 +2394,29 @@ internal sealed class MascotSdfRenderer
                 float dx = model.X - centerX;
                 float dy = model.Y - centerY;
                 float distance = MathF.Sqrt((dx * dx) + (dy * dy));
-                if (hit && distance < 0.082f)
+                if (hit && distance < 0.094f)
                 {
-                    float halo = (1f - (distance / 0.082f)) * 0.36f * pulse;
+                    float halo = (1f - (distance / 0.094f)) * 0.28f * pulse;
                     color = MascotColorMath.BlendRgb(color, eyeAccent, halo);
                 }
 
-                if (hit && distance < 0.075f)
+                if (hit)
                 {
-                    color = DrawEye(
-                        color,
-                        model.X,
-                        model.Y,
-                        centerX,
-                        centerY,
-                        0.050f,
-                        0.064f,
-                        side,
-                        kind,
-                        0xFFF8E7u,
-                        eyeAccent,
-                        EyeInkRgb,
-                        GlintRgb,
-                        lineColor,
-                        false);
+                    float nx = dx / 0.064f;
+                    float ny = dy / 0.078f;
+                    float r2 = (nx * nx) + (ny * ny);
+                    if (r2 <= 1f)
+                    {
+                        color = r2 > 0.58f || r2 < 0.24f
+                            ? MascotColorMath.Opaque(EyeInkRgb)
+                            : MascotColorMath.Opaque(eyeAccent);
+                        float gx = dx + 0.020f;
+                        float gy = dy - 0.026f;
+                        if ((gx * gx) + (gy * gy) < 0.00012f)
+                        {
+                            color = MascotColorMath.Opaque(GlintRgb);
+                        }
+                    }
                 }
             }
 
@@ -2819,13 +2838,11 @@ internal sealed class MascotSdfRenderer
 
             case MascotVisualState.Reconnecting:
             {
-                float phase = scene.ReducedMotion ? 0f : time * 0.7f;
-                float ring1 = 0.12f + (phase % 0.27f);
-                float ring2 = 0.12f + ((phase + 0.135f) % 0.27f);
+                float pulse = scene.ReducedMotion ? 0.8f : 0.7f + (0.3f * MathF.Sin(time * 4f));
                 float distance = MathF.Sqrt((world.X * world.X) + (world.Y * world.Y));
-                if (MathF.Abs(distance - ring1) < 0.016f || MathF.Abs(distance - ring2) < 0.016f)
+                if (MathF.Abs(distance - 0.30f) < 0.015f)
                 {
-                    color = MascotColorMath.BlendRgb(color, RedRgb, 0.68f);
+                    color = MascotColorMath.BlendRgb(color, RedRgb, 0.62f * pulse);
                 }
 
                 break;
@@ -2833,12 +2850,12 @@ internal sealed class MascotSdfRenderer
 
             case MascotVisualState.Error:
             {
-                if (MathF.Abs(world.X - 0.38f) < 0.022f && world.Y > 0.185f && world.Y < 0.275f)
+                if (MathF.Abs(world.X - 0.32f) < 0.022f && world.Y > 0.205f && world.Y < 0.300f)
                 {
                     color = MascotColorMath.BlendRgb(color, RedRgb, 0.92f);
                 }
 
-                if (((world.X - 0.38f) * (world.X - 0.38f)) + ((world.Y - 0.145f) * (world.Y - 0.145f)) < 0.0005f)
+                if (((world.X - 0.32f) * (world.X - 0.32f)) + ((world.Y - 0.135f) * (world.Y - 0.135f)) < 0.00055f)
                 {
                     color = MascotColorMath.BlendRgb(color, RedRgb, 0.92f);
                 }
@@ -2848,11 +2865,11 @@ internal sealed class MascotSdfRenderer
 
             case MascotVisualState.Success:
             {
-                float cx = 0.42f;
+                float cx = 0.40f;
                 float cy = 0.21f;
-                float d1 = SegmentDistance2D(world.X, world.Y, cx - 0.034f, cy, cx - 0.010f, cy - 0.024f);
-                float d2 = SegmentDistance2D(world.X, world.Y, cx - 0.010f, cy - 0.024f, cx + 0.038f, cy + 0.030f);
-                if (MathF.Min(d1, d2) < 0.011f)
+                float d1 = SegmentDistance2D(world.X, world.Y, cx - 0.042f, cy + 0.004f, cx - 0.012f, cy - 0.030f);
+                float d2 = SegmentDistance2D(world.X, world.Y, cx - 0.012f, cy - 0.030f, cx + 0.048f, cy + 0.036f);
+                if (MathF.Min(d1, d2) < 0.020f)
                 {
                     color = MascotColorMath.BlendRgb(color, EmeraldRgb, 0.92f);
                 }
@@ -2865,9 +2882,9 @@ internal sealed class MascotSdfRenderer
             case MascotVisualState.Sleep:
             {
                 float drift = scene.ReducedMotion ? 0f : 0.018f * MathF.Sin(time * 1.6f);
-                color = DrawZ(color, world, 0.24f + drift, 0.21f, 0.050f, 0.78f);
-                color = DrawZ(color, world, 0.34f + (drift * 1.2f), 0.28f, 0.066f, 0.86f);
-                color = DrawZ(color, world, 0.47f + (drift * 1.4f), 0.35f, 0.086f, 0.94f);
+                color = DrawZ(color, world, 0.25f + drift, 0.14f, 0.11f, 0.84f);
+                color = DrawZ(color, world, 0.36f + (drift * 1.2f), 0.20f, 0.15f, 0.92f);
+                color = DrawZ(color, world, 0.48f + (drift * 1.4f), 0.25f, 0.19f, 0.98f);
                 break;
             }
 
@@ -2930,10 +2947,10 @@ internal sealed class MascotSdfRenderer
                     MascotCandidateId.HermitShell => -0.120f,
                     _ => 0.100f,
                 };
-                const float bx = 0.255f;
-                float by = headY - 0.15f;
-                const float bw = 0.24f;
-                const float bh = 0.30f;
+                const float bx = 0.24f;
+                float by = headY - 0.16f;
+                const float bw = 0.27f;
+                const float bh = 0.32f;
                 if (model.X >= bx && model.X <= bx + bw && model.Y >= by && model.Y <= by + bh)
                 {
                     bool border = model.X < bx + 0.018f || model.X > bx + bw - 0.018f
@@ -3107,7 +3124,7 @@ internal sealed class MascotSdfRenderer
         float lx = world.X - cx;
         float ly = world.Y - cy;
         float half = size * 0.5f;
-        float thickness = size * 0.13f;
+        float thickness = size * 0.17f;
         bool inBounds = MathF.Abs(lx) <= half && MathF.Abs(ly) <= half;
         if (!inBounds)
         {
@@ -3189,11 +3206,6 @@ internal sealed class MascotSdfRenderer
                 break;
         }
 
-        if (scene.State == MascotVisualState.Sleep)
-        {
-            PlotBrailleModelWorld(0.34f, 0.26f, ZzzRgb, 190);
-            PlotBrailleModelWorld(0.44f, 0.33f, ZzzRgb, 210);
-        }
     }
 
     private void PlotParticleBraille(MascotParticle particle, uint rimRgb, MascotArtStyle style)
@@ -3462,19 +3474,7 @@ internal sealed class MascotSdfRenderer
         bool hidden = scene.State is MascotVisualState.Approval
             or MascotVisualState.Error
             or MascotVisualState.Abort;
-        if (hidden)
-        {
-            uint eyeColor = scene.State == MascotVisualState.Approval ? AmberRgb : RedRgb;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float ex = side * 0.085f;
-                PlotBrailleModel(ex, -0.136f, 0xFFF8E7u, 255);
-                PlotBrailleModel(ex - 0.008f, -0.128f, eyeColor, 235);
-                PlotBrailleModel(ex + 0.008f, -0.128f, eyeColor, 235);
-                PlotBrailleModel(ex, -0.148f, eyeColor, 220);
-            }
-        }
-        else
+        if (!hidden)
         {
             uint eyeColor = EyeColorForState(scene);
             PlotBrailleModel(0.060f, -0.120f, 0xFFFFFFu, 235);

@@ -77,20 +77,20 @@ internal static class MascotStyleBalatro
             switch (step)
             {
                 case 0:
-                    level = 0.24f;
-                    tint = new Vector3(0.80f, 0.86f, 1.06f);
+                    level = 0.16f;
+                    tint = new Vector3(0.74f, 0.82f, 1.10f);
                     break;
                 case 1:
-                    level = 0.48f;
-                    tint = new Vector3(0.94f, 0.97f, 1.03f);
+                    level = 0.36f;
+                    tint = new Vector3(0.90f, 0.95f, 1.05f);
                     break;
                 case 2:
-                    level = 0.76f;
-                    tint = new Vector3(1.03f, 1.00f, 0.96f);
+                    level = 0.72f;
+                    tint = new Vector3(1.04f, 1.00f, 0.95f);
                     break;
                 default:
-                    level = 1.00f;
-                    tint = new Vector3(1.08f, 1.04f, 0.95f);
+                    level = 1.02f;
+                    tint = new Vector3(1.10f, 1.05f, 0.94f);
                     break;
             }
 
