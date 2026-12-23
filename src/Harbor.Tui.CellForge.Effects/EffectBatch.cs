@@ -21,6 +21,9 @@ public sealed class EffectBatch
         _effects = new Effect?[capacity];
     }
 
+    /// <summary>Fixed capacity of the batch.</summary>
+    public int Capacity => _effects.Length;
+
     /// <summary>Number of active effects.</summary>
     public int ActiveCount => _count;
 
@@ -31,11 +34,7 @@ public sealed class EffectBatch
     public EffectKey Add(Effect effect)
     {
         ArgumentNullException.ThrowIfNull(effect);
-        if (_count >= _effects.Length)
-        {
-            throw new InvalidOperationException("EffectBatch is full.");
-        }
-
+        EnsureCapacity();
         var key = new EffectKey(_nextKey++);
         _keys[_count] = key;
         _effects[_count] = effect;
@@ -47,21 +46,17 @@ public sealed class EffectBatch
     public EffectKey AddUnique(EffectKey key, Effect effect)
     {
         ArgumentNullException.ThrowIfNull(effect);
-        if (key.IsValid && IndexOf(key) >= 0)
-        {
-            return key;
-        }
-
         if (!key.IsValid)
         {
             return Add(effect);
         }
 
-        if (_count >= _effects.Length)
+        if (IndexOf(key) >= 0)
         {
-            throw new InvalidOperationException("EffectBatch is full.");
+            return key;
         }
 
+        EnsureCapacity();
         _keys[_count] = key;
         _effects[_count] = effect;
         _count++;
@@ -71,7 +66,7 @@ public sealed class EffectBatch
     /// <summary>Cancels and removes the effect with <paramref name="key"/>.</summary>
     public bool Cancel(EffectKey key) => Remove(key);
 
-    /// <summary>Removes the effect with <paramref name="key"/>.</summary>
+    /// <summary>Removes the effect with <paramref name="key"/> preserving insertion order.</summary>
     public bool Remove(EffectKey key)
     {
         int index = IndexOf(key);
@@ -80,22 +75,14 @@ public sealed class EffectBatch
             return false;
         }
 
-        int last = _count - 1;
-        if (index != last)
-        {
-            _keys[index] = _keys[last];
-            _effects[index] = _effects[last];
-        }
-
-        _keys[last] = default;
-        _effects[last] = null;
-        _count--;
+        RemoveAt(index);
         return true;
     }
 
-    /// <summary>Processes every active effect for one frame.</summary>
+    /// <summary>Processes every active effect for one frame over <paramref name="area"/>.</summary>
     public void Process(float deltaMs, ScreenBuffer buffer, Rect area)
     {
+        ArgumentNullException.ThrowIfNull(buffer);
         int i = 0;
         while (i < _count)
         {
@@ -117,12 +104,27 @@ public sealed class EffectBatch
         }
     }
 
+    /// <summary>Processes every active effect over the whole buffer.</summary>
+    public void Process(float deltaMs, ScreenBuffer buffer)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        Process(deltaMs, buffer, new Rect(0, 0, buffer.Cols, buffer.Rows));
+    }
+
     /// <summary>Removes every active effect.</summary>
     public void Clear()
     {
         Array.Clear(_keys, 0, _count);
         Array.Clear(_effects, 0, _count);
         _count = 0;
+    }
+
+    private void EnsureCapacity()
+    {
+        if (_count >= _effects.Length)
+        {
+            throw new InvalidOperationException("EffectBatch is full.");
+        }
     }
 
     private int IndexOf(EffectKey key)
@@ -141,10 +143,10 @@ public sealed class EffectBatch
     private void RemoveAt(int index)
     {
         int last = _count - 1;
-        if (index != last)
+        for (int i = index; i < last; i++)
         {
-            _keys[index] = _keys[last];
-            _effects[index] = _effects[last];
+            _keys[i] = _keys[i + 1];
+            _effects[i] = _effects[i + 1];
         }
 
         _keys[last] = default;
