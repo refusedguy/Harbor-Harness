@@ -27,6 +27,9 @@ effect, scene and I/O code.
 - `Pattern` - radial, diagonal, sweep, dissolve, wave, combined and inverted
   pattern vocabulary.
 - `EffectRng` - deterministic xorshift generator seeded per effect.
+- Effects: `FadeTo`, `FadeFrom`, `FadeToFg`, `FadeFromFg`, `PaintBg`,
+  `Dissolve`, `Coalesce`, `SweepIn`, `SweepOut`, `SlideIn`, `SlideOut`,
+  `Expand`, `Stretch` and the `WideCellGuard` pair-repair helper.
 
 ## Wiring
 
