@@ -30,7 +30,8 @@ The icons carry their own obsidian field, so one icon file works on dark and lig
 The selected Beacon Pulse assets also ship as PNG for places that do not render SVG:
 
 - [harbor-beacon-pulse-hero-dark.png](./harbor-beacon-pulse-hero-dark.png): transparent 1200x360 hero for the README header.
-- [harbor-beacon-pulse-icon.png](./harbor-beacon-pulse-icon.png): 256x256 icon for favicon and square avatar use.
+- [harbor-beacon-pulse-icon.png](./harbor-beacon-pulse-icon.png): 256x256 icon for square avatar use.
+- [harbor-beacon-pulse-favicon-32.png](./harbor-beacon-pulse-favicon-32.png): 32x32 favicon export.
 
 ## Usage in markdown
 
