@@ -984,7 +984,7 @@ internal sealed class CellForgeReplRunner(
     {
         WelcomeStagePanel stage = Screen.Timeline.Stage;
         stage.SceneId = ResolvedWelcomeScene;
-        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, MotionPreference.ReducedMotion));
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, Harbor.Tui.CellForge.MotionPreference.ReducedMotion));
     }
 
     /// <summary>Applies persisted settings once before the first frame paints.</summary>
