@@ -39,10 +39,10 @@ public readonly struct CellFilter
     /// <summary>Selects cells inside <paramref name="rect"/>.</summary>
     public static CellFilter Area(Rect rect) => new(FilterKind.Area, area: rect);
 
-    /// <summary>Selects cells inside the inner area of <paramref name="rect"/>.</summary>
+    /// <summary>Selects cells inside the inner area of <paramref name="rect"/> (one-cell inset).</summary>
     public static CellFilter Inner(Rect rect) => new(FilterKind.Inner, area: rect);
 
-    /// <summary>Selects cells outside the inner area of <paramref name="rect"/>.</summary>
+    /// <summary>Selects cells on the outer ring of <paramref name="rect"/> (outside its inner area).</summary>
     public static CellFilter Outer(Rect rect) => new(FilterKind.Outer, area: rect);
 
     /// <summary>Selects text cells.</summary>
@@ -78,14 +78,43 @@ public readonly struct CellFilter
     /// <summary>Evaluates whether the cell at <paramref name="x"/>, <paramref name="y"/> is selected.</summary>
     public bool Matches(in Cell cell, int x, int y, Rect bounds)
     {
-        _ = cell;
-        _ = x;
-        _ = y;
         _ = bounds;
-        _ = _kind;
-        _ = _area;
-        _ = _color;
-        _ = _children;
-        return true;
+        switch (_kind)
+        {
+            case FilterKind.All: return true;
+            case FilterKind.Area: return _area.Contains(x, y);
+            case FilterKind.Inner: return Inset(_area).Contains(x, y);
+            case FilterKind.Outer:
+                return _area.Contains(x, y) && !Inset(_area).Contains(x, y);
+            case FilterKind.Text: return cell.Width != Cell.WSkip && cell.Rune > ' ';
+            case FilterKind.NonEmpty:
+                return cell.Width != Cell.WSkip && !cell.IsBlankSpace;
+            case FilterKind.FgColor: return cell.Fg == _color;
+            case FilterKind.BgColor: return cell.Bg == _color;
+            case FilterKind.AllOf:
+                if (_children is null) return true;
+                for (int i = 0; i < _children.Length; i++)
+                {
+                    if (!_children[i].Matches(in cell, x, y, bounds)) return false;
+                }
+                return true;
+            case FilterKind.AnyOf:
+                if (_children is null) return false;
+                for (int i = 0; i < _children.Length; i++)
+                {
+                    if (_children[i].Matches(in cell, x, y, bounds)) return true;
+                }
+                return false;
+            case FilterKind.Not:
+                return _children is { Length: > 0 } && !_children[0].Matches(in cell, x, y, bounds);
+            default:
+                return true;
+        }
     }
+
+    private static Rect Inset(Rect rect) => new(
+        rect.X + 1,
+        rect.Y + 1,
+        Math.Max(0, rect.Width - 2),
+        Math.Max(0, rect.Height - 2));
 }

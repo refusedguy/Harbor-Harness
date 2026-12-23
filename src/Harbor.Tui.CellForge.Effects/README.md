@@ -53,5 +53,4 @@ var batch = new EffectBatch(capacity: 8);
 
 ## Known limitations
 
-- T0 lands the public contract and stubs only; effect behavior lands in T1.
 - AOT-compatible: no reflection, no dynamic code, no per-frame closures.

@@ -679,14 +679,6 @@ src/Harbor.Tui.CellForge/UiDebug/UiDebugScenario.cs | NEVER-RAN | The CellForge 
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.Tree.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSnapshot.cs | NEVER-RAN | The CellForge tests that drive this file (tests/Harbor.Tui.CellForge.Tests) live in the ui shard, which the nightly coverage lane excludes for its Avalonia flakes (#423), so the measurement sees the file and runs none of its lines. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/CellFilter.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/Ease.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/Effect.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/EffectBatch.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/EffectKey.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/EffectRng.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/EffectTimer.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
-src/Harbor.Tui.CellForge.Effects/Pattern.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T1 adds the effects suite. | @refusedguy
 src/Harbor.Tui.CellForge.Raster/Canvas.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T2 adds the raster suite. | @refusedguy
 src/Harbor.Tui.CellForge.Raster/Logo/IHarborLogo.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T2 adds the logo suite. | @refusedguy
 src/Harbor.Tui.CellForge.Raster/MascotLayer.cs | NEVER-RAN | W15 T0 contract skeleton has no behavior tests yet; T2 adds the raster suite. | @refusedguy
