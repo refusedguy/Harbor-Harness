@@ -19,6 +19,8 @@ public sealed class WelcomeSplashPanel
     private const int BannerRows = 2;
     private const int CheatRows = 2;
     private const string WaterLevels = "▁▂▃▄▅▆▇█";
+    private const string MatrixGlyphs = "01ABCDEF#%&*+=<>[]{}";
+    private static readonly Rune[] ConfettiGlyphs = [new Rune('▄'), new Rune('▀'), new Rune('█'), new Rune('▄')];
 
     private static readonly string[] CheatLines =
     [
@@ -353,11 +355,281 @@ public sealed class WelcomeSplashPanel
 
     private void PaintBackdrop(ScreenBuffer buffer, Rect area)
     {
-        if (Backdrop == WelcomeBackdropMode.Swirl && !MotionPreference.ReducedMotion)
+        switch (Backdrop)
         {
-            PaintSwirl(buffer, area);
+            case WelcomeBackdropMode.Swirl:
+                if (!MotionPreference.ReducedMotion)
+                {
+                    PaintSwirl(buffer, area);
+                }
+
+                break;
+            case WelcomeBackdropMode.Fireplace:
+                PaintFireplace(buffer, area);
+                break;
+            case WelcomeBackdropMode.DoomFire:
+                PaintDoomFire(buffer, area);
+                break;
+            case WelcomeBackdropMode.Matrix:
+                PaintMatrix(buffer, area);
+                break;
+            case WelcomeBackdropMode.Confetti:
+                PaintConfetti(buffer, area);
+                break;
         }
     }
+
+    private void PaintFireplace(ScreenBuffer buffer, Rect area)
+    {
+        Rect clip = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 0 || clip.Height <= 0)
+        {
+            return;
+        }
+
+        HarborTheme theme = TerminalColorPalette.Current;
+        RgbColor canvas = theme.Background;
+        RgbColor deep = MixRgb(canvas, theme.Error, 0.34f);
+        RgbColor mid = MixRgb(theme.Error, theme.Warning, 0.58f);
+        RgbColor hot = MixRgb(theme.Warning, theme.Text, 0.48f);
+        bool reduced = MotionPreference.ReducedMotion;
+        float time = reduced || NowMs < 0 ? 0f : NowMs * 0.001f;
+        uint emberSalt = reduced || NowMs < 0 ? 0u : (uint)(NowMs / 160);
+        int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
+        float width = Math.Max(1, area.Width - 1);
+        float height = Math.Max(1, area.Height - 1);
+        var space = new Rune(' ');
+        for (int y = clip.Y; y < clip.Bottom; y++)
+        {
+            float ny = (y - area.Y) / height;
+            float top = y - area.Y;
+            float bottom = area.Bottom - 1 - y;
+            for (int x = clip.X; x < clip.Right; x++)
+            {
+                float nx = (x - area.X) / width;
+                float dx = (nx - 0.5f) * 1.55f;
+                float dy = ny - 1.04f;
+                float dist = MathF.Sqrt((dx * dx) + (dy * dy));
+                float flicker = reduced
+                    ? 0.74f
+                    : 0.74f + (0.17f * MathF.Sin((time * 2.1f) + (nx * 7.5f)))
+                        + (0.09f * MathF.Sin((time * 3.7f) + (ny * 5f) + (nx * 3.1f)));
+                float heat = Math.Clamp((1f - (dist * 1.24f)) * flicker, 0f, 1f);
+                float lift = Math.Clamp((ny * ny * 0.55f) + (heat * 0.62f), 0f, 1f);
+                RgbColor color = MixRgb(canvas, deep, lift);
+                color = MixRgb(color, mid, Math.Clamp(heat * 0.78f, 0f, 1f));
+                color = MixRgb(color, hot, Math.Clamp(heat * heat * 0.72f * flicker, 0f, 1f));
+                if (!reduced && heat > 0.18f)
+                {
+                    uint hash = Mix((uint)x, (uint)(y + 17), emberSalt);
+                    if ((hash & 0x1FFu) == 0u)
+                    {
+                        color = MixRgb(color, hot, 0.82f);
+                    }
+                }
+
+                int left = x - area.X;
+                int right = area.Right - 1 - x;
+                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
+                float blend = Math.Clamp(edge, 0f, 1f);
+                blend = blend * blend * (3f - (2f * blend));
+                color = MixRgb(canvas, color, blend);
+                var style = new CellStyle(bg: ProjectRgb(color.R, color.G, color.B));
+                buffer.SetRune(x, y, space, in style);
+            }
+        }
+    }
+
+    private void PaintDoomFire(ScreenBuffer buffer, Rect area)
+    {
+        Rect clip = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 0 || clip.Height <= 0)
+        {
+            return;
+        }
+
+        HarborTheme theme = TerminalColorPalette.Current;
+        RgbColor canvas = theme.Background;
+        Span<RgbColor> palette = stackalloc RgbColor[8];
+        palette[0] = canvas;
+        palette[1] = MixRgb(canvas, theme.Error, 0.30f);
+        palette[2] = MixRgb(canvas, theme.Error, 0.58f);
+        palette[3] = MixRgb(canvas, theme.Error, 0.86f);
+        palette[4] = theme.Error;
+        palette[5] = MixRgb(theme.Error, theme.Warning, 0.55f);
+        palette[6] = theme.Warning;
+        palette[7] = MixRgb(theme.Warning, theme.Text, 0.45f);
+        bool reduced = MotionPreference.ReducedMotion;
+        float time = reduced || NowMs < 0 ? 0f : NowMs * 0.001f;
+        int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
+        float width = Math.Max(1, area.Width - 1);
+        float height = Math.Max(1, area.Height - 1);
+        var space = new Rune(' ');
+        for (int y = clip.Y; y < clip.Bottom; y++)
+        {
+            int ry = y - area.Y;
+            float up = (area.Height - 1 - ry) / height;
+            float top = ry;
+            float bottom = area.Bottom - 1 - y;
+            for (int x = clip.X; x < clip.Right; x++)
+            {
+                int rx = x - area.X;
+                float nx = rx / width;
+                float tongue = reduced
+                    ? (0.55f * MathF.Sin(nx * 13.2f)) + (0.30f * MathF.Sin((nx * 5.7f) + (up * 2.4f))) + (0.15f * MathF.Sin((nx * 21f) + (up * 4f)))
+                    : (0.55f * MathF.Sin((nx * 13.2f) + (time * 3.1f)))
+                        + (0.30f * MathF.Sin((nx * 5.7f) - (time * 2.2f) + (up * 2.4f)))
+                        + (0.15f * MathF.Sin((nx * 21f) + (time * 4.7f) + (up * 4f)));
+                float grain = (Hash01((uint)rx, (uint)(ry / 2), 19u) - 0.5f) * 0.18f;
+                float centerBias = 0.82f + (0.18f * MathF.Cos((nx - 0.5f) * 3.1f));
+                float heat = Math.Clamp((0.95f - (up * 1.58f) + (tongue * (0.10f + (0.17f * up))) + grain) * centerBias, 0f, 1f);
+                int index = Math.Clamp((int)((heat * 7.6f) + 0.5f), 0, 7);
+                RgbColor color = palette[index];
+                int left = rx;
+                int right = area.Right - 1 - x;
+                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
+                float blend = Math.Clamp(edge, 0f, 1f);
+                blend = blend * blend * (3f - (2f * blend));
+                color = MixRgb(canvas, color, blend);
+                var style = new CellStyle(bg: ProjectRgb(color.R, color.G, color.B));
+                buffer.SetRune(x, y, space, in style);
+            }
+        }
+    }
+
+    private void PaintMatrix(ScreenBuffer buffer, Rect area)
+    {
+        Rect clip = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 0 || clip.Height <= 0)
+        {
+            return;
+        }
+
+        HarborTheme theme = TerminalColorPalette.Current;
+        RgbColor canvas = theme.Background;
+        RgbColor green = MixRgb(theme.Success, theme.Accent, 0.12f);
+        RgbColor bright = MixRgb(theme.Success, theme.Text, 0.55f);
+        bool reduced = MotionPreference.ReducedMotion;
+        float time = reduced || NowMs < 0 ? 0f : NowMs * 0.001f;
+        uint glyphSalt = reduced || NowMs < 0 ? 0u : (uint)(NowMs / 120);
+        int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
+        float rows = Math.Max(1, area.Height);
+        var space = new Rune(' ');
+        for (int y = clip.Y; y < clip.Bottom; y++)
+        {
+            int ry = y - area.Y;
+            float top = ry;
+            float bottom = area.Bottom - 1 - y;
+            for (int x = clip.X; x < clip.Right; x++)
+            {
+                int cx = x - area.X;
+                float speed = 2.4f + (Hash01((uint)cx, 1u, 5u) * 4.5f);
+                float phase = Hash01((uint)cx, 2u, 9u) * (rows + 10f);
+                float head = reduced
+                    ? (phase % (rows + 6f)) - 3f
+                    : ((phase + (time * speed)) % (rows + 10f)) - 3f;
+                int trail = 7 + (int)(Hash01((uint)cx, 3u, 13u) * 12f);
+                float d = head - ry;
+                float intensity = 0f;
+                if (ry <= head && d <= trail)
+                {
+                    intensity = 1f - (d / trail);
+                }
+
+                float wash = 0.012f + (0.026f * Hash01((uint)cx, 4u, 17u));
+                RgbColor color = MixRgb(canvas, green, Math.Clamp(wash + (intensity * 0.10f), 0f, 1f));
+                bool drawGlyph = false;
+                int glyphIndex = 0;
+                if (intensity > 0f)
+                {
+                    color = MixRgb(color, green, Math.Clamp(intensity * 0.34f, 0f, 1f));
+                    if (intensity > 0.88f)
+                    {
+                        color = MixRgb(color, bright, Math.Clamp((intensity - 0.88f) / 0.12f * 0.60f, 0f, 1f));
+                    }
+
+                    uint cellHash = Mix((uint)(cx * 31), (uint)(ry * 17), glyphSalt);
+                    if (intensity > 0.30f && (cellHash & 0x3u) == 0u)
+                    {
+                        drawGlyph = true;
+                        glyphIndex = (int)(Mix((uint)cx, (uint)ry, glyphSalt) % (uint)MatrixGlyphs.Length);
+                    }
+                }
+
+                int left = cx;
+                int right = area.Right - 1 - x;
+                float edge = Math.Min(Math.Min(left, right), Math.Min(top, bottom)) / (float)fade;
+                float blend = Math.Clamp(edge, 0f, 1f);
+                blend = blend * blend * (3f - (2f * blend));
+                RgbColor faded = MixRgb(canvas, color, blend);
+                PackedColor bgProjected = ProjectRgb(faded.R, faded.G, faded.B);
+                if (drawGlyph)
+                {
+                    RgbColor glyphColor = MixRgb(faded, bright, 0.45f);
+                    var style = new CellStyle(ProjectRgb(glyphColor.R, glyphColor.G, glyphColor.B), bgProjected);
+                    buffer.SetRune(x, y, new Rune(MatrixGlyphs[glyphIndex]), in style);
+                }
+                else
+                {
+                    var style = new CellStyle(bg: bgProjected);
+                    buffer.SetRune(x, y, space, in style);
+                }
+            }
+        }
+    }
+
+    private void PaintConfetti(ScreenBuffer buffer, Rect area)
+    {
+        Rect clip = area.Intersect(new Rect(0, 0, buffer.Cols, buffer.Rows));
+        if (clip.Width <= 3 || clip.Height <= 3)
+        {
+            return;
+        }
+
+        HarborTheme theme = TerminalColorPalette.Current;
+        Span<RgbColor> palette = stackalloc RgbColor[5];
+        palette[0] = MixRgb(theme.Accent, theme.Text, 0.16f);
+        palette[1] = MixRgb(theme.Warning, theme.Text, 0.16f);
+        palette[2] = MixRgb(theme.Error, theme.Text, 0.16f);
+        palette[3] = MixRgb(theme.Success, theme.Text, 0.16f);
+        palette[4] = MixRgb(theme.Tool, theme.Text, 0.16f);
+        bool reduced = MotionPreference.ReducedMotion;
+        float time = reduced || NowMs < 0 ? 0f : NowMs * 0.001f;
+        int count = Math.Clamp((area.Width * area.Height) / 55, 14, 64);
+        float spanX = Math.Max(1, area.Width - 4);
+        float spanY = Math.Max(1, area.Height - 2);
+        for (int i = 0; i < count; i++)
+        {
+            float x = 2f + (Hash01((uint)i, 3u, 21u) * spanX);
+            float speed = 2.2f + (Hash01((uint)i, 5u, 23u) * 4.4f);
+            float phase = Hash01((uint)i, 7u, 29u) * (area.Height + 4f);
+            float y = reduced
+                ? phase % Math.Max(1f, area.Height - 2f)
+                : ((phase + (time * speed)) % (area.Height + 4f)) - 2f;
+            float sway = reduced ? 0f : MathF.Sin((time * 2.2f) + (i * 1.7f)) * 2.2f;
+            int cx = area.X + (int)MathF.Round(x + sway);
+            int cy = area.Y + (int)MathF.Round(y);
+            if (cy < clip.Y || cy >= clip.Bottom || cx < clip.X + 1 || cx >= clip.Right - 1)
+            {
+                continue;
+            }
+
+            RgbColor flake = palette[i % palette.Length];
+            var style = new CellStyle(fg: ProjectRgb(flake.R, flake.G, flake.B));
+            buffer.SetRune(cx, cy, ConfettiGlyphs[i & 3], in style);
+        }
+    }
+
+    private static RgbColor MixRgb(RgbColor from, RgbColor to, float t)
+    {
+        float clamped = Math.Clamp(t, 0f, 1f);
+        return new RgbColor(
+            LerpChannel(from.R, to.R, clamped),
+            LerpChannel(from.G, to.G, clamped),
+            LerpChannel(from.B, to.B, clamped));
+    }
+
+    private static float Hash01(uint x, uint y, uint z) => (Mix(x, y, z) & 0xFFFFu) / 65535f;
 
     private void PaintSwirl(ScreenBuffer buffer, Rect area)
     {

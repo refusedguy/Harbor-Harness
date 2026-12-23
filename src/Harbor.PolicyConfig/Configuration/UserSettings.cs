@@ -113,7 +113,7 @@ public sealed record UserSettings
     [JsonPropertyName("mascotStyle")]
     public string MascotStyle { get; init; } = "mix";
 
-    /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c> or <c>off</c>.</summary>
+    /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c>, <c>fireplace</c>, <c>doom-fire</c>, <c>matrix</c>, <c>confetti</c> or <c>off</c>.</summary>
     [JsonPropertyName("welcomeBackdrop")]
     public string WelcomeBackdrop { get; init; } = "swirl";
 
@@ -183,8 +183,9 @@ public sealed record UserSettings
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
         if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
             (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
-        if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "off"))
-            (errors ??= new List<string>(2)).Add("settings.welcomeBackdrop must be swirl, waves or off");
+        if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
+            (errors ??= new List<string>(2)).Add(
+                "settings.welcomeBackdrop must be swirl, waves, fireplace, doom-fire, matrix, confetti or off");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null

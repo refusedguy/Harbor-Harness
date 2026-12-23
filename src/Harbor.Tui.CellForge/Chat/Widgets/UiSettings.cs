@@ -30,6 +30,18 @@ public enum WelcomeBackdropMode : byte
 
     /// <summary>No animated welcome backdrop.</summary>
     Off = 2,
+
+    /// <summary>Cozy warm hearth glow and rising embers.</summary>
+    Fireplace = 3,
+
+    /// <summary>Doom-style pixel fire rising from the bottom edge.</summary>
+    DoomFire = 4,
+
+    /// <summary>Falling green code rain columns.</summary>
+    Matrix = 5,
+
+    /// <summary>Falling multicolour confetti flakes.</summary>
+    Confetti = 6,
 }
 
 /// <summary>
@@ -86,7 +98,8 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> MascotStyleChoices = ["cel", "balatro", "mix"];
 
     /// <summary>Welcome backdrop choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> WelcomeBackdropChoices = ["swirl", "waves", "off"];
+    public static readonly IReadOnlyList<string> WelcomeBackdropChoices =
+        ["swirl", "waves", "fireplace", "doom-fire", "matrix", "confetti", "off"];
 
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
@@ -128,6 +141,10 @@ public sealed record UiSettings(
     {
         WelcomeBackdropMode.Waves => "waves",
         WelcomeBackdropMode.Off => "off",
+        WelcomeBackdropMode.Fireplace => "fireplace",
+        WelcomeBackdropMode.DoomFire => "doom-fire",
+        WelcomeBackdropMode.Matrix => "matrix",
+        WelcomeBackdropMode.Confetti => "confetti",
         _ => "swirl",
     };
 
@@ -136,6 +153,10 @@ public sealed record UiSettings(
     {
         "waves" => WelcomeBackdropMode.Waves,
         "off" => WelcomeBackdropMode.Off,
+        "fireplace" or "fire" => WelcomeBackdropMode.Fireplace,
+        "doom-fire" or "doomfire" or "doom" => WelcomeBackdropMode.DoomFire,
+        "matrix" or "matrix-rain" => WelcomeBackdropMode.Matrix,
+        "confetti" => WelcomeBackdropMode.Confetti,
         _ => WelcomeBackdropMode.Swirl,
     };
 

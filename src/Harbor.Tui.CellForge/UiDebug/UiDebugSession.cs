@@ -3147,7 +3147,7 @@ public sealed partial class UiDebugSession : IDisposable
                             SettingEntry.Choice("theme", "Theme", ["harbor-dark", "harbor-light"]),
                             SettingEntry.Toggle("reducedMotion", "Reduced motion"),
                             SettingEntry.Choice("mascotStyle", "Mascot style", ["cel", "balatro", "mix"]),
-                            SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", ["swirl", "waves", "off"]),
+                            SettingEntry.Choice("welcomeBackdrop", "Welcome backdrop", [.. UiSettings.WelcomeBackdropChoices]),
                         ]),
                     new SettingsGroup(
                         "Model",
