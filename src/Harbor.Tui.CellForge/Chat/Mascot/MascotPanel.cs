@@ -101,6 +101,9 @@ public sealed class MascotPanel : Panel
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;
 
+    /// <summary>Transition handoff hold: keep the panel background but skip the sprite.</summary>
+    public bool SuppressPaint { get; set; }
+
     /// <summary>Optional inline-image sink used when Kitty hi-res rendering is enabled.</summary>
     public IInlineImageSink? Images { get; set; }
 
@@ -253,6 +256,10 @@ public sealed class MascotPanel : Panel
         }
 
         buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
+        if (SuppressPaint)
+        {
+            return;
+        }
 
         double entrance = reduced ? 1.0 : _entranceSpring.Step();
         if (!reduced && entrance < 1.0)

@@ -180,7 +180,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
     private static void DrawBeam(Canvas canvas, int w, int h, float angle, float pulse)
     {
         float lx = w * 0.75f;
-        float ly = h * 0.24f;
+        float ly = h * 0.43f;
         float len = w * 0.78f;
         float spread = 0.16f;
         uint core = Blend.WithAlpha(Blend.Rgb(0xF7, 0xD9, 0x8A), (byte)(150 * pulse));

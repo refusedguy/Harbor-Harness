@@ -210,7 +210,6 @@ public sealed class WelcomeTransitionController
         if (p < 1f)
         {
             RevealComposerCard(buffer, snapshot, p);
-            RevealCardGhost(buffer, snapshot, p);
             RevealSidebar(buffer, snapshot, p);
             RevealStatus(buffer, snapshot, p);
             WideCellGuard.Repair(buffer, area);
@@ -231,8 +230,7 @@ public sealed class WelcomeTransitionController
         }
 
         float reveal = Phase(p, 0.10f, 0.95f);
-        float weight = 1f - reveal;
-        if (weight <= 0f)
+        if (reveal >= 1f)
         {
             return;
         }
@@ -245,54 +243,7 @@ public sealed class WelcomeTransitionController
                 ref EngineCells.Cell dest = ref buffer.At(x, y);
                 EngineCells.Cell from = SnapshotCell(snapshot, x, y);
                 EngineCells.Cell to = dest;
-                dest = MixCell(in from, in to, weight);
-            }
-        }
-    }
-
-    private void RevealCardGhost(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, float p)
-    {
-        Rect source = _layout.WelcomeCard;
-        Rect target = _layout.WorkspaceComposer;
-        if (source.Width <= 0 || source.Height <= 0 || target.Width <= 0 || target.Height <= 0)
-        {
-            return;
-        }
-
-        float opacity = 1f - Phase(p, 0.12f, 0.82f);
-        if (opacity <= 0f)
-        {
-            return;
-        }
-
-        float t = Phase(p, 0.12f, 0.82f);
-        Rect dest = LerpRect(source, target, t);
-        if (dest.Width <= 0 || dest.Height <= 0)
-        {
-            return;
-        }
-
-        EngineCells.Rect clipped = Clip(dest, buffer.Cols, buffer.Rows);
-        for (int y = clipped.Y; y < clipped.Bottom; y++)
-        {
-            int sy = source.Y + Math.Clamp(((y - dest.Y) * source.Height) / Math.Max(1, dest.Height), 0, source.Height - 1);
-            for (int x = clipped.X; x < clipped.Right; x++)
-            {
-                int sx = source.X + Math.Clamp(((x - dest.X) * source.Width) / Math.Max(1, dest.Width), 0, source.Width - 1);
-                if (sx >= snapshot.Cols || sy >= snapshot.Rows)
-                {
-                    continue;
-                }
-
-                ref EngineCells.Cell destCell = ref buffer.At(x, y);
-                EngineCells.Cell ghost = snapshot.Get(sx, sy);
-                float amount = opacity * 0.85f;
-                if (amount <= 0f)
-                {
-                    continue;
-                }
-
-                destCell = MixCell(in destCell, in ghost, amount);
+                dest = MixCell(in from, in to, reveal);
             }
         }
     }
@@ -378,7 +329,7 @@ public sealed class WelcomeTransitionController
         EngineCells.Rect mascot = _layout.HasMascot
             ? Clip(_layout.Mascot, buffer.Cols, buffer.Rows)
             : default;
-        float mascotProgress = Phase(p, 0.45f, 0.90f);
+        float mascotProgress = Phase(p, 0.35f, 0.55f);
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -569,7 +520,11 @@ public sealed class WelcomeTransitionController
         if (local <= 0f) return from;
         if (local >= 1f) return to;
         EngineCells.Cell source = local < 0.5f ? from : to;
-        uint fg = BlendColor(from.Fg, to.Fg, local);
+        bool fromBlank = from.Rune == 0x20;
+        bool toBlank = to.Rune == 0x20;
+        uint fromFg = fromBlank ? from.Bg : from.Fg;
+        uint toFg = toBlank ? to.Bg : to.Fg;
+        uint fg = BlendColor(fromFg, toFg, local);
         uint bg = BlendColor(from.Bg, to.Bg, local);
         return EngineCells.Cell.FromRaw(source.Rune, fg, bg, source.Flags, source.Width);
     }
@@ -585,8 +540,18 @@ public sealed class WelcomeTransitionController
             return t >= 0.5f ? toRaw : fromRaw;
         }
 
-        (byte fr, byte fg, byte fb) = from.IsRgb ? from.RgbChannels : ((byte)0, (byte)0, (byte)0);
-        (byte tr, byte tg, byte tb) = to.IsRgb ? to.RgbChannels : ((byte)255, (byte)255, (byte)255);
+        if (!from.IsRgb)
+        {
+            return toRaw;
+        }
+
+        if (!to.IsRgb)
+        {
+            return fromRaw;
+        }
+
+        (byte fr, byte fg, byte fb) = from.RgbChannels;
+        (byte tr, byte tg, byte tb) = to.RgbChannels;
         byte r = (byte)MathF.Round(fr + ((tr - fr) * t));
         byte g = (byte)MathF.Round(fg + ((tg - fg) * t));
         byte b = (byte)MathF.Round(fb + ((tb - fb) * t));

@@ -425,6 +425,12 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
         }
 
+        if (host.Screen.Mascot is { } transitionMascot)
+        {
+            transitionMascot.SuppressPaint = _welcomeTransition.IsActive
+                && _welcomeTransition.EasedProgress < 0.55f;
+        }
+
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);
 
         // Copy-on-select highlight (P6.4): transient Reverse overlay — the
