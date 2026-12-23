@@ -262,12 +262,15 @@ public sealed class WelcomeStageKittyTiles
         }
 
         _sceneCanvas.Resize(canvasWidth, canvasHeight);
+        var sceneInk = new Harbor.Tui.CellForge.Capabilities.RgbColor(theme.Text.R, theme.Text.G, theme.Text.B);
+        var scenePaper = new Harbor.Tui.CellForge.Capabilities.RgbColor(theme.Background.R, theme.Background.G, theme.Background.B);
+        var sceneAccent = new Harbor.Tui.CellForge.Capabilities.RgbColor(theme.Accent.R, theme.Accent.G, theme.Accent.B);
         var sceneFrame = new WelcomeSceneFrame(
             reduced ? 0 : bucket,
             reduced,
-            theme.Text,
-            theme.Background,
-            theme.Accent,
+            sceneInk,
+            scenePaper,
+            sceneAccent,
             area.Width,
             area.Height,
             WelcomeSceneCatalog.MascotFor(frame.SceneId),

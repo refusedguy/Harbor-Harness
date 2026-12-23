@@ -60,6 +60,7 @@ public static class WelcomeScenePicker
 
     private static bool TryPinned(UiSettings settings, out WelcomeSceneId scene)
     {
+        scene = default;
         string pinned = UiSettings.ParseWelcomeScene(settings.WelcomeScene);
         return pinned != "auto" && WelcomeSceneCatalog.TryParse(pinned, out scene);
     }
