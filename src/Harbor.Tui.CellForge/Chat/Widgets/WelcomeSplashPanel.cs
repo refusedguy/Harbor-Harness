@@ -452,13 +452,13 @@ public sealed class WelcomeSplashPanel
         RgbColor canvas = theme.Background;
         Span<RgbColor> palette = stackalloc RgbColor[8];
         palette[0] = canvas;
-        palette[1] = MixRgb(canvas, theme.Error, 0.42f);
-        palette[2] = MixRgb(canvas, theme.Error, 0.78f);
-        palette[3] = theme.Error;
-        palette[4] = MixRgb(theme.Error, theme.Warning, 0.52f);
-        palette[5] = theme.Warning;
-        palette[6] = MixRgb(theme.Warning, theme.Text, 0.55f);
-        palette[7] = MixRgb(theme.Warning, theme.Text, 0.86f);
+        palette[1] = MixRgb(canvas, theme.Error, 0.30f);
+        palette[2] = MixRgb(canvas, theme.Error, 0.58f);
+        palette[3] = MixRgb(canvas, theme.Error, 0.86f);
+        palette[4] = theme.Error;
+        palette[5] = MixRgb(theme.Error, theme.Warning, 0.55f);
+        palette[6] = theme.Warning;
+        palette[7] = MixRgb(theme.Warning, theme.Text, 0.45f);
         bool reduced = MotionPreference.ReducedMotion;
         float time = reduced || NowMs < 0 ? 0f : NowMs * 0.001f;
         int fade = Math.Max(2, Math.Min(8, Math.Min(area.Width, area.Height) / 6));
@@ -480,9 +480,9 @@ public sealed class WelcomeSplashPanel
                     : (0.55f * MathF.Sin((nx * 13.2f) + (time * 3.1f)))
                         + (0.30f * MathF.Sin((nx * 5.7f) - (time * 2.2f) + (up * 2.4f)))
                         + (0.15f * MathF.Sin((nx * 21f) + (time * 4.7f) + (up * 4f)));
-                float grain = (Hash01((uint)rx, (uint)(ry / 2), 19u) - 0.5f) * 0.22f;
-                float centerBias = 0.84f + (0.16f * MathF.Cos((nx - 0.5f) * 3.1f));
-                float heat = Math.Clamp((0.98f - (up * 1.04f) + (tongue * (0.13f + (0.21f * up))) + grain) * centerBias, 0f, 1f);
+                float grain = (Hash01((uint)rx, (uint)(ry / 2), 19u) - 0.5f) * 0.18f;
+                float centerBias = 0.82f + (0.18f * MathF.Cos((nx - 0.5f) * 3.1f));
+                float heat = Math.Clamp((0.95f - (up * 1.58f) + (tongue * (0.10f + (0.17f * up))) + grain) * centerBias, 0f, 1f);
                 int index = Math.Clamp((int)((heat * 7.6f) + 0.5f), 0, 7);
                 RgbColor color = palette[index];
                 int left = rx;
@@ -536,20 +536,20 @@ public sealed class WelcomeSplashPanel
                     intensity = 1f - (d / trail);
                 }
 
-                float wash = 0.035f + (0.055f * Hash01((uint)cx, 4u, 17u));
-                RgbColor color = MixRgb(canvas, green, Math.Clamp(wash + (intensity * 0.20f), 0f, 1f));
+                float wash = 0.012f + (0.026f * Hash01((uint)cx, 4u, 17u));
+                RgbColor color = MixRgb(canvas, green, Math.Clamp(wash + (intensity * 0.10f), 0f, 1f));
                 bool drawGlyph = false;
                 int glyphIndex = 0;
                 if (intensity > 0f)
                 {
-                    color = MixRgb(color, green, Math.Clamp(intensity * 0.68f, 0f, 1f));
-                    if (intensity > 0.82f)
+                    color = MixRgb(color, green, Math.Clamp(intensity * 0.34f, 0f, 1f));
+                    if (intensity > 0.88f)
                     {
-                        color = MixRgb(color, bright, Math.Clamp((intensity - 0.82f) / 0.18f * 0.85f, 0f, 1f));
+                        color = MixRgb(color, bright, Math.Clamp((intensity - 0.88f) / 0.12f * 0.60f, 0f, 1f));
                     }
 
                     uint cellHash = Mix((uint)(cx * 31), (uint)(ry * 17), glyphSalt);
-                    if (intensity > 0.22f && (cellHash & 0x3u) != 0u)
+                    if (intensity > 0.30f && (cellHash & 0x3u) == 0u)
                     {
                         drawGlyph = true;
                         glyphIndex = (int)(Mix((uint)cx, (uint)ry, glyphSalt) % (uint)MatrixGlyphs.Length);
@@ -565,7 +565,7 @@ public sealed class WelcomeSplashPanel
                 PackedColor bgProjected = ProjectRgb(faded.R, faded.G, faded.B);
                 if (drawGlyph)
                 {
-                    RgbColor glyphColor = MixRgb(bright, faded, 0.25f);
+                    RgbColor glyphColor = MixRgb(faded, bright, 0.45f);
                     var style = new CellStyle(ProjectRgb(glyphColor.R, glyphColor.G, glyphColor.B), bgProjected);
                     buffer.SetRune(x, y, new Rune(MatrixGlyphs[glyphIndex]), in style);
                 }
