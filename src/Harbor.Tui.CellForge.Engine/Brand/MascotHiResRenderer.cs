@@ -259,7 +259,7 @@ public sealed class MascotHiResRenderer
 
         _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), width, height, width, sceneRows);
 
-        bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
+        bool particlesEnabled = !input.SuppressParticles && (custom ? scene.CustomModel!.Particles : true);
         bool drawParticles = particlesEnabled && !input.ReducedMotion;
         MascotParticleSystem? activeSystem = null;
         if (drawParticles)

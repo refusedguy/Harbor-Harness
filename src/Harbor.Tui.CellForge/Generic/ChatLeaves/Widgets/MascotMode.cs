@@ -81,7 +81,8 @@ public static class MascotModeEnv
             || !string.IsNullOrEmpty(get("KITTY_PID"))
             || (get("TERM")?.Contains("kitty", StringComparison.OrdinalIgnoreCase) == true);
         bool ghostty = !string.IsNullOrEmpty(get("GHOSTTY_RESOURCES_DIR"))
-            || string.Equals(get("TERM_PROGRAM"), "ghostty", StringComparison.OrdinalIgnoreCase);
+            || string.Equals(get("TERM_PROGRAM"), "ghostty", StringComparison.OrdinalIgnoreCase)
+            || (get("TERM")?.Contains("ghostty", StringComparison.OrdinalIgnoreCase) == true);
         return kitty || ghostty ? MascotMode.Kitty : MascotMode.Panel;
     }
 }

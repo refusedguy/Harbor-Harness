@@ -275,12 +275,19 @@ public sealed class WelcomeStagePanel
             mascot = new Rect(cells.X, cells.Y, cells.Width, cells.Height);
         }
 
+        int maxShift = Math.Max(1, (int)(3f * Math.Clamp(intensity, 0f, 1f) + 0.5f));
+        if (mascot.Width > 0 && mascot.Height > 0)
+        {
+            int left = Math.Max(0, mascot.X - maxShift);
+            int right = Math.Min(clipped.Width, mascot.Right + maxShift);
+            mascot = new Rect(left, mascot.Y, Math.Max(0, right - left), mascot.Height);
+        }
+
         long bucket = timeMs / 90;
         for (int y = 0; y < clipped.Height; y++)
         {
             uint hash = Mix((uint)y, (uint)bucket, 0x51u);
             bool displaced = (hash & 0x7u) == 0u;
-            int maxShift = Math.Max(1, (int)(3f * intensity + 0.5f));
             int shift = displaced ? (int)(hash % (uint)((maxShift * 2) + 1)) - maxShift : 0;
             bool tearRow = displaced && (hash & 0x1Fu) == 0u && intensity > 0.4f;
             if (shift == 0 && !tearRow)

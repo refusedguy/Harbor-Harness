@@ -457,6 +457,12 @@ public sealed class WelcomeStageKittyTiles
         long bucket = timeMs / 90;
         int scale = Math.Max(1, width / 150);
         int maxShift = Math.Max(1, (int)((3f * clamped) + 0.5f) * scale);
+        if (protect.Width > 0 && protect.Height > 0)
+        {
+            int left = Math.Max(0, protect.X - maxShift);
+            int right = Math.Min(width, protect.Right + maxShift);
+            protect = new Rect(left, protect.Y, Math.Max(0, right - left), protect.Height);
+        }
         if (_postFxRow.Length < width)
         {
             _postFxRow = new uint[width];
