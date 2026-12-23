@@ -115,7 +115,8 @@ public sealed class ComposerEditingScenarioTests : CellForgePtyScenarioBase
 
         Session.SendKey("\r\r\r");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("idle", StringComparison.Ordinal) || x.Contains("○ idle", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("Ask anything...", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         await Assert.That(Server.ReceivedRequests.Count).IsEqualTo(0);
 

@@ -73,7 +73,8 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
             _ = await WaitForRepaintAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
         }
 
-        await Assert.That(lines.All(x => x.Length <= 60)).IsTrue();
+        await Assert.That(lines.All(x => x.Length <= 60)).IsTrue()
+            .Because($"line lengths: {string.Join(",", lines.Select(x => x.Length))}\nscreen:\n{ScreenText}");
         await Assert.That(lines.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).IsTrue();
 
         // Deterministic idle frame at the new geometry — functional check only.
