@@ -210,7 +210,6 @@ public sealed class WelcomeTransitionController
         if (p < 1f)
         {
             RevealComposerCard(buffer, snapshot, p);
-            RevealSidebar(buffer, snapshot, p);
             RevealStatus(buffer, snapshot, p);
             WideCellGuard.Repair(buffer, area);
         }
@@ -246,24 +245,6 @@ public sealed class WelcomeTransitionController
                 dest = MixCell(in from, in to, reveal);
             }
         }
-    }
-
-    private void RevealSidebar(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, float p)
-    {
-        Rect rect = _layout.Sidebar;
-        if (rect.Width <= 0 || rect.Height <= 0)
-        {
-            return;
-        }
-
-        float reveal = Phase(p, 0.15f, 0.95f);
-        if (reveal >= 1f)
-        {
-            return;
-        }
-
-        int offset = (int)MathF.Round((1f - reveal) * rect.Width);
-        SlideAndFade(buffer, snapshot, rect, offset, 0, reveal);
     }
 
     private void RevealStatus(EngineCells.ScreenBuffer buffer, EngineCells.ScreenBuffer snapshot, float p)
@@ -326,10 +307,36 @@ public sealed class WelcomeTransitionController
             return;
         }
 
-        EngineCells.Rect mascot = _layout.HasMascot
-            ? Clip(_layout.Mascot, buffer.Cols, buffer.Rows)
-            : default;
-        float mascotProgress = Phase(p, 0.35f, 0.55f);
+        Rect sidebarColumn = default;
+        if (_layout.Sidebar.Width > 0 && _layout.Sidebar.Height > 0)
+        {
+            Rect sidebar = _layout.Sidebar;
+            if (_layout.HasMascot)
+            {
+                int left = Math.Min(sidebar.X, _layout.Mascot.X);
+                int top = Math.Min(sidebar.Y, _layout.Mascot.Y);
+                int right = Math.Max(sidebar.Right, _layout.Mascot.Right);
+                int bottom = Math.Max(sidebar.Bottom, _layout.Mascot.Bottom);
+                sidebar = new Rect(left, top, right - left, bottom - top);
+            }
+
+            sidebarColumn = sidebar;
+        }
+
+        Rect overlay = default;
+        if (_layout.WelcomeCard.Width > 0 && _layout.WelcomeCard.Height > 0)
+        {
+            Rect card = _layout.WelcomeCard;
+            Rect logo = _layout.WelcomeLogo.Width > 0 ? _layout.WelcomeLogo : card;
+            int left = Math.Min(card.X, logo.X);
+            int top = Math.Min(card.Y, logo.Y);
+            int right = Math.Max(card.Right, logo.Right);
+            int bottom = Math.Max(card.Bottom + 2, logo.Bottom);
+            overlay = new Rect(left, top, right - left, bottom - top);
+        }
+
+        float sidebarProgress = Phase(p, 0.08f, 0.55f);
+        float overlayProgress = Phase(p, 0.0f, 0.42f);
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -341,9 +348,16 @@ public sealed class WelcomeTransitionController
                 }
 
                 EngineCells.Cell snap = SnapshotCell(snapshot, x, y);
-                float local = mascot.Width > 0 && mascot.Height > 0 && x >= mascot.X && x < mascot.Right && y >= mascot.Y && y < mascot.Bottom
-                    ? mascotProgress
-                    : p;
+                float local = p;
+                if (sidebarColumn.Width > 0 && sidebarColumn.Height > 0 && x >= sidebarColumn.X && x < sidebarColumn.Right && y >= sidebarColumn.Y && y < sidebarColumn.Bottom)
+                {
+                    local = sidebarProgress;
+                }
+                else if (overlay.Width > 0 && overlay.Height > 0 && x >= overlay.X && x < overlay.Right && y >= overlay.Y && y < overlay.Bottom)
+                {
+                    local = overlayProgress;
+                }
+
                 dest = MixCell(in snap, in dest, local);
             }
         }
