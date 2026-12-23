@@ -100,6 +100,7 @@ internal sealed class ReplTestRig : IDisposable
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController());
+        Runner.WelcomeTransitionEnabled = false;
         agent.Initialize(sessionModel, agentDef);
     }
 

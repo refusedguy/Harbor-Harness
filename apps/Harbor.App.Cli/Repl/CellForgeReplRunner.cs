@@ -36,6 +36,7 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Mascot;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
@@ -381,6 +382,9 @@ internal sealed class CellForgeReplRunner(
     /// detected once at startup — kitty → APC, iTerm2/WezTerm/Konsole/mintty
     /// → OSC 1337, everything else keeps the text description card.</summary>
     internal readonly InlineImageKind _inlineImage = InlineImageProbe.Detect();
+
+    /// <summary>Test seam: when false the Welcome-to-workspace swap is immediate.</summary>
+    internal bool WelcomeTransitionEnabled { get; set; } = true;
 
     /// <summary>
     /// Fullscreen image zoom viewer (KILLER_FEATURES §2.7 Feature 12, issue
@@ -775,6 +779,14 @@ internal sealed class CellForgeReplRunner(
         UiSettings current = Settings.Controller.Current;
         welcome.ArtStyle = current.MascotStyle;
         welcome.Backdrop = current.WelcomeBackdrop;
+        WelcomeStagePanel stage = Screen.Timeline.Stage;
+        stage.InputCard.ModelLine = modelLine;
+        stage.ArtStyle = current.MascotStyle;
+        if (WelcomeSceneCatalog.TryParse(current.WelcomeScene, out var sceneId))
+        {
+            stage.SceneId = sceneId;
+        }
+
         _ = MascotQuipsEngine.OnWelcome();
     }
 

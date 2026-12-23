@@ -1,0 +1,356 @@
+using Harbor.DesignSystem;
+using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Raster;
+using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Ui.Framework.Rendering;
+using Harbor.Ui.Framework.Rendering.Widgets;
+
+namespace Harbor.Tui.CellForge.Welcome;
+
+/// <summary>
+/// Places the welcome scene as Kitty bitmap tiles around the overlay rects
+/// reported by <see cref="WelcomeStagePanel"/>: up to four non-overlapping
+/// tiles (top, bottom, left, right of the logo/card stack) so cell-painted
+/// overlay content is never under a Skip mask. Tile PNGs are cached by scene
+/// clock bucket and content hash; when the stage stops painting, placements
+/// vanish and the inline-image layer deletes the ids and repaints the cells.
+/// </summary>
+public sealed class WelcomeStageKittyTiles
+{
+    private const int MaxTiles = 4;
+    private const int RefreshBucketMs = 120;
+
+    private readonly Canvas _sceneCanvas = new(1, 1);
+    private readonly Rect[] _tileRects = new Rect[MaxTiles];
+    private readonly byte[]?[] _payloads = new byte[]?[MaxTiles];
+    private readonly Rect[] _payloadRects = new Rect[MaxTiles];
+    private readonly ulong[] _payloadHashes = new ulong[MaxTiles];
+    private uint[] _tilePixels = [];
+
+    private bool _sceneValid;
+    private WelcomeSceneId _sceneId;
+    private int _sceneCols;
+    private int _sceneRows;
+    private long _timeBucket;
+    private bool _sceneReduced;
+    private MascotArtStyle _sceneStyle;
+    private uint _sceneInk;
+    private uint _scenePaper;
+    private uint _sceneAccent;
+    private ulong _canvasHash;
+    private byte _sceneLight;
+    private byte _sceneWater;
+    private byte _sceneParticles;
+    private byte _sceneMascot;
+
+    /// <summary>Number of tiles placed on the last painted frame.</summary>
+    public int TileCount { get; private set; }
+
+    /// <summary>True when the last Paint call placed Kitty tiles.</summary>
+    public bool LastFramePlaced { get; private set; }
+
+    /// <summary>Drops cached placements and scene state on handoff or cancel.</summary>
+    public void Reset()
+    {
+        TileCount = 0;
+        LastFramePlaced = false;
+        _sceneValid = false;
+        _canvasHash = 0;
+        for (int i = 0; i < MaxTiles; i++)
+        {
+            _tileRects[i] = default;
+            _payloads[i] = null;
+            _payloadRects[i] = default;
+            _payloadHashes[i] = 0;
+        }
+    }
+
+    /// <summary>
+    /// Places cached scene tiles for the current welcome frame, or clears the
+    /// placement set when Kitty is unavailable, disabled or no scene is painted.
+    /// </summary>
+    public void Paint(
+        IInlineImageSink? images,
+        WelcomeStagePanel stage,
+        in WelcomeStageFrame frame,
+        Rect area,
+        bool kittyEnabled)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        TileCount = 0;
+        LastFramePlaced = false;
+        if (!kittyEnabled
+            || images is not { Enabled: true }
+            || !stage.Visible
+            || !stage.Layers.IsEnabled(WelcomeLayerId.SceneRoot)
+            || !stage.LastLayout.IsValid)
+        {
+            return;
+        }
+
+        int tileCount = BuildTiles(stage.LastLayout, area);
+        if (tileCount <= 0)
+        {
+            return;
+        }
+
+        bool reduced = frame.ReducedMotion;
+        long bucket = reduced ? 0 : (Math.Max(0, frame.TimeMs) / RefreshBucketMs) * RefreshBucketMs;
+        HarborTheme theme = TerminalColorPalette.Current;
+        var intensities = stage.Layers.ToSceneIntensities(reduced);
+        if (!EnsureScene(stage, frame, area, reduced, bucket, theme, intensities))
+        {
+            return;
+        }
+
+        int scaleX = SceneScaleX(area);
+        int scaleY = SceneScaleY(area);
+        for (int i = 0; i < tileCount; i++)
+        {
+            Rect placement = images.ClipToFrame(_tileRects[i]);
+            if (placement.Width <= 0 || placement.Height <= 0)
+            {
+                continue;
+            }
+
+            byte[]? payload = _payloads[i];
+            if (payload is null || _payloadRects[i] != placement || _payloadHashes[i] != _canvasHash)
+            {
+                payload = EncodeTile(area, placement, scaleX, scaleY, images);
+                _payloads[i] = payload;
+                _payloadRects[i] = placement;
+                _payloadHashes[i] = payload is null ? 0 : _canvasHash;
+            }
+
+            if (payload is null)
+            {
+                continue;
+            }
+
+            images.Place(placement, payload, 0);
+            TileCount++;
+        }
+
+        LastFramePlaced = TileCount > 0;
+    }
+
+    private int BuildTiles(WelcomeOverlayLayout layout, Rect area)
+    {
+        Rect clipped = area;
+        if (clipped.Width <= 0 || clipped.Height <= 0)
+        {
+            return 0;
+        }
+
+        if (!TryUnion(layout.Logo, layout.Card, out Rect stack))
+        {
+            _tileRects[0] = clipped;
+            return 1;
+        }
+
+        if (!TryUnion(stack, layout.ModelLine, out Rect withModel))
+        {
+            withModel = stack;
+        }
+
+        if (!TryUnion(withModel, layout.Hints, out Rect withHints))
+        {
+            withHints = withModel;
+        }
+
+        stack = withHints.Intersect(clipped);
+        if (stack.Width <= 0 || stack.Height <= 0)
+        {
+            _tileRects[0] = clipped;
+            return 1;
+        }
+
+        int count = 0;
+        if (stack.Y > clipped.Y)
+        {
+            _tileRects[count++] = new Rect(clipped.X, clipped.Y, clipped.Width, stack.Y - clipped.Y);
+        }
+
+        if (stack.Bottom < clipped.Bottom)
+        {
+            _tileRects[count++] = new Rect(clipped.X, stack.Bottom, clipped.Width, clipped.Bottom - stack.Bottom);
+        }
+
+        if (stack.X > clipped.X)
+        {
+            _tileRects[count++] = new Rect(clipped.X, stack.Y, stack.X - clipped.X, stack.Height);
+        }
+
+        if (stack.Right < clipped.Right)
+        {
+            _tileRects[count++] = new Rect(stack.Right, stack.Y, clipped.Right - stack.Right, stack.Height);
+        }
+
+        if (count == 0)
+        {
+            _tileRects[0] = clipped;
+            count = 1;
+        }
+
+        return count;
+    }
+
+    private static bool TryUnion(Rect first, Rect second, out Rect union)
+    {
+        if (first.Width <= 0 || first.Height <= 0)
+        {
+            union = second;
+            return second.Width > 0 && second.Height > 0;
+        }
+
+        if (second.Width <= 0 || second.Height <= 0)
+        {
+            union = first;
+            return true;
+        }
+
+        int left = Math.Min(first.X, second.X);
+        int top = Math.Min(first.Y, second.Y);
+        int right = Math.Max(first.Right, second.Right);
+        int bottom = Math.Max(first.Bottom, second.Bottom);
+        union = new Rect(left, top, right - left, bottom - top);
+        return true;
+    }
+
+    private bool EnsureScene(
+        WelcomeStagePanel stage,
+        in WelcomeStageFrame frame,
+        Rect area,
+        bool reduced,
+        long bucket,
+        HarborTheme theme,
+        WelcomeLayerIntensities intensities)
+    {
+        byte light = Quantize(intensities.Light);
+        byte water = Quantize(intensities.Water);
+        byte particles = Quantize(intensities.Particles);
+        byte mascot = Quantize(intensities.Mascot);
+        uint ink = Project(theme.Text);
+        uint paper = Project(theme.Background);
+        uint accent = Project(theme.Accent);
+        if (_sceneValid
+            && _sceneId == frame.SceneId
+            && _sceneCols == area.Width
+            && _sceneRows == area.Height
+            && _timeBucket == bucket
+            && _sceneReduced == reduced
+            && _sceneStyle == stage.ArtStyle
+            && _sceneLight == light
+            && _sceneWater == water
+            && _sceneParticles == particles
+            && _sceneMascot == mascot
+            && _sceneInk == ink
+            && _scenePaper == paper
+            && _sceneAccent == accent)
+        {
+            return true;
+        }
+
+        int scaleX = SceneScaleX(area);
+        int scaleY = SceneScaleY(area);
+        int canvasWidth = area.Width * scaleX;
+        int canvasHeight = area.Height * scaleY;
+        if (canvasWidth <= 0 || canvasHeight <= 0
+            || canvasWidth > Canvas.MaxWidth || canvasHeight > Canvas.MaxHeight)
+        {
+            return false;
+        }
+
+        _sceneCanvas.Resize(canvasWidth, canvasHeight);
+        var sceneFrame = new WelcomeSceneFrame(
+            reduced ? 0 : bucket,
+            reduced,
+            theme.Text,
+            theme.Background,
+            theme.Accent,
+            area.Width,
+            area.Height,
+            WelcomeSceneCatalog.MascotFor(frame.SceneId),
+            MascotVisualState.Idle,
+            stage.ArtStyle,
+            intensities);
+        stage.SceneRenderer.Render(_sceneCanvas, frame.SceneId, sceneFrame);
+        _canvasHash = _sceneCanvas.ComputeHash();
+        _sceneValid = true;
+        _sceneId = frame.SceneId;
+        _sceneCols = area.Width;
+        _sceneRows = area.Height;
+        _timeBucket = bucket;
+        _sceneReduced = reduced;
+        _sceneStyle = stage.ArtStyle;
+        _sceneLight = light;
+        _sceneWater = water;
+        _sceneParticles = particles;
+        _sceneMascot = mascot;
+        _sceneInk = ink;
+        _scenePaper = paper;
+        _sceneAccent = accent;
+        return true;
+    }
+
+    private byte[]? EncodeTile(
+        Rect area,
+        Rect placement,
+        int scaleX,
+        int scaleY,
+        IInlineImageSink images)
+    {
+        int width = placement.Width * scaleX;
+        int height = placement.Height * scaleY;
+        if (width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        int needed = width * height;
+        if (_tilePixels.Length < needed)
+        {
+            _tilePixels = new uint[needed];
+        }
+
+        int canvasWidth = _sceneCanvas.Width;
+        int sourceX = (placement.X - area.X) * scaleX;
+        int sourceY = (placement.Y - area.Y) * scaleY;
+        ReadOnlySpan<uint> pixels = _sceneCanvas.Pixels;
+        for (int row = 0; row < height; row++)
+        {
+            int dstRow = row * width;
+            int sy = sourceY + row;
+            for (int col = 0; col < width; col++)
+            {
+                int sx = sourceX + col;
+                _tilePixels[dstRow + col] = sx >= 0 && sy >= 0 && sx < _sceneCanvas.Width && sy < _sceneCanvas.Height
+                    ? pixels[(sy * canvasWidth) + sx]
+                    : 0u;
+            }
+        }
+
+        byte[] png = PngOutput.EncodeArgb(_tilePixels.AsSpan(0, needed), width, height);
+        return images.TryEncode(
+            "welcome-scene.png",
+            "image/png",
+            png,
+            placement.Width,
+            placement.Height,
+            0,
+            out byte[]? payload)
+            ? payload
+            : null;
+    }
+
+    private static int SceneScaleX(Rect area) =>
+        area.Width > 0 ? Math.Max(1, Math.Min(8, Canvas.MaxWidth / area.Width)) : 1;
+
+    private static int SceneScaleY(Rect area) =>
+        area.Height > 0 ? Math.Max(1, Math.Min(16, Canvas.MaxHeight / area.Height)) : 1;
+
+    private static byte Quantize(float value) => (byte)Math.Round(Math.Clamp(value, 0f, 1f) * 255f);
+
+    private static uint Project(Harbor.Ui.Framework.Projection.RgbColor color) =>
+        0xFF00_0000u | ((uint)color.R << 16) | ((uint)color.G << 8) | color.B;
+}
