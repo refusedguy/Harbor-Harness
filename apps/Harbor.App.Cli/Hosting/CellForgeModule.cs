@@ -9,6 +9,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -94,6 +95,7 @@ internal static class CellForgeModule
 
         services.AddSingleton(sp =>
         {
+            WelcomeSceneTunings.Configure(WelcomeSceneTuningFile.Load());
             SidebarSide sidebarSide = SidebarSide.Right;
             int sidebarWidth = SideBarLayout.DefaultWidth;
             if (sp.GetService<IConfigStore>() is { } configStore)
