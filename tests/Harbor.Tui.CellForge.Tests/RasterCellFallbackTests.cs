@@ -169,6 +169,46 @@ public sealed class RasterCellFallbackTests
     }
 
     [Test]
+    public async Task HalfBlock_PreservesBrightDetailInsideDarkBlock()
+    {
+        var source = new Canvas(8, 8);
+        source.Clear(0xFF101820u);
+        for (int y = 1; y <= 2; y++)
+        {
+            for (int x = 3; x <= 4; x++)
+            {
+                source.SetPixel(x, y, 0xFFF2E4C8u);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
+        await Assert.That(luma).IsGreaterThan(150);
+    }
+
+    [Test]
+    public async Task HalfBlock_PreservesDarkDetailInsideLightBlock()
+    {
+        var source = new Canvas(8, 8);
+        source.Clear(0xFFF2E4C8u);
+        for (int y = 1; y <= 2; y++)
+        {
+            for (int x = 3; x <= 4; x++)
+            {
+                source.SetPixel(x, y, 0xFF101820u);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
+        await Assert.That(luma).IsLessThan(160);
+    }
+
+    [Test]
     public async Task NonTrueColor_Uses256GrayRampWithDithering()
     {
         var source = new Canvas(32, 16);

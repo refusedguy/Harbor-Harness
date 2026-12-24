@@ -179,6 +179,14 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
     private static Rect ClipArea(ScreenBuffer destination, Rect area) =>
         area.Intersect(new Rect(0, 0, destination.Cols, destination.Rows));
 
+    // Half-block detail filter: only blocks with a strong linear channel span are
+    // re-weighted; the center prior keeps edges aligned and saliency keeps small
+    // high-contrast features (eyes, ink outlines, accents) from averaging away.
+    private const int DetailContrastThreshold = 512;
+    private const float DetailContrastGain = 32f;
+    private const float DetailDistanceCap = 0.30f;
+    private const float DetailCenterBias = 3f;
+
     private static readonly ushort[] SrgbToLinear = BuildSrgbToLinear();
     private static readonly byte[] LinearToSrgb = BuildLinearToSrgb();
     private static readonly byte[] Bayer4 =
@@ -205,8 +213,8 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
                 int sx = cx * cellPixelW;
                 int syTop = cy * cellPixelH * 2;
                 int syBottom = syTop + cellPixelH;
-                (uint Rgb, int Alpha) top = AverageBlock(source, sx, syTop, cellPixelW, cellPixelH);
-                (uint Rgb, int Alpha) bottom = AverageBlock(source, sx, syBottom, cellPixelW, cellPixelH);
+                (uint Rgb, int Alpha) top = AverageBlock(source, sx, syTop, cellPixelW, cellPixelH, preserveDetail: true);
+                (uint Rgb, int Alpha) bottom = AverageBlock(source, sx, syBottom, cellPixelW, cellPixelH, preserveDetail: true);
                 bool topVisible = Visible(top.Alpha, destX, destY * 2);
                 bool bottomVisible = Visible(bottom.Alpha, destX, (destY * 2) + 1);
                 if (topVisible && bottomVisible)
@@ -470,7 +478,7 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
         }
     }
 
-    private static (uint Rgb, int Alpha) AverageBlock(Canvas source, int x, int y, int width, int height)
+    private static (uint Rgb, int Alpha) AverageBlock(Canvas source, int x, int y, int width, int height, bool preserveDetail = false)
     {
         int x0 = Math.Clamp(x, 0, source.Width - 1);
         int y0 = Math.Clamp(y, 0, source.Height - 1);
@@ -480,6 +488,9 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
         bool uniform = true;
         long r = 0, g = 0, b = 0, a = 0;
         long linR = 0, linG = 0, linB = 0, linWeight = 0;
+        int minR = int.MaxValue, maxR = int.MinValue;
+        int minG = int.MaxValue, maxG = int.MinValue;
+        int minB = int.MaxValue, maxB = int.MinValue;
         int samples = 0;
         for (int py = y0; py < y1; py++)
         {
@@ -499,10 +510,22 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
                 a += alpha;
                 if (alpha > 0)
                 {
-                    linR += SrgbToLinear[Blend.RedOf(pixel)] * (long)alpha;
-                    linG += SrgbToLinear[Blend.GreenOf(pixel)] * (long)alpha;
-                    linB += SrgbToLinear[Blend.BlueOf(pixel)] * (long)alpha;
+                    int lr = SrgbToLinear[Blend.RedOf(pixel)];
+                    int lg = SrgbToLinear[Blend.GreenOf(pixel)];
+                    int lb = SrgbToLinear[Blend.BlueOf(pixel)];
+                    linR += lr * (long)alpha;
+                    linG += lg * (long)alpha;
+                    linB += lb * (long)alpha;
                     linWeight += alpha;
+                    if (preserveDetail)
+                    {
+                        if (lr < minR) minR = lr;
+                        if (lr > maxR) maxR = lr;
+                        if (lg < minG) minG = lg;
+                        if (lg > maxG) maxG = lg;
+                        if (lb < minB) minB = lb;
+                        if (lb > maxB) maxB = lb;
+                    }
                 }
 
                 samples++;
@@ -525,10 +548,66 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
             return (Blend.Argb(0xFF, (byte)(r / samples), (byte)(g / samples), (byte)(b / samples)), avgAlpha);
         }
 
-        int outR = LinearToSrgb[(int)Math.Clamp(linR / linWeight, 0, 4095)];
-        int outG = LinearToSrgb[(int)Math.Clamp(linG / linWeight, 0, 4095)];
-        int outB = LinearToSrgb[(int)Math.Clamp(linB / linWeight, 0, 4095)];
-        return (Blend.Argb(0xFF, (byte)outR, (byte)outG, (byte)outB), avgAlpha);
+        if (preserveDetail
+            && Math.Max(maxR - minR, Math.Max(maxG - minG, maxB - minB)) > DetailContrastThreshold)
+        {
+            double meanR = linR / (double)linWeight;
+            double meanG = linG / (double)linWeight;
+            double meanB = linB / (double)linWeight;
+            double centerX = x0 + ((x1 - x0) * 0.5);
+            double centerY = y0 + ((y1 - y0) * 0.5);
+            double halfW = Math.Max(1.0, (x1 - x0) * 0.5);
+            double halfH = Math.Max(1.0, (y1 - y0) * 0.5);
+            double sumR = 0, sumG = 0, sumB = 0, sumWeight = 0;
+            for (int py = y0; py < y1; py++)
+            {
+                int row = py * source.Width;
+                for (int px = x0; px < x1; px++)
+                {
+                    uint pixel = source.Pixels[row + px];
+                    int alpha = Blend.AlphaOf(pixel);
+                    if (alpha <= 0)
+                    {
+                        continue;
+                    }
+
+                    int lr = SrgbToLinear[Blend.RedOf(pixel)];
+                    int lg = SrgbToLinear[Blend.GreenOf(pixel)];
+                    int lb = SrgbToLinear[Blend.BlueOf(pixel)];
+                    double dr = (lr - meanR) * (1.0 / 4095.0);
+                    double dg = (lg - meanG) * (1.0 / 4095.0);
+                    double db = (lb - meanB) * (1.0 / 4095.0);
+                    double d2 = ((dr * dr) + (dg * dg) + (db * db)) / 3.0;
+                    if (d2 > DetailDistanceCap)
+                    {
+                        d2 = DetailDistanceCap;
+                    }
+
+                    double detail = 1.0 + (DetailContrastGain * d2);
+                    double nx = ((px + 0.5) - centerX) / halfW;
+                    double ny = ((py + 0.5) - centerY) / halfH;
+                    double center = 1.0 / (1.0 + (DetailCenterBias * ((nx * nx) + (ny * ny))));
+                    double weight = center * detail * alpha;
+                    sumR += lr * weight;
+                    sumG += lg * weight;
+                    sumB += lb * weight;
+                    sumWeight += weight;
+                }
+            }
+
+            if (sumWeight > 0)
+            {
+                int outR = LinearToSrgb[(int)Math.Clamp(Math.Round(sumR / sumWeight), 0, 4095)];
+                int outG = LinearToSrgb[(int)Math.Clamp(Math.Round(sumG / sumWeight), 0, 4095)];
+                int outB = LinearToSrgb[(int)Math.Clamp(Math.Round(sumB / sumWeight), 0, 4095)];
+                return (Blend.Argb(0xFF, (byte)outR, (byte)outG, (byte)outB), avgAlpha);
+            }
+        }
+
+        int avgR = LinearToSrgb[(int)Math.Clamp(linR / linWeight, 0, 4095)];
+        int avgG = LinearToSrgb[(int)Math.Clamp(linG / linWeight, 0, 4095)];
+        int avgB = LinearToSrgb[(int)Math.Clamp(linB / linWeight, 0, 4095)];
+        return (Blend.Argb(0xFF, (byte)avgR, (byte)avgG, (byte)avgB), avgAlpha);
     }
 
     private static bool Visible(int alpha, int qx, int qy)
