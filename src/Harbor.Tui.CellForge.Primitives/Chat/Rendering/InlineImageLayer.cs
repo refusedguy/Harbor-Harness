@@ -93,6 +93,14 @@ public sealed class InlineImageLayer : IInlineImageSink
     /// <inheritdoc />
     public bool Enabled => Kind != InlineImageKind.None;
 
+    /// <summary>
+    /// Temporarily lets cell diffs repaint the cells under placements. A
+    /// semi-transparent image during the workspace reveal must show the
+    /// fading cell blend through its transparent pixels instead of frozen
+    /// cells from the first placement frame.
+    /// </summary>
+    public bool SuppressCellSkip { get; set; }
+
     /// <summary>Placements queued for the current frame (diagnostics/tests).</summary>
     public int Count => _count;
 
@@ -293,6 +301,11 @@ public sealed class InlineImageLayer : IInlineImageSink
     private void ApplySkipCore(EngineCells.ScreenBuffer buffer, bool skipFreshPlacements)
     {
         ArgumentNullException.ThrowIfNull(buffer);
+        if (SuppressCellSkip)
+        {
+            return;
+        }
+
         for (int i = 0; i < _count; i++)
         {
             var cells = _placements[i].Cells;

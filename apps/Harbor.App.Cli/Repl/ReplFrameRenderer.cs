@@ -425,12 +425,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             PaintWelcomeStage(cols, rows, nowMs, welcomeOverlay);
         }
 
+        bool welcomeTransitionActive = _welcomeTransition.IsActive;
+        host.ScreenSession.Images.SuppressCellSkip = welcomeTransitionActive;
         if (host.Screen.Mascot is { } transitionMascot)
         {
-            bool transitionActive = _welcomeTransition.IsActive;
             transitionMascot.SuppressPaint = false;
             transitionMascot.SuppressKitty = false;
-            transitionMascot.KittyOpacity = transitionActive
+            transitionMascot.KittyOpacity = welcomeTransitionActive
                 ? Math.Clamp((_welcomeTransition.EasedProgress - 0.2f) / 0.8f, 0f, 1f)
                 : 1f;
         }
