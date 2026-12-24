@@ -1,11 +1,101 @@
 {
+  "version": 1,
+  "unknownFields": "error",
   "scenes": {
     "beacon-heart": {
       "motionScale": 1.0,
       "brightness": 1.0,
       "contrast": 1.0,
       "tint": "#FFD27A",
-      "tintStrength": 0.0
+      "tintStrength": 0.0,
+      "reducedMotion": "freeze",
+      "palette": {
+        "ink": "#08121F",
+        "paper": "#E8D9B0",
+        "accent": "#F2B84B",
+        "colors": {
+          "glow": "#FFD27A",
+          "sea": "#1E4258"
+        }
+      },
+      "cel": {
+        "dither": "bayer4",
+        "ditherStrength": 0.35,
+        "bands": 6
+      },
+      "keepOut": [
+        {
+          "x": 0.36,
+          "y": 0.65,
+          "width": 0.28,
+          "height": 0.225
+        }
+      ],
+      "background": [
+        {
+          "id": "sky-cel",
+          "kind": "ditherBand",
+          "x": 0.0,
+          "y": 0.0,
+          "width": 1.0,
+          "height": 0.62,
+          "direction": "vertical",
+          "colors": ["$ink", "$sea", "$glow"],
+          "opacity": 0.85
+        },
+        {
+          "id": "horizon-stipple",
+          "kind": "stipple",
+          "x": 0.0,
+          "y": 0.54,
+          "width": 1.0,
+          "height": 0.08,
+          "color": "$accent",
+          "density": 0.45,
+          "opacity": 0.4
+        }
+      ],
+      "elements": [
+        {
+          "id": "moon-halo",
+          "kind": "circle",
+          "cx": 0.16,
+          "cy": 0.27,
+          "r": 0.05,
+          "color": "$paper",
+          "opacity": 0.35,
+          "strokeWidth": 2,
+          "motion": {
+            "kind": "pulse",
+            "frequencyHz": 0.25,
+            "phase": 0.0,
+            "pulseDepth": 0.35
+          },
+          "reducedMotion": "inherit"
+        },
+        {
+          "id": "signal-line",
+          "kind": "polyline",
+          "points": [[0.05, 0.42], [0.22, 0.36], [0.34, 0.47]],
+          "color": "$glow",
+          "strokeWidth": 2,
+          "opacity": 0.8,
+          "motion": {
+            "kind": "drift",
+            "amplitudeX": 0.015,
+            "amplitudeY": 0.0,
+            "frequencyHz": 0.1,
+            "phase": 1.2
+          }
+        },
+        {
+          "id": "beam-polygon",
+          "kind": "polygon",
+          "points": [[0.0, 0.80], [0.12, 0.62], [0.0, 0.52]],
+          "color": "$glow",
+          "opacity": 0.25
+        }
+      ]
     },
     "hermit-signal": {
       "motionScale": 1.5
