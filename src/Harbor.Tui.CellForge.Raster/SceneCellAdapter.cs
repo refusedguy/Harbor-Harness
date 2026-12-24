@@ -173,7 +173,10 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
     {
         int width = Math.Clamp(clipped.Width * PixelsPerCellX, 1, Canvas.MaxWidth);
         int height = Math.Clamp(clipped.Height * PixelsPerCellY, 1, Canvas.MaxHeight);
-        _scratch.Resize(width, height);
+        if (_scratch.Width != width || _scratch.Height != height)
+        {
+            _scratch.Resize(width, height);
+        }
     }
 
     private static Rect ClipArea(ScreenBuffer destination, Rect area) =>
@@ -472,36 +475,69 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
 
     private static (uint Rgb, int Alpha) AverageBlock(Canvas source, int x, int y, int width, int height)
     {
-        int x0 = Math.Clamp(x, 0, source.Width - 1);
+        int sourceWidth = source.Width;
+        int x0 = Math.Clamp(x, 0, sourceWidth - 1);
         int y0 = Math.Clamp(y, 0, source.Height - 1);
-        int x1 = Math.Min(source.Width, x0 + Math.Max(1, width));
+        int x1 = Math.Min(sourceWidth, x0 + Math.Max(1, width));
         int y1 = Math.Min(source.Height, y0 + Math.Max(1, height));
-        uint first = source.Pixels[(y0 * source.Width) + x0];
+        Span<uint> pixels = source.Pixels;
+        uint first = pixels[(y0 * sourceWidth) + x0];
         bool uniform = true;
+        for (int py = y0; py < y1 && uniform; py++)
+        {
+            int row = py * sourceWidth;
+            for (int px = x0; px < x1; px++)
+            {
+                if (pixels[row + px] != first)
+                {
+                    uniform = false;
+                    break;
+                }
+            }
+        }
+
+        if (uniform)
+        {
+            int alpha = (int)(first >> 24);
+            if (alpha == 0)
+            {
+                return (0u, 0);
+            }
+
+            uint rgb = first & 0x00FF_FFFFu;
+            if (alpha >= 128)
+            {
+                return (rgb, alpha);
+            }
+
+            int ur = LinearToSrgb[SrgbToLinear[(int)((first >> 16) & 0xFFu)]];
+            int ug = LinearToSrgb[SrgbToLinear[(int)((first >> 8) & 0xFFu)]];
+            int ub = LinearToSrgb[SrgbToLinear[(int)(first & 0xFFu)]];
+            return (Blend.Argb(0xFF, (byte)ur, (byte)ug, (byte)ub), alpha);
+        }
+
         long r = 0, g = 0, b = 0, a = 0;
         long linR = 0, linG = 0, linB = 0, linWeight = 0;
         int samples = 0;
         for (int py = y0; py < y1; py++)
         {
-            int row = py * source.Width;
+            int row = py * sourceWidth;
             for (int px = x0; px < x1; px++)
             {
-                uint pixel = source.Pixels[row + px];
-                if (pixel != first)
-                {
-                    uniform = false;
-                }
-
-                int alpha = Blend.AlphaOf(pixel);
-                r += Blend.RedOf(pixel);
-                g += Blend.GreenOf(pixel);
-                b += Blend.BlueOf(pixel);
+                uint pixel = pixels[row + px];
+                int alpha = (int)(pixel >> 24);
+                int red = (int)((pixel >> 16) & 0xFFu);
+                int green = (int)((pixel >> 8) & 0xFFu);
+                int blue = (int)(pixel & 0xFFu);
+                r += red;
+                g += green;
+                b += blue;
                 a += alpha;
                 if (alpha > 0)
                 {
-                    linR += SrgbToLinear[Blend.RedOf(pixel)] * (long)alpha;
-                    linG += SrgbToLinear[Blend.GreenOf(pixel)] * (long)alpha;
-                    linB += SrgbToLinear[Blend.BlueOf(pixel)] * (long)alpha;
+                    linR += SrgbToLinear[red] * (long)alpha;
+                    linG += SrgbToLinear[green] * (long)alpha;
+                    linB += SrgbToLinear[blue] * (long)alpha;
                     linWeight += alpha;
                 }
 
@@ -515,11 +551,6 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
         }
 
         int avgAlpha = (int)(a / samples);
-        if (uniform && Blend.AlphaOf(first) >= 128)
-        {
-            return (first & 0x00FF_FFFFu, avgAlpha);
-        }
-
         if (linWeight <= 0)
         {
             return (Blend.Argb(0xFF, (byte)(r / samples), (byte)(g / samples), (byte)(b / samples)), avgAlpha);
@@ -570,7 +601,7 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
 
     private static PackedColor Pack(uint argb, bool trueColor, float intensity, int qx, int qy)
     {
-        uint scaled = Blend.ScaleRgb(argb, intensity);
+        uint scaled = intensity == 1f ? argb : Blend.ScaleRgb(argb, intensity);
         if (trueColor)
         {
             return PackedColor.Rgb(Blend.RedOf(scaled), Blend.GreenOf(scaled), Blend.BlueOf(scaled));

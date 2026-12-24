@@ -368,12 +368,62 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         const float seam = 0.06f;
 
         Rect bounds = v.R(cx - (width * 0.54f), cy - (height * 0.86f), width * 1.08f, height * 1.78f);
-        for (int py = bounds.Y; py < bounds.Bottom; py++)
+        int xStart = Math.Max(0, bounds.X);
+        int xEnd = Math.Min(v.Canvas.Width, bounds.Right);
+        int yStart = Math.Max(0, bounds.Y);
+        int yEnd = Math.Min(v.Canvas.Height, bounds.Bottom);
+        for (int py = yStart; py < yEnd; py++)
         {
             float refY = v.RefY(py + 0.5f);
             float dy = refY - cy;
             float yNorm = (dy + (0.68f * height)) / (1.15f * height);
-            for (int px = bounds.X; px < bounds.Right; px++)
+            uint baseTone;
+            bool seam0 = yNorm >= t0 - seam && yNorm < t0 + seam && yNorm >= 0.12f;
+            bool seam1 = yNorm >= t1 - seam && yNorm < t1 + seam;
+            bool seam2 = yNorm >= t2 - seam && yNorm < t2 + seam;
+            if (yNorm < 0.12f)
+            {
+                baseTone = Blend.Lerp(rim, p.HelmetLight, 0.35f);
+            }
+            else if (yNorm < t0 - seam)
+            {
+                baseTone = rim;
+            }
+            else if (seam0)
+            {
+                baseTone = 0;
+            }
+            else if (yNorm < t1 - seam)
+            {
+                baseTone = body;
+            }
+            else if (seam1)
+            {
+                baseTone = 0;
+            }
+            else if (yNorm < t2 - seam)
+            {
+                baseTone = shade;
+            }
+            else if (seam2)
+            {
+                baseTone = 0;
+            }
+            else
+            {
+                baseTone = deep;
+            }
+
+            float seamT = 0f;
+            uint seamA = 0, seamB = 0;
+            if (baseTone == 0 && (seam0 || seam1 || seam2))
+            {
+                if (seam0) { seamT = (yNorm - (t0 - seam)) / (2f * seam); seamA = rim; seamB = body; }
+                else if (seam1) { seamT = (yNorm - (t1 - seam)) / (2f * seam); seamA = body; seamB = shade; }
+                else { seamT = (yNorm - (t2 - seam)) / (2f * seam); seamA = shade; seamB = deep; }
+            }
+
+            for (int px = xStart; px < xEnd; px++)
             {
                 float refX = v.RefX(px + 0.5f);
                 float dx = refX - cx;
@@ -388,39 +438,11 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
                     continue;
                 }
 
-                uint tone;
-                float bayer = (Dither.Bayer4(px, py) + 0.5f) / 16f;
-                if (yNorm < 0.12f)
+                uint tone = baseTone;
+                if (baseTone == 0)
                 {
-                    tone = Blend.Lerp(rim, p.HelmetLight, 0.35f);
-                }
-                else if (yNorm < t0 - seam)
-                {
-                    tone = rim;
-                }
-                else if (yNorm < t0 + seam)
-                {
-                    tone = bayer < (yNorm - (t0 - seam)) / (2f * seam) ? body : rim;
-                }
-                else if (yNorm < t1 - seam)
-                {
-                    tone = body;
-                }
-                else if (yNorm < t1 + seam)
-                {
-                    tone = bayer < (yNorm - (t1 - seam)) / (2f * seam) ? shade : body;
-                }
-                else if (yNorm < t2 - seam)
-                {
-                    tone = shade;
-                }
-                else if (yNorm < t2 + seam)
-                {
-                    tone = bayer < (yNorm - (t2 - seam)) / (2f * seam) ? deep : shade;
-                }
-                else
-                {
-                    tone = deep;
+                    float bayer = (Dither.Bayer4(px, py) + 0.5f) / 16f;
+                    tone = bayer < seamT ? seamB : seamA;
                 }
 
                 v.Canvas.Plot(px, py, tone);
@@ -470,18 +492,33 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         }
 
         uint dot = Blend.WithAlpha(color, ToAlpha(baseAlpha * (0.35f + (0.65f * clamped))));
-        for (int y = pcy - pry; y <= pcy + pry; y++)
+        Canvas canvas = v.Canvas;
+        int canvasW = canvas.Width;
+        int canvasH = canvas.Height;
+        Span<uint> pixels = canvas.Pixels;
+        int yStart = Math.Max(0, pcy - pry);
+        int yEnd = Math.Min(canvasH - 1, pcy + pry);
+        int xBaseStart = Math.Max(0, pcx - prx);
+        int xBaseEnd = Math.Min(canvasW - 1, pcx + prx);
+        bool dotOpaque = (dot >> 24) == 0xFFu;
+        float invPrx = 1f / prx;
+        float invPry = 1f / pry;
+        for (int y = yStart; y <= yEnd; y++)
         {
-            float dy = (y - pcy) / (float)pry;
+            float dy = (y - pcy) * invPry;
             float dy2 = dy * dy;
             if (dy2 > 1f)
             {
                 continue;
             }
 
-            for (int x = pcx - prx; x <= pcx + prx; x++)
+            int span = (int)MathF.Ceiling(MathF.Sqrt(MathF.Max(0f, 1f - dy2)) * prx);
+            int xStart = Math.Max(xBaseStart, pcx - span);
+            int xEnd = Math.Min(xBaseEnd, pcx + span);
+            int row = y * canvasW;
+            for (int x = xStart; x <= xEnd; x++)
             {
-                float dx = (x - pcx) / (float)prx;
+                float dx = (x - pcx) * invPrx;
                 float d2 = (dx * dx) + dy2;
                 if (d2 > 1f)
                 {
@@ -489,9 +526,10 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
                 }
 
                 float density = clamped * (1f - d2);
-                if ((Dither.Bayer4(x, y) + 0.5f) / 16f < density)
+                if ((Dither.Bayer4(x, y) + 0.5f) * 0.0625f < density)
                 {
-                    v.Canvas.Plot(x, y, dot);
+                    int index = row + x;
+                    pixels[index] = dotOpaque ? dot : Blend.Over(pixels[index], dot);
                 }
             }
         }
@@ -502,13 +540,38 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         Rect r = v.R(x, y, width, height);
         Canvas canvas = v.Canvas;
         int h = Math.Max(1, r.Height);
-        for (int py = r.Y; py < r.Bottom; py++)
+        int xStart = Math.Max(0, r.X);
+        int xEnd = Math.Min(canvas.Width, r.Right);
+        int yStart = Math.Max(0, r.Y);
+        int yEnd = Math.Min(canvas.Height, r.Bottom);
+        Span<uint> pixels = canvas.Pixels;
+        int canvasW = canvas.Width;
+        bool topOpaque = (top >> 24) == 0xFFu && (bottom >> 24) == 0xFFu;
+        for (int py = yStart; py < yEnd; py++)
         {
             float t = (py - r.Y + 0.5f) / h;
-            for (int px = r.X; px < r.Right; px++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                float threshold = (Dither.Bayer4(px, py) + 0.5f) / 16f;
-                canvas.Plot(px, py, t > threshold ? bottom : top);
+                if (t > (Dither.Bayer4(k, py) + 0.5f) / 16f)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * canvasW;
+            for (int px = xStart; px < xEnd; px++)
+            {
+                uint color = ((mask >> (px & 3)) & 1) != 0 ? bottom : top;
+                int index = row + px;
+                if (topOpaque)
+                {
+                    pixels[index] = color;
+                }
+                else
+                {
+                    canvas.Plot(px, py, color);
+                }
             }
         }
     }
@@ -555,25 +618,46 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
 
     private static void StippleEllipse(View v, float cx, float cy, float rx, float ry, uint color, float density)
     {
+        if ((color >> 24) == 0)
+        {
+            return;
+        }
+
         int pcx = v.Sx(cx);
         int pcy = v.Sy(cy);
         int prx = Math.Max(1, v.Sx(rx));
         int pry = Math.Max(1, v.Sy(ry));
-        for (int y = pcy - pry; y <= pcy + pry; y++)
+        Canvas canvas = v.Canvas;
+        int canvasW = canvas.Width;
+        int canvasH = canvas.Height;
+        Span<uint> pixels = canvas.Pixels;
+        int yStart = Math.Max(0, pcy - pry);
+        int yEnd = Math.Min(canvasH - 1, pcy + pry);
+        int xBaseStart = Math.Max(0, pcx - prx);
+        int xBaseEnd = Math.Min(canvasW - 1, pcx + prx);
+        bool opaque = (color >> 24) == 0xFFu;
+        float invPrx = 1f / prx;
+        float invPry = 1f / pry;
+        for (int y = yStart; y <= yEnd; y++)
         {
-            float dy = (y - pcy) / (float)pry;
+            float dy = (y - pcy) * invPry;
             float dy2 = dy * dy;
             if (dy2 > 1f)
             {
                 continue;
             }
 
-            for (int x = pcx - prx; x <= pcx + prx; x++)
+            int span = (int)MathF.Ceiling(MathF.Sqrt(MathF.Max(0f, 1f - dy2)) * prx);
+            int xStart = Math.Max(xBaseStart, pcx - span);
+            int xEnd = Math.Min(xBaseEnd, pcx + span);
+            int row = y * canvasW;
+            for (int x = xStart; x <= xEnd; x++)
             {
-                float dx = (x - pcx) / (float)prx;
-                if ((dx * dx) + dy2 <= 1f && ((Dither.Bayer4(x, y) + 0.5f) / 16f < density))
+                float dx = (x - pcx) * invPrx;
+                if ((dx * dx) + dy2 <= 1f && ((Dither.Bayer4(x, y) + 0.5f) * 0.0625f < density))
                 {
-                    v.Canvas.Plot(x, y, color);
+                    int index = row + x;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }
@@ -1020,16 +1104,29 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         float minY = MathF.Min(ay, MathF.Min(y1, y2));
         float maxY = MathF.Max(ay, MathF.Max(y1, y2));
         Rect bounds = v.R(minX, minY, maxX - minX, maxY - minY);
-        for (int py = bounds.Y; py < bounds.Bottom; py++)
+        int xStart = Math.Max(0, bounds.X);
+        int xEnd = Math.Min(v.Canvas.Width, bounds.Right);
+        int yStart = Math.Max(0, bounds.Y);
+        int yEnd = Math.Min(v.Canvas.Height, bounds.Bottom);
+        Span<uint> pixels = v.Canvas.Pixels;
+        int canvasW = v.Canvas.Width;
+        bool opaque = (color >> 24) == 0xFFu;
+        for (int py = yStart; py < yEnd; py++)
         {
             float ry = v.RefY(py + 0.5f);
-            for (int px = bounds.X; px < bounds.Right; px++)
+            int row = py * canvasW;
+            for (int px = xStart; px < xEnd; px++)
             {
-                float rx = v.RefX(px + 0.5f);
-                if (PointInTriangle(rx, ry, ax, ay, x1, y1, x2, y2)
-                    && ((Dither.Bayer4(px, py) + 0.5f) / 16f < clamped))
+                if (!((Dither.Bayer4(px, py) + 0.5f) * 0.0625f < clamped))
                 {
-                    v.Canvas.Plot(px, py, color);
+                    continue;
+                }
+
+                float rx = v.RefX(px + 0.5f);
+                if (PointInTriangle(rx, ry, ax, ay, x1, y1, x2, y2))
+                {
+                    int index = row + px;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }

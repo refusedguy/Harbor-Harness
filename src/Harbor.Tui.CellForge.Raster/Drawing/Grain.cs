@@ -35,27 +35,33 @@ public static class Grain
         }
 
         var clipped = bounds.Intersect(new Rect(0, 0, canvas.Width, canvas.Height));
-        float scale = clamped * 255f;
+        float factor = (clamped * 255f) / 8388608f;
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
+            int row = y * width;
             for (int x = clipped.X; x < clipped.Right; x++)
             {
-                int index = (y * canvas.Width) + x;
-                uint pixel = canvas.Pixels[index];
+                int index = row + x;
+                uint pixel = pixels[index];
                 if ((pixel >> 24) == 0)
                 {
                     continue;
                 }
 
-                float delta = (Noise01(x, y, seed) - 0.5f) * 2f * scale;
-                canvas.Pixels[index] = Blend.Argb(
-                    Blend.AlphaOf(pixel),
-                    Shift(Blend.RedOf(pixel), delta),
-                    Shift(Blend.GreenOf(pixel), delta),
-                    Shift(Blend.BlueOf(pixel), delta));
+                uint h = seed ^ ((uint)x * 0x8DA6B343u) ^ ((uint)y * 0xD8163841u);
+                h ^= h >> 16;
+                h *= 0x85EBCA6Bu;
+                h ^= h >> 13;
+                h *= 0xC2B2AE35u;
+                h ^= h >> 16;
+                int delta = (int)MathF.Round(((int)(h & 0xFFFFFFu) - 8388608) * factor);
+                int r = Math.Clamp((int)((pixel >> 16) & 0xFFu) + delta, 0, 255);
+                int g = Math.Clamp((int)((pixel >> 8) & 0xFFu) + delta, 0, 255);
+                int b = Math.Clamp((int)(pixel & 0xFFu) + delta, 0, 255);
+                pixels[index] = (pixel & 0xFF00_0000u) | ((uint)r << 16) | ((uint)g << 8) | (uint)b;
             }
         }
     }
-
-    private static byte Shift(byte value, float delta) => (byte)Math.Clamp(MathF.Round(value + delta), 0f, 255f);
 }

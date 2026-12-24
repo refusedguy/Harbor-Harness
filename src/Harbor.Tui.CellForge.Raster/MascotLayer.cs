@@ -1,4 +1,5 @@
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Raster.Drawing;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Raster;
@@ -11,6 +12,9 @@ namespace Harbor.Tui.CellForge.Raster;
 public sealed class MascotLayer
 {
     private readonly MascotHiResRenderer _renderer;
+    private int[] _xMap = [];
+    private int _xMapDestWidth = -1;
+    private int _xMapSourceWidth = -1;
 
     /// <summary>Creates a mascot layer with the given source pixel dimensions (clamped by the engine renderer).</summary>
     public MascotLayer(
@@ -58,35 +62,53 @@ public sealed class MascotLayer
         ReadOnlySpan<uint> source = _renderer.Pixels;
         int sourceWidth = _renderer.Width;
         int sourceHeight = _renderer.Height;
-        for (int dy = 0; dy < destination.Height; dy++)
+        if (_xMap.Length < destination.Width || _xMapDestWidth != destination.Width || _xMapSourceWidth != sourceWidth)
         {
-            int canvasY = destination.Y + dy;
-            if ((uint)canvasY >= (uint)canvas.Height)
-            {
-                continue;
-            }
-
-            int sy = (dy * sourceHeight) / destination.Height;
-            int sourceRow = sy * sourceWidth;
+            _xMap = new int[destination.Width];
             for (int dx = 0; dx < destination.Width; dx++)
             {
+                _xMap[dx] = (dx * sourceWidth) / destination.Width;
+            }
+
+            _xMapDestWidth = destination.Width;
+            _xMapSourceWidth = sourceWidth;
+        }
+
+        int startDx = Math.Max(0, -destination.X);
+        int endDx = Math.Min(destination.Width, canvas.Width - destination.X);
+        int startDy = Math.Max(0, -destination.Y);
+        int endDy = Math.Min(destination.Height, canvas.Height - destination.Y);
+        if (startDx >= endDx || startDy >= endDy)
+        {
+            return;
+        }
+
+        bool hasKeepOut = keepOut.Width > 0 && keepOut.Height > 0;
+        int canvasWidth = canvas.Width;
+        Span<uint> pixels = canvas.Pixels;
+        for (int dy = startDy; dy < endDy; dy++)
+        {
+            int canvasY = destination.Y + dy;
+            int sy = (dy * sourceHeight) / destination.Height;
+            int sourceRow = sy * sourceWidth;
+            int destRow = canvasY * canvasWidth;
+            bool keepRow = hasKeepOut && canvasY >= keepOut.Y && canvasY < keepOut.Bottom;
+            for (int dx = startDx; dx < endDx; dx++)
+            {
                 int canvasX = destination.X + dx;
-                if ((uint)canvasX >= (uint)canvas.Width)
+                if (keepRow && canvasX >= keepOut.X && canvasX < keepOut.Right)
                 {
                     continue;
                 }
 
-                if (keepOut.Width > 0 && keepOut.Height > 0 && keepOut.Contains(canvasX, canvasY))
+                uint pixel = source[sourceRow + _xMap[dx]];
+                if ((pixel >> 24) == 0u)
                 {
                     continue;
                 }
 
-                int sx = (dx * sourceWidth) / destination.Width;
-                uint pixel = source[sourceRow + sx];
-                if ((pixel >> 24) != 0)
-                {
-                    canvas.Plot(canvasX, canvasY, pixel);
-                }
+                int index = destRow + canvasX;
+                pixels[index] = (pixel >> 24) == 0xFFu ? pixel : Blend.Over(pixels[index], pixel);
             }
         }
     }

@@ -63,11 +63,19 @@ public static class Blend
         }
 
         uint inv = 255u - sa;
+        if (da == 255u)
+        {
+            uint r = ((RedOf(source) * sa) + (RedOf(destination) * inv)) / 255u;
+            uint g = ((GreenOf(source) * sa) + (GreenOf(destination) * inv)) / 255u;
+            uint b = ((BlueOf(source) * sa) + (BlueOf(destination) * inv)) / 255u;
+            return Argb(0xFF, (byte)r, (byte)g, (byte)b);
+        }
+
         uint outA = sa + (da * inv / 255u);
-        uint r = (RedOf(source) * sa + RedOf(destination) * da * inv / 255u) / outA;
-        uint g = (GreenOf(source) * sa + GreenOf(destination) * da * inv / 255u) / outA;
-        uint b = (BlueOf(source) * sa + BlueOf(destination) * da * inv / 255u) / outA;
-        return Argb((byte)outA, (byte)r, (byte)g, (byte)b);
+        uint fr = (RedOf(source) * sa + RedOf(destination) * da * inv / 255u) / outA;
+        uint fg = (GreenOf(source) * sa + GreenOf(destination) * da * inv / 255u) / outA;
+        uint fb = (BlueOf(source) * sa + BlueOf(destination) * da * inv / 255u) / outA;
+        return Argb((byte)outA, (byte)fr, (byte)fg, (byte)fb);
     }
 
     /// <summary>SRC_OVER with the source alpha scaled by <paramref name="scale"/> (0..1).</summary>

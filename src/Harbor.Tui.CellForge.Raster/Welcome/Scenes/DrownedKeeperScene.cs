@@ -1146,13 +1146,24 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         float denom = Math.Max(1f, bounds.Height - 1f);
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
         for (int y = clip.Y; y < clip.Bottom; y++)
         {
             float threshold = Math.Clamp((y - bounds.Y) / denom, 0f, 1f) * 16f;
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (threshold > Dither.Bayer4(k, y + offsetY))
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
             for (int x = clip.X; x < clip.Right; x++)
             {
-                int bayer = Dither.Bayer4(x + offsetX, y + offsetY);
-                canvas.SetPixel(x, y, threshold > bayer ? to : from);
+                pixels[row + x] = ((mask >> ((x + offsetX) & 3)) & 1) != 0 ? to : from;
             }
         }
     }
@@ -1166,18 +1177,39 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         float amount = Math.Clamp(density, 0f, 1f) * 16f;
-        if (amount <= 0f)
+        if (amount <= 0f || (color >> 24) == 0)
         {
             return;
         }
 
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
+        bool opaque = (color >> 24) == 0xFFu;
         for (int y = clip.Y; y < clip.Bottom; y++)
         {
-            for (int x = clip.X; x < clip.Right; x++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x + offsetX, y + offsetY) < amount)
+                if (Dither.Bayer4(k, y + offsetY) < amount)
                 {
-                    canvas.Plot(x, y, color);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
+            for (int key = 0; key < 4; key++)
+            {
+                if ((mask & (1 << key)) == 0)
+                {
+                    continue;
+                }
+
+                int residue = (key - offsetX) & 3;
+                int start = clip.X + ((residue - (clip.X & 3)) & 3);
+                for (int x = start; x < clip.Right; x += 4)
+                {
+                    int index = row + x;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }
@@ -1212,41 +1244,63 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         int x1 = Math.Min(canvas.Width - 1, (int)MathF.Ceiling(maxX));
         int y0 = Math.Max(0, (int)MathF.Floor(minY));
         int y1 = Math.Min(canvas.Height - 1, (int)MathF.Ceiling(maxY));
+        if (x0 > x1 || y0 > y1)
+        {
+            return;
+        }
+
+        Span<float> xs = stackalloc float[64];
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
         float denom = Math.Max(1f, endY - startY);
         for (int y = y0; y <= y1; y++)
         {
+            float py = y + 0.5f;
+            int count = 0;
+            for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+            {
+                ShapePoint a = points[i];
+                ShapePoint b = points[j];
+                if ((a.Y > py) != (b.Y > py))
+                {
+                    xs[count++] = a.X + (((py - a.Y) / (b.Y - a.Y)) * (b.X - a.X));
+                }
+            }
+
+            if (count == 0)
+            {
+                continue;
+            }
+
+            xs[..count].Sort();
             float threshold = Math.Clamp((y - startY) / denom, 0f, 1f) * 16f;
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (threshold > Dither.Bayer4(k, y + offsetY))
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
+            bool inside = (count & 1) == 1;
+            int next = 0;
             for (int x = x0; x <= x1; x++)
             {
-                if (!PointInsidePolygon(x + 0.5f, y + 0.5f, points))
-                {
-                    continue;
-                }
-
-                int bayer = Dither.Bayer4(x + offsetX, y + offsetY);
-                canvas.SetPixel(x, y, threshold > bayer ? bottom : top);
-            }
-        }
-    }
-
-    private static bool PointInsidePolygon(float px, float py, ReadOnlySpan<ShapePoint> points)
-    {
-        bool inside = false;
-        for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
-        {
-            ShapePoint a = points[i];
-            ShapePoint b = points[j];
-            if ((a.Y > py) != (b.Y > py))
-            {
-                float xAtY = a.X + (((py - a.Y) / (b.Y - a.Y)) * (b.X - a.X));
-                if (px < xAtY)
+                float px = x + 0.5f;
+                while (next < count && !(px < xs[next]))
                 {
                     inside = !inside;
+                    next++;
+                }
+
+                if (inside)
+                {
+                    pixels[row + x] = ((mask >> ((x + offsetX) & 3)) & 1) != 0 ? bottom : top;
                 }
             }
         }
-
-        return inside;
     }
 
     private static void StrokeInkLoop(Canvas canvas, ReadOnlySpan<ShapePoint> points, float width)
@@ -1274,22 +1328,69 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         int offsetY)
     {
         int r = Math.Max(0, radius);
+        if ((color >> 24) == 0)
+        {
+            return;
+        }
+
         long r2 = (long)r * r;
         float amount = Math.Clamp(density, 0f, 1f) * 16f;
-        for (int y = cy - r; y <= cy + r; y++)
+        if (amount <= 0f)
         {
-            for (int x = cx - r; x <= cx + r; x++)
+            return;
+        }
+
+        int width = canvas.Width;
+        int height = canvas.Height;
+        int yStart = Math.Max(0, cy - r);
+        int yEnd = Math.Min(height - 1, cy + r);
+        Span<uint> pixels = canvas.Pixels;
+        bool opaque = (color >> 24) == 0xFFu;
+        for (int y = yStart; y <= yEnd; y++)
+        {
+            long dy = y - cy;
+            long rem = r2 - (dy * dy);
+            if (rem < 0)
             {
-                long dx = x - cx;
-                long dy = y - cy;
-                if ((dx * dx) + (dy * dy) > r2)
+                continue;
+            }
+
+            int maxDx = (int)Math.Sqrt(rem);
+            while ((long)(maxDx + 1) * (maxDx + 1) <= rem)
+            {
+                maxDx++;
+            }
+
+            while ((long)maxDx * maxDx > rem)
+            {
+                maxDx--;
+            }
+
+            int xStart = Math.Max(0, cx - maxDx);
+            int xEnd = Math.Min(width - 1, cx + maxDx);
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, y + offsetY) < amount)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
+            for (int key = 0; key < 4; key++)
+            {
+                if ((mask & (1 << key)) == 0)
                 {
                     continue;
                 }
 
-                if (Dither.Bayer4(x + offsetX, y + offsetY) < amount)
+                int residue = (key - offsetX) & 3;
+                int start = xStart + ((residue - (xStart & 3)) & 3);
+                for (int x = start; x <= xEnd; x += 4)
                 {
-                    canvas.Plot(x, y, color);
+                    int index = row + x;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }
