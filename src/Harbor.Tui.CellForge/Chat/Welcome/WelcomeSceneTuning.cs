@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Harbor.Tui.CellForge.Raster;
+using Harbor.Tui.CellForge.Raster.Welcome;
 
 namespace Harbor.Tui.CellForge.Welcome;
 
