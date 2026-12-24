@@ -86,9 +86,31 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static readonly (float BaseY, float Amp, float Freq, float Thickness, float Offset, uint Fill, uint Crest, float CrestWidth, float CrestAlpha)[] WaveBands =
     [
-        (48f, 2.2f, 0.030f, 14f, 0.4f, 0xFF0A2844u, 0xFF6AB9C2u, 1.8f, 0.45f),
-        (54f, 3.2f, 0.026f, 18f, 1.8f, 0xFF103E5Au, 0xFF9ADFD8u, 2.2f, 0.65f),
-        (61f, 4.0f, 0.022f, 16f, 3.1f, 0xFF195B74u, 0xFFF2E4C5u, 2.8f, 0.85f),
+        (46f, 2.2f, 0.030f, 13f, 0.4f, 0xFF0B2E48u, 0xFF8FD8D2u, 2.2f, 0.90f),
+        (53f, 3.2f, 0.026f, 16f, 1.8f, 0xFF124A66u, 0xFFC7EEE4u, 2.6f, 0.95f),
+        (61f, 4.0f, 0.022f, 14f, 3.1f, 0xFF1A6178u, 0xFFF2E4C5u, 3.0f, 1.00f),
+    ];
+
+    private static readonly (float Y, float Height, uint Color)[] BackdropBands =
+    [
+        (0f, 26f, 0xFF050A17u),
+        (26f, 22f, 0xFF081326u),
+        (48f, 20f, 0xFF0D1E38u),
+        (68f, 60f, 0xFF164F68u),
+        (128f, 54f, 0xFF113F59u),
+        (182f, 52f, 0xFF0D314Bu),
+        (234f, 52f, 0xFF0A253Du),
+        (286f, 50f, 0xFF071C30u),
+        (336f, 42f, 0xFF051224u),
+        (378f, 34f, 0xFF040B18u),
+    ];
+
+    private static readonly (float X, float Y, float Width, float Height, float Drift, uint Body, uint Rim)[] Clouds =
+    [
+        (92f, 22f, 104f, 18f, 7f, 0xFF132840u, 0xFF34566Du),
+        (286f, 13f, 124f, 20f, 9f, 0xFF0F2139u, 0xFF2C4D64u),
+        (474f, 33f, 106f, 17f, 6f, 0xFF152C46u, 0xFF395E73u),
+        (696f, 19f, 88f, 15f, 5f, 0xFF10243Cu, 0xFF2E5067u),
     ];
 
     private static readonly (float X, float Width, float Phase)[] FoamGlints =
@@ -216,7 +238,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         HermitSignalMotion motion = ResolveMotion(frame.TimeMs, frame.ReducedMotion);
 
         canvas.Clear(0xFF040812u);
-        DrawWaterBackdrop(canvas, view, light);
+        DrawWaterBackdrop(canvas, view, light, motion);
         DrawShafts(canvas, view, light, motion);
         DrawSurfaceWaves(canvas, view, water, light, motion);
         DrawCaustics(canvas, view, light, motion);
@@ -279,20 +301,176 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         _mascot.Render(canvas, scene, dest, keepOut);
     }
 
-    private static void DrawWaterBackdrop(Canvas canvas, in View v, float light)
+    private static void DrawWaterBackdrop(Canvas canvas, in View v, float light, HermitSignalMotion motion)
     {
-        Gradients.FillLinear(canvas, v.R(0, 0, 747, 72), v.P(0, 0), v.P(0, 72), 0xFF040812u, 0xFF0E2038u);
-        Gradients.FillLinear(canvas, v.R(0, 38, 747, 34), v.P(0, 38), v.P(0, 72), A(0xFF0E2038u, 0f), A(0xFF1B4658u, 0.9f));
+        for (int i = 0; i < BackdropBands.Length; i++)
+        {
+            (float y, float height, uint color) = BackdropBands[i];
+            Shapes.FillRect(canvas, v.R(0, y, BaseWidth, height + 1f), color);
+            if (i > 0)
+            {
+                DitherStrip(canvas, v, y, 12f, BackdropBands[i - 1].Color, color);
+            }
+        }
 
-        Gradients.FillRadial(canvas, v.X(614f), v.Y(28f), v.Rad(66f), A(0xFFF2E4C5u, 0.10f + (0.04f * light)), A(0xFFF2E4C5u, 0f));
-        Shapes.FillCircle(canvas, v.X(614f), v.Y(28f), v.Rad(15f), 0xFFEFE1BFu);
-        Shapes.FillCircle(canvas, v.X(617f), v.Y(31f), v.Rad(10.5f), 0xFFD2BE98u);
-        Shapes.FillCircle(canvas, v.X(608f), v.Y(23f), v.Rad(2f), A(0xFFC4B38Eu, 0.75f));
+        float skyPhase = motion.WaterPhase * MathF.Tau;
+        for (int i = 0; i < 34; i++)
+        {
+            float sx = 16f + (Grain.Noise01(i, 5, 0x57A2u) * 714f);
+            float sy = 5f + (Grain.Noise01(i, 7, 0x57A2u) * 48f);
+            float size = 1.1f + (Grain.Noise01(i, 11, 0x57A2u) * 1.2f);
+            float twinkle = 0.48f + (0.42f * MathF.Sin((skyPhase * 2f) + (i * 1.7f)));
+            uint tint = (i % 5) == 0 ? 0xFFBFE8E2u : 0xFFF2E4C5u;
+            Shapes.FillRect(canvas, v.R(sx, sy, size, size), A(tint, Math.Clamp(twinkle, 0.18f, 0.95f)));
+        }
 
-        Gradients.FillLinear(canvas, v.R(0, 68, 747, 76), v.P(0, 68), v.P(0, 144), 0xFF1D687Cu, 0xFF13506Au);
-        Gradients.FillLinear(canvas, v.R(0, 144, 747, 92), v.P(0, 144), v.P(0, 236), 0xFF13506Au, 0xFF0D3854u);
-        Gradients.FillLinear(canvas, v.R(0, 236, 747, 88), v.P(0, 236), v.P(0, 324), 0xFF0D3854u, 0xFF08223Eu);
-        Gradients.FillLinear(canvas, v.R(0, 324, 747, 88), v.P(0, 324), v.P(0, 412), 0xFF08223Eu, 0xFF040B1Au);
+        for (int i = 0; i < Clouds.Length; i++)
+        {
+            (float cx, float cy, float width, float height, float drift, uint body, uint rim) = Clouds[i];
+            float shift = MathF.Sin((skyPhase * 0.55f) + (i * 1.3f)) * drift;
+            DrawCelCloud(canvas, v, cx + shift, cy, width, height, body, rim);
+        }
+
+        const float MoonX = 614f;
+        const float MoonY = 28f;
+        Shapes.FillCircle(canvas, v.X(MoonX), v.Y(MoonY), v.Rad(17.6f), Ink);
+        Shapes.FillCircle(canvas, v.X(MoonX), v.Y(MoonY), v.Rad(15.2f), 0xFFF2E4C5u);
+        Shapes.FillCircle(canvas, v.X(MoonX + 4.4f), v.Y(MoonY + 3.4f), v.Rad(12.4f), 0xFFD2BE98u);
+        Shapes.FillCircle(canvas, v.X(MoonX - 2.2f), v.Y(MoonY - 2.0f), v.Rad(11.6f), 0xFFEFE1BFu);
+        StrokeArc(canvas, v, MoonX, MoonY, 11.2f, -2.55f, -1.15f, A(0xFFFBF0D8u, 0.90f), v.W(2.0f), 14);
+        StrokeArc(canvas, v, MoonX, MoonY, 8.6f, 0.25f, 1.35f, A(0xFFB09C79u, 0.75f), v.W(1.6f), 12);
+        Shapes.FillRect(canvas, v.R(MoonX + 5.4f, MoonY - 2.4f, 2.4f, 2.4f), A(0xFFC4B38Eu, 0.75f + (0.08f * light)));
+        Shapes.FillRect(canvas, v.R(MoonX + 9.0f, MoonY + 3.8f, 2.0f, 2.0f), A(0xFFC4B38Eu, 0.65f));
+
+        for (int i = 0; i < 6; i++)
+        {
+            float y = 82f + (i * 46f);
+            float drift = MathF.Sin((skyPhase * 0.7f) + (i * 0.8f)) * 18f;
+            uint streak = (i % 2) == 0 ? 0xFF3E8C9Au : 0xFF2F7588u;
+            Shapes.FillCapsule(canvas, v.R(48f + drift + (i * 112f), y, 46f - (i * 3f), 1.8f), A(streak, 0.20f + (0.05f * light)));
+        }
+    }
+
+    private static void DrawCelCloud(
+        Canvas canvas, in View v, float cx, float cy, float width, float height, uint body, uint rim)
+    {
+        const int LobeCount = 4;
+        float halfW = width * 0.5f;
+        float halfH = height * 0.5f;
+        float bottom = cy + (halfH * 0.52f);
+        Span<ShapePoint> pts = stackalloc ShapePoint[24];
+        int count = 0;
+        pts[count++] = v.P(cx - halfW, bottom);
+        for (int i = 0; i < LobeCount; i++)
+        {
+            float left = cx - halfW + (width * i / LobeCount);
+            float span = width / LobeCount;
+            float lift = halfH * ((i % 2) == 0 ? 0.92f : 1.22f);
+            pts[count++] = v.P(left, cy - (halfH * 0.02f));
+            pts[count++] = v.P(left + (span * 0.28f), cy - (lift * 0.74f));
+            pts[count++] = v.P(left + (span * 0.50f), cy - lift);
+            pts[count++] = v.P(left + (span * 0.72f), cy - (lift * 0.74f));
+        }
+
+        pts[count++] = v.P(cx + halfW, bottom);
+        pts[count] = pts[0];
+        int pathCount = count + 1;
+        Shapes.FillPolygon(canvas, pts[..count], body);
+
+        Span<ShapePoint> under = stackalloc ShapePoint[4];
+        under[0] = v.P(cx - (halfW * 0.88f), cy + (halfH * 0.18f));
+        under[1] = v.P(cx + (halfW * 0.88f), cy + (halfH * 0.18f));
+        under[2] = v.P(cx + halfW, bottom);
+        under[3] = v.P(cx - halfW, bottom);
+        Shapes.FillPolygon(canvas, under, Blend.ScaleRgb(body, 0.66f));
+
+        Shapes.StrokePolyline(canvas, pts[..pathCount], Ink, v.W(3.0f));
+
+        Span<ShapePoint> rimPts = stackalloc ShapePoint[18];
+        int rimCount = 0;
+        for (int i = 1; i < count - 1 && rimCount < rimPts.Length; i++)
+        {
+            if (pts[i].Y < v.Y(cy))
+            {
+                rimPts[rimCount++] = new ShapePoint(pts[i].X, pts[i].Y + (2.2f * v.Sy));
+            }
+        }
+
+        if (rimCount >= 2)
+        {
+            Shapes.StrokePolyline(canvas, rimPts[..rimCount], A(rim, 0.80f), v.W(2.0f));
+        }
+
+        for (int i = 0; i < 3; i++)
+        {
+            float dx = cx - (halfW * 0.55f) + (i * halfW * 0.55f);
+            Shapes.FillRect(canvas, v.R(dx, cy + (halfH * 0.28f), 10f + (i * 3f), 1.8f), A(rim, 0.32f));
+        }
+    }
+
+    private static void DitherStrip(Canvas canvas, in View v, float yCenter, float thickness, uint upper, uint lower)
+    {
+        int y0 = Math.Clamp(v.Y(yCenter - (thickness * 0.5f)), 0, canvas.Height);
+        int y1 = Math.Clamp(v.Y(yCenter + (thickness * 0.5f)), 0, canvas.Height);
+        if (y1 <= y0)
+        {
+            return;
+        }
+
+        Span<uint> pixels = canvas.Pixels;
+        int w = canvas.Width;
+        for (int y = y0; y < y1; y++)
+        {
+            float t = (y - y0 + 0.5f) / (y1 - y0);
+            int rowBase = y * w;
+            for (int x = 0; x < w; x++)
+            {
+                float threshold = (Dither.Bayer4(x, y) + 0.5f) / 16f;
+                pixels[rowBase + x] = t > threshold ? lower : upper;
+            }
+        }
+    }
+
+    private static void DitherEllipse(
+        Canvas canvas, in View v, float cx, float cy, float rx, float ry, uint color, float strength)
+    {
+        if (strength <= 0.01f)
+        {
+            return;
+        }
+
+        int px0 = Math.Clamp(v.X(cx - rx), 0, canvas.Width - 1);
+        int px1 = Math.Clamp(v.X(cx + rx), 0, canvas.Width - 1);
+        int py0 = Math.Clamp(v.Y(cy - ry), 0, canvas.Height - 1);
+        int py1 = Math.Clamp(v.Y(cy + ry), 0, canvas.Height - 1);
+        float cxPx = v.X(cx);
+        float cyPx = v.Y(cy);
+        float rxPx = MathF.Max(1f, rx * v.Sx);
+        float ryPx = MathF.Max(1f, ry * v.Sy);
+        Span<uint> pixels = canvas.Pixels;
+        int w = canvas.Width;
+        uint stamp = A(color, Math.Clamp(0.55f + (0.45f * strength), 0f, 0.95f));
+        for (int y = py0; y <= py1; y++)
+        {
+            float ny = (y - cyPx) / ryPx;
+            int rowBase = y * w;
+            for (int x = px0; x <= px1; x++)
+            {
+                float nx = (x - cxPx) / rxPx;
+                float d2 = (nx * nx) + (ny * ny);
+                if (d2 >= 1f)
+                {
+                    continue;
+                }
+
+                float coverage = strength * (1.12f - (d2 * 0.95f));
+                float threshold = (Dither.Bayer4(x, y) + 0.5f) / 16f;
+                if (coverage > threshold)
+                {
+                    pixels[rowBase + x] = Blend.Over(pixels[rowBase + x], stamp);
+                }
+            }
+        }
     }
 
     private static float WaveY(float x, float baseY, float amp, float freq, float phase, float offset) =>
@@ -306,8 +484,9 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         float glowLight = 0.75f + (0.25f * light);
         float phase = motion.WaterPhase * MathF.Tau;
         Span<ShapePoint> ribbon = stackalloc ShapePoint[128];
-        foreach ((float baseY, float amp, float freq, float thickness, float offset, uint fill, uint crest, float crestWidth, float crestAlpha) in WaveBands)
+        for (int band = 0; band < WaveBands.Length; band++)
         {
+            (float baseY, float amp, float freq, float thickness, float offset, uint fill, uint crest, float crestWidth, float crestAlpha) = WaveBands[band];
             int count = 0;
             for (float x = -12f; x <= 760f; x += 16f)
             {
@@ -323,26 +502,59 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             }
 
             Shapes.FillPolygon(canvas, ribbon[..count], fill);
+            Shapes.StrokePolyline(canvas, ribbon[..topCount], Ink, v.W(3.2f));
             Shapes.StrokePolyline(canvas, ribbon[..topCount], A(crest, crestAlpha * wf), v.W(crestWidth));
-        }
 
-        Gradients.FillLinear(canvas, v.R(0, 68, 747, 88), v.P(0, 68), v.P(0, 156), A(0xFF5BBBC2u, 0.26f * wf * glowLight), A(0xFF5BBBC2u, 0f));
+            for (int i = 0; i < topCount - 1; i++)
+            {
+                if (((i + band) & 3) != 0)
+                {
+                    continue;
+                }
+
+                ShapePoint a = ribbon[i];
+                ShapePoint b = ribbon[i + 1];
+                uint ripple = BlendTone(fill, crest, 0.42f);
+                Shapes.StrokeLine(canvas, new ShapePoint(a.X, a.Y + (4.5f * v.Sy)), new ShapePoint(b.X, b.Y + (4.5f * v.Sy)), A(ripple, 0.70f * wf), v.W(1.8f));
+            }
+        }
 
         foreach ((float gx, float width, float glintPhase) in FoamGlints)
         {
             float y = WaveY(gx, 61f, 4.0f, 0.022f, phase, 3.1f);
             float pulse = 0.5f + (0.5f * MathF.Sin(phase + glintPhase));
-            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.5f), y + 0.6f, width, 2.6f), A(0xFFF2E4C5u, (0.32f + (0.45f * pulse)) * wf * glowLight));
+            float alpha = (0.42f + (0.48f * pulse)) * wf * glowLight;
+            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.5f), y - 0.4f, width, 2.8f), A(0xFF030B14u, 0.72f));
+            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.42f), y - 1.0f, width * 0.84f, 1.8f), A(0xFFF2E4C5u, alpha));
+            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.18f), y + 2.2f, width * 0.40f, 1.3f), A(0xFFC7EEE4u, alpha * 0.75f));
         }
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
         {
-            float y = 84f + (i * 10f);
-            float width = 32f - (i * 6f);
-            float shift = MathF.Sin((phase * 0.8f) + (i * 0.9f)) * 3f;
-            float alpha = (0.22f - (i * 0.035f)) * wf * glowLight * (0.75f + (0.25f * MathF.Sin(phase + i)));
-            Shapes.FillCapsule(canvas, v.R(614f + shift - (width * 0.5f), y, width, 3.2f - (i * 0.4f)), A(0xFFF2E4C5u, alpha));
+            float y = 80f + (i * 8.5f);
+            float width = 34f - (i * 4.6f);
+            if (width <= 2f)
+            {
+                break;
+            }
+
+            float shift = MathF.Sin((phase * 0.8f) + (i * 0.9f)) * 3.5f;
+            float alpha = (0.80f - (i * 0.10f)) * wf * glowLight * (0.78f + (0.22f * MathF.Sin(phase + i)));
+            Shapes.FillCapsule(canvas, v.R(614f + shift - (width * 0.5f), y + 0.8f, width, 1.4f + (i * 0.18f)), A(0xFFF2E4C5u, Math.Clamp(alpha, 0.16f, 0.92f)));
+            if ((i & 1) == 0)
+            {
+                Shapes.FillCapsule(canvas, v.R(614f + shift - (width * 0.30f), y + 3.0f, width * 0.60f, 1.3f), A(0xFF8FD8D2u, Math.Clamp(alpha * 0.75f, 0.12f, 0.70f)));
+            }
         }
+    }
+
+    private static uint BlendTone(uint a, uint b, float t)
+    {
+        float clamped = Math.Clamp(t, 0f, 1f);
+        byte r = (byte)MathF.Round(Blend.RedOf(a) + ((Blend.RedOf(b) - Blend.RedOf(a)) * clamped));
+        byte g = (byte)MathF.Round(Blend.GreenOf(a) + ((Blend.GreenOf(b) - Blend.GreenOf(a)) * clamped));
+        byte bl = (byte)MathF.Round(Blend.BlueOf(a) + ((Blend.BlueOf(b) - Blend.BlueOf(a)) * clamped));
+        return Blend.Argb(0xFF, r, g, bl);
     }
 
     private static void DrawShafts(Canvas canvas, in View v, float light, HermitSignalMotion motion)
@@ -364,14 +576,24 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             outer[1] = v.P(x + width + sway, 60f);
             outer[2] = v.P(x + lean + (width * 1.45f) + sway, bottomY);
             outer[3] = v.P(x + lean + sway, bottomY);
-            Shapes.FillPolygon(canvas, outer, A(0xFF8FE3D8u, alpha * light * pulse));
+            Shapes.FillPolygon(canvas, outer, A(0xFF8FE3D8u, alpha * 0.72f * light * pulse));
 
             float inset = width * 0.32f;
             core[0] = v.P(x + inset + sway, 60f);
             core[1] = v.P(x + width - inset + sway, 60f);
             core[2] = v.P(x + lean + (width * 1.12f) + sway, bottomY);
             core[3] = v.P(x + lean + (width * 0.32f) + sway, bottomY);
-            Shapes.FillPolygon(canvas, core, A(0xFFD9F0E0u, alpha * 0.65f * light * pulse));
+            Shapes.FillPolygon(canvas, core, A(0xFFD9F0E0u, alpha * 0.46f * light * pulse));
+
+            for (int k = 0; k < 4; k++)
+            {
+                float y = 106f + (k * 52f);
+                float t = (y - 60f) / (bottomY - 60f);
+                float left = x + (lean * t) + (inset * (1f - t)) + sway;
+                float span = (width - (inset * 2f)) * (1f - (0.28f * t));
+                float dash = span * (0.45f + (0.16f * MathF.Sin((motion.CausticPhase * MathF.Tau) + k + i)));
+                Shapes.FillCapsule(canvas, v.R(left + ((span - dash) * 0.5f), y, dash, 1.8f), A(0xFFDFF4E4u, Math.Clamp(alpha * 1.4f * light * pulse, 0.05f, 0.30f)));
+            }
         }
     }
 
@@ -384,9 +606,9 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
         float phase = motion.CausticPhase * MathF.Tau;
         float pulse = 0.8f + (0.2f * MathF.Sin(phase));
-        Gradients.FillRadial(canvas, v.X(150f), v.Y(118f), v.Rad(70f), A(0xFF8FE3D8u, 0.06f * light * pulse), A(0xFF8FE3D8u, 0f));
-        Gradients.FillRadial(canvas, v.X(360f), v.Y(104f), v.Rad(82f), A(0xFFB7E36Au, 0.045f * light * (1.8f - pulse)), A(0xFFB7E36Au, 0f));
-        Gradients.FillRadial(canvas, v.X(655f), v.Y(140f), v.Rad(72f), A(0xFF8FE3D8u, 0.055f * light * (1.7f - pulse)), A(0xFF8FE3D8u, 0f));
+        DitherEllipse(canvas, v, 150f, 118f, 70f, 50f, 0xFF8FE3D8u, 0.12f * light * pulse);
+        DitherEllipse(canvas, v, 360f, 104f, 82f, 56f, 0xFFB7E36Au, 0.10f * light * (1.8f - pulse));
+        DitherEllipse(canvas, v, 655f, 140f, 72f, 52f, 0xFF8FE3D8u, 0.11f * light * (1.7f - pulse));
 
         Span<ShapePoint> line = stackalloc ShapePoint[64];
         for (int band = 0; band < 3; band++)
@@ -401,14 +623,23 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
                 line[count++] = v.P(x, y);
             }
 
-            Shapes.StrokePolyline(canvas, line[..count], A(0xFF9FE6DEu, (0.14f - (band * 0.025f)) * light), v.W(2.2f - (band * 0.3f)));
+            uint causticColor = A(0xFF9FE6DEu, (0.20f - (band * 0.035f)) * light);
+            for (int i = 0; i < count - 1; i++)
+            {
+                if (((i + (int)(motion.CausticPhase * 24f) + band) % 4) >= 2)
+                {
+                    continue;
+                }
+
+                Shapes.StrokeLine(canvas, line[i], line[i + 1], causticColor, v.W(2.2f - (band * 0.3f)));
+            }
         }
     }
 
     private static void DrawPocket(Canvas canvas, in View v)
     {
-        Gradients.FillRadial(canvas, v.X(373f), v.Y(312f), v.Rad(196f), A(0xFF050916u, 0.66f), A(0xFF050916u, 0f));
-        Gradients.FillRadial(canvas, v.X(373f), v.Y(312f), v.Rad(132f), A(0xFF050916u, 0.38f), A(0xFF050916u, 0f));
+        DitherEllipse(canvas, v, 373f, 312f, 196f, 104f, 0xFF050916u, 0.72f);
+        DitherEllipse(canvas, v, 373f, 312f, 132f, 70f, 0xFF030812u, 0.55f);
     }
 
     private static void DrawFish(Canvas canvas, in View v, HermitSignalMotion motion)
@@ -455,7 +686,8 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             highlight[1] = v.P(cx + (6f * scale), cy - (4.5f * scale));
             highlight[2] = v.P(cx - (7f * scale), cy - (4f * scale));
             highlight[3] = v.P(cx - (11f * scale), cy - (1.4f * scale));
-            Shapes.FillPolygon(canvas, highlight, A(highlightColor, 0.85f));
+            Shapes.FillPolygon(canvas, highlight, highlightColor);
+            Shapes.FillRect(canvas, v.R(cx - (4f * scale), cy + (1.4f * scale), 5f * scale, 1.6f), A(bodyColor, 0.72f));
 
             Shapes.FillCircle(canvas, v.X(cx + (10f * scale)), v.Y(cy - (1.5f * scale)), v.Rad(1.8f * scale), 0xFFF2E4C5u);
             Shapes.FillCircle(canvas, v.X(cx + (10.3f * scale)), v.Y(cy - (1.5f * scale)), v.Rad(1f * scale), Ink);
@@ -478,8 +710,12 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             v.P(0, 360),
         ];
         Shapes.FillPolygon(canvas, leftTop, 0xFF0C2438u);
-        StrokePath(canvas, v, [new(0, 337), new(26, 329), new(58, 341), new(92, 355), new(126, 369), new(164, 383), new(198, 395), new(232, 407)], A(0xFF6FC4C4u, 0.60f), 2.4f);
-        StrokePath(canvas, v, [new(0, 360), new(66, 378), new(112, 392), new(156, 402)], A(0xFF1D4A58u, 0.55f), 2f);
+        DitherEllipse(canvas, v, 92f, 366f, 110f, 22f, 0xFF071A2Du, 0.45f);
+        StrokePath(canvas, v, [new(0, 337), new(26, 329), new(58, 341), new(92, 355), new(126, 369), new(164, 383), new(198, 395), new(232, 407)], Ink, 3.2f);
+        StrokePath(canvas, v, [new(0, 337), new(26, 329), new(58, 341), new(92, 355), new(126, 369), new(164, 383), new(198, 395), new(232, 407)], A(0xFF6FC4C4u, 0.88f), 2.0f);
+        StrokePath(canvas, v, [new(0, 360), new(66, 378), new(112, 392), new(156, 402)], A(0xFF2C6874u, 0.72f), 1.8f);
+        StrokePath(canvas, v, [new(30, 346), new(72, 362), new(120, 378)], A(0xFF9BDDD6u, 0.55f), 1.6f);
+        StrokePath(canvas, v, [new(108, 388), new(150, 398)], A(0xFF5AA8B2u, 0.50f), 1.5f);
     }
 
     private static void DrawShelf(Canvas canvas, in View v, float water, float light, HermitSignalMotion motion)
@@ -531,23 +767,32 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         ];
         Shapes.FillPolygon(canvas, pad, 0xFF183F50u);
 
-        StrokePath(canvas, v, [new(562, 349), new(590, 346), new(650, 344), new(705, 342), new(744, 337)], A(0xFF8ADBD5u, 0.80f), 2.8f);
-        StrokePath(canvas, v, [new(474, 388), new(486, 383), new(538, 381), new(552, 362)], A(0xFFF09A54u, 0.25f + (0.25f * light)), 2.2f);
+        StrokePath(canvas, v, [new(562, 349), new(590, 346), new(650, 344), new(705, 342), new(744, 337)], Ink, 3.0f);
+        StrokePath(canvas, v, [new(562, 349), new(590, 346), new(650, 344), new(705, 342), new(744, 337)], A(0xFF8ADBD5u, 0.90f), 2.0f);
+        StrokePath(canvas, v, [new(474, 388), new(486, 383), new(538, 381), new(552, 362)], Ink, 2.8f);
+        StrokePath(canvas, v, [new(474, 388), new(486, 383), new(538, 381), new(552, 362)], A(0xFFF09A54u, 0.45f + (0.35f * light)), 1.8f);
+        StrokePath(canvas, v, [new(548, 386), new(570, 392), new(620, 393), new(700, 390), new(744, 382)], Ink, 2.8f);
+        StrokePath(canvas, v, [new(560, 354), new(596, 351), new(650, 349), new(704, 347), new(738, 342)], A(0xFFA8E4DCu, 0.70f), 1.8f);
+        StrokePath(canvas, v, [new(604, 396), new(648, 400)], A(0xFF2E6B78u, 0.65f), 1.8f);
+        StrokePath(canvas, v, [new(676, 384), new(712, 380)], A(0xFF2E6B78u, 0.60f), 1.8f);
+        DitherEllipse(canvas, v, 668f, 392f, 74f, 22f, 0xFF030B14u, 0.45f);
 
         const float PoolCx = 648f;
         const float PoolCy = 375f;
-        FillEllipse(canvas, v, PoolCx, PoolCy + 1f, 66f, 15f, 0xFF040B18u);
+        FillEllipse(canvas, v, PoolCx, PoolCy + 1.2f, 68f, 15.8f, Ink);
         FillEllipse(canvas, v, PoolCx, PoolCy, 60f, 12.5f, 0xFF194657u);
         FillEllipse(canvas, v, PoolCx, PoolCy, 55f, 10f, 0xFF0C3E54u);
         FillEllipse(canvas, v, PoolCx, PoolCy + 0.8f, 49f, 7.5f, 0xFF135A6Cu);
-        FillEllipse(canvas, v, PoolCx - 4f, PoolCy - 1.5f, 34f, 4.5f, A(0xFF7FD7D0u, 0.30f));
-        FillEllipse(canvas, v, PoolCx - 18f, PoolCy - 3.5f, 18f, 2.2f, A(0xFFF2E4C5u, 0.55f));
+        FillEllipse(canvas, v, PoolCx - 4f, PoolCy - 1.5f, 34f, 4.5f, 0xFF2E7F87u);
+        StrokeArc(canvas, v, PoolCx - 8f, PoolCy - 1.5f, 26f, -2.70f, -1.55f, A(0xFFF2E4C5u, 0.90f), v.W(2.0f), 12);
+        StrokeArc(canvas, v, PoolCx + 6f, PoolCy + 2f, 23f, 0.35f, 1.55f, A(0xFF7FD7D0u, 0.80f), v.W(1.8f), 12);
 
         float ripplePhase = motion.WaterPhase * MathF.Tau;
         float rippleBase = 0.55f + (0.45f * water);
         float rippleA = 0.85f + (0.15f * MathF.Sin(ripplePhase));
-        FillEllipse(canvas, v, PoolCx - 6f, PoolCy + 3f, 22f + (4f * MathF.Sin(ripplePhase)), 1.8f, A(0xFFBCEEE6u, 0.42f * rippleBase * rippleA));
-        FillEllipse(canvas, v, PoolCx + 9f, PoolCy + 6f, 18f, 1.5f, A(0xFFBCEEE6u, 0.30f * rippleBase * (1.7f - rippleA)));
+        FillEllipse(canvas, v, PoolCx - 6f, PoolCy + 3f, 22f + (4f * MathF.Sin(ripplePhase)), 1.6f, A(0xFFBCEEE6u, Math.Clamp(0.75f * rippleBase * rippleA, 0.25f, 0.95f)));
+        FillEllipse(canvas, v, PoolCx + 9f, PoolCy + 6f, 18f, 1.3f, A(0xFFBCEEE6u, Math.Clamp(0.55f * rippleBase * (1.7f - rippleA), 0.2f, 0.85f)));
+        Shapes.FillCapsule(canvas, v.R(PoolCx - 24f, PoolCy - 4.6f, 16f, 1.4f), A(0xFFF2E4C5u, 0.78f));
     }
 
     private static void DrawSubmarine(Canvas canvas, in View v, float light, HermitSignalMotion motion)
@@ -559,12 +804,12 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
         if (light > 0.01f)
         {
-            Gradients.FillRadial(canvas, v.X(sx), v.Y(sy), v.Rad(105f), A(0xFF56D5C6u, 0.10f * light), A(0xFF56D5C6u, 0f));
-            Gradients.FillRadial(canvas, v.X(sx + 67f), v.Y(sy + 1f), v.Rad(42f), A(0xFFF6C86Eu, 0.18f * light), A(0xFFF6C86Eu, 0f));
+            DitherEllipse(canvas, v, sx, sy, 104f, 54f, 0xFF56D5C6u, 0.24f * light);
+            DitherEllipse(canvas, v, sx + 67f, sy + 1f, 40f, 30f, 0xFFF6C86Eu, 0.32f * light);
         }
 
-        Shapes.StrokeLine(canvas, v.P(sx - 80f, sy), v.P(sx - 112f, sy), A(0xFF0A1D32u, 0.50f), v.W(8f));
-        Shapes.StrokeLine(canvas, v.P(sx - 82f, sy), v.P(sx - 104f, sy), A(0xFF7FD7D0u, 0.40f), v.W(2f));
+        Shapes.StrokeLine(canvas, v.P(sx - 80f, sy), v.P(sx - 112f, sy), A(0xFF030B14u, 0.72f), v.W(8f));
+        Shapes.StrokeLine(canvas, v.P(sx - 82f, sy), v.P(sx - 104f, sy), A(0xFF7FD7D0u, 0.72f), v.W(2f));
 
         Span<ShapePoint> finInk = stackalloc ShapePoint[4];
         Span<ShapePoint> finFill = stackalloc ShapePoint[4];
@@ -627,12 +872,16 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         Shapes.FillCapsule(canvas, v.R(sx - 66f, sy - 24f, 132f, 49f), Ink);
         Shapes.FillCapsule(canvas, v.R(sx - 63f, sy - 21f, 126f, 43f), 0xFF184C63u);
         Shapes.FillCapsule(canvas, v.R(sx - 59f, sy - 20f, 118f, 11f), 0xFF2B7180u);
-        Shapes.FillCapsule(canvas, v.R(sx - 57f, sy + 9f, 114f, 10f), A(0xFF0A2439u, 0.85f));
-        StrokePath(canvas, v, [new(sx - 48f, sy - 17f), new(sx - 24f, sy - 21f), new(sx + 16f, sy - 21f), new(sx + 44f, sy - 16f)], A(0xFF8ADBD5u, 0.55f), 2.0f);
+        Shapes.FillCapsule(canvas, v.R(sx - 57f, sy + 9f, 114f, 10f), 0xFF0A2439u);
+        DitherEllipse(canvas, v, sx + 4f, sy + 12f, 54f, 10f, 0xFF071C31u, 0.36f);
+        StrokePath(canvas, v, [new(sx - 48f, sy - 17f), new(sx - 24f, sy - 21f), new(sx + 16f, sy - 21f), new(sx + 44f, sy - 16f)], Ink, 2.8f);
+        StrokePath(canvas, v, [new(sx - 48f, sy - 17f), new(sx - 24f, sy - 21f), new(sx + 16f, sy - 21f), new(sx + 44f, sy - 16f)], A(0xFF8ADBD5u, 0.90f), 1.8f);
+        StrokePath(canvas, v, [new(sx - 38f, sy + 12f), new(sx - 8f, sy + 14f)], A(0xFF3A8896u, 0.72f), 1.6f);
+        StrokePath(canvas, v, [new(sx + 22f, sy + 12f), new(sx + 46f, sy + 8f)], A(0xFF3A8896u, 0.68f), 1.6f);
 
         Shapes.FillCapsule(canvas, v.R(sx - 24f, sy - 29f, 48f, 12f), Ink);
         Shapes.FillCapsule(canvas, v.R(sx - 21f, sy - 27f, 42f, 8f), 0xFF225D72u);
-        Shapes.FillCapsule(canvas, v.R(sx - 17f, sy - 26f, 34f, 3f), A(0xFF8ADBD5u, 0.45f));
+        Shapes.FillCapsule(canvas, v.R(sx - 17f, sy - 26f, 34f, 3f), 0xFF8ADBD5u);
 
         foreach ((float offset, uint color) in Portholes)
         {
@@ -669,12 +918,12 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         if (light > 0.01f)
         {
             float flick = 0.72f + (0.28f * motion.RadioFlicker);
-            Gradients.FillRadial(canvas, v.X(Cx - 6f), v.Y(Cy - 2f), v.Rad(92f), A(0xFFF6B15Cu, 0.17f * light * flick), A(0xFFF6B15Cu, 0f));
-            Gradients.FillRadial(canvas, v.X(Cx - 14f), v.Y(Cy), v.Rad(48f), A(0xFF56D5C6u, 0.22f * light * flick), A(0xFF56D5C6u, 0f));
+            DitherEllipse(canvas, v, Cx - 6f, Cy - 2f, 90f, 58f, 0xFFF6B15Cu, 0.28f * light * flick);
+            DitherEllipse(canvas, v, Cx - 14f, Cy, 48f, 38f, 0xFF56D5C6u, 0.36f * light * flick);
         }
 
-        FillEllipse(canvas, v, Cx + 1f, Cy + 22f, 32f, 6.5f, A(0xFF03060Eu, 0.85f), Tilt);
-        FillEllipse(canvas, v, Cx, Cy + 22f, 44f, 7.5f, A(0xFFF09A54u, 0.16f * light * (0.7f + (0.3f * motion.RadioFlicker))));
+        FillEllipse(canvas, v, Cx + 1f, Cy + 22f, 32f, 6.5f, A(0xFF030B14u, 0.88f), Tilt);
+        FillEllipse(canvas, v, Cx, Cy + 22f, 44f, 7.5f, A(0xFFF09A54u, 0.24f * light * (0.7f + (0.3f * motion.RadioFlicker))));
 
         ShapePoint handle0 = T(-15f, -19f);
         ShapePoint handle1 = T(-15f, -36f);
@@ -702,8 +951,11 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         Shapes.FillCircle(canvas, screenX, screenY, v.Rad(16.4f), Ink);
         Shapes.FillCircle(canvas, screenX, screenY, v.Rad(14.8f), 0xFFD1B58Du);
         Shapes.FillCircle(canvas, screenX, screenY, v.Rad(12.6f), 0xFF0E4D50u);
-        Gradients.FillRadial(canvas, screenX, screenY, v.Rad(12.2f), 0xFFE9F5A6u, 0xFF1C6F6Au);
-        Shapes.StrokeCircle(canvas, screenX, screenY, v.Rad(7.2f), A(0xFF0B4346u, 0.60f), Math.Max(1, (int)MathF.Round(v.W(1.2f))));
+        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(10.4f), 0xFF2C7E72u);
+        Shapes.FillCircle(canvas, v.X(screen.X - 2.2f), v.Y(screen.Y - 2.4f), v.Rad(6.2f), 0xFF7FB894u);
+        Shapes.FillCircle(canvas, v.X(screen.X - 3.0f), v.Y(screen.Y - 3.2f), v.Rad(2.8f), 0xFFE9F5A6u);
+        StrokeArc(canvas, v, screen.X, screen.Y, 10.2f, 0.45f, 1.75f, A(0xFF0B4346u, 0.75f), v.W(1.8f), 12);
+        Shapes.StrokeCircle(canvas, screenX, screenY, v.Rad(7.2f), A(0xFF0B4346u, 0.72f), Math.Max(1, (int)MathF.Round(v.W(1.2f))));
         float sweep = -2.2f + (motion.SonarPhase * MathF.Tau);
         float sweepX = screen.X + (MathF.Cos(sweep) * 10.5f);
         float sweepY = screen.Y + (MathF.Sin(sweep) * 10.5f);
@@ -935,7 +1187,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     private static uint A(uint rgb, float alpha) =>
         Blend.WithAlpha(rgb, (byte)Math.Clamp((int)MathF.Round(255f * alpha), 0, 255));
 
-    private const uint Ink = 0xFF050914u;
+    private const uint Ink = 0xFF030B14u;
 
     private readonly struct View
     {

@@ -159,6 +159,15 @@ public sealed class WelcomeInputCard
         Visible = true;
     }
 
+    private static readonly string[] BigWordmarkRows =
+    [
+        "10010011001110011100011001110",
+        "10010100101001010010100101001",
+        "11110111101110011100100101110",
+        "10010100101010010010100101010",
+        "10010100101001011100011001001",
+    ];
+
     private static Rect PaintLogo(ScreenBuffer buffer, Rect logo)
     {
         if (logo.Width <= 0 || logo.Height <= 0)
@@ -166,22 +175,56 @@ public sealed class WelcomeInputCard
             return default;
         }
 
-        const string wordmark = "HARBOR";
-        int y = logo.Y + (logo.Height / 2);
-        int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);
-        if (x < 0 || x + wordmark.Length > buffer.Cols || y < 0 || y >= buffer.Rows)
+        if (logo.Width < 29 || logo.Height < 3)
+        {
+            const string wordmark = "HARBOR";
+            int y = logo.Y + (logo.Height / 2);
+            int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);
+            if (x < 0 || x + wordmark.Length > buffer.Cols || y < 0 || y >= buffer.Rows)
+            {
+                return default;
+            }
+
+            for (int i = 0; i < wordmark.Length; i++)
+            {
+                var style = new CellStyle(LogoStyle.Fg, ChatPalette.Bg, LogoStyle.Attrs);
+                buffer.SetRune(x + i, y, new Rune(wordmark[i]), in style);
+            }
+
+            return new Rect(x, y, wordmark.Length, 1);
+        }
+
+        int rowCount = BigWordmarkRows.Length;
+        int pixelCols = BigWordmarkRows[0].Length;
+        int cellRows = (rowCount + 1) / 2;
+        int startX = logo.X + Math.Max(0, (logo.Width - pixelCols) / 2);
+        int startY = logo.Y + Math.Max(0, (logo.Height - cellRows) / 2);
+        if (startX < 0 || startX + pixelCols > buffer.Cols || startY < 0 || startY + cellRows > buffer.Rows)
         {
             return default;
         }
 
-        for (int i = 0; i < wordmark.Length; i++)
+        for (int cr = 0; cr < cellRows; cr++)
         {
-            int cx = x + i;
-            var style = new CellStyle(LogoStyle.Fg, ChatPalette.Bg, LogoStyle.Attrs);
-            buffer.SetRune(cx, y, new Rune(wordmark[i]), in style);
+            int topRow = cr * 2;
+            int bottomRow = topRow + 1;
+            for (int cc = 0; cc < pixelCols; cc++)
+            {
+                bool top = BigWordmarkRows[topRow][cc] == '1';
+                bool bottom = bottomRow < rowCount && BigWordmarkRows[bottomRow][cc] == '1';
+                if (!top && !bottom)
+                {
+                    continue;
+                }
+
+                char glyph = top && bottom ? '█' : top ? '▀' : '▄';
+                var fg = top && cr == 0 ? ChatPalette.Warning : ChatPalette.Accent;
+                var style = new CellStyle(fg, ChatPalette.Bg);
+                buffer.SetRune(startX + cc, startY + cr, new Rune(glyph), in style);
+            }
         }
 
-        return new Rect(x, y, wordmark.Length, 1);
+        return new Rect(startX, startY, pixelCols, cellRows);
     }
 
     private static Rect PaintCenteredLine(ScreenBuffer buffer, Rect row, string text, in CellStyle template)
