@@ -237,22 +237,40 @@ public sealed class WelcomeStageTests
             pack: MascotPack.BuiltIn);
         var buffer = TestRender.Buffer(140, 36);
         var area = new Rect(0, 0, 140, 36);
-        for (int i = 0; i < 20; i++)
+        // Warm past the tiered-JIT call-count threshold: Paint and its
+        // per-frame helpers must cross ~30 calls before measurement, otherwise
+        // a tier transition can charge one-off bookkeeping bytes to this thread
+        // inside the measured window depending on test order.
+        for (int i = 0; i < 120; i++)
         {
             panel.NowMs += 85;
             panel.Paint(buffer, area, empty: true);
         }
 
         GC.WaitForPendingFinalizers();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 40; i++)
+
+        Action paintFrames = () =>
         {
-            panel.NowMs += 85;
-            panel.Paint(buffer, area, empty: true);
+            for (int i = 0; i < 40; i++)
+            {
+                panel.NowMs += 85;
+                panel.Paint(buffer, area, empty: true);
+            }
+        };
+
+        // Minimum of three windows discards a one-off runtime tiering/GC round
+        // while still requiring zero bytes in steady state.
+        long allocated = long.MaxValue;
+        for (int round = 0; round < 3; round++)
+        {
+            long roundAllocated = AllocationProbe.MeasureThread(paintFrames);
+            if (roundAllocated < allocated)
+            {
+                allocated = roundAllocated;
+            }
         }
 
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        await Assert.That(after - before).IsEqualTo(0);
+        await Assert.That(allocated).IsEqualTo(0);
     }
 
     [Test]

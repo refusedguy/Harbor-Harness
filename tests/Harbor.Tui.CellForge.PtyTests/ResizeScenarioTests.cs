@@ -48,30 +48,14 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
 
         await Assert.That(erased).IsTrue().Because("the app must erase the display before the next frame after a resize");
 
-        // Repainted grid settles within the new width.
-        _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
+        // Repainted grid settles within the new width with the model line
+        // present. The model line is visible before the resize and the erase
+        // leaves an intermediate blank frame, so both conditions must hold on
+        // the same snapshot.
+        string[] lines = await WaitForScreenAsync(
+            l => l.All(x => x.Length <= 60)
+                && l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-        // Repainted grid settles within the new width. The model line is
-        // visible BEFORE relayout too, so widths must be polled — a single
-        // read on a loaded runner sees stale 100-col rows (was: instant fail).
-        string[] lines = [];
-        var widthSw = System.Diagnostics.Stopwatch.StartNew();
-        while (widthSw.Elapsed < TimeSpan.FromSeconds(10))
-        {
-            lines = NormalizedLines();
-            if (lines.All(x => x.Length <= 60))
-                break;
-
-            // The reflow lands as a grid repaint — wait for THAT instead of
-            // sleeping a fixed interval between width reads.
-            if (ChildIsGone)
-            {
-                break; // the child is gone: the reflow will never land
-            }
-
-            _ = await WaitForRepaintAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
-        }
 
         await Assert.That(lines.All(x => x.Length <= 60)).IsTrue()
             .Because($"line lengths: {string.Join(",", lines.Select(x => x.Length))}\nscreen:\n{ScreenText}");
