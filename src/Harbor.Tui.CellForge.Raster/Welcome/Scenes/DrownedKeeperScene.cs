@@ -667,11 +667,11 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         // Slowly turning brass keeper arc, the only moving lens detail.
         float spin = reducedMotion ? 0f : (t * 0.12f);
         int arcR = (int)(r * 1.06f);
+        Span<ShapePoint> arc = stackalloc ShapePoint[9];
         for (int k = 0; k < 2; k++)
         {
             float a0 = spin + (k * MathF.PI);
             float a1 = a0 + 0.55f;
-            Span<ShapePoint> arc = stackalloc ShapePoint[9];
             for (int i = 0; i < arc.Length; i++)
             {
                 float a = a0 + ((a1 - a0) * i / (arc.Length - 1));
