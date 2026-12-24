@@ -70,7 +70,7 @@ internal static class MascotStyleMix
         int stride,
         MascotSilhouetteInput input)
     {
-        uint outline = InkRgb;
+        uint outline = 0x08122Eu;
         MascotStyleKit.ApplyOutline(
             pixels,
             hitMask,
