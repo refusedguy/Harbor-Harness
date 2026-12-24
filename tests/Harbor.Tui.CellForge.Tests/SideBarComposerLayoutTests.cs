@@ -167,7 +167,14 @@ public class SideBarComposerLayoutTests
             mascot.Paint(buffer);
 
             Rect rect = mascot.Rect;
-            string bottom = ScreenFixtures.Row(buffer, rect.Bottom - 1, rect.Width);
+            var bottomBuilder = new System.Text.StringBuilder(rect.Width);
+            for (int x = rect.X; x < rect.Right; x++)
+            {
+                var cell = buffer.Get(x, rect.Bottom - 1);
+                bottomBuilder.Append(cell.Rune == 0 ? ' ' : (char)cell.Rune);
+            }
+
+            string bottom = bottomBuilder.ToString();
             bool hasArt = false;
             foreach (MascotMood mood in Enum.GetValues<MascotMood>())
             {

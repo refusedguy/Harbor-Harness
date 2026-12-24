@@ -110,6 +110,7 @@ public sealed class SettingsWelcomeSceneTests
         var viewport = new Rect(0, 0, 100, 34);
         var buffer = TestRender.Buffer(100, 34);
         Rect box = window.ComputeBox(viewport);
+        window.Paint(buffer, viewport);
         await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
