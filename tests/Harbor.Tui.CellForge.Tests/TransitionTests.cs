@@ -173,6 +173,34 @@ public sealed class TransitionTests
     }
 
     [Test]
+    public async Task AllTransitionStyles_StartAndSettleToWorkspace()
+    {
+        foreach (WelcomeTransitionStyle style in Enum.GetValues<WelcomeTransitionStyle>())
+        {
+            ScreenSession session = NewSession(40, 12, out _);
+            FillPaint(session.PaintBuffer, 'W', PackedColor.Rgb(200, 200, 200), PackedColor.Rgb(20, 25, 35));
+            Engine.ScreenBuffer welcome = Solid(40, 12, 'A', Engine.PackedColor.Rgb(10, 20, 30).Value);
+            var controller = new WelcomeTransitionController();
+            long now = 1000;
+            session.SetDeltaClock(() => now);
+            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), reducedMotion: false, durationMs: 600f, style: style)).IsTrue().Because(style.ToString());
+            for (int i = 0; i < 8 && controller.IsActive; i++)
+            {
+                session.BeginFrame();
+                session.FlushFrame();
+                now += 150;
+            }
+
+            await Assert.That(controller.IsActive).IsFalse().Because(style.ToString());
+            await Assert.That(controller.Completed).IsTrue().Because(style.ToString());
+            session.BeginFrame();
+            session.FlushFrame();
+            string settled = Dump(session.Back);
+            await Assert.That(settled).Contains("W").Because(style.ToString());
+        }
+    }
+
+    [Test]
     public async Task ReducedMotion_IsImmediateStaticSwap()
     {
         ScreenSession session = NewSession(40, 12, out _);

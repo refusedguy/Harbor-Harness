@@ -54,7 +54,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop),
         WelcomeScene: UiSettings.ParseWelcomeScene(stored.WelcomeScene),
         LastWelcomeScene: UiSettings.ParseLastWelcomeScene(stored.LastWelcomeScene),
-        WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects));
+        WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects),
+        WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
 
     public Result Save(UiSettings settings)
     {
@@ -94,6 +95,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 WelcomeScene = UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
                 LastWelcomeScene = UiSettings.ParseLastWelcomeScene(settings.LastWelcomeScene),
                 WelcomeEffects = UiSettings.ToWire(settings.WelcomeEffects),
+                WelcomeTransition = UiSettings.ToWire(settings.WelcomeTransition),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

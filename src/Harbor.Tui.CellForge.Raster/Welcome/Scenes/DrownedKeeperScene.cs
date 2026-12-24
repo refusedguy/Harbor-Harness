@@ -135,19 +135,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
     ];
     private static readonly IReadOnlyList<DrownedKeeperLayerMotion> Motions = Array.AsReadOnly(MotionArray);
 
-    private static readonly (float Radius, int Width, uint Color, byte Alpha)[] LensRings =
-    [
-        (1.00f, 5, 0xFF081B25u, 255),
-        (0.96f, 2, 0xFFF2A12Au, 190),
-        (0.845f, 10, 0xFF123642u, 255),
-        (0.805f, 2, 0xFF9AF0ECu, 140),
-        (0.68f, 8, 0xFF0B2632u, 255),
-        (0.64f, 2, 0xFFF2A12Au, 205),
-        (0.515f, 7, 0xFF164955u, 255),
-        (0.474f, 2, 0xFFFFE6A8u, 215),
-        (0.35f, 7, 0xFF0A202Bu, 255),
-    ];
-
     private static readonly (float X, float Y, uint Color)[] HousingRivets =
     [
         (0.688f, 0.122f, 0xFF8EE8E5u),
@@ -653,70 +640,46 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         float t)
     {
         (int cx, int cy) = GetLensCenter(w, h);
-        int r = Math.Max(10, X(w, 0.130f));
+        int r = Math.Max(8, X(w, 0.086f));
 
-        // Layered amber halo behind the glass.
-        int haloR = Math.Max(2, (int)(r * 2.05f));
+        // Quiet warm halo behind a compact brass-rimmed porthole lens.
+        int haloR = Math.Max(2, (int)(r * 2.1f));
         Gradients.FillRadial(canvas, cx, cy, haloR,
-            Blend.Argb((byte)Math.Clamp(42f * light * lensGlow, 0f, 110f), 0xF2, 0xA1, 0x2A), Blend.Argb(0, 0xF2, 0xA1, 0x2A));
-        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 1.28f)),
-            Blend.Argb((byte)Math.Clamp(52f * light * lensGlow, 0f, 130f), 0xFF, 0xD2, 0x7A), Blend.Argb(0, 0xFF, 0xD2, 0x7A));
+            Blend.Argb((byte)Math.Clamp(34f * light * lensGlow, 0f, 90f), 0xF2, 0xA1, 0x2A), Blend.Argb(0, 0xF2, 0xA1, 0x2A));
+        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 1.35f)),
+            Blend.Argb((byte)Math.Clamp(45f * light * lensGlow, 0f, 110f), 0xFF, 0xD2, 0x7A), Blend.Argb(0, 0xFF, 0xD2, 0x7A));
 
-        Shapes.FillCircle(canvas, cx, cy, (int)(r * 1.09f), 0xFF081B25u);
+        int bezel = (int)(r * 1.12f);
+        Shapes.FillCircle(canvas, cx, cy, bezel, 0xFF050F17u);
+        Shapes.StrokeCircle(canvas, cx, cy, (int)(r * 1.06f), Blend.WithAlpha(pal.Brass, 205), Math.Max(2, X(w, 0.0036f)));
+        Shapes.StrokeCircle(canvas, cx, cy, (int)(r * 0.98f), Blend.WithAlpha(pal.IronEdge, 230), Math.Max(2, X(w, 0.006f)));
 
-        float ringScale = r / 97f;
-        foreach ((float radiusScale, int width, uint color, byte alpha) in LensRings)
-        {
-            int rr = Math.Max(2, (int)MathF.Round(radiusScale * r));
-            int rw = Math.Max(1, (int)MathF.Round(width * ringScale * Math.Max(0.55f, r / 140f)));
-            Shapes.StrokeCircle(canvas, cx, cy, rr, Blend.WithAlpha(color, alpha), rw);
-        }
-
-        // Brass structural spokes.
-        int spokeW = Math.Max(2, (int)(r * 0.055f));
-        float spokeSpin = reducedMotion ? 0f : (t * 0.04f);
-        for (int k = 0; k < 12; k++)
-        {
-            float a = (k * MathF.PI / 6f) + 0.13f + spokeSpin;
-            float cos = MathF.Cos(a);
-            float sin = MathF.Sin(a);
-            ShapePoint inner = new(cx + (cos * r * 0.37f), cy + (sin * r * 0.37f));
-            ShapePoint outer = new(cx + (cos * r * 0.99f), cy + (sin * r * 0.99f));
-            Shapes.StrokeLine(canvas, inner, outer, 0xFF06141Du, spokeW);
-            Shapes.StrokeLine(canvas,
-                new ShapePoint(inner.X + 1f, inner.Y - 1f),
-                new ShapePoint(outer.X + 1f, outer.Y - 1f),
-                Blend.WithAlpha(pal.BrassLight, 128), Math.Max(1f, r / 90f));
-        }
-
-        // Fresnel tick rings.
-        int tickW = Math.Max(1, (int)(r * 0.02f));
-        for (int ring = 0; ring < 2; ring++)
-        {
-            float rr = (ring == 0 ? 0.72f : 0.58f) * r;
-            int ticks = ring == 0 ? 18 : 14;
-            for (int k = 0; k < ticks; k++)
-            {
-                float a = k * MathF.PI / (ticks / 2f);
-                float cos = MathF.Cos(a);
-                float sin = MathF.Sin(a);
-                Shapes.StrokeLine(canvas,
-                    new ShapePoint(cx + (cos * (rr - (r * 0.05f))), cy + (sin * (rr - (r * 0.05f)))),
-                    new ShapePoint(cx + (cos * (rr + (r * 0.05f))), cy + (sin * (rr + (r * 0.05f)))),
-                    Blend.WithAlpha(0xFF1A4C58u, 150), tickW);
-            }
-        }
-
-        // Glowing Fresnel core with hot center and reflected streak.
-        int coreR = Math.Max(2, (int)MathF.Round(r * 0.29f * Math.Clamp(lensGlow, 0.94f, 1.06f)));
+        // Dark storm glass, one warm Fresnel core and a quiet reflected glint.
+        Shapes.FillCircle(canvas, cx, cy, r, 0xFF0B2632u);
+        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 0.90f)),
+            Blend.WithAlpha(0xFF1B5663u, 170), Blend.WithAlpha(0xFF071A24u, 220));
+        int coreR = Math.Max(2, (int)MathF.Round(r * 0.34f * Math.Clamp(lensGlow, 0.92f, 1.06f)));
+        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 0.62f)),
+            Blend.Argb((byte)Math.Clamp(76f * light * lensGlow, 0f, 150f), 0xFF, 0xE6, 0x9A), Blend.Argb(0, 0xFF, 0xE6, 0x9A));
         Shapes.FillCircle(canvas, cx, cy, coreR, Blend.WithAlpha(pal.LensCore, (byte)Math.Clamp(238f * Math.Max(0.85f, lensGlow), 0f, 255f)));
-        Shapes.FillCircle(canvas, cx - (int)(r * 0.04f), cy - (int)(r * 0.03f), Math.Max(1, (int)(r * 0.165f)), 0xFFFFFFFFu);
-        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 0.56f)),
-            Blend.Argb((byte)Math.Clamp(36f * light, 0f, 80f), 0xFF, 0xF1, 0xBD), Blend.Argb(0, 0xFF, 0xF1, 0xBD));
-        Shapes.StrokeLine(canvas,
-            new ShapePoint(cx - (r * 0.58f), cy - (r * 0.26f)),
-            new ShapePoint(cx - (r * 0.78f), cy - (r * 0.42f)),
-            Blend.WithAlpha(pal.LensCore, 180), Math.Max(1f, r / 60f));
+        Shapes.FillCircle(canvas, cx - (int)(r * 0.05f), cy - (int)(r * 0.04f), Math.Max(1, (int)(r * 0.17f)), 0xFFFFFFFFu);
+
+        // Slowly turning brass keeper arc, the only moving lens detail.
+        float spin = reducedMotion ? 0f : (t * 0.12f);
+        int arcR = (int)(r * 1.06f);
+        for (int k = 0; k < 2; k++)
+        {
+            float a0 = spin + (k * MathF.PI);
+            float a1 = a0 + 0.55f;
+            Span<ShapePoint> arc = stackalloc ShapePoint[9];
+            for (int i = 0; i < arc.Length; i++)
+            {
+                float a = a0 + ((a1 - a0) * i / (arc.Length - 1));
+                arc[i] = new ShapePoint(cx + (MathF.Cos(a) * arcR), cy + (MathF.Sin(a) * arcR));
+            }
+
+            Shapes.StrokePolyline(canvas, arc, Blend.WithAlpha(pal.BrassLight, 200), Math.Max(1f, w / 440f));
+        }
     }
 
     private static void DrawQuayAndRail(Canvas canvas, DrownedKeeperPalette pal, int w, int h, float water)
@@ -805,8 +768,8 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
     private static void DrawGear(Canvas canvas, DrownedKeeperPalette pal, int w, int h, float light, float angle)
     {
         (int gx, int gy) = GetGearCenter(w, h);
-        int gr = Math.Max(6, X(w, 0.032f));
-        int toothOut = Math.Max(2, (int)(gr * 0.38f));
+        int gr = Math.Max(5, X(w, 0.019f));
+        int toothOut = Math.Max(2, (int)(gr * 0.34f));
         int toothHalf = Math.Max(1, (int)(gr * 0.15f));
         Span<ShapePoint> tooth = stackalloc ShapePoint[4];
         for (int k = 0; k < 12; k++)
@@ -822,25 +785,14 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             tooth[1] = new ShapePoint(gx + (cos * outer) + (px * (toothHalf * 0.72f)), gy + (sin * outer) + (py * (toothHalf * 0.72f)));
             tooth[2] = new ShapePoint(gx + (cos * outer) - (px * (toothHalf * 0.72f)), gy + (sin * outer) - (py * (toothHalf * 0.72f)));
             tooth[3] = new ShapePoint(gx + (cos * inner) - (px * toothHalf), gy + (sin * inner) - (py * toothHalf));
-            Shapes.FillPolygon(canvas, tooth, Blend.Lerp(pal.Brass, pal.BrassLight, 0.25f + (0.25f * light)));
+            Shapes.FillPolygon(canvas, tooth, Blend.Lerp(pal.BrassDark, pal.Brass, 0.25f + (0.35f * light)));
         }
 
         Shapes.FillCircle(canvas, gx, gy, gr, 0xFF08161Du);
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(3, gr - 3), pal.Brass);
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(2, gr - 7), 0xFF07151Du);
+        Shapes.FillCircle(canvas, gx, gy, Math.Max(2, gr - 2), Blend.Lerp(pal.BrassDark, pal.Brass, 0.55f));
+        Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr - 5), 0xFF07151Du);
 
-        for (int k = 0; k < 4; k++)
-        {
-            float a = (k * MathF.PI / 4f) + 0.2f + angle;
-            float cos = MathF.Cos(a);
-            float sin = MathF.Sin(a);
-            Shapes.StrokeLine(canvas,
-                new ShapePoint(gx + (cos * gr * 0.42f), gy + (sin * gr * 0.42f)),
-                new ShapePoint(gx + (cos * (gr - 6f)), gy + (sin * (gr - 6f))),
-                Blend.WithAlpha(pal.BrassLight, 235), Math.Max(1f, w / 330f));
-        }
-
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(2, gr / 3), Blend.WithAlpha(pal.BrassLight, 230));
+        Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr / 3), Blend.WithAlpha(pal.BrassLight, 170));
         Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr / 7), 0xFF2A1A0Du);
     }
 

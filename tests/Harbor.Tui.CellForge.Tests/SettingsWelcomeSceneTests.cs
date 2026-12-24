@@ -131,6 +131,12 @@ public sealed class SettingsWelcomeSceneTests
 
         await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 14)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 15)).IsTrue();
+        await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
+        await Assert.That(store.Value.WelcomeTransition).IsEqualTo("dissolve");
     }
 
     private sealed class MemorySettingsStore : ISettingsStore

@@ -43,6 +43,7 @@ public class UserSettingsTests
         await Assert.That(settings.WelcomeScene).IsEqualTo("auto");
         await Assert.That(settings.LastWelcomeScene).IsEqualTo(string.Empty);
         await Assert.That(settings.WelcomeEffects).IsEqualTo("full");
+        await Assert.That(settings.WelcomeTransition).IsEqualTo("defocus");
         await Assert.That(settings.AutoReloadPlugins).IsTrue();
         await Assert.That(settings.PluginsEnabled).IsTrue();
         await Assert.That(settings.SkillFreshnessPill).IsTrue();
@@ -67,13 +68,18 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { SidebarWidth = 12 }.Validate().Error).Contains("settings.sidebarWidth");
         await Assert.That(new UserSettings { SidebarWidth = 99 }.Validate().IsFailure).IsTrue();
 
-        UserSettings normalized = new UserSettingsRaw { SidebarSide = " LEFT ", SidebarWidth = 56 }.ToSettings();
+        await Assert.That(new UserSettings { WelcomeTransition = "iris" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().Error).Contains("settings.welcomeTransition");
+
+        UserSettings normalized = new UserSettingsRaw { SidebarSide = " LEFT ", SidebarWidth = 56, WelcomeTransition = " WIPE " }.ToSettings();
         await Assert.That(normalized.SidebarSide).IsEqualTo("left");
         await Assert.That(normalized.SidebarWidth).IsEqualTo(56);
 
         UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
         await Assert.That(wire.SidebarSide).IsEqualTo("left");
         await Assert.That(wire.SidebarWidth).IsEqualTo(56);
+        await Assert.That(wire.WelcomeTransition).IsEqualTo("wipe");
     }
 
     [Test]

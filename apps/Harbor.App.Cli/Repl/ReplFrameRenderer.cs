@@ -272,7 +272,11 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             {
                 WelcomeTransitionLayout layout = WelcomeTransitionLayout.From(
                     host.Screen, host.Screen.Timeline.Stage.LastLayout);
-                _welcomeTransition.Begin(host.ScreenSession, layout, MotionPreference.ReducedMotion);
+                _welcomeTransition.Begin(
+                    host.ScreenSession,
+                    layout,
+                    MotionPreference.ReducedMotion,
+                    style: host.Settings.Controller.Current.WelcomeTransition);
                 if (_welcomeTransition.IsActive)
                 {
                     _transitionCols = cols;
@@ -466,7 +470,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        if (welcomeActive || _welcomeTransition.IsActive)
+        if (welcomeActive || _welcomeTransition.IsActive || host.Settings.Visible)
         {
             host.ScreenSession.DamageAll();
         }
@@ -508,7 +512,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             stage.SceneId,
             nowMs,
             MotionPreference.ReducedMotion,
-            CellFallbackMode.HalfBlock,
+            CellFallbackMode.Quadrant,
             TrueColor: true,
             Focused: host._windowFocused && !overlayUp);
         stage.PaintStage(host.ScreenSession.PaintBuffer, area, frame, host._composer);
@@ -540,11 +544,13 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             : new Rect(0, 0, cols, Math.Max(1, rows - 1));
     }
 
-    private void SyncHostOverlays(Rect viewport)
+    private void SyncHostOverlays(Rect viewport, Rect fullViewport)
     {
         if (host.Settings.Visible)
         {
-            host.SettingsLayer.Sync(viewport);
+            // Settings dims the entire terminal (sidebar + dock included) and
+            // stays centered on the full viewport, like a modal command palette.
+            host.SettingsLayer.Sync(fullViewport);
             host.Screen.Tree.Overlays.Push(host.SettingsLayer);
         }
         else

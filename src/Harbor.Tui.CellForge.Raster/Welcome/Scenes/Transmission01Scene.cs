@@ -386,6 +386,7 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
     private static void DrawShip(View v, WelcomeSceneFrame frame)
     {
         var p = Transmission01Palette.Default;
+        const float dx = -392f;
         float shipPhase = Phase(frame, 4000) * MathF.PI * 2f;
         float bob = frame.ReducedMotion ? 0f : MathF.Sin(shipPhase) * 2f;
         float tilt = frame.ReducedMotion ? 0f : MathF.Sin(shipPhase + 0.7f) * 1.2f;
@@ -396,42 +397,43 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         // Warm cabin glow on the water and hull.
         if (light > 0.01f)
         {
-            FillSkyGlow(v, 1061f, 466f - bob, 86f, p.BulbHalo, 0.20f * light * flicker);
+            FillSkyGlow(v, 1061f + dx, 466f - bob, 86f, p.BulbHalo, 0.20f * light * flicker);
         }
 
-        // Hull, lower strip and cyan trim.
+        // Hull, lower strip and cyan trim. The ship sits left of the octopus
+        // where the attacking tentacles and the whole silhouette are visible.
         v.Poly(p.ShipHull, [
-            v.Pt(978f, 484f - bob), v.Pt(1128f, 484f - bob + tilt),
-            v.Pt(1108f, 512f - bob * 0.4f), v.Pt(996f, 512f - bob * 0.4f),
+            v.Pt(978f + dx, 484f - bob), v.Pt(1128f + dx, 484f - bob + tilt),
+            v.Pt(1108f + dx, 512f - bob * 0.4f), v.Pt(996f + dx, 512f - bob * 0.4f),
         ]);
         v.Poly(p.SkyTop, [
-            v.Pt(994f, 511f - bob * 0.4f), v.Pt(1109f, 511f - bob * 0.4f),
-            v.Pt(1104f, 518f - bob * 0.4f), v.Pt(1002f, 518f - bob * 0.4f),
+            v.Pt(994f + dx, 511f - bob * 0.4f), v.Pt(1109f + dx, 511f - bob * 0.4f),
+            v.Pt(1104f + dx, 518f - bob * 0.4f), v.Pt(1002f + dx, 518f - bob * 0.4f),
         ]);
-        v.Line(982f, 486f - bob, 1124f, 486f - bob + tilt, p.ShipTrim, 2.5f);
+        v.Line(982f + dx, 486f - bob, 1124f + dx, 486f - bob + tilt, p.ShipTrim, 2.5f);
 
         // Cabin block, roof line and warm lit windows.
-        v.FillRect(1030f, 452f - bob, 58f, 33f, p.ShipCabin);
-        v.FillRect(1034f, 456f - bob, 50f, 5f, Blend.WithAlpha(p.Ultramarine, 220));
+        v.FillRect(1030f + dx, 452f - bob, 58f, 33f, p.ShipCabin);
+        v.FillRect(1034f + dx, 456f - bob, 50f, 5f, Blend.WithAlpha(p.Ultramarine, 220));
         byte cabinAlpha = (byte)Math.Clamp(255f * light * flicker, 0f, 255f);
-        v.FillRect(1045f, 462f - bob, 17f, 13f, Blend.WithAlpha(p.BulbAmber, cabinAlpha));
-        v.FillRect(1068f, 463f - bob, 8f, 8f, Blend.WithAlpha(p.ShipCabinLight, (byte)(cabinAlpha * 0.8f)));
+        v.FillRect(1045f + dx, 462f - bob, 17f, 13f, Blend.WithAlpha(p.BulbAmber, cabinAlpha));
+        v.FillRect(1068f + dx, 463f - bob, 8f, 8f, Blend.WithAlpha(p.ShipCabinLight, (byte)(cabinAlpha * 0.8f)));
         if (light > 0.05f)
         {
-            v.FillRect(1048f, 465f - bob, 11f, 7f, Blend.WithAlpha(p.BulbCore, (byte)(cabinAlpha * 0.8f)));
+            v.FillRect(1048f + dx, 465f - bob, 11f, 7f, Blend.WithAlpha(p.BulbCore, (byte)(cabinAlpha * 0.8f)));
         }
 
         // Mast, rigging line and stack.
-        v.Line(1060f, 452f - bob, 1060f, 420f - bob, p.SkyTop, 2f);
-        v.Line(1060f, 425f - bob, 1090f, 446f - bob, p.SkyTop, 1.5f);
-        v.FillRect(1080f, 450f - bob, 5f, 20f, p.ShipCabin);
+        v.Line(1060f + dx, 452f - bob, 1060f + dx, 420f - bob, p.SkyTop, 2f);
+        v.Line(1060f + dx, 425f - bob, 1090f + dx, 446f - bob, p.SkyTop, 1.5f);
+        v.FillRect(1080f + dx, 450f - bob, 5f, 20f, p.ShipCabin);
 
         // Clean restrained coal smoke puffs.
         float smoke = 1f - (frame.ReducedMotion ? 0f : Phase(frame, 4000));
         for (int i = 0; i < 3; i++)
         {
             float puffPhase = frame.ReducedMotion ? 0f : Phase(frame, 4000 + i * 300);
-            float sx = 1068f + i * 13f + puffPhase * 8f;
+            float sx = 1068f + dx + i * 13f + puffPhase * 8f;
             float sy = 412f - i * 10f - puffPhase * 12f - bob;
             float rx = 11f + i * 3f;
             v.FillEllipse(sx, sy, rx, rx * 0.62f, Blend.WithAlpha(p.HarborSilhouette, (byte)(28 * frame.Layers.Particles * smoke)));
@@ -444,7 +446,7 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
             {
                 float y = 520f + i * 6f;
                 float w = 22f + i * 4f;
-                float x = 1061f - w * 0.5f + ((i % 3) - 1) * 4f;
+                float x = 1061f + dx - w * 0.5f + ((i % 3) - 1) * 4f;
                 byte alpha = (byte)Math.Clamp(255f * Math.Max(0.05f, 0.26f - i * 0.018f) * water, 0f, 255f);
                 v.FillRect(x, y, w, 3f, Blend.WithAlpha(p.Reflection, alpha));
             }
@@ -478,25 +480,30 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
             v.FillCircle(1132f - t * 40f, 480f + t * 55f, 4f, p.Sucker);
         }
 
+        // Long reaching tentacle coils toward the ship on the left.
+        StrokeTentacle(v, 1130f, 420f, 1010f, 438f, 900f, 505f, 770f, 492f, 46f, 9f, p.TentacleCoral);
+        StrokeTentacle(v, 770f, 492f, 742f, 488f, 722f, 474f, 704f, 470f, 9f, 4f, p.TentacleCoral);
+
         // Mantle body and cool rim.
         v.FillEllipse(1200f, 416f, 152f, 100f, p.SkyTop);
         v.FillEllipse(1200f, 416f, 145f, 94f, Blend.WithAlpha(p.Ultramarine, 170));
         v.FillEllipse(1186f, 398f, 104f, 54f, p.Cobalt);
 
-        // Dark operator backing and signal halo; MascotLayer supplies the Portopus figure.
-        v.FillCircle(1210f, 284f, 138f, p.SkyTop);
-        v.StrokeCircle(1210f, 284f, 128f, Blend.WithAlpha(p.HelmetLight, (byte)(110 * mascot)), 4f);
+        // Operator backing and signal halo; MascotLayer supplies the Portopus figure.
+        uint backing = Blend.Lerp(p.SkyTop, p.Cobalt, 0.42f);
+        v.FillCircle(1210f, 284f, 112f, backing);
+        v.StrokeCircle(1210f, 284f, 104f, Blend.WithAlpha(p.HelmetLight, (byte)(110 * mascot)), 4f);
         if (light > 0.02f)
         {
-            v.StrokeCircle(1210f, 284f, 122f, Blend.WithAlpha(p.BulbRim, (byte)(130 * light * mascot)), 3f);
+            v.StrokeCircle(1210f, 284f, 98f, Blend.WithAlpha(p.BulbRim, (byte)(130 * light * mascot)), 3f);
         }
 
         // Antenna mast and amber signal blip above the console.
-        v.FillRect(1192f, 136f, 36f, 18f, p.HelmetDark);
-        v.FillRect(1200f, 120f, 20f, 18f, p.Cobalt);
-        v.Line(1210f, 120f, 1210f, 104f, p.TentacleTealHi, 4f);
+        v.FillRect(1192f, 164f, 36f, 16f, p.HelmetDark);
+        v.FillRect(1200f, 148f, 20f, 16f, p.Cobalt);
+        v.Line(1210f, 148f, 1210f, 132f, p.TentacleTealHi, 4f);
         float pulse = frame.ReducedMotion ? 1f : 0.7f + 0.3f * MathF.Sin((frame.TimeMs / 900f) * MathF.PI * 2f);
-        v.FillCircle(1210f, 100f, 6f, Blend.WithAlpha(p.BulbRim, (byte)Math.Clamp(255f * pulse, 0f, 255f)));
+        v.FillCircle(1210f, 128f, 6f, Blend.WithAlpha(p.BulbRim, (byte)Math.Clamp(255f * pulse, 0f, 255f)));
 
         // Arm holding the bulb reaches left from the mantle.
         StrokeTentacle(v, 1124f, 398f, 1070f, 348f, 1024f, 406f, 994f, 386f, 46f, 11f, p.TentacleCoral);

@@ -13,7 +13,7 @@ public sealed class SettingsWindow
     public const int MinWidth = 48;
     public const int MaxWidth = 84;
     public const int MinHeight = 10;
-    public const int MaxHeight = 22;
+    public const int MaxHeight = 24;
     public const string Shortcut = "Ctrl+,";
     public const string SlashCommand = "/settings";
 
@@ -55,6 +55,7 @@ public sealed class SettingsWindow
     private static readonly string[] WelcomeBackdropChoices = [.. UiSettings.WelcomeBackdropChoices];
     private static readonly string[] WelcomeSceneChoices = [.. UiSettings.WelcomeSceneChoices];
     private static readonly string[] WelcomeEffectsChoices = [.. UiSettings.WelcomeEffectsChoices];
+    private static readonly string[] WelcomeTransitionChoices = [.. UiSettings.WelcomeTransitionChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
 
     private static readonly Control[][] ControlsByCategory =
@@ -80,6 +81,7 @@ public sealed class SettingsWindow
             new("welcomeEffects", "Welcome effects", ControlKind.Choice, WelcomeEffectsChoices),
             new("sidebarSide", "Sidebar side", ControlKind.Choice, SidebarSideChoices),
             new("sidebarWidth", "Sidebar width", ControlKind.Number),
+            new("welcomeTransition", "Welcome transition", ControlKind.Choice, WelcomeTransitionChoices),
         ],
         [
             new("vim", "Vim mode", ControlKind.Toggle),
@@ -411,6 +413,7 @@ public sealed class SettingsWindow
             "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
             "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
             "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
+            "welcomeTransition" => current with { WelcomeTransition = UiSettings.ParseWelcomeTransition(value) },
             "sidebarWidth" => current with
             {
                 SidebarWidth = int.TryParse(value, System.Globalization.NumberStyles.Integer,
@@ -449,6 +452,7 @@ public sealed class SettingsWindow
         "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
         "sidebarSide" => UiSettings.ToWire(settings.SidebarSide),
         "sidebarWidth" => settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",

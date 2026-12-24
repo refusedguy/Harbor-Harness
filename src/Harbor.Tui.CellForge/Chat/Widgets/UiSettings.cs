@@ -64,6 +64,25 @@ public enum WelcomeEffectsMode : byte
     Full = 2,
 }
 
+/// <summary>Welcome-to-workspace reveal choreography.</summary>
+public enum WelcomeTransitionStyle : byte
+{
+    /// <summary>Soft defocused backdrop dissolving into the workspace.</summary>
+    Defocus = 0,
+
+    /// <summary>Ordered Bayer cell dissolve between welcome and workspace.</summary>
+    Dissolve = 1,
+
+    /// <summary>Left-to-right soft wipe revealing the workspace.</summary>
+    Wipe = 2,
+
+    /// <summary>Center-out radial iris reveal.</summary>
+    Iris = 3,
+
+    /// <summary>Bottom-to-top soft slide reveal.</summary>
+    Slide = 4,
+}
+
 /// <summary>
 /// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
 /// The presentation layer owns the model; the host owns the bytes through
@@ -91,7 +110,8 @@ public sealed record UiSettings(
     string LastWelcomeScene = "",
     WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full,
     SidebarSide SidebarSide = SidebarSide.Right,
-    int SidebarWidth = 42)
+    int SidebarWidth = 42,
+    WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -135,6 +155,9 @@ public sealed record UiSettings(
 
     /// <summary>Welcome effects choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> WelcomeEffectsChoices = ["off", "light", "full"];
+
+    /// <summary>Welcome transition choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeTransitionChoices = ["defocus", "dissolve", "wipe", "iris", "slide"];
 
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
@@ -228,6 +251,26 @@ public sealed record UiSettings(
         "off" => WelcomeEffectsMode.Off,
         "light" => WelcomeEffectsMode.Light,
         _ => WelcomeEffectsMode.Full,
+    };
+
+    /// <summary>Wire spelling of <see cref="WelcomeTransition"/>.</summary>
+    public static string ToWire(WelcomeTransitionStyle style) => style switch
+    {
+        WelcomeTransitionStyle.Dissolve => "dissolve",
+        WelcomeTransitionStyle.Wipe => "wipe",
+        WelcomeTransitionStyle.Iris => "iris",
+        WelcomeTransitionStyle.Slide => "slide",
+        _ => "defocus",
+    };
+
+    /// <summary>Parses a persisted welcome-transition value; unknown values keep defocus.</summary>
+    public static WelcomeTransitionStyle ParseWelcomeTransition(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "dissolve" => WelcomeTransitionStyle.Dissolve,
+        "wipe" => WelcomeTransitionStyle.Wipe,
+        "iris" => WelcomeTransitionStyle.Iris,
+        "slide" => WelcomeTransitionStyle.Slide,
+        _ => WelcomeTransitionStyle.Defocus,
     };
 
     /// <summary>Canonical wire spelling of a persisted <c>lastWelcomeScene</c>; empty for unset or unknown values.</summary>

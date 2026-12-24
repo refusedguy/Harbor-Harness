@@ -220,9 +220,6 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
             new(w * 0.62f, baseY), new(w * 0.42f, baseY),
         ];
         Shapes.FillPolygon(canvas, mid, Blend.Rgb(0x10, 0x24, 0x3A));
-        DrawSail(canvas, (int)(w * 0.26f), baseY, Math.Max(2, horizon / 14), Moon);
-        DrawSail(canvas, (int)(w * 0.30f), baseY, Math.Max(2, horizon / 11), Blend.Rgb(0xD8, 0xC4, 0x9A));
-        DrawSail(canvas, (int)(w * 0.35f), baseY, Math.Max(2, horizon / 14), Blend.Rgb(0xD8, 0xC4, 0x9A));
         Shapes.StrokeLine(canvas, new ShapePoint(0, horizon), new ShapePoint(w, horizon), Teal, 1f);
     }
 
@@ -256,6 +253,27 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
             }
             Shapes.FillRect(canvas, new Rect(0, y, w, 1), Blend.WithAlpha(Ink, 120));
         }
+        // Drifting swell lines and crest dashes keep the harbor water alive.
+        Span<ShapePoint> wave = stackalloc ShapePoint[48];
+        float wavePhase = phase * 0.14f;
+        for (int k = 0; k < 3; k++)
+        {
+            int count = 0;
+            float baseY = horizon + Math.Max(2, waterH * (0.18f + (0.13f * k)));
+            for (float x = 0f; x <= w; x += Math.Max(4f, w / 36f))
+            {
+                float y = baseY + (MathF.Sin((x * 0.028f) + wavePhase + (k * 1.7f)) * Math.Max(0.6f, waterH * 0.025f));
+                wave[count++] = new ShapePoint(x, y);
+            }
+
+            uint waveColor = k == 0
+                ? Blend.WithAlpha(Blend.Rgb(0x9C, 0xC7, 0xD4), 130)
+                : k == 1
+                    ? Blend.WithAlpha(Blend.Rgb(0x4F, 0x88, 0x9C), 150)
+                    : Blend.WithAlpha(Ink, 170);
+            Shapes.StrokePolyline(canvas, wave[..count], waveColor, Math.Max(1f, h / 260f));
+        }
+
         uint streak = Blend.WithAlpha(Blend.Rgb(0x7F, 0xA3, 0xB5), 150);
         uint dark = Blend.WithAlpha(Ink, 180);
         for (int i = 0; i < 14; i++)
@@ -342,13 +360,5 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         int lampY = postTop + h / 34;
         Gradients.FillRadial(canvas, lampX, lampY, Math.Max(2, w / 40), Blend.WithAlpha(Amber, 160), Blend.WithAlpha(Amber, 0));
         Shapes.FillCircle(canvas, lampX, lampY, Math.Max(1, w / 160), Amber);
-        // Small moored boat near the pier.
-        int bx = (int)(w * 0.27f);
-        int by = (int)(h * 0.88f);
-        int bh = Math.Max(2, h / 22);
-        Shapes.FillPolygon(canvas,
-            [new(bx, by - bh), new(bx, by), new(bx + bh, by)], Blend.Rgb(0x8E, 0x9A, 0x8E));
-        Shapes.FillPolygon(canvas,
-            [new(bx - bh / 2, by), new(bx + bh + 2, by), new(bx + bh - 1, by + Math.Max(1, bh / 3)), new(bx - bh / 3, by + Math.Max(1, bh / 3))], Ink);
     }
 }

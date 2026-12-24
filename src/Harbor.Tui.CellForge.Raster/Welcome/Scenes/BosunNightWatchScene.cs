@@ -130,8 +130,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
     ];
     private static readonly IReadOnlyList<BosunNightWatchLayerMotion> Motions = Array.AsReadOnly(MotionArray);
 
-    private static readonly float[] PlankBottoms = [0.395f, 0.450f, 0.510f, 0.575f, 0.645f, 0.715f, 0.785f, 0.855f, 0.925f, 0.990f];
-    private static readonly float[] SeamYs = [0.612f, 0.677f, 0.762f, 0.864f, 0.976f];
     private static readonly int[] SparkDx = [-18, 15, 24, -25, -8, 10];
     private static readonly int[] SparkDy = [-37, -28, 4, 8, -45, 26];
 
@@ -408,6 +406,29 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 }
             }
 
+            // Slow moving swell lines keep the night water alive.
+            Span<ShapePoint> swell = stackalloc ShapePoint[40];
+            float swellPhase = (float)((frame.TimeMs % 5200) / 5200.0 * MathF.Tau);
+            for (int k = 0; k < 3; k++)
+            {
+                int count = 0;
+                float baseY = Y(h, 0.535f + (0.075f * k));
+                for (float x = 0f; x <= w; x += Math.Max(5f, w / 34f))
+                {
+                    float y = baseY
+                        + (MathF.Sin((x * 0.026f) + swellPhase + (k * 1.4f)) * Math.Max(1f, h * 0.014f))
+                        + (k * h * 0.012f);
+                    swell[count++] = new ShapePoint(x, y);
+                }
+
+                uint swellColor = k == 0
+                    ? Blend.WithAlpha(pal.WaterSpark, (byte)(120f * waterI * shimmer))
+                    : k == 1
+                        ? Blend.WithAlpha(pal.WaterMark, (byte)(150f * waterI * shimmer))
+                        : Blend.WithAlpha(pal.SeaTop, (byte)(180f * waterI));
+                Shapes.StrokePolyline(canvas, swell[..count], swellColor, Math.Max(1f, h / 280f));
+            }
+
             // Cold moon path on the left water, left of the stack zone.
             int pathStep = Math.Max(1, (int)MathF.Round(0.012f * h));
             for (int i = 0; i < 26; i++)
@@ -482,58 +503,71 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             }
         }
 
-        // Steep deck bow on the right, fanning from a vanishing point.
+        // Boardwalk deck on the right: calm plank rows instead of a sharp
+        // converging wedge, so the lantern light reads without a triangle.
         Span<ShapePoint> deckPts = stackalloc ShapePoint[4];
-        deckPts[0] = new ShapePoint(X(w, 0.391f), h);
-        deckPts[1] = new ShapePoint(X(w, 0.707f), Y(h, 0.519f));
-        deckPts[2] = new ShapePoint(w, Y(h, 0.510f));
+        deckPts[0] = new ShapePoint(X(w, 0.470f), h);
+        deckPts[1] = new ShapePoint(X(w, 0.605f), Y(h, 0.585f));
+        deckPts[2] = new ShapePoint(w, Y(h, 0.555f));
         deckPts[3] = new ShapePoint(w, h);
         Shapes.FillPolygon(canvas, deckPts, pal.DeckDark);
 
-        float vpX = X(w, 0.770f);
-        float vpY = Y(h, 0.500f);
-        for (int i = 0; i < PlankBottoms.Length; i++)
+        for (int i = 0; i < 14; i++)
         {
-            float bx = X(w, PlankBottoms[i]);
-            uint pc = i % 2 == 0 ? pal.DeckPlank : Blend.WithAlpha(0xFF271F1Au, 220);
-            Shapes.StrokeLine(canvas, new ShapePoint(vpX, vpY), new ShapePoint(bx, h), pc, Math.Max(1f, w / 260f));
+            float yf = 0.600f + (i * 0.030f);
+            if (yf >= 0.990f)
+            {
+                break;
+            }
+
+            float leftF = 0.605f - (0.135f * ((yf - 0.585f) / 0.415f));
+            int yy = Y(h, yf);
+            uint pc = i % 2 == 0 ? Blend.WithAlpha(pal.DeckPlank, 220) : Blend.WithAlpha(0xFF271F1Au, 205);
+            Shapes.StrokeLine(canvas,
+                new ShapePoint(X(w, leftF + 0.006f), yy),
+                new ShapePoint(w, yy - Math.Max(1, (int)(0.006f * h))),
+                pc, Math.Max(1f, w / 260f));
         }
 
-        // Lit grain strokes along the planks.
+        // Lit grain strokes along the plank rows.
         for (int i = 0; i < 46; i++)
         {
-            float tt = 0.20f + (Grain.Noise01(i, 31, 0x6A17u) * 0.74f);
-            float bx = X(w, 0.42f + (Grain.Noise01(i, 32, 0x6A17u) * 0.52f));
-            float x0 = vpX + ((bx - vpX) * tt);
-            float y0 = vpY + ((h - vpY) * tt);
-            float x1 = vpX + ((bx - vpX) * Math.Min(1f, tt + 0.08f));
-            float y1 = vpY + ((h - vpY) * Math.Min(1f, tt + 0.08f));
+            float yf = 0.610f + (Grain.Noise01(i, 31, 0x6A17u) * 0.370f);
+            float leftF = 0.605f - (0.135f * ((yf - 0.585f) / 0.415f));
+            float xf = leftF + (Grain.Noise01(i, 32, 0x6A17u) * (0.96f - leftF));
+            float len = 0.025f + (Grain.Noise01(i, 34, 0x6A17u) * 0.045f);
             float na = Grain.Noise01(i, 33, 0x6A17u);
-            uint gc = na > 0.66f ? 0xFFF0B35Au : na > 0.33f ? 0xFFC78A45u : 0xFF23464Bu;
-            Shapes.StrokeLine(canvas, new ShapePoint(x0, y0), new ShapePoint(x1, y1), gc, Math.Max(1f, w / 600f));
-        }
-
-        // Cross seams across the deck.
-        for (int i = 0; i < SeamYs.Length; i++)
-        {
-            float yf = SeamYs[i];
-            float leftF = 0.391f + (0.316f * ((1f - yf) / 0.481f));
+            uint gc = na > 0.66f ? Blend.WithAlpha(0xFFF0B35Au, 190) : na > 0.33f ? Blend.WithAlpha(0xFFC78A45u, 170) : Blend.WithAlpha(0xFF23464Bu, 140);
             Shapes.StrokeLine(canvas,
-                new ShapePoint(X(w, leftF), Y(h, yf)),
-                new ShapePoint(w, Y(h, yf - 0.015f)),
-                Blend.WithAlpha(0xFF041017u, 153), Math.Max(1f, w / 300f));
+                new ShapePoint(X(w, xf), Y(h, yf)),
+                new ShapePoint(X(w, Math.Min(0.985f, xf + len)), Y(h, yf - 0.004f)),
+                gc, Math.Max(1f, w / 600f));
         }
 
-        // Gunwale edge timber along the deck's left edge.
+        // Short staggered board joints break the rows without a wedge.
+        for (int i = 0; i < 12; i++)
+        {
+            float xf = 0.52f + (Grain.Noise01(i, 44, 0x6A17u) * 0.44f);
+            float yf0 = 0.600f + (Grain.Noise01(i, 45, 0x6A17u) * 0.26f);
+            float leftF = 0.605f - (0.135f * ((yf0 - 0.585f) / 0.415f));
+            if (xf < leftF + 0.03f)
+            {
+                continue;
+            }
+
+            Shapes.StrokeLine(canvas,
+                new ShapePoint(X(w, xf), Y(h, yf0)),
+                new ShapePoint(X(w, xf - 0.012f), Y(h, Math.Min(0.985f, yf0 + 0.060f))),
+                Blend.WithAlpha(0xFF041017u, 145), Math.Max(1f, w / 380f));
+        }
+
+        // Gunwale timber along the deck's left edge.
         Shapes.StrokeLine(canvas,
-            new ShapePoint(X(w, 0.391f), h), new ShapePoint(X(w, 0.707f), Y(h, 0.519f)),
-            pal.DeckPlank, Math.Max(2f, w / 90f));
+            new ShapePoint(X(w, 0.470f), h), new ShapePoint(X(w, 0.605f), Y(h, 0.585f)),
+            pal.DeckPlank, Math.Max(2f, w / 100f));
         Shapes.StrokeLine(canvas,
-            new ShapePoint(X(w, 0.395f), h), new ShapePoint(X(w, 0.709f), Y(h, 0.515f)),
+            new ShapePoint(X(w, 0.476f), h), new ShapePoint(X(w, 0.610f), Y(h, 0.585f)),
             Blend.WithAlpha(pal.GunwaleLight, 140), Math.Max(1f, w / 380f));
-        Shapes.StrokeLine(canvas,
-            new ShapePoint(X(w, 0.403f), h), new ShapePoint(X(w, 0.715f), Y(h, 0.512f)),
-            Blend.WithAlpha(pal.LanternHalo, 107), Math.Max(1f, w / 500f));
 
         // Iron bollard and coiled rope on the deck.
         int bolX = X(w, 0.677f);
@@ -620,14 +654,10 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         // Warm cone from the lantern across the deck toward the Bosun.
         if (light > 0f)
         {
-            Span<ShapePoint> conePts = stackalloc ShapePoint[4];
-            conePts[0] = new ShapePoint(lanternCx - (int)(0.020f * w), Y(h, 0.304f));
-            conePts[1] = new ShapePoint(lanternCx + (int)(0.020f * w), Y(h, 0.359f));
-            conePts[2] = new ShapePoint(X(w, 0.937f), Y(h, 0.949f));
-            conePts[3] = new ShapePoint(X(w, 0.787f), Y(h, 0.949f));
-            Shapes.FillPolygon(canvas, conePts, Blend.WithAlpha(pal.LanternHalo, (byte)(36f * light * lanternGlow)));
+            Gradients.FillRadial(canvas, lanternCx, Y(h, 0.540f), Math.Max(4, (int)(0.270f * w)),
+                Blend.WithAlpha(pal.LanternHalo, (byte)(30f * light * lanternGlow)), Blend.Argb(0, 0xF0, 0xA1, 0x3A));
             Gradients.FillRadial(canvas, X(w, 0.667f), Y(h, 0.780f), Math.Max(2, (int)(0.174f * w)),
-                Blend.WithAlpha(pal.LanternHalo, (byte)(36f * light * lanternGlow)), Blend.Argb(0, 0xF0, 0xA1, 0x3A));
+                Blend.WithAlpha(pal.LanternHalo, (byte)(30f * light * lanternGlow)), Blend.Argb(0, 0xF0, 0xA1, 0x3A));
         }
 
         DrawLantern(canvas, lanternCx, lanternCy, unit, pal, light * lanternGlow);
@@ -697,8 +727,9 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 frame.MascotState,
                 timeSec,
                 ReducedMotion: frame.ReducedMotion,
-                ArtStyle: frame.MascotStyle);
+                ArtStyle: MascotArtStyle.HarborCel);
             _mascot.Render(canvas, mascotScene, dest, stackPx);
+            GradeMascot(canvas, dest);
         }
 
         // Rain flecks drifting down the left and center, outside the pockets.
@@ -731,6 +762,48 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 float alpha = (0.06f + (ny * 0.14f)) * particles;
                 Shapes.StrokeLine(canvas, new ShapePoint(rx, ry), new ShapePoint(ex, ey),
                     Blend.WithAlpha(rc, (byte)(alpha * 255f)), Math.Max(1f, w / 600f));
+            }
+        }
+    }
+
+    private static void GradeMascot(Canvas canvas, Rect dest)
+    {
+        int x0 = Math.Max(0, dest.X);
+        int y0 = Math.Max(0, dest.Y);
+        int x1 = Math.Min(canvas.Width, dest.Right);
+        int y1 = Math.Min(canvas.Height, dest.Bottom);
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                int index = (y * width) + x;
+                uint pixel = pixels[index];
+                uint alpha = pixel >> 24;
+                if (alpha == 0)
+                {
+                    continue;
+                }
+
+                byte r = (byte)((pixel >> 16) & 0xFFu);
+                byte g = (byte)((pixel >> 8) & 0xFFu);
+                byte b = (byte)(pixel & 0xFFu);
+                if (r > 205 && g > 200 && b > 190)
+                {
+                    // Knock the bright white rim down to the amber deck palette.
+                    r = (byte)(r * 0.66f);
+                    g = (byte)(g * 0.60f);
+                    b = (byte)(b * 0.48f);
+                }
+                else
+                {
+                    r = (byte)Math.Min(255f, (r * 0.84f) + 4f);
+                    g = (byte)Math.Min(255f, (g * 0.80f) + 2f);
+                    b = (byte)(b * 0.76f);
+                }
+
+                pixels[index] = (alpha << 24) | ((uint)r << 16) | ((uint)g << 8) | b;
             }
         }
     }

@@ -14,6 +14,9 @@ public enum CellFallbackMode : byte
 
     /// <summary>Braille linework: 2x4 binary dots per cell, for thin lines and hatches.</summary>
     Braille = 1,
+
+    /// <summary>Quadrant blocks: 2x2 adaptive two-color subpixels per cell (sharper than half-block).</summary>
+    Quadrant = 2,
 }
 
 /// <summary>
@@ -156,6 +159,10 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
         {
             RenderBraille(source, destination, clipped, options.TrueColor, intensity);
         }
+        else if (options.Mode == CellFallbackMode.Quadrant)
+        {
+            RenderQuadrant(source, destination, clipped, options.TrueColor, intensity);
+        }
         else
         {
             RenderHalfBlock(source, destination, clipped, options.TrueColor, intensity);
@@ -238,6 +245,165 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
                 }
             }
         }
+    }
+
+    private static readonly int[] QuadrantRunes =
+    [
+        0x20, 0x2598, 0x259D, 0x2580, 0x2596, 0x258C, 0x259E, 0x259B,
+        0x2597, 0x259A, 0x2590, 0x259C, 0x2584, 0x2599, 0x259F, 0x2588,
+    ];
+
+    private static void RenderQuadrant(Canvas source, ScreenBuffer destination, Rect clipped, bool trueColor, float intensity)
+    {
+        int subW = Math.Max(1, source.Width / (clipped.Width * 2));
+        int subH = Math.Max(1, source.Height / (clipped.Height * 2));
+        Span<uint> colors = stackalloc uint[4];
+        Span<int> alphas = stackalloc int[4];
+        for (int cy = 0; cy < clipped.Height; cy++)
+        {
+            int destY = clipped.Y + cy;
+            for (int cx = 0; cx < clipped.Width; cx++)
+            {
+                int destX = clipped.X + cx;
+                int visibleCount = 0;
+                for (int qy = 0; qy < 2; qy++)
+                {
+                    for (int qx = 0; qx < 2; qx++)
+                    {
+                        int index = (qy * 2) + qx;
+                        (uint Rgb, int Alpha) sample = AverageBlock(
+                            source,
+                            ((cx * 2) + qx) * subW,
+                            ((cy * 2) + qy) * subH,
+                            subW,
+                            subH);
+                        alphas[index] = sample.Alpha;
+                        colors[index] = sample.Rgb;
+                        if (Visible(sample.Alpha, (destX * 2) + qx, (destY * 2) + qy))
+                        {
+                            visibleCount++;
+                        }
+                    }
+                }
+
+                if (visibleCount == 0)
+                {
+                    WriteCell(destination, destX, destY, Space, PackedColor.Default, PackedColor.Default);
+                    continue;
+                }
+
+                // Farthest pair of quadrant colors becomes the fg/bg prototypes,
+                // then each quadrant joins its nearer prototype. Two colors per
+                // cell keep truecolor while doubling horizontal detail.
+                int first = -1;
+                int second = -1;
+                long best = -1;
+                for (int a = 0; a < 4; a++)
+                {
+                    for (int b = a + 1; b < 4; b++)
+                    {
+                        long dist = ColorDistance(colors[a], colors[b]);
+                        if (dist > best)
+                        {
+                            best = dist;
+                            first = a;
+                            second = b;
+                        }
+                    }
+                }
+
+                if (first < 0 || second < 0 || best < 36)
+                {
+                    uint avg = AverageColors(colors, 0, 15);
+                    WriteCell(destination, destX, destY, Space, PackedColor.Default,
+                        Pack(avg, trueColor, intensity, destX, destY));
+                    continue;
+                }
+
+                uint protoA = colors[first];
+                uint protoB = colors[second];
+                int maskA = 0;
+                long ar = 0, ag = 0, ab = 0, aCount = 0;
+                long br = 0, bg = 0, bb = 0, bCount = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    if (!Visible(alphas[i], (destX * 2) + (i & 1), (destY * 2) + (i >> 1)))
+                    {
+                        continue;
+                    }
+
+                    if (ColorDistance(colors[i], protoA) <= ColorDistance(colors[i], protoB))
+                    {
+                        maskA |= 1 << i;
+                        ar += Blend.RedOf(colors[i]);
+                        ag += Blend.GreenOf(colors[i]);
+                        ab += Blend.BlueOf(colors[i]);
+                        aCount++;
+                    }
+                    else
+                    {
+                        br += Blend.RedOf(colors[i]);
+                        bg += Blend.GreenOf(colors[i]);
+                        bb += Blend.BlueOf(colors[i]);
+                        bCount++;
+                    }
+                }
+
+                if (maskA == 0 || maskA == 15 || aCount == 0 || bCount == 0)
+                {
+                    uint avg = AverageColors(colors, 0, 15);
+                    WriteCell(destination, destX, destY, Space, PackedColor.Default,
+                        Pack(avg, trueColor, intensity, destX, destY));
+                    continue;
+                }
+
+                uint fgArgb = Blend.Argb(0xFF, (byte)(ar / aCount), (byte)(ag / aCount), (byte)(ab / aCount));
+                uint bgArgb = Blend.Argb(0xFF, (byte)(br / bCount), (byte)(bg / bCount), (byte)(bb / bCount));
+                var glyph = new Rune(QuadrantRunes[maskA]);
+                int qx0 = destX * 2;
+                int qy0 = destY * 2;
+                WriteCell(
+                    destination,
+                    destX,
+                    destY,
+                    glyph,
+                    Pack(fgArgb, trueColor, intensity, qx0, qy0),
+                    Pack(bgArgb, trueColor, intensity, qx0, qy0 + 1));
+            }
+        }
+    }
+
+    private static long ColorDistance(uint a, uint b)
+    {
+        long dr = Blend.RedOf(a) - Blend.RedOf(b);
+        long dg = Blend.GreenOf(a) - Blend.GreenOf(b);
+        long db = Blend.BlueOf(a) - Blend.BlueOf(b);
+        return (dr * dr) + (dg * dg) + (db * db);
+    }
+
+    private static uint AverageColors(ReadOnlySpan<uint> colors, int start, int end)
+    {
+        long r = 0, g = 0, b = 0;
+        int count = 0;
+        for (int i = start; i < end && i < colors.Length; i++)
+        {
+            if (colors[i] == 0)
+            {
+                continue;
+            }
+
+            r += Blend.RedOf(colors[i]);
+            g += Blend.GreenOf(colors[i]);
+            b += Blend.BlueOf(colors[i]);
+            count++;
+        }
+
+        if (count == 0)
+        {
+            return 0;
+        }
+
+        return Blend.Argb(0xFF, (byte)(r / count), (byte)(g / count), (byte)(b / count));
     }
 
     private static void RenderBraille(Canvas source, ScreenBuffer destination, Rect clipped, bool trueColor, float intensity)

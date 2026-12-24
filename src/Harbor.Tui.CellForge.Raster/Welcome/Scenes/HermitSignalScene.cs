@@ -12,7 +12,10 @@ public readonly record struct HermitSignalMotion(
     float SubmarineBob,
     float KelpSway,
     float RadioFlicker,
-    float CausticPhase);
+    float CausticPhase,
+    float WaterPhase = 0f,
+    float SubmarineTravel = 0.3f,
+    float FishPhase = 0f);
 
 /// <summary>Metadata for one animatable scene layer.</summary>
 public readonly record struct HermitSignalLayer(string Id, string Hook, bool Animated, bool ReducedMotionStatic);
@@ -103,7 +106,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     {
         if (reducedMotion)
         {
-            return default;
+            return new HermitSignalMotion(0f, 0f, 0f, 0f, 0f, WaterPhase: 0f, SubmarineTravel: 0.30f, FishPhase: 0f);
         }
 
         float t = timeMs / 1000f;
@@ -112,7 +115,10 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             SubmarineBob: MathF.Sin(t * 0.9f),
             KelpSway: MathF.Sin(t * 0.7f),
             RadioFlicker: 0.5f + (0.5f * MathF.Sin(t * 3.1f)),
-            CausticPhase: (t % 12f) / 12f);
+            CausticPhase: (t % 12f) / 12f,
+            WaterPhase: (t % 6.0f) / 6.0f,
+            SubmarineTravel: (((t % 20f) + 20f) % 20f) / 20f,
+            FishPhase: (t % 17.0f) / 17.0f);
     }
 
     /// <summary>Scales a design-space rect to a canvas of the given size.</summary>
@@ -139,7 +145,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         HermitSignalMotion motion = ResolveMotion(frame.TimeMs, frame.ReducedMotion);
 
         canvas.Clear(0xFF070A18u);
-        DrawWater(canvas, view, water);
+        DrawWater(canvas, view, water, motion.WaterPhase);
 
         DrawShafts(canvas, view, light, motion);
         DrawCaustics(canvas, view, light, motion);
@@ -155,7 +161,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         DrawKelp(canvas, view, motion);
-        DrawDetails(canvas, view, particles);
+        DrawDetails(canvas, view, particles, motion.FishPhase);
 
         if (mascot > 0.01f)
         {
@@ -184,7 +190,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         Glow.Bloom(canvas, scratch, radius, 150, 0.24f * intensity, rows);
     }
 
-    private static void DrawWater(Canvas canvas, in View v, float water)
+    private static void DrawWater(Canvas canvas, in View v, float water, float waterPhase)
     {
         float w = 0.35f + (0.65f * water);
         Gradients.FillLinear(canvas, v.R(0, 0, 747, 68), v.P(0, 0), v.P(0, 68), 0xFF070A18u, Blend.Lerp(0xFF070A18u, 0xFF17435Au, w));
@@ -193,13 +199,17 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         Gradients.FillLinear(canvas, v.R(0, 168, 747, 120), v.P(0, 168), v.P(0, 288), A(0xFF0F4C62u, w), A(0xFF0D2B4Cu, w));
         Gradients.FillLinear(canvas, v.R(0, 288, 747, 124), v.P(0, 288), v.P(0, 412), A(0xFF111C3Au, w), A(0xFF090D1Eu, w));
 
+        float phase = waterPhase * MathF.Tau;
         Span<ShapePoint> wave = stackalloc ShapePoint[48];
         for (int k = 0; k < 3; k++)
         {
             int count = 0;
             for (float x = -10f; x <= 757f; x += 16f)
             {
-                float y = 64f + (MathF.Sin((x * 0.045f) + (k * 1.4f)) * 2.2f) + (k * 2.2f);
+                float y = 64f
+                    + (MathF.Sin((x * 0.045f) + phase + (k * 1.4f)) * 2.8f)
+                    + (MathF.Sin((x * 0.019f) - (phase * 0.65f) + (k * 0.8f)) * 1.3f)
+                    + (k * 2.2f);
                 wave[count++] = v.P(x, y);
             }
 
@@ -219,7 +229,9 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             int count = 0;
             for (float x = -10f; x <= 757f; x += 24f)
             {
-                float y = yy + (MathF.Sin((x * 0.022f) + (i * 0.8f)) * 3f);
+                float y = yy
+                    + (MathF.Sin((x * 0.022f) + phase + (i * 0.8f)) * 3.2f)
+                    + (MathF.Sin((x * 0.011f) - (phase * 0.5f) + i) * 1.4f);
                 band[count++] = v.P(x, y);
             }
 
@@ -334,7 +346,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         }
     }
 
-    private static void DrawDetails(Canvas canvas, in View v, float particles)
+    private static void DrawDetails(Canvas canvas, in View v, float particles, float fishPhase)
     {
         Span<ShapePoint> star = stackalloc ShapePoint[10];
         const float StarX = 690f;
@@ -360,9 +372,11 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             Shapes.FillCircle(canvas, v.X(StarX + (7f * MathF.Cos(ang))), v.Y(StarY + (5f * MathF.Sin(ang))), v.Rad(1.3f), A(0xFFF2E4C5u, 0.8f));
         }
 
-        (float X, float Y, float Scale)[] fish = [(66f, 250f, 1f), (104f, 272f, 0.72f), (708f, 178f, 0.8f)];
-        foreach ((float fx, float fy, float s) in fish)
+        (float X, float Y, float Scale, float Speed)[] fish = [(66f, 250f, 1f, 1f), (104f, 272f, 0.72f, 0.72f), (708f, 178f, 0.8f, 0.86f)];
+        foreach ((float baseX, float baseY, float s, float speed) in fish)
         {
+            float fx = ((baseX + (fishPhase * 760f * speed)) % 760f);
+            float fy = baseY + (MathF.Sin((fishPhase * MathF.Tau * 2f) + baseX) * 4f);
             Span<ShapePoint> body =
             [
                 v.P(fx - (12f * s), fy), v.P(fx, fy - (5f * s)), v.P(fx + (13f * s), fy), v.P(fx, fy + (5f * s)),
@@ -412,48 +426,51 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static void DrawSubmarine(Canvas canvas, in View v, float light, HermitSignalMotion motion)
     {
-        float cx = 185f;
-        float cy = 186f + (motion.SubmarineBob * 1.6f);
+        float travel = Math.Clamp(motion.SubmarineTravel, 0f, 1f);
+        float cx = -92f + (travel * (BaseWidth + 184f));
+        float cy = 174f + (motion.SubmarineBob * 1.6f);
+        float dx = cx - 185f;
         if (light > 0.01f)
         {
             Gradients.FillRadial(canvas, v.X(cx), v.Y(cy), v.Rad(120), A(0xFF56D5C6u, 0.12f * light), A(0xFF56D5C6u, 0f));
         }
 
-        Shapes.StrokeLine(canvas, v.P(116, cy), v.P(98, cy), 0xFF090B18u, v.W(7f));
-        Shapes.StrokeLine(canvas, v.P(116, cy), v.P(98, cy), A(0xFF56D5C6u, 0.75f), v.W(2.2f));
+        // Soft wake trails behind the moving boat.
+        Shapes.StrokeLine(canvas, v.P(116 + dx, cy), v.P(88 + dx, cy), A(0xFF090B18u, 0.55f), v.W(9f));
+        Shapes.StrokeLine(canvas, v.P(116 + dx, cy), v.P(88 + dx, cy), A(0xFF56D5C6u, 0.65f), v.W(2.2f));
         float[] finAngles = [-0.7f, 0f, 0.7f];
         Span<ShapePoint> fin = stackalloc ShapePoint[4];
         Span<ShapePoint> local = [new(0, -2), new(-12, -7), new(-12, 7), new(0, 2)];
         foreach (float a in finAngles)
         {
             float c = MathF.Cos(a);
-            float s = MathF.Sin(a);
+            float sn = MathF.Sin(a);
             for (int i = 0; i < 4; i++)
             {
-                fin[i] = v.P(100f + (local[i].X * c) - (local[i].Y * s), cy + (local[i].X * s) + (local[i].Y * c));
+                fin[i] = v.P(100f + dx + (local[i].X * c) - (local[i].Y * sn), cy + (local[i].X * sn) + (local[i].Y * c));
             }
 
             Shapes.FillPolygon(canvas, fin, 0xFF1B6C75u);
             Shapes.StrokePolyline(canvas, [fin[1], fin[0], fin[2], fin[3]], 0xFF090B18u, v.W(2f));
         }
 
-        Shapes.FillCapsule(canvas, v.R(122, cy - 23, 118, 46), 0xFF090B18u);
-        Shapes.FillCapsule(canvas, v.R(125, cy - 20, 112, 40), 0xFF1D4D5Eu);
-        Shapes.FillCapsule(canvas, v.R(131, cy - 19, 96, 13), A(0xFF3C7780u, 0.75f));
-        Shapes.FillCapsule(canvas, v.R(132, cy + 7, 98, 12), A(0xFF0B2238u, 0.55f));
+        Shapes.FillCapsule(canvas, v.R(122 + (int)dx, cy - 23, 118, 46), 0xFF090B18u);
+        Shapes.FillCapsule(canvas, v.R(125 + (int)dx, cy - 20, 112, 40), 0xFF1D4D5Eu);
+        Shapes.FillCapsule(canvas, v.R(131 + (int)dx, cy - 19, 96, 13), A(0xFF3C7780u, 0.75f));
+        Shapes.FillCapsule(canvas, v.R(132 + (int)dx, cy + 7, 98, 12), A(0xFF0B2238u, 0.55f));
         Span<ShapePoint> tower =
         [
-            v.P(186, cy - 22), v.P(196, cy - 42), v.P(224, cy - 42), v.P(238, cy - 22),
+            v.P(186 + dx, cy - 22), v.P(196 + dx, cy - 42), v.P(224 + dx, cy - 42), v.P(238 + dx, cy - 22),
         ];
         Shapes.FillPolygon(canvas, tower, 0xFF090B18u);
         Span<ShapePoint> towerInner =
         [
-            v.P(190, cy - 23), v.P(198, cy - 38), v.P(222, cy - 38), v.P(233, cy - 23),
+            v.P(190 + dx, cy - 23), v.P(198 + dx, cy - 38), v.P(222 + dx, cy - 38), v.P(233 + dx, cy - 23),
         ];
         Shapes.FillPolygon(canvas, towerInner, 0xFF275D6Au);
-        StrokePath(canvas, v, [new(210, cy - 40), new(210, cy - 55), new(222, cy - 55)], 0xFF090B18u, 3.2f);
-        Shapes.FillCircle(canvas, v.X(210), v.Y(cy - 40), v.Rad(2.4f), A(0xFFE75A3Fu, 0.95f));
-        StrokePath(canvas, v, [new(150, cy - 23), new(240, cy - 23)], A(0xFFF2E4C5u, 0.45f), 1.2f);
+        StrokePath(canvas, v, [new(210 + dx, cy - 40), new(210 + dx, cy - 55), new(222 + dx, cy - 55)], 0xFF090B18u, 3.2f);
+        Shapes.FillCircle(canvas, v.X(210 + dx), v.Y(cy - 40), v.Rad(2.4f), A(0xFFE75A3Fu, 0.95f));
+        StrokePath(canvas, v, [new(150 + dx, cy - 23), new(240 + dx, cy - 23)], A(0xFFF2E4C5u, 0.45f), 1.2f);
 
         (float Px, uint Color)[] portholes =
         [
@@ -463,25 +480,25 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         ];
         foreach ((float px, uint color) in portholes)
         {
-            Shapes.FillCircle(canvas, v.X(px), v.Y(cy - 1), v.Rad(8.5f), 0xFF090B18u);
-            Shapes.FillCircle(canvas, v.X(px), v.Y(cy - 1), v.Rad(6.8f), A(color, 0.95f * MathF.Max(light, 0.35f)));
-            Shapes.FillCircle(canvas, v.X(px), v.Y(cy - 1), v.Rad(4.2f), A(0xFF183347u, 0.65f));
-            Shapes.FillCircle(canvas, v.X(px - 2.2f), v.Y(cy - 3.4f), v.Rad(1.8f), A(0xFFFFFFFFu, 0.8f));
+            Shapes.FillCircle(canvas, v.X(px + dx), v.Y(cy - 1), v.Rad(8.5f), 0xFF090B18u);
+            Shapes.FillCircle(canvas, v.X(px + dx), v.Y(cy - 1), v.Rad(6.8f), A(color, 0.95f * MathF.Max(light, 0.35f)));
+            Shapes.FillCircle(canvas, v.X(px + dx), v.Y(cy - 1), v.Rad(4.2f), A(0xFF183347u, 0.65f));
+            Shapes.FillCircle(canvas, v.X(px + dx - 2.2f), v.Y(cy - 3.4f), v.Rad(1.8f), A(0xFFFFFFFFu, 0.8f));
         }
 
-        Shapes.FillCircle(canvas, v.X(244), v.Y(cy + 2), v.Rad(3.2f), A(0xFFB7E36Au, 0.9f * light));
+        Shapes.FillCircle(canvas, v.X(244 + dx), v.Y(cy + 2), v.Rad(3.2f), A(0xFFB7E36Au, 0.9f * light));
         for (int i = 0; i < 3; i++)
         {
             float phase = (motion.SonarPhase + (i * 0.3f)) % 1f;
             float radius = 42f + (phase * 76f);
             float alpha = (1f - phase) * 0.4f * light;
-            StrokeArc(canvas, v, 244f, cy + 2f, radius, -0.55f, 0.35f, A(0xFFB7E36Au, alpha), v.W(1.6f));
+            StrokeArc(canvas, v, 244f + dx, cy + 2f, radius, -0.55f, 0.35f, A(0xFFB7E36Au, alpha), v.W(1.6f));
         }
 
-        StrokePath(canvas, v, [new(136, cy - 17), new(164, cy - 22), new(196, cy - 20), new(224, cy - 15)], A(0xFF9FE0DCu, 0.38f), 1.6f);
+        StrokePath(canvas, v, [new(136 + dx, cy - 17), new(164 + dx, cy - 22), new(196 + dx, cy - 20), new(224 + dx, cy - 15)], A(0xFF9FE0DCu, 0.38f), 1.6f);
         for (int i = 0; i < 8; i++)
         {
-            float x = 132f + (Grain.Noise01(i, 7, 0x51A4u) * 88f);
+            float x = 132f + dx + (Grain.Noise01(i, 7, 0x51A4u) * 88f);
             float y = cy + 10f + (Grain.Noise01(i, 13, 0x51A4u) * 8f);
             float len = 4f + (Grain.Noise01(i, 19, 0x51A4u) * 5f);
             Shapes.StrokeLine(canvas, v.P(x, y), v.P(x + len, y - 2f), A(0xFF5A7D58u, 0.55f), v.W(1.2f));

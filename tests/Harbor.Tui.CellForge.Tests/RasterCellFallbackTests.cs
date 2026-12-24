@@ -59,6 +59,27 @@ public sealed class RasterCellFallbackTests
     }
 
     [Test]
+    public async Task Quadrant_CarriesTwoByTwoTruecolorDetail()
+    {
+        var source = new Canvas(8, 8);
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 8; x++)
+            {
+                source.SetPixel(x, y, x < 4 ? Red : Blue);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        var options = new CellFallbackOptions(CellFallbackMode.Quadrant, TrueColor: true, ReducedMotion: false, Intensity: 1f);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), options);
+        EngineCells.Cell cell = dest.Get(0, 0);
+        await Assert.That(cell.Rune is 0x258C or 0x2590).IsTrue();
+        await Assert.That(EngineCells.PackedColor.FromRaw(cell.Fg).IsRgb).IsTrue();
+        await Assert.That(EngineCells.PackedColor.FromRaw(cell.Bg).IsRgb).IsTrue();
+    }
+
+    [Test]
     public async Task HalfBlock_TransparentSourceStaysBlank()
     {
         var source = new Canvas(8, 8);

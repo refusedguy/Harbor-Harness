@@ -65,8 +65,10 @@ public sealed class WelcomeTransitionController
     private EffectKey _key;
     private bool _active;
     private float _durationMs = DefaultDurationMs;
+    private WelcomeTransitionStyle _style = WelcomeTransitionStyle.Defocus;
     private uint[] _softTop = [];
     private uint[] _softBottom = [];
+    private static readonly byte[] Bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
     /// <summary>Creates an idle controller with its reusable snapshot buffer.</summary>
     public WelcomeTransitionController()
@@ -125,10 +127,11 @@ public sealed class WelcomeTransitionController
         ScreenSession session,
         WelcomeTransitionLayout layout,
         bool reducedMotion,
-        float? durationMs = null)
+        float? durationMs = null,
+        WelcomeTransitionStyle style = WelcomeTransitionStyle.Defocus)
     {
         ArgumentNullException.ThrowIfNull(session);
-        return Begin(session, session.Back, layout, reducedMotion, durationMs);
+        return Begin(session, session.Back, layout, reducedMotion, durationMs, style);
     }
 
     /// <summary>
@@ -142,12 +145,14 @@ public sealed class WelcomeTransitionController
         EngineCells.ScreenBuffer welcomeSnapshotSource,
         WelcomeTransitionLayout layout,
         bool reducedMotion,
-        float? durationMs = null)
+        float? durationMs = null,
+        WelcomeTransitionStyle style = WelcomeTransitionStyle.Defocus)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(welcomeSnapshotSource);
         Cancel(session);
 
+        _style = style;
         LastWasReducedMotion = reducedMotion;
         _durationMs = reducedMotion ? ReducedMotionDurationMs : ClampDuration(durationMs ?? DefaultDurationMs);
         _crossfade.Timer.Ease = Ease.SineInOut;
@@ -225,10 +230,8 @@ public sealed class WelcomeTransitionController
 
         uint bgRaw = ChatPalette.Bg.Value;
         EngineCells.Cell blank = EngineCells.Cell.FromRaw(' ', bgRaw, bgRaw, 0, EngineCells.Cell.Narrow);
-        // Overlap a fast welcome fade-out (0–42%) with the workspace reveal
-        // (12–100%) so the canvas never sits empty between them.
-        float welcomeFade = Phase(p, 0f, 0.42f);
-        float workspaceFade = Phase(p, 0.12f, 1f);
+        int cols = snapshot.Cols;
+        int rows = snapshot.Rows;
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -237,6 +240,61 @@ public sealed class WelcomeTransitionController
                 if (dest.Width == EngineCells.Cell.WSkip)
                 {
                     continue;
+                }
+
+                float welcomeFade;
+                float workspaceFade;
+                if (_style == WelcomeTransitionStyle.Defocus)
+                {
+                    // Overlap a fast welcome fade-out with the workspace reveal
+                    // so the canvas never sits empty between them.
+                    welcomeFade = Phase(p, 0f, 0.42f);
+                    workspaceFade = Phase(p, 0.12f, 1f);
+                }
+                else
+                {
+                    float fx = cols > 1 ? x / (float)(cols - 1) : 0f;
+                    float fy = rows > 1 ? y / (float)(rows - 1) : 0f;
+                    switch (_style)
+                    {
+                        case WelcomeTransitionStyle.Dissolve:
+                        {
+                            float threshold = (Bayer4[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
+                            float local = Math.Clamp((p * 1.35f) - (threshold * 0.35f), 0f, 1f);
+                            welcomeFade = Phase(local, 0f, 0.45f);
+                            workspaceFade = Phase(local, 0.22f, 1f);
+                            break;
+                        }
+                        case WelcomeTransitionStyle.Wipe:
+                        {
+                            const float edge = 0.16f;
+                            float local = Math.Clamp(((p * (1f + edge)) - fx) / edge, 0f, 1f);
+                            welcomeFade = Phase(p, 0f, 0.72f);
+                            workspaceFade = local;
+                            break;
+                        }
+                        case WelcomeTransitionStyle.Iris:
+                        {
+                            const float edge = 0.18f;
+                            float dx = (fx - 0.5f) * 2f;
+                            float dy = (fy - 0.5f) * 2f;
+                            float dist = MathF.Sqrt((dx * dx) + (dy * dy)) / 1.41421356f;
+                            float local = Math.Clamp(((p * (1f + edge)) - dist) / edge, 0f, 1f);
+                            welcomeFade = Phase(p, 0f, 0.74f);
+                            workspaceFade = local;
+                            break;
+                        }
+                        default:
+                        {
+                            // Slide: workspace rises from the bottom with a soft edge.
+                            const float edge = 0.16f;
+                            float pos = 1f - fy;
+                            float local = Math.Clamp(((p * (1f + edge)) - pos) / edge, 0f, 1f);
+                            welcomeFade = Phase(p, 0f, 0.72f);
+                            workspaceFade = local;
+                            break;
+                        }
+                    }
                 }
 
                 EngineCells.Cell snap = SnapshotCell(snapshot, x, y);

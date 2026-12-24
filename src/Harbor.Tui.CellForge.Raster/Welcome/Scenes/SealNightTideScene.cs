@@ -206,7 +206,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
     public static Rect GetMascotPixelRect(int pixelWidth, int pixelHeight, float bobFraction = 0f)
     {
         int x = X(pixelWidth, 0.055f);
-        int y = Y(pixelHeight, 0.325f) + (int)MathF.Round(bobFraction * pixelHeight);
+        int y = Y(pixelHeight, 0.415f) + (int)MathF.Round(bobFraction * pixelHeight * 0.35f);
         int width = Math.Max(16, X(pixelWidth, 0.290f));
         int height = Math.Max(16, Y(pixelHeight, 0.270f));
         return new Rect(x, y, width, height);
@@ -513,6 +513,19 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
                 Shapes.FillRect(canvas, new Rect(cxr - (segW / 2), yy, segW, Math.Max(1, h / 300)), Blend.WithAlpha(rc, (byte)(fade * 255f)));
             }
         }
+
+        // Low tidal rock under the seal: the mascot perches on the waterline
+        // instead of floating in the night sky.
+        Span<ShapePoint> perch = stackalloc ShapePoint[6];
+        perch[0] = new ShapePoint(X(w, 0.035f), Y(h, 0.695f) + bobWavePx);
+        perch[1] = new ShapePoint(X(w, 0.068f), Y(h, 0.618f) + bobWavePx);
+        perch[2] = new ShapePoint(X(w, 0.145f), Y(h, 0.598f) + bobWavePx);
+        perch[3] = new ShapePoint(X(w, 0.238f), Y(h, 0.617f) + bobWavePx);
+        perch[4] = new ShapePoint(X(w, 0.282f), Y(h, 0.678f) + bobWavePx);
+        perch[5] = new ShapePoint(X(w, 0.205f), Y(h, 0.706f) + bobWavePx);
+        Shapes.FillPolygon(canvas, perch, 0xFF081521u);
+        Shapes.StrokePolyline(canvas, perch[..6], Blend.WithAlpha(pal.SealShade, 190), Math.Max(1f, w / 360f));
+        Shapes.FillRect(canvas, new Rect(X(w, 0.055f), Y(h, 0.690f) + bobWavePx, Math.Max(1, X(w, 0.16f)), Math.Max(1, h / 190)), Blend.WithAlpha(pal.FoamShade, 150));
 
         // Reaching flipper from the mascot shoulder down to the lantern handle.
         Span<ShapePoint> armPts = stackalloc ShapePoint[5];
