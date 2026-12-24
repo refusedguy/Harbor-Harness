@@ -881,7 +881,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             Shapes.FillRect(canvas, new Rect(px - postHalf, top, postW, Math.Max(3, bot - top)), pal.RailIron);
             Shapes.FillRect(canvas, new Rect(px - postHalf - Math.Max(1, postW / 4), top - capH, postW + Math.Max(2, postW / 2), capH), pal.RailIron);
             Shapes.FillRect(canvas,
-                new Rect(px - postHalf, top, Math.Max(1, w / 760f), Math.Max(3, bot - top)),
+                new Rect(px - postHalf, top, Math.Max(1, w / 760), Math.Max(3, bot - top)),
                 Blend.WithAlpha(pal.RailAmber, (byte)Math.Clamp(85f * rootLight, 45f, 110f)));
         }
     }

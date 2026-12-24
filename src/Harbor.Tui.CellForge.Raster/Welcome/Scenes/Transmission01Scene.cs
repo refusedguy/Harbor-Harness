@@ -256,9 +256,9 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         FillSkyGlow(v, 1140f, 500f, 460f, p.BulbHalo, 0.06f * glow);
         FillSkyGlow(v, 1180f, 330f, 420f, p.Ultramarine, 0.12f * glow);
 
-        if (frame.Layers.Light > 0.01f && Blend.AlphaOf(frame.Accent) > 0)
+        uint accent = Palette.ArgbOf(frame.Accent, 255);
+        if (frame.Layers.Light > 0.01f && Blend.AlphaOf(accent) > 0)
         {
-            uint accent = Palette.ArgbOf(frame.Accent, 255);
             FillSkyGlow(v, 1494f, 30f, 320f, accent, 0.10f * light);
         }
     }

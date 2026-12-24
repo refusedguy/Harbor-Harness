@@ -438,8 +438,8 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         int hazeY = horizonY - hazeH;
         Gradients.FillLinear(canvas, new Rect(0, hazeY, w, hazeH),
             new ShapePoint(0, hazeY), new ShapePoint(0, horizonY),
-            Blend.WithAlpha(pal.SkyHorizon, 0f),
-            Blend.WithAlpha(pal.HorizonStrip, 0.26f + (0.20f * lightK)));
+            Alpha(pal.SkyHorizon, 0f),
+            Alpha(pal.HorizonStrip, 0.26f + (0.20f * lightK)));
 
         for (int i = 0; i < CloudBands.Length; i++)
         {
@@ -448,8 +448,8 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
             float cy = Y(h, cy01);
             float rx = MathF.Max(2f, 0.5f * cw01 * w);
             float ry = MathF.Max(2f, 0.5f * ch01 * h);
-            FillEllipse(canvas, cx, cy, rx, ry, Blend.WithAlpha(pal.SkyBand3, ca * 0.85f));
-            FillEllipse(canvas, cx - (rx * 0.12f), cy - (ry * 0.42f), rx * 0.66f, ry * 0.42f, Blend.WithAlpha(pal.SkyHorizon, ca * 0.35f));
+            FillEllipse(canvas, cx, cy, rx, ry, Alpha(pal.SkyBand3, ca * 0.85f));
+            FillEllipse(canvas, cx - (rx * 0.12f), cy - (ry * 0.42f), rx * 0.66f, ry * 0.42f, Alpha(pal.SkyHorizon, ca * 0.35f));
         }
     }
 
@@ -532,7 +532,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         }
     }
 
-    private static void DrawMoon(
+    private void DrawMoon(
         Canvas canvas,
         SealNightTidePalette pal,
         int cx,
@@ -567,7 +567,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
     private static void DrawHorizon(Canvas canvas, SealNightTidePalette pal, int w, int h, int horizonY, float lightK, float u)
     {
         Shapes.FillRect(canvas, new Rect(0, horizonY - Math.Max(1, (int)(2f * u)), w, Math.Max(1, (int)(3f * u))), Blend.WithAlpha(pal.HorizonStrip, 150));
-        FillFractionPolygon(canvas, HeadlandPoints, w, h, 0, Blend.WithAlpha(pal.HarborSilhouette, 0.96f));
+        FillFractionPolygon(canvas, HeadlandPoints, w, h, 0, Alpha(pal.HarborSilhouette, 0.96f));
 
         for (int i = 0; i < HarborBlocks.Length; i++)
         {
@@ -683,10 +683,10 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         float u)
     {
         FillFractionPolygon(canvas, RockOuterPoints, w, h, 0, RockDark);
-        FillFractionPolygon(canvas, RockMidPoints, w, h, 0, Blend.WithAlpha(RockMid, 0.90f));
-        FillFractionPolygon(canvas, RockLitPoints, w, h, 0, Blend.WithAlpha(RockLit, 0.95f));
-        FillFractionPolygon(canvas, RockWarmFacePoints, w, h, 0, Blend.WithAlpha(pal.SealShade, 0.42f));
-        FillFractionPolygon(canvas, RockShadowPoints, w, h, 0, Blend.WithAlpha(RockShadow, 0.70f));
+        FillFractionPolygon(canvas, RockMidPoints, w, h, 0, Alpha(RockMid, 0.90f));
+        FillFractionPolygon(canvas, RockLitPoints, w, h, 0, Alpha(RockLit, 0.95f));
+        FillFractionPolygon(canvas, RockWarmFacePoints, w, h, 0, Alpha(pal.SealShade, 0.42f));
+        FillFractionPolygon(canvas, RockShadowPoints, w, h, 0, Alpha(RockShadow, 0.70f));
 
         StrokeFractionPolyline(canvas, RockRimPoints, w, h, Alpha(pal.WaveRim, 0.34f + (0.30f * lightK)), 2.8f * u);
         StrokeFractionPolyline(canvas, RockInnerRimPoints, w, h, Alpha(0xFFD6E7DBu, 0.18f + (0.16f * lightK)), 1.4f * u);
