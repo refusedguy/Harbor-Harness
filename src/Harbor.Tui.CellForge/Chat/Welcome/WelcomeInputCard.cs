@@ -195,9 +195,9 @@ public sealed class WelcomeInputCard
 
         var border = new CellStyle(ChatPalette.Accent, ChatPalette.Bg, StyleAttr.Bold);
         var body = new CellStyle(ChatPalette.Warning, ChatPalette.Bg, StyleAttr.Bold);
-        const string top = "╭────────────╮";
-        const string mid = "│ ✦ HARBOR ✦ │";
-        const string bottom = "╰────────────╯";
+        const string top = "+============+";
+        const string mid = "| ✦ HARBOR ✦ |";
+        const string bottom = "+============+";
         for (int i = 0; i < plateWidth; i++)
         {
             buffer.SetRune(startX + i, startY, new Rune(top[i]), in border);
