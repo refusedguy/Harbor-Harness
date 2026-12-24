@@ -2092,7 +2092,7 @@ internal sealed class MascotSdfRenderer
             {
                 MascotVisualState.Sleep => 0x3A1C08u,
                 MascotVisualState.ToolBash or MascotVisualState.Compacting => 0x3A1C08u,
-                _ => irisColor,
+                _ => EyeInkRgb,
             };
         float eyeLookX = scene.LookX * 0.016f;
         float eyeLookY = scene.LookY * 0.009f;
