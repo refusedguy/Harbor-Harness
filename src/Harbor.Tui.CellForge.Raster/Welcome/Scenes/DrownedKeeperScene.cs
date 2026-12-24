@@ -486,7 +486,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         float light,
         float lensGlow)
     {
-        Span<ShapePoint> land = stackalloc ShapePoint[HeadlandFarPoints.Length];
+        Span<ShapePoint> land = stackalloc ShapePoint[Math.Max(HeadlandFarPoints.Length, HeadlandNearPoints.Length)];
         for (int i = 0; i < HeadlandFarPoints.Length; i++)
         {
             land[i] = new ShapePoint(X(w, HeadlandFarPoints[i].X), Y(h, HeadlandFarPoints[i].Y));
