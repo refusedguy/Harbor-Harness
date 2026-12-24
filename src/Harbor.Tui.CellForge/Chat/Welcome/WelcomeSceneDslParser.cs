@@ -263,10 +263,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure(parsed.Error);
                         }
 
-                        if (parsed.Value != CurrentVersion)
+                        int version = parsed.Value;
+                        if (version != CurrentVersion)
                         {
                             return Result.Failure(
-                                $"unsupported schema version {parsed.Value.ToString(CultureInfo.InvariantCulture)} (supported: {CurrentVersion})");
+                                $"unsupported schema version {version.ToString(CultureInfo.InvariantCulture)} (supported: {CurrentVersion})");
                         }
 
                         seenVersion = true;
@@ -560,10 +561,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslScene>(raw.Error);
                         }
 
-                        if (!TryParseColorHex(raw.Value, out uint color))
+                        string tintText = raw.Value;
+                        if (!TryParseColorHex(tintText, out uint color))
                         {
                             return Result.Failure<WelcomeSceneDslScene>(
-                                $"invalid color '{raw.Value}' at {path}.tint (expected #RGB, #RRGGBB or #AARRGGBB)");
+                                $"invalid color '{tintText}' at {path}.tint (expected #RGB, #RRGGBB or #AARRGGBB)");
                         }
 
                         tint = color & 0xFFFFFFu;
@@ -578,10 +580,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslScene>(raw.Error);
                         }
 
-                        if (!TryParseSceneReducedMotion(raw.Value, out reducedMotion))
+                        string reducedMotionText = raw.Value;
+                        if (!TryParseSceneReducedMotion(reducedMotionText, out reducedMotion))
                         {
                             return Result.Failure<WelcomeSceneDslScene>(
-                                $"invalid reducedMotion '{raw.Value}' at {path}.reducedMotion (expected freeze or animate)");
+                                $"invalid reducedMotion '{reducedMotionText}' at {path}.reducedMotion (expected freeze or animate)");
                         }
 
                         break;
@@ -868,10 +871,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslCel>(raw.Error);
                         }
 
-                        if (!TryParseDither(raw.Value, out dither))
+                        string ditherText = raw.Value;
+                        if (!TryParseDither(ditherText, out dither))
                         {
                             return Result.Failure<WelcomeSceneDslCel>(
-                                $"invalid dither '{raw.Value}' at {path}.dither (expected none or bayer4)");
+                                $"invalid dither '{ditherText}' at {path}.dither (expected none or bayer4)");
                         }
 
                         break;
@@ -1038,10 +1042,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslKeepOut>(raw.Error);
                         }
 
-                        if (!TryParseSpace(raw.Value, out space))
+                        string spaceText = raw.Value;
+                        if (!TryParseSpace(spaceText, out space))
                         {
                             return Result.Failure<WelcomeSceneDslKeepOut>(
-                                $"invalid space '{raw.Value}' at {path}.space (expected normalized, pixels or referenceCells)");
+                                $"invalid space '{spaceText}' at {path}.space (expected normalized, pixels or referenceCells)");
                         }
 
                         break;
@@ -1146,10 +1151,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslElement>(raw.Error);
                         }
 
-                        if (!TryParseKind(raw.Value, out WelcomeSceneDslElementKind kind))
+                        string kindText = raw.Value;
+                        if (!TryParseKind(kindText, out WelcomeSceneDslElementKind kind))
                         {
                             return Result.Failure<WelcomeSceneDslElement>(
-                                $"unknown element kind '{raw.Value}' at {path}.kind (expected rect, ellipse, circle, polygon, polyline, line, stipple or ditherBand)");
+                                $"unknown element kind '{kindText}' at {path}.kind (expected rect, ellipse, circle, polygon, polyline, line, stipple or ditherBand)");
                         }
 
                         builder.Kind = kind;
@@ -1178,10 +1184,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslElement>(raw.Error);
                         }
 
-                        if (!TryParseSpace(raw.Value, out WelcomeSceneDslSpace space))
+                        string elementSpaceText = raw.Value;
+                        if (!TryParseSpace(elementSpaceText, out WelcomeSceneDslSpace space))
                         {
                             return Result.Failure<WelcomeSceneDslElement>(
-                                $"invalid space '{raw.Value}' at {path}.space (expected normalized, pixels or referenceCells)");
+                                $"invalid space '{elementSpaceText}' at {path}.space (expected normalized, pixels or referenceCells)");
                         }
 
                         builder.Space = space;
@@ -1512,10 +1519,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslElement>(raw.Error);
                         }
 
-                        if (!TryParseBandDirection(raw.Value, out WelcomeSceneDslBandDirection direction))
+                        string directionText = raw.Value;
+                        if (!TryParseBandDirection(directionText, out WelcomeSceneDslBandDirection direction))
                         {
                             return Result.Failure<WelcomeSceneDslElement>(
-                                $"invalid direction '{raw.Value}' at {path}.direction (expected vertical or horizontal)");
+                                $"invalid direction '{directionText}' at {path}.direction (expected vertical or horizontal)");
                         }
 
                         builder.Direction = direction;
@@ -1531,10 +1539,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslElement>(raw.Error);
                         }
 
-                        if (!TryParseDither(raw.Value, out WelcomeSceneDslDither dither))
+                        string elementDitherText = raw.Value;
+                        if (!TryParseDither(elementDitherText, out WelcomeSceneDslDither dither))
                         {
                             return Result.Failure<WelcomeSceneDslElement>(
-                                $"invalid dither '{raw.Value}' at {path}.dither (expected none or bayer4)");
+                                $"invalid dither '{elementDitherText}' at {path}.dither (expected none or bayer4)");
                         }
 
                         builder.Dither = dither;
@@ -1581,10 +1590,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslElement>(raw.Error);
                         }
 
-                        if (!TryParseElementReducedMotion(raw.Value, out WelcomeSceneDslElementReducedMotion reduced))
+                        string elementReducedText = raw.Value;
+                        if (!TryParseElementReducedMotion(elementReducedText, out WelcomeSceneDslElementReducedMotion reduced))
                         {
                             return Result.Failure<WelcomeSceneDslElement>(
-                                $"invalid reducedMotion '{raw.Value}' at {path}.reducedMotion (expected inherit, freeze, animate or hide)");
+                                $"invalid reducedMotion '{elementReducedText}' at {path}.reducedMotion (expected inherit, freeze, animate or hide)");
                         }
 
                         builder.ReducedMotion = reduced;
@@ -2010,10 +2020,11 @@ public static class WelcomeSceneDslParser
                             return Result.Failure<WelcomeSceneDslMotion>(raw.Error);
                         }
 
-                        if (!TryParseMotionKind(raw.Value, out WelcomeSceneDslMotionKind parsed))
+                        string motionKindText = raw.Value;
+                        if (!TryParseMotionKind(motionKindText, out WelcomeSceneDslMotionKind parsed))
                         {
                             return Result.Failure<WelcomeSceneDslMotion>(
-                                $"unknown motion kind '{raw.Value}' at {path}.kind (expected none, drift or pulse)");
+                                $"unknown motion kind '{motionKindText}' at {path}.kind (expected none, drift or pulse)");
                         }
 
                         kind = parsed;
@@ -2552,7 +2563,7 @@ public static class WelcomeSceneDslParser
             if (!TryParseColorHex(value, out uint color))
             {
                 return Result.Failure<WelcomeSceneDslColor>(
-                    $"invalid color '{raw.Value}' at {path} (expected #RGB, #RRGGBB, #AARRGGBB or $token)");
+                    $"invalid color '{value}' at {path} (expected #RGB, #RRGGBB, #AARRGGBB or $token)");
             }
 
             return Result.Success(WelcomeSceneDslColor.FromArgb(color));

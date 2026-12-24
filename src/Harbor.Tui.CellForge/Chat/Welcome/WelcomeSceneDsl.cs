@@ -248,5 +248,5 @@ public static class WelcomeSceneDsls
 
     /// <summary>Returns the declarative scene for <paramref name="id"/>, or null.</summary>
     public static WelcomeSceneDslScene? For(WelcomeSceneId id) =>
-        _scenes.TryGetValue(id, out WelcomeSceneDslScene scene) ? scene : null;
+        _scenes.TryGetValue(id, out WelcomeSceneDslScene? scene) ? scene : null;
 }
