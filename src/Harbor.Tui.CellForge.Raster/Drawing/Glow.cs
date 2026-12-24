@@ -1,3 +1,4 @@
+using System.Buffers;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Raster.Drawing;
@@ -35,17 +36,19 @@ public static class Glow
 
         int size = (2 * r) + 1;
         uint divisor = (uint)size;
-        Span<byte> divideTable = default;
         bool useTable = size <= 129;
+        byte[]? rentedTable = useTable ? ArrayPool<byte>.Shared.Rent((size * 255) + 1) : null;
+        Span<byte> divideTable = rentedTable;
         if (useTable)
         {
-            divideTable = stackalloc byte[(size * 255) + 1];
-            for (int i = 1; i < divideTable.Length; i++)
+            for (int i = 1; i <= (size * 255); i++)
             {
                 divideTable[i] = (byte)(i / size);
             }
         }
 
+        try
+        {
         // Horizontal pass: column reads stay inside the original row via the scratch copy.
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
@@ -120,6 +123,14 @@ public static class Glow
                 canvas.Pixels[((clipped.Y + y) * canvas.Width) + x] = useTable
                     ? Blend.Argb(divideTable[(int)a], divideTable[(int)rr], divideTable[(int)g], divideTable[(int)b])
                     : Blend.Argb((byte)(a / divisor), (byte)(rr / divisor), (byte)(g / divisor), (byte)(b / divisor));
+            }
+        }
+        }
+        finally
+        {
+            if (rentedTable is not null)
+            {
+                ArrayPool<byte>.Shared.Return(rentedTable);
             }
         }
     }

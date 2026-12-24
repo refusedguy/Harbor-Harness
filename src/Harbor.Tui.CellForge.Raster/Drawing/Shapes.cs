@@ -253,18 +253,8 @@ public static class Shapes
             return;
         }
 
-        Span<float> xs;
-        float[]? rented = null;
-        if (points.Length <= 256)
-        {
-            xs = stackalloc float[256];
-        }
-        else
-        {
-            rented = ArrayPool<float>.Shared.Rent(points.Length);
-            xs = rented;
-        }
-
+        float[] rented = ArrayPool<float>.Shared.Rent(points.Length);
+        Span<float> xs = rented;
         try
         {
             for (int y = y0; y <= y1; y++)
@@ -321,10 +311,7 @@ public static class Shapes
         }
         finally
         {
-            if (rented is not null)
-            {
-                ArrayPool<float>.Shared.Return(rented);
-            }
+            ArrayPool<float>.Shared.Return(rented);
         }
     }
 
