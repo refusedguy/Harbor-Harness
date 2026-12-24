@@ -65,6 +65,8 @@ public sealed class WelcomeTransitionController
     private EffectKey _key;
     private bool _active;
     private float _durationMs = DefaultDurationMs;
+    private uint[] _softTop = [];
+    private uint[] _softBottom = [];
 
     /// <summary>Creates an idle controller with its reusable snapshot buffer.</summary>
     public WelcomeTransitionController()
@@ -159,6 +161,7 @@ public sealed class WelcomeTransitionController
         }
 
         _crossfade.Capture(welcomeSnapshotSource);
+        SoftenBackground();
         Completed = false;
         _active = true;
         _batch = session.PreDiffEffects;
@@ -222,10 +225,10 @@ public sealed class WelcomeTransitionController
 
         uint bgRaw = ChatPalette.Bg.Value;
         EngineCells.Cell blank = EngineCells.Cell.FromRaw(' ', bgRaw, bgRaw, 0, EngineCells.Cell.Narrow);
-        // Overlap the welcome fade-out (0–55%) with the workspace reveal
-        // (25–100%) so the canvas never sits empty between them.
-        float welcomeFade = Phase(p, 0f, 0.55f);
-        float workspaceFade = Phase(p, 0.25f, 1f);
+        // Overlap a fast welcome fade-out (0–42%) with the workspace reveal
+        // (12–100%) so the canvas never sits empty between them.
+        float welcomeFade = Phase(p, 0f, 0.42f);
+        float workspaceFade = Phase(p, 0.12f, 1f);
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -249,6 +252,116 @@ public sealed class WelcomeTransitionController
         }
     }
 
+    private void SoftenBackground()
+    {
+        EngineCells.ScreenBuffer snapshot = _crossfade.Snapshot;
+        int cols = snapshot.Cols;
+        int rows = snapshot.Rows;
+        int count = cols * rows;
+        if (cols <= 0 || rows <= 0 || count <= 0)
+        {
+            return;
+        }
+
+        if (_softTop.Length < count)
+        {
+            _softTop = new uint[count];
+            _softBottom = new uint[count];
+        }
+
+        uint bgRaw = ChatPalette.Bg.Value;
+        for (int y = 0; y < rows; y++)
+        {
+            for (int x = 0; x < cols; x++)
+            {
+                int index = (y * cols) + x;
+                EngineCells.Cell cell = snapshot.Get(x, y);
+                if (!IsSceneCell(cell))
+                {
+                    _softTop[index] = uint.MaxValue;
+                    _softBottom[index] = uint.MaxValue;
+                    continue;
+                }
+
+                bool lower = cell.Rune == 0x2584;
+                _softTop[index] = ResolveCellColor(lower ? cell.Bg : cell.Fg, bgRaw);
+                _softBottom[index] = ResolveCellColor(lower ? cell.Fg : cell.Bg, bgRaw);
+            }
+        }
+
+        // Large-radius blur in linear-ish RGB: smooth defocus backdrop
+        // instead of the coarse half-block mosaic of the welcome cells.
+        const int radius = 8;
+        for (int y = 0; y < rows; y++)
+        {
+            for (int x = 0; x < cols; x++)
+            {
+                EngineCells.Cell cell = snapshot.Get(x, y);
+                if (!IsSceneCell(cell))
+                {
+                    continue;
+                }
+
+                int sr = 0, sg = 0, sb = 0, samples = 0;
+                int br = 0, bg = 0, bb = 0;
+                for (int ny = Math.Max(0, y - radius); ny <= Math.Min(rows - 1, y + radius); ny++)
+                {
+                    for (int nx = Math.Max(0, x - radius); nx <= Math.Min(cols - 1, x + radius); nx++)
+                    {
+                        int ni = (ny * cols) + nx;
+                        uint top = _softTop[ni];
+                        uint bottom = _softBottom[ni];
+                        if (top == uint.MaxValue || bottom == uint.MaxValue)
+                        {
+                            continue;
+                        }
+
+                        var tc = EngineCells.PackedColor.FromRaw(top);
+                        var bc = EngineCells.PackedColor.FromRaw(bottom);
+                        if (!tc.IsRgb || !bc.IsRgb)
+                        {
+                            continue;
+                        }
+
+                        (byte tr, byte tg, byte tb) = tc.RgbChannels;
+                        (byte brc, byte bgc, byte bbc) = bc.RgbChannels;
+                        sr += tr;
+                        sg += tg;
+                        sb += tb;
+                        br += brc;
+                        bg += bgc;
+                        bb += bbc;
+                        samples++;
+                    }
+                }
+
+                if (samples <= 0)
+                {
+                    continue;
+                }
+
+                uint topColor = EngineCells.PackedColor.Rgb((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples)).Value;
+                uint bottomColor = EngineCells.PackedColor.Rgb((byte)(br / samples), (byte)(bg / samples), (byte)(bb / samples)).Value;
+                snapshot.At(x, y) = EngineCells.Cell.FromRaw(0x2580, topColor, bottomColor, 0, EngineCells.Cell.Narrow);
+            }
+        }
+    }
+
+    private static bool IsSceneCell(in EngineCells.Cell cell) =>
+        cell.Rune is 0x2580 or 0x2584;
+
+    private static uint ResolveCellColor(uint raw, uint fallbackRaw)
+    {
+        var color = EngineCells.PackedColor.FromRaw(raw);
+        if (color.IsRgb)
+        {
+            (byte r, byte g, byte b) = color.RgbChannels;
+            return EngineCells.PackedColor.Rgb(r, g, b).Value;
+        }
+
+        return fallbackRaw;
+    }
+
     private static float Phase(float p, float start, float end)
     {
         if (end <= start)
@@ -268,9 +381,16 @@ public sealed class WelcomeTransitionController
     {
         if (local <= 0f) return from;
         if (local >= 1f) return to;
-        EngineCells.Cell source = local < 0.5f ? from : to;
         bool fromBlank = from.Rune == 0x20;
         bool toBlank = to.Rune == 0x20;
+        // Keep a visible glyph through the fade instead of switching to a
+        // blank cell mid-way: workspace glyphs fade in from the first
+        // workspace-fade frame and welcome glyphs fade out until invisible.
+        EngineCells.Cell source = fromBlank && !toBlank
+            ? to
+            : !fromBlank && toBlank
+                ? from
+                : local < 0.5f ? from : to;
         uint fromFg = fromBlank ? from.Bg : from.Fg;
         uint toFg = toBlank ? to.Bg : to.Fg;
         uint fg = BlendColor(fromFg, toFg, local);

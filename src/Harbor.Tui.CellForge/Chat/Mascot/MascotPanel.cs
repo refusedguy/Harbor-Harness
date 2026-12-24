@@ -113,6 +113,9 @@ public sealed class MascotPanel : Panel
     /// <summary>Temporarily forces hybrid cell paint so the mascot fades with the transition blend.</summary>
     public bool SuppressKitty { get; set; }
 
+    /// <summary>Alpha multiplier passed to the Kitty PNG during the workspace reveal.</summary>
+    public float KittyOpacity { get; set; } = 1f;
+
     /// <summary>Last visual state painted by the 3D engine.</summary>
     public MascotVisualState VisualState { get; private set; }
 
@@ -762,6 +765,7 @@ public sealed class MascotPanel : Panel
         MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
         surface.Images = Images;
         surface.KittyMode = KittyMode && !SuppressKitty;
+        surface.KittyOpacity = KittyOpacity;
         surface.AnchorBottom = true;
         MascotEngine engine = surface.Engine;
         engine.ArtStyle = ArtStyle;

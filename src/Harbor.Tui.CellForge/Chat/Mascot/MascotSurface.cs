@@ -20,6 +20,9 @@ internal sealed class MascotSurface
     private int _encodedCols;
     private int _encodedRows;
     private ulong _encodedHash;
+    private byte _encodedOpacity = 15;
+    private uint[]? _fadePixels;
+    private float _kittyOpacity = 1f;
     private bool _wasKitty;
 
     public MascotSurface(
@@ -82,6 +85,13 @@ internal sealed class MascotSurface
 
     /// <summary>Pins the rendered grid to the bottom of the paint rect (sidebar mode).</summary>
     public bool AnchorBottom { get; set; }
+
+    /// <summary>Alpha multiplier for the Kitty PNG (used to fade the dock in after the welcome transition).</summary>
+    public float KittyOpacity
+    {
+        get => _kittyOpacity;
+        set => _kittyOpacity = Math.Clamp(value, 0f, 1f);
+    }
 
     public Rect LastRect { get; private set; }
 
@@ -226,8 +236,7 @@ internal sealed class MascotSurface
             _encodedHash = 0;
         }
 
-        byte[]? png = _lastPng;
-        if (png is null)
+        if (_lastPng is null)
         {
             return false;
         }
@@ -240,13 +249,18 @@ internal sealed class MascotSurface
         }
 
         ulong frameHash = hiRes.FrameHash;
+        byte opacityKey = (byte)MathF.Round(_kittyOpacity * 15f);
         byte[]? encoded = _encodedPayload;
-        if (encoded is null
-            || _encodedCols != clipped.Width
-            || _encodedRows != clipped.Height
-            || _encodedHash != frameHash)
+        bool cacheValid = encoded is not null
+            && _encodedCols == clipped.Width
+            && _encodedRows == clipped.Height
+            && _encodedHash == frameHash
+            && _encodedOpacity == opacityKey;
+        if (!cacheValid)
         {
-            if (!sink.TryEncode(
+            byte[]? png = opacityKey == 15 ? _lastPng : EncodeFadedPng(hiRes, opacityKey / 15f);
+            if (png is null
+                || !sink.TryEncode(
                     "mascot.png",
                     "image/png",
                     png,
@@ -265,6 +279,7 @@ internal sealed class MascotSurface
             _encodedCols = clipped.Width;
             _encodedRows = clipped.Height;
             _encodedHash = frameHash;
+            _encodedOpacity = opacityKey;
         }
 
         if (!_wasKitty)
@@ -278,6 +293,25 @@ internal sealed class MascotSurface
         return true;
     }
 
+    private byte[] EncodeFadedPng(MascotHiResRenderer hiRes, float opacity)
+    {
+        ReadOnlySpan<uint> source = hiRes.Pixels;
+        if (_fadePixels is null || _fadePixels.Length < source.Length)
+        {
+            _fadePixels = new uint[source.Length];
+        }
+
+        for (int i = 0; i < source.Length; i++)
+        {
+            uint pixel = source[i];
+            uint alpha = (pixel >> 24) & 0xFFu;
+            uint scaled = (uint)((alpha * opacity) + 0.5f);
+            _fadePixels[i] = (pixel & 0x00FF_FFFFu) | (scaled << 24);
+        }
+
+        return MascotPngEncoder.EncodeArgb(_fadePixels.AsSpan(0, source.Length), hiRes.Width, hiRes.Height);
+    }
+
     private void InvalidateKittyCache()
     {
         _lastPng = null;
@@ -285,6 +319,7 @@ internal sealed class MascotSurface
         _encodedCols = 0;
         _encodedRows = 0;
         _encodedHash = 0;
+        _encodedOpacity = 15;
         _wasKitty = false;
     }
 
