@@ -6,7 +6,7 @@ using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Raster.Welcome.Scenes;
 
-/// <summary>Packed ARGB palette roles for the Transmission 01 pixel-noir harbor root.</summary>
+/// <summary>Packed ARGB palette roles for the Transmission 01 cobalt night-harbor root.</summary>
 public readonly record struct Transmission01Palette(
     uint SkyTop,
     uint SkyMid,
@@ -45,29 +45,29 @@ public readonly record struct Transmission01Palette(
     uint BulbGlow,
     uint Reflection)
 {
-    /// <summary>Cobalt and ultramarine pixel-noir palette sampled from the approved clean root.</summary>
+    /// <summary>Cobalt night-harbor palette tuned to the high-resolution Portopus mascot.</summary>
     public static Transmission01Palette Default => new(
-        0xFF02050Du, 0xFF061126u, 0xFF0A1E3Cu, 0xFF132E52u, 0xFF1A4A80u, 0xFF030B16u, 0xFF9BC7CDu,
-        0xFF081A30u, 0xFF061326u, 0xFF04101Eu, 0xFF01050Bu, 0xFF04101Eu, 0xFF2C6785u,
-        0xFF0E3047u, 0xFF13507Au, 0xFF8BDADDu, 0xFF155D75u, 0xFF04131Fu, 0xFF061A29u,
-        0xFF2B8797u, 0xFF77CFD4u, 0xFFD49735u, 0xFFFFE08Au, 0xFFDD6036u, 0xFFFF9C72u, 0xFFEFC58Fu,
-        0xFF091623u, 0xFF0B1E30u, 0xFFF0C274u, 0xFF43839Au, 0xFFFFF7D6u, 0xFFFFC55Bu, 0xFFDE8124u,
-        0xFFE79A35u, 0xFFE79A35u, 0xFFB9782Au);
+        0xFF030814u, 0xFF071A33u, 0xFF0B2648u, 0xFF16466Bu, 0xFF2A6384u, 0xFF04101Eu, 0xFFFFD27Au,
+        0xFF0C2F4Au, 0xFF07203Au, 0xFF041326u, 0xFF010812u, 0xFF020A14u, 0xFF4FA3B8u,
+        0xFF16406Bu, 0xFF1B5C8Au, 0xFF9BE7ECu, 0xFF2A95A8u, 0xFF071B2Bu, 0xFF133A4Du,
+        0xFF1F7D8Cu, 0xFF6FD6D9u, 0xFFD99B36u, 0xFFFFE38Fu, 0xFFD95E36u, 0xFFFFA27Cu, 0xFFF4DAA8u,
+        0xFF081320u, 0xFF132F45u, 0xFFFFE0A0u, 0xFF4D9BB0u, 0xFFFFF3C8u, 0xFFFFC45Bu, 0xFFE08A2Au,
+        0xFFF2A83Cu, 0xFFFFD98Au, 0xFFE8B25Cu);
 }
 
 /// <summary>Animated root layers a host may drive independently of the static paint.</summary>
 public enum Transmission01AnimatedLayer : byte
 {
-    /// <summary>Amber bulb flicker, halo and held-arm glow.</summary>
+    /// <summary>Amber signal lamp flicker, halo and beam.</summary>
     Bulb = 0,
 
-    /// <summary>Portopus helmet glint and tentacle drift.</summary>
+    /// <summary>Portopus mascot idle motion and highlight shimmer.</summary>
     Portopus = 1,
 
     /// <summary>Ship bob, cabin light and smoke puffs.</summary>
     Ship = 2,
 
-    /// <summary>Water highlights, bulb reflection and ship reflection.</summary>
+    /// <summary>Water highlights, moon path and ship reflection.</summary>
     Water = 3,
 }
 
@@ -79,12 +79,15 @@ public readonly record struct Transmission01LayerMotion(
     bool ReducedMotionStatic);
 
 /// <summary>
-/// Clean pixel-noir cobalt harbor. Portopus sits at a signal console on the
-/// right holding the single warm amber bulb, a small lit ship floats in the
-/// middle-right water, and the lower-center stack zone stays calm dark water.
-/// The root bakes in no text, logo, input, glitch, CRT, scanlines or tears.
-/// Keep-out rectangles use reference terminal cells (150 by 40); the centered
-/// stack zone is columns 54-95, rows 26-34 and stays readable for the card.
+/// Clean cobalt night-harbor illustration. A deep atmospheric sky with a pale
+/// moon, subtle clouds and stars sits over low distant warehouses and two
+/// crisp dock cranes on the left. A small lit ship floats left of center on
+/// calm water; the centered overlay stack stays a dark quiet pocket. On the
+/// right, the real Portopus mascot stands large and sharp behind a simple
+/// radio console with one warm amber signal lamp and beam. The root bakes in
+/// no text, logo, input, glitch, CRT, scanlines or tears. Keep-out rectangles
+/// use reference terminal cells (150 by 40); the stack zone is columns 54-95,
+/// rows 26-34 and stays readable for the card.
 /// </summary>
 public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtection
 {
@@ -103,7 +106,7 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
     /// <summary>Catalog palette role for this scene.</summary>
     public const string PaletteRole = "noir-amber";
 
-    /// <summary>This scene supports the particle layer (harbor haze and smoke motes).</summary>
+    /// <summary>This scene supports the particle layer (stars, smoke and beam motes).</summary>
     public const bool SupportsParticles = true;
 
     /// <summary>This scene keeps water as a painted root layer, with optional host motion.</summary>
@@ -119,13 +122,15 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
     public static readonly Rect HintsCellRect = new(54, 35, 42, 2);
 
     /// <summary>Portopus mascot zone on the right, clear of the stack, logo and hints.</summary>
-    public static readonly Rect MascotCellRect = new(104, 9, 38, 21);
+    public static readonly Rect MascotCellRect = new(100, 18, 48, 18);
 
-    /// <summary>Warm amber bulb anchor in reference terminal cells.</summary>
-    public static readonly Rect BulbCellRect = new(95, 15, 7, 7);
+    /// <summary>Warm amber signal lamp anchor on the console, in reference terminal cells.</summary>
+    public static readonly Rect BulbCellRect = new(102, 28, 8, 7);
 
     /// <summary>Small lit ship anchor in reference terminal cells.</summary>
-    public static readonly Rect ShipCellRect = new(97, 20, 16, 8);
+    public static readonly Rect ShipCellRect = new(27, 21, 24, 9);
+
+    private const float HorizonY = 470f;
 
     private static readonly Rect[] KeepOutArray = [StackCellRect, LogoCellRect, HintsCellRect];
     private static readonly IReadOnlyList<Rect> KeepOuts = Array.AsReadOnly(KeepOutArray);
@@ -154,7 +159,7 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
     private uint[]? _bloomRows;
 
     /// <inheritdoc />
-    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(100, 6, 46, 26), cols, rows);
+    public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(100, 18, 48, 18), cols, rows);
 
     /// <inheritdoc />
     public WelcomeSceneId Id => WelcomeSceneId.Transmission01;
@@ -207,15 +212,23 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
             frame = frame with { Width = canvas.Width, Height = canvas.Height };
         }
 
+        float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
+        float water = Math.Clamp(frame.Layers.Water, 0f, 1f);
+        float particles = Math.Clamp(frame.Layers.Particles, 0f, 1f);
+        float post = Math.Clamp(frame.Layers.PostFx, 0f, 0.15f);
+
         var view = new View(canvas);
-        DrawSky(view, frame);
-        DrawHarbor(view, frame);
-        DrawSea(view, frame);
-        DrawShip(view, frame);
-        DrawPortopus(view, frame);
-        DrawBulb(view, frame);
+        DrawSky(view, frame, light, post);
+        DrawStars(view, frame, particles);
+        DrawMoonAndClouds(view, frame, light, particles);
+        DrawHarbor(view, frame, light, particles);
+        DrawSea(view, frame, light, water);
+        DrawShip(view, frame, light, water, particles);
+        DrawSignalBeam(view, frame, light, particles);
+        DrawDock(view, light);
         DrawMascot(view, frame);
-        DrawPost(view, frame);
+        DrawConsole(view, frame, light);
+        DrawPost(view, frame, light, post);
     }
 
     private static Rect CellToPixel(Rect cell, int width, int height)
@@ -227,36 +240,87 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         return new Rect(x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0));
     }
 
-    private static void DrawSky(View v, WelcomeSceneFrame frame)
+    private static byte ToAlpha(float value) => (byte)Math.Clamp(MathF.Round(value), 0f, 255f);
+
+    private static void DrawSky(View v, WelcomeSceneFrame frame, float light, float post)
     {
         var p = Transmission01Palette.Default;
-        uint accent = frame.Layers.Light > 0.01f ? Palette.ArgbOf(frame.Accent, 26) : 0u;
-        uint top = Blend.Lerp(p.SkyTop, p.Cobalt, Math.Clamp(frame.Layers.PostFx, 0f, 0.15f));
-        int midY = v.Sy(300);
-        int lowY = v.Sy(470);
-        Gradients.FillVertical(v.Canvas, new Rect(0, 0, v.Canvas.Width, midY), top, p.SkyDeep);
-        Gradients.FillVertical(v.Canvas, new Rect(0, midY, v.Canvas.Width, Math.Max(1, lowY - midY)), p.SkyDeep, p.SkyHorizon);
-        FillSkyGlow(v, 1230, 300, 560, p.HarborHaze, 0.34f * frame.Layers.Light);
-        FillSkyGlow(v, 1210, 270, 300, p.WaterRim, 0.18f * frame.Layers.Light);
-        FillSkyGlow(v, 1180, 450, 410, p.Ultramarine, 0.20f * frame.Layers.Light);
-        if (accent != 0u)
-        {
-            FillSkyGlow(v, 1494, 100, 360, accent, 0.5f);
-        }
+        uint top = Blend.Lerp(p.SkyTop, p.Cobalt, post);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 0f, 1494f, 240f), top, p.SkyMid);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 240f, 1494f, 126f), p.SkyMid, p.SkyDeep);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 366f, 1494f, 110f), p.SkyDeep, p.SkyHorizon);
 
-        // Sparse cold stars over the left sky, kept away from the stack.
-        for (int i = 0; i < 18; i++)
+        float glow = 0.35f + 0.65f * light;
+        FillSkyGlow(v, 192f, 136f, 300f, p.HarborHaze, 0.16f * glow);
+        FillSkyGlow(v, 742f, 468f, 760f, p.HarborHaze, 0.24f * (0.55f + 0.45f * light));
+        FillSkyGlow(v, 1140f, 500f, 460f, p.BulbHalo, 0.06f * glow);
+        FillSkyGlow(v, 1180f, 330f, 420f, p.Ultramarine, 0.12f * glow);
+
+        if (frame.Layers.Light > 0.01f && Blend.AlphaOf(frame.Accent) > 0)
         {
-            float x = 40 + ((i * 173) % 760);
-            float y = 28 + ((i * 97) % 300);
-            float twinkle = frame.ReducedMotion || frame.Layers.Particles <= 0f
-                ? 0.5f
-                : 0.45f + 0.25f * MathF.Sin((frame.TimeMs / 1700f) + i);
-            if (twinkle > 0.46f)
+            uint accent = Palette.ArgbOf(frame.Accent, 255);
+            FillSkyGlow(v, 1494f, 30f, 320f, accent, 0.10f * light);
+        }
+    }
+
+    private static void DrawStars(View v, WelcomeSceneFrame frame, float particles)
+    {
+        var p = Transmission01Palette.Default;
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        bool animate = !frame.ReducedMotion && particles > 0.01f;
+        for (int i = 0; i < 44; i++)
+        {
+            float x = 24f + ((i * 197 + 37) % 1440);
+            float y = 18f + ((i * 113 + 29) % 336);
+            float twinkle = animate
+                ? 0.55f + 0.35f * MathF.Sin((t * 1.2f) + (i * 1.37f))
+                : 0.60f;
+            float visibility = 0.50f + 0.50f * particles;
+            byte alpha = ToAlpha(38f + (160f * twinkle * visibility));
+            uint color = i % 5 == 0 ? p.HarborWindow : p.HelmetLight;
+            if (i % 7 == 0)
             {
-                v.Plot(x, y, Blend.WithAlpha(p.HarborWindow, (byte)(40 + 70 * twinkle * frame.Layers.Particles)));
+                v.FillRect(x, y, 2.6f, 2.6f, Blend.WithAlpha(color, alpha));
+            }
+            else
+            {
+                v.Plot(x, y, Blend.WithAlpha(color, alpha));
             }
         }
+    }
+
+    private static void DrawMoonAndClouds(View v, WelcomeSceneFrame frame, float light, float particles)
+    {
+        var p = Transmission01Palette.Default;
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        float drift = !frame.ReducedMotion && particles > 0.01f ? particles : 0f;
+        float glow = 0.35f + 0.65f * light;
+
+        FillSkyGlow(v, 192f, 136f, 196f, p.HarborHaze, 0.20f * glow);
+        FillSkyGlow(v, 192f, 136f, 92f, p.HelmetLight, 0.18f * glow);
+
+        uint moon = Blend.Lerp(p.HelmetLight, p.BulbCore, 0.55f);
+        v.FillEllipse(192f, 136f, 42f, 42f, moon);
+        v.FillEllipse(202f, 144f, 22f, 22f, Blend.WithAlpha(Blend.Lerp(moon, p.SkyMid, 0.45f), 110));
+        v.FillEllipse(178f, 122f, 14f, 10f, Blend.WithAlpha(0xFFFFFFFFu, 70));
+        v.FillEllipse(166f, 152f, 7f, 5f, Blend.WithAlpha(p.HarborHaze, 90));
+        v.FillEllipse(212f, 118f, 5f, 4f, Blend.WithAlpha(p.HarborHaze, 90));
+
+        DrawCloudBank(v, 300f + (MathF.Sin((t / 13f) + 0.4f) * 10f * drift), 196f, 390f, 46f);
+        DrawCloudBank(v, 520f + (MathF.Sin((t / 15f) + 1.9f) * 8f * drift), 106f, 320f, 34f);
+        DrawCloudBank(v, 1120f + (MathF.Sin((t / 14f) + 3.1f) * 9f * drift), 88f, 360f, 38f);
+        DrawCloudBank(v, 930f + (MathF.Sin((t / 16f) + 4.6f) * 7f * drift), 174f, 260f, 28f);
+    }
+
+    private static void DrawCloudBank(View v, float cx, float cy, float width, float height)
+    {
+        var p = Transmission01Palette.Default;
+        uint cloud = Blend.Lerp(p.SkyMid, p.HarborHaze, 0.42f);
+        v.FillEllipse(cx, cy, width * 0.50f, height * 0.50f, Blend.WithAlpha(cloud, 30));
+        v.FillEllipse(cx - (width * 0.28f), cy + (height * 0.10f), width * 0.28f, height * 0.34f, Blend.WithAlpha(cloud, 28));
+        v.FillEllipse(cx + (width * 0.30f), cy + (height * 0.06f), width * 0.30f, height * 0.30f, Blend.WithAlpha(cloud, 28));
+        v.FillEllipse(cx + (width * 0.04f), cy - (height * 0.20f), width * 0.24f, height * 0.42f, Blend.WithAlpha(cloud, 26));
+        v.FillEllipse(cx - (width * 0.10f), cy - (height * 0.28f), width * 0.28f, height * 0.14f, Blend.WithAlpha(p.HelmetLight, 14));
     }
 
     private static void FillSkyGlow(View v, float cx, float cy, float radius, uint color, float strength)
@@ -270,11 +334,10 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
         int r = v.Sx(radius);
         int x = v.Sx(cx);
         int y = v.Sy(cy);
-        byte edge = 0;
-        byte center = (byte)MathF.Round(Math.Clamp(Blend.AlphaOf(color) * clamped, 0f, 255f));
+        byte center = ToAlpha(Blend.AlphaOf(color) * clamped);
         if (center == 0)
         {
-            center = (byte)MathF.Round(255f * clamped);
+            center = ToAlpha(255f * clamped);
         }
 
         Gradients.FillRadial(
@@ -283,307 +346,372 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
             y,
             Math.Max(1, r),
             Blend.WithAlpha(color, center),
-            Blend.WithAlpha(color, edge));
+            Blend.WithAlpha(color, 0));
     }
 
-    private static void DrawHarbor(View v, WelcomeSceneFrame frame)
+    private static void DrawHarbor(View v, WelcomeSceneFrame frame, float light, float particles)
     {
         var p = Transmission01Palette.Default;
-        int hz = v.Sy(470);
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        bool animate = !frame.ReducedMotion && particles > 0.01f;
 
-        // Far harbor silhouette low on the left horizon.
-        v.Poly(
-            p.HarborSilhouette,
-            [
-                v.Pt(-20, 470), v.Pt(140, 462), v.Pt(360, 466), v.Pt(610, 458),
-                v.Pt(880, 465), v.Pt(1514, 467), v.Pt(1514, 482), v.Pt(-20, 482),
-            ]);
+        Span<ShapePoint> shore = stackalloc ShapePoint[10];
+        shore[0] = v.Pt(-10f, 472f);
+        shore[1] = v.Pt(-10f, 450f);
+        shore[2] = v.Pt(80f, 442f);
+        shore[3] = v.Pt(240f, 448f);
+        shore[4] = v.Pt(430f, 456f);
+        shore[5] = v.Pt(600f, 463f);
+        shore[6] = v.Pt(1000f, 462f);
+        shore[7] = v.Pt(1300f, 464f);
+        shore[8] = v.Pt(1504f, 460f);
+        shore[9] = v.Pt(1504f, 472f);
+        v.Poly(p.HarborSilhouette, shore);
 
-        ReadOnlySpan<(float X, float W, float H)> blocks =
-        [
-            (-20f, 170f, 28f), (160f, 130f, 16f), (310f, 160f, 32f), (490f, 120f, 18f), (680f, 160f, 24f),
-        ];
-        foreach ((float bx, float bw, float bh) in blocks)
+        Span<ShapePoint> shed = stackalloc ShapePoint[5];
+        shed[0] = v.Pt(18f, 472f);
+        shed[1] = v.Pt(18f, 438f);
+        shed[2] = v.Pt(74f, 424f);
+        shed[3] = v.Pt(132f, 438f);
+        shed[4] = v.Pt(132f, 472f);
+        v.Poly(p.HarborSilhouette, shed);
+
+        shed[0] = v.Pt(142f, 472f);
+        shed[1] = v.Pt(142f, 444f);
+        shed[2] = v.Pt(206f, 428f);
+        shed[3] = v.Pt(272f, 444f);
+        shed[4] = v.Pt(272f, 472f);
+        v.Poly(p.HarborSilhouette, shed);
+
+        v.FillRect(400f, 452f, 142f, 20f, p.HarborSilhouette);
+        v.FillRect(428f, 442f, 16f, 12f, p.HarborSilhouette);
+        v.Line(18f, 438f, 74f, 424f, Blend.WithAlpha(p.HarborHaze, 70), 2.5f);
+        v.Line(142f, 444f, 206f, 428f, Blend.WithAlpha(p.HarborHaze, 60), 2.2f);
+        v.Line(400f, 452f, 542f, 452f, Blend.WithAlpha(p.HarborHaze, 55), 2.2f);
+
+        uint nearCrane = Blend.Lerp(p.HarborSilhouette, p.SkyTop, 0.15f);
+        uint farCrane = Blend.Lerp(p.HarborSilhouette, p.SkyMid, 0.32f);
+        DrawCrane(v, 104f, 330f, 318f, 286f, nearCrane, p.HarborHaze);
+        DrawCrane(v, 224f, 366f, 388f, 336f, farCrane, p.HarborHaze);
+
+        for (int i = 0; i < 7; i++)
         {
-            v.FillRect(bx, 470f - bh, bw, bh + 3f, p.HarborSilhouette);
+            float wx = 38f + ((i * 53) % 230);
+            float wy = 444f + ((i * 17) % 16);
+            float twinkle = animate
+                ? 0.50f + 0.35f * MathF.Sin((t * 2.7f) + (i * 1.1f))
+                : 0.62f;
+            byte alpha = ToAlpha(70f + (130f * twinkle * (0.55f + 0.45f * light)));
+            uint color = i % 3 == 0 ? p.BulbCore : p.HarborWindow;
+            v.FillRect(wx, wy, 3.6f, 4.4f, Blend.WithAlpha(color, alpha));
         }
 
-        // Cranes and mast lines on the left harbor edge.
-        DrawCrane(v, 230f, 470f, 324f, 138f, p.SkyTop);
-        DrawCrane(v, 430f, 470f, 350f, 122f, p.SkyTop);
-
-        // Distant harbor windows and a low haze band.
-        for (int i = 0; i < 24; i++)
-        {
-            float lx = 20f + ((i * 91) % 740);
-            float ly = 444f + ((i * 37) % 32);
-            float pulse = frame.ReducedMotion || frame.Layers.Particles <= 0f
-                ? 0.45f
-                : 0.32f + 0.2f * MathF.Sin((frame.TimeMs / 2300f) + i * 0.7f);
-            v.Plot(lx, ly, Blend.WithAlpha(p.HarborWindow, (byte)(255f * pulse * frame.Layers.Particles)));
-        }
-
-        v.FillRect(0f, 470f, 1494f, 16f, Blend.WithAlpha(p.HarborHaze, (byte)(90 * frame.Layers.Light)));
+        uint hazeTop = Blend.Argb(0, 0x2A, 0x63, 0x84);
+        uint hazeBottom = Blend.Argb(ToAlpha(70f * (0.5f + 0.5f * light)), 0x2A, 0x63, 0x84);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 438f, 1494f, 34f), hazeTop, hazeBottom);
     }
 
-    private static void DrawCrane(View v, float bx, float hz, float top, float reach, uint color)
+    private static void DrawCrane(View v, float x, float topY, float boomX, float boomY, uint color, uint haze)
     {
-        v.Line(bx, hz, bx, top, color, 5f);
-        v.Line(bx + 22f, hz, bx + 22f, top + 20f, color, 4f);
-        v.Line(bx, top + 8f, bx + reach, top - 24f, color, 4f);
-        v.Line(bx, top + 24f, bx + reach * 0.72f, top - 6f, color, 2.5f);
-        v.Line(bx + reach, top - 24f, bx + reach, top + 34f, color, 2f);
-        v.Line(bx + reach, top + 34f, bx + reach - 12f, top + 46f, color, 1.5f);
+        // Base tower, A-frame braces and cab.
+        v.Line(x, HorizonY + 2f, x, topY, color, 7f);
+        v.Line(x - 13f, HorizonY + 2f, x, topY + 40f, color, 3.4f);
+        v.Line(x + 13f, HorizonY + 2f, x, topY + 40f, color, 3.4f);
+        v.Line(x - 5f, topY + 58f, x + 5f, topY + 92f, color, 2.4f);
+        v.Line(x + 5f, topY + 58f, x - 5f, topY + 92f, color, 2.4f);
+        v.FillRect(x - 8f, topY + 10f, 26f, 16f, color);
+
+        // Counter-jib, main boom and counterweight.
+        v.Line(x - 4f, topY + 12f, x - 50f, topY + 26f, color, 5f);
+        v.Line(x + 4f, topY + 10f, boomX, boomY, color, 6f);
+        v.FillRect(x - 60f, topY + 22f, 20f, 15f, color);
+        v.Line(x, topY - 8f, boomX - 24f, boomY + 2f, color, 2.2f);
+        v.Line(x + 4f, topY + 10f, boomX, boomY - 1.5f, Blend.WithAlpha(haze, 60), 1.8f);
+
+        // Hoist cable and hook block.
+        float hookX = boomX - 26f;
+        float hookY = boomY + 8f;
+        v.Line(hookX, hookY, hookX, hookY + 54f, color, 2.2f);
+        v.FillRect(hookX - 5f, hookY + 54f, 10f, 9f, color);
     }
 
-    private static void DrawSea(View v, WelcomeSceneFrame frame)
+    private static void DrawSea(View v, WelcomeSceneFrame frame, float light, float water)
     {
         var p = Transmission01Palette.Default;
-        int hz = v.Sy(474);
-        int seaHeight = Math.Max(1, v.Canvas.Height - hz);
-        int midY = hz + (int)(seaHeight * 0.36f);
-        Gradients.FillVertical(v.Canvas, new Rect(0, hz, v.Canvas.Width, Math.Max(1, midY - hz)), p.SeaSurface, p.SeaMid);
-        Gradients.FillVertical(v.Canvas, new Rect(0, midY, v.Canvas.Width, Math.Max(1, v.Canvas.Height - midY)), p.SeaMid, p.SeaAbyss);
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        float waterFactor = 0.35f + 0.65f * water;
 
-        byte bandAlpha = (byte)Math.Clamp(255f * frame.Layers.Water, 0f, 255f);
-        v.FillRect(0f, 478f, 1494f, 16f, Blend.WithAlpha(p.WaterRim, (byte)(bandAlpha * 0.07f)));
-        v.FillRect(0f, 524f, 1494f, 22f, Blend.WithAlpha(p.SeaMid, (byte)(bandAlpha * 0.12f)));
-        v.FillRect(0f, 600f, 1494f, 28f, Blend.WithAlpha(p.SeaDeep, (byte)(bandAlpha * 0.16f)));
+        Gradients.FillVertical(v.Canvas, v.R(0f, HorizonY, 1494f, 104f), p.SeaSurface, p.SeaMid);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 574f, 1494f, 132f), p.SeaMid, p.SeaDeep);
+        Gradients.FillVertical(v.Canvas, v.R(0f, 706f, 1494f, 118f), p.SeaDeep, p.SeaAbyss);
 
-        // Soft calm pocket under the centered stack; no hard edges.
+        byte calmAlpha = ToAlpha(100f + (22f * water));
         Gradients.FillRadial(
             v.Canvas,
-            v.Sx(735f),
-            v.Sy(640f),
-            Math.Max(1, v.Sx(430f)),
-            Blend.WithAlpha(p.StackCalm, (byte)(96f * frame.Layers.Water)),
+            v.Sx(742f),
+            v.Sy(632f),
+            Math.Max(1, v.Sx(446f)),
+            Blend.WithAlpha(p.StackCalm, calmAlpha),
             Blend.WithAlpha(p.StackCalm, 0));
 
-        // Long water lines across the harbor.
-        for (int i = 0; i < 40; i++)
+        v.FillRect(0f, HorizonY - 1.5f, 1494f, 2.8f, Blend.WithAlpha(p.WaterRim, ToAlpha(64f * (0.5f + 0.5f * light))));
+        v.FillRect(0f, HorizonY + 2f, 1494f, 8f, Blend.WithAlpha(p.WaterRim, ToAlpha(22f * waterFactor)));
+
+        // Cool moon path broken across the left water.
+        for (int i = 0; i < 12; i++)
         {
-            float y = 486f + ((i * 53) % 326);
-            float x = -30f + ((i * 149) % 1520);
-            float len = 40f + ((i * 61) % 150);
-            float sway = frame.ReducedMotion ? 0f : MathF.Sin((frame.TimeMs / 2400f) + i * 0.55f);
-            float alpha = (float)(0.08 + ((i * 17) % 15) * 0.01);
-            if (y > 528f && y < 700f && x + len > 510f && x < 960f)
+            float u = i / 11f;
+            float y = 476f + (u * u * 178f);
+            float w = 18f + (u * 80f);
+            float sway = frame.ReducedMotion || water <= 0.01f
+                ? 0f
+                : MathF.Sin((t * 1.1f) + (i * 0.9f)) * 5f * water;
+            float x = 205f - (w * 0.5f) + sway;
+            byte alpha = ToAlpha((48f - (u * 30f)) * waterFactor);
+            v.FillRect(x, y, w, 2.6f + (u * 2.2f), Blend.WithAlpha(p.HelmetLight, alpha));
+        }
+
+        // Broad broken swells, kept quiet across the centered stack pocket.
+        for (int i = 0; i < 36; i++)
+        {
+            float y = 482f + ((i * 67) % 326);
+            float x = -24f + ((i * 211) % 1520);
+            float len = 52f + ((i * 83) % 168);
+            if (y > 520f && y < 772f && x + len > 512f && x < 984f)
             {
                 continue;
             }
 
-            v.Line(x + sway * 4f, y, x + len + sway * 4f, y + sway, Blend.WithAlpha(p.WaterRim, (byte)(255f * alpha * frame.Layers.Water)), 1.5f);
-        }
+            if (y > 730f && x + len > 900f)
+            {
+                continue;
+            }
 
-        // A few vertical depth strokes near the right edge.
-        for (int i = 0; i < 5; i++)
-        {
-            v.FillRect(1300f + i * 34f, 520f + i * 44f, 22f, 120f, Blend.WithAlpha(p.Ultramarine, (byte)(16 * frame.Layers.Water)));
+            float sway = frame.ReducedMotion || water <= 0.01f
+                ? 0f
+                : MathF.Sin((t * 0.85f) + (i * 0.7f)) * 3.6f * water;
+            byte alpha = ToAlpha((9f + ((i % 5) * 3.5f)) * waterFactor);
+            uint color = i % 4 == 0 ? p.HelmetLight : i % 3 == 0 ? p.BulbHalo : p.WaterRim;
+            v.FillRect(x + sway, y, len, 2f + ((i % 3) * 0.6f), Blend.WithAlpha(color, alpha));
         }
-
     }
 
-    private static void DrawShip(View v, WelcomeSceneFrame frame)
+    private static void DrawShip(View v, WelcomeSceneFrame frame, float light, float water, float particles)
     {
         var p = Transmission01Palette.Default;
-        const float dx = -392f;
-        float shipPhase = Phase(frame, 4000) * MathF.PI * 2f;
-        float bob = frame.ReducedMotion ? 0f : MathF.Sin(shipPhase) * 2f;
-        float tilt = frame.ReducedMotion ? 0f : MathF.Sin(shipPhase + 0.7f) * 1.2f;
-        float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
-        float water = Math.Clamp(frame.Layers.Water, 0f, 1f);
-        float flicker = frame.ReducedMotion ? 1f : 0.92f + 0.08f * MathF.Sin((frame.TimeMs / 420f) * MathF.PI * 2f);
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        float phase = Phase(frame, 4000) * MathF.Tau;
+        float bob = frame.ReducedMotion ? 0f : MathF.Sin(phase) * 2.6f;
+        float pitch = frame.ReducedMotion ? 0f : MathF.Sin(phase + 0.85f) * 1.1f;
+        float flicker = frame.ReducedMotion ? 1f : 0.90f + (0.10f * MathF.Sin(t * 5.8f));
+        float glow = (0.35f + 0.65f * light) * flicker;
+        float waterFactor = 0.35f + 0.65f * water;
 
-        // Warm cabin glow on the water and hull.
-        if (light > 0.01f)
+        // Warm cabin glow behind the lit boat.
+        FillSkyGlow(v, 386f, 508f + bob, 128f, p.BulbHalo, 0.16f * glow);
+        FillSkyGlow(v, 386f, 508f + bob, 58f, p.BulbAmber, 0.18f * glow);
+
+        // Ship reflection on the open water.
+        float reflectScale = waterFactor * (0.40f + 0.60f * light) * flicker;
+        v.FillRect(304f, 566f + bob, 168f, 9f, Blend.WithAlpha(p.SkyTop, ToAlpha(92f * reflectScale)));
+        for (int i = 0; i < 11; i++)
         {
-            FillSkyGlow(v, 1061f + dx, 466f - bob, 86f, p.BulbHalo, 0.20f * light * flicker);
+            float y = 572f + (i * 8f);
+            float w = 22f + (i * 5f);
+            float sway = frame.ReducedMotion || water <= 0.01f
+                ? 0f
+                : MathF.Sin((t * 1.0f) + (i * 0.8f)) * 4f * water;
+            float x = 388f - (w * 0.5f) + ((i % 2 == 0) ? -3f : 4f) + sway;
+            byte alpha = ToAlpha(MathF.Max(8f, (78f - (i * 5f)) * reflectScale));
+            uint color = i < 5 ? p.Reflection : i < 8 ? p.BulbAmber : p.ShipTrim;
+            v.FillRect(x, y, w, 3.4f, Blend.WithAlpha(color, alpha));
         }
 
-        // Hull, lower strip and cyan trim. The ship sits left of the octopus
-        // where the attacking tentacles and the whole silhouette are visible.
-        v.Poly(p.ShipHull, [
-            v.Pt(978f + dx, 484f - bob), v.Pt(1128f + dx, 484f - bob + tilt),
-            v.Pt(1108f + dx, 512f - bob * 0.4f), v.Pt(996f + dx, 512f - bob * 0.4f),
-        ]);
-        v.Poly(p.SkyTop, [
-            v.Pt(994f + dx, 511f - bob * 0.4f), v.Pt(1109f + dx, 511f - bob * 0.4f),
-            v.Pt(1104f + dx, 518f - bob * 0.4f), v.Pt(1002f + dx, 518f - bob * 0.4f),
-        ]);
-        v.Line(982f + dx, 486f - bob, 1124f + dx, 486f - bob + tilt, p.ShipTrim, 2.5f);
+        // Wake and waterline foam.
+        float wakeSway = frame.ReducedMotion || water <= 0.01f ? 0f : MathF.Sin((t * 1.1f) + 0.7f) * 4f * water;
+        v.FillRect(246f + wakeSway, 562f + bob, 48f, 3f, Blend.WithAlpha(p.WaterRim, ToAlpha(66f * waterFactor)));
+        v.FillRect(486f + wakeSway, 565f + bob, 42f, 3f, Blend.WithAlpha(p.WaterRim, ToAlpha(60f * waterFactor)));
 
-        // Cabin block, roof line and warm lit windows.
-        v.FillRect(1030f + dx, 452f - bob, 58f, 33f, p.ShipCabin);
-        v.FillRect(1034f + dx, 456f - bob, 50f, 5f, Blend.WithAlpha(p.Ultramarine, 220));
-        byte cabinAlpha = (byte)Math.Clamp(255f * light * flicker, 0f, 255f);
-        v.FillRect(1045f + dx, 462f - bob, 17f, 13f, Blend.WithAlpha(p.BulbAmber, cabinAlpha));
-        v.FillRect(1068f + dx, 463f - bob, 8f, 8f, Blend.WithAlpha(p.ShipCabinLight, (byte)(cabinAlpha * 0.8f)));
-        if (light > 0.05f)
-        {
-            v.FillRect(1048f + dx, 465f - bob, 11f, 7f, Blend.WithAlpha(p.BulbCore, (byte)(cabinAlpha * 0.8f)));
-        }
+        // Hull silhouette with clean dark outline.
+        float lY = bob + Dip(pitch, 282f);
+        float rY = bob + Dip(pitch, 496f);
+        Span<ShapePoint> hull = stackalloc ShapePoint[7];
+        hull[0] = v.Pt(280f, 528f + lY);
+        hull[1] = v.Pt(474f, 531f + bob + Dip(pitch, 474f));
+        hull[2] = v.Pt(502f, 540f + rY);
+        hull[3] = v.Pt(484f, 566f + rY);
+        hull[4] = v.Pt(296f, 566f + lY);
+        hull[5] = v.Pt(276f, 548f + lY);
+        hull[6] = v.Pt(278f, 536f + lY);
+        v.Poly(v.DarkOutline, hull);
 
-        // Mast, rigging line and stack.
-        v.Line(1060f + dx, 452f - bob, 1060f + dx, 420f - bob, p.SkyTop, 2f);
-        v.Line(1060f + dx, 425f - bob, 1090f + dx, 446f - bob, p.SkyTop, 1.5f);
-        v.FillRect(1080f + dx, 450f - bob, 5f, 20f, p.ShipCabin);
+        hull[0] = v.Pt(288f, 534f + bob + Dip(pitch, 288f));
+        hull[1] = v.Pt(470f, 536f + bob + Dip(pitch, 470f));
+        hull[2] = v.Pt(492f, 542f + rY);
+        hull[3] = v.Pt(478f, 560f + rY);
+        hull[4] = v.Pt(300f, 560f + lY);
+        hull[5] = v.Pt(284f, 546f + lY);
+        hull[6] = v.Pt(286f, 539f + lY);
+        v.Poly(p.ShipHull, hull);
 
-        // Clean restrained coal smoke puffs.
-        float smoke = 1f - (frame.ReducedMotion ? 0f : Phase(frame, 4000));
+        // Lower hull shadow and teal gunwale trim.
+        Span<ShapePoint> lower = stackalloc ShapePoint[4];
+        lower[0] = v.Pt(302f, 552f + lY);
+        lower[1] = v.Pt(478f, 552f + rY);
+        lower[2] = v.Pt(476f, 559f + rY);
+        lower[3] = v.Pt(302f, 559f + lY);
+        v.Poly(Blend.WithAlpha(p.SkyTop, 150), lower);
+        v.Line(292f, 536f + bob + Dip(pitch, 292f), 488f, 542f + bob + Dip(pitch, 488f), p.ShipTrim, 3.4f);
+
+        // Cabin block with roof lip and glowing windows.
+        v.FillRounded(344f, 486f + bob, 92f, 48f, 4f, v.DarkOutline);
+        v.FillRounded(348f, 490f + bob, 84f, 42f, 3f, p.ShipCabin);
+        v.FillRounded(351f, 492f + bob, 78f, 5f, 2f, Blend.Lerp(p.ShipCabin, p.Ultramarine, 0.55f));
+        v.Line(342f, 490f + bob, 438f, 490f + bob, v.DarkOutline, 3.6f);
+
+        v.FillRounded(357f, 501f + bob, 30f, 23f, 3f, v.DarkOutline);
+        v.FillRounded(360f, 504f + bob, 24f, 17f, 2f, Blend.Lerp(p.BulbAmber, p.ShipCabinLight, 0.35f + (0.25f * glow)));
+        v.FillRect(370f, 504f + bob, 2.4f, 17f, Blend.WithAlpha(v.DarkOutline, 210));
+        v.FillRect(362f, 507f + bob, 10f, 11f, Blend.WithAlpha(p.BulbCore, ToAlpha(150f + (90f * glow))));
+
+        v.FillRounded(394f, 505f + bob, 26f, 17f, 3f, v.DarkOutline);
+        v.FillRounded(397f, 508f + bob, 20f, 11f, 2f, Blend.Lerp(p.BulbAmber, p.BulbCore, 0.35f + (0.25f * glow)));
+
+        // Funnel with a coral band.
+        v.FillRounded(373f, 467f + bob, 24f, 27f, 3f, v.DarkOutline);
+        v.FillRounded(378f, 471f + bob, 14f, 21f, 2f, p.ShipCabin);
+        v.FillRect(377f, 478f + bob, 16f, 6f, Blend.WithAlpha(p.TentacleCoral, 225));
+        v.FillRect(376f, 470f + bob, 18f, 4f, p.SkyTop);
+
+        // Mast, crossbar, stay, pennant and masthead lamp.
+        v.Line(440f, 532f + bob, 440f, 452f + bob, v.DarkOutline, 5f);
+        v.Line(440f, 530f + bob, 440f, 456f + bob, Blend.Lerp(p.ShipHull, p.ShipTrim, 0.50f), 2.4f);
+        v.Line(422f, 478f + bob, 458f, 478f + bob, v.DarkOutline, 3.2f);
+        v.Line(440f, 486f + bob, 488f, 538f + bob + Dip(pitch, 488f), Blend.WithAlpha(v.DarkOutline, 220), 2f);
+        Span<ShapePoint> pennant = stackalloc ShapePoint[3];
+        pennant[0] = v.Pt(440f, 452f + bob);
+        pennant[1] = v.Pt(420f, 458f + bob);
+        pennant[2] = v.Pt(440f, 465f + bob);
+        v.Poly(p.ShipTrim, pennant);
+        v.FillCircle(440f, 449f + bob, 6f, v.DarkOutline);
+        v.FillCircle(440f, 449f + bob, 4.2f, p.BulbAmber);
+        v.FillCircle(439f, 448f + bob, 2.2f, p.BulbCore);
+
+        // Restrained coal smoke puffs.
+        float smokeBase = frame.ReducedMotion ? 0f : Phase(frame, 5200);
         for (int i = 0; i < 3; i++)
         {
-            float puffPhase = frame.ReducedMotion ? 0f : Phase(frame, 4000 + i * 300);
-            float sx = 1068f + dx + i * 13f + puffPhase * 8f;
-            float sy = 412f - i * 10f - puffPhase * 12f - bob;
-            float rx = 11f + i * 3f;
-            v.FillEllipse(sx, sy, rx, rx * 0.62f, Blend.WithAlpha(p.HarborSilhouette, (byte)(28 * frame.Layers.Particles * smoke)));
+            float u = frame.ReducedMotion || particles <= 0.01f
+                ? 0.18f + (i * 0.24f)
+                : (smokeBase + (i * 0.33f)) % 1f;
+            float sx = 386f + (i * 15f) + (u * 34f);
+            float sy = 458f - (u * 58f) + bob;
+            float rx = 9f + (u * 16f);
+            byte alpha = ToAlpha(28f * (1f - (u * 0.55f)) * (0.45f + (0.55f * particles)));
+            v.FillEllipse(sx, sy, rx, rx * 0.62f, Blend.WithAlpha(p.HarborHaze, alpha));
         }
+    }
 
-        // Ship reflection broken into cool-warm dashes.
-        if (water > 0.01f)
+    private static float Dip(float pitch, float x) => pitch * ((x - 388f) / 100f);
+
+    private static void DrawSignalBeam(View v, WelcomeSceneFrame frame, float light, float particles)
+    {
+        var p = Transmission01Palette.Default;
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        float flicker = frame.ReducedMotion ? 1f : 0.90f + (0.10f * MathF.Sin(t * 6.98f));
+        float strength = (0.35f + 0.65f * light) * flicker;
+        float sway = frame.ReducedMotion ? 0f : MathF.Sin(t * 2.6f) * 7f;
+
+        FillSkyGlow(v, 1044f, 632f, 250f, p.BulbHalo, 0.20f * strength);
+        FillSkyGlow(v, 1044f, 632f, 92f, p.BulbAmber, 0.32f * strength);
+        FillSkyGlow(v, 1085f, 560f, 420f, p.BulbGlow, 0.055f * strength);
+
+        const float ax = 1044f;
+        const float ay = 632f;
+        float fx1 = 762f + sway;
+        float fy1 = 102f - (sway * 0.15f);
+        float fx2 = 943f + (sway * 0.5f);
+        const float fy2 = 40f;
+
+        FillBeamTriangle(v, ax, ay, fx1, fy1, fx2, fy2, Blend.WithAlpha(p.BulbHalo, ToAlpha(26f * strength)));
+        FillBeamTriangle(
+            v,
+            ax,
+            ay,
+            ax + ((fx1 - ax) * 0.78f),
+            ay + ((fy1 - ay) * 0.78f),
+            ax + ((fx2 - ax) * 0.78f),
+            ay + ((fy2 - ay) * 0.78f),
+            Blend.WithAlpha(p.BulbAmber, ToAlpha(34f * strength)));
+        FillBeamTriangle(
+            v,
+            ax,
+            ay,
+            ax + ((fx1 - ax) * 0.52f),
+            ay + ((fy1 - ay) * 0.52f),
+            ax + ((fx2 - ax) * 0.52f),
+            ay + ((fy2 - ay) * 0.52f),
+            Blend.WithAlpha(p.BulbCore, ToAlpha(36f * strength)));
+
+        if (!frame.ReducedMotion && particles > 0.01f)
         {
-            for (int i = 0; i < 10; i++)
+            float cx = (fx1 + fx2) * 0.5f;
+            float cy = (fy1 + fy2) * 0.5f;
+            for (int i = 0; i < 8; i++)
             {
-                float y = 520f + i * 6f;
-                float w = 22f + i * 4f;
-                float x = 1061f + dx - w * 0.5f + ((i % 3) - 1) * 4f;
-                byte alpha = (byte)Math.Clamp(255f * Math.Max(0.05f, 0.26f - i * 0.018f) * water, 0f, 255f);
-                v.FillRect(x, y, w, 3f, Blend.WithAlpha(p.Reflection, alpha));
+                float along = 0.14f + (i * 0.095f);
+                float jitter = MathF.Sin((i * 2.1f) + (t * 0.7f)) * (8f + (along * 34f));
+                float bx = ax + ((cx - ax) * along) + jitter;
+                float by = ay + ((cy - ay) * along) + (MathF.Cos((i * 1.7f) + (t * 0.5f)) * 6f);
+                byte alpha = ToAlpha(34f * particles * strength);
+                v.FillRect(bx, by, 2.6f, 2.6f, Blend.WithAlpha(p.BulbCore, alpha));
             }
         }
     }
 
-    private static void DrawPortopus(View v, WelcomeSceneFrame frame)
+    private static void FillBeamTriangle(View v, float ax, float ay, float x1, float y1, float x2, float y2, uint color)
     {
-        var p = Transmission01Palette.Default;
-        float phase = Phase(frame, 3200) * MathF.PI * 2f;
-        float drift = frame.ReducedMotion ? 0f : MathF.Sin(phase) * 8f;
-        float drift2 = frame.ReducedMotion ? 0f : MathF.Cos(phase * 0.8f) * 10f;
-        float mascot = Math.Clamp(frame.Layers.Mascot, 0f, 1f);
-        float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
-
-        // Trailing tentacles behind the mantle, kept on the right side.
-        StrokeTentacle(v, 1244f, 410f, 1330f, 458f, 1410f, 504f, 1372f + drift2, 584f, 54f, 10f, p.TentacleTeal);
-        StrokeTentacle(v, 1372f + drift2, 584f, 1348f, 640f, 1420f, 654f, 1458f + drift, 620f, 10f, 4f, p.TentacleTeal);
-        StrokeTentacle(v, 1256f, 394f, 1334f, 372f, 1370f, 300f, 1424f + drift, 258f, 44f, 9f, p.TentacleGold);
-        StrokeTentacle(v, 1424f + drift, 258f, 1450f, 234f, 1472f, 234f, 1484f, 256f, 9f, 4f, p.TentacleGold);
-        StrokeTentacle(v, 1130f, 420f, 1090f, 500f, 1034f, 534f, 1022f + drift2, 584f, 46f, 9f, p.TentacleCoral);
-        StrokeTentacle(v, 1022f + drift2, 584f, 1016f, 610f, 992f, 612f, 984f, 588f, 9f, 4f, p.TentacleCoral);
-        StrokeTentacle(v, 1158f, 430f, 1130f, 524f, 1064f, 566f, 1034f + drift, 622f, 52f, 11f, p.TentacleCoral);
-        StrokeTentacle(v, 1238f, 420f, 1208f, 492f, 1166f, 516f, 1144f + drift2, 570f, 36f, 8f, p.TentacleGold);
-
-        // Sucker dots along the near tentacles.
-        for (int i = 0; i < 6; i++)
-        {
-            float t = 0.35f + i * 0.09f;
-            v.FillCircle(1338f + t * 68f, 450f + t * 70f + drift2 * t, 4f, p.Sucker);
-            v.FillCircle(1132f - t * 40f, 480f + t * 55f, 4f, p.Sucker);
-        }
-
-        // Long reaching tentacle coils toward the ship on the left.
-        StrokeTentacle(v, 1130f, 420f, 1010f, 438f, 900f, 505f, 770f, 492f, 46f, 9f, p.TentacleCoral);
-        StrokeTentacle(v, 770f, 492f, 742f, 488f, 722f, 474f, 704f, 470f, 9f, 4f, p.TentacleCoral);
-
-        // Mantle body and cool rim.
-        v.FillEllipse(1200f, 416f, 152f, 100f, p.SkyTop);
-        v.FillEllipse(1200f, 416f, 145f, 94f, Blend.WithAlpha(p.Ultramarine, 170));
-        v.FillEllipse(1186f, 398f, 104f, 54f, p.Cobalt);
-
-        // Operator backing and signal halo; MascotLayer supplies the Portopus figure.
-        uint backing = Blend.Lerp(p.SkyTop, p.Cobalt, 0.42f);
-        v.FillCircle(1210f, 284f, 112f, backing);
-        v.StrokeCircle(1210f, 284f, 104f, Blend.WithAlpha(p.HelmetLight, (byte)(110 * mascot)), 4f);
-        if (light > 0.02f)
-        {
-            v.StrokeCircle(1210f, 284f, 98f, Blend.WithAlpha(p.BulbRim, (byte)(130 * light * mascot)), 3f);
-        }
-
-        // Antenna mast and amber signal blip above the console.
-        v.FillRect(1192f, 164f, 36f, 16f, p.HelmetDark);
-        v.FillRect(1200f, 148f, 20f, 16f, p.Cobalt);
-        v.Line(1210f, 148f, 1210f, 132f, p.TentacleTealHi, 4f);
-        float pulse = frame.ReducedMotion ? 1f : 0.7f + 0.3f * MathF.Sin((frame.TimeMs / 900f) * MathF.PI * 2f);
-        v.FillCircle(1210f, 128f, 6f, Blend.WithAlpha(p.BulbRim, (byte)Math.Clamp(255f * pulse, 0f, 255f)));
-
-        // Arm holding the bulb reaches left from the mantle.
-        StrokeTentacle(v, 1124f, 398f, 1070f, 348f, 1024f, 406f, 994f, 386f, 46f, 11f, p.TentacleCoral);
-        StrokeTentacle(v, 994f, 386f, 976f, 376f, 972f, 398f, 992f, 405f, 11f, 5f, p.TentacleCoral);
+        Span<ShapePoint> tri = stackalloc ShapePoint[3];
+        tri[0] = v.Pt(ax, ay);
+        tri[1] = v.Pt(x1, y1);
+        tri[2] = v.Pt(x2, y2);
+        Shapes.FillPolygon(v.Canvas, tri, color);
     }
 
-    private static void StrokeTentacle(
-        View v,
-        float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
-        float startWidth, float endWidth, uint color)
-    {
-        float midWidth = (startWidth + endWidth) * 0.5f;
-        Shapes.StrokeCubicBezier(
-            v.Canvas,
-            v.Pt(x0, y0),
-            v.Pt(x1, y1),
-            v.Pt(x2, y2),
-            v.Pt(x3, y3),
-            Blend.Lerp(color, v.DarkOutline, 0.72f),
-            v.ScaleWidth(midWidth + 5f),
-            28);
-        Shapes.StrokeCubicBezier(
-            v.Canvas,
-            v.Pt(x0, y0),
-            v.Pt(x1, y1),
-            v.Pt(x2, y2),
-            v.Pt(x3, y3),
-            color,
-            v.ScaleWidth(midWidth),
-            28);
-        Shapes.StrokeCubicBezier(
-            v.Canvas,
-            v.Pt(x0, y0 - startWidth * 0.08f),
-            v.Pt(x1, y1 - startWidth * 0.08f),
-            v.Pt(x2, y2 - endWidth * 0.08f),
-            v.Pt(x3, y3 - endWidth * 0.08f),
-            Blend.Lerp(color, 0xFFFFFFFFu, 0.35f),
-            v.ScaleWidth(MathF.Max(1.5f, endWidth * 0.45f)),
-            24);
-    }
-
-    private static void DrawBulb(View v, WelcomeSceneFrame frame)
+    private static void DrawDock(View v, float light)
     {
         var p = Transmission01Palette.Default;
-        float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
-        float flicker = frame.ReducedMotion ? 1f : 0.9f + 0.1f * MathF.Sin((frame.TimeMs / 450f) * MathF.PI * 2f);
-        float beacon = light * flicker;
+        Span<ShapePoint> quay = stackalloc ShapePoint[4];
+        quay[0] = v.Pt(896f, 824f);
+        quay[1] = v.Pt(962f, 744f);
+        quay[2] = v.Pt(1494f, 732f);
+        quay[3] = v.Pt(1494f, 824f);
+        v.Poly(p.HarborSilhouette, quay);
 
-        if (beacon > 0.01f)
+        Span<ShapePoint> deck = stackalloc ShapePoint[4];
+        deck[0] = v.Pt(962f, 744f);
+        deck[1] = v.Pt(1494f, 732f);
+        deck[2] = v.Pt(1494f, 748f);
+        deck[3] = v.Pt(952f, 763f);
+        v.Poly(Blend.Lerp(p.HarborSilhouette, p.Cobalt, 0.45f), deck);
+
+        v.Line(962f, 744f, 1494f, 732f, Blend.WithAlpha(p.WaterRim, ToAlpha(70f + (42f * light))), 3f);
+
+        for (int i = 0; i < 3; i++)
         {
-            FillSkyGlow(v, 972f, 380f, 190f, p.BulbHalo, 0.22f * beacon);
-            FillSkyGlow(v, 972f, 380f, 78f, p.BulbAmber, 0.36f * beacon);
+            float yy = 792f + (i * 18f);
+            v.Line(922f + (i * 28f), yy, 1494f, yy - 10f, Blend.WithAlpha(p.Cobalt, 70), 2f);
         }
 
-        // Socket and glass globe.
-        v.FillRect(962f, 401f, 20f, 8f, p.SkyTop);
-        v.FillRect(965f, 402f, 14f, 2f, Blend.WithAlpha(p.TentacleGold, 190));
-        v.StrokeCircle(972f, 378f, 26f, p.Ultramarine, 4f);
-        v.FillCircle(972f, 378f, 24f, p.BulbRim);
-        v.FillCircle(972f, 376f, 20f, p.BulbAmber);
-        v.FillCircle(969f, 371f, 13f, p.BulbCore);
-
-        // Filaments and cross cage.
-        v.Line(957f, 355f, 957f, 401f, p.BulbRim, 2.2f);
-        v.Line(972f, 354f, 972f, 402f, p.BulbRim, 2.2f);
-        v.Line(987f, 355f, 987f, 401f, p.BulbRim, 2.2f);
-        v.Line(949f, 378f, 995f, 378f, p.BulbRim, 2.2f);
-
-        // Warm reflection on the water below the bulb.
-        if (frame.Layers.Water > 0.01f)
+        for (int i = 0; i < 5; i++)
         {
-            for (int i = 0; i < 13; i++)
-            {
-                float y = 506f + i * 6f;
-                float w = 16f + i * 2f;
-                float x = 972f - w * 0.5f + ((i % 3) - 1) * 4f;
-                byte alpha = (byte)Math.Clamp(255f * Math.Max(0.05f, 0.20f - i * 0.012f) * frame.Layers.Water * beacon, 0f, 255f);
-                v.FillRect(x, y, w, 3f, Blend.WithAlpha(p.BulbAmber, alpha));
-            }
+            float xx = 1032f + (i * 102f);
+            v.Line(xx, 756f - (i * 2.2f), xx, 824f, Blend.WithAlpha(p.Cobalt, 58), 2f);
         }
+
+        float spill = 0.35f + 0.65f * light;
+        v.FillRect(976f, 747f, 124f, 4f, Blend.WithAlpha(p.BulbAmber, ToAlpha(52f * spill)));
+        v.FillRect(1002f, 754f, 76f, 3f, Blend.WithAlpha(p.BulbHalo, ToAlpha(30f * spill)));
     }
 
     private void DrawMascot(View v, WelcomeSceneFrame frame)
@@ -594,34 +722,104 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
             return;
         }
 
-        Rect bounds = MascotPixelRect(v.Canvas.Width, v.Canvas.Height);
-        int destHeight = bounds.Height;
-        int destWidth = (destHeight * 3) / 2;
-        if (destWidth > bounds.Width)
-        {
-            destWidth = bounds.Width;
-            destHeight = (destWidth * 2) / 3;
-        }
-
-        int destX = bounds.X + ((bounds.Width - destWidth) / 2);
-        int destY = bounds.Y + ((bounds.Height - destHeight) / 2);
+        Rect destination = v.R(740f, 102f, 960f, 640f);
+        Rect keepOut = StackPixelRect(v.Canvas.Width, v.Canvas.Height);
         var scene = new MascotHiResScene(
             frame.MascotCandidate,
             frame.MascotState,
-            (float)(frame.TimeMs / 1000.0),
+            frame.ReducedMotion ? 0f : frame.TimeMs / 1000f,
             LookX: -0.42f,
-            LookY: 0.12f,
+            LookY: 0.10f,
             ReducedMotion: frame.ReducedMotion,
             ArtStyle: frame.MascotStyle);
-        Rect stack = StackPixelRect(v.Canvas.Width, v.Canvas.Height);
-        _mascot.Render(v.Canvas, scene, new Rect(destX, destY, destWidth, destHeight), stack);
+        _mascot.Render(v.Canvas, scene, destination, keepOut);
     }
 
-    private void DrawPost(View v, WelcomeSceneFrame frame)
+    private static void DrawConsole(View v, WelcomeSceneFrame frame, float light)
+    {
+        var p = Transmission01Palette.Default;
+        float t = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
+        float flicker = frame.ReducedMotion ? 1f : 0.90f + (0.10f * MathF.Sin(t * 6.98f));
+        float glow = (0.35f + 0.65f * light) * flicker;
+
+        uint outline = v.DarkOutline;
+        uint body = Blend.Lerp(p.SkyMid, p.Cobalt, 0.55f);
+        uint bodyHi = Blend.Lerp(p.Cobalt, p.HelmetMid, 0.38f);
+        uint slot = Blend.Lerp(p.HelmetDark, p.HelmetMid, 0.42f);
+
+        v.FillEllipse(1230f, 792f, 196f, 18f, Blend.WithAlpha(p.SeaAbyss, 170));
+
+        // Console casing and warm rim.
+        v.FillRounded(1052f, 682f, 356f, 112f, 16f, outline);
+        v.FillRounded(1058f, 688f, 344f, 100f, 12f, body);
+        v.FillRounded(1064f, 691f, 332f, 12f, 6f, bodyHi);
+        v.FillRounded(1062f, 770f, 336f, 16f, 8f, Blend.WithAlpha(p.SeaAbyss, 120));
+        v.Line(1070f, 692f, 1388f, 692f, Blend.WithAlpha(p.HelmetLight, 90), 2f);
+
+        // Inset panel face.
+        v.FillRounded(1074f, 706f, 312f, 66f, 8f, p.HelmetDark);
+        v.Line(1082f, 708f, 1378f, 708f, Blend.WithAlpha(p.Ultramarine, 190), 2f);
+
+        // Speaker grille slots.
+        for (int i = 0; i < 5; i++)
+        {
+            v.FillRounded(1090f, 714f + (i * 10.5f), 78f, 5.5f, 2.5f, slot);
+        }
+
+        // Warm backlit radio dial with ticks and needle.
+        v.FillRounded(1186f, 711f, 122f, 50f, 7f, outline);
+        v.FillRounded(1190f, 715f, 114f, 42f, 5f, p.HelmetGlass);
+        uint dial = Blend.Lerp(p.HelmetGlass, p.BulbAmber, 0.50f);
+        v.FillRounded(1196f, 720f, 102f, 32f, 5f, Blend.WithAlpha(dial, ToAlpha(150f + (90f * glow))));
+        uint dialCore = Blend.Lerp(p.BulbAmber, p.BulbCore, 0.50f + (0.30f * glow));
+        v.FillRounded(1206f, 726f, 74f, 18f, 4f, Blend.WithAlpha(dialCore, ToAlpha(160f + (90f * glow))));
+        for (int i = 0; i < 6; i++)
+        {
+            float tx = 1204f + (i * 16f);
+            v.FillRect(tx, 720f, 2f, 4.5f, Blend.WithAlpha(p.HelmetDark, 190));
+            v.FillRect(tx, 747f, 2f, 4.5f, Blend.WithAlpha(p.HelmetDark, 190));
+        }
+
+        v.FillRect(1268f, 718f, 3f, 36f, p.TentacleCoral);
+        v.FillRect(1266.5f, 716f, 6f, 5f, p.BulbCore);
+
+        DrawKnob(v, 1348f, 728f, 14f, p, -1.57f);
+        DrawKnob(v, 1348f, 760f, 10f, p, 0.3f);
+
+        // Signal lamp bracket.
+        v.Line(1086f, 688f, 1066f, 662f, outline, 11f);
+        v.Line(1066f, 662f, 1056f, 646f, outline, 11f);
+        v.Line(1086f, 688f, 1066f, 662f, p.Ultramarine, 5f);
+        v.Line(1066f, 662f, 1056f, 646f, p.Ultramarine, 5f);
+        v.FillCircle(1066f, 662f, 7f, outline);
+        v.FillCircle(1066f, 662f, 4f, bodyHi);
+
+        // Round warm signal lamp.
+        float lampX = 1044f;
+        float lampY = 632f;
+        v.FillCircle(lampX, lampY, 26f, outline);
+        v.FillCircle(lampX, lampY, 22f, p.SkyMid);
+        v.FillCircle(lampX, lampY, 19f, p.Ultramarine);
+        v.FillCircle(lampX, lampY, 15f, p.BulbRim);
+        v.FillCircle(lampX, lampY, 12f, p.BulbAmber);
+        v.FillCircle(lampX - 2f, lampY - 2f, 8f, p.BulbCore);
+        v.FillEllipse(lampX - 5f, lampY - 5f, 3.2f, 2.4f, Blend.WithAlpha(0xFFFFFFFFu, 220));
+    }
+
+    private static void DrawKnob(View v, float cx, float cy, float radius, in Transmission01Palette p, float angle)
+    {
+        v.FillCircle(cx, cy, radius + 3f, v.DarkOutline);
+        v.FillCircle(cx, cy, radius, Blend.Lerp(p.SkyDeep, p.Ultramarine, 0.55f));
+        v.FillCircle(cx - (radius * 0.28f), cy - (radius * 0.30f), radius * 0.35f, Blend.WithAlpha(p.HelmetMid, 140));
+        float dx = MathF.Cos(angle) * radius * 0.72f;
+        float dy = MathF.Sin(angle) * radius * 0.72f;
+        v.Line(cx, cy, cx + dx, cy + dy, p.TentacleGoldHi, MathF.Max(1.5f, radius * 0.18f));
+    }
+
+    private void DrawPost(View v, WelcomeSceneFrame frame, float light, float post)
     {
         Canvas canvas = v.Canvas;
-        float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
-        float bloomStrength = 0.32f * MathF.Max(0.15f, light);
+        float bloomStrength = (0.30f + (post * 0.6f)) * MathF.Max(0.18f, light);
         if (_bloomScratch is null || _bloomScratch.Width != canvas.Width || _bloomScratch.Height != canvas.Height)
         {
             _bloomScratch = new Canvas(canvas.Width, canvas.Height);
@@ -635,7 +833,7 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
 
         int radius = Math.Max(1, v.Sx(4f));
         Glow.Bloom(canvas, _bloomScratch, radius, 190, bloomStrength, _bloomRows);
-        Grain.Apply(canvas, 0x54524E31u, 0.016f);
+        Grain.Apply(canvas, 0x54524E31u, 0.010f);
     }
 
     private readonly struct View
@@ -673,6 +871,13 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
 
         public void FillRect(float x, float y, float width, float height, uint color) =>
             Shapes.FillRect(Canvas, R(x, y, width, height), color);
+
+        public void FillRounded(float x, float y, float width, float height, float radius, uint color) =>
+            Shapes.FillRoundedRect(
+                Canvas,
+                R(x, y, width, height),
+                Math.Max(1, (int)MathF.Round(radius * ((_sx + _sy) * 0.5f))),
+                color);
 
         public void Plot(float x, float y, uint color) => Canvas.Plot(Sx(x), Sy(y), color);
 
@@ -712,15 +917,6 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
 
         public void FillCircle(float cx, float cy, float radius, uint color) =>
             FillEllipse(cx, cy, radius, radius, color);
-
-        public void StrokeCircle(float cx, float cy, float radius, uint color, float width) =>
-            Shapes.StrokeCircle(
-                Canvas,
-                Sx(cx),
-                Sy(cy),
-                Math.Max(1, (int)MathF.Round(radius * _sx)),
-                color,
-                Math.Max(1, (int)MathF.Round(ScaleWidth(width))));
     }
 
     private static Rect ScaleCellRect(Rect reference, int cols, int rows) =>
