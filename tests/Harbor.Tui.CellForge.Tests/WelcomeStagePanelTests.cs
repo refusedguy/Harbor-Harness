@@ -286,6 +286,28 @@ public sealed class WelcomeStagePanelTests
     }
 
     [Test]
+    public async Task OverlayExclusions_SmallTerminal_AvoidsHermitAndDrownedProps()
+    {
+        var composer = new ComposerController();
+        var area = new Rect(0, 0, 100, 30);
+        IReadOnlyList<Rect> exclusions = new WelcomeStagePanel().GetOverlayExclusions(area, composer);
+        await Assert.That(exclusions.Count).IsEqualTo(4);
+
+        IWelcomeScene[] scenes = [new HermitSignalScene(), new DrownedKeeperScene()];
+        foreach (IWelcomeScene scene in scenes)
+        {
+            EngineRect cells = ((IWelcomeMascotProtection)scene).GetMascotCellRect(100, 30);
+            var prop = new Rect(cells.X, cells.Y, cells.Width, cells.Height);
+            foreach (Rect rect in exclusions)
+            {
+                bool overlaps = rect.X < prop.Right && prop.X < rect.Right
+                    && rect.Y < prop.Bottom && prop.Y < rect.Bottom;
+                await Assert.That(overlaps).IsFalse().Because($"{scene.Label} prop {prop} overlaps {rect}");
+            }
+        }
+    }
+
+    [Test]
     public async Task SteadyPaint_SameFrame_IsAllocationFree()
     {
         var panel = new WelcomeStagePanel();

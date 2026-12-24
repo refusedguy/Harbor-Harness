@@ -50,6 +50,9 @@ public sealed class WelcomeInputCard
     /// <summary>Default hints line under the model line.</summary>
     public const string DefaultHints = "@file attach · !cmd shell · /settings";
 
+    // Holds "model: mock/test-model" (22 cells) plus the text pill padding.
+    private const int MinimumLineWidth = 24;
+
     private static readonly CellStyle LogoStyle = new(ChatPalette.Accent, attrs: StyleAttr.Bold);
     private static readonly CellStyle ModelStyle = new(ChatPalette.Text);
     private static readonly CellStyle HintStyle = new(ChatPalette.Muted);
@@ -120,7 +123,7 @@ public sealed class WelcomeInputCard
         }
 
         var card = new Rect(cardX, cardY, cardWidth, cardHeight);
-        int lineWidth = Math.Min(area.Width, Math.Max(cardWidth, 56));
+        int lineWidth = Math.Min(area.Width, Math.Max(cardWidth, MinimumLineWidth));
         int lineX = area.X + ((area.Width - lineWidth) / 2);
         return new WelcomeOverlayLayout(
             area,
