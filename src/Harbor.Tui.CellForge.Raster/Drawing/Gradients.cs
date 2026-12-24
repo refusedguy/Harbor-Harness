@@ -40,20 +40,61 @@ public static class Gradients
             return;
         }
 
-        for (int y = cy - radius; y <= cy + radius; y++)
+        long r2 = (long)radius * radius;
+        int top = Math.Max(0, cy - radius);
+        int bottom = Math.Min(canvas.Height - 1, cy + radius);
+        int width = canvas.Width;
+        Span<uint> pixels = canvas.Pixels;
+        bool sameRgb = (centerColor & 0x00FF_FFFFu) == (edgeColor & 0x00FF_FFFFu);
+        int fromA = (int)(centerColor >> 24);
+        int toA = (int)(edgeColor >> 24);
+        uint rgb = centerColor & 0x00FF_FFFFu;
+        float invRadius = 1f / radius;
+        for (int y = top; y <= bottom; y++)
         {
-            for (int x = cx - radius; x <= cx + radius; x++)
+            long dy = y - cy;
+            long rem = r2 - (dy * dy);
+            if (rem < 0)
+            {
+                continue;
+            }
+
+            int maxDx = (int)Math.Sqrt(rem);
+            while ((long)(maxDx + 1) * (maxDx + 1) <= rem)
+            {
+                maxDx++;
+            }
+
+            while ((long)maxDx * maxDx > rem)
+            {
+                maxDx--;
+            }
+
+            int x0 = Math.Max(0, cx - maxDx);
+            int x1 = Math.Min(width - 1, cx + maxDx);
+            int row = y * width;
+            for (int x = x0; x <= x1; x++)
             {
                 long dx = x - cx;
-                long dy = y - cy;
                 long d2 = (dx * dx) + (dy * dy);
-                if (d2 > (long)radius * radius)
+                float t = MathF.Sqrt(d2) * invRadius;
+                int index = row + x;
+                if (sameRgb)
                 {
-                    continue;
-                }
+                    int alpha = (int)MathF.Round(fromA + ((toA - fromA) * t));
+                    if (alpha <= 0)
+                    {
+                        continue;
+                    }
 
-                float t = MathF.Sqrt(d2) / radius;
-                canvas.Plot(x, y, Blend.Lerp(centerColor, edgeColor, t));
+                    uint color = ((uint)alpha << 24) | rgb;
+                    pixels[index] = alpha == 255 ? color : Blend.Over(pixels[index], color);
+                }
+                else
+                {
+                    uint color = Blend.Lerp(centerColor, edgeColor, t);
+                    pixels[index] = (color >> 24) == 0xFFu ? color : Blend.Over(pixels[index], color);
+                }
             }
         }
     }

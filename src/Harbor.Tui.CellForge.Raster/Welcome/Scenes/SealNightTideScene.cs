@@ -1193,11 +1193,33 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
 
         Rect bounds = new Rect(x, y, width, height).Intersect(new Rect(0, 0, canvas.Width, canvas.Height));
         int threshold = (int)MathF.Round(Clamp01(mix) * 16f);
+        Span<uint> pixels = canvas.Pixels;
+        int canvasW = canvas.Width;
+        bool opaque = (baseColor >> 24) == 0xFFu && (altColor >> 24) == 0xFFu;
         for (int py = bounds.Y; py < bounds.Bottom; py++)
         {
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, py) < threshold)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * canvasW;
             for (int px = bounds.X; px < bounds.Right; px++)
             {
-                canvas.Plot(px, py, Dither.Bayer4(px, py) < threshold ? altColor : baseColor);
+                uint color = ((mask >> (px & 3)) & 1) != 0 ? altColor : baseColor;
+                int index = row + px;
+                if (opaque)
+                {
+                    pixels[index] = color;
+                }
+                else
+                {
+                    canvas.Plot(px, py, color);
+                }
             }
         }
     }
@@ -1216,13 +1238,33 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
             return;
         }
 
+        Span<uint> pixels = canvas.Pixels;
+        int canvasW = canvas.Width;
+        bool opaque = (color >> 24) == 0xFFu;
         for (int py = bounds.Y; py < bounds.Bottom; py++)
         {
-            for (int px = bounds.X; px < bounds.Right; px++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(px, py) < threshold)
+                if (Dither.Bayer4(k, py) < threshold)
                 {
-                    canvas.Plot(px, py, color);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * canvasW;
+            for (int k = 0; k < 4; k++)
+            {
+                if ((mask & (1 << k)) == 0)
+                {
+                    continue;
+                }
+
+                int start = bounds.X + ((k - (bounds.X & 3)) & 3);
+                for (int px = start; px < bounds.Right; px += 4)
+                {
+                    int index = row + px;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }
@@ -1242,19 +1284,56 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         long r2 = (long)radius * radius;
-        int x0 = Math.Max(0, cx - radius);
-        int x1 = Math.Min(canvas.Width - 1, cx + radius);
+        int width = canvas.Width;
+        int height = canvas.Height;
         int y0 = Math.Max(0, cy - radius);
-        int y1 = Math.Min(canvas.Height - 1, cy + radius);
+        int y1 = Math.Min(height - 1, cy + radius);
+        Span<uint> pixels = canvas.Pixels;
+        bool opaque = (color >> 24) == 0xFFu;
         for (int py = y0; py <= y1; py++)
         {
-            for (int px = x0; px <= x1; px++)
+            long dy = py - cy;
+            long rem = r2 - (dy * dy);
+            if (rem < 0)
             {
-                long dx = px - cx;
-                long dy = py - cy;
-                if (((dx * dx) + (dy * dy)) <= r2 && Dither.Bayer4(px, py) < threshold)
+                continue;
+            }
+
+            int maxDx = (int)Math.Sqrt(rem);
+            while ((long)(maxDx + 1) * (maxDx + 1) <= rem)
+            {
+                maxDx++;
+            }
+
+            while ((long)maxDx * maxDx > rem)
+            {
+                maxDx--;
+            }
+
+            int px0 = Math.Max(0, cx - maxDx);
+            int px1 = Math.Min(width - 1, cx + maxDx);
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, py) < threshold)
                 {
-                    canvas.Plot(px, py, color);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * width;
+            for (int k = 0; k < 4; k++)
+            {
+                if ((mask & (1 << k)) == 0)
+                {
+                    continue;
+                }
+
+                int start = px0 + ((k - (px0 & 3)) & 3);
+                for (int px = start; px <= px1; px += 4)
+                {
+                    int index = row + px;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }
@@ -1325,41 +1404,73 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         int x1 = Math.Min(canvas.Width - 1, (int)MathF.Ceiling(maxX));
         int y0 = Math.Max(0, (int)MathF.Floor(minY));
         int y1 = Math.Min(canvas.Height - 1, (int)MathF.Ceiling(maxY));
+        if (x0 > x1 || y0 > y1)
+        {
+            return;
+        }
+
         int threshold = (int)MathF.Round(Clamp01(mix) * 16f);
         ReadOnlySpan<ShapePoint> span = pts[..frac.Length];
+        Span<float> xs = stackalloc float[32];
+        Span<uint> pixels = canvas.Pixels;
+        int canvasW = canvas.Width;
+        bool opaque = (colorA >> 24) == 0xFFu && (colorB >> 24) == 0xFFu;
         for (int py = y0; py <= y1; py++)
         {
+            float fy = py + 0.5f;
+            int count = 0;
+            for (int i = 0, j = span.Length - 1; i < span.Length; j = i++)
+            {
+                ShapePoint a = span[i];
+                ShapePoint b = span[j];
+                if ((a.Y > fy) != (b.Y > fy))
+                {
+                    xs[count++] = a.X + (((fy - a.Y) / (b.Y - a.Y)) * (b.X - a.X));
+                }
+            }
+
+            if (count == 0)
+            {
+                continue;
+            }
+
+            xs[..count].Sort();
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, py) < threshold)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * canvasW;
+            bool inside = (count & 1) == 1;
+            int next = 0;
             for (int px = x0; px <= x1; px++)
             {
-                if (!PointInPolygon(px + 0.5f, py + 0.5f, span))
-                {
-                    continue;
-                }
-
-                canvas.Plot(px, py, Dither.Bayer4(px, py) < threshold ? colorB : colorA);
-            }
-        }
-    }
-
-    private static bool PointInPolygon(float px, float py, ReadOnlySpan<ShapePoint> points)
-    {
-        bool inside = false;
-        for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
-        {
-            ShapePoint a = points[i];
-            ShapePoint b = points[j];
-            bool crosses = (a.Y > py) != (b.Y > py);
-            if (crosses)
-            {
-                float xAtY = a.X + (((py - a.Y) / (b.Y - a.Y)) * (b.X - a.X));
-                if (px < xAtY)
+                float fx = px + 0.5f;
+                while (next < count && !(fx < xs[next]))
                 {
                     inside = !inside;
+                    next++;
+                }
+
+                if (inside)
+                {
+                    uint color = ((mask >> (px & 3)) & 1) != 0 ? colorB : colorA;
+                    int index = row + px;
+                    if (opaque)
+                    {
+                        pixels[index] = color;
+                    }
+                    else
+                    {
+                        canvas.Plot(px, py, color);
+                    }
                 }
             }
         }
-
-        return inside;
     }
 
     private static bool Overlaps(Rect a, Rect b) =>

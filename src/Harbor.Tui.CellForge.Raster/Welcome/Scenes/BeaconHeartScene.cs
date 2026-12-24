@@ -211,6 +211,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         int hazeH = Math.Max(2, horizon / 9);
         int top = horizon - hazeH;
         uint warm = Blend.Argb(110, 0xC9, 0x84, 0x4E);
+        Span<uint> pixels = canvas.Pixels;
         for (int y = top; y < horizon; y++)
         {
             float t = (y - top) / (float)hazeH;
@@ -220,12 +221,37 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int x = 0; x < w; x++)
+            int row = y * w;
+            if (level >= 16)
             {
-                if (Dither.Bayer4(x, y) < level)
+                for (int x = 0; x < w; x++)
                 {
-                    int index = (y * w) + x;
-                    canvas.Pixels[index] = Blend.Over(canvas.Pixels[index], warm);
+                    pixels[row + x] = Blend.Over(pixels[row + x], warm);
+                }
+
+                continue;
+            }
+
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, y) < level)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int x = r; x < w; x += 4)
+                {
+                    int index = row + x;
+                    pixels[index] = Blend.Over(pixels[index], warm);
                 }
             }
         }
@@ -532,6 +558,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 
         int hazeH = Math.Max(2, waterH / 6);
         uint warm = Blend.Argb(120, 0xC9, 0x8E, 0x5A);
+        Span<uint> waterPixels = canvas.Pixels;
         for (int y = horizon; y < horizon + hazeH && y < h; y++)
         {
             float t = 1f - ((y - horizon) / (float)hazeH);
@@ -541,12 +568,27 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int x = 0; x < w; x++)
+            int row = y * w;
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(k, y) < level)
                 {
-                    int index = (y * w) + x;
-                    canvas.Pixels[index] = Blend.Over(canvas.Pixels[index], warm);
+                    mask |= 1 << k;
+                }
+            }
+
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int x = r; x < w; x += 4)
+                {
+                    int index = row + x;
+                    waterPixels[index] = Blend.Over(waterPixels[index], warm);
                 }
             }
         }
@@ -738,6 +780,11 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         int height = canvas.Height;
         Span<uint> pixels = canvas.Pixels;
         int ditherSpan = Math.Max(2, height / 30);
+        int thirdInt = ditherSpan / 3;
+        float thirdFloat = ditherSpan / 3f;
+        float ditherDenom = ditherSpan * (2f / 3f);
+        Span<int> tops = stackalloc int[Canvas.MaxWidth];
+        int minY = height;
         for (int x = 0; x < width; x++)
         {
             float u = width <= 1 ? 0f : x / (float)(width - 1);
@@ -749,20 +796,36 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 
             if (y0 >= height)
             {
+                tops[x] = height;
                 continue;
             }
 
-            for (int y = y0; y < height; y++)
+            tops[x] = y0;
+            if (y0 < minY)
             {
-                int depth = y - y0;
+                minY = y0;
+            }
+        }
+
+        for (int y = minY; y < height; y++)
+        {
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                int depth = y - tops[x];
+                if (depth < 0)
+                {
+                    continue;
+                }
+
                 uint c = color;
                 if (depth >= ditherSpan)
                 {
                     c = shade;
                 }
-                else if (depth > ditherSpan / 3)
+                else if (depth > thirdInt)
                 {
-                    float t = (depth - (ditherSpan / 3f)) / (ditherSpan * (2f / 3f));
+                    float t = (depth - thirdFloat) / ditherDenom;
                     int b = Dither.Bayer4(x, y);
                     if (t > ((b + 0.5f) / 16f))
                     {
@@ -770,7 +833,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                     }
                 }
 
-                pixels[(y * width) + x] = c;
+                pixels[row + x] = c;
             }
         }
     }
@@ -977,6 +1040,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static void DrawAtmosphere(Canvas canvas, int w, int h)
     {
+        Span<uint> pixels = canvas.Pixels;
         int topH = Math.Max(1, h / 7);
         uint topShade = Blend.Argb(78, 0x02, 0x06, 0x12);
         for (int y = 0; y < topH; y++)
@@ -988,11 +1052,27 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int x = 0; x < w; x++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(k, y) < level)
                 {
-                    canvas.Plot(x, y, topShade);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * w;
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int x = r; x < w; x += 4)
+                {
+                    int index = row + x;
+                    pixels[index] = Blend.Over(pixels[index], topShade);
                 }
             }
         }
@@ -1008,11 +1088,27 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int x = 0; x < w; x++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(k, y) < level)
                 {
-                    canvas.Plot(x, y, bottomShade);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * w;
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int x = r; x < w; x += 4)
+                {
+                    int index = row + x;
+                    pixels[index] = Blend.Over(pixels[index], bottomShade);
                 }
             }
         }
@@ -1028,11 +1124,26 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int y = 0; y < h; y++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(x, k) < level)
                 {
-                    canvas.Plot(x, y, leftShade);
+                    mask |= 1 << k;
+                }
+            }
+
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int y = r; y < h; y += 4)
+                {
+                    int index = (y * w) + x;
+                    pixels[index] = Blend.Over(pixels[index], leftShade);
                 }
             }
         }
@@ -1048,11 +1159,26 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                 continue;
             }
 
-            for (int y = 0; y < h; y++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(x, k) < level)
                 {
-                    canvas.Plot(x, y, rightShade);
+                    mask |= 1 << k;
+                }
+            }
+
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                for (int y = r; y < h; y += 4)
+                {
+                    int index = (y * w) + x;
+                    pixels[index] = Blend.Over(pixels[index], rightShade);
                 }
             }
         }
@@ -1151,12 +1277,29 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         float bandH = Math.Max(1f, clipped.Height / (float)maxIndex);
         Span<uint> pixels = canvas.Pixels;
         int width = canvas.Width;
-        for (int x = clipped.X; x < clipped.Right; x++)
+        int clipW = clipped.Width;
+        Span<float> wobble = stackalloc float[Canvas.MaxWidth];
+        if (wobbleAmp == 0f)
         {
-            float wobble = wobbleAmp == 0f ? 0f : MathF.Sin((time * 0.35f) + (x * 0.035f)) * wobbleAmp;
-            for (int y = clipped.Y; y < clipped.Bottom; y++)
+            wobble[..clipW].Clear();
+        }
+        else
+        {
+            for (int i = 0; i < clipW; i++)
             {
-                float f = ((y - clipped.Y) + wobble) / bandH;
+                int x = clipped.X + i;
+                wobble[i] = MathF.Sin((time * 0.35f) + (x * 0.035f)) * wobbleAmp;
+            }
+        }
+
+        for (int y = clipped.Y; y < clipped.Bottom; y++)
+        {
+            int row = y * width;
+            int dy = y - clipped.Y;
+            for (int i = 0; i < clipW; i++)
+            {
+                int x = clipped.X + i;
+                float f = (dy + wobble[i]) / bandH;
                 uint color;
                 if (f <= 0f)
                 {
@@ -1185,38 +1328,98 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
                     }
                 }
 
-                pixels[(y * width) + x] = color;
+                pixels[row + x] = color;
             }
         }
     }
 
     private static void FillStippleDisc(Canvas canvas, int cx, int cy, int radius, uint color, float density)
     {
-        if (radius <= 0 || density <= 0f)
+        if (radius <= 0 || density <= 0f || (color >> 24) == 0)
         {
             return;
         }
 
         int level = Math.Clamp((int)MathF.Round(density * 16f), 1, 16);
-        int x0 = Math.Max(0, cx - radius);
-        int x1 = Math.Min(canvas.Width - 1, cx + radius);
+        int width = canvas.Width;
+        int height = canvas.Height;
         int y0 = Math.Max(0, cy - radius);
-        int y1 = Math.Min(canvas.Height - 1, cy + radius);
+        int y1 = Math.Min(height - 1, cy + radius);
         long r2 = (long)radius * radius;
+        Span<uint> pixels = canvas.Pixels;
+        bool opaque = (color >> 24) == 0xFFu;
+        uint sa = color >> 24;
+        uint inv = 255u - sa;
+        uint sr = (color >> 16) & 0xFFu;
+        uint sg = (color >> 8) & 0xFFu;
+        uint sb = color & 0xFFu;
         for (int y = y0; y <= y1; y++)
         {
             long dy = y - cy;
-            for (int x = x0; x <= x1; x++)
+            long rem = r2 - (dy * dy);
+            if (rem < 0)
             {
-                long dx = x - cx;
-                if (((dx * dx) + (dy * dy)) > r2)
+                continue;
+            }
+
+            int maxDx = (int)Math.Sqrt(rem);
+            while ((long)(maxDx + 1) * (maxDx + 1) <= rem)
+            {
+                maxDx++;
+            }
+
+            while ((long)maxDx * maxDx > rem)
+            {
+                maxDx--;
+            }
+
+            int x0 = Math.Max(0, cx - maxDx);
+            int x1 = Math.Min(width - 1, cx + maxDx);
+            if (x0 > x1)
+            {
+                continue;
+            }
+
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, y) < level)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
                 {
                     continue;
                 }
 
-                if (Dither.Bayer4(x, y) < level)
+                int start = x0 + ((r - (x0 & 3)) & 3);
+                for (int x = start; x <= x1; x += 4)
                 {
-                    canvas.Plot(x, y, color);
+                    int index = row + x;
+                    if (opaque)
+                    {
+                        pixels[index] = color;
+                    }
+                    else
+                    {
+                        uint dst = pixels[index];
+                        if ((dst >> 24) == 0xFFu)
+                        {
+                            pixels[index] = (0xFFu << 24)
+                                | (((sr * sa) + (((dst >> 16) & 0xFFu) * inv)) / 255u << 16)
+                                | (((sg * sa) + (((dst >> 8) & 0xFFu) * inv)) / 255u << 8)
+                                | (((sb * sa) + ((dst & 0xFFu) * inv)) / 255u);
+                        }
+                        else
+                        {
+                            pixels[index] = Blend.Over(dst, color);
+                        }
+                    }
                 }
             }
         }
@@ -1224,7 +1427,7 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static void FillStippleRect(Canvas canvas, Rect bounds, uint color, float density)
     {
-        if (density <= 0f)
+        if (density <= 0f || (color >> 24) == 0)
         {
             return;
         }
@@ -1236,13 +1439,33 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         int level = Math.Clamp((int)MathF.Round(density * 16f), 1, 16);
+        Span<uint> pixels = canvas.Pixels;
+        int width = canvas.Width;
+        bool opaque = (color >> 24) == 0xFFu;
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
-            for (int x = clipped.X; x < clipped.Right; x++)
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
             {
-                if (Dither.Bayer4(x, y) < level)
+                if (Dither.Bayer4(k, y) < level)
                 {
-                    canvas.Plot(x, y, color);
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * width;
+            for (int r = 0; r < 4; r++)
+            {
+                if ((mask & (1 << r)) == 0)
+                {
+                    continue;
+                }
+
+                int start = clipped.X + ((r - (clipped.X & 3)) & 3);
+                for (int x = start; x < clipped.Right; x += 4)
+                {
+                    int index = row + x;
+                    pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
                 }
             }
         }

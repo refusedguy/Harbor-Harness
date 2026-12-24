@@ -1,3 +1,4 @@
+using System.Buffers;
 using Harbor.Tui.CellForge.Rendering;
 
 namespace Harbor.Tui.CellForge.Raster.Drawing;
@@ -12,13 +13,43 @@ public static class Shapes
     public static void FillRect(Canvas canvas, Rect bounds, uint color)
     {
         ArgumentNullException.ThrowIfNull(canvas);
+        if ((color >> 24) == 0u)
+        {
+            return;
+        }
+
         var clipped = bounds.Intersect(new Rect(0, 0, canvas.Width, canvas.Height));
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
-            for (int x = clipped.X; x < clipped.Right; x++)
-            {
-                canvas.Plot(x, y, color);
-            }
+            FillSpan(canvas, y, clipped.X, clipped.Right, color);
+        }
+    }
+
+    private static void FillSpan(Canvas canvas, int y, int x0, int x1, uint color)
+    {
+        if (x1 <= x0)
+        {
+            return;
+        }
+
+        if ((color >> 24) == 0u)
+        {
+            return;
+        }
+
+        int width = canvas.Width;
+        int offset = (y * width) + x0;
+        int count = x1 - x0;
+        if ((color >> 24) == 0xFFu)
+        {
+            canvas.Pixels.Slice(offset, count).Fill(color);
+            return;
+        }
+
+        Span<uint> pixels = canvas.Pixels;
+        for (int i = 0; i < count; i++)
+        {
+            pixels[offset + i] = Blend.Over(pixels[offset + i], color);
         }
     }
 
@@ -42,10 +73,24 @@ public static class Shapes
             return;
         }
 
+        if ((color >> 24) == 0u)
+        {
+            return;
+        }
+
         int r = Math.Clamp(radius, 0, Math.Min(bounds.Width, bounds.Height) / 2);
         var clipped = bounds.Intersect(new Rect(0, 0, canvas.Width, canvas.Height));
+        float top = bounds.Y + r;
+        float bottom = bounds.Bottom - r;
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
+            float fy = y + 0.5f;
+            if (r <= 0 || (fy >= top && fy <= bottom))
+            {
+                FillSpan(canvas, y, clipped.X, clipped.Right, color);
+                continue;
+            }
+
             for (int x = clipped.X; x < clipped.Right; x++)
             {
                 if (InsideRounded(x, y, bounds, r))
@@ -73,19 +118,53 @@ public static class Shapes
             return;
         }
 
-        long r2 = (long)radius * radius;
-        for (int y = cy - radius; y <= cy + radius; y++)
+        if ((color >> 24) == 0u)
         {
-            for (int x = cx - radius; x <= cx + radius; x++)
+            return;
+        }
+
+        long r2 = (long)radius * radius;
+        int top = Math.Max(0, cy - radius);
+        int bottom = Math.Min(canvas.Height - 1, cy + radius);
+        int width = canvas.Width;
+        for (int y = top; y <= bottom; y++)
+        {
+            long dy = y - cy;
+            long rem = r2 - (dy * dy);
+            if (rem < 0)
             {
-                long dx = x - cx;
-                long dy = y - cy;
-                if ((dx * dx) + (dy * dy) <= r2)
-                {
-                    canvas.Plot(x, y, color);
-                }
+                continue;
+            }
+
+            int maxDx = IntegerSqrt(rem);
+            int x0 = Math.Max(0, cx - maxDx);
+            int x1 = Math.Min(width - 1, cx + maxDx);
+            if (x0 <= x1)
+            {
+                FillSpan(canvas, y, x0, x1 + 1, color);
             }
         }
+    }
+
+    private static int IntegerSqrt(long value)
+    {
+        if (value <= 0)
+        {
+            return 0;
+        }
+
+        int root = (int)Math.Sqrt(value);
+        while ((long)(root + 1) * (root + 1) <= value)
+        {
+            root++;
+        }
+
+        while ((long)root * root > value)
+        {
+            root--;
+        }
+
+        return root;
     }
 
     /// <summary>Strokes a circle outline. Width grows the band inward.</summary>
@@ -97,22 +176,53 @@ public static class Shapes
             return;
         }
 
+        if ((color >> 24) == 0u)
+        {
+            return;
+        }
+
         int w = Math.Max(1, width);
         long outer = (long)radius * radius;
         long innerHalf = radius - w;
         long inner = innerHalf > 0 ? innerHalf * innerHalf : -1;
-        for (int y = cy - radius; y <= cy + radius; y++)
+        int top = Math.Max(0, cy - radius);
+        int bottom = Math.Min(canvas.Height - 1, cy + radius);
+        int canvasWidth = canvas.Width;
+        for (int y = top; y <= bottom; y++)
         {
-            for (int x = cx - radius; x <= cx + radius; x++)
+            long dy = y - cy;
+            long remOuter = outer - (dy * dy);
+            if (remOuter < 0)
             {
-                long dx = x - cx;
-                long dy = y - cy;
-                long d2 = (dx * dx) + (dy * dy);
-                if (d2 <= outer && d2 > inner)
-                {
-                    canvas.Plot(x, y, color);
-                }
+                continue;
             }
+
+            int maxOuter = IntegerSqrt(remOuter);
+            int x0 = Math.Max(0, cx - maxOuter);
+            int x1 = Math.Min(canvasWidth - 1, cx + maxOuter);
+            if (x0 > x1)
+            {
+                continue;
+            }
+
+            long remInner = inner - (dy * dy);
+            if (remInner < 0)
+            {
+                FillSpan(canvas, y, x0, x1 + 1, color);
+                continue;
+            }
+
+            int maxInner = IntegerSqrt(remInner);
+            int ix0 = Math.Max(x0, cx - maxInner);
+            int ix1 = Math.Min(x1, cx + maxInner);
+            if (ix0 > ix1)
+            {
+                FillSpan(canvas, y, x0, x1 + 1, color);
+                continue;
+            }
+
+            FillSpan(canvas, y, x0, ix0, color);
+            FillSpan(canvas, y, ix1 + 1, x1 + 1, color);
         }
     }
 
@@ -120,7 +230,7 @@ public static class Shapes
     public static void FillPolygon(Canvas canvas, ReadOnlySpan<ShapePoint> points, uint color)
     {
         ArgumentNullException.ThrowIfNull(canvas);
-        if (points.Length < 3)
+        if (points.Length < 3 || (color >> 24) == 0u)
         {
             return;
         }
@@ -138,14 +248,82 @@ public static class Shapes
         int x1 = Math.Min(canvas.Width - 1, (int)MathF.Ceiling(maxX));
         int y0 = Math.Max(0, (int)MathF.Floor(minY));
         int y1 = Math.Min(canvas.Height - 1, (int)MathF.Ceiling(maxY));
-        for (int y = y0; y <= y1; y++)
+        if (x0 > x1 || y0 > y1)
         {
-            for (int x = x0; x <= x1; x++)
+            return;
+        }
+
+        Span<float> xs;
+        float[]? rented = null;
+        if (points.Length <= 256)
+        {
+            xs = stackalloc float[256];
+        }
+        else
+        {
+            rented = ArrayPool<float>.Shared.Rent(points.Length);
+            xs = rented;
+        }
+
+        try
+        {
+            for (int y = y0; y <= y1; y++)
             {
-                if (PointInPolygon(x + 0.5f, y + 0.5f, points))
+                float py = y + 0.5f;
+                int count = 0;
+                for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
                 {
-                    canvas.Plot(x, y, color);
+                    ShapePoint a = points[i];
+                    ShapePoint b = points[j];
+                    if ((a.Y > py) != (b.Y > py))
+                    {
+                        xs[count++] = a.X + (((py - a.Y) / (b.Y - a.Y)) * (b.X - a.X));
+                    }
                 }
+
+                if (count == 0)
+                {
+                    continue;
+                }
+
+                xs[..count].Sort();
+                bool inside = (count & 1) == 1;
+                int next = 0;
+                int runStart = -1;
+                for (int x = x0; x <= x1; x++)
+                {
+                    float px = x + 0.5f;
+                    while (next < count && !(px < xs[next]))
+                    {
+                        inside = !inside;
+                        next++;
+                    }
+
+                    if (inside)
+                    {
+                        if (runStart < 0)
+                        {
+                            runStart = x;
+                        }
+                    }
+                    else if (runStart >= 0)
+                    {
+                        FillSpan(canvas, y, runStart, x, color);
+                        runStart = -1;
+                    }
+                }
+
+                if (runStart >= 0)
+                {
+                    FillSpan(canvas, y, runStart, x1 + 1, color);
+                }
+            }
+        }
+        finally
+        {
+            if (rented is not null)
+            {
+                ArrayPool<float>.Shared.Return(rented);
             }
         }
     }
@@ -154,7 +332,7 @@ public static class Shapes
     public static void StrokePolyline(Canvas canvas, ReadOnlySpan<ShapePoint> points, uint color, float width = 1f)
     {
         ArgumentNullException.ThrowIfNull(canvas);
-        if (points.Length == 0)
+        if (points.Length == 0 || (color >> 24) == 0u)
         {
             return;
         }
@@ -179,19 +357,53 @@ public static class Shapes
         int x1 = Math.Min(canvas.Width - 1, (int)MathF.Ceiling(maxX + half));
         int y0 = Math.Max(0, (int)MathF.Floor(minY - half));
         int y1 = Math.Min(canvas.Height - 1, (int)MathF.Ceiling(maxY + half));
+        if (x0 > x1 || y0 > y1)
+        {
+            return;
+        }
+
+        int rowWidth = x1 - x0 + 1;
+        Span<byte> hit = stackalloc byte[Canvas.MaxWidth];
         for (int y = y0; y <= y1; y++)
         {
+            float py = y + 0.5f;
+            Span<byte> row = hit[..rowWidth];
+            row.Clear();
+            bool any = false;
+            for (int i = 1; i < points.Length; i++)
+            {
+                ShapePoint a = points[i - 1];
+                ShapePoint b = points[i];
+                float segMinY = Math.Min(a.Y, b.Y) - half;
+                float segMaxY = Math.Max(a.Y, b.Y) + half;
+                if (py < segMinY || py > segMaxY)
+                {
+                    continue;
+                }
+
+                int sx0 = Math.Max(x0, (int)MathF.Floor(Math.Min(a.X, b.X) - half));
+                int sx1 = Math.Min(x1, (int)MathF.Ceiling(Math.Max(a.X, b.X) + half));
+                for (int x = sx0; x <= sx1; x++)
+                {
+                    int local = x - x0;
+                    if (row[local] == 0 && DistanceToSegment(x + 0.5f, py, a, b) <= half)
+                    {
+                        row[local] = 1;
+                        any = true;
+                    }
+                }
+            }
+
+            if (!any)
+            {
+                continue;
+            }
+
             for (int x = x0; x <= x1; x++)
             {
-                float px = x + 0.5f;
-                float py = y + 0.5f;
-                for (int i = 1; i < points.Length; i++)
+                if (row[x - x0] != 0)
                 {
-                    if (DistanceToSegment(px, py, points[i - 1], points[i]) <= half)
-                    {
-                        canvas.Plot(x, y, color);
-                        break;
-                    }
+                    canvas.Plot(x, y, color);
                 }
             }
         }
@@ -240,27 +452,6 @@ public static class Shapes
         }
 
         StrokePolyline(canvas, sampled[..(steps + 1)], color, width);
-    }
-
-    private static bool PointInPolygon(float px, float py, ReadOnlySpan<ShapePoint> points)
-    {
-        bool inside = false;
-        for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
-        {
-            ShapePoint a = points[i];
-            ShapePoint b = points[j];
-            bool crosses = (a.Y > py) != (b.Y > py);
-            if (crosses)
-            {
-                float xAtY = a.X + ((py - a.Y) / (b.Y - a.Y)) * (b.X - a.X);
-                if (px < xAtY)
-                {
-                    inside = !inside;
-                }
-            }
-        }
-
-        return inside;
     }
 
     private static float DistanceToSegment(float px, float py, ShapePoint a, ShapePoint b)

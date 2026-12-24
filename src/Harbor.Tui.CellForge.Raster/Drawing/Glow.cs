@@ -34,25 +34,52 @@ public static class Glow
         }
 
         int size = (2 * r) + 1;
+        uint divisor = (uint)size;
+        Span<byte> divideTable = default;
+        bool useTable = size <= 129;
+        if (useTable)
+        {
+            divideTable = stackalloc byte[(size * 255) + 1];
+            for (int i = 1; i < divideTable.Length; i++)
+            {
+                divideTable[i] = (byte)(i / size);
+            }
+        }
+
         // Horizontal pass: column reads stay inside the original row via the scratch copy.
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             int rowOffset = (y * canvas.Width) + clipped.X;
             canvas.Pixels.Slice(rowOffset, clipped.Width).CopyTo(rowScratch);
+            uint a = 0, rr = 0, g = 0, b = 0;
+            for (int k = -r; k <= r; k++)
+            {
+                uint p = rowScratch[Math.Clamp(k, 0, clipped.Width - 1)];
+                a += p >> 24;
+                rr += (p >> 16) & 0xFFu;
+                g += (p >> 8) & 0xFFu;
+                b += p & 0xFFu;
+            }
+
             for (int x = 0; x < clipped.Width; x++)
             {
-                uint a = 0, rr = 0, g = 0, b = 0;
-                for (int k = -r; k <= r; k++)
+                if (x > 0)
                 {
-                    int sx = Math.Clamp(x + k, 0, clipped.Width - 1);
-                    uint p = rowScratch[sx];
-                    a += p >> 24;
-                    rr += (p >> 16) & 0xFFu;
-                    g += (p >> 8) & 0xFFu;
-                    b += p & 0xFFu;
+                    uint removed = rowScratch[Math.Clamp(x - r - 1, 0, clipped.Width - 1)];
+                    a -= removed >> 24;
+                    rr -= (removed >> 16) & 0xFFu;
+                    g -= (removed >> 8) & 0xFFu;
+                    b -= removed & 0xFFu;
+                    uint added = rowScratch[Math.Clamp(x + r, 0, clipped.Width - 1)];
+                    a += added >> 24;
+                    rr += (added >> 16) & 0xFFu;
+                    g += (added >> 8) & 0xFFu;
+                    b += added & 0xFFu;
                 }
 
-                canvas.Pixels[rowOffset + x] = Blend.Argb((byte)(a / (uint)size), (byte)(rr / (uint)size), (byte)(g / (uint)size), (byte)(b / (uint)size));
+                canvas.Pixels[rowOffset + x] = useTable
+                    ? Blend.Argb(divideTable[(int)a], divideTable[(int)rr], divideTable[(int)g], divideTable[(int)b])
+                    : Blend.Argb((byte)(a / divisor), (byte)(rr / divisor), (byte)(g / divisor), (byte)(b / divisor));
             }
         }
 
@@ -64,21 +91,35 @@ public static class Glow
                 rowScratch[y] = canvas.Pixels[((clipped.Y + y) * canvas.Width) + x];
             }
 
+            uint a = 0, rr = 0, g = 0, b = 0;
+            for (int k = -r; k <= r; k++)
+            {
+                uint p = rowScratch[Math.Clamp(k, 0, clipped.Height - 1)];
+                a += p >> 24;
+                rr += (p >> 16) & 0xFFu;
+                g += (p >> 8) & 0xFFu;
+                b += p & 0xFFu;
+            }
+
             for (int y = 0; y < clipped.Height; y++)
             {
-                uint a = 0, rr = 0, g = 0, b = 0;
-                for (int k = -r; k <= r; k++)
+                if (y > 0)
                 {
-                    int sy = Math.Clamp(y + k, 0, clipped.Height - 1);
-                    uint p = rowScratch[sy];
-                    a += p >> 24;
-                    rr += (p >> 16) & 0xFFu;
-                    g += (p >> 8) & 0xFFu;
-                    b += p & 0xFFu;
+                    uint removed = rowScratch[Math.Clamp(y - r - 1, 0, clipped.Height - 1)];
+                    a -= removed >> 24;
+                    rr -= (removed >> 16) & 0xFFu;
+                    g -= (removed >> 8) & 0xFFu;
+                    b -= removed & 0xFFu;
+                    uint added = rowScratch[Math.Clamp(y + r, 0, clipped.Height - 1)];
+                    a += added >> 24;
+                    rr += (added >> 16) & 0xFFu;
+                    g += (added >> 8) & 0xFFu;
+                    b += added & 0xFFu;
                 }
 
-                canvas.Pixels[((clipped.Y + y) * canvas.Width) + x] =
-                    Blend.Argb((byte)(a / (uint)size), (byte)(rr / (uint)size), (byte)(g / (uint)size), (byte)(b / (uint)size));
+                canvas.Pixels[((clipped.Y + y) * canvas.Width) + x] = useTable
+                    ? Blend.Argb(divideTable[(int)a], divideTable[(int)rr], divideTable[(int)g], divideTable[(int)b])
+                    : Blend.Argb((byte)(a / divisor), (byte)(rr / divisor), (byte)(g / divisor), (byte)(b / divisor));
             }
         }
     }
@@ -116,7 +157,8 @@ public static class Glow
         for (int i = 0; i < src.Length; i++)
         {
             uint p = dst[i];
-            src[i] = Blend.Luminance(p) >= clampedThreshold && (p >> 24) != 0 ? p : 0u;
+            int lum = (((int)((p >> 16) & 0xFFu) * 299) + ((int)((p >> 8) & 0xFFu) * 587) + ((int)(p & 0xFFu) * 114)) / 1000;
+            src[i] = lum >= clampedThreshold && (p >> 24) != 0 ? p : 0u;
         }
 
         GaussianBlur(scratch, radius, rowScratch);

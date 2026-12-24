@@ -578,13 +578,35 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         }
 
         float invRows = 1f / (rows + 1);
+        Span<uint> pixels = canvas.Pixels;
+        int canvasW = canvas.Width;
+        bool opaque = (upper >> 24) == 0xFFu && (lower >> 24) == 0xFFu;
         for (int y = top; y < bottom; y++)
         {
             float threshold = ((y - yStart) + 1) * invRows;
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                float d = (Dither.Bayer4(k, y) + 0.5f) / 16f;
+                if (d < threshold)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = y * canvasW;
             for (int x = left; x < right; x++)
             {
-                float d = (Dither.Bayer4(x, y) + 0.5f) / 16f;
-                canvas.Plot(x, y, d < threshold ? lower : upper);
+                uint color = ((mask >> (x & 3)) & 1) != 0 ? lower : upper;
+                int index = row + x;
+                if (opaque)
+                {
+                    pixels[index] = color;
+                }
+                else
+                {
+                    canvas.Plot(x, y, color);
+                }
             }
         }
     }
@@ -602,21 +624,47 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
 
         // Ordered dither flecks on the outer ring soften the cel edge.
         int outer = Math.Max(2, maxR);
-        for (int y = -outer; y <= outer; y++)
+        uint fleck = Blend.WithAlpha(color, alpha);
+        if ((fleck >> 24) == 0u)
         {
-            int span = (int)MathF.Sqrt(Math.Max(0f, (outer * outer) - (y * y)));
-            for (int x = -span; x <= span; x += 2)
-            {
-                int px = cx + x;
-                int py = cy + y;
-                if (px < 0 || py < 0 || px >= canvas.Width || py >= canvas.Height)
-                {
-                    continue;
-                }
+            return;
+        }
 
-                if (Dither.Bayer4(px, py) < 3)
+        int canvasW = canvas.Width;
+        int canvasH = canvas.Height;
+        Span<uint> pixels = canvas.Pixels;
+        bool fleckOpaque = (fleck >> 24) == 0xFFu;
+        int yMin = Math.Max(-outer, -cy);
+        int yMax = Math.Min(outer, canvasH - 1 - cy);
+        for (int y = yMin; y <= yMax; y++)
+        {
+            int py = cy + y;
+            int span = (int)MathF.Sqrt(Math.Max(0f, (outer * outer) - (y * y)));
+            int pxMin = Math.Max(0, cx - span);
+            int pxMax = Math.Min(canvasW - 1, cx + span);
+            int startOffset = cx - span;
+            int startPx = pxMin + (((startOffset - pxMin) & 1) + 2) % 2;
+            if (startPx > pxMax)
+            {
+                continue;
+            }
+
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (Dither.Bayer4(k, py) < 3)
                 {
-                    canvas.Plot(px, py, Blend.WithAlpha(color, alpha));
+                    mask |= 1 << k;
+                }
+            }
+
+            int row = py * canvasW;
+            for (int px = startPx; px <= pxMax; px += 2)
+            {
+                if (((mask >> (px & 3)) & 1) != 0)
+                {
+                    int index = row + px;
+                    pixels[index] = fleckOpaque ? fleck : Blend.Over(pixels[index], fleck);
                 }
             }
         }
@@ -1290,37 +1338,48 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         Span<uint> pixels = canvas.Pixels;
         int canvasW = canvas.Width;
         int canvasH = canvas.Height;
-        for (int dy = 0; dy < dest.Height; dy++)
+        int startDx = Math.Max(0, -dest.X);
+        int endDx = Math.Min(dest.Width, canvasW - dest.X);
+        int startDy = Math.Max(0, -dest.Y);
+        int endDy = Math.Min(dest.Height, canvasH - dest.Y);
+        if (startDx >= endDx || startDy >= endDy)
+        {
+            return;
+        }
+
+        bool hasKeepOut = keepOut.Width > 0 && keepOut.Height > 0;
+        int destWidth = dest.Width;
+        for (int dy = startDy; dy < endDy; dy++)
         {
             int canvasY = dest.Y + dy;
-            if ((uint)canvasY >= (uint)canvasH)
-            {
-                continue;
-            }
-
             int sy = (dy * srcH) / dest.Height;
             int row = sy * srcW;
-            for (int dx = 0; dx < dest.Width; dx++)
+            int destRow = canvasY * canvasW;
+            bool keepRow = hasKeepOut && canvasY >= keepOut.Y && canvasY < keepOut.Bottom;
+            int sx = (startDx * srcW) / destWidth;
+            int acc = (startDx * srcW) - (sx * destWidth);
+            for (int dx = startDx; dx < endDx; dx++)
             {
                 int canvasX = dest.X + dx;
-                if ((uint)canvasX >= (uint)canvasW)
-                {
-                    continue;
-                }
-
-                if (keepOut.Width > 0 && keepOut.Height > 0 && keepOut.Contains(canvasX, canvasY))
-                {
-                    continue;
-                }
-
-                int sx = (dx * srcW) / dest.Width;
                 uint sourcePixel = source[row + sx];
+                acc += srcW;
+                while (acc >= destWidth)
+                {
+                    acc -= destWidth;
+                    sx++;
+                }
+
                 if ((sourcePixel >> 24) == 0u)
                 {
                     continue;
                 }
 
-                int index = (canvasY * canvasW) + canvasX;
+                if (keepRow && canvasX >= keepOut.X && canvasX < keepOut.Right)
+                {
+                    continue;
+                }
+
+                int index = destRow + canvasX;
                 uint pixel = pixels[index];
                 uint alpha = pixel >> 24;
                 if (alpha == 0u)

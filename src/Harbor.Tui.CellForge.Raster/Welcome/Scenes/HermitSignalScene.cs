@@ -422,11 +422,19 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         for (int y = y0; y < y1; y++)
         {
             float t = (y - y0 + 0.5f) / (y1 - y0);
+            int mask = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                if (t > (Dither.Bayer4(k, y) + 0.5f) / 16f)
+                {
+                    mask |= 1 << k;
+                }
+            }
+
             int rowBase = y * w;
             for (int x = 0; x < w; x++)
             {
-                float threshold = (Dither.Bayer4(x, y) + 0.5f) / 16f;
-                pixels[rowBase + x] = t > threshold ? lower : upper;
+                pixels[rowBase + x] = ((mask >> (x & 3)) & 1) != 0 ? lower : upper;
             }
         }
     }
@@ -439,35 +447,49 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             return;
         }
 
-        int px0 = Math.Clamp(v.X(cx - rx), 0, canvas.Width - 1);
-        int px1 = Math.Clamp(v.X(cx + rx), 0, canvas.Width - 1);
-        int py0 = Math.Clamp(v.Y(cy - ry), 0, canvas.Height - 1);
-        int py1 = Math.Clamp(v.Y(cy + ry), 0, canvas.Height - 1);
+        int canvasW = canvas.Width;
+        int canvasH = canvas.Height;
+        int px0 = Math.Clamp(v.X(cx - rx), 0, canvasW - 1);
+        int px1 = Math.Clamp(v.X(cx + rx), 0, canvasW - 1);
+        int py0 = Math.Clamp(v.Y(cy - ry), 0, canvasH - 1);
+        int py1 = Math.Clamp(v.Y(cy + ry), 0, canvasH - 1);
         float cxPx = v.X(cx);
         float cyPx = v.Y(cy);
         float rxPx = MathF.Max(1f, rx * v.Sx);
         float ryPx = MathF.Max(1f, ry * v.Sy);
         Span<uint> pixels = canvas.Pixels;
-        int w = canvas.Width;
         uint stamp = A(color, Math.Clamp(0.55f + (0.45f * strength), 0f, 0.95f));
+        bool stampOpaque = (stamp >> 24) == 0xFFu;
+        float invRx = 1f / rxPx;
+        float invRy = 1f / ryPx;
         for (int y = py0; y <= py1; y++)
         {
-            float ny = (y - cyPx) / ryPx;
-            int rowBase = y * w;
-            for (int x = px0; x <= px1; x++)
+            float ny = (y - cyPx) * invRy;
+            float ny2 = ny * ny;
+            if (ny2 >= 1f)
             {
-                float nx = (x - cxPx) / rxPx;
-                float d2 = (nx * nx) + (ny * ny);
+                continue;
+            }
+
+            int span = (int)MathF.Ceiling(MathF.Sqrt(1f - ny2) * rxPx);
+            int xStart = Math.Max(px0, (int)MathF.Floor(cxPx - span));
+            int xEnd = Math.Min(px1, (int)MathF.Ceiling(cxPx + span));
+            int rowBase = y * canvasW;
+            for (int x = xStart; x <= xEnd; x++)
+            {
+                float nx = (x - cxPx) * invRx;
+                float d2 = (nx * nx) + ny2;
                 if (d2 >= 1f)
                 {
                     continue;
                 }
 
                 float coverage = strength * (1.12f - (d2 * 0.95f));
-                float threshold = (Dither.Bayer4(x, y) + 0.5f) / 16f;
+                float threshold = (Dither.Bayer4(x, y) + 0.5f) * 0.0625f;
                 if (coverage > threshold)
                 {
-                    pixels[rowBase + x] = Blend.Over(pixels[rowBase + x], stamp);
+                    int index = rowBase + x;
+                    pixels[index] = stampOpaque ? stamp : Blend.Over(pixels[index], stamp);
                 }
             }
         }
