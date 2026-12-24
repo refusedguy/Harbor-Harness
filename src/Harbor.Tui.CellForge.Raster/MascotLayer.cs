@@ -1,3 +1,4 @@
+using System.Buffers;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Raster.Drawing;
 using Harbor.Tui.CellForge.Rendering;
@@ -12,9 +13,6 @@ namespace Harbor.Tui.CellForge.Raster;
 public sealed class MascotLayer
 {
     private readonly MascotHiResRenderer _renderer;
-    private int[] _xMap = [];
-    private int _xMapDestWidth = -1;
-    private int _xMapSourceWidth = -1;
 
     /// <summary>Creates a mascot layer with the given source pixel dimensions (clamped by the engine renderer).</summary>
     public MascotLayer(
@@ -62,18 +60,6 @@ public sealed class MascotLayer
         ReadOnlySpan<uint> source = _renderer.Pixels;
         int sourceWidth = _renderer.Width;
         int sourceHeight = _renderer.Height;
-        if (_xMap.Length < destination.Width || _xMapDestWidth != destination.Width || _xMapSourceWidth != sourceWidth)
-        {
-            _xMap = new int[destination.Width];
-            for (int dx = 0; dx < destination.Width; dx++)
-            {
-                _xMap[dx] = (dx * sourceWidth) / destination.Width;
-            }
-
-            _xMapDestWidth = destination.Width;
-            _xMapSourceWidth = sourceWidth;
-        }
-
         int startDx = Math.Max(0, -destination.X);
         int endDx = Math.Min(destination.Width, canvas.Width - destination.X);
         int startDy = Math.Max(0, -destination.Y);
@@ -83,33 +69,46 @@ public sealed class MascotLayer
             return;
         }
 
-        bool hasKeepOut = keepOut.Width > 0 && keepOut.Height > 0;
-        int canvasWidth = canvas.Width;
-        Span<uint> pixels = canvas.Pixels;
-        for (int dy = startDy; dy < endDy; dy++)
+        int[] xMap = ArrayPool<int>.Shared.Rent(destination.Width);
+        try
         {
-            int canvasY = destination.Y + dy;
-            int sy = (dy * sourceHeight) / destination.Height;
-            int sourceRow = sy * sourceWidth;
-            int destRow = canvasY * canvasWidth;
-            bool keepRow = hasKeepOut && canvasY >= keepOut.Y && canvasY < keepOut.Bottom;
-            for (int dx = startDx; dx < endDx; dx++)
+            for (int dx = 0; dx < destination.Width; dx++)
             {
-                int canvasX = destination.X + dx;
-                if (keepRow && canvasX >= keepOut.X && canvasX < keepOut.Right)
-                {
-                    continue;
-                }
-
-                uint pixel = source[sourceRow + _xMap[dx]];
-                if ((pixel >> 24) == 0u)
-                {
-                    continue;
-                }
-
-                int index = destRow + canvasX;
-                pixels[index] = (pixel >> 24) == 0xFFu ? pixel : Blend.Over(pixels[index], pixel);
+                xMap[dx] = (dx * sourceWidth) / destination.Width;
             }
+
+            bool hasKeepOut = keepOut.Width > 0 && keepOut.Height > 0;
+            int canvasWidth = canvas.Width;
+            Span<uint> pixels = canvas.Pixels;
+            for (int dy = startDy; dy < endDy; dy++)
+            {
+                int canvasY = destination.Y + dy;
+                int sy = (dy * sourceHeight) / destination.Height;
+                int sourceRow = sy * sourceWidth;
+                int destRow = canvasY * canvasWidth;
+                bool keepRow = hasKeepOut && canvasY >= keepOut.Y && canvasY < keepOut.Bottom;
+                for (int dx = startDx; dx < endDx; dx++)
+                {
+                    int canvasX = destination.X + dx;
+                    if (keepRow && canvasX >= keepOut.X && canvasX < keepOut.Right)
+                    {
+                        continue;
+                    }
+
+                    uint pixel = source[sourceRow + xMap[dx]];
+                    if ((pixel >> 24) == 0u)
+                    {
+                        continue;
+                    }
+
+                    int index = destRow + canvasX;
+                    pixels[index] = (pixel >> 24) == 0xFFu ? pixel : Blend.Over(pixels[index], pixel);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<int>.Shared.Return(xMap);
         }
     }
 

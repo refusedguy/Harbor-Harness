@@ -47,9 +47,9 @@ public static class WelcomeSceneDslParser
         {
             byte[] utf8 = Encoding.UTF8.GetBytes(json);
             RootScan scan = ScanRoot(utf8);
-            if (scan.Error is not null)
+            if (scan.Failure is not null)
             {
-                return Result.Failure<WelcomeSceneDslDocument>(scan.Error);
+                return Result.Failure<WelcomeSceneDslDocument>(scan.Failure);
             }
 
             var parser = new Parser(
@@ -71,7 +71,7 @@ public static class WelcomeSceneDslParser
         Ignore = 2,
     }
 
-    private readonly record struct RootScan(bool HasVersion, UnknownFieldMode Mode, string? Error);
+    private readonly record struct RootScan(bool HasVersion, UnknownFieldMode Mode, string? Failure);
 
     private static RootScan ScanRoot(byte[] utf8)
     {
