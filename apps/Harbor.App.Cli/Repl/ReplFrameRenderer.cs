@@ -417,7 +417,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // stay off the stack, so quiet frames are byte-identical to panels-only).
         Rect overlayViewport = OverlayViewport(cols, rows);
         host.Screen.SyncOverlays(overlayViewport);
-        SyncHostOverlays(overlayViewport);
+        SyncHostOverlays(overlayViewport, new Rect(0, 0, cols, rows));
         if (host._palette.Visible && host.Screen.Tree.Overlays.TopModal is not null)
         {
             host._palette.Hide();
