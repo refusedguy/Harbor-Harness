@@ -135,18 +135,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
     ];
     private static readonly IReadOnlyList<DrownedKeeperLayerMotion> Motions = Array.AsReadOnly(MotionArray);
 
-    private static readonly (float X, float Y, uint Color)[] HousingRivets =
-    [
-        (0.688f, 0.122f, 0xFF8EE8E5u),
-        (0.723f, 0.085f, 0xFF8EE8E5u),
-        (0.817f, 0.056f, 0xFF8EE8E5u),
-        (0.884f, 0.063f, 0xFF8EE8E5u),
-        (0.929f, 0.133f, 0xFF8EE8E5u),
-        (0.953f, 0.485f, 0xFFF2A12Au),
-        (0.937f, 0.583f, 0xFFF2A12Au),
-        (0.710f, 0.539f, 0xFFF2A12Au),
-    ];
-
     private static readonly (float X, float Y)[] RailPosts =
     [
         (0.586f, 0.808f),
@@ -217,18 +205,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         return ms / 1800f;
     }
 
-    /// <summary>Brass gear rotation in radians; fixed quarter-step under reduced motion.</summary>
-    public float GearAngle(WelcomeSceneFrame frame)
-    {
-        if (frame.ReducedMotion)
-        {
-            return 0.2f;
-        }
-
-        float t = frame.TimeMs / 1000f;
-        return t * (MathF.PI * 2f / 12f);
-    }
-
     /// <summary>Keeper bob as a fraction of canvas height; zero under reduced motion.</summary>
     public float PortopusBob(WelcomeSceneFrame frame)
     {
@@ -263,11 +239,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         return new Rect(x, y, width, height);
     }
 
-    /// <summary>Gear center in canvas pixels for the given canvas size.</summary>
-    public static (int X, int Y) GetGearCenter(int pixelWidth, int pixelHeight) =>
-        (X(pixelWidth, 0.946f), Y(pixelHeight, 0.600f));
-
-    /// <summary>Fresnel lens center in canvas pixels for the given canvas size.</summary>
+    /// <summary>Lantern window center in canvas pixels for the given canvas size.</summary>
     public static (int X, int Y) GetLensCenter(int pixelWidth, int pixelHeight) =>
         (X(pixelWidth, 0.816f), Y(pixelHeight, 0.315f));
 
@@ -351,7 +323,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         DrawLensHousing(canvas, pal, w, h);
         DrawLens(canvas, pal, w, h, rootLight, lensGlow, frame.ReducedMotion, t);
         DrawQuayAndRail(canvas, pal, w, h, rootWater);
-        DrawGear(canvas, pal, w, h, rootLight, GearAngle(frame));
 
         if (mascotI > 0f)
         {
@@ -570,63 +541,22 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static void DrawLensHousing(Canvas canvas, DrownedKeeperPalette pal, int w, int h)
     {
-        Span<ShapePoint> housing = stackalloc ShapePoint[6];
-        housing[0] = new ShapePoint(X(w, 0.937f), 0);
-        housing[1] = new ShapePoint(w, 0);
-        housing[2] = new ShapePoint(w, h);
-        housing[3] = new ShapePoint(X(w, 0.924f), h);
-        housing[4] = new ShapePoint(X(w, 0.905f), Y(h, 0.607f));
-        housing[5] = new ShapePoint(X(w, 0.916f), Y(h, 0.194f));
-        Shapes.FillPolygon(canvas, housing, pal.IronHousing);
-
-        Span<ShapePoint> soffit = stackalloc ShapePoint[4];
-        soffit[0] = new ShapePoint(X(w, 0.653f), 0);
-        soffit[1] = new ShapePoint(w, 0);
-        soffit[2] = new ShapePoint(w, Y(h, 0.068f));
-        soffit[3] = new ShapePoint(X(w, 0.676f), Y(h, 0.109f));
-        Shapes.FillPolygon(canvas, soffit, 0xFF03090Fu);
-
-        float edge = Math.Max(1f, w / 480f);
-        Shapes.StrokeLine(canvas, new ShapePoint(X(w, 0.676f), Y(h, 0.107f)),
-            new ShapePoint(w, Y(h, 0.053f)), Blend.WithAlpha(0xFF35B8C8u, 90), edge);
-
-        // Structural rib behind the glass.
-        Shapes.StrokeLine(canvas, new ShapePoint(X(w, 0.694f), 0),
-            new ShapePoint(X(w, 0.712f), Y(h, 0.510f)), pal.IronEdge, Math.Max(2f, w / 130f));
-        Shapes.StrokeLine(canvas, new ShapePoint(X(w, 0.698f), 0),
-            new ShapePoint(X(w, 0.716f), Y(h, 0.498f)), Blend.WithAlpha(pal.RainCyan, 90), Math.Max(1f, w / 520f));
-
-        // Glass frame arcs with brass and cyan edge light.
-        Shapes.StrokeCubicBezier(canvas,
-            new ShapePoint(X(w, 0.892f), Y(h, 0.080f)),
-            new ShapePoint(X(w, 0.950f), Y(h, 0.097f)),
-            new ShapePoint(X(w, 0.977f), Y(h, 0.267f)),
-            new ShapePoint(X(w, 0.966f), Y(h, 0.498f)),
-            0xFF06141Du, Math.Max(3f, w / 90f));
-        Shapes.StrokeCubicBezier(canvas,
-            new ShapePoint(X(w, 0.892f), Y(h, 0.080f)),
-            new ShapePoint(X(w, 0.950f), Y(h, 0.097f)),
-            new ShapePoint(X(w, 0.977f), Y(h, 0.267f)),
-            new ShapePoint(X(w, 0.966f), Y(h, 0.498f)),
-            Blend.WithAlpha(pal.Brass, 150), Math.Max(1f, w / 500f));
-        Shapes.StrokeCubicBezier(canvas,
-            new ShapePoint(X(w, 0.667f), Y(h, 0.146f)),
-            new ShapePoint(X(w, 0.742f), Y(h, 0.068f)),
-            new ShapePoint(X(w, 0.867f), Y(h, 0.058f)),
-            new ShapePoint(X(w, 0.926f), Y(h, 0.117f)),
-            0xFF06141Du, Math.Max(3f, w / 100f));
-        Shapes.StrokeCubicBezier(canvas,
-            new ShapePoint(X(w, 0.667f), Y(h, 0.146f)),
-            new ShapePoint(X(w, 0.742f), Y(h, 0.068f)),
-            new ShapePoint(X(w, 0.867f), Y(h, 0.058f)),
-            new ShapePoint(X(w, 0.926f), Y(h, 0.117f)),
-            Blend.WithAlpha(pal.RainCyan, 100), Math.Max(1f, w / 560f));
-
-        int rivetR = Math.Max(1, X(w, 0.0032f));
-        foreach ((float rx, float ry, uint rc) in HousingRivets)
-        {
-            Shapes.FillCircle(canvas, X(w, rx), Y(h, ry), rivetR, Blend.WithAlpha(rc, 150));
-        }
+        // Rectangular iron lantern housing: no circular wheel, rings or spokes.
+        int x0 = X(w, 0.704f);
+        int x1 = X(w, 0.982f);
+        int y0 = Y(h, 0.075f);
+        int y1 = Y(h, 0.585f);
+        Shapes.FillRect(canvas, new Rect(x0, y0, x1 - x0, y1 - y0), pal.IronHousing);
+        int edgeW = Math.Max(2, X(w, 0.006f));
+        Shapes.FillRect(canvas, new Rect(x0, y0, edgeW, y1 - y0), pal.IronEdge);
+        Shapes.FillRect(canvas, new Rect(x1 - edgeW, y0, edgeW, y1 - y0), pal.IronEdge);
+        Shapes.FillRect(canvas, new Rect(x0, y0, x1 - x0, edgeW), pal.IronEdge);
+        Shapes.FillRect(canvas, new Rect(x0, y1 - edgeW, x1 - x0, edgeW), pal.IronEdge);
+        Shapes.FillRect(canvas, new Rect(x0 + edgeW, y0 + edgeW, x1 - x0 - (2 * edgeW), Math.Max(1, Y(h, 0.020f))), Blend.WithAlpha(pal.BrassDark, 220));
+        // Right-side iron pillar and soffit keep the structure vertical and calm.
+        int ribX = X(w, 0.966f);
+        Shapes.FillRect(canvas, new Rect(ribX, 0, Math.Max(1, X(w, 0.014f)), Y(h, 0.620f)), pal.IronHousing);
+        Shapes.FillRect(canvas, new Rect(ribX, 0, Math.Max(1, X(w, 0.003f)), Y(h, 0.620f)), Blend.WithAlpha(pal.RainCyan, 70));
     }
 
     private static void DrawLens(
@@ -639,47 +569,39 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         bool reducedMotion,
         float t)
     {
-        (int cx, int cy) = GetLensCenter(w, h);
-        int r = Math.Max(8, X(w, 0.086f));
+        // Warm rectangular storm lantern window with brass mullions.
+        int x0 = X(w, 0.742f);
+        int x1 = X(w, 0.902f);
+        int y0 = Y(h, 0.145f);
+        int y1 = Y(h, 0.515f);
+        int cx = (x0 + x1) / 2;
+        int cy = (y0 + y1) / 2;
 
-        // Quiet warm halo behind a compact brass-rimmed porthole lens.
-        int haloR = Math.Max(2, (int)(r * 2.1f));
+        float pulse = reducedMotion ? 1f : 1f + (0.04f * MathF.Sin(t * 1.7f));
+        int haloR = Math.Max(2, Math.Max((x1 - x0) * 3 / 4, (y1 - y0) / 2));
         Gradients.FillRadial(canvas, cx, cy, haloR,
-            Blend.Argb((byte)Math.Clamp(34f * light * lensGlow, 0f, 90f), 0xF2, 0xA1, 0x2A), Blend.Argb(0, 0xF2, 0xA1, 0x2A));
-        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 1.35f)),
-            Blend.Argb((byte)Math.Clamp(45f * light * lensGlow, 0f, 110f), 0xFF, 0xD2, 0x7A), Blend.Argb(0, 0xFF, 0xD2, 0x7A));
+            Blend.Argb((byte)Math.Clamp(34f * light * lensGlow * pulse, 0f, 90f), 0xF2, 0xA1, 0x2A), Blend.Argb(0, 0xF2, 0xA1, 0x2A));
 
-        int bezel = (int)(r * 1.12f);
-        Shapes.FillCircle(canvas, cx, cy, bezel, 0xFF050F17u);
-        Shapes.StrokeCircle(canvas, cx, cy, (int)(r * 1.06f), Blend.WithAlpha(pal.Brass, 205), Math.Max(2, X(w, 0.0036f)));
-        Shapes.StrokeCircle(canvas, cx, cy, (int)(r * 0.98f), Blend.WithAlpha(pal.IronEdge, 230), Math.Max(2, X(w, 0.006f)));
+        int frame = Math.Max(2, X(w, 0.006f));
+        Shapes.FillRect(canvas, new Rect(x0 - frame, y0 - frame, (x1 - x0) + (2 * frame), (y1 - y0) + (2 * frame)), pal.BrassDark);
+        Shapes.FillRect(canvas, new Rect(x0 - frame, y0 - frame, (x1 - x0) + (2 * frame), Math.Max(1, frame / 2)), Blend.WithAlpha(pal.BrassLight, 190));
+        Gradients.FillVertical(canvas, new Rect(x0, y0, x1 - x0, y1 - y0),
+            Blend.WithAlpha(0xFF1B5663u, 230), Blend.WithAlpha(0xFF071A24u, 240));
+        int glassW = x1 - x0;
+        int glassH = y1 - y0;
+        // Warm lamp glow in the middle of the window.
+        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(Math.Min(glassW, glassH) * 0.58f)),
+            Blend.Argb((byte)Math.Clamp(150f * light * lensGlow, 0f, 190f), 0xFF, 0xE6, 0x9A), Blend.Argb(0, 0xFF, 0xE6, 0x9A));
+        Shapes.FillRect(canvas, new Rect(cx - Math.Max(2, glassW / 7), cy - Math.Max(2, glassH / 5), Math.Max(4, (glassW * 2) / 7), Math.Max(4, (glassH * 2) / 5)),
+            Blend.WithAlpha(pal.LensCore, (byte)Math.Clamp(220f * Math.Max(0.85f, lensGlow), 0f, 255f)));
+        Shapes.FillRect(canvas, new Rect(cx - Math.Max(1, glassW / 12), cy - Math.Max(1, glassH / 9), Math.Max(2, glassW / 6), Math.Max(2, glassH / 4)), 0xFFFFFFFFu);
 
-        // Dark storm glass, one warm Fresnel core and a quiet reflected glint.
-        Shapes.FillCircle(canvas, cx, cy, r, 0xFF0B2632u);
-        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 0.90f)),
-            Blend.WithAlpha(0xFF1B5663u, 170), Blend.WithAlpha(0xFF071A24u, 220));
-        int coreR = Math.Max(2, (int)MathF.Round(r * 0.34f * Math.Clamp(lensGlow, 0.92f, 1.06f)));
-        Gradients.FillRadial(canvas, cx, cy, Math.Max(2, (int)(r * 0.62f)),
-            Blend.Argb((byte)Math.Clamp(76f * light * lensGlow, 0f, 150f), 0xFF, 0xE6, 0x9A), Blend.Argb(0, 0xFF, 0xE6, 0x9A));
-        Shapes.FillCircle(canvas, cx, cy, coreR, Blend.WithAlpha(pal.LensCore, (byte)Math.Clamp(238f * Math.Max(0.85f, lensGlow), 0f, 255f)));
-        Shapes.FillCircle(canvas, cx - (int)(r * 0.05f), cy - (int)(r * 0.04f), Math.Max(1, (int)(r * 0.17f)), 0xFFFFFFFFu);
-
-        // Slowly turning brass keeper arc, the only moving lens detail.
-        float spin = reducedMotion ? 0f : (t * 0.12f);
-        int arcR = (int)(r * 1.06f);
-        Span<ShapePoint> arc = stackalloc ShapePoint[9];
-        for (int k = 0; k < 2; k++)
-        {
-            float a0 = spin + (k * MathF.PI);
-            float a1 = a0 + 0.55f;
-            for (int i = 0; i < arc.Length; i++)
-            {
-                float a = a0 + ((a1 - a0) * i / (arc.Length - 1));
-                arc[i] = new ShapePoint(cx + (MathF.Cos(a) * arcR), cy + (MathF.Sin(a) * arcR));
-            }
-
-            Shapes.StrokePolyline(canvas, arc, Blend.WithAlpha(pal.BrassLight, 200), Math.Max(1f, w / 440f));
-        }
+        // Brass mullions: two vertical bars and one horizontal cross bar.
+        int mullion = Math.Max(2, X(w, 0.004f));
+        Shapes.FillRect(canvas, new Rect(x0 + (glassW / 3) - (mullion / 2), y0, mullion, glassH), Blend.WithAlpha(pal.Brass, 235));
+        Shapes.FillRect(canvas, new Rect(x0 + ((glassW * 2) / 3) - (mullion / 2), y0, mullion, glassH), Blend.WithAlpha(pal.Brass, 235));
+        Shapes.FillRect(canvas, new Rect(x0, y0 + (glassH / 2) - (mullion / 2), glassW, mullion), Blend.WithAlpha(pal.Brass, 220));
+        Shapes.StrokeLine(canvas, new ShapePoint(x0 + 2, y0 + 2), new ShapePoint(x1 - 2, y0 + 2), Blend.WithAlpha(pal.GlassTop, 120), Math.Max(1f, w / 520f));
     }
 
     private static void DrawQuayAndRail(Canvas canvas, DrownedKeeperPalette pal, int w, int h, float water)
@@ -765,37 +687,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         }
     }
 
-    private static void DrawGear(Canvas canvas, DrownedKeeperPalette pal, int w, int h, float light, float angle)
-    {
-        (int gx, int gy) = GetGearCenter(w, h);
-        int gr = Math.Max(5, X(w, 0.019f));
-        int toothOut = Math.Max(2, (int)(gr * 0.34f));
-        int toothHalf = Math.Max(1, (int)(gr * 0.15f));
-        Span<ShapePoint> tooth = stackalloc ShapePoint[4];
-        for (int k = 0; k < 12; k++)
-        {
-            float a = (k * MathF.PI / 6f) + angle;
-            float cos = MathF.Cos(a);
-            float sin = MathF.Sin(a);
-            float px = -sin;
-            float py = cos;
-            float inner = gr - 1f;
-            float outer = gr + toothOut;
-            tooth[0] = new ShapePoint(gx + (cos * inner) + (px * toothHalf), gy + (sin * inner) + (py * toothHalf));
-            tooth[1] = new ShapePoint(gx + (cos * outer) + (px * (toothHalf * 0.72f)), gy + (sin * outer) + (py * (toothHalf * 0.72f)));
-            tooth[2] = new ShapePoint(gx + (cos * outer) - (px * (toothHalf * 0.72f)), gy + (sin * outer) - (py * (toothHalf * 0.72f)));
-            tooth[3] = new ShapePoint(gx + (cos * inner) - (px * toothHalf), gy + (sin * inner) - (py * toothHalf));
-            Shapes.FillPolygon(canvas, tooth, Blend.Lerp(pal.BrassDark, pal.Brass, 0.25f + (0.35f * light)));
-        }
-
-        Shapes.FillCircle(canvas, gx, gy, gr, 0xFF08161Du);
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(2, gr - 2), Blend.Lerp(pal.BrassDark, pal.Brass, 0.55f));
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr - 5), 0xFF07151Du);
-
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr / 3), Blend.WithAlpha(pal.BrassLight, 170));
-        Shapes.FillCircle(canvas, gx, gy, Math.Max(1, gr / 7), 0xFF2A1A0Du);
-    }
-
     private static void DrawKeeperAccents(
         Canvas canvas,
         DrownedKeeperPalette pal,
@@ -805,16 +696,15 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         int bobPx)
     {
         float unit = Math.Max(1f, w / 747f);
-        (int gearX, int gearY) = GetGearCenter(w, h);
 
-        // Teal tentacle curling up to grip the brass gear hub.
+        // Teal tentacle curls up to brace the lantern housing corner.
         ShapePoint t0 = new(X(w, 0.886f), Y(h, 0.700f) + bobPx);
         ShapePoint t1 = new(X(w, 0.916f), Y(h, 0.730f) + bobPx);
-        ShapePoint t2 = new(X(w, 0.958f), Y(h, 0.672f) + bobPx);
-        ShapePoint t3 = new(gearX - 2f, gearY + (0.040f * h));
+        ShapePoint t2 = new(X(w, 0.940f), Y(h, 0.640f) + bobPx);
+        ShapePoint t3 = new(X(w, 0.912f), Y(h, 0.585f) + bobPx);
         Shapes.StrokeCubicBezier(canvas, t0, t1, t2, t3, 0xFF031018u, 22f * unit, 18);
         Shapes.StrokeCubicBezier(canvas, t0, t1, t2, t3, pal.KeeperTeal, 16f * unit, 18);
-        Shapes.StrokeCubicBezier(canvas, t0, t1, t2, t3, Blend.WithAlpha(pal.GlassTop, 185), 4f * unit, 18);
+        Shapes.StrokeCubicBezier(canvas, t0, t1, t2, t3, Blend.WithAlpha(pal.GlassTop, 150), 4f * unit, 18);
 
         // Coral tentacle braced on the rail below the keeper.
         ShapePoint c0 = new(X(w, 0.708f), Y(h, 0.755f) + bobPx);
@@ -823,7 +713,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         ShapePoint c3 = new(X(w, 0.672f), Y(h, 0.878f) + bobPx + (swayPx / 2));
         Shapes.StrokeCubicBezier(canvas, c0, c1, c2, c3, 0xFF031018u, 22f * unit, 18);
         Shapes.StrokeCubicBezier(canvas, c0, c1, c2, c3, pal.KeeperCoral, 16f * unit, 18);
-        Shapes.StrokeCubicBezier(canvas, c0, c1, c2, c3, Blend.WithAlpha(pal.BrassLight, 130), 4f * unit, 18);
+        Shapes.StrokeCubicBezier(canvas, c0, c1, c2, c3, Blend.WithAlpha(pal.BrassLight, 110), 4f * unit, 18);
 
         int suckerR = Math.Max(1, (int)(2.2f * unit));
         for (int i = 1; i <= 4; i++)
@@ -831,12 +721,8 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             float u = i / 5f;
             float sx = Lerp(c0.X, c3.X, u) + (6f * unit);
             float sy = Lerp(c0.Y, c3.Y, u) + (5f * unit);
-            Shapes.FillCircle(canvas, (int)sx, (int)sy, suckerR, Blend.WithAlpha(pal.RainCream, 160));
+            Shapes.FillCircle(canvas, (int)sx, (int)sy, suckerR, Blend.WithAlpha(pal.RainCream, 140));
         }
-
-        Shapes.FillCircle(canvas, gearX - 2, gearY + (int)(0.040f * h), Math.Max(3, (int)(9f * unit)), 0xFF031018u);
-        Shapes.FillCircle(canvas, gearX - 2, gearY + (int)(0.040f * h), Math.Max(2, (int)(6f * unit)), pal.KeeperTeal);
-        Shapes.FillCircle(canvas, gearX - 2, gearY + (int)(0.040f * h), Math.Max(1, (int)(2.5f * unit)), Blend.WithAlpha(pal.RainCream, 200));
     }
 
     private void DrawMascot(Canvas canvas, WelcomeSceneFrame frame, int w, int h, float bob, Rect stackPx)

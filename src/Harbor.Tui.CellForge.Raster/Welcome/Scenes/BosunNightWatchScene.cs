@@ -789,18 +789,18 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 byte r = (byte)((pixel >> 16) & 0xFFu);
                 byte g = (byte)((pixel >> 8) & 0xFFu);
                 byte b = (byte)(pixel & 0xFFu);
-                if (r > 205 && g > 200 && b > 190)
+                if (r > 150 && g > 140 && b > 110)
                 {
-                    // Knock the bright white rim down to the amber deck palette.
-                    r = (byte)(r * 0.66f);
-                    g = (byte)(g * 0.60f);
-                    b = (byte)(b * 0.48f);
+                    // Knock the pale rim and bright fur down to the amber deck palette.
+                    r = (byte)(r * 0.44f);
+                    g = (byte)(g * 0.38f);
+                    b = (byte)(b * 0.28f);
                 }
                 else
                 {
-                    r = (byte)Math.Min(255f, (r * 0.84f) + 4f);
-                    g = (byte)Math.Min(255f, (g * 0.80f) + 2f);
-                    b = (byte)(b * 0.76f);
+                    r = (byte)(r * 0.76f);
+                    g = (byte)(g * 0.68f);
+                    b = (byte)(b * 0.56f);
                 }
 
                 pixels[index] = (alpha << 24) | ((uint)r << 16) | ((uint)g << 8) | b;

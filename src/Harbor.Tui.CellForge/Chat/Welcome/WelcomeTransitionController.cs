@@ -265,8 +265,21 @@ public sealed class WelcomeTransitionController
                     {
                         case WelcomeTransitionStyle.Dissolve:
                         {
-                            float threshold = (Bayer4[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
-                            float local = Math.Clamp((p * 1.35f) - (threshold * 0.35f), 0f, 1f);
+                            EngineCells.Cell snapCell = SnapshotCell(snapshot, x, y);
+                            bool textCell = IsOverlayCell(x, y)
+                                || (snapCell.Rune != 0x20 && !IsSceneGlyph(snapCell.Rune))
+                                || (dest.Rune != 0x20 && !IsSceneGlyph(dest.Rune));
+                            float local;
+                            if (textCell)
+                            {
+                                local = p;
+                            }
+                            else
+                            {
+                                float threshold = (Bayer4[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
+                                local = Math.Clamp((p * 1.35f) - (threshold * 0.35f), 0f, 1f);
+                            }
+
                             welcomeFade = Phase(local, 0f, 0.45f);
                             workspaceFade = Phase(local, 0.22f, 1f);
                             break;
@@ -413,11 +426,24 @@ public sealed class WelcomeTransitionController
         }
     }
 
+    private static bool IsSceneGlyph(int rune) =>
+        rune is 0x2580 or 0x2584 or 0x2588 or 0x258C or 0x2590 or (>= 0x2596 and <= 0x259F);
+
     private bool IsOverlayCell(int x, int y)
     {
-        if (_layout.WelcomeCard.Contains(x, y) || _layout.WelcomeLogo.Contains(x, y))
+        if (_layout.WelcomeCard.Contains(x, y))
         {
             return true;
+        }
+
+        if (_layout.WelcomeLogo.Width > 0)
+        {
+            int cx = _layout.WelcomeLogo.X + (_layout.WelcomeLogo.Width / 2);
+            if (y >= _layout.WelcomeLogo.Y && y < _layout.WelcomeLogo.Bottom
+                && x >= cx - 6 && x < cx + 6)
+            {
+                return true;
+            }
         }
 
         if (_layout.ModelLine.Width > 0 && _layout.ModelLine.Contains(x, y))

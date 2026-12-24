@@ -474,6 +474,16 @@ public sealed class SettingsWindow
         int rows = Math.Max(controls.Length, Categories.Length) + 7;
         int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 4));
         int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, rows)));
+        if (((viewport.Height - height) & 1) != 0 && height > MinHeight)
+        {
+            height--;
+        }
+
+        if (((viewport.Width - width) & 1) != 0 && width > MinWidth)
+        {
+            width--;
+        }
+
         int x = viewport.X + Math.Max(0, (viewport.Width - width) / 2);
         int y = viewport.Y + Math.Max(0, (viewport.Height - height) / 2);
         return new Rect(x, y, width, height);
