@@ -129,6 +129,48 @@ public sealed class WelcomeInputCardTests
     }
 
     [Test]
+    public async Task Layout_ModelLinesFollowCardWidth_WithReadableFloor()
+    {
+        foreach ((int w, int h) in new[] { (60, 30), (100, 30), (120, 36), (150, 40), (160, 50) })
+        {
+            var area = new Rect(0, 0, w, h);
+            WelcomeOverlayLayout layout = WelcomeInputCard.ComputeLayout(area);
+
+            int expectedWidth = Math.Max(layout.Card.Width, 24);
+            await Assert.That(layout.ModelLine.Width).IsEqualTo(expectedWidth);
+            await Assert.That(layout.Hints.Width).IsEqualTo(expectedWidth);
+            if (w >= 100)
+            {
+                await Assert.That(layout.ModelLine.Width).IsEqualTo(layout.Card.Width);
+                await Assert.That(layout.Hints.Width).IsEqualTo(layout.Card.Width);
+            }
+            else
+            {
+                await Assert.That(layout.ModelLine.Width > layout.Card.Width).IsTrue();
+            }
+            await Assert.That(Math.Abs((layout.ModelLine.X - area.X) - (area.Right - layout.ModelLine.Right)) <= 1).IsTrue();
+            await Assert.That(Math.Abs((layout.Hints.X - area.X) - (area.Right - layout.Hints.Right)) <= 1).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Paint_ModelLineStaysFullAt60And150Columns()
+    {
+        var composer = new ComposerController();
+        var narrow = new WelcomeInputCard { ModelLine = "model: mock/test-model" };
+        var narrowBuffer = TestRender.Buffer(60, 30);
+        narrowBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        narrow.Paint(narrowBuffer, new Rect(0, 0, 60, 30), composer);
+        await Assert.That(TestRender.Art(narrowBuffer)).Contains("model: mock/test-model");
+
+        var wide = new WelcomeInputCard { ModelLine = "model: kilocode/tencent/hy3:free" };
+        var wideBuffer = TestRender.Buffer(150, 40);
+        wideBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        wide.Paint(wideBuffer, new Rect(0, 0, 150, 40), composer);
+        await Assert.That(TestRender.Art(wideBuffer)).Contains("model: kilocode/tencent/hy3:free");
+    }
+
+    [Test]
     public async Task Layout_OffsetArea_StaysCenteredInsideArea()
     {
         var composer = new ComposerController();
