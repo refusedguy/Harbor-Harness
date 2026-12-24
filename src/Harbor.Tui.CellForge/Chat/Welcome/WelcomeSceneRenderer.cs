@@ -49,7 +49,56 @@ public sealed class WelcomeSceneRenderer : IWelcomeSceneRenderer
         ArgumentNullException.ThrowIfNull(canvas);
         IWelcomeScene scene = GetScene(id)
             ?? throw new ArgumentOutOfRangeException(nameof(id), id, "Unknown welcome scene id.");
+        WelcomeSceneTuning tuning = WelcomeSceneTunings.For(id);
+        if (Math.Abs(tuning.MotionScale - 1f) > 0.0001f && !frame.ReducedMotion)
+        {
+            frame = frame with { TimeMs = (long)(frame.TimeMs * tuning.MotionScale) };
+        }
+
         scene.Draw(canvas, frame);
+        if (tuning.HasGrade)
+        {
+            ApplyGrade(canvas, tuning);
+        }
+    }
+
+    private static void ApplyGrade(Canvas canvas, WelcomeSceneTuning tuning)
+    {
+        Span<uint> pixels = canvas.Pixels;
+        int tintR = (int)((tuning.TintRgb >> 16) & 0xFFu);
+        int tintG = (int)((tuning.TintRgb >> 8) & 0xFFu);
+        int tintB = (int)(tuning.TintRgb & 0xFFu);
+        float brightness = tuning.Brightness;
+        float contrast = tuning.Contrast;
+        float tint = tuning.TintStrength;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            uint pixel = pixels[i];
+            uint alpha = pixel >> 24;
+            if (alpha == 0)
+            {
+                continue;
+            }
+
+            int r = (int)((pixel >> 16) & 0xFFu);
+            int g = (int)((pixel >> 8) & 0xFFu);
+            int b = (int)(pixel & 0xFFu);
+            r = GradeChannel(r, brightness, contrast, tint, tintR);
+            g = GradeChannel(g, brightness, contrast, tint, tintG);
+            b = GradeChannel(b, brightness, contrast, tint, tintB);
+            pixels[i] = (alpha << 24) | ((uint)r << 16) | ((uint)g << 8) | (uint)b;
+        }
+    }
+
+    private static int GradeChannel(int value, float brightness, float contrast, float tint, int tintValue)
+    {
+        float v = (((value - 128f) * contrast) + 128f) * brightness;
+        if (tint > 0f)
+        {
+            v += (tintValue - v) * tint;
+        }
+
+        return Math.Clamp((int)MathF.Round(v), 0, 255);
     }
 
     /// <inheritdoc />

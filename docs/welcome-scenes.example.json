@@ -1,0 +1,14 @@
+{
+  "scenes": {
+    "beacon-heart": {
+      "motionScale": 1.0,
+      "brightness": 1.0,
+      "contrast": 1.0,
+      "tint": "#FFD27A",
+      "tintStrength": 0.0
+    },
+    "hermit-signal": {
+      "motionScale": 1.5
+    }
+  }
+}
