@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Speech;
@@ -95,7 +96,18 @@ internal static class CellForgeModule
 
         services.AddSingleton(sp =>
         {
-            WelcomeSceneTunings.Configure(WelcomeSceneTuningFile.Load());
+            Result<WelcomeSceneDslDocument> welcomeScenes = WelcomeSceneTuningFile.Load();
+            if (welcomeScenes.IsSuccess)
+            {
+                WelcomeSceneTunings.Configure(welcomeScenes.Value.Tunings);
+                WelcomeSceneDsls.Configure(welcomeScenes.Value.Scenes);
+            }
+            else
+            {
+                WelcomeSceneTunings.Configure(null);
+                WelcomeSceneDsls.Reset();
+            }
+
             SidebarSide sidebarSide = SidebarSide.Right;
             int sidebarWidth = SideBarLayout.DefaultWidth;
             if (sp.GetService<IConfigStore>() is { } configStore)

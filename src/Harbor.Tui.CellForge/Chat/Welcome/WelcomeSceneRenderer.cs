@@ -36,6 +36,8 @@ public sealed class WelcomeSceneRenderer : IWelcomeSceneRenderer
         WelcomeSceneId.HermitSignal,
     ];
 
+    private readonly WelcomeSceneDslCompositor _dsl = new();
+
     /// <inheritdoc />
     public IReadOnlyList<WelcomeSceneId> SceneIds => Ids;
 
@@ -56,6 +58,11 @@ public sealed class WelcomeSceneRenderer : IWelcomeSceneRenderer
         }
 
         scene.Draw(canvas, frame);
+        if (WelcomeSceneDsls.For(id) is { HasDeclarativeContent: true } dsl)
+        {
+            _dsl.Paint(canvas, frame, scene, dsl);
+        }
+
         if (tuning.HasGrade)
         {
             ApplyGrade(canvas, tuning);
