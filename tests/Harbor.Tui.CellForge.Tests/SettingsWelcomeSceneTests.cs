@@ -112,6 +112,7 @@ public sealed class SettingsWelcomeSceneTests
         Rect box = window.ComputeBox(viewport);
         window.Paint(buffer, viewport);
         await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
+        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Sidebar side");
