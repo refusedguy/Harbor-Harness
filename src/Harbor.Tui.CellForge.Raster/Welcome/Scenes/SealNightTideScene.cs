@@ -157,7 +157,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         (0.355f, 0.160f, 1.7f, 0.9f),
     ];
 
-    private static readonly (float X, float Y)[] HeadlandPoints =
+    private static readonly ShapePoint[] HeadlandPoints =
     [
         new(0.585f, 0.640f), new(0.615f, 0.628f), new(0.655f, 0.617f),
         new(0.700f, 0.611f), new(0.742f, 0.619f), new(0.786f, 0.608f),
