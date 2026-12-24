@@ -313,16 +313,16 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         Shapes.FillRect(canvas, new Rect(0, skyBandA, w, Math.Max(1, skyBandB - skyBandA)), skyUpper);
         Shapes.FillRect(canvas, new Rect(0, skyBandB, w, Math.Max(1, skyBandC - skyBandB)), skyMid);
         Shapes.FillRect(canvas, new Rect(0, skyBandC, w, Math.Max(1, horizonY - skyBandC)), skyNear);
-        DitherBand(canvas, 0, w, Math.Max(0, skyBandA - (bandRows / 2)), bandRows, pal.SkyTop, skyUpper);
-        DitherBand(canvas, 0, w, Math.Max(0, skyBandB - (bandRows / 2)), bandRows, skyUpper, skyMid);
-        DitherBand(canvas, 0, w, Math.Max(0, skyBandC - (bandRows / 2)), bandRows, skyMid, skyNear);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandA - (bandRows / 2)), bandRows, pal.SkyTop, skyUpper);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandB - (bandRows / 2)), bandRows, skyUpper, skyMid);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandC - (bandRows / 2)), bandRows, skyMid, skyNear);
 
         // Horizon haze as a clipped cel band with a stippled upper edge.
         int hazeH = Math.Max(2, (int)(0.110f * h));
         uint hazeColor = Blend.Lerp(pal.SkyHorizon, 0xFF3E7E80u, 0.46f);
         int hazeTop = Math.Max(0, horizonY - hazeH);
         Shapes.FillRect(canvas, new Rect(0, hazeTop, w, Math.Max(1, hazeH)), hazeColor);
-        DitherBand(canvas, 0, w, hazeTop, bandRows, skyNear, hazeColor);
+        DrawDitherBand(canvas, 0, w, hazeTop, bandRows, skyNear, hazeColor);
 
         // Slow atmospheric mist ribbon drifting across the lower sky.
         int mistY = Math.Clamp(Y(h, 0.455f) + (int)(MathF.Sin(t * 0.30f) * h * 0.006f), 0, Math.Max(0, horizonY - 1));
@@ -414,9 +414,9 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         Shapes.FillRect(canvas, new Rect(0, seaBandA, w, Math.Max(1, seaBandB - seaBandA)), seaUpper);
         Shapes.FillRect(canvas, new Rect(0, seaBandB, w, Math.Max(1, seaBandC - seaBandB)), seaMid);
         Shapes.FillRect(canvas, new Rect(0, seaBandC, w, Math.Max(1, h - seaBandC)), seaLow);
-        DitherBand(canvas, 0, w, Math.Max(horizonY, seaBandA - (bandRows / 2)), bandRows, pal.SeaTop, seaUpper);
-        DitherBand(canvas, 0, w, Math.Max(horizonY, seaBandB - (bandRows / 2)), bandRows, seaUpper, seaMid);
-        DitherBand(canvas, 0, w, Math.Max(horizonY, seaBandC - (bandRows / 2)), bandRows, seaMid, seaLow);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandA - (bandRows / 2)), bandRows, pal.SeaTop, seaUpper);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandB - (bandRows / 2)), bandRows, seaUpper, seaMid);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandC - (bandRows / 2)), bandRows, seaMid, seaLow);
         Shapes.FillRect(canvas, new Rect(0, Math.Max(horizonY - 1, 0), w, Math.Max(1, inkW / 2)), Blend.WithAlpha(moonInk, 200));
         Shapes.FillRect(canvas, new Rect(0, horizonY, w, Math.Max(1, h / 300)), Blend.WithAlpha(0xFF9CC7C4u, 150));
         DrawCelHalo(canvas, moonCx, horizonY + Math.Max(2, h / 80), Math.Max(4, (int)(0.110f * w)), pal.Moon,
