@@ -28,8 +28,15 @@ public abstract class Panel
     }
 
     public string Id { get; }
-    public Size Min { get; }
+    public Size Min { get; private set; }
     public int Priority { get; }
+
+    /// <summary>Updates the minimum width for resizable chrome panels.</summary>
+    public void SetMinWidth(int width)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        Min = new Size(width, Min.Height);
+    }
 
     /// <summary>
     /// Spectre <c>Layout.IsVisible</c> analogue (SC2 #1210): hidden panels are
@@ -504,6 +511,24 @@ public sealed class LayoutTree
         target.Leaf = null;
         Register(newPanel);
         _capsVer++;
+    }
+
+    /// <summary>
+    /// Swaps the two children of a binary root split and mirrors its ratio.
+    /// Used to move the docked sidebar between the left and right edges
+    /// without rebuilding panels; returns false when the root is not binary.
+    /// </summary>
+    public bool SwapRootChildren()
+    {
+        if (_root is not { Leaf: null, Children: null, A: not null, B: not null })
+        {
+            return false;
+        }
+
+        (_root.A, _root.B) = (_root.B, _root.A);
+        _root.Ratio = 1f - _root.Ratio;
+        _capsVer++;
+        return true;
     }
 
     /// <summary>

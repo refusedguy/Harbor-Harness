@@ -35,6 +35,8 @@ public class UserSettingsTests
         await Assert.That(settings.ShowTimestamps).IsFalse();
         await Assert.That(settings.CompactToolOutput).IsFalse();
         await Assert.That(settings.SidebarMode).IsEqualTo("auto");
+        await Assert.That(settings.SidebarSide).IsEqualTo("right");
+        await Assert.That(settings.SidebarWidth).IsEqualTo(42);
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
         await Assert.That(settings.MascotStyle).IsEqualTo("mix");
         await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
@@ -55,6 +57,23 @@ public class UserSettingsTests
 
         await Assert.That(result.IsFailure).IsTrue();
         await Assert.That(result.Error).Contains("settings.sidebarMode");
+    }
+
+    [Test]
+    public async Task SidebarSideAndWidth_ValidateAndRoundTrip()
+    {
+        await Assert.That(new UserSettings { SidebarSide = "left", SidebarWidth = 56 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SidebarSide = "floating" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { SidebarWidth = 12 }.Validate().Error).Contains("settings.sidebarWidth");
+        await Assert.That(new UserSettings { SidebarWidth = 99 }.Validate().IsFailure).IsTrue();
+
+        UserSettings normalized = new UserSettingsRaw { SidebarSide = " LEFT ", SidebarWidth = 56 }.ToSettings();
+        await Assert.That(normalized.SidebarSide).IsEqualTo("left");
+        await Assert.That(normalized.SidebarWidth).IsEqualTo(56);
+
+        UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
+        await Assert.That(wire.SidebarSide).IsEqualTo("left");
+        await Assert.That(wire.SidebarWidth).IsEqualTo(56);
     }
 
     [Test]

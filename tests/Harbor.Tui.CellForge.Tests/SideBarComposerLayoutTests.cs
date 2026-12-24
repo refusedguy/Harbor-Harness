@@ -50,8 +50,8 @@ public class SideBarComposerLayoutTests
                 Rect mascot = screen.Mascot!.Rect;
 
                 bool sidebarShown = cols >= SideBarLayout.AutoShowMinWidth && rows >= SideBarLayout.AutoShowMinHeight;
-                int mainX = sidebarShown ? SideBarLayout.DefaultWidth : 0;
-                int mainWidth = cols - mainX;
+                int mainX = 0;
+                int mainWidth = cols - (sidebarShown ? SideBarLayout.DefaultWidth : 0);
 
                 await Assert.That(sidebar.Width).IsEqualTo(sidebarShown ? SideBarLayout.DefaultWidth : 0);
                 await Assert.That(timeline.X).IsEqualTo(mainX);
@@ -64,7 +64,7 @@ public class SideBarComposerLayoutTests
 
                 if (sidebarShown)
                 {
-                    await Assert.That(sidebar.X).IsEqualTo(0);
+                    await Assert.That(sidebar.X).IsEqualTo(mainWidth);
                     await Assert.That(mascot.Width).IsEqualTo(SideBarLayout.DefaultWidth);
                     await Assert.That(mascot.Bottom).IsEqualTo(rows);
                     await Assert.That(mascot.Y).IsEqualTo(rows - SideBarLayout.MascotDockRows);

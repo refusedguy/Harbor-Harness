@@ -71,6 +71,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// </summary>
     private bool _markupSendInFlight;
 
+    private bool _sidebarResizing;
+    private bool _sidebarResizeRight;
+    private int _sidebarResizeStartCol;
+    private int _sidebarResizeStartWidth;
+    private int _sidebarResizeWidth;
+
     /// <summary>
     ///     #3617: the modal barriers as named key contexts. One instance per
     ///     loop; bindings are set once in the constructor and the contexts are
@@ -137,6 +143,62 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         }
 
         return SidebarHeader.None;
+    }
+
+    private bool TryBeginSidebarResize(in MouseEvent mouse)
+    {
+        if (host.Screen.Sidebar is not { } sidebar)
+        {
+            return false;
+        }
+
+        Rect rect = sidebar.Rect;
+        if (rect.Width <= 0 || rect.Height <= 0 || mouse.Row < rect.Y || mouse.Row >= rect.Bottom)
+        {
+            return false;
+        }
+
+        bool right = host.Screen.SidebarSide == SidebarSide.Right;
+        int divider = right ? rect.X : rect.Right - 1;
+        if (mouse.Column < divider - 1 || mouse.Column > divider + 1)
+        {
+            return false;
+        }
+
+        _sidebarResizing = true;
+        _sidebarResizeRight = right;
+        _sidebarResizeStartCol = mouse.Column;
+        _sidebarResizeStartWidth = rect.Width;
+        _sidebarResizeWidth = rect.Width;
+        return true;
+    }
+
+    private void UpdateSidebarResize(in MouseEvent mouse)
+    {
+        int delta = _sidebarResizeRight
+            ? _sidebarResizeStartCol - mouse.Column
+            : mouse.Column - _sidebarResizeStartCol;
+        int width = SideBarLayout.ClampWidth(_sidebarResizeStartWidth + delta);
+        if (width == _sidebarResizeWidth)
+        {
+            return;
+        }
+
+        _sidebarResizeWidth = width;
+        host.Screen.Sidebar?.SetWidthFloor(width);
+        host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, width, SplitDir.Horizontal);
+    }
+
+    private void FinishSidebarResize()
+    {
+        _sidebarResizing = false;
+        UiSettings current = host.Settings.Controller.Current;
+        if (current.SidebarWidth != _sidebarResizeWidth)
+        {
+            _ = host.Settings.Controller.Update(current with { SidebarWidth = _sidebarResizeWidth });
+        }
+
+        host._wake.Writer.TryWrite(null);
     }
 
     private async Task<bool> TryHandleSidebarHeaderClickAsync(int col, int row, CancellationToken ct)
@@ -431,6 +493,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 }
 
                 if (evt.Mouse.Button == MouseButton.Left
+                    && TryBeginSidebarResize(evt.Mouse))
+                {
+                    host._selection.Clear();
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
+                if (evt.Mouse.Button == MouseButton.Left
                     && host.TryHandleMascotClick(evt.Mouse.Column, evt.Mouse.Row))
                 {
                     host._selection.Clear();
@@ -526,6 +596,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (_sidebarResizing)
+                {
+                    UpdateSidebarResize(evt.Mouse);
+                    host._wake.Writer.TryWrite(null);
+                    break;
+                }
+
                 host._selection.OnDrag(evt.Mouse.Column, evt.Mouse.Row);
                 host._wake.Writer.TryWrite(null); // repaint the growing highlight
                 break;
@@ -547,6 +624,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
                 if (HasModalBarrierForMouse())
                 {
+                    break;
+                }
+
+                if (_sidebarResizing)
+                {
+                    FinishSidebarResize();
                     break;
                 }
 

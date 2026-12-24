@@ -86,6 +86,14 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "auto";
 
+    /// <summary>Sidebar dock side: <c>right</c> (default) or <c>left</c>.</summary>
+    [JsonPropertyName("sidebarSide")]
+    public string SidebarSide { get; init; } = "right";
+
+    /// <summary>Sidebar width in columns (24–70), used when the sidebar is shown.</summary>
+    [JsonPropertyName("sidebarWidth")]
+    public int SidebarWidth { get; init; } = 42;
+
     /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
     public MascotDisplay Mascot { get; init; } = MascotDisplay.Auto;
@@ -193,6 +201,10 @@ public sealed record UserSettings
                 "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
+        if (SidebarSide?.Trim().ToLowerInvariant() is not ("left" or "right"))
+            (errors ??= new List<string>(2)).Add("settings.sidebarSide must be left or right");
+        if (SidebarWidth is < 24 or > 70)
+            (errors ??= new List<string>(2)).Add("settings.sidebarWidth must be between 24 and 70");
         if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
             (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
         if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
@@ -270,6 +282,12 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar visibility mode.</summary>
     [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
 
+    /// <summary>Sidebar dock side.</summary>
+    [JsonPropertyName("sidebarSide")] public string? SidebarSide { get; set; }
+
+    /// <summary>Sidebar width in columns.</summary>
+    [JsonPropertyName("sidebarWidth")] public int? SidebarWidth { get; set; }
+
     /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
 
@@ -340,6 +358,8 @@ public sealed class UserSettingsRaw
             TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
             SidebarMode = SidebarMode ?? defaults.SidebarMode,
+            SidebarSide = string.IsNullOrWhiteSpace(SidebarSide) ? defaults.SidebarSide : SidebarSide.Trim().ToLowerInvariant(),
+            SidebarWidth = SidebarWidth ?? defaults.SidebarWidth,
             Mascot = Mascot ?? defaults.Mascot,
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
@@ -370,6 +390,8 @@ public sealed class UserSettingsRaw
         TokenDisplayMode = settings.TokenDisplay,
         ShowSidebar = settings.ShowSidebar,
         SidebarMode = settings.SidebarMode,
+        SidebarSide = settings.SidebarSide,
+        SidebarWidth = settings.SidebarWidth,
         Mascot = settings.Mascot,
         Quips = settings.Quips,
         QuipLocale = settings.QuipLocale,

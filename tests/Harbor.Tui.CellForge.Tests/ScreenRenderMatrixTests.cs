@@ -202,8 +202,8 @@ public class ScreenRenderMatrixTests
             Rect composer = screen.Composer.Rect;
             Rect status = screen.Status.Rect;
 
-            int mainX = cols >= SideBarLayout.AutoShowMinWidth ? SideBarLayout.DefaultWidth : 0;
-            int mainWidth = cols - mainX;
+            int mainX = 0;
+            int mainWidth = cols - (cols >= SideBarLayout.AutoShowMinWidth ? SideBarLayout.DefaultWidth : 0);
 
             await Assert.That(timeline.X).IsEqualTo(mainX);
             await Assert.That(timeline.Y).IsEqualTo(0);
@@ -218,9 +218,9 @@ public class ScreenRenderMatrixTests
             {
                 await Assert.That(screen.Sidebar).IsNotNull();
                 await Assert.That(screen.Sidebar!.Rect.Width).IsEqualTo(SideBarLayout.DefaultWidth);
-                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(0);
-                await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(SideBarLayout.DefaultWidth);
-                await Assert.That(timeline.X).IsEqualTo(screen.Sidebar.Rect.Right);
+                await Assert.That(screen.Sidebar.Rect.X).IsEqualTo(cols - SideBarLayout.DefaultWidth);
+                await Assert.That(screen.Sidebar.Rect.Right).IsEqualTo(cols);
+                await Assert.That(timeline.Right).IsEqualTo(screen.Sidebar.Rect.X);
                 await Assert.That(timeline.Width + screen.Sidebar.Rect.Width).IsEqualTo(cols);
             }
             else

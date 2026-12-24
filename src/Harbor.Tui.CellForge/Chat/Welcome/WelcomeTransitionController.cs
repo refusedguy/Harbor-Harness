@@ -65,8 +65,6 @@ public sealed class WelcomeTransitionController
     private EffectKey _key;
     private bool _active;
     private float _durationMs = DefaultDurationMs;
-    private uint[] _softTop = [];
-    private uint[] _softBottom = [];
 
     /// <summary>Creates an idle controller with its reusable snapshot buffer.</summary>
     public WelcomeTransitionController()
@@ -161,7 +159,6 @@ public sealed class WelcomeTransitionController
         }
 
         _crossfade.Capture(welcomeSnapshotSource);
-        SoftenBackground();
         Completed = false;
         _active = true;
         _batch = session.PreDiffEffects;
@@ -225,8 +222,10 @@ public sealed class WelcomeTransitionController
 
         uint bgRaw = ChatPalette.Bg.Value;
         EngineCells.Cell blank = EngineCells.Cell.FromRaw(' ', bgRaw, bgRaw, 0, EngineCells.Cell.Narrow);
-        float outProgress = Phase(p, 0f, 0.45f);
-        float inProgress = Phase(p, 0.45f, 1f);
+        // Overlap the welcome fade-out (0–55%) with the workspace reveal
+        // (25–100%) so the canvas never sits empty between them.
+        float welcomeFade = Phase(p, 0f, 0.55f);
+        float workspaceFade = Phase(p, 0.25f, 1f);
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -238,142 +237,16 @@ public sealed class WelcomeTransitionController
                 }
 
                 EngineCells.Cell snap = SnapshotCell(snapshot, x, y);
-                if (p <= 0.45f)
+                EngineCells.Cell result = MixCell(in snap, in blank, welcomeFade);
+                if (workspaceFade > 0f)
                 {
-                    dest = MixCell(in snap, in blank, outProgress);
+                    EngineCells.Cell workspaceCell = dest;
+                    result = MixCell(in result, in workspaceCell, workspaceFade);
                 }
-                else
-                {
-                    dest = MixCell(in blank, in dest, inProgress);
-                }
+
+                dest = result;
             }
         }
-    }
-
-    private void SoftenBackground()
-    {
-        EngineCells.ScreenBuffer snapshot = _crossfade.Snapshot;
-        int cols = snapshot.Cols;
-        int rows = snapshot.Rows;
-        int count = cols * rows;
-        if (cols <= 0 || rows <= 0 || count <= 0)
-        {
-            return;
-        }
-
-        if (_softTop.Length < count)
-        {
-            _softTop = new uint[count];
-            _softBottom = new uint[count];
-        }
-
-        uint bgRaw = ChatPalette.Bg.Value;
-        for (int y = 0; y < rows; y++)
-        {
-            for (int x = 0; x < cols; x++)
-            {
-                int index = (y * cols) + x;
-                EngineCells.Cell cell = snapshot.Get(x, y);
-                if (!IsSceneCell(cell))
-                {
-                    _softTop[index] = uint.MaxValue;
-                    _softBottom[index] = uint.MaxValue;
-                    continue;
-                }
-
-                _softTop[index] = ResolveCellColor(cell.Fg, bgRaw);
-                _softBottom[index] = cell.Rune == 0x2584
-                    ? ResolveCellColor(cell.Fg, bgRaw)
-                    : ResolveCellColor(cell.Bg, bgRaw);
-                if (cell.Rune == 0x2584)
-                {
-                    _softTop[index] = ResolveCellColor(cell.Bg, bgRaw);
-                }
-            }
-        }
-
-        const int radius = 4;
-        for (int y = 0; y < rows; y++)
-        {
-            for (int x = 0; x < cols; x++)
-            {
-                EngineCells.Cell cell = snapshot.Get(x, y);
-                if (!IsSceneCell(cell))
-                {
-                    continue;
-                }
-
-                int sr = 0, sg = 0, sb = 0, samples = 0;
-                for (int ny = Math.Max(0, y - radius); ny <= Math.Min(rows - 1, y + radius); ny++)
-                {
-                    for (int nx = Math.Max(0, x - radius); nx <= Math.Min(cols - 1, x + radius); nx++)
-                    {
-                        int ni = (ny * cols) + nx;
-                        uint top = _softTop[ni];
-                        uint bottom = _softBottom[ni];
-                        if (top == uint.MaxValue || bottom == uint.MaxValue)
-                        {
-                            continue;
-                        }
-
-                        var tc = EngineCells.PackedColor.FromRaw(top);
-                        var bc = EngineCells.PackedColor.FromRaw(bottom);
-                        if (!tc.IsRgb || !bc.IsRgb)
-                        {
-                            continue;
-                        }
-
-                        (byte tr, byte tg, byte tb) = tc.RgbChannels;
-                        (byte brc, byte bgc, byte bbc) = bc.RgbChannels;
-                        sr += tr + brc;
-                        sg += tg + bgc;
-                        sb += tb + bbc;
-                        samples += 2;
-                    }
-                }
-
-                if (samples <= 0)
-                {
-                    continue;
-                }
-
-                uint color = EngineCells.PackedColor.Rgb((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples)).Value;
-                uint softened = SoftenColor(color, bgRaw);
-                snapshot.At(x, y) = EngineCells.Cell.FromRaw(' ', softened, softened, 0, EngineCells.Cell.Narrow);
-            }
-        }
-    }
-
-    private static bool IsSceneCell(in EngineCells.Cell cell) =>
-        cell.Rune is 0x2580 or 0x2584;
-
-    private static uint ResolveCellColor(uint raw, uint fallbackRaw)
-    {
-        var color = EngineCells.PackedColor.FromRaw(raw);
-        if (color.IsRgb)
-        {
-            (byte r, byte g, byte b) = color.RgbChannels;
-            return EngineCells.PackedColor.Rgb(r, g, b).Value;
-        }
-
-        return fallbackRaw;
-    }
-
-    private static uint SoftenColor(uint raw, uint bgRaw)
-    {
-        var color = EngineCells.PackedColor.FromRaw(raw);
-        var background = EngineCells.PackedColor.FromRaw(bgRaw);
-        if (!color.IsRgb)
-        {
-            return raw;
-        }
-
-        (byte r, byte g, byte b) = color.RgbChannels;
-        (byte br, byte bg, byte bb) = background.IsRgb ? background.RgbChannels : ((byte)0, (byte)0, (byte)0);
-        byte outR = (byte)((((r * 0.70f) + (br * 0.30f)) * 0.76f) + 0.5f);
-        byte outG = (byte)((((g * 0.70f) + (bg * 0.30f)) * 0.76f) + 0.5f);
-        byte outB = (byte)((((b * 0.70f) + (bb * 0.30f)) * 0.76f) + 0.5f);
-        return EngineCells.PackedColor.Rgb(outR, outG, outB).Value;
     }
 
     private static float Phase(float p, float start, float end)
@@ -390,17 +263,6 @@ public sealed class WelcomeTransitionController
         x >= 0 && y >= 0 && x < snapshot.Cols && y < snapshot.Rows
             ? snapshot.Get(x, y)
             : EngineCells.Cell.Blank;
-
-    private static EngineCells.Rect Clip(Rect rect, int cols, int rows)
-    {
-        int left = Math.Max(0, rect.X);
-        int top = Math.Max(0, rect.Y);
-        int right = Math.Min(cols, rect.Right);
-        int bottom = Math.Min(rows, rect.Bottom);
-        return right > left && bottom > top
-            ? new EngineCells.Rect(left, top, right - left, bottom - top)
-            : default;
-    }
 
     private static EngineCells.Cell MixCell(in EngineCells.Cell from, in EngineCells.Cell to, float local)
     {

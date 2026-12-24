@@ -25,6 +25,7 @@ public sealed class SettingsWindow
         Value,
         Toggle,
         Choice,
+        Number,
     }
 
     private sealed record Control(
@@ -45,6 +46,7 @@ public sealed class SettingsWindow
     private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
     private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
+    private static readonly string[] SidebarSideChoices = [.. UiSettings.SidebarSideChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
@@ -76,6 +78,8 @@ public sealed class SettingsWindow
             new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
             new("welcomeScene", "Welcome scene", ControlKind.Choice, WelcomeSceneChoices),
             new("welcomeEffects", "Welcome effects", ControlKind.Choice, WelcomeEffectsChoices),
+            new("sidebarSide", "Sidebar side", ControlKind.Choice, SidebarSideChoices),
+            new("sidebarWidth", "Sidebar width", ControlKind.Number),
         ],
         [
             new("vim", "Vim mode", ControlKind.Toggle),
@@ -266,7 +270,7 @@ public sealed class SettingsWindow
             {
                 _ = Activate(control);
             }
-            else if (control.Kind == ControlKind.Choice)
+            else if (control.Kind is ControlKind.Choice or ControlKind.Number)
             {
                 Rect hit = _controlHits[i];
                 _ = Cycle(control, column < hit.X + (hit.Width / 2) ? -1 : 1);
@@ -302,6 +306,13 @@ public sealed class SettingsWindow
 
     private bool Cycle(Control control, int delta)
     {
+        if (control.Kind == ControlKind.Number)
+        {
+            int currentWidth = _controller.Current.SidebarWidth;
+            int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), SideBarLayout.MinWidth, SideBarLayout.MaxWidth);
+            return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         if (control.Kind != ControlKind.Choice)
         {
             return false;
@@ -399,6 +410,14 @@ public sealed class SettingsWindow
             "welcomeBackdrop" => current with { WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(value) },
             "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
             "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
+            "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
+            "sidebarWidth" => current with
+            {
+                SidebarWidth = int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out int parsed)
+                    ? Math.Clamp(parsed, SideBarLayout.MinWidth, SideBarLayout.MaxWidth)
+                    : current.SidebarWidth,
+            },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
             "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
@@ -428,6 +447,8 @@ public sealed class SettingsWindow
         "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
         "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
         "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
+        "sidebarSide" => UiSettings.ToWire(settings.SidebarSide),
+        "sidebarWidth" => settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
@@ -547,6 +568,7 @@ public sealed class SettingsWindow
         {
             ControlKind.Toggle => (value == "1" ? "[x] " : "[ ] ") + control.Label,
             ControlKind.Choice => control.Label + ": < " + value + " >",
+            ControlKind.Number => control.Label + ": < " + value + " >",
             _ => control.Label + ": " + value,
         };
     }

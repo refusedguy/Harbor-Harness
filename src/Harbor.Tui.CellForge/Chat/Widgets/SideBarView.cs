@@ -1341,6 +1341,15 @@ public static class SideBarLayout
     /// <summary>Default sidebar width in columns.</summary>
     public const int DefaultWidth = 42;
 
+    /// <summary>Narrowest sidebar the IDE-style divider allows.</summary>
+    public const int MinWidth = 24;
+
+    /// <summary>Widest sidebar the IDE-style divider allows.</summary>
+    public const int MaxWidth = 70;
+
+    /// <summary>Columns added or removed by one keyboard/mouse settings step.</summary>
+    public const int ResizeStep = 4;
+
     /// <summary>Auto-show threshold: terminals narrower than this keep the single column.</summary>
     public const int AutoShowMinWidth = 120;
 
@@ -1349,6 +1358,9 @@ public static class SideBarLayout
 
     /// <summary>Fixed bottom rows reserved for the sidebar mascot dock (bubble + art).</summary>
     public const int MascotDockRows = 14;
+
+    /// <summary>Clamps a persisted or dragged sidebar width to the resizable range.</summary>
+    public static int ClampWidth(int width) => Math.Clamp(width, MinWidth, MaxWidth);
 
     /// <summary>True when the terminal is wide enough to dock the sidebar.</summary>
     public static bool ShouldShow(int terminalWidth) => terminalWidth >= AutoShowMinWidth;

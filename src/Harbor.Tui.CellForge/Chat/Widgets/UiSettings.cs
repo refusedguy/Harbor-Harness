@@ -19,6 +19,13 @@ public enum SidebarMode : byte
     Hidden = 2,
 }
 
+/// <summary>Which edge of the workspace docks the sidebar.</summary>
+public enum SidebarSide : byte
+{
+    Left = 0,
+    Right = 1,
+}
+
 /// <summary>Welcome stage backdrop mode.</summary>
 public enum WelcomeBackdropMode : byte
 {
@@ -82,7 +89,9 @@ public sealed record UiSettings(
     WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl,
     string WelcomeScene = "auto",
     string LastWelcomeScene = "",
-    WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full)
+    WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full,
+    SidebarSide SidebarSide = SidebarSide.Right,
+    int SidebarWidth = 42)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -96,6 +105,9 @@ public sealed record UiSettings(
 
     /// <summary>Sidebar choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
+
+    /// <summary>Sidebar dock side choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> SidebarSideChoices = ["right", "left"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -258,6 +270,13 @@ public sealed record UiSettings(
         "hidden" => SidebarMode.Hidden,
         _ => SidebarMode.Auto,
     };
+
+    /// <summary>Wire spelling of <see cref="SidebarSide"/>.</summary>
+    public static string ToWire(SidebarSide side) => side == SidebarSide.Left ? "left" : "right";
+
+    /// <summary>Parses a persisted sidebar side; unknown values keep the right dock.</summary>
+    public static SidebarSide ParseSidebarSide(string? value) =>
+        value?.Trim().ToLowerInvariant() == "left" ? SidebarSide.Left : SidebarSide.Right;
 
     /// <summary>Parses a persisted mascot value; unknown values fall back to the footer default.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch

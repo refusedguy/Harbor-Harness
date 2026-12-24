@@ -1310,6 +1310,8 @@ internal sealed class CellForgeReplRunner(
     /// of replaying the static geometry as motion.</summary>
     internal int _sidebarPolicyCols;
     internal SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
+    internal int _sidebarPolicyWidth = SideBarLayout.DefaultWidth;
+    internal SidebarSide _sidebarPolicySide = SidebarSide.Right;
 
     /// <summary>False until the first policy application — cold start snaps
     /// (static solve already matches the targets), only real width changes

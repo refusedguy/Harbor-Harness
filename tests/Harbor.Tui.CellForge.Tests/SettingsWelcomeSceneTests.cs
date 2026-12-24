@@ -100,6 +100,36 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(UiSettings.ToWire(controller.Current.WelcomeEffects)).IsEqualTo("off");
     }
 
+    [Test]
+    public async Task SettingsWindow_CyclesSidebarSideAndWidth_AndPersistsImmediately()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        Rect box = window.ComputeBox(viewport);
+        await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
+        window.Paint(buffer, viewport);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Sidebar side");
+        await Assert.That(art).Contains("Sidebar width");
+
+        int rightX = box.X + 2 + 19 + 2;
+        // Appearance tail: sidebarSide 13, sidebarWidth 14.
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 13)).IsTrue();
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
+        await Assert.That(store.Value.SidebarSide).IsEqualTo(SidebarSide.Left);
+
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 14)).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth + SideBarLayout.ResizeStep);
+        await Assert.That(store.Value.SidebarWidth).IsEqualTo(controller.Current.SidebarWidth);
+
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 14)).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
+    }
+
     private sealed class MemorySettingsStore : ISettingsStore
     {
         public UiSettings Value { get; private set; } = UiSettings.Default;

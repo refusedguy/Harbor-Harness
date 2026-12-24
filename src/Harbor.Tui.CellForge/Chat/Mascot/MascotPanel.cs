@@ -110,6 +110,9 @@ public sealed class MascotPanel : Panel
     /// <summary>When true and <see cref="Images" /> is enabled, place the hi-res PNG; otherwise paint hybrid cells.</summary>
     public bool KittyMode { get; set; }
 
+    /// <summary>Temporarily forces hybrid cell paint so the mascot fades with the transition blend.</summary>
+    public bool SuppressKitty { get; set; }
+
     /// <summary>Last visual state painted by the 3D engine.</summary>
     public MascotVisualState VisualState { get; private set; }
 
@@ -758,7 +761,7 @@ public sealed class MascotPanel : Panel
         MascotColorMode colorMode = ColorModeOverride ?? _threeD?.Engine.ColorMode ?? MascotEnvironment.DetectColorMode();
         MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
         surface.Images = Images;
-        surface.KittyMode = KittyMode;
+        surface.KittyMode = KittyMode && !SuppressKitty;
         surface.AnchorBottom = true;
         MascotEngine engine = surface.Engine;
         engine.ArtStyle = ArtStyle;

@@ -94,10 +94,24 @@ internal static class CellForgeModule
 
         services.AddSingleton(sp =>
         {
+            SidebarSide sidebarSide = SidebarSide.Right;
+            int sidebarWidth = SideBarLayout.DefaultWidth;
+            if (sp.GetService<IConfigStore>() is { } configStore)
+            {
+                var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                if (loaded.IsSuccess && loaded.Value.Settings is { } stored)
+                {
+                    sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
+                    sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                }
+            }
+
             var screen = ChatScreen.Build(
                 sp.GetRequiredService<ComposerController>(),
                 sp.GetRequiredService<StatusViewModel>(),
-                minComposerRows: 5);
+                minComposerRows: 5,
+                sidebarSide: sidebarSide,
+                sidebarWidth: sidebarWidth);
 
             // Panel chrome (zone separation: feed⇄input⇄status borders, panel
             // titles, chrome surfaces, inter-message separators). Enabled here

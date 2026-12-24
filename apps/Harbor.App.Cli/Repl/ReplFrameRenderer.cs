@@ -427,8 +427,10 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host.Screen.Mascot is { } transitionMascot)
         {
-            transitionMascot.SuppressPaint = _welcomeTransition.IsActive
-                && _welcomeTransition.EasedProgress < 0.45f;
+            bool transitionActive = _welcomeTransition.IsActive;
+            transitionMascot.SuppressPaint = false;
+            transitionMascot.SuppressKitty = transitionActive
+                && _welcomeTransition.EasedProgress < 0.85f;
         }
 
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);

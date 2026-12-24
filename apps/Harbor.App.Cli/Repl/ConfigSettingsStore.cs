@@ -23,6 +23,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
             ? TokenDetailMode.Detailed
             : TokenDetailMode.Compact,
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
+        SidebarSide: UiSettings.ParseSidebarSide(stored.SidebarSide),
+        SidebarWidth: Math.Clamp(stored.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
         Mascot: stored.Mascot switch
         {
             MascotDisplay.Auto => MascotMode.Auto,
@@ -67,6 +69,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                     : TokenDisplayMode.Compact,
                 ShowSidebar = settings.Sidebar != SidebarMode.Hidden,
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
+                SidebarSide = UiSettings.ToWire(settings.SidebarSide),
+                SidebarWidth = Math.Clamp(settings.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
                 Mascot = settings.Mascot switch
                 {
                     MascotMode.Auto => MascotDisplay.Auto,

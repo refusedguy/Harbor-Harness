@@ -217,7 +217,7 @@ public sealed class ComposerPanel : Panel
 
         if (feedback && textRows > 0)
         {
-            buffer.SetText(textBaseX, content.Y, "❯", PromptGlyphStyle());
+            buffer.SetText(textBaseX, content.Y, "›", PromptGlyphStyle());
         }
 
         int caretVisualRow = 0;
@@ -227,12 +227,19 @@ public sealed class ComposerPanel : Panel
         {
             if (snapshot.IsEmpty)
             {
-                if (!string.IsNullOrEmpty(Placeholder))
+                if (!string.IsNullOrEmpty(Placeholder) && textWidth > 1)
+                {
+                    buffer.SetText(textX + 1, content.Y, Placeholder, PlaceholderStyle);
+                    showCaret = true;
+                }
+                else if (!string.IsNullOrEmpty(Placeholder))
                 {
                     buffer.SetText(textX, content.Y, Placeholder, PlaceholderStyle);
                 }
-
-                showCaret = true;
+                else
+                {
+                    showCaret = true;
+                }
             }
             else if (snapshot.IndexOf('\n') < 0)
             {
@@ -1193,10 +1200,10 @@ public sealed class StatusPanel : Panel
 }
 
 /// <summary>
-/// Right sidebar leaf (sprint UI-V2 P4): paints <see cref="SideBarView" />
-/// into the resolved rect. Minimum width pins the 42-column context panel on
-/// wide terminals; priority 5 makes it collapse first when the terminal is
-/// too narrow (auto-show policy lives in <see cref="SideBarLayout" />).
+/// Sidebar leaf (sprint UI-V2 P4): paints <see cref="SideBarView" />
+/// into the resolved rect. Minimum width pins the default 42-column context
+/// panel on wide terminals; priority 5 makes it collapse first when the
+/// terminal is too narrow (auto-show policy lives in <see cref="SideBarLayout" />).
 /// </summary>
 public sealed class SideBarPanel : Panel
 {
@@ -1207,6 +1214,12 @@ public sealed class SideBarPanel : Panel
     public SideBarPanel(string id, int minWidth = SideBarLayout.DefaultWidth, int priority = 5)
         : base(id, new Size(minWidth, 1), priority)
     {
+    }
+
+    /// <summary>Updates the solver minimum while the user drags the divider.</summary>
+    public void SetWidthFloor(int minWidth)
+    {
+        SetMinWidth(SideBarLayout.ClampWidth(minWidth));
     }
 
     /// <summary>Compact chrome hides the sidebar below the 120×30 breakpoint.</summary>
@@ -1263,6 +1276,9 @@ public sealed record ChatScreen(
 
     /// <summary>Active top-level screen mode; see <see cref="SetMode"/>.</summary>
     public ChatScreenMode Mode { get; private set; } = ChatScreenMode.Workspace;
+
+    /// <summary>Edge the sidebar is currently docked to.</summary>
+    public SidebarSide SidebarSide { get; private set; } = SidebarSide.Right;
 
     /// <summary>
     ///     Transcript share of its band, mirroring the <c>timelineRatio</c> passed
@@ -1371,16 +1387,19 @@ public sealed record ChatScreen(
         TimeProvider? timeProvider = null,
         bool enableEntranceFx = true,
         long? fixedTick = null,
-        ChatScreenMode mode = ChatScreenMode.Workspace)
+        ChatScreenMode mode = ChatScreenMode.Workspace,
+        SidebarSide sidebarSide = SidebarSide.Right,
+        int sidebarWidth = SideBarLayout.DefaultWidth)
     {
         var tree = new LayoutTree();
+        sidebarWidth = SideBarLayout.ClampWidth(sidebarWidth);
         // Pin the auto-show policy (SideBarLayout.AutoShowMinWidth = 120):
         // with the sidebar present the timeline keeps
-        // (AutoShowMinWidth − DefaultWidth − gap) columns minimum, so the
+        // (AutoShowMinWidth − sidebar width − gap) columns minimum, so the
         // solver collapses the sidebar (priority 5) below 120 total columns
         // in favor of the timeline (priority 10).
         int timelineMinWidth = includeSidebar
-            ? SideBarLayout.AutoShowMinWidth - SideBarLayout.DefaultWidth
+            ? Math.Max(20, SideBarLayout.AutoShowMinWidth - sidebarWidth)
             : 20;
         var timeline = new ChatTimelinePanel(TimelineId, minWidth: timelineMinWidth, minHeight: 4, priority: int.MaxValue);
         var composerPanel = new ComposerPanel(ComposerId, composer, minWidth: 10, minHeight: minComposerRows, priority: 50)
@@ -1404,18 +1423,27 @@ public sealed record ChatScreen(
         }
 
         SideBarPanel? sidebar = includeSidebar
-            ? new SideBarPanel(SidebarId, minWidth: SideBarLayout.DefaultWidth, priority: 5)
+            ? new SideBarPanel(SidebarId, minWidth: sidebarWidth, priority: 5)
             : null;
 
         var tabStrip = includeTabStrip ? new SessionTabStripPanel() : null;
 
         if (sidebar is not null)
         {
-            // Sidebar is the fixed-width root column on the left; the main
-            // column on the right owns tabs, timeline, composer and status.
-            tree.AddRoot(sidebar);
-            tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
-            tree.SetFixedSize(SidebarId, SideBarLayout.DefaultWidth, SplitDir.Horizontal);
+            // The sidebar is a fixed-width root column on the configured
+            // edge; the main column owns tabs, timeline, composer and status.
+            if (sidebarSide == SidebarSide.Left)
+            {
+                tree.AddRoot(sidebar);
+                tree.Split(SidebarId, SplitDir.Horizontal, 0.26f, timeline, gap: 0);
+            }
+            else
+            {
+                tree.AddRoot(timeline);
+                tree.Split(TimelineId, SplitDir.Horizontal, 0.74f, sidebar, gap: 0);
+            }
+
+            tree.SetFixedSize(SidebarId, sidebarWidth, SplitDir.Horizontal);
         }
         else
         {
@@ -1495,6 +1523,7 @@ public sealed record ChatScreen(
             TimelineRatio = timelineRatio,
             TimelineMinRows = timeline.Min.Height,
             ChromeMinRows = composerPanel.Min.Height + statusRow.Min.Height,
+            SidebarSide = sidebarSide,
             CompositionRoot = composition
         };
         if (mode == ChatScreenMode.Welcome)
@@ -1579,6 +1608,24 @@ public sealed record ChatScreen(
     ///     a store message the reducer folds.
     /// </summary>
     public void SyncMarkup(MarkupOverlayState snapshot) => Markup.Sync(snapshot);
+
+    /// <summary>
+    ///     Swaps the sidebar to the other edge at runtime without rebuilding
+    ///     panels: the root horizontal split keeps its children and fixed
+    ///     sidebar width, only their left/right order and ratio flip.
+    /// </summary>
+    public void SetSidebarSide(SidebarSide side)
+    {
+        if (Sidebar is null || SidebarSide == side)
+        {
+            return;
+        }
+
+        if (Tree.SwapRootChildren())
+        {
+            SidebarSide = side;
+        }
+    }
 
     /// <summary>
     ///     Hides the sidebar and its embedded mascot while the empty Welcome
