@@ -434,7 +434,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         if (host.Screen.Mascot is { } transitionMascot)
         {
             transitionMascot.SuppressPaint = false;
-            transitionMascot.SuppressKitty = false;
+            transitionMascot.SuppressKitty = host.Settings.Visible;
             transitionMascot.KittyOpacity = welcomeTransitionActive
                 ? Math.Clamp((_welcomeTransition.EasedProgress - 0.2f) / 0.8f, 0f, 1f)
                 : 1f;

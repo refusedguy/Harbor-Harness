@@ -106,7 +106,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     {
         if (reducedMotion)
         {
-            return new HermitSignalMotion(0f, 0f, 0f, 0f, 0f, WaterPhase: 0f, SubmarineTravel: 0.30f, FishPhase: 0f);
+            return new HermitSignalMotion(0f, 0f, 0f, 0f, 0f, WaterPhase: 0f, SubmarineTravel: 0.22f, FishPhase: 0f);
         }
 
         float t = timeMs / 1000f;
@@ -427,7 +427,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     private static void DrawSubmarine(Canvas canvas, in View v, float light, HermitSignalMotion motion)
     {
         float travel = Math.Clamp(motion.SubmarineTravel, 0f, 1f);
-        float cx = -92f + (travel * (BaseWidth + 184f));
+        float cx = 178f + (MathF.Sin(travel * MathF.Tau) * 102f);
         float cy = 174f + (motion.SubmarineBob * 1.6f);
         float dx = cx - 185f;
         if (light > 0.01f)

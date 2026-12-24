@@ -16,7 +16,9 @@ public readonly record struct WelcomeTransitionLayout(
     Rect WorkspaceComposer,
     Rect Sidebar,
     Rect Status,
-    Rect Mascot)
+    Rect Mascot,
+    Rect ModelLine = default,
+    Rect Hints = default)
 {
     /// <summary>True when the workspace paints a docked mascot panel.</summary>
     public bool HasMascot => Mascot.Width > 0 && Mascot.Height > 0;
@@ -31,7 +33,9 @@ public readonly record struct WelcomeTransitionLayout(
             screen.Composer.Rect,
             screen.Sidebar?.Rect ?? default,
             screen.Status.Rect,
-            screen.Mascot?.Rect ?? default);
+            screen.Mascot?.Rect ?? default,
+            welcome.ModelLine,
+            welcome.Hints);
     }
 }
 
@@ -66,6 +70,7 @@ public sealed class WelcomeTransitionController
     private bool _active;
     private float _durationMs = DefaultDurationMs;
     private WelcomeTransitionStyle _style = WelcomeTransitionStyle.Defocus;
+    private WelcomeTransitionLayout _layout;
     private uint[] _softTop = [];
     private uint[] _softBottom = [];
     private static readonly byte[] Bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -153,6 +158,7 @@ public sealed class WelcomeTransitionController
         Cancel(session);
 
         _style = style;
+        _layout = layout;
         LastWasReducedMotion = reducedMotion;
         _durationMs = reducedMotion ? ReducedMotionDurationMs : ClampDuration(durationMs ?? DefaultDurationMs);
         _crossfade.Timer.Ease = Ease.SineInOut;
@@ -333,29 +339,31 @@ public sealed class WelcomeTransitionController
             for (int x = 0; x < cols; x++)
             {
                 int index = (y * cols) + x;
-                EngineCells.Cell cell = snapshot.Get(x, y);
-                if (!IsSceneCell(cell))
+                if (IsOverlayCell(x, y))
                 {
                     _softTop[index] = uint.MaxValue;
                     _softBottom[index] = uint.MaxValue;
                     continue;
                 }
 
+                EngineCells.Cell cell = snapshot.Get(x, y);
+                uint fallback = ResolveCellColor(cell.Bg, bgRaw);
+                uint fg = ResolveCellColor(cell.Fg, fallback);
+                uint bg = ResolveCellColor(cell.Bg, bgRaw);
                 bool lower = cell.Rune == 0x2584;
-                _softTop[index] = ResolveCellColor(lower ? cell.Bg : cell.Fg, bgRaw);
-                _softBottom[index] = ResolveCellColor(lower ? cell.Fg : cell.Bg, bgRaw);
+                _softTop[index] = lower ? bg : fg;
+                _softBottom[index] = lower ? fg : bg;
             }
         }
 
         // Large-radius blur in linear-ish RGB: smooth defocus backdrop
-        // instead of the coarse half-block mosaic of the welcome cells.
+        // instead of the coarse fallback-cell mosaic of the welcome cells.
         const int radius = 8;
         for (int y = 0; y < rows; y++)
         {
             for (int x = 0; x < cols; x++)
             {
-                EngineCells.Cell cell = snapshot.Get(x, y);
-                if (!IsSceneCell(cell))
+                if (IsOverlayCell(x, y))
                 {
                     continue;
                 }
@@ -405,8 +413,20 @@ public sealed class WelcomeTransitionController
         }
     }
 
-    private static bool IsSceneCell(in EngineCells.Cell cell) =>
-        cell.Rune is 0x2580 or 0x2584;
+    private bool IsOverlayCell(int x, int y)
+    {
+        if (_layout.WelcomeCard.Contains(x, y) || _layout.WelcomeLogo.Contains(x, y))
+        {
+            return true;
+        }
+
+        if (_layout.ModelLine.Width > 0 && _layout.ModelLine.Contains(x, y))
+        {
+            return true;
+        }
+
+        return _layout.Hints.Width > 0 && _layout.Hints.Contains(x, y);
+    }
 
     private static uint ResolveCellColor(uint raw, uint fallbackRaw)
     {

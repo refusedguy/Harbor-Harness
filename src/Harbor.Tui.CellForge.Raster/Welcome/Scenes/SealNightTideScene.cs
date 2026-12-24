@@ -206,7 +206,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
     public static Rect GetMascotPixelRect(int pixelWidth, int pixelHeight, float bobFraction = 0f)
     {
         int x = X(pixelWidth, 0.055f);
-        int y = Y(pixelHeight, 0.415f) + (int)MathF.Round(bobFraction * pixelHeight * 0.35f);
+        int y = Y(pixelHeight, 0.405f) + (int)MathF.Round(bobFraction * pixelHeight * 0.35f);
         int width = Math.Max(16, X(pixelWidth, 0.290f));
         int height = Math.Max(16, Y(pixelHeight, 0.270f));
         return new Rect(x, y, width, height);
@@ -517,15 +517,15 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         // Low tidal rock under the seal: the mascot perches on the waterline
         // instead of floating in the night sky.
         Span<ShapePoint> perch = stackalloc ShapePoint[6];
-        perch[0] = new ShapePoint(X(w, 0.035f), Y(h, 0.695f) + bobWavePx);
-        perch[1] = new ShapePoint(X(w, 0.068f), Y(h, 0.618f) + bobWavePx);
-        perch[2] = new ShapePoint(X(w, 0.145f), Y(h, 0.598f) + bobWavePx);
-        perch[3] = new ShapePoint(X(w, 0.238f), Y(h, 0.617f) + bobWavePx);
-        perch[4] = new ShapePoint(X(w, 0.282f), Y(h, 0.678f) + bobWavePx);
-        perch[5] = new ShapePoint(X(w, 0.205f), Y(h, 0.706f) + bobWavePx);
+        perch[0] = new ShapePoint(X(w, 0.032f), Y(h, 0.712f) + bobWavePx);
+        perch[1] = new ShapePoint(X(w, 0.060f), Y(h, 0.672f) + bobWavePx);
+        perch[2] = new ShapePoint(X(w, 0.150f), Y(h, 0.660f) + bobWavePx);
+        perch[3] = new ShapePoint(X(w, 0.245f), Y(h, 0.670f) + bobWavePx);
+        perch[4] = new ShapePoint(X(w, 0.288f), Y(h, 0.708f) + bobWavePx);
+        perch[5] = new ShapePoint(X(w, 0.205f), Y(h, 0.722f) + bobWavePx);
         Shapes.FillPolygon(canvas, perch, 0xFF081521u);
         Shapes.StrokePolyline(canvas, perch[..6], Blend.WithAlpha(pal.SealShade, 190), Math.Max(1f, w / 360f));
-        Shapes.FillRect(canvas, new Rect(X(w, 0.055f), Y(h, 0.690f) + bobWavePx, Math.Max(1, X(w, 0.16f)), Math.Max(1, h / 190)), Blend.WithAlpha(pal.FoamShade, 150));
+        Shapes.FillRect(canvas, new Rect(X(w, 0.048f), Y(h, 0.704f) + bobWavePx, Math.Max(1, X(w, 0.19f)), Math.Max(1, h / 190)), Blend.WithAlpha(pal.FoamShade, 150));
 
         // Reaching flipper from the mascot shoulder down to the lantern handle.
         Span<ShapePoint> armPts = stackalloc ShapePoint[5];
