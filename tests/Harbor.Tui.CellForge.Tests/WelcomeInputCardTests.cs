@@ -79,6 +79,153 @@ public sealed class WelcomeInputCardTests
     }
 
     [Test]
+    public async Task Paint_ReferenceSize_PaintsSplitHalfBlockWordmark()
+    {
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard { ModelLine = "model-x · idle" };
+        var buffer = TestRender.Buffer(150, 40);
+        buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).DoesNotContain("HARBOR");
+        await Assert.That(art).Contains("model-x");
+
+        Rect logo = card.LastLogoPaint;
+        await Assert.That(logo.Width).IsEqualTo(29);
+        await Assert.That(logo.Height).IsEqualTo(3);
+        await Assert.That(logo.X >= card.LastLayout.Logo.X && logo.Right <= card.LastLayout.Logo.Right).IsTrue();
+        await Assert.That(logo.Y >= card.LastLayout.Logo.Y && logo.Bottom <= card.LastLayout.Logo.Bottom).IsTrue();
+        int leftMargin = logo.X;
+        int rightMargin = 150 - logo.Right;
+        await Assert.That(Math.Abs(leftMargin - rightMargin) <= 1).IsTrue();
+
+        bool sawFull = false;
+        bool sawUpper = false;
+        bool sawLower = false;
+        bool sawHarAccent = false;
+        bool sawHarMuted = false;
+        bool sawBorWarning = false;
+        bool sawBorCream = false;
+        for (int y = logo.Y; y < logo.Bottom; y++)
+        {
+            for (int x = logo.X; x < logo.Right; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Rune == ' ')
+                {
+                    continue;
+                }
+
+                await Assert.That(cell.Rune is 0x2588 or 0x2580 or 0x2584).IsTrue()
+                    .Because($"pixel wordmark cell ({x},{y}) used rune U+{cell.Rune:X4}");
+                sawFull |= cell.Rune == 0x2588;
+                sawUpper |= cell.Rune == 0x2580;
+                sawLower |= cell.Rune == 0x2584;
+
+                PackedColor fg = PackedColor.FromRaw(cell.Fg);
+                PackedColor bg = PackedColor.FromRaw(cell.Bg);
+                if (x - logo.X < 15)
+                {
+                    sawHarAccent |= fg == ChatPalette.Accent || bg == ChatPalette.Accent;
+                    sawHarMuted |= fg == ChatPalette.Muted || bg == ChatPalette.Muted;
+                }
+                else
+                {
+                    sawBorWarning |= fg == ChatPalette.Warning || bg == ChatPalette.Warning;
+                    sawBorCream |= fg == ChatPalette.Text || bg == ChatPalette.Text;
+                }
+            }
+        }
+
+        await Assert.That(sawFull).IsTrue();
+        await Assert.That(sawUpper).IsTrue();
+        await Assert.That(sawLower).IsTrue();
+        await Assert.That(sawHarAccent).IsTrue();
+        await Assert.That(sawHarMuted).IsTrue();
+        await Assert.That(sawBorWarning).IsTrue();
+        await Assert.That(sawBorCream).IsTrue();
+    }
+
+    [Test]
+    public async Task Paint_SmallLogoRect_FallsBackToPlainWordmark()
+    {
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard();
+        foreach ((int w, int h) in new[] { (100, 30), (150, 20) })
+        {
+            var buffer = TestRender.Buffer(w, h);
+            buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+            card.Paint(buffer, new Rect(0, 0, w, h), composer);
+            string art = TestRender.Art(buffer);
+            await Assert.That(art).Contains("HARBOR");
+            await Assert.That(card.LastLogoPaint.Width).IsEqualTo(6);
+            await Assert.That(card.LastLogoPaint.Height).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task PixelWordmark_UsesProjectedThemeTokens()
+    {
+        TerminalColorPalette.Apply(HarborTheme.HarborLight);
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard();
+        var buffer = TestRender.Buffer(150, 40);
+        buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+
+        Rect logo = card.LastLogoPaint;
+        bool sawAccent = false;
+        bool sawWarning = false;
+        bool sawText = false;
+        bool sawMuted = false;
+        for (int y = logo.Y; y < logo.Bottom; y++)
+        {
+            for (int x = logo.X; x < logo.Right; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Rune == ' ')
+                {
+                    continue;
+                }
+
+                PackedColor fg = PackedColor.FromRaw(cell.Fg);
+                PackedColor bg = PackedColor.FromRaw(cell.Bg);
+                sawAccent |= fg == ChatPalette.Accent || bg == ChatPalette.Accent;
+                sawWarning |= fg == ChatPalette.Warning || bg == ChatPalette.Warning;
+                sawText |= fg == ChatPalette.Text || bg == ChatPalette.Text;
+                sawMuted |= fg == ChatPalette.Muted || bg == ChatPalette.Muted;
+            }
+        }
+
+        await Assert.That(sawAccent).IsTrue();
+        await Assert.That(sawWarning).IsTrue();
+        await Assert.That(sawText).IsTrue();
+        await Assert.That(sawMuted).IsTrue();
+    }
+
+    [Test]
+    public async Task PixelWordmark_Paint_IsAllocationFree()
+    {
+        var buffer = TestRender.Buffer(HarborWordmark.Width, HarborWordmark.Height);
+        var logo = new Rect(0, 0, HarborWordmark.Width, HarborWordmark.Height);
+        for (int i = 0; i < 8; i++)
+        {
+            HarborWordmark.Paint(buffer, logo);
+        }
+
+        GC.WaitForPendingFinalizers();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 40; i++)
+        {
+            HarborWordmark.Paint(buffer, logo);
+        }
+
+        long after = GC.GetAllocatedBytesForCurrentThread();
+        await Assert.That(after - before).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task Paint_LivePromptCaretPlaceholderAndAccent()
     {
         var composer = new ComposerController();

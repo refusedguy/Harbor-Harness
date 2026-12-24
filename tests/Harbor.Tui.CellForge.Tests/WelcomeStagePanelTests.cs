@@ -116,11 +116,56 @@ public sealed class WelcomeStagePanelTests
             await Assert.That(Math.Abs(left - right) <= 1).IsTrue();
             await Assert.That(layout.Logo.Bottom <= layout.Card.Y).IsTrue();
             string art = TestRender.Art(buffer);
-            await Assert.That(art).Contains("HARBOR");
+            if (layout.Logo.Width >= 29 && layout.Logo.Height >= 3)
+            {
+                await Assert.That(art).DoesNotContain("HARBOR");
+                Rect logoPaint = panel.InputCard.LastLogoPaint;
+                await Assert.That(logoPaint.Width).IsEqualTo(29);
+                await Assert.That(logoPaint.Height).IsEqualTo(3);
+                await Assert.That(logoPaint.X >= layout.Logo.X && logoPaint.Right <= layout.Logo.Right).IsTrue();
+                await Assert.That(logoPaint.Y >= layout.Logo.Y && logoPaint.Bottom <= layout.Logo.Bottom).IsTrue();
+                bool halfBlock = false;
+                for (int y = logoPaint.Y; y < logoPaint.Bottom; y++)
+                {
+                    for (int x = logoPaint.X; x < logoPaint.Right; x++)
+                    {
+                        int rune = buffer.Get(x, y).Rune;
+                        halfBlock |= rune == 0x2588 || rune == 0x2580 || rune == 0x2584;
+                    }
+                }
+
+                await Assert.That(halfBlock).IsTrue();
+            }
+            else
+            {
+                await Assert.That(art).Contains("HARBOR");
+            }
+
             await Assert.That(art).Contains("hi");
             await Assert.That(art).DoesNotContain("Welcome to Harbor");
             await Assert.That(art).DoesNotContain("modular AI");
         }
+    }
+
+    [Test]
+    public async Task PixelWordmark_LastLogoPaint_StaysInsideLogoExclusion_AndReducedMotionIsStable()
+    {
+        var composer = new ComposerController();
+        var panel = new WelcomeStagePanel();
+        ScreenBuffer first = PaintStage(panel, 150, 40, WelcomeSceneId.BeaconHeart, 1000, reduced: true, composer);
+        ScreenBuffer second = PaintStage(panel, 150, 40, WelcomeSceneId.BeaconHeart, 9876, reduced: true, composer);
+        WelcomeOverlayLayout layout = panel.LastLayout;
+        Rect logo = panel.InputCard.LastLogoPaint;
+        await Assert.That(logo.Width).IsEqualTo(29);
+        await Assert.That(logo.Height).IsEqualTo(3);
+        await Assert.That(logo.X >= layout.Logo.X && logo.Right <= layout.Logo.Right).IsTrue();
+        await Assert.That(logo.Y >= layout.Logo.Y && logo.Bottom <= layout.Logo.Bottom).IsTrue();
+        await Assert.That(CellsEqual(first, second, logo)).IsTrue();
+
+        IReadOnlyList<Rect> exclusions = panel.GetOverlayExclusions(new Rect(0, 0, 150, 40), composer);
+        await Assert.That(exclusions[0]).IsEqualTo(layout.Logo);
+        await Assert.That(logo.X >= exclusions[0].X && logo.Right <= exclusions[0].Right).IsTrue();
+        await Assert.That(logo.Y >= exclusions[0].Y && logo.Bottom <= exclusions[0].Bottom).IsTrue();
     }
 
     [Test]
