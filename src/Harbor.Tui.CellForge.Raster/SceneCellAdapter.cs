@@ -187,10 +187,14 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
     // Half-block detail filter: only blocks with a strong linear channel span are
     // re-weighted; the center prior keeps edges aligned and saliency keeps small
     // high-contrast features (eyes, ink outlines, accents) from averaging away.
+    // Blocks split by a strong luminance edge between border-touching regions
+    // snap to the dominant side instead, so blending cannot turn a dark outline
+    // and a bright mascot edge into a pale half-block fringe.
     private const int DetailContrastThreshold = 512;
     private const float DetailContrastGain = 32f;
     private const float DetailDistanceCap = 0.30f;
     private const float DetailCenterBias = 3f;
+    private const int EdgeLumaContrastThreshold = 64;
 
     private static readonly ushort[] SrgbToLinear = BuildSrgbToLinear();
     private static readonly byte[] LinearToSrgb = BuildLinearToSrgb();
@@ -591,7 +595,13 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
             double centerY = y0 + ((y1 - y0) * 0.5);
             double halfW = Math.Max(1.0, (x1 - x0) * 0.5);
             double halfH = Math.Max(1.0, (y1 - y0) * 0.5);
+            double meanLuma = (meanR * 299.0) + (meanG * 587.0) + (meanB * 114.0);
             double sumR = 0, sumG = 0, sumB = 0, sumWeight = 0;
+            long brightR = 0, brightG = 0, brightB = 0, brightWeight = 0;
+            long darkR = 0, darkG = 0, darkB = 0, darkWeight = 0;
+            int brightCount = 0, darkCount = 0;
+            bool brightOnEdge = false, darkOnEdge = false;
+            int minLuma = 255, maxLuma = 0;
             for (int py = y0; py < y1; py++)
             {
                 int row = py * source.Width;
@@ -604,9 +614,16 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
                         continue;
                     }
 
-                    int lr = SrgbToLinear[Blend.RedOf(pixel)];
-                    int lg = SrgbToLinear[Blend.GreenOf(pixel)];
-                    int lb = SrgbToLinear[Blend.BlueOf(pixel)];
+                    int red = Blend.RedOf(pixel);
+                    int green = Blend.GreenOf(pixel);
+                    int blue = Blend.BlueOf(pixel);
+                    int luma = ((red * 299) + (green * 587) + (blue * 114)) / 1000;
+                    if (luma < minLuma) minLuma = luma;
+                    if (luma > maxLuma) maxLuma = luma;
+
+                    int lr = SrgbToLinear[red];
+                    int lg = SrgbToLinear[green];
+                    int lb = SrgbToLinear[blue];
                     double dr = (lr - meanR) * (1.0 / 4095.0);
                     double dg = (lg - meanG) * (1.0 / 4095.0);
                     double db = (lb - meanB) * (1.0 / 4095.0);
@@ -625,7 +642,52 @@ public sealed class SceneCellAdapter : ICellFallbackRenderer
                     sumG += lg * weight;
                     sumB += lb * weight;
                     sumWeight += weight;
+
+                    bool onEdge = px == x0 || py == y0 || px == x1 - 1 || py == y1 - 1;
+                    long pixelLuma = (lr * 299L) + (lg * 587L) + (lb * 114L);
+                    if (pixelLuma >= meanLuma)
+                    {
+                        brightCount++;
+                        brightR += lr * (long)alpha;
+                        brightG += lg * (long)alpha;
+                        brightB += lb * (long)alpha;
+                        brightWeight += alpha;
+                        if (onEdge) brightOnEdge = true;
+                    }
+                    else
+                    {
+                        darkCount++;
+                        darkR += lr * (long)alpha;
+                        darkG += lg * (long)alpha;
+                        darkB += lb * (long)alpha;
+                        darkWeight += alpha;
+                        if (onEdge) darkOnEdge = true;
+                    }
                 }
+            }
+
+            if (brightOnEdge
+                && darkOnEdge
+                && (maxLuma - minLuma) >= EdgeLumaContrastThreshold
+                && brightWeight > 0
+                && darkWeight > 0)
+            {
+                bool pickBright = brightCount > darkCount;
+                if (brightCount == darkCount)
+                {
+                    long brightLuma = (brightR * 299L) + (brightG * 587L) + (brightB * 114L);
+                    long darkLuma = (darkR * 299L) + (darkG * 587L) + (darkB * 114L);
+                    pickBright = (brightLuma * darkWeight) <= (darkLuma * brightWeight);
+                }
+
+                long clusterR = pickBright ? brightR : darkR;
+                long clusterG = pickBright ? brightG : darkG;
+                long clusterB = pickBright ? brightB : darkB;
+                double clusterWeight = pickBright ? brightWeight : darkWeight;
+                int edgeR = LinearToSrgb[(int)Math.Clamp(Math.Round(clusterR / (double)clusterWeight), 0, 4095)];
+                int edgeG = LinearToSrgb[(int)Math.Clamp(Math.Round(clusterG / (double)clusterWeight), 0, 4095)];
+                int edgeB = LinearToSrgb[(int)Math.Clamp(Math.Round(clusterB / (double)clusterWeight), 0, 4095)];
+                return (Blend.Argb(0xFF, (byte)edgeR, (byte)edgeG, (byte)edgeB), avgAlpha);
             }
 
             if (sumWeight > 0)
