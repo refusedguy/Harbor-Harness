@@ -70,13 +70,25 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static readonly (float X, float Y, float HalfW, float HalfH)[] CloudSpecs =
     [
-        (0.060f, 0.085f, 0.145f, 0.020f),
-        (0.300f, 0.190f, 0.115f, 0.016f),
-        (0.145f, 0.302f, 0.125f, 0.014f),
-        (0.520f, 0.110f, 0.165f, 0.019f),
-        (0.790f, 0.195f, 0.145f, 0.017f),
-        (0.905f, 0.075f, 0.105f, 0.014f),
-        (0.445f, 0.335f, 0.095f, 0.012f),
+        (0.060f, 0.085f, 0.145f, 0.052f),
+        (0.300f, 0.190f, 0.115f, 0.042f),
+        (0.145f, 0.360f, 0.115f, 0.028f),
+        (0.520f, 0.110f, 0.165f, 0.050f),
+        (0.790f, 0.195f, 0.145f, 0.045f),
+        (0.905f, 0.075f, 0.105f, 0.037f),
+        (0.445f, 0.335f, 0.095f, 0.032f),
+    ];
+
+    // Puffy scalloped cumulus lobes: a rounded base mound plus asymmetric top puffs.
+    private static readonly (float X, float Y, float Rx, float Ry)[] CloudPuffs =
+    [
+        (0.000f, 0.240f, 0.860f, 0.560f),
+        (-0.620f, 0.040f, 0.280f, 0.720f),
+        (-0.380f, -0.280f, 0.310f, 0.940f),
+        (-0.080f, -0.540f, 0.340f, 1.120f),
+        (0.200f, -0.360f, 0.300f, 0.940f),
+        (0.460f, -0.120f, 0.270f, 0.780f),
+        (0.700f, 0.100f, 0.210f, 0.580f),
     ];
 
     private static readonly float[] ShoreLightX = [0.036f, 0.086f, 0.118f, 0.208f];
@@ -360,34 +372,16 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
             uint light = nearMoon ? 0xFF86A6B7u : 0xFF6488A0u;
             uint rim = nearMoon ? 0xFFD2E2E4u : 0xFFB6CCD4u;
 
-            PaintCloudSilhouette(canvas, cx, cy, halfW, halfH, cloudInk, InkNoir);
-            PaintCloudSilhouette(canvas, cx, cy, halfW, halfH, 0, dark);
-            PaintCloudSilhouette(canvas, cx, cy - Math.Max(1, halfH / 3), halfW, halfH, 0, body);
-            PaintCloudSilhouette(canvas, cx - (halfW / 10), cy - Math.Max(2, (halfH * 2) / 3),
-                Math.Max(3, (halfW * 82) / 100), Math.Max(2, (halfH * 72) / 100), 0, light);
-
-            int rimR = Math.Max(1, halfH / 3);
-            Shapes.FillCircle(canvas, cx - (int)(halfW * 0.20f), cy - (int)(halfH * 0.85f), rimR, rim);
-            Shapes.FillCircle(canvas, cx + (int)(halfW * 0.18f), cy - (int)(halfH * 0.98f), Math.Max(1, (int)(rimR * 1.1f)), rim);
-            Shapes.FillCapsule(canvas,
-                new Rect(cx - (int)(halfW * 0.45f), cy - (int)(halfH * 0.90f), Math.Max(2, halfW / 3), Math.Max(1, halfH / 2)),
-                rim);
+            PaintCloud(canvas, cx, cy, halfW, halfH, cloudInk, (i & 1) == 1, dark, body, light, rim);
         }
 
-        int veilW = Math.Max(8, (int)MathF.Round(w * 0.105f));
-        int veilH = Math.Max(2, (int)MathF.Round(h * 0.011f));
+        int veilHalfW = Math.Max(8, (int)MathF.Round(w * 0.082f));
+        int veilHalfH = Math.Max(2, (int)MathF.Round(h * 0.023f));
         int veilDrift = (int)MathF.Round(MathF.Sin((driftTime * 0.04f) + 0.9f) * (w * 0.008f));
-        int vcx = moonCx + veilDrift;
-        int vcy = moonCy + (moonR / 2);
-        Shapes.FillCapsule(canvas,
-            new Rect(vcx - veilW - cloudInk, vcy - veilH - cloudInk, (veilW * 2) + (cloudInk * 2), (veilH * 2) + (cloudInk * 2)),
-            InkNoir);
-        Shapes.FillCapsule(canvas,
-            new Rect(vcx - veilW, vcy - veilH, veilW * 2, veilH * 2),
-            0xFF35556Du);
-        Shapes.FillCapsule(canvas,
-            new Rect(vcx - ((veilW * 2) / 3), vcy - Math.Max(1, veilH / 2), (veilW * 4) / 3, Math.Max(1, veilH)),
-            0xFF8FAAB8u);
+        int vcx = moonCx + veilDrift - (int)MathF.Round(w * 0.012f);
+        int vcy = moonCy + (int)MathF.Round(moonR * 1.15f);
+        PaintCloud(canvas, vcx, vcy, veilHalfW, veilHalfH, cloudInk, true,
+            0xFF1B3954u, 0xFF4F7189u, 0xFF7D9EB1u, 0xFFC8DCE0u);
     }
 
     private static void DrawCrater(Canvas canvas, int cx, int cy, int r)
@@ -404,25 +398,145 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         }
     }
 
-    private static void PaintCloudSilhouette(
+    private static void PaintCloud(
+        Canvas canvas,
+        int cx,
+        int cy,
+        int halfW,
+        int halfH,
+        int ink,
+        bool flip,
+        uint dark,
+        uint body,
+        uint light,
+        uint rim)
+    {
+        (int top, int bottom) = CloudVerticalBounds(cy, halfH);
+        int shadowRows = Math.Max(1, (int)MathF.Round(halfH * 0.50f));
+        int bodyBottom = bottom - shadowRows;
+        int rimRows = Math.Max(1, (int)MathF.Round(halfH * 0.28f));
+        int rimBottom = top + rimRows - 1;
+
+        FillCloudShape(canvas, cx, cy, halfW, halfH, ink, InkNoir, flip);
+        FillCloudShape(canvas, cx, cy, halfW, halfH, 0, dark, flip);
+        FillCloudShape(canvas, cx, cy, halfW, halfH, 0, body, flip, int.MinValue, bodyBottom);
+
+        for (int i = 1; i < CloudPuffs.Length; i++)
+        {
+            (float px, float py, float prx, float pry) = CloudPuffs[i];
+            float x = cx + ((flip ? -px : px) * halfW);
+            float y = cy + (py * halfH);
+            float rx = prx * halfW * 0.50f;
+            float ry = pry * halfH * 0.46f;
+            x -= (flip ? -1f : 1f) * rx * 0.14f;
+            y -= ry * 0.26f;
+            FillEllipseClipped(canvas, x, y, rx, ry, light, int.MinValue, bodyBottom);
+        }
+
+        FillCloudShape(canvas, cx, cy, halfW, halfH, 0, rim, flip, top, rimBottom);
+    }
+
+    private static void FillCloudShape(
         Canvas canvas,
         int cx,
         int cy,
         int halfW,
         int halfH,
         int expand,
-        uint color)
+        uint color,
+        bool flip,
+        int clipTop = int.MinValue,
+        int clipBottom = int.MaxValue)
     {
-        int r = Math.Max(2, halfH) + expand;
-        int baseH = Math.Max(3, halfH * 2) + (expand * 2);
-        Shapes.FillCapsule(canvas,
-            new Rect(cx - halfW - expand, cy - (halfH / 2) - expand, (halfW + expand) * 2, baseH),
-            color);
-        Shapes.FillCircle(canvas, cx - (int)(halfW * 0.55f), cy + (halfH / 4), (int)(r * 0.85f), color);
-        Shapes.FillCircle(canvas, cx - (int)(halfW * 0.20f), cy - (int)(halfH * 0.55f), (int)(r * 1.15f), color);
-        Shapes.FillCircle(canvas, cx + (int)(halfW * 0.18f), cy - (int)(halfH * 0.85f), r, color);
-        Shapes.FillCircle(canvas, cx + (int)(halfW * 0.52f), cy - (int)(halfH * 0.10f), (int)(r * 0.95f), color);
-        Shapes.FillCircle(canvas, cx + (int)(halfW * 0.80f), cy + (halfH / 4), (int)(r * 0.75f), color);
+        for (int i = 0; i < CloudPuffs.Length; i++)
+        {
+            (float px, float py, float prx, float pry) = CloudPuffs[i];
+            float x = cx + ((flip ? -px : px) * halfW);
+            float y = cy + (py * halfH);
+            FillEllipseClipped(canvas, x, y, (prx * halfW) + expand, (pry * halfH) + expand,
+                color, clipTop, clipBottom);
+        }
+    }
+
+    private static (int Top, int Bottom) CloudVerticalBounds(int cy, int halfH)
+    {
+        float minY = float.MaxValue;
+        float maxY = float.MinValue;
+        for (int i = 0; i < CloudPuffs.Length; i++)
+        {
+            (float _, float py, float _, float pry) = CloudPuffs[i];
+            float y = cy + (py * halfH);
+            float ry = pry * halfH;
+            if (y - ry < minY)
+            {
+                minY = y - ry;
+            }
+
+            if (y + ry > maxY)
+            {
+                maxY = y + ry;
+            }
+        }
+
+        return ((int)MathF.Floor(minY), (int)MathF.Ceiling(maxY));
+    }
+
+    private static void FillEllipseClipped(
+        Canvas canvas,
+        float cx,
+        float cy,
+        float rx,
+        float ry,
+        uint color,
+        int clipTop,
+        int clipBottom)
+    {
+        if (rx <= 0f || ry <= 0f || (color >> 24) == 0u)
+        {
+            return;
+        }
+
+        int width = canvas.Width;
+        int height = canvas.Height;
+        int y0 = Math.Max(0, Math.Max(clipTop, (int)MathF.Floor(cy - ry)));
+        int y1 = Math.Min(height - 1, Math.Min(clipBottom, (int)MathF.Ceiling(cy + ry)));
+        if (y0 > y1)
+        {
+            return;
+        }
+
+        Span<uint> pixels = canvas.Pixels;
+        bool opaque = (color >> 24) == 0xFFu;
+        float invRy2 = 1f / (ry * ry);
+        for (int y = y0; y <= y1; y++)
+        {
+            float dy = y - cy;
+            float norm = 1f - (dy * dy * invRy2);
+            if (norm <= 0f)
+            {
+                continue;
+            }
+
+            float dx = rx * MathF.Sqrt(norm);
+            int x0 = Math.Max(0, (int)MathF.Ceiling(cx - dx));
+            int x1 = Math.Min(width - 1, (int)MathF.Floor(cx + dx));
+            if (x0 > x1)
+            {
+                continue;
+            }
+
+            int row = y * width;
+            if (opaque)
+            {
+                pixels.Slice(row + x0, x1 - x0 + 1).Fill(color);
+                continue;
+            }
+
+            for (int x = x0; x <= x1; x++)
+            {
+                pixels[row + x] = Blend.Over(pixels[row + x], color);
+            }
+        }
     }
 
     private static void DrawBeam(Canvas canvas, int w, float angle, float pulse, float lampX, float lampY)
