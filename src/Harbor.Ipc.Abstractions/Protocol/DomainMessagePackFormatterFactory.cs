@@ -1,3 +1,4 @@
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
@@ -37,6 +38,8 @@ public sealed partial class DomainMessagePackFormatterFactory : MessagePackForma
             return new LlmEventMessagePackFormatter<TWriteBuffer, TReadBuffer>();
         if (type == typeof(ModelInfo))
             return new ModelInfoMessagePackFormatter<TWriteBuffer, TReadBuffer>();
+        if (type == typeof(AgentDefinition))
+            return new AgentDefinitionMessagePackFormatter<TWriteBuffer, TReadBuffer>();
         return null;
     }
 }

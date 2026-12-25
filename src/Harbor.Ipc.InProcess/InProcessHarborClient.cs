@@ -210,6 +210,13 @@ public sealed class InProcessHarborClient : IHarborClient
     // ── Providers ──────────────────────────────────────────────────────────
 
     /// <inheritdoc />
+    public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default)
+    {
+        var agents = _agents.GetAllAgents();
+        return Task.FromResult(Result.Success(agents));
+    }
+
+    /// <inheritdoc />
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default)
     {
         var ids = _providers.GetRegisteredProviderIds();

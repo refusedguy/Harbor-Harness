@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Tools;
 using MessagePack;
 using SerializerFoundation;
@@ -571,6 +574,37 @@ public sealed partial class ModelInfoMessagePackFormatter<TWriteBuffer, TReadBuf
         }
 
         value = DomainMessageBodies.ReadModelInfo(ref buffer, ref state);
+    }
+}
+
+/// <summary>AOT-safe wire formatter for <see cref="AgentDefinition" />.</summary>
+public sealed partial class AgentDefinitionMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, AgentDefinition?>
+{
+    public void Initialize(MessagePackFormatterResolver resolver)
+    {
+    }
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, AgentDefinition? value)
+    {
+        if (value is null)
+        {
+            buffer.WriteNil();
+            return;
+        }
+
+        DomainMessageBodies.WriteAgentDefinition(ref buffer, value);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref AgentDefinition? value)
+    {
+        if (buffer.TryReadNil())
+        {
+            value = null;
+            return;
+        }
+
+        value = DomainMessageBodies.ReadAgentDefinition(ref buffer, ref state);
     }
 }
 
@@ -1258,5 +1292,89 @@ internal static class DomainMessageBodies
             supportsToolUse,
             pricing,
             promptTemplate);
+    }
+
+    public static void WriteAgentDefinition<TWriteBuffer>(ref TWriteBuffer writer, AgentDefinition value)
+        where TWriteBuffer : struct, IWriteBuffer, allows ref struct
+    {
+        writer.WriteArrayHeader(17);
+        DomainWire.WriteString(ref writer, value.Name.Value);
+        DomainWire.WriteString(ref writer, value.DisplayName);
+        DomainWire.WriteString(ref writer, value.Description);
+        DomainWire.WriteString(ref writer, value.Model);
+        DomainWire.WriteString(ref writer, value.ProviderId);
+        writer.WriteInt32(value.MaxSteps);
+        DomainWire.WriteNullableDecimal(ref writer, value.Temperature);
+        DomainWire.WriteNullableInt(ref writer, value.ReasoningEffort is { } effort ? (int?)effort : null);
+        DomainWire.WriteString(ref writer, value.SystemPromptAppend);
+        writer.WriteBoolean(value.IsSubAgent);
+        writer.WriteBoolean(value.Hidden);
+        DomainWire.WriteNullableInt(ref writer, value.ToolTimeoutSeconds);
+        writer.WriteInt32(value.RepeatToolThreshold);
+        writer.WriteBoolean(value.Budget is not null);
+        DomainWire.WriteNullableInt(ref writer, value.Budget?.MaxTokens);
+        DomainWire.WriteNullableDecimal(ref writer, value.Budget?.MaxCostUsd);
+        DomainWire.WriteNullableLong(ref writer, value.Budget?.MaxOutputBytes);
+    }
+
+    public static AgentDefinition ReadAgentDefinition<TReadBuffer>(
+        ref TReadBuffer reader,
+        ref DeserializeState state)
+        where TReadBuffer : struct, IReadBuffer, allows ref struct
+    {
+        int fieldCount = reader.ReadArrayHeader(ref state);
+        if (fieldCount != 17)
+        {
+            throw new MessagePackSerializationException(
+                $"AgentDefinition payload expects 17 fields, found {fieldCount}.");
+        }
+
+        string nameValue = DomainWire.ReadString(ref reader)!;
+        string displayName = DomainWire.ReadString(ref reader)!;
+        string description = DomainWire.ReadString(ref reader)!;
+        string model = DomainWire.ReadString(ref reader)!;
+        string providerId = DomainWire.ReadString(ref reader)!;
+        int maxSteps = reader.ReadInt32();
+        decimal? temperature = DomainWire.ReadNullableDecimal(ref reader);
+        int? reasoningCode = DomainWire.ReadNullableInt(ref reader);
+        ReasoningEffort? reasoning = reasoningCode switch
+        {
+            0 => ReasoningEffort.Low,
+            1 => ReasoningEffort.Medium,
+            2 => ReasoningEffort.High,
+            3 => ReasoningEffort.Max,
+            _ => null,
+        };
+        string? systemPromptAppend = DomainWire.ReadString(ref reader);
+        bool isSubAgent = reader.ReadBoolean();
+        bool hidden = reader.ReadBoolean();
+        int? toolTimeoutSeconds = DomainWire.ReadNullableInt(ref reader);
+        int repeatToolThreshold = reader.ReadInt32();
+        bool hasBudget = reader.ReadBoolean();
+        int? maxTokens = DomainWire.ReadNullableInt(ref reader);
+        decimal? maxCostUsd = DomainWire.ReadNullableDecimal(ref reader);
+        long? maxOutputBytes = DomainWire.ReadNullableLong(ref reader);
+
+        Result<AgentName> parsed = AgentName.TryCreate(nameValue);
+        AgentName name = parsed.IsSuccess ? parsed.Value : AgentName.Create(AgentName.Fallback);
+        RunBudgetCaps? budget = hasBudget ? new RunBudgetCaps(maxTokens, maxCostUsd, maxOutputBytes) : null;
+        return new AgentDefinition(
+            name,
+            displayName,
+            description,
+            model,
+            providerId,
+            PermissionRuleset.Default,
+            maxSteps,
+            temperature,
+            reasoning,
+            systemPromptAppend,
+            isSubAgent,
+            hidden,
+            toolTimeoutSeconds,
+            budget)
+        {
+            RepeatToolThreshold = repeatToolThreshold,
+        };
     }
 }

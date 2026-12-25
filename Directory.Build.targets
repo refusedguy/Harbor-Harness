@@ -67,9 +67,16 @@
     <TrimmerRemoveSymbols Condition="'$(HarborReleaseSymbols)' != 'true'">false</TrimmerRemoveSymbols>
   </PropertyGroup>
 
-  <!-- Embed provider JSON configs so they ship with the binary -->
+  <!-- Embed provider JSON configs so they ship with the binary.
+       The Include points outside the project directory, so without an explicit
+       LogicalName MSBuild strips the providers/ segment and emits
+       <RootNamespace>.<id>.json; ProviderPresetCatalog and
+       JsonProviderDiscovery both look for the "providers." marker, so pin the
+       logical name to the shared shape. -->
   <ItemGroup Condition="'$(EmbedProviders)' == 'true'">
-    <EmbeddedResource Include="$(MSBuildThisFileDirectory)providers\*.json"/>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)providers\*.json">
+      <LogicalName>$(RootNamespace).providers.%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <!--

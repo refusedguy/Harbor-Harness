@@ -40,7 +40,7 @@ internal static class SqliteMappers
         };
         options.Converters.Add(new ContentPartJsonConverter());
         options.Converters.Add(ContentPartListJsonConverter.Instance);
-        options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
+        options.Converters.Add(new JsonStringEnumConverter<StopReason>(JsonNamingPolicy.CamelCase));
         return options;
     }
 

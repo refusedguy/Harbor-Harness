@@ -102,6 +102,24 @@ public class JsonProviderDropInTests
             .IsEqualTo(2);
     }
 
+    [Test]
+    public async Task EmbeddedProviders_IncludeBundledKilocodeConfig()
+    {
+        (string Name, string Content)[] embedded = JsonProviderDiscovery.LoadEmbeddedProviders().ToArray();
+
+        string? kilocode = embedded
+            .Where(entry => entry.Name == "kilocode.json")
+            .Select(entry => entry.Content)
+            .FirstOrDefault();
+
+        await Assert.That(kilocode).IsNotNull()
+            .Because("a published single-file binary has no sibling providers/ directory; the bundled kilocode config must load from an embedded resource");
+
+        var loaded = Harbor.Providers.OpenAiCompatible.ProviderConfig.LoadFromJson(kilocode!);
+        await Assert.That(loaded.IsSuccess).IsTrue();
+        await Assert.That(loaded.Value.Id).IsEqualTo("kilocode");
+    }
+
     // ── the promise ───────────────────────────────────────────────────────
 
     [Test]

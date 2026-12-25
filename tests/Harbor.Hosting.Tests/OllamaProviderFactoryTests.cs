@@ -404,6 +404,11 @@ public class OllamaProviderFactoryTests
                 Path.Combine(Path.GetTempPath(), "harbor-hosting-tests", "auth-store.json")));
         }
 
+        if (parameterType == typeof(Harbor.Providers.Internal.ConfiguredModelCatalog))
+        {
+            return new Harbor.Providers.Internal.ConfiguredModelCatalog(Array.Empty<ModelInfo>());
+        }
+
         return null;
     }
 

@@ -151,6 +151,7 @@ public sealed class RequestHandlerRegistry
             Entry(new UpdateSessionRequestHandler(sessions)),
             Entry(new GetMessagesRequestHandler(sessions)),
             Entry(new GetMessagesPageRequestHandler(sessions)),
+            Entry(new ListAgentsRequestHandler(agents)),
             Entry(new ListProvidersRequestHandler(providers)),
             Entry(new ListModelsRequestHandler(providers)),
             Entry(new ListToolsRequestHandler(tools)),

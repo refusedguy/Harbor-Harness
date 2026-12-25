@@ -759,7 +759,7 @@ public sealed class ExhaustiveUnionSwitchRule
                 "StartAgentRequest", "AbortAgentRequest", "SendPromptRequest",
                 "CreateSessionRequest", "ListSessionsRequest", "GetSessionRequest",
                 "DeleteSessionRequest", "GetMessagesRequest", "GetMessagesPageRequest",
-                "ListProvidersRequest", "ListModelsRequest", "ListToolsRequest",
+                "ListAgentsRequest", "ListProvidersRequest", "ListModelsRequest", "ListToolsRequest",
                 "SubscribeToEventsRequest", "ConnectRequest", "DisconnectRequest",
                 "PskAuthRequest", "UpdateSessionRequest",
             ],

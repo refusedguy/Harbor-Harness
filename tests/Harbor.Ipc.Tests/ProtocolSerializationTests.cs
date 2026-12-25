@@ -34,6 +34,7 @@ namespace Harbor.Ipc.Tests;
     [Arguments(typeof(UpdateSessionRequest))]
     [Arguments(typeof(GetMessagesRequest))]
     [Arguments(typeof(GetMessagesPageRequest))]
+    [Arguments(typeof(ListAgentsRequest))]
     [Arguments(typeof(ListProvidersRequest))]
     [Arguments(typeof(ListModelsRequest))]
     [Arguments(typeof(ListToolsRequest))]

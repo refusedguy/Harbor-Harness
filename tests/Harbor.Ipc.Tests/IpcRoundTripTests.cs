@@ -118,6 +118,37 @@ namespace Harbor.Ipc.Tests;
     }
 
     /// <summary>
+    ///     ListAgents round-trips a daemon agent definition through MessagePack.
+    /// </summary>
+    [Test]
+    public async Task Ipc_ListAgents_RoundTripsAgentDefinitions()
+    {
+        var sp = TestHost.Build();
+        var agents = sp.GetRequiredService<IAgentRegistry>();
+        _ = agents.Register(AgentDefinition.CodeDefault("test-model", "test-provider"));
+        string pipe = TestHost.UniquePipeName("harbor-ipc-test-agents");
+        await using var server = new HarborIpcServer(sp, pipe, sp.GetService<ILoggerFactory>());
+        await server.StartAsync();
+        try
+        {
+            await using var client = new IpcHarborClient(pipe,
+                sp.GetRequiredService<ILoggerFactory>().CreateLogger<IpcHarborClient>());
+            await client.ConnectAsync();
+
+            var result = await client.ListAgentsAsync();
+            await Assert.That(result.IsSuccess).IsTrue();
+            AgentDefinition code = result.Value.Single(a => a.Name.Value == "code");
+            await Assert.That(code.Model).IsEqualTo("test-model");
+            await Assert.That(code.ProviderId).IsEqualTo("test-provider");
+            await Assert.That(code.Description).Contains("coding agent");
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    /// <summary>
     ///     ListTools returns the empty list (no tools registered in the
     ///     test host).
     /// </summary>

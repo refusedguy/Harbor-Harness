@@ -174,6 +174,9 @@ internal sealed partial class ReconnectingHarborClient : IHarborClient
         return result.Tap(messages => CacheHistory(sessionId, messages));
     }
 
+    public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
+        ExecuteAsync(token => _inner.ListAgentsAsync(token), retry: true, ct);
+
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
         ExecuteAsync(token => _inner.ListProvidersAsync(token), retry: true, ct);
 

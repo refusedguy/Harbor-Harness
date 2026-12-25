@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96879,
+    "tree_lines": 96873,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -1132,7 +1132,7 @@
       "kind": "guard",
       "note": null,
       "tests": 9,
-      "file_lines": 887,
+      "file_lines": 881,
       "subject": "The rules about the rules: the matrix, the exception tables and the documented exemptions are alive and scoped.",
       "checks": "Reads the matrix, the documented-exception table and the allowed-edge set and checks that each row names a file that exists, that each allowed edge is real, and that each exception is scoped to named files.",
       "defect_signal": "#450: a csproj-walking rule could pass silently when the repo root was not found; the enforcer's own integrity was unchecked.",

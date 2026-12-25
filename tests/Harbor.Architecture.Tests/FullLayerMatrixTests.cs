@@ -764,7 +764,7 @@ public class FullLayerMatrixTests
             // names HarborTheme, ThemeJson and IThemeStore), so the IL gate would
             // redden if this permission were dropped.
             "Harbor.DesignSystem",
-            "Harbor.Providers.Ollama", "Harbor.Providers.OpenAiCompatible", "Harbor.Tools.Builtin", "Harbor.Lsp", "Harbor.Ipc.Abstractions",
+            "Harbor.Providers.Ollama", "Harbor.Providers.OpenAiCompatible", "Harbor.Providers.Anthropic", "Harbor.Providers.OpenAI", "Harbor.Storage.Sqlite", "Harbor.Tools.Builtin", "Harbor.Lsp", "Harbor.Ipc.Abstractions",
             "Harbor.Ipc.InProcess", "Harbor.Ipc.Server", "Harbor.Ipc.Client",
             // #450: "Harbor.Plugins.Runtime" and "Harbor.Ui.Framework.Sessions"
             // were permitted but never bound — the composition root composes the

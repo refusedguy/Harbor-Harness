@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Sessions;
 namespace Harbor.Ipc;
 /// <summary>
@@ -218,6 +219,14 @@ public sealed class IpcHarborClient : IHarborClient
             ct: ct);
 
     // ── Providers ──────────────────────────────────────────────────────────
+
+    /// <inheritdoc />
+    public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
+        _rpc.SendTypedAsync<IReadOnlyList<AgentDefinition>>(
+            new ListAgentsRequest(),
+            payload => WireCodec.DeserializeDomain<IReadOnlyList<AgentDefinition>>(payload, ct)
+                ?? Array.Empty<AgentDefinition>(),
+            ct: ct);
 
     /// <inheritdoc />
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>

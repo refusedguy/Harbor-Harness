@@ -180,7 +180,7 @@ internal static partial class HostBuilder
     /// </remarks>
     private static void AttachQuestionPresenter(IServiceProvider services)
     {
-        if (TuiMode.IsCellForgeSelected())
+        if (TuiMode.IsCellForgeSelected() && !Console.IsInputRedirected)
         {
             return;
         }

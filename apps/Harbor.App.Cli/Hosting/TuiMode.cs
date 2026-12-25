@@ -100,7 +100,12 @@ internal static class TuiMode
             return true;
         }
 
-        return IsInteractiveTuiId(ResolveTuiId());
+        string resolvedTuiId = ResolveTuiId();
+        if (!IsInteractiveTuiId(resolvedTuiId))
+            return false;
+        if (IsCellForgeId(resolvedTuiId) && !IsCellForgeSelected())
+            return false;
+        return true;
     }
 
     /// <summary>True when the resolved TUI id owns the alternate screen buffer.</summary>
@@ -171,23 +176,32 @@ internal static class TuiMode
     ///     (written by <c>/tui</c>). Every compiled backend id is honored, and
     ///     the legacy <c>consoleex</c> alias resolves to canonical
     ///     <c>cellforge</c>. When no source selects a compiled backend, falls
-    ///     back to <c>"spectre-tui"</c> when Spectre is included at build time and
-    ///     to <c>"plain"</c> otherwise.
+    ///     back to CellForge (the interactive TTY default); explicit
+    ///     <c>plain</c>/<c>ansi</c> selections still win, and the runtime
+    ///     raw-mode probe falls back to the line REPL on a non-TTY.
     /// </summary>
-    public static string ResolveTuiId()
+    public static string ResolveTuiId() =>
+        TryResolveExplicitTui(out string id) ? id : CellForgeId;
+
+    private static bool TryResolveExplicitTui(out string id)
     {
-#if HARBOR_WITH_SPECTRE_TUI
         string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(envTui))
-            return CanonicalizeTuiId(envTui);
+        {
+            id = CanonicalizeTuiId(envTui);
+            return true;
+        }
 
         // Best-effort read of the persisted CliConfig — a missing or unreadable
-        // file falls back to the default "spectre-tui". We deliberately do NOT
-        // throw here: the host-build path also reads CliConfig and tolerates the
-        // same failure modes, so logging setup must be at least as permissive.
+        // file falls through to the default. We deliberately do NOT throw here:
+        // the host-build path also reads CliConfig and tolerates the same failure
+        // modes, so logging setup must be at least as permissive.
         string? configTui = TryReadDefaultTuiFromConfig();
         if (!string.IsNullOrWhiteSpace(configTui) && !string.Equals(configTui, "auto", StringComparison.OrdinalIgnoreCase))
-            return CanonicalizeTuiId(configTui!);
+        {
+            id = CanonicalizeTuiId(configTui!);
+            return true;
+        }
 
         // CE-4: HarborConfig (~/.harbor/config.json) persists the `/tui`
         // selection under `tui`. Honor every compiled backend id there, not
@@ -198,31 +212,20 @@ internal static class TuiMode
         if (!string.IsNullOrWhiteSpace(harborConfigTui)
             && CanonicalBackendIdOrNull(harborConfigTui) is { } canonicalConfigTui)
         {
-            return canonicalConfigTui;
+            id = canonicalConfigTui;
+            return true;
         }
 
-        return "spectre-tui";
-#else
-        // Spectre excluded — still honor an explicit compiled selection (CellForge
-        // lives in src/Harbor.Tui.CellForge), otherwise plain.
-        string envPlain = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(envPlain))
-            return CanonicalizeTuiId(envPlain);
-
-        string? harborConfigTuiPlain = TryReadHarborConfigTui();
-        if (!string.IsNullOrWhiteSpace(harborConfigTuiPlain)
-            && CanonicalBackendIdOrNull(harborConfigTuiPlain) is { } canonicalConfigPlain)
-        {
-            return canonicalConfigPlain;
-        }
-
-        string? cfgPlain = TryReadDefaultTuiFromConfig();
-        if (!string.IsNullOrWhiteSpace(cfgPlain) && !string.Equals(cfgPlain, "auto", StringComparison.OrdinalIgnoreCase))
-            return CanonicalizeTuiId(cfgPlain!);
-
-        return "plain";
-#endif
+        id = CellForgeId;
+        return false;
     }
+
+    /// <summary>
+    ///     True when both stdin and stdout are an attached terminal, the
+    ///     condition under which the default renderer is CellForge.
+    /// </summary>
+    private static bool IsInteractiveTerminal() =>
+        !Console.IsInputRedirected && !Console.IsOutputRedirected;
 
     /// <summary>
     ///     Returns <see langword="true" /> for CLI invocations that end up in
@@ -286,15 +289,9 @@ internal static class TuiMode
     /// </summary>
     public static bool IsCellForgeSelected()
     {
-        string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
-        if (IsCellForgeId(envTui))
-            return true;
-
-        if (!string.IsNullOrWhiteSpace(envTui))
-            return false; // an explicit non-CellForge renderer always wins
-
-        string configTui = ResolveTuiId();
-        return IsCellForgeId(configTui);
+        if (TryResolveExplicitTui(out string selected))
+            return IsCellForgeId(selected);
+        return IsInteractiveTerminal();
     }
 
     /// <summary>

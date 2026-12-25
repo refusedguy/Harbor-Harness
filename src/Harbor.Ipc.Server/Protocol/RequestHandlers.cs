@@ -160,6 +160,17 @@ internal sealed class GetMessagesRequestHandler(ISessionStore sessions) : IReque
 
 // ── Providers ─────────────────────────────────────────────────────────────────
 
+/// <summary>Handles <see cref="ListAgentsRequest" />.</summary>
+internal sealed class ListAgentsRequestHandler(IAgentRegistry agents) : IRequestHandler<ListAgentsRequest>
+{
+    public Task<HarborResponse> HandleAsync(ListAgentsRequest request, RequestContext context, CancellationToken ct)
+    {
+        var list = agents.GetAllAgents();
+        return Task.FromResult<HarborResponse>(
+            new OkResponse { RequestId = request.RequestId, Payload = WireCodec.SerializeDomain(list, ct) });
+    }
+}
+
 /// <summary>Handles <see cref="ListProvidersRequest" />.</summary>
 internal sealed class ListProvidersRequestHandler(IProviderRegistry providers) : IRequestHandler<ListProvidersRequest>
 {
