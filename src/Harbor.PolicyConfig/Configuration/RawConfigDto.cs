@@ -19,6 +19,17 @@ public sealed class RawConfigDto
     ///     for a backend this build does not ship still loads.
     /// </summary>
     [JsonPropertyName("tui")] public string? Tui { get; set; }
+
+    /// <summary>
+    ///     Marker for a deliberate <c>/tui</c> or <c>/config set tui</c>
+    ///     selection. Absent on legacy configs that only wrote the old
+    ///     default <c>ansi</c>; absent means "treat line-mode defaults as
+    ///     migrated".
+    /// </summary>
+    [JsonPropertyName("tuiExplicit")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? TuiExplicit { get; set; }
+
     [JsonPropertyName("storage")] public string? Storage { get; set; }
     [JsonPropertyName("onboarded")] public bool? Onboarded { get; set; }
 

@@ -32,6 +32,14 @@ public class ConfigDefaultsTests
     }
 
     [Test]
+    public async Task PresentationDefault_Tui_IsCellForge()
+    {
+        await Assert.That(PresentationConfig.Default.Tui).IsEqualTo("cellforge")
+            .Because("the interactive TTY default is CellForge, not the legacy line renderer");
+        await Assert.That(PresentationConfig.Default.TuiExplicit).IsFalse();
+    }
+
+    [Test]
     public async Task IdentityDefault_EqualsFallbackSelection()
     {
         var identity = IdentityConfig.Default;

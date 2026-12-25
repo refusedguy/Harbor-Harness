@@ -1,5 +1,7 @@
 using Harbor.App.Cli.Commands;
+using Harbor.App.Cli.Configuration;
 using Harbor.App.Cli.Repl.Commands;
+using Harbor.Application.Configuration;
 using Harbor.Hosting;
 
 namespace Harbor.App.Cli.Tests;
@@ -35,6 +37,20 @@ public class TuiCommandBackendListTests
     {
         await Assert.That(TuiCommand.ResolveCanonicalBackendId("consoleex")).IsEqualTo("cellforge");
         await Assert.That(TuiCommand.ResolveCanonicalBackendId("cellforge")).IsEqualTo("cellforge");
+    }
+
+    [Test]
+    public async Task ConfigSetTui_RecordsExplicitSelectionMarker()
+    {
+        var decision = ConfigValueSetter.Decide("tui", "ansi");
+
+        await Assert.That(decision.IsSuccess).IsTrue();
+        var config = HarborConfig.Default;
+        decision.Value(config);
+
+        await Assert.That(config.Tui).IsEqualTo("ansi");
+        await Assert.That(config.TuiExplicit).IsTrue()
+            .Because("/config set tui plain|ansi is explicit and must survive restart");
     }
 
     [Test]

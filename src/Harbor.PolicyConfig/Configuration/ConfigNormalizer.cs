@@ -106,21 +106,31 @@ public static class ConfigNormalizer
     private static void ApplyPresentation(HarborConfig config, RawConfigDto raw)
     {
         // ── Presentation ──
-        // `tui` is a renderer id, copied through verbatim: which ids the
-        // product ships is the TUI backend registry's business (it resolves an
-        // unknown id through its single fallback rule and warns), so the
-        // config surface does not keep its own copy of the list. The vendored
-        // `nickconsoleex` backend left the product; that id is now just an
-        // unknown id.
+        // `tui` is a renderer id: which ids the product ships is the TUI
+        // backend registry's business (it resolves an unknown id through its
+        // single fallback rule and warns), so the config surface does not keep
+        // its own copy of the list. The only value rewrite is the legacy
+        // unmarked line-mode default below; other ids pass through unchanged.
         //
         // CellForge knobs: canonical `ui.consoleEx` wins; the legacy root-level
         // `consoleEx` key is still honored so pre-CE-4-final configs keep working.
+        bool tuiExplicit = raw.TuiExplicit ?? false;
+        string tui = raw.Tui ?? PresentationConfig.Default.Tui;
+        // Legacy builds wrote their old default "ansi" (and older "plain") into
+        // config.json on any save without recording a user choice. Migrate that
+        // unmarked shape to the interactive default; a marked selection stays.
+        if (!tuiExplicit && PresentationConfig.IsLegacyLineDefaultTui(tui))
+        {
+            tui = PresentationConfig.Default.Tui;
+        }
+
         config.Ui = new PresentationConfig(
-            raw.Tui ?? PresentationConfig.Default.Tui,
+            tui,
             raw.Storage ?? raw.StorageBackend ?? PresentationConfig.Default.Storage,
             raw.Onboarded ?? raw.OnboardingCompleted ?? PresentationConfig.Default.Onboarded)
         {
             CellForge = raw.Ui?.CellForge ?? raw.CellForge ?? CellForgeUiConfig.Default,
+            TuiExplicit = tuiExplicit,
         };
     }
 

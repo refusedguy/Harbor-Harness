@@ -210,12 +210,20 @@ public sealed class HarborConfig
         }
     }
 
-    /// <summary>TUI renderer: ansi, plain, spectre.</summary>
+    /// <summary>TUI renderer: cellforge, ansi, plain.</summary>
     [JsonIgnore]
     public string Tui
     {
         get => Ui.Tui;
         set => Ui = Ui with { Tui = value };
+    }
+
+    /// <summary>True when <see cref="Tui" /> was explicitly chosen by the user.</summary>
+    [JsonIgnore]
+    public bool TuiExplicit
+    {
+        get => Ui.TuiExplicit;
+        set => Ui = Ui with { TuiExplicit = value };
     }
 
     /// <summary>Storage backend: jsonl, memory, sqlite.</summary>
@@ -336,7 +344,7 @@ public sealed class HarborConfig
 
     /// <summary>
     ///     Returns a default <see cref="HarborConfig" /> (kilocode provider,
-    ///     tencent/hy3:free model, code agent, ansi TUI, jsonl storage).
+    ///     tencent/hy3:free model, code agent, CellForge TUI, jsonl storage).
     /// </summary>
     public static HarborConfig Default => new();
 
@@ -352,6 +360,7 @@ public sealed class HarborConfig
         Model = Identity.Model?.ToString(),
         Agent = Identity.Agent?.Value,
         Tui = Ui.Tui,
+        TuiExplicit = Ui.TuiExplicit ? true : null,
         Storage = Ui.Storage,
         Onboarded = Ui.Onboarded,
         // Persist the CellForge section (nested under `ui`) only when it

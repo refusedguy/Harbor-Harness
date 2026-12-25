@@ -224,10 +224,28 @@ public sealed record PresentationConfig(
     [JsonPropertyName("consoleEx")]
     public CellForgeUiConfig CellForge { get; init; } = CellForgeUiConfig.Default;
 
+    /// <summary>
+    ///     True when <see cref="Tui" /> came from a deliberate user selection
+    ///     (<c>/tui</c> or <c>/config set tui</c>). Legacy configs persisted
+    ///     the old default <c>ansi</c> on every save without recording a choice;
+    ///     this marker keeps a new explicit line-mode selection authoritative
+    ///     while unmarked legacy defaults migrate to CellForge.
+    /// </summary>
+    [JsonIgnore]
+    public bool TuiExplicit { get; init; }
+
     // #195: fresh instance per access (see IdentityConfig.Default).
     // The nested CellForge snapshot is immutable (two bools), so sharing
     // the value is safe; the outer record is never the same reference twice.
-    public static PresentationConfig Default => new("ansi", "jsonl", false);
+    public static PresentationConfig Default => new("cellforge", "jsonl", false);
+
+    /// <summary>
+    ///     True for the line-mode renderer ids that older builds wrote into
+    ///     <c>config.json</c> as defaults (<c>ansi</c>, <c>plain</c>).
+    /// </summary>
+    public static bool IsLegacyLineDefaultTui(string? tui) =>
+        string.Equals(tui?.Trim(), "ansi", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(tui?.Trim(), "plain", StringComparison.OrdinalIgnoreCase);
 
     public Result<PresentationConfig> Validate()
     {

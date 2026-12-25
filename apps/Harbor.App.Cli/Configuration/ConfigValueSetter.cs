@@ -168,7 +168,11 @@ internal static class ConfigValueSetter
             // only requires these to be non-empty, and adding a whitelist is a
             // policy change this table does not get to make on its own.
             case "tui":
-                return Result.Success<Action<HarborConfig>>(c => c.Tui = value);
+                return Result.Success<Action<HarborConfig>>(c =>
+                {
+                    c.Tui = value;
+                    c.TuiExplicit = true;
+                });
 
             case "storage":
                 return Result.Success<Action<HarborConfig>>(c => c.Storage = value);

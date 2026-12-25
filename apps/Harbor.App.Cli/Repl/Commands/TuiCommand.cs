@@ -86,6 +86,7 @@ internal sealed class TuiCommand : IReplCommand
         var result = await configStore.UpdateAsync(c =>
         {
             c.Tui = canonicalId;
+            c.TuiExplicit = true;
             return c;
         }, ct).ConfigureAwait(false);
 

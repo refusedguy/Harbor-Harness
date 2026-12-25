@@ -60,6 +60,84 @@ public class JsonConfigStoreTests
     }
 
     [Test]
+    public async Task LoadAsync_LegacyUnmarkedAnsiTui_MigratesToCellForge()
+    {
+        string path = WriteTempConfig("""{"provider":"kilocode","model":"kilocode/tencent/hy3:free","tui":"ansi","onboarded":true}""");
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var result = await store.LoadAsync();
+
+            await Assert.That(result.IsSuccess).IsTrue();
+            await Assert.That(result.Value.Tui).IsEqualTo("cellforge")
+                .Because("legacy persisted default ansi must not force the line REPL");
+            await Assert.That(result.Value.TuiExplicit).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            string? dir = Path.GetDirectoryName(path);
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_ExplicitLineTui_PersistsMarkerAndRoundTrips()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var config = HarborConfig.Default;
+            config.Tui = "ansi";
+            config.TuiExplicit = true;
+
+            var saveResult = await store.SaveAsync(config);
+            await Assert.That(saveResult.IsSuccess).IsTrue();
+            string json = File.ReadAllText(path);
+            await Assert.That(json).Contains("\"tuiExplicit\":true");
+
+            var loaded = await store.LoadAsync();
+            await Assert.That(loaded.IsSuccess).IsTrue();
+            await Assert.That(loaded.Value.Tui).IsEqualTo("ansi");
+            await Assert.That(loaded.Value.TuiExplicit).IsTrue();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            string? dir = Path.GetDirectoryName(path);
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
+    public async Task SaveAsync_DefaultConfig_WritesCellForgeWithoutMarker()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+
+            var saveResult = await store.SaveAsync(HarborConfig.Default);
+            await Assert.That(saveResult.IsSuccess).IsTrue();
+            string json = File.ReadAllText(path);
+            await Assert.That(json).Contains("\"tui\":\"cellforge\"");
+            await Assert.That(json.Contains("tuiExplicit")).IsFalse();
+
+            var loaded = await store.LoadAsync();
+            await Assert.That(loaded.IsSuccess).IsTrue();
+            await Assert.That(loaded.Value.Tui).IsEqualTo("cellforge");
+            await Assert.That(loaded.Value.TuiExplicit).IsFalse();
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            string? dir = Path.GetDirectoryName(path);
+            if (dir is not null && Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [Test]
     public async Task LoadAsync_NoFile_ReturnsDefault()
     {
         string path = NewTempConfigPath();
