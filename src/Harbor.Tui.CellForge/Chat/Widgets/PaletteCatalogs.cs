@@ -98,7 +98,7 @@ public static class PaletteIconMap
 /// </summary>
 public static class CommandPaletteCatalog
 {
-    private sealed record SlashDef(string Name, string Description, IReadOnlyList<string> Aliases);
+    private sealed record SlashDef(string Name, string Description, IReadOnlyList<string> Aliases, string Group);
 
     /// <summary>Slash half, projected from the single registry (#462).</summary>
     private static readonly SlashDef[] SlashDefs = BuildSlashDefs();
@@ -116,16 +116,16 @@ public static class CommandPaletteCatalog
         int i = 0;
         foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
         {
-            defs[i++] = new SlashDef(def.Invocation, def.Description, def.Aliases);
+            defs[i++] = new SlashDef(def.Invocation, def.Description, def.Aliases, def.Group);
         }
 
         return defs;
     }
 
-    /// <summary>Slash catalog (group "Slash"). Derived from <c>SlashCommandCatalog</c>.</summary>
+    /// <summary>Slash catalog, grouped by the registry's own section names. Derived from <c>SlashCommandCatalog</c>.</summary>
     public static IReadOnlyList<CommandItem> SlashCatalog { get; } = SlashItems;
 
-    /// <summary>Builds the slash catalog (group "Slash").</summary>
+    /// <summary>Builds the slash catalog, grouped by the registry's own section names.</summary>
     public static IReadOnlyList<CommandItem> GetSlashCatalog() => SlashCatalog;
 
     /// <summary>
@@ -242,10 +242,7 @@ public static class CommandPaletteCatalog
         {
             SlashDef def = SlashDefs[i];
             string id = def.Name.TrimStart('/');
-            string detail = def.Aliases.Count == 0
-                ? def.Description
-                : $"{def.Description} (alias: {string.Join(", ", def.Aliases)})";
-            items[i] = new CommandItem(id, def.Name, detail, string.Empty, "Slash");
+            items[i] = new CommandItem(id, def.Name, def.Description, string.Empty, def.Group);
         }
 
         return items;
