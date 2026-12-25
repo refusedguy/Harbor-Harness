@@ -40,9 +40,9 @@ internal sealed class ReplTestRig : IDisposable
         Session sessionModel,
         AgentDefinition agentDef,
         IAgent agent,
-        TestConfigStore configStore,
-        FakeProviderRegistry providerRegistry,
-        FakeAgentRegistry agentRegistry,
+        IConfigStore configStore,
+        IProviderRegistry providerRegistry,
+        IAgentRegistry agentRegistry,
         AsyncOnlyBackend backend,
         ScreenSession screenSession,
         ComposerController composer,
@@ -108,9 +108,9 @@ internal sealed class ReplTestRig : IDisposable
     public AgentDefinition AgentDef { get; }
     public IAgent Agent { get; }
     public TestReplAgent? TestAgent => Agent as TestReplAgent;
-    public TestConfigStore ConfigStore { get; }
-    public FakeProviderRegistry ProviderRegistry { get; }
-    public FakeAgentRegistry AgentRegistry { get; }
+    public IConfigStore ConfigStore { get; }
+    public IProviderRegistry ProviderRegistry { get; }
+    public IAgentRegistry AgentRegistry { get; }
     public AsyncOnlyBackend Backend { get; }
     public ScreenSession ScreenSession { get; }
     public ComposerController Composer { get; }
@@ -141,14 +141,17 @@ internal sealed class ReplTestRig : IDisposable
         IEventBus? eventBus = null,
         IAgent? agent = null,
         int cols = Cols,
-        int rows = Rows)
+        int rows = Rows,
+        IConfigStore? configStore = null,
+        IProviderRegistry? providerRegistry = null,
+        IAgentRegistry? agentRegistry = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
         IAgent resolvedAgent = agent ?? new TestReplAgent();
-        var configStore = new TestConfigStore();
-        var agentRegistry = new FakeAgentRegistry(agentDef);
-        var providerRegistry = new FakeProviderRegistry(new ScriptedLlmClient());
+        IConfigStore resolvedConfigStore = configStore ?? new TestConfigStore();
+        IAgentRegistry resolvedAgentRegistry = agentRegistry ?? new FakeAgentRegistry(agentDef);
+        IProviderRegistry resolvedProviderRegistry = providerRegistry ?? new FakeProviderRegistry(new ScriptedLlmClient());
         var backend = new AsyncOnlyBackend();
         var writer = new AnsiWriter(backend, syncUpdates: true);
         var screenSession = new ScreenSession(writer, cols, rows, sizeSource: () => (cols, rows));
@@ -167,9 +170,9 @@ internal sealed class ReplTestRig : IDisposable
             sessionModel,
             agentDef,
             resolvedAgent,
-            configStore,
-            providerRegistry,
-            agentRegistry,
+            resolvedConfigStore,
+            resolvedProviderRegistry,
+            resolvedAgentRegistry,
             backend,
             screenSession,
             composer,

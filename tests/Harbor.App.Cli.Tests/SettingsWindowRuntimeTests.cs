@@ -1,0 +1,216 @@
+using System.Text;
+using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
+using Harbor.Abstractions.Models;
+using Harbor.Abstractions.Models.Identifiers;
+using Harbor.Abstractions.Providers;
+using Harbor.App.Cli.Repl;
+using Harbor.Application.Configuration;
+using Harbor.TestKit;
+using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Rendering.Input;
+using TUnit.Assertions;
+
+namespace Harbor.App.Cli.Tests;
+
+[NotInParallel]
+public class SettingsWindowRuntimeTests
+{
+    private sealed class InMemoryConfigStore : IConfigStore
+    {
+        public HarborConfig Current { get; set; } = HarborConfig.Default;
+
+        public Task<Result<HarborConfig>> LoadAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success(Current));
+
+        public Task<Result> SaveAsync(HarborConfig config, CancellationToken ct = default)
+        {
+            Current = config;
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result> UpdateAsync(Func<HarborConfig, HarborConfig> updater, CancellationToken ct = default)
+        {
+            Current = updater(Current);
+            return Task.FromResult(Result.Success());
+        }
+
+        public Task<Result<string>> GetApiKeyAsync(string providerId, CancellationToken ct = default) =>
+            Task.FromResult(Result.Failure<string>("not set"));
+    }
+
+    private sealed class FixedProviderRegistry : IProviderRegistry
+    {
+        private readonly IReadOnlyList<ModelInfo> _models;
+        private readonly ProviderId[] _providers;
+
+        public FixedProviderRegistry(params ModelInfo[] models)
+        {
+            _models = models;
+            _providers = models
+                .Select(m => ProviderId.Create(m.ProviderId))
+                .Distinct()
+                .ToArray();
+        }
+
+        public IReadOnlyList<ProviderId> GetRegisteredProviderIds() => _providers;
+
+        public Result<ILlmClient> GetClient(ProviderId providerId) =>
+            Result.Failure<ILlmClient>("not used by settings tests");
+
+        public Task<Result<IReadOnlyList<ModelInfo>>> GetAllModelsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Success(_models));
+
+        public Task<Result<IReadOnlyList<ModelInfo>>> GetModelsCachedAsync(
+            ProviderId providerId,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<ModelInfo>>(
+                _models.Where(m => string.Equals(m.ProviderId, providerId.Value, StringComparison.OrdinalIgnoreCase))
+                    .ToArray()));
+
+        public void Register(ProviderId providerId, Func<ILlmClient> factory)
+        {
+        }
+
+        public Result Unregister(ProviderId providerId) => Result.Failure("not used by settings tests");
+    }
+
+    private static readonly ModelInfo ModelA = new(
+        "model-a", "prov-a", "Model A", 200_000, 4096, false, false, true, Pricing.Unknown, "openai");
+    private static readonly ModelInfo ModelB = new(
+        "model-b", "prov-b", "Model B", 128_000, 4096, false, false, true, Pricing.Unknown, "openai");
+
+    private static void TypeText(SettingsWindow window, string text)
+    {
+        foreach (char c in text)
+        {
+            _ = window.HandleKey(KeyEvent.Char(new Rune(c)));
+        }
+    }
+
+    private static void Backspaces(SettingsWindow window, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
+        }
+    }
+
+    private static SettingsWindow OpenSettings(ReplTestRig rig)
+    {
+        rig.Runner.OpenSettings();
+        return rig.Runner.Settings;
+    }
+
+    [Test]
+    public async Task SettingsWindow_ModelProviderAgentEditsPersistConfigAndUpdateRuntime()
+    {
+        var configStore = new InMemoryConfigStore();
+        var providers = new FixedProviderRegistry(ModelA, ModelB);
+        AgentDefinition code = TestAgents.AllowAll("model-a", "prov-a", "code");
+        AgentDefinition plan = TestAgents.AllowAll("model-a", "prov-a", "plan");
+        var agents = new FakeAgentRegistry(code, plan);
+        Session initial = ReplTestRig.MakeSession("rig-session", "Rig", agent: "code", model: "model-a", provider: "prov-a");
+        using var rig = ReplTestRig.Create(
+            session: initial,
+            configStore: configStore,
+            providerRegistry: providers,
+            agentRegistry: agents);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: model
+
+        // Model edit: canonical provider/model switches provider and model.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        Backspaces(window, window.EditDraft.Length);
+        TypeText(window, "prov-b/model-b");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(configStore.Current.Provider).IsEqualTo("prov-b");
+        await Assert.That(configStore.Current.Model).IsEqualTo("prov-b/model-b");
+        await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-b");
+        await Assert.That(rig.Runner.SessionModel.Model).IsEqualTo("model-b");
+        await Assert.That(rig.Status.Model).IsEqualTo("prov-b/model-b");
+        await Assert.That(rig.Screen.Sidebar!.State.Model).IsEqualTo("prov-b/model-b");
+        await Assert.That(rig.Screen.Sidebar!.State.ContextWindow).IsEqualTo(128_000);
+        await Assert.That(rig.Runner._replStore.State.Chat.Model).IsEqualTo("model-b");
+        await Assert.That(rig.Runner._replStore.State.Chat.Provider).IsEqualTo("prov-b");
+        await Assert.That(rig.Agent.State.HasValue).IsTrue();
+        await Assert.That(rig.Agent.State.Value.Agent.Model).IsEqualTo("model-b");
+        await Assert.That(rig.Agent.State.Value.Agent.ProviderId).IsEqualTo("prov-b");
+
+        // Provider edit: validates and re-qualifies the model under the new provider.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        Backspaces(window, window.EditDraft.Length);
+        TypeText(window, "prov-a");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(configStore.Current.Provider).IsEqualTo("prov-a");
+        await Assert.That(configStore.Current.Model).IsEqualTo("prov-a/model-b");
+        await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-a");
+        await Assert.That(rig.Runner.SessionModel.Model).IsEqualTo("model-b");
+        await Assert.That(rig.Status.Model).IsEqualTo("prov-a/model-b");
+        await Assert.That(rig.Screen.Sidebar!.State.Model).IsEqualTo("prov-a/model-b");
+        await Assert.That(rig.Runner._replStore.State.Chat.Provider).IsEqualTo("prov-a");
+
+        // Agent edit: validates against the registry, persists, and rebinds the live agent.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // agent
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // code -> plan
+        await Assert.That(window.EditDraft).IsEqualTo("plan");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+
+        await Assert.That(window.IsEditing).IsFalse();
+        await Assert.That(configStore.Current.Agent).IsEqualTo("plan");
+        await Assert.That(rig.Runner.SessionModel.Agent).IsEqualTo("plan");
+        await Assert.That(rig.Screen.Sidebar!.State.Agent).IsEqualTo("plan");
+        await Assert.That(rig.Runner._replStore.State.Chat.AgentName).IsEqualTo("plan");
+        await Assert.That(rig.Agent.State.HasValue).IsTrue();
+        await Assert.That(rig.Agent.State.Value.Agent.Name.Value).IsEqualTo("plan");
+    }
+
+    [Test]
+    public async Task SettingsWindow_InvalidAgentAndBusyAgentKeepEditingAndReportError()
+    {
+        var configStore = new InMemoryConfigStore();
+        var providers = new FixedProviderRegistry(ModelA, ModelB);
+        AgentDefinition code = TestAgents.AllowAll("model-a", "prov-a", "code");
+        AgentDefinition plan = TestAgents.AllowAll("model-a", "prov-a", "plan");
+        var agents = new FakeAgentRegistry(code, plan);
+        Session initial = ReplTestRig.MakeSession("rig-session", "Rig", agent: "code", model: "model-a", provider: "prov-a");
+        using var rig = ReplTestRig.Create(
+            session: initial,
+            configStore: configStore,
+            providerRegistry: providers,
+            agentRegistry: agents);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // model
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // provider
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // agent
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        Backspaces(window, window.EditDraft.Length);
+        TypeText(window, "missing");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+
+        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(configStore.Current.Agent).IsEqualTo("code");
+        var buffer = TestRender.Buffer(100, 30);
+        window.Paint(buffer, new Rect(0, 0, 100, 30));
+        await Assert.That(TestRender.Art(buffer)).Contains("missing");
+
+        // Busy agent refuses the edit and keeps the old value.
+        rig.TestAgent!.SetRunning(true);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(window.IsEditing).IsTrue();
+        await Assert.That(rig.Runner.SessionModel.Agent).IsEqualTo("code");
+        window.Paint(buffer, new Rect(0, 0, 100, 30));
+        await Assert.That(TestRender.Art(buffer)).Contains("busy");
+    }
+}

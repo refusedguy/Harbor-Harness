@@ -27,8 +27,14 @@ namespace Harbor.App.Cli.Tests;
 /// </summary>
 public class ConfigCommandPaletteHumanizationTests
 {
-    private sealed class FakeHost : IReplHost
+    private sealed class FakeHost : IReplHost, ISettingsOverlayHost
     {
+        public int OpenSettingsCalls { get; private set; }
+
+        public void OpenSettings() => OpenSettingsCalls++;
+
+        public void ToggleSettings() { }
+
         public IAgent Agent => null!;
         public Session SessionModel { get => null!; set { } }
         public ChatScreenBridge Bridge => null!;
@@ -92,5 +98,28 @@ public class ConfigCommandPaletteHumanizationTests
         var costLimit = host.Palette.Results.Single(r => r.Id == "costlimit");
         await Assert.That(costLimit.Title).IsEqualTo("Cost Limit");
         await Assert.That(costLimit.Id).IsEqualTo("costlimit");
+    }
+
+    [Test]
+    public async Task ConfigMenu_SettingsRow_OpensUnifiedSettingsWindow()
+    {
+        var host = new FakeHost();
+        var command = new ConfigCommand();
+
+        await command.ExecuteAsync(new ReplCommandContext(host, "config"), CancellationToken.None);
+
+        var settingsRow = host.Palette.Results.Single(r => r.Id == "settings");
+        await Assert.That(settingsRow.Title).IsEqualTo("Settings");
+        while (host.Palette.Results[host.Palette.SelectedIndex].Id != "settings")
+        {
+            host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = host.Palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+
+        await Assert.That(host.OpenSettingsCalls).IsEqualTo(1);
     }
 }
