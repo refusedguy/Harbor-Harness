@@ -546,7 +546,7 @@ public class SlashPanelsCommandTests
         await Assert.That(dock.Rect.Height).IsEqualTo(10);
         await Assert.That(dock.Rect.Y + dock.Rect.Height)
             .IsLessThanOrEqualTo(rig.Screen.Composer.Rect.Y);
-        await Assert.That(ReplTestRig.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
 
         // The picker reports the focused state, and Enter again closes the
         // panel and returns the empty session to Welcome.
@@ -585,7 +585,7 @@ public class SlashPanelsCommandTests
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("logs");
         await Assert.That(dock.Rect.Height).IsEqualTo(10);
-        await Assert.That(ReplTestRig.Art(rig.ScreenSession.PaintBuffer)).Contains("Logs");
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Logs");
 
         // Opening another panel focuses it and swaps the single dock slot.
         await CommitPanelsSelectionAsync(rig, "todo", "todo-list");
