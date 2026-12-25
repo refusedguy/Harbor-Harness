@@ -15,6 +15,7 @@ using Harbor.Abstractions.Providers;
 using Harbor.Abstractions.Sessions;
 using Harbor.Abstractions.Tools;
 using Harbor.App.Cli.Commands;
+using Harbor.App.Cli.Configuration;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Attachments;
 using Harbor.Application.Configuration;
@@ -521,6 +522,8 @@ internal sealed class CellForgeReplRunner(
 
     private SettingsWindow? _settingsWindow;
     private SettingsWindowLayer? _settingsLayer;
+    private bool _settingsModelsRequested;
+    private volatile IReadOnlyList<string> _settingsModelChoices = Array.Empty<string>();
     private MascotPackCatalog? _mascotCatalog;
     private readonly Dictionary<string, MascotPack> _bakedMascotPacks = new(StringComparer.OrdinalIgnoreCase);
     private MascotPack? _activeMascotPack;
@@ -736,6 +739,28 @@ internal sealed class CellForgeReplRunner(
             }
         }
 
+        var providerChoices = new List<string>();
+        foreach (ProviderId provider in core.ProviderRegistry.GetRegisteredProviderIds())
+        {
+            if (!string.IsNullOrWhiteSpace(provider.Value)
+                && !providerChoices.Contains(provider.Value, StringComparer.OrdinalIgnoreCase))
+            {
+                providerChoices.Add(provider.Value);
+            }
+        }
+        providerChoices.Sort(StringComparer.OrdinalIgnoreCase);
+
+        var agentChoices = new List<string>();
+        foreach (AgentDefinition definition in core.AgentRegistry.GetAllAgents())
+        {
+            string name = definition.Name.Value;
+            if (!string.IsNullOrWhiteSpace(name) && !agentChoices.Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                agentChoices.Add(name);
+            }
+        }
+        agentChoices.Sort(StringComparer.OrdinalIgnoreCase);
+
         return new SettingsContext(
             sessionModel.Model,
             sessionModel.ProviderId,
@@ -743,7 +768,238 @@ internal sealed class CellForgeReplRunner(
         {
             MascotPacks = packIds,
             QuipLocales = new List<string>(locales),
+            ProviderChoices = providerChoices,
+            ModelChoices = _settingsModelChoices,
+            AgentChoices = agentChoices,
+            ApplySessionValue = ApplySettingsSessionValue,
         };
+    }
+
+    private void RequestSettingsModelChoices()
+    {
+        if (_settingsModelsRequested)
+        {
+            return;
+        }
+
+        _settingsModelsRequested = true;
+        TaskFireAndForget.Forget(
+            LoadSettingsModelChoicesAsync(),
+            ex => CellForgeReplRunnerLog.SettingsModelChoicesFailed(core.Logger, ex));
+    }
+
+    private async Task LoadSettingsModelChoicesAsync()
+    {
+        Result<IReadOnlyList<ModelInfo>> loaded =
+            await core.ProviderRegistry.GetAllModelsAsync(CancellationToken.None).ConfigureAwait(false);
+        if (loaded.IsFailure)
+        {
+            _settingsModelsRequested = false;
+            return;
+        }
+
+        var models = new List<string>();
+        foreach (ModelInfo model in loaded.Value)
+        {
+            if (string.IsNullOrWhiteSpace(model.ProviderId) || string.IsNullOrWhiteSpace(model.Id))
+            {
+                continue;
+            }
+
+            string canonical = model.ProviderId + "/" + model.Id;
+            if (!models.Contains(canonical, StringComparer.OrdinalIgnoreCase))
+            {
+                models.Add(canonical);
+            }
+        }
+
+        models.Sort(StringComparer.OrdinalIgnoreCase);
+        _settingsModelChoices = models;
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.UpdateModelChoices(models);
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+        }
+    }
+
+    private Result<SettingsSessionValues> ApplySettingsSessionValue(string id, string value)
+    {
+        if (core.Agent.IsRunning())
+        {
+            return Result.Failure<SettingsSessionValues>(
+                "Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
+        }
+
+        string trimmed = value.Trim();
+        string provider = sessionModel.ProviderId;
+        string model = sessionModel.Model;
+        string agent = sessionModel.Agent;
+        string canonicalModel = string.Empty;
+        Action<HarborConfig> apply;
+
+        if (string.Equals(id, "model", StringComparison.Ordinal))
+        {
+            Result<ModelRef> reference = ResolveSettingsModel(trimmed);
+            if (reference.IsFailure)
+            {
+                return reference.ConvertFailure<SettingsSessionValues>();
+            }
+
+            provider = reference.Value.ProviderId.Value;
+            model = reference.Value.ModelId;
+            canonicalModel = reference.Value.ToString();
+            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("model", canonicalModel);
+            if (decision.IsFailure)
+            {
+                return decision.ConvertFailure<SettingsSessionValues>();
+            }
+            apply = decision.Value;
+        }
+        else if (string.Equals(id, "provider", StringComparison.Ordinal))
+        {
+            Result<ProviderId> parsedProvider = ProviderId.TryCreate(trimmed);
+            if (parsedProvider.IsFailure)
+            {
+                return parsedProvider.ConvertFailure<SettingsSessionValues>();
+            }
+
+            provider = parsedProvider.Value.Value;
+            Result<ModelRef> qualified = ModelRef.Qualify(provider, sessionModel.Model);
+            if (qualified.IsFailure)
+            {
+                return qualified.ConvertFailure<SettingsSessionValues>();
+            }
+
+            model = qualified.Value.ModelId;
+            canonicalModel = qualified.Value.ToString();
+            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("provider", provider);
+            if (decision.IsFailure)
+            {
+                return decision.ConvertFailure<SettingsSessionValues>();
+            }
+            apply = decision.Value;
+        }
+        else if (string.Equals(id, "agent", StringComparison.Ordinal))
+        {
+            Result<AgentName> parsedAgent = AgentName.TryCreate(trimmed);
+            if (parsedAgent.IsFailure)
+            {
+                return parsedAgent.ConvertFailure<SettingsSessionValues>();
+            }
+
+            Result<AgentDefinition> definition = core.AgentRegistry.GetAgent(parsedAgent.Value);
+            if (definition.IsFailure)
+            {
+                return definition.ConvertFailure<SettingsSessionValues>();
+            }
+
+            agent = definition.Value.Name.Value;
+            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("agent", agent);
+            if (decision.IsFailure)
+            {
+                return decision.ConvertFailure<SettingsSessionValues>();
+            }
+            apply = decision.Value;
+        }
+        else
+        {
+            return Result.Failure<SettingsSessionValues>("Unknown setting");
+        }
+
+        bool sessionConfig = string.Equals(id, "model", StringComparison.Ordinal)
+            || string.Equals(id, "provider", StringComparison.Ordinal);
+        Result updated = core.ConfigStore.UpdateAsync(c =>
+        {
+            apply(c);
+            if (sessionConfig)
+            {
+                c.Provider = provider;
+                c.Model = canonicalModel;
+            }
+            return c;
+        }, CancellationToken.None).ConfigureAwait(false).GetAwaiter().GetResult();
+        if (updated.IsFailure)
+        {
+            return updated.ConvertFailure<SettingsSessionValues>();
+        }
+
+        if (sessionConfig)
+        {
+            string modelId = model;
+            string providerId = provider;
+            string canonical = providerId + "/" + modelId;
+            _status.Model = canonical;
+            if (Screen.Sidebar is { } sidebar)
+            {
+                int window = Lifecycle.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None)
+                    .ConfigureAwait(false).GetAwaiter().GetResult();
+                sidebar.State = sidebar.State with
+                {
+                    Model = canonical,
+                    ContextWindow = window,
+                    Agent = agent,
+                };
+            }
+
+            _selection.Clear();
+            Result<AgentDefinition> agentDefinition = core.AgentRegistry.GetAgent(AgentName.Create(agent));
+            if (agentDefinition.IsSuccess)
+            {
+                sessionModel = sessionModel with { ProviderId = providerId, Model = modelId };
+                core.Agent.Initialize(sessionModel, agentDefinition.Value.WithModel(modelId, providerId));
+                _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
+                    sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
+            }
+        }
+        else if (string.Equals(id, "agent", StringComparison.Ordinal))
+        {
+            Result<AgentDefinition> agentDefinition = core.AgentRegistry.GetAgent(AgentName.Create(agent));
+            if (agentDefinition.IsFailure)
+            {
+                return agentDefinition.ConvertFailure<SettingsSessionValues>();
+            }
+
+            sessionModel = sessionModel with { Agent = agent };
+            core.Agent.Initialize(sessionModel, agentDefinition.Value);
+            _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
+                sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
+            if (Screen.Sidebar is { } sidebar)
+            {
+                sidebar.State = sidebar.State with { Agent = agent };
+            }
+
+            _selection.Clear();
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+        return Result.Success(new SettingsSessionValues(
+            sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
+    }
+
+    private Result<ModelRef> ResolveSettingsModel(string trimmed)
+    {
+        if (ModelRef.TryParse(trimmed) is { IsSuccess: true, Value: var parsed }
+            && IsRegisteredProvider(parsed.ProviderId.Value))
+        {
+            return Result.Success(parsed);
+        }
+
+        return ModelRef.Qualify(sessionModel.ProviderId, trimmed);
+    }
+
+    private bool IsRegisteredProvider(string providerId)
+    {
+        foreach (ProviderId registered in core.ProviderRegistry.GetRegisteredProviderIds())
+        {
+            if (string.Equals(registered.Value, providerId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     internal MascotPackCatalog LoadMascotCatalog()
@@ -1058,6 +1314,7 @@ internal sealed class CellForgeReplRunner(
         }
 
         Settings.Open();
+        RequestSettingsModelChoices();
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }
@@ -1578,4 +1835,7 @@ internal static partial class CellForgeReplRunnerLog
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Loading an earlier history page failed")]
     public static partial void EarlierHistoryLoadFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Warning, Message = "Loading settings model choices failed")]
+    public static partial void SettingsModelChoicesFailed(ILogger logger, Exception ex);
 }

@@ -25,6 +25,7 @@ internal sealed class ConfigCommand : IReplCommand
             "Config", "config",
             new List<CommandItem>
             {
+                new("settings", "Settings", "Open the interactive settings window", string.Empty, "Actions"),
                 new("view", "View Configuration", "Show current runtime configuration", string.Empty, "Actions"),
                 new("set", "Set Option", "Change a configuration parameter", string.Empty, "Actions"),
                 new("path", "Config Path", "Show filesystem location of config.json", string.Empty, "Actions")
@@ -36,6 +37,22 @@ internal sealed class ConfigCommand : IReplCommand
 
     private static async Task HandleMenuAsync(IReplHost host, CommandItem item, CancellationToken ct)
     {
+        if (item.Id == "settings")
+        {
+            if (host is ISettingsOverlayHost settingsHost)
+            {
+                settingsHost.OpenSettings();
+            }
+            else
+            {
+                host.Bridge.AppendSystemLine("! settings unavailable in this host");
+                host.Palette.Hide();
+                host.WakeUp();
+            }
+
+            return;
+        }
+
         if (item.Id == "view")
         {
             await ViewConfigAsync(host, ct).ConfigureAwait(false);
