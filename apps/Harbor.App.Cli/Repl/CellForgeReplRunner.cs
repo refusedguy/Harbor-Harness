@@ -145,6 +145,9 @@ internal sealed class CellForgeReplRunner(
 
     internal CellForgePanelRegistry Panels => _panels ??= CreatePanels();
 
+    /// <summary>True when the panel arbiter currently has a visible/focused winner.</summary>
+    internal bool HasActivePanel => PanelArbiter.ResolveActive(Panels.Registry, _replStore.State) is not null;
+
     private CellForgePanelRegistry CreatePanels()
     {
         var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
@@ -177,6 +180,15 @@ internal sealed class CellForgeReplRunner(
 
         UiState state = _replStore.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
+        if (active is not null && Screen.Mode != ChatScreenMode.Workspace)
+        {
+            // A visible panel belongs to the workspace layout: exit Welcome
+            // before AttachPanels solves the tree so the dock ratio is derived
+            // from the real timeline band, not a hidden zero-height anchor.
+            Screen.SetMode(ChatScreenMode.Workspace);
+            Screen.SetWelcomeSidebarHidden(false);
+        }
+
         string signature = string.Empty;
         if (active is not null)
         {

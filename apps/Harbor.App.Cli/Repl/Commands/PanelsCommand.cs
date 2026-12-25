@@ -1,6 +1,7 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
+using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -51,9 +52,14 @@ internal sealed class PanelsCommand : IReplCommand
         for (int i = 0; i < view.Providers.Count; i++)
         {
             var p = view.Providers[i];
-            string state = view.GetState(p.Id) == TuiPanelState.Hidden ? "hidden" : "visible";
-            string slot = i < 9 ? $" · Alt+{i + 1}" : string.Empty;
-            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}{slot}", string.Empty, "Panels"));
+            string state = view.GetState(p.Id) switch
+            {
+                TuiPanelState.Focused => "focused",
+                TuiPanelState.Hidden => "hidden",
+                _ => "visible",
+            };
+            string shortcut = i < 9 ? $"Alt+{i + 1}" : string.Empty;
+            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}", shortcut, "Panels"));
         }
 
         host.Palette.PushFrame(new PaletteFrame(
@@ -76,6 +82,13 @@ internal sealed class PanelsCommand : IReplCommand
         }
 
         host.Palette.Hide();
+        if (host.Screen is { } screen)
+        {
+            screen.Toasts.Show(
+                $"Panel {selected.Title} {(wasHidden ? "opened" : "closed")}",
+                wasHidden ? ToastKind.Success : ToastKind.Info);
+        }
+
         host.WakeUp();
         return Task.CompletedTask;
     }
