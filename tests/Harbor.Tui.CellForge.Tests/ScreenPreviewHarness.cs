@@ -530,8 +530,10 @@ internal static class ScreenPreviewHarness
                 new CommandItem("quit", "Quit"),
             ]);
             var buffer = NewBuffer(scenario.Cols, scenario.Rows);
-            int w = Math.Clamp(scenario.Cols - 8, 20, 56);
-            int h = Math.Min(palette.Results.Count + 5, Math.Max(5, scenario.Rows - 4));
+            int maxWidth = Math.Min(Math.Max(1, scenario.Cols), Math.Max(8, scenario.Cols - 8));
+            int w = Math.Min(palette.FitWidth(maxWidth), Math.Max(1, scenario.Cols));
+            int h = Math.Min(palette.PreferredHeight, Math.Max(5, scenario.Rows - 4));
+            h = Math.Min(h, Math.Max(1, scenario.Rows));
             int x = Math.Max(0, (scenario.Cols - w) / 2);
             int y = Math.Max(0, (scenario.Rows - h) / 3);
             palette.Paint(buffer, new Rect(x, y, w, h));

@@ -27,27 +27,122 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
     // ── Command palette ────────────────────────────────────────────────────
 
-    /// <summary>Suggested commands, generated from the catalog so the palette
-    /// never drifts from the registered set. Exit stays explicit (dispatcher).</summary>
+    private static readonly string[] CommandSurfaceOrder = ["Suggested", "Actions", "Settings", "Prompt", "Skills", "Session"];
+
+    private static readonly string[] SlashGroupOrder =
+    [
+        SlashCommandCatalog.GroupGeneral,
+        SlashCommandCatalog.GroupSessions,
+        SlashCommandCatalog.GroupConfig,
+        SlashCommandCatalog.GroupRuntime,
+        "Context",
+        SlashCommandCatalog.GroupOther,
+    ];
+
+    private static string CommandSurfaceGroup(string id) => id switch
+    {
+        "new" or "sessions" or "model" or "agent" or "settings" => "Suggested",
+        "config" or "providers" or "auth" or "setup" or "cost-alert" or "vim" or "tui" or "renderer"
+            or "storage" or "plugins" or "panels" or "permissions" => "Settings",
+        "queue" or "attach" or "copy" or "context" => "Prompt",
+        "skills" => "Skills",
+        "tree" or "fork" or "jump" or "cd" or "close-other-tabs" or "undo" => "Session",
+        _ => "Actions",
+    };
+
+    private static string SlashGroup(string group) => group switch
+    {
+        "Local" or "Fun" => SlashCommandCatalog.GroupGeneral,
+        _ => group,
+    };
+
+    private static int OrderIndex(IReadOnlyList<string> order, string group)
+    {
+        for (int i = 0; i < order.Count; i++)
+        {
+            if (string.Equals(order[i], group, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return order.Count;
+    }
+
+    private void AddAliases(IReadOnlyList<string> aliases, string canonical)
+    {
+        foreach (string alias in aliases)
+        {
+            if (!string.IsNullOrWhiteSpace(alias))
+            {
+                host._palette.AddAlias(alias, canonical);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Ctrl+P / command launcher surface: actions, settings, prompt, skills
+    /// and session commands grouped under Suggested/Actions/Settings/Prompt/
+    /// Skills/Session with their shortcut hints in the palette's shortcut
+    /// column. Slash-only commands stay in the <c>/</c> palette.
+    /// </summary>
     internal void OpenCommandPalette()
     {
-        var items = host._catalog.GetAll()
-            .Select(c => new CommandItem(
-                c.Id,
-                CommandNameHumanizer.Humanize(c.Id),
-                c.Shortcut is { Length: > 0 } shortcut ? $"{c.Description} · {shortcut}" : c.Description,
-                string.Empty,
-                c.Group))
+        var commands = GetDispatcher().GetRegisteredCommands();
+        var localCommands = host._catalog.GetAll();
+        var items = new List<CommandItem>(commands.Count + localCommands.Count);
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        host._palette.ClearAliases();
+
+        foreach (var command in localCommands)
+        {
+            if (!known.Add(command.Id))
+            {
+                continue;
+            }
+
+            items.Add(new CommandItem(
+                Id: command.Id,
+                Title: command.Title,
+                Detail: command.Description,
+                Shortcut: command.Shortcut ?? string.Empty,
+                Group: CommandSurfaceGroup(command.Id)));
+            AddAliases(command.Aliases, command.Id);
+        }
+
+        foreach (var cmd in commands)
+        {
+            if (!known.Add(cmd.Name))
+            {
+                continue;
+            }
+
+            items.Add(new CommandItem(
+                Id: cmd.Name,
+                Title: CommandNameHumanizer.Humanize(cmd.Name),
+                Detail: cmd.Description,
+                Shortcut: cmd.Name == "exit" ? "Ctrl+C ×2" : string.Empty,
+                Group: CommandSurfaceGroup(cmd.Name)));
+            AddAliases(cmd.Aliases, cmd.Name);
+        }
+
+        items = items
+            .OrderBy(i => OrderIndex(CommandSurfaceOrder, i.Group))
+            .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        items.Add(new CommandItem("exit", CommandNameHumanizer.Humanize("exit"), "quit harbor", "ctrl+c ×2", "General"));
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
             "",
             items,
-            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt)));
+            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
+            PreserveOrder: true));
     }
 
-    /// <summary>Opens the palette pre-populated with every registered slash command.</summary>
+    /// <summary>
+    /// <c>/</c> slash palette: every runnable slash command as
+    /// <c>/name</c> plus one concise description, grouped by registry
+    /// section, with no shortcut column.
+    /// </summary>
     internal void OpenSlashPalette()
     {
         var commands = GetDispatcher().GetRegisteredCommands();
@@ -60,22 +155,20 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         host._palette.ClearAliases();
         foreach (var cmd in commands)
         {
+            if (!known.Add(cmd.Name))
+            {
+                continue;
+            }
+
             items.Add(new CommandItem(
                 Id: cmd.Name,
-                Title: CommandNameHumanizer.Humanize(cmd.Name),
+                Title: "/" + cmd.Name,
                 Detail: cmd.Description,
-                Shortcut: cmd.Usage,
+                Shortcut: string.Empty,
                 // #462: the group comes from the shared registry, so this list cannot
                 // drift from the commands it groups.
                 Group: SlashCommandCatalog.Find(cmd.Name)?.Group ?? SlashCommandCatalog.GroupOther));
-            known.Add(cmd.Name);
-            foreach (var alias in cmd.Aliases)
-            {
-                if (!string.IsNullOrWhiteSpace(alias))
-                {
-                    host._palette.AddAlias(alias, cmd.Name);
-                }
-            }
+            AddAliases(cmd.Aliases, cmd.Name);
         }
 
         // CellForge-local commands (/settings, /cd, /attach, …) live in
@@ -91,24 +184,23 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
             items.Add(new CommandItem(
                 Id: command.Id,
-                Title: command.Title,
+                Title: "/" + command.Id,
                 Detail: command.Description,
-                Shortcut: command.Shortcut ?? string.Empty,
-                Group: command.Group));
-            foreach (var alias in command.Aliases)
-            {
-                if (!string.IsNullOrWhiteSpace(alias))
-                {
-                    host._palette.AddAlias(alias, command.Id);
-                }
-            }
+                Shortcut: string.Empty,
+                Group: SlashGroup(command.Group)));
+            AddAliases(command.Aliases, command.Id);
         }
 
+        items = items
+            .OrderBy(i => OrderIndex(SlashGroupOrder, i.Group))
+            .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase)
+            .ToList();
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
             "slash",
             items,
-            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt)));
+            OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
+            PreserveOrder: true));
     }
 
     internal void ToggleVimMode()

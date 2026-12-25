@@ -3409,8 +3409,10 @@ public sealed partial class UiDebugSession : IDisposable
                 return;
             }
 
-            int width = Math.Clamp(cols - 8, 20, 56);
-            int height = Math.Min(_palette.Results.Count + 5, Math.Max(5, rows - 4));
+            int maxWidth = Math.Min(Math.Max(1, cols), Math.Max(8, cols - 8));
+            int width = Math.Min(_palette.FitWidth(maxWidth), Math.Max(1, cols));
+            int height = Math.Min(_palette.PreferredHeight, Math.Max(5, rows - 4));
+            height = Math.Min(height, Math.Max(1, rows));
             int x = viewport.X + Math.Max(0, (cols - width) / 2);
             int y = viewport.Y + Math.Max(0, (rows - height) / 3);
             Bounds = new Rect(x, y, Math.Min(width, cols), Math.Min(height, rows));

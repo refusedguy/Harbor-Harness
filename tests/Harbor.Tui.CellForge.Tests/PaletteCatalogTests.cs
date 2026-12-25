@@ -68,8 +68,13 @@ public class PaletteCatalogTests
 
         foreach (var item in slash)
         {
-            await Assert.That(item.Group).IsEqualTo("Slash");
+            SlashCommandDefinition? def = SlashCommandCatalog.Find(item.Title);
+            await Assert.That(def).IsNotNull();
+            await Assert.That(item.Group).IsEqualTo(def!.Group);
             await Assert.That(item.Id.StartsWith("/", StringComparison.Ordinal)).IsFalse();
+            await Assert.That(item.Shortcut).IsEqualTo(string.Empty);
+            await Assert.That(item.Detail).IsEqualTo(def.Description);
+            await Assert.That(item.Detail.Contains("alias:", StringComparison.Ordinal)).IsFalse();
         }
     }
 
@@ -296,8 +301,8 @@ public class PaletteCatalogTests
         var palette = new CommandPaletteView();
         palette.ShowDefaultCatalog();
 
-        var buffer = TestRender.Buffer(60, 24);
-        palette.Paint(buffer, new Rect(2, 1, 56, 20));
+        var buffer = TestRender.Buffer(60, 36);
+        palette.Paint(buffer, new Rect(2, 1, 56, 32));
         string art = TestRender.Art(buffer);
 
         await Assert.That(art).Contains("/agent");

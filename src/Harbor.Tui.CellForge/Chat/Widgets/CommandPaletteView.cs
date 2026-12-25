@@ -55,6 +55,9 @@ public sealed record PaletteFrame(
 public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 {
     private const int PageRows = 5;
+    private const int MinimumWidth = 24;
+    private const int ShortcutGap = 2;
+    private const int MinimumContentBeforeShortcut = 8;
 
     // #3628: the palette is a MODAL key context. Gestures resolve to opaque
     // action ids owned here, never to ChatKeyMap's global vocabulary. PageUp
@@ -189,6 +192,67 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     /// <summary>Current filtered+ranked result set (all suggestions when the query is empty).</summary>
     public IReadOnlyList<CommandItem> Results => _results;
+
+    /// <summary>
+    /// Content-fitted outer width in cells, borders included. Covers the query
+    /// row, every group header and item row (detail plus the reserved shortcut
+    /// column), the empty-result note and the hint footer so hosts can size the
+    /// modal from its content instead of a fixed 56-column box.
+    /// </summary>
+    public int PreferredWidth
+    {
+        get
+        {
+            int rowWidth = 0;
+            int shortcutWidth = 0;
+            foreach (var row in _flatView)
+            {
+                if (row.IsHeader)
+                {
+                    rowWidth = Math.Max(rowWidth, UnicodeWidth.Width(row.Text));
+                    continue;
+                }
+
+                int titleWidth = UnicodeWidth.Width(row.Text);
+                int detailWidth = string.IsNullOrEmpty(row.Detail)
+                    ? 0
+                    : UnicodeWidth.Width(row.Detail) + 2;
+                int shortcut = string.IsNullOrEmpty(row.Shortcut)
+                    ? 0
+                    : UnicodeWidth.Width(row.Shortcut);
+                shortcutWidth = Math.Max(shortcutWidth, shortcut);
+                rowWidth = Math.Max(rowWidth, titleWidth + detailWidth);
+            }
+
+            string queryText = BuildQueryText(out _);
+            int queryWidth = UnicodeWidth.Width(queryText);
+            int footerWidth = _flatView.Count == 0
+                ? UnicodeWidth.Width("(no matches)")
+                : UnicodeWidth.Width(BuildHints());
+            int withShortcut = shortcutWidth > 0
+                ? rowWidth + ShortcutGap + shortcutWidth
+                : rowWidth;
+            int contentWidth = Math.Max(withShortcut, Math.Max(queryWidth, footerWidth));
+            return Math.Max(MinimumWidth, contentWidth + 2);
+        }
+    }
+
+    /// <summary>Compact outer height that shows every row without scrolling.</summary>
+    public int PreferredHeight => _flatView.Count + 5;
+
+    /// <summary>
+    /// Returns the content-fitted width capped by the host's available columns.
+    /// Never exceeds <paramref name="availableWidth" /> when it is positive.
+    /// </summary>
+    public int FitWidth(int availableWidth)
+    {
+        if (availableWidth <= 0)
+        {
+            return 0;
+        }
+
+        return Math.Min(PreferredWidth, availableWidth);
+    }
 
     /// <summary>Recently committed launcher items, most recent first.</summary>
     public IReadOnlyList<CommandItem> RecentItems => _recent;
@@ -637,6 +701,40 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         PaintCore(buffer, rect, navState);
     }
 
+    private string BuildQueryText(out CellStyle queryStyle)
+    {
+        queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
+        if (_frames.Count > 0 && _frames.Peek().IsInput)
+        {
+            var frame = _frames.Peek();
+            if (_query.Length > 0)
+            {
+                return "> " + _query;
+            }
+
+            if (!string.IsNullOrEmpty(frame.InputPlaceholder))
+            {
+                queryStyle = ChatPalette.Dim;
+                return "> " + frame.InputPlaceholder;
+            }
+
+            return "> ";
+        }
+
+        if (!string.IsNullOrEmpty(CurrentBreadcrumb))
+        {
+            return "> [" + CurrentBreadcrumb + "] " + _query;
+        }
+
+        return "> " + _query;
+    }
+
+    private string BuildHints() => _frames.Count > 0 && _frames.Peek().IsInput
+        ? "enter submit · esc back"
+        : _frames.Count > 1
+            ? "↑↓ move · enter run · esc back · ⌫ back"
+            : "↑↓ move · enter run · esc close";
+
     private void PaintCore(ScreenBuffer buffer, Rect rect, GenericNavState? navState)
     {
         if (!Visible || rect.Width < 8 || rect.Height < 4 || rect.X >= buffer.Cols || rect.Y >= buffer.Rows)
@@ -647,34 +745,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         PanelChrome.PaintBorderBox(buffer, rect);
         int innerW = rect.Width - 2;
 
-        var queryStyle = new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold);
-        string queryText;
-        if (_frames.Count > 0 && _frames.Peek().IsInput)
-        {
-            var frame = _frames.Peek();
-            if (_query.Length > 0)
-            {
-                queryText = "> " + _query;
-            }
-            else if (!string.IsNullOrEmpty(frame.InputPlaceholder))
-            {
-                queryText = "> " + frame.InputPlaceholder;
-                queryStyle = ChatPalette.Dim;
-            }
-            else
-            {
-                queryText = "> ";
-            }
-        }
-        else if (!string.IsNullOrEmpty(CurrentBreadcrumb))
-        {
-            queryText = "> [" + CurrentBreadcrumb + "] " + _query;
-        }
-        else
-        {
-            queryText = "> " + _query;
-        }
-
+        string queryText = BuildQueryText(out CellStyle queryStyle);
         buffer.SetText(rect.X + 1, rect.Y + 1, PanelChrome.FitOverlayText(queryText, innerW), queryStyle);
 
         int listTop = rect.Y + 2;
@@ -708,6 +779,20 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             useExternal = false;
         }
 
+        int maxShortcutCells = 0;
+        foreach (var row in _flatView)
+        {
+            if (!row.IsHeader && !string.IsNullOrEmpty(row.Shortcut))
+            {
+                maxShortcutCells = Math.Max(maxShortcutCells, UnicodeWidth.Width(row.Shortcut));
+            }
+        }
+
+        int shortcutColumn = maxShortcutCells > 0 && innerW >= maxShortcutCells + ShortcutGap + MinimumContentBeforeShortcut
+            ? maxShortcutCells + ShortcutGap
+            : 0;
+        int contentW = innerW - shortcutColumn;
+
         var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
         var detailStyle = ChatPalette.Dim;
@@ -721,37 +806,34 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             int y = listTop + painted;
             if (isHeader)
             {
-                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, innerW), headerStyle);
+                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, contentW), headerStyle);
             }
             else
             {
                 bool isPicked = i == pickedVis;
-                string titleText = PanelChrome.FitOverlayText(text, innerW);
+                string titleText = PanelChrome.FitOverlayText(text, contentW);
                 int titleCells = UnicodeWidth.Width(titleText);
                 bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
                 buffer.SetText(rect.X + 1, y, titleText,
                     StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
                 // Second plan: the item detail (short id, status, …) dimmed
-                // after the title when space remains. Empty details paint
-                // exactly as before.
-                if (!string.IsNullOrEmpty(detail) && !titleCut && titleCells < innerW)
+                // after the title when space remains. It is clipped to the
+                // content column so it never paints over the shortcut column.
+                if (!string.IsNullOrEmpty(detail) && !titleCut && contentW > titleCells)
                 {
-                    string suffix = PanelChrome.FitOverlayText("  " + detail, innerW - titleCells);
+                    string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
                     buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
                 }
 
-                if (!string.IsNullOrEmpty(shortcut) && !titleCut)
+                if (!string.IsNullOrEmpty(shortcut) && shortcutColumn > 0)
                 {
                     int shortcutCells = UnicodeWidth.Width(shortcut);
-                    if (shortcutCells > 0 && titleCells + shortcutCells + 1 <= innerW)
+                    if (shortcutCells > 0 && shortcutCells <= maxShortcutCells)
                     {
                         int shortcutX = (rect.X + 1 + innerW) - shortcutCells;
-                        if (shortcutX > rect.X + 1 + titleCells)
-                        {
-                            buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(shortcut, shortcutCells),
-                                detailStyle);
-                        }
+                        buffer.SetText(shortcutX, y, PanelChrome.FitOverlayText(shortcut, shortcutCells),
+                            detailStyle);
                     }
                 }
             }
@@ -791,11 +873,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             buffer.SetText(rect.X + 1, rect.Bottom - 2, PanelChrome.FitOverlayText(more, innerW), detailStyle);
         }
 
-        string hints = _frames.Count > 0 && _frames.Peek().IsInput
-            ? "enter submit · esc back"
-            : _frames.Count > 1
-                ? "↑↓ move · enter run · esc back · ⌫ back"
-                : "↑↓ move · enter run · esc close";
+        string hints = BuildHints();
         int hintCells = UnicodeWidth.Width(hints);
         if (innerW >= hintCells)
         {
