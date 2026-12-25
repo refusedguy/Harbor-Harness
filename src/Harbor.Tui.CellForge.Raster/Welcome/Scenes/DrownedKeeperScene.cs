@@ -329,6 +329,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         float bob = PortopusBob(frame) * mascotI;
         Rect stackPx = CellToPixel(StackCellRect, w, h);
         Rect logoPx = CellToPixel(LogoCellRect, w, h);
+        Rect mascotPx = CellToPixel(GetMascotCellRect(ReferenceCols, ReferenceRows), w, h);
 
         // Minimum base brightness keeps the clean root complete with layers off.
         float rootLight = Math.Max(0.60f, light);
@@ -340,6 +341,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         Canvas low = GetLowResCanvas(lw, lh);
         Rect lowStack = ToLowRect(stackPx, block);
         Rect lowLogo = ToLowRect(logoPx, block);
+        Rect lowMascot = ToLowRect(mascotPx, block);
 
         DrawSky(low, pal, lw, lh, rootLight, t, reduced);
         DrawBeam(low, pal, lw, lh, rootLight, BeamSweep(frame), particles);
@@ -354,7 +356,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
 
         if (particles > 0f)
         {
-            DrawRain(low, pal, lw, lh, particles, RainPhase(frame), reduced, lowStack, lowLogo);
+            DrawRain(low, pal, lw, lh, particles, RainPhase(frame), reduced, lowStack, lowLogo, lowMascot);
         }
 
         DrawInputPocket(low, pal, lw, lh, lowStack);
@@ -1198,10 +1200,11 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         float phase,
         bool reducedMotion,
         Rect stackPx,
-        Rect logoPx)
+        Rect logoPx,
+        Rect mascotPx)
     {
-        DrawRainPass(canvas, pal, w, h, particles, phase, reducedMotion, stackPx, logoPx, 155, false);
-        DrawRainPass(canvas, pal, w, h, particles, phase, reducedMotion, stackPx, logoPx, 32, true);
+        DrawRainPass(canvas, pal, w, h, particles, phase, reducedMotion, stackPx, logoPx, mascotPx, 130, false);
+        DrawRainPass(canvas, pal, w, h, particles, phase, reducedMotion, stackPx, logoPx, mascotPx, 20, true);
     }
 
     private static void DrawRainPass(
@@ -1214,6 +1217,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
         bool reducedMotion,
         Rect stackPx,
         Rect logoPx,
+        Rect mascotPx,
         int count,
         bool front)
     {
@@ -1237,10 +1241,9 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
                 : Math.Max(2, (int)MathF.Round((3f + (n3 * 4f)) * (h / 160f)));
             int ex = px - (len / 3);
             int ey = py + len;
-            int mx = (px + ex) / 2;
-            int my = (py + ey) / 2;
-            if (stackPx.Contains(px, py) || stackPx.Contains(ex, ey) || stackPx.Contains(mx, my)
-                || logoPx.Contains(px, py) || logoPx.Contains(ex, ey) || logoPx.Contains(mx, my))
+            if (SegmentHitsRect(stackPx, px, py, ex, ey)
+                || SegmentHitsRect(logoPx, px, py, ex, ey)
+                || SegmentHitsRect(mascotPx, px, py, ex, ey))
             {
                 continue;
             }
@@ -1248,7 +1251,10 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             uint color = front
                 ? (n4 > 0.55f ? pal.BrassLight : pal.GlassTop)
                 : n4 > 0.72f ? pal.RainCyan : n4 > 0.42f ? 0xFFB7D7D6u : n4 > 0.2f ? pal.RainCream : pal.BrassLight;
-            if (!front && n3 < 0.18f && !stackPx.Contains(ex, ey + 1) && !logoPx.Contains(ex, ey + 1))
+            if (!front && n3 < 0.18f
+                && !stackPx.Contains(ex, ey + 1)
+                && !logoPx.Contains(ex, ey + 1)
+                && !mascotPx.Contains(ex, ey + 1))
             {
                 Shapes.FillRect(canvas, new Rect(ex, ey + 1, 1, 1), color);
             }
@@ -1270,16 +1276,80 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             return;
         }
 
-        int padX = Math.Max(2, w / 120);
-        uint calm = pal.StackCalm;
-        FillStippleRect(canvas, new Rect(panel.X - padX, panel.Y, padX, panel.Height),
-            Blend.WithAlpha(calm, 210), 0.5f);
-        FillStippleRect(canvas, new Rect(panel.Right, panel.Y, padX, panel.Height),
-            Blend.WithAlpha(calm, 210), 0.5f);
-        int corner = panel.Width >= 6 && panel.Height >= 6
-            ? Math.Max(1, Math.Min(3, Math.Min(panel.Width, panel.Height) / 8))
-            : 0;
-        FillPixelPanel(canvas, panel, corner, calm);
+        int cx = panel.X + (panel.Width / 2);
+        int cy = panel.Y + (panel.Height / 2);
+        int rx = Math.Max(4, (panel.Width * 68) / 100);
+        int ry = Math.Max(3, (panel.Height * 72) / 100);
+        FillBlockDitherEllipse(canvas, cx, cy, rx, ry, Blend.WithAlpha(pal.StackCalm, 150), 0.36f);
+    }
+
+    private static bool SegmentHitsRect(Rect rect, int x0, int y0, int x1, int y1)
+    {
+        int minX = Math.Min(x0, x1);
+        int maxX = Math.Max(x0, x1);
+        int minY = Math.Min(y0, y1);
+        int maxY = Math.Max(y0, y1);
+        return minX < rect.Right && maxX >= rect.X && minY < rect.Bottom && maxY >= rect.Y;
+    }
+
+    private static void FillBlockDitherEllipse(
+        Canvas canvas,
+        int cx,
+        int cy,
+        int rx,
+        int ry,
+        uint color,
+        float density)
+    {
+        if ((color >> 24) == 0u || rx <= 0 || ry <= 0)
+        {
+            return;
+        }
+
+        float maxAmount = Math.Clamp(density, 0f, 1f) * 16f;
+        if (maxAmount <= 0f)
+        {
+            return;
+        }
+
+        int width = canvas.Width;
+        int height = canvas.Height;
+        int x0 = Math.Max(0, cx - rx);
+        int x1 = Math.Min(width - 1, cx + rx);
+        int y0 = Math.Max(0, cy - ry);
+        int y1 = Math.Min(height - 1, cy + ry);
+        if (x0 > x1 || y0 > y1)
+        {
+            return;
+        }
+
+        float invRx = 1f / rx;
+        float invRy = 1f / ry;
+        Span<uint> pixels = canvas.Pixels;
+        bool opaque = (color >> 24) == 0xFFu;
+        for (int y = y0; y <= y1; y++)
+        {
+            float ny = (y - cy) * invRy;
+            int row = y * width;
+            for (int x = x0; x <= x1; x++)
+            {
+                float nx = (x - cx) * invRx;
+                float d2 = (nx * nx) + (ny * ny);
+                if (d2 >= 1f)
+                {
+                    continue;
+                }
+
+                float fall = 1f - d2;
+                if (Dither.Bayer4(x, y) >= maxAmount * fall * fall)
+                {
+                    continue;
+                }
+
+                int index = row + x;
+                pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
+            }
+        }
     }
 
     private Canvas GetLowResCanvas(int width, int height)
@@ -1508,29 +1578,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
                 int index = row + x;
                 pixels[index] = opaque ? color : Blend.Over(pixels[index], color);
             }
-        }
-    }
-
-    private static void FillPixelPanel(Canvas canvas, Rect bounds, int corner, uint color)
-    {
-        if ((color >> 24) == 0u)
-        {
-            return;
-        }
-
-        for (int y = bounds.Y; y < bounds.Bottom; y++)
-        {
-            int dTop = y - bounds.Y;
-            int dBottom = bounds.Bottom - 1 - y;
-            int dy = Math.Min(dTop, dBottom);
-            int inset = dy < corner ? corner - dy : 0;
-            int width = bounds.Width - (inset * 2);
-            if (width <= 0)
-            {
-                continue;
-            }
-
-            Shapes.FillRect(canvas, new Rect(bounds.X + inset, y, width, 1), color);
         }
     }
 
