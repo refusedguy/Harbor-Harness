@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Threading.Tasks;
 
 namespace Harbor.Tui.CellForge.Brand;
 
@@ -23,8 +24,8 @@ public readonly record struct MascotHiResScene(
 /// <summary>
 /// Preallocated high-resolution RGBA renderer for Kitty graphics placements.
 /// Pixels are packed as <c>0xAARRGGBB</c> (alpha 0 for transparent background)
-/// and live in a fixed max-size buffer. Steady-state rendering allocates
-/// nothing; PNG bytes are only produced when the frame or size changes.
+/// and live in a fixed max-size buffer; PNG bytes are only produced when the
+/// frame or size changes.
 /// </summary>
 public sealed class MascotHiResRenderer
 {
@@ -53,6 +54,18 @@ public sealed class MascotHiResRenderer
     private ulong _lastHash;
     private bool _hasRendered;
     private bool _hideWater;
+
+    // TraceRow state + delegate reused so the row loop can run in parallel
+    // without allocating a closure per frame.
+    private Action<int>? _traceRowAction;
+    private MascotRenderInput _traceInput;
+    private MascotSceneParams _traceScene;
+    private uint _traceRimRgb;
+    private int _traceWidth;
+    private float _traceWorldHalfWidth;
+    private float _traceWorldPerPixel;
+    private float _traceSceneTop;
+    private bool _traceCustom;
 
     /// <summary>Creates a renderer at the requested pixel dimensions.</summary>
     public MascotHiResRenderer(int width = DefaultWidth, int height = DefaultHeight)
@@ -191,40 +204,23 @@ public sealed class MascotHiResRenderer
             : (int)MathF.Ceiling(((SceneTop - SceneBottom) / worldPerPixel) - 0.0001f);
         sceneRows = Math.Clamp(sceneRows, 1, height);
         bool custom = scene.CustomModel is not null;
-
-        for (int y = 0; y < sceneRows; y++)
+        _traceInput = input;
+        _traceScene = scene;
+        _traceRimRgb = rimRgb;
+        _traceWidth = width;
+        _traceWorldHalfWidth = worldHalfWidth;
+        _traceWorldPerPixel = worldPerPixel;
+        _traceSceneTop = sceneTop;
+        _traceCustom = custom;
+        if (!custom && sceneRows * width >= 4096 && Environment.ProcessorCount > 1)
         {
-            float wy = sceneTop - ((y + 0.5f) * worldPerPixel);
-            for (int x = 0; x < width; x++)
+            Parallel.For(0, sceneRows, _traceRowAction ??= TraceRow);
+        }
+        else
+        {
+            for (int y = 0; y < sceneRows; y++)
             {
-                float wx = -worldHalfWidth + ((x + 0.5f) * worldPerPixel);
-                Vector3 rayOrigin = new(wx, wy, 2.4f);
-                uint color;
-                bool hit;
-                if (custom)
-                {
-                    color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, x, y, out hit);
-                }
-                else
-                {
-                    color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
-                }
-
-                if (!hit)
-                {
-                    color = 0;
-                }
-                else if (scene.Brightness != 1f)
-                {
-                    color = DimArgb(color, scene.Brightness);
-                }
-
-                Vector3 world = new(wx, wy, 0.25f);
-                Vector3 model = MascotScenes.ToModel(world, scene);
-                color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
-                int index = (y * width) + x;
-                _pixels[index] = color;
-                _hitMask[index] = hit ? (byte)1 : (byte)0;
+                TraceRow(y);
             }
         }
 
@@ -311,6 +307,46 @@ public sealed class MascotHiResRenderer
         _lastHash = hash;
         _hasRendered = true;
         return changed;
+    }
+
+    private void TraceRow(int y)
+    {
+        MascotRenderInput input = _traceInput;
+        MascotSceneParams scene = _traceScene;
+        uint rimRgb = _traceRimRgb;
+        int width = _traceWidth;
+        float wy = _traceSceneTop - ((y + 0.5f) * _traceWorldPerPixel);
+        for (int x = 0; x < width; x++)
+        {
+            float wx = -_traceWorldHalfWidth + ((x + 0.5f) * _traceWorldPerPixel);
+            Vector3 rayOrigin = new(wx, wy, 2.4f);
+            uint color;
+            bool hit;
+            if (_traceCustom)
+            {
+                color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, x, y, out hit);
+            }
+            else
+            {
+                color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
+            }
+
+            if (!hit)
+            {
+                color = 0;
+            }
+            else if (scene.Brightness != 1f)
+            {
+                color = DimArgb(color, scene.Brightness);
+            }
+
+            Vector3 world = new(wx, wy, 0.25f);
+            Vector3 model = MascotScenes.ToModel(world, scene);
+            color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
+            int index = (y * width) + x;
+            _pixels[index] = color;
+            _hitMask[index] = hit ? (byte)1 : (byte)0;
+        }
     }
 
     private void DrawParticles(

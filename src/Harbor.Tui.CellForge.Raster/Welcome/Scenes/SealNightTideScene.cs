@@ -422,9 +422,6 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
 
         ApplyBloom(canvas, w, h, lightK);
 
-        // Whisper of grain across the root, with no rectangular seam.
-        Grain.Apply(canvas, 0x6A17u, 0.009f);
-
         if (mascotI > 0f)
         {
             DrawMascot(canvas, frame, w, h, stackPx);

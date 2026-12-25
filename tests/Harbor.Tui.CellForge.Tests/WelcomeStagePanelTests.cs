@@ -29,6 +29,7 @@ public sealed class WelcomeStagePanelTests
     {
         public WelcomeSceneFrame LastFrame { get; private set; }
         public WelcomeSceneId LastId { get; private set; }
+        public int RenderCount { get; private set; }
 
         public IReadOnlyList<WelcomeSceneId> SceneIds { get; } = [WelcomeSceneId.BeaconHeart];
 
@@ -36,6 +37,7 @@ public sealed class WelcomeStagePanelTests
 
         public void Render(Canvas canvas, WelcomeSceneId id, WelcomeSceneFrame frame)
         {
+            RenderCount++;
             LastId = id;
             LastFrame = frame;
             uint lagoon = frame.ReducedMotion ? 0xFF10_2030u : 0xFF20_4030u;
@@ -350,6 +352,21 @@ public sealed class WelcomeStagePanelTests
                 await Assert.That(overlaps).IsFalse().Because($"{scene.Label} prop {prop} overlaps {rect}");
             }
         }
+    }
+
+    [Test]
+    public async Task KittyActive_ReusesCachedSceneCellsAcrossTime()
+    {
+        var fake = new RecordingRenderer();
+        var panel = new WelcomeStagePanel { SceneRenderer = fake, KittyAvailable = true };
+        var composer = new ComposerController();
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 100, reduced: false, composer);
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 2500, reduced: false, composer);
+        await Assert.That(fake.RenderCount).IsEqualTo(1);
+
+        panel.KittyAvailable = false;
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 2600, reduced: false, composer);
+        await Assert.That(fake.RenderCount).IsEqualTo(2);
     }
 
     [Test]

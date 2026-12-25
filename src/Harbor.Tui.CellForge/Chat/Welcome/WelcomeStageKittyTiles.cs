@@ -18,7 +18,9 @@ namespace Harbor.Tui.CellForge.Welcome;
 public sealed class WelcomeStageKittyTiles
 {
     private const int MaxTiles = 16;
-    private const int RefreshBucketMs = 120;
+    // ~30 Hz bitmap cadence: enough for live scene motion without retransmitting
+    // a full-screen PNG every frame.
+    private const int RefreshBucketMs = 33;
 
     private readonly Canvas _sceneCanvas = new(1, 1);
     private readonly Rect[] _tileRects = new Rect[MaxTiles];
@@ -512,10 +514,10 @@ public sealed class WelcomeStageKittyTiles
     }
 
     private static int SceneScaleX(Rect area) =>
-        area.Width > 0 ? Math.Max(1, Math.Min(8, Canvas.MaxWidth / area.Width)) : 1;
+        area.Width > 0 ? Math.Max(1, Math.Min(4, Canvas.MaxWidth / area.Width)) : 1;
 
     private static int SceneScaleY(Rect area) =>
-        area.Height > 0 ? Math.Max(1, Math.Min(16, Canvas.MaxHeight / area.Height)) : 1;
+        area.Height > 0 ? Math.Max(1, Math.Min(8, Canvas.MaxHeight / area.Height)) : 1;
 
     private static byte Quantize(float value) => (byte)Math.Round(Math.Clamp(value, 0f, 1f) * 255f);
 

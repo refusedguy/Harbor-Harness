@@ -445,8 +445,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             Glow.Bloom(canvas, _bloomScratch, bloomRadius, 172, 0.32f * light, _bloomRows!);
         }
 
-        Grain.Apply(canvas, 0x6A17u, 0.008f);
-
         // Soft radial pockets under the centered stack and logo zones.
         SoftPocket(canvas, stackPx, pal.StackCalm, 195);
         SoftPocket(canvas, logoPx, pal.StackCalm, 135);

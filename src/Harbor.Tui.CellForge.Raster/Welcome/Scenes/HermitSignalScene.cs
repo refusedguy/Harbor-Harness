@@ -256,7 +256,6 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
         DrawKelp(canvas, view, motion);
         DrawDetails(canvas, view, particles, motion);
-        Grain.Apply(canvas, 0x3C1Du, 0.006f);
 
         if (mascot > 0.01f)
         {

@@ -200,8 +200,6 @@ public sealed class BeaconHeartScene : IWelcomeScene, IWelcomeMascotProtection
         {
             DrawMascot(canvas, frame, mascotDest, stackPx, animTime);
         }
-
-        Grain.Apply(canvas, 0xBEA1u, 0.006f);
     }
 
     private static void DrawSky(Canvas canvas, int w, int horizon, float animTime)

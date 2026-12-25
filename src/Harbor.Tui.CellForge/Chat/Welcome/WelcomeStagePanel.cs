@@ -51,6 +51,7 @@ public sealed class WelcomeStagePanel
     private bool _cacheReduced;
     private CellFallbackMode _cacheMode;
     private bool _cacheTrueColor;
+    private bool _cacheKitty;
     private byte _cacheLight;
     private byte _cacheWater;
     private byte _cacheParticles;
@@ -179,7 +180,8 @@ public sealed class WelcomeStagePanel
             && _cacheScene == frame.SceneId
             && _cacheWidth == clipped.Width
             && _cacheHeight == clipped.Height
-            && _cacheTimeMs == effectiveTime
+            && _cacheKitty == KittyAvailable
+            && (KittyAvailable || _cacheTimeMs == effectiveTime)
             && _cacheReduced == reduced
             && _cacheMode == frame.FallbackMode
             && _cacheTrueColor == frame.TrueColor
@@ -235,6 +237,7 @@ public sealed class WelcomeStagePanel
         _cacheReduced = reduced;
         _cacheMode = frame.FallbackMode;
         _cacheTrueColor = frame.TrueColor;
+        _cacheKitty = KittyAvailable;
         _cacheLight = light;
         _cacheWater = water;
         _cacheParticles = particles;

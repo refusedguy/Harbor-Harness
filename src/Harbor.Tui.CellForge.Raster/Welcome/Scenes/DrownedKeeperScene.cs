@@ -1133,8 +1133,6 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
 
         int bloomRadius = Math.Clamp(w / 190, 2, 8);
         Glow.Bloom(canvas, _bloomScratch, bloomRadius, 190, (0.13f * rootLight) + 0.02f, _bloomRows!);
-
-        Grain.Apply(canvas, 0xD40Fu, 0.005f);
     }
 
     private static void FillDitherGradient(Canvas canvas, Rect bounds, uint from, uint to, int offsetX, int offsetY)
