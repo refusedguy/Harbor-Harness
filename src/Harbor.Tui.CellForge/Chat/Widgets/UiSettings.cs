@@ -362,7 +362,10 @@ public interface ISettingsStore
     Result Save(UiSettings settings);
 }
 
-/// <summary>Read-only context shown on the Model settings page.</summary>
+/// <summary>Snapshot of the active model/provider/agent after a settings edit.</summary>
+public sealed record SettingsSessionValues(string Model, string Provider, string Agent);
+
+/// <summary>Context and edit callbacks shown on the Model settings page.</summary>
 public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "")
 {
     /// <summary>Custom pack ids discovered under ~/.harbor/mascots.</summary>
@@ -370,6 +373,21 @@ public sealed record SettingsContext(string Model = "", string Provider = "", st
 
     /// <summary>Additional locales declared by discovered packs.</summary>
     public IReadOnlyList<string> QuipLocales { get; init; } = Array.Empty<string>();
+
+    /// <summary>Registered provider ids offered by the provider selector.</summary>
+    public IReadOnlyList<string> ProviderChoices { get; init; } = Array.Empty<string>();
+
+    /// <summary>Canonical provider/model ids offered by the model selector.</summary>
+    public IReadOnlyList<string> ModelChoices { get; init; } = Array.Empty<string>();
+
+    /// <summary>Registered agent names offered by the agent selector.</summary>
+    public IReadOnlyList<string> AgentChoices { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Persists and applies a model/provider/agent edit. Returns the updated
+    /// session values on success or a validation/store error on failure.
+    /// </summary>
+    public Func<string, string, Result<SettingsSessionValues>>? ApplySessionValue { get; init; }
 }
 
 /// <summary>Carries the previous and current settings snapshot after a persisted edit.</summary>

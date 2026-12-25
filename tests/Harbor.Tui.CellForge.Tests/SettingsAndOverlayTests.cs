@@ -199,11 +199,12 @@ public class SettingsAndOverlayTests
         var buffer = TestRender.Buffer(100, 34);
         window.Paint(buffer, viewport);
         string art = TestRender.Art(buffer);
-        await Assert.That(art).Contains("─ Theme");
-        await Assert.That(art).Contains("─ Sidebar");
-        await Assert.That(art).Contains("─ Mascot");
-        await Assert.That(art).Contains("─ Welcome");
+        await Assert.That(art).Contains("Theme");
+        await Assert.That(art).Contains("Sidebar");
+        await Assert.That(art).Contains("Mascot");
+        await Assert.That(art).Contains("Welcome");
         await Assert.That(art).Contains("Welcome transition");
+        await Assert.That(art).DoesNotContain("─ Theme");
 
         var smallViewport = new Rect(0, 0, 60, 14);
         var smallBuffer = TestRender.Buffer(60, 14);

@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96873,
+    "tree_lines": 96876,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -1489,7 +1489,7 @@
       "kind": "guard",
       "note": null,
       "tests": 14,
-      "file_lines": 1144,
+      "file_lines": 1147,
       "subject": "Every routed key site declares its family.",
       "checks": "Source-scans the product tree for the key-routing call sites and compares the set of sites with the family table.",
       "defect_signal": "BindingsMap routed keys and was absent from the family table, so it never declared its family (run 38264879229).",
