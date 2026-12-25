@@ -55,6 +55,9 @@ public sealed class MascotHiResRenderer
     private bool _hasRendered;
     private bool _hideWater;
 
+    /// <summary>Quantize beam/overlay alpha to ordered dither levels for the dock.</summary>
+    internal bool DitherBeam { get; set; }
+
     // TraceRow state + delegate reused so the row loop can run in parallel
     // without allocating a closure per frame.
     private Action<int>? _traceRowAction;
@@ -289,7 +292,12 @@ public sealed class MascotHiResRenderer
             height,
             width,
             silhouetteInput);
-        if (activeSystem is not null)
+        if (input.Candidate == MascotCandidateId.BeaconBuoy && DitherBeam)
+        {
+            DitherBeaconBeam(width, height);
+        }
+
+        if (activeSystem is not null && !input.SuppressMicroTags)
         {
             DrawTagPixels(width, height, activeSystem.Particles, input.ArtStyle);
         }
@@ -346,6 +354,42 @@ public sealed class MascotHiResRenderer
             int index = (y * width) + x;
             _pixels[index] = color;
             _hitMask[index] = hit ? (byte)1 : (byte)0;
+        }
+    }
+
+    private void DitherBeaconBeam(int width, int height)
+    {
+        const int levels = 3;
+        for (int y = 0; y < height; y++)
+        {
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                int index = row + x;
+                if (_hitMask[index] != 0)
+                {
+                    continue;
+                }
+
+                uint argb = _pixels[index];
+                uint alpha = argb >> 24;
+                if (alpha == 0u)
+                {
+                    continue;
+                }
+
+                float value = (alpha / 255f) * levels;
+                float threshold = MascotStyleKit.BayerOffset(x, y) + 0.5f;
+                int step = Math.Clamp((int)MathF.Floor(value + threshold), 0, levels);
+                if (step == 0)
+                {
+                    _pixels[index] = 0;
+                    continue;
+                }
+
+                uint quantized = (uint)((step * 255) / levels);
+                _pixels[index] = (quantized << 24) | (argb & 0x00FF_FFFFu);
+            }
         }
     }
 
