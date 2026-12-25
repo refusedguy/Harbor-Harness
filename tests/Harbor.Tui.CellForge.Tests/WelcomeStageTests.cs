@@ -579,10 +579,12 @@ public sealed class WelcomeStageTests
         await Assert.That(art).Contains("Welcome backdrop");
 
         int rightX = box.X + 2 + 19 + 2;
-        await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 9)).IsTrue();
+        // Appearance rows: Mascot header 9, mascot 10, candidate 11, pack 12,
+        // style 13; Welcome header 17, scene 18, backdrop 19.
+        await Assert.That(window.TryHandleMouse(rightX + 1, box.Y + 3 + 13)).IsTrue();
         await Assert.That(controller.Current.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
         await Assert.That(store.Value.MascotStyle).IsEqualTo(MascotArtStyle.BalatroArcade);
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 10)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 19)).IsTrue();
         await Assert.That(controller.Current.WelcomeBackdrop).IsEqualTo(WelcomeBackdropMode.Waves);
         await Assert.That(store.Value.WelcomeBackdrop).IsEqualTo(WelcomeBackdropMode.Waves);
         await Assert.That(UiSettings.ToWire(controller.Current.MascotStyle)).IsEqualTo("balatro");

@@ -57,6 +57,10 @@ namespace Harbor.App.Cli.Repl;
 /// </summary>
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
+    // Dim the Kitty mascot beneath the Settings modal; cell fallback is dimmed
+    // by OverlayBackdrop, and the real hi-res PNG must match its backdrop.
+    private const float SettingsMascotOpacity = 0.35f;
+
     private DecscusrCursorShape.Shape? _lastCursorShape;
     private readonly WelcomeTransitionController _welcomeTransition = new();
     private readonly WelcomeStageKittyTiles _welcomeTiles = new();
@@ -430,14 +434,18 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
 
         bool welcomeTransitionActive = _welcomeTransition.IsActive;
+        bool settingsVisible = host.Settings.Visible;
         host.ScreenSession.Images.SuppressCellSkip = welcomeTransitionActive;
         if (host.Screen.Mascot is { } transitionMascot)
         {
-            transitionMascot.SuppressPaint = host.Settings.Visible;
+            transitionMascot.SuppressPaint = false;
             transitionMascot.SuppressKitty = false;
-            transitionMascot.KittyOpacity = welcomeTransitionActive
+            float mascotOpacity = welcomeTransitionActive
                 ? Math.Clamp((_welcomeTransition.EasedProgress - 0.2f) / 0.8f, 0f, 1f)
                 : 1f;
+            transitionMascot.KittyOpacity = settingsVisible
+                ? mascotOpacity * SettingsMascotOpacity
+                : mascotOpacity;
         }
 
         host.Screen.Tree.PaintAll(host.ScreenSession.PaintBuffer);

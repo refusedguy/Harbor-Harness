@@ -86,15 +86,16 @@ public sealed class SettingsWelcomeSceneTests
 
         Rect box = window.ComputeBox(viewport);
         int rightX = box.X + 2 + 19 + 2;
-        // Appearance rows: welcomeBackdrop 10, welcomeScene 11, welcomeEffects 12.
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 11)).IsTrue();
+        // Appearance rows: Welcome header 17, scene 18, backdrop 19, effects 20,
+        // transition 21.
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 18)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("beacon-heart");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("beacon-heart");
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 11)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 18)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("seal-night-tide");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("seal-night-tide");
 
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 12)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 20)).IsTrue();
         await Assert.That(controller.Current.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(store.Value.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(UiSettings.ToWire(controller.Current.WelcomeEffects)).IsEqualTo("off");
@@ -120,21 +121,21 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(art).Contains("Sidebar width");
 
         int rightX = box.X + 2 + 19 + 2;
-        // Appearance tail: sidebarSide 13, sidebarWidth 14.
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 13)).IsTrue();
+        // Appearance groups: Sidebar header 4, sidebar 5, side 6, width 7.
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 6)).IsTrue();
         await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(store.Value.SidebarSide).IsEqualTo(SidebarSide.Left);
 
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 14)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 7)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth + SideBarLayout.ResizeStep);
         await Assert.That(store.Value.SidebarWidth).IsEqualTo(controller.Current.SidebarWidth);
 
-        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 14)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 7)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
 
         window.Paint(buffer, viewport);
         await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
-        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 15)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 21)).IsTrue();
         await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
         await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
     }
