@@ -298,9 +298,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             _welcomeStagePainted = false;
         }
 
-        if (host.Screen.Mascot is { } solvedMascot)
+        if (host.Screen.Mascot is not null)
         {
-            host.Screen.Status.FooterMascotEnabled = !welcomeActive && solvedMascot.Rect.Height <= 0;
+            host.Screen.SyncMascotFooter(welcomeActive);
         }
 
         // CF-D-002: feed projected state from the view-model snapshot so

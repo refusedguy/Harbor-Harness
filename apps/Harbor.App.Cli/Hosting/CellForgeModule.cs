@@ -110,6 +110,7 @@ internal static class CellForgeModule
 
             SidebarSide sidebarSide = SidebarSide.Right;
             int sidebarWidth = SideBarLayout.DefaultWidth;
+            MascotMode? mascotMode = null;
             if (sp.GetService<IConfigStore>() is { } configStore)
             {
                 var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
@@ -117,6 +118,7 @@ internal static class CellForgeModule
                 {
                     sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
                     sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                    mascotMode = ResolveMascotMode(stored.Mascot);
                 }
             }
 
@@ -124,6 +126,7 @@ internal static class CellForgeModule
                 sp.GetRequiredService<ComposerController>(),
                 sp.GetRequiredService<StatusViewModel>(),
                 minComposerRows: 5,
+                mascotMode: mascotMode,
                 sidebarSide: sidebarSide,
                 sidebarWidth: sidebarWidth);
 
@@ -236,6 +239,25 @@ internal static class CellForgeModule
         Environment.GetEnvironmentVariable("HARBOR_NO_APPROVER") != "1"
         && Environment.UserInteractive
         && !Console.IsInputRedirected;
+
+    private static MascotMode ResolveMascotMode(MascotDisplay configured)
+    {
+        string? envMascot = Environment.GetEnvironmentVariable("HARBOR_MASCOT");
+        string? envMode = Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE");
+        if (!string.IsNullOrWhiteSpace(envMascot) || !string.IsNullOrWhiteSpace(envMode))
+        {
+            return MascotModeEnv.Resolve(envMascot, envMode);
+        }
+
+        return configured switch
+        {
+            MascotDisplay.Panel or MascotDisplay.ThreeD => MascotMode.Panel,
+            MascotDisplay.Kitty => MascotMode.Kitty,
+            MascotDisplay.Off => MascotMode.Off,
+            MascotDisplay.Footer or MascotDisplay.Compact => MascotMode.Footer,
+            _ => MascotModeEnv.ResolveAuto(),
+        };
+    }
 
     /// <summary>Viewport probe for the frame pipeline. Never throws.</summary>
     private static (int Cols, int Rows) ReadTerminalSize()

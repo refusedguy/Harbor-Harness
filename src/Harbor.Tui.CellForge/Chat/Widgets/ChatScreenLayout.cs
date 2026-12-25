@@ -1481,6 +1481,11 @@ public sealed record ChatScreen(
         // main column below the composer.
         MascotPanel? mascotPanel = null;
         MascotMode resolved = mascotMode ?? MascotModeEnv.Current;
+        if (resolved is MascotMode.Auto)
+        {
+            resolved = MascotModeEnv.ResolveAuto();
+        }
+
         if ((resolved is MascotMode.Panel or MascotMode.Kitty) && MascotModeEnv.Current is not MascotMode.Off)
         {
             mascotPanel = new MascotPanel(MascotId, status, priority: 4, timeProvider: timeProvider);
@@ -1642,6 +1647,20 @@ public sealed record ChatScreen(
         if (Mascot is not null)
         {
             Tree.SetVisible(MascotId, !hidden);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the status footer mascot as the fallback when the sidebar dock
+    /// has no painted area (collapsed or hidden), and suppresses it while the
+    /// Welcome stage owns the screen.
+    /// </summary>
+    public void SyncMascotFooter(bool welcomeActive)
+    {
+        if (Mascot is { } mascot)
+        {
+            Status.FooterMascotEnabled = !welcomeActive
+                && (mascot.Rect.Width <= 0 || mascot.Rect.Height <= 0);
         }
     }
 
