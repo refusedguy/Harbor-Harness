@@ -118,6 +118,8 @@ internal static class ClientCatalogRpc
             // failure must never crash the command palette.
             return false;
         }
+
+        return false;
     }
 }
 
