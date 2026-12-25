@@ -15,7 +15,10 @@ public sealed record CommandItem(string Id, string Title, string Detail = "", st
 
 /// <summary>Navigation frame for hierarchical drill-down palettes.
 /// When <c>PreserveOrder</c> is true, the empty-query list keeps seed
-/// order (tree hierarchies) instead of the default Group/Title sort.</summary>
+/// order (tree hierarchies) instead of the default Group/Title sort.
+/// When <c>Compact</c> is true, the frame uses the bounded anchored picker
+/// presentation (no shortcut column, focus marker, 6-9 total rows) instead of
+/// the centered modal box.</summary>
 public sealed record PaletteFrame(
     string Title,
     string Breadcrumb,
@@ -26,7 +29,8 @@ public sealed record PaletteFrame(
     Action<string>? OnInputSubmit = null,
     Func<CommandItem, CancellationToken, Task>? OnCommitAsync = null,
     Func<string, CancellationToken, Task>? OnInputSubmitAsync = null,
-    bool PreserveOrder = false);
+    bool PreserveOrder = false,
+    bool Compact = false);
 
 /// <summary>
 /// Command palette overlay (ctrl+p pattern): fuzzy-filtered command list
@@ -58,6 +62,9 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     private const int MinimumWidth = 24;
     private const int ShortcutGap = 2;
     private const int MinimumContentBeforeShortcut = 8;
+    private const int CompactMinHeight = 6;
+    private const int CompactMaxHeight = 9;
+    private const int CompactMarkerWidth = 2;
 
     // #3628: the palette is a MODAL key context. Gestures resolve to opaque
     // action ids owned here, never to ChatKeyMap's global vocabulary. PageUp
@@ -205,6 +212,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         {
             int rowWidth = 0;
             int shortcutWidth = 0;
+            int markerWidth = IsCompact ? CompactMarkerWidth : 0;
             foreach (var row in _flatView)
             {
                 if (row.IsHeader)
@@ -217,11 +225,11 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 int detailWidth = string.IsNullOrEmpty(row.Detail)
                     ? 0
                     : UnicodeWidth.Width(row.Detail) + 2;
-                int shortcut = string.IsNullOrEmpty(row.Shortcut)
+                int shortcut = IsCompact || string.IsNullOrEmpty(row.Shortcut)
                     ? 0
                     : UnicodeWidth.Width(row.Shortcut);
                 shortcutWidth = Math.Max(shortcutWidth, shortcut);
-                rowWidth = Math.Max(rowWidth, titleWidth + detailWidth);
+                rowWidth = Math.Max(rowWidth, markerWidth + titleWidth + detailWidth);
             }
 
             string queryText = BuildQueryText(out _);
@@ -237,8 +245,14 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         }
     }
 
-    /// <summary>Compact outer height that shows every row without scrolling.</summary>
-    public int PreferredHeight => _flatView.Count + 5;
+    /// <summary>
+    /// Compact outer height that shows every row without scrolling. The
+    /// anchored picker bounds this to 6-9 total rows so it never becomes a
+    /// centered modal; the modal presentation keeps the full list height.
+    /// </summary>
+    public int PreferredHeight => IsCompact
+        ? Math.Clamp(_flatView.Count + 4, CompactMinHeight, CompactMaxHeight)
+        : _flatView.Count + 5;
 
     /// <summary>
     /// Returns the content-fitted width capped by the host's available columns.
@@ -259,6 +273,9 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     /// <summary>True when the palette is acting as the fast action launcher.</summary>
     public bool IsLauncher => _launcherMode;
+
+    /// <summary>True when the active frame asks for the compact anchored picker.</summary>
+    public bool IsCompact => _frames.Count > 0 && _frames.Peek().Compact;
 
     /// <summary>Queries committed through this palette, oldest first (#2682 Z01).</summary>
     public IReadOnlyList<string> RecentQueries => _policies.RecentQueries;
@@ -383,7 +400,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 return true;
 
             case PaletteAction.MoveUp when _selectableIndices.Count > 0 || _query.Length > 0:
-                if (TryNavigateHistory(up: true))
+                if (!IsCompact && TryNavigateHistory(up: true))
                 {
                     return true;
                 }
@@ -396,7 +413,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 return true;
 
             case PaletteAction.MoveDown when _selectableIndices.Count > 0 || _query.Length > 0:
-                if (TryNavigateHistory(up: false))
+                if (!IsCompact && TryNavigateHistory(up: false))
                 {
                     return true;
                 }
@@ -679,7 +696,8 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     /// <summary>
     /// Paints the palette inside <paramref name="rect" /> (host-computed,
-    /// typically a centered box): border, query prompt, the rows that fit,
+    /// typically a centered box for the modal surface or an anchored box for
+    /// a compact frame): border, query prompt, the rows that fit,
     /// a scrollbar overlay when the list overflows, and a hint footer.
     /// Syncs <see cref="Viewport" /> to the list geometry first, so the
     /// selection is always in view.
@@ -721,6 +739,11 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             return "> ";
         }
 
+        if (IsCompact && CurrentBreadcrumb == "slash")
+        {
+            return "> /" + _query;
+        }
+
         if (!string.IsNullOrEmpty(CurrentBreadcrumb))
         {
             return "> [" + CurrentBreadcrumb + "] " + _query;
@@ -729,11 +752,24 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         return "> " + _query;
     }
 
-    private string BuildHints() => _frames.Count > 0 && _frames.Peek().IsInput
-        ? "enter submit · esc back"
-        : _frames.Count > 1
+    private string BuildHints()
+    {
+        if (_frames.Count > 0 && _frames.Peek().IsInput)
+        {
+            return "enter submit · esc back";
+        }
+
+        if (IsCompact)
+        {
+            return _frames.Count > 1
+                ? "↑↓ move · Enter run · Esc back"
+                : "↑↓ move · Enter run · Esc close";
+        }
+
+        return _frames.Count > 1
             ? "↑↓ move · enter run · esc back · ⌫ back"
             : "↑↓ move · enter run · esc close";
+    }
 
     private void PaintCore(ScreenBuffer buffer, Rect rect, GenericNavState? navState)
     {
@@ -779,19 +815,25 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             useExternal = false;
         }
 
+        bool compact = IsCompact;
         int maxShortcutCells = 0;
-        foreach (var row in _flatView)
+        if (!compact)
         {
-            if (!row.IsHeader && !string.IsNullOrEmpty(row.Shortcut))
+            foreach (var row in _flatView)
             {
-                maxShortcutCells = Math.Max(maxShortcutCells, UnicodeWidth.Width(row.Shortcut));
+                if (!row.IsHeader && !string.IsNullOrEmpty(row.Shortcut))
+                {
+                    maxShortcutCells = Math.Max(maxShortcutCells, UnicodeWidth.Width(row.Shortcut));
+                }
             }
         }
 
         int shortcutColumn = maxShortcutCells > 0 && innerW >= maxShortcutCells + ShortcutGap + MinimumContentBeforeShortcut
             ? maxShortcutCells + ShortcutGap
             : 0;
-        int contentW = innerW - shortcutColumn;
+        int markerColumn = compact ? CompactMarkerWidth : 0;
+        int contentW = Math.Max(0, innerW - shortcutColumn - markerColumn);
+        int contentX = rect.X + 1 + markerColumn;
 
         var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
@@ -806,15 +848,21 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             int y = listTop + painted;
             if (isHeader)
             {
-                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, contentW), headerStyle);
+                int headerW = compact ? innerW : contentW;
+                buffer.SetText(rect.X + 1, y, PanelChrome.FitOverlayText(text, headerW), headerStyle);
             }
             else
             {
                 bool isPicked = i == pickedVis;
+                if (compact && isPicked)
+                {
+                    buffer.SetText(rect.X + 1, y, "› ", selectedStyle);
+                }
+
                 string titleText = PanelChrome.FitOverlayText(text, contentW);
                 int titleCells = UnicodeWidth.Width(titleText);
                 bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
-                buffer.SetText(rect.X + 1, y, titleText,
+                buffer.SetText(contentX, y, titleText,
                     StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
                 // Second plan: the item detail (short id, status, …) dimmed
@@ -823,10 +871,10 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 if (!string.IsNullOrEmpty(detail) && !titleCut && contentW > titleCells)
                 {
                     string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
-                    buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
+                    buffer.SetText(contentX + titleCells, y, suffix, detailStyle);
                 }
 
-                if (!string.IsNullOrEmpty(shortcut) && shortcutColumn > 0)
+                if (!compact && !string.IsNullOrEmpty(shortcut) && shortcutColumn > 0)
                 {
                     int shortcutCells = UnicodeWidth.Width(shortcut);
                     if (shortcutCells > 0 && shortcutCells <= maxShortcutCells)

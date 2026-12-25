@@ -15,7 +15,7 @@ namespace Harbor.Tui.CellForge.PtyTests;
 ///     Esc+Enter composer-submit route must NOT be used here, it lands in
 ///     PromptPipeline's busy branch instead (a different marker). The commit
 ///     leaves the palette open, so the test closes it with Esc (footer:
-///     <c>esc close</c>) before asserting timeline markers. Marker asserts
+///     <c>Esc close</c>) before asserting timeline markers. Marker asserts
 ///     only (streaming cadence is nondeterministic — celldiff §8).
 /// </summary>
 public sealed class SessionSwitchMidTurnScenarioTests : CellForgePtyScenarioBase
@@ -81,11 +81,11 @@ public sealed class SessionSwitchMidTurnScenarioTests : CellForgePtyScenarioBase
         await Assert.That(settled.Any(x => x.Contains("ххх", StringComparison.Ordinal))).IsFalse().Because($"screen:\n{ScreenText}");
     }
 
-    /// <summary>Commit a slash line through the palette overlay: <c>/</c> opens
-    /// it, the rest filters it, Enter commits the top match. The palette's
-    /// stable open marker is the footer hint <c>enter run · esc close</c>
-    /// (see CommandPaletteView), and the painted query row
-    /// (<c>&gt; [slash] new</c>) proves the filter applied, so the commit
+    /// <summary>Commit a slash line through the compact anchored picker:
+    /// <c>/</c> opens it, the rest filters it, Enter commits the top match.
+    /// The picker's stable open marker is the footer hint
+    /// <c>Enter run · Esc close</c> (see CommandPaletteView), and the painted
+    /// query row (<c>&gt; /new</c>) proves the filter applied, so the commit
     /// deterministically resolves the <c>new</c> item (the only slash command
     /// matching it). Sent in two phases with a render-sync between them: a
     /// single burst could commit before the filter keystrokes are processed.
@@ -94,12 +94,12 @@ public sealed class SessionSwitchMidTurnScenarioTests : CellForgePtyScenarioBase
     {
         Session.SendKey("/");
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("enter run", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("Enter run", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         Session.SendKey(line[1..]);
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("enter run", StringComparison.Ordinal))
-                && l.Any(x => x.Contains("[slash] new", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("Enter run", StringComparison.Ordinal))
+                && l.Any(x => x.Contains("> /new", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(15)).ConfigureAwait(false);
         Session.SendKey("\r");
     }
@@ -111,7 +111,7 @@ public sealed class SessionSwitchMidTurnScenarioTests : CellForgePtyScenarioBase
     ///     <see cref="CommitSlashAsync" />), and a commit that switches the
     ///     session drains pending input — CI saw exactly that (the Esc was
     ///     swallowed, the palette stayed open and ate the next burst as
-    ///     palette query text). The palette footer's <c>esc close</c> hint
+    ///     palette query text). The picker footer's <c>Esc close</c> hint
     ///     is the open marker (<see cref="CommandPaletteView" /> hints) —
     ///     wait for its absence, retrying the keystroke once in case the
     ///     child dropped it.
@@ -124,7 +124,7 @@ public sealed class SessionSwitchMidTurnScenarioTests : CellForgePtyScenarioBase
             try
             {
                 _ = await WaitForScreenAsync(
-                    l => !l.Any(x => x.Contains("esc close", StringComparison.Ordinal)),
+                    l => !l.Any(x => x.Contains("Esc close", StringComparison.Ordinal)),
                     TimeSpan.FromSeconds(5)).ConfigureAwait(false);
                 return;
             }
