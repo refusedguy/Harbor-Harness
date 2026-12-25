@@ -388,6 +388,11 @@ public sealed class SessionPickerOverlay
                 {
                     first = selectedRow - available + 1;
                 }
+
+                if (first > 0 && _rows[first - 1].Group is not null)
+                {
+                    first--;
+                }
             }
 
             _scrollRow = Math.Clamp(first, 0, maxFirst);

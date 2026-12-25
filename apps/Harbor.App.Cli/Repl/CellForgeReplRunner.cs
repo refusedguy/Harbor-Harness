@@ -1024,6 +1024,7 @@ internal sealed class CellForgeReplRunner(
     void ISettingsOverlayHost.OpenSettings() => OpenSettings();
     void ISettingsOverlayHost.ToggleSettings() => ToggleSettings();
 
+    string ISessionPickerHost.CurrentSessionId => sessionModel.Id;
     Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
         Sessions.TryOpenSessionPickerAsync(ct);
 

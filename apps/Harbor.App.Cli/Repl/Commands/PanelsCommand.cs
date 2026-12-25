@@ -33,8 +33,15 @@ internal sealed class PanelsCommand : IReplCommand
             string reason = registry is null
                 ? "panel registry unavailable in this host"
                 : "no panels are registered";
-            host.Bridge.AppendSystemLine($"! /panels: {reason}");
-            host.Palette.Hide();
+            host.Palette.PushFrame(new PaletteFrame(
+                "Panels", "panels",
+                [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")],
+                OnCommitAsync: (_, _) =>
+                {
+                    host.Palette.Hide();
+                    host.WakeUp();
+                    return Task.CompletedTask;
+                }));
             host.WakeUp();
             return Task.CompletedTask;
         }

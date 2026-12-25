@@ -117,7 +117,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        string activeId = host.SessionModel.Id;
+        string activeId = host is ISessionPickerHost pickerHost ? pickerHost.CurrentSessionId : string.Empty;
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var sessionItems = new List<CommandItem>();
         foreach (var s in result.Value)
@@ -130,7 +130,11 @@ internal sealed class SessionsCommand : IReplCommand
                 {
                     msgCount = msgs.Value.Count;
                 }
-                // The picker stays usable when one row's count cannot be read.
+                else
+                {
+                    // The picker stays usable when one row's count cannot be read.
+                    msgCount = 0;
+                }
             }
 
             bool isCurrent = string.Equals(s.Id, activeId, StringComparison.Ordinal);

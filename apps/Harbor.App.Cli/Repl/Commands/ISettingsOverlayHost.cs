@@ -13,6 +13,9 @@ internal interface ISettingsOverlayHost
 /// <summary>Host capability behind the grouped session picker.</summary>
 internal interface ISessionPickerHost
 {
+    /// <summary>Id of the session currently open in this host.</summary>
+    string CurrentSessionId { get; }
+
     /// <summary>
     ///     Loads sessions and opens the grouped picker overlay. Returns false
     ///     when this host has no picker and the caller should fall back to the

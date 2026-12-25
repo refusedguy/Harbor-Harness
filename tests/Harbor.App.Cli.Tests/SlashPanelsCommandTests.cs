@@ -38,7 +38,7 @@ namespace Harbor.App.Cli.Tests;
 public class SlashPanelsCommandTests
 {
 
-    private sealed class FakeHost : IReplHost
+    private sealed class FakeHost : IReplHost, ISessionPickerHost
     {
         private readonly ChatTimelinePanel _timelinePanel = new("fake.timeline", minWidth: 1, minHeight: 1);
 
@@ -56,7 +56,6 @@ public class SlashPanelsCommandTests
         public IAgent Agent => null!;
         public Session SessionModel { get; set; }
         public ChatScreenBridge Bridge { get; }
-        public ChatTimelinePanel TimelinePanel => _timelinePanel;
         public UiStore Store { get; }
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status { get; } = new();
@@ -90,6 +89,8 @@ public class SlashPanelsCommandTests
         public Task ExecuteInfoAsync(string text, CancellationToken ct) => Task.CompletedTask;
         public Task SyncSessionsToStoreAsync(CancellationToken ct) => Task.CompletedTask;
         public Task<int> ResolveContextWindowAsync(string providerId, string modelId, CancellationToken ct) => Task.FromResult(0);
+        public string CurrentSessionId => SessionModel.Id;
+        public Task<bool> TryOpenSessionPickerAsync(CancellationToken ct) => Task.FromResult(false);
     }
 
     private static Session Make(string id, string title, DateTimeOffset at, string? parent = null) =>
@@ -210,10 +211,15 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
+        await Assert.That(host.Palette.Visible).IsTrue();
+        CommandItem feedback = host.Palette.Results.Single();
+        await Assert.That(feedback.Title).Contains("No panels available");
+        await Assert.That(feedback.Detail).Contains("unavailable");
+        _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = host.Palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
         await Assert.That(host.Palette.Visible).IsFalse();
-        SystemBlock block = SystemLines(host).Last();
-        await Assert.That(block.RawText()).Contains("/panels");
-        await Assert.That(block.RawText()).Contains("unavailable");
     }
 
     [Test]
@@ -293,20 +299,6 @@ public class SlashPanelsCommandTests
         await Assert.That(otherItem.Detail).Contains("1 msg");
         await Assert.That(otherItem.Detail).Contains("2d ago");
         await Assert.That(otherItem.Detail).Contains("/repo/beta");
-    }
-
-    private static List<SystemBlock> SystemLines(FakeHost host)
-    {
-        var lines = new List<SystemBlock>();
-        for (int i = 0; i < host.TimelinePanel.Timeline.Count; i++)
-        {
-            if (host.TimelinePanel.Timeline.BlockAt(i) is SystemBlock block)
-            {
-                lines.Add(block);
-            }
-        }
-
-        return lines;
     }
 
     [Test]
