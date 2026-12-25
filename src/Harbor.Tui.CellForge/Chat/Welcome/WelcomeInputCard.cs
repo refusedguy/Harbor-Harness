@@ -170,12 +170,13 @@ public sealed class WelcomeInputCard
             return default;
         }
 
-        if (logo.Width >= HarborWordmark.Width && logo.Height >= HarborWordmark.Height)
+        Rect wordmarkPaint = HarborWordmark.Paint(buffer, logo);
+        if (wordmarkPaint.Width > 0)
         {
-            return HarborWordmark.Paint(buffer, logo);
+            return wordmarkPaint;
         }
 
-        // Below the 42x4 pixel grid the plain wordmark stays readable.
+        // Only rects below the adaptive pixel grid fall back to plain text.
         const string wordmark = "HARBOR";
         int y = logo.Y + (logo.Height / 2);
         int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);

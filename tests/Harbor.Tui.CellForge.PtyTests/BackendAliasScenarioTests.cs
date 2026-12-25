@@ -20,11 +20,14 @@ public sealed class BackendAliasScenarioTests : CellForgePtyScenarioBase
         string consoleex = await BootAndCaptureSettledFrameAsync("consoleex").ConfigureAwait(false);
         string cellforge = await BootAndCaptureSettledFrameAsync("cellforge").ConfigureAwait(false);
 
-        await Assert.That(consoleex.Contains("HARBOR")).IsTrue().Because($"consoleex frame:\n{consoleex}");
-        await Assert.That(cellforge.Contains("HARBOR")).IsTrue().Because($"cellforge frame:\n{cellforge}");
+        await Assert.That(HasWordmarkGlyph(consoleex)).IsTrue().Because($"consoleex frame:\n{consoleex}");
+        await Assert.That(HasWordmarkGlyph(cellforge)).IsTrue().Because($"cellforge frame:\n{cellforge}");
         await Assert.That(consoleex.Contains("model: mock/test-model")).IsTrue().Because($"consoleex frame:\n{consoleex}");
         await Assert.That(cellforge).IsEqualTo(consoleex).Because($"consoleex frame:\n{consoleex}\n--- cellforge frame:\n{cellforge}");
     }
+
+    private static bool HasWordmarkGlyph(string text) =>
+        text.Contains('▀') || text.Contains('▄') || text.Contains('█');
 
     private async Task<string> BootAndCaptureSettledFrameAsync(string tui)
     {

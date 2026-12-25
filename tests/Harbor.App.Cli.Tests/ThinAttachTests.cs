@@ -93,7 +93,7 @@ public class ThinAttachTests
             pollInterval: TimeSpan.FromMilliseconds(20));
 
         string firstFrame = ReplTestRig.Art(screen.Back);
-        await Assert.That(firstFrame).Contains("HARBOR");
+        await Assert.That(firstFrame.Contains('▀') || firstFrame.Contains('▄') || firstFrame.Contains('█')).IsTrue();
         await Assert.That(firstFrame).Contains("reconnecting");
         await Assert.That(firstFrame).DoesNotContain("HISTORY-AFTER-CONNECT");
         await Assert.That(client.IsConnected).IsFalse();
