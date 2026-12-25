@@ -171,41 +171,15 @@ public sealed class RasterCellFallbackTests
     [Test]
     public async Task HalfBlock_PreservesBrightDetailInsideDarkBlock()
     {
-        var source = new Canvas(8, 8);
-        source.Clear(0xFF101820u);
-        for (int y = 1; y <= 2; y++)
-        {
-            for (int x = 3; x <= 4; x++)
-            {
-                source.SetPixel(x, y, 0xFFF2E4C8u);
-            }
-        }
-
-        var dest = new EngineCells.ScreenBuffer(1, 1);
-        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
-        uint fg = dest.Get(0, 0).Fg;
-        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
-        await Assert.That(luma).IsGreaterThan(150);
+        Canvas source = CanvasWithPatch(0xFF101820u, 0xFFF2E4C8u);
+        await Assert.That(HalfBlockLuma(source)).IsGreaterThan(150);
     }
 
     [Test]
     public async Task HalfBlock_PreservesDarkDetailInsideLightBlock()
     {
-        var source = new Canvas(8, 8);
-        source.Clear(0xFFF2E4C8u);
-        for (int y = 1; y <= 2; y++)
-        {
-            for (int x = 3; x <= 4; x++)
-            {
-                source.SetPixel(x, y, 0xFF101820u);
-            }
-        }
-
-        var dest = new EngineCells.ScreenBuffer(1, 1);
-        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
-        uint fg = dest.Get(0, 0).Fg;
-        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
-        await Assert.That(luma).IsLessThan(160);
+        Canvas source = CanvasWithPatch(0xFFF2E4C8u, 0xFF101820u);
+        await Assert.That(HalfBlockLuma(source)).IsLessThan(160);
     }
 
     [Test]
@@ -213,41 +187,15 @@ public sealed class RasterCellFallbackTests
     {
         // Dark silhouette outline plus a bright rim clipped to the block border:
         // detail weighting used to turn this mixed 4x4 block into a pale grey cell.
-        var source = new Canvas(4, 8);
-        for (int y = 0; y < 8; y++)
-        {
-            for (int x = 0; x < 4; x++)
-            {
-                bool rim = y < 4 && x == 3;
-                source.SetPixel(x, y, rim ? 0xFFF0EEE4u : 0xFF0A141Eu);
-            }
-        }
-
-        var dest = new EngineCells.ScreenBuffer(1, 1);
-        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
-        uint fg = dest.Get(0, 0).Fg;
-        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
-        await Assert.That(luma).IsLessThan(80);
+        Canvas source = StrongEdgeCanvas(darkMajority: true);
+        await Assert.That(HalfBlockLuma(source)).IsLessThan(80);
     }
 
     [Test]
     public async Task HalfBlock_StrongEdgeFollowsDominantSide()
     {
-        var brightMajority = new Canvas(4, 8);
-        for (int y = 0; y < 8; y++)
-        {
-            for (int x = 0; x < 4; x++)
-            {
-                bool dark = y < 4 && x == 0;
-                brightMajority.SetPixel(x, y, dark ? 0xFF0A141Eu : 0xFFC8CDD2u);
-            }
-        }
-
-        var dest = new EngineCells.ScreenBuffer(1, 1);
-        new SceneCellAdapter().RenderCanvas(brightMajority, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
-        uint fg = dest.Get(0, 0).Fg;
-        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
-        await Assert.That(luma).IsGreaterThan(150);
+        Canvas source = StrongEdgeCanvas(darkMajority: false);
+        await Assert.That(HalfBlockLuma(source)).IsGreaterThan(150);
     }
 
     [Test]
@@ -301,5 +249,45 @@ public sealed class RasterCellFallbackTests
         int rune = dest.Get(0, 0).Rune;
         await Assert.That(rune >= 0x2801).IsTrue();
         await Assert.That(rune < 0x28FF).IsTrue();
+    }
+
+    private static Canvas CanvasWithPatch(uint background, uint patch)
+    {
+        var source = new Canvas(8, 8);
+        source.Clear(background);
+        for (int y = 1; y <= 2; y++)
+        {
+            for (int x = 3; x <= 4; x++)
+            {
+                source.SetPixel(x, y, patch);
+            }
+        }
+
+        return source;
+    }
+
+    private static Canvas StrongEdgeCanvas(bool darkMajority)
+    {
+        var source = new Canvas(4, 8);
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                bool accent = darkMajority ? y < 4 && x == 3 : y < 4 && x == 0;
+                uint accentColor = darkMajority ? 0xFFF0EEE4u : 0xFF0A141Eu;
+                uint baseColor = darkMajority ? 0xFF0A141Eu : 0xFFC8CDD2u;
+                source.SetPixel(x, y, accent ? accentColor : baseColor);
+            }
+        }
+
+        return source;
+    }
+
+    private static int HalfBlockLuma(Canvas source)
+    {
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        return (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
     }
 }

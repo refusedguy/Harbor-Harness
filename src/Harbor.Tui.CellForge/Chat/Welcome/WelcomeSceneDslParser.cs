@@ -185,7 +185,7 @@ public static class WelcomeSceneDslParser
                 Result parse = ParseVersionedRoot(ref reader, scenes);
                 if (parse.IsFailure)
                 {
-                    return Result.Failure<WelcomeSceneDslDocument>(parse.Error);
+                    return parse.ConvertFailure<WelcomeSceneDslDocument>();
                 }
             }
             else
@@ -193,7 +193,7 @@ public static class WelcomeSceneDslParser
                 Result parse = ParseLegacyRoot(ref reader, scenes);
                 if (parse.IsFailure)
                 {
-                    return Result.Failure<WelcomeSceneDslDocument>(parse.Error);
+                    return parse.ConvertFailure<WelcomeSceneDslDocument>();
                 }
             }
 
@@ -260,7 +260,7 @@ public static class WelcomeSceneDslParser
                         Result<int> parsed = ReadInt(ref reader, "version");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure(parsed.Error);
+                            return parsed.ConvertFailure();
                         }
 
                         int version = parsed.Value;
@@ -367,7 +367,7 @@ public static class WelcomeSceneDslParser
                     Result<WelcomeSceneDslScene> parsed = ReadScene(ref reader, name, legacy: true);
                     if (parsed.IsFailure)
                     {
-                        return Result.Failure(parsed.Error);
+                        return parsed.ConvertFailure();
                     }
 
                     scenes[id] = parsed.Value;
@@ -440,7 +440,7 @@ public static class WelcomeSceneDslParser
                     Result<WelcomeSceneDslScene> parsed = ReadScene(ref reader, $"{path}.{key}", legacy);
                     if (parsed.IsFailure)
                     {
-                        return Result.Failure(parsed.Error);
+                        return parsed.ConvertFailure();
                     }
 
                     if (versioned && scenes.ContainsKey(id))
@@ -510,7 +510,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadTuningFloat(ref reader, $"{path}.motionScale", 0.05f, 8f, legacy);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         motionScale = parsed.Value;
@@ -522,7 +522,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadTuningFloat(ref reader, $"{path}.brightness", 0.1f, 2f, legacy);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         brightness = parsed.Value;
@@ -534,7 +534,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadTuningFloat(ref reader, $"{path}.contrast", 0.1f, 2f, legacy);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         contrast = parsed.Value;
@@ -546,7 +546,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadTuningFloat(ref reader, $"{path}.tintStrength", 0f, 1f, legacy);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         tintStrength = parsed.Value;
@@ -558,7 +558,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.tint");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         string tintText = raw.Value;
@@ -577,7 +577,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.reducedMotion");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         string reducedMotionText = raw.Value;
@@ -600,7 +600,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslPalette> parsed = ReadPalette(ref reader, $"{path}.palette");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         palette = parsed.Value;
@@ -617,7 +617,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslCel> parsed = ReadCel(ref reader, $"{path}.cel");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         cel = parsed.Value;
@@ -634,7 +634,7 @@ public static class WelcomeSceneDslParser
                         Result<List<WelcomeSceneDslKeepOut>> parsed = ReadKeepOutArray(ref reader, $"{path}.keepOut");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         keepOut = parsed.Value;
@@ -651,7 +651,7 @@ public static class WelcomeSceneDslParser
                         Result<List<WelcomeSceneDslElement>> parsed = ReadElementArray(ref reader, $"{path}.background");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         background = parsed.Value;
@@ -668,7 +668,7 @@ public static class WelcomeSceneDslParser
                         Result<List<WelcomeSceneDslElement>> parsed = ReadElementArray(ref reader, $"{path}.elements");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslScene>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslScene>();
                         }
 
                         elements = parsed.Value;
@@ -692,7 +692,7 @@ public static class WelcomeSceneDslParser
                 Result colors = ValidateElementColors(background, palette, $"{path}.background");
                 if (colors.IsFailure)
                 {
-                    return Result.Failure<WelcomeSceneDslScene>(colors.Error);
+                    return colors.ConvertFailure<WelcomeSceneDslScene>();
                 }
             }
 
@@ -701,7 +701,7 @@ public static class WelcomeSceneDslParser
                 Result colors = ValidateElementColors(elements, palette, $"{path}.elements");
                 if (colors.IsFailure)
                 {
-                    return Result.Failure<WelcomeSceneDslScene>(colors.Error);
+                    return colors.ConvertFailure<WelcomeSceneDslScene>();
                 }
             }
 
@@ -744,7 +744,7 @@ public static class WelcomeSceneDslParser
                         Result<uint> parsed = ReadLiteralColor(ref reader, $"{path}.ink");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslPalette>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslPalette>();
                         }
 
                         ink = parsed.Value;
@@ -756,7 +756,7 @@ public static class WelcomeSceneDslParser
                         Result<uint> parsed = ReadLiteralColor(ref reader, $"{path}.paper");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslPalette>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslPalette>();
                         }
 
                         paper = parsed.Value;
@@ -768,7 +768,7 @@ public static class WelcomeSceneDslParser
                         Result<uint> parsed = ReadLiteralColor(ref reader, $"{path}.accent");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslPalette>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslPalette>();
                         }
 
                         accent = parsed.Value;
@@ -809,7 +809,7 @@ public static class WelcomeSceneDslParser
                             Result<uint> parsed = ReadLiteralColor(ref reader, $"{path}.colors.{key}");
                             if (parsed.IsFailure)
                             {
-                                return Result.Failure<WelcomeSceneDslPalette>(parsed.Error);
+                                return parsed.ConvertFailure<WelcomeSceneDslPalette>();
                             }
 
                             colors[key] = parsed.Value;
@@ -868,7 +868,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.dither");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslCel>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslCel>();
                         }
 
                         string ditherText = raw.Value;
@@ -886,7 +886,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.ditherStrength", 0f, 1f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslCel>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslCel>();
                         }
 
                         ditherStrength = parsed.Value;
@@ -898,7 +898,7 @@ public static class WelcomeSceneDslParser
                         Result<int> parsed = ReadInt(ref reader, $"{path}.bands");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslCel>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslCel>();
                         }
 
                         if (parsed.Value < 2 || parsed.Value > MaxBandColors)
@@ -945,7 +945,7 @@ public static class WelcomeSceneDslParser
                 Result<WelcomeSceneDslKeepOut> parsed = ReadKeepOut(ref reader, itemPath);
                 if (parsed.IsFailure)
                 {
-                    return Result.Failure<List<WelcomeSceneDslKeepOut>>(parsed.Error);
+                    return parsed.ConvertFailure<List<WelcomeSceneDslKeepOut>>();
                 }
 
                 list.Add(parsed.Value);
@@ -991,7 +991,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.x");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslKeepOut>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslKeepOut>();
                         }
 
                         x = parsed.Value;
@@ -1003,7 +1003,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.y");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslKeepOut>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslKeepOut>();
                         }
 
                         y = parsed.Value;
@@ -1015,7 +1015,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.width");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslKeepOut>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslKeepOut>();
                         }
 
                         width = parsed.Value;
@@ -1027,7 +1027,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.height");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslKeepOut>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslKeepOut>();
                         }
 
                         height = parsed.Value;
@@ -1039,7 +1039,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.space");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslKeepOut>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslKeepOut>();
                         }
 
                         string spaceText = raw.Value;
@@ -1107,7 +1107,7 @@ public static class WelcomeSceneDslParser
                 Result<WelcomeSceneDslElement> parsed = ReadElement(ref reader, itemPath);
                 if (parsed.IsFailure)
                 {
-                    return Result.Failure<List<WelcomeSceneDslElement>>(parsed.Error);
+                    return parsed.ConvertFailure<List<WelcomeSceneDslElement>>();
                 }
 
                 list.Add(parsed.Value);
@@ -1148,7 +1148,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.kind");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         string kindText = raw.Value;
@@ -1168,7 +1168,7 @@ public static class WelcomeSceneDslParser
                         Result<string> parsed = ReadStringValue(ref reader, $"{path}.id");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Id = parsed.Value;
@@ -1181,7 +1181,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.space");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         string elementSpaceText = raw.Value;
@@ -1201,7 +1201,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.opacity", 0f, 1f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Opacity = parsed.Value;
@@ -1214,7 +1214,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.strokeWidth", 0.25f, 64f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.StrokeWidth = parsed.Value;
@@ -1227,7 +1227,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.cornerRadius", 0f, 64f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.CornerRadius = parsed.Value;
@@ -1240,7 +1240,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.x");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.X = parsed.Value;
@@ -1253,7 +1253,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.y");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Y = parsed.Value;
@@ -1266,7 +1266,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.width");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Width = parsed.Value;
@@ -1279,7 +1279,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.height");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Height = parsed.Value;
@@ -1292,7 +1292,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.cx");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Cx = parsed.Value;
@@ -1305,7 +1305,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.cy");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Cy = parsed.Value;
@@ -1318,7 +1318,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.rx");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Rx = parsed.Value;
@@ -1331,7 +1331,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.ry");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Ry = parsed.Value;
@@ -1344,7 +1344,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.r");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.R = parsed.Value;
@@ -1357,7 +1357,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.x1");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.X = parsed.Value;
@@ -1370,7 +1370,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.y1");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Y = parsed.Value;
@@ -1383,7 +1383,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.x2");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.X2 = parsed.Value;
@@ -1396,7 +1396,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.y2");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Y2 = parsed.Value;
@@ -1409,7 +1409,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslColor> parsed = ReadColor(ref reader, $"{path}.color");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Color = parsed.Value;
@@ -1427,7 +1427,7 @@ public static class WelcomeSceneDslParser
                         Result<List<ShapePoint>> parsed = ReadPoints(ref reader, $"{path}.points");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Points = parsed.Value;
@@ -1440,7 +1440,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.density", 0f, 1f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Density = parsed.Value;
@@ -1458,7 +1458,7 @@ public static class WelcomeSceneDslParser
                         Result<List<WelcomeSceneDslColor>> parsed = ReadColorList(ref reader, $"{path}.colors");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Colors = parsed.Value;
@@ -1471,7 +1471,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslColor> parsed = ReadColor(ref reader, $"{path}.from");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.From = parsed.Value;
@@ -1484,7 +1484,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslColor> parsed = ReadColor(ref reader, $"{path}.to");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.To = parsed.Value;
@@ -1497,7 +1497,7 @@ public static class WelcomeSceneDslParser
                         Result<int> parsed = ReadInt(ref reader, $"{path}.bands");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         if (parsed.Value < 2 || parsed.Value > MaxBandColors)
@@ -1516,7 +1516,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.direction");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         string directionText = raw.Value;
@@ -1536,7 +1536,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.dither");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         string elementDitherText = raw.Value;
@@ -1556,7 +1556,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.ditherStrength", 0f, 1f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.DitherStrength = parsed.Value;
@@ -1574,7 +1574,7 @@ public static class WelcomeSceneDslParser
                         Result<WelcomeSceneDslMotion> parsed = ReadMotion(ref reader, $"{path}.motion");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.Motion = parsed.Value;
@@ -1587,7 +1587,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.reducedMotion");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         string elementReducedText = raw.Value;
@@ -1607,7 +1607,7 @@ public static class WelcomeSceneDslParser
                         Result<bool> parsed = ReadBool(ref reader, $"{path}.clipToKeepOut");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslElement>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslElement>();
                         }
 
                         builder.ClipToKeepOut = parsed.Value;
@@ -1663,25 +1663,25 @@ public static class WelcomeSceneDslParser
                     Result<float> x = RequireCoord(b.X, "x", path, space, mustBePositive: false);
                     if (x.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(x.Error);
+                        return x.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> y = RequireCoord(b.Y, "y", path, space, mustBePositive: false);
                     if (y.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(y.Error);
+                        return y.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> width = RequireCoord(b.Width, "width", path, space, mustBePositive: true);
                     if (width.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(width.Error);
+                        return width.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> height = RequireCoord(b.Height, "height", path, space, mustBePositive: true);
                     if (height.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(height.Error);
+                        return height.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     if (b.Color is null)
@@ -1708,25 +1708,25 @@ public static class WelcomeSceneDslParser
                     Result<float> cx = RequireCoord(b.Cx, "cx", path, space, mustBePositive: false);
                     if (cx.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(cx.Error);
+                        return cx.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> cy = RequireCoord(b.Cy, "cy", path, space, mustBePositive: false);
                     if (cy.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(cy.Error);
+                        return cy.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> rx = RequireCoord(b.Rx, "rx", path, space, mustBePositive: true);
                     if (rx.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(rx.Error);
+                        return rx.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> ry = RequireCoord(b.Ry, "ry", path, space, mustBePositive: true);
                     if (ry.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(ry.Error);
+                        return ry.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     if (b.Color is null)
@@ -1745,19 +1745,19 @@ public static class WelcomeSceneDslParser
                     Result<float> cx = RequireCoord(b.Cx, "cx", path, space, mustBePositive: false);
                     if (cx.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(cx.Error);
+                        return cx.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> cy = RequireCoord(b.Cy, "cy", path, space, mustBePositive: false);
                     if (cy.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(cy.Error);
+                        return cy.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> r = RequireCoord(b.R, "r", path, space, mustBePositive: true);
                     if (r.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(r.Error);
+                        return r.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     if (b.Color is null)
@@ -1806,25 +1806,25 @@ public static class WelcomeSceneDslParser
                     Result<float> x1 = RequireCoord(b.X, "x1", path, space, mustBePositive: false);
                     if (x1.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(x1.Error);
+                        return x1.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> y1 = RequireCoord(b.Y, "y1", path, space, mustBePositive: false);
                     if (y1.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(y1.Error);
+                        return y1.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> x2 = RequireCoord(b.X2, "x2", path, space, mustBePositive: false);
                     if (x2.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(x2.Error);
+                        return x2.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> y2 = RequireCoord(b.Y2, "y2", path, space, mustBePositive: false);
                     if (y2.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(y2.Error);
+                        return y2.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     if (b.Color is null)
@@ -1843,25 +1843,25 @@ public static class WelcomeSceneDslParser
                     Result<float> x = RequireCoord(b.X, "x", path, space, mustBePositive: false);
                     if (x.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(x.Error);
+                        return x.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> y = RequireCoord(b.Y, "y", path, space, mustBePositive: false);
                     if (y.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(y.Error);
+                        return y.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> width = RequireCoord(b.Width, "width", path, space, mustBePositive: true);
                     if (width.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(width.Error);
+                        return width.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> height = RequireCoord(b.Height, "height", path, space, mustBePositive: true);
                     if (height.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(height.Error);
+                        return height.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     if (b.Color is null)
@@ -1881,25 +1881,25 @@ public static class WelcomeSceneDslParser
                     Result<float> x = RequireCoord(b.X, "x", path, space, mustBePositive: false);
                     if (x.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(x.Error);
+                        return x.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> y = RequireCoord(b.Y, "y", path, space, mustBePositive: false);
                     if (y.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(y.Error);
+                        return y.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> width = RequireCoord(b.Width, "width", path, space, mustBePositive: true);
                     if (width.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(width.Error);
+                        return width.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     Result<float> height = RequireCoord(b.Height, "height", path, space, mustBePositive: true);
                     if (height.IsFailure)
                     {
-                        return Result.Failure<WelcomeSceneDslElement>(height.Error);
+                        return height.ConvertFailure<WelcomeSceneDslElement>();
                     }
 
                     bool hasColors = b.Colors is not null;
@@ -2017,7 +2017,7 @@ public static class WelcomeSceneDslParser
                         Result<string> raw = ReadStringValue(ref reader, $"{path}.kind");
                         if (raw.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(raw.Error);
+                            return raw.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         string motionKindText = raw.Value;
@@ -2036,7 +2036,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.amplitudeX");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         if (parsed.Value < 0f)
@@ -2054,7 +2054,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.amplitudeY");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         if (parsed.Value < 0f)
@@ -2072,7 +2072,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.frequencyHz");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         if (parsed.Value <= 0f)
@@ -2090,7 +2090,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadFiniteFloat(ref reader, $"{path}.phase");
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         phase = parsed.Value;
@@ -2102,7 +2102,7 @@ public static class WelcomeSceneDslParser
                         Result<float> parsed = ReadBoundedFloat(ref reader, $"{path}.pulseDepth", 0f, 1f);
                         if (parsed.IsFailure)
                         {
-                            return Result.Failure<WelcomeSceneDslMotion>(parsed.Error);
+                            return parsed.ConvertFailure<WelcomeSceneDslMotion>();
                         }
 
                         pulseDepth = parsed.Value;
@@ -2182,7 +2182,7 @@ public static class WelcomeSceneDslParser
                 Result<float> x = ReadFiniteFloat(ref reader, $"{pointPath}[0]");
                 if (x.IsFailure)
                 {
-                    return Result.Failure<List<ShapePoint>>(x.Error);
+                    return x.ConvertFailure<List<ShapePoint>>();
                 }
 
                 if (!reader.Read())
@@ -2193,7 +2193,7 @@ public static class WelcomeSceneDslParser
                 Result<float> y = ReadFiniteFloat(ref reader, $"{pointPath}[1]");
                 if (y.IsFailure)
                 {
-                    return Result.Failure<List<ShapePoint>>(y.Error);
+                    return y.ConvertFailure<List<ShapePoint>>();
                 }
 
                 if (!reader.Read())
@@ -2237,7 +2237,7 @@ public static class WelcomeSceneDslParser
                     $"{path}[{colors.Count.ToString(CultureInfo.InvariantCulture)}]");
                 if (parsed.IsFailure)
                 {
-                    return Result.Failure<List<WelcomeSceneDslColor>>(parsed.Error);
+                    return parsed.ConvertFailure<List<WelcomeSceneDslColor>>();
                 }
 
                 colors.Add(parsed.Value);
@@ -2545,7 +2545,7 @@ public static class WelcomeSceneDslParser
             Result<string> raw = ReadStringValue(ref reader, path);
             if (raw.IsFailure)
             {
-                return Result.Failure<WelcomeSceneDslColor>(raw.Error);
+                return raw.ConvertFailure<WelcomeSceneDslColor>();
             }
 
             string value = raw.Value.Trim();

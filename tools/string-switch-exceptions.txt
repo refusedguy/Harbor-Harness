@@ -56,3 +56,4 @@ src/Harbor.Tui.CellForge/UiDebug/UiDebugScenario.cs | property | JSON property d
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs | op | Scripted UI-debug op dispatch: each arm invokes a different driver operation with its own argument shape (35 operations), not a lookup table.
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs | part.Trim().ToLowerInvariant() | Key-modifier parser: four modifier names map to bit flags and are not a data table.
 src/Harbor.Tui.CellForge/UiDebug/UiDebugSession.cs | normalized | Key-name parser: named keys map onto the existing KeyCode enum vocabulary; the enum is the table.
+src/Harbor.Tui.CellForge/Chat/Welcome/WelcomeSceneDslParser.cs | name | JSON property dispatch for the welcome-scene DSL parser: each arm reads a different token type into a different field or nested parser, so the arms are parser code rather than a value table.
