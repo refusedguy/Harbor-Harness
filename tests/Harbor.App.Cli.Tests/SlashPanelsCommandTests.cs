@@ -19,7 +19,11 @@ using Harbor.Ui.Framework.State;
 using System.Collections.Immutable;
 using TUnit.Assertions;
 using Harbor.Registries.Agents;
+using Harbor.Registries.Events;
 using Harbor.Registries.Providers;
+using Harbor.App.Cli.Repl;
+using Harbor.Storage.Memory;
+using Harbor.Tui.CellForge.Panels;
 using FakeSessionStoreBase = Harbor.TestKit.Generated.FakeSessionStore; // #1769: generated double
 
 namespace Harbor.App.Cli.Tests;
@@ -36,19 +40,23 @@ public class SlashPanelsCommandTests
 
     private sealed class FakeHost : IReplHost
     {
-        public FakeHost(Session session, FakeStore store, AuthStore auth, UiState? initialState = null)
+        private readonly ChatTimelinePanel _timelinePanel = new("fake.timeline", minWidth: 1, minHeight: 1);
+
+        public FakeHost(Session session, ISessionStore store, AuthStore auth, UiState? initialState = null)
         {
             SessionModel = session;
             SessionStore = store;
             AuthStore = auth;
             Store = new UiStore(initialState);
+            Bridge = new ChatScreenBridge(new InMemoryEventBus(), _timelinePanel, Status, autoSubscribe: false);
         }
 
         public List<string> Switched { get; } = [];
 
         public IAgent Agent => null!;
         public Session SessionModel { get; set; }
-        public ChatScreenBridge Bridge => null!;
+        public ChatScreenBridge Bridge { get; }
+        public ChatTimelinePanel TimelinePanel => _timelinePanel;
         public UiStore Store { get; }
         public CommandPaletteView Palette { get; } = new();
         public StatusViewModel Status { get; } = new();
@@ -193,7 +201,7 @@ public class SlashPanelsCommandTests
     }
 
     [Test]
-    public async Task Panels_NoRegistry_FallsBackToText()
+    public async Task Panels_NoRegistry_ReportsExplicitFeedback()
     {
         var store = new FakeStore();
         var current = Make("cur00005", "current", DateTimeOffset.UtcNow);
@@ -203,6 +211,102 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
         await Assert.That(host.Palette.Visible).IsFalse();
+        SystemBlock block = SystemLines(host).Last();
+        await Assert.That(block.RawText()).Contains("/panels");
+        await Assert.That(block.RawText()).Contains("unavailable");
+    }
+
+    [Test]
+    public async Task Panels_RealRunner_ListsBuiltins_AndTogglesVisiblePanel()
+    {
+        using var rig = ReplTestRig.Create();
+
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+
+        await Assert.That(rig.Runner.Palette.Visible).IsTrue();
+        await Assert.That(rig.Runner.Palette.Results.Count).IsEqualTo(9);
+        CommandItem help = rig.Runner.Palette.Results.Single(i => i.Id == "help");
+        await Assert.That(help.Title).IsEqualTo("Help");
+        await Assert.That(help.Detail).Contains("hidden");
+        await Assert.That(help.Detail).Contains("Alt+1");
+
+        PaletteKeys.Type(rig.Runner.Palette, "token");
+        await Assert.That(rig.Runner.Palette.Results.Count).IsEqualTo(1);
+        _ = rig.Runner.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = rig.Runner.Palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+
+        await Assert.That(rig.Runner.Palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("token-breakdown");
+
+        rig.Screen.Tree.Solve(ReplTestRig.Cols, ReplTestRig.Rows);
+        rig.Screen.Tree.PaintAll(rig.ScreenSession.PaintBuffer);
+        await Assert.That(ReplTestRig.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
+
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        CommandItem token = rig.Runner.Palette.Results.Single(i => i.Id == "token-breakdown");
+        await Assert.That(token.Detail).Contains("visible");
+        _ = rig.Runner.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        pending = rig.Runner.Palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+    }
+
+    [Test]
+    public async Task SessionsSwitchList_FallbackPalette_MarksCurrentAndShowsAgeCountsDirectory()
+    {
+        var store = new MemorySessionStore();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Session current = (await store.CreateAsync("/repo/alpha", "code", "test", "test-model")).Value with
+        {
+            Title = "Current work",
+            UpdatedAt = now.AddMinutes(-5),
+            Metadata = SessionMetadata.Empty with { MessageCount = 3 },
+        };
+        Session other = (await store.CreateAsync("/repo/beta", "code", "test", "test-model")).Value with
+        {
+            Title = "Older task",
+            UpdatedAt = now.AddDays(-2),
+            Metadata = SessionMetadata.Empty with { MessageCount = 1 },
+        };
+        await store.UpdateAsync(current);
+        await store.UpdateAsync(other);
+        var host = new FakeHost(current, store, new AuthStore(new JsonConfigStore()));
+
+        await SessionsCommand.ShowSwitchListAsync(host, CancellationToken.None);
+
+        await Assert.That(host.Palette.Visible).IsTrue();
+        CommandItem currentItem = host.Palette.Results.Single(i => i.Id == current.Id);
+        await Assert.That(currentItem.Title).Contains("● Current work");
+        await Assert.That(currentItem.Detail).Contains("current");
+        await Assert.That(currentItem.Detail).Contains("3 msgs");
+        await Assert.That(currentItem.Detail).Contains("5m ago");
+        await Assert.That(currentItem.Detail).Contains("/repo/alpha");
+        CommandItem otherItem = host.Palette.Results.Single(i => i.Id == other.Id);
+        await Assert.That(otherItem.Title).IsEqualTo("Older task");
+        await Assert.That(otherItem.Detail).Contains("1 msg");
+        await Assert.That(otherItem.Detail).Contains("2d ago");
+        await Assert.That(otherItem.Detail).Contains("/repo/beta");
+    }
+
+    private static List<SystemBlock> SystemLines(FakeHost host)
+    {
+        var lines = new List<SystemBlock>();
+        for (int i = 0; i < host.TimelinePanel.Timeline.Count; i++)
+        {
+            if (host.TimelinePanel.Timeline.BlockAt(i) is SystemBlock block)
+            {
+                lines.Add(block);
+            }
+        }
+
+        return lines;
     }
 
     [Test]

@@ -24,6 +24,8 @@ using Harbor.Hosting.Themes;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
+using Harbor.Tui.CellForge.Panels;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
@@ -136,6 +138,70 @@ internal sealed class CellForgeReplRunner(
     internal readonly ChatKeyMap _keyMap = new();
     internal readonly VimComposerMode _vim = new();
     internal readonly SelectionEngine _selection = new();
+
+    private CellForgePanelRegistry? _panels;
+    private PanelServices? _panelServices;
+    private string _attachedPanelSignature = string.Empty;
+
+    internal CellForgePanelRegistry Panels => _panels ??= CreatePanels();
+
+    private CellForgePanelRegistry CreatePanels()
+    {
+        var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
+        _panels = owner;
+        _panelServices = new PanelServices
+        {
+            Store = _replStore,
+            PanelRegistry = owner.Registry,
+            SessionStore = optional.SessionStore,
+            Git = optional.GitQuery,
+        };
+        _replStore.Changed += OnReplStoreChanged;
+        _ = owner.EnsureSeeded(_replStore);
+        return owner;
+    }
+
+    private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
+
+    /// <summary>
+    ///     Keeps the screen dock in sync with the panel arbiter winner: attach
+    ///     surgery only when the active panel or its size changes, payload
+    ///     refresh in place on every other state change.
+    /// </summary>
+    internal void SyncPanelDock()
+    {
+        if (_panels is null)
+        {
+            return;
+        }
+
+        UiState state = _replStore.State;
+        IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
+        string signature = string.Empty;
+        if (active is not null)
+        {
+            int size = state.Ui.PanelSizes.TryGetValue(active.Id, out int stored) && stored > 0
+                ? stored
+                : active.DefaultSize;
+            signature = $"{active.Id}:{size}";
+        }
+
+        if (!string.Equals(signature, _attachedPanelSignature, StringComparison.Ordinal))
+        {
+            ChatScreenPanelDock.AttachPanels(
+                Screen,
+                _panels.Registry,
+                state,
+                _panelServices,
+                ScreenSession.CurrentCols,
+                ScreenSession.CurrentRows);
+            _attachedPanelSignature = signature;
+        }
+        else if (active is not null)
+        {
+            ChatScreenPanelDock.UpdatePanels(Screen, _panels.Registry, state, _panelServices);
+        }
+    }
 
     /// <summary>
     ///     Runs the tab-strip effects the REPL does not handle inline (#389).
@@ -251,7 +317,7 @@ internal sealed class CellForgeReplRunner(
     IRendererPipeline? IReplHost.RendererPipeline => optional.RendererPipeline;
     Harbor.Hosting.PluginReloadService? IReplHost.PluginReload => optional.PluginReload;
     IProviderHealthCheck? IReplHost.HealthCheck => optional.HealthCheck;
-    Harbor.Ui.Framework.Panels.IPanelRegistry? IReplHost.PanelRegistry => optional.PanelRegistry;
+    Harbor.Ui.Framework.Panels.IPanelRegistry? IReplHost.PanelRegistry => Panels.Registry;
     IGitQuery? IReplHost.Git => optional.GitQuery;
 
     /// <summary>Images staged by <c>/attach</c> for the next user turn (#386).</summary>
@@ -1341,6 +1407,7 @@ internal sealed class CellForgeReplRunner(
     public Task<int> RunAsync(CancellationToken ct = default)
     {
         WireScreenActions();
+        _ = Panels;
         _timeline.NearTopReached = () => TaskFireAndForget.Forget(
             Sessions.LoadEarlierHistoryAsync(CancellationToken.None),
             ex => CellForgeReplRunnerLog.EarlierHistoryLoadFailed(core.Logger, ex));

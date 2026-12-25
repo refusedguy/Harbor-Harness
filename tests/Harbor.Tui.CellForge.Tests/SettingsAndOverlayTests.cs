@@ -252,6 +252,102 @@ public class SettingsAndOverlayTests
     }
 
     [Test]
+    public async Task SessionPicker_ShowsCurrentMarkerModelCountsAgeAndHints()
+    {
+        var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+        var picker = new SessionPickerOverlay { Clock = () => now };
+        picker.Show([
+            new SessionPickerEntry(
+                "s1", "Fix login", "/repo/alpha", "abc12345", IsActive: true,
+                LastActivityAt: now.AddHours(-2), MessageCount: 12, Model: "kilocode/hy3"),
+            new SessionPickerEntry(
+                "s2", "Write docs", "/repo/beta", "def67890", IsActive: false,
+                LastActivityAt: now.AddDays(-3), MessageCount: 1, Model: "openai/gpt"),
+        ]);
+
+        var buffer = TestRender.Buffer(92, 20);
+        picker.Paint(buffer, new Rect(0, 0, 92, 20));
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("SESSIONS");
+        await Assert.That(art).Contains("2 sessions");
+        await Assert.That(art).Contains("2 projects");
+        await Assert.That(art).Contains("/repo/alpha");
+        await Assert.That(art).Contains("(1)");
+        await Assert.That(art).Contains("Fix login");
+        await Assert.That(art).Contains("(current)");
+        await Assert.That(art).Contains("kilocode/hy3");
+        await Assert.That(art).Contains("12 msgs");
+        await Assert.That(art).Contains("2h ago");
+        await Assert.That(art).Contains("Write docs");
+        await Assert.That(art).Contains("1 msg");
+        await Assert.That(art).Contains("3d ago");
+        await Assert.That(art).Contains("PgUp");
+        await Assert.That(art).Contains("Esc close");
+        await Assert.That(picker.Groups[0]).IsEqualTo("/repo/alpha");
+
+        await Assert.That(SessionPickerOverlay.FormatAge(now.AddSeconds(-20), now)).IsEqualTo("just now");
+        await Assert.That(SessionPickerOverlay.FormatAge(now.AddMinutes(-5), now)).IsEqualTo("5m ago");
+        await Assert.That(SessionPickerOverlay.FormatAge(now.AddHours(-3), now)).IsEqualTo("3h ago");
+        await Assert.That(SessionPickerOverlay.FormatAge(now.AddDays(-2), now)).IsEqualTo("2d ago");
+    }
+
+    [Test]
+    public async Task SessionPicker_ActiveProjectLeads_AndScrollingKeepsSelectionVisible()
+    {
+        var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+        var entries = new List<SessionPickerEntry>
+        {
+            new("active", "Active older", "/repo/zeta", IsActive: true, LastActivityAt: now.AddDays(-5)),
+            new("newest", "Newest elsewhere", "/repo/alpha", LastActivityAt: now.AddDays(-1)),
+        };
+        for (int i = 0; i < 18; i++)
+        {
+            entries.Add(new SessionPickerEntry(
+                $"m{i:00}", $"Many {i:00}", "/repo/many", LastActivityAt: now.AddMinutes(-(i + 1))));
+        }
+
+        var picker = new SessionPickerOverlay { Clock = () => now };
+        picker.Show(entries);
+        await Assert.That(picker.Groups[0]).IsEqualTo("/repo/zeta");
+        await Assert.That(picker.Groups[1]).IsEqualTo("/repo/many");
+        await Assert.That(picker.Groups[2]).IsEqualTo("/repo/alpha");
+
+        var buffer = TestRender.Buffer(90, 14);
+        var viewport = new Rect(0, 0, 90, 14);
+        picker.Paint(buffer, viewport);
+        string firstArt = TestRender.Art(buffer);
+        await Assert.That(firstArt).Contains("20 sessions");
+        await Assert.That(firstArt).Contains("Active older");
+        await Assert.That(firstArt).Contains("1-7 / 23");
+
+        for (int i = 0; i < 8; i++)
+        {
+            _ = picker.HandleKey(KeyEvent.Simple(KeyCode.PageDown));
+        }
+
+        var scrolled = TestRender.Buffer(90, 14);
+        picker.Paint(scrolled, viewport);
+        string scrolledArt = TestRender.Art(scrolled);
+        await Assert.That(scrolledArt).Contains("Many 17");
+        await Assert.That(scrolledArt).Contains("17-23 / 23");
+        await Assert.That(scrolledArt).DoesNotContain("Active older");
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.Home));
+        var home = TestRender.Buffer(90, 14);
+        picker.Paint(home, viewport);
+        string homeArt = TestRender.Art(home);
+        await Assert.That(homeArt).Contains("Active older");
+        await Assert.That(homeArt).Contains("1-7 / 23");
+
+        _ = picker.HandleKey(KeyEvent.Simple(KeyCode.End));
+        var end = TestRender.Buffer(90, 14);
+        picker.Paint(end, viewport);
+        string endArt = TestRender.Art(end);
+        await Assert.That(endArt).Contains("Many 17");
+        await Assert.That(endArt).Contains("17-23 / 23");
+    }
+
+    [Test]
     public async Task SessionPicker_SidebarHeaderClickPath()
     {
         var sidebar = new Rect(78, 0, 42, 23);

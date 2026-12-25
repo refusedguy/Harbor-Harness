@@ -204,8 +204,7 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         // store / registry / diagnostics too passes a prebuilt PanelServices.
         PanelDeps = panelServices
             ?? new PanelServices { Store = _store, Sessions = sessions };
-        Panels = new CellForgePanelRegistry();
-        RegisterBuiltinPanels(Panels);
+        Panels = CellForgePanelRegistry.CreateDefault(PanelDeps.PanelRegistry);
         _mediator = new ChatViewModelMediator(
             ViewModels, () => Screen, IdlePlaceholder, BusyPlaceholder,
             statusVm, chatVm, inputVm);
@@ -226,25 +225,6 @@ public sealed partial class CellForgeTuiRenderer : BaseTuiRenderer
         // Production stdout path applies the detected colour capability on
         // InitializeAsync (test/in-process renderers keep palette state local).
         _applyTerminalColorMode = backend is null;
-    }
-
-    /// <summary>
-    /// CF-E-002: registers the 9 cell-native builtin panels. Slot order mirrors
-    /// <c>SpectreTuiRenderer.RunInteractiveAsync</c> (Alt+1..9 follow registration
-    /// order): help, todo-list, diff-preview, file-tree, token-breakdown,
-    /// diagnostics, logs, session-sidebar, subagents.
-    /// </summary>
-    private static void RegisterBuiltinPanels(CellForgePanelRegistry panels)
-    {
-        panels.Register(new CellForgeHelpPanel()); // Alt+1
-        panels.Register(new CellForgeTodoListPanel()); // Alt+2
-        panels.Register(new CellForgeDiffPreviewPanel()); // Alt+3
-        panels.Register(new CellForgeFileTreePanel()); // Alt+4
-        panels.Register(new CellForgeTokenBreakdownPanel()); // Alt+5
-        panels.Register(new CellForgeDiagnosticsPanel()); // Alt+6
-        panels.Register(new CellForgeLogsPanel()); // Alt+7
-        panels.Register(new CellForgeSessionSidebarPanel()); // Alt+8
-        panels.Register(new CellForgeSubagentsPanel());
     }
 
     // Mediator seam (issue #1556): VM registry resolution and the composer

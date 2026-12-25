@@ -41,8 +41,10 @@ internal interface IReplHost
     IRendererPipeline? RendererPipeline { get; }
 
     /// <summary>
-    ///     Panel registry for the <c>/panels</c> picker (list + toggle).
-    ///     Null in tests — the command stays a silent no-op instead of failing.
+    ///     Panel registry for the <c>/panels</c> picker (list + toggle). The
+    ///     CellForge runner supplies the real builtin+plugin registry; test
+    ///     doubles may return null, in which case the command reports explicit
+    ///     feedback instead of failing silently.
     /// </summary>
     IPanelRegistry? PanelRegistry { get; }
 
