@@ -71,13 +71,27 @@ public sealed class WelcomeInputCardTests
         card.Paint(buffer, new Rect(0, 0, 120, 36), composer);
 
         string art = TestRender.Art(buffer);
-        await Assert.That(art).Contains("HARBOR");
         await Assert.That(art).Contains("model-x");
+        await Assert.That(art).DoesNotContain("HARBOR");
         await Assert.That(art).DoesNotContain("Welcome to Harbor");
         await Assert.That(art).DoesNotContain("modular AI");
         await Assert.That(art).DoesNotContain("cellforge");
         await Assert.That(card.Visible).IsTrue();
         await Assert.That(card.LastLayout.IsValid).IsTrue();
+        Rect logo = card.LastLogoPaint;
+        await Assert.That(logo.Width).IsEqualTo(card.LastLayout.Card.Width);
+        await Assert.That(logo.Height).IsEqualTo(card.LastLayout.Logo.Height);
+        bool sawHalfBlock = false;
+        for (int y = logo.Y; y < logo.Bottom; y++)
+        {
+            for (int x = logo.X; x < logo.Right; x++)
+            {
+                int rune = buffer.Get(x, y).Rune;
+                sawHalfBlock |= rune is 0x2588 or 0x2580 or 0x2584;
+            }
+        }
+
+        await Assert.That(sawHalfBlock).IsTrue();
     }
 
     [Test]
@@ -151,11 +165,69 @@ public sealed class WelcomeInputCardTests
     }
 
     [Test]
+    public async Task Paint_AdaptiveWordmark_FillsCardWidthAtReferenceSizes()
+    {
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard();
+        var arts = new HashSet<string>();
+        foreach ((int w, int h) in new[] { (100, 30), (150, 40), (180, 50) })
+        {
+            var buffer = TestRender.Buffer(w, h);
+            PackedColor sentinel = PackedColor.Rgb(0x12, 0x34, 0x56);
+            buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
+            card.Paint(buffer, new Rect(0, 0, w, h), composer);
+
+            WelcomeOverlayLayout layout = card.LastLayout;
+            Rect logo = card.LastLogoPaint;
+            await Assert.That(logo.Width).IsEqualTo(layout.Card.Width)
+                .Because($"logo at {w}x{h} must fill the {layout.Card.Width}-wide card");
+            await Assert.That(logo.Width).IsEqualTo(layout.Logo.Width);
+            await Assert.That(logo.Height).IsEqualTo(layout.Logo.Height);
+            await Assert.That(logo.X).IsEqualTo(layout.Logo.X);
+            await Assert.That(logo.Y).IsEqualTo(layout.Logo.Y);
+            await Assert.That(TestRender.Art(buffer)).DoesNotContain("HARBOR");
+
+            bool sawInk = false;
+            bool sawTransparent = false;
+            bool sawLeftEdge = false;
+            bool sawRightEdge = false;
+            for (int y = logo.Y; y < logo.Bottom; y++)
+            {
+                for (int x = logo.X; x < logo.Right; x++)
+                {
+                    Cell cell = buffer.Get(x, y);
+                    if (cell.Rune == ' ')
+                    {
+                        sawTransparent = true;
+                        await Assert.That(PackedColor.FromRaw(cell.Bg)).IsEqualTo(sentinel)
+                            .Because($"adaptive wordmark painted a background plate at ({x},{y})");
+                        continue;
+                    }
+
+                    await Assert.That(cell.Rune is 0x2588 or 0x2580 or 0x2584).IsTrue()
+                        .Because($"adaptive wordmark cell ({x},{y}) used rune U+{cell.Rune:X4}");
+                    sawInk = true;
+                    sawLeftEdge |= x == logo.X;
+                    sawRightEdge |= x == logo.Right - 1;
+                }
+            }
+
+            await Assert.That(sawInk).IsTrue();
+            await Assert.That(sawTransparent).IsTrue();
+            await Assert.That(sawLeftEdge).IsTrue();
+            await Assert.That(sawRightEdge).IsTrue();
+            arts.Add(TestRender.Art(buffer));
+        }
+
+        await Assert.That(arts.Count).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task Paint_SmallLogoRect_FallsBackToPlainWordmark()
     {
         var composer = new ComposerController();
         var card = new WelcomeInputCard();
-        foreach ((int w, int h) in new[] { (60, 30), (100, 30), (150, 20) })
+        foreach ((int w, int h) in new[] { (60, 30), (100, 20), (150, 20) })
         {
             var buffer = TestRender.Buffer(w, h);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
@@ -224,6 +296,127 @@ public sealed class WelcomeInputCardTests
     }
 
     [Test]
+    public async Task Wordmark_ChunkyKeepsColorAndBeaconShowsWaveUnderline()
+    {
+        HarborWordmark.SetOverrideForTests(HarborLogoVariant.Chunky);
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard();
+        var buffer = TestRender.Buffer(150, 40);
+        buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+        card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+        Rect chunkyLogo = card.LastLogoPaint;
+        bool chunkyAccent = false;
+        bool chunkyWarning = false;
+        bool chunkyCream = false;
+        for (int y = chunkyLogo.Y; y < chunkyLogo.Y + chunkyLogo.Height - 1; y++)
+        {
+            for (int x = chunkyLogo.X; x < chunkyLogo.Right; x++)
+            {
+                Cell cell = buffer.Get(x, y);
+                if (cell.Rune == ' ')
+                {
+                    continue;
+                }
+
+                PackedColor fg = PackedColor.FromRaw(cell.Fg);
+                PackedColor bg = PackedColor.FromRaw(cell.Bg);
+                await Assert.That(fg == ChatPalette.Muted || bg == ChatPalette.Muted).IsFalse()
+                    .Because($"Chunky should not grey out glyph row {y - chunkyLogo.Y} at column {x - chunkyLogo.X}");
+                chunkyAccent |= fg == ChatPalette.Accent || bg == ChatPalette.Accent;
+                chunkyWarning |= fg == ChatPalette.Warning || bg == ChatPalette.Warning;
+                chunkyCream |= fg == ChatPalette.Text || bg == ChatPalette.Text;
+            }
+        }
+
+        await Assert.That(chunkyAccent).IsTrue();
+        await Assert.That(chunkyWarning).IsTrue();
+        await Assert.That(chunkyCream).IsTrue();
+
+        HarborWordmark.SetOverrideForTests(HarborLogoVariant.Beacon);
+        foreach ((int w, int h) in new[] { (100, 30), (150, 40) })
+        {
+            var waveBuffer = TestRender.Buffer(w, h);
+            waveBuffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
+            card.Paint(waveBuffer, new Rect(0, 0, w, h), composer);
+            Rect beaconLogo = card.LastLogoPaint;
+            int waveY = beaconLogo.Bottom - 1;
+            bool waveAccent = false;
+            bool waveWarning = false;
+            bool waveCream = false;
+            for (int x = beaconLogo.X; x < beaconLogo.Right; x++)
+            {
+                Cell cell = waveBuffer.Get(x, waveY);
+                await Assert.That(cell.Rune).IsNotEqualTo((int)' ')
+                    .Because($"Beacon wave underline must span column {x} at {w}x{h}");
+                await Assert.That(cell.Rune is 0x2588 or 0x2580 or 0x2584).IsTrue();
+                PackedColor fg = PackedColor.FromRaw(cell.Fg);
+                PackedColor bg = PackedColor.FromRaw(cell.Bg);
+                waveAccent |= fg == ChatPalette.Accent || bg == ChatPalette.Accent;
+                waveWarning |= fg == ChatPalette.Warning || bg == ChatPalette.Warning;
+                waveCream |= fg == ChatPalette.Text || bg == ChatPalette.Text;
+            }
+
+            await Assert.That(waveAccent).IsTrue();
+            await Assert.That(waveWarning).IsTrue();
+            await Assert.That(waveCream).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task Wordmark_AllVariantsAdaptAcrossReferenceSizes()
+    {
+        HarborLogoVariant[] variants =
+        [
+            HarborLogoVariant.Flat,
+            HarborLogoVariant.Extruded,
+            HarborLogoVariant.Chunky,
+            HarborLogoVariant.Beacon,
+        ];
+        var composer = new ComposerController();
+        var card = new WelcomeInputCard();
+        foreach (HarborLogoVariant variant in variants)
+        {
+            HarborWordmark.SetOverrideForTests(variant);
+            foreach ((int w, int h) in new[] { (100, 30), (150, 40), (180, 50) })
+            {
+                var buffer = TestRender.Buffer(w, h);
+                PackedColor sentinel = PackedColor.Rgb(0x21, 0x43, 0x65);
+                buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
+                card.Paint(buffer, new Rect(0, 0, w, h), composer);
+                WelcomeOverlayLayout layout = card.LastLayout;
+                Rect logo = card.LastLogoPaint;
+                await Assert.That(logo.Width).IsEqualTo(layout.Card.Width);
+                await Assert.That(logo.Height).IsEqualTo(layout.Logo.Height);
+                await Assert.That(TestRender.Art(buffer)).DoesNotContain("HARBOR");
+
+                bool sawInk = false;
+                bool sawTransparent = false;
+                for (int y = logo.Y; y < logo.Bottom; y++)
+                {
+                    for (int x = logo.X; x < logo.Right; x++)
+                    {
+                        Cell cell = buffer.Get(x, y);
+                        if (cell.Rune == ' ')
+                        {
+                            sawTransparent = true;
+                            await Assert.That(PackedColor.FromRaw(cell.Bg)).IsEqualTo(sentinel)
+                                .Because($"{variant} painted a plate at {w}x{h} ({x},{y})");
+                            continue;
+                        }
+
+                        await Assert.That(cell.Rune is 0x2588 or 0x2580 or 0x2584).IsTrue()
+                            .Because($"{variant} at {w}x{h} cell ({x},{y}) used U+{cell.Rune:X4}");
+                        sawInk = true;
+                    }
+                }
+
+                await Assert.That(sawInk).IsTrue();
+                await Assert.That(sawTransparent).IsTrue();
+            }
+        }
+    }
+
+    [Test]
     public async Task Wordmark_VariantEnvResolvesWithFlatDefault()
     {
         int wordmarkWidth = HarborWordmark.Width;
@@ -283,22 +476,25 @@ public sealed class WelcomeInputCardTests
     [Test]
     public async Task PixelWordmark_Paint_IsAllocationFree()
     {
-        var buffer = TestRender.Buffer(HarborWordmark.Width, HarborWordmark.Height);
-        var logo = new Rect(0, 0, HarborWordmark.Width, HarborWordmark.Height);
-        for (int i = 0; i < 8; i++)
+        foreach ((int w, int h) in new[] { (28, 3), (42, 4), (50, 4) })
         {
-            HarborWordmark.Paint(buffer, logo);
-        }
+            var buffer = TestRender.Buffer(w, h);
+            var logo = new Rect(0, 0, w, h);
+            for (int i = 0; i < 8; i++)
+            {
+                HarborWordmark.Paint(buffer, logo);
+            }
 
-        GC.WaitForPendingFinalizers();
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 40; i++)
-        {
-            HarborWordmark.Paint(buffer, logo);
-        }
+            GC.WaitForPendingFinalizers();
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 40; i++)
+            {
+                HarborWordmark.Paint(buffer, logo);
+            }
 
-        long after = GC.GetAllocatedBytesForCurrentThread();
-        await Assert.That(after - before).IsEqualTo(0);
+            long after = GC.GetAllocatedBytesForCurrentThread();
+            await Assert.That(after - before).IsEqualTo(0);
+        }
     }
 
     [Test]

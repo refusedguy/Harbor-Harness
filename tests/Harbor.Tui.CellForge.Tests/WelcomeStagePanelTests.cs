@@ -119,12 +119,13 @@ public sealed class WelcomeStagePanelTests
             await Assert.That(Math.Abs(left - right) <= 1).IsTrue();
             await Assert.That(layout.Logo.Bottom <= layout.Card.Y).IsTrue();
             string art = TestRender.Art(buffer);
-            if (layout.Logo.Width >= 42 && layout.Logo.Height >= 4)
+            if (layout.Logo.Width >= HarborWordmark.MinimumWidth
+                && layout.Logo.Height >= HarborWordmark.MinimumHeight)
             {
                 await Assert.That(art).DoesNotContain("HARBOR");
                 Rect logoPaint = panel.InputCard.LastLogoPaint;
-                await Assert.That(logoPaint.Width).IsEqualTo(42);
-                await Assert.That(logoPaint.Height).IsEqualTo(4);
+                await Assert.That(logoPaint.Width).IsEqualTo(layout.Logo.Width);
+                await Assert.That(logoPaint.Height).IsEqualTo(layout.Logo.Height);
                 await Assert.That(logoPaint.X >= layout.Logo.X && logoPaint.Right <= layout.Logo.Right).IsTrue();
                 await Assert.That(logoPaint.Y >= layout.Logo.Y && logoPaint.Bottom <= layout.Logo.Bottom).IsTrue();
                 bool halfBlock = false;
