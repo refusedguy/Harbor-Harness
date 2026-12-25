@@ -22,10 +22,10 @@ public readonly record struct HermitSignalLayer(string Id, string Hook, bool Ani
 
 /// <summary>
 /// Clean pixel-art underwater night cutaway: chunky stepped surface waves,
-/// stippled moonlit light shafts and caustics, a small attached-tower
+/// flat cel moonlit light shafts and caustic ribbons, a small attached-tower
 /// submarine crossing the upper water, blocky fish and kelp, and a right
 /// tidepool shelf carrying a radio and the Hermit-Shell mascot as the hero.
-/// The centered stack zone stays a calm dark water pocket.
+/// The centered stack zone stays a calm horizontal water band.
 /// </summary>
 public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 {
@@ -262,7 +262,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         Rect dest = ScaleRect(HeroPlacement, canvas.Width, canvas.Height);
         dest = new Rect(dest.X, dest.Y + (int)MathF.Round(bobDesign * view.Sy), dest.Width, dest.Height);
 
-        Gradients.FillRadial(canvas, view.X(640f), view.Y(274f), view.Rad(128f), A(0xFF56D5C6u, 0.12f), A(0xFF56D5C6u, 0f));
+        Gradients.FillRadial(canvas, view.X(640f), view.Y(274f), view.Rad(108f), A(0xFF56D5C6u, 0.09f), A(0xFF56D5C6u, 0f));
         FillEllipse(canvas, view, 640f, 342f + bobDesign, 80f, 7.5f, A(0xFF030812u, 0.55f));
 
         var scene = new MascotHiResScene(
@@ -510,43 +510,38 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         float turn = MathF.Round(motion.CausticPhase * 48f) / 48f;
         float phase = turn * MathF.Tau;
         bool pulseHigh = MathF.Sin(phase) >= 0f;
-        int outerLevel = pulseHigh ? 6 : 5;
-        int coreLevel = pulseHigh ? 5 : 4;
         uint outerColor = light > 0.5f ? 0xFF5ABCC2u : 0xFF37848Eu;
+        uint midColor = light > 0.5f ? 0xFF8FD8D2u : 0xFF5E9CA4u;
         uint coreColor = light > 0.5f ? 0xFFC7EEE4u : 0xFF8FCBC4u;
-        Span<ShapePoint> outer = stackalloc ShapePoint[4];
-        Span<ShapePoint> core = stackalloc ShapePoint[4];
+        uint outerFill = A(outerColor, pulseHigh ? 0.15f : 0.11f);
+        uint midFill = A(midColor, pulseHigh ? 0.18f : 0.13f);
+        uint coreFill = A(coreColor, pulseHigh ? 0.28f : 0.20f);
+        Span<ShapePoint> band = stackalloc ShapePoint[4];
         for (int i = 0; i < Shafts.Length; i++)
         {
             (float x, float width, float lean) = Shafts[i];
             float sway = px.SnapX(MathF.Sin(phase + (i * 1.3f)) * 5f);
-            float bottomY = 340f;
-            outer[0] = new ShapePoint(x + sway, 60f);
-            outer[1] = new ShapePoint(x + width + sway, 60f);
-            outer[2] = new ShapePoint(x + lean + (width * 1.45f) + sway, bottomY);
-            outer[3] = new ShapePoint(x + lean + sway, bottomY);
-            px.FillPolygonDither(outer, outerColor, outerLevel, 0);
-
-            float inset = width * 0.32f;
-            core[0] = new ShapePoint(x + inset + sway, 60f);
-            core[1] = new ShapePoint(x + width - inset + sway, 60f);
-            core[2] = new ShapePoint(x + lean + (width * 1.12f) + sway, bottomY);
-            core[3] = new ShapePoint(x + lean + (width * 0.32f) + sway, bottomY);
-            px.FillPolygonDither(core, coreColor, coreLevel, 2);
-
-            for (int k = 0; k < 4; k++)
-            {
-                float y = 106f + (k * 52f);
-                float t = (y - 60f) / (bottomY - 60f);
-                float left = x + (lean * t) + (inset * (1f - t)) + sway;
-                float span = (width - (inset * 2f)) * (1f - (0.28f * t));
-                float dashFrac = 0.45f + (0.16f * MathF.Sin(phase + k + i));
-                int dashCols = Math.Max(1, (int)MathF.Round(span * dashFrac / px.CellW));
-                int leftCol = px.BlockX(left + ((span * (1f - dashFrac)) * 0.5f));
-                int yRow = px.BlockY(y);
-                px.FillBlockRect(leftCol, yRow, leftCol + dashCols, yRow + 1, coreColor);
-            }
+            DrawShaftBand(px, band, x, width, lean, 1.0f, sway, outerFill);
+            DrawShaftBand(px, band, x, width, lean, 0.66f, sway, midFill);
+            DrawShaftBand(px, band, x, width, lean, 0.34f, sway, coreFill);
         }
+    }
+
+    private static void DrawShaftBand(
+        in PixelPainter px, Span<ShapePoint> band, float x, float width, float lean, float fraction, float sway, uint color)
+    {
+        const float TopY = 60f;
+        const float BottomY = 340f;
+        const float Spread = 1.45f;
+        float topHalf = width * 0.5f * fraction;
+        float topCx = x + (width * 0.5f);
+        float bottomHalf = width * Spread * 0.5f * fraction;
+        float bottomCx = x + lean + (width * Spread * 0.5f);
+        band[0] = new ShapePoint(topCx - topHalf + sway, TopY);
+        band[1] = new ShapePoint(topCx + topHalf + sway, TopY);
+        band[2] = new ShapePoint(bottomCx + bottomHalf + sway, BottomY);
+        band[3] = new ShapePoint(bottomCx - bottomHalf + sway, BottomY);
+        px.FillPolygon(band, color);
     }
 
     private static void DrawCaustics(in PixelPainter px, float light, HermitSignalMotion motion)
@@ -558,42 +553,44 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
         float turn = MathF.Round(motion.CausticPhase * 48f) / 48f;
         float phase = turn * MathF.Tau;
-        bool pulseHigh = MathF.Sin(phase) >= 0f;
-        int density = light > 0.5f ? 3 : 2;
-        uint patchA = light > 0.5f ? 0xFF3F99A0u : 0xFF2C6F78u;
-        uint patchB = light > 0.5f ? 0xFF6DAE72u : 0xFF4C815Eu;
-        px.FillEllipseDither(150f, 118f, 70f, 50f, patchA, density + (pulseHigh ? 1 : 0), 0);
-        px.FillEllipseDither(360f, 104f, 82f, 56f, patchB, density + (pulseHigh ? 0 : 1), 2);
-        px.FillEllipseDither(655f, 140f, 72f, 52f, patchA, density + (pulseHigh ? 0 : 1), 1);
-
-        uint lineBright = light > 0.5f ? 0xFF6BC4C0u : 0xFF4A9098u;
-        uint lineDim = light > 0.5f ? 0xFF3E8E98u : 0xFF2E6878u;
-        int patternOffset = (int)MathF.Round(turn * 24f);
+        uint lineBright = light > 0.5f ? 0xFF5FBAB4u : 0xFF4A9098u;
+        uint lineMid = light > 0.5f ? 0xFF3E9290u : 0xFF347783u;
+        uint lineDim = light > 0.5f ? 0xFF2F7E84u : 0xFF255F6Au;
+        uint glint = light > 0.5f ? 0xFF9ADFD6u : 0xFF6BAAB0u;
         for (int band = 0; band < 3; band++)
         {
-            float baseY = 96f + (band * 38f);
-            uint color = band == 0 ? lineBright : lineDim;
-            for (int col = 4; col < px.Cols - 4; col += 2)
+            float baseY = 96f + (band * 42f);
+            uint color = band == 0 ? lineBright : band == 1 ? lineMid : lineDim;
+            float amp = band == 0 ? 5f : 7f;
+            for (int col = 3; col < px.Cols - 3; col += 9)
             {
                 float x = px.DesignX(col);
-                float y = baseY
-                    + (MathF.Sin((x * 0.028f) + phase + (band * 1.1f)) * 6f)
-                    + (MathF.Sin((x * 0.061f) - (phase * 0.6f)) * 2.4f);
-                if (((col + patternOffset + band) & 3) >= 2)
+                float gap = MathF.Sin((x * 0.021f) - phase + (band * 1.7f));
+                if (gap > 0.45f)
                 {
                     continue;
                 }
 
+                float y = baseY
+                    + (MathF.Sin((x * 0.028f) + phase + (band * 1.1f)) * amp)
+                    + (MathF.Sin((x * 0.061f) - (phase * 0.6f)) * 2.2f);
                 int row = px.BlockY(y);
-                px.FillBlockRect(col, row, col + 2, row + 1, color);
+                int run = 5 + (((col + (band * 2)) / 3) % 3);
+                px.FillBlockRect(col, row, col + run, row + 1, color);
+                if (band == 0 && ((col / 9) & 1) == 0)
+                {
+                    px.FillBlockRect(col + 1, row - 1, col + 3, row, glint);
+                }
             }
         }
     }
 
     private static void DrawPocket(in PixelPainter px)
     {
-        px.FillEllipseDither(373f, 312f, 196f, 104f, 0xFF050916u, 10, 0);
-        px.FillEllipseDither(373f, 312f, 132f, 70f, 0xFF030812u, 12, 0);
+        // Calm horizontal water band behind the centered stack instead of an oval plate.
+        px.FillRect(0f, 258f, BaseWidth, 96f, 0xFF071528u);
+        px.DitherSeam(258f, 8f, 0xFF0A2942u, 0xFF071528u);
+        px.DitherSeam(354f, 8f, 0xFF071528u, 0xFF081E34u);
     }
 
     private static void DrawFish(in PixelPainter px, HermitSignalMotion motion)
@@ -672,7 +669,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             new(0f, 360f),
         ];
         px.FillPolygon(leftTop, 0xFF0C2438u);
-        px.FillEllipseDither(92f, 366f, 110f, 22f, 0xFF071A2Du, 5, 0);
+        px.FillEllipse(92f, 366f, 104f, 20f, 0xFF071A2Du);
 
         Span<ShapePoint> ridge =
         [
@@ -785,7 +782,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         px.StrokePolyline(tickA, 0xFF2E6B78u, 2.4f);
         Span<ShapePoint> tickB = [new(676f, 386f), new(712f, 382f)];
         px.StrokePolyline(tickB, 0xFF2E6B78u, 2.4f);
-        px.FillEllipseDither(668f, 392f, 74f, 22f, 0xFF030B14u, 5, 0);
+        px.FillEllipse(668f, 392f, 70f, 20f, A(0xFF030B14u, 0.45f));
 
         const float PoolCx = 648f;
         const float PoolCy = 375f;
@@ -821,9 +818,11 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
         if (light > 0.01f)
         {
-            int glow = light > 0.5f ? 4 : 3;
-            px.FillEllipseDither(sx, sy, 104f, 54f, 0xFF2E8B96u, glow, 0);
-            px.FillEllipseDither(sx + 67f, sy + 1f, 40f, 30f, 0xFFD89A4Au, glow + 1, 2);
+            float glow = light > 0.5f ? 1f : 0.65f;
+            px.FillEllipse(sx, sy, 100f, 50f, A(0xFF2E8B96u, 0.12f * glow));
+            px.FillEllipse(sx, sy, 82f, 39f, A(0xFF2E8B96u, 0.12f * glow));
+            px.FillEllipse(sx + 67f, sy + 1f, 36f, 26f, A(0xFFD89A4Au, 0.20f * glow));
+            px.FillEllipse(sx + 67f, sy + 1f, 24f, 17f, A(0xFFF6C86Eu, 0.20f * glow));
         }
 
         px.StrokeLine(sx - 80f, sy, sx - 112f, sy, Ink, 8f);
@@ -897,7 +896,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         px.FillCapsule(sx - 63f, sy - 21f, 126f, 43f, 0xFF184C63u);
         px.FillCapsule(sx - 59f, sy - 20f, 118f, 11f, 0xFF2B7180u);
         px.FillCapsule(sx - 57f, sy + 9f, 114f, 10f, 0xFF0A2439u);
-        px.FillEllipseDither(sx + 4f, sy + 12f, 54f, 10f, 0xFF071C31u, 5, 0);
+        px.FillEllipse(sx + 4f, sy + 12f, 48f, 8f, 0xFF071C31u);
 
         Span<ShapePoint> topLine =
         [
@@ -953,14 +952,15 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         if (light > 0.01f)
         {
             bool flickHigh = motion.RadioFlicker >= 0.5f;
-            int lvl = light > 0.5f ? (flickHigh ? 5 : 4) : 3;
-            px.FillEllipseDither(Cx - 6f, Cy - 2f, 90f, 58f, 0xFFD98C44u, lvl, 0);
-            px.FillEllipseDither(Cx - 14f, Cy, 48f, 38f, 0xFF2E8B96u, lvl + 1, 2);
+            float boost = light > 0.5f ? (flickHigh ? 1f : 0.82f) : 0.5f;
+            px.FillEllipse(Cx - 6f, Cy - 2f, 86f, 54f, A(0xFFD98C44u, 0.10f * boost));
+            px.FillEllipse(Cx - 6f, Cy - 2f, 66f, 41f, A(0xFFD98C44u, 0.10f * boost));
+            px.FillEllipse(Cx - 14f, Cy, 40f, 31f, A(0xFF2E8B96u, 0.14f * boost));
         }
 
-        px.FillEllipse(Cx + 1f, Cy + 22f, 32f, 6.8f, 0xFF030B14u);
-        int underLevel = motion.RadioFlicker >= 0.5f ? 5 : 4;
-        px.FillEllipseDither(Cx, Cy + 22f, 44f, 7.5f, 0xFFD98545u, underLevel, 0);
+        px.FillEllipse(Cx + 1f, Cy + 22f, 30f, 6.2f, 0xFF030B14u);
+        float underGlow = motion.RadioFlicker >= 0.5f ? 0.18f : 0.12f;
+        px.FillEllipse(Cx, Cy + 22f, 38f, 6.5f, A(0xFFD98545u, underGlow));
 
         ShapePoint handle0 = T(-15f, -19f);
         ShapePoint handle1 = T(-15f, -36f);
