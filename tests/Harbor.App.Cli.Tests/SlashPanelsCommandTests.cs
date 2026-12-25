@@ -234,7 +234,7 @@ public class SlashPanelsCommandTests
         CommandItem help = rig.Runner._palette.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.Detail).Contains("hidden");
-        await Assert.That(help.Detail).Contains("Alt+1");
+        await Assert.That(help.Shortcut).IsEqualTo("Alt+1");
 
         PaletteKeys.Type(rig.Runner._palette, "token");
         await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
@@ -254,7 +254,7 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
-        await Assert.That(token.Detail).Contains("visible");
+        await Assert.That(token.Detail).Contains("focused");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
@@ -498,5 +498,131 @@ public class SlashPanelsCommandTests
         string enabled = PluginsPanelCommand.ToggleTarget("/p/Alpha.cs.disabled", out bool enabling);
         await Assert.That(enabling).IsFalse();
         await Assert.That(enabled).IsEqualTo("/p/Alpha.cs");
+    }
+
+    private static async Task RenderAsync(ReplTestRig rig)
+    {
+        var renderer = new ReplFrameRenderer(rig.Runner);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+    }
+
+    private static async Task CommitPanelsSelectionAsync(
+        ReplTestRig rig, string filter, string expectedId)
+    {
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        PaletteKeys.Type(rig.Runner._palette, filter);
+        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
+        await Assert.That(rig.Runner._palette.Results[0].Id).IsEqualTo(expectedId);
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = rig.Runner._palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+    }
+
+    [Test]
+    public async Task Panels_Enter_OnWelcome_OpensFocusedPanelInWorkspaceLayout_AndClosesItBackToWelcome()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Runner.EnableWelcomeSplash("model: test-model");
+
+        await RenderAsync(rig);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+
+        await CommitPanelsSelectionAsync(rig, "token", "token-breakdown");
+
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+            .IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("token-breakdown");
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("token-breakdown");
+
+        await RenderAsync(rig);
+
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Timeline.Rect.Height).IsGreaterThan(0);
+        await Assert.That(rig.Screen.Composer.Rect.Height).IsGreaterThan(0);
+        await Assert.That(rig.Screen.Status.Rect.Height).IsEqualTo(1);
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Rect.Height).IsEqualTo(10);
+        await Assert.That(dock.Rect.Y + dock.Rect.Height)
+            .IsLessThanOrEqualTo(rig.Screen.Composer.Rect.Y);
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
+
+        // The picker reports the focused state, and Enter again closes the
+        // panel and returns the empty session to Welcome.
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
+        await Assert.That(token.Detail).Contains("focused");
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = rig.Runner._palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+            .IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+
+        await RenderAsync(rig);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+    }
+
+    [Test]
+    public async Task Panels_Enter_OnWorkspace_OpensFocusesSwitchesAndClosesPanel()
+    {
+        using var rig = ReplTestRig.Create();
+        rig.Bridge.AppendSystemLine("existing line");
+
+        await RenderAsync(rig);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+
+        await CommitPanelsSelectionAsync(rig, "logs", "logs");
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+            .IsEqualTo(TuiPanelState.Focused);
+        await RenderAsync(rig);
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("logs");
+        await Assert.That(dock.Rect.Height).IsEqualTo(10);
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Logs");
+
+        // Opening another panel focuses it and swaps the single dock slot.
+        await CommitPanelsSelectionAsync(rig, "todo-list", "todo-list");
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+            .IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+            .IsEqualTo(TuiPanelState.Visible);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("todo-list");
+        await RenderAsync(rig);
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Placement).IsEqualTo(TuiPanelPlacement.Right);
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("todo-list");
+        await Assert.That(rig.Screen.Composer.Rect.Height).IsGreaterThan(0);
+
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        CommandItem todo = rig.Runner._palette.Results.Single(i => i.Id == "todo-list");
+        await Assert.That(todo.Detail).Contains("focused");
+        PaletteKeys.Type(rig.Runner._palette, "todo-list");
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = rig.Runner._palette.TakePendingCommit();
+        await Assert.That(pending).IsNotNull();
+        await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+            .IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
+        // Logs stayed visible, so closing the focused panel hands the single
+        // dock slot back to it instead of leaving an empty dock.
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("logs");
+
+        await CommitPanelsSelectionAsync(rig, "logs", "logs");
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+            .IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
+        await RenderAsync(rig);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
     }
 }

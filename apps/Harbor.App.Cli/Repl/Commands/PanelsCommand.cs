@@ -51,9 +51,14 @@ internal sealed class PanelsCommand : IReplCommand
         for (int i = 0; i < view.Providers.Count; i++)
         {
             var p = view.Providers[i];
-            string state = view.GetState(p.Id) == TuiPanelState.Hidden ? "hidden" : "visible";
-            string slot = i < 9 ? $" · Alt+{i + 1}" : string.Empty;
-            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}{slot}", string.Empty, "Panels"));
+            string state = view.GetState(p.Id) switch
+            {
+                TuiPanelState.Focused => "focused",
+                TuiPanelState.Hidden => "hidden",
+                _ => "visible",
+            };
+            string shortcut = i < 9 ? $"Alt+{i + 1}" : string.Empty;
+            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}", shortcut, "Panels"));
         }
 
         host.Palette.PushFrame(new PaletteFrame(
