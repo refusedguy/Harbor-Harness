@@ -364,9 +364,11 @@ internal sealed class SessionSwitchManager(
                 session.Id,
                 session.Title,
                 session.Directory,
-                $"{session.ProviderId}/{session.Model} · {shortId}",
+                shortId,
                 string.Equals(session.Id, activeId, StringComparison.Ordinal),
-                session.UpdatedAt));
+                session.UpdatedAt,
+                session.Metadata.MessageCount,
+                $"{session.ProviderId}/{session.Model}"));
         }
 
         runner.ShowSessionPicker(entries);

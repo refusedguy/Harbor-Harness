@@ -15,12 +15,12 @@ namespace Harbor.Tui.CellForge.Panels;
 ///     seeded via <see cref="AppMsg.SeedPanels" />.
 /// </summary>
 /// <remarks>
-///     Infrastructure only: this class does NOT register the 7 SpectreTui
-///     builtins (help/logs/diagnostics/diff-preview/file-tree/todo-list/
-///     token-breakdown). Callers register providers through
+///     <see cref="CreateDefault" /> registers the 9 cell-native builtins in
+///     Spectre Alt+1..9 slot order and folds in any host-registered plugin
+///     panels. Callers may also register providers through
 ///     <see cref="Registry" /> (or <see cref="Register" />) and then call
 ///     <see cref="EnsureSeeded" /> so the reducer becomes the single source
-///     of truth. Existing widgets and <c>CellForgeTuiRenderer</c> are untouched.
+///     of truth.
 /// </remarks>
 public sealed class CellForgePanelRegistry
 {
@@ -28,6 +28,46 @@ public sealed class CellForgePanelRegistry
     public CellForgePanelRegistry()
         : this(new PanelRegistry())
     {
+    }
+
+    /// <summary>
+    ///     Create an owner pre-loaded with the 9 cell-native builtin panels
+    ///     (Alt+1..9 slot order) plus any panels already registered in the
+    ///     host-supplied <paramref name="hostRegistry" />.
+    /// </summary>
+    public static CellForgePanelRegistry CreateDefault(IPanelRegistry? hostRegistry = null)
+    {
+        var owner = new CellForgePanelRegistry();
+        RegisterBuiltins(owner);
+        if (hostRegistry is not null)
+        {
+            var external = hostRegistry.All;
+            for (int i = 0; i < external.Count; i++)
+            {
+                owner.Register(external[i]);
+            }
+        }
+
+        return owner;
+    }
+
+    /// <summary>
+    ///     Registers the 9 cell-native builtin panels in the pinned Spectre
+    ///     Alt+1..9 slot order: help, todo-list, diff-preview, file-tree,
+    ///     token-breakdown, diagnostics, logs, session-sidebar, subagents.
+    /// </summary>
+    public static void RegisterBuiltins(CellForgePanelRegistry panels)
+    {
+        Ensure.NotNull(panels);
+        panels.Register(new CellForgeHelpPanel()); // Alt+1
+        panels.Register(new CellForgeTodoListPanel()); // Alt+2
+        panels.Register(new CellForgeDiffPreviewPanel()); // Alt+3
+        panels.Register(new CellForgeFileTreePanel()); // Alt+4
+        panels.Register(new CellForgeTokenBreakdownPanel()); // Alt+5
+        panels.Register(new CellForgeDiagnosticsPanel()); // Alt+6
+        panels.Register(new CellForgeLogsPanel()); // Alt+7
+        panels.Register(new CellForgeSessionSidebarPanel()); // Alt+8
+        panels.Register(new CellForgeSubagentsPanel());
     }
 
     /// <summary>Create an owner around a host-supplied registry (tests / DI).</summary>

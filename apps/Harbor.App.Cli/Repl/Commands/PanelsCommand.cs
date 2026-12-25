@@ -28,10 +28,20 @@ internal sealed class PanelsCommand : IReplCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
         var registry = host.PanelRegistry;
-        if (registry is null)
+        if (registry is null || registry.All.Count == 0)
         {
-            // Tests-only path: production hosts always compose a registry.
-            // Stay silent (no Bridge dependency) instead of failing.
+            string reason = registry is null
+                ? "panel registry unavailable in this host"
+                : "no panels are registered";
+            host.Palette.PushFrame(new PaletteFrame(
+                "Panels", "panels",
+                [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")],
+                OnCommitAsync: (_, _) =>
+                {
+                    host.Palette.Hide();
+                    host.WakeUp();
+                    return Task.CompletedTask;
+                }));
             host.WakeUp();
             return Task.CompletedTask;
         }
@@ -42,7 +52,8 @@ internal sealed class PanelsCommand : IReplCommand
         {
             var p = view.Providers[i];
             string state = view.GetState(p.Id) == TuiPanelState.Hidden ? "hidden" : "visible";
-            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}", string.Empty, "Panels"));
+            string slot = i < 9 ? $" · Alt+{i + 1}" : string.Empty;
+            items.Add(new CommandItem(p.Id, p.Title, $"{p.Id} · {state}{slot}", string.Empty, "Panels"));
         }
 
         host.Palette.PushFrame(new PaletteFrame(
@@ -54,7 +65,16 @@ internal sealed class PanelsCommand : IReplCommand
 
     private static Task ToggleAsync(IReplHost host, CommandItem selected, CancellationToken ct)
     {
+        bool wasHidden = !host.Store.State.Ui.PanelStates.TryGetValue(selected.Id, out TuiPanelState state)
+            || state == TuiPanelState.Hidden;
         host.Store.Dispatch(new AppMsg.TogglePanel(selected.Id));
+        if (wasHidden)
+        {
+            // Single-active-panel layout: focus the newly opened panel so it
+            // is the arbiter winner and actually appears in the dock.
+            host.Store.Dispatch(new AppMsg.FocusPanel(selected.Id));
+        }
+
         host.Palette.Hide();
         host.WakeUp();
         return Task.CompletedTask;

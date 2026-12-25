@@ -2,6 +2,7 @@ using Harbor.Abstractions.Extensions;
 using Harbor.Abstractions.Sessions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Overlays;
+using Harbor.Ui.Framework.Projection;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
@@ -116,27 +117,45 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
+        string activeId = host is ISessionPickerHost sessionHost ? sessionHost.CurrentSessionId : string.Empty;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         var sessionItems = new List<CommandItem>();
         foreach (var s in result.Value)
         {
-            int msgCount = 0;
-            var msgs = await store.GetMessagesAsync(s.Id, ct).ConfigureAwait(false);
-            if (msgs.IsSuccess)
+            int msgCount = s.Metadata.MessageCount;
+            if (msgCount == 0)
             {
-                msgCount = msgs.Value.Count;
-            }
-            else
-            {
-                // The picker stays usable when one row's count cannot be read.
-                msgCount = 0;
+                var msgs = await store.GetMessagesAsync(s.Id, ct).ConfigureAwait(false);
+                if (msgs.IsSuccess)
+                {
+                    msgCount = msgs.Value.Count;
+                }
+                else
+                {
+                    // The picker stays usable when one row's count cannot be read.
+                    msgCount = 0;
+                }
             }
 
-            sessionItems.Add(new CommandItem(
-                s.Id,
-                s.Title,
-                $"{s.ProviderId}/{s.Model} · {msgCount} {(msgCount == 1 ? "msg" : "msgs")} · {s.Id[..Math.Min(8, s.Id.Length)]}",
-                string.Empty,
-                DateBucket(s.UpdatedAt)));
+            bool isCurrent = string.Equals(s.Id, activeId, StringComparison.Ordinal);
+            string shortId = s.Id[..Math.Min(8, s.Id.Length)];
+            string age = SessionPickerOverlay.FormatAge(s.UpdatedAt, now);
+            string directory = SideBarDirectory.TailTruncate(s.Directory, 24) ?? string.Empty;
+            string title = isCurrent
+                ? "● " + TitleOrFallback(s.Title)
+                : TitleOrFallback(s.Title);
+            string detail = $"{s.ProviderId}/{s.Model} · {msgCount} {(msgCount == 1 ? "msg" : "msgs")} · {age} · {shortId}";
+            if (directory.Length > 0)
+            {
+                detail += $" · {directory}";
+            }
+
+            if (isCurrent)
+            {
+                detail = "current · " + detail;
+            }
+
+            sessionItems.Add(new CommandItem(s.Id, title, detail, string.Empty, DateBucket(s.UpdatedAt)));
         }
 
         host.Palette.PushFrame(new PaletteFrame(
@@ -149,6 +168,9 @@ internal sealed class SessionsCommand : IReplCommand
     // sorts empty-query results by group, then title). Single source of truth
     // lives in SessionTreeModel so the tree panel groups identically.
     private static string DateBucket(DateTimeOffset ts) => SessionTreeModel.DateBucket(ts);
+
+    private static string TitleOrFallback(string? title) =>
+        string.IsNullOrWhiteSpace(title) ? "(untitled)" : title.Trim();
 
     private static async Task SwitchAsync(IReplHost host, CommandItem sessionItem, CancellationToken ct)
     {
