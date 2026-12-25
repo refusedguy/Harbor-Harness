@@ -68,9 +68,11 @@ public readonly record struct BosunNightWatchLayerMotion(
     bool ReducedMotionStatic);
 
 /// <summary>
-/// Cel-shaded night harbor: Bosun-Cat keeps watch as a large clean hero on a
-/// simple wooden pier in the right foreground under a hanging amber lantern,
+/// Chunky pixel-art night harbor: Bosun-Cat keeps watch as a large clean hero on
+/// a simple wooden pier in the right foreground under a hanging amber lantern,
 /// while the left opens onto moonlit sea, cloud banks and a far lighthouse.
+/// The background is painted on a coarse pixel grid with hard cel bands, ink
+/// contours and chunky ordered-dither seams to match the approved mascot.
 /// The centered stack zone (columns 54-95, rows 26-34) stays a calm dark pocket.
 /// The root bakes in no text, logo, input, glitch, CRT or tear effects.
 /// Keep-out rectangles use reference terminal cells (150 by 40).
@@ -135,12 +137,10 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         0.632f, 0.662f, 0.696f, 0.735f, 0.780f, 0.832f, 0.892f, 0.960f, 1.000f,
     ];
 
-    private static readonly int[] SparkDx = [-18, 15, 24, -25, -8, 10];
-    private static readonly int[] SparkDy = [-37, -28, 4, 8, -45, 26];
-
     private readonly MascotLayer _mascot = new();
-    private Canvas? _bloomScratch;
-    private uint[]? _bloomRows;
+    private Canvas? _gridScratch;
+
+    private const uint Ink = 0xFF030A14u;
 
     /// <inheritdoc />
     public Rect GetMascotCellRect(int cols, int rows) => ScaleCellRect(new Rect(100, 18, 45, 22), cols, rows);
@@ -291,181 +291,72 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         float beamScale = LighthouseBeamScale(frame);
         float shimmer = WaterShimmer(frame);
         float waterPhase = WaterPhase(frame);
-        int swayPx = (int)MathF.Round(LanternSway(frame) * w);
+        int block = PixelBlockSize(w, h);
+        int gw = Math.Max(1, (w + block - 1) / block);
+        int gh = Math.Max(1, (h + block - 1) / block);
+        int swayG = (int)MathF.Round(LanternSway(frame) * gw);
         Rect stackPx = CellToPixel(StackCellRect, w, h);
         Rect logoPx = CellToPixel(LogoCellRect, w, h);
         Rect hintsPx = CellToPixel(HintsCellRect, w, h);
         Rect mascotDest = GetMascotPixelRect(w, h, BosunBob(frame) * mascotI);
-        int horizonY = Y(h, 0.555f);
-        int moonCx = X(w, 0.195f);
-        int moonCy = Y(h, 0.255f);
-        int moonR = Math.Max(4, (int)(0.052f * w));
+        Rect stackG = ToGridRect(stackPx, block);
+        Rect logoG = ToGridRect(logoPx, block);
+        Rect hintsG = ToGridRect(hintsPx, block);
+        Rect mascotG = ToGridRect(mascotDest, block);
 
-        // Cel sky: four flat indigo-to-teal tonal bands with ordered-dither seams.
-        int skyBandA = Y(h, 0.130f);
-        int skyBandB = Y(h, 0.270f);
-        int skyBandC = Y(h, 0.400f);
-        uint skyUpper = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.22f);
-        uint skyMid = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.46f);
-        uint skyNear = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.70f);
-        int bandRows = Math.Max(2, h / 96);
-        Shapes.FillRect(canvas, new Rect(0, 0, w, Math.Max(1, skyBandA)), pal.SkyTop);
-        Shapes.FillRect(canvas, new Rect(0, skyBandA, w, Math.Max(1, skyBandB - skyBandA)), skyUpper);
-        Shapes.FillRect(canvas, new Rect(0, skyBandB, w, Math.Max(1, skyBandC - skyBandB)), skyMid);
-        Shapes.FillRect(canvas, new Rect(0, skyBandC, w, Math.Max(1, horizonY - skyBandC)), skyNear);
-        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandA - (bandRows / 2)), bandRows, pal.SkyTop, skyUpper);
-        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandB - (bandRows / 2)), bandRows, skyUpper, skyMid);
-        DrawDitherBand(canvas, 0, w, Math.Max(0, skyBandC - (bandRows / 2)), bandRows, skyMid, skyNear);
+        Canvas g = EnsureGrid(gw, gh);
+        g.Clear(0);
+        int horizonY = Y(gh, 0.555f);
+        int moonCx = X(gw, 0.195f);
+        int moonCy = Y(gh, 0.255f);
+        int moonR = Math.Max(3, (int)(0.052f * gw));
+        int lhX = X(gw, 0.295f);
+        int bandRows = Math.Max(1, gh / 80);
 
-        // Horizon haze as a clipped cel band with a stippled upper edge.
-        int hazeH = Math.Max(2, (int)(0.110f * h));
-        uint hazeColor = Blend.Lerp(pal.SkyHorizon, 0xFF3E7E80u, 0.46f);
-        int hazeTop = Math.Max(0, horizonY - hazeH);
-        Shapes.FillRect(canvas, new Rect(0, hazeTop, w, Math.Max(1, hazeH)), hazeColor);
-        DrawDitherBand(canvas, 0, w, hazeTop, bandRows, skyNear, hazeColor);
+        DrawSky(g, pal, gw, gh, horizonY, bandRows);
+        DrawStars(g, pal, gw, gh, moonCx, moonCy, moonR, particles, t, frame.ReducedMotion);
+        DrawMist(g, pal, gw, gh, t, frame.ReducedMotion);
 
-        // Slow atmospheric mist ribbon drifting across the lower sky.
-        int mistY = Math.Clamp(Y(h, 0.455f) + (int)(MathF.Sin(t * 0.30f) * h * 0.006f), 0, Math.Max(0, horizonY - 1));
-        int mistShift = (int)(MathF.Sin(t * 0.17f) * w * 0.020f);
-        uint mistColor = Blend.WithAlpha(0xFF7FBDB8u, 72);
-        for (int mx = 0; mx < w; mx++)
-        {
-            int shifted = ((mx + mistShift) % Math.Max(1, w) + w) % w;
-            if (Dither.Bayer4(shifted, mistY) < 4 + (shifted % 3))
-            {
-                canvas.Plot(mx, mistY, mistColor);
-                if ((mx & 1) == 0 && mistY + 1 < horizonY)
-                {
-                    canvas.Plot(mx, mistY + 1, Blend.WithAlpha(mistColor, 44));
-                }
-            }
-        }
+        // Cloud banks ride the same pixel grid with quantized cell drift.
+        int cloudH = Math.Max(5, (int)(0.070f * gh));
+        int driftA = QuantizedDrift(t, 0.14f, 0f, gw, 0.012f, frame.ReducedMotion);
+        int driftB = QuantizedDrift(t, 0.11f, 1.7f, gw, 0.009f, frame.ReducedMotion);
+        int driftC = QuantizedDrift(t, 0.09f, 3.1f, gw, 0.007f, frame.ReducedMotion);
+        DrawCloudBank(g, pal, X(gw, 0.515f) + driftB, Y(gh, 0.100f), X(gw, 0.220f), Math.Max(4, (int)(0.044f * gh)), true, 23);
+        DrawCloudBank(g, pal, X(gw, 0.135f) + driftC, Y(gh, 0.438f), X(gw, 0.250f), Math.Max(4, (int)(0.048f * gh)), true, 37);
+        DrawCloudBank(g, pal, X(gw, 0.720f) + driftA, Y(gh, 0.140f), X(gw, 0.410f), cloudH, false, 11);
 
-        // Sparse stars in the upper sky, clear of the moon disc.
-        if (particles > 0f)
-        {
-            int stepX = Math.Max(8, w / 120);
-            int stepY = Math.Max(6, h / 56);
-            int clearR = (int)(moonR * 1.7f);
-            int skyLimit = Y(h, 0.470f);
-            for (int gy = stepY / 2; gy < skyLimit; gy += stepY)
-            {
-                for (int gx = stepX / 2; gx < w; gx += stepX)
-                {
-                    float n = Grain.Noise01(gx, gy, 0x51A7u);
-                    if (n < 0.90f)
-                    {
-                        continue;
-                    }
+        DrawMoon(g, pal, moonCx, moonCy, moonR, light);
+        DrawSea(g, pal, gw, gh, horizonY, bandRows);
 
-                    int dx = gx - moonCx;
-                    int dy = gy - moonCy;
-                    if ((dx * dx) + (dy * dy) < clearR * clearR)
-                    {
-                        continue;
-                    }
+        DrawWaterMarks(g, pal, gw, gh, waterI, shimmer, waterPhase, t, frame.ReducedMotion,
+            light, lighthouseGlow, horizonY, moonCx, lhX, stackG, hintsG);
+        DrawLighthouse(g, pal, gw, gh, light, lighthouseGlow, beamScale);
+        DrawPier(g, pal, gw, gh, light, lanternGlow, waterI, t, frame.ReducedMotion, swayG, stackG);
+        DrawPostAndLantern(g, pal, gw, gh, Clamp01(lanternGlow * (0.35f + (0.65f * light))), swayG);
 
-                    float twinkle = frame.ReducedMotion ? 1f : 0.72f + (0.28f * MathF.Sin((t * 1.8f) + (n * 42f)));
-                    float alpha = (0.28f + (0.48f * ((n - 0.90f) / 0.10f))) * particles * Math.Clamp(twinkle, 0f, 1f);
-                    uint color = n > 0.965f ? 0xFFE8E2C8u : 0xFF9CC5CCu;
-                    int size = n > 0.965f ? Math.Max(2, w / 747) : 1;
-                    Shapes.FillRect(canvas, new Rect(gx, gy, size, size), Blend.WithAlpha(color, ByteAlpha(alpha)));
-                }
-            }
-        }
+        DrawCelPocket(g, stackG, pal.StackCalm, 195);
+        DrawCelPocket(g, logoG, pal.StackCalm, 135);
 
-        // Layered cel cloud banks with ink silhouettes and slow drift.
-        int inkW = Math.Max(2, Math.Min(4, h / 200));
-        int cloudH = Math.Max(4, (int)(0.040f * h));
-        int driftA = (int)(MathF.Sin(t * 0.14f) * w * 0.012f);
-        int driftB = (int)(MathF.Sin((t * 0.11f) + 1.7f) * w * 0.009f);
-        int driftC = (int)(MathF.Sin((t * 0.09f) + 3.1f) * w * 0.007f);
-        DrawCloudBank(canvas, pal, X(w, 0.720f) + driftA, Y(h, 0.140f), X(w, 0.410f), cloudH, inkW, false);
-        DrawCloudBank(canvas, pal, X(w, 0.515f) + driftB, Y(h, 0.100f), X(w, 0.220f), Math.Max(3, (int)(0.026f * h)), inkW, true);
-        DrawCloudBank(canvas, pal, X(w, 0.135f) + driftC, Y(h, 0.438f), X(w, 0.250f), Math.Max(3, (int)(0.028f * h)), inkW, true);
-
-        // Moon: stippled cel halo, ink contour, toned disc and quiet mare spots.
-        DrawCelHalo(canvas, moonCx, moonCy, Math.Max(2, (int)(moonR * 3.2f)), 0xFFC8D8C8u,
-            ByteAlpha(0.16f + (0.16f * light)), 3);
-        uint moonInk = 0xFF030B14u;
-        Shapes.FillCircle(canvas, moonCx, moonCy, moonR + inkW, moonInk);
-        Shapes.FillCircle(canvas, moonCx, moonCy, moonR, pal.MoonShade);
-        int moonInnerR = Math.Max(2, (int)(moonR * 0.90f));
-        Shapes.FillCircle(canvas,
-            moonCx - Math.Max(1, (int)(moonR * 0.08f)),
-            moonCy - Math.Max(1, (int)(moonR * 0.08f)),
-            moonInnerR, pal.Moon);
-        uint moonRim = Blend.Lerp(pal.Moon, 0xFFFBF2D8u, 0.55f);
-        Shapes.StrokeCircle(canvas, moonCx - Math.Max(1, (int)(moonR * 0.08f)),
-            moonCy - Math.Max(1, (int)(moonR * 0.08f)), Math.Max(1, moonInnerR - 1), moonRim, Math.Max(1, inkW / 2));
-        uint mare = Blend.Lerp(pal.Moon, pal.MoonShade, 0.62f);
-        Shapes.FillCircle(canvas, moonCx + (int)(moonR * 0.24f), moonCy - (int)(moonR * 0.12f), Math.Max(1, (int)(moonR * 0.12f)), mare);
-        Shapes.FillCircle(canvas, moonCx - (int)(moonR * 0.20f), moonCy + (int)(moonR * 0.22f), Math.Max(1, (int)(moonR * 0.10f)), mare);
-        Shapes.FillCircle(canvas, moonCx + (int)(moonR * 0.06f), moonCy + (int)(moonR * 0.34f), Math.Max(1, (int)(moonR * 0.08f)), mare);
-
-        // Cel sea: flat teal-to-navy tonal bands with ordered-dither steps.
-        int seaBandA = Y(h, 0.650f);
-        int seaBandB = Y(h, 0.755f);
-        int seaBandC = Y(h, 0.870f);
-        uint seaUpper = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.34f);
-        uint seaMid = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.62f);
-        uint seaLow = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.82f);
-        Shapes.FillRect(canvas, new Rect(0, horizonY, w, Math.Max(1, seaBandA - horizonY)), pal.SeaTop);
-        Shapes.FillRect(canvas, new Rect(0, seaBandA, w, Math.Max(1, seaBandB - seaBandA)), seaUpper);
-        Shapes.FillRect(canvas, new Rect(0, seaBandB, w, Math.Max(1, seaBandC - seaBandB)), seaMid);
-        Shapes.FillRect(canvas, new Rect(0, seaBandC, w, Math.Max(1, h - seaBandC)), seaLow);
-        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandA - (bandRows / 2)), bandRows, pal.SeaTop, seaUpper);
-        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandB - (bandRows / 2)), bandRows, seaUpper, seaMid);
-        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandC - (bandRows / 2)), bandRows, seaMid, seaLow);
-        Shapes.FillRect(canvas, new Rect(0, Math.Max(horizonY - 1, 0), w, Math.Max(1, inkW / 2)), Blend.WithAlpha(moonInk, 200));
-        Shapes.FillRect(canvas, new Rect(0, horizonY, w, Math.Max(1, h / 300)), Blend.WithAlpha(0xFF9CC7C4u, 150));
-        DrawCelHalo(canvas, moonCx, horizonY + Math.Max(2, h / 80), Math.Max(4, (int)(0.110f * w)), pal.Moon,
-            ByteAlpha(0.14f + (0.12f * light)), 2);
-
-        DrawWaterMarks(canvas, pal, w, h, waterI, shimmer, waterPhase, t, frame.ReducedMotion,
-            light, lighthouseGlow, horizonY, moonCx, X(w, 0.295f), stackPx, hintsPx);
-        DrawLighthouse(canvas, pal, w, h, light, lighthouseGlow, beamScale);
-        DrawPier(canvas, pal, w, h, light, lanternGlow, waterI, t, frame.ReducedMotion, swayPx, stackPx);
-        DrawPostAndLantern(canvas, pal, w, h, Clamp01(lanternGlow * (0.35f + (0.65f * light))), swayPx, t, frame.ReducedMotion);
-
-        // Soft bloom over the lamps, reusing scratch after first size.
-        if (light > 0f)
-        {
-            if (_bloomScratch is null || _bloomScratch.Width != w || _bloomScratch.Height != h)
-            {
-                _bloomScratch = new Canvas(w, h);
-                _bloomRows = new uint[Math.Max(w, h)];
-            }
-            else if (_bloomRows is null || _bloomRows.Length < Math.Max(w, h))
-            {
-                _bloomRows = new uint[Math.Max(w, h)];
-            }
-
-            int bloomRadius = Math.Clamp(w / 220, 2, 8);
-            Glow.Bloom(canvas, _bloomScratch, bloomRadius, 172, 0.32f * light, _bloomRows!);
-        }
-
-        Grain.Apply(canvas, 0x6A17u, 0.008f);
-
-        // Soft radial pockets under the centered stack and logo zones.
-        SoftPocket(canvas, stackPx, pal.StackCalm, 195);
-        SoftPocket(canvas, logoPx, pal.StackCalm, 135);
-
-        // Deck shadow under the Bosun, then the watchkeeper sprite.
         if (mascotI > 0f)
         {
-            int shadowCx = mascotDest.X + (int)(mascotDest.Width * 0.52f);
-            int shadowCy = mascotDest.Bottom - Math.Max(1, (int)(0.012f * h));
-            int shadowRx = Math.Max(2, (int)(0.085f * w));
-            int shadowRy = Math.Max(1, (int)(0.022f * h));
-            Span<ShapePoint> shadowPts = stackalloc ShapePoint[20];
-            for (int i = 0; i < 20; i++)
-            {
-                float a = (i / 20f) * MathF.Tau;
-                shadowPts[i] = new ShapePoint(shadowCx + (MathF.Cos(a) * shadowRx), shadowCy + (MathF.Sin(a) * shadowRy));
-            }
+            int shadowCx = (mascotDest.X + (int)(mascotDest.Width * 0.52f)) / block;
+            int shadowCy = (mascotDest.Bottom - Math.Max(1, (int)(0.012f * h))) / block;
+            int shadowRx = Math.Max(3, (int)(0.085f * gw));
+            int shadowRy = Math.Max(2, (int)(0.022f * gh));
+            FillCelEllipse(g, shadowCx, shadowCy, shadowRx, shadowRy, Blend.WithAlpha(0xFF020A0Fu, 150));
+        }
 
-            Shapes.FillPolygon(canvas, shadowPts, Blend.WithAlpha(0xFF020A0Fu, 130));
+        if (particles > 0f)
+        {
+            DrawRain(g, pal, gw, gh, particles, frame.ReducedMotion, frame.TimeMs, stackG, logoG, hintsG, mascotG);
+        }
+
+        UpscaleGrid(g, canvas, block);
+
+        // Bosun-Cat sprite is rendered at full canvas resolution, untouched.
+        if (mascotI > 0f)
+        {
             float timeSec = frame.ReducedMotion ? 0f : frame.TimeMs / 1000f;
             MascotHiResScene mascotScene = new(
                 MascotCandidateId.BosunCat,
@@ -478,11 +369,212 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             _mascot.Render(canvas, mascotScene, mascotDest, stackPx);
             GradeMascot(canvas, mascotDest, stackPx, _mascot);
         }
+    }
 
-        // Rain flecks drifting down, kept out of the stack, logo, hints and mascot.
-        if (particles > 0f)
+    private static int PixelBlockSize(int w, int h) =>
+        Math.Max(2, Math.Min(w / 300, h / 160));
+
+    private Canvas EnsureGrid(int gw, int gh)
+    {
+        if (_gridScratch is null)
         {
-            DrawRain(canvas, pal, w, h, particles, frame.ReducedMotion, frame.TimeMs, stackPx, logoPx, hintsPx, mascotDest);
+            _gridScratch = new Canvas(gw, gh);
+        }
+        else if (_gridScratch.Width != gw || _gridScratch.Height != gh)
+        {
+            _gridScratch.Resize(gw, gh);
+        }
+
+        return _gridScratch;
+    }
+
+    private static Rect ToGridRect(Rect pixel, int block)
+    {
+        int x0 = pixel.X / block;
+        int y0 = pixel.Y / block;
+        int x1 = (pixel.X + pixel.Width + block - 1) / block;
+        int y1 = (pixel.Y + pixel.Height + block - 1) / block;
+        return new Rect(x0, y0, Math.Max(1, x1 - x0), Math.Max(1, y1 - y0));
+    }
+
+    private static int QuantizedDrift(float t, float speed, float phase, int w, float fraction, bool reducedMotion)
+    {
+        if (reducedMotion)
+        {
+            return 0;
+        }
+
+        return (int)MathF.Round(MathF.Sin((t * speed) + phase) * w * fraction);
+    }
+
+    private static void UpscaleGrid(Canvas grid, Canvas target, int block)
+    {
+        int w = target.Width;
+        int h = target.Height;
+        int gw = grid.Width;
+        int gh = grid.Height;
+        ReadOnlySpan<uint> src = grid.Pixels;
+        Span<uint> dst = target.Pixels;
+        for (int gy = 0; gy < gh; gy++)
+        {
+            int y0 = gy * block;
+            if (y0 >= h)
+            {
+                break;
+            }
+
+            int y1 = Math.Min(h, y0 + block);
+            int srcRow = gy * gw;
+            Span<uint> row = dst.Slice(y0 * w, w);
+            for (int gx = 0; gx < gw; gx++)
+            {
+                int x0 = gx * block;
+                if (x0 >= w)
+                {
+                    break;
+                }
+
+                int x1 = Math.Min(w, x0 + block);
+                row.Slice(x0, x1 - x0).Fill(src[srcRow + gx]);
+            }
+
+            for (int y = y0 + 1; y < y1; y++)
+            {
+                row.CopyTo(dst.Slice(y * w, w));
+            }
+        }
+    }
+
+    private static void FillBand(Canvas canvas, int x, int width, int y0, int y1, uint color)
+    {
+        if (y1 > y0 && width > 0)
+        {
+            Shapes.FillRect(canvas, new Rect(x, y0, width, y1 - y0), color);
+        }
+    }
+
+    private static void DrawSky(Canvas canvas, BosunNightWatchPalette pal, int w, int h, int horizonY, int bandRows)
+    {
+        int bandA = Y(h, 0.130f);
+        int bandB = Y(h, 0.270f);
+        int bandC = Y(h, 0.400f);
+        int hazeH = Math.Max(2, (int)(0.110f * h));
+        int hazeTop = Math.Max(bandC + 1, horizonY - hazeH);
+        uint sky1 = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.28f);
+        uint sky2 = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.54f);
+        uint sky3 = Blend.Lerp(pal.SkyTop, pal.SkyHorizon, 0.78f);
+        uint haze = Blend.Lerp(pal.SkyHorizon, 0xFF58A8A2u, 0.42f);
+        FillBand(canvas, 0, w, 0, Math.Max(1, bandA), pal.SkyTop);
+        FillBand(canvas, 0, w, bandA, Math.Max(bandA + 1, bandB), sky1);
+        FillBand(canvas, 0, w, bandB, Math.Max(bandB + 1, bandC), sky2);
+        FillBand(canvas, 0, w, bandC, Math.Max(bandC + 1, hazeTop), sky3);
+        FillBand(canvas, 0, w, hazeTop, horizonY, haze);
+        int half = Math.Max(0, bandRows / 2);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, bandA - half), bandRows, pal.SkyTop, sky1);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, bandB - half), bandRows, sky1, sky2);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, bandC - half), bandRows, sky2, sky3);
+        DrawDitherBand(canvas, 0, w, Math.Max(0, hazeTop - half), bandRows, sky3, haze);
+    }
+
+    private static void DrawStars(
+        Canvas canvas,
+        BosunNightWatchPalette pal,
+        int w,
+        int h,
+        int moonCx,
+        int moonCy,
+        int moonR,
+        float particles,
+        float t,
+        bool reducedMotion)
+    {
+        if (particles <= 0f)
+        {
+            return;
+        }
+
+        int stepX = Math.Max(4, w / 90);
+        int stepY = Math.Max(3, h / 52);
+        int clearR = moonR + Math.Max(3, moonR / 2);
+        int skyLimit = Y(h, 0.470f);
+        for (int gy = stepY / 2; gy < skyLimit; gy += stepY)
+        {
+            for (int gx = stepX / 2; gx < w; gx += stepX)
+            {
+                float n = Grain.Noise01(gx, gy, 0x51A7u);
+                if (n < 0.92f)
+                {
+                    continue;
+                }
+
+                int dx = gx - moonCx;
+                int dy = gy - moonCy;
+                if ((dx * dx) + (dy * dy) < clearR * clearR)
+                {
+                    continue;
+                }
+
+                int twinkle = reducedMotion
+                    ? 2
+                    : (int)MathF.Round(1f + MathF.Sin((t * 1.8f) + (n * 42f)));
+                float alpha = (0.45f + (0.35f * ((n - 0.92f) / 0.08f))) * particles;
+                float twinkleAlpha = twinkle switch { 0 => 0.55f, 1 => 0.80f, _ => 1f };
+                byte a = ByteAlpha(Clamp01(alpha * twinkleAlpha));
+                if (a == 0)
+                {
+                    continue;
+                }
+
+                uint color = n > 0.975f
+                    ? pal.Moon
+                    : n > 0.945f
+                        ? pal.WaterSpark
+                        : Blend.Lerp(pal.WaterMark, pal.WaterSpark, 0.5f);
+                uint plot = Blend.WithAlpha(color, a);
+                if (n > 0.985f)
+                {
+                    Shapes.FillRect(canvas, new Rect(gx, gy, 1, 1), plot);
+                    Shapes.FillRect(canvas, new Rect(gx - 1, gy, 3, 1), plot);
+                    Shapes.FillRect(canvas, new Rect(gx, gy - 1, 1, 3), plot);
+                }
+                else
+                {
+                    Shapes.FillRect(canvas, new Rect(gx, gy, n > 0.975f ? 2 : 1, 1), plot);
+                }
+            }
+        }
+    }
+
+    private static void DrawMist(Canvas canvas, BosunNightWatchPalette pal, int w, int h, float t, bool reducedMotion)
+    {
+        int mistY = Math.Clamp(Y(h, 0.455f), 0, Math.Max(0, Y(h, 0.555f) - 1));
+        int shift = reducedMotion ? 0 : (int)MathF.Round(MathF.Sin(t * 0.17f) * w * 0.020f);
+        uint mistColor = Blend.Lerp(pal.SkyHorizon, pal.WaterSpark, 0.34f);
+        int gx = 0;
+        int segment = 0;
+        while (gx < w)
+        {
+            int len = 4 + (int)(Grain.Noise01(segment, 3, 0x3A17u) * 9f);
+            if (len < 2)
+            {
+                len = 2;
+            }
+
+            float n = Grain.Noise01(segment, 9, 0x7E1Du);
+            if (n > 0.42f)
+            {
+                int sx = ((gx + shift) % Math.Max(1, w) + w) % w;
+                int drawW = Math.Min(len, w - sx);
+                Shapes.FillRect(canvas, new Rect(sx, mistY, drawW, 1), Blend.WithAlpha(mistColor, (byte)(n > 0.72f ? 86 : 54)));
+                if (n > 0.80f && mistY + 1 < Y(h, 0.555f) && sx + (drawW / 2) < w)
+                {
+                    Shapes.FillRect(canvas, new Rect(sx + (drawW / 2), mistY + 1, Math.Max(1, drawW / 2), 1),
+                        Blend.WithAlpha(mistColor, 42));
+                }
+            }
+
+            gx += len + 2;
+            segment++;
         }
     }
 
@@ -493,77 +585,150 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         int cy,
         int width,
         int height,
-        int inkW,
-        bool back)
+        bool back,
+        int seed)
     {
-        const int puffs = 5;
-        uint ink = 0xFF030B14u;
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        int w = canvas.Width;
+        int left = cx - (width / 2);
+        int right = left + width;
+        int baseH = Math.Max(3, height / 2);
+        int baseBottom = cy + (height / 2);
+        int baseTop = baseBottom - baseH;
+        int puffs = Math.Max(4, width / Math.Max(4, (height * 3) / 4));
+        puffs = Math.Min(puffs, 18);
         uint body = back
-            ? Blend.Lerp(pal.CloudBand, pal.SkyHorizon, 0.34f)
-            : Blend.Lerp(pal.CloudBand, pal.SkyHorizon, 0.12f);
+            ? Blend.Lerp(pal.CloudBand, pal.SkyHorizon, 0.44f)
+            : Blend.Lerp(pal.CloudBand, pal.SkyHorizon, 0.16f);
         uint shade = back
             ? Blend.Lerp(pal.CloudBand, pal.SkyTop, 0.72f)
-            : Blend.Lerp(pal.CloudBand, pal.SkyTop, 0.56f);
-        uint rim = Blend.Lerp(pal.CloudBand, pal.WaterSpark, back ? 0.32f : 0.58f);
-        int puffSpan = Math.Max(2, width / puffs);
+            : Blend.Lerp(pal.CloudBand, pal.SkyTop, 0.52f);
+        uint rim = Blend.Lerp(body, pal.WaterSpark, back ? 0.35f : 0.58f);
+        uint glint = Blend.Lerp(pal.WaterSpark, pal.Moon, 0.35f);
 
-        // Ink silhouette pass.
-        for (int pass = 0; pass < 2; pass++)
+        for (int pass = 0; pass < 3; pass++)
         {
             for (int i = 0; i < puffs; i++)
             {
-                float u = i / (puffs - 1f);
-                float bulge = 1f - MathF.Abs(u - 0.5f);
-                int px = cx - (width / 2) + (int)(u * width);
-                int r = Math.Max(2, (int)(height * (0.40f + (0.34f * bulge))));
-                int py = cy - (int)(r * 0.38f) + (int)((1f - bulge) * height * 0.22f);
+                float u = puffs <= 1 ? 0.5f : i / (float)(puffs - 1);
+                float bulge = 1f - MathF.Abs((u - 0.5f) * 2f);
+                float jitter = Grain.Noise01(i, seed, 0xC10Du) - 0.5f;
+                int px = left + (int)(u * Math.Max(1, width - 1));
+                int py = baseTop + (((i & 1) == 0) ? 0 : 1);
+                int maxR = Math.Max(2, (baseH - 1) - (py - baseTop));
+                int r = Math.Clamp((int)(height * (0.30f + (0.16f * bulge) + (0.08f * jitter))), 2, maxR);
                 if (pass == 0)
                 {
-                    Shapes.FillCircle(canvas, px, py, r + inkW, ink);
+                    Shapes.FillCircle(canvas, px, py, r + 1, Ink);
                 }
-                else
+                else if (pass == 1)
                 {
                     Shapes.FillCircle(canvas, px, py, r, body);
                 }
-            }
-        }
-
-        // Scalloped belly, underside shade and top rim in a second pass.
-        for (int i = 0; i < puffs; i++)
-        {
-            float u = i / (puffs - 1f);
-            float bulge = 1f - MathF.Abs(u - 0.5f);
-            int px = cx - (width / 2) + (int)(u * width);
-            int r = Math.Max(2, (int)(height * (0.40f + (0.34f * bulge))));
-            int py = cy - (int)(r * 0.38f) + (int)((1f - bulge) * height * 0.22f);
-
-            int shadeR = Math.Max(1, (int)(r * 0.70f));
-            int shadeY = py + (int)(r * 0.28f);
-            Shapes.FillCircle(canvas, px, shadeY, shadeR, shade);
-
-            // Ordered stipple along the shade seam to break the flat band.
-            int seamY = shadeY - (int)(shadeR * 0.30f);
-            int x0 = Math.Max(cx - (width / 2), px - shadeR);
-            int x1 = Math.Min(cx + (width / 2), px + shadeR);
-            for (int sx = x0; sx <= x1; sx += 2)
-            {
-                if (Dither.Bayer4(sx, seamY) < 7)
+                else
                 {
-                    canvas.Plot(sx, seamY, Blend.WithAlpha(body, 150));
+                    int shadeR = Math.Max(1, r - 2);
+                    Shapes.FillCircle(canvas, px, py + 1, shadeR, shade);
+                    int seamY = py - r + 2;
+                    int dy = py - seamY;
+                    int inner = (int)MathF.Sqrt(Math.Max(0, (r * r) - (dy * dy)));
+                    int x0 = Math.Max(left, px - inner + 1);
+                    int x1 = Math.Min(right - 1, px + inner - 1);
+                    for (int sx = x0; sx <= x1; sx++)
+                    {
+                        if (Dither.Bayer4(sx, seamY) < 5)
+                        {
+                            Shapes.FillRect(canvas, new Rect(sx, seamY, 1, 1), shade);
+                        }
+                    }
+
+                    int hr = Math.Max(1, r / 3);
+                    int hx = px - (r / 5);
+                    int hy = py - Math.Max(1, r / 2);
+                    Shapes.FillCircle(canvas, hx, hy, hr, rim);
+                    int dashW = Math.Max(2, Math.Min(5, (r / 2) + 1));
+                    int dashY = py - r + 2;
+                    Shapes.FillRect(canvas, new Rect(px - (dashW / 2), dashY, dashW, 1), back ? rim : glint);
                 }
             }
 
-            int rimR = Math.Max(1, (int)(r * 0.34f));
-            int rimY = py - (int)(r * 0.46f);
-            Shapes.FillCircle(canvas, px, rimY, rimR, rim);
-            int glintR = Math.Max(1, rimR / 2);
-            Shapes.FillCircle(canvas, px - (rimR / 3), rimY - (rimR / 3), glintR,
-                Blend.WithAlpha(0xFFE8EBD4u, back ? (byte)70 : (byte)115));
-
-            // Short crisp highlight dash along the top rim.
-            int dashW = Math.Max(2, Math.Min(puffSpan / 3, r));
-            Shapes.FillRect(canvas, new Rect(px - (dashW / 2), rimY - rimR - 1, dashW, Math.Max(1, inkW / 2)), rim);
+            if (pass == 0)
+            {
+                Shapes.FillRect(canvas, new Rect(left - 1, baseTop, width + 2, baseH + 1), Ink);
+            }
+            else if (pass == 1)
+            {
+                Shapes.FillRect(canvas, new Rect(left, baseTop, width, baseH), body);
+            }
+            else
+            {
+                int shadeTop = baseTop + Math.Max(1, baseH / 2);
+                Shapes.FillRect(canvas, new Rect(left, shadeTop, width, Math.Max(1, baseBottom - shadeTop)), shade);
+                for (int sx = Math.Max(0, left + 1); sx < Math.Min(w - 1, right - 1); sx++)
+                {
+                    if (Dither.Bayer4(sx, shadeTop - 1) < 5)
+                    {
+                        Shapes.FillRect(canvas, new Rect(sx, shadeTop - 1, 1, 1), shade);
+                    }
+                }
+            }
         }
+    }
+
+    private static void DrawMoon(Canvas canvas, BosunNightWatchPalette pal, int cx, int cy, int r, float light)
+    {
+        uint glowColor = Blend.Lerp(pal.SkyHorizon, pal.WaterSpark, 0.42f);
+        int level = (int)MathF.Round(Clamp01(light) * 3f);
+        byte glowAlpha = level switch { 0 => 45, 1 => 72, _ => 98 };
+        DrawDitherHalo(canvas, cx, cy, r + 1, r + Math.Max(4, r / 2), glowColor, glowAlpha, 9, 3);
+        Shapes.FillCircle(canvas, cx, cy, r + 1, Ink);
+        Shapes.FillCircle(canvas, cx, cy, r, pal.MoonShade);
+        int innerR = Math.Max(1, r - 1);
+        Shapes.FillCircle(canvas, cx - 1, cy - 1, innerR, pal.Moon);
+
+        uint mare = Blend.Lerp(pal.Moon, pal.MoonShade, 0.58f);
+        int mw1 = Math.Max(2, r / 4);
+        int mh1 = Math.Max(1, r / 6);
+        int m1x = cx + (r / 3);
+        int m1y = cy - (r / 4);
+        Shapes.FillRect(canvas, new Rect(m1x, m1y, mw1, mh1), mare);
+        Shapes.FillRect(canvas, new Rect(m1x - 1, m1y + mh1, Math.Max(2, r / 5), 1), mare);
+        int m2x = cx - (r / 3);
+        int m2y = cy + (r / 4);
+        Shapes.FillRect(canvas, new Rect(m2x, m2y, Math.Max(2, r / 5), Math.Max(1, r / 7)), mare);
+        Shapes.FillRect(canvas, new Rect(m2x + 1, m2y - 1, Math.Max(1, r / 7), 1), mare);
+        Shapes.FillRect(canvas, new Rect(cx + (r / 8), cy + (r / 3), 2, 1), mare);
+
+        uint hi = 0xFFFFF6D8u;
+        int dashW1 = Math.Max(2, r / 4);
+        int dashW2 = Math.Max(2, r / 5);
+        Shapes.FillRect(canvas, new Rect(cx - ((r * 55) / 100), cy - ((r * 62) / 100), dashW1, 1), hi);
+        Shapes.FillRect(canvas, new Rect(cx - ((r * 78) / 100), cy - ((r * 28) / 100), 1, Math.Max(2, r / 5)), hi);
+        Shapes.FillRect(canvas, new Rect(cx - ((r * 20) / 100), cy - ((r * 82) / 100), dashW2, 1), hi);
+    }
+
+    private static void DrawSea(Canvas canvas, BosunNightWatchPalette pal, int w, int h, int horizonY, int bandRows)
+    {
+        int seaBandA = Y(h, 0.650f);
+        int seaBandB = Y(h, 0.755f);
+        int seaBandC = Y(h, 0.870f);
+        uint seaUpper = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.34f);
+        uint seaMid = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.62f);
+        uint seaLow = Blend.Lerp(pal.SeaTop, pal.SeaDeep, 0.82f);
+        FillBand(canvas, 0, w, horizonY, Math.Max(horizonY + 1, seaBandA), pal.SeaTop);
+        FillBand(canvas, 0, w, seaBandA, Math.Max(seaBandA + 1, seaBandB), seaUpper);
+        FillBand(canvas, 0, w, seaBandB, Math.Max(seaBandB + 1, seaBandC), seaMid);
+        FillBand(canvas, 0, w, seaBandC, h, seaLow);
+        int half = Math.Max(0, bandRows / 2);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandA - half), bandRows, pal.SeaTop, seaUpper);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandB - half), bandRows, seaUpper, seaMid);
+        DrawDitherBand(canvas, 0, w, Math.Max(horizonY, seaBandC - half), bandRows, seaMid, seaLow);
+        Shapes.FillRect(canvas, new Rect(0, Math.Max(0, horizonY - 1), w, 1), Ink);
+        Shapes.FillRect(canvas, new Rect(0, horizonY, w, 1), Blend.Lerp(pal.SeaTop, pal.WaterSpark, 0.45f));
     }
 
     private static void DrawDitherBand(Canvas canvas, int x0, int x1, int yStart, int rows, uint upper, uint lower)
@@ -611,63 +776,68 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         }
     }
 
-    private static void DrawCelHalo(Canvas canvas, int cx, int cy, int maxR, uint color, byte alpha, int bands)
+    private static void DrawDitherHalo(
+        Canvas canvas,
+        int cx,
+        int cy,
+        int innerR,
+        int outerR,
+        uint color,
+        byte alpha,
+        int innerThreshold,
+        int outerThreshold)
     {
-        int count = Math.Max(1, bands);
-        for (int i = count; i >= 1; i--)
-        {
-            float u = i / (float)count;
-            int r = Math.Max(1, (int)(maxR * u));
-            byte a = ByteAlpha((alpha / 255f) * (0.42f + (0.58f * (1f - u))));
-            Shapes.FillCircle(canvas, cx, cy, r, Blend.WithAlpha(color, a));
-        }
-
-        // Ordered dither flecks on the outer ring soften the cel edge.
-        int outer = Math.Max(2, maxR);
-        uint fleck = Blend.WithAlpha(color, alpha);
-        if ((fleck >> 24) == 0u)
+        if (alpha == 0 || outerR <= 0)
         {
             return;
         }
 
-        int canvasW = canvas.Width;
-        int canvasH = canvas.Height;
-        Span<uint> pixels = canvas.Pixels;
-        bool fleckOpaque = (fleck >> 24) == 0xFFu;
-        int yMin = Math.Max(-outer, -cy);
-        int yMax = Math.Min(outer, canvasH - 1 - cy);
-        for (int y = yMin; y <= yMax; y++)
+        uint plot = Blend.WithAlpha(color, alpha);
+        if ((plot >> 24) == 0u)
         {
-            int py = cy + y;
-            int span = (int)MathF.Sqrt(Math.Max(0f, (outer * outer) - (y * y)));
-            int pxMin = Math.Max(0, cx - span);
-            int pxMax = Math.Min(canvasW - 1, cx + span);
-            int startOffset = cx - span;
-            int startPx = pxMin + (((startOffset - pxMin) & 1) + 2) % 2;
-            if (startPx > pxMax)
-            {
-                continue;
-            }
+            return;
+        }
 
-            int mask = 0;
-            for (int k = 0; k < 4; k++)
+        int w = canvas.Width;
+        int h = canvas.Height;
+        int x0 = Math.Max(0, cx - outerR);
+        int x1 = Math.Min(w - 1, cx + outerR);
+        int y0 = Math.Max(0, cy - outerR);
+        int y1 = Math.Min(h - 1, cy + outerR);
+        long inner2 = (long)Math.Max(0, innerR) * Math.Max(0, innerR);
+        long outer2 = (long)outerR * outerR;
+        bool opaque = (plot >> 24) == 0xFFu;
+        Span<uint> pixels = canvas.Pixels;
+        for (int y = y0; y <= y1; y++)
+        {
+            int dy = y - cy;
+            int row = y * w;
+            for (int x = x0; x <= x1; x++)
             {
-                if (Dither.Bayer4(k, py) < 3)
+                int dx = x - cx;
+                long d2 = ((long)dx * dx) + ((long)dy * dy);
+                if (d2 > outer2)
                 {
-                    mask |= 1 << k;
+                    continue;
                 }
-            }
 
-            int row = py * canvasW;
-            for (int px = startPx; px <= pxMax; px += 2)
-            {
-                if (((mask >> (px & 3)) & 1) != 0)
+                int threshold = d2 <= inner2 ? innerThreshold : outerThreshold;
+                if (Dither.Bayer4(x, y) >= threshold)
                 {
-                    int index = row + px;
-                    pixels[index] = fleckOpaque ? fleck : Blend.Over(pixels[index], fleck);
+                    continue;
                 }
+
+                int index = row + x;
+                pixels[index] = opaque ? plot : Blend.Over(pixels[index], plot);
             }
         }
+    }
+
+    private static int WaveY(float u, int baseY, int amp, float move, int k)
+    {
+        int primary = (int)MathF.Round(MathF.Sin((u * 6.0f) + move + (k * 1.35f)) * amp);
+        int fine = (int)MathF.Round(MathF.Sin((u * 15.0f) + (k * 0.8f)) * Math.Max(1f, amp * 0.35f));
+        return baseY + primary + fine;
     }
 
     private static void DrawWaterMarks(
@@ -685,126 +855,124 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         int horizonY,
         int moonCx,
         int lhX,
-        Rect stackPx,
-        Rect hintsPx)
+        Rect stackG,
+        Rect hintsG)
     {
-        float move = reducedMotion || waterI <= 0f ? 0f : waterPhase * MathF.Tau;
+        float shimmerQ = MathF.Round(shimmer * 4f) / 4f;
+        float phase = reducedMotion || waterI <= 0f ? 0f : MathF.Floor(waterPhase * 12f) / 12f;
+        float move = phase * MathF.Tau;
         float waterBase = 0.45f + (0.55f * waterI);
         int reflectTop = horizonY + Math.Max(2, h / 120);
-        uint ink = 0xFF030B14u;
         int leftX = X(w, 0.010f);
         int rightX = X(w, 0.620f);
-        float amp = Math.Max(1f, h * 0.009f);
-        float fine = Math.Max(1f, h * 0.003f);
-        int inkPx = Math.Max(1, h / 300);
+        int segCount = Math.Max(6, (rightX - leftX) / Math.Max(3, w / 42));
+        byte troughBaseAlpha = ByteAlpha((0.26f + (0.18f * waterI * shimmerQ)) * waterBase);
+        byte crestInkAlpha = ByteAlpha(0.55f + (0.30f * waterI));
+        byte crestAlpha = ByteAlpha(Math.Clamp((0.30f + (0.42f * waterI * shimmerQ)) * waterBase, 0.15f, 0.95f));
 
-        // Layered cel wave bands: flat troughs, ink contour and crisp crest lines.
-        Span<ShapePoint> band = stackalloc ShapePoint[64];
-        Span<ShapePoint> crest = stackalloc ShapePoint[32];
         for (int k = 0; k < 4; k++)
         {
             int baseY = Y(h, 0.570f + (k * 0.105f));
             int bandH = Math.Max(2, (int)(h * (0.018f + (k * 0.006f))));
-            int count = 0;
-            for (int i = 0; i < 32; i++)
+            int amp = Math.Max(1, (int)MathF.Round(h * (0.010f + (k * 0.003f))));
+            uint troughColor = Blend.WithAlpha(Ink, (byte)(troughBaseAlpha * (k == 0 ? 0.72f : 1f)));
+            uint crestInk = Blend.WithAlpha(Ink, crestInkAlpha);
+            uint crestBase = k == 0 ? pal.WaterSpark : Blend.Lerp(pal.WaterMark, pal.WaterSpark, 0.55f);
+            uint crestColor = Blend.WithAlpha(crestBase, crestAlpha);
+            for (int s = 0; s < segCount; s++)
             {
-                float u = i / 31f;
-                float x = leftX + ((rightX - leftX) * u);
-                float y = baseY
-                    + (MathF.Sin((u * 6.0f) + move + (k * 1.35f)) * amp)
-                    + (MathF.Sin((u * 15.0f) + (k * 0.8f)) * fine);
-                crest[i] = new ShapePoint(x, y);
-                band[count++] = new ShapePoint(x, y);
+                float u = (s + 0.5f) / segCount;
+                int x0 = leftX + ((rightX - leftX) * s / segCount);
+                int x1 = leftX + ((rightX - leftX) * (s + 1) / segCount);
+                int xw = x1 - x0;
+                if (xw <= 0)
+                {
+                    continue;
+                }
+
+                int cy = Math.Max(horizonY + 2, WaveY(u, baseY, amp, move, k));
+                FillBand(canvas, x0, xw, cy + 2, cy + 2 + bandH, troughColor);
+                Shapes.FillRect(canvas, new Rect(x0, cy + 1, xw, 1), crestInk);
+                Shapes.FillRect(canvas, new Rect(x0, cy, xw, 1), crestColor);
             }
 
-            for (int i = 31; i >= 0; i--)
-            {
-                band[count++] = new ShapePoint(crest[i].X, crest[i].Y + bandH);
-            }
-
-            float troughAlpha = (0.26f + (0.18f * waterI * shimmer)) * waterBase * (k == 0 ? 0.72f : 1f);
-            Shapes.FillPolygon(canvas, band[..count], Blend.WithAlpha(ink, ByteAlpha(troughAlpha)));
-            Shapes.StrokePolyline(canvas, crest, Blend.WithAlpha(ink, ByteAlpha(0.50f + (0.30f * waterI))), Math.Max(1f, inkPx));
-
-            float crestAlpha = (0.30f + (0.42f * waterI * shimmer)) * waterBase;
-            uint crestColor = k == 0 ? pal.WaterSpark : Blend.Lerp(pal.WaterMark, pal.WaterSpark, 0.55f);
-            Shapes.StrokePolyline(canvas, crest, Blend.WithAlpha(crestColor, ByteAlpha(crestAlpha)), Math.Max(1.2f, h / 300f));
-
-            // Short foam crescents riding the crest peaks.
+            byte foamAlpha = ByteAlpha(Math.Clamp((0.40f + (0.45f * waterI * shimmerQ)) * waterBase, 0f, 0.95f));
+            uint foamColor = Blend.WithAlpha(pal.WaterSpark, foamAlpha);
             for (int f = 0; f < 4; f++)
             {
                 float fu = 0.12f + (f * 0.22f) + (k * 0.05f);
-                float fx = leftX + ((rightX - leftX) * fu);
-                float fy = baseY
-                    + (MathF.Sin((fu * 6.0f) + move + (k * 1.35f)) * amp)
-                    + (MathF.Sin((fu * 15.0f) + (k * 0.8f)) * fine) - (amp * 0.5f);
-                int dashW = Math.Max(2, (int)(w * (0.010f + (f * 0.004f))));
-                Shapes.StrokeQuadraticBezier(canvas,
-                    new ShapePoint(fx - (dashW * 0.5f), fy + 1f),
-                    new ShapePoint(fx, fy - (amp * 0.9f)),
-                    new ShapePoint(fx + (dashW * 0.5f), fy + 1f),
-                    Blend.WithAlpha(pal.WaterSpark, ByteAlpha(crestAlpha * 0.95f)), Math.Max(1f, h / 320f));
+                int fx = leftX + (int)((rightX - leftX) * fu);
+                int fy = Math.Max(horizonY + 2, WaveY(fu, baseY, amp, move, k) - 1);
+                int dashW = Math.Max(2, (int)(w * (0.012f + (f * 0.004f))));
+                if (fx + dashW > rightX)
+                {
+                    dashW = rightX - fx;
+                }
+
+                if (dashW > 0)
+                {
+                    Shapes.FillRect(canvas, new Rect(fx, fy, dashW, 1), foamColor);
+                }
             }
         }
 
-        // Moon path broken into crisp cel dashes widening toward the foreground.
+        // Moon path as hard stepped dashes widening toward the foreground.
         int pathDrift = reducedMotion || waterI <= 0f ? 0 : 1;
-        for (int i = 0; i < 20; i++)
+        for (int i = 0; i < 18; i++)
         {
-            float u = i / 19f;
+            float u = i / 17f;
             int yy = reflectTop + (int)(u * Math.Max(1, h - reflectTop - 2));
             float nj = Grain.Noise01(i, 7, 0xA11CEu);
             int segW = Math.Max(2, (int)((0.012f + (u * 0.056f)) * w));
             int jitter = (int)((nj - 0.5f) * 0.040f * w);
-            int drift = pathDrift == 0 ? 0 : (int)(MathF.Sin((t * 1.3f) + (i * 0.7f)) * 0.006f * w);
+            int drift = pathDrift == 0 ? 0 : (int)MathF.Round(MathF.Sin((t * 1.3f) + (i * 0.7f)) * 0.006f * w);
             int cxp = moonCx + jitter + drift;
-            if ((uint)cxp >= (uint)w || stackPx.Contains(cxp, yy) || hintsPx.Contains(cxp, yy))
+            if (cxp < 0 || cxp >= w || stackG.Contains(cxp, yy) || hintsG.Contains(cxp, yy))
             {
                 continue;
             }
 
-            float fade = (0.62f - (u * 0.34f)) * waterBase * (0.74f + (0.26f * shimmer));
+            float fade = (0.62f - (u * 0.34f)) * waterBase * (0.74f + (0.26f * shimmerQ));
             uint pc = nj > 0.60f ? pal.Moon : nj > 0.30f ? pal.WaterSpark : pal.WaterMark;
-            int dashH = Math.Max(1, h / 280);
-            Shapes.FillRect(canvas, new Rect(cxp - (segW / 2), yy, segW, dashH), Blend.WithAlpha(ink, ByteAlpha(fade * 0.55f)));
-            Shapes.FillRect(canvas, new Rect(cxp - (segW / 2), yy, Math.Max(2, segW - 3), Math.Max(1, dashH - 1)),
-                Blend.WithAlpha(pc, ByteAlpha(fade)));
+            int x0 = cxp - (segW / 2);
+            Shapes.FillRect(canvas, new Rect(x0, yy + 1, segW, 1), Blend.WithAlpha(Ink, ByteAlpha(fade * 0.55f)));
+            Shapes.FillRect(canvas, new Rect(x0 + 1, yy, Math.Max(2, segW - 2), 1), Blend.WithAlpha(pc, ByteAlpha(fade)));
         }
 
-        // Amber lighthouse reflection segmented into short dither-broken dashes.
+        // Amber lighthouse reflection in short chunky dashes.
         for (int i = 0; i < 12; i++)
         {
             float u = i / 11f;
             int yy = reflectTop + (int)(u * Math.Max(1, h - reflectTop - 2) * 0.72f);
             float nj = Grain.Noise01(i, 21, 0x117u);
             int segW = Math.Max(2, (int)((0.012f + (u * 0.036f)) * w));
-            int drift = pathDrift == 0 ? 0 : (int)(MathF.Sin((t * 1.1f) + i) * 0.003f * w);
+            int drift = pathDrift == 0 ? 0 : (int)MathF.Round(MathF.Sin((t * 1.1f) + i) * 0.003f * w);
             int cxp = lhX + (int)((nj - 0.5f) * 0.024f * w) + drift;
-            if ((uint)cxp >= (uint)w || stackPx.Contains(cxp, yy))
+            if (cxp < 0 || cxp >= w || stackG.Contains(cxp, yy))
             {
                 continue;
             }
 
             float fade = (0.46f - (u * 0.30f)) * waterBase * (0.35f + (0.65f * light * lighthouseGlow));
-            int dashW = Math.Max(2, segW - (i & 1) * 2);
-            Shapes.FillRect(canvas, new Rect(cxp - (dashW / 2), yy, dashW, Math.Max(1, h / 310)),
+            int dashW = Math.Max(2, segW - ((i & 1) * 2));
+            Shapes.FillRect(canvas, new Rect(cxp - (dashW / 2), yy, dashW, 1),
                 Blend.WithAlpha(pal.LighthouseLamp, ByteAlpha(fade)));
             if (Dither.Bayer4(i, yy) < 8)
             {
-                Shapes.FillRect(canvas, new Rect(cxp - (dashW / 2) - 1, yy + 1, Math.Max(1, dashW / 3), Math.Max(1, h / 420)),
+                Shapes.FillRect(canvas, new Rect(cxp - (dashW / 2) - 1, yy + 1, Math.Max(1, dashW / 3), 1),
                     Blend.WithAlpha(pal.LanternCore, ByteAlpha(fade * 0.5f)));
             }
         }
 
-        // Sparse cool glints on the open sea with a stippled halo.
-        int stepX = Math.Max(10, w / 72);
-        int stepY = Math.Max(4, h / 56);
+        // Sparse cool glints on the open sea, alternating hard twinkle levels.
+        int stepX = Math.Max(4, w / 72);
+        int stepY = Math.Max(3, h / 56);
         int topY = horizonY + Math.Max(2, h / 90);
         for (int gy = topY; gy < h; gy += stepY)
         {
             for (int gx = stepX / 2; gx < w; gx += stepX)
             {
-                if (stackPx.Contains(gx, gy) || hintsPx.Contains(gx, gy))
+                if (stackG.Contains(gx, gy) || hintsG.Contains(gx, gy))
                 {
                     continue;
                 }
@@ -815,15 +983,24 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                     continue;
                 }
 
-                float shim = reducedMotion ? 1f : 0.72f + (0.28f * MathF.Sin((t * 1.6f) + (n * 33f)));
-                float alpha = (0.12f + (0.26f * ((n - 0.90f) / 0.10f))) * waterBase * shimmer * Math.Clamp(shim, 0f, 1f);
+                int shimLevel = reducedMotion
+                    ? 3
+                    : (int)MathF.Round((0.70f + (0.30f * MathF.Sin((t * 1.6f) + (n * 33f)))) * 3f);
+                float shim = 0.55f + (0.15f * shimLevel);
+                float alpha = (0.16f + (0.30f * ((n - 0.90f) / 0.10f))) * waterBase * shimmerQ * shim;
                 int len = Math.Max(2, (int)(((12f + (n * 42f)) / 747f) * w));
                 uint color = n > 0.965f ? pal.WaterSpark : pal.WaterMark;
-                int glintH = Math.Max(1, h / 320);
-                Shapes.FillRect(canvas, new Rect(gx, gy, len, glintH), Blend.WithAlpha(color, ByteAlpha(alpha)));
+                byte ga = ByteAlpha(alpha);
+                if (ga == 0)
+                {
+                    continue;
+                }
+
+                uint glintColor = Blend.WithAlpha(color, ga);
+                Shapes.FillRect(canvas, new Rect(gx, gy, len, 1), glintColor);
                 if (Dither.Bayer4(gx, gy) < 6)
                 {
-                    Shapes.FillRect(canvas, new Rect(gx - 1, gy - 1, Math.Max(1, len / 3), glintH),
+                    Shapes.FillRect(canvas, new Rect(gx, gy, Math.Max(1, len / 3), 1),
                         Blend.WithAlpha(0xFFE8F4ECu, ByteAlpha(alpha * 0.6f)));
                 }
             }
@@ -844,30 +1021,29 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         int lhTopY = Y(h, 0.412f);
         int lhRoofY = Y(h, 0.356f);
         int lhLampY = Y(h, 0.392f);
-        int halfBase = Math.Max(2, (int)(0.0135f * w));
-        int halfTop = Math.Max(1, (int)(0.0075f * w));
+        int halfBase = Math.Max(3, (int)(0.0135f * w));
+        int halfTop = Math.Max(2, (int)(0.0075f * w));
         float power = 0.35f + (0.65f * Clamp01(light) * Clamp01(lighthouseGlow));
+        float powerQ = MathF.Round(power * 4f) / 4f;
+        float lhGlowQ = MathF.Round(Clamp01(lighthouseGlow) * 4f) / 4f;
+        byte haloAlpha = ByteAlpha(Math.Clamp((0.22f + (0.20f * powerQ)), 0f, 0.75f));
 
-        // Banded cel lamp bloom and a stepped translucent fan of light reaching left.
-        DrawCelHalo(canvas, lhX, lhLampY, Math.Max(3, (int)(0.085f * w)), pal.LighthouseLamp,
-            ByteAlpha(0.36f * power), 3);
+        DrawDitherHalo(canvas, lhX, lhLampY, 2, Math.Max(5, (int)(0.032f * w)), pal.LighthouseLamp, haloAlpha, 9, 3);
 
-        int inkW = Math.Max(2, Math.Min(4, h / 200));
-        uint ink = 0xFF030B14u;
         int beamFarX = Math.Max(0, lhX - (int)(0.205f * beamScale * w));
         Span<ShapePoint> beamPts = stackalloc ShapePoint[4];
         beamPts[0] = new ShapePoint(lhX, lhLampY - (h * 0.008f));
         beamPts[1] = new ShapePoint(beamFarX, lhLampY - (h * 0.095f));
         beamPts[2] = new ShapePoint(beamFarX, lhLampY + (h * 0.050f));
         beamPts[3] = new ShapePoint(lhX, lhLampY + (h * 0.010f));
-        Shapes.FillPolygon(canvas, beamPts, Blend.WithAlpha(0xFFFFD98Au, ByteAlpha((0.04f + (0.09f * Clamp01(light))) * power)));
+        Shapes.FillPolygon(canvas, beamPts, Blend.WithAlpha(0xFFFFD98Au,
+            ByteAlpha((0.14f + (0.16f * Clamp01(light))) * powerQ)));
         beamPts[1] = new ShapePoint(beamFarX, lhLampY - (h * 0.050f));
         beamPts[2] = new ShapePoint(beamFarX, lhLampY + (h * 0.028f));
-        Shapes.FillPolygon(canvas, beamPts, Blend.WithAlpha(0xFFFFE6A8u, ByteAlpha((0.04f + (0.08f * Clamp01(light))) * power)));
-        Shapes.StrokeLine(canvas, beamPts[0], beamPts[1], Blend.WithAlpha(ink, 60), Math.Max(1f, h / 420f));
-        Shapes.StrokeLine(canvas, beamPts[2], beamPts[3], Blend.WithAlpha(ink, 60), Math.Max(1f, h / 420f));
+        Shapes.FillPolygon(canvas, beamPts, Blend.WithAlpha(0xFFFFE6A8u,
+            ByteAlpha((0.22f + (0.22f * Clamp01(light))) * powerQ)));
 
-        // Low rocky headland under the tower: ink contour, lit facet and dither.
+        // Rocky headland in flat cel tones with a dark contour.
         Span<ShapePoint> headland = stackalloc ShapePoint[8];
         headland[0] = new ShapePoint(X(w, 0.190f), Y(h, 0.568f));
         headland[1] = new ShapePoint(X(w, 0.225f), Y(h, 0.552f));
@@ -877,17 +1053,22 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         headland[5] = new ShapePoint(X(w, 0.388f), Y(h, 0.552f));
         headland[6] = new ShapePoint(X(w, 0.405f), Y(h, 0.570f));
         headland[7] = headland[0];
-        Shapes.FillPolygon(canvas, headland[..7], 0xFF07131Eu);
-        Span<ShapePoint> rockLit = stackalloc ShapePoint[4];
-        rockLit[0] = headland[2];
-        rockLit[1] = headland[3];
-        rockLit[2] = new ShapePoint(X(w, 0.315f), Y(h, 0.552f));
-        rockLit[3] = new ShapePoint(X(w, 0.262f), Y(h, 0.552f));
-        Shapes.FillPolygon(canvas, rockLit, Blend.WithAlpha(0xFF2F6474u, 150));
-        Shapes.StrokePolyline(canvas, headland[..8], Blend.WithAlpha(ink, 230), Math.Max(1f, inkW * 0.8f));
-        Shapes.StrokeLine(canvas, headland[2], headland[4], Blend.WithAlpha(0xFF5C99A0u, 160), Math.Max(1f, h / 360f));
+        uint rockBase = 0xFF07131Eu;
+        uint rockLit = Blend.Lerp(rockBase, pal.SeaTop, 0.52f);
+        Shapes.FillPolygon(canvas, headland[..7], rockBase);
+        Span<ShapePoint> rockLitPts = stackalloc ShapePoint[4];
+        rockLitPts[0] = headland[2];
+        rockLitPts[1] = headland[3];
+        rockLitPts[2] = new ShapePoint(X(w, 0.315f), Y(h, 0.552f));
+        rockLitPts[3] = new ShapePoint(X(w, 0.262f), Y(h, 0.552f));
+        Shapes.FillPolygon(canvas, rockLitPts, rockLit);
+        Shapes.StrokePolyline(canvas, headland[..8], Ink, 1f);
+        uint ridgeHi = Blend.Lerp(rockLit, pal.WaterSpark, 0.42f);
+        Shapes.FillRect(canvas, new Rect(X(w, 0.238f), Y(h, 0.548f), Math.Max(2, w / 60), 1), ridgeHi);
+        Shapes.FillRect(canvas, new Rect(X(w, 0.282f), Y(h, 0.536f), Math.Max(2, w / 70), 1), ridgeHi);
+        Shapes.FillRect(canvas, new Rect(X(w, 0.335f), Y(h, 0.543f), Math.Max(2, w / 75), 1), ridgeHi);
 
-        // Tapered tower in two cel tones with ink contour and warm cream bands.
+        // Tapered tower in two cel tones plus ink contour.
         Span<ShapePoint> tower = stackalloc ShapePoint[4];
         tower[0] = new ShapePoint(lhX - halfBase, lhBaseY);
         tower[1] = new ShapePoint(lhX - halfTop, lhTopY);
@@ -899,12 +1080,13 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         towerLit[1] = new ShapePoint(lhX - (halfTop * 0.15f), lhTopY);
         towerLit[2] = tower[2];
         towerLit[3] = tower[3];
-        Shapes.FillPolygon(canvas, towerLit, Blend.Lerp(pal.LighthouseDark, 0xFF3D7581u, 0.42f));
+        uint towerLitColor = Blend.Lerp(pal.LighthouseDark, 0xFF3D7581u, 0.55f);
+        Shapes.FillPolygon(canvas, towerLit, towerLitColor);
         Span<ShapePoint> towerEdge = stackalloc ShapePoint[5];
         tower.CopyTo(towerEdge);
         towerEdge[4] = tower[0];
-        Shapes.StrokePolyline(canvas, towerEdge, Blend.WithAlpha(ink, 235), Math.Max(1f, inkW * 0.8f));
-        Shapes.StrokeLine(canvas, tower[2], tower[3], Blend.WithAlpha(0xFF67A1AAu, 200), Math.Max(1f, h / 380f));
+        Shapes.StrokePolyline(canvas, towerEdge, Ink, 1f);
+        Shapes.StrokeLine(canvas, tower[2], tower[3], Blend.Lerp(towerLitColor, pal.WaterSpark, 0.35f), 1f);
 
         int bandH = Math.Max(2, (int)(0.020f * h));
         Span<ShapePoint> band = stackalloc ShapePoint[4];
@@ -919,27 +1101,26 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             band[2] = new ShapePoint(lhX + w1, by1);
             band[3] = new ShapePoint(lhX - w1, by1);
             Shapes.FillPolygon(canvas, band, pal.LighthouseCream);
-            Shapes.StrokeLine(canvas, band[0], band[1], Blend.WithAlpha(ink, 170), Math.Max(1f, h / 520f));
-            Shapes.StrokeLine(canvas, band[3], band[2], Blend.WithAlpha(pal.MoonShade, 210), Math.Max(1f, h / 480f));
+            Shapes.StrokeLine(canvas, band[0], band[1], Ink, 1f);
+            Shapes.StrokeLine(canvas, band[3], band[2], pal.MoonShade, 1f);
         }
 
-        // Gallery, lantern room and conical cap with ink frame and glint.
         int galW = (halfTop * 2) + Math.Max(4, (int)(0.012f * w));
-        int galH = Math.Max(2, (int)(0.010f * h));
-        Shapes.FillRect(canvas, new Rect(lhX - (galW / 2), lhTopY - (galH / 2), galW, galH), pal.LighthouseDark);
-        Shapes.FillRect(canvas, new Rect(lhX - (galW / 2), lhTopY - (galH / 2), galW, Math.Max(1, galH / 3)),
-            Blend.WithAlpha(pal.LighthouseCream, 180));
-        Shapes.StrokeRect(canvas, new Rect(lhX - (galW / 2), lhTopY - (galH / 2), galW, galH),
-            Blend.WithAlpha(ink, 220), Math.Max(1, inkW / 2));
+        int galH = Math.Max(3, (int)(0.012f * h));
+        int galX = lhX - (galW / 2);
+        int galY = lhTopY - (galH / 2);
+        Shapes.FillRect(canvas, new Rect(galX, galY, galW, galH), Ink);
+        Shapes.FillRect(canvas, new Rect(galX + 1, galY + 1, Math.Max(1, galW - 2), Math.Max(1, galH - 2)), pal.LighthouseDark);
+        Shapes.FillRect(canvas, new Rect(galX + 1, galY + 1, Math.Max(1, galW - 2), 1), Blend.Lerp(pal.LighthouseCream, pal.MoonShade, 0.35f));
 
-        int roomTop = lhTopY - (int)(0.034f * h);
-        int roomH = Math.Max(3, (int)(0.032f * h));
-        int roomW = Math.Max(3, halfTop * 2);
-        Shapes.FillRect(canvas, new Rect(lhX - (roomW / 2), roomTop, roomW, roomH), 0xFF0B1A22u);
-        Shapes.FillRect(canvas, new Rect(lhX - (roomW / 2) + 1, roomTop + 1, Math.Max(1, roomW - 2), Math.Max(1, roomH - 2)),
-            pal.LighthouseLamp);
-        Shapes.StrokeRect(canvas, new Rect(lhX - (roomW / 2), roomTop, roomW, roomH),
-            Blend.WithAlpha(ink, 210), Math.Max(1, inkW / 2));
+        int roomTop = lhTopY - Math.Max(3, (int)(0.034f * h));
+        int roomH = Math.Max(4, (int)(0.032f * h));
+        int roomW = Math.Max(5, (halfTop * 2) + 1);
+        int roomX = lhX - (roomW / 2);
+        Shapes.FillRect(canvas, new Rect(roomX, roomTop, roomW, roomH), Ink);
+        Shapes.FillRect(canvas, new Rect(roomX + 1, roomTop + 1, Math.Max(1, roomW - 2), Math.Max(1, roomH - 2)),
+            Blend.Lerp(0xFF0B1A22u, pal.LighthouseLamp, 0.35f + (0.35f * lhGlowQ)));
+        Shapes.FillRect(canvas, new Rect(roomX + 1, roomTop + 1, Math.Max(1, roomW - 2), 1), pal.LighthouseLamp);
 
         Span<ShapePoint> roof = stackalloc ShapePoint[3];
         roof[0] = new ShapePoint(lhX - (int)(halfTop * 1.9f), roomTop);
@@ -951,11 +1132,11 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         roofEdge[1] = roof[1];
         roofEdge[2] = roof[2];
         roofEdge[3] = roof[0];
-        Shapes.StrokePolyline(canvas, roofEdge, Blend.WithAlpha(ink, 235), Math.Max(1f, inkW * 0.8f));
-        Shapes.StrokeLine(canvas, roof[1], roof[2], Blend.WithAlpha(0xFFD9A355u, 165), Math.Max(1f, h / 420f));
-        Shapes.FillCircle(canvas, lhX, lhLampY, Math.Max(2, (int)(0.0065f * w)),
-            Blend.WithAlpha(pal.LanternCore, ByteAlpha(0.82f + (0.18f * lighthouseGlow))));
-        Shapes.FillCircle(canvas, lhX, lhRoofY, Math.Max(1, w / 720), Blend.WithAlpha(pal.LighthouseLamp, 220));
+        Shapes.StrokePolyline(canvas, roofEdge, Ink, 1f);
+        Shapes.StrokeLine(canvas, roof[1], roof[2], Blend.WithAlpha(0xFFD9A355u, 200), 1f);
+        Shapes.FillRect(canvas, new Rect(lhX, lhRoofY - 1, 1, 1), pal.LighthouseLamp);
+        int lampR = Math.Max(1, (int)(0.005f * w));
+        FillPixelDiamond(canvas, lhX, lhLampY, lampR, Blend.WithAlpha(pal.LanternCore, ByteAlpha(0.85f + (0.15f * lhGlowQ))));
     }
 
     private static void DrawPier(
@@ -968,10 +1149,11 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         float waterI,
         float t,
         bool reducedMotion,
-        int swayPx,
-        Rect stackPx)
+        int swayG,
+        Rect stackG)
     {
         int yBack = Y(h, 0.632f);
+        float litQ = MathF.Round(Clamp01(light * lanternGlow) * 4f) / 4f;
         Span<ShapePoint> deck = stackalloc ShapePoint[4];
         deck[0] = new ShapePoint(X(w, 0.650f), yBack);
         deck[1] = new ShapePoint(w, yBack);
@@ -979,7 +1161,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         deck[3] = new ShapePoint(X(w, 0.625f), h);
         Shapes.FillPolygon(canvas, deck, pal.DeckDark);
 
-        // Alternating plank bands widening toward the foreground.
         uint woodEven = pal.DeckWood;
         uint woodOdd = Blend.Lerp(pal.DeckDark, pal.DeckWood, 0.58f);
         Span<ShapePoint> plank = stackalloc ShapePoint[4];
@@ -996,21 +1177,30 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             Shapes.FillPolygon(canvas, plank, i % 2 == 0 ? woodEven : woodOdd);
         }
 
-        // Ink contour around the pier silhouette.
-        uint pierInk = 0xFF030B14u;
-        int pierInkW = Math.Max(2, Math.Min(4, h / 200));
-        Shapes.StrokeLine(canvas, deck[0], deck[3], Blend.WithAlpha(pierInk, 240), pierInkW * 0.85f);
-        Shapes.StrokeLine(canvas, deck[0], deck[1], Blend.WithAlpha(pierInk, 240), pierInkW * 0.85f);
+        uint pierInk = 0xFF04090Fu;
+        Shapes.StrokeLine(canvas, deck[0], deck[3], pierInk, 1f);
+        Shapes.StrokeLine(canvas, deck[0], deck[1], pierInk, 1f);
 
-        // Dark seams with a crisp lit lip.
-        float seamW = Math.Max(2f, w / 420f);
+        // Ink seams with short crisp lip dashes instead of long smooth lines.
+        int dashStep = Math.Max(6, w / 28);
         for (int i = 1; i < PlankSeams.Length - 1; i++)
         {
             int yy = Y(h, PlankSeams[i]);
             int lx = X(w, PierLeft(PlankSeams[i]));
-            Shapes.StrokeLine(canvas, new ShapePoint(lx, yy), new ShapePoint(w, yy), Blend.WithAlpha(0xFF05090Cu, 210), seamW);
-            Shapes.StrokeLine(canvas, new ShapePoint(lx + 2, yy - 2), new ShapePoint(w, yy - 2),
-                Blend.WithAlpha(pal.DeckPlank, 115), Math.Max(1f, seamW * 0.5f));
+            Shapes.FillRect(canvas, new Rect(lx, yy, w - lx, 1), Blend.WithAlpha(0xFF05090Cu, 235));
+            if (yy > yBack)
+            {
+                for (int x = lx + 3; x < w - 2; x += dashStep)
+                {
+                    int len = Grain.Noise01(x, i, 0x5EA1u) > 0.5f ? 4 : 2;
+                    len = Math.Min(len, w - 1 - x);
+                    if (len > 0)
+                    {
+                        uint lip = Blend.Lerp(pal.DeckPlank, pal.DeckLit, litQ * 0.35f);
+                        Shapes.FillRect(canvas, new Rect(x, yy - 1, len, 1), Blend.WithAlpha(lip, 195));
+                    }
+                }
+            }
         }
 
         // Staggered board joints.
@@ -1021,14 +1211,19 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             float left = PierLeft(yf0);
             float xf = left + 0.18f + (Grain.Noise01(i, 44, 0x6A17u) * 0.30f);
             int jx0 = X(w, xf);
-            int jy0 = Y(h, yf0) + 3;
-            int jy1 = Y(h, yf1) - 2;
-            Shapes.StrokeLine(canvas, new ShapePoint(jx0, jy0), new ShapePoint(jx0 - (int)(0.004f * w), jy1),
-                Blend.WithAlpha(0xFF04080Bu, 165), Math.Max(1f, w / 520f));
+            int jy0 = Y(h, yf0) + 1;
+            int jy1 = Y(h, yf1) - 1;
+            if (jy1 <= jy0)
+            {
+                continue;
+            }
+
+            Shapes.StrokeLine(canvas, new ShapePoint(jx0, jy0),
+                new ShapePoint(jx0 - Math.Max(1, (int)(0.004f * w)), jy1),
+                Blend.WithAlpha(0xFF04080Bu, 190), 1f);
         }
 
-        // Warm grain strokes concentrated around the lantern pool.
-        float lit = light * lanternGlow;
+        // Chunky warm grain dashes concentrated around the lantern pool.
         for (int i = 0; i < 26; i++)
         {
             float yf = 0.660f + (Grain.Noise01(i, 31, 0x6A17u) * 0.315f);
@@ -1046,40 +1241,33 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             }
 
             float na = Grain.Noise01(i, 33, 0x6A17u);
-            float warm = (1f - Math.Clamp(MathF.Abs(xf - 0.81f) / 0.22f, 0f, 1f)) * (0.40f + (0.60f * lit));
+            float warm = (1f - Math.Clamp(MathF.Abs(xf - 0.81f) / 0.22f, 0f, 1f)) * (0.40f + (0.60f * litQ));
             uint gc = na > 0.72f
-                ? Blend.WithAlpha(pal.DeckLit, ByteAlpha(0.14f + (0.50f * warm)))
+                ? Blend.WithAlpha(pal.DeckLit, ByteAlpha(0.30f + (0.50f * warm)))
                 : na > 0.36f
-                    ? Blend.WithAlpha(pal.DeckPlank, ByteAlpha(0.22f + (0.42f * warm)))
-                    : Blend.WithAlpha(0xFF15242Bu, 120);
-            Shapes.StrokeLine(canvas, new ShapePoint(X(w, xf), Y(h, yf)), new ShapePoint(X(w, xf + len), Y(h, yf - 0.003f)),
-                gc, Math.Max(1f, w / 600f));
+                    ? Blend.WithAlpha(pal.DeckPlank, ByteAlpha(0.40f + (0.40f * warm)))
+                    : Blend.WithAlpha(0xFF15242Bu, 160);
+            int gx0 = X(w, xf);
+            int gx1 = X(w, xf + len);
+            int gy = Y(h, yf);
+            if (gx1 > gx0)
+            {
+                Shapes.FillRect(canvas, new Rect(gx0, gy, gx1 - gx0, 1), gc);
+            }
         }
 
-        // Warm lantern pool on the wet boards: three stepped cel ellipses.
-        int poolCx = X(w, 0.845f) + (swayPx / 2);
+        // Lantern pool on the wet boards: three hard cel ellipses.
+        int poolCx = X(w, 0.845f) + (swayG / 2);
         int poolCy = Y(h, 0.878f);
-        int poolRx = Math.Max(6, (int)(0.145f * w));
-        int poolRy = Math.Max(2, (int)(0.075f * h));
-        float poolA = 0.10f + (0.13f * lit);
+        int poolRx = Math.Max(8, (int)(0.145f * w));
+        int poolRy = Math.Max(3, (int)(0.075f * h));
+        float poolA = 0.14f + (0.20f * litQ);
         FillCelEllipse(canvas, poolCx, poolCy, poolRx, poolRy, Blend.WithAlpha(pal.LanternHalo, ByteAlpha(poolA)));
         FillCelEllipse(canvas, poolCx, poolCy, (int)(poolRx * 0.66f), (int)(poolRy * 0.70f),
             Blend.WithAlpha(pal.LanternHalo, ByteAlpha(poolA * 1.45f)));
-        FillCelEllipse(canvas, X(w, 0.830f) + (swayPx / 3), Y(h, 0.872f), Math.Max(4, (int)(0.075f * w)), Math.Max(2, (int)(0.038f * h)),
+        FillCelEllipse(canvas, X(w, 0.830f) + (swayG / 3), Y(h, 0.872f),
+            Math.Max(4, (int)(0.075f * w)), Math.Max(2, (int)(0.038f * h)),
             Blend.WithAlpha(0xFFFFC965u, ByteAlpha(poolA * 1.55f)));
-
-        // Stippled rim flecks around the pool break the cel edge.
-        uint poolColor = Blend.WithAlpha(pal.LanternHalo, ByteAlpha(poolA * 0.9f));
-        for (int i = 0; i < 36; i++)
-        {
-            float a = (i / 36f) * MathF.Tau;
-            int fx = poolCx + (int)(MathF.Cos(a) * poolRx * 1.02f);
-            int fy = poolCy + (int)(MathF.Sin(a) * poolRy * 1.02f);
-            if (fy >= yBack && fy < h && fx >= X(w, PierLeft((float)fy / h)) && Dither.Bayer4(fx, fy) < 11)
-            {
-                canvas.Plot(fx, fy, poolColor);
-            }
-        }
 
         // Reflected lantern glints over the wet planks.
         if (waterI > 0f)
@@ -1097,43 +1285,44 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
 
                 int rx = X(w, xf);
                 int ry = Y(h, yf);
-                if (stackPx.Contains(rx, ry))
+                if (stackG.Contains(rx, ry))
                 {
                     continue;
                 }
 
-                float pulse = reducedMotion ? 1f : 0.70f + (0.30f * MathF.Sin((t * 1.4f) + (i * 0.9f)));
+                int pulseLevel = reducedMotion
+                    ? 3
+                    : (int)MathF.Round((0.70f + (0.30f * MathF.Sin((t * 1.4f) + (i * 0.9f)))) * 3f);
                 int len = Math.Max(2, (int)((0.010f + (nx * 0.024f)) * w));
-                float fade = (0.12f + (ny * 0.18f)) * waterI * (0.40f + (0.60f * lit)) * pulse;
+                float pulse = 0.45f + (0.18f * pulseLevel);
+                float fade = (0.18f + (ny * 0.22f)) * waterI * (0.40f + (0.60f * litQ)) * pulse;
                 uint rc = nx > 0.5f ? pal.DeckLit : pal.LanternHalo;
-                Shapes.FillRect(canvas, new Rect(rx, ry, len, Math.Max(1, h / 320)), Blend.WithAlpha(rc, ByteAlpha(fade)));
+                Shapes.FillRect(canvas, new Rect(rx, ry, len, 1), Blend.WithAlpha(rc, ByteAlpha(fade)));
             }
         }
 
-        // Pier end fascia board and timber edge beam.
         int leftBackX = X(w, PierLeft(0.632f));
         int fasciaH = Math.Max(2, (int)(0.020f * h));
         Shapes.FillRect(canvas, new Rect(leftBackX, yBack, w - leftBackX, fasciaH), pal.DeckPlank);
-        Shapes.FillRect(canvas, new Rect(leftBackX, yBack, w - leftBackX, Math.Max(1, h / 260)), Blend.WithAlpha(pal.DeckLit, 165));
-        int fasciaLip = Math.Max(1, h / 360);
-        Shapes.FillRect(canvas, new Rect(leftBackX, yBack + fasciaH - fasciaLip, w - leftBackX, fasciaLip), Blend.WithAlpha(0xFF05080Bu, 200));
-        Shapes.StrokeLine(canvas, new ShapePoint(leftBackX, yBack), new ShapePoint(w, yBack),
-            Blend.WithAlpha(pierInk, 225), Math.Max(1f, pierInkW * 0.7f));
+        Shapes.FillRect(canvas, new Rect(leftBackX, yBack, w - leftBackX, 1), Blend.WithAlpha(pal.DeckLit, 200));
+        Shapes.FillRect(canvas, new Rect(leftBackX, yBack + fasciaH - 1, w - leftBackX, 1), Blend.WithAlpha(0xFF05080Bu, 225));
+        Shapes.StrokeLine(canvas, new ShapePoint(leftBackX, yBack), new ShapePoint(w, yBack), pierInk, 1f);
         int notchX = leftBackX + Math.Max(2, w / 50);
         int notchY = yBack + (fasciaH / 2);
         int notchW = Math.Max(2, w / 120);
-        Shapes.FillRect(canvas, new Rect(notchX, notchY, notchW, Math.Max(1, h / 420)), Blend.WithAlpha(pierInk, 190));
+        Shapes.FillRect(canvas, new Rect(notchX, notchY, notchW, 1), Blend.WithAlpha(pierInk, 220));
 
         int ex0 = X(w, PierLeft(0.632f));
         int ex1 = X(w, PierLeft(1f));
         uint rail = Blend.Lerp(pal.DeckWood, pal.DeckPlank, 0.55f);
-        Shapes.StrokeLine(canvas, new ShapePoint(ex0, yBack), new ShapePoint(ex1, h), rail, Math.Max(3f, w / 95f));
-        Shapes.StrokeLine(canvas, new ShapePoint(ex0 + (int)(0.003f * w), yBack), new ShapePoint(ex1 + (int)(0.003f * w), h),
-            Blend.WithAlpha(pal.GunwaleLight, 195), Math.Max(1f, w / 380f));
-        Shapes.StrokeLine(canvas, new ShapePoint(ex0 + (int)(0.007f * w), yBack), new ShapePoint(ex1 + (int)(0.007f * w), h),
-            Blend.WithAlpha(pal.DeckLit, 90), Math.Max(1f, w / 560f));
-        Shapes.StrokeLine(canvas, new ShapePoint(ex0 - (int)(0.005f * w), yBack), new ShapePoint(ex1 - (int)(0.005f * w), h),
-            Blend.WithAlpha(0xFF04090Du, 235), Math.Max(1f, w / 420f));
+        float railW = Math.Max(2f, w / 95f);
+        int hx = Math.Max(1, (int)MathF.Round(0.003f * w));
+        Shapes.StrokeLine(canvas, new ShapePoint(ex0, yBack), new ShapePoint(ex1, h), pierInk, railW + 2f);
+        Shapes.StrokeLine(canvas, new ShapePoint(ex0, yBack), new ShapePoint(ex1, h), rail, railW);
+        Shapes.StrokeLine(canvas, new ShapePoint(ex0 + hx, yBack), new ShapePoint(ex1 + hx, h),
+            Blend.WithAlpha(pal.GunwaleLight, 230), 1f);
+        Shapes.StrokeLine(canvas, new ShapePoint(ex0 - hx, yBack), new ShapePoint(ex1 - hx, h),
+            Blend.WithAlpha(0xFF04090Du, 235), 1f);
     }
 
     private static void DrawPostAndLantern(
@@ -1142,144 +1331,174 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         int w,
         int h,
         float glow,
-        int swayPx,
-        float t,
-        bool reducedMotion)
+        int swayG)
     {
-        float unit = Math.Max(1f, w / 900f);
+        float unit = w / 900f;
         int baseX = X(w, 0.648f);
         int baseY = Y(h, 0.632f);
         int postTopX = X(w, 0.650f);
         int postTopY = Y(h, 0.165f);
-        float postW = Math.Max(3f, w / 78f);
+        float postW = Math.Max(2f, w / 90f);
         int midX = X(w, 0.646f);
         int midY = Y(h, 0.390f);
+        uint body = Blend.Lerp(pal.PostInk, 0xFF2A5E6Au, 0.42f);
 
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(baseX, baseY),
             new ShapePoint(midX, midY),
-            new ShapePoint(postTopX, postTopY), pal.PostInk, postW);
+            new ShapePoint(postTopX, postTopY), Ink, postW + 1.5f);
+        Shapes.StrokeQuadraticBezier(canvas,
+            new ShapePoint(baseX, baseY),
+            new ShapePoint(midX, midY),
+            new ShapePoint(postTopX, postTopY), body, postW);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(baseX + (postW * 0.24f), baseY),
             new ShapePoint(midX + (postW * 0.24f), midY),
             new ShapePoint(postTopX + (postW * 0.24f), postTopY),
-            Blend.WithAlpha(pal.PostHighlight, 185), Math.Max(1f, postW * 0.22f));
+            Blend.WithAlpha(pal.PostHighlight, 220), Math.Max(1f, postW * 0.22f));
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(baseX - (postW * 0.26f), baseY),
             new ShapePoint(midX - (postW * 0.26f), midY),
             new ShapePoint(postTopX - (postW * 0.26f), postTopY),
-            Blend.WithAlpha(0xFF3C6C78u, 90), Math.Max(1f, postW * 0.18f));
+            Blend.WithAlpha(0xFF2E6470u, 200), Math.Max(1f, postW * 0.18f));
 
         int hookX = X(w, 0.718f);
         int hookY = Y(h, 0.152f);
+        float hookW = Math.Max(2f, postW * 0.72f);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(postTopX, postTopY),
             new ShapePoint(X(w, 0.652f), Y(h, 0.096f)),
-            new ShapePoint(hookX, hookY), pal.PostInk, Math.Max(2f, postW * 0.72f));
+            new ShapePoint(hookX, hookY), Ink, hookW + 1.5f);
+        Shapes.StrokeQuadraticBezier(canvas,
+            new ShapePoint(postTopX, postTopY),
+            new ShapePoint(X(w, 0.652f), Y(h, 0.096f)),
+            new ShapePoint(hookX, hookY), body, hookW);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(postTopX, postTopY - (postW * 0.20f)),
             new ShapePoint(X(w, 0.652f), Y(h, 0.096f) - (postW * 0.20f)),
             new ShapePoint(hookX, hookY - (postW * 0.20f)),
-            Blend.WithAlpha(pal.PostHighlight, 150), Math.Max(1f, postW * 0.18f));
-        Shapes.FillCircle(canvas, hookX, hookY, Math.Max(2, (int)(postW * 0.32f)), pal.PostInk);
+            Blend.WithAlpha(pal.PostHighlight, 175), Math.Max(1f, postW * 0.18f));
+        int knob = Math.Max(2, (int)(postW * 0.32f));
+        Shapes.FillRect(canvas, new Rect(hookX - (knob / 2) - 1, hookY - (knob / 2) - 1, knob + 2, knob + 2), Ink);
+        Shapes.FillRect(canvas, new Rect(hookX - (knob / 2), hookY - (knob / 2), knob, knob), body);
+        Shapes.FillRect(canvas, new Rect(hookX - (knob / 2), hookY - (knob / 2), 1, 1), Blend.WithAlpha(pal.PostHighlight, 220));
 
-        int lanternCx = hookX + swayPx;
+        int lanternCx = hookX + swayG;
         int lanternCy = Y(h, 0.292f);
-        int lanternTopY = lanternCy - (int)(54f * unit);
+        int lanternTopY = lanternCy - Math.Max(2, (int)(54f * unit));
         Shapes.StrokeLine(canvas, new ShapePoint(hookX, hookY), new ShapePoint(lanternCx, lanternTopY),
-            pal.PostInk, Math.Max(1f, w / 420f));
-        DrawLantern(canvas, lanternCx, lanternCy, unit, pal, glow, t, reducedMotion);
+            pal.PostInk, 1f);
+        DrawLantern(canvas, pal, lanternCx, lanternCy, unit, glow);
     }
 
     private static void DrawLantern(
         Canvas canvas,
+        BosunNightWatchPalette pal,
         int cx,
         int cy,
         float unit,
-        BosunNightWatchPalette pal,
-        float glow,
-        float t,
-        bool reducedMotion)
+        float glow)
     {
-        float g = Math.Clamp(glow, 0f, 1f);
-        uint ink = 0xFF030B14u;
-        DrawCelHalo(canvas, cx, cy, Math.Max(4, (int)(150f * unit)), pal.LanternHalo,
-            ByteAlpha(0.30f + (0.24f * g)), 3);
-        DrawCelHalo(canvas, cx, cy, Math.Max(3, (int)(78f * unit)), 0xFFFFC965u,
-            ByteAlpha(0.34f + (0.28f * g)), 2);
+        float g = Clamp01(glow);
+        int glowLevel = (int)MathF.Round(g * 3f);
+        int outerR = Math.Max(7, (int)(48f * unit));
+        int innerR = Math.Max(4, (int)(26f * unit));
+        byte outerAlpha = (byte)(52 + (glowLevel * 14));
+        byte innerAlpha = (byte)(72 + (glowLevel * 18));
+        DrawDitherHalo(canvas, cx, cy, Math.Max(3, outerR / 2), outerR, pal.LanternHalo, outerAlpha, 7, 3);
+        DrawDitherHalo(canvas, cx, cy, 2, innerR, 0xFFFFC965u, innerAlpha, 10, 4);
 
         int hw = Math.Max(2, (int)(22f * unit));
-        int capY = cy - (int)(30f * unit);
-        int glassY = cy - (int)(20f * unit);
+        int capY = cy - Math.Max(2, (int)(30f * unit));
+        int glassY = cy - Math.Max(2, (int)(20f * unit));
         int glassH = Math.Max(3, (int)(34f * unit));
-        Shapes.StrokeLine(canvas, new ShapePoint(cx, cy - (int)(54f * unit)), new ShapePoint(cx, capY),
+        int neckTopY = cy - Math.Max(3, (int)(54f * unit));
+        Shapes.StrokeLine(canvas, new ShapePoint(cx, neckTopY), new ShapePoint(cx, capY),
             pal.PostInk, Math.Max(1f, 4f * unit));
 
+        int capBotHalf = Math.Max(2, (int)(17f * unit));
         Span<ShapePoint> capPts = stackalloc ShapePoint[4];
         capPts[0] = new ShapePoint(cx - hw, capY);
         capPts[1] = new ShapePoint(cx + hw, capY);
-        capPts[2] = new ShapePoint(cx + Math.Max(1, (int)(17f * unit)), glassY);
-        capPts[3] = new ShapePoint(cx - Math.Max(1, (int)(17f * unit)), glassY);
-        Shapes.FillPolygon(canvas, capPts, 0xFF07161Du);
+        capPts[2] = new ShapePoint(cx + capBotHalf, glassY);
+        capPts[3] = new ShapePoint(cx - capBotHalf, glassY);
+        Shapes.FillPolygon(canvas, capPts, 0xFF0B1E28u);
         Span<ShapePoint> capEdge = stackalloc ShapePoint[5];
         capPts.CopyTo(capEdge);
         capEdge[4] = capEdge[0];
-        Shapes.StrokePolyline(canvas, capEdge, Blend.WithAlpha(ink, 235), Math.Max(1f, 2f * unit));
-        Shapes.StrokeLine(canvas, capPts[0], capPts[1], Blend.WithAlpha(pal.PostHighlight, 170), Math.Max(1f, 2.2f * unit));
+        Shapes.StrokePolyline(canvas, capEdge, Ink, 1f);
+        int capHiRow = Math.Min(glassY - 1, capY + 1);
+        if (capHiRow >= capY)
+        {
+            Shapes.FillRect(canvas, new Rect(cx - Math.Max(1, hw / 2), capHiRow, Math.Max(2, hw), 1),
+                Blend.WithAlpha(pal.PostHighlight, ByteAlpha(0.75f + (0.25f * g))));
+        }
 
+        int bodyTopHalf = Math.Max(2, (int)(15f * unit));
+        int bodyBotHalf = Math.Max(2, (int)(19f * unit));
         Span<ShapePoint> bodyPts = stackalloc ShapePoint[4];
-        bodyPts[0] = new ShapePoint(cx - Math.Max(1, (int)(15f * unit)), glassY);
-        bodyPts[1] = new ShapePoint(cx + Math.Max(1, (int)(15f * unit)), glassY);
-        bodyPts[2] = new ShapePoint(cx + Math.Max(1, (int)(19f * unit)), glassY + glassH);
-        bodyPts[3] = new ShapePoint(cx - Math.Max(1, (int)(19f * unit)), glassY + glassH);
+        bodyPts[0] = new ShapePoint(cx - bodyTopHalf, glassY);
+        bodyPts[1] = new ShapePoint(cx + bodyTopHalf, glassY);
+        bodyPts[2] = new ShapePoint(cx + bodyBotHalf, glassY + glassH);
+        bodyPts[3] = new ShapePoint(cx - bodyBotHalf, glassY + glassH);
         Shapes.FillPolygon(canvas, bodyPts, pal.LanternFrame);
         Span<ShapePoint> edgePts = stackalloc ShapePoint[5];
         bodyPts.CopyTo(edgePts);
         edgePts[4] = edgePts[0];
-        Shapes.StrokePolyline(canvas, edgePts, Blend.WithAlpha(0xFFD08B31u, ByteAlpha(0.55f + (0.40f * g))), Math.Max(1f, 1.8f * unit));
+        Shapes.StrokePolyline(canvas, edgePts, Ink, 1f);
+        Shapes.StrokeLine(canvas, new ShapePoint(cx - bodyTopHalf + 1, glassY + 1),
+            new ShapePoint(cx - bodyBotHalf + 1, glassY + glassH - 1),
+            Blend.WithAlpha(0xFFD08B31u, ByteAlpha(0.65f + (0.30f * g))), 1f);
 
-        int glassW = Math.Max(2, (int)(22f * unit));
+        int glassW = Math.Max(3, (int)(22f * unit));
         int glassX = cx - (glassW / 2);
-        int glassTop = cy - (int)(15f * unit);
-        int glassHH = Math.Max(2, (int)(25f * unit));
+        int glassTop = cy - Math.Max(2, (int)(15f * unit));
+        int glassHH = Math.Max(3, (int)(25f * unit));
         int glassThird = Math.Max(1, glassHH / 3);
-        uint glassA = Blend.WithAlpha(pal.LanternGlass, ByteAlpha(0.74f + (0.26f * g)));
-        uint glassB = Blend.WithAlpha(0xFFF0A13Au, ByteAlpha(0.74f + (0.26f * g)));
+        byte glassAlpha = ByteAlpha(0.82f + (0.18f * g));
+        uint glassA = Blend.WithAlpha(pal.LanternGlass, glassAlpha);
+        uint glassB = Blend.WithAlpha(0xFFF0A13Au, glassAlpha);
+        int g3 = Math.Max(1, glassHH - (glassThird * 2));
         Shapes.FillRect(canvas, new Rect(glassX, glassTop, glassW, glassThird), glassA);
         Shapes.FillRect(canvas, new Rect(glassX, glassTop + glassThird, glassW, glassThird), Blend.Lerp(glassA, glassB, 0.55f));
-        Shapes.FillRect(canvas, new Rect(glassX, glassTop + (glassThird * 2), glassW, Math.Max(1, glassHH - (glassThird * 2))), glassB);
-        Shapes.StrokeRect(canvas, new Rect(glassX, glassTop, glassW, glassHH), Blend.WithAlpha(ink, 190), Math.Max(1, (int)unit));
-        Shapes.FillCircle(canvas, cx, cy - (int)(2f * unit), Math.Max(1, (int)(11f * unit)),
-            Blend.WithAlpha(pal.LanternCore, ByteAlpha(0.72f + (0.24f * g))));
-
-        uint bar = Blend.WithAlpha(0xFF9B541Fu, 220);
-        float barW = Math.Max(1f, 1.5f * unit);
-        Shapes.StrokeLine(canvas, new ShapePoint(cx, glassTop), new ShapePoint(cx, glassTop + glassHH), bar, barW);
-        Shapes.StrokeLine(canvas, new ShapePoint(glassX, cy - (int)(2f * unit)),
-            new ShapePoint(glassX + glassW, cy - (int)(2f * unit)), bar, barW);
-
-        Span<ShapePoint> basePts = stackalloc ShapePoint[4];
-        int baseY = glassY + glassH;
-        basePts[0] = new ShapePoint(cx - Math.Max(1, (int)(21f * unit)), baseY);
-        basePts[1] = new ShapePoint(cx + Math.Max(1, (int)(21f * unit)), baseY);
-        basePts[2] = new ShapePoint(cx + Math.Max(1, (int)(15f * unit)), baseY + Math.Max(1, (int)(7f * unit)));
-        basePts[3] = new ShapePoint(cx - Math.Max(1, (int)(15f * unit)), baseY + Math.Max(1, (int)(7f * unit)));
-        Shapes.FillPolygon(canvas, basePts, 0xFF08171Eu);
-        Shapes.StrokeLine(canvas,
-            new ShapePoint(cx - Math.Max(1, (int)(18f * unit)), baseY + Math.Max(1, (int)(7f * unit))),
-            new ShapePoint(cx + Math.Max(1, (int)(18f * unit)), baseY + Math.Max(1, (int)(7f * unit))),
-            Blend.WithAlpha(pal.LanternHalo, ByteAlpha(0.45f + (0.45f * g))), Math.Max(1f, 1.8f * unit));
-
-        // Warm motes drifting around the lamp.
-        for (int i = 0; i < SparkDx.Length; i++)
+        Shapes.FillRect(canvas, new Rect(glassX, glassTop + (glassThird * 2), glassW, g3), glassB);
+        if (glassW >= 4)
         {
-            float drift = reducedMotion ? 0f : MathF.Sin((t * 1.6f) + (i * 1.3f)) * 2.4f * unit;
-            float rise = reducedMotion ? 0f : MathF.Cos((t * 1.1f) + (i * 0.8f)) * 1.8f * unit;
-            int mx = cx + (int)((SparkDx[i] * unit) + drift);
-            int my = cy + (int)((SparkDy[i] * unit) + rise);
-            float pulse = reducedMotion ? 1f : 0.65f + (0.35f * MathF.Sin((t * 2.2f) + (i * 1.7f)));
-            Shapes.FillCircle(canvas, mx, my, Math.Max(1, (int)(1.15f * unit)),
-                Blend.WithAlpha(0xFFFFD275u, ByteAlpha((0.35f + (0.40f * g)) * Clamp01(pulse))));
+            Shapes.FillRect(canvas, new Rect(glassX + 1, glassTop + 1, Math.Max(1, glassW / 3), 1),
+                Blend.WithAlpha(0xFFFBE7A2u, 230));
+        }
+
+        Shapes.StrokeRect(canvas, new Rect(glassX, glassTop, glassW, glassHH), Blend.WithAlpha(Ink, 230), 1);
+        int coreCy = cy - Math.Max(1, (int)(2f * unit));
+        int coreR = Math.Max(1, Math.Min((int)(9f * unit), Math.Max(1, (glassW - 3) / 2)));
+        FillPixelDiamond(canvas, cx, coreCy, coreR, Blend.WithAlpha(pal.LanternCore, glassAlpha));
+        if (coreR >= 2)
+        {
+            FillPixelDiamond(canvas, cx, coreCy - 1, coreR / 2, 0xFFFFFBDCu);
+        }
+
+        uint bar = Blend.WithAlpha(0xFF9B541Fu, 235);
+        Shapes.FillRect(canvas, new Rect(cx, glassTop, 1, glassHH), bar);
+        Shapes.FillRect(canvas, new Rect(glassX, coreCy, glassW, 1), bar);
+
+        int baseY = glassY + glassH;
+        int baseTopHalf = Math.Max(2, (int)(21f * unit));
+        int baseBotHalf = Math.Max(2, (int)(15f * unit));
+        int baseLipY = baseY + Math.Max(1, (int)(7f * unit));
+        Span<ShapePoint> basePts = stackalloc ShapePoint[4];
+        basePts[0] = new ShapePoint(cx - baseTopHalf, baseY);
+        basePts[1] = new ShapePoint(cx + baseTopHalf, baseY);
+        basePts[2] = new ShapePoint(cx + baseBotHalf, baseLipY);
+        basePts[3] = new ShapePoint(cx - baseBotHalf, baseLipY);
+        Shapes.FillPolygon(canvas, basePts, 0xFF0B1C25u);
+        Span<ShapePoint> baseEdge = stackalloc ShapePoint[5];
+        basePts.CopyTo(baseEdge);
+        baseEdge[4] = baseEdge[0];
+        Shapes.StrokePolyline(canvas, baseEdge, Ink, 1f);
+        if (baseBotHalf > 1)
+        {
+            Shapes.FillRect(canvas, new Rect(cx - (baseBotHalf - 1), baseLipY - 1, (baseBotHalf - 1) * 2, 1),
+                Blend.WithAlpha(pal.LanternHalo, ByteAlpha(0.55f + (0.40f * g))));
         }
     }
 
@@ -1291,10 +1510,10 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         float particles,
         bool reducedMotion,
         long timeMs,
-        Rect stackPx,
-        Rect logoPx,
-        Rect hintsPx,
-        Rect mascotDest)
+        Rect stackG,
+        Rect logoG,
+        Rect hintsG,
+        Rect mascotG)
     {
         int rainBottom = Y(h, 0.900f);
         int rainRange = Math.Max(1, rainBottom);
@@ -1305,23 +1524,78 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             float ny = Grain.Noise01(i, 52, 0xACEu);
             int rx = X(w, 0.005f + (nx * 0.990f));
             int ry = (int)(((ny * rainRange) + fall) % rainRange);
-            if (stackPx.Contains(rx, ry) || logoPx.Contains(rx, ry) || hintsPx.Contains(rx, ry) || mascotDest.Contains(rx, ry))
+            if (stackG.Contains(rx, ry) || logoG.Contains(rx, ry) || hintsG.Contains(rx, ry) || mascotG.Contains(rx, ry))
             {
                 continue;
             }
 
             int len = Math.Max(2, (int)(((5f + (nx * 9f)) / 412f) * h));
-            int ex = rx - (int)(len * 0.28f);
+            int ex = rx - Math.Max(1, (int)(len * 0.28f));
             int ey = ry + len;
-            if (stackPx.Contains(ex, ey) || logoPx.Contains(ex, ey) || hintsPx.Contains(ex, ey) || mascotDest.Contains(ex, ey))
+            if (stackG.Contains(ex, ey) || logoG.Contains(ex, ey) || hintsG.Contains(ex, ey) || mascotG.Contains(ex, ey))
             {
                 continue;
             }
 
             uint rc = nx > 0.66f ? 0xFFA9CFD0u : nx > 0.33f ? pal.RopeParchment : pal.LanternGlass;
-            float alpha = (0.05f + (ny * 0.11f)) * particles;
+            float alpha = (0.12f + (ny * 0.18f)) * particles;
             Shapes.StrokeLine(canvas, new ShapePoint(rx, ry), new ShapePoint(ex, ey),
-                Blend.WithAlpha(rc, ByteAlpha(alpha)), Math.Max(1f, w / 620f));
+                Blend.WithAlpha(rc, ByteAlpha(alpha)), 1f);
+        }
+    }
+
+    private static void DrawCelPocket(Canvas canvas, Rect core, uint color, byte coreAlpha)
+    {
+        if (core.Width <= 0 || core.Height <= 0)
+        {
+            return;
+        }
+
+        int cx = core.X + (core.Width / 2);
+        int cy = core.Y + (core.Height / 2);
+        int halfW = (core.Width / 2) + Math.Max(4, canvas.Width / 26);
+        int halfH = (core.Height / 2) + Math.Max(3, canvas.Height / 24);
+        int cut = Math.Max(2, Math.Min(halfW, halfH) / 3);
+        float baseA = coreAlpha / 255f;
+        FillChamferRect(canvas, cx, cy, halfW + 4, halfH + 4, cut + 2,
+            Blend.WithAlpha(color, ByteAlpha(baseA * 0.28f)));
+        FillChamferRect(canvas, cx, cy, halfW, halfH, cut,
+            Blend.WithAlpha(color, ByteAlpha(baseA * 0.55f)));
+        FillChamferRect(canvas, cx, cy, Math.Max(1, (int)(halfW * 0.72f)), Math.Max(1, (int)(halfH * 0.72f)),
+            Math.Max(1, cut - 1), Blend.WithAlpha(color, coreAlpha));
+    }
+
+    private static void FillChamferRect(Canvas canvas, int cx, int cy, int halfW, int halfH, int cut, uint color)
+    {
+        if (halfW <= 0 || halfH <= 0 || (color >> 24) == 0u)
+        {
+            return;
+        }
+
+        int c = Math.Max(1, Math.Min(cut, Math.Min(halfW, halfH) / 2));
+        Span<ShapePoint> pts = stackalloc ShapePoint[8];
+        pts[0] = new ShapePoint(cx - halfW + c, cy - halfH);
+        pts[1] = new ShapePoint(cx + halfW - c, cy - halfH);
+        pts[2] = new ShapePoint(cx + halfW, cy - halfH + c);
+        pts[3] = new ShapePoint(cx + halfW, cy + halfH - c);
+        pts[4] = new ShapePoint(cx + halfW - c, cy + halfH);
+        pts[5] = new ShapePoint(cx - halfW + c, cy + halfH);
+        pts[6] = new ShapePoint(cx - halfW, cy + halfH - c);
+        pts[7] = new ShapePoint(cx - halfW, cy - halfH + c);
+        Shapes.FillPolygon(canvas, pts, color);
+    }
+
+    private static void FillPixelDiamond(Canvas canvas, int cx, int cy, int radius, uint color)
+    {
+        if (radius <= 0 || (color >> 24) == 0u)
+        {
+            return;
+        }
+
+        for (int dy = -radius; dy <= radius; dy++)
+        {
+            int half = radius - Math.Abs(dy);
+            Shapes.FillRect(canvas, new Rect(cx - half, cy + dy, (half * 2) + 1, 1), color);
         }
     }
 
@@ -1419,20 +1693,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 pixels[index] = (alpha << 24) | ((uint)nr << 16) | ((uint)ng << 8) | (uint)nb;
             }
         }
-    }
-
-    private static void SoftPocket(Canvas canvas, Rect core, uint color, byte coreAlpha)
-    {
-        if (core.Width <= 0 || core.Height <= 0)
-        {
-            return;
-        }
-
-        int cx = core.X + (core.Width / 2);
-        int cy = core.Y + (core.Height / 2);
-        int radius = Math.Max(core.Width, core.Height) + (canvas.Width / 9);
-        Gradients.FillRadial(canvas, cx, cy, radius,
-            Blend.WithAlpha(color, coreAlpha), Blend.WithAlpha(color, 0));
     }
 
     private static void FillCelEllipse(Canvas canvas, int cx, int cy, int rx, int ry, uint color)
