@@ -181,6 +181,8 @@ public class V071CompetitorUxTests
         await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
         window.Paint(buffer, viewport);
         box = window.ComputeBox(viewport);
+        contentX = box.X + 2;
+        contentY = box.Y + 1;
 
         int rightX = box.X + 2 + 19 + 2;
         // Appearance rows: Theme header 0, theme 1.
