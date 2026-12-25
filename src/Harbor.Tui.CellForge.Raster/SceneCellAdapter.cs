@@ -69,8 +69,10 @@ public interface ICellFallbackRenderer
 /// </summary>
 public sealed class SceneCellAdapter : ICellFallbackRenderer
 {
-    private const int PixelsPerCellX = 8;
-    private const int PixelsPerCellY = 16;
+    // Two sub-pixels per display quadrant (quadrant mode) keeps antialiasing
+    // while cutting full-scene raster work fourfold versus 8x16.
+    private const int PixelsPerCellX = 4;
+    private const int PixelsPerCellY = 8;
 
     private static readonly Rune UpperHalf = new('\u2580');
     private static readonly Rune LowerHalf = new('\u2584');

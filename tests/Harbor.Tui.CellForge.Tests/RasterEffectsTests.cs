@@ -68,6 +68,88 @@ public sealed class RasterEffectsTests
     }
 
     [Test]
+    public async Task BoxBlur_SlidingWindow_MatchesClampedReference()
+    {
+        const int width = 11;
+        const int height = 7;
+        foreach (int radius in new[] { 1, 2, 5, 12, 20 })
+        {
+            var actual = new Canvas(width, height);
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    actual.SetPixel(x, y, Blend.Argb(
+                        (byte)((x * 13) + (y * 7) + 40),
+                        (byte)((x * 29) + (y * 11) + 90),
+                        (byte)((x * 5) + (y * 37) + 140),
+                        (byte)((x * 17) + (y * 3) + 190)));
+                }
+            }
+
+            Canvas expected = NaiveBoxBlur(actual, radius);
+            Glow.BoxBlur(actual, radius, new uint[Math.Max(width, height)]);
+            bool same = true;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    same &= actual.GetPixel(x, y) == expected.GetPixel(x, y);
+                }
+            }
+
+            await Assert.That(same).IsTrue().Because($"radius {radius} must match the clamped box blur exactly");
+        }
+    }
+
+    private static Canvas NaiveBoxBlur(Canvas source, int radius)
+    {
+        int w = source.Width;
+        int h = source.Height;
+        var horizontal = new Canvas(w, h);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                uint a = 0, r = 0, g = 0, b = 0;
+                for (int k = -radius; k <= radius; k++)
+                {
+                    uint p = source.GetPixel(Math.Clamp(x + k, 0, w - 1), y);
+                    a += p >> 24;
+                    r += (p >> 16) & 0xFFu;
+                    g += (p >> 8) & 0xFFu;
+                    b += p & 0xFFu;
+                }
+
+                int size = (2 * radius) + 1;
+                horizontal.SetPixel(x, y, Blend.Argb((byte)(a / (uint)size), (byte)(r / (uint)size), (byte)(g / (uint)size), (byte)(b / (uint)size)));
+            }
+        }
+
+        var output = new Canvas(w, h);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                uint a = 0, r = 0, g = 0, b = 0;
+                for (int k = -radius; k <= radius; k++)
+                {
+                    uint p = horizontal.GetPixel(x, Math.Clamp(y + k, 0, h - 1));
+                    a += p >> 24;
+                    r += (p >> 16) & 0xFFu;
+                    g += (p >> 8) & 0xFFu;
+                    b += p & 0xFFu;
+                }
+
+                int size = (2 * radius) + 1;
+                output.SetPixel(x, y, Blend.Argb((byte)(a / (uint)size), (byte)(r / (uint)size), (byte)(g / (uint)size), (byte)(b / (uint)size)));
+            }
+        }
+
+        return output;
+    }
+
+    [Test]
     public async Task Grain_IsSeedDeterministic_AndSkipsTransparent()
     {
         var a = new Canvas(16, 16);

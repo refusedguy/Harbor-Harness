@@ -87,6 +87,24 @@ public sealed class RasterMascotPngTests
     }
 
     [Test]
+    public async Task MascotLayer_CachesScenePixelsWithinAnimationTick()
+    {
+        var layer = new MascotLayer(64, 64);
+        var dest = new EngineCells.Rect(8, 8, 64, 64);
+        var first = new Canvas(96, 96);
+        var sameTick = new Canvas(96, 96);
+        var later = new Canvas(96, 96);
+        first.Clear(Black);
+        sameTick.Clear(Black);
+        later.Clear(Black);
+        layer.Render(first, Scene(time: 0.02f), dest);
+        layer.Render(sameTick, Scene(time: 0.04f), dest);
+        layer.Render(later, Scene(time: 1.0f), dest);
+        await Assert.That(sameTick.ComputeHash()).IsEqualTo(first.ComputeHash());
+        await Assert.That(later.ComputeHash()).IsNotEqualTo(first.ComputeHash());
+    }
+
+    [Test]
     public async Task PngOutput_ProducesValidPngHeader()
     {
         var canvas = new Canvas(6, 4);

@@ -1317,7 +1317,6 @@ public sealed class Transmission01Scene : IWelcomeScene, IWelcomeMascotProtectio
 
         int radius = Math.Max(1, v.Sx(4f));
         Glow.Bloom(canvas, _bloomScratch, radius, 190, bloomStrength, _bloomRows);
-        Grain.Apply(canvas, 0x54524E31u, 0.010f);
     }
 
     private readonly struct View

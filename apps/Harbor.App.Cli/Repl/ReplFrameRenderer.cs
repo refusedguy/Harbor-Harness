@@ -74,6 +74,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
     private bool WelcomeStageAnimating =>
         WelcomeEmpty
+        && host._windowFocused
         && !MotionPreference.ReducedMotion;
 
     /// <summary>
@@ -490,7 +491,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         host.Lifecycle.ArmGateGlow();
 
         await frame.FlushAsync(ct).ConfigureAwait(false);
-        if (welcomeActive && !MotionPreference.ReducedMotion)
+        if (welcomeActive && host._windowFocused && !MotionPreference.ReducedMotion)
         {
             host._wake.Writer.TryWrite(null);
         }
