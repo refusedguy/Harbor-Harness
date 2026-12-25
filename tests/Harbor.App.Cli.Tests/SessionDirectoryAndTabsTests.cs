@@ -224,8 +224,9 @@ public class SessionDirectoryAndTabsTests
     [Test]
     public async Task SettingsOverlay_MascotOpacity_StaysClearlyDimmed()
     {
-        await Assert.That(ReplFrameRenderer.SettingsMascotOpacity).IsGreaterThan(0f);
-        await Assert.That(ReplFrameRenderer.SettingsMascotOpacity).IsLessThanOrEqualTo(0.15f);
+        float opacity = ReplFrameRenderer.SettingsMascotOpacity;
+        await Assert.That(opacity).IsGreaterThan(0f);
+        await Assert.That(opacity).IsLessThanOrEqualTo(0.15f);
     }
 
     [Test]
