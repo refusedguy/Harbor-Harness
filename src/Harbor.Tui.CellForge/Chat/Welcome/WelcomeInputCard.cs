@@ -33,8 +33,9 @@ public readonly record struct WelcomeOverlayLayout(
 /// the live <see cref="ComposerController"/> buffer, so typing, caret,
 /// placeholder, dictation and queue state stay shared with the workspace
 /// composer. Layout follows the approved reference stack proportions
-/// (150 by 40 cells: logo 30 wide at row 21, card 42 wide at row 26) scaled
-/// to the stage area, which keeps the overlay inside every scene keep-out.
+/// (150 by 40 cells: logo as wide as the 42-wide card at row 21, card 42 wide
+/// at row 26) scaled to the stage area, keeping the overlay clear of mascot and
+/// prop zones.
 /// </summary>
 public sealed class WelcomeInputCard
 {
@@ -94,7 +95,7 @@ public sealed class WelcomeInputCard
         }
 
         int cardWidth = Math.Clamp(Scale(area.Width, 42, ReferenceWidth), 12, area.Width);
-        int logoWidth = Math.Clamp(Scale(area.Width, 30, ReferenceWidth), Math.Min(6, cardWidth), cardWidth);
+        int logoWidth = cardWidth;
         int logoHeight = area.Height < 16
             ? 1
             : Math.Clamp(Scale(area.Height, 4, ReferenceHeight), 1, 4);
@@ -174,7 +175,7 @@ public sealed class WelcomeInputCard
             return HarborWordmark.Paint(buffer, logo);
         }
 
-        // Below the 29x3 pixel grid the plain wordmark stays readable.
+        // Below the 42x4 pixel grid the plain wordmark stays readable.
         const string wordmark = "HARBOR";
         int y = logo.Y + (logo.Height / 2);
         int x = logo.X + Math.Max(0, (logo.Width - wordmark.Length) / 2);

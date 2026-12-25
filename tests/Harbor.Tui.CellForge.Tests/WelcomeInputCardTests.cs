@@ -16,6 +16,7 @@ public sealed class WelcomeInputCardTests
     public void RestoreGlobals()
     {
         MotionPreference.SetOverrideForTests(null);
+        HarborWordmark.SetOverrideForTests(null);
         ChatPalette.UnpinFrame();
         TerminalColorPalette.Apply(HarborTheme.HarborDark);
     }
@@ -38,6 +39,7 @@ public sealed class WelcomeInputCardTests
             int cardLeftMargin = layout.Card.X - area.X;
             int cardRightMargin = area.Right - layout.Card.Right;
             await Assert.That(Math.Abs(cardLeftMargin - cardRightMargin) <= 1).IsTrue();
+            await Assert.That(layout.Logo.Width).IsEqualTo(layout.Card.Width);
             int logoLeftMargin = layout.Logo.X - area.X;
             int logoRightMargin = area.Right - layout.Logo.Right;
             await Assert.That(Math.Abs(logoLeftMargin - logoRightMargin) <= 1).IsTrue();
@@ -92,8 +94,9 @@ public sealed class WelcomeInputCardTests
         await Assert.That(art).Contains("model-x");
 
         Rect logo = card.LastLogoPaint;
-        await Assert.That(logo.Width).IsEqualTo(29);
-        await Assert.That(logo.Height).IsEqualTo(3);
+        await Assert.That(logo.Width).IsEqualTo(42);
+        await Assert.That(logo.Height).IsEqualTo(4);
+        await Assert.That(logo.Width).IsEqualTo(card.LastLayout.Card.Width);
         await Assert.That(logo.X >= card.LastLayout.Logo.X && logo.Right <= card.LastLayout.Logo.Right).IsTrue();
         await Assert.That(logo.Y >= card.LastLayout.Logo.Y && logo.Bottom <= card.LastLayout.Logo.Bottom).IsTrue();
         int leftMargin = logo.X;
@@ -125,7 +128,7 @@ public sealed class WelcomeInputCardTests
 
                 PackedColor fg = PackedColor.FromRaw(cell.Fg);
                 PackedColor bg = PackedColor.FromRaw(cell.Bg);
-                if (x - logo.X < 15)
+                if (x - logo.X < 20)
                 {
                     sawHarAccent |= fg == ChatPalette.Accent || bg == ChatPalette.Accent;
                     sawHarMuted |= fg == ChatPalette.Muted || bg == ChatPalette.Muted;
@@ -152,7 +155,7 @@ public sealed class WelcomeInputCardTests
     {
         var composer = new ComposerController();
         var card = new WelcomeInputCard();
-        foreach ((int w, int h) in new[] { (100, 30), (150, 20) })
+        foreach ((int w, int h) in new[] { (60, 30), (100, 30), (150, 20) })
         {
             var buffer = TestRender.Buffer(w, h);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));
@@ -162,6 +165,77 @@ public sealed class WelcomeInputCardTests
             await Assert.That(card.LastLogoPaint.Width).IsEqualTo(6);
             await Assert.That(card.LastLogoPaint.Height).IsEqualTo(1);
         }
+    }
+
+    [Test]
+    public async Task Wordmark_VariantsAreDistinct_HalfBlockAndInsideLogoRect()
+    {
+        HarborLogoVariant[] variants =
+        [
+            HarborLogoVariant.Flat,
+            HarborLogoVariant.Extruded,
+            HarborLogoVariant.Chunky,
+            HarborLogoVariant.Beacon,
+        ];
+        var arts = new HashSet<string>();
+        foreach (HarborLogoVariant variant in variants)
+        {
+            HarborWordmark.SetOverrideForTests(variant);
+            var composer = new ComposerController();
+            var card = new WelcomeInputCard();
+            var buffer = TestRender.Buffer(150, 40);
+            PackedColor sentinel = PackedColor.Rgb(0x12, 0x34, 0x56);
+            buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: sentinel)));
+            card.Paint(buffer, new Rect(0, 0, 150, 40), composer);
+
+            Rect logo = card.LastLogoPaint;
+            await Assert.That(logo.Width).IsEqualTo(42);
+            await Assert.That(logo.Height).IsEqualTo(4);
+            await Assert.That(logo.X >= card.LastLayout.Logo.X && logo.Right <= card.LastLayout.Logo.Right).IsTrue();
+            await Assert.That(logo.Y >= card.LastLayout.Logo.Y && logo.Bottom <= card.LastLayout.Logo.Bottom).IsTrue();
+
+            bool sawInk = false;
+            bool sawTransparent = false;
+            for (int y = logo.Y; y < logo.Bottom; y++)
+            {
+                for (int x = logo.X; x < logo.Right; x++)
+                {
+                    Cell cell = buffer.Get(x, y);
+                    if (cell.Rune == ' ')
+                    {
+                        sawTransparent = true;
+                        await Assert.That(PackedColor.FromRaw(cell.Bg)).IsEqualTo(sentinel)
+                            .Because($"{variant} painted a background plate at ({x},{y})");
+                        continue;
+                    }
+
+                    await Assert.That(cell.Rune is 0x2588 or 0x2580 or 0x2584).IsTrue()
+                        .Because($"{variant} cell ({x},{y}) used rune U+{cell.Rune:X4}");
+                    sawInk = true;
+                }
+            }
+
+            await Assert.That(sawInk).IsTrue();
+            await Assert.That(sawTransparent).IsTrue();
+            arts.Add(TestRender.Art(buffer));
+        }
+
+        await Assert.That(arts.Count).IsEqualTo(variants.Length);
+    }
+
+    [Test]
+    public async Task Wordmark_VariantEnvResolvesWithFlatDefault()
+    {
+        await Assert.That(HarborWordmark.Width).IsEqualTo(42);
+        await Assert.That(HarborWordmark.Height).IsEqualTo(4);
+        await Assert.That(HarborWordmark.ResolveVariant(null)).IsEqualTo(HarborLogoVariant.Flat);
+        await Assert.That(HarborWordmark.ResolveVariant("")).IsEqualTo(HarborLogoVariant.Flat);
+        await Assert.That(HarborWordmark.ResolveVariant("0")).IsEqualTo(HarborLogoVariant.Flat);
+        await Assert.That(HarborWordmark.ResolveVariant(" 1 ")).IsEqualTo(HarborLogoVariant.Extruded);
+        await Assert.That(HarborWordmark.ResolveVariant("2")).IsEqualTo(HarborLogoVariant.Chunky);
+        await Assert.That(HarborWordmark.ResolveVariant("3")).IsEqualTo(HarborLogoVariant.Beacon);
+        await Assert.That(HarborWordmark.ResolveVariant("4")).IsEqualTo(HarborLogoVariant.Flat);
+        await Assert.That(HarborWordmark.ResolveVariant("bogus")).IsEqualTo(HarborLogoVariant.Flat);
     }
 
     [Test]
