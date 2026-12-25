@@ -168,6 +168,7 @@ public class JsonConfigStoreTests
                 Model = "openai/gpt-4o",
                 Agent = "plan",
                 Tui = "plain",
+                TuiExplicit = true,
                 Storage = "sqlite",
                 Onboarded = true,
                 MaxSteps = 25,
@@ -185,6 +186,7 @@ public class JsonConfigStoreTests
             await Assert.That(loaded.Value.Model).IsEqualTo("openai/gpt-4o");
             await Assert.That(loaded.Value.Agent).IsEqualTo("plan");
             await Assert.That(loaded.Value.Tui).IsEqualTo("plain");
+            await Assert.That(loaded.Value.TuiExplicit).IsTrue();
             await Assert.That(loaded.Value.Storage).IsEqualTo("sqlite");
             await Assert.That(loaded.Value.Onboarded).IsTrue();
             await Assert.That(loaded.Value.MaxSteps).IsEqualTo(25);
