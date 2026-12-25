@@ -86,6 +86,14 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "auto";
 
+    /// <summary>Sidebar dock side: <c>right</c> (default) or <c>left</c>.</summary>
+    [JsonPropertyName("sidebarSide")]
+    public string SidebarSide { get; init; } = "right";
+
+    /// <summary>Sidebar width in columns (24–70), used when the sidebar is shown.</summary>
+    [JsonPropertyName("sidebarWidth")]
+    public int SidebarWidth { get; init; } = 42;
+
     /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
     public MascotDisplay Mascot { get; init; } = MascotDisplay.Auto;
@@ -116,6 +124,22 @@ public sealed record UserSettings
     /// <summary>Welcome stage backdrop: <c>swirl</c>, <c>waves</c>, <c>fireplace</c>, <c>doom-fire</c>, <c>matrix</c>, <c>confetti</c> or <c>off</c>.</summary>
     [JsonPropertyName("welcomeBackdrop")]
     public string WelcomeBackdrop { get; init; } = "swirl";
+
+    /// <summary>Welcome scene selection: <c>auto</c> or one of the six scene wire ids.</summary>
+    [JsonPropertyName("welcomeScene")]
+    public string WelcomeScene { get; init; } = "auto";
+
+    /// <summary>Last welcome scene shown, used to avoid an immediate repeat on launch.</summary>
+    [JsonPropertyName("lastWelcomeScene")]
+    public string LastWelcomeScene { get; init; } = string.Empty;
+
+    /// <summary>Welcome stage effect preset: <c>off</c>, <c>light</c> or <c>full</c>.</summary>
+    [JsonPropertyName("welcomeEffects")]
+    public string WelcomeEffects { get; init; } = "full";
+
+    /// <summary>Welcome-to-workspace transition: <c>defocus</c>, <c>dissolve</c>, <c>wipe</c>, <c>iris</c> or <c>slide</c>.</summary>
+    [JsonPropertyName("welcomeTransition")]
+    public string WelcomeTransition { get; init; } = "defocus";
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")]
@@ -181,11 +205,26 @@ public sealed record UserSettings
                 "settings.mascotCandidate must be portopus, beacon, bosun-cat, hermit-shell, seal or custom:<id>");
         if (SidebarMode?.Trim().ToLowerInvariant() is not ("auto" or "always" or "hidden"))
             (errors ??= new List<string>(2)).Add("settings.sidebarMode must be auto, always or hidden");
+        if (SidebarSide?.Trim().ToLowerInvariant() is not ("left" or "right"))
+            (errors ??= new List<string>(2)).Add("settings.sidebarSide must be left or right");
+        if (SidebarWidth is < 24 or > 70)
+            (errors ??= new List<string>(2)).Add("settings.sidebarWidth must be between 24 and 70");
         if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
             (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
         if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
             (errors ??= new List<string>(2)).Add(
                 "settings.welcomeBackdrop must be swirl, waves, fireplace, doom-fire, matrix, confetti or off");
+        if (WelcomeScene?.Trim().ToLowerInvariant() is not ("auto" or "beacon-heart" or "seal-night-tide" or "transmission-01" or "drowned-keeper" or "bosun-night-watch" or "hermit-signal"))
+            (errors ??= new List<string>(2)).Add(
+                "settings.welcomeScene must be auto, beacon-heart, seal-night-tide, transmission-01, drowned-keeper, bosun-night-watch or hermit-signal");
+        if (!string.IsNullOrWhiteSpace(LastWelcomeScene)
+            && LastWelcomeScene.Trim().ToLowerInvariant() is not ("beacon-heart" or "seal-night-tide" or "transmission-01" or "drowned-keeper" or "bosun-night-watch" or "hermit-signal"))
+            (errors ??= new List<string>(2)).Add(
+                "settings.lastWelcomeScene must be empty or a known welcome scene id");
+        if (WelcomeEffects?.Trim().ToLowerInvariant() is not ("off" or "light" or "full"))
+            (errors ??= new List<string>(2)).Add("settings.welcomeEffects must be off, light or full");
+        if (WelcomeTransition?.Trim().ToLowerInvariant() is not ("defocus" or "dissolve" or "wipe" or "iris" or "slide"))
+            (errors ??= new List<string>(2)).Add("settings.welcomeTransition must be defocus, dissolve, wipe, iris or slide");
         if (string.IsNullOrWhiteSpace(LastSettingsCategory))
             (errors ??= new List<string>(2)).Add("settings.lastSettingsCategory must not be empty");
         return errors is null
@@ -249,6 +288,12 @@ public sealed class UserSettingsRaw
     /// <summary>Sidebar visibility mode.</summary>
     [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
 
+    /// <summary>Sidebar dock side.</summary>
+    [JsonPropertyName("sidebarSide")] public string? SidebarSide { get; set; }
+
+    /// <summary>Sidebar width in columns.</summary>
+    [JsonPropertyName("sidebarWidth")] public int? SidebarWidth { get; set; }
+
     /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
 
@@ -269,6 +314,18 @@ public sealed class UserSettingsRaw
 
     /// <summary>Welcome stage backdrop mode.</summary>
     [JsonPropertyName("welcomeBackdrop")] public string? WelcomeBackdrop { get; set; }
+
+    /// <summary>Welcome scene selection.</summary>
+    [JsonPropertyName("welcomeScene")] public string? WelcomeScene { get; set; }
+
+    /// <summary>Last welcome scene shown.</summary>
+    [JsonPropertyName("lastWelcomeScene")] public string? LastWelcomeScene { get; set; }
+
+    /// <summary>Welcome stage effect preset.</summary>
+    [JsonPropertyName("welcomeEffects")] public string? WelcomeEffects { get; set; }
+
+    /// <summary>Welcome-to-workspace transition style.</summary>
+    [JsonPropertyName("welcomeTransition")] public string? WelcomeTransition { get; set; }
 
     /// <summary>Reopen the latest session for the current working directory.</summary>
     [JsonPropertyName("resumeByCwd")] public bool? ResumeByCwd { get; set; }
@@ -310,6 +367,8 @@ public sealed class UserSettingsRaw
             TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
             SidebarMode = SidebarMode ?? defaults.SidebarMode,
+            SidebarSide = string.IsNullOrWhiteSpace(SidebarSide) ? defaults.SidebarSide : SidebarSide.Trim().ToLowerInvariant(),
+            SidebarWidth = SidebarWidth ?? defaults.SidebarWidth,
             Mascot = Mascot ?? defaults.Mascot,
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
@@ -317,6 +376,10 @@ public sealed class UserSettingsRaw
             MascotCandidate = UserSettings.NormalizeMascotCandidate(MascotCandidate),
             MascotStyle = string.IsNullOrWhiteSpace(MascotStyle) ? defaults.MascotStyle : MascotStyle.Trim().ToLowerInvariant(),
             WelcomeBackdrop = string.IsNullOrWhiteSpace(WelcomeBackdrop) ? defaults.WelcomeBackdrop : WelcomeBackdrop.Trim().ToLowerInvariant(),
+            WelcomeScene = string.IsNullOrWhiteSpace(WelcomeScene) ? defaults.WelcomeScene : WelcomeScene.Trim().ToLowerInvariant(),
+            LastWelcomeScene = string.IsNullOrWhiteSpace(LastWelcomeScene) ? defaults.LastWelcomeScene : LastWelcomeScene.Trim().ToLowerInvariant(),
+            WelcomeEffects = string.IsNullOrWhiteSpace(WelcomeEffects) ? defaults.WelcomeEffects : WelcomeEffects.Trim().ToLowerInvariant(),
+            WelcomeTransition = string.IsNullOrWhiteSpace(WelcomeTransition) ? defaults.WelcomeTransition : WelcomeTransition.Trim().ToLowerInvariant(),
             ResumeByCwd = ResumeByCwd ?? defaults.ResumeByCwd,
             VimMode = VimMode ?? defaults.VimMode,
             LastSettingsCategory = LastSettingsCategory ?? defaults.LastSettingsCategory,
@@ -337,6 +400,8 @@ public sealed class UserSettingsRaw
         TokenDisplayMode = settings.TokenDisplay,
         ShowSidebar = settings.ShowSidebar,
         SidebarMode = settings.SidebarMode,
+        SidebarSide = settings.SidebarSide,
+        SidebarWidth = settings.SidebarWidth,
         Mascot = settings.Mascot,
         Quips = settings.Quips,
         QuipLocale = settings.QuipLocale,
@@ -344,6 +409,10 @@ public sealed class UserSettingsRaw
         MascotCandidate = settings.MascotCandidate,
         MascotStyle = settings.MascotStyle,
         WelcomeBackdrop = settings.WelcomeBackdrop,
+        WelcomeScene = settings.WelcomeScene,
+        LastWelcomeScene = settings.LastWelcomeScene,
+        WelcomeEffects = settings.WelcomeEffects,
+        WelcomeTransition = settings.WelcomeTransition,
         ResumeByCwd = settings.ResumeByCwd,
         VimMode = settings.VimMode,
         LastSettingsCategory = settings.LastSettingsCategory,

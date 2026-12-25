@@ -1,0 +1,155 @@
+using CSharpFunctionalExtensions;
+using Harbor.TestKit;
+using Harbor.Tui.CellForge.Raster.Welcome;
+using Harbor.Tui.CellForge.Rendering;
+using Harbor.Tui.CellForge.Widgets;
+
+namespace Harbor.Tui.CellForge.Tests;
+
+/// <summary>Welcome scene/effects settings: parse, wire, choices and SettingsWindow persistence.</summary>
+public sealed class SettingsWelcomeSceneTests
+{
+    [Test]
+    public async Task WelcomeSceneChoices_AreAutoPlusSixScenes()
+    {
+        await Assert.That(UiSettings.WelcomeSceneChoices.Count).IsEqualTo(7);
+        await Assert.That(UiSettings.WelcomeSceneChoices[0]).IsEqualTo("auto");
+        await Assert.That(UiSettings.WelcomeSceneChoices[1]).IsEqualTo("beacon-heart");
+        await Assert.That(UiSettings.WelcomeSceneChoices[6]).IsEqualTo("hermit-signal");
+    }
+
+    [Test]
+    public async Task WelcomeScene_ParseAndWireRoundTrip()
+    {
+        foreach (string choice in UiSettings.WelcomeSceneChoices)
+        {
+            await Assert.That(UiSettings.ParseWelcomeScene(choice)).IsEqualTo(choice).Because(choice);
+            await Assert.That(UiSettings.ToWireWelcomeScene(choice)).IsEqualTo(choice).Because(choice);
+        }
+
+        await Assert.That(UiSettings.ParseWelcomeScene("  DROWNED-KEEPER ")).IsEqualTo("drowned-keeper");
+        await Assert.That(UiSettings.ParseWelcomeScene("BeaconHeart")).IsEqualTo("beacon-heart");
+        await Assert.That(UiSettings.ParseWelcomeScene("nowhere")).IsEqualTo("auto");
+        await Assert.That(UiSettings.ParseWelcomeScene(null)).IsEqualTo("auto");
+        await Assert.That(UiSettings.ParseWelcomeScene(string.Empty)).IsEqualTo("auto");
+        await Assert.That(UiSettings.ToWire(WelcomeSceneId.Transmission01)).IsEqualTo("transmission-01");
+        await Assert.That(UiSettings.ToWire(WelcomeSceneId.HermitSignal)).IsEqualTo("hermit-signal");
+    }
+
+    [Test]
+    public async Task LastWelcomeScene_ParseDropsAutoAndUnknown()
+    {
+        await Assert.That(UiSettings.ParseLastWelcomeScene("seal-night-tide")).IsEqualTo("seal-night-tide");
+        await Assert.That(UiSettings.ParseLastWelcomeScene(" SealNightTide ")).IsEqualTo("seal-night-tide");
+        await Assert.That(UiSettings.ParseLastWelcomeScene("auto")).IsEqualTo(string.Empty);
+        await Assert.That(UiSettings.ParseLastWelcomeScene("nowhere")).IsEqualTo(string.Empty);
+        await Assert.That(UiSettings.ParseLastWelcomeScene(null)).IsEqualTo(string.Empty);
+        await Assert.That(UiSettings.ParseLastWelcomeScene(string.Empty)).IsEqualTo(string.Empty);
+    }
+
+    [Test]
+    public async Task WelcomeEffects_ParseAndWireRoundTrip()
+    {
+        await Assert.That(UiSettings.WelcomeEffectsChoices.Count).IsEqualTo(3);
+        foreach (string choice in UiSettings.WelcomeEffectsChoices)
+        {
+            WelcomeEffectsMode parsed = UiSettings.ParseWelcomeEffects(choice);
+            await Assert.That(UiSettings.ToWire(parsed)).IsEqualTo(choice).Because(choice);
+        }
+
+        await Assert.That(UiSettings.ParseWelcomeEffects(" OFF ")).IsEqualTo(WelcomeEffectsMode.Off);
+        await Assert.That(UiSettings.ParseWelcomeEffects("nowhere")).IsEqualTo(WelcomeEffectsMode.Full);
+        await Assert.That(UiSettings.ParseWelcomeEffects(null)).IsEqualTo(WelcomeEffectsMode.Full);
+        await Assert.That(UiSettings.Default.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Full);
+        await Assert.That(UiSettings.Default.WelcomeScene).IsEqualTo("auto");
+        await Assert.That(UiSettings.ParseWelcomeBackdrop("waves")).IsEqualTo(WelcomeBackdropMode.Waves);
+    }
+
+    [Test]
+    public async Task SettingsWindow_CyclesWelcomeSceneAndEffects_AndPersistsImmediately()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, viewport);
+        Rect initialBox = window.ComputeBox(viewport);
+        await Assert.That(window.TryHandleMouse(initialBox.X + 4, initialBox.Y + 3)).IsTrue();
+        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        window.Paint(buffer, viewport);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Welcome scene");
+        await Assert.That(art).Contains("Welcome effects");
+        await Assert.That(art).Contains("Welcome backdrop");
+
+        Rect box = window.ComputeBox(viewport);
+        int rightX = box.X + 2 + 19 + 2;
+        // Appearance rows: Welcome header 17, scene 18, backdrop 19, effects 20,
+        // transition 21.
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 18)).IsTrue();
+        await Assert.That(controller.Current.WelcomeScene).IsEqualTo("beacon-heart");
+        await Assert.That(store.Value.WelcomeScene).IsEqualTo("beacon-heart");
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 18)).IsTrue();
+        await Assert.That(controller.Current.WelcomeScene).IsEqualTo("seal-night-tide");
+        await Assert.That(store.Value.WelcomeScene).IsEqualTo("seal-night-tide");
+
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 20)).IsTrue();
+        await Assert.That(controller.Current.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
+        await Assert.That(store.Value.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
+        await Assert.That(UiSettings.ToWire(controller.Current.WelcomeEffects)).IsEqualTo("off");
+    }
+
+    [Test]
+    public async Task SettingsWindow_CyclesSidebarSideAndWidth_AndPersistsImmediately()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        Rect box = window.ComputeBox(viewport);
+        window.Paint(buffer, viewport);
+        await Assert.That(window.TryHandleMouse(box.X + 4, box.Y + 3)).IsTrue();
+        await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
+        box = window.ComputeBox(viewport);
+        window.Paint(buffer, viewport);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("Sidebar side");
+        await Assert.That(art).Contains("Sidebar width");
+
+        int rightX = box.X + 2 + 19 + 2;
+        // Appearance groups: Sidebar header 4, sidebar 5, side 6, width 7.
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 6)).IsTrue();
+        await Assert.That(controller.Current.SidebarSide).IsEqualTo(SidebarSide.Left);
+        await Assert.That(store.Value.SidebarSide).IsEqualTo(SidebarSide.Left);
+
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 7)).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth + SideBarLayout.ResizeStep);
+        await Assert.That(store.Value.SidebarWidth).IsEqualTo(controller.Current.SidebarWidth);
+
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 7)).IsTrue();
+        await Assert.That(controller.Current.SidebarWidth).IsEqualTo(SideBarLayout.DefaultWidth);
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 21)).IsTrue();
+        await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
+        await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
+    }
+
+    private sealed class MemorySettingsStore : ISettingsStore
+    {
+        public UiSettings Value { get; private set; } = UiSettings.Default;
+
+        public Result<UiSettings> Load() => Result.Success(Value);
+
+        public Result Save(UiSettings settings)
+        {
+            Value = settings;
+            return Result.Success();
+        }
+    }
+}

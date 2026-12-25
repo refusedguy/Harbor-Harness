@@ -203,6 +203,8 @@ public sealed class BrandSdfMascotTests
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Working)).IsEqualTo(MascotPalette.Cyan);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Approval)).IsEqualTo(MascotPalette.Amber);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Success)).IsEqualTo(MascotPalette.Emerald);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Idle)).IsEqualTo(MascotPalette.IdleRim);
+        await Assert.That(MascotPalette.RimColor(MascotVisualState.Idle)).IsNotEqualTo(MascotPalette.White);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Idle, 0.90f)).IsEqualTo(MascotPalette.Emerald);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Idle, 0.80f)).IsNotEqualTo(MascotPalette.Emerald);
         await Assert.That(MascotPalette.RimColor(MascotVisualState.Reconnecting)).IsEqualTo(MascotPalette.Red);

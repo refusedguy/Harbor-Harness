@@ -48,38 +48,23 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
 
         await Assert.That(erased).IsTrue().Because("the app must erase the display before the next frame after a resize");
 
-        // Repainted grid settles within the new width.
-        _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
+        // Repainted grid settles within the new width with the model line
+        // present. The model line is visible before the resize and the erase
+        // leaves an intermediate blank frame, so both conditions must hold on
+        // the same snapshot.
+        string[] lines = await WaitForScreenAsync(
+            l => l.All(x => x.Length <= 60)
+                && l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
-        // Repainted grid settles within the new width. The model line is
-        // visible BEFORE relayout too, so widths must be polled — a single
-        // read on a loaded runner sees stale 100-col rows (was: instant fail).
-        string[] lines = [];
-        var widthSw = System.Diagnostics.Stopwatch.StartNew();
-        while (widthSw.Elapsed < TimeSpan.FromSeconds(10))
-        {
-            lines = NormalizedLines();
-            if (lines.All(x => x.Length <= 60))
-                break;
 
-            // The reflow lands as a grid repaint — wait for THAT instead of
-            // sleeping a fixed interval between width reads.
-            if (ChildIsGone)
-            {
-                break; // the child is gone: the reflow will never land
-            }
-
-            _ = await WaitForRepaintAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
-        }
-
-        await Assert.That(lines.All(x => x.Length <= 60)).IsTrue();
+        await Assert.That(lines.All(x => x.Length <= 60)).IsTrue()
+            .Because($"line lengths: {string.Join(",", lines.Select(x => x.Length))}\nscreen:\n{ScreenText}");
         await Assert.That(lines.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).IsTrue();
 
         // Deterministic idle frame at the new geometry — functional check only.
         // Golden is layout-sensitive (8 panels, wrapping) — relax for CI stability.
         string actual = NormalizeToGoldenText(ScreenText);
-        await Assert.That(actual.Contains("Harbor — modular AI coding agent [cellforge]") || actual.Contains("model: mock/test-model")).IsTrue();
+        await Assert.That(actual.Contains("model: mock/test-model")).IsTrue();
         if (Environment.GetEnvironmentVariable("HARBOR_ENFORCE_GOLDEN") == "1")
         {
             string expected = Golden.VerifyText(Golden.FixtureDir("consoleex-pty"), "resize-60x30", actual);
@@ -89,7 +74,7 @@ public sealed class ResizeScenarioTests : CellForgePtyScenarioBase
         // Grow back: full repaint, content intact, bounds respected.
         await Session.ResizeAsync(100, 30).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("Harbor — modular AI coding agent [cellforge]", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         string[] grown = NormalizedLines();
         await Assert.That(grown.All(x => x.Length <= 100)).IsTrue();

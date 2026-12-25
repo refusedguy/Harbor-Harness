@@ -56,3 +56,5 @@
   href: TESTING.md
 - name: Ui and design
   href: UI_AND_DESIGN.md
+- name: Welcome scene dsl
+  href: WELCOME_SCENE_DSL.md

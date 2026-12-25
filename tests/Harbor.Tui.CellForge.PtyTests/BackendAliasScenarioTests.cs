@@ -20,10 +20,14 @@ public sealed class BackendAliasScenarioTests : CellForgePtyScenarioBase
         string consoleex = await BootAndCaptureSettledFrameAsync("consoleex").ConfigureAwait(false);
         string cellforge = await BootAndCaptureSettledFrameAsync("cellforge").ConfigureAwait(false);
 
-        await Assert.That(consoleex.Contains("Harbor — modular AI coding agent")).IsTrue().Because($"consoleex frame:\n{consoleex}");
-        await Assert.That(cellforge.Contains("Harbor — modular AI coding agent")).IsTrue().Because($"cellforge frame:\n{cellforge}");
+        await Assert.That(HasWordmarkGlyph(consoleex)).IsTrue().Because($"consoleex frame:\n{consoleex}");
+        await Assert.That(HasWordmarkGlyph(cellforge)).IsTrue().Because($"cellforge frame:\n{cellforge}");
+        await Assert.That(consoleex.Contains("model: mock/test-model")).IsTrue().Because($"consoleex frame:\n{consoleex}");
         await Assert.That(cellforge).IsEqualTo(consoleex).Because($"consoleex frame:\n{consoleex}\n--- cellforge frame:\n{cellforge}");
     }
+
+    private static bool HasWordmarkGlyph(string text) =>
+        text.Contains('▀') || text.Contains('▄') || text.Contains('█');
 
     private async Task<string> BootAndCaptureSettledFrameAsync(string tui)
     {
@@ -32,7 +36,7 @@ public sealed class BackendAliasScenarioTests : CellForgePtyScenarioBase
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
-            l => l.Any(x => x.Contains("idle", StringComparison.Ordinal) || x.Contains("○ idle", StringComparison.Ordinal)),
+            l => l.Any(x => x.Contains("Ask anything...", StringComparison.Ordinal)),
             TimeSpan.FromSeconds(10)).ConfigureAwait(false);
 
         // Settle: the frame must STOP CHANGING (no spinner/mascot drift). The

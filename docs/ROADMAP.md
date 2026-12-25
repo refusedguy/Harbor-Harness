@@ -284,6 +284,13 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 - [x] Add selectable Welcome `Backdrop FX` modes beyond `swirl`: cozy fireplace, Doom-style fire, Matrix rain, and confetti, sharing one palette/theme hook and the existing `WelcomeBackdropMode` setting.
 - [x] Keep each backdrop deterministic and static under `HARBOR_REDUCED_MOTION=1`, disable it with `welcomeBackdrop=off`, and keep steady-state paint allocation-free. Landed in the post-v0.9.2 wave.
 
+### Post-release — Welcome redesign W15 (post-v0.9.2)
+
+- [x] Rebuild the Welcome screen on Harbor's own C# raster engine: six clean root scenes (Beacon Heart, Seal of the Night Tide, Transmission 01, Drowned Keeper, Bosun Night Watch, Hermit Signal) with the mascot as scene protagonist, separate HARBOR logo and strictly centered input card, compact model/hints below, and no tagline or extra copy.
+- [x] Add `Harbor.Tui.CellForge.Raster` and `Harbor.Tui.CellForge.Effects`: per-scene light/water/particles/mascot layers plus one optional glitch/tear post-effect that never covers the overlay; `welcomeEffects=off|light|full`; Kitty tiled scene placement with overlay exclusions; `welcomeScene=auto` randomizes mascot+scene without immediate repeat, explicit mascot uses its scene, and a scene can be pinned; all layers freeze under `HARBOR_REDUCED_MOTION=1`.
+- [x] Replace the fallback on terminals without pixel protocols with filtered truecolor half-block cells (linear-light area filtering, ordered alpha coverage and 256-color dithering), Braille linework mode, and a 135-color adaptive Sixel palette with ordered dithering.
+- [x] Rework the workspace layout and handoff: full-height sidebar to the floor with mascot+bubble docked at the bottom, status row inside the main column, distinct padded composer card, and a 600–900 ms ease-in-out reveal transition with a reduced-motion static swap.
+
 ### v0.9.0 — Two-Process Architecture
 
 > **Status (updated 2026-12-20):** the daemon half shipped early in Wave 6
@@ -462,12 +469,12 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 | Metric | Value |
 |---|---|
 | .NET SDK pin (`global.json`) | 11.0.101, rollForward `latestPatch` |
-| Source projects (`src/`) | 60 csproj files |
+| Source projects (`src/`) | 62 csproj files |
 | Contrib projects (`contrib/`) | 34 csproj files, outside the product build |
 | Product apps (`apps/`) | 1 (`Harbor.App.Cli`) |
-| Test projects (`tests/`, csproj dirs) | 46 (incl. benchmarks + E2E harnesses) |
+| Test projects (`tests/`, csproj dirs) | 47 (incl. benchmarks + E2E harnesses) |
 | Sample plugins | 2 CS-source files in `samples/plugins-cs/`; 6 sample projects in `samples/plugins/` |
-| TUI projects in `src/` | 8 (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Primitives, Tui.CellForge.Syntax, Tui.CellForge.Prompts, Tui.CellForge.CodeGen); product backends `plain`, `ansi`, `cellforge` (alias `consoleex`) |
+| TUI projects in `src/` | 10 (Terminal.Abstractions, Tui.AnsiPlain, Tui.CellForge, Tui.CellForge.Engine, Tui.CellForge.Primitives, Tui.CellForge.Syntax, Tui.CellForge.Prompts, Tui.CellForge.CodeGen, Tui.CellForge.Effects, Tui.CellForge.Raster); product backends `plain`, `ansi`, `cellforge` (alias `consoleex`) |
 | Desktop platforms | Avalonia in `contrib/desktop-avalonia/`; WPF / MAUI in `contrib/apps/` |
 | Web platforms | Blazor Server (`contrib/apps/`) |
 | Native LLM providers | 4 (Anthropic, OpenAI, Ollama, OpenAiCompatible) |
@@ -478,10 +485,10 @@ Moved platform-agnostic logic out of `Harbor.App.Avalonia` into `Harbor.Ui.Frame
 <summary>How these were measured</summary>
 
 ```bash
-rg --files src -g '*.csproj' | wc -l        # 60
+rg --files src -g '*.csproj' | wc -l        # 62
 rg --files contrib -g '*.csproj' | wc -l    # 34
 rg --files apps -g '*.csproj' | wc -l       # 1
-rg --files tests -g '*.csproj' | wc -l      # 46
+rg --files tests -g '*.csproj' | wc -l      # 47
 rg --files providers -g '*.json' | wc -l    # 13
 ls samples/plugins samples/plugins-cs       # 6 projects; 2 CS-source files
 ```

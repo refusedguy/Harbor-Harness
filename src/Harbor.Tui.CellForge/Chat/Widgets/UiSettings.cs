@@ -19,6 +19,13 @@ public enum SidebarMode : byte
     Hidden = 2,
 }
 
+/// <summary>Which edge of the workspace docks the sidebar.</summary>
+public enum SidebarSide : byte
+{
+    Left = 0,
+    Right = 1,
+}
+
 /// <summary>Welcome stage backdrop mode.</summary>
 public enum WelcomeBackdropMode : byte
 {
@@ -44,6 +51,38 @@ public enum WelcomeBackdropMode : byte
     Confetti = 6,
 }
 
+/// <summary>Welcome stage effect intensity preset.</summary>
+public enum WelcomeEffectsMode : byte
+{
+    /// <summary>Clean scene root only; no animated effect layers.</summary>
+    Off = 0,
+
+    /// <summary>Animated layers on, optional post-effect low.</summary>
+    Light = 1,
+
+    /// <summary>Animated layers on, optional post-effect at default strength.</summary>
+    Full = 2,
+}
+
+/// <summary>Welcome-to-workspace reveal choreography.</summary>
+public enum WelcomeTransitionStyle : byte
+{
+    /// <summary>Soft defocused backdrop dissolving into the workspace.</summary>
+    Defocus = 0,
+
+    /// <summary>Ordered Bayer cell dissolve between welcome and workspace.</summary>
+    Dissolve = 1,
+
+    /// <summary>Left-to-right soft wipe revealing the workspace.</summary>
+    Wipe = 2,
+
+    /// <summary>Center-out radial iris reveal.</summary>
+    Iris = 3,
+
+    /// <summary>Bottom-to-top soft slide reveal.</summary>
+    Slide = 4,
+}
+
 /// <summary>
 /// Persisted terminal UI preferences edited by <see cref="SettingsWindow"/>.
 /// The presentation layer owns the model; the host owns the bytes through
@@ -66,7 +105,13 @@ public sealed record UiSettings(
     string MascotPack = MascotPack.BuiltInId,
     string MascotCandidate = "portopus",
     MascotArtStyle MascotStyle = MascotArtStyle.HarborMix,
-    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl)
+    WelcomeBackdropMode WelcomeBackdrop = WelcomeBackdropMode.Swirl,
+    string WelcomeScene = "auto",
+    string LastWelcomeScene = "",
+    WelcomeEffectsMode WelcomeEffects = WelcomeEffectsMode.Full,
+    SidebarSide SidebarSide = SidebarSide.Right,
+    int SidebarWidth = 42,
+    WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
@@ -80,6 +125,9 @@ public sealed record UiSettings(
 
     /// <summary>Sidebar choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> SidebarChoices = ["auto", "always", "hidden"];
+
+    /// <summary>Sidebar dock side choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> SidebarSideChoices = ["right", "left"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -100,6 +148,16 @@ public sealed record UiSettings(
     /// <summary>Welcome backdrop choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> WelcomeBackdropChoices =
         ["swirl", "waves", "fireplace", "doom-fire", "matrix", "confetti", "off"];
+
+    /// <summary>Welcome scene choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeSceneChoices =
+        ["auto", "beacon-heart", "seal-night-tide", "transmission-01", "drowned-keeper", "bosun-night-watch", "hermit-signal"];
+
+    /// <summary>Welcome effects choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeEffectsChoices = ["off", "light", "full"];
+
+    /// <summary>Welcome transition choices in cycle order.</summary>
+    public static readonly IReadOnlyList<string> WelcomeTransitionChoices = ["defocus", "dissolve", "wipe", "iris", "slide"];
 
     /// <summary>Wire spelling of <see cref="Mascot"/>.</summary>
     public static string ToWire(MascotMode mode) => mode switch
@@ -160,6 +218,68 @@ public sealed record UiSettings(
         _ => WelcomeBackdropMode.Swirl,
     };
 
+    /// <summary>Parses a persisted welcome-scene value; unknown values fall back to auto.</summary>
+    public static string ParseWelcomeScene(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "beacon-heart" or "beaconheart" => "beacon-heart",
+        "seal-night-tide" or "sealnighttide" => "seal-night-tide",
+        "transmission-01" or "transmission01" => "transmission-01",
+        "drowned-keeper" or "drownedkeeper" => "drowned-keeper",
+        "bosun-night-watch" or "bosunnightwatch" => "bosun-night-watch",
+        "hermit-signal" or "hermitsignal" => "hermit-signal",
+        _ => "auto",
+    };
+
+    /// <summary>Canonical wire spelling of a welcome-scene setting or scene id.</summary>
+    public static string ToWireWelcomeScene(string? value) => ParseWelcomeScene(value);
+
+    /// <summary>Wire spelling of a concrete welcome scene id.</summary>
+    public static string ToWire(Harbor.Tui.CellForge.Raster.Welcome.WelcomeSceneId scene) =>
+        Harbor.Tui.CellForge.Welcome.WelcomeSceneCatalog.ToWire(scene);
+
+    /// <summary>Wire spelling of <see cref="WelcomeEffects"/>.</summary>
+    public static string ToWire(WelcomeEffectsMode mode) => mode switch
+    {
+        WelcomeEffectsMode.Off => "off",
+        WelcomeEffectsMode.Light => "light",
+        _ => "full",
+    };
+
+    /// <summary>Parses a persisted welcome-effects value; unknown values fall back to full.</summary>
+    public static WelcomeEffectsMode ParseWelcomeEffects(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "off" => WelcomeEffectsMode.Off,
+        "light" => WelcomeEffectsMode.Light,
+        _ => WelcomeEffectsMode.Full,
+    };
+
+    /// <summary>Wire spelling of <see cref="WelcomeTransition"/>.</summary>
+    public static string ToWire(WelcomeTransitionStyle style) => style switch
+    {
+        WelcomeTransitionStyle.Dissolve => "dissolve",
+        WelcomeTransitionStyle.Wipe => "wipe",
+        WelcomeTransitionStyle.Iris => "iris",
+        WelcomeTransitionStyle.Slide => "slide",
+        _ => "defocus",
+    };
+
+    /// <summary>Parses a persisted welcome-transition value; unknown values keep defocus.</summary>
+    public static WelcomeTransitionStyle ParseWelcomeTransition(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "dissolve" => WelcomeTransitionStyle.Dissolve,
+        "wipe" => WelcomeTransitionStyle.Wipe,
+        "iris" => WelcomeTransitionStyle.Iris,
+        "slide" => WelcomeTransitionStyle.Slide,
+        _ => WelcomeTransitionStyle.Defocus,
+    };
+
+    /// <summary>Canonical wire spelling of a persisted <c>lastWelcomeScene</c>; empty for unset or unknown values.</summary>
+    public static string ParseLastWelcomeScene(string? value)
+    {
+        string parsed = ParseWelcomeScene(value);
+        return parsed == "auto" ? string.Empty : parsed;
+    }
+
     /// <summary>Parses a quip mode wire value.</summary>
     public static MascotQuipMode ParseQuips(string? value) => value?.Trim().ToLowerInvariant() switch
     {
@@ -193,6 +313,13 @@ public sealed record UiSettings(
         "hidden" => SidebarMode.Hidden,
         _ => SidebarMode.Auto,
     };
+
+    /// <summary>Wire spelling of <see cref="SidebarSide"/>.</summary>
+    public static string ToWire(SidebarSide side) => side == SidebarSide.Left ? "left" : "right";
+
+    /// <summary>Parses a persisted sidebar side; unknown values keep the right dock.</summary>
+    public static SidebarSide ParseSidebarSide(string? value) =>
+        value?.Trim().ToLowerInvariant() == "left" ? SidebarSide.Left : SidebarSide.Right;
 
     /// <summary>Parses a persisted mascot value; unknown values fall back to the footer default.</summary>
     public static MascotMode ParseMascot(string? value) => value?.Trim().ToLowerInvariant() switch

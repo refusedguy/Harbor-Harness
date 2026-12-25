@@ -181,6 +181,10 @@
     <!-- Wave 5: the extracted Primitives layer is a Presentation matrix row too;
          the matrix-coverage rule loads its assembly. -->
     <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
+    <!-- W15: the effects and raster packages are Presentation matrix rows too;
+         the matrix-coverage rule loads their assemblies. -->
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Effects\Harbor.Tui.CellForge.Effects.csproj"/>
+    <ProjectReference Include="..\..\src\Harbor.Tui.CellForge.Raster\Harbor.Tui.CellForge.Raster.csproj"/>
 
     <!-- ROP-D Z2: every remaining main-solution src project joins enforcement
          (previously ~28 projects had zero layer rules). Harbor.CodeGen is a

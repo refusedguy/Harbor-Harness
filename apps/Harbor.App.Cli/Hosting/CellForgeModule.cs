@@ -1,3 +1,4 @@
+using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Permissions;
 using Harbor.Abstractions.Speech;
@@ -9,6 +10,7 @@ using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Streaming;
 using Harbor.Ui.Framework.Rendering.Widgets;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -94,9 +96,36 @@ internal static class CellForgeModule
 
         services.AddSingleton(sp =>
         {
+            Result<WelcomeSceneDslDocument> welcomeScenes = WelcomeSceneTuningFile.Load();
+            if (welcomeScenes.IsSuccess)
+            {
+                WelcomeSceneTunings.Configure(welcomeScenes.Value.Tunings);
+                WelcomeSceneDsls.Configure(welcomeScenes.Value.Scenes);
+            }
+            else
+            {
+                WelcomeSceneTunings.Configure(null);
+                WelcomeSceneDsls.Reset();
+            }
+
+            SidebarSide sidebarSide = SidebarSide.Right;
+            int sidebarWidth = SideBarLayout.DefaultWidth;
+            if (sp.GetService<IConfigStore>() is { } configStore)
+            {
+                var loaded = configStore.LoadAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                if (loaded.IsSuccess && loaded.Value.Settings is { } stored)
+                {
+                    sidebarSide = UiSettings.ParseSidebarSide(stored.SidebarSide);
+                    sidebarWidth = SideBarLayout.ClampWidth(stored.SidebarWidth);
+                }
+            }
+
             var screen = ChatScreen.Build(
                 sp.GetRequiredService<ComposerController>(),
-                sp.GetRequiredService<StatusViewModel>());
+                sp.GetRequiredService<StatusViewModel>(),
+                minComposerRows: 5,
+                sidebarSide: sidebarSide,
+                sidebarWidth: sidebarWidth);
 
             // Panel chrome (zone separation: feed⇄input⇄status borders, panel
             // titles, chrome surfaces, inter-message separators). Enabled here
@@ -110,6 +139,7 @@ internal static class CellForgeModule
             screen.Timeline.Timeline.ShowScrollbar = true;
             screen.Composer.ShowChrome = true;
             screen.Composer.ShowFeedback = true;
+            screen.Composer.Placeholder = "Type your message...";
             screen.Status.ShowChrome = true;
             return screen;
         });

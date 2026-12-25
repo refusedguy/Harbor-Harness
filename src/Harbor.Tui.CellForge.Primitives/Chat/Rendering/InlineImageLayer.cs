@@ -93,6 +93,14 @@ public sealed class InlineImageLayer : IInlineImageSink
     /// <inheritdoc />
     public bool Enabled => Kind != InlineImageKind.None;
 
+    /// <summary>
+    /// Temporarily lets cell diffs repaint the cells under placements. A
+    /// semi-transparent image during the workspace reveal must show the
+    /// fading cell blend through its transparent pixels instead of frozen
+    /// cells from the first placement frame.
+    /// </summary>
+    public bool SuppressCellSkip { get; set; }
+
     /// <summary>Placements queued for the current frame (diagnostics/tests).</summary>
     public int Count => _count;
 
@@ -293,10 +301,34 @@ public sealed class InlineImageLayer : IInlineImageSink
     private void ApplySkipCore(EngineCells.ScreenBuffer buffer, bool skipFreshPlacements)
     {
         ArgumentNullException.ThrowIfNull(buffer);
+        if (SuppressCellSkip)
+        {
+            // A skipped cell leaves FRONT equal to BACK even though the
+            // terminal never received it. During a fading PNG the cells under
+            // the image must be rewritten (AlwaysUpdate) so transparent pixels
+            // show the current workspace instead of a frozen welcome frame.
+            for (int i = 0; i < _count; i++)
+            {
+                var cells = _placements[i].Cells;
+                int right = Math.Min(cells.Right, buffer.Cols);
+                int bottom = Math.Min(cells.Bottom, buffer.Rows);
+                for (int y = Math.Max(0, cells.Y); y < bottom; y++)
+                {
+                    for (int x = Math.Max(0, cells.X); x < right; x++)
+                    {
+                        buffer.SetDiffOption(x, y, EngineCells.CellDiffOption.AlwaysUpdate);
+                    }
+                }
+            }
+
+            return;
+        }
+
         for (int i = 0; i < _count; i++)
         {
-            var cells = _placements[i].Cells;
-            if (!skipFreshPlacements && (!_hasLastFrame || !RectSeenLastFrame(cells)))
+            var placement = _placements[i];
+            var cells = placement.Cells;
+            if (!skipFreshPlacements && (!_hasLastFrame || !PlacementSeenLastFrame(placement)))
             {
                 continue;
             }
@@ -313,11 +345,15 @@ public sealed class InlineImageLayer : IInlineImageSink
         }
     }
 
-    private bool RectSeenLastFrame(UIR.Rect cells)
+    private bool PlacementSeenLastFrame(in InlinePlacement placement)
     {
+        ulong hash = Hash(placement.Payload.Span);
         for (int i = 0; i < MaxPlacements; i++)
         {
-            if (_lastIds[i] != 0 && _lastRects[i] == cells)
+            if (_lastIds[i] != 0
+                && _lastRects[i] == placement.Cells
+                && _lastHashes[i] == hash
+                && _lastZ[i] == placement.Z)
             {
                 return true;
             }

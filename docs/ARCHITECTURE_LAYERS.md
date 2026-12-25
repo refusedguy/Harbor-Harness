@@ -29,7 +29,8 @@ inner layer, never the other way around. The innermost layer (Domain/Abstraction
 │  - contrib/apps/: Harbor.App.Wpf / App.Maui / App.Blazor        │
 │  - In-solution TUI renderers: Tui.AnsiPlain (unified ANSI +     │
 │    plain) / Tui.CellForge (+ .Engine/.Syntax/.Prompts/         │
-│    .Primitives)                                                 │
+│    .Primitives) / Harbor.Tui.CellForge.Effects /                │
+│    Harbor.Tui.CellForge.Raster                                  │
 │  - Optional contrib/tui renderers: Spectre / .Fullscreen /      │
 │    SpectreTui / TerminalGui / Termina / RazorConsole / Sixel /  │
 │    Tui.NickConsoleEx (SharpConsoleUI — moved out of the         │
@@ -385,7 +386,7 @@ flowchart TB
     subgraph Pres["Presentation (UI / CLI)"]
         Cli["Harbor.App.Cli<br/>(Composition Root)"]
         TuiAnsi["Harbor.Tui.AnsiPlain (ANSI + plain)"]
-        TuiConsoleEx["Harbor.Tui.CellForge (+ .Engine / .Syntax / .Prompts / .Primitives)<br/>(cell-diff backends)"]
+        TuiConsoleEx["Harbor.Tui.CellForge (+ .Engine / .Syntax / .Prompts / .Primitives / .Effects / .Raster)<br/>(cell-diff backends)"]
         TuiContrib["contrib/tui: Spectre / SpectreTui<br/>/ TerminalGui / Termina / RazorConsole / Sixel"]
         DesktopContrib["contrib/desktop-avalonia:<br/>Harbor.App.Avalonia + Harbor.Desktop.*"]
     end
@@ -514,6 +515,7 @@ The matrix below is a **coarse-grain summary** of allowed `<ProjectReference>` e
 | **Harbor.Providers.OpenAiCompatible / .Anthropic / .OpenAI / .Ollama** | ✅  | ❌  | ❌  | ❌  | —   | ❌  | ❌  | ❌  |
 | **Harbor.Tools.Builtin**                       | ✅  | ❌  | ❌  | ❌  | ❌  | —   | ❌  | ❌  |
 | **Tui renderers (AnsiPlain / CellForge; contrib Spectre-family, SharpConsoleUI и др.)** | ✅  | ❌  | ❌  | ❌  | ❌  | ❌  | ❌ (не друг друга) | ❌  |
+| **Harbor.Tui.CellForge.Effects / Harbor.Tui.CellForge.Raster** | ❌  | ❌  | ❌  | ❌  | ❌  | ❌  | ✅ (Engine only) | ❌  |
 | **apps/Harbor.App.Cli**                        | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | ✅  | —   |
 
 `❌*` Application layer (Core/Application) may not depend on UI vocabulary
@@ -1202,12 +1204,13 @@ the rule. Measured over the whole repository:
   opt-in per project; default off"). **No trimmer runs.**
 * `TrimmerRootAssembly` — **0**. `ILLink.Descriptors.xml` / `link.xml` / `rd.xml` — **0 files**.
   There is no root set to feed a trimmer, so any root-list audit bottoms out in "not specified".
-* `IsAotCompatible=true` — **7** projects: `Harbor.Tui.CellForge`, `Harbor.Tui.CellForge.Engine`,
+* `IsAotCompatible=true` — **9** projects: `Harbor.Tui.CellForge`, `Harbor.Tui.CellForge.Engine`,
   `Harbor.Tui.CellForge.Syntax`, `Harbor.Tui.CellForge.Prompts`, `Harbor.Tui.CellForge.Primitives`,
+  `Harbor.Tui.CellForge.Effects`, `Harbor.Tui.CellForge.Raster`,
   `Harbor.Ui.Framework.Rendering`, `Harbor.DesignSystem`. (Two further textual hits are prose in
   comments.) That flag defaults `IsTrimmable`, `EnableTrimAnalyzer`, `EnableSingleFileAnalyzer` and
-  `EnableAotAnalyzer` to true, so IL2xxx **is** machine-checked — **inside those seven projects
-  only**, and only for code written in them. Six of the seven contain no `JsonSerializer` call at
+  `EnableAotAnalyzer` to true, so IL2xxx **is** machine-checked — **inside those nine projects
+  only**, and only for code written in them. Eight of the nine contain no `JsonSerializer` call at
   all; `Harbor.DesignSystem` has one file and it already routes through `ThemeJsonContext`.
 
 So the honest subject is small, and the guard is sized to the measured count rather than to the size

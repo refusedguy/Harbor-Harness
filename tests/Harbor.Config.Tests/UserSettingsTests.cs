@@ -35,9 +35,15 @@ public class UserSettingsTests
         await Assert.That(settings.ShowTimestamps).IsFalse();
         await Assert.That(settings.CompactToolOutput).IsFalse();
         await Assert.That(settings.SidebarMode).IsEqualTo("auto");
+        await Assert.That(settings.SidebarSide).IsEqualTo("right");
+        await Assert.That(settings.SidebarWidth).IsEqualTo(42);
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
         await Assert.That(settings.MascotStyle).IsEqualTo("mix");
         await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
+        await Assert.That(settings.WelcomeScene).IsEqualTo("auto");
+        await Assert.That(settings.LastWelcomeScene).IsEqualTo(string.Empty);
+        await Assert.That(settings.WelcomeEffects).IsEqualTo("full");
+        await Assert.That(settings.WelcomeTransition).IsEqualTo("defocus");
         await Assert.That(settings.AutoReloadPlugins).IsTrue();
         await Assert.That(settings.PluginsEnabled).IsTrue();
         await Assert.That(settings.SkillFreshnessPill).IsTrue();
@@ -52,6 +58,28 @@ public class UserSettingsTests
 
         await Assert.That(result.IsFailure).IsTrue();
         await Assert.That(result.Error).Contains("settings.sidebarMode");
+    }
+
+    [Test]
+    public async Task SidebarSideAndWidth_ValidateAndRoundTrip()
+    {
+        await Assert.That(new UserSettings { SidebarSide = "left", SidebarWidth = 56 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SidebarSide = "floating" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { SidebarWidth = 12 }.Validate().Error).Contains("settings.sidebarWidth");
+        await Assert.That(new UserSettings { SidebarWidth = 99 }.Validate().IsFailure).IsTrue();
+
+        await Assert.That(new UserSettings { WelcomeTransition = "iris" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { WelcomeTransition = "zoom" }.Validate().Error).Contains("settings.welcomeTransition");
+
+        UserSettings normalized = new UserSettingsRaw { SidebarSide = " LEFT ", SidebarWidth = 56, WelcomeTransition = " WIPE " }.ToSettings();
+        await Assert.That(normalized.SidebarSide).IsEqualTo("left");
+        await Assert.That(normalized.SidebarWidth).IsEqualTo(56);
+
+        UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
+        await Assert.That(wire.SidebarSide).IsEqualTo("left");
+        await Assert.That(wire.SidebarWidth).IsEqualTo(56);
+        await Assert.That(wire.WelcomeTransition).IsEqualTo("wipe");
     }
 
     [Test]
@@ -78,6 +106,47 @@ public class UserSettingsTests
         UserSettingsRaw raw = new() { WelcomeBackdrop = "  MATRIX " };
         UserSettings normalized = raw.ToSettings();
         await Assert.That(normalized.WelcomeBackdrop).IsEqualTo("matrix");
+    }
+
+    [Test]
+    public async Task WelcomeScene_ValidateAndRoundTrip()
+    {
+        foreach (string scene in new[] { "auto", "beacon-heart", "seal-night-tide", "transmission-01", "drowned-keeper", "bosun-night-watch", "hermit-signal" })
+        {
+            Result<UserSettings> valid = new UserSettings { WelcomeScene = scene }.Validate();
+            await Assert.That(valid.IsSuccess).IsTrue().Because(scene);
+        }
+
+        Result<UserSettings> badScene = new UserSettings { WelcomeScene = "nowhere" }.Validate();
+        await Assert.That(badScene.IsFailure).IsTrue();
+        await Assert.That(badScene.Error).Contains("settings.welcomeScene");
+
+        Result<UserSettings> badLast = new UserSettings { LastWelcomeScene = "auto" }.Validate();
+        await Assert.That(badLast.IsFailure).IsTrue();
+        await Assert.That(badLast.Error).Contains("settings.lastWelcomeScene");
+
+        await Assert.That(new UserSettings { LastWelcomeScene = "bosun-night-watch" }.Validate().IsSuccess).IsTrue();
+
+        Result<UserSettings> badEffects = new UserSettings { WelcomeEffects = "max" }.Validate();
+        await Assert.That(badEffects.IsFailure).IsTrue();
+        await Assert.That(badEffects.Error).Contains("settings.welcomeEffects");
+
+        UserSettingsRaw raw = new()
+        {
+            WelcomeScene = "  DROWNED-KEEPER ",
+            LastWelcomeScene = " Seal-Night-Tide ",
+            WelcomeEffects = " LIGHT ",
+        };
+        UserSettings normalized = raw.ToSettings();
+        await Assert.That(normalized.WelcomeScene).IsEqualTo("drowned-keeper");
+        await Assert.That(normalized.LastWelcomeScene).IsEqualTo("seal-night-tide");
+        await Assert.That(normalized.WelcomeEffects).IsEqualTo("light");
+
+        UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
+        await Assert.That(wire.WelcomeScene).IsEqualTo("drowned-keeper");
+        await Assert.That(wire.LastWelcomeScene).IsEqualTo("seal-night-tide");
+        await Assert.That(wire.WelcomeEffects).IsEqualTo("light");
+        await Assert.That(wire.WelcomeBackdrop).IsEqualTo(normalized.WelcomeBackdrop);
     }
 
     [Test]

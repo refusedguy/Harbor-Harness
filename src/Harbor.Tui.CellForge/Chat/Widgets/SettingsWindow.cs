@@ -13,7 +13,7 @@ public sealed class SettingsWindow
     public const int MinWidth = 48;
     public const int MaxWidth = 84;
     public const int MinHeight = 10;
-    public const int MaxHeight = 22;
+    public const int MaxHeight = 28;
     public const string Shortcut = "Ctrl+,";
     public const string SlashCommand = "/settings";
 
@@ -25,6 +25,14 @@ public sealed class SettingsWindow
         Value,
         Toggle,
         Choice,
+        Number,
+    }
+
+    private enum RowKind : byte
+    {
+        Header,
+        Spacer,
+        Control,
     }
 
     private sealed record Control(
@@ -33,64 +41,94 @@ public sealed class SettingsWindow
         ControlKind Kind,
         IReadOnlyList<string>? Options = null);
 
-    private static readonly string[] Categories =
-    [
-        "Model",
-        "Appearance",
-        "Input & Keys",
-        "Skills & Plugins",
-        "Diagnostics",
-    ];
+    private sealed record ControlGroup(string Title, Control[] Controls);
+
+    private sealed record Category(string Title, ControlGroup[] Groups);
+
+    private readonly record struct Row(RowKind Kind, int ControlIndex, string Title);
 
     private static readonly string[] ThemeChoices = [.. UiSettings.ThemeChoices];
     private static readonly string[] TokenChoices = [.. UiSettings.TokenModeChoices];
     private static readonly string[] SidebarChoices = [.. UiSettings.SidebarChoices];
+    private static readonly string[] SidebarSideChoices = [.. UiSettings.SidebarSideChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
     private static readonly string[] QuipLocaleChoices = [.. UiSettings.QuipLocaleChoices];
     private static readonly string[] MascotStyleChoices = [.. UiSettings.MascotStyleChoices];
     private static readonly string[] WelcomeBackdropChoices = [.. UiSettings.WelcomeBackdropChoices];
+    private static readonly string[] WelcomeSceneChoices = [.. UiSettings.WelcomeSceneChoices];
+    private static readonly string[] WelcomeEffectsChoices = [.. UiSettings.WelcomeEffectsChoices];
+    private static readonly string[] WelcomeTransitionChoices = [.. UiSettings.WelcomeTransitionChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
 
-    private static readonly Control[][] ControlsByCategory =
+    private static readonly Category[] CategoryDefinitions =
     [
-        [
-            new("model", "Model", ControlKind.Value),
-            new("provider", "Provider", ControlKind.Value),
-            new("agent", "Agent", ControlKind.Value),
-        ],
-        [
-            new("theme", "Theme", ControlKind.Choice, ThemeChoices),
-            new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
-            new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
-            new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
-            new("mascotCandidate", "Mascot candidate", ControlKind.Choice, MascotCandidateChoices),
-            new("quips", "Quips", ControlKind.Choice, QuipChoices),
-            new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
-            new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
-            new("resumeCwd", "Resume working directory", ControlKind.Toggle),
-            new("mascotStyle", "Mascot style", ControlKind.Choice, MascotStyleChoices),
-            new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
-        ],
-        [
-            new("vim", "Vim mode", ControlKind.Toggle),
-        ],
-        [
-            new("autoReloadPlugins", "Auto-reload plugins", ControlKind.Toggle),
-            new("pluginsEnabled", "Plugins enabled", ControlKind.Toggle),
-            new("skillFreshness", "Skill freshness pill", ControlKind.Toggle),
-        ],
-        [
-            new("showDiagnostics", "Show diagnostics", ControlKind.Toggle),
-            new("showTrace", "Show trace section", ControlKind.Toggle),
-        ],
+        new("General", [
+            new ControlGroup("Session", [
+                new("model", "Model", ControlKind.Value),
+                new("provider", "Provider", ControlKind.Value),
+                new("agent", "Agent", ControlKind.Value),
+            ]),
+            new ControlGroup("Behavior", [
+                new("resumeCwd", "Resume working directory", ControlKind.Toggle),
+            ]),
+        ]),
+        new("Appearance", [
+            new ControlGroup("Theme", [
+                new("theme", "Theme", ControlKind.Choice, ThemeChoices),
+                new("tokenDetail", "Tokens", ControlKind.Choice, TokenChoices),
+            ]),
+            new ControlGroup("Sidebar", [
+                new("sidebar", "Sidebar", ControlKind.Choice, SidebarChoices),
+                new("sidebarSide", "Sidebar side", ControlKind.Choice, SidebarSideChoices),
+                new("sidebarWidth", "Sidebar width", ControlKind.Number),
+            ]),
+            new ControlGroup("Mascot", [
+                new("mascot", "Mascot", ControlKind.Choice, MascotChoices),
+                new("mascotCandidate", "Mascot candidate", ControlKind.Choice, MascotCandidateChoices),
+                new("mascotPack", "Mascot pack", ControlKind.Choice, PackChoices),
+                new("mascotStyle", "Mascot style", ControlKind.Choice, MascotStyleChoices),
+                new("quips", "Quips", ControlKind.Choice, QuipChoices),
+                new("quipLocale", "Quip language", ControlKind.Choice, QuipLocaleChoices),
+            ]),
+            new ControlGroup("Welcome", [
+                new("welcomeScene", "Welcome scene", ControlKind.Choice, WelcomeSceneChoices),
+                new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, WelcomeBackdropChoices),
+                new("welcomeEffects", "Welcome effects", ControlKind.Choice, WelcomeEffectsChoices),
+                new("welcomeTransition", "Welcome transition", ControlKind.Choice, WelcomeTransitionChoices),
+            ]),
+        ]),
+        new("Input & Keys", [
+            new ControlGroup("Editing", [
+                new("vim", "Vim mode", ControlKind.Toggle),
+            ]),
+        ]),
+        new("Skills & Plugins", [
+            new ControlGroup("Plugins", [
+                new("autoReloadPlugins", "Auto-reload plugins", ControlKind.Toggle),
+                new("pluginsEnabled", "Plugins enabled", ControlKind.Toggle),
+                new("skillFreshness", "Skill freshness pill", ControlKind.Toggle),
+            ]),
+        ]),
+        new("Diagnostics", [
+            new ControlGroup("Diagnostics", [
+                new("showDiagnostics", "Show diagnostics", ControlKind.Toggle),
+                new("showTrace", "Show trace section", ControlKind.Toggle),
+            ]),
+        ]),
     ];
+
+    private static readonly string[] Categories = [.. CategoryDefinitions.Select(category => category.Title)];
+    private static readonly Control[][] ControlsByCategory =
+        [.. CategoryDefinitions.Select(category => category.Groups.SelectMany(group => group.Controls).ToArray())];
+    private static readonly Row[][] RowsByCategory = [.. CategoryDefinitions.Select(BuildRows)];
 
     private readonly SettingsController _controller;
     private SettingsContext _context;
     private int _categoryIndex;
     private int _controlIndex;
+    private int _scrollOffset;
     private bool _focusControls;
     private Rect _lastBox;
     private Rect[] _categoryHits = [];
@@ -135,6 +173,7 @@ public sealed class SettingsWindow
         Visible = true;
         _focusControls = false;
         _controlIndex = 0;
+        _scrollOffset = 0;
     }
 
     /// <summary>Closes the window.</summary>
@@ -262,7 +301,7 @@ public sealed class SettingsWindow
             {
                 _ = Activate(control);
             }
-            else if (control.Kind == ControlKind.Choice)
+            else if (control.Kind is ControlKind.Choice or ControlKind.Number)
             {
                 Rect hit = _controlHits[i];
                 _ = Cycle(control, column < hit.X + (hit.Width / 2) ? -1 : 1);
@@ -278,6 +317,33 @@ public sealed class SettingsWindow
     {
         _categoryIndex = Math.Clamp(next, 0, Categories.Length - 1);
         _controlIndex = ControlsByCategory[_categoryIndex].Length > 0 ? 0 : -1;
+        _scrollOffset = 0;
+    }
+
+    private static Row[] BuildRows(Category category)
+    {
+        var rows = new List<Row>();
+        bool grouped = category.Groups.Length > 1;
+        int controlIndex = 0;
+        for (int g = 0; g < category.Groups.Length; g++)
+        {
+            if (g > 0)
+            {
+                rows.Add(new Row(RowKind.Spacer, -1, string.Empty));
+            }
+
+            if (grouped)
+            {
+                rows.Add(new Row(RowKind.Header, -1, category.Groups[g].Title));
+            }
+
+            foreach (Control _ in category.Groups[g].Controls)
+            {
+                rows.Add(new Row(RowKind.Control, controlIndex++, string.Empty));
+            }
+        }
+
+        return [.. rows];
     }
 
     private bool Activate(Control control)
@@ -298,6 +364,13 @@ public sealed class SettingsWindow
 
     private bool Cycle(Control control, int delta)
     {
+        if (control.Kind == ControlKind.Number)
+        {
+            int currentWidth = _controller.Current.SidebarWidth;
+            int nextWidth = Math.Clamp(currentWidth + (delta * SideBarLayout.ResizeStep), SideBarLayout.MinWidth, SideBarLayout.MaxWidth);
+            return nextWidth != currentWidth && SetValue(control, nextWidth.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
         if (control.Kind != ControlKind.Choice)
         {
             return false;
@@ -393,6 +466,17 @@ public sealed class SettingsWindow
             "resumeCwd" => current with { ResumeCwd = value == "1" },
             "mascotStyle" => current with { MascotStyle = UiSettings.ParseMascotStyle(value) },
             "welcomeBackdrop" => current with { WelcomeBackdrop = UiSettings.ParseWelcomeBackdrop(value) },
+            "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
+            "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
+            "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
+            "welcomeTransition" => current with { WelcomeTransition = UiSettings.ParseWelcomeTransition(value) },
+            "sidebarWidth" => current with
+            {
+                SidebarWidth = int.TryParse(value, System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture, out int parsed)
+                    ? Math.Clamp(parsed, SideBarLayout.MinWidth, SideBarLayout.MaxWidth)
+                    : current.SidebarWidth,
+            },
             "vim" => current with { VimEnabled = value == "1" },
             "autoReloadPlugins" => current with { AutoReloadPlugins = value == "1" },
             "pluginsEnabled" => current with { PluginsEnabled = value == "1" },
@@ -420,6 +504,11 @@ public sealed class SettingsWindow
         "resumeCwd" => settings.ResumeCwd ? "1" : "0",
         "mascotStyle" => UiSettings.ToWire(settings.MascotStyle),
         "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
+        "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
+        "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
+        "sidebarSide" => UiSettings.ToWire(settings.SidebarSide),
+        "sidebarWidth" => settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
@@ -437,10 +526,19 @@ public sealed class SettingsWindow
             return default;
         }
 
-        Control[] controls = ControlsByCategory[_categoryIndex];
-        int rows = Math.Max(controls.Length, Categories.Length) + 7;
+        int rows = Math.Max(RowsByCategory[_categoryIndex].Length + 1, Categories.Length) + 5;
         int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 4));
         int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, rows)));
+        if (((viewport.Height - height) & 1) != 0 && height > MinHeight)
+        {
+            height--;
+        }
+
+        if (((viewport.Width - width) & 1) != 0 && width > MinWidth)
+        {
+            width--;
+        }
+
         int x = viewport.X + Math.Max(0, (viewport.Width - width) / 2);
         int y = viewport.Y + Math.Max(0, (viewport.Height - height) / 2);
         return new Rect(x, y, width, height);
@@ -507,21 +605,38 @@ public sealed class SettingsWindow
             new CellStyle(ChatPalette.Accent, attrs: StyleAttr.Bold));
 
         Control[] controls = ControlsByCategory[_categoryIndex];
+        Row[] rows = RowsByCategory[_categoryIndex];
         UiSettings settings = _controller.Current;
         int listTop = contentY + 2;
+        int listRows = Math.Max(0, contentBottom - listTop);
+        ScrollSelectedIntoView(rows, listRows);
         _controlHits = new Rect[controls.Length];
-        for (int i = 0; i < controls.Length && listTop + i <= contentBottom; i++)
+        for (int i = 0; i < listRows && _scrollOffset + i < rows.Length; i++)
         {
-            Control control = controls[i];
-            bool selected = _focusControls && i == _controlIndex;
+            Row row = rows[_scrollOffset + i];
+            int y = listTop + i;
+            if (row.Kind == RowKind.Spacer)
+            {
+                continue;
+            }
+
+            if (row.Kind == RowKind.Header)
+            {
+                PanelChrome.PaintTitleRow(buffer, rightX, y, rightW, row.Title);
+                continue;
+            }
+
+            int controlIndex = row.ControlIndex;
+            Control control = controls[controlIndex];
+            bool selected = _focusControls && controlIndex == _controlIndex;
             string marker = selected ? "› " : "  ";
             string label = FormatControl(control, settings);
-            string row = PanelChrome.FitOverlayText(marker + label, rightW);
+            string text = PanelChrome.FitOverlayText(marker + label, rightW);
             CellStyle style = selected
                 ? PanelChrome.FocusRingStyle
                 : control.Kind == ControlKind.Value ? ChatPalette.Dim : ChatPalette.ToolArgs;
-            buffer.SetText(rightX, listTop + i, row, style);
-            _controlHits[i] = new Rect(rightX, listTop + i, rightW, 1);
+            buffer.SetText(rightX, y, text, style);
+            _controlHits[controlIndex] = new Rect(rightX, y, rightW, 1);
         }
 
         string hints = "Tab column · ↑↓ move · ←→ change · Esc close";
@@ -532,6 +647,39 @@ public sealed class SettingsWindow
             string.IsNullOrEmpty(_controller.LastError) ? ChatPalette.Dim : new CellStyle(ChatPalette.Error));
     }
 
+    private void ScrollSelectedIntoView(Row[] rows, int listRows)
+    {
+        if (listRows <= 0)
+        {
+            _scrollOffset = 0;
+            return;
+        }
+
+        int selectedRow = -1;
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (rows[i].Kind == RowKind.Control && rows[i].ControlIndex == _controlIndex)
+            {
+                selectedRow = i;
+                break;
+            }
+        }
+
+        if (selectedRow >= 0)
+        {
+            if (selectedRow < _scrollOffset)
+            {
+                _scrollOffset = selectedRow;
+            }
+            else if (selectedRow >= _scrollOffset + listRows)
+            {
+                _scrollOffset = selectedRow - listRows + 1;
+            }
+        }
+
+        _scrollOffset = Math.Clamp(_scrollOffset, 0, Math.Max(0, rows.Length - listRows));
+    }
+
     private string FormatControl(Control control, UiSettings settings)
     {
         string value = ValueOf(settings, control.Id, _context);
@@ -539,6 +687,7 @@ public sealed class SettingsWindow
         {
             ControlKind.Toggle => (value == "1" ? "[x] " : "[ ] ") + control.Label,
             ControlKind.Choice => control.Label + ": < " + value + " >",
+            ControlKind.Number => control.Label + ": < " + value + " >",
             _ => control.Label + ": " + value,
         };
     }

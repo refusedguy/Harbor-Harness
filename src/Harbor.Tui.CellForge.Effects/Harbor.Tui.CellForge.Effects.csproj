@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>Harbor.Tui.CellForge.Effects</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackageId>Harbor.Tui.CellForge.Effects</PackageId>
+    <Description>Harbor TUI effects — pre-diff cell-buffer effect engine: timer, easing, filters, patterns, composition, manager and deterministic RNG. BCL-only, AOT-compatible, over the CellForge engine buffer.</Description>
+    <PackageTags>harbor;tui;cellforge;effects</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge"/>
+    <InternalsVisibleTo Include="Harbor.Tui.CellForge.Tests"/>
+  </ItemGroup>
+
+</Project>

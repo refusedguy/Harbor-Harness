@@ -176,6 +176,9 @@ public class FullLayerMatrixTests
         "Harbor.Tui.CellForge.Prompts",
         // Wave 5: the extracted chat-agnostic CellForge primitive layer.
         "Harbor.Tui.CellForge.Primitives",
+        // W15: pre-diff effect engine and software 2D raster siblings.
+        "Harbor.Tui.CellForge.Effects",
+        "Harbor.Tui.CellForge.Raster",
         // Application
         "Harbor.Application", "Harbor.ChangeTracking",
         // #1626: the Intelligence assembly — read-only git probes (first leaf,
@@ -482,7 +485,10 @@ public class FullLayerMatrixTests
                 // #1618: Presentation→Presentation sibling holding the extracted
                 // prompt-engine pair; realized by DialogSelectList building
                 // ListPromptState<string>.
-                "Harbor.Tui.CellForge.Prompts", ]),
+                "Harbor.Tui.CellForge.Prompts",
+                // W15: pre-diff effect batch on ScreenSession and welcome raster contracts.
+                "Harbor.Tui.CellForge.Effects",
+                "Harbor.Tui.CellForge.Raster", ]),
         // #1617: Harbor.Tui.CellForge.Syntax — Presentation-layer sibling like
         // Harbor.Tui.CellForge.Engine: the verbatim extraction of the CellForge
         // syntax-highlight + themes cluster (issue body files: CodeSyntaxTokenizer
@@ -519,6 +525,13 @@ public class FullLayerMatrixTests
         // SessionContext/Permissions/Plugins or chat-shell edge.
         ["Harbor.Tui.CellForge.Primitives"] = new(Layer.Presentation,
             [ "Harbor.Tui.CellForge.Engine", "Harbor.Ui.Framework.Rendering", "Harbor.DesignSystem" ]),
+        // W15: Harbor.Tui.CellForge.Effects — pre-diff cell-buffer effect engine.
+        // Presentation sibling over the BCL-only Engine leaf; no chat or design
+        // system edges.
+        ["Harbor.Tui.CellForge.Effects"] = new(Layer.Presentation, ["Harbor.Tui.CellForge.Engine"]),
+        // W15: Harbor.Tui.CellForge.Raster — software 2D raster and welcome scene
+        // contracts. Presentation sibling over the BCL-only Engine leaf.
+        ["Harbor.Tui.CellForge.Raster"] = new(Layer.Presentation, ["Harbor.Tui.CellForge.Engine"]),
 
         // ---- Application ----------------------------------------------------
         // #1625: the configuration family (Configuration/*) left this assembly

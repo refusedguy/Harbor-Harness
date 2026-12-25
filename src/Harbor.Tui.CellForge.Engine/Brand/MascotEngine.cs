@@ -66,6 +66,7 @@ public sealed class MascotEngine
     private int _ambientTick;
     private bool _suppressCellMicroTags;
     private bool _hideWater;
+    private bool _suppressParticles;
 
     /// <summary>Creates a mascot engine with sensible defaults for the 28x9 panel rect.</summary>
     public MascotEngine(
@@ -221,6 +222,20 @@ public sealed class MascotEngine
             {
                 _hideWater = value;
                 _renderer.HideWater = value;
+                _dirty = true;
+            }
+        }
+    }
+
+    /// <summary>When true, omit ambient bubbles, sparks and sonar particles.</summary>
+    public bool SuppressParticles
+    {
+        get => _suppressParticles;
+        set
+        {
+            if (_suppressParticles != value)
+            {
+                _suppressParticles = value;
                 _dirty = true;
             }
         }
@@ -543,30 +558,33 @@ public sealed class MascotEngine
             _boopVelocity = 0f;
         }
 
-        _particles.Update(dt);
-
-        if (MascotVisualStateInfo.IsAlert(_state))
+        if (!_suppressParticles)
         {
-            if (_state == MascotVisualState.Reconnecting && (_ambientTick % 14) == 0)
-            {
-                _particles.SpawnSonarPulse();
-            }
+            _particles.Update(dt);
 
-            if ((_state == MascotVisualState.Error ? (_ambientTick % 3) : (_ambientTick % 4)) == 0)
+            if (MascotVisualStateInfo.IsAlert(_state))
+            {
+                if (_state == MascotVisualState.Reconnecting && (_ambientTick % 14) == 0)
+                {
+                    _particles.SpawnSonarPulse();
+                }
+
+                if ((_state == MascotVisualState.Error ? (_ambientTick % 3) : (_ambientTick % 4)) == 0)
+                {
+                    _particles.SpawnAmbientBubble();
+                }
+            }
+            else if (MascotVisualStateInfo.IsStreaming(_state))
+            {
+                if ((_ambientTick % 7) == 0)
+                {
+                    _particles.SpawnAmbientBubble();
+                }
+            }
+            else if ((_ambientTick % 19) == 0)
             {
                 _particles.SpawnAmbientBubble();
             }
-        }
-        else if (MascotVisualStateInfo.IsStreaming(_state))
-        {
-            if ((_ambientTick % 7) == 0)
-            {
-                _particles.SpawnAmbientBubble();
-            }
-        }
-        else if ((_ambientTick % 19) == 0)
-        {
-            _particles.SpawnAmbientBubble();
         }
     }
 
@@ -609,11 +627,12 @@ public sealed class MascotEngine
         ActiveSubagents = _activeSubagents,
         CacheHitRatio = _cacheHitRatio,
         ReducedMotion = _reducedMotion,
-        IdleMicroScene = IdleMicroScene,
+        IdleMicroScene = _suppressParticles ? -1 : IdleMicroScene,
         ArtStyle = _artStyle,
         CustomModel = _customModel,
         SuppressMicroTags = _suppressCellMicroTags,
         HideWater = _hideWater,
+        SuppressParticles = _suppressParticles,
     };
 
     private bool RenderCurrent()

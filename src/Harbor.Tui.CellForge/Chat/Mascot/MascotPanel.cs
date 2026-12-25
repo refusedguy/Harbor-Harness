@@ -101,11 +101,20 @@ public sealed class MascotPanel : Panel
     /// <summary>Terminal window focus; unfocused windows pause the 3D engine.</summary>
     public bool WindowFocused { get; set; } = true;
 
+    /// <summary>Transition handoff hold: keep the panel background but skip the sprite.</summary>
+    public bool SuppressPaint { get; set; }
+
     /// <summary>Optional inline-image sink used when Kitty hi-res rendering is enabled.</summary>
     public IInlineImageSink? Images { get; set; }
 
     /// <summary>When true and <see cref="Images" /> is enabled, place the hi-res PNG; otherwise paint hybrid cells.</summary>
     public bool KittyMode { get; set; }
+
+    /// <summary>Temporarily forces hybrid cell paint so the mascot fades with the transition blend.</summary>
+    public bool SuppressKitty { get; set; }
+
+    /// <summary>Alpha multiplier passed to the Kitty PNG during the workspace reveal.</summary>
+    public float KittyOpacity { get; set; } = 1f;
 
     /// <summary>Last visual state painted by the 3D engine.</summary>
     public MascotVisualState VisualState { get; private set; }
@@ -253,6 +262,10 @@ public sealed class MascotPanel : Panel
         }
 
         buffer.Fill(Rect, Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel)));
+        if (SuppressPaint)
+        {
+            return;
+        }
 
         double entrance = reduced ? 1.0 : _entranceSpring.Step();
         if (!reduced && entrance < 1.0)
@@ -317,10 +330,19 @@ public sealed class MascotPanel : Panel
         }
 
         PanelChrome.PaintLeftRule(buffer, new Rect(Rect.X, Rect.Y, 1, Rect.Height));
+        LastBubbleRect = default;
+        int innerX = Rect.X + 1;
         int innerWidth = Math.Max(0, Rect.Width - 1);
+        if (ShowQuipBubble && Rect.Height >= 6)
+        {
+            int bubbleRows = Math.Min(4, Math.Max(3, Rect.Height / 3));
+            var bubbleRect = new Rect(innerX + 1, Rect.Y, Math.Max(0, innerWidth - 2), bubbleRows);
+            PaintQuipBubble(buffer, bubbleRect);
+        }
+
         int artWidth = AmbientMascot.Width(face);
         int artX = Rect.X + 1 + Math.Max(0, (innerWidth - artWidth) / 2);
-        int artY = Rect.Y + Math.Max(0, (Rect.Height - AmbientMascot.PanelRows) / 2);
+        int artY = Math.Max(Rect.Y, Rect.Bottom - AmbientMascot.PanelRows);
         buffer.SetText(artX, artY, ears, style);
         buffer.SetText(artX, artY + 1, face, style);
         if (Rect.Height > 2)
@@ -434,7 +456,7 @@ public sealed class MascotPanel : Panel
             if (area.Width > 0 && area.Height > 0)
             {
                 int originX = area.X + Math.Max(0, (area.Width - cols) / 2);
-                int originY = area.Y + Math.Max(0, (area.Height - rows) / 2);
+                int originY = Math.Max(area.Y, area.Bottom - rows);
                 for (int y = 0; y < rows; y++)
                 {
                     int screenY = originY + y;
@@ -467,6 +489,29 @@ public sealed class MascotPanel : Panel
         if (!reduced && entrance < 1.0)
         {
             PanelFx.BlendRegion(buffer, Rect, Math.Clamp(entrance, 0.0, 1.0));
+        }
+    }
+
+    private void PaintQuipBubble(ScreenBuffer buffer, Rect bubbleRect)
+    {
+        string text = Quips.CurrentText;
+        if (!string.Equals(text, _lastQuipText, StringComparison.Ordinal))
+        {
+            _lastQuipText = text;
+            if (text.Length == 0)
+            {
+                _bubble.Clear();
+            }
+            else
+            {
+                _bubble.Set(text, bubbleRect.Width);
+            }
+        }
+
+        if (_bubble.IsVisible)
+        {
+            _bubble.Paint(buffer, bubbleRect);
+            LastBubbleRect = _bubble.LastRect;
         }
     }
 
@@ -706,20 +751,24 @@ public sealed class MascotPanel : Panel
             mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
         }
 
-        if (innerWidth <= 0 || mascotHeight <= 0)
+        int artHeight = mascotHeight >= 6 ? mascotHeight - 1 : mascotHeight;
+        if (innerWidth <= 0 || artHeight <= 0)
         {
             return;
         }
 
         int maxCols = Math.Clamp(innerWidth, 8, 56);
-        int maxRows = Math.Clamp(mascotHeight, 4, 32);
+        int maxRows = Math.Clamp(artHeight, 4, 32);
         int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 32);
         int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
 
         MascotColorMode colorMode = ColorModeOverride ?? _threeD?.Engine.ColorMode ?? MascotEnvironment.DetectColorMode();
         MascotSurface surface = EnsureThreeDSurface(Candidate, colorMode, reduced);
         surface.Images = Images;
-        surface.KittyMode = KittyMode;
+        surface.KittyMode = KittyMode && !SuppressKitty;
+        surface.KittyOpacity = KittyOpacity;
+        surface.SuppressMicroTags = true;
+        surface.DitherBeam = true;
         surface.AnchorBottom = true;
         MascotEngine engine = surface.Engine;
         engine.ArtStyle = ArtStyle;
@@ -730,7 +779,9 @@ public sealed class MascotPanel : Panel
         SyncCacheRatio(engine);
         surface.Configure(Candidate, cols, rows, colorMode, reduced);
         _ = surface.Tick(ResolveNowMs(), WindowFocused);
-        surface.Paint(buffer, new Rect(innerX, top, innerWidth, mascotHeight));
+        // Leave the panel's last row clear so the dock sprite stays fully
+        // inside the viewport instead of touching the bottom edge.
+        surface.Paint(buffer, new Rect(innerX, top, innerWidth, artHeight));
     }
 
     private MascotSurface EnsureThreeDSurface(MascotCandidateId candidate, MascotColorMode colorMode, bool reduced)

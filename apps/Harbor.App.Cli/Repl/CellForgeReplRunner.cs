@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Collections.Immutable;
 using System.Threading.Channels;
@@ -36,7 +37,9 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Raster.Welcome;
 using Microsoft.Extensions.Logging;
 using Harbor.Registries.Agents;
 using Harbor.Registries.Providers;
@@ -382,6 +385,9 @@ internal sealed class CellForgeReplRunner(
     /// → OSC 1337, everything else keeps the text description card.</summary>
     internal readonly InlineImageKind _inlineImage = InlineImageProbe.Detect();
 
+    /// <summary>Test seam: when false the Welcome-to-workspace swap is immediate.</summary>
+    internal bool WelcomeTransitionEnabled { get; set; } = true;
+
     /// <summary>
     /// Fullscreen image zoom viewer (KILLER_FEATURES §2.7 Feature 12, issue
     /// #387). Seated on the z-stack by <c>Screen.SyncOverlays</c>; the host
@@ -706,7 +712,11 @@ internal sealed class CellForgeReplRunner(
 
     internal void ApplyMascotSettings(UiSettings current)
     {
-        MascotPack pack = ResolveActiveMascotPack(current);
+        string configured = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
+        bool custom = configured.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
+        MascotCandidateId sceneMascot = WelcomeSceneCatalog.MascotFor(ResolvedWelcomeScene);
+        string candidate = custom ? configured : CandidateWire(sceneMascot);
+        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(candidate);
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
@@ -715,7 +725,6 @@ internal sealed class CellForgeReplRunner(
             : current.Mascot;
         bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
         bool kittyMode = effectiveMode == MascotMode.Kitty;
-        string candidate = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
         MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
             ? threeDMode ? candidatePack : MascotPack.BuiltIn
@@ -726,7 +735,7 @@ internal sealed class CellForgeReplRunner(
             mascot.Pack = panelPack;
             mascot.Candidate = panelPack.ThreeDCandidate;
             mascot.Quips = engine;
-            mascot.ShowQuipBubble = true;
+            mascot.ShowQuipBubble = engine.IsEnabled;
             mascot.Images = ScreenSession.Images;
             mascot.KittyMode = kittyMode;
             mascot.ArtStyle = current.MascotStyle;
@@ -749,6 +758,15 @@ internal sealed class CellForgeReplRunner(
             EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
         }
     }
+
+    private static string CandidateWire(MascotCandidateId candidate) => candidate switch
+    {
+        MascotCandidateId.BeaconBuoy => "beacon",
+        MascotCandidateId.BosunCat => "bosun-cat",
+        MascotCandidateId.HermitShell => "hermit-shell",
+        MascotCandidateId.HarborSeal => "seal",
+        _ => "portopus",
+    };
 
     private void ArmMascotWatcher()
     {
@@ -775,6 +793,12 @@ internal sealed class CellForgeReplRunner(
         UiSettings current = Settings.Controller.Current;
         welcome.ArtStyle = current.MascotStyle;
         welcome.Backdrop = current.WelcomeBackdrop;
+        WelcomeStagePanel stage = Screen.Timeline.Stage;
+        stage.InputCard.ModelLine = modelLine;
+        stage.ArtStyle = current.MascotStyle;
+        stage.SceneId = ResolvedWelcomeScene;
+        ApplyWelcomeStageLayers(current);
+
         _ = MascotQuipsEngine.OnWelcome();
     }
 
@@ -945,6 +969,36 @@ internal sealed class CellForgeReplRunner(
         _wake.Writer.TryWrite(null);
     }
 
+    /// <summary>Welcome scene resolved for this launch.</summary>
+    internal WelcomeSceneId ResolvedWelcomeScene { get; private set; } = WelcomeSceneId.BeaconHeart;
+
+    /// <summary>
+    /// Resolves the launch welcome scene and persists it as
+    /// <c>lastWelcomeScene</c> so the next launch avoids an immediate repeat.
+    /// </summary>
+    internal void ResolveAndPersistWelcomeScene(UiSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        using RandomNumberGenerator rng = RandomNumberGenerator.Create();
+        ResolvedWelcomeScene = WelcomeScenePicker.Resolve(current, explicitMascot: null, rng);
+        string wire = UiSettings.ToWire(ResolvedWelcomeScene);
+        if (!string.Equals(wire, UiSettings.ParseLastWelcomeScene(current.LastWelcomeScene), StringComparison.Ordinal))
+        {
+            _ = Settings.Controller.Update(current with { LastWelcomeScene = wire });
+        }
+
+        ApplyWelcomeStageLayers(current);
+        Screen.Timeline.Stage.SceneId = ResolvedWelcomeScene;
+        Screen.Timeline.Stage.InvalidateSceneCache();
+    }
+
+    private void ApplyWelcomeStageLayers(UiSettings current)
+    {
+        WelcomeStagePanel stage = Screen.Timeline.Stage;
+        stage.SceneId = ResolvedWelcomeScene;
+        stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(current.WelcomeEffects, Harbor.Tui.CellForge.MotionPreference.ReducedMotion));
+    }
+
     /// <summary>Applies persisted settings once before the first frame paints.</summary>
     internal void ApplyStartupSettings()
     {
@@ -952,6 +1006,7 @@ internal sealed class CellForgeReplRunner(
         _vim.Enabled = current.VimEnabled;
         UpdateSidebarTokenMode(current.TokenMode);
         ApplyMascotSettings(current);
+        ResolveAndPersistWelcomeScene(current);
         ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {
@@ -974,6 +1029,19 @@ internal sealed class CellForgeReplRunner(
         }
 
         UpdateSidebarTokenMode(next.TokenMode);
+        bool sceneAffecting = !string.Equals(e.Previous.WelcomeScene, next.WelcomeScene, StringComparison.OrdinalIgnoreCase)
+            || e.Previous.Mascot != next.Mascot
+            || !string.Equals(e.Previous.MascotCandidate, next.MascotCandidate, StringComparison.OrdinalIgnoreCase);
+        if (sceneAffecting)
+        {
+            ResolveAndPersistWelcomeScene(next);
+        }
+        else
+        {
+            ApplyWelcomeStageLayers(next);
+            Screen.Timeline.Stage.InvalidateSceneCache();
+        }
+
         ApplyMascotSettings(next);
         Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         _replStore.DamageAll();
@@ -1242,6 +1310,8 @@ internal sealed class CellForgeReplRunner(
     /// of replaying the static geometry as motion.</summary>
     internal int _sidebarPolicyCols;
     internal SidebarMode _sidebarPolicyMode = SidebarMode.Auto;
+    internal int _sidebarPolicyWidth = SideBarLayout.DefaultWidth;
+    internal SidebarSide _sidebarPolicySide = SidebarSide.Right;
 
     /// <summary>False until the first policy application — cold start snaps
     /// (static solve already matches the targets), only real width changes

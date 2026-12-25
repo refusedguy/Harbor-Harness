@@ -141,6 +141,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         await host.Backend.WriteAsync(Utf8(TerminalQueries.Osc99NotifyProbe), ct).ConfigureAwait(false);
 
         host.ApplyStartupSettings();
+        host.ScreenSession.SetDeltaClock(() => Environment.TickCount64);
         await PrintWelcomeAsync().ConfigureAwait(false);
         host._replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(host.SessionModel.Model, host.SessionModel.ProviderId, host.SessionModel.Agent));
         await host.LoadInitialHistoryAsync(ct).ConfigureAwait(false);
@@ -610,17 +611,24 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             return;
         }
 
-        SidebarMode mode = host.Settings.Controller.Current.Sidebar;
-        if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode)
+        UiSettings current = host.Settings.Controller.Current;
+        SidebarMode mode = current.Sidebar;
+        int width = SideBarLayout.ClampWidth(current.SidebarWidth);
+        SidebarSide side = current.SidebarSide;
+        if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode
+            && width == host._sidebarPolicyWidth && side == host._sidebarPolicySide)
         {
             return;
         }
 
         host._sidebarPolicyCols = cols;
         host._sidebarPolicyMode = mode;
+        host._sidebarPolicyWidth = width;
+        host._sidebarPolicySide = side;
+        host.Screen.SetSidebarSide(side);
         if (host._sidebarPolicyWasApplied || mode != SidebarMode.Auto)
         {
-            AnimateSidebarPolicy(cols, mode);
+            AnimateSidebarPolicy(cols, mode, width);
         }
 
         host._sidebarPolicyWasApplied = true;
@@ -631,7 +639,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
     /// sidebar setting overrides the auto rule: the static solve already
     /// produces the auto geometry (collapse below the threshold, clamp-pinned
     /// 42 columns above), so springs would only replay it.</summary>
-    private void AnimateSidebarPolicy(int cols, SidebarMode mode)
+    private void AnimateSidebarPolicy(int cols, SidebarMode mode, int width)
     {
         bool shown = mode switch
         {
@@ -639,16 +647,16 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
             SidebarMode.Hidden => false,
             _ => cols >= SideBarLayout.AutoShowMinWidth,
         };
-        int usable = Math.Max(1, cols - 1); // split gap 1
         if (shown)
         {
-            host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, SideBarLayout.DefaultWidth);
-            host.Screen.Tree.AnimateRatio(ChatScreen.TimelineId, (usable - SideBarLayout.DefaultWidth) / (float)usable);
+            host.Screen.Sidebar?.SetWidthFloor(width);
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, width, SplitDir.Horizontal);
+            host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, width);
         }
         else
         {
+            host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, 0, SplitDir.Horizontal);
             host.Screen.Tree.AnimateMinWidth(ChatScreen.SidebarId, 0);
-            host.Screen.Tree.AnimateRatio(ChatScreen.TimelineId, 1f);
         }
     }
 

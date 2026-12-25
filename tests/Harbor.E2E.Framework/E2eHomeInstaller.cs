@@ -31,7 +31,11 @@ public static class E2eHomeInstaller
                                 "provider": "mock",
                                 "model": "mock/test-model",
                                 "agent": "code",
-                                "onboarded": true
+                                "onboarded": true,
+                                "settings": {
+                                  "welcomeScene": "beacon-heart",
+                                  "welcomeEffects": "full"
+                                }
                               }
                               """;
         await File.WriteAllTextAsync(harborConfigPath, harborConfig).ConfigureAwait(false);

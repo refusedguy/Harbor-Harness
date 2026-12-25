@@ -155,7 +155,12 @@ public sealed record UiDebugWelcome(
     UiDebugRect BubbleRect,
     UiDebugRect CheatSheetRect,
     string? Backdrop = null,
-    string? ArtStyle = null);
+    string? ArtStyle = null,
+    string? WelcomeScene = null,
+    string? WelcomeEffects = null,
+    string? ResolvedScene = null,
+    string? ResolvedEffects = null,
+    long? FrameTimeMs = null);
 
 /// <summary>Footer mode, painted row text, segments, parsed facts and mascot state.</summary>
 public sealed record UiDebugStatus(
@@ -759,6 +764,16 @@ public static class UiDebugSnapshotJson
                 writer.WriteString("backdrop", backdrop);
             if (welcome.ArtStyle is { } artStyle)
                 writer.WriteString("artStyle", artStyle);
+            if (welcome.WelcomeScene is { } welcomeScene)
+                writer.WriteString("welcomeScene", welcomeScene);
+            if (welcome.WelcomeEffects is { } welcomeEffects)
+                writer.WriteString("welcomeEffects", welcomeEffects);
+            if (welcome.ResolvedScene is { } resolvedScene)
+                writer.WriteString("resolvedScene", resolvedScene);
+            if (welcome.ResolvedEffects is { } resolvedEffects)
+                writer.WriteString("resolvedEffects", resolvedEffects);
+            if (welcome.FrameTimeMs is { } frameTimeMs)
+                writer.WriteNumber("frameTimeMs", frameTimeMs);
             writer.WriteEndObject();
         }
 

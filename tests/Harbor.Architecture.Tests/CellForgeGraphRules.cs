@@ -42,6 +42,8 @@ public sealed class CellForgeGraphRules
             "Harbor.Tui.CellForge.Engine", // self
             "Harbor.Tui.CellForge",        // chat shell over the engine
             "Harbor.Tui.CellForge.Primitives", // Wave 5: extracted chat-agnostic primitive layer; sits over the BCL-only engine leaf and binds only the reviewed engine/Rendering/DesignSystem edges
+            "Harbor.Tui.CellForge.Effects", // W15: pre-diff effect engine over the BCL-only Engine leaf
+            "Harbor.Tui.CellForge.Raster",  // W15: software raster package over the BCL-only Engine leaf
             "Harbor.App.Cli",              // composition root: CellForgeReplRunner wiring
             "Harbor.Hosting"               // TuiModule: CellForgeTuiRenderer registration
         ];

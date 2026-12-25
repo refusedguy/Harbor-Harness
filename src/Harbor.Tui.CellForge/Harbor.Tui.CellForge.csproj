@@ -18,6 +18,9 @@
     <ProjectReference Include="..\Harbor.Extensions\Harbor.Extensions.csproj"/>
     <ProjectReference Include="..\Harbor.Tui.CellForge.Engine\Harbor.Tui.CellForge.Engine.csproj"/>
     <ProjectReference Include="..\Harbor.Tui.CellForge.Primitives\Harbor.Tui.CellForge.Primitives.csproj"/>
+    <!-- W15: pre-diff effects and welcome raster packages. -->
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Effects\Harbor.Tui.CellForge.Effects.csproj"/>
+    <ProjectReference Include="..\Harbor.Tui.CellForge.Raster\Harbor.Tui.CellForge.Raster.csproj"/>
     <!-- #1617: the syntax-highlight + themes cluster (Chat/Rendering/Code* +
          ILanguageSupport + registry + palette, Chat/Widgets/JsonThemeLoader +
          ThemeFileWatcher) lives in the Syntax sibling now; AssistantMarkdownBlock

@@ -413,6 +413,7 @@ public sealed class GateGlowAgingTests
                 new ApprovalCoordinator(NullLogger<ApprovalCoordinator>.Instance)),
             sessionModel,
             new NullModeController());
+        runner.WelcomeTransitionEnabled = false;
 
         return (runner, new ApprovalGateView("bash", "ls -la /tmp"));
     }

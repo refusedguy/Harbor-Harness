@@ -103,6 +103,28 @@ public class GraphicsTests
     }
 
     [Test]
+    public async Task EncodeSixel_UsesAdaptive135ColorPalette()
+    {
+        var rgb = new byte[16 * 16 * 3];
+        for (int y = 0; y < 16; y++)
+        {
+            for (int x = 0; x < 16; x++)
+            {
+                int off = ((y * 16) + x) * 3;
+                rgb[off] = (byte)(x * 16);
+                rgb[off + 1] = (byte)(y * 16);
+                rgb[off + 2] = (byte)(255 - (x * 8));
+            }
+        }
+
+        string sixel = Encoding.ASCII.GetString(Graphics.EncodeSixel(rgb, 16, 16));
+        int headerEnd = sixel.IndexOf('\n');
+        string header = sixel[..headerEnd];
+        await Assert.That(header).Contains("#134;2;");
+        await Assert.That(header.Split(";2;").Length - 1).IsGreaterThanOrEqualTo(128);
+    }
+
+    [Test]
     public async Task NearestSlot_ClassifiesPrimaries()
     {
         await Assert.That(Graphics.NearestSlot(0x39, 0xBA, 0xE6)).IsEqualTo(5);

@@ -23,6 +23,7 @@ internal struct MascotRenderInput
     public MascotSdfModel? CustomModel;
     public bool SuppressMicroTags;
     public bool HideWater;
+    public bool SuppressParticles;
 }
 
 /// <summary>
@@ -288,7 +289,7 @@ internal sealed class MascotSdfRenderer
 
         _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), pixelW, pixelH, MaxPixelWidth, sceneH, 2);
 
-        bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
+        bool particlesEnabled = !input.SuppressParticles && (custom ? scene.CustomModel!.Particles : true);
         bool drawParticles = particlesEnabled && !input.ReducedMotion;
         if (drawParticles)
         {
@@ -2091,7 +2092,7 @@ internal sealed class MascotSdfRenderer
             {
                 MascotVisualState.Sleep => 0x3A1C08u,
                 MascotVisualState.ToolBash or MascotVisualState.Compacting => 0x3A1C08u,
-                _ => irisColor,
+                _ => EyeInkRgb,
             };
         float eyeLookX = scene.LookX * 0.016f;
         float eyeLookY = scene.LookY * 0.009f;

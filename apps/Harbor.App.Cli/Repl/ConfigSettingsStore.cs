@@ -23,6 +23,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
             ? TokenDetailMode.Detailed
             : TokenDetailMode.Compact,
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
+        SidebarSide: UiSettings.ParseSidebarSide(stored.SidebarSide),
+        SidebarWidth: Math.Clamp(stored.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
         Mascot: stored.Mascot switch
         {
             MascotDisplay.Auto => MascotMode.Auto,
@@ -49,7 +51,11 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         MascotPack: string.IsNullOrWhiteSpace(stored.MascotPack) ? MascotPack.BuiltInId : stored.MascotPack,
         MascotCandidate: UiSettings.NormalizeMascotCandidate(stored.MascotCandidate),
         MascotStyle: UiSettings.ParseMascotStyle(stored.MascotStyle),
-        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop));
+        WelcomeBackdrop: UiSettings.ParseWelcomeBackdrop(stored.WelcomeBackdrop),
+        WelcomeScene: UiSettings.ParseWelcomeScene(stored.WelcomeScene),
+        LastWelcomeScene: UiSettings.ParseLastWelcomeScene(stored.LastWelcomeScene),
+        WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects),
+        WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
 
     public Result Save(UiSettings settings)
     {
@@ -64,6 +70,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                     : TokenDisplayMode.Compact,
                 ShowSidebar = settings.Sidebar != SidebarMode.Hidden,
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
+                SidebarSide = UiSettings.ToWire(settings.SidebarSide),
+                SidebarWidth = Math.Clamp(settings.SidebarWidth, SideBarLayout.MinWidth, SideBarLayout.MaxWidth),
                 Mascot = settings.Mascot switch
                 {
                     MascotMode.Auto => MascotDisplay.Auto,
@@ -84,6 +92,10 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 MascotCandidate = UiSettings.NormalizeMascotCandidate(settings.MascotCandidate),
                 MascotStyle = UiSettings.ToWire(settings.MascotStyle),
                 WelcomeBackdrop = UiSettings.ToWire(settings.WelcomeBackdrop),
+                WelcomeScene = UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
+                LastWelcomeScene = UiSettings.ParseLastWelcomeScene(settings.LastWelcomeScene),
+                WelcomeEffects = UiSettings.ToWire(settings.WelcomeEffects),
+                WelcomeTransition = UiSettings.ToWire(settings.WelcomeTransition),
                 ResumeByCwd = settings.ResumeCwd,
                 VimMode = settings.VimEnabled,
                 AutoReloadPlugins = settings.AutoReloadPlugins,

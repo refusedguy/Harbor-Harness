@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Threading.Tasks;
 
 namespace Harbor.Tui.CellForge.Brand;
 
@@ -23,8 +24,8 @@ public readonly record struct MascotHiResScene(
 /// <summary>
 /// Preallocated high-resolution RGBA renderer for Kitty graphics placements.
 /// Pixels are packed as <c>0xAARRGGBB</c> (alpha 0 for transparent background)
-/// and live in a fixed max-size buffer. Steady-state rendering allocates
-/// nothing; PNG bytes are only produced when the frame or size changes.
+/// and live in a fixed max-size buffer; PNG bytes are only produced when the
+/// frame or size changes.
 /// </summary>
 public sealed class MascotHiResRenderer
 {
@@ -52,6 +53,22 @@ public sealed class MascotHiResRenderer
     private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
     private ulong _lastHash;
     private bool _hasRendered;
+    private bool _hideWater;
+
+    /// <summary>Quantize beam/overlay alpha to ordered dither levels for the dock.</summary>
+    internal bool DitherBeam { get; set; }
+
+    // TraceRow state + delegate reused so the row loop can run in parallel
+    // without allocating a closure per frame.
+    private Action<int>? _traceRowAction;
+    private MascotRenderInput _traceInput;
+    private MascotSceneParams _traceScene;
+    private uint _traceRimRgb;
+    private int _traceWidth;
+    private float _traceWorldHalfWidth;
+    private float _traceWorldPerPixel;
+    private float _traceSceneTop;
+    private bool _traceCustom;
 
     /// <summary>Creates a renderer at the requested pixel dimensions.</summary>
     public MascotHiResRenderer(int width = DefaultWidth, int height = DefaultHeight)
@@ -74,6 +91,20 @@ public sealed class MascotHiResRenderer
 
     /// <summary>Figure bounds and normalized centroid of the last rendered frame.</summary>
     public MascotFrameInfo FrameInfo => _frameInfo;
+
+    /// <summary>When true, omit the engine-owned water strip from explicit scene renders.</summary>
+    public bool HideWater
+    {
+        get => _hideWater;
+        set
+        {
+            if (_hideWater != value)
+            {
+                _hideWater = value;
+                _hasRendered = false;
+            }
+        }
+    }
 
     /// <summary>Resizes the output; the next render reports a change.</summary>
     public void Resize(int width, int height)
@@ -118,6 +149,7 @@ public sealed class MascotHiResRenderer
             IdleMicroScene = scene.ReducedMotion ? 0 : MascotEngine.ResolveIdleMicroScene(scene.Time),
             ArtStyle = scene.ArtStyle,
             CustomModel = scene.CustomModel,
+            HideWater = _hideWater,
         };
         return RenderCore(input, null);
     }
@@ -175,40 +207,23 @@ public sealed class MascotHiResRenderer
             : (int)MathF.Ceiling(((SceneTop - SceneBottom) / worldPerPixel) - 0.0001f);
         sceneRows = Math.Clamp(sceneRows, 1, height);
         bool custom = scene.CustomModel is not null;
-
-        for (int y = 0; y < sceneRows; y++)
+        _traceInput = input;
+        _traceScene = scene;
+        _traceRimRgb = rimRgb;
+        _traceWidth = width;
+        _traceWorldHalfWidth = worldHalfWidth;
+        _traceWorldPerPixel = worldPerPixel;
+        _traceSceneTop = sceneTop;
+        _traceCustom = custom;
+        if (!custom && sceneRows * width >= 4096 && Environment.ProcessorCount > 1)
         {
-            float wy = sceneTop - ((y + 0.5f) * worldPerPixel);
-            for (int x = 0; x < width; x++)
+            Parallel.For(0, sceneRows, _traceRowAction ??= TraceRow);
+        }
+        else
+        {
+            for (int y = 0; y < sceneRows; y++)
             {
-                float wx = -worldHalfWidth + ((x + 0.5f) * worldPerPixel);
-                Vector3 rayOrigin = new(wx, wy, 2.4f);
-                uint color;
-                bool hit;
-                if (custom)
-                {
-                    color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, x, y, out hit);
-                }
-                else
-                {
-                    color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
-                }
-
-                if (!hit)
-                {
-                    color = 0;
-                }
-                else if (scene.Brightness != 1f)
-                {
-                    color = DimArgb(color, scene.Brightness);
-                }
-
-                Vector3 world = new(wx, wy, 0.25f);
-                Vector3 model = MascotScenes.ToModel(world, scene);
-                color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
-                int index = (y * width) + x;
-                _pixels[index] = color;
-                _hitMask[index] = hit ? (byte)1 : (byte)0;
+                TraceRow(y);
             }
         }
 
@@ -243,7 +258,7 @@ public sealed class MascotHiResRenderer
 
         _frameInfo = MascotFrameAnalyzerCore.Analyze(_hitMask.AsSpan(), width, height, width, sceneRows);
 
-        bool particlesEnabled = custom ? scene.CustomModel!.Particles : true;
+        bool particlesEnabled = !input.SuppressParticles && (custom ? scene.CustomModel!.Particles : true);
         bool drawParticles = particlesEnabled && !input.ReducedMotion;
         MascotParticleSystem? activeSystem = null;
         if (drawParticles)
@@ -277,7 +292,12 @@ public sealed class MascotHiResRenderer
             height,
             width,
             silhouetteInput);
-        if (activeSystem is not null)
+        if (input.Candidate == MascotCandidateId.BeaconBuoy && DitherBeam)
+        {
+            DitherBeaconBeam(width, height);
+        }
+
+        if (activeSystem is not null && !input.SuppressMicroTags)
         {
             DrawTagPixels(width, height, activeSystem.Particles, input.ArtStyle);
         }
@@ -295,6 +315,82 @@ public sealed class MascotHiResRenderer
         _lastHash = hash;
         _hasRendered = true;
         return changed;
+    }
+
+    private void TraceRow(int y)
+    {
+        MascotRenderInput input = _traceInput;
+        MascotSceneParams scene = _traceScene;
+        uint rimRgb = _traceRimRgb;
+        int width = _traceWidth;
+        float wy = _traceSceneTop - ((y + 0.5f) * _traceWorldPerPixel);
+        for (int x = 0; x < width; x++)
+        {
+            float wx = -_traceWorldHalfWidth + ((x + 0.5f) * _traceWorldPerPixel);
+            Vector3 rayOrigin = new(wx, wy, 2.4f);
+            uint color;
+            bool hit;
+            if (_traceCustom)
+            {
+                color = MascotSdfRenderer.TraceCustom(rayOrigin, scene, rimRgb, scene.CustomModel!, x, y, out hit);
+            }
+            else
+            {
+                color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
+            }
+
+            if (!hit)
+            {
+                color = 0;
+            }
+            else if (scene.Brightness != 1f)
+            {
+                color = DimArgb(color, scene.Brightness);
+            }
+
+            Vector3 world = new(wx, wy, 0.25f);
+            Vector3 model = MascotScenes.ToModel(world, scene);
+            color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
+            int index = (y * width) + x;
+            _pixels[index] = color;
+            _hitMask[index] = hit ? (byte)1 : (byte)0;
+        }
+    }
+
+    private void DitherBeaconBeam(int width, int height)
+    {
+        const int levels = 3;
+        for (int y = 0; y < height; y++)
+        {
+            int row = y * width;
+            for (int x = 0; x < width; x++)
+            {
+                int index = row + x;
+                if (_hitMask[index] != 0)
+                {
+                    continue;
+                }
+
+                uint argb = _pixels[index];
+                uint alpha = argb >> 24;
+                if (alpha == 0u)
+                {
+                    continue;
+                }
+
+                float value = (alpha / 255f) * levels;
+                float threshold = MascotStyleKit.BayerOffset(x, y) + 0.5f;
+                int step = Math.Clamp((int)MathF.Floor(value + threshold), 0, levels);
+                if (step == 0)
+                {
+                    _pixels[index] = 0;
+                    continue;
+                }
+
+                uint quantized = (uint)((step * 255) / levels);
+                _pixels[index] = (quantized << 24) | (argb & 0x00FF_FFFFu);
+            }
+        }
     }
 
     private void DrawParticles(

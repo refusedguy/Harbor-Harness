@@ -48,6 +48,8 @@ public static class OverlayBackdrop
             return;
         }
 
-        PanelFx.BlendRegion(buffer, rect, DimAlpha);
+        // PanelFx takes the foreground opacity from the base surface, so the
+        // blend weight toward Panel is the inverse of the keep factor.
+        PanelFx.BlendRegion(buffer, rect, 1.0 - DimAlpha);
     }
 }

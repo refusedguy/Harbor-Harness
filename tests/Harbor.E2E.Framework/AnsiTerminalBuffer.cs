@@ -59,6 +59,7 @@ internal sealed class AnsiTerminalBuffer
     // holds the caller's lock around Write, so take yours around the read).
     private readonly List<string> _scrollback = [];
 
+    private string _pending = string.Empty;
     private int _cursorRow;
     private int _cursorCol;
 
@@ -94,6 +95,15 @@ internal sealed class AnsiTerminalBuffer
 
     public void Write(string input)
     {
+        if (string.IsNullOrEmpty(input) && _pending.Length == 0)
+            return;
+
+        if (_pending.Length > 0)
+        {
+            input = _pending + input;
+            _pending = string.Empty;
+        }
+
         if (string.IsNullOrEmpty(input))
             return;
 
@@ -104,29 +114,32 @@ internal sealed class AnsiTerminalBuffer
         {
             char c = input[i];
 
-            if (c == '\u001b' && i + 1 < len)
+            if (c == '\u001b')
             {
+                if (i + 1 >= len)
+                {
+                    _pending = input[i..];
+                    return;
+                }
+
                 char next = input[i + 1];
                 if (next == '[')
                 {
                     // CSI sequence: ESC [ <params> <final>
                     int j = i + 2;
-                    var paramSb = new StringBuilder();
-                    while (j < len)
+                    while (j < len && !(input[j] >= 0x40 && input[j] <= 0x7E))
                     {
-                        char p = input[j];
                         j++;
-                        // Final byte of CSI sequence is in range 0x40..0x7E (@..~)
-                        if (p >= 0x40 && p <= 0x7E)
-                        {
-                            ParseCsiSequence(paramSb.ToString(), p);
-                            break;
-                        }
-
-                        paramSb.Append(p);
                     }
 
-                    i = j;
+                    if (j >= len)
+                    {
+                        _pending = input[i..];
+                        return;
+                    }
+
+                    ParseCsiSequence(input[(i + 2)..j], input[j]);
+                    i = j + 1;
                     continue;
                 }
 
@@ -134,16 +147,40 @@ internal sealed class AnsiTerminalBuffer
                 {
                     // OSC sequence: ESC ] ... BEL or ST
                     int j = i + 2;
+                    bool terminated = false;
                     while (j < len)
                     {
                         char p = input[j];
-                        j++;
-                        if (p == '\u0007') break; // BEL
-                        if (p == '\u001b' && j < len && input[j] == '\\')
+                        if (p == '\u0007')
                         {
                             j++;
+                            terminated = true;
                             break;
                         }
+
+                        if (p == '\u001b')
+                        {
+                            if (j + 1 >= len)
+                            {
+                                _pending = input[i..];
+                                return;
+                            }
+
+                            if (input[j + 1] == '\\')
+                            {
+                                j += 2;
+                                terminated = true;
+                                break;
+                            }
+                        }
+
+                        j++;
+                    }
+
+                    if (!terminated)
+                    {
+                        _pending = input[i..];
+                        return;
                     }
 
                     i = j;

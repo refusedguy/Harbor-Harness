@@ -83,7 +83,9 @@ public static class MascotPngEncoder
     private static byte[] EncodeRaw(byte[] raw, int width, int height)
     {
         using var compressed = new MemoryStream(Math.Max(64, raw.Length / 2));
-        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+        // Streaming frames value encode latency over the last few percent of
+        // compression; the PNG itself stays lossless and byte-deterministic.
+        using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
         {
             zlib.Write(raw, 0, raw.Length);
         }

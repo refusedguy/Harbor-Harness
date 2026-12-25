@@ -590,6 +590,9 @@ public static class MascotPalette
     /// <summary>Soft white text accent.</summary>
     public static readonly MascotColor White = MascotColor.Rgb(0xE2, 0xE8, 0xF0);
 
+    /// <summary>Muted blue-grey rim accent for idle poses.</summary>
+    public static readonly MascotColor IdleRim = MascotColor.Rgb(0x76, 0x88, 0x9F);
+
     /// <summary>Muted sleep accent.</summary>
     public static readonly MascotColor Muted = MascotColor.Rgb(0x64, 0x74, 0x8B);
 
@@ -626,7 +629,7 @@ public static class MascotPalette
             return Cyan;
         }
 
-        return state == MascotVisualState.Sleep ? Muted : White;
+        return state == MascotVisualState.Sleep ? Muted : IdleRim;
     }
 }
 
