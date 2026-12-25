@@ -223,34 +223,34 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
-        await Assert.That(rig.Runner.Palette.Visible).IsTrue();
-        await Assert.That(rig.Runner.Palette.Results.Count).IsEqualTo(9);
-        CommandItem help = rig.Runner.Palette.Results.Single(i => i.Id == "help");
+        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(9);
+        CommandItem help = rig.Runner._palette.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.Detail).Contains("hidden");
         await Assert.That(help.Detail).Contains("Alt+1");
 
-        PaletteKeys.Type(rig.Runner.Palette, "token");
-        await Assert.That(rig.Runner.Palette.Results.Count).IsEqualTo(1);
-        _ = rig.Runner.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        var pending = rig.Runner.Palette.TakePendingCommit();
+        PaletteKeys.Type(rig.Runner._palette, "token");
+        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(1);
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        var pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(rig.Runner.Palette.Visible).IsFalse();
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
         CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(dock.Providers.Single().Id).IsEqualTo("token-breakdown");
 
         rig.Screen.Tree.Solve(ReplTestRig.Cols, ReplTestRig.Rows);
         rig.Screen.Tree.PaintAll(rig.ScreenSession.PaintBuffer);
-        await Assert.That(ReplTestRig.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
-        CommandItem token = rig.Runner.Palette.Results.Single(i => i.Id == "token-breakdown");
+        CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("visible");
-        _ = rig.Runner.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        pending = rig.Runner.Palette.TakePendingCommit();
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
