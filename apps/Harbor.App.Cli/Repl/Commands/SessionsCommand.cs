@@ -117,7 +117,7 @@ internal sealed class SessionsCommand : IReplCommand
             return;
         }
 
-        string activeId = host is ISessionPickerHost pickerHost ? pickerHost.CurrentSessionId : string.Empty;
+        string activeId = host is ISessionPickerHost sessionHost ? sessionHost.CurrentSessionId : string.Empty;
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var sessionItems = new List<CommandItem>();
         foreach (var s in result.Value)
