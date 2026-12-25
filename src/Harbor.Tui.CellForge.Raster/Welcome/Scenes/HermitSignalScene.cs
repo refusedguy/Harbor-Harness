@@ -21,11 +21,11 @@ public readonly record struct HermitSignalMotion(
 public readonly record struct HermitSignalLayer(string Id, string Hook, bool Animated, bool ReducedMotionStatic);
 
 /// <summary>
-/// Clean cel-shaded underwater night cutaway: layered animated surface waves,
-/// moonlit light shafts and caustics, a small attached-tower submarine crossing
-/// the upper water, animated fish and kelp, and a right tidepool shelf carrying
-/// a simple radio and the Hermit-Shell mascot as the hero. The centered stack
-/// zone stays a calm dark water pocket.
+/// Clean pixel-art underwater night cutaway: chunky stepped surface waves,
+/// stippled moonlit light shafts and caustics, a small attached-tower
+/// submarine crossing the upper water, blocky fish and kelp, and a right
+/// tidepool shelf carrying a radio and the Hermit-Shell mascot as the hero.
+/// The centered stack zone stays a calm dark water pocket.
 /// </summary>
 public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 {
@@ -84,33 +84,33 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
 
     private static readonly Dictionary<string, uint> RoleMap = BuildRoleMap();
 
-    private static readonly (float BaseY, float Amp, float Freq, float Thickness, float Offset, uint Fill, uint Crest, float CrestWidth, float CrestAlpha)[] WaveBands =
+    private static readonly (float BaseY, float Amp, float Freq, float Thickness, float Offset, uint Fill, uint Crest, uint Shadow)[] WaveBands =
     [
-        (46f, 2.2f, 0.030f, 13f, 0.4f, 0xFF0B2E48u, 0xFF8FD8D2u, 2.2f, 0.90f),
-        (53f, 3.2f, 0.026f, 16f, 1.8f, 0xFF124A66u, 0xFFC7EEE4u, 2.6f, 0.95f),
-        (61f, 4.0f, 0.022f, 14f, 3.1f, 0xFF1A6178u, 0xFFF2E4C5u, 3.0f, 1.00f),
+        (46f, 2.2f, 0.030f, 13f, 0.4f, 0xFF0B3554u, 0xFF7FD0CCu, 0xFF07253Eu),
+        (53f, 3.2f, 0.026f, 16f, 1.8f, 0xFF124A66u, 0xFFBFE8E0u, 0xFF0A314Au),
+        (61f, 4.0f, 0.022f, 14f, 3.1f, 0xFF1A6178u, 0xFFF2E4C5u, 0xFF0F425Cu),
     ];
 
     private static readonly (float Y, float Height, uint Color)[] BackdropBands =
     [
-        (0f, 26f, 0xFF050A17u),
-        (26f, 22f, 0xFF081326u),
-        (48f, 20f, 0xFF0D1E38u),
-        (68f, 60f, 0xFF164F68u),
-        (128f, 54f, 0xFF113F59u),
-        (182f, 52f, 0xFF0D314Bu),
-        (234f, 52f, 0xFF0A253Du),
-        (286f, 50f, 0xFF071C30u),
-        (336f, 42f, 0xFF051224u),
-        (378f, 34f, 0xFF040B18u),
+        (0f, 26f, 0xFF050A18u),
+        (26f, 22f, 0xFF09162Eu),
+        (48f, 20f, 0xFF0D2140u),
+        (68f, 60f, 0xFF15506Bu),
+        (128f, 54f, 0xFF12445Fu),
+        (182f, 52f, 0xFF0E3651u),
+        (234f, 52f, 0xFF0A2942u),
+        (286f, 50f, 0xFF081E34u),
+        (336f, 42f, 0xFF061528u),
+        (378f, 34f, 0xFF040D1Cu),
     ];
 
     private static readonly (float X, float Y, float Width, float Height, float Drift, uint Body, uint Rim)[] Clouds =
     [
-        (92f, 22f, 104f, 18f, 7f, 0xFF132840u, 0xFF34566Du),
-        (286f, 13f, 124f, 20f, 9f, 0xFF0F2139u, 0xFF2C4D64u),
-        (474f, 33f, 106f, 17f, 6f, 0xFF152C46u, 0xFF395E73u),
-        (696f, 19f, 88f, 15f, 5f, 0xFF10243Cu, 0xFF2E5067u),
+        (92f, 22f, 104f, 18f, 7f, 0xFF1E3D60u, 0xFF5E8FAAu),
+        (286f, 13f, 124f, 20f, 9f, 0xFF183455u, 0xFF4C7E99u),
+        (474f, 33f, 106f, 17f, 6f, 0xFF214263u, 0xFF6597B0u),
+        (696f, 19f, 88f, 15f, 5f, 0xFF1A3859u, 0xFF53829Du),
     ];
 
     private static readonly (float X, float Width, float Phase)[] FoamGlints =
@@ -123,20 +123,20 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         (692f, 14f, 2.3f),
     ];
 
-    private static readonly (float X, float Width, float Alpha, float Lean)[] Shafts =
+    private static readonly (float X, float Width, float Lean)[] Shafts =
     [
-        (64f, 54f, 0.15f, 46f),
-        (168f, 72f, 0.10f, 58f),
-        (300f, 42f, 0.055f, 30f),
-        (548f, 72f, 0.12f, 60f),
-        (650f, 38f, 0.085f, 30f),
+        (64f, 54f, 46f),
+        (168f, 72f, 58f),
+        (300f, 42f, 30f),
+        (548f, 72f, 60f),
+        (650f, 38f, 30f),
     ];
 
     private static readonly (float Phase, float Y, float Scale, uint Body, uint Highlight, uint Tail)[] FishDefs =
     [
-        (0.06f, 118f, 1.30f, 0xFF1B4A6Bu, 0xFF6FD0D0u, 0xFF12334Eu),
-        (0.43f, 154f, 0.96f, 0xFF1E5670u, 0xFF9FE6DEu, 0xFF143A52u),
-        (0.74f, 186f, 1.14f, 0xFFD96B3Au, 0xFFF6C77Au, 0xFFA9452Au),
+        (0.06f, 118f, 1.30f, 0xFF235F84u, 0xFF8FE0DAu, 0xFF12334Eu),
+        (0.43f, 154f, 0.96f, 0xFF26708Au, 0xFFB7F0E8u, 0xFF143A52u),
+        (0.74f, 186f, 1.14f, 0xFFE2733Eu, 0xFFF6C77Au, 0xFFA9452Au),
     ];
 
     private static readonly (float BaseX, float BaseY, float Height, float Bend, float Width, float Phase)[] KelpStrands =
@@ -169,8 +169,6 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     private static readonly uint[] RadioLampColors = [0xFFE75A3Fu, 0xFFB7E36Au];
 
     private readonly MascotLayer _mascot = new(256, 170);
-    private Canvas? _bloomScratch;
-    private uint[]? _bloomRows;
 
     /// <inheritdoc />
     public Rect GetMascotCellRect(int cols, int rows) =>
@@ -231,6 +229,7 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
     {
         ArgumentNullException.ThrowIfNull(canvas);
         var view = new View(canvas);
+        var px = new PixelPainter(canvas, view);
         float light = Math.Clamp(frame.Layers.Light, 0f, 1f);
         float water = Math.Clamp(frame.Layers.Water, 0f, 1f);
         float particles = Math.Clamp(frame.Layers.Particles, 0f, 1f);
@@ -238,48 +237,23 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         HermitSignalMotion motion = ResolveMotion(frame.TimeMs, frame.ReducedMotion);
 
         canvas.Clear(0xFF040812u);
-        DrawWaterBackdrop(canvas, view, light, motion);
-        DrawShafts(canvas, view, light, motion);
-        DrawSurfaceWaves(canvas, view, water, light, motion);
-        DrawCaustics(canvas, view, light, motion);
-        DrawPocket(canvas, view);
-        DrawFish(canvas, view, motion);
-        DrawReefs(canvas, view);
-        DrawShelf(canvas, view, water, light, motion);
-        DrawSubmarine(canvas, view, light, motion);
-        DrawRadio(canvas, view, light, motion);
-
-        if (light > 0.01f)
-        {
-            ApplyBloom(canvas, view, light);
-        }
-
-        DrawKelp(canvas, view, motion);
-        DrawDetails(canvas, view, particles, motion);
-        Grain.Apply(canvas, 0x3C1Du, 0.006f);
+        DrawWaterBackdrop(px, light, motion);
+        DrawShafts(px, light, motion);
+        DrawSurfaceWaves(px, water, light, motion);
+        DrawCaustics(px, light, motion);
+        DrawPocket(px);
+        DrawFish(px, motion);
+        DrawReefs(px);
+        DrawShelf(px, water, light, motion);
+        DrawSubmarine(px, light, motion);
+        DrawRadio(px, light, motion);
+        DrawKelp(px, motion);
+        DrawDetails(px, particles, motion);
 
         if (mascot > 0.01f)
         {
             DrawMascot(canvas, view, frame, motion);
         }
-    }
-
-    private void ApplyBloom(Canvas canvas, in View view, float intensity)
-    {
-        int w = canvas.Width;
-        int h = canvas.Height;
-        if (_bloomScratch is null || _bloomScratch.Width != w || _bloomScratch.Height != h)
-        {
-            _bloomScratch = new Canvas(w, h);
-        }
-
-        if (_bloomRows is null || _bloomRows.Length < Math.Max(w, h))
-        {
-            _bloomRows = new uint[Math.Max(w, h)];
-        }
-
-        int radius = Math.Clamp((int)MathF.Round(3.2f * view.Scale), 2, 8);
-        Glow.Bloom(canvas, _bloomScratch!, radius, 150, 0.22f * intensity, _bloomRows!);
     }
 
     private void DrawMascot(Canvas canvas, in View view, WelcomeSceneFrame frame, HermitSignalMotion motion)
@@ -301,58 +275,82 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         _mascot.Render(canvas, scene, dest, keepOut);
     }
 
-    private static void DrawWaterBackdrop(Canvas canvas, in View v, float light, HermitSignalMotion motion)
+    private static void DrawWaterBackdrop(in PixelPainter px, float light, HermitSignalMotion motion)
     {
         for (int i = 0; i < BackdropBands.Length; i++)
         {
             (float y, float height, uint color) = BackdropBands[i];
-            Shapes.FillRect(canvas, v.R(0, y, BaseWidth, height + 1f), color);
+            px.FillRect(0f, y, BaseWidth, height + 1f, color);
             if (i > 0)
             {
-                DitherStrip(canvas, v, y, 12f, BackdropBands[i - 1].Color, color);
+                px.DitherSeam(y, 10f, BackdropBands[i - 1].Color, color);
             }
         }
 
-        float skyPhase = motion.WaterPhase * MathF.Tau;
+        float skyPhase = MathF.Round(motion.WaterPhase * 48f) / 48f * MathF.Tau;
         for (int i = 0; i < 34; i++)
         {
             float sx = 16f + (Grain.Noise01(i, 5, 0x57A2u) * 714f);
             float sy = 5f + (Grain.Noise01(i, 7, 0x57A2u) * 48f);
             float size = 1.1f + (Grain.Noise01(i, 11, 0x57A2u) * 1.2f);
             float twinkle = 0.48f + (0.42f * MathF.Sin((skyPhase * 2f) + (i * 1.7f)));
-            uint tint = (i % 5) == 0 ? 0xFFBFE8E2u : 0xFFF2E4C5u;
-            Shapes.FillRect(canvas, v.R(sx, sy, size, size), A(tint, Math.Clamp(twinkle, 0.18f, 0.95f)));
+            uint warm = (i % 5) == 0 ? 0xFFBFE8E2u : 0xFFF2E4C5u;
+            uint color = twinkle > 0.66f
+                ? warm
+                : twinkle > 0.34f
+                    ? ((i % 5) == 0 ? 0xFF5FA6AEu : 0xFF9A9C9Cu)
+                    : 0xFF3A556Cu;
+            int cells = size > 1.8f ? 2 : 1;
+            px.FillCells(px.SnapX(sx), px.SnapY(sy), cells, cells, color);
+            if (twinkle > 0.66f && (i % 7) == 0)
+            {
+                int bx = px.BlockX(sx);
+                int by = px.BlockY(sy);
+                px.FillBlockRect(bx - 1, by, bx, by + 1, color);
+                px.FillBlockRect(bx + cells, by, bx + cells + 1, by + 1, color);
+                px.FillBlockRect(bx, by - 1, bx + 1, by, color);
+                px.FillBlockRect(bx, by + cells, bx + 1, by + cells + 1, color);
+            }
         }
 
         for (int i = 0; i < Clouds.Length; i++)
         {
             (float cx, float cy, float width, float height, float drift, uint body, uint rim) = Clouds[i];
-            float shift = MathF.Sin((skyPhase * 0.55f) + (i * 1.3f)) * drift;
-            DrawCelCloud(canvas, v, cx + shift, cy, width, height, body, rim);
+            float shift = px.SnapX(MathF.Sin((skyPhase * 0.55f) + (i * 1.3f)) * drift);
+            DrawCelCloud(px, cx + shift, cy, width, height, body, rim);
         }
 
         const float MoonX = 614f;
         const float MoonY = 28f;
-        Shapes.FillCircle(canvas, v.X(MoonX), v.Y(MoonY), v.Rad(17.6f), Ink);
-        Shapes.FillCircle(canvas, v.X(MoonX), v.Y(MoonY), v.Rad(15.2f), 0xFFF2E4C5u);
-        Shapes.FillCircle(canvas, v.X(MoonX + 4.4f), v.Y(MoonY + 3.4f), v.Rad(12.4f), 0xFFD2BE98u);
-        Shapes.FillCircle(canvas, v.X(MoonX - 2.2f), v.Y(MoonY - 2.0f), v.Rad(11.6f), 0xFFEFE1BFu);
-        StrokeArc(canvas, v, MoonX, MoonY, 11.2f, -2.55f, -1.15f, A(0xFFFBF0D8u, 0.90f), v.W(2.0f), 14);
-        StrokeArc(canvas, v, MoonX, MoonY, 8.6f, 0.25f, 1.35f, A(0xFFB09C79u, 0.75f), v.W(1.6f), 12);
-        Shapes.FillRect(canvas, v.R(MoonX + 5.4f, MoonY - 2.4f, 2.4f, 2.4f), A(0xFFC4B38Eu, 0.75f + (0.08f * light)));
-        Shapes.FillRect(canvas, v.R(MoonX + 9.0f, MoonY + 3.8f, 2.0f, 2.0f), A(0xFFC4B38Eu, 0.65f));
+        px.FillCircle(MoonX, MoonY, 17.6f, Ink);
+        px.FillCircle(MoonX, MoonY, 15.2f, 0xFFF2E4C5u);
+        px.FillCircle(MoonX + 4.4f, MoonY + 3.4f, 12.6f, 0xFFD2BE98u);
+        px.FillCircle(MoonX - 2.4f, MoonY - 2.2f, 10.8f, 0xFFF7ECCDu);
+        px.FillCells(MoonX - 11f, MoonY - 6f, 2, 1, 0xFFFBF0D8u);
+        px.FillCells(MoonX - 9f, MoonY - 10f, 1, 2, 0xFFFBF0D8u);
+        px.FillCells(MoonX + 5.4f, MoonY - 2.4f, 1, 1, 0xFFC4B38Eu);
+        px.FillCells(MoonX + 9.0f, MoonY + 3.8f, 1, 1, 0xFFB09C79u);
+        px.FillCells(MoonX + 4.0f, MoonY + 7.0f, 2, 1, 0xFFB09C79u);
 
         for (int i = 0; i < 6; i++)
         {
             float y = 82f + (i * 46f);
-            float drift = MathF.Sin((skyPhase * 0.7f) + (i * 0.8f)) * 18f;
-            uint streak = (i % 2) == 0 ? 0xFF3E8C9Au : 0xFF2F7588u;
-            Shapes.FillCapsule(canvas, v.R(48f + drift + (i * 112f), y, 46f - (i * 3f), 1.8f), A(streak, 0.20f + (0.05f * light)));
+            float drift = px.SnapX(MathF.Sin((skyPhase * 0.7f) + (i * 0.8f)) * 18f);
+            uint streak = (i % 2) == 0
+                ? (light > 0.5f ? 0xFF34849Au : 0xFF2C7084u)
+                : (light > 0.5f ? 0xFF2A6C84u : 0xFF235C72u);
+            float x = 48f + drift + (i * 112f);
+            float width = 46f - (i * 3f);
+            px.FillRect(x, y, width, 3f, streak);
+            if ((i & 1) == 0)
+            {
+                px.FillRect(x + width + 8f, y, 12f, 3f, streak);
+            }
         }
     }
 
     private static void DrawCelCloud(
-        Canvas canvas, in View v, float cx, float cy, float width, float height, uint body, uint rim)
+        in PixelPainter px, float cx, float cy, float width, float height, uint body, uint rim)
     {
         const int LobeCount = 4;
         float halfW = width * 0.5f;
@@ -360,138 +358,52 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         float bottom = cy + (halfH * 0.52f);
         Span<ShapePoint> pts = stackalloc ShapePoint[24];
         int count = 0;
-        pts[count++] = v.P(cx - halfW, bottom);
+        pts[count++] = new ShapePoint(cx - halfW, bottom);
         for (int i = 0; i < LobeCount; i++)
         {
             float left = cx - halfW + (width * i / LobeCount);
             float span = width / LobeCount;
             float lift = halfH * ((i % 2) == 0 ? 0.92f : 1.22f);
-            pts[count++] = v.P(left, cy - (halfH * 0.02f));
-            pts[count++] = v.P(left + (span * 0.28f), cy - (lift * 0.74f));
-            pts[count++] = v.P(left + (span * 0.50f), cy - lift);
-            pts[count++] = v.P(left + (span * 0.72f), cy - (lift * 0.74f));
+            pts[count++] = new ShapePoint(left, cy - (halfH * 0.02f));
+            pts[count++] = new ShapePoint(left + (span * 0.28f), cy - (lift * 0.74f));
+            pts[count++] = new ShapePoint(left + (span * 0.50f), cy - lift);
+            pts[count++] = new ShapePoint(left + (span * 0.72f), cy - (lift * 0.74f));
         }
 
-        pts[count++] = v.P(cx + halfW, bottom);
+        pts[count++] = new ShapePoint(cx + halfW, bottom);
         pts[count] = pts[0];
         int pathCount = count + 1;
-        Shapes.FillPolygon(canvas, pts[..count], body);
+        px.FillPolygon(pts[..count], body);
 
         Span<ShapePoint> under = stackalloc ShapePoint[4];
-        under[0] = v.P(cx - (halfW * 0.88f), cy + (halfH * 0.18f));
-        under[1] = v.P(cx + (halfW * 0.88f), cy + (halfH * 0.18f));
-        under[2] = v.P(cx + halfW, bottom);
-        under[3] = v.P(cx - halfW, bottom);
-        Shapes.FillPolygon(canvas, under, Blend.ScaleRgb(body, 0.66f));
+        under[0] = new ShapePoint(cx - (halfW * 0.88f), cy + (halfH * 0.18f));
+        under[1] = new ShapePoint(cx + (halfW * 0.88f), cy + (halfH * 0.18f));
+        under[2] = new ShapePoint(cx + halfW, bottom);
+        under[3] = new ShapePoint(cx - halfW, bottom);
+        px.FillPolygon(under, Blend.ScaleRgb(body, 0.62f));
 
-        Shapes.StrokePolyline(canvas, pts[..pathCount], Ink, v.W(3.0f));
+        px.StrokePolyline(pts[..pathCount], Ink, 3.2f);
 
         Span<ShapePoint> rimPts = stackalloc ShapePoint[18];
         int rimCount = 0;
         for (int i = 1; i < count - 1 && rimCount < rimPts.Length; i++)
         {
-            if (pts[i].Y < v.Y(cy))
+            if (pts[i].Y < cy)
             {
-                rimPts[rimCount++] = new ShapePoint(pts[i].X, pts[i].Y + (2.2f * v.Sy));
+                rimPts[rimCount++] = new ShapePoint(pts[i].X, pts[i].Y + 3.0f);
             }
         }
 
         if (rimCount >= 2)
         {
-            Shapes.StrokePolyline(canvas, rimPts[..rimCount], A(rim, 0.80f), v.W(2.0f));
+            px.StrokePolyline(rimPts[..rimCount], rim, 2.2f);
         }
 
+        uint dash = BlendTone(body, rim, 0.55f);
         for (int i = 0; i < 3; i++)
         {
             float dx = cx - (halfW * 0.55f) + (i * halfW * 0.55f);
-            Shapes.FillRect(canvas, v.R(dx, cy + (halfH * 0.28f), 10f + (i * 3f), 1.8f), A(rim, 0.32f));
-        }
-    }
-
-    private static void DitherStrip(Canvas canvas, in View v, float yCenter, float thickness, uint upper, uint lower)
-    {
-        int y0 = Math.Clamp(v.Y(yCenter - (thickness * 0.5f)), 0, canvas.Height);
-        int y1 = Math.Clamp(v.Y(yCenter + (thickness * 0.5f)), 0, canvas.Height);
-        if (y1 <= y0)
-        {
-            return;
-        }
-
-        Span<uint> pixels = canvas.Pixels;
-        int w = canvas.Width;
-        for (int y = y0; y < y1; y++)
-        {
-            float t = (y - y0 + 0.5f) / (y1 - y0);
-            int mask = 0;
-            for (int k = 0; k < 4; k++)
-            {
-                if (t > (Dither.Bayer4(k, y) + 0.5f) / 16f)
-                {
-                    mask |= 1 << k;
-                }
-            }
-
-            int rowBase = y * w;
-            for (int x = 0; x < w; x++)
-            {
-                pixels[rowBase + x] = ((mask >> (x & 3)) & 1) != 0 ? lower : upper;
-            }
-        }
-    }
-
-    private static void DitherEllipse(
-        Canvas canvas, in View v, float cx, float cy, float rx, float ry, uint color, float strength)
-    {
-        if (strength <= 0.01f)
-        {
-            return;
-        }
-
-        int canvasW = canvas.Width;
-        int canvasH = canvas.Height;
-        int px0 = Math.Clamp(v.X(cx - rx), 0, canvasW - 1);
-        int px1 = Math.Clamp(v.X(cx + rx), 0, canvasW - 1);
-        int py0 = Math.Clamp(v.Y(cy - ry), 0, canvasH - 1);
-        int py1 = Math.Clamp(v.Y(cy + ry), 0, canvasH - 1);
-        float cxPx = v.X(cx);
-        float cyPx = v.Y(cy);
-        float rxPx = MathF.Max(1f, rx * v.Sx);
-        float ryPx = MathF.Max(1f, ry * v.Sy);
-        Span<uint> pixels = canvas.Pixels;
-        uint stamp = A(color, Math.Clamp(0.55f + (0.45f * strength), 0f, 0.95f));
-        bool stampOpaque = (stamp >> 24) == 0xFFu;
-        float invRx = 1f / rxPx;
-        float invRy = 1f / ryPx;
-        for (int y = py0; y <= py1; y++)
-        {
-            float ny = (y - cyPx) * invRy;
-            float ny2 = ny * ny;
-            if (ny2 >= 1f)
-            {
-                continue;
-            }
-
-            int span = (int)MathF.Ceiling(MathF.Sqrt(1f - ny2) * rxPx);
-            int xStart = Math.Max(px0, (int)MathF.Floor(cxPx - span));
-            int xEnd = Math.Min(px1, (int)MathF.Ceiling(cxPx + span));
-            int rowBase = y * canvasW;
-            for (int x = xStart; x <= xEnd; x++)
-            {
-                float nx = (x - cxPx) * invRx;
-                float d2 = (nx * nx) + ny2;
-                if (d2 >= 1f)
-                {
-                    continue;
-                }
-
-                float coverage = strength * (1.12f - (d2 * 0.95f));
-                float threshold = (Dither.Bayer4(x, y) + 0.5f) * 0.0625f;
-                if (coverage > threshold)
-                {
-                    int index = rowBase + x;
-                    pixels[index] = stampOpaque ? stamp : Blend.Over(pixels[index], stamp);
-                }
-            }
+            px.FillCells(dx, cy + (halfH * 0.28f), 3 + i, 1, dash);
         }
     }
 
@@ -500,55 +412,59 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         + (MathF.Sin((x * freq) + phase + offset) * amp)
         + (MathF.Sin((x * freq * 0.47f) - (phase * 0.6f) + (offset * 1.7f)) * (amp * 0.28f));
 
-    private static void DrawSurfaceWaves(Canvas canvas, in View v, float water, float light, HermitSignalMotion motion)
+    private static void DrawSurfaceWaves(in PixelPainter px, float water, float light, HermitSignalMotion motion)
     {
-        float wf = 0.55f + (0.45f * water);
-        float glowLight = 0.75f + (0.25f * light);
-        float phase = motion.WaterPhase * MathF.Tau;
-        Span<ShapePoint> ribbon = stackalloc ShapePoint[128];
+        float phase = MathF.Round(motion.WaterPhase * 48f) / 48f * MathF.Tau;
+        int cols = px.Cols;
+        float blockHeight = px.Block / px.Sy;
         for (int band = 0; band < WaveBands.Length; band++)
         {
-            (float baseY, float amp, float freq, float thickness, float offset, uint fill, uint crest, float crestWidth, float crestAlpha) = WaveBands[band];
-            int count = 0;
-            for (float x = -12f; x <= 760f; x += 16f)
+            (float baseY, float amp, float freq, float thickness, float offset, uint fill, uint crest, uint shadow) = WaveBands[band];
+            int thicknessBlocks = Math.Max(2, (int)MathF.Round(thickness / blockHeight));
+            for (int col = 0; col < cols; col++)
             {
+                float x = px.DesignX(col);
                 float y = WaveY(x, baseY, amp, freq, phase, offset);
-                ribbon[count++] = v.P(x, y);
-            }
-
-            int topCount = count;
-            float thicknessPx = thickness * v.Sy;
-            for (int i = topCount - 1; i >= 0; i--)
-            {
-                ribbon[count++] = new ShapePoint(ribbon[i].X, ribbon[i].Y + thicknessPx);
-            }
-
-            Shapes.FillPolygon(canvas, ribbon[..count], fill);
-            Shapes.StrokePolyline(canvas, ribbon[..topCount], Ink, v.W(3.2f));
-            Shapes.StrokePolyline(canvas, ribbon[..topCount], A(crest, crestAlpha * wf), v.W(crestWidth));
-
-            for (int i = 0; i < topCount - 1; i++)
-            {
-                if (((i + band) & 3) != 0)
+                int top = px.BlockY(y);
+                int bottom = top + thicknessBlocks - 1;
+                px.FillBlockRect(col, top - 1, col + 1, bottom + 2, Ink);
+                px.FillBlockRect(col, top, col + 1, bottom + 1, fill);
+                px.FillBlockRect(col, top, col + 1, top + 1, crest);
+                int shadowRows = Math.Max(1, thicknessBlocks / 4);
+                int shadowStart = Math.Max(top + 1, bottom - shadowRows + 1);
+                if (shadowStart <= bottom)
                 {
-                    continue;
+                    px.FillBlockRect(col, shadowStart, col + 1, bottom + 1, shadow);
                 }
-
-                ShapePoint a = ribbon[i];
-                ShapePoint b = ribbon[i + 1];
-                uint ripple = BlendTone(fill, crest, 0.42f);
-                Shapes.StrokeLine(canvas, new ShapePoint(a.X, a.Y + (4.5f * v.Sy)), new ShapePoint(b.X, b.Y + (4.5f * v.Sy)), A(ripple, 0.70f * wf), v.W(1.8f));
             }
         }
 
         foreach ((float gx, float width, float glintPhase) in FoamGlints)
         {
-            float y = WaveY(gx, 61f, 4.0f, 0.022f, phase, 3.1f);
+            float y = WaveY(px.SnapX(gx), 61f, 4.0f, 0.022f, phase, 3.1f);
             float pulse = 0.5f + (0.5f * MathF.Sin(phase + glintPhase));
-            float alpha = (0.42f + (0.48f * pulse)) * wf * glowLight;
-            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.5f), y - 0.4f, width, 2.8f), A(0xFF030B14u, 0.72f));
-            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.42f), y - 1.0f, width * 0.84f, 1.8f), A(0xFFF2E4C5u, alpha));
-            Shapes.FillCapsule(canvas, v.R(gx - (width * 0.18f), y + 2.2f, width * 0.40f, 1.3f), A(0xFFC7EEE4u, alpha * 0.75f));
+            int level = pulse > 0.66f ? 2 : pulse > 0.33f ? 1 : 0;
+            int colsW = Math.Max(2, (int)MathF.Round(width / px.CellW));
+            if (level == 2)
+            {
+                colsW += 1;
+            }
+
+            int bx = px.BlockX(px.SnapX(gx - (width * 0.5f)));
+            int by = px.BlockY(y);
+            uint crestColor = water < 0.25f
+                ? 0xFF4E8794u
+                : level == 2
+                    ? 0xFFFBF0D8u
+                    : level == 1
+                        ? 0xFFF2E4C5u
+                        : 0xFF8FD8D2u;
+            px.FillBlockRect(bx - 1, by + 1, bx + colsW + 1, by + 2, Ink);
+            px.FillBlockRect(bx, by, bx + colsW, by + 1, crestColor);
+            if (level >= 1)
+            {
+                px.FillBlockRect(bx + 1, by + 2, bx + Math.Max(2, colsW - 1), by + 3, 0xFF8FD8D2u);
+            }
         }
 
         for (int i = 0; i < 6; i++)
@@ -560,12 +476,17 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
                 break;
             }
 
-            float shift = MathF.Sin((phase * 0.8f) + (i * 0.9f)) * 3.5f;
-            float alpha = (0.80f - (i * 0.10f)) * wf * glowLight * (0.78f + (0.22f * MathF.Sin(phase + i)));
-            Shapes.FillCapsule(canvas, v.R(614f + shift - (width * 0.5f), y + 0.8f, width, 1.4f + (i * 0.18f)), A(0xFFF2E4C5u, Math.Clamp(alpha, 0.16f, 0.92f)));
+            float shift = px.SnapX(MathF.Sin((phase * 0.8f) + (i * 0.9f)) * 3.5f);
+            int colsW = Math.Max(2, (int)MathF.Round(width / px.CellW));
+            int bx = px.BlockX(px.SnapX(614f + shift - (width * 0.5f)));
+            int by = px.BlockY(y);
+            uint tone = i < 3
+                ? (light < 0.35f ? 0xFF9BB0AEu : 0xFFF2E4C5u)
+                : (light < 0.35f ? 0xFF6F9AA0u : 0xFFCFE9DFu);
+            px.FillBlockRect(bx, by, bx + colsW, by + 1, tone);
             if ((i & 1) == 0)
             {
-                Shapes.FillCapsule(canvas, v.R(614f + shift - (width * 0.30f), y + 3.0f, width * 0.60f, 1.3f), A(0xFF8FD8D2u, Math.Clamp(alpha * 0.75f, 0.12f, 0.70f)));
+                px.FillBlockRect(bx + 1, by + 1, bx + Math.Max(2, (colsW / 2) + 1), by + 2, 0xFF8FD8D2u);
             }
         }
     }
@@ -579,33 +500,39 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         return Blend.Argb(0xFF, r, g, bl);
     }
 
-    private static void DrawShafts(Canvas canvas, in View v, float light, HermitSignalMotion motion)
+    private static void DrawShafts(in PixelPainter px, float light, HermitSignalMotion motion)
     {
         if (light <= 0.01f)
         {
             return;
         }
 
-        float pulse = 0.84f + (0.16f * MathF.Sin(motion.CausticPhase * MathF.Tau));
+        float turn = MathF.Round(motion.CausticPhase * 48f) / 48f;
+        float phase = turn * MathF.Tau;
+        bool pulseHigh = MathF.Sin(phase) >= 0f;
+        int outerLevel = pulseHigh ? 6 : 5;
+        int coreLevel = pulseHigh ? 5 : 4;
+        uint outerColor = light > 0.5f ? 0xFF5ABCC2u : 0xFF37848Eu;
+        uint coreColor = light > 0.5f ? 0xFFC7EEE4u : 0xFF8FCBC4u;
         Span<ShapePoint> outer = stackalloc ShapePoint[4];
         Span<ShapePoint> core = stackalloc ShapePoint[4];
         for (int i = 0; i < Shafts.Length; i++)
         {
-            (float x, float width, float alpha, float lean) = Shafts[i];
-            float sway = MathF.Sin((motion.CausticPhase * MathF.Tau) + (i * 1.3f)) * 5f;
+            (float x, float width, float lean) = Shafts[i];
+            float sway = px.SnapX(MathF.Sin(phase + (i * 1.3f)) * 5f);
             float bottomY = 340f;
-            outer[0] = v.P(x + sway, 60f);
-            outer[1] = v.P(x + width + sway, 60f);
-            outer[2] = v.P(x + lean + (width * 1.45f) + sway, bottomY);
-            outer[3] = v.P(x + lean + sway, bottomY);
-            Shapes.FillPolygon(canvas, outer, A(0xFF8FE3D8u, alpha * 0.72f * light * pulse));
+            outer[0] = new ShapePoint(x + sway, 60f);
+            outer[1] = new ShapePoint(x + width + sway, 60f);
+            outer[2] = new ShapePoint(x + lean + (width * 1.45f) + sway, bottomY);
+            outer[3] = new ShapePoint(x + lean + sway, bottomY);
+            px.FillPolygonDither(outer, outerColor, outerLevel, 0);
 
             float inset = width * 0.32f;
-            core[0] = v.P(x + inset + sway, 60f);
-            core[1] = v.P(x + width - inset + sway, 60f);
-            core[2] = v.P(x + lean + (width * 1.12f) + sway, bottomY);
-            core[3] = v.P(x + lean + (width * 0.32f) + sway, bottomY);
-            Shapes.FillPolygon(canvas, core, A(0xFFD9F0E0u, alpha * 0.46f * light * pulse));
+            core[0] = new ShapePoint(x + inset + sway, 60f);
+            core[1] = new ShapePoint(x + width - inset + sway, 60f);
+            core[2] = new ShapePoint(x + lean + (width * 1.12f) + sway, bottomY);
+            core[3] = new ShapePoint(x + lean + (width * 0.32f) + sway, bottomY);
+            px.FillPolygonDither(core, coreColor, coreLevel, 2);
 
             for (int k = 0; k < 4; k++)
             {
@@ -613,420 +540,513 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
                 float t = (y - 60f) / (bottomY - 60f);
                 float left = x + (lean * t) + (inset * (1f - t)) + sway;
                 float span = (width - (inset * 2f)) * (1f - (0.28f * t));
-                float dash = span * (0.45f + (0.16f * MathF.Sin((motion.CausticPhase * MathF.Tau) + k + i)));
-                Shapes.FillCapsule(canvas, v.R(left + ((span - dash) * 0.5f), y, dash, 1.8f), A(0xFFDFF4E4u, Math.Clamp(alpha * 1.4f * light * pulse, 0.05f, 0.30f)));
+                float dashFrac = 0.45f + (0.16f * MathF.Sin(phase + k + i));
+                int dashCols = Math.Max(1, (int)MathF.Round(span * dashFrac / px.CellW));
+                int leftCol = px.BlockX(left + ((span * (1f - dashFrac)) * 0.5f));
+                int yRow = px.BlockY(y);
+                px.FillBlockRect(leftCol, yRow, leftCol + dashCols, yRow + 1, coreColor);
             }
         }
     }
 
-    private static void DrawCaustics(Canvas canvas, in View v, float light, HermitSignalMotion motion)
+    private static void DrawCaustics(in PixelPainter px, float light, HermitSignalMotion motion)
     {
         if (light <= 0.01f)
         {
             return;
         }
 
-        float phase = motion.CausticPhase * MathF.Tau;
-        float pulse = 0.8f + (0.2f * MathF.Sin(phase));
-        DitherEllipse(canvas, v, 150f, 118f, 70f, 50f, 0xFF8FE3D8u, 0.12f * light * pulse);
-        DitherEllipse(canvas, v, 360f, 104f, 82f, 56f, 0xFFB7E36Au, 0.10f * light * (1.8f - pulse));
-        DitherEllipse(canvas, v, 655f, 140f, 72f, 52f, 0xFF8FE3D8u, 0.11f * light * (1.7f - pulse));
+        float turn = MathF.Round(motion.CausticPhase * 48f) / 48f;
+        float phase = turn * MathF.Tau;
+        bool pulseHigh = MathF.Sin(phase) >= 0f;
+        int density = light > 0.5f ? 3 : 2;
+        uint patchA = light > 0.5f ? 0xFF3F99A0u : 0xFF2C6F78u;
+        uint patchB = light > 0.5f ? 0xFF6DAE72u : 0xFF4C815Eu;
+        px.FillEllipseDither(150f, 118f, 70f, 50f, patchA, density + (pulseHigh ? 1 : 0), 0);
+        px.FillEllipseDither(360f, 104f, 82f, 56f, patchB, density + (pulseHigh ? 0 : 1), 2);
+        px.FillEllipseDither(655f, 140f, 72f, 52f, patchA, density + (pulseHigh ? 0 : 1), 1);
 
-        Span<ShapePoint> line = stackalloc ShapePoint[64];
+        uint lineBright = light > 0.5f ? 0xFF6BC4C0u : 0xFF4A9098u;
+        uint lineDim = light > 0.5f ? 0xFF3E8E98u : 0xFF2E6878u;
+        int patternOffset = (int)MathF.Round(turn * 24f);
         for (int band = 0; band < 3; band++)
         {
             float baseY = 96f + (band * 38f);
-            int count = 0;
-            for (float x = 18f; x <= 730f; x += 12f)
+            uint color = band == 0 ? lineBright : lineDim;
+            for (int col = 4; col < px.Cols - 4; col += 2)
             {
+                float x = px.DesignX(col);
                 float y = baseY
                     + (MathF.Sin((x * 0.028f) + phase + (band * 1.1f)) * 6f)
                     + (MathF.Sin((x * 0.061f) - (phase * 0.6f)) * 2.4f);
-                line[count++] = v.P(x, y);
-            }
-
-            uint causticColor = A(0xFF9FE6DEu, (0.20f - (band * 0.035f)) * light);
-            for (int i = 0; i < count - 1; i++)
-            {
-                if (((i + (int)(motion.CausticPhase * 24f) + band) % 4) >= 2)
+                if (((col + patternOffset + band) & 3) >= 2)
                 {
                     continue;
                 }
 
-                Shapes.StrokeLine(canvas, line[i], line[i + 1], causticColor, v.W(2.2f - (band * 0.3f)));
+                int row = px.BlockY(y);
+                px.FillBlockRect(col, row, col + 2, row + 1, color);
             }
         }
     }
 
-    private static void DrawPocket(Canvas canvas, in View v)
+    private static void DrawPocket(in PixelPainter px)
     {
-        DitherEllipse(canvas, v, 373f, 312f, 196f, 104f, 0xFF050916u, 0.72f);
-        DitherEllipse(canvas, v, 373f, 312f, 132f, 70f, 0xFF030812u, 0.55f);
+        px.FillEllipseDither(373f, 312f, 196f, 104f, 0xFF050916u, 10, 0);
+        px.FillEllipseDither(373f, 312f, 132f, 70f, 0xFF030812u, 12, 0);
     }
 
-    private static void DrawFish(Canvas canvas, in View v, HermitSignalMotion motion)
+    private static void DrawFish(in PixelPainter px, HermitSignalMotion motion)
     {
         Span<ShapePoint> tail = stackalloc ShapePoint[5];
         Span<ShapePoint> body = stackalloc ShapePoint[7];
         Span<ShapePoint> fin = stackalloc ShapePoint[4];
         Span<ShapePoint> highlight = stackalloc ShapePoint[4];
+        Span<ShapePoint> belly = stackalloc ShapePoint[4];
         foreach ((float phaseOffset, float baseY, float scale, uint bodyColor, uint highlightColor, uint tailColor) in FishDefs)
         {
             float p = motion.FishPhase + phaseOffset;
             p -= MathF.Floor(p);
-            float cx = -42f + (p * 832f);
+            float cx = px.SnapX(-42f + (p * 832f));
             float wiggle = MathF.Sin((p * MathF.Tau * 18f) + (phaseOffset * 9f));
-            float cy = baseY + (MathF.Sin((p * MathF.Tau * 3f) + (phaseOffset * 7f)) * 4f);
-            float tailSwing = wiggle * 5.5f * scale;
+            float cy = px.SnapY(baseY + (MathF.Sin((p * MathF.Tau * 3f) + (phaseOffset * 7f)) * 4f));
+            float tailSwing = px.SnapY(wiggle * 5.5f * scale);
 
-            tail[0] = v.P(cx - (11f * scale), cy);
-            tail[1] = v.P(cx - (25f * scale), cy - (9f * scale) + tailSwing);
-            tail[2] = v.P(cx - (19f * scale), cy + (tailSwing * 0.35f));
-            tail[3] = v.P(cx - (25f * scale), cy + (9f * scale) + tailSwing);
+            tail[0] = new ShapePoint(cx - (11f * scale), cy);
+            tail[1] = new ShapePoint(cx - (25f * scale), cy - (9f * scale) + tailSwing);
+            tail[2] = new ShapePoint(cx - (19f * scale), cy + (tailSwing * 0.35f));
+            tail[3] = new ShapePoint(cx - (25f * scale), cy + (9f * scale) + tailSwing);
             tail[4] = tail[0];
-            Shapes.FillPolygon(canvas, tail[..4], tailColor);
-            Shapes.StrokePolyline(canvas, tail, Ink, v.W(2.4f));
+            px.FillPolygon(tail[..4], tailColor);
+            px.StrokePolyline(tail, Ink, 3.0f);
 
-            fin[0] = v.P(cx - (7f * scale), cy - (4.4f * scale));
-            fin[1] = v.P(cx - (1f * scale), cy - (9f * scale));
-            fin[2] = v.P(cx + (2f * scale), cy - (4.2f * scale));
+            fin[0] = new ShapePoint(cx - (7f * scale), cy - (4.4f * scale));
+            fin[1] = new ShapePoint(cx - (1f * scale), cy - (9f * scale));
+            fin[2] = new ShapePoint(cx + (2f * scale), cy - (4.2f * scale));
             fin[3] = fin[0];
-            Shapes.FillPolygon(canvas, fin[..3], tailColor);
-            Shapes.StrokePolyline(canvas, fin, Ink, v.W(2.2f));
+            px.FillPolygon(fin[..3], tailColor);
+            px.StrokePolyline(fin, Ink, 2.8f);
 
-            body[0] = v.P(cx + (17f * scale), cy);
-            body[1] = v.P(cx + (7f * scale), cy - (6f * scale));
-            body[2] = v.P(cx - (8f * scale), cy - (5f * scale));
-            body[3] = v.P(cx - (13f * scale), cy);
-            body[4] = v.P(cx - (8f * scale), cy + (5f * scale));
-            body[5] = v.P(cx + (7f * scale), cy + (6f * scale));
+            body[0] = new ShapePoint(cx + (17f * scale), cy);
+            body[1] = new ShapePoint(cx + (7f * scale), cy - (6f * scale));
+            body[2] = new ShapePoint(cx - (8f * scale), cy - (5f * scale));
+            body[3] = new ShapePoint(cx - (13f * scale), cy);
+            body[4] = new ShapePoint(cx - (8f * scale), cy + (5f * scale));
+            body[5] = new ShapePoint(cx + (7f * scale), cy + (6f * scale));
             body[6] = body[0];
-            Shapes.FillPolygon(canvas, body[..6], bodyColor);
-            Shapes.StrokePolyline(canvas, body, Ink, v.W(2.6f));
+            px.FillPolygon(body[..6], bodyColor);
 
-            highlight[0] = v.P(cx + (14f * scale), cy - (0.8f * scale));
-            highlight[1] = v.P(cx + (6f * scale), cy - (4.5f * scale));
-            highlight[2] = v.P(cx - (7f * scale), cy - (4f * scale));
-            highlight[3] = v.P(cx - (11f * scale), cy - (1.4f * scale));
-            Shapes.FillPolygon(canvas, highlight, highlightColor);
-            Shapes.FillRect(canvas, v.R(cx - (4f * scale), cy + (1.4f * scale), 5f * scale, 1.6f), A(bodyColor, 0.72f));
+            belly[0] = new ShapePoint(cx + (13f * scale), cy + (1f * scale));
+            belly[1] = new ShapePoint(cx + (6f * scale), cy + (6f * scale));
+            belly[2] = new ShapePoint(cx - (8f * scale), cy + (5f * scale));
+            belly[3] = new ShapePoint(cx - (11f * scale), cy + (1.5f * scale));
+            px.FillPolygon(belly, tailColor);
 
-            Shapes.FillCircle(canvas, v.X(cx + (10f * scale)), v.Y(cy - (1.5f * scale)), v.Rad(1.8f * scale), 0xFFF2E4C5u);
-            Shapes.FillCircle(canvas, v.X(cx + (10.3f * scale)), v.Y(cy - (1.5f * scale)), v.Rad(1f * scale), Ink);
+            highlight[0] = new ShapePoint(cx + (14f * scale), cy - (0.8f * scale));
+            highlight[1] = new ShapePoint(cx + (6f * scale), cy - (4.5f * scale));
+            highlight[2] = new ShapePoint(cx - (7f * scale), cy - (4f * scale));
+            highlight[3] = new ShapePoint(cx - (11f * scale), cy - (1.4f * scale));
+            px.FillPolygon(highlight, highlightColor);
+            px.StrokePolyline(body, Ink, 3.2f);
+
+            int eyeX = px.BlockX(cx + (9f * scale));
+            int eyeY = px.BlockY(cy - (2f * scale));
+            px.FillBlockRect(eyeX, eyeY, eyeX + 2, eyeY + 2, 0xFFF2E4C5u);
+            px.FillBlockRect(eyeX + 1, eyeY + 1, eyeX + 2, eyeY + 2, Ink);
         }
     }
 
-    private static void DrawReefs(Canvas canvas, in View v)
+    private static void DrawReefs(in PixelPainter px)
     {
         Span<ShapePoint> left =
         [
-            v.P(0, 412), v.P(0, 336), v.P(26, 328), v.P(58, 340), v.P(92, 354),
-            v.P(126, 368), v.P(164, 382), v.P(198, 394), v.P(232, 406), v.P(250, 412),
+            new(0f, 412f), new(0f, 336f), new(26f, 328f), new(58f, 340f), new(92f, 354f),
+            new(126f, 368f), new(164f, 382f), new(198f, 394f), new(232f, 406f), new(250f, 412f),
         ];
-        Shapes.FillPolygon(canvas, left, 0xFF040B18u);
+        px.FillPolygon(left, 0xFF040B18u);
 
         Span<ShapePoint> leftTop =
         [
-            v.P(0, 338), v.P(26, 330), v.P(58, 342), v.P(92, 356), v.P(126, 370),
-            v.P(164, 384), v.P(198, 396), v.P(156, 402), v.P(112, 392), v.P(66, 378),
-            v.P(0, 360),
+            new(0f, 338f), new(26f, 330f), new(58f, 342f), new(92f, 356f), new(126f, 370f),
+            new(164f, 384f), new(198f, 396f), new(156f, 402f), new(112f, 392f), new(66f, 378f),
+            new(0f, 360f),
         ];
-        Shapes.FillPolygon(canvas, leftTop, 0xFF0C2438u);
-        DitherEllipse(canvas, v, 92f, 366f, 110f, 22f, 0xFF071A2Du, 0.45f);
-        StrokePath(canvas, v, [new(0, 337), new(26, 329), new(58, 341), new(92, 355), new(126, 369), new(164, 383), new(198, 395), new(232, 407)], Ink, 3.2f);
-        StrokePath(canvas, v, [new(0, 337), new(26, 329), new(58, 341), new(92, 355), new(126, 369), new(164, 383), new(198, 395), new(232, 407)], A(0xFF6FC4C4u, 0.88f), 2.0f);
-        StrokePath(canvas, v, [new(0, 360), new(66, 378), new(112, 392), new(156, 402)], A(0xFF2C6874u, 0.72f), 1.8f);
-        StrokePath(canvas, v, [new(30, 346), new(72, 362), new(120, 378)], A(0xFF9BDDD6u, 0.55f), 1.6f);
-        StrokePath(canvas, v, [new(108, 388), new(150, 398)], A(0xFF5AA8B2u, 0.50f), 1.5f);
+        px.FillPolygon(leftTop, 0xFF0C2438u);
+        px.FillEllipseDither(92f, 366f, 110f, 22f, 0xFF071A2Du, 5, 0);
+
+        Span<ShapePoint> ridge =
+        [
+            new(0f, 337f), new(26f, 329f), new(58f, 341f), new(92f, 355f),
+            new(126f, 369f), new(164f, 383f), new(198f, 395f), new(232f, 407f),
+        ];
+        px.StrokePolyline(ridge, Ink, 3.2f);
+
+        Span<ShapePoint> rim =
+        [
+            new(0f, 343f), new(26f, 335f), new(58f, 347f), new(92f, 361f),
+            new(126f, 375f), new(164f, 389f), new(198f, 401f), new(226f, 410f),
+        ];
+        px.StrokePolyline(rim, 0xFF6FC4C4u, 2.2f);
+
+        Span<ShapePoint> mid =
+        [
+            new(0f, 360f), new(66f, 378f), new(112f, 392f), new(156f, 402f),
+        ];
+        px.StrokePolyline(mid, 0xFF2C6874u, 2.4f);
+
+        Span<ShapePoint> dashA = [new(30f, 349f), new(72f, 365f), new(120f, 381f)];
+        px.StrokePolyline(dashA, 0xFF9BDDD6u, 2.2f);
+        Span<ShapePoint> dashB = [new(108f, 391f), new(150f, 401f)];
+        px.StrokePolyline(dashB, 0xFF5AA8B2u, 2.2f);
     }
 
-    private static void DrawShelf(Canvas canvas, in View v, float water, float light, HermitSignalMotion motion)
+    private static void DrawShelf(in PixelPainter px, float water, float light, HermitSignalMotion motion)
     {
         Span<ShapePoint> mass =
         [
-            v.P(430, 412), v.P(448, 396), v.P(470, 386), v.P(484, 382), v.P(540, 380), v.P(552, 362),
-            v.P(562, 346), v.P(590, 343), v.P(650, 341), v.P(705, 339), v.P(747, 333), v.P(747, 412),
+            new(430f, 412f), new(448f, 396f), new(470f, 386f), new(484f, 382f), new(540f, 380f),
+            new(552f, 362f), new(562f, 346f), new(590f, 343f), new(650f, 341f), new(705f, 339f),
+            new(747f, 333f), new(747f, 412f),
         ];
-        Shapes.FillPolygon(canvas, mass, 0xFF040B18u);
+        px.FillPolygon(mass, 0xFF040B18u);
 
         Span<ShapePoint> cliff =
         [
-            v.P(544, 384), v.P(548, 383), v.P(562, 389), v.P(620, 392), v.P(700, 390),
-            v.P(744, 382), v.P(747, 412), v.P(544, 412),
+            new(544f, 384f), new(548f, 383f), new(562f, 389f), new(620f, 392f), new(700f, 390f),
+            new(744f, 382f), new(747f, 412f), new(544f, 412f),
         ];
-        Shapes.FillPolygon(canvas, cliff, 0xFF07182Au);
+        px.FillPolygon(cliff, 0xFF07182Au);
 
         Span<ShapePoint> cliffLight =
         [
-            v.P(548, 383), v.P(562, 389), v.P(620, 392), v.P(630, 412), v.P(548, 412),
+            new(548f, 383f), new(562f, 389f), new(620f, 392f), new(630f, 412f), new(548f, 412f),
         ];
-        Shapes.FillPolygon(canvas, cliffLight, 0xFF0A2135u);
+        px.FillPolygon(cliffLight, 0xFF0A2135u);
 
         Span<ShapePoint> cliffDark =
         [
-            v.P(650, 391), v.P(700, 390), v.P(744, 382), v.P(747, 412), v.P(640, 412),
+            new(650f, 391f), new(700f, 390f), new(744f, 382f), new(747f, 412f), new(640f, 412f),
         ];
-        Shapes.FillPolygon(canvas, cliffDark, 0xFF04101Fu);
+        px.FillPolygon(cliffDark, 0xFF04101Fu);
 
         Span<ShapePoint> topFace =
         [
-            v.P(474, 388), v.P(486, 383), v.P(538, 381), v.P(550, 366), v.P(562, 349), v.P(590, 346),
-            v.P(650, 344), v.P(705, 342), v.P(744, 337), v.P(744, 382), v.P(700, 390), v.P(620, 392),
-            v.P(562, 389), v.P(548, 383),
+            new(474f, 388f), new(486f, 383f), new(538f, 381f), new(550f, 366f), new(562f, 349f),
+            new(590f, 346f), new(650f, 344f), new(705f, 342f), new(744f, 337f), new(744f, 382f),
+            new(700f, 390f), new(620f, 392f), new(562f, 389f), new(548f, 383f),
         ];
-        Shapes.FillPolygon(canvas, topFace, 0xFF123449u);
+        px.FillPolygon(topFace, 0xFF123449u);
 
         Span<ShapePoint> topRidge =
         [
-            v.P(562, 349), v.P(590, 346), v.P(650, 344), v.P(705, 342), v.P(744, 337),
-            v.P(744, 346), v.P(705, 351), v.P(650, 353), v.P(590, 355), v.P(566, 358),
+            new(562f, 349f), new(590f, 346f), new(650f, 344f), new(705f, 342f), new(744f, 337f),
+            new(744f, 346f), new(705f, 351f), new(650f, 353f), new(590f, 355f), new(566f, 358f),
         ];
-        Shapes.FillPolygon(canvas, topRidge, 0xFF1A4B5Eu);
+        px.FillPolygon(topRidge, 0xFF1C5266u);
 
         Span<ShapePoint> pad =
         [
-            v.P(478, 387), v.P(486, 383), v.P(538, 381), v.P(548, 386), v.P(542, 392), v.P(490, 393),
+            new(478f, 387f), new(486f, 383f), new(538f, 381f), new(548f, 386f), new(542f, 392f),
+            new(490f, 393f),
         ];
-        Shapes.FillPolygon(canvas, pad, 0xFF183F50u);
+        px.FillPolygon(pad, 0xFF183F50u);
 
-        StrokePath(canvas, v, [new(562, 349), new(590, 346), new(650, 344), new(705, 342), new(744, 337)], Ink, 3.0f);
-        StrokePath(canvas, v, [new(562, 349), new(590, 346), new(650, 344), new(705, 342), new(744, 337)], A(0xFF8ADBD5u, 0.90f), 2.0f);
-        StrokePath(canvas, v, [new(474, 388), new(486, 383), new(538, 381), new(552, 362)], Ink, 2.8f);
-        StrokePath(canvas, v, [new(474, 388), new(486, 383), new(538, 381), new(552, 362)], A(0xFFF09A54u, 0.45f + (0.35f * light)), 1.8f);
-        StrokePath(canvas, v, [new(548, 386), new(570, 392), new(620, 393), new(700, 390), new(744, 382)], Ink, 2.8f);
-        StrokePath(canvas, v, [new(560, 354), new(596, 351), new(650, 349), new(704, 347), new(738, 342)], A(0xFFA8E4DCu, 0.70f), 1.8f);
-        StrokePath(canvas, v, [new(604, 396), new(648, 400)], A(0xFF2E6B78u, 0.65f), 1.8f);
-        StrokePath(canvas, v, [new(676, 384), new(712, 380)], A(0xFF2E6B78u, 0.60f), 1.8f);
-        DitherEllipse(canvas, v, 668f, 392f, 74f, 22f, 0xFF030B14u, 0.45f);
+        Span<ShapePoint> ridgeLine =
+        [
+            new(562f, 349f), new(590f, 346f), new(650f, 344f), new(705f, 342f), new(744f, 337f),
+        ];
+        px.StrokePolyline(ridgeLine, Ink, 3.2f);
+
+        Span<ShapePoint> ridgeHi =
+        [
+            new(560f, 354f), new(596f, 351f), new(650f, 349f), new(704f, 347f), new(738f, 342f),
+        ];
+        px.StrokePolyline(ridgeHi, 0xFFA8E4DCu, 2.2f);
+
+        Span<ShapePoint> padLine =
+        [
+            new(474f, 388f), new(486f, 383f), new(538f, 381f), new(552f, 362f),
+        ];
+        px.StrokePolyline(padLine, Ink, 3.2f);
+
+        Span<ShapePoint> padHi =
+        [
+            new(480f, 391f), new(490f, 386f), new(536f, 384f), new(548f, 368f),
+        ];
+        px.StrokePolyline(padHi, light > 0.5f ? 0xFFF09A54u : 0xFFB06132u, 2.2f);
+
+        Span<ShapePoint> lip =
+        [
+            new(548f, 386f), new(570f, 392f), new(620f, 393f), new(700f, 390f), new(744f, 382f),
+        ];
+        px.StrokePolyline(lip, Ink, 3.2f);
+
+        Span<ShapePoint> tickA = [new(604f, 398f), new(648f, 402f)];
+        px.StrokePolyline(tickA, 0xFF2E6B78u, 2.4f);
+        Span<ShapePoint> tickB = [new(676f, 386f), new(712f, 382f)];
+        px.StrokePolyline(tickB, 0xFF2E6B78u, 2.4f);
+        px.FillEllipseDither(668f, 392f, 74f, 22f, 0xFF030B14u, 5, 0);
 
         const float PoolCx = 648f;
         const float PoolCy = 375f;
-        FillEllipse(canvas, v, PoolCx, PoolCy + 1.2f, 68f, 15.8f, Ink);
-        FillEllipse(canvas, v, PoolCx, PoolCy, 60f, 12.5f, 0xFF194657u);
-        FillEllipse(canvas, v, PoolCx, PoolCy, 55f, 10f, 0xFF0C3E54u);
-        FillEllipse(canvas, v, PoolCx, PoolCy + 0.8f, 49f, 7.5f, 0xFF135A6Cu);
-        FillEllipse(canvas, v, PoolCx - 4f, PoolCy - 1.5f, 34f, 4.5f, 0xFF2E7F87u);
-        StrokeArc(canvas, v, PoolCx - 8f, PoolCy - 1.5f, 26f, -2.70f, -1.55f, A(0xFFF2E4C5u, 0.90f), v.W(2.0f), 12);
-        StrokeArc(canvas, v, PoolCx + 6f, PoolCy + 2f, 23f, 0.35f, 1.55f, A(0xFF7FD7D0u, 0.80f), v.W(1.8f), 12);
+        px.FillEllipse(PoolCx, PoolCy + 1.2f, 68f, 15.8f, Ink);
+        px.FillEllipse(PoolCx, PoolCy, 60f, 12.5f, 0xFF194657u);
+        px.FillEllipse(PoolCx, PoolCy, 55f, 10f, 0xFF0E3D54u);
+        px.FillEllipse(PoolCx, PoolCy + 0.8f, 49f, 7.5f, 0xFF15637Au);
+        px.FillEllipse(PoolCx - 4f, PoolCy - 1.5f, 34f, 4.5f, 0xFF2E7F87u);
+        px.StrokeArc(PoolCx - 8f, PoolCy - 1.5f, 26f, -2.70f, -1.55f, 0xFFF2E4C5u, 2.4f, 12);
+        px.StrokeArc(PoolCx + 6f, PoolCy + 2f, 23f, 0.35f, 1.55f, 0xFF7FD7D0u, 2.2f, 12);
 
-        float ripplePhase = motion.WaterPhase * MathF.Tau;
-        float rippleBase = 0.55f + (0.45f * water);
-        float rippleA = 0.85f + (0.15f * MathF.Sin(ripplePhase));
-        FillEllipse(canvas, v, PoolCx - 6f, PoolCy + 3f, 22f + (4f * MathF.Sin(ripplePhase)), 1.6f, A(0xFFBCEEE6u, Math.Clamp(0.75f * rippleBase * rippleA, 0.25f, 0.95f)));
-        FillEllipse(canvas, v, PoolCx + 9f, PoolCy + 6f, 18f, 1.3f, A(0xFFBCEEE6u, Math.Clamp(0.55f * rippleBase * (1.7f - rippleA), 0.2f, 0.85f)));
-        Shapes.FillCapsule(canvas, v.R(PoolCx - 24f, PoolCy - 4.6f, 16f, 1.4f), A(0xFFF2E4C5u, 0.78f));
+        float ripplePhase = MathF.Round(motion.WaterPhase * 48f) / 48f * MathF.Tau;
+        float wobble = MathF.Sin(ripplePhase);
+        int extraCols = wobble > 0.25f ? 1 : wobble < -0.25f ? -1 : 0;
+        int rippleCols = Math.Max(2, (int)MathF.Round(44f / px.CellW));
+        int rippleColsB = Math.Max(2, (int)MathF.Round(36f / px.CellW));
+        uint rippleTone = water < 0.25f ? 0xFF5F98A0u : 0xFFBCEEE6u;
+        int rx = px.BlockX(PoolCx - 6f - 22f);
+        int ry = px.BlockY(PoolCy + 3f);
+        px.FillBlockRect(rx, ry, rx + rippleCols + extraCols, ry + 1, rippleTone);
+        int rxB = px.BlockX(PoolCx + 9f - 18f);
+        int ryB = px.BlockY(PoolCy + 6f);
+        px.FillBlockRect(rxB, ryB, rxB + rippleColsB - extraCols, ryB + 1, 0xFF8FD8D2u);
+        px.FillCells(PoolCx - 24f, PoolCy - 4.6f, Math.Max(3, (int)MathF.Round(16f / px.CellW)), 1, 0xFFF2E4C5u);
     }
 
-    private static void DrawSubmarine(Canvas canvas, in View v, float light, HermitSignalMotion motion)
+    private static void DrawSubmarine(in PixelPainter px, float light, HermitSignalMotion motion)
     {
         float travel = Math.Clamp(motion.SubmarineTravel, 0f, 1f);
-        float sx = 196f + (MathF.Sin(travel * MathF.Tau) * 58f);
-        float sy = 158f + (motion.SubmarineBob * 2.2f);
+        float sx = px.SnapX(196f + (MathF.Sin(travel * MathF.Tau) * 58f));
+        float sy = px.SnapY(158f + (motion.SubmarineBob * 2.2f));
         float lightBase = MathF.Max(light, 0.45f);
 
         if (light > 0.01f)
         {
-            DitherEllipse(canvas, v, sx, sy, 104f, 54f, 0xFF56D5C6u, 0.24f * light);
-            DitherEllipse(canvas, v, sx + 67f, sy + 1f, 40f, 30f, 0xFFF6C86Eu, 0.32f * light);
+            int glow = light > 0.5f ? 4 : 3;
+            px.FillEllipseDither(sx, sy, 104f, 54f, 0xFF2E8B96u, glow, 0);
+            px.FillEllipseDither(sx + 67f, sy + 1f, 40f, 30f, 0xFFD89A4Au, glow + 1, 2);
         }
 
-        Shapes.StrokeLine(canvas, v.P(sx - 80f, sy), v.P(sx - 112f, sy), A(0xFF030B14u, 0.72f), v.W(8f));
-        Shapes.StrokeLine(canvas, v.P(sx - 82f, sy), v.P(sx - 104f, sy), A(0xFF7FD7D0u, 0.72f), v.W(2f));
+        px.StrokeLine(sx - 80f, sy, sx - 112f, sy, Ink, 8f);
+        px.StrokeLine(sx - 81f, sy, sx - 104f, sy, 0xFF7FD7D0u, 2.4f);
 
         Span<ShapePoint> finInk = stackalloc ShapePoint[4];
         Span<ShapePoint> finFill = stackalloc ShapePoint[4];
-        finInk[0] = v.P(sx - 54f, sy - 14f);
-        finInk[1] = v.P(sx - 72f, sy - 29f);
-        finInk[2] = v.P(sx - 80f, sy - 28f);
-        finInk[3] = v.P(sx - 66f, sy - 6f);
-        Shapes.FillPolygon(canvas, finInk, Ink);
-        finFill[0] = v.P(sx - 56f, sy - 14f);
-        finFill[1] = v.P(sx - 70f, sy - 25f);
-        finFill[2] = v.P(sx - 76f, sy - 25f);
-        finFill[3] = v.P(sx - 65f, sy - 9f);
-        Shapes.FillPolygon(canvas, finFill, 0xFF1E5670u);
+        finInk[0] = new ShapePoint(sx - 54f, sy - 14f);
+        finInk[1] = new ShapePoint(sx - 72f, sy - 29f);
+        finInk[2] = new ShapePoint(sx - 80f, sy - 28f);
+        finInk[3] = new ShapePoint(sx - 66f, sy - 6f);
+        px.FillPolygon(finInk, Ink);
+        finFill[0] = new ShapePoint(sx - 56f, sy - 14f);
+        finFill[1] = new ShapePoint(sx - 70f, sy - 25f);
+        finFill[2] = new ShapePoint(sx - 76f, sy - 25f);
+        finFill[3] = new ShapePoint(sx - 65f, sy - 9f);
+        px.FillPolygon(finFill, 0xFF1E5670u);
 
-        finInk[0] = v.P(sx - 54f, sy + 14f);
-        finInk[1] = v.P(sx - 72f, sy + 29f);
-        finInk[2] = v.P(sx - 80f, sy + 28f);
-        finInk[3] = v.P(sx - 66f, sy + 6f);
-        Shapes.FillPolygon(canvas, finInk, Ink);
-        finFill[0] = v.P(sx - 56f, sy + 14f);
-        finFill[1] = v.P(sx - 70f, sy + 25f);
-        finFill[2] = v.P(sx - 76f, sy + 25f);
-        finFill[3] = v.P(sx - 65f, sy + 9f);
-        Shapes.FillPolygon(canvas, finFill, 0xFF1E5670u);
+        finInk[0] = new ShapePoint(sx - 54f, sy + 14f);
+        finInk[1] = new ShapePoint(sx - 72f, sy + 29f);
+        finInk[2] = new ShapePoint(sx - 80f, sy + 28f);
+        finInk[3] = new ShapePoint(sx - 66f, sy + 6f);
+        px.FillPolygon(finInk, Ink);
+        finFill[0] = new ShapePoint(sx - 56f, sy + 14f);
+        finFill[1] = new ShapePoint(sx - 70f, sy + 25f);
+        finFill[2] = new ShapePoint(sx - 76f, sy + 25f);
+        finFill[3] = new ShapePoint(sx - 65f, sy + 9f);
+        px.FillPolygon(finFill, 0xFF1E5670u);
 
-        Shapes.FillCircle(canvas, v.X(sx - 80f), v.Y(sy), v.Rad(5.5f), Ink);
-        Shapes.FillCircle(canvas, v.X(sx - 80f), v.Y(sy), v.Rad(3.2f), 0xFFD1B58Du);
+        px.FillCircle(sx - 80f, sy, 5.5f, Ink);
+        px.FillCircle(sx - 80f, sy, 3.2f, 0xFFD1B58Du);
 
         // Tower drawn behind the hull so its base tucks into the pressure hull.
         Span<ShapePoint> towerInk = stackalloc ShapePoint[6];
         Span<ShapePoint> towerFill = stackalloc ShapePoint[6];
-        towerInk[0] = v.P(sx - 22f, sy - 8f);
-        towerInk[1] = v.P(sx - 17f, sy - 44f);
-        towerInk[2] = v.P(sx - 12f, sy - 48f);
-        towerInk[3] = v.P(sx + 12f, sy - 48f);
-        towerInk[4] = v.P(sx + 17f, sy - 44f);
-        towerInk[5] = v.P(sx + 22f, sy - 8f);
-        Shapes.FillPolygon(canvas, towerInk, Ink);
+        towerInk[0] = new ShapePoint(sx - 22f, sy - 8f);
+        towerInk[1] = new ShapePoint(sx - 17f, sy - 44f);
+        towerInk[2] = new ShapePoint(sx - 12f, sy - 48f);
+        towerInk[3] = new ShapePoint(sx + 12f, sy - 48f);
+        towerInk[4] = new ShapePoint(sx + 17f, sy - 44f);
+        towerInk[5] = new ShapePoint(sx + 22f, sy - 8f);
+        px.FillPolygon(towerInk, Ink);
 
-        towerFill[0] = v.P(sx - 18f, sy - 12f);
-        towerFill[1] = v.P(sx - 14f, sy - 42f);
-        towerFill[2] = v.P(sx - 10f, sy - 45f);
-        towerFill[3] = v.P(sx + 10f, sy - 45f);
-        towerFill[4] = v.P(sx + 14f, sy - 42f);
-        towerFill[5] = v.P(sx + 18f, sy - 12f);
-        Shapes.FillPolygon(canvas, towerFill, 0xFF1D576Cu);
+        towerFill[0] = new ShapePoint(sx - 18f, sy - 12f);
+        towerFill[1] = new ShapePoint(sx - 14f, sy - 42f);
+        towerFill[2] = new ShapePoint(sx - 10f, sy - 45f);
+        towerFill[3] = new ShapePoint(sx + 10f, sy - 45f);
+        towerFill[4] = new ShapePoint(sx + 14f, sy - 42f);
+        towerFill[5] = new ShapePoint(sx + 18f, sy - 12f);
+        px.FillPolygon(towerFill, 0xFF1D576Cu);
 
-        Shapes.FillCapsule(canvas, v.R(sx - 15f, sy - 52f, 30f, 7f), Ink);
-        Shapes.FillCapsule(canvas, v.R(sx - 12.5f, sy - 50.5f, 25f, 4f), 0xFF2A6D7Eu);
-        StrokePath(canvas, v, [new(sx - 15f, sy - 41f), new(sx - 19f, sy - 14f)], A(0xFF9FE6DEu, 0.55f), 2.2f);
+        px.StrokeLine(sx - 11f, sy - 40f, sx - 14f, sy - 16f, 0xFF3FA0A8u, 2.2f);
+        px.StrokeLine(sx + 9f, sy - 39f, sx + 12f, sy - 16f, 0xFF0A2439u, 2.2f);
 
-        StrokePath(canvas, v, [new(sx + 3f, sy - 49f), new(sx + 3f, sy - 68f), new(sx + 17f, sy - 68f)], Ink, 4.2f);
-        StrokePath(canvas, v, [new(sx + 3f, sy - 50f), new(sx + 3f, sy - 67f), new(sx + 16f, sy - 67f)], 0xFFB9D6D2u, 1.8f);
-        Shapes.FillCircle(canvas, v.X(sx + 17f), v.Y(sy - 68f), v.Rad(2.4f), 0xFFF6C86Eu);
+        px.FillCapsule(sx - 15f, sy - 52f, 30f, 7f, Ink);
+        px.FillCapsule(sx - 12.5f, sy - 50.5f, 25f, 4f, 0xFF2A6D7Eu);
+        px.FillRect(sx - 9f, sy - 50f, 12f, 1.8f, 0xFF7FD0CCu);
 
-        Shapes.FillCircle(canvas, v.X(sx + 8f), v.Y(sy - 36f), v.Rad(3.6f), Ink);
-        Shapes.FillCircle(canvas, v.X(sx + 8f), v.Y(sy - 36f), v.Rad(2.4f), A(0xFFEF8C3Fu, 0.9f * lightBase));
+        px.StrokeLine(sx + 3f, sy - 49f, sx + 3f, sy - 68f, Ink, 4.2f);
+        px.StrokeLine(sx + 3f, sy - 68f, sx + 17f, sy - 68f, Ink, 4.2f);
+        px.StrokeLine(sx + 3f, sy - 50f, sx + 3f, sy - 67f, 0xFFB9D6D2u, 1.8f);
+        px.StrokeLine(sx + 3f, sy - 67f, sx + 16f, sy - 67f, 0xFFB9D6D2u, 1.8f);
+        px.FillCircle(sx + 17f, sy - 68f, 3.6f, Ink);
+        px.FillCircle(sx + 17f, sy - 68f, 2.2f, 0xFFF6C86Eu);
+
+        px.FillCircle(sx + 8f, sy - 36f, 3.6f, Ink);
+        px.FillCircle(sx + 8f, sy - 36f, 2.4f, lightBase > 0.6f ? 0xFFEF8C3Fu : 0xFFB05E2Eu);
 
         // Hull covers the tower base; the saddle collar then welds both together.
-        Shapes.FillCapsule(canvas, v.R(sx - 66f, sy - 24f, 132f, 49f), Ink);
-        Shapes.FillCapsule(canvas, v.R(sx - 63f, sy - 21f, 126f, 43f), 0xFF184C63u);
-        Shapes.FillCapsule(canvas, v.R(sx - 59f, sy - 20f, 118f, 11f), 0xFF2B7180u);
-        Shapes.FillCapsule(canvas, v.R(sx - 57f, sy + 9f, 114f, 10f), 0xFF0A2439u);
-        DitherEllipse(canvas, v, sx + 4f, sy + 12f, 54f, 10f, 0xFF071C31u, 0.36f);
-        StrokePath(canvas, v, [new(sx - 48f, sy - 17f), new(sx - 24f, sy - 21f), new(sx + 16f, sy - 21f), new(sx + 44f, sy - 16f)], Ink, 2.8f);
-        StrokePath(canvas, v, [new(sx - 48f, sy - 17f), new(sx - 24f, sy - 21f), new(sx + 16f, sy - 21f), new(sx + 44f, sy - 16f)], A(0xFF8ADBD5u, 0.90f), 1.8f);
-        StrokePath(canvas, v, [new(sx - 38f, sy + 12f), new(sx - 8f, sy + 14f)], A(0xFF3A8896u, 0.72f), 1.6f);
-        StrokePath(canvas, v, [new(sx + 22f, sy + 12f), new(sx + 46f, sy + 8f)], A(0xFF3A8896u, 0.68f), 1.6f);
+        px.FillCapsule(sx - 66f, sy - 24f, 132f, 49f, Ink);
+        px.FillCapsule(sx - 63f, sy - 21f, 126f, 43f, 0xFF184C63u);
+        px.FillCapsule(sx - 59f, sy - 20f, 118f, 11f, 0xFF2B7180u);
+        px.FillCapsule(sx - 57f, sy + 9f, 114f, 10f, 0xFF0A2439u);
+        px.FillEllipseDither(sx + 4f, sy + 12f, 54f, 10f, 0xFF071C31u, 5, 0);
 
-        Shapes.FillCapsule(canvas, v.R(sx - 24f, sy - 29f, 48f, 12f), Ink);
-        Shapes.FillCapsule(canvas, v.R(sx - 21f, sy - 27f, 42f, 8f), 0xFF225D72u);
-        Shapes.FillCapsule(canvas, v.R(sx - 17f, sy - 26f, 34f, 3f), 0xFF8ADBD5u);
+        Span<ShapePoint> topLine =
+        [
+            new(sx - 46f, sy - 13f), new(sx - 24f, sy - 17f),
+            new(sx + 16f, sy - 17f), new(sx + 42f, sy - 13f),
+        ];
+        px.StrokePolyline(topLine, 0xFF8ADBD5u, 2.2f);
+        Span<ShapePoint> plateA = [new(sx - 38f, sy + 12f), new(sx - 8f, sy + 14f)];
+        px.StrokePolyline(plateA, 0xFF3A8896u, 2.2f);
+        Span<ShapePoint> plateB = [new(sx + 22f, sy + 12f), new(sx + 46f, sy + 8f)];
+        px.StrokePolyline(plateB, 0xFF3A8896u, 2.2f);
+
+        px.FillCapsule(sx - 24f, sy - 29f, 48f, 12f, Ink);
+        px.FillCapsule(sx - 21f, sy - 27f, 42f, 8f, 0xFF225D72u);
+        px.FillCapsule(sx - 17f, sy - 26f, 34f, 3.5f, 0xFF8ADBD5u);
 
         foreach ((float offset, uint color) in Portholes)
         {
-            float px = sx + offset;
-            float py = sy - 1f;
-            Shapes.FillCircle(canvas, v.X(px), v.Y(py), v.Rad(8.8f), Ink);
-            Shapes.FillCircle(canvas, v.X(px), v.Y(py), v.Rad(7.4f), 0xFFC9A875u);
-            Shapes.FillCircle(canvas, v.X(px), v.Y(py), v.Rad(5.6f), A(color, 0.55f + (0.45f * lightBase)));
-            Shapes.FillCircle(canvas, v.X(px), v.Y(py), v.Rad(3.4f), A(0xFF0A2236u, 0.45f));
-            Shapes.FillCircle(canvas, v.X(px - 1.8f), v.Y(py - 2.2f), v.Rad(1.7f), A(0xFFF8F4DCu, 0.85f));
+            float pxc = sx + offset;
+            float pyc = sy - 1f;
+            px.FillCircle(pxc, pyc, 8.8f, Ink);
+            px.FillCircle(pxc, pyc, 7.6f, 0xFFC9A875u);
+            px.FillCircle(pxc, pyc, 5.8f, color);
+            px.FillCircle(pxc, pyc, 3.6f, 0xFF0A2236u);
+            px.FillCircle(pxc - 1.8f, pyc - 2.2f, 1.7f, 0xFFF8F4DCu);
         }
 
-        Shapes.FillCircle(canvas, v.X(sx + 64f), v.Y(sy + 1f), v.Rad(4.4f), Ink);
-        Shapes.FillCircle(canvas, v.X(sx + 64f), v.Y(sy + 1f), v.Rad(2.8f), 0xFFF8D98Au);
+        px.FillCircle(sx + 64f, sy + 1f, 4.6f, Ink);
+        px.FillCircle(sx + 64f, sy + 1f, 2.8f, 0xFFF8D98Au);
 
         for (int i = 0; i < 3; i++)
         {
             float phase = motion.SonarPhase + (i * 0.3f);
             phase -= MathF.Floor(phase);
-            float radius = 34f + (phase * 78f);
-            float alpha = (1f - phase) * 0.42f * MathF.Max(light, 0.30f);
-            StrokeArc(canvas, v, sx + 66f, sy + 1f, radius, -0.55f, 0.30f, A(0xFFB7E36Au, alpha), v.W(2.2f));
+            float radius = MathF.Round((34f + (phase * 78f)) / px.CellW) * px.CellW;
+            uint color = phase < 0.34f ? 0xFFB7E36Au : phase < 0.68f ? 0xFF6FA66Au : 0xFF4A7A62u;
+            if (light < 0.35f && phase >= 0.34f)
+            {
+                color = 0xFF355F5Au;
+            }
+
+            px.StrokeArc(sx + 66f, sy + 1f, radius, -0.55f, 0.30f, color, 2.4f, 10);
         }
     }
 
-    private static void DrawRadio(Canvas canvas, in View v, float light, HermitSignalMotion motion)
+    private static void DrawRadio(in PixelPainter px, float light, HermitSignalMotion motion)
     {
         const float Cx = 508f;
         const float Cy = 361f;
         const float Tilt = -0.06f;
-        float lightBase = MathF.Max(light, 0.45f);
         ShapePoint T(float x, float y) => Rot(Cx, Cy, Tilt, x, y);
 
         if (light > 0.01f)
         {
-            float flick = 0.72f + (0.28f * motion.RadioFlicker);
-            DitherEllipse(canvas, v, Cx - 6f, Cy - 2f, 90f, 58f, 0xFFF6B15Cu, 0.28f * light * flick);
-            DitherEllipse(canvas, v, Cx - 14f, Cy, 48f, 38f, 0xFF56D5C6u, 0.36f * light * flick);
+            bool flickHigh = motion.RadioFlicker >= 0.5f;
+            int lvl = light > 0.5f ? (flickHigh ? 5 : 4) : 3;
+            px.FillEllipseDither(Cx - 6f, Cy - 2f, 90f, 58f, 0xFFD98C44u, lvl, 0);
+            px.FillEllipseDither(Cx - 14f, Cy, 48f, 38f, 0xFF2E8B96u, lvl + 1, 2);
         }
 
-        FillEllipse(canvas, v, Cx + 1f, Cy + 22f, 32f, 6.5f, A(0xFF030B14u, 0.88f), Tilt);
-        FillEllipse(canvas, v, Cx, Cy + 22f, 44f, 7.5f, A(0xFFF09A54u, 0.24f * light * (0.7f + (0.3f * motion.RadioFlicker))));
+        px.FillEllipse(Cx + 1f, Cy + 22f, 32f, 6.8f, 0xFF030B14u);
+        int underLevel = motion.RadioFlicker >= 0.5f ? 5 : 4;
+        px.FillEllipseDither(Cx, Cy + 22f, 44f, 7.5f, 0xFFD98545u, underLevel, 0);
 
         ShapePoint handle0 = T(-15f, -19f);
         ShapePoint handle1 = T(-15f, -36f);
         ShapePoint handle2 = T(12f, -37f);
         ShapePoint handle3 = T(14f, -19f);
-        Shapes.StrokeCubicBezier(canvas, v.P(handle0.X, handle0.Y), v.P(handle1.X, handle1.Y), v.P(handle2.X, handle2.Y), v.P(handle3.X, handle3.Y), Ink, v.W(6.2f), 14);
-        Shapes.StrokeCubicBezier(canvas, v.P(handle0.X, handle0.Y), v.P(handle1.X, handle1.Y), v.P(handle2.X, handle2.Y), v.P(handle3.X, handle3.Y), A(0xFFD1B58Du, 0.9f), v.W(2.6f), 14);
+        px.StrokeCubicBezier(handle0.X, handle0.Y, handle1.X, handle1.Y, handle2.X, handle2.Y, handle3.X, handle3.Y, Ink, 6.2f, 12);
+        px.StrokeCubicBezier(handle0.X, handle0.Y, handle1.X, handle1.Y, handle2.X, handle2.Y, handle3.X, handle3.Y, 0xFFD1B58Du, 2.8f, 12);
 
         ShapePoint antBase = T(18f, -19f);
         ShapePoint antTip = T(15f, -63f);
-        Shapes.StrokeLine(canvas, v.P(antBase.X, antBase.Y), v.P(antTip.X, antTip.Y), Ink, v.W(4.2f));
-        Shapes.StrokeLine(canvas, v.P(antBase.X, antBase.Y), v.P(antTip.X, antTip.Y), A(0xFFBFD8D0u, 0.9f), v.W(1.8f));
+        px.StrokeLine(antBase.X, antBase.Y, antTip.X, antTip.Y, Ink, 4.2f);
+        px.StrokeLine(antBase.X, antBase.Y, antTip.X, antTip.Y, 0xFFBFD8D0u, 2.0f);
 
-        FillRotRect(canvas, v, Cx, Cy, Tilt, -28f, -21f, 56f, 43f, Ink);
-        FillRotRect(canvas, v, Cx, Cy, Tilt, -25f, -18f, 50f, 37f, 0xFFC8543Cu);
-        FillRotRect(canvas, v, Cx, Cy, Tilt, -24f, -17f, 48f, 8f, 0xFFE37B55u);
-        FillRotRect(canvas, v, Cx, Cy, Tilt, -24f, 10f, 48f, 8f, A(0xFF7C2E24u, 0.85f));
-        ShapePoint bodyHi0 = T(-22f, -15f);
-        ShapePoint bodyHi1 = T(-8f, -15f);
-        Shapes.StrokeLine(canvas, v.P(bodyHi0.X, bodyHi0.Y), v.P(bodyHi1.X, bodyHi1.Y), A(0xFFF2E4C5u, 0.45f), v.W(1.8f));
+        px.FillRotRect(Cx, Cy, Tilt, -28f, -21f, 56f, 43f, Ink);
+        px.FillRotRect(Cx, Cy, Tilt, -25f, -18f, 50f, 37f, 0xFFC8543Cu);
+        px.FillRotRect(Cx, Cy, Tilt, -24f, -17f, 48f, 8f, 0xFFE37B55u);
+        px.FillRotRect(Cx, Cy, Tilt, -24f, 10f, 48f, 8f, 0xFF7C2E24u);
+        ShapePoint bodyHi0 = T(-21f, -13f);
+        ShapePoint bodyHi1 = T(-8f, -13f);
+        px.StrokeLine(bodyHi0.X, bodyHi0.Y, bodyHi1.X, bodyHi1.Y, 0xFFF2C08Cu, 2.2f);
 
         ShapePoint screen = T(-8f, 0f);
-        int screenX = v.X(screen.X);
-        int screenY = v.Y(screen.Y);
-        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(16.4f), Ink);
-        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(14.8f), 0xFFD1B58Du);
-        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(12.6f), 0xFF0E4D50u);
-        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(10.4f), 0xFF2C7E72u);
-        Shapes.FillCircle(canvas, v.X(screen.X - 2.2f), v.Y(screen.Y - 2.4f), v.Rad(6.2f), 0xFF7FB894u);
-        Shapes.FillCircle(canvas, v.X(screen.X - 3.0f), v.Y(screen.Y - 3.2f), v.Rad(2.8f), 0xFFE9F5A6u);
-        StrokeArc(canvas, v, screen.X, screen.Y, 10.2f, 0.45f, 1.75f, A(0xFF0B4346u, 0.75f), v.W(1.8f), 12);
-        Shapes.StrokeCircle(canvas, screenX, screenY, v.Rad(7.2f), A(0xFF0B4346u, 0.72f), Math.Max(1, (int)MathF.Round(v.W(1.2f))));
-        float sweep = -2.2f + (motion.SonarPhase * MathF.Tau);
-        float sweepX = screen.X + (MathF.Cos(sweep) * 10.5f);
-        float sweepY = screen.Y + (MathF.Sin(sweep) * 10.5f);
-        Shapes.StrokeLine(canvas, v.P(screen.X, screen.Y), v.P(sweepX, sweepY), A(0xFF0A3A3Cu, 0.85f), v.W(1.8f));
+        float scx = screen.X;
+        float scy = screen.Y;
+        px.FillCircle(scx, scy, 16.4f, Ink);
+        px.FillCircle(scx, scy, 14.8f, 0xFFD1B58Du);
+        px.FillCircle(scx, scy, 12.6f, 0xFF0E3F46u);
+        px.FillCircle(scx, scy, 10.4f, 0xFF246A62u);
+        px.FillCircle(scx - 2.2f, scy - 2.4f, 6.4f, 0xFF4C9B7Cu);
+        px.FillCircle(scx - 3.0f, scy - 3.2f, 3.2f, 0xFFE9F5A6u);
+        px.StrokeArc(scx, scy, 10.2f, 0.45f, 1.75f, 0xFF0B4346u, 2.0f, 10);
+        px.StrokeCircle(scx, scy, 7.2f, 0xFF0B4346u, 2.0f);
+        float quantPhase = MathF.Floor(motion.SonarPhase * 32f) / 32f;
+        float sweep = -2.2f + (quantPhase * MathF.Tau);
+        float sweepX = scx + (MathF.Cos(sweep) * 10.5f);
+        float sweepY = scy + (MathF.Sin(sweep) * 10.5f);
+        px.StrokeLine(scx, scy, sweepX, sweepY, 0xFF0A3A3Cu, 2.0f);
         float blipAngle = sweep + 1.9f;
-        Shapes.FillCircle(canvas, v.X(screen.X + (MathF.Cos(blipAngle) * 6.4f)), v.Y(screen.Y + (MathF.Sin(blipAngle) * 6.4f)), v.Rad(2.2f), 0xFFE75A3Fu);
-        StrokeArc(canvas, v, screen.X, screen.Y, 13.8f, -2.75f, -1.85f, A(0xFFF2E4C5u, 0.55f), v.W(1.6f), 12);
+        px.FillCells(scx + (MathF.Cos(blipAngle) * 6.4f), scy + (MathF.Sin(blipAngle) * 6.4f), 1, 1, 0xFFE75A3Fu);
+        px.StrokeArc(scx, scy, 13.8f, -2.75f, -1.85f, 0xFFF2E4C5u, 2.2f, 8);
 
-        DrawKnob(canvas, v, T(16f, -11f), 4.2f, Tilt);
+        DrawKnob(px, T(16f, -11f), 4.2f, Tilt);
         for (int i = 0; i < 2; i++)
         {
             ShapePoint lamp = T(12f + (i * 8f), 4f);
-            float alpha = i == 1 ? 0.55f + (0.45f * motion.RadioFlicker) : 0.95f;
-            Shapes.FillCircle(canvas, v.X(lamp.X), v.Y(lamp.Y), v.Rad(2.6f), Ink);
-            Shapes.FillCircle(canvas, v.X(lamp.X), v.Y(lamp.Y), v.Rad(1.7f), A(RadioLampColors[i], alpha));
+            bool on = i == 0 || motion.RadioFlicker >= 0.35f;
+            px.FillCircle(lamp.X, lamp.Y, 2.8f, Ink);
+            px.FillCircle(lamp.X, lamp.Y, 1.8f, on ? RadioLampColors[i] : 0xFF5A3A2Au);
         }
 
         for (int i = 0; i < 3; i++)
         {
             ShapePoint ga = T(10f, 10f + (i * 3.4f));
             ShapePoint gb = T(21f, 10f + (i * 3.4f));
-            Shapes.StrokeLine(canvas, v.P(ga.X, ga.Y), v.P(gb.X, gb.Y), A(0xFF5A2A22u, 0.65f), v.W(1.6f));
+            px.StrokeLine(ga.X, ga.Y, gb.X, gb.Y, 0xFF5A2A22u, 2.0f);
         }
 
-        Shapes.FillCircle(canvas, v.X(antTip.X), v.Y(antTip.Y), v.Rad(4.2f), Ink);
-        Shapes.FillCircle(canvas, v.X(antTip.X), v.Y(antTip.Y), v.Rad(2.8f), A(0xFFFFB45Eu, 0.75f + (0.25f * motion.RadioFlicker)));
-        Shapes.FillCircle(canvas, v.X(antTip.X - 0.8f), v.Y(antTip.Y - 0.9f), v.Rad(1f), A(0xFFF2E4C5u, 0.85f));
+        px.FillCircle(antTip.X, antTip.Y, 4.4f, Ink);
+        uint tipColor = motion.RadioFlicker >= 0.5f ? 0xFFFFB45Eu : 0xFFC98A48u;
+        px.FillCircle(antTip.X, antTip.Y, 2.8f, tipColor);
+        px.FillCells(antTip.X - 1f, antTip.Y - 1f, 1, 1, 0xFFF2E4C5u);
 
         for (int i = 0; i < 3; i++)
         {
             float phase = motion.SonarPhase + (i * 0.25f);
             phase -= MathF.Floor(phase);
-            float radius = 14f + (phase * 22f);
-            float alpha = 0.45f * (1f - (phase * 0.6f)) * MathF.Max(light, 0.35f);
-            uint color = i == 0 ? 0xFFE75A3Fu : 0xFFB7E36Au;
-            StrokeArc(canvas, v, antTip.X, antTip.Y - 1f, radius, -2.35f, -1.45f, A(color, alpha), v.W(2f), 16);
-        }
+            float radius = MathF.Round((14f + (phase * 22f)) / px.CellW) * px.CellW;
+            uint baseColor = i == 0 ? 0xFFE75A3Fu : 0xFFB7E36Au;
+            uint dimColor = i == 0 ? 0xFF9C3F2Du : 0xFF5F8C4Eu;
+            uint color = phase < 0.5f ? baseColor : dimColor;
+            if (light < 0.25f && phase >= 0.5f)
+            {
+                color = 0xFF4E5B4Du;
+            }
 
-        float screenGlow = 0.65f + (0.35f * lightBase);
-        Shapes.FillCircle(canvas, screenX, screenY, v.Rad(3.4f), A(0xFFF2E4C5u, 0.22f * screenGlow));
+            px.StrokeArc(antTip.X, antTip.Y - 1f, radius, -2.35f, -1.45f, color, 2.2f, 8);
+        }
     }
 
-    private static void DrawKelp(Canvas canvas, in View v, HermitSignalMotion motion)
+    private static void DrawKelp(in PixelPainter px, HermitSignalMotion motion)
     {
         Span<ShapePoint> leaf = stackalloc ShapePoint[5];
         for (int i = 0; i < KelpStrands.Length; i++)
         {
             (float baseX, float baseY, float height, float bendBase, float width, float phase) = KelpStrands[i];
-            float sway = motion.KelpSway * (5f + (phase * 2f));
+            float sway = px.SnapX(motion.KelpSway * (5f + (phase * 2f)));
             float bend = bendBase + (sway * 0.9f);
             float x1 = baseX + (bend * 0.2f);
             float y1 = baseY - (height * 0.36f);
@@ -1035,13 +1055,9 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             float x3 = baseX + bend + (sway * 0.5f);
             float y3 = baseY - height;
 
-            ShapePoint p0 = v.P(baseX, baseY);
-            ShapePoint p1 = v.P(x1, y1);
-            ShapePoint p2 = v.P(x2, y2);
-            ShapePoint p3 = v.P(x3, y3);
-            Shapes.StrokeCubicBezier(canvas, p0, p1, p2, p3, Ink, v.W(width + 4f), 18);
-            Shapes.StrokeCubicBezier(canvas, p0, p1, p2, p3, 0xFF1A6470u, v.W(width), 18);
-            Shapes.StrokeCubicBezier(canvas, v.P(baseX - 1.8f, baseY), v.P(x1 - 1.8f, y1), v.P(x2 - 1.8f, y2), v.P(x3 - 1.8f, y3), A(0xFF6FC4C4u, 0.55f), v.W(width * 0.32f), 16);
+            px.StrokeCubicBezier(baseX, baseY, x1, y1, x2, y2, x3, y3, Ink, width + 4f, 16);
+            px.StrokeCubicBezier(baseX, baseY, x1, y1, x2, y2, x3, y3, 0xFF1A6470u, width, 16);
+            px.StrokeCubicBezier(baseX - 1.8f, baseY, x1 - 1.8f, y1, x2 - 1.8f, y2, x3 - 1.8f, y3, 0xFF6FC4C4u, width * 0.34f, 14);
 
             for (int l = 0; l < 2; l++)
             {
@@ -1051,36 +1067,40 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
                 float length = width * (2.6f - (l * 0.35f));
                 float rise = 16f - (l * 2f);
                 float leafSway = sway * 0.6f;
-                leaf[0] = v.P(at.X, at.Y);
-                leaf[1] = v.P(at.X + (side * length * 0.45f), at.Y - (rise * 0.55f) + (leafSway * 0.2f));
-                leaf[2] = v.P(at.X + (side * length) + leafSway, at.Y - rise);
-                leaf[3] = v.P(at.X + (side * length * 0.40f), at.Y + 2f);
+                leaf[0] = new ShapePoint(at.X, at.Y);
+                leaf[1] = new ShapePoint(at.X + (side * length * 0.45f), at.Y - (rise * 0.55f) + (leafSway * 0.2f));
+                leaf[2] = new ShapePoint(at.X + (side * length) + leafSway, at.Y - rise);
+                leaf[3] = new ShapePoint(at.X + (side * length * 0.40f), at.Y + 2f);
                 leaf[4] = leaf[0];
-                Shapes.FillPolygon(canvas, leaf[..4], l == 0 ? 0xFF207985u : 0xFF2A8790u);
-                Shapes.StrokePolyline(canvas, leaf, Ink, v.W(2.4f));
-                Shapes.StrokeLine(canvas, leaf[0], leaf[2], A(0xFF8ADBD5u, 0.42f), v.W(1.8f));
+                px.FillPolygon(leaf[..4], l == 0 ? 0xFF207985u : 0xFF2A8790u);
+                px.StrokePolyline(leaf, Ink, 3.0f);
+                px.StrokeLine(leaf[0].X, leaf[0].Y, leaf[2].X, leaf[2].Y, 0xFF8ADBD5u, 2.0f);
             }
         }
     }
 
-    private static void DrawDetails(Canvas canvas, in View v, float particles, HermitSignalMotion motion)
+    private static void DrawDetails(in PixelPainter px, float particles, HermitSignalMotion motion)
     {
         float bubbleBase = 0.35f + (0.65f * particles);
-        float phase = motion.WaterPhase * MathF.Tau;
-        float causticPulse = 0.7f + (0.3f * MathF.Sin(motion.CausticPhase * MathF.Tau));
+        float phase = MathF.Round(motion.WaterPhase * 48f) / 48f * MathF.Tau;
+        bool bubbleBright = bubbleBase >= 0.65f;
+        uint bubbleRing = bubbleBright ? 0xFF56D5C6u : 0xFF2F7F86u;
+        uint bubbleHi = bubbleBright ? 0xFFF2E4C5u : 0xFF8FBDB8u;
         foreach ((float bx, float by, float radius, float bubblePhase) in Bubbles)
         {
-            float y = by + (MathF.Sin(phase + bubblePhase) * 3.5f);
-            int px = v.X(bx);
-            int py = v.Y(y);
-            int pr = v.Rad(radius);
-            Shapes.FillCircle(canvas, px, py, pr, A(0xFF56D5C6u, 0.18f * bubbleBase));
-            Shapes.StrokeCircle(canvas, px, py, pr, A(0xFFB7F0E8u, 0.65f * bubbleBase), Math.Max(1, (int)MathF.Round(v.W(1.1f))));
-            Shapes.FillCircle(canvas, v.X(bx - (radius * 0.35f)), v.Y(y - (radius * 0.35f)), Math.Max(1, v.Rad(radius * 0.3f)), A(0xFFF2E4C5u, 0.65f * bubbleBase));
+            _ = radius;
+            float y = px.SnapY(by + (MathF.Sin(phase + bubblePhase) * 3.5f));
+            int cellX = px.BlockX(px.SnapX(bx));
+            int cellY = px.BlockY(y);
+            px.FillBlockRect(cellX, cellY, cellX + 2, cellY + 2, bubbleRing);
+            px.FillBlockRect(cellX, cellY, cellX + 1, cellY + 1, bubbleHi);
         }
 
         if (particles > 0.01f)
         {
+            float turn = MathF.Round(motion.CausticPhase * 48f) / 48f;
+            float causticPulse = 0.7f + (0.3f * MathF.Sin(turn * MathF.Tau));
+            bool bright = causticPulse >= 0.7f && particles >= 0.5f;
             for (int i = 0; i < 22; i++)
             {
                 float x = 28f + (Grain.Noise01(i, 21, 0x9A71u) * 690f);
@@ -1093,12 +1113,12 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
                 float radius = 1.5f + (Grain.Noise01(i, 31, 0x9A71u) * 1.1f);
                 uint color = (i % 3) switch
                 {
-                    0 => 0xFFB7E36Au,
-                    1 => 0xFF56D5C6u,
-                    _ => 0xFFF2E4C5u,
+                    0 => bright ? 0xFF8FBF5Eu : 0xFF4F7A4Au,
+                    1 => bright ? 0xFF56B5B0u : 0xFF2A6F78u,
+                    _ => bright ? 0xFFD9CBAAu : 0xFF8C8B7Cu,
                 };
-                float alpha = (0.18f + (Grain.Noise01(i, 37, 0x9A71u) * 0.28f)) * particles * causticPulse;
-                Shapes.FillCircle(canvas, v.X(x), v.Y(y), v.Rad(radius), A(color, alpha));
+                int cells = radius > 2.35f ? 2 : 1;
+                px.FillCells(px.SnapX(x), px.SnapY(y), cells, cells, color);
             }
         }
     }
@@ -1113,35 +1133,14 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
             (uu * u * y0) + (3f * uu * t * y1) + (3f * u * tt * y2) + (tt * t * y3));
     }
 
-    private static void DrawKnob(Canvas canvas, in View v, ShapePoint p, float radius, float tilt)
+    private static void DrawKnob(in PixelPainter px, ShapePoint p, float radius, float tilt)
     {
-        int px = v.X(p.X);
-        int py = v.Y(p.Y);
-        Shapes.FillCircle(canvas, px, py, v.Rad(radius + 1.6f), Ink);
-        Shapes.FillCircle(canvas, px, py, v.Rad(radius), 0xFFD5A349u);
-        Shapes.FillCircle(canvas, px, py, v.Rad(radius * 0.55f), A(0xFF6E4526u, 0.75f));
+        px.FillCircle(p.X, p.Y, radius + 1.6f, Ink);
+        px.FillCircle(p.X, p.Y, radius, 0xFFD5A349u);
+        px.FillCircle(p.X, p.Y, radius * 0.55f, 0xFF6E4526u);
         float dx = MathF.Cos(tilt) * radius * 0.62f;
         float dy = MathF.Sin(tilt) * radius * 0.62f;
-        Shapes.StrokeLine(canvas, v.P(p.X, p.Y), v.P(p.X + dx, p.Y + dy - (radius * 0.55f)), Ink, v.W(1.8f));
-    }
-
-    private static void FillRotRect(
-        Canvas canvas, in View v, float cx, float cy, float angle,
-        float x, float y, float width, float height, uint color)
-    {
-        Span<ShapePoint> pts =
-        [
-            Rot(cx, cy, angle, x, y),
-            Rot(cx, cy, angle, x + width, y),
-            Rot(cx, cy, angle, x + width, y + height),
-            Rot(cx, cy, angle, x, y + height),
-        ];
-        for (int i = 0; i < pts.Length; i++)
-        {
-            pts[i] = v.P(pts[i].X, pts[i].Y);
-        }
-
-        Shapes.FillPolygon(canvas, pts, color);
+        px.StrokeLine(p.X, p.Y, p.X + dx, p.Y + dy - (radius * 0.55f), Ink, 2.0f);
     }
 
     private static ShapePoint Rot(float cx, float cy, float angle, float x, float y)
@@ -1149,22 +1148,6 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         float c = MathF.Cos(angle);
         float s = MathF.Sin(angle);
         return new ShapePoint(cx + (x * c) - (y * s), cy + (x * s) + (y * c));
-    }
-
-    private static void StrokeArc(
-        Canvas canvas, in View v, float cx, float cy, float radius,
-        float start, float end, uint color, float width, int segments = 28)
-    {
-        int steps = Math.Clamp(segments, 2, 63);
-        Span<ShapePoint> pts = stackalloc ShapePoint[64];
-        for (int i = 0; i <= steps; i++)
-        {
-            float t = i / (float)steps;
-            float a = start + ((end - start) * t);
-            pts[i] = v.P(cx + (MathF.Cos(a) * radius), cy + (MathF.Sin(a) * radius));
-        }
-
-        Shapes.StrokePolyline(canvas, pts[..(steps + 1)], color, width);
     }
 
     private static void FillEllipse(
@@ -1182,17 +1165,6 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         }
 
         Shapes.FillPolygon(canvas, pts, color);
-    }
-
-    private static void StrokePath(Canvas canvas, in View v, ReadOnlySpan<ShapePoint> pts, uint color, float width)
-    {
-        Span<ShapePoint> scaled = stackalloc ShapePoint[pts.Length];
-        for (int i = 0; i < pts.Length; i++)
-        {
-            scaled[i] = v.P(pts[i].X, pts[i].Y);
-        }
-
-        Shapes.StrokePolyline(canvas, scaled, color, v.W(width));
     }
 
     private static Dictionary<string, uint> BuildRoleMap()
@@ -1247,5 +1219,494 @@ public sealed class HermitSignalScene : IWelcomeScene, IWelcomeMascotProtection
         public int Rad(float radius) => Math.Max(1, (int)MathF.Round(radius * Scale));
 
         public float W(float width) => MathF.Max(1f, width * Scale);
+    }
+
+    /// <summary>
+    /// Coarse pixel-block painter: snaps every background form onto a shared grid
+    /// of square canvas blocks so curves, outlines and fills step like pixel art.
+    /// </summary>
+    private readonly struct PixelPainter
+    {
+        private readonly Canvas _canvas;
+        private readonly float _sx;
+        private readonly float _sy;
+        private readonly int _width;
+        private readonly int _height;
+
+        public PixelPainter(Canvas canvas, in View v)
+        {
+            _canvas = canvas;
+            _sx = v.Sx;
+            _sy = v.Sy;
+            _width = canvas.Width;
+            _height = canvas.Height;
+            int block = (int)MathF.Round(2.6f * v.Scale);
+            Block = Math.Clamp(block, 2, 6);
+        }
+
+        public int Block { get; }
+
+        public int Cols => (_width + Block - 1) / Block;
+
+        public int Rows => (_height + Block - 1) / Block;
+
+        public float Sx => _sx;
+
+        public float Sy => _sy;
+
+        public float CellW => Block / _sx;
+
+        public float CellH => Block / _sy;
+
+        public float SnapX(float x) => MathF.Round((x * _sx) / Block) * Block / _sx;
+
+        public float SnapY(float y) => MathF.Round((y * _sy) / Block) * Block / _sy;
+
+        public int BlockX(float x) => (int)MathF.Floor((x * _sx) / Block);
+
+        public int BlockY(float y) => (int)MathF.Floor((y * _sy) / Block);
+
+        public float DesignX(int blockCol) => ((blockCol + 0.5f) * Block) / _sx;
+
+        public float DesignY(int blockRow) => ((blockRow + 0.5f) * Block) / _sy;
+
+        public void FillCells(float x, float y, int cols, int rows, uint color)
+        {
+            int bx = BlockX(x);
+            int by = BlockY(y);
+            FillBlockRect(bx, by, bx + Math.Max(1, cols), by + Math.Max(1, rows), color);
+        }
+
+        public void FillRect(float x, float y, float w, float h, uint color)
+        {
+            if (w <= 0f || h <= 0f || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            int bx0 = (int)MathF.Floor((x * _sx) / Block);
+            int bx1 = (int)MathF.Ceiling(((x + w) * _sx) / Block);
+            int by0 = (int)MathF.Floor((y * _sy) / Block);
+            int by1 = (int)MathF.Ceiling(((y + h) * _sy) / Block);
+            if (bx1 <= bx0)
+            {
+                bx1 = bx0 + 1;
+            }
+
+            if (by1 <= by0)
+            {
+                by1 = by0 + 1;
+            }
+
+            FillBlockRect(bx0, by0, bx1, by1, color);
+        }
+
+        public void FillBlockRect(int bx0, int by0, int bx1, int by1, uint color)
+        {
+            if (bx1 <= bx0 || by1 <= by0 || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            int c0 = Math.Max(0, bx0);
+            int c1 = Math.Min(Cols, bx1);
+            int r0 = Math.Max(0, by0);
+            int r1 = Math.Min(Rows, by1);
+            if (c0 >= c1 || r0 >= r1)
+            {
+                return;
+            }
+
+            int x0 = c0 * Block;
+            int x1 = Math.Min(_width, c1 * Block);
+            int len = x1 - x0;
+            Span<uint> pixels = _canvas.Pixels;
+            bool opaque = (color >> 24) == 0xFFu;
+            for (int by = r0; by < r1; by++)
+            {
+                int y0 = by * Block;
+                int y1 = Math.Min(_height, y0 + Block);
+                for (int y = y0; y < y1; y++)
+                {
+                    int row = (y * _width) + x0;
+                    if (opaque)
+                    {
+                        pixels.Slice(row, len).Fill(color);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < len; i++)
+                        {
+                            pixels[row + i] = Blend.Over(pixels[row + i], color);
+                        }
+                    }
+                }
+            }
+        }
+
+        public void DitherSeam(float yDesign, float thickness, uint upper, uint lower)
+        {
+            int by0 = Math.Max(0, BlockY(yDesign - (thickness * 0.5f)));
+            int by1 = Math.Min(Rows, BlockY(yDesign + (thickness * 0.5f)) + 1);
+            int span = Math.Max(1, by1 - by0);
+            int cols = Cols;
+            for (int by = by0; by < by1; by++)
+            {
+                int threshold = 4 + (((by - by0) * 9) / span);
+                for (int bx = 0; bx < cols; bx++)
+                {
+                    uint color = Dither.Bayer4(bx, by) < threshold ? lower : upper;
+                    FillBlockRect(bx, by, bx + 1, by + 1, color);
+                }
+            }
+        }
+
+        public void FillPolygon(ReadOnlySpan<ShapePoint> points, uint color) =>
+            FillPolygonCore(points, color, 16, 0);
+
+        public void FillPolygonDither(ReadOnlySpan<ShapePoint> points, uint color, int level, int shift) =>
+            FillPolygonCore(points, color, level, shift);
+
+        private void FillPolygonCore(ReadOnlySpan<ShapePoint> points, uint color, int ditherLevel, int ditherShift)
+        {
+            if (points.Length < 3 || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            float minY = float.MaxValue, maxY = float.MinValue;
+            for (int i = 0; i < points.Length; i++)
+            {
+                float py = points[i].Y * _sy;
+                minY = Math.Min(minY, py);
+                maxY = Math.Max(maxY, py);
+            }
+
+            int by0 = Math.Max(0, (int)MathF.Floor(minY / Block));
+            int by1 = Math.Min(Rows - 1, (int)MathF.Ceiling(maxY / Block));
+            if (by0 > by1)
+            {
+                return;
+            }
+
+            Span<float> xs = stackalloc float[64];
+            int cols = Cols;
+            for (int by = by0; by <= by1; by++)
+            {
+                float sampleY = (by + 0.5f) * Block;
+                int count = 0;
+                for (int i = 0, j = points.Length - 1; i < points.Length; j = i++)
+                {
+                    ShapePoint a = points[i];
+                    ShapePoint b = points[j];
+                    float ay = a.Y * _sy;
+                    float byA = b.Y * _sy;
+                    if ((ay > sampleY) != (byA > sampleY) && count < xs.Length)
+                    {
+                        float ax = a.X * _sx;
+                        float bx = b.X * _sx;
+                        xs[count++] = ax + (((sampleY - ay) / (byA - ay)) * (bx - ax));
+                    }
+                }
+
+                if (count < 2)
+                {
+                    continue;
+                }
+
+                xs[..count].Sort();
+                for (int i = 0; i + 1 < count; i += 2)
+                {
+                    float xStart = xs[i];
+                    float xEnd = xs[i + 1];
+                    if (xEnd <= xStart)
+                    {
+                        continue;
+                    }
+
+                    int bx0 = (int)MathF.Ceiling((xStart / Block) - 0.5f);
+                    int bx1 = (int)MathF.Ceiling((xEnd / Block) - 0.5f);
+                    int c0 = Math.Max(0, bx0);
+                    int c1 = Math.Min(cols, bx1);
+                    if (c0 >= c1)
+                    {
+                        continue;
+                    }
+
+                    if (ditherLevel >= 16)
+                    {
+                        FillBlockRect(c0, by, c1, by + 1, color);
+                        continue;
+                    }
+
+                    int run = -1;
+                    for (int bx = c0; bx < c1; bx++)
+                    {
+                        bool on = Dither.Bayer4(bx + ditherShift, by) < ditherLevel;
+                        if (on)
+                        {
+                            if (run < 0)
+                            {
+                                run = bx;
+                            }
+                        }
+                        else if (run >= 0)
+                        {
+                            FillBlockRect(run, by, bx, by + 1, color);
+                            run = -1;
+                        }
+                    }
+
+                    if (run >= 0)
+                    {
+                        FillBlockRect(run, by, c1, by + 1, color);
+                    }
+                }
+            }
+        }
+
+        public void FillCircle(float cx, float cy, float radius, uint color) =>
+            FillEllipse(cx, cy, radius, radius, color);
+
+        public void FillEllipse(float cx, float cy, float rx, float ry, uint color) =>
+            FillEllipseDither(cx, cy, rx, ry, color, 16, 0);
+
+        public void FillEllipseDither(float cx, float cy, float rx, float ry, uint color, int level, int shift)
+        {
+            if (rx <= 0f || ry <= 0f || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            if (rx * _sx < Block * 0.75f && ry * _sy < Block * 0.75f)
+            {
+                int tinyX = BlockX(cx);
+                int tinyY = BlockY(cy);
+                FillBlockRect(tinyX, tinyY, tinyX + 1, tinyY + 1, color);
+                return;
+            }
+
+            int by0 = Math.Max(0, BlockY(cy - ry));
+            int by1 = Math.Min(Rows - 1, BlockY(cy + ry));
+            for (int by = by0; by <= by1; by++)
+            {
+                float dy = (((by + 0.5f) * Block) / _sy) - cy;
+                float ny = dy / ry;
+                if (ny <= -1f || ny >= 1f)
+                {
+                    continue;
+                }
+
+                float span = rx * MathF.Sqrt(1f - (ny * ny));
+                FillBlockSpanDesign(by, cx - span, cx + span, color, level, shift);
+            }
+        }
+
+        public void FillCapsule(float x, float y, float w, float h, uint color)
+        {
+            if (w <= 0f || h <= 0f || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            float r = MathF.Min(w, h) * 0.5f;
+            if (r <= 0f)
+            {
+                return;
+            }
+
+            int by0 = Math.Max(0, BlockY(y));
+            int by1 = Math.Min(Rows - 1, BlockY(y + h));
+            for (int by = by0; by <= by1; by++)
+            {
+                float designY = ((by + 0.5f) * Block) / _sy;
+                if (w >= h)
+                {
+                    float dy = designY - (y + (h * 0.5f));
+                    float ady = MathF.Abs(dy);
+                    if (ady >= r)
+                    {
+                        continue;
+                    }
+
+                    float half = MathF.Sqrt((r * r) - (ady * ady));
+                    FillBlockSpanDesign(by, x + r - half, x + w - r + half, color, 16, 0);
+                }
+                else
+                {
+                    float cy0 = y + r;
+                    float cy1 = y + h - r;
+                    float nearest = Math.Clamp(designY, cy0, cy1);
+                    float dy = designY - nearest;
+                    float ady = MathF.Abs(dy);
+                    if (ady >= r)
+                    {
+                        continue;
+                    }
+
+                    float half = MathF.Sqrt((r * r) - (ady * ady));
+                    FillBlockSpanDesign(by, x + r - half, x + r + half, color, 16, 0);
+                }
+            }
+        }
+
+        private void FillBlockSpanDesign(int by, float xStart, float xEnd, uint color, int level, int shift)
+        {
+            if (xEnd <= xStart)
+            {
+                return;
+            }
+
+            int bx0 = (int)MathF.Ceiling(((xStart * _sx) / Block) - 0.5f);
+            int bx1 = (int)MathF.Ceiling(((xEnd * _sx) / Block) - 0.5f);
+            int c0 = Math.Max(0, bx0);
+            int c1 = Math.Min(Cols, bx1);
+            if (c0 >= c1)
+            {
+                return;
+            }
+
+            if (level >= 16)
+            {
+                FillBlockRect(c0, by, c1, by + 1, color);
+                return;
+            }
+
+            int run = -1;
+            for (int bx = c0; bx < c1; bx++)
+            {
+                bool on = Dither.Bayer4(bx + shift, by) < level;
+                if (on)
+                {
+                    if (run < 0)
+                    {
+                        run = bx;
+                    }
+                }
+                else if (run >= 0)
+                {
+                    FillBlockRect(run, by, bx, by + 1, color);
+                    run = -1;
+                }
+            }
+
+            if (run >= 0)
+            {
+                FillBlockRect(run, by, c1, by + 1, color);
+            }
+        }
+
+        public void StrokePolyline(ReadOnlySpan<ShapePoint> points, uint color, float widthDesign)
+        {
+            if (points.Length == 0 || (color >> 24) == 0u)
+            {
+                return;
+            }
+
+            float scale = (_sx + _sy) * 0.5f;
+            int blocks = Math.Max(1, (int)MathF.Round(widthDesign * scale / Block));
+            int lo = (blocks - 1) >> 1;
+            int hi = blocks >> 1;
+            if (points.Length == 1)
+            {
+                StampBlock(points[0], lo, hi, color);
+                return;
+            }
+
+            int lastBx = int.MinValue;
+            int lastBy = int.MinValue;
+            for (int i = 1; i < points.Length; i++)
+            {
+                float ax = points[i - 1].X * _sx;
+                float ay = points[i - 1].Y * _sy;
+                float bx = points[i].X * _sx;
+                float by = points[i].Y * _sy;
+                float dx = bx - ax;
+                float dy = by - ay;
+                float len = MathF.Sqrt((dx * dx) + (dy * dy));
+                int steps = Math.Max(1, (int)MathF.Ceiling(len / MathF.Max(1f, Block * 0.5f)));
+                for (int s = 0; s <= steps; s++)
+                {
+                    float t = s / (float)steps;
+                    int cellX = (int)MathF.Floor((ax + (dx * t)) / Block);
+                    int cellY = (int)MathF.Floor((ay + (dy * t)) / Block);
+                    if (cellX == lastBx && cellY == lastBy)
+                    {
+                        continue;
+                    }
+
+                    lastBx = cellX;
+                    lastBy = cellY;
+                    FillBlockRect(cellX - lo, cellY - lo, cellX + hi + 1, cellY + hi + 1, color);
+                }
+            }
+        }
+
+        public void StrokeLine(float x0, float y0, float x1, float y1, uint color, float widthDesign)
+        {
+            Span<ShapePoint> pair = [new ShapePoint(x0, y0), new ShapePoint(x1, y1)];
+            StrokePolyline(pair, color, widthDesign);
+        }
+
+        public void StrokeCircle(float cx, float cy, float radius, uint color, float widthDesign)
+        {
+            Span<ShapePoint> pts = stackalloc ShapePoint[25];
+            for (int i = 0; i <= 24; i++)
+            {
+                float a = i * MathF.Tau / 24f;
+                pts[i] = new ShapePoint(cx + (MathF.Cos(a) * radius), cy + (MathF.Sin(a) * radius));
+            }
+
+            StrokePolyline(pts, color, widthDesign);
+        }
+
+        public void StrokeArc(
+            float cx, float cy, float radius, float start, float end, uint color, float widthDesign, int segments = 16)
+        {
+            int steps = Math.Clamp(segments, 2, 60);
+            Span<ShapePoint> pts = stackalloc ShapePoint[65];
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                float a = start + ((end - start) * t);
+                pts[i] = new ShapePoint(cx + (MathF.Cos(a) * radius), cy + (MathF.Sin(a) * radius));
+            }
+
+            StrokePolyline(pts[..(steps + 1)], color, widthDesign);
+        }
+
+        public void StrokeCubicBezier(
+            float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+            uint color, float widthDesign, int segments = 18)
+        {
+            int steps = Math.Clamp(segments, 2, 32);
+            Span<ShapePoint> pts = stackalloc ShapePoint[33];
+            for (int i = 0; i <= steps; i++)
+            {
+                pts[i] = CubicAt(x0, y0, x1, y1, x2, y2, x3, y3, i / (float)steps);
+            }
+
+            StrokePolyline(pts[..(steps + 1)], color, widthDesign);
+        }
+
+        public void FillRotRect(
+            float cx, float cy, float angle, float x, float y, float w, float h, uint color)
+        {
+            Span<ShapePoint> pts =
+            [
+                Rot(cx, cy, angle, x, y),
+                Rot(cx, cy, angle, x + w, y),
+                Rot(cx, cy, angle, x + w, y + h),
+                Rot(cx, cy, angle, x, y + h),
+            ];
+            FillPolygon(pts, color);
+        }
+
+        private void StampBlock(ShapePoint p, int lo, int hi, uint color)
+        {
+            int cellX = (int)MathF.Floor((p.X * _sx) / Block);
+            int cellY = (int)MathF.Floor((p.Y * _sy) / Block);
+            FillBlockRect(cellX - lo, cellY - lo, cellX + hi + 1, cellY + hi + 1, color);
+        }
     }
 }
