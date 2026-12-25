@@ -226,8 +226,10 @@ public sealed class WelcomeInputCardTests
     [Test]
     public async Task Wordmark_VariantEnvResolvesWithFlatDefault()
     {
-        await Assert.That(HarborWordmark.Width).IsEqualTo(42);
-        await Assert.That(HarborWordmark.Height).IsEqualTo(4);
+        int wordmarkWidth = HarborWordmark.Width;
+        int wordmarkHeight = HarborWordmark.Height;
+        await Assert.That(wordmarkWidth).IsEqualTo(42);
+        await Assert.That(wordmarkHeight).IsEqualTo(4);
         await Assert.That(HarborWordmark.ResolveVariant(null)).IsEqualTo(HarborLogoVariant.Flat);
         await Assert.That(HarborWordmark.ResolveVariant("")).IsEqualTo(HarborLogoVariant.Flat);
         await Assert.That(HarborWordmark.ResolveVariant("0")).IsEqualTo(HarborLogoVariant.Flat);
