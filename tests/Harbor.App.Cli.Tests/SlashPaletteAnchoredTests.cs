@@ -25,6 +25,7 @@ public class SlashPaletteAnchoredTests
     public async Task SlashPicker_OnWelcome_IsCompactAboveInputCard()
     {
         using var rig = ReplTestRig.Create(cols: 120, rows: 40);
+        rig.Runner.EnableWelcomeSplash("model: test/test-model");
         var renderer = new ReplFrameRenderer(rig.Runner);
 
         await PressAsync(rig, Char('/'));
@@ -124,6 +125,7 @@ public class SlashPaletteAnchoredTests
     public async Task SlashPicker_Esc_ClosesAndRestoresComposerWithoutLeavingWorkspace()
     {
         using var rig = ReplTestRig.Create();
+        rig.Runner.EnableWelcomeSplash("model: test/test-model");
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
         await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
