@@ -823,6 +823,15 @@ internal sealed class CellForgeReplRunner(
         }
     }
 
+    private sealed record SettingsSessionEdit(
+        string Provider,
+        string Model,
+        string Agent,
+        string CanonicalModel,
+        Action<HarborConfig> Apply,
+        bool SessionConfig,
+        AgentDefinition? AgentDefinition);
+
     private Result<SettingsSessionValues> ApplySettingsSessionValue(string id, string value)
     {
         if (core.Agent.IsRunning())
@@ -832,90 +841,73 @@ internal sealed class CellForgeReplRunner(
         }
 
         string trimmed = value.Trim();
-        string provider = sessionModel.ProviderId;
-        string model = sessionModel.Model;
-        string agent = sessionModel.Agent;
-        string canonicalModel = string.Empty;
-        Action<HarborConfig> apply;
+        AgentDefinition? currentAgent =
+            core.AgentRegistry.GetAgent(AgentName.Create(sessionModel.Agent)).GetValueOrDefault();
 
         if (string.Equals(id, "model", StringComparison.Ordinal))
         {
-            Result<ModelRef> reference = ResolveSettingsModel(trimmed);
-            if (reference.IsFailure)
-            {
-                return reference.ConvertFailure<SettingsSessionValues>();
-            }
-
-            provider = reference.Value.ProviderId.Value;
-            model = reference.Value.ModelId;
-            canonicalModel = reference.Value.ToString();
-            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("model", canonicalModel);
-            if (decision.IsFailure)
-            {
-                return decision.ConvertFailure<SettingsSessionValues>();
-            }
-            apply = decision.Value;
+            return ResolveSettingsModel(trimmed)
+                .Bind(reference =>
+                {
+                    string canonical = reference.ToString();
+                    return ConfigValueSetter.Decide("model", canonical)
+                        .Map(apply => new SettingsSessionEdit(
+                            reference.ProviderId.Value,
+                            reference.ModelId,
+                            sessionModel.Agent,
+                            canonical,
+                            apply,
+                            SessionConfig: true,
+                            currentAgent));
+                })
+                .Bind(ApplySettingsEdit);
         }
-        else if (string.Equals(id, "provider", StringComparison.Ordinal))
+
+        if (string.Equals(id, "provider", StringComparison.Ordinal))
         {
-            Result<ProviderId> parsedProvider = ProviderId.TryCreate(trimmed);
-            if (parsedProvider.IsFailure)
-            {
-                return parsedProvider.ConvertFailure<SettingsSessionValues>();
-            }
-
-            provider = parsedProvider.Value.Value;
-            Result<ModelRef> qualified = ModelRef.Qualify(provider, sessionModel.Model);
-            if (qualified.IsFailure)
-            {
-                return qualified.ConvertFailure<SettingsSessionValues>();
-            }
-
-            model = qualified.Value.ModelId;
-            canonicalModel = qualified.Value.ToString();
-            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("provider", provider);
-            if (decision.IsFailure)
-            {
-                return decision.ConvertFailure<SettingsSessionValues>();
-            }
-            apply = decision.Value;
+            return ProviderId.TryCreate(trimmed)
+                .Bind(provider => ModelRef.Qualify(provider.Value, sessionModel.Model)
+                    .Bind(qualified => ConfigValueSetter.Decide("provider", provider.Value)
+                        .Map(apply => new SettingsSessionEdit(
+                            provider.Value,
+                            qualified.ModelId,
+                            sessionModel.Agent,
+                            qualified.ToString(),
+                            apply,
+                            SessionConfig: true,
+                            currentAgent))))
+                .Bind(ApplySettingsEdit);
         }
-        else if (string.Equals(id, "agent", StringComparison.Ordinal))
+
+        if (string.Equals(id, "agent", StringComparison.Ordinal))
         {
-            Result<AgentName> parsedAgent = AgentName.TryCreate(trimmed);
-            if (parsedAgent.IsFailure)
-            {
-                return parsedAgent.ConvertFailure<SettingsSessionValues>();
-            }
-
-            Result<AgentDefinition> definition = core.AgentRegistry.GetAgent(parsedAgent.Value);
-            if (definition.IsFailure)
-            {
-                return definition.ConvertFailure<SettingsSessionValues>();
-            }
-
-            agent = definition.Value.Name.Value;
-            Result<Action<HarborConfig>> decision = ConfigValueSetter.Decide("agent", agent);
-            if (decision.IsFailure)
-            {
-                return decision.ConvertFailure<SettingsSessionValues>();
-            }
-            apply = decision.Value;
-        }
-        else
-        {
-            return Result.Failure<SettingsSessionValues>("Unknown setting");
+            return AgentName.TryCreate(trimmed)
+                .Bind(agent => core.AgentRegistry.GetAgent(agent)
+                    .Bind(definition => ConfigValueSetter.Decide("agent", definition.Name.Value)
+                        .Map(apply => new SettingsSessionEdit(
+                            sessionModel.ProviderId,
+                            sessionModel.Model,
+                            definition.Name.Value,
+                            string.Empty,
+                            apply,
+                            SessionConfig: false,
+                            definition))))
+                .Bind(ApplySettingsEdit);
         }
 
-        bool sessionConfig = string.Equals(id, "model", StringComparison.Ordinal)
-            || string.Equals(id, "provider", StringComparison.Ordinal);
+        return Result.Failure<SettingsSessionValues>("Unknown setting");
+    }
+
+    private Result<SettingsSessionValues> ApplySettingsEdit(SettingsSessionEdit edit)
+    {
+        Action<HarborConfig> apply = edit.Apply;
         Result updated = core.ConfigStore.UpdateAsync(c =>
         {
             apply(c);
-            if (sessionConfig)
+            if (edit.SessionConfig)
             {
-                c.Provider = provider;
-                c.Model = canonicalModel;
+                c.Provider = edit.Provider;
+                c.Model = edit.CanonicalModel;
             }
             return c;
         }, CancellationToken.None).ConfigureAwait(false).GetAwaiter().GetResult();
@@ -924,49 +916,40 @@ internal sealed class CellForgeReplRunner(
             return updated.ConvertFailure<SettingsSessionValues>();
         }
 
-        if (sessionConfig)
+        if (edit.SessionConfig)
         {
-            string modelId = model;
-            string providerId = provider;
-            string canonical = providerId + "/" + modelId;
+            string canonical = edit.Provider + "/" + edit.Model;
             _status.Model = canonical;
             if (Screen.Sidebar is { } sidebar)
             {
-                int window = Lifecycle.ResolveContextWindowAsync(providerId, modelId, CancellationToken.None)
+                int window = Lifecycle.ResolveContextWindowAsync(edit.Provider, edit.Model, CancellationToken.None)
                     .ConfigureAwait(false).GetAwaiter().GetResult();
                 sidebar.State = sidebar.State with
                 {
                     Model = canonical,
                     ContextWindow = window,
-                    Agent = agent,
+                    Agent = edit.Agent,
                 };
             }
 
             _selection.Clear();
-            Result<AgentDefinition> agentDefinition = core.AgentRegistry.GetAgent(AgentName.Create(agent));
-            if (agentDefinition.IsSuccess)
+            if (edit.AgentDefinition is { } agentDefinition)
             {
-                sessionModel = sessionModel with { ProviderId = providerId, Model = modelId };
-                core.Agent.Initialize(sessionModel, agentDefinition.Value.WithModel(modelId, providerId));
+                sessionModel = sessionModel with { ProviderId = edit.Provider, Model = edit.Model };
+                core.Agent.Initialize(sessionModel, agentDefinition.WithModel(edit.Model, edit.Provider));
                 _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
                     sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
             }
         }
-        else if (string.Equals(id, "agent", StringComparison.Ordinal))
+        else if (edit.AgentDefinition is { } agentDefinition)
         {
-            Result<AgentDefinition> agentDefinition = core.AgentRegistry.GetAgent(AgentName.Create(agent));
-            if (agentDefinition.IsFailure)
-            {
-                return agentDefinition.ConvertFailure<SettingsSessionValues>();
-            }
-
-            sessionModel = sessionModel with { Agent = agent };
-            core.Agent.Initialize(sessionModel, agentDefinition.Value);
+            sessionModel = sessionModel with { Agent = edit.Agent };
+            core.Agent.Initialize(sessionModel, agentDefinition);
             _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(
                 sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent));
             if (Screen.Sidebar is { } sidebar)
             {
-                sidebar.State = sidebar.State with { Agent = agent };
+                sidebar.State = sidebar.State with { Agent = edit.Agent };
             }
 
             _selection.Clear();

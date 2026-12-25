@@ -8,6 +8,7 @@ using Harbor.App.Cli.Repl;
 using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;
 
@@ -132,8 +133,8 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-b");
         await Assert.That(rig.Runner.SessionModel.Model).IsEqualTo("model-b");
         await Assert.That(rig.Status.Model).IsEqualTo("prov-b/model-b");
-        await Assert.That(rig.Screen.Sidebar!.State.Model).IsEqualTo("prov-b/model-b");
-        await Assert.That(rig.Screen.Sidebar!.State.ContextWindow).IsEqualTo(128_000);
+        await Assert.That(rig.Screen.Sidebar.State.Model).IsEqualTo("prov-b/model-b");
+        await Assert.That(rig.Screen.Sidebar.State.ContextWindow).IsEqualTo(128_000);
         await Assert.That(rig.Runner._replStore.State.Chat.Model).IsEqualTo("model-b");
         await Assert.That(rig.Runner._replStore.State.Chat.Provider).IsEqualTo("prov-b");
         await Assert.That(rig.Agent.State.HasValue).IsTrue();
@@ -153,7 +154,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.SessionModel.ProviderId).IsEqualTo("prov-a");
         await Assert.That(rig.Runner.SessionModel.Model).IsEqualTo("model-b");
         await Assert.That(rig.Status.Model).IsEqualTo("prov-a/model-b");
-        await Assert.That(rig.Screen.Sidebar!.State.Model).IsEqualTo("prov-a/model-b");
+        await Assert.That(rig.Screen.Sidebar.State.Model).IsEqualTo("prov-a/model-b");
         await Assert.That(rig.Runner._replStore.State.Chat.Provider).IsEqualTo("prov-a");
 
         // Agent edit: validates against the registry, persists, and rebinds the live agent.
@@ -166,7 +167,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(window.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Agent).IsEqualTo("plan");
         await Assert.That(rig.Runner.SessionModel.Agent).IsEqualTo("plan");
-        await Assert.That(rig.Screen.Sidebar!.State.Agent).IsEqualTo("plan");
+        await Assert.That(rig.Screen.Sidebar.State.Agent).IsEqualTo("plan");
         await Assert.That(rig.Runner._replStore.State.Chat.AgentName).IsEqualTo("plan");
         await Assert.That(rig.Agent.State.HasValue).IsTrue();
         await Assert.That(rig.Agent.State.Value.Agent.Name.Value).IsEqualTo("plan");

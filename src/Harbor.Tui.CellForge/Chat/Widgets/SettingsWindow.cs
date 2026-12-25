@@ -806,40 +806,24 @@ public sealed class SettingsWindow
     {
         if (string.Equals(control.Id, "provider", StringComparison.Ordinal))
         {
-            Result<ProviderId> provider = ProviderId.TryCreate(trimmed);
-            if (provider.IsFailure)
-            {
-                return provider.ConvertFailure<SettingsContext>();
-            }
-
-            return Result.Success(_context with { Provider = provider.Value.Value });
+            return ProviderId.TryCreate(trimmed)
+                .Map(provider => _context with { Provider = provider.Value });
         }
 
         if (string.Equals(control.Id, "agent", StringComparison.Ordinal))
         {
-            Result<AgentName> agent = AgentName.TryCreate(trimmed);
-            if (agent.IsFailure)
-            {
-                return agent.ConvertFailure<SettingsContext>();
-            }
-
-            return Result.Success(_context with { Agent = agent.Value.Value });
+            return AgentName.TryCreate(trimmed)
+                .Map(agent => _context with { Agent = agent.Value });
         }
 
         if (string.Equals(control.Id, "model", StringComparison.Ordinal))
         {
-            Result<ModelRef> model = ResolveModelRef(trimmed);
-            if (model.IsFailure)
-            {
-                return model.ConvertFailure<SettingsContext>();
-            }
-
-            ModelRef reference = model.Value;
-            return Result.Success(_context with
-            {
-                Provider = reference.ProviderId.Value,
-                Model = reference.ModelId,
-            });
+            return ResolveModelRef(trimmed)
+                .Map(reference => _context with
+                {
+                    Provider = reference.ProviderId.Value,
+                    Model = reference.ModelId,
+                });
         }
 
         return Result.Failure<SettingsContext>("Unknown setting");

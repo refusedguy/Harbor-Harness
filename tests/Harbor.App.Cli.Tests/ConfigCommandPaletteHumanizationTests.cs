@@ -30,10 +30,11 @@ public class ConfigCommandPaletteHumanizationTests
     private sealed class FakeHost : IReplHost, ISettingsOverlayHost
     {
         public int OpenSettingsCalls { get; private set; }
+        public int ToggleSettingsCalls { get; private set; }
 
         public void OpenSettings() => OpenSettingsCalls++;
 
-        public void ToggleSettings() { }
+        public void ToggleSettings() => ToggleSettingsCalls++;
 
         public IAgent Agent => null!;
         public Session SessionModel { get => null!; set { } }
