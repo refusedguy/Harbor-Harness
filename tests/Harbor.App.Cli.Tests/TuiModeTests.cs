@@ -60,11 +60,189 @@ public class TuiModeTests
     }
 
     [Test]
-    public Task ResolveTuiId_HonorsPersistedNonCellForgeBackend() =>
+    public Task ResolveTuiId_MigratesLegacyUnmarkedAnsiDefault() =>
         AssertResolveTuiIdWithConfigAsync(
             """{"tui":"ansi"}""",
+            "cellforge",
+            "legacy builds wrote the old default ansi on every save; it must not force line mode");
+
+    [Test]
+    public Task ResolveTuiId_MigratesLegacyUnmarkedPlainDefault() =>
+        AssertResolveTuiIdWithConfigAsync(
+            """{"tui":"plain"}""",
+            "cellforge",
+            "unmarked legacy plain default must not force line mode");
+
+    [Test]
+    public Task ResolveTuiId_HonorsExplicitMarkedAnsiSelection() =>
+        AssertResolveTuiIdWithConfigAsync(
+            """{"tui":"ansi","tuiExplicit":true}""",
             "ansi",
-            "/tui persists every backend id under config.json tui; startup must honor it");
+            "/tui records tuiExplicit so an explicit line-mode selection survives restart");
+
+    [Test]
+    public Task ResolveTuiId_HonorsExplicitMarkedPlainSelection() =>
+        AssertResolveTuiIdWithConfigAsync(
+            """{"tui":"plain","tuiExplicit":true}""",
+            "plain",
+            "/tui records tuiExplicit so an explicit plain selection survives restart");
+
+    [Test]
+    public async Task ResolveTuiId_CurrentMachineLegacyConfigShape_SelectsCellForgeOnTty()
+    {
+        // Owner machine shape: full config.json with legacy "tui":"ansi" and
+        // no ~/.harbor/cli.json.
+        const string legacyConfigJson = """
+            {
+              "provider": "kilocode",
+              "model": "kilocode/tencent/hy3:free",
+              "agent": "code",
+              "tui": "ansi",
+              "storage": "jsonl",
+              "onboarded": true
+            }
+            """;
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-machine-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-machine-home-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(emptyHome);
+        File.WriteAllText(Path.Combine(root, "config.json"), legacyConfigJson);
+
+        string? previousHome = Environment.GetEnvironmentVariable("HOME");
+        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
+        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", emptyHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", null);
+
+            await Assert.That(File.Exists(Path.Combine(root, "cli.json"))).IsFalse()
+                .Because("the owner machine has no cli.json; only the legacy config.json shape exists");
+            await Assert.That(TuiMode.ResolveTuiId()).IsEqualTo("cellforge");
+            await Assert.That(TuiMode.IsCellForgeSelected(interactiveTerminal: true)).IsTrue()
+                .Because("bare harbor on an interactive TTY must enter CellForge");
+            await Assert.That(TuiMode.WillEnterInteractiveTui([], interactiveTerminal: true)).IsTrue()
+                .Because("interactive-tui must be True so the console logger is suppressed");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
+            TryDelete(root);
+            TryDelete(emptyHome);
+        }
+    }
+
+    [Test]
+    public async Task ExplicitEnvTui_OverridesMarkedCellForgeConfig()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-env-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-env-home-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(emptyHome);
+        File.WriteAllText(
+            Path.Combine(root, "config.json"),
+            """{"tui":"cellforge","tuiExplicit":true}""");
+
+        string? previousHome = Environment.GetEnvironmentVariable("HOME");
+        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
+        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", emptyHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
+
+            foreach (string lineTui in new[] { "plain", "ansi" })
+            {
+                Environment.SetEnvironmentVariable("HARBOR_TUI", lineTui);
+
+                await Assert.That(TuiMode.ResolveTuiId()).IsEqualTo(lineTui);
+                await Assert.That(TuiMode.IsCellForgeSelected(interactiveTerminal: true)).IsFalse()
+                    .Because($"HARBOR_TUI={lineTui} is an explicit opt-out from CellForge");
+                await Assert.That(TuiMode.WillEnterInteractiveTui([], interactiveTerminal: true)).IsFalse()
+                    .Because($"HARBOR_TUI={lineTui} must keep line mode and console logging");
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
+            TryDelete(root);
+            TryDelete(emptyHome);
+        }
+    }
+
+    [Test]
+    public async Task ExplicitMarkedLineModeConfig_KeepsLineModeOnTty()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-marked-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-marked-home-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(emptyHome);
+        File.WriteAllText(
+            Path.Combine(root, "config.json"),
+            """{"tui":"ansi","tuiExplicit":true}""");
+
+        string? previousHome = Environment.GetEnvironmentVariable("HOME");
+        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
+        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", emptyHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", null);
+
+            await Assert.That(TuiMode.ResolveTuiId()).IsEqualTo("ansi");
+            await Assert.That(TuiMode.IsCellForgeSelected(interactiveTerminal: true)).IsFalse();
+            await Assert.That(TuiMode.WillEnterInteractiveTui([], interactiveTerminal: true)).IsFalse();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
+            TryDelete(root);
+            TryDelete(emptyHome);
+        }
+    }
+
+    [Test]
+    public async Task NonTty_WithLegacyConfig_FallsBackToLineMode()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-nontty-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-nontty-home-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(emptyHome);
+        File.WriteAllText(
+            Path.Combine(root, "config.json"),
+            """{"tui":"ansi"}""");
+
+        string? previousHome = Environment.GetEnvironmentVariable("HOME");
+        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
+        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", emptyHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", null);
+
+            await Assert.That(TuiMode.IsCellForgeSelected(interactiveTerminal: false)).IsFalse()
+                .Because("redirected stdin/stdout or CI must not enter the interactive TUI");
+            await Assert.That(TuiMode.WillEnterInteractiveTui([], interactiveTerminal: false)).IsFalse()
+                .Because("non-TTY keeps the console logger and line REPL");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
+            TryDelete(root);
+            TryDelete(emptyHome);
+        }
+    }
 
     [Test]
     public async Task ResolveTuiId_DefaultsToCellForgeWhenNoRendererIsConfigured()

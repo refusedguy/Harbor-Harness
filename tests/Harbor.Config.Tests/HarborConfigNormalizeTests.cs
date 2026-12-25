@@ -65,6 +65,45 @@ public class HarborConfigNormalizeTests
     }
 
     [Test]
+    public async Task Normalize_UnmarkedLegacyLineDefaultTui_MigratesToCellForge()
+    {
+        foreach (string legacy in new[] { "ansi", "plain" })
+        {
+            var raw = new RawConfigDto { Tui = legacy };
+
+            var result = ConfigNormalizer.Normalize(raw);
+
+            await Assert.That(result.IsSuccess).IsTrue();
+            await Assert.That(result.Value.Tui).IsEqualTo("cellforge")
+                .Because($"legacy unmarked tui={legacy} was an old default, not an explicit choice");
+            await Assert.That(result.Value.TuiExplicit).IsFalse();
+        }
+    }
+
+    [Test]
+    public async Task Normalize_MarkedExplicitLineTui_IsPreserved()
+    {
+        var raw = new RawConfigDto { Tui = "ansi", TuiExplicit = true };
+
+        var result = ConfigNormalizer.Normalize(raw);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Tui).IsEqualTo("ansi");
+        await Assert.That(result.Value.TuiExplicit).IsTrue();
+    }
+
+    [Test]
+    public async Task Normalize_NonLegacyUnmarkedTui_IsPreserved()
+    {
+        var raw = new RawConfigDto { Tui = "consoleex" };
+
+        var result = ConfigNormalizer.Normalize(raw);
+
+        await Assert.That(result.IsSuccess).IsTrue();
+        await Assert.That(result.Value.Tui).IsEqualTo("consoleex");
+    }
+
+    [Test]
     public async Task Validate_ValidDefaultConfig_Succeeds()
     {
         var config = new HarborConfig();
