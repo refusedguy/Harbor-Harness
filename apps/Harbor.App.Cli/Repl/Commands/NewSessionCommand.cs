@@ -10,6 +10,7 @@ using Harbor.Application.Configuration;
 using Harbor.Registries.Agents;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Projection;
+using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -24,7 +25,10 @@ internal sealed class NewSessionCommand : IReplCommand
     public string Group => "Sessions";
     public string? Shortcut => "Ctrl+X n";
 
-    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct) =>
+        ExecuteAsync(ctx, ct, "✓ Started fresh session");
+
+    internal async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct, string confirmation)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -153,12 +157,17 @@ internal sealed class NewSessionCommand : IReplCommand
                 SessionId.Create(newSession.Value.Id),
                 SessionTabLabel.Format(newSession.Value.Id, newSession.Value.Directory),
                 WorkingDirectory: newSession.Value.Directory)));
+        string shortId = newSession.Value.Id[..Math.Min(8, newSession.Value.Id.Length)];
         if (host is CellForgeReplRunner newRunner)
         {
+            // Re-show the welcome stage for the fresh empty session: the
+            // confirmation is a toast, never a timeline line that would make
+            // WelcomeEmpty false before the first prompt.
+            newRunner.EnableWelcomeSplash($"model: {canonicalModel}");
             newRunner.ApplySessionTitle();
         }
 
-        host.Bridge.AppendSystemLine($"✓ Started fresh session: {newSession.Value.Id[..Math.Min(8, newSession.Value.Id.Length)]}");
+        host.Screen.Toasts.Show($"{confirmation}: {shortId}", ToastKind.Success);
         host.WakeUp();
     }
 }
