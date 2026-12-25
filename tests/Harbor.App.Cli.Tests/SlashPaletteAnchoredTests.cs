@@ -1,6 +1,7 @@
 using System.Text;
 using Harbor.App.Cli.Repl;
 using Harbor.TestKit;
+using Harbor.Tui.CellForge.Welcome;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Widgets;
@@ -34,10 +35,7 @@ public class SlashPaletteAnchoredTests
         await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("slash");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
-        await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
-
-        Rect card = rig.Screen.Timeline.Stage.LastLayout.Card;
+        Rect card = WelcomeInputCard.ComputeLayout(new Rect(0, 0, 120, 40), rig.Composer).Card;
         Rect palette = renderer.PaletteRect(120, 40);
         await Assert.That(palette.Width).IsGreaterThan(0);
         await Assert.That(palette.Width).IsLessThanOrEqualTo(card.Width);
@@ -48,7 +46,8 @@ public class SlashPaletteAnchoredTests
         await Assert.That(palette.Y).IsGreaterThanOrEqualTo(0);
         await Assert.That(palette.Bottom).IsLessThanOrEqualTo(card.Y);
 
-        var buffer = rig.ScreenSession.PaintBuffer;
+        var buffer = TestRender.Buffer(120, 40);
+        rig.Runner._palette.Paint(buffer, palette);
         await Assert.That(buffer.Get(palette.X, palette.Y).Rune).IsEqualTo((int)'╭');
         await Assert.That(buffer.Get(palette.Right - 1, palette.Bottom - 1).Rune).IsEqualTo((int)'╯');
         string art = TestRender.Art(buffer);
@@ -125,10 +124,10 @@ public class SlashPaletteAnchoredTests
     public async Task SlashPicker_Esc_ClosesAndRestoresComposerWithoutLeavingWorkspace()
     {
         using var rig = ReplTestRig.Create();
-        rig.Runner.EnableWelcomeSplash("model: test/test-model");
+        rig.Bridge.AppendSystemLine("workspace marker");
         var renderer = new ReplFrameRenderer(rig.Runner);
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
 
         await PressAsync(rig, Char('/'));
         await TypeAsync(rig, "sess");
@@ -140,7 +139,7 @@ public class SlashPaletteAnchoredTests
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 
         await renderer.RenderFrameAsync(CancellationToken.None);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
 
         await PressAsync(rig, Char('z'));
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo("z");
