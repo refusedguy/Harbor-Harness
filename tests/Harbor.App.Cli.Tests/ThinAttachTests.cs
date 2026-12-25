@@ -327,6 +327,9 @@ public class ThinAttachTests
             string sessionId, CancellationToken ct = default) =>
             Task.FromResult(Result.Success(_history));
 
+        public Task<Result<IReadOnlyList<Harbor.Abstractions.Agents.AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default) =>
+            Task.FromResult(Result.Success<IReadOnlyList<Harbor.Abstractions.Agents.AgentDefinition>>([]));
+
         public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default) =>
             Task.FromResult(Result.Success<IReadOnlyList<ProviderId>>([]));
 

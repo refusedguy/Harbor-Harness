@@ -171,20 +171,20 @@ internal static class TuiMode
     ///     (written by <c>/tui</c>). Every compiled backend id is honored, and
     ///     the legacy <c>consoleex</c> alias resolves to canonical
     ///     <c>cellforge</c>. When no source selects a compiled backend, falls
-    ///     back to <c>"spectre-tui"</c> when Spectre is included at build time and
-    ///     to <c>"plain"</c> otherwise.
+    ///     back to CellForge (the interactive TTY default); explicit
+    ///     <c>plain</c>/<c>ansi</c> selections still win, and the runtime
+    ///     raw-mode probe falls back to the line REPL on a non-TTY.
     /// </summary>
     public static string ResolveTuiId()
     {
-#if HARBOR_WITH_SPECTRE_TUI
         string envTui = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
         if (!string.IsNullOrWhiteSpace(envTui))
             return CanonicalizeTuiId(envTui);
 
         // Best-effort read of the persisted CliConfig — a missing or unreadable
-        // file falls back to the default "spectre-tui". We deliberately do NOT
-        // throw here: the host-build path also reads CliConfig and tolerates the
-        // same failure modes, so logging setup must be at least as permissive.
+        // file falls through to the default. We deliberately do NOT throw here:
+        // the host-build path also reads CliConfig and tolerates the same failure
+        // modes, so logging setup must be at least as permissive.
         string? configTui = TryReadDefaultTuiFromConfig();
         if (!string.IsNullOrWhiteSpace(configTui) && !string.Equals(configTui, "auto", StringComparison.OrdinalIgnoreCase))
             return CanonicalizeTuiId(configTui!);
@@ -201,27 +201,7 @@ internal static class TuiMode
             return canonicalConfigTui;
         }
 
-        return "spectre-tui";
-#else
-        // Spectre excluded — still honor an explicit compiled selection (CellForge
-        // lives in src/Harbor.Tui.CellForge), otherwise plain.
-        string envPlain = HarborEnv.Get(HarborEnv.Tui) ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(envPlain))
-            return CanonicalizeTuiId(envPlain);
-
-        string? harborConfigTuiPlain = TryReadHarborConfigTui();
-        if (!string.IsNullOrWhiteSpace(harborConfigTuiPlain)
-            && CanonicalBackendIdOrNull(harborConfigTuiPlain) is { } canonicalConfigPlain)
-        {
-            return canonicalConfigPlain;
-        }
-
-        string? cfgPlain = TryReadDefaultTuiFromConfig();
-        if (!string.IsNullOrWhiteSpace(cfgPlain) && !string.Equals(cfgPlain, "auto", StringComparison.OrdinalIgnoreCase))
-            return CanonicalizeTuiId(cfgPlain!);
-
-        return "plain";
-#endif
+        return CellForgeId;
     }
 
     /// <summary>

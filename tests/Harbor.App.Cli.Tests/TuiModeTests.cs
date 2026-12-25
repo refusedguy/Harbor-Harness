@@ -66,6 +66,39 @@ public class TuiModeTests
             "ansi",
             "/tui persists every backend id under config.json tui; startup must honor it");
 
+    [Test]
+    public async Task ResolveTuiId_DefaultsToCellForgeWhenNoRendererIsConfigured()
+    {
+        string root = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-default-{Guid.NewGuid():N}");
+        string emptyHome = Path.Combine(Path.GetTempPath(), $"harbor-tuimode-default-home-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(emptyHome);
+
+        string? previousHome = Environment.GetEnvironmentVariable("HOME");
+        string? previousHarborHome = Environment.GetEnvironmentVariable("HARBOR_HOME");
+        string? previousTui = Environment.GetEnvironmentVariable("HARBOR_TUI");
+        try
+        {
+            Environment.SetEnvironmentVariable("HOME", emptyHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", root);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", null);
+
+            string resolved = TuiMode.ResolveTuiId();
+
+            await Assert.That(resolved).IsEqualTo("cellforge")
+                .Because("bare harbor on a TTY must start CellForge, not the line REPL");
+            await Assert.That(TuiMode.IsCellForgeSelected()).IsTrue();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("HOME", previousHome);
+            Environment.SetEnvironmentVariable("HARBOR_HOME", previousHarborHome);
+            Environment.SetEnvironmentVariable("HARBOR_TUI", previousTui);
+            TryDelete(root);
+            TryDelete(emptyHome);
+        }
+    }
+
     private static async Task AssertResolveTuiIdWithConfigAsync(
         string configJson, string expectedId, string because)
     {
