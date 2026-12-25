@@ -86,6 +86,7 @@ public static class SlashCommandCatalog
         new("exit", "Exit Harbor", ["quit"], Group: GroupGeneral, QuitsLoop: true),
 
         new("new", "Start a new session", ["new-session"], Group: GroupSessions),
+        new("clear", "Clear the chat and start a fresh session", [], Group: GroupSessions),
         new("sessions", "List recent sessions", [], Group: GroupSessions),
         new("tree", "Show the session fork tree", [], Group: GroupSessions),
         new("fork", "Fork a session at a message", [], Group: GroupSessions),

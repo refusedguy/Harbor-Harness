@@ -104,6 +104,7 @@ internal sealed class ReplCommandCatalog
         catalog.Register(new TuiCommand());
         catalog.Register(new StorageCommand());
         catalog.Register(new NewSessionCommand());
+        catalog.Register(new ClearCommand());
         catalog.Register(new CdCommand());
         catalog.Register(new CloseOtherTabsCommand());
         catalog.Register(new CostAlertCommand(catalog.CostAlerts));

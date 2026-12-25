@@ -388,6 +388,12 @@ internal sealed class SlashCommandDispatcher
             return Task.FromResult(Result.Success());
         });
 
+        Register(dict, "clear", (ctx, _) =>
+        {
+            ctx.Writer("Use /clear in the interactive TUI to clear the chat and start a fresh session.");
+            return Task.FromResult(Result.Success());
+        });
+
         Register(dict, "setup", async (ctx, _) =>
         {
             var result = await _wizard
