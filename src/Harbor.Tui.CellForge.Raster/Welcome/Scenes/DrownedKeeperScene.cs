@@ -605,7 +605,7 @@ public sealed class DrownedKeeperScene : IWelcomeScene, IWelcomeMascotProtection
             ridge[near.Length + i] = new ShapePoint(src.X, Math.Min(baseClamp, (int)src.Y + bandH));
         }
 
-        Shapes.FillPolygon(canvas, ridge.AsSpan(0, near.Length * 2), rockNearTop);
+        Shapes.FillPolygon(canvas, ridge[..(near.Length * 2)], rockNearTop);
         StrokeInkLoop(canvas, near, 1f);
 
         Span<ShapePoint> rockHi = stackalloc ShapePoint[5];

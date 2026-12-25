@@ -589,7 +589,7 @@ public sealed class SealNightTideScene : IWelcomeScene, IWelcomeMascotProtection
         FillBlock(canvas, rightX + 1, rightY, Math.Max(1, (rightW * 30) / 100), 1, rim);
     }
 
-    private static void DrawMoon(
+    private void DrawMoon(
         Canvas canvas,
         SealNightTidePalette pal,
         int cx,
