@@ -613,6 +613,14 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
+        // Logs stayed visible, so closing the focused panel hands the single
+        // dock slot back to it instead of leaving an empty dock.
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Providers.Single().Id).IsEqualTo("logs");
+
+        await CommitPanelsSelectionAsync(rig, "logs", "logs");
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
+            .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
         await RenderAsync(rig);
         await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
