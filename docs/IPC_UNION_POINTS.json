@@ -136,6 +136,10 @@
         {
           "tag": 16,
           "member": "GetMessagesPageRequest"
+        },
+        {
+          "tag": 17,
+          "member": "ListAgentsRequest"
         }
       ]
     },

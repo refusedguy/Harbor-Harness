@@ -1,4 +1,5 @@
 using CSharpFunctionalExtensions;
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Events;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
@@ -125,6 +126,9 @@ public interface IHarborClient : IAsyncDisposable
     }
 
     // ── Providers ──────────────────────────────────────────────────────────
+
+    /// <summary>List all registered agents.</summary>
+    public Task<Result<IReadOnlyList<AgentDefinition>>> ListAgentsAsync(CancellationToken ct = default);
 
     /// <summary>List all registered provider ids.</summary>
     public Task<Result<IReadOnlyList<ProviderId>>> ListProvidersAsync(CancellationToken ct = default);

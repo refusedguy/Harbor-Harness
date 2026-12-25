@@ -49,6 +49,7 @@ namespace Harbor.Ipc.Protocol;
 [UnionTag(typeof(PskAuthRequest), 14)]
 [UnionTag(typeof(UpdateSessionRequest), 15)]
 [UnionTag(typeof(GetMessagesPageRequest), 16)]
+[UnionTag(typeof(ListAgentsRequest), 17)]
 public abstract record HarborRequest
 {
     /// <summary>
@@ -162,6 +163,10 @@ public sealed record UpdateSessionRequest(
 }
 
 // ── Providers ──────────────────────────────────────────────────────────────
+
+/// <summary>List registered agents.</summary>
+[MessagePackObject]
+public sealed record ListAgentsRequest : HarborRequest;
 
 /// <summary>List registered provider ids.</summary>
 [MessagePackObject]

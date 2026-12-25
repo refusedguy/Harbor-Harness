@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Pipelines;
+using Harbor.Abstractions.Agents;
 using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Tools;
@@ -654,6 +655,11 @@ public static class WireCodec
             return SerializeReadOnlyList((IReadOnlyList<ToolResultMessage>?)(object?)value, ct);
         }
 
+        if (typeof(T) == typeof(IReadOnlyList<AgentDefinition>))
+        {
+            return SerializeReadOnlyList((IReadOnlyList<AgentDefinition>?)(object?)value, ct);
+        }
+
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
             return SerializeReadOnlyList((IReadOnlyList<ProviderId>?)(object?)value, ct);
@@ -849,6 +855,11 @@ public static class WireCodec
             return (T?)(object?)DeserializeReadOnlyList<ToolResultMessage>(bytes, ct);
         }
 
+        if (typeof(T) == typeof(IReadOnlyList<AgentDefinition>))
+        {
+            return (T?)(object?)DeserializeReadOnlyList<AgentDefinition>(bytes, ct);
+        }
+
         if (typeof(T) == typeof(IReadOnlyList<ProviderId>))
         {
             return (T?)(object?)DeserializeReadOnlyList<ProviderId>(bytes, ct);
@@ -958,6 +969,10 @@ public static class WireCodec
         {
             DomainMessageBodies.WriteToolResultMessage(ref writer, (ToolResultMessage)(object)item);
         }
+        else if (typeof(TItem) == typeof(AgentDefinition))
+        {
+            DomainMessageBodies.WriteAgentDefinition(ref writer, (AgentDefinition)(object)item);
+        }
         else if (typeof(TItem) == typeof(ProviderId))
         {
             SessionMessageBodies.WriteProviderId(ref writer, (ProviderId)(object)item);
@@ -1000,6 +1015,11 @@ public static class WireCodec
         if (typeof(TItem) == typeof(ToolResultMessage))
         {
             return (TItem?)(object?)DomainMessageBodies.ReadToolResultMessage(ref reader, ref state);
+        }
+
+        if (typeof(TItem) == typeof(AgentDefinition))
+        {
+            return (TItem?)(object?)DomainMessageBodies.ReadAgentDefinition(ref reader, ref state);
         }
 
         if (typeof(TItem) == typeof(ProviderId))
