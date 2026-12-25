@@ -368,7 +368,7 @@ public sealed class MascotStyleMixTests
         uint rimRgb = idleRim.Raw & 0x00FF_FFFFu;
         await Assert.That(idleRim).IsNotEqualTo(MascotPalette.White);
         await Assert.That(b).IsGreaterThan(r);
-        await Assert.That(Math.Max(r, Math.Max(g, b))).IsLessThan(190);
+        await Assert.That((int)Math.Max(r, Math.Max(g, b))).IsLessThan(190);
 
         Vector3 litRimNormal = Vector3.Normalize(new Vector3(0.438f, 0.700f, 0f));
         Vector3[] sealBases =
