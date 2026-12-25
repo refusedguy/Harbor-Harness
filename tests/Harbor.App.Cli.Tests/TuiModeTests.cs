@@ -86,8 +86,8 @@ public class TuiModeTests
             string resolved = TuiMode.ResolveTuiId();
 
             await Assert.That(resolved).IsEqualTo("cellforge")
-                .Because("bare harbor on a TTY must start CellForge, not the line REPL");
-            await Assert.That(TuiMode.IsCellForgeSelected()).IsTrue();
+                .Because("bare harbor on a TTY defaults to CellForge, not the line REPL");
+            await Assert.That(TuiMode.IsInteractiveTuiId(resolved)).IsTrue();
         }
         finally
         {

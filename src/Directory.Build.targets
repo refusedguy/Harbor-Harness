@@ -34,4 +34,10 @@
     <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
+  <!-- The SDK imports only the nearest Directory.Build.targets, so this src/
+       file shadowed the root one. Pull the root target items back in: the
+       EmbedProviders glob there is how PolicyConfig ships providers/*.json
+       inside its assembly (and how the AOT/test-target defaults reach src/). -->
+  <Import Project="../Directory.Build.targets"/>
+
 </Project>

@@ -102,11 +102,11 @@ internal static class ClientCatalogRpc
             using var cts = new CancellationTokenSource(Timeout);
             Result<T> result = operation(client, cts.Token)
                 .ConfigureAwait(false).GetAwaiter().GetResult();
-            if (result.IsSuccess)
-            {
-                value = result.Value;
-                return true;
-            }
+            if (result.IsFailure)
+                return false;
+
+            value = result.Value;
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -431,7 +431,7 @@ internal sealed class ClientAgentRegistry : IAgentRegistry
 
     public Result<AgentDefinition> GetAgent(AgentName name)
     {
-        if (TryGetDaemonAgents(out IReadOnlyList<AgentDefinition> remote))
+        if (TryGetDaemonAgents(out IReadOnlyList<AgentDefinition> remote) && remote.Count > 0)
         {
             for (int i = 0; i < remote.Count; i++)
             {
