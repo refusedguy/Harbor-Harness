@@ -74,7 +74,7 @@ public class SettingsAndOverlayTests
         var window = new SettingsWindow(controller, new SettingsContext("kilocode/hy3", "kilocode", "code"));
         window.Open();
 
-        await Assert.That(window.CategoryTitle).IsEqualTo("Model");
+        await Assert.That(window.CategoryTitle).IsEqualTo("General");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         await Assert.That(window.CategoryTitle).IsEqualTo("Appearance");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
@@ -92,27 +92,46 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
         await Assert.That(store.Saves).IsEqualTo(2);
 
-        // Down to the new Appearance controls, then to the Resume toggle.
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot candidate
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right));
+        // Appearance controls: theme, tokens, sidebar, sidebarSide, sidebarWidth,
+        // mascot, candidate, pack, style, quips, locale, welcomeScene, backdrop,
+        // effects, transition.
+        for (int i = 0; i < 8; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // quips off -> ru-memes
         await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quip locale
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot pack
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // resume toggle
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        await Assert.That(controller.Current.ResumeCwd).IsTrue();
-        await Assert.That(store.Saves).IsEqualTo(4);
+        await Assert.That(store.Saves).IsEqualTo(3);
 
         var buffer = TestRender.Buffer(100, 30);
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("SETTINGS");
         await Assert.That(art).Contains("Appearance");
-        await Assert.That(art).Contains("[x]");
         await Assert.That(art).Contains("detailed");
+        await Assert.That(art).Contains("Welcome transition");
+        await Assert.That(art).DoesNotContain("Resume working directory");
+
+        // Resume working directory lives under General > Behavior.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Tab));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // General
+        await Assert.That(window.CategoryTitle).IsEqualTo("General");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
+        for (int i = 0; i < 3; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // model, provider, agent
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.ResumeCwd).IsTrue();
+        await Assert.That(store.Saves).IsEqualTo(4);
+
+        window.Paint(buffer, new Rect(0, 0, 100, 30));
+        art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("General");
+        await Assert.That(art).Contains("Behavior");
+        await Assert.That(art).Contains("[x] Resume working directory");
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
         await Assert.That(window.Visible).IsFalse();
@@ -128,17 +147,21 @@ public class SettingsAndOverlayTests
         window.Open();
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // tokens
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebar
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // mascot
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // auto -> 3d
+        for (int i = 0; i < 5; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // theme, tokens, sidebar, side, width
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // mascot auto -> 3d
         await Assert.That(UiSettings.ToWire(controller.Current.Mascot)).IsEqualTo("3d");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // candidate
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // pack
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // style
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // quips
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> ru-memes
         await Assert.That(UiSettings.ToWire(controller.Current.Quips)).IsEqualTo("ru-memes");
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // locale
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // pack
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // style
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Up)); // pack
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // builtin -> custom-demo
         await Assert.That(controller.Current.MascotPack).IsEqualTo("custom-demo");
         await Assert.That(controller.Current.MascotCandidate).IsEqualTo("custom:custom-demo");
@@ -152,7 +175,7 @@ public class SettingsAndOverlayTests
         var controller = new SettingsController(store, applyTheme: false);
         var window = new SettingsWindow(controller);
         window.Open();
-        string[] expected = ["Model", "Appearance", "Input & Keys", "Skills & Plugins", "Diagnostics"];
+        string[] expected = ["General", "Appearance", "Input & Keys", "Skills & Plugins", "Diagnostics"];
         var buffer = TestRender.Buffer(100, 30);
         for (int i = 0; i < expected.Length; i++)
         {
@@ -161,6 +184,44 @@ public class SettingsAndOverlayTests
             await Assert.That(art).Contains(expected[i]);
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
+    }
+
+    [Test]
+    public async Task SettingsWindow_GroupsAppearanceWithDividers_AndScrollsSmallViewport()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+
+        var viewport = new Rect(0, 0, 100, 34);
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, viewport);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("─ Theme");
+        await Assert.That(art).Contains("─ Sidebar");
+        await Assert.That(art).Contains("─ Mascot");
+        await Assert.That(art).Contains("─ Welcome");
+        await Assert.That(art).Contains("Welcome transition");
+
+        var smallViewport = new Rect(0, 0, 60, 14);
+        var smallBuffer = TestRender.Buffer(60, 14);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
+        for (int i = 0; i < 14; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        window.Paint(smallBuffer, smallViewport);
+        string smallArt = TestRender.Art(smallBuffer);
+        await Assert.That(smallArt).Contains("Welcome transition");
+        await Assert.That(smallArt).Contains("› Welcome transition");
+
+        Rect box = window.ComputeBox(smallViewport);
+        int rightX = box.X + 2 + 19 + 2;
+        await Assert.That(window.TryHandleMouse(rightX + 30, box.Y + 3 + 6)).IsTrue();
+        await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
     }
 
     [Test]

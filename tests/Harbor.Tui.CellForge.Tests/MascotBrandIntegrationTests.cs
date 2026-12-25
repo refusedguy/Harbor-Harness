@@ -334,6 +334,48 @@ public sealed class MascotBrandIntegrationTests
         await Assert.That(GridDump.Cells(fallbackBuffer)).IsNotEqualTo(GridDump.Cells(TestRender.Buffer(40, 20)));
     }
 
+    [Test]
+    public async Task MascotPanel_SettingsDimDimsKittyPng_WithoutCellFallback()
+    {
+        ChatScreen screen = BuildPanel(MascotCandidateId.Portopus);
+        MascotPanel panel = screen.Mascot!;
+        var sink = new RecordingImageSink();
+        panel.Images = sink;
+        panel.KittyMode = true;
+        panel.SuppressPaint = false;
+        panel.SuppressKitty = false;
+        panel.KittyOpacity = 1f;
+
+        var buffer = TestRender.Buffer(140, 40);
+        screen.Tree.PaintAll(buffer);
+        await Assert.That(sink.PlaceCalls).IsEqualTo(1);
+        await Assert.That(sink.LastPayload).IsNotNull();
+        byte[] full = sink.LastPayload!.ToArray();
+
+        panel.KittyOpacity = 0.35f;
+        screen.Tree.PaintAll(buffer);
+        await Assert.That(sink.PlaceCalls).IsEqualTo(2);
+        await Assert.That(sink.LastPayload).IsNotNull();
+        await Assert.That(sink.LastPayload!.AsSpan().SequenceEqual(full)).IsFalse();
+        await Assert.That(panel.SuppressPaint).IsFalse();
+        await Assert.That(panel.SuppressKitty).IsFalse();
+
+        Rect art = panel.Mascot3DRect;
+        bool hybrid = false;
+        for (int y = art.Y; y < art.Bottom; y++)
+        {
+            for (int x = art.X; x < art.Right; x++)
+            {
+                int rune = buffer.Get(x, y).Rune;
+                hybrid |= rune is MascotCell.UpperHalfBlock or MascotCell.LowerHalfBlock or MascotCell.FullBlock
+                    || (rune >= 0x258C && rune <= 0x259F)
+                    || (rune >= 0x2800 && rune <= 0x28FF);
+            }
+        }
+
+        await Assert.That(hybrid).IsFalse();
+    }
+
     private sealed class RecordingImageSink : IInlineImageSink
     {
         public bool Enabled { get; set; } = true;
