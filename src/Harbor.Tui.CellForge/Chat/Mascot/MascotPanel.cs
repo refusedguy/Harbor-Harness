@@ -751,13 +751,14 @@ public sealed class MascotPanel : Panel
             mascotHeight = Math.Max(0, Rect.Height - bubbleRows);
         }
 
-        if (innerWidth <= 0 || mascotHeight <= 0)
+        int artHeight = mascotHeight >= 6 ? mascotHeight - 1 : mascotHeight;
+        if (innerWidth <= 0 || artHeight <= 0)
         {
             return;
         }
 
         int maxCols = Math.Clamp(innerWidth, 8, 56);
-        int maxRows = Math.Clamp(mascotHeight, 4, 32);
+        int maxRows = Math.Clamp(artHeight, 4, 32);
         int rows = Math.Clamp(Math.Min(maxRows, (maxCols / 4) + 2), 4, 32);
         int cols = Math.Min(maxCols, Math.Max(8, 4 * (rows - 2)));
 
@@ -776,7 +777,9 @@ public sealed class MascotPanel : Panel
         SyncCacheRatio(engine);
         surface.Configure(Candidate, cols, rows, colorMode, reduced);
         _ = surface.Tick(ResolveNowMs(), WindowFocused);
-        surface.Paint(buffer, new Rect(innerX, top, innerWidth, mascotHeight));
+        // Leave the panel's last row clear so the dock sprite stays fully
+        // inside the viewport instead of touching the bottom edge.
+        surface.Paint(buffer, new Rect(innerX, top, innerWidth, artHeight));
     }
 
     private MascotSurface EnsureThreeDSurface(MascotCandidateId candidate, MascotColorMode colorMode, bool reduced)

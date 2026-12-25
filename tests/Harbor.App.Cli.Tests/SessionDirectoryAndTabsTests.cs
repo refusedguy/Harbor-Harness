@@ -222,6 +222,13 @@ public class SessionDirectoryAndTabsTests
     }
 
     [Test]
+    public async Task SettingsOverlay_MascotOpacity_StaysClearlyDimmed()
+    {
+        await Assert.That(ReplFrameRenderer.SettingsMascotOpacity).IsGreaterThan(0f);
+        await Assert.That(ReplFrameRenderer.SettingsMascotOpacity).IsLessThanOrEqualTo(0.15f);
+    }
+
+    [Test]
     public async Task SlashPalette_TypedSettings_OpensWindow()
     {
         using var rig = ReplTestRig.Create();
