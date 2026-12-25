@@ -110,14 +110,14 @@ internal static class ClientCatalogRpc
         }
         catch (OperationCanceledException)
         {
+            return false;
         }
         catch (Exception)
         {
             // The UI falls back to the session's local view; a catalog RPC
             // failure must never crash the command palette.
+            return false;
         }
-
-        return false;
     }
 }
 
@@ -353,13 +353,21 @@ internal sealed class ClientProviderRegistry(IHarborClient client) : IProviderRe
 ///     The attach process has no HTTP provider clients; streaming stays on the
 ///     daemon's agent loop.
 /// </summary>
-internal sealed class RemoteProviderModelClient(IHarborClient client, ProviderId providerId) : ILlmClient
+internal sealed class RemoteProviderModelClient : ILlmClient
 {
-    public ProviderId ProviderId { get; } = providerId;
+    private readonly IHarborClient _client;
+
+    internal RemoteProviderModelClient(IHarborClient client, ProviderId providerId)
+    {
+        _client = client;
+        ProviderId = providerId;
+    }
+
+    public ProviderId ProviderId { get; }
 
     public async Task<Result<IReadOnlyList<ModelInfo>>> GetModelsAsync(
         CancellationToken cancellationToken = default) =>
-        await client.ListModelsAsync(providerId.Value, cancellationToken).ConfigureAwait(false);
+        await _client.ListModelsAsync(ProviderId.Value, cancellationToken).ConfigureAwait(false);
 
     public async IAsyncEnumerable<LlmEvent> StreamAsync(
         LlmRequest request,
