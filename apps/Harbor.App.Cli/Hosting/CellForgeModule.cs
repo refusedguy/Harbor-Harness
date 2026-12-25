@@ -246,7 +246,7 @@ internal static class CellForgeModule
         string? envMode = Environment.GetEnvironmentVariable("HARBOR_MASCOT_MODE");
         if (!string.IsNullOrWhiteSpace(envMascot) || !string.IsNullOrWhiteSpace(envMode))
         {
-            return MascotModeEnv.Resolve(envMascot, envMode);
+            return ParseMascotEnv(envMascot, envMode);
         }
 
         return configured switch
@@ -256,6 +256,27 @@ internal static class CellForgeModule
             MascotDisplay.Off => MascotMode.Off,
             MascotDisplay.Footer or MascotDisplay.Compact => MascotMode.Footer,
             _ => MascotModeEnv.ResolveAuto(),
+        };
+    }
+
+    private static MascotMode ParseMascotEnv(string? envMascot, string? envMode)
+    {
+        string? primary = string.IsNullOrWhiteSpace(envMascot) ? null : envMascot.Trim().ToLowerInvariant();
+        if (primary == "off")
+        {
+            return MascotMode.Off;
+        }
+
+        string? overrideMode = string.IsNullOrWhiteSpace(envMode) ? null : envMode.Trim().ToLowerInvariant();
+        return (overrideMode ?? primary) switch
+        {
+            "off" => MascotMode.Off,
+            "auto" => MascotModeEnv.ResolveAuto(),
+            "panel" or "3d" => MascotMode.Panel,
+            "kitty" => MascotMode.Kitty,
+            "compact" => MascotMode.Compact,
+            "footer" => MascotMode.Footer,
+            _ => MascotMode.Footer,
         };
     }
 
