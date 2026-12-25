@@ -254,7 +254,7 @@ public class SlashPanelsCommandTests
 
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
-        await Assert.That(token.Detail).Contains("visible");
+        await Assert.That(token.Detail).Contains("focused");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
@@ -524,6 +524,7 @@ public class SlashPanelsCommandTests
     public async Task Panels_Enter_OnWelcome_OpensFocusedPanelInWorkspaceLayout_AndClosesItBackToWelcome()
     {
         using var rig = ReplTestRig.Create();
+        rig.Runner.EnableWelcomeSplash("model: test-model");
 
         await RenderAsync(rig);
         await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
@@ -562,7 +563,6 @@ public class SlashPanelsCommandTests
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
-        await Assert.That(rig.Screen.Toasts.Count).IsGreaterThan(0);
 
         await RenderAsync(rig);
         await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
@@ -588,7 +588,7 @@ public class SlashPanelsCommandTests
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Logs");
 
         // Opening another panel focuses it and swaps the single dock slot.
-        await CommitPanelsSelectionAsync(rig, "todo", "todo-list");
+        await CommitPanelsSelectionAsync(rig, "todo-list", "todo-list");
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
@@ -603,7 +603,7 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem todo = rig.Runner._palette.Results.Single(i => i.Id == "todo-list");
         await Assert.That(todo.Detail).Contains("focused");
-        PaletteKeys.Type(rig.Runner._palette, "todo");
+        PaletteKeys.Type(rig.Runner._palette, "todo-list");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         var pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();

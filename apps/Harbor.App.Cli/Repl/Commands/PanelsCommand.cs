@@ -1,7 +1,6 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Panels;
-using Harbor.Ui.Framework.Services;
 using Harbor.Ui.Framework.State;
 
 namespace Harbor.App.Cli.Repl.Commands;
@@ -82,13 +81,6 @@ internal sealed class PanelsCommand : IReplCommand
         }
 
         host.Palette.Hide();
-        if (host.Screen is { } screen)
-        {
-            screen.Toasts.Show(
-                $"Panel {selected.Title} {(wasHidden ? "opened" : "closed")}",
-                wasHidden ? ToastKind.Success : ToastKind.Info);
-        }
-
         host.WakeUp();
         return Task.CompletedTask;
     }
