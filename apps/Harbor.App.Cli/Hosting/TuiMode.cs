@@ -3,6 +3,7 @@ using System.Text.Json;
 using Harbor.Abstractions.Env;
 using Harbor.Abstractions.Filesystem;
 using Harbor.App.Cli.Commands;
+using Harbor.Application.Configuration;
 using Harbor.Hosting;
 using Harbor.Ui.Framework.Diagnostics;
 namespace Harbor.App.Cli.Hosting;
@@ -81,7 +82,10 @@ internal static class TuiMode
     ///     One-shot commands (<c>ask</c>, <c>providers</c>, <c>sessions</c>, …)
     ///     always return <see langword="false" /> regardless of <c>HARBOR_TUI</c>.
     /// </remarks>
-    public static bool WillEnterInteractiveTui(string[] args)
+    public static bool WillEnterInteractiveTui(string[] args) =>
+        WillEnterInteractiveTui(args, IsInteractiveTerminal());
+
+    internal static bool WillEnterInteractiveTui(string[] args, bool interactiveTerminal)
     {
         // Server mode (HARBOR_MODE=ipc-server: `harbor serve`, the systemd
         // unit) never enters a TUI, whatever the args look like. Without this
@@ -103,7 +107,7 @@ internal static class TuiMode
         string resolvedTuiId = ResolveTuiId();
         if (!IsInteractiveTuiId(resolvedTuiId))
             return false;
-        if (IsCellForgeId(resolvedTuiId) && !IsCellForgeSelected())
+        if (IsCellForgeId(resolvedTuiId) && !IsCellForgeSelected(interactiveTerminal))
             return false;
         return true;
     }
@@ -176,8 +180,9 @@ internal static class TuiMode
     ///     (written by <c>/tui</c>). Every compiled backend id is honored, and
     ///     the legacy <c>consoleex</c> alias resolves to canonical
     ///     <c>cellforge</c>. When no source selects a compiled backend, falls
-    ///     back to CellForge (the interactive TTY default); explicit
-    ///     <c>plain</c>/<c>ansi</c> selections still win, and the runtime
+    ///     back to CellForge (the interactive TTY default). Marked explicit
+    ///     <c>plain</c>/<c>ansi</c> selections (or <c>HARBOR_TUI</c>) still win,
+    ///     unmarked legacy line defaults migrate to CellForge, and the runtime
     ///     raw-mode probe falls back to the line REPL on a non-TTY.
     /// </summary>
     public static string ResolveTuiId() =>
@@ -205,11 +210,16 @@ internal static class TuiMode
 
         // CE-4: HarborConfig (~/.harbor/config.json) persists the `/tui`
         // selection under `tui`. Honor every compiled backend id there, not
-        // just the CellForge alias pair, so a selected plain/ansi/Spectre
-        // backend survives restart; unknown ids still fall through to the
-        // default below (the backend registry owns the fallback warning).
-        string? harborConfigTui = TryReadHarborConfigTui();
+        // just the CellForge alias pair, so a selected plain/ansi backend
+        // survives restart. Legacy builds wrote the old default "ansi" (or
+        // "plain") on every save without recording a choice; an unmarked
+        // line-mode value is migrated to the interactive default, while a
+        // marked selection (`tuiExplicit: true`) still wins. Unknown ids
+        // fall through to the default below (the backend registry owns the
+        // fallback warning).
+        (string? harborConfigTui, bool harborConfigTuiExplicit) = TryReadHarborConfigTuiSelection();
         if (!string.IsNullOrWhiteSpace(harborConfigTui)
+            && (harborConfigTuiExplicit || !PresentationConfig.IsLegacyLineDefaultTui(harborConfigTui))
             && CanonicalBackendIdOrNull(harborConfigTui) is { } canonicalConfigTui)
         {
             id = canonicalConfigTui;
@@ -252,29 +262,33 @@ internal static class TuiMode
     }
 
     /// <summary>
-    ///     Best-effort read of <c>tui</c> directly from
-    ///     <c>~/.harbor/config.json</c>. Returns <see langword="null" /> if the
-    ///     file is missing or unreadable. Mirrors
+    ///     Best-effort read of <c>tui</c> and its <c>tuiExplicit</c> marker
+    ///     directly from <c>~/.harbor/config.json</c>. Returns
+    ///     <see langword="null" />/<see langword="false" /> if the file is
+    ///     missing or unreadable. Mirrors
     ///     <see cref="TryReadDefaultTuiFromConfig" />: pre-DI, never throws.
     /// </summary>
-    private static string? TryReadHarborConfigTui()
+    private static (string? Tui, bool Explicit) TryReadHarborConfigTuiSelection()
     {
         try
         {
             string path = Path.Combine(HarborPaths.GetHarborHome(), "config.json");
             if (!File.Exists(path))
-                return null;
+                return (null, false);
             string json = File.ReadAllText(path);
             using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.TryGetProperty("tui", out var el)
-                   && el.ValueKind == JsonValueKind.String
+            string? tui = doc.RootElement.TryGetProperty("tui", out var el)
+                          && el.ValueKind == JsonValueKind.String
                 ? el.GetString()
                 : null;
+            bool isExplicit = doc.RootElement.TryGetProperty("tuiExplicit", out var explicitEl)
+                              && explicitEl.ValueKind == JsonValueKind.True;
+            return (tui, isExplicit);
         }
         catch
         {
             // Best-effort — never block logging setup on a config-read failure.
-            return null;
+            return (null, false);
         }
     }
 
@@ -287,11 +301,13 @@ internal static class TuiMode
     ///     CellForge is not gated by <c>HARBOR_WITH_SPECTRE_TUI</c> — it lives
     ///     in <c>src/Harbor.Tui.CellForge</c> and is always compiled in.
     /// </summary>
-    public static bool IsCellForgeSelected()
+    public static bool IsCellForgeSelected() => IsCellForgeSelected(IsInteractiveTerminal());
+
+    internal static bool IsCellForgeSelected(bool interactiveTerminal)
     {
         if (TryResolveExplicitTui(out string selected))
             return IsCellForgeId(selected);
-        return IsInteractiveTerminal();
+        return interactiveTerminal;
     }
 
     /// <summary>
