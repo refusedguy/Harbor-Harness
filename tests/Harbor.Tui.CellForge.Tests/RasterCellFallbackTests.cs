@@ -209,6 +209,68 @@ public sealed class RasterCellFallbackTests
     }
 
     [Test]
+    public async Task HalfBlock_StrongEdgeDoesNotCreatePaleFringe()
+    {
+        // Dark silhouette outline plus a bright rim clipped to the block border:
+        // detail weighting used to turn this mixed 4x4 block into a pale grey cell.
+        var source = new Canvas(4, 8);
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                bool rim = y < 4 && x == 3;
+                source.SetPixel(x, y, rim ? 0xFFF0EEE4u : 0xFF0A141Eu);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
+        await Assert.That(luma).IsLessThan(80);
+    }
+
+    [Test]
+    public async Task HalfBlock_StrongEdgeFollowsDominantSide()
+    {
+        var brightMajority = new Canvas(4, 8);
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                bool dark = y < 4 && x == 0;
+                brightMajority.SetPixel(x, y, dark ? 0xFF0A141Eu : 0xFFC8CDD2u);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(brightMajority, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
+        await Assert.That(luma).IsGreaterThan(150);
+    }
+
+    [Test]
+    public async Task HalfBlock_StrongEdgeTiePrefersDarkOutline()
+    {
+        var source = new Canvas(4, 8);
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 4; x++)
+            {
+                bool rim = y < 4 && x >= 2;
+                source.SetPixel(x, y, rim ? 0xFFDADDD8u : 0xFF0A141Eu);
+            }
+        }
+
+        var dest = new EngineCells.ScreenBuffer(1, 1);
+        new SceneCellAdapter().RenderCanvas(source, dest, new EngineCells.Rect(0, 0, 1, 1), CellFallbackOptions.Default);
+        uint fg = dest.Get(0, 0).Fg;
+        int luma = (((int)(byte)(fg >> 16) * 299) + ((int)(byte)(fg >> 8) * 587) + ((int)(byte)fg * 114)) / 1000;
+        await Assert.That(luma).IsLessThan(80);
+    }
+
+    [Test]
     public async Task NonTrueColor_Uses256GrayRampWithDithering()
     {
         var source = new Canvas(32, 16);
