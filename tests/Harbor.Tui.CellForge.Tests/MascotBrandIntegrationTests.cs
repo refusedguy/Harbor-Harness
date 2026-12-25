@@ -352,13 +352,21 @@ public sealed class MascotBrandIntegrationTests
         await Assert.That(sink.LastPayload).IsNotNull();
         byte[] full = sink.LastPayload!.ToArray();
 
-        panel.KittyOpacity = 0.35f;
+        await Assert.That(panel.Rect.Height).IsGreaterThan(0);
+        await Assert.That(sink.LastRect.Bottom).IsLessThan(panel.Rect.Bottom);
+        await Assert.That(sink.LastRect.Right).IsLessThanOrEqualTo(panel.Rect.Right);
+        await Assert.That(sink.LastRect.X).IsGreaterThanOrEqualTo(panel.Rect.X);
+        await Assert.That(sink.LastRect.Y).IsGreaterThanOrEqualTo(panel.Rect.Y);
+
+        panel.KittyOpacity = 0.10f;
         screen.Tree.PaintAll(buffer);
         await Assert.That(sink.PlaceCalls).IsEqualTo(2);
         await Assert.That(sink.LastPayload).IsNotNull();
         await Assert.That(sink.LastPayload!.AsSpan().SequenceEqual(full)).IsFalse();
         await Assert.That(panel.SuppressPaint).IsFalse();
         await Assert.That(panel.SuppressKitty).IsFalse();
+        await Assert.That(sink.LastRect.Bottom).IsLessThan(panel.Rect.Bottom);
+        await Assert.That(sink.LastRect.Right).IsLessThanOrEqualTo(panel.Rect.Right);
 
         Rect art = panel.Mascot3DRect;
         bool hybrid = false;

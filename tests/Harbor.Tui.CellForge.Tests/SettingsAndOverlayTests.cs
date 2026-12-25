@@ -274,7 +274,8 @@ public class SettingsAndOverlayTests
             var dimmed = buffer.Get(0, 0);
             var untouched = buffer.Get(12, 3);
             await Assert.That(dimmed.Rune).IsEqualTo((int)'x');
-            await Assert.That(dimmed.Style.Fg).IsNotEqualTo(ChatPalette.Text);
+            PackedColor expectedFg = PanelFx.Lerp(ChatPalette.Bg, ChatPalette.Text, 1.0 - OverlayBackdrop.DimAlpha);
+            await Assert.That(dimmed.Style.Fg).IsEqualTo(expectedFg);
             await Assert.That(untouched.Style.Fg).IsEqualTo(ChatPalette.Text);
         }
         finally

@@ -58,8 +58,9 @@ namespace Harbor.App.Cli.Repl;
 internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 {
     // Dim the Kitty mascot beneath the Settings modal; cell fallback is dimmed
-    // by OverlayBackdrop, and the real hi-res PNG must match its backdrop.
-    private const float SettingsMascotOpacity = 0.35f;
+    // by OverlayBackdrop. The PNG alpha composites in linear light in Ghostty,
+    // so 0.10 keeps the real sprite visually as muted as the dimmed cells.
+    internal const float SettingsMascotOpacity = 0.10f;
 
     private DecscusrCursorShape.Shape? _lastCursorShape;
     private readonly WelcomeTransitionController _welcomeTransition = new();
