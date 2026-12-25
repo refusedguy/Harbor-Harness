@@ -43,6 +43,7 @@ using Harbor.Abstractions.Models;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Abstractions.Providers;
 using Harbor.Application.Configuration;
+using Harbor.Providers.Internal;
 using Harbor.Providers.OpenAiCompatible;
 using Harbor.TestKit;
 using Microsoft.Extensions.DependencyInjection;
@@ -402,6 +403,11 @@ public class OllamaProviderFactoryTests
             // the store is built over a path that does not exist.
             return new AuthStore(new JsonConfigStore(
                 Path.Combine(Path.GetTempPath(), "harbor-hosting-tests", "auth-store.json")));
+        }
+
+        if (parameterType == typeof(ConfiguredModelCatalog))
+        {
+            return new ConfiguredModelCatalog(Array.Empty<ModelInfo>());
         }
 
         return null;

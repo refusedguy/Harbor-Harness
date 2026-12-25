@@ -243,6 +243,16 @@
     <HarborWithPlugins Condition="'$(HARBOR_MINIMAL)' == 'true'">false</HarborWithPlugins>
 
     <!--
+      Native provider set. The CLI csproj declared this default only for its own
+      compilation; Harbor.Hosting is a separate ProjectReference and evaluated the
+      property as empty, so a plain `dotnet build` compiled HARBOR_WITH_ALL_PROVIDERS
+      out and registered ollama alone. The same root default the plugins flag gets
+      keeps standard builds equal to what ships.
+    -->
+    <HarborWithAllProviders Condition="'$(HarborWithAllProviders)' == '' AND '$(HARBOR_MINIMAL)' != 'true'">true</HarborWithAllProviders>
+    <HarborWithAllProviders Condition="'$(HARBOR_MINIMAL)' == 'true'">false</HarborWithAllProviders>
+
+    <!--
       Slice A (#1144): daemon on/off. Default keeps the full IPC graph
       (in-process + server + client); with-daemon=false (the build orchestrator's
       spelling carries the usual double-hyphen prefix) or HARBOR_MINIMAL drops

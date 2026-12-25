@@ -19,16 +19,45 @@ internal static class JsonProviderDiscovery
         Assembly? assembly = null,
         ISet<string>? skipIds = null)
     {
-        assembly ??= typeof(JsonProviderDiscovery).Assembly;
-        foreach (string name in FilterEmbeddedProviderNames(assembly.GetManifestResourceNames(), skipIds))
+        IReadOnlyList<Assembly> assemblies = assembly is null ? EmbeddedProviderAssemblies() : new[] { assembly };
+        var yielded = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Assembly candidate in assemblies)
         {
-            string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
-            using var stream = assembly.GetManifestResourceStream(name);
-            if (stream is null) continue;
-            using var reader = new StreamReader(stream);
-            string content = reader.ReadToEnd();
-            yield return (shortName, content);
+            foreach (string name in FilterEmbeddedProviderNames(candidate.GetManifestResourceNames(), skipIds))
+            {
+                string shortName = name.Substring(name.LastIndexOf("providers.", StringComparison.Ordinal) + "providers.".Length);
+                if (!yielded.Add(shortName)) continue;
+                using var stream = candidate.GetManifestResourceStream(name);
+                if (stream is null) continue;
+                using var reader = new StreamReader(stream);
+                string content = reader.ReadToEnd();
+                yield return (shortName, content);
+            }
         }
+    }
+
+    /// <summary>
+    ///     The assemblies that carry the <c>&lt;EmbedProviders&gt;</c> resource glob:
+    ///     the entry assembly (the CLI embeds them itself) and the PolicyConfig
+    ///     assembly whose <c>ProviderPresetCatalog</c> reads the same files, plus
+    ///     Harbor.Hosting in case a host embeds them there. Searching only
+    ///     Harbor.Hosting here was why a published binary without a sibling
+    ///     <c>providers/</c> directory registered ollama alone.
+    /// </summary>
+    private static IReadOnlyList<Assembly> EmbeddedProviderAssemblies()
+    {
+        var assemblies = new List<Assembly>(3);
+        var seen = new HashSet<Assembly>();
+        void Add(Assembly? assembly)
+        {
+            if (assembly is not null && seen.Add(assembly))
+                assemblies.Add(assembly);
+        }
+
+        Add(Assembly.GetEntryAssembly());
+        Add(typeof(ProviderPresets).Assembly);
+        Add(typeof(JsonProviderDiscovery).Assembly);
+        return assemblies;
     }
 
     internal static IEnumerable<string> FilterEmbeddedProviderNames(
@@ -84,7 +113,7 @@ internal static class JsonProviderDiscovery
                 return loaded;
         }
 
-        foreach ((string _, string content) in LoadEmbeddedProviders(Assembly.GetEntryAssembly()))
+        foreach ((string _, string content) in LoadEmbeddedProviders())
         {
             var loaded = ProviderConfig.LoadFromJson(content);
             if (loaded.IsSuccess && string.Equals(loaded.Value.Id, id, StringComparison.Ordinal))
