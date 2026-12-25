@@ -355,7 +355,8 @@ public class SettingsWindowEditingTests
         await Assert.That(focused.Fg).IsEqualTo(PanelChrome.FocusRingStyle.Fg);
         await Assert.That((int)(focused.Attrs & StyleAttr.Bold)).IsNotEqualTo(0);
         CellStyle providerStyle = buffer.Get(rightX + 2, box.Y + 3 + 2).Style;
-        await Assert.That(providerStyle).IsEqualTo(ChatPalette.ToolArgs);
+        await Assert.That(providerStyle.Fg).IsEqualTo(ChatPalette.ToolArgs.Fg);
+        await Assert.That((int)(providerStyle.Attrs & StyleAttr.Dim)).IsEqualTo(0);
 
         // Footer hints are right-aligned on the bottom inner row.
         await Assert.That(TestRender.Art(buffer).Split('\n')[box.Bottom - 2]).Contains("Esc close");

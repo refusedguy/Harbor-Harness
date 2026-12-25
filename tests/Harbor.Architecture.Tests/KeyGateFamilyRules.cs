@@ -357,6 +357,9 @@ public class KeyGateFamilyRules
         // families by state, the same split QuestionFormView documents.
         new("SettingsPanel(navigation)", KeyGateFamily.Command, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
         new("SettingsPanel(editing)", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge.Primitives/Generic/Widgets/SettingsPanel.cs"),
+        // SettingsWindow routes navigation commands and, while a model/provider/
+        // agent value editor is open, types into its draft with AcceptsTypedChar.
+        new("SettingsWindow", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Widgets/SettingsWindow.cs"),
         // AnchoredMenu (#2377): arrows/vim keys navigate, Right/Left open and
         // close submenus, Enter activates, Alt+mnemonic fires a hotkey slot.
         // No text buffer, no fuzzy query, and Shift/chords are refused.
