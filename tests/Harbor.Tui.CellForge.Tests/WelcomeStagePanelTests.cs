@@ -21,6 +21,7 @@ public sealed class WelcomeStagePanelTests
     public void RestoreGlobals()
     {
         MotionPreference.SetOverrideForTests(false);
+        HarborWordmark.SetOverrideForTests(null);
         ChatPalette.UnpinFrame();
         TerminalColorPalette.Apply(HarborTheme.HarborDark);
     }
@@ -116,12 +117,12 @@ public sealed class WelcomeStagePanelTests
             await Assert.That(Math.Abs(left - right) <= 1).IsTrue();
             await Assert.That(layout.Logo.Bottom <= layout.Card.Y).IsTrue();
             string art = TestRender.Art(buffer);
-            if (layout.Logo.Width >= 29 && layout.Logo.Height >= 3)
+            if (layout.Logo.Width >= 42 && layout.Logo.Height >= 4)
             {
                 await Assert.That(art).DoesNotContain("HARBOR");
                 Rect logoPaint = panel.InputCard.LastLogoPaint;
-                await Assert.That(logoPaint.Width).IsEqualTo(29);
-                await Assert.That(logoPaint.Height).IsEqualTo(3);
+                await Assert.That(logoPaint.Width).IsEqualTo(42);
+                await Assert.That(logoPaint.Height).IsEqualTo(4);
                 await Assert.That(logoPaint.X >= layout.Logo.X && logoPaint.Right <= layout.Logo.Right).IsTrue();
                 await Assert.That(logoPaint.Y >= layout.Logo.Y && logoPaint.Bottom <= layout.Logo.Bottom).IsTrue();
                 bool halfBlock = false;
@@ -156,8 +157,8 @@ public sealed class WelcomeStagePanelTests
         ScreenBuffer second = PaintStage(panel, 150, 40, WelcomeSceneId.BeaconHeart, 9876, reduced: true, composer);
         WelcomeOverlayLayout layout = panel.LastLayout;
         Rect logo = panel.InputCard.LastLogoPaint;
-        await Assert.That(logo.Width).IsEqualTo(29);
-        await Assert.That(logo.Height).IsEqualTo(3);
+        await Assert.That(logo.Width).IsEqualTo(42);
+        await Assert.That(logo.Height).IsEqualTo(4);
         await Assert.That(logo.X >= layout.Logo.X && logo.Right <= layout.Logo.Right).IsTrue();
         await Assert.That(logo.Y >= layout.Logo.Y && logo.Bottom <= layout.Logo.Bottom).IsTrue();
         await Assert.That(CellsEqual(first, second, logo)).IsTrue();
