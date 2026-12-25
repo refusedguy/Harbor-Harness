@@ -461,11 +461,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host._palette.Visible)
         {
-            int w = Math.Clamp(cols - 8, 20, 56);
-            int h = Math.Min(host._palette.Results.Count + 5, Math.Max(5, rows - 4));
-            int x = Math.Max(0, (cols - w) / 2);
-            int y = Math.Max(0, (rows - h) / 3);
-            host._palette.Paint(host.ScreenSession.PaintBuffer, new Rect(x, y, w, h));
+            host._palette.Paint(host.ScreenSession.PaintBuffer, PaletteRect(cols, rows));
         }
 
         if (host.ScreenSession.Hyperlinks.Enabled)
@@ -657,11 +653,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host._palette.Visible && rows > 0)
         {
-            int w = Math.Clamp(cols - 8, 20, 56);
-            int h = Math.Min(host._palette.Results.Count + 5, Math.Max(5, rows - 4));
-            int x = Math.Max(0, (cols - w) / 2);
-            int y = Math.Max(0, (rows - h) / 3);
-            host.ScreenSession.Damage(new Rect(x, y, w, h));
+            host.ScreenSession.Damage(PaletteRect(cols, rows));
         }
 
         for (int i = 0; i < fxCount; i++)
@@ -679,11 +671,8 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         RegisterDamageRegion(tracker, ChatScreen.MascotId, mascotRect);
         if (host._palette.Visible && rows > 0)
         {
-            int w = Math.Clamp(cols - 8, 20, 56);
-            int h = Math.Min(host._palette.Results.Count + 5, Math.Max(5, rows - 4));
-            int x = Math.Max(0, (cols - w) / 2);
-            int y = Math.Max(0, (rows - h) / 3);
-            tracker.Register("palette", new EngineCells.Rect(x, y, w, h));
+            Rect paletteRect = PaletteRect(cols, rows);
+            tracker.Register("palette", new EngineCells.Rect(paletteRect.X, paletteRect.Y, paletteRect.Width, paletteRect.Height));
         }
 
         var ids = host._damageIdScratch;
@@ -708,6 +697,17 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
                 host.ScreenSession.Damage(new Rect(h.X, h.Y, h.Width, h.Height));
             }
         }
+    }
+
+    private Rect PaletteRect(int cols, int rows)
+    {
+        int maxWidth = Math.Min(Math.Max(1, cols), Math.Max(8, cols - 8));
+        int w = Math.Min(host._palette.FitWidth(maxWidth), Math.Max(1, cols));
+        int h = Math.Min(host._palette.PreferredHeight, Math.Max(5, rows - 4));
+        h = Math.Min(h, Math.Max(1, rows));
+        int x = Math.Max(0, (cols - w) / 2);
+        int y = Math.Max(0, (rows - h) / 3);
+        return new Rect(x, y, w, h);
     }
 
     private static void RegisterDamageRegion(
