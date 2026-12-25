@@ -360,6 +360,52 @@ public sealed class MascotStyleMixTests
         }
     }
 
+    [Test]
+    public async Task IdleSealRim_IsMutedBlueGrey_AndDoesNotReadAsWhiteOutline()
+    {
+        MascotColor idleRim = MascotPalette.RimColor(MascotVisualState.Idle);
+        (byte r, byte g, byte b) = idleRim.RgbChannels;
+        uint rimRgb = idleRim.Raw & 0x00FF_FFFFu;
+        await Assert.That(idleRim).IsNotEqualTo(MascotPalette.White);
+        await Assert.That(b).IsGreaterThan(r);
+        await Assert.That(Math.Max(r, Math.Max(g, b))).IsLessThan(190);
+
+        Vector3 litRimNormal = Vector3.Normalize(new Vector3(0.438f, 0.700f, 0f));
+        Vector3[] sealBases =
+        [
+            new Vector3(0.42f, 0.56f, 0.68f),
+            new Vector3(0.86f, 0.89f, 0.86f),
+        ];
+        foreach (Vector3 baseColor in sealBases)
+        {
+            uint litShade = MascotStyleMix.Shade(RimShadeInput(litRimNormal, baseColor, rimRgb));
+            await Assert.That(MaxChannel(litShade)).IsLessThan(190);
+        }
+
+        Vector3 darkRimNormal = Vector3.Normalize(new Vector3(0.9799f, 0f, 0.2f));
+        uint darkShade = MascotStyleMix.Shade(RimShadeInput(
+            darkRimNormal,
+            new Vector3(0.42f, 0.56f, 0.68f) * MascotStyleKit.CelLevel(0),
+            rimRgb));
+        await Assert.That(IsNearWhite(darkShade & 0x00FF_FFFFu)).IsFalse();
+        await Assert.That(Channel(darkShade, 0)).IsLessThan(150);
+    }
+
+    private static MascotShadeInput RimShadeInput(Vector3 normal, Vector3 baseColor, uint rimRgb) => new()
+    {
+        BaseColor = baseColor,
+        Normal = normal,
+        RimRgb = rimRgb,
+        Gloss = 9f,
+        SpecularStrength = 0.18f,
+        Brightness = 1f,
+        Emissive = false,
+        PixelX = 0,
+        PixelY = 0,
+        Time = 0.6f,
+        State = MascotVisualState.Idle,
+    };
+
     private static MascotShadeInput CreateShadeInput(float lit, int x, int y)
     {
         float diffuse = (lit - 0.12f) / 0.88f;
@@ -460,6 +506,9 @@ public sealed class MascotStyleMixTests
     }
 
     private static int Channel(uint argb, int shift) => (int)((argb >> shift) & 0xFFu);
+
+    private static int MaxChannel(uint argb) =>
+        Math.Max(Channel(argb, 16), Math.Max(Channel(argb, 8), Channel(argb, 0)));
 
     private static long ChannelDelta(uint a, uint b)
     {
