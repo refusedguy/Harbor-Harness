@@ -141,7 +141,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// <summary>
     /// <c>/</c> slash palette: every runnable slash command as
     /// <c>/name</c> plus one concise description, grouped by registry
-    /// section, with no shortcut column.
+    /// section, with no shortcut column. It uses the compact anchored
+    /// presentation so the picker sits above the composer instead of
+    /// covering the screen.
     /// </summary>
     internal void OpenSlashPalette()
     {
@@ -200,7 +202,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             "slash",
             items,
             OnCommitAsync: (item, frameCt) => ExecutePaletteItemAsync(item, frameCt),
-            PreserveOrder: true));
+            PreserveOrder: true,
+            Compact: true));
     }
 
     internal void ToggleVimMode()

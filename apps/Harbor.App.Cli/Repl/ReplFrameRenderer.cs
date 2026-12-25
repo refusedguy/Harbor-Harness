@@ -699,8 +699,18 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         }
     }
 
-    private Rect PaletteRect(int cols, int rows)
+    internal Rect PaletteRect(int cols, int rows)
     {
+        if (cols <= 0 || rows <= 0)
+        {
+            return default;
+        }
+
+        if (host._palette.IsCompact)
+        {
+            return CompactPaletteRect(cols, rows);
+        }
+
         int maxWidth = Math.Min(Math.Max(1, cols), Math.Max(8, cols - 8));
         int w = Math.Min(host._palette.FitWidth(maxWidth), Math.Max(1, cols));
         int h = Math.Min(host._palette.PreferredHeight, Math.Max(5, rows - 4));
@@ -708,6 +718,48 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         int x = Math.Max(0, (cols - w) / 2);
         int y = Math.Max(0, (rows - h) / 3);
         return new Rect(x, y, w, h);
+    }
+
+    /// <summary>
+    /// Anchored compact picker: centered over the composer (or the welcome
+    /// input card while the composer is hidden) and flush above its top edge.
+    /// Width follows the composer and height stays within the rows above it,
+    /// so the picker never covers the input.
+    /// </summary>
+    private Rect CompactPaletteRect(int cols, int rows)
+    {
+        Rect anchor = PaletteAnchor(cols, rows);
+        int maxWidth = Math.Min(cols, Math.Max(1, anchor.Width));
+        int width = Math.Min(host._palette.FitWidth(maxWidth), maxWidth);
+        int maxHeight = Math.Min(rows, Math.Max(0, anchor.Y));
+        int height = Math.Min(host._palette.PreferredHeight, maxHeight);
+        int x = anchor.X + Math.Max(0, (anchor.Width - width) / 2);
+        x = Math.Clamp(x, 0, Math.Max(0, cols - width));
+        int y = Math.Clamp(anchor.Y - height, 0, Math.Max(0, rows - height));
+        return new Rect(x, y, width, height);
+    }
+
+    private Rect PaletteAnchor(int cols, int rows)
+    {
+        Rect composer = host.Screen.Composer.Rect;
+        if (composer.Width > 0 && composer.Height > 0)
+        {
+            return composer;
+        }
+
+        WelcomeOverlayLayout layout = host.Screen.Timeline.Stage.LastLayout;
+        if (layout.IsValid)
+        {
+            return layout.Card;
+        }
+
+        WelcomeOverlayLayout computed = WelcomeInputCard.ComputeLayout(new Rect(0, 0, cols, rows), host._composer);
+        if (computed.IsValid)
+        {
+            return computed.Card;
+        }
+
+        return new Rect(0, Math.Max(0, rows - 4), Math.Max(1, cols), Math.Max(1, Math.Min(4, rows)));
     }
 
     private static void RegisterDamageRegion(
