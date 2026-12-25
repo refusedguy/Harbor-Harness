@@ -166,9 +166,66 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Dispatch a tab/session message and run any session-switch effect it emits.</summary>
     internal void DispatchTabMessage(AppMsg msg)
     {
+        int tabsBefore = _replStore.State.Chat.TabStrip.Tabs.Length;
         TuiEffect effect = _replStore.Dispatch(msg);
         RunTabEffect(effect);
+        HandleTabStripAfterMutation(tabsBefore);
         _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>Keep a closed last tab from leaving an empty workspace behind.</summary>
+    internal void HandleTabStripAfterMutation(int tabsBefore)
+    {
+        if (tabsBefore > 0 && _replStore.State.Chat.TabStrip.Tabs.Length == 0)
+        {
+            RecoverFromLastTabClosed();
+        }
+    }
+
+    private void RecoverFromLastTabClosed()
+    {
+        if (core.Agent.IsRunning())
+        {
+            RestoreCurrentSessionTab();
+            Bridge.AppendSystemLine("⚠ Cannot close the last session while running");
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (optional.SessionStore is null)
+        {
+            RestoreCurrentSessionTab();
+            Bridge.AppendSystemLine("⇄ session storage unavailable — keeping the current session");
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        TaskFireAndForget.Forget(
+            RecoverToFreshSessionAsync(),
+            ex => CellForgeReplRunnerLog.TabStripEffectFailed(core.Logger, ex));
+    }
+
+    private async Task RecoverToFreshSessionAsync()
+    {
+        await new NewSessionCommand()
+            .ExecuteAsync(new ReplCommandContext(this, "new"), CancellationToken.None)
+            .ConfigureAwait(false);
+        if (_replStore.State.Chat.TabStrip.Tabs.Length == 0)
+        {
+            RestoreCurrentSessionTab();
+            _wake.Writer.TryWrite(null);
+        }
+    }
+
+    private void RestoreCurrentSessionTab()
+    {
+        // Ignore OpenTab's ActivateSession effect: this session is already
+        // bound, so switching would only announce a no-op.
+        _ = _replStore.Dispatch(new ChatAppMsg.OpenTab(
+            new SessionTab(
+                SessionId.Create(SessionModel.Id),
+                SessionTabLabel.Format(SessionModel.Id, SessionModel.Directory),
+                WorkingDirectory: SessionModel.Directory)));
     }
 
     internal void RunTabEffect(TuiEffect effect)

@@ -1191,6 +1191,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // action still dual-writes to the store as before.
                 if (resolved != ChatAction.Abort || host._composer.Buffer.IsEmpty)
                 {
+                    int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
                     var effect = host._replStore.Dispatch(new AppMsg.KeyInput(resolved, uiKey));
                     // The one exception to the sink-the-effect rule above: the strip
                     // actions are effect-driven, because the reducer resolves the
@@ -1198,6 +1199,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     // effect here would make Ctrl+Tab and Ctrl+W look like no-ops.
                     if (effect is TuiEffect.ActivateSession or TuiEffect.RequestOpenSession)
                         host.RunTabEffect(effect);
+                    if (resolved == ChatAction.CloseTab)
+                        host.HandleTabStripAfterMutation(tabsBefore);
                 }
             }
         }
