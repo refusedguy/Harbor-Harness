@@ -301,8 +301,8 @@ public class PaletteCatalogTests
         var palette = new CommandPaletteView();
         palette.ShowDefaultCatalog();
 
-        var buffer = TestRender.Buffer(60, 24);
-        palette.Paint(buffer, new Rect(2, 1, 56, 20));
+        var buffer = TestRender.Buffer(60, 36);
+        palette.Paint(buffer, new Rect(2, 1, 56, 32));
         string art = TestRender.Art(buffer);
 
         await Assert.That(art).Contains("/agent");

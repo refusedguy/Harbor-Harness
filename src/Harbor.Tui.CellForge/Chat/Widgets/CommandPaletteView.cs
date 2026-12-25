@@ -820,7 +820,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 // Second plan: the item detail (short id, status, …) dimmed
                 // after the title when space remains. It is clipped to the
                 // content column so it never paints over the shortcut column.
-                if (!string.IsNullOrEmpty(detail) && !titleCut && contentW - titleCells > ShortcutGap)
+                if (!string.IsNullOrEmpty(detail) && !titleCut && contentW > titleCells)
                 {
                     string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
                     buffer.SetText(rect.X + 1 + titleCells, y, suffix, detailStyle);
