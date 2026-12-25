@@ -201,6 +201,33 @@ public sealed class TransitionTests
     }
 
     [Test]
+    public async Task NamedStyles_ProduceDistinctMidFrames()
+    {
+        WelcomeTransitionStyle[] styles = [.. Enum.GetValues<WelcomeTransitionStyle>()];
+        var mids = new HashSet<string>();
+        foreach (WelcomeTransitionStyle style in styles)
+        {
+            ScreenSession session = NewSession(40, 12, out _);
+            FillPaint(session.PaintBuffer, 'W', PackedColor.Rgb(200, 200, 200), PackedColor.Rgb(20, 25, 35));
+            Engine.ScreenBuffer welcome = Solid(40, 12, 'A', Engine.PackedColor.Rgb(10, 20, 30).Value);
+            var controller = new WelcomeTransitionController();
+            long now = 1000;
+            session.SetDeltaClock(() => now);
+            await Assert.That(controller.Begin(session, welcome, Layout(40, 12), reducedMotion: false, durationMs: 600f, style: style)).IsTrue().Because(style.ToString());
+            session.BeginFrame();
+            session.FlushFrame();
+            now += 284;
+            session.BeginFrame();
+            session.FlushFrame();
+            string mid = Dump(session.Back);
+            await Assert.That(mid).IsNotEqualTo(Dump(welcome)).Because(style.ToString());
+            mids.Add(mid);
+        }
+
+        await Assert.That(mids.Count).IsEqualTo(styles.Length);
+    }
+
+    [Test]
     public async Task ReducedMotion_IsImmediateStaticSwap()
     {
         ScreenSession session = NewSession(40, 12, out _);

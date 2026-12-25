@@ -70,9 +70,6 @@ public sealed class WelcomeTransitionController
     private bool _active;
     private float _durationMs = DefaultDurationMs;
     private WelcomeTransitionStyle _style = WelcomeTransitionStyle.Defocus;
-    private WelcomeTransitionLayout _layout;
-    private uint[] _softTop = [];
-    private uint[] _softBottom = [];
     private static readonly byte[] Bayer4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
     /// <summary>Creates an idle controller with its reusable snapshot buffer.</summary>
@@ -158,7 +155,6 @@ public sealed class WelcomeTransitionController
         Cancel(session);
 
         _style = style;
-        _layout = layout;
         LastWasReducedMotion = reducedMotion;
         _durationMs = reducedMotion ? ReducedMotionDurationMs : ClampDuration(durationMs ?? DefaultDurationMs);
         _crossfade.Timer.Ease = Ease.SineInOut;
@@ -172,7 +168,6 @@ public sealed class WelcomeTransitionController
         }
 
         _crossfade.Capture(welcomeSnapshotSource);
-        SoftenBackground();
         Completed = false;
         _active = true;
         _batch = session.PreDiffEffects;
@@ -235,9 +230,17 @@ public sealed class WelcomeTransitionController
         }
 
         uint bgRaw = ChatPalette.Bg.Value;
-        EngineCells.Cell blank = EngineCells.Cell.FromRaw(' ', bgRaw, bgRaw, 0, EngineCells.Cell.Narrow);
+        uint accentRaw = ChatPalette.Accent.Value;
         int cols = snapshot.Cols;
         int rows = snapshot.Rows;
+        float midX = cols * 0.5f;
+        float midY = rows * 0.5f;
+        float halfWidth = cols * 0.25f;
+        float halfHeight = rows * 0.5f;
+        float irisMax = MathF.Max(1e-4f, MathF.Sqrt((halfWidth * halfWidth) + (halfHeight * halfHeight)));
+        int slideShift = _style == WelcomeTransitionStyle.Slide ? (int)MathF.Round(p * rows) : 0;
+        int wipeScanX = _style == WelcomeTransitionStyle.Wipe ? (int)MathF.Floor(p * cols) : -1;
+
         for (int y = clipped.Y; y < clipped.Bottom; y++)
         {
             for (int x = clipped.X; x < clipped.Right; x++)
@@ -248,232 +251,73 @@ public sealed class WelcomeTransitionController
                     continue;
                 }
 
-                float welcomeFade;
-                float workspaceFade;
-                if (_style == WelcomeTransitionStyle.Defocus)
+                if (_style == WelcomeTransitionStyle.Slide)
                 {
-                    // Overlap a fast welcome fade-out with the workspace reveal
-                    // so the canvas never sits empty between them.
-                    welcomeFade = Phase(p, 0f, 0.42f);
-                    workspaceFade = Phase(p, 0.12f, 1f);
-                }
-                else
-                {
-                    float fx = cols > 1 ? x / (float)(cols - 1) : 0f;
-                    float fy = rows > 1 ? y / (float)(rows - 1) : 0f;
-                    switch (_style)
+                    int sourceY = y + slideShift;
+                    if (sourceY < rows)
                     {
-                        case WelcomeTransitionStyle.Dissolve:
-                        {
-                            EngineCells.Cell snapCell = SnapshotCell(snapshot, x, y);
-                            bool textCell = IsOverlayCell(x, y)
-                                || (snapCell.Rune != 0x20 && !IsSceneGlyph(snapCell.Rune))
-                                || (dest.Rune != 0x20 && !IsSceneGlyph(dest.Rune));
-                            float local;
-                            if (textCell)
-                            {
-                                local = p;
-                            }
-                            else
-                            {
-                                float threshold = (Bayer4[((y & 3) * 4) + (x & 3)] + 0.5f) / 16f;
-                                local = Math.Clamp((p * 1.35f) - (threshold * 0.35f), 0f, 1f);
-                            }
+                        dest = SnapshotCell(snapshot, x, sourceY);
+                    }
 
-                            welcomeFade = Phase(local, 0f, 0.45f);
-                            workspaceFade = Phase(local, 0.22f, 1f);
-                            break;
-                        }
-                        case WelcomeTransitionStyle.Wipe:
+                    continue;
+                }
+
+                float local;
+                bool accent = false;
+                int accentGlyph = 0;
+                switch (_style)
+                {
+                    case WelcomeTransitionStyle.Defocus:
+                        local = p;
+                        break;
+                    case WelcomeTransitionStyle.Dissolve:
+                    {
+                        int blockX = (x >> 1) & 3;
+                        int blockY = (y >> 1) & 3;
+                        float threshold = (Bayer4[(blockY * 4) + blockX] + 0.5f) / 16f;
+                        local = Math.Clamp(((p * 1.05f) - threshold) / 0.05f, 0f, 1f);
+                        break;
+                    }
+                    case WelcomeTransitionStyle.Wipe:
+                    {
+                        const float edge = 0.025f;
+                        float fx = cols > 1 ? x / (float)(cols - 1) : 0f;
+                        local = Math.Clamp(((p * (1f + edge)) - fx) / edge, 0f, 1f);
+                        if (p > 0.01f && p < 0.99f && x == wipeScanX)
                         {
-                            const float edge = 0.16f;
-                            float local = Math.Clamp(((p * (1f + edge)) - fx) / edge, 0f, 1f);
-                            welcomeFade = Phase(p, 0f, 0.72f);
-                            workspaceFade = local;
-                            break;
+                            accent = true;
+                            accentGlyph = 0x258C;
                         }
-                        case WelcomeTransitionStyle.Iris:
+
+                        break;
+                    }
+                    default:
+                    {
+                        const float edge = 0.05f;
+                        float px = ((x + 0.5f) - midX) * 0.5f;
+                        float py = (y + 0.5f) - midY;
+                        float distance = MathF.Sqrt((px * px) + (py * py)) / irisMax;
+                        local = Math.Clamp(((p * (1f + edge)) - distance) / edge, 0f, 1f);
+                        if (p > 0.01f && p < 0.99f && MathF.Abs(distance - p) < 0.012f)
                         {
-                            const float edge = 0.18f;
-                            float dx = (fx - 0.5f) * 2f;
-                            float dy = (fy - 0.5f) * 2f;
-                            float dist = MathF.Sqrt((dx * dx) + (dy * dy)) / 1.41421356f;
-                            float local = Math.Clamp(((p * (1f + edge)) - dist) / edge, 0f, 1f);
-                            welcomeFade = Phase(p, 0f, 0.74f);
-                            workspaceFade = local;
-                            break;
+                            accent = true;
+                            accentGlyph = 0x2588;
                         }
-                        default:
-                        {
-                            // Slide: workspace rises from the bottom with a soft edge.
-                            const float edge = 0.16f;
-                            float pos = 1f - fy;
-                            float local = Math.Clamp(((p * (1f + edge)) - pos) / edge, 0f, 1f);
-                            welcomeFade = Phase(p, 0f, 0.72f);
-                            workspaceFade = local;
-                            break;
-                        }
+
+                        break;
                     }
                 }
 
                 EngineCells.Cell snap = SnapshotCell(snapshot, x, y);
-                EngineCells.Cell result = MixCell(in snap, in blank, welcomeFade);
-                if (workspaceFade > 0f)
+                EngineCells.Cell result = MixCell(in snap, in dest, local);
+                if (accent)
                 {
-                    EngineCells.Cell workspaceCell = dest;
-                    result = MixCell(in result, in workspaceCell, workspaceFade);
+                    result = EngineCells.Cell.FromRaw(accentGlyph, accentRaw, bgRaw, 0, EngineCells.Cell.Narrow);
                 }
 
                 dest = result;
             }
         }
-    }
-
-    private void SoftenBackground()
-    {
-        EngineCells.ScreenBuffer snapshot = _crossfade.Snapshot;
-        int cols = snapshot.Cols;
-        int rows = snapshot.Rows;
-        int count = cols * rows;
-        if (cols <= 0 || rows <= 0 || count <= 0)
-        {
-            return;
-        }
-
-        if (_softTop.Length < count)
-        {
-            _softTop = new uint[count];
-            _softBottom = new uint[count];
-        }
-
-        uint bgRaw = ChatPalette.Bg.Value;
-        for (int y = 0; y < rows; y++)
-        {
-            for (int x = 0; x < cols; x++)
-            {
-                int index = (y * cols) + x;
-                if (IsOverlayCell(x, y))
-                {
-                    _softTop[index] = uint.MaxValue;
-                    _softBottom[index] = uint.MaxValue;
-                    continue;
-                }
-
-                EngineCells.Cell cell = snapshot.Get(x, y);
-                uint fallback = ResolveCellColor(cell.Bg, bgRaw);
-                uint fg = ResolveCellColor(cell.Fg, fallback);
-                uint bg = ResolveCellColor(cell.Bg, bgRaw);
-                bool lower = cell.Rune == 0x2584;
-                _softTop[index] = lower ? bg : fg;
-                _softBottom[index] = lower ? fg : bg;
-            }
-        }
-
-        // Large-radius blur in linear-ish RGB: smooth defocus backdrop
-        // instead of the coarse fallback-cell mosaic of the welcome cells.
-        const int radius = 8;
-        for (int y = 0; y < rows; y++)
-        {
-            for (int x = 0; x < cols; x++)
-            {
-                if (IsOverlayCell(x, y))
-                {
-                    continue;
-                }
-
-                int sr = 0, sg = 0, sb = 0, samples = 0;
-                int br = 0, bg = 0, bb = 0;
-                for (int ny = Math.Max(0, y - radius); ny <= Math.Min(rows - 1, y + radius); ny++)
-                {
-                    for (int nx = Math.Max(0, x - radius); nx <= Math.Min(cols - 1, x + radius); nx++)
-                    {
-                        int ni = (ny * cols) + nx;
-                        uint top = _softTop[ni];
-                        uint bottom = _softBottom[ni];
-                        if (top == uint.MaxValue || bottom == uint.MaxValue)
-                        {
-                            continue;
-                        }
-
-                        var tc = EngineCells.PackedColor.FromRaw(top);
-                        var bc = EngineCells.PackedColor.FromRaw(bottom);
-                        if (!tc.IsRgb || !bc.IsRgb)
-                        {
-                            continue;
-                        }
-
-                        (byte tr, byte tg, byte tb) = tc.RgbChannels;
-                        (byte brc, byte bgc, byte bbc) = bc.RgbChannels;
-                        sr += tr;
-                        sg += tg;
-                        sb += tb;
-                        br += brc;
-                        bg += bgc;
-                        bb += bbc;
-                        samples++;
-                    }
-                }
-
-                if (samples <= 0)
-                {
-                    continue;
-                }
-
-                uint topColor = EngineCells.PackedColor.Rgb((byte)(sr / samples), (byte)(sg / samples), (byte)(sb / samples)).Value;
-                uint bottomColor = EngineCells.PackedColor.Rgb((byte)(br / samples), (byte)(bg / samples), (byte)(bb / samples)).Value;
-                snapshot.At(x, y) = EngineCells.Cell.FromRaw(0x2580, topColor, bottomColor, 0, EngineCells.Cell.Narrow);
-            }
-        }
-    }
-
-    private static bool IsSceneGlyph(int rune) =>
-        rune is 0x2580 or 0x2584 or 0x2588 or 0x258C or 0x2590 or (>= 0x2596 and <= 0x259F);
-
-    private bool IsOverlayCell(int x, int y)
-    {
-        if (_layout.WelcomeCard.Contains(x, y))
-        {
-            return true;
-        }
-
-        if (_layout.WelcomeLogo.Width > 0)
-        {
-            int cx = _layout.WelcomeLogo.X + (_layout.WelcomeLogo.Width / 2);
-            if (y >= _layout.WelcomeLogo.Y && y < _layout.WelcomeLogo.Bottom
-                && x >= cx - 6 && x < cx + 6)
-            {
-                return true;
-            }
-        }
-
-        if (_layout.ModelLine.Width > 0 && _layout.ModelLine.Contains(x, y))
-        {
-            return true;
-        }
-
-        return _layout.Hints.Width > 0 && _layout.Hints.Contains(x, y);
-    }
-
-    private static uint ResolveCellColor(uint raw, uint fallbackRaw)
-    {
-        var color = EngineCells.PackedColor.FromRaw(raw);
-        if (color.IsRgb)
-        {
-            (byte r, byte g, byte b) = color.RgbChannels;
-            return EngineCells.PackedColor.Rgb(r, g, b).Value;
-        }
-
-        return fallbackRaw;
-    }
-
-    private static float Phase(float p, float start, float end)
-    {
-        if (end <= start)
-        {
-            return p >= end ? 1f : 0f;
-        }
-
-        return Math.Clamp((p - start) / (end - start), 0f, 1f);
     }
 
     private static EngineCells.Cell SnapshotCell(EngineCells.ScreenBuffer snapshot, int x, int y) =>

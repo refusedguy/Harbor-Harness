@@ -766,6 +766,8 @@ public sealed class MascotPanel : Panel
         surface.Images = Images;
         surface.KittyMode = KittyMode && !SuppressKitty;
         surface.KittyOpacity = KittyOpacity;
+        surface.SuppressMicroTags = true;
+        surface.DitherBeam = true;
         surface.AnchorBottom = true;
         MascotEngine engine = surface.Engine;
         engine.ArtStyle = ArtStyle;

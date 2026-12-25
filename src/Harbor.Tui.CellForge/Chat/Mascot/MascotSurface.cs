@@ -24,6 +24,8 @@ internal sealed class MascotSurface
     private uint[]? _fadePixels;
     private float _kittyOpacity = 1f;
     private bool _wasKitty;
+    private bool _suppressMicroTags;
+    private bool _ditherBeam;
 
     public MascotSurface(
         MascotCandidateId candidate,
@@ -85,6 +87,41 @@ internal sealed class MascotSurface
 
     /// <summary>Pins the rendered grid to the bottom of the paint rect (sidebar mode).</summary>
     public bool AnchorBottom { get; set; }
+
+    /// <summary>Omit micro-tag overlays (dock placements keep the pocket area clean).</summary>
+    public bool SuppressMicroTags
+    {
+        get => _suppressMicroTags;
+        set
+        {
+            if (_suppressMicroTags == value)
+            {
+                return;
+            }
+
+            _suppressMicroTags = value;
+            _engine.SuppressCellMicroTags = value;
+        }
+    }
+
+    /// <summary>Pixel-dither translucent beam overlays in the dock's hi-res PNG.</summary>
+    public bool DitherBeam
+    {
+        get => _ditherBeam;
+        set
+        {
+            if (_ditherBeam == value)
+            {
+                return;
+            }
+
+            _ditherBeam = value;
+            if (_hiRes is not null)
+            {
+                _hiRes.DitherBeam = value;
+            }
+        }
+    }
 
     /// <summary>Alpha multiplier for the Kitty PNG (used to fade the dock in after the welcome transition).</summary>
     public float KittyOpacity
@@ -228,6 +265,7 @@ internal sealed class MascotSurface
         }
 
         MascotHiResRenderer hiRes = _hiRes ??= new MascotHiResRenderer();
+        hiRes.DitherBeam = _ditherBeam;
         bool frameChanged = hiRes.Render(_engine);
         if (frameChanged || _lastPng is null)
         {
