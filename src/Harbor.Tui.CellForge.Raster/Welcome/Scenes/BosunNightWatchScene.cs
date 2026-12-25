@@ -73,7 +73,7 @@ public readonly record struct BosunNightWatchLayerMotion(
 /// while the left opens onto moonlit sea, cloud banks and a far lighthouse.
 /// The background is painted on a coarse pixel grid with hard cel bands, ink
 /// contours and chunky ordered-dither seams to match the approved mascot.
-/// The centered stack zone (columns 54-95, rows 26-34) stays a calm dark pocket.
+/// The centered stack zone (columns 54-95, rows 26-34) stays clear of busy detail.
 /// The root bakes in no text, logo, input, glitch, CRT or tear effects.
 /// Keep-out rectangles use reference terminal cells (150 by 40).
 /// </summary>
@@ -332,20 +332,8 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         DrawWaterMarks(g, pal, gw, gh, waterI, shimmer, waterPhase, t, frame.ReducedMotion,
             light, lighthouseGlow, horizonY, moonCx, lhX, stackG, hintsG);
         DrawLighthouse(g, pal, gw, gh, light, lighthouseGlow, beamScale);
-        DrawPier(g, pal, gw, gh, light, lanternGlow, waterI, t, frame.ReducedMotion, swayG, stackG);
+        DrawPier(g, pal, gw, gh, light, lanternGlow, waterI, t, frame.ReducedMotion, stackG);
         DrawPostAndLantern(g, pal, gw, gh, Clamp01(lanternGlow * (0.35f + (0.65f * light))), swayG);
-
-        DrawCelPocket(g, stackG, pal.StackCalm, 195);
-        DrawCelPocket(g, logoG, pal.StackCalm, 135);
-
-        if (mascotI > 0f)
-        {
-            int shadowCx = (mascotDest.X + (int)(mascotDest.Width * 0.52f)) / block;
-            int shadowCy = (mascotDest.Bottom - Math.Max(1, (int)(0.012f * h))) / block;
-            int shadowRx = Math.Max(3, (int)(0.085f * gw));
-            int shadowRy = Math.Max(2, (int)(0.022f * gh));
-            FillCelEllipse(g, shadowCx, shadowCy, shadowRx, shadowRy, Blend.WithAlpha(0xFF020A0Fu, 150));
-        }
 
         if (particles > 0f)
         {
@@ -1149,7 +1137,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         float waterI,
         float t,
         bool reducedMotion,
-        int swayG,
         Rect stackG)
     {
         int yBack = Y(h, 0.632f);
@@ -1256,19 +1243,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
             }
         }
 
-        // Lantern pool on the wet boards: three hard cel ellipses.
-        int poolCx = X(w, 0.845f) + (swayG / 2);
-        int poolCy = Y(h, 0.878f);
-        int poolRx = Math.Max(8, (int)(0.145f * w));
-        int poolRy = Math.Max(3, (int)(0.075f * h));
-        float poolA = 0.14f + (0.20f * litQ);
-        FillCelEllipse(canvas, poolCx, poolCy, poolRx, poolRy, Blend.WithAlpha(pal.LanternHalo, ByteAlpha(poolA)));
-        FillCelEllipse(canvas, poolCx, poolCy, (int)(poolRx * 0.66f), (int)(poolRy * 0.70f),
-            Blend.WithAlpha(pal.LanternHalo, ByteAlpha(poolA * 1.45f)));
-        FillCelEllipse(canvas, X(w, 0.830f) + (swayG / 3), Y(h, 0.872f),
-            Math.Max(4, (int)(0.075f * w)), Math.Max(2, (int)(0.038f * h)),
-            Blend.WithAlpha(0xFFFFC965u, ByteAlpha(poolA * 1.55f)));
-
         // Reflected lantern glints over the wet planks.
         if (waterI > 0f)
         {
@@ -1334,12 +1308,12 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         int swayG)
     {
         float unit = w / 900f;
-        int baseX = X(w, 0.648f);
+        int baseX = X(w, 0.676f);
         int baseY = Y(h, 0.632f);
-        int postTopX = X(w, 0.650f);
+        int postTopX = X(w, 0.677f);
         int postTopY = Y(h, 0.165f);
         float postW = Math.Max(2f, w / 90f);
-        int midX = X(w, 0.646f);
+        int midX = X(w, 0.673f);
         int midY = Y(h, 0.390f);
         uint body = Blend.Lerp(pal.PostInk, 0xFF2A5E6Au, 0.42f);
 
@@ -1367,15 +1341,15 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         float hookW = Math.Max(2f, postW * 0.72f);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(postTopX, postTopY),
-            new ShapePoint(X(w, 0.652f), Y(h, 0.096f)),
+            new ShapePoint(X(w, 0.680f), Y(h, 0.096f)),
             new ShapePoint(hookX, hookY), Ink, hookW + 1.5f);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(postTopX, postTopY),
-            new ShapePoint(X(w, 0.652f), Y(h, 0.096f)),
+            new ShapePoint(X(w, 0.680f), Y(h, 0.096f)),
             new ShapePoint(hookX, hookY), body, hookW);
         Shapes.StrokeQuadraticBezier(canvas,
             new ShapePoint(postTopX, postTopY - (postW * 0.20f)),
-            new ShapePoint(X(w, 0.652f), Y(h, 0.096f) - (postW * 0.20f)),
+            new ShapePoint(X(w, 0.680f), Y(h, 0.096f) - (postW * 0.20f)),
             new ShapePoint(hookX, hookY - (postW * 0.20f)),
             Blend.WithAlpha(pal.PostHighlight, 175), Math.Max(1f, postW * 0.18f));
         int knob = Math.Max(2, (int)(postW * 0.32f));
@@ -1544,47 +1518,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
         }
     }
 
-    private static void DrawCelPocket(Canvas canvas, Rect core, uint color, byte coreAlpha)
-    {
-        if (core.Width <= 0 || core.Height <= 0)
-        {
-            return;
-        }
-
-        int cx = core.X + (core.Width / 2);
-        int cy = core.Y + (core.Height / 2);
-        int halfW = (core.Width / 2) + Math.Max(4, canvas.Width / 26);
-        int halfH = (core.Height / 2) + Math.Max(3, canvas.Height / 24);
-        int cut = Math.Max(2, Math.Min(halfW, halfH) / 3);
-        float baseA = coreAlpha / 255f;
-        FillChamferRect(canvas, cx, cy, halfW + 4, halfH + 4, cut + 2,
-            Blend.WithAlpha(color, ByteAlpha(baseA * 0.28f)));
-        FillChamferRect(canvas, cx, cy, halfW, halfH, cut,
-            Blend.WithAlpha(color, ByteAlpha(baseA * 0.55f)));
-        FillChamferRect(canvas, cx, cy, Math.Max(1, (int)(halfW * 0.72f)), Math.Max(1, (int)(halfH * 0.72f)),
-            Math.Max(1, cut - 1), Blend.WithAlpha(color, coreAlpha));
-    }
-
-    private static void FillChamferRect(Canvas canvas, int cx, int cy, int halfW, int halfH, int cut, uint color)
-    {
-        if (halfW <= 0 || halfH <= 0 || (color >> 24) == 0u)
-        {
-            return;
-        }
-
-        int c = Math.Max(1, Math.Min(cut, Math.Min(halfW, halfH) / 2));
-        Span<ShapePoint> pts = stackalloc ShapePoint[8];
-        pts[0] = new ShapePoint(cx - halfW + c, cy - halfH);
-        pts[1] = new ShapePoint(cx + halfW - c, cy - halfH);
-        pts[2] = new ShapePoint(cx + halfW, cy - halfH + c);
-        pts[3] = new ShapePoint(cx + halfW, cy + halfH - c);
-        pts[4] = new ShapePoint(cx + halfW - c, cy + halfH);
-        pts[5] = new ShapePoint(cx - halfW + c, cy + halfH);
-        pts[6] = new ShapePoint(cx - halfW, cy + halfH - c);
-        pts[7] = new ShapePoint(cx - halfW, cy - halfH + c);
-        Shapes.FillPolygon(canvas, pts, color);
-    }
-
     private static void FillPixelDiamond(Canvas canvas, int cx, int cy, int radius, uint color)
     {
         if (radius <= 0 || (color >> 24) == 0u)
@@ -1693,23 +1626,6 @@ public sealed class BosunNightWatchScene : IWelcomeScene, IWelcomeMascotProtecti
                 pixels[index] = (alpha << 24) | ((uint)nr << 16) | ((uint)ng << 8) | (uint)nb;
             }
         }
-    }
-
-    private static void FillCelEllipse(Canvas canvas, int cx, int cy, int rx, int ry, uint color)
-    {
-        if (rx <= 0 || ry <= 0)
-        {
-            return;
-        }
-
-        Span<ShapePoint> pts = stackalloc ShapePoint[24];
-        for (int i = 0; i < 24; i++)
-        {
-            float a = (i / 24f) * MathF.Tau;
-            pts[i] = new ShapePoint(cx + (MathF.Cos(a) * rx), cy + (MathF.Sin(a) * ry));
-        }
-
-        Shapes.FillPolygon(canvas, pts, color);
     }
 
     private static float PierLeft(float yFraction) =>
