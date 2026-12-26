@@ -38,7 +38,7 @@ public class ReplTabCoordinatorTests
         TabStripState strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { a.Id, c.Id });
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo(c.Id);
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => rig.Runner.SessionModel.Id == c.Id,
             "closing the active middle tab should switch to the next neighbour");
 
@@ -47,7 +47,7 @@ public class ReplTabCoordinatorTests
         strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.Tabs.Select(t => t.SessionId.Value).ToArray()).IsEquivalentTo(new[] { a.Id });
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo(a.Id);
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => rig.Runner.SessionModel.Id == a.Id,
             "closing the active last tab should switch back to the previous neighbour");
     }
@@ -85,7 +85,7 @@ public class ReplTabCoordinatorTests
 
         rig.Runner.Tabs.ExecuteContextAction(TabContextAction.CloseAll);
 
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => rig.Runner.SessionModel.Id != old.Id,
             "Close all on the last tab should create a fresh session");
         string newId = rig.Runner.SessionModel.Id;
@@ -123,7 +123,7 @@ public class ReplTabCoordinatorTests
 
         strip = rig.Runner._replStore.State.Chat.TabStrip;
         await Assert.That(strip.ActiveTabId!.Value).IsEqualTo(b.Id);
-        await WaitUntilAsync(
+        await AsyncWaits.WaitForAsync(
             () => rig.Runner.SessionModel.Id == b.Id,
             "activating a tab should route its ActivateSession effect through the session coordinator");
     }
@@ -170,15 +170,4 @@ public class ReplTabCoordinatorTests
 
     private static void Activate(ReplTestRig rig, string sessionId) =>
         _ = rig.Runner._replStore.Dispatch(new ChatAppMsg.ActivateTab(SessionId.Create(sessionId)));
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string because)
-    {
-        DateTime deadline = DateTime.UtcNow.AddSeconds(2);
-        while (!condition() && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(10);
-        }
-
-        await Assert.That(condition()).IsTrue().Because(because);
-    }
 }
