@@ -919,7 +919,7 @@ internal sealed class CellForgeReplRunner(
     {
         if (!Screen.SupportsShell && Screen.Tabs is { } legacyTabs)
         {
-            Rect legacyRect = legacyTabs.Rect;
+            UIR.Rect legacyRect = legacyTabs.Rect;
             if (legacyRect.Width > 0
                 && legacyRect.Height > 0
                 && legacyRect.Contains(mouse.Column, mouse.Row)

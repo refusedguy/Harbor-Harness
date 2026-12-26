@@ -869,9 +869,9 @@ public class ShellLayoutContractTests
         }
 
         // Out-of-range explicit widths clamp to the 22..80 range.
-        await Assert.That(ShellChromeConfig.Default with { PanelWidth = 5 }.ResolvePanelDockWidth(140))
+        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 5 }).ResolvePanelDockWidth(140))
             .IsEqualTo(ShellChromeConfig.MinPanelWidth);
-        await Assert.That(ShellChromeConfig.Default with { PanelWidth = 200 }.ResolvePanelDockColumns(200, false))
+        await Assert.That((ShellChromeConfig.Default with { PanelWidth = 200 }).ResolvePanelDockColumns(200, false))
             .IsEqualTo(ShellChromeConfig.MaxPanelWidth);
     }
 
