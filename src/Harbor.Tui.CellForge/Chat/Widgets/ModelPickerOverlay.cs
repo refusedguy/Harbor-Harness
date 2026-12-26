@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Text;
 using CSharpFunctionalExtensions;
-using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Generic.Widgets;
 using Harbor.Tui.CellForge.Rendering;
 
@@ -41,21 +40,20 @@ public enum ModelPickerScope : byte
 /// <param name="ProviderId">Owning provider id.</param>
 /// <param name="DisplayName">Human-readable model name.</param>
 /// <param name="ContextWindow">Maximum input context in tokens.</param>
-/// <param name="Pricing">Per-million-token pricing from the catalogue.</param>
+/// <param name="PriceText">Preformatted per-million price projected by the core.</param>
+/// <param name="IsFree">True when the core classified the row as free.</param>
 /// <param name="IsLocalProvider">True for a key-less local provider.</param>
 public sealed record ModelPickerModel(
     string ModelId,
     string ProviderId,
     string DisplayName,
     int ContextWindow,
-    Pricing Pricing,
+    string PriceText,
+    bool IsFree,
     bool IsLocalProvider = false)
 {
     /// <summary>Provider-qualified model id.</summary>
     public string CanonicalId => ProviderId + "/" + ModelId;
-
-    /// <summary>True when the row is offered at no cost.</summary>
-    public bool IsFree => ModelPickerFormat.IsFree(this);
 }
 
 /// <summary>One provider rail entry supplied to the picker.</summary>
@@ -71,37 +69,9 @@ public sealed record ModelPickerProviderInfo(
     bool HasApiKey = true,
     bool IsLocal = false);
 
-/// <summary>Formatting and free-model rules shared by the picker and its tests.</summary>
+/// <summary>Display formatting shared by the picker and its tests.</summary>
 public static class ModelPickerFormat
 {
-    /// <summary>
-    ///     A model is free when its provider is local, its id carries the
-    ///     <c>:free</c> suffix, or both published input and output prices are
-    ///     zero.
-    /// </summary>
-    public static bool IsFree(ModelPickerModel model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        return model.IsLocalProvider
-            || model.ModelId.EndsWith(":free", StringComparison.OrdinalIgnoreCase)
-            || (model.Pricing.InputPerMillion == 0m && model.Pricing.OutputPerMillion == 0m);
-    }
-
-    /// <summary>Formats a model's <c>$in / $out</c> price per million tokens.</summary>
-    public static string FormatPrice(ModelPickerModel model)
-    {
-        ArgumentNullException.ThrowIfNull(model);
-        return IsFree(model) ? "$0.00 / $0.00" : FormatPrice(model.Pricing);
-    }
-
-    /// <summary>Formats the two per-million rates as <c>$in / $out</c>.</summary>
-    public static string FormatPrice(Pricing pricing)
-    {
-        ArgumentNullException.ThrowIfNull(pricing);
-        return "$" + FormatRate(pricing.InputPerMillion)
-            + " / $" + FormatRate(pricing.OutputPerMillion);
-    }
-
     /// <summary>Formats a context window as a compact token count (for example <c>128k</c> or <c>1M</c>).</summary>
     public static string FormatContextWindow(int tokens)
     {
@@ -112,14 +82,14 @@ public static class ModelPickerFormat
 
         if (tokens >= 1_000_000)
         {
-            decimal millions = tokens / 1_000_000m;
+            double millions = tokens / 1_000_000.0;
             return millions.ToString("0.#", CultureInfo.InvariantCulture) + "M";
         }
 
         long thousands = (tokens + 500L) / 1000L;
         if (thousands >= 1000)
         {
-            decimal millions = thousands / 1000m;
+            double millions = thousands / 1000.0;
             return millions.ToString("0.#", CultureInfo.InvariantCulture) + "M";
         }
 
@@ -130,9 +100,6 @@ public static class ModelPickerFormat
 
         return tokens.ToString(CultureInfo.InvariantCulture);
     }
-
-    private static string FormatRate(decimal rate) =>
-        rate.ToString("0.00##", CultureInfo.InvariantCulture);
 }
 
 /// <summary>
@@ -176,8 +143,8 @@ public sealed class ModelPickerOverlay
             DisplayName = string.IsNullOrWhiteSpace(model.DisplayName) ? model.ModelId : model.DisplayName;
             SearchText = DisplayName + " " + model.ModelId + " " + model.ProviderId;
             ContextText = ModelPickerFormat.FormatContextWindow(model.ContextWindow);
-            PriceText = ModelPickerFormat.FormatPrice(model);
-            IsFree = ModelPickerFormat.IsFree(model);
+            PriceText = string.IsNullOrWhiteSpace(model.PriceText) ? "$0.00 / $0.00" : model.PriceText;
+            IsFree = model.IsFree;
             AccessText = IsFree ? "FREE" : "paid";
         }
 

@@ -186,9 +186,10 @@ public class SessionDirectoryAndTabsTests
             EngineInput.InputEvent.FromMouse(new EngineInput.MouseEvent(
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, modelRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
-        await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.CurrentBreadcrumb).IsEqualTo("model");
-        rig.Runner._palette.Hide();
+        await Assert.That(rig.Runner.ModelPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.ModelPicker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
+        rig.Runner.ModelPicker.Hide();
 
         sidebar.Paint(rig.ScreenSession.PaintBuffer);
         int sessionRow = FindRow(rig.ScreenSession.PaintBuffer, sidebar.Rect, "● SESSION");

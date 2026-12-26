@@ -1110,13 +1110,6 @@ public sealed class DeadPublicMemberRule
             + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "
             + "until a consumer returns or the owner retires it.",
             "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
-        new(
-            "Harbor.Ui.Framework.Navigation.OverlayIds",
-            "ModelPicker",
-            "Only the evicted Avalonia desktop app consumed this overlay id. It moved to "
-            + "contrib/desktop-avalonia with the desktop stack; the frozen public constant remains "
-            + "until a consumer returns or the owner retires it.",
-            "https://github.com/refusedguy/Harbor-Harness/pull/4190"),
     ];
 
     /// <summary>The live scan of the checkout, computed once.</summary>

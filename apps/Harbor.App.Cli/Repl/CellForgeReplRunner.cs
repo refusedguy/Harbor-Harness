@@ -19,6 +19,7 @@ using Harbor.App.Cli.Configuration;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Attachments;
 using Harbor.Application.Configuration;
+using Harbor.Application.Models;
 using Harbor.DesignSystem;
 using Harbor.Hosting.Rendering;
 using Harbor.Hosting.Themes;
@@ -820,6 +821,13 @@ internal sealed class CellForgeReplRunner(
             ModelChoices = _settingsModelChoices,
             AgentChoices = agentChoices,
             ApplySessionValue = ApplySettingsSessionValue,
+            OpenModelPicker = () =>
+            {
+                TaskFireAndForget.Forget(
+                    OpenModelPickerAsync(CancellationToken.None),
+                    ex => CellForgeReplRunnerLog.ModelPickerLoadFailed(core.Logger, ex));
+                return true;
+            },
         };
     }
 
@@ -1428,11 +1436,16 @@ internal sealed class CellForgeReplRunner(
 
     private async Task<IReadOnlyList<ModelPickerProviderInfo>> BuildModelPickerProvidersAsync(CancellationToken ct)
     {
-        IReadOnlyDictionary<string, bool> keys = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        IReadOnlyDictionary<string, bool> keys;
         Result<IReadOnlyDictionary<string, bool>> listed = await core.AuthStore.ListApiKeysAsync(ct).ConfigureAwait(false);
         if (listed.IsSuccess)
         {
             keys = listed.Value;
+        }
+        else
+        {
+            Bridge.AppendSystemLine($"! Could not read provider keys: {listed.Error}");
+            keys = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
         }
 
         var providers = new List<ModelPickerProviderInfo>();
@@ -1488,13 +1501,15 @@ internal sealed class CellForgeReplRunner(
         foreach (ModelInfo model in loaded.Value)
         {
             bool local = _modelPickerLocalProviders.Contains(model.ProviderId);
+            ModelCatalogDisplayRow row = ModelCatalogDisplay.Project(model, local);
             models.Add(new ModelPickerModel(
-                model.Id,
-                model.ProviderId,
-                model.DisplayName,
-                model.ContextWindow,
-                model.Pricing,
-                local));
+                row.ModelId,
+                row.ProviderId,
+                row.DisplayName,
+                row.ContextWindow,
+                row.PriceText,
+                row.IsFree,
+                row.IsLocalProvider));
         }
 
         ModelPicker.Show(models, _modelPickerProviders, sessionModel.ProviderId, sessionModel.Model);
@@ -1518,7 +1533,7 @@ internal sealed class CellForgeReplRunner(
         if (result.IsSuccess)
         {
             Bridge.AppendSystemLine($"✓ Model switched to {canonicalModel}");
-            _status.Model = modelId;
+            _status.Model = canonicalModel;
             if (Screen.Sidebar is { } sb)
             {
                 sb.State = sb.State with
@@ -1535,6 +1550,10 @@ internal sealed class CellForgeReplRunner(
                 sessionModel = sessionModel with { ProviderId = providerId, Model = modelId };
                 core.Agent.Initialize(sessionModel, agentDef.Value.WithModel(modelId, providerId));
                 _ = _replStore.Dispatch(new ChatAppMsg.ConfigureRuntime(modelId, providerId, sessionModel.Agent));
+            }
+            else
+            {
+                Bridge.AppendSystemLine($"! Model saved, but active agent rebind failed: {agentDef.Error}");
             }
         }
         else

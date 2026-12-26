@@ -1,5 +1,4 @@
 using System.Text;
-using Harbor.Abstractions.Models;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
 
@@ -20,24 +19,24 @@ public sealed class ModelPickerOverlayTests
         string provider,
         string? name = null,
         int context = 128_000,
-        decimal input = 1.25m,
-        decimal output = 10m,
+        string price = "$1.25 / $10.00",
+        bool free = false,
         bool local = false) =>
-        new(id, provider, name ?? id, context, new Pricing(input, output), local);
+        new(id, provider, name ?? id, context, free ? "$0.00 / $0.00" : price, free, local);
 
     private static ModelPickerModel[] Catalog() =>
     [
-        Model("stepfun/step-3.7-flash:free", "kilocode", "Stepfun 3.7 Flash", 256_000, 0m, 0m),
-        Model("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, 3m, 15m),
-        Model("meta-llama/llama-4-maverick:free", "openrouter", "Llama 4 Maverick", 1_000_000, 0m, 0m),
-        Model("qwen/qwen3-coder:free", "openrouter", "Qwen3 Coder", 256_000, 0m, 0m),
-        Model("qwen3-coder:30b", "ollama", "Qwen3 Coder 30B", 256_000, 0m, 0m, local: true),
+        Model("stepfun/step-3.7-flash:free", "kilocode", "Stepfun 3.7 Flash", 256_000, free: true),
+        Model("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, price: "$3.00 / $15.00"),
+        Model("meta-llama/llama-4-maverick:free", "openrouter", "Llama 4 Maverick", 1_000_000, free: true),
+        Model("qwen/qwen3-coder:free", "openrouter", "Qwen3 Coder", 256_000, free: true),
+        Model("qwen3-coder:30b", "ollama", "Qwen3 Coder 30B", 256_000, free: true, local: true),
     ];
 
     private static ModelPickerModel[] PaidOnlyOpenRouter() =>
     [
-        Model("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, 3m, 15m),
-        Model("openai/gpt-5-codex", "openrouter", "GPT-5 Codex", 400_000, 1.25m, 10m),
+        Model("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, price: "$3.00 / $15.00"),
+        Model("openai/gpt-5-codex", "openrouter", "GPT-5 Codex", 400_000, price: "$1.25 / $10.00"),
     ];
 
     private static KeyEvent Char(char c, KeyModifiers mods = KeyModifiers.None) =>
@@ -51,24 +50,16 @@ public sealed class ModelPickerOverlayTests
     }
 
     [Test]
-    public async Task FormatRules_CoverFreeSuffixLocalProviderPriceAndContext()
+    public async Task DisplayRules_CoverContextFormattingAndCanonicalId()
     {
-        ModelPickerModel paid = Model("claude", "anthropic", "Claude", 200_000, 3m, 15m);
-        ModelPickerModel zero = Model("zero", "openrouter", "Zero", 1_040_000, 0m, 0m);
-        ModelPickerModel suffix = Model("meta/llama:free", "openrouter", "Llama", 256_000, 2m, 4m);
-        ModelPickerModel local = Model("llama3.2", "ollama", "Llama", 128_000, 0m, 0m, local: true);
+        ModelPickerModel zero = Model("zero", "openrouter", "Zero", 1_040_000, free: true);
 
-        await Assert.That(paid.IsFree).IsFalse();
-        await Assert.That(zero.IsFree).IsTrue();
-        await Assert.That(suffix.IsFree).IsTrue();
-        await Assert.That(local.IsFree).IsTrue();
-        await Assert.That(ModelPickerFormat.FormatPrice(paid)).IsEqualTo("$3.00 / $15.00");
-        await Assert.That(ModelPickerFormat.FormatPrice(zero)).IsEqualTo("$0.00 / $0.00");
-        await Assert.That(ModelPickerFormat.FormatPrice(suffix)).IsEqualTo("$0.00 / $0.00");
         await Assert.That(ModelPickerFormat.FormatContextWindow(200_000)).IsEqualTo("200k");
         await Assert.That(ModelPickerFormat.FormatContextWindow(1_040_000)).IsEqualTo("1M");
         await Assert.That(ModelPickerFormat.FormatContextWindow(0)).IsEqualTo("-");
         await Assert.That(zero.CanonicalId).IsEqualTo("openrouter/zero");
+        await Assert.That(zero.IsFree).IsTrue();
+        await Assert.That(zero.PriceText).IsEqualTo("$0.00 / $0.00");
     }
 
     [Test]
@@ -281,7 +272,7 @@ public sealed class ModelPickerOverlayTests
         var models = new List<ModelPickerModel>(600);
         for (int i = 0; i < 600; i++)
         {
-            models.Add(Model($"model-{i:000}", i % 2 == 0 ? "openrouter" : "kilocode", $"Model {i:000}", 128_000, 0.5m, 1.5m));
+            models.Add(Model($"model-{i:000}", i % 2 == 0 ? "openrouter" : "kilocode", $"Model {i:000}", 128_000, price: "$0.50 / $1.50"));
         }
 
         var picker = new ModelPickerOverlay();
