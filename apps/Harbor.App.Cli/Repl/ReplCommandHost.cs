@@ -54,6 +54,11 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// </summary>
     internal void OpenCommandPalette()
     {
+        if (host.ShellPanelFocused)
+        {
+            host.ExitShellPanelFocus();
+        }
+
         host._palette.ClearAliases();
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
@@ -161,6 +166,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         }
 
         host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+        _ = host.TryFocusShellPanel();
         host._wake.Writer.TryWrite(null);
     }
 
