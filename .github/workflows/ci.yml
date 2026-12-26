@@ -1081,6 +1081,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup .NET 11
+        id: setup-dotnet
         uses: actions/setup-dotnet@v6
         with:
           # Pinned to the exact SDK, not "11.0.x". global.json asks for
@@ -1642,6 +1643,32 @@ jobs:
           echo "run=${run}" >> "$GITHUB_OUTPUT"
           echo "compile input changed: ${run}"
 
+      # Restore only moves when a restore input changes: a project file,
+      # props/targets, the solution, the SDK pin, a NuGet config or a lock
+      # file. When none of those differs from the cached base, the restored
+      # obj/ tree already carries the assets the base restored with and the
+      # Restore target is an ~8 s up-to-date check. The NuGet package cache
+      # must have restored too: without it Restore is what downloads the
+      # packages (skip it and the compile fails NETSDK1064). Kept in its own
+      # step so the normalize-mtimes invocation keeps only its own flags.
+      - name: Check whether restore inputs changed from the cached base
+        id: restore-inputs
+        shell: bash
+        run: |
+          set -uo pipefail
+          skip_restore=false
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          if [ -n "$key" ] && [ "${{ steps.setup-dotnet.outputs.cache-hit }}" = "true" ]; then
+            if changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
+              if ! printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+                skip_restore=true
+              fi
+            fi
+          fi
+          echo "skip_restore=${skip_restore}"
+          echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
+
       - name: Restore the sample project outside Harbor.slnx when its assets are missing
         shell: bash
         run: |
@@ -1658,7 +1685,12 @@ jobs:
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
-          bash build/build.sh Compile --configuration Release
+          restore_args=""
+          if [ "${{ steps.restore-inputs.outputs.skip_restore }}" = "true" ]; then
+            echo "Restore inputs are unchanged from the cached base; skipping the Restore target."
+            restore_args="--skip Restore"
+          fi
+          bash build/build.sh Compile --configuration Release $restore_args
 
       # #2540 — the sample project that is NOT a row of Harbor.slnx.
       #
