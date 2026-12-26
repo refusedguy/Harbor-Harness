@@ -17,7 +17,7 @@ internal sealed class QueueCommand : IReplCommand
         Ensure.NotNull(ctx);
         if (ctx.Host is CellForgeReplRunner runner)
         {
-            runner.OpenQueuedDock();
+            runner.Overlays.QueuedDock.Open();
             return Task.CompletedTask;
         }
 

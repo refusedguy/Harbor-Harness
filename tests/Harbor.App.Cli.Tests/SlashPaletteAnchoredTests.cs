@@ -117,7 +117,7 @@ public class SlashPaletteAnchoredTests
 
         await PressAsync(rig, Press(KeyCode.Enter));
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
     }
 

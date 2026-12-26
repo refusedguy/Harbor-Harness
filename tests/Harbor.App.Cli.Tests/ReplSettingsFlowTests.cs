@@ -96,16 +96,16 @@ public class ReplSettingsFlowTests
         await Assert.That(flow.Window.Controller).IsSameReferenceAs(flow.Controller);
         await Assert.That(flow.Layer).IsSameReferenceAs(flow.Layer);
 
-        rig.Runner.ShowSessionPickerLoading();
+        rig.Runner.Overlays.SessionPicker.ShowLoading();
         rig.Runner.Commands.OpenCommandPalette();
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
 
         flow.OpenSettings();
 
         await Assert.That(flow.Window.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsFalse();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsFalse();
 
         flow.ToggleSettings();
 
@@ -275,8 +275,8 @@ public class ReplSettingsFlowTests
     {
         using var rig = ReplTestRig.Create(cols: 108, rows: 34, shell: ShellChromeConfig.Default);
         rig.Runner.SyncShellChrome(108, 34);
-        _ = rig.Runner.ModelPicker;
-        _ = rig.Runner.SessionPicker;
+        _ = rig.Runner.Overlays.ModelPicker.Overlay;
+        _ = rig.Runner.Overlays.SessionPicker.Overlay;
         ReplSettingsFlow flow = rig.Runner.SettingsFlow;
 
         _ = flow.Controller.Update(UiSettings.Default with
@@ -288,8 +288,8 @@ public class ReplSettingsFlowTests
         });
 
         await Assert.That(rig.Runner._palette.ShowHints).IsFalse();
-        await Assert.That(rig.Runner.ModelPicker.ShowHints).IsFalse();
-        await Assert.That(rig.Runner.SessionPicker.ShowHints).IsFalse();
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.ShowHints).IsFalse();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.ShowHints).IsFalse();
         await Assert.That(rig.Runner._vim.Enabled).IsTrue();
         await Assert.That(rig.Screen.Sidebar!.State.TokenDetail).IsEqualTo(TokenDetailMode.Detailed);
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Rail);
@@ -303,8 +303,8 @@ public class ReplSettingsFlowTests
         });
 
         await Assert.That(rig.Runner._palette.ShowHints).IsTrue();
-        await Assert.That(rig.Runner.ModelPicker.ShowHints).IsTrue();
-        await Assert.That(rig.Runner.SessionPicker.ShowHints).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.ShowHints).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.ShowHints).IsTrue();
         await Assert.That(rig.Runner._vim.Enabled).IsFalse();
         await Assert.That(rig.Screen.Sidebar.State.TokenDetail).IsEqualTo(TokenDetailMode.Compact);
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Top);

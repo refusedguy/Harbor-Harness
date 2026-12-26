@@ -85,10 +85,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ModelPicker.Visible)
+        if (host.Overlays.ModelPicker.Visible)
         {
             if (mouse.Button == MouseButton.Left
-                && host.ModelPicker.TryHandleMouse(mouse.Column, mouse.Row))
+                && host.Overlays.ModelPicker.Overlay.TryHandleMouse(mouse.Column, mouse.Row))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -96,10 +96,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ProviderAuth.Visible)
+        if (host.Overlays.ProviderAuth.Visible)
         {
             if (mouse.Button == MouseButton.Left
-                && await host.ProviderAuth.TryHandleMouseAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false))
+                && await host.Overlays.ProviderAuth.TryHandleMouseAsync(mouse.Column, mouse.Row, ct).ConfigureAwait(false))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -118,10 +118,10 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (host.SessionPicker.Visible)
+        if (host.Overlays.SessionPicker.Visible)
         {
             if (mouse.Button == MouseButton.Left
-                && host.SessionPicker.TryHandleMouse(mouse.Column, mouse.Row))
+                && host.Overlays.SessionPicker.Overlay.TryHandleMouse(mouse.Column, mouse.Row))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -129,16 +129,16 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ContextBreakdown.Visible)
+        if (host.Overlays.ContextBreakdown.Visible)
         {
-            host.CloseContextBreakdown();
+            host.Overlays.ContextBreakdown.Close();
             return;
         }
 
         // Modal barrier: while any overlay is up, clicks outside it are
         // an explicit no-op and never reach approvals, cards, selection
         // or the sidebar beneath.
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -266,7 +266,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -290,7 +290,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -315,7 +315,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -339,7 +339,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -359,7 +359,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             return;
         }
 
-        if (HasModalBarrierForMouse())
+        if (host.Overlays.HasModalBarrierForMouse())
         {
             return;
         }
@@ -605,7 +605,7 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             || (host.Screen.Sidebar is { } sidebar
                 && TryFindContextSegment(buffer, sidebar.Rect, mouse.Column, mouse.Row)))
         {
-            host.OpenContextBreakdown();
+            host.Overlays.ContextBreakdown.Open();
             return true;
         }
 
@@ -702,26 +702,4 @@ internal sealed class ReplClickRouter(CellForgeReplRunner host)
             tabs.ClearHover();
         }
     }
-
-    /// <summary>
-    /// True while any overlay barrier is up, so pointer input in the mouse
-    /// branches is an explicit no-op instead of reaching panels beneath.
-    /// </summary>
-    private bool HasModalBarrierForMouse() =>
-        host.FloatingTerminal.IsAttached
-        || host.Sheet.IsOpen
-        || host.Annotate.MarkupOpen
-        || host.Images.Visible
-        || host.Onboarding.Active
-        || host._palette.Visible
-        || host.Screen.SetupChecklist.Visible
-        || host.Screen.Dialog.Visible
-        || host.SettingsFlow.Window.Visible
-        || host.ModelPicker.Visible
-        || host.ProviderAuth.Visible
-        || host.SessionPicker.Visible
-        || host.IsQueuedDockOpen
-        || host.ContextBreakdown.Visible
-        || host.FilePicker.Visible
-        || host.Tabs.ContextMenu.Visible;
 }

@@ -125,22 +125,22 @@ public class SettingsWindowRuntimeTests
 
         // Model row opens the shared model picker; selection returns to the same row.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        for (int i = 0; i < 50 && rig.Runner.ModelPicker.Phase != ModelPickerPhase.Ready; i++)
+        for (int i = 0; i < 50 && rig.Runner.Overlays.ModelPicker.Overlay.Phase != ModelPickerPhase.Ready; i++)
         {
             await Task.Delay(10);
         }
 
-        await Assert.That(rig.Runner.ModelPicker.Visible).IsTrue();
-        await Assert.That(rig.Runner.ModelPicker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(window.IsEditing).IsFalse();
-        _ = rig.Runner.ModelPicker.HandleKey(KeyEvent.Simple(KeyCode.Down));
-        _ = rig.Runner.ModelPicker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = rig.Runner.Overlays.ModelPicker.Overlay.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         for (int i = 0; i < 50 && configStore.Current.Provider != "prov-b"; i++)
         {
             await Task.Delay(10);
         }
 
-        await Assert.That(rig.Runner.ModelPicker.Visible).IsFalse();
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsFalse();
         await Assert.That(window.ControlIndex).IsEqualTo(0);
         await Assert.That(window.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Provider).IsEqualTo("prov-b");

@@ -186,10 +186,10 @@ public class SessionDirectoryAndTabsTests
             EngineInput.InputEvent.FromMouse(new EngineInput.MouseEvent(
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, modelRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
-        await Assert.That(rig.Runner.ModelPicker.Visible).IsTrue();
-        await Assert.That(rig.Runner.ModelPicker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ModelPicker.Overlay.Scope).IsEqualTo(ModelPickerScope.All);
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        rig.Runner.ModelPicker.Hide();
+        rig.Runner.Overlays.ModelPicker.Overlay.Hide();
 
         sidebar.Paint(rig.ScreenSession.PaintBuffer);
         int sessionRow = FindRow(rig.ScreenSession.PaintBuffer, sidebar.Rect, "● SESSION");
@@ -197,9 +197,9 @@ public class SessionDirectoryAndTabsTests
             EngineInput.InputEvent.FromMouse(new EngineInput.MouseEvent(
                 EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, sidebar.Rect.X + 6, sessionRow, EngineInput.KeyModifiers.None)),
             CancellationToken.None);
-        await Assert.That(rig.Runner.SessionPicker.Visible).IsTrue();
-        await Assert.That(rig.Runner.SessionPicker.Entries.Count).IsGreaterThanOrEqualTo(1);
-        await Assert.That(rig.Runner.SessionPicker.Entries.Any(
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Count).IsGreaterThanOrEqualTo(1);
+        await Assert.That(rig.Runner.Overlays.SessionPicker.Overlay.Entries.Any(
             e => e.SessionId == created.Id && e.IsActive)).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
     }
@@ -260,7 +260,7 @@ public class SessionDirectoryAndTabsTests
         using var rig = ReplTestRig.Create();
         await TypeLineAsync(rig, "/context");
 
-        await Assert.That(rig.Runner.ContextBreakdown.Visible).IsTrue();
+        await Assert.That(rig.Runner.Overlays.ContextBreakdown.Overlay.Visible).IsTrue();
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
     }
 

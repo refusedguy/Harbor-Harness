@@ -227,9 +227,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
             case InputEventKind.Paste:
             {
-                if (host.ProviderAuth.Visible)
+                if (host.Overlays.ProviderAuth.Visible)
                 {
-                    _ = host.ProviderAuth.HandlePaste(evt.Paste.Text);
+                    _ = host.Overlays.ProviderAuth.HandlePaste(evt.Paste.Text);
                     host._replStore.DamageAll();
                     host._wake.Writer.TryWrite(null);
                     break;
@@ -376,9 +376,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ModelPicker.Visible)
+        if (host.Overlays.ModelPicker.Visible)
         {
-            if (host.ModelPicker.HandleKey(key))
+            if (host.Overlays.ModelPicker.Overlay.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -386,9 +386,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ProviderAuth.Visible)
+        if (host.Overlays.ProviderAuth.Visible)
         {
-            await host.ProviderAuth.HandleKeyAsync(key, ct).ConfigureAwait(false);
+            await host.Overlays.ProviderAuth.HandleKeyAsync(key, ct).ConfigureAwait(false);
             return;
         }
 
@@ -400,14 +400,14 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (IsModelChord(key) && !host.SettingsFlow.Window.Visible)
         {
-            await host.OpenModelPickerAsync(ct).ConfigureAwait(false);
+            await host.Overlays.ModelPicker.OpenAsync(ct).ConfigureAwait(false);
             return;
         }
 
-        if (host.SessionPicker.Visible)
+        if (host.Overlays.SessionPicker.Visible)
         {
-            host.SessionPicker.AgentBusy = host.Agent.IsRunning();
-            if (host.SessionPicker.HandleKey(key))
+            host.Overlays.SessionPicker.Overlay.AgentBusy = host.Agent.IsRunning();
+            if (host.Overlays.SessionPicker.Overlay.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -415,9 +415,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.ContextBreakdown.Visible)
+        if (host.Overlays.ContextBreakdown.Visible)
         {
-            if (host.ContextBreakdown.HandleKey(key))
+            if (host.Overlays.ContextBreakdown.Overlay.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -425,16 +425,16 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.FilePicker.Visible)
+        if (host.Overlays.FilePicker.Visible)
         {
-            _ = host.FilePicker.HandleKey(key);
+            _ = host.Overlays.FilePicker.Picker.HandleKey(key);
             host._wake.Writer.TryWrite(null);
             return;
         }
 
-        if (host.IsQueuedDockOpen)
+        if (host.Overlays.QueuedDock.IsOpen)
         {
-            if (host.QueuedDock.HandleKey(key))
+            if (host.Overlays.QueuedDock.Dock.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
             }
@@ -1002,12 +1002,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // Narrow the conservative input-time broad mark to that one
                 // subgraph so the frame diffs a single row, not the screen.
                 host._replStore.NarrowDamageTo(ComposerPanel.DefaultId);
-                if (!host.FilePicker.Visible
+                if (!host.Overlays.FilePicker.Visible
                     && host._composer.Buffer.TryScanAutocomplete(out AutocompleteTrigger trigger)
                     && trigger.Mode == AutocompleteMode.Reference
                     && trigger.QueryLength == 0)
                 {
-                    await host.OpenFilePickerAsync(ct).ConfigureAwait(false);
+                    await host.Overlays.FilePicker.OpenAsync(ct).ConfigureAwait(false);
                 }
 
                 break;
