@@ -134,21 +134,22 @@ public sealed class ProviderAuthStateMachineTests
     public async Task QueryFilter_MatchesIdDisplayDescription_AndSelectionFollows()
     {
         var (machine, focus) = Create();
-        machine.Show(
+        ProviderAuthProvider[] providers =
         [
             Keyed("kilocode"),
             Keyed("openrouter"),
             new ProviderAuthProvider("groq", "Groq", "Fast inference", true),
             Local(),
             Unavailable(),
-        ]);
+        ];
+        machine.Show(providers);
 
-        foreach (char c in "router")
+        foreach (char c in "openr")
         {
             machine.AppendQueryChar(new Rune(c));
         }
 
-        await Assert.That(machine.Query).IsEqualTo("router");
+        await Assert.That(machine.Query).IsEqualTo("openr");
         await Assert.That(machine.FilteredProviders.Select(static p => p.Id).ToArray())
             .IsEquivalentTo(new[] { "openrouter" });
         await Assert.That(machine.SelectedProviderId).IsEqualTo("openrouter");
@@ -156,7 +157,7 @@ public sealed class ProviderAuthStateMachineTests
         await Assert.That(focus[^1]).IsEqualTo(ProviderAuthFocusTarget.ProviderList);
 
         machine.RemoveLastQueryChar();
-        await Assert.That(machine.Query).IsEqualTo("route");
+        await Assert.That(machine.Query).IsEqualTo("open");
         await Assert.That(machine.FilteredProviders.Select(static p => p.Id).ToArray())
             .IsEquivalentTo(new[] { "openrouter" });
 
@@ -170,6 +171,15 @@ public sealed class ProviderAuthStateMachineTests
         await Assert.That(machine.SelectedProviderId).IsEqualTo(string.Empty);
         await Assert.That(machine.State).IsEqualTo(ProviderAuthState.Entry);
         await Assert.That(focus[^1]).IsEqualTo(ProviderAuthFocusTarget.ProviderList);
+
+        machine.Show(providers);
+        foreach (char c in "fast")
+        {
+            machine.AppendQueryChar(new Rune(c));
+        }
+
+        await Assert.That(machine.FilteredProviders.Select(static p => p.Id).ToArray())
+            .IsEquivalentTo(new[] { "groq" });
     }
 
     [Test]
@@ -455,10 +465,11 @@ public sealed class ProviderAuthStateMachineTests
 
         machine.RetrySaveOrRemove();
         await Assert.That(machine.State).IsEqualTo(ProviderAuthState.Saving);
+        await Assert.That(machine.IsRemovingKey).IsTrue();
         await Assert.That(machine.TakePendingSave()).IsNull();
         await Assert.That(machine.TakePendingRemove())
             .IsEqualTo(new ProviderAuthRemoveRequest("openrouter"));
-        await Assert.That(machine.IsRemovingKey).IsTrue();
+        await Assert.That(machine.IsRemovingKey).IsFalse();
     }
 
     [Test]
