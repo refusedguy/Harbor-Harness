@@ -113,6 +113,9 @@ public sealed class SettingsWindow
                 new("welcomeEffects", "Welcome effects", ControlKind.Choice, "Welcome stage effect intensity", WelcomeEffectsChoices),
                 new("welcomeTransition", "Welcome transition", ControlKind.Choice, "Welcome-to-workspace reveal", WelcomeTransitionChoices),
             ]),
+            new ControlGroup("Accessibility", [
+                new("hints", "Hints", ControlKind.Toggle, "Show keyboard hints at the bottom of overlays and the shell"),
+            ]),
         ]),
         new("Models", [
             new ControlGroup("Model", [
@@ -1462,6 +1465,7 @@ public sealed class SettingsWindow
             "welcomeScene" => current with { WelcomeScene = UiSettings.ParseWelcomeScene(value) },
             "welcomeEffects" => current with { WelcomeEffects = UiSettings.ParseWelcomeEffects(value) },
             "welcomeTransition" => current with { WelcomeTransition = UiSettings.ParseWelcomeTransition(value) },
+            "hints" => current with { Hints = value == "1" },
             "sidebarWidth" => current with
             {
                 SidebarWidth = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed)
@@ -1501,6 +1505,7 @@ public sealed class SettingsWindow
         "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
         "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
         "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
+        "hints" => settings.Hints ? "1" : "0",
         "vim" => settings.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
@@ -1564,6 +1569,7 @@ public sealed class SettingsWindow
         "welcomeScene" => UiSettings.ToWireWelcomeScene(UiSettings.Default.WelcomeScene),
         "welcomeEffects" => UiSettings.ToWire(UiSettings.Default.WelcomeEffects),
         "welcomeTransition" => UiSettings.ToWire(UiSettings.Default.WelcomeTransition),
+        "hints" => UiSettings.Default.Hints ? "1" : "0",
         "vim" => UiSettings.Default.VimEnabled ? "1" : "0",
         "autoReloadPlugins" => UiSettings.Default.AutoReloadPlugins ? "1" : "0",
         "pluginsEnabled" => UiSettings.Default.PluginsEnabled ? "1" : "0",
@@ -1678,7 +1684,8 @@ public sealed class SettingsWindow
         if (_editingControl is not null && _editingControl.Kind != ControlKind.Number)
         {
             PaintEditor(buffer, box, contentY, contentBottom, rightX, rightW);
-            PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, EditHints);
+            PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError,
+                _controller.Current.Hints ? EditHints : string.Empty);
             return;
         }
 
@@ -1742,9 +1749,11 @@ public sealed class SettingsWindow
             }
         }
 
-        string hints = _searchActive
-            ? SearchHints
-            : _editingId is not null ? EditHints : NormalHints;
+        string hints = !_controller.Current.Hints
+            ? string.Empty
+            : _searchActive
+                ? SearchHints
+                : _editingId is not null ? EditHints : NormalHints;
         PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, hints);
     }
 
@@ -1904,6 +1913,11 @@ public sealed class SettingsWindow
         int hintsWidth = UnicodeWidth.Width(hints);
         if (string.IsNullOrEmpty(error))
         {
+            if (hintsWidth == 0)
+            {
+                return;
+            }
+
             if (hintsWidth <= width)
             {
                 buffer.SetText(x + width - hintsWidth, y, hints, ChatPalette.Dim);

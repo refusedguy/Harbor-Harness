@@ -31,6 +31,14 @@ internal sealed class CellForgeProviderAuthController
 
     internal bool Visible => _overlay is { Visible: true };
 
+    internal void SetShowHints(bool showHints)
+    {
+        if (_overlay is not null)
+        {
+            _overlay.ShowHints = showHints;
+        }
+    }
+
     private ProviderAuthOverlay CreateOverlay()
     {
         var overlay = new ProviderAuthOverlay { UrlLauncher = _urlLauncher };
@@ -85,6 +93,7 @@ internal sealed class CellForgeProviderAuthController
         }
 
         Overlay.Show(providers, providerId);
+        Overlay.ShowHints = _host.Settings.Controller.Current.Hints;
         _host._replStore.DamageAll();
         _host._wake.Writer.TryWrite(null);
     }

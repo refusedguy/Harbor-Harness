@@ -165,6 +165,9 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     public bool Visible { get; private set; }
 
+    /// <summary>Whether the footer keyboard hints are painted.</summary>
+    public bool ShowHints { get; set; } = true;
+
     /// <summary>
     /// Replaces the active frame's items, keeps the typed query and tries to
     /// keep the selected item id (used by live panel-row status updates).
@@ -838,6 +841,11 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
     private string BuildHints()
     {
+        if (!ShowHints)
+        {
+            return string.Empty;
+        }
+
         if (_frames.Count > 0 && _frames.Peek().IsInput)
         {
             return "enter submit · esc back";
@@ -1007,7 +1015,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
 
         string hints = BuildHints();
         int hintCells = UnicodeWidth.Width(hints);
-        if (innerW >= hintCells)
+        if (hintCells > 0 && innerW >= hintCells)
         {
             int hintX = (rect.X + 1 + innerW) - hintCells;
             buffer.SetText(hintX, rect.Bottom - 2, hints, ChatPalette.Dim);

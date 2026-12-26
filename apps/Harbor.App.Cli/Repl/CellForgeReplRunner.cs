@@ -1350,7 +1350,7 @@ internal sealed class CellForgeReplRunner(
 
     private SessionPickerOverlay CreateSessionPicker()
     {
-        var picker = new SessionPickerOverlay();
+        var picker = new SessionPickerOverlay { ShowHints = Settings.Controller.Current.Hints };
         picker.OnOpen = entry => TaskFireAndForget.Forget(
             Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
             ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
@@ -1404,7 +1404,7 @@ internal sealed class CellForgeReplRunner(
 
     private ModelPickerOverlay CreateModelPicker()
     {
-        var picker = new ModelPickerOverlay();
+        var picker = new ModelPickerOverlay { ShowHints = Settings.Controller.Current.Hints };
         picker.OnSelect = selected => TaskFireAndForget.Forget(
             ApplyModelPickerSelectionAsync(selected),
             ex => CellForgeReplRunnerLog.ModelPickerSwitchFailed(core.Logger, ex));
@@ -2331,7 +2331,7 @@ internal sealed class CellForgeReplRunner(
             header.HeaderState = headerState;
         }
 
-        Screen.Status.ShellHint = _shellHint;
+        Screen.Status.ShellHint = current.Hints ? _shellHint : string.Empty;
         Screen.ApplyShellLayout(cols, rows);
     }
 
@@ -2474,6 +2474,7 @@ internal sealed class CellForgeReplRunner(
     {
         UiSettings current = Settings.Controller.Current;
         _vim.Enabled = current.VimEnabled;
+        ApplyHintsSetting(current.Hints);
         UpdateSidebarTokenMode(current.TokenMode);
         _shellLastMode = current.Sidebar;
         _shellCollapsed = current.Sidebar == SidebarMode.Rail;
@@ -2493,9 +2494,26 @@ internal sealed class CellForgeReplRunner(
         }
     }
 
+    private void ApplyHintsSetting(bool showHints)
+    {
+        _palette.ShowHints = showHints;
+        if (_modelPicker is not null)
+        {
+            _modelPicker.ShowHints = showHints;
+        }
+
+        if (_sessionPicker is not null)
+        {
+            _sessionPicker.ShowHints = showHints;
+        }
+
+        _providerAuth?.SetShowHints(showHints);
+    }
+
     private void ApplySettingsChanged(object? sender, UiSettingsChangedEventArgs e)
     {
         UiSettings next = e.Current;
+        ApplyHintsSetting(next.Hints);
         if (!next.VimEnabled && _vim.Enabled)
         {
             _vim.Enabled = false;

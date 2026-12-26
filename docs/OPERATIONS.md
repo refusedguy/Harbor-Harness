@@ -133,6 +133,118 @@ overrides apply on both clients with the same names. Parity does not mean
 identical controls. A setting with no control on one client still applies
 from config and environment on that client.
 
+## Interactive shell (CellForge)
+
+The default interactive renderer is the CellForge shell. It keeps chat in the
+main column and moves sessions, panels, pickers, settings, and provider auth
+into a consistent chrome with one focus model.
+
+### Layout presets
+
+Set `Sidebar position` under Settings (`Ctrl+,` then Appearance) or the
+`settings` keys in `~/.harbor/config.json`. Changes redraw the shell live.
+
+| Preset | Layout |
+|---|---|
+| `Left` (default) | 28-column left sidebar with `+ New session`, session search, compact session rows, and the panel list. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. |
+| `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels open in the right dock when there is room. |
+| `Rail` | 5-column icon rail (`◈ ▤ + ⌕ ▣ ⚙`). `▤` opens the sessions picker, `+` starts a session, `⌕` searches, `▣` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
+| `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. |
+
+The responsive rules: below 100 columns the sidebar folds into the header and
+modals promote to full-page; at 108×34 the left sidebar stays beside chat and
+a panel opens as a main-area page; at 140×40 chat keeps room for a right panel
+dock (40 columns). Long session lists stay scrollable; the panel list never
+crowds every session row off a short sidebar.
+
+```json
+{
+  "settings": {
+    "sidebarMode": "always",
+    "sidebarSide": "left",
+    "sidebarWidth": 28,
+    "sessionsStyle": "list",
+    "panelsPlacement": "sidebar",
+    "mascot": "auto",
+    "hints": true
+  }
+}
+```
+
+`sidebarMode` accepts `always`, `top`, `rail`, or `hidden` (legacy `auto` and
+`sidebarSide: "right"` stay readable); `sidebarWidth` clamps to 22..40;
+`sessionsStyle` is `list`, `strip`, or `overlay`; `panelsPlacement` is
+`sidebar`, `dock`, or `page`. Set `mascot` to `off` to hide the mascot and
+`hints` to `false` to hide keyboard hint footers in the shell, pickers, and
+overlays.
+
+### Slash commands and the Ctrl+P palette
+
+The two surfaces are strict and disjoint:
+
+- **Slash** (`/` at the start of the composer, or the compact popup) owns
+  Prompt and Session commands only: `/model`, `/providers`, `/sessions`,
+  `/agent`, `/new`, `/undo`, `/clear`, `/tree`, `/fork`, `/cd`, `/jump`,
+  `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`,
+  `/expand-all`, `/collapse-all`, `/skills`, `/boop`, and
+  `/close-other-tabs`. `Tab` inserts the highlighted name, `Enter` runs an
+  exact match or the selected row, and `Esc` closes the popup with the draft
+  intact.
+- **Ctrl+P** opens the Workspace/App palette: panel rows (Diagnostics, Tools,
+  Terminal with live open/closed status), `Toggle sidebar` (`Ctrl+B`),
+  `Settings` (`Ctrl+,`), `Theme`, `Keybindings`, `Help`, `Config`, `Setup`,
+  `Plugins`, `Permissions`, `Renderer`, `TUI`, `Storage`, `Vim`, and `Quit`
+  (`Ctrl+C` twice). `Space` toggles a selected panel row; `Enter` opens and
+  focuses it. Typing a palette-only command as an explicit slash redirects to
+  `Ctrl+P`. `Ctrl+P` then `Keybindings` lists the shell and panel hotkeys;
+  `Ctrl+P` then `Help` opens the slash-command reference.
+
+### Pickers, auth, and panels
+
+- **`/model` (or `Ctrl+M`)** opens the unified model picker. It starts on the
+  global `All providers` view with provider, context, `$in / $out` price per
+  1M tokens, and `FREE` / `paid` columns. `←→` or a click switches the provider
+  rail (`Recent`, `Favorites`, or one provider), `F` or the header toggle
+  turns on `Free only`, typing searches across model/provider names, and
+  `PgUp`/`PgDn`/`Home`/`End` navigate. Empty, loading, error, and no-key
+  states name the next step (`/providers`).
+- **`/providers`** opens the master-detail auth modal: provider list with
+  status and search on the left; masked API key field on the right. Key paste
+  is captured by the modal (newlines stripped, trimmed) and never reaches the
+  composer; the field shows bullets only. `Tab` or a click focuses the action
+  row `[↗ Open key page] [copy URL]`; `Ctrl+O` or its button opens the key page
+  in the system browser, and the URL stays visible for SSH/headless use. `Enter`
+  saves directly through `AuthStore` into `~/.harbor/config.json` under
+  `apiKeys.<provider>`; saved state shows the bullet fingerprint, storage path,
+  optional non-blocking health check, and `Done` / `Replace key` / `Remove key`
+  (replace and remove ask for confirmation). Save errors keep the masked field
+  and focus, show the concrete reason, and offer `Retry save` / `Copy error` /
+  `Cancel`.
+- **`/sessions` (or `Ctrl+S`)** opens the sessions picker: search matches title
+  and metadata, `Current project` / `All projects` scope (`Ctrl+A`), groups
+  `Pinned` / `Today` / `Earlier`, status gutter, relative age, `Space` preview,
+  `Ctrl+R` inline rename, `Del` twice to delete, `Ctrl+P` pin, `Ctrl+N` new
+  session, and busy-session guards. It has loading, empty, no-match, and error
+  states with retry.
+- **Panels** come from the live `IPanelRegistry`: Diagnostics, Tools, and
+  Terminal. Open from the sidebar/palette row, click, `Enter`, or
+  `Ctrl+Shift+D`; `Space` toggles open/closed from the sidebar or palette.
+  At 140+ the panel docks right; in L1 at 108 it replaces the main area as a
+  page; below 100 it fills the screen. `Tab` cycles composer → sidebar → open
+  panel → composer, and `Esc` closes the panel or palette and returns focus to
+  the composer.
+- **Settings (`Ctrl+,` or palette `Settings`)** uses the shared modal frame
+  with categories General, Appearance, Models, Providers, Keys, and Advanced,
+  header search (`/`), inline controls, immediate autosave, `*` on modified
+  rows, `r` reset with confirmation, and `Esc` to close while keeping changes.
+  Theme arrows preview and `Enter` commits; model and provider rows open the
+  shared pickers and return to the same row; sidebar changes apply live.
+
+Other useful shortcuts: `Ctrl+N` new session, `Ctrl+B` toggle sidebar/rail,
+`Ctrl+M` model picker, `Ctrl+S` sessions picker, `Ctrl+Shift+D` panel toggle,
+`Ctrl+,` settings, and `Ctrl+C` (aborts a running turn; two idle presses inside
+the quit window exit).
+
 ## Session files
 
 One session is one file, `<sessionId>.jsonl`, under the store directory.

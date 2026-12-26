@@ -28,6 +28,7 @@ public class UserSettingsTests
         await Assert.That(settings.Theme).IsEqualTo("system");
         await Assert.That(settings.TokenDisplay).IsEqualTo(TokenDisplayMode.Compact);
         await Assert.That(settings.ShowSidebar).IsTrue();
+        await Assert.That(settings.Hints).IsTrue();
         await Assert.That(settings.Mascot).IsEqualTo(MascotDisplay.Auto);
         await Assert.That(settings.ResumeByCwd).IsFalse();
         await Assert.That(settings.VimMode).IsFalse();
@@ -251,6 +252,7 @@ public class UserSettingsTests
                 Theme = "dark",
                 TokenDisplay = TokenDisplayMode.Detailed,
                 ShowSidebar = false,
+                Hints = false,
                 ResumeByCwd = true,
                 VimMode = true,
                 LastSettingsCategory = "display",

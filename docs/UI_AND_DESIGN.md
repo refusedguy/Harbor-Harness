@@ -94,6 +94,33 @@ The screen model behind this is a pure projection of UI state into a
 form each renderer consumes. It is specified in
 [the screen model](./ui/screen-model.md).
 
+### Interactive shell chrome
+
+The CellForge shell wraps chat in one responsive chrome. Its pieces are
+plain view state, painted by `ShellSidebarView`, `ChatScreenLayout`, and the
+overlay widgets, so the screen solver stays free of shell branches.
+
+- **Presets**: Left (default 28-column sidebar), Top (single-line strip),
+  Rail (5-column icon rail), and Off (header buttons only). The sidebar drags
+  between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon rail;
+  double-click toggles it back. Settings edits apply live because the preset
+  maps onto persisted `settings` fields.
+- **Responsive contract**: 80×24 folds the sidebar into the header and
+  promotes modals to full-page; 108×34 keeps the left sidebar and promotes an
+  L1 panel to a main-area page; 140×40 keeps room for a 40-column right dock
+  beside chat. Every layout reserves the mascot rectangle so
+  `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
+- **Surfaces**: the `/` popup is a compact Prompt/Session list above the
+  composer; `Ctrl+P` is the centered Workspace/App palette; `/model`,
+  `/providers`, `/sessions`, and Settings share the modal frame (full page
+  below 100 columns). Panel rows come from `IPanelRegistry`; Diagnostics,
+  Tools, and Terminal share the dock/page chrome.
+- **Focus and accessibility**: `Tab` cycles composer → sidebar → open panel →
+  composer; `Esc` closes the top layer and returns focus to the composer.
+  `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
+  removes keyboard hint footers across the shell and overlays. Reduced motion
+  still freezes animations and welcome transitions.
+
 ## Renderers
 
 Every renderer implements the same contract, reads the same UI state

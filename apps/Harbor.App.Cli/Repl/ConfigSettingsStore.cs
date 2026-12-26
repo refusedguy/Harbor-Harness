@@ -22,6 +22,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         TokenMode: stored.TokenDisplay == TokenDisplayMode.Detailed
             ? TokenDetailMode.Detailed
             : TokenDetailMode.Compact,
+        Hints: stored.Hints,
         Sidebar: UiSettings.ParseSidebar(stored.SidebarMode),
         SidebarSide: UiSettings.ParseSidebarSide(stored.SidebarSide),
         SidebarWidth: Math.Clamp(stored.SidebarWidth, ShellChromeConfig.MinWidth, SideBarLayout.MaxWidth),
@@ -71,6 +72,7 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                     ? TokenDisplayMode.Detailed
                     : TokenDisplayMode.Compact,
                 ShowSidebar = settings.Sidebar != SidebarMode.Hidden,
+                Hints = settings.Hints,
                 SidebarMode = UiSettings.ToWire(settings.Sidebar),
                 SidebarSide = UiSettings.ToWire(settings.SidebarSide),
                 SidebarWidth = Math.Clamp(settings.SidebarWidth, ShellChromeConfig.MinWidth, SideBarLayout.MaxWidth),

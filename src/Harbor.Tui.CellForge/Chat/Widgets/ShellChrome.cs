@@ -65,6 +65,9 @@ public sealed record ShellChromeConfig(
         Sessions: ShellSessionsStyle.List,
         Panels: ShellPanelsPlacement.Sidebar);
 
+    /// <summary>Whether the shell paints its inline keyboard hints.</summary>
+    public bool ShowHints { get; init; } = true;
+
     /// <summary>True when this configuration asks for the W16 shell layout.</summary>
     public bool UsesShellChrome =>
         Mode is SidebarMode.Top or SidebarMode.Rail
@@ -238,7 +241,7 @@ public static class ShellSidebarView
         switch (mode)
         {
             case ShellSidebarDisplayMode.Expanded:
-                PaintExpanded(buffer, rect, state);
+                PaintExpanded(buffer, rect, state, config.ShowHints);
                 break;
             case ShellSidebarDisplayMode.Rail:
                 PaintRail(buffer, rect, state);
@@ -319,7 +322,7 @@ public static class ShellSidebarView
         return default;
     }
 
-    private static void PaintExpanded(ScreenBuffer buffer, Rect rect, ShellSidebarState state)
+    private static void PaintExpanded(ScreenBuffer buffer, Rect rect, ShellSidebarState state, bool showHints)
     {
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
@@ -330,7 +333,7 @@ public static class ShellSidebarView
 
         int width = Math.Max(1, rect.Width - 1);
         int x = rect.X + 1;
-        foreach (Row entry in BuildExpandedRows(rect, state))
+        foreach (Row entry in BuildExpandedRows(rect, state, showHints))
         {
             if (entry.Y < rect.Y || entry.Y >= rect.Bottom)
             {
@@ -359,7 +362,7 @@ public static class ShellSidebarView
             }
         }
 
-        if (rect.Height > 8)
+        if (showHints && rect.Height > 8)
         {
             int footerY = rect.Bottom - 1;
             string footer = state.Hint.Length > 0 ? state.Hint : "Drag border · Ctrl+B";
@@ -403,7 +406,7 @@ public static class ShellSidebarView
         }
     }
 
-    private static List<Row> BuildExpandedRows(Rect rect, ShellSidebarState state)
+    private static List<Row> BuildExpandedRows(Rect rect, ShellSidebarState state, bool showHints = true)
     {
         var rows = new List<Row>();
         int y = rect.Y;
@@ -414,7 +417,7 @@ public static class ShellSidebarView
 
         if (y < bottomLimit)
         {
-            rows.Add(new Row(y, "+ New session", ActiveStyle, new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new", nav++), state.SelectedIndex == 0, true));
+            rows.Add(new Row(y, "+ New session", ActiveStyle, new ShellSidebarHit(ShellSidebarZone.NewSession, 0, "new", nav++), state.SelectedIndex == 0, showHints));
             y++;
         }
 
@@ -505,7 +508,7 @@ public static class ShellSidebarView
             y++;
         }
 
-        if (footer)
+        if (footer && showHints)
         {
             string footerText = state.Hint.Length > 0 ? state.Hint : "Drag border · Ctrl+B";
             rows.Add(new Row(bottom - 1, footerText, DimStyle, default, false, false));

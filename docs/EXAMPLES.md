@@ -272,6 +272,7 @@ file a.cs: 3 warnings; file b.cs: 1 warning
   "modelMapping": { "id": "id", "displayName": "name", "contextWindow": "context_length" },
   "defaultModel": "llama-4-70b",
   "setupHint": "Get a key at https://myllm.com/keys",
+  "keyPageUrl": "https://myllm.com/keys",
   "icon": "🎯",
   "priority": 200
 }
@@ -300,6 +301,7 @@ Fields the picker reads on top of the client config:
 | `authType` | `"none"` ⇒ no API key is asked for | no (defaults to `bearer`) |
 | `authEnvVar` | where the key is read from — this is how `kilocode` uses `KILO_API_KEY` | for key-bearing providers |
 | `setupHint` | "get a key at …" line under the prompt | no |
+| `keyPageUrl` | `↗ Open key page` target in the provider auth modal; falls back to the first URL in `setupHint` | no |
 | `icon` | glyph next to the picker row | no (defaults to a generic 🔧) |
 | `priority` | position in the onboarding picker (lower = earlier; unset = last) | no |
 
@@ -400,17 +402,33 @@ dotnet run --project apps/Harbor.App.Cli -- ask "Write a haiku about .NET"
 
 ### 13. Switch provider mid-REPL
 
+In the CellForge shell, `/model` (or `Ctrl+M`) opens the unified model picker.
+It opens on the global `All providers` view with provider, context, `$in / $out`
+per-1M prices, and `FREE` / `paid` columns. Use `←→` or the rail to narrow to
+one provider (or `Recent` / `Favorites`), press `F` or click the toggle for
+`Free only`, type to search, and press `Enter` to apply.
+
 ```
-harbor> /model list openrouter
-Models for openrouter:
-  anthropic/claude-sonnet-4                           Claude Sonnet 4
-  ...
-harbor> /model openrouter/anthropic/claude-sonnet-4
+harbor> /model
+  Providers        │ Model                              │ PROVIDER   │ CTX  │ PRICE/1M         │ ACCESS
+  All providers 12 │ Claude Sonnet 4.5                  │ openrouter │ 200k │ $3.00 / $15.00   │ paid
+  Recent         2 │ Stepfun 3.7 Flash                  │ kilocode   │ 256k │ $0.00 / $0.00    │ FREE
+  Favorites      1 │ ...
 ```
 
-(`harbor models [provider]` lists models without entering the REPL; `/providers`
-lists registered providers with client-health status. `HARBOR_MODEL` env var
-selects the model non-interactively.)
+`/providers` opens the provider auth modal: paste a key into the masked field
+(newlines are stripped and trimmed) and press `Enter` to save it through
+`AuthStore` into `~/.harbor/config.json`; the modal shows the saved fingerprint,
+storage path, optional non-blocking health check, and `Done` / `Replace key` /
+`Remove key`. The action row `[↗ Open key page] [copy URL]` is reachable with
+`Tab`, a click, or `Ctrl+O`, and the key-page URL stays visible for SSH/headless
+terminals.
+
+`harbor models [provider]` lists models without entering the REPL; the
+non-interactive `harbor providers` command lists registered providers with
+client-health status, and the legacy text dispatcher still accepts
+`/model <provider/model>` directly. `HARBOR_MODEL` selects the model
+non-interactively.
 
 ---
 
@@ -512,6 +530,14 @@ export HARBOR_TUI=cellforge # second in-process interactive shell (raw mode, cel
 the swap table is derived from the startup registry, so the list can no longer
 under-report what is running in the process (#584). Adding a backend is one
 factory class plus one array entry; nothing else to keep in sync.
+
+The default `cellforge` shell has its own command and layout map: `/` opens the
+prompt/session slash popup (`/model`, `/providers`, `/sessions`, `/agent`, ...),
+`Ctrl+P` opens the workspace/app palette (panels, settings, theme, keybindings,
+quit), and the sidebar preset switches between Left, Top, Rail, and Off with
+live application. See [Operations](./OPERATIONS.md#interactive-shell-cellforge)
+for the responsive layout, pickers, auth flow, sessions picker, and panel
+keybindings.
 
 ### 19. Add a TUI view model with MVVM
 

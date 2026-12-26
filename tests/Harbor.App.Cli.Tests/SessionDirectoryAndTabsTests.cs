@@ -355,7 +355,8 @@ public class SessionDirectoryAndTabsTests
                 WelcomeBackdrop: WelcomeBackdropMode.Waves,
                 WelcomeScene: "drowned-keeper",
                 LastWelcomeScene: "transmission-01",
-                WelcomeEffects: WelcomeEffectsMode.Light);
+                WelcomeEffects: WelcomeEffectsMode.Light,
+                Hints: false);
 
             await Assert.That(store.Save(settings).IsSuccess).IsTrue();
             await Assert.That(store.Load().Value).IsEqualTo(settings);
@@ -370,6 +371,7 @@ public class SessionDirectoryAndTabsTests
             await Assert.That(config.Value.Settings.WelcomeScene).IsEqualTo("drowned-keeper");
             await Assert.That(config.Value.Settings.LastWelcomeScene).IsEqualTo("transmission-01");
             await Assert.That(config.Value.Settings.WelcomeEffects).IsEqualTo("light");
+            await Assert.That(config.Value.Settings.Hints).IsFalse();
         }
         finally
         {

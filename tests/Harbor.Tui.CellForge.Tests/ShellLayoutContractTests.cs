@@ -16,7 +16,10 @@ namespace Harbor.Tui.CellForge.Tests;
 /// </summary>
 public class ShellLayoutContractTests
 {
-    private static ChatScreen BuildShell(ShellChromeConfig config, ChatScreenMode mode = ChatScreenMode.Welcome)
+    private static ChatScreen BuildShell(
+        ShellChromeConfig config,
+        ChatScreenMode mode = ChatScreenMode.Welcome,
+        MascotMode mascotMode = MascotMode.Footer)
     {
         var composer = new ComposerController();
         var status = new StatusViewModel { Model = "m", Mode = StatusBarMode.Idle, Phase = AgentPhase.Auto };
@@ -25,7 +28,7 @@ public class ShellLayoutContractTests
             status,
             includeSidebar: true,
             includeTabStrip: false,
-            mascotMode: MascotMode.Footer,
+            mascotMode: mascotMode,
             enableEntranceFx: false,
             fixedTick: 0,
             mode: mode,
@@ -259,6 +262,24 @@ public class ShellLayoutContractTests
     }
 
     [Test]
+    public async Task MascotOff_AndHintsOff_AreRespectedInShellChrome()
+    {
+        const int cols = 108, rows = 34;
+        var config = ShellChromeConfig.Default with { ShowHints = false };
+        ChatScreen screen = BuildShell(config, ChatScreenMode.Workspace, MascotMode.Off);
+        screen.ApplyShellLayout(cols, rows);
+        screen.Tree.Solve(cols, rows);
+
+        await Assert.That(screen.Mascot).IsNull();
+        await Assert.That(screen.Status.FooterMascotEnabled).IsFalse();
+        var buffer = TestRender.Buffer(cols, rows);
+        screen.Tree.PaintAll(buffer);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).DoesNotContain("Ctrl+B");
+        await Assert.That(art).DoesNotContain("Ctrl+N");
+    }
+
+    [Test]
     public async Task ShellDockHeader_PaintsTitleAndCloseAffordance_HitTestsCloseZone()
     {
         const int cols = 140, rows = 40;
@@ -343,6 +364,8 @@ public class ShellLayoutContractTests
         await Assert.That(art).Contains("open");
         await Assert.That(art).Contains("closed");
         await Assert.That(art).Contains("Ctrl+B");
+        await Assert.That(art).DoesNotContain("CONTEXT");
+        await Assert.That(art).DoesNotContain("● SESSION");
 
         ShellSidebarHit newHit = ShellSidebarView.HitTest(rect, ShellSidebarDisplayMode.Expanded, state, 4, 0);
         await Assert.That(newHit.Zone).IsEqualTo(ShellSidebarZone.NewSession);

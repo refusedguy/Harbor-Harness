@@ -82,6 +82,10 @@ public sealed record UserSettings
     [JsonPropertyName("showSidebar")]
     public bool ShowSidebar { get; init; } = true;
 
+    /// <summary>Whether keyboard hints show at the bottom of overlays and the shell.</summary>
+    [JsonPropertyName("hints")]
+    public bool Hints { get; init; } = true;
+
     /// <summary>Sidebar mode / shell preset: <c>auto</c>, <c>always</c>, <c>hidden</c>, <c>rail</c> or <c>top</c>.</summary>
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "always";
@@ -297,6 +301,9 @@ public sealed class UserSettingsRaw
     /// <summary>Whether the session sidebar is painted.</summary>
     [JsonPropertyName("showSidebar")] public bool? ShowSidebar { get; set; }
 
+    /// <summary>Whether keyboard hints show at the bottom of overlays and the shell.</summary>
+    [JsonPropertyName("hints")] public bool? Hints { get; set; }
+
     /// <summary>Sidebar visibility mode.</summary>
     [JsonPropertyName("sidebarMode")] public string? SidebarMode { get; set; }
 
@@ -384,6 +391,7 @@ public sealed class UserSettingsRaw
             Theme = Theme ?? defaults.Theme,
             TokenDisplay = TokenDisplayMode ?? defaults.TokenDisplay,
             ShowSidebar = ShowSidebar ?? defaults.ShowSidebar,
+            Hints = Hints ?? defaults.Hints,
             SidebarMode = string.IsNullOrWhiteSpace(SidebarMode) ? defaults.SidebarMode : SidebarMode.Trim().ToLowerInvariant(),
             SidebarSide = string.IsNullOrWhiteSpace(SidebarSide) ? defaults.SidebarSide : SidebarSide.Trim().ToLowerInvariant(),
             SidebarWidth = SidebarWidth ?? defaults.SidebarWidth,
@@ -419,6 +427,7 @@ public sealed class UserSettingsRaw
         Theme = settings.Theme,
         TokenDisplayMode = settings.TokenDisplay,
         ShowSidebar = settings.ShowSidebar,
+        Hints = settings.Hints,
         SidebarMode = settings.SidebarMode,
         SidebarSide = settings.SidebarSide,
         SidebarWidth = settings.SidebarWidth,

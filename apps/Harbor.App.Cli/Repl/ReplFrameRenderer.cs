@@ -521,7 +521,9 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         WelcomeStagePanel stage = host.Screen.Timeline.Stage;
         WelcomeSplashPanel legacy = host.Screen.Timeline.Welcome;
         stage.InputCard.ModelLine = legacy.ModelLine;
-        stage.InputCard.Hints = host.ConnectionBannerText ?? WelcomeInputCard.DefaultHints;
+        stage.InputCard.Hints = host.Settings.Controller.Current.Hints
+            ? host.ConnectionBannerText ?? WelcomeInputCard.DefaultHints
+            : string.Empty;
         stage.ArtStyle = legacy.ArtStyle;
         stage.SceneId = host.ResolvedWelcomeScene;
         stage.Layers.CopyFrom(WelcomeLayerStack.ForEffects(
