@@ -439,7 +439,9 @@ public static class ShellSidebarView
         }
 
         int panelRows = state.PanelRows.Count;
-        int reservedPanels = panelRows + 2; // spacer + rule + panel rows
+        // Keep at least a few panels visible, but never let a large registry
+        // crowd every session row out of a short sidebar.
+        int reservedPanels = panelRows > 0 ? Math.Min(panelRows, 3) + 2 : 0;
         int maxSessions = Math.Max(0, bottomLimit - y - reservedPanels);
         int sessionCount = Math.Min(state.SessionRows.Count, maxSessions);
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
