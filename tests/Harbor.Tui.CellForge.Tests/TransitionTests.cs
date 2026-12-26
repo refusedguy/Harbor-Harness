@@ -529,6 +529,7 @@ public sealed class TransitionTests
         session.BeginFrame();
         stage.PaintStage(session.PaintBuffer, area, frame0, composer);
         tiles.Paint(session.Images, stage, frame0, area, kittyEnabled: true);
+        session.FlushFrame();
         int tileCount = tiles.TileCount;
         await Assert.That(tileCount).IsGreaterThan(1);
         await Assert.That(tiles.EncodedTileCount).IsEqualTo(tileCount);
@@ -539,6 +540,7 @@ public sealed class TransitionTests
         session.BeginFrame();
         stage.PaintStage(session.PaintBuffer, area, frameSameBucket, composer);
         tiles.Paint(session.Images, stage, frameSameBucket, area, kittyEnabled: true);
+        session.FlushFrame();
         await Assert.That(tiles.EncodedTileCount).IsEqualTo(0);
         await Assert.That(tiles.ReusedTileCount).IsEqualTo(tileCount);
         await Assert.That(tiles.TileCount).IsEqualTo(tileCount);
@@ -548,6 +550,7 @@ public sealed class TransitionTests
         session.BeginFrame();
         stage.PaintStage(session.PaintBuffer, area, frameChanged, composer);
         tiles.Paint(session.Images, stage, frameChanged, area, kittyEnabled: true);
+        session.FlushFrame();
         await Assert.That(tiles.EncodedTileCount).IsGreaterThan(0);
         await Assert.That(tiles.EncodedTileCount).IsLessThan(tileCount);
         await Assert.That(tiles.ReusedTileCount).IsGreaterThan(0);

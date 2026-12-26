@@ -39,9 +39,57 @@ public static class MascotPngEncoder
             throw new ArgumentException("pixel buffer is smaller than width*height", nameof(argb));
         }
 
-        int stride = width * 4;
-        int rawLength = height * (1 + stride);
+        int rawLength = height * (1 + (width * 4));
         byte[] raw = RentRaw(rawLength);
+        FillRawArgb(raw, argb, width, height);
+        return EncodeRaw(raw, rawLength, width, height);
+    }
+
+    /// <summary>Upper bound in bytes for <see cref="EncodeArgbInto" /> at this geometry.</summary>
+    public static int MaxEncodedLength(int width, int height)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            return 0;
+        }
+
+        int rawLength = height * (1 + (width * 4));
+        return 57 + CompressedCapacity(rawLength);
+    }
+
+    /// <summary>
+    /// Encodes packed ARGB pixels into a caller-owned scratch buffer and
+    /// returns the PNG byte count. Reusing the scratch buffer removes one
+    /// large-array allocation per animated tile; the bytes are identical to
+    /// <see cref="EncodeArgb" />.
+    /// </summary>
+    public static int EncodeArgbInto(ReadOnlySpan<uint> argb, int width, int height, Span<byte> destination)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), "PNG dimensions must be positive");
+        }
+
+        if (argb.Length < width * height)
+        {
+            throw new ArgumentException("pixel buffer is smaller than width*height", nameof(argb));
+        }
+
+        int rawLength = height * (1 + (width * 4));
+        byte[] raw = RentRaw(rawLength);
+        FillRawArgb(raw, argb, width, height);
+        byte[] compressed = Compress(raw, rawLength, out int idatLength);
+        int needed = 57 + idatLength;
+        if (destination.Length < needed)
+        {
+            throw new ArgumentException("destination is smaller than the PNG output", nameof(destination));
+        }
+
+        return WritePng(destination, compressed, idatLength, width, height);
+    }
+
+    private static void FillRawArgb(byte[] raw, ReadOnlySpan<uint> argb, int width, int height)
+    {
         int offset = 0;
         for (int y = 0; y < height; y++)
         {
@@ -56,8 +104,6 @@ public static class MascotPngEncoder
                 raw[offset++] = (byte)(pixel >> 24);
             }
         }
-
-        return EncodeRaw(raw, rawLength, width, height);
     }
 
     /// <summary>Encodes tightly packed RGBA bytes as an RGBA PNG.</summary>
@@ -123,15 +169,13 @@ public static class MascotPngEncoder
         return buffer;
     }
 
-    private static byte[] EncodeRaw(byte[] raw, int rawLength, int width, int height)
+    private static int CompressedCapacity(int rawLength) =>
+        rawLength + (rawLength >> 12) + (rawLength >> 14) + (rawLength >> 25) + 64;
+
+    private static byte[] Compress(byte[] raw, int rawLength, out int idatLength)
     {
         // zlib compressBound: worst-case stream size for one Fastest-level pass.
-        int compressedCapacity = rawLength
-            + (rawLength >> 12)
-            + (rawLength >> 14)
-            + (rawLength >> 25)
-            + 64;
-        byte[] compressed = RentCompressed(compressedCapacity);
+        byte[] compressed = RentCompressed(CompressedCapacity(rawLength));
         // Streaming frames value encode latency over the last few percent of
         // compression; the PNG itself stays lossless and byte-deterministic.
         using var sink = new MemoryStream(compressed, 0, compressed.Length, writable: true, publiclyVisible: true);
@@ -140,9 +184,20 @@ public static class MascotPngEncoder
             zlib.Write(raw, 0, rawLength);
         }
 
-        int idatLength = (int)sink.Position;
+        idatLength = (int)sink.Position;
+        return compressed;
+    }
+
+    private static byte[] EncodeRaw(byte[] raw, int rawLength, int width, int height)
+    {
+        byte[] compressed = Compress(raw, rawLength, out int idatLength);
         byte[] png = GC.AllocateUninitializedArray<byte>(57 + idatLength);
-        Span<byte> output = png;
+        _ = WritePng(png, compressed, idatLength, width, height);
+        return png;
+    }
+
+    private static int WritePng(Span<byte> output, byte[] compressed, int idatLength, int width, int height)
+    {
         SignatureBytes.AsSpan().CopyTo(output);
         int pos = 8;
 
@@ -157,7 +212,7 @@ public static class MascotPngEncoder
         WriteChunk(output, ref pos, "IHDR"u8, ihdr);
         WriteChunk(output, ref pos, "IDAT"u8, compressed.AsSpan(0, idatLength));
         WriteChunk(output, ref pos, "IEND"u8, ReadOnlySpan<byte>.Empty);
-        return png;
+        return pos;
     }
 
     private static void WriteChunk(Span<byte> png, ref int offset, ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)

@@ -28,6 +28,7 @@ public sealed class WelcomeStageKittyTiles
     private readonly ulong[] _payloadHashes = new ulong[MaxTiles];
     private readonly ulong[] _payloadCanvasHashes = new ulong[MaxTiles];
     private uint[] _tilePixels = [];
+    private byte[] _pngScratch = [];
 
     private bool _sceneValid;
     private WelcomeSceneId _sceneId;
@@ -455,11 +456,17 @@ public sealed class WelcomeStageKittyTiles
             return cached;
         }
 
-        byte[] png = PngOutput.EncodeArgb(_tilePixels.AsSpan(0, needed), width, height);
+        int pngCapacity = PngOutput.MaxEncodedLength(width, height);
+        if (_pngScratch.Length < pngCapacity)
+        {
+            _pngScratch = new byte[pngCapacity];
+        }
+
+        int pngLength = PngOutput.EncodeArgbInto(_tilePixels.AsSpan(0, needed), width, height, _pngScratch);
         byte[]? payload = images.TryEncode(
             "welcome-scene.png",
             "image/png",
-            png,
+            _pngScratch.AsSpan(0, pngLength),
             placement.Width,
             placement.Height,
             0,
