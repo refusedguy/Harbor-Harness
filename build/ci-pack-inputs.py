@@ -66,11 +66,31 @@ def stage(repo: Path, out: Path) -> None:
 
     shutil.copy2(repo / "Harbor.slnx", out / "Harbor.slnx")
 
-    for project in solution_projects(repo):
+    projects: list[Path] = []
+    seen: set[Path] = set()
+    queue = solution_projects(repo)
+    while queue:
+        project = queue.pop()
+        if project in seen:
+            continue
+        seen.add(project)
         if not project.is_file():
-            raise SystemExit(f"ci-pack-inputs: solution lists a missing project: {project}")
+            raise SystemExit(f"ci-pack-inputs: project is missing: {project}")
+        projects.append(project)
+        root = load_xml(project)
+        for element in root.iter():
+            if element.tag.rsplit("}", 1)[-1] != "ProjectReference":
+                continue
+            include = element.attrib.get("Include", "")
+            if not include:
+                continue
+            referenced = (project.parent / include.replace("\\", "/")).resolve()
+            if referenced.is_file() and referenced.is_relative_to(repo):
+                queue.append(referenced)
+
+    for project in projects:
         relative = project.relative_to(repo)
-        if relative.parts[0] == "tests":
+        if relative.parts[0] == "tests" or relative.parts[0] == "contrib":
             continue
         project_root = project.parent
         csproj = load_xml(project)
