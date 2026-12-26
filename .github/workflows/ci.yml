@@ -177,6 +177,12 @@ on:
           outputs, and every run already checks the compiled tree.
         type: boolean
         default: false
+      capture_binlog:
+        description: >-
+          Capture MSBuild binary logs from the build and AOT publish jobs as
+          short-lived artifacts for incremental-build diagnostics.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -1683,6 +1689,7 @@ jobs:
         env:
           HarborReferenceTrimmer: 'true'
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
+          HARBOR_BINLOG_PATH: ${{ inputs.capture_binlog == true && format('{0}/msbuild-build.binlog', runner.temp) || '' }}
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
           restore_args=""
@@ -1740,6 +1747,15 @@ jobs:
           dotnet build samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj
           -c Release --no-restore -p:SolutionDir="$GITHUB_WORKSPACE/"
           -p:BuildProjectReferences=false
+
+      - name: Upload MSBuild compile binlog
+        if: inputs.capture_binlog == true && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: msbuild-build-binlog
+          path: ${{ runner.temp }}/msbuild-build.binlog
+          retention-days: 2
+          if-no-files-found: warn
 
       # ── DIAGNOSTIC (issue #2107): how many projects did the compile rebuild? ──
       #
@@ -4062,12 +4078,17 @@ jobs:
           # -p:HarborWithAot=true -p:EnableSingleFileAnalyzer=true
           # -p:ContinuousIntegrationBuild=true -o <repo>/publish/aot).
           # Calling dotnet directly skips bootstrapping Fallout in this job.
+          binlog_args=()
+          if [ "${{ inputs.capture_binlog }}" = "true" ]; then
+            binlog_args=("-bl:$RUNNER_TEMP/aot-publish.binlog")
+          fi
           dotnet publish apps/Harbor.App.Cli/Harbor.App.Cli.csproj \
             -c Release -r "$RID" \
             --self-contained true \
             -p:HarborWithAot=true \
             -p:EnableSingleFileAnalyzer=true \
             -p:ContinuousIntegrationBuild=true \
+            "${binlog_args[@]}" \
             -o publish/aot 2>&1 | tee publish/aot-publish.log
           status=${PIPESTATUS[0]}
           # The marker names the OUTCOME, not just success. It is written
@@ -4196,6 +4217,15 @@ jobs:
             --expect-rid linux-x64 \
             --expect-recipe fulltree \
             --expect-status published
+
+      - name: Upload MSBuild AOT binlog
+        if: inputs.capture_binlog == true && always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: msbuild-aot-binlog
+          path: ${{ runner.temp }}/aot-publish.binlog
+          retention-days: 2
+          if-no-files-found: warn
 
       - name: Upload AOT publish log and inventory report
         if: always()

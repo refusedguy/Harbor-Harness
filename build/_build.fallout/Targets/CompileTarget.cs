@@ -131,6 +131,13 @@ public static class CompileTarget
     private const string WarningLogVariable = "HARBOR_WARNING_LOG";
 
     /// <summary>
+    ///     Optional path for an MSBuild binary log. Unset leaves the compile
+    ///     unchanged; manual CI diagnostics set it to upload the full target
+    ///     graph for incremental-build analysis.
+    /// </summary>
+    private const string BinlogVariable = "HARBOR_BINLOG_PATH";
+
+    /// <summary>
     ///     Executes <c>dotnet msbuild</c> on the given solution using the
     ///     settings from <paramref name="settings" />.
     /// </summary>
@@ -139,6 +146,7 @@ public static class CompileTarget
         var configuration = settings.ConfigurationString;
         var solutionPath = solution.Path.ToString();
         var warningLog = Environment.GetEnvironmentVariable(WarningLogVariable);
+        var binlogPath = Environment.GetEnvironmentVariable(BinlogVariable);
         var scan = !string.IsNullOrWhiteSpace(warningLog);
         // The file logger's own spelling: `-flp:logfile=<path>;warningsonly`.
         // The path is quoted when it carries a space, because Fallout appends
@@ -150,16 +158,23 @@ public static class CompileTarget
             : warningLog.Contains(' ')
                 ? $"-flp:\"logfile={warningLog};warningsonly\""
                 : $"-flp:logfile={warningLog};warningsonly";
-        var extraArgs = scan
-            ? new[]
-            {
-                // The doc file, as a GLOBAL property. See the remark above:
-                // a props file does not beat a project file, a global
-                // property does.
-                "-p:GenerateDocumentationFile=true",
-                fileLoggerArgument!
-            }
-            : Array.Empty<string>();
+        var extraArgs = new List<string>();
+        if (scan)
+        {
+            // The doc file, as a GLOBAL property. See the remark above:
+            // a props file does not beat a project file, a global
+            // property does.
+            extraArgs.Add("-p:GenerateDocumentationFile=true");
+            extraArgs.Add(fileLoggerArgument!);
+        }
+
+        if (!string.IsNullOrWhiteSpace(binlogPath))
+        {
+            string trimmed = binlogPath.Trim();
+            extraArgs.Add(trimmed.Contains(' ')
+                ? $"-bl:\"{trimmed}\""
+                : $"-bl:{trimmed}");
+        }
         var maxCpuCount = Environment.ProcessorCount;
         // The SAME argv the tool below runs, switch for switch. The property
         // name is spelled the way MSBuild spells it — a typo here would
@@ -197,8 +212,8 @@ public static class CompileTarget
                 // No node outlives the build (dotnet/arcade's
                 // MSBUILDDISABLENODEREUSE=1, as a switch).
                 .SetNodeReuse(false);
-            return scan
-                ? configured.SetProcessAdditionalArguments(extraArgs)
+            return extraArgs.Count > 0
+                ? configured.SetProcessAdditionalArguments([.. extraArgs])
                 : configured;
         });
     }
