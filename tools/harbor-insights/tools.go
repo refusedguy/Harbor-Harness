@@ -10,9 +10,11 @@ import (
 )
 
 type EnvConfig struct {
-	Repo      string
-	GraphPath string
-	DBPath    string
+	Repo            string
+	RepoRoot        string
+	GraphPath       string
+	DBPath          string
+	CallerSessionID string
 }
 
 type ToolSpec struct {
@@ -33,6 +35,142 @@ type ToolContent struct {
 
 func allToolSpecs() []ToolSpec {
 	return []ToolSpec{
+		{
+			Name:        "session_notes",
+			Description: "Read-only access to OpenCode session notes under ~/.local/share/opencode/projects/<cwd-slug>/<root-session-id>/. Caller is identified by MCP CallToolRequest _meta[\"ai.opencode/sessionID\"] when present, else the sessionId argument. A root/parent session may list/read its own session tree (own folder plus descendant subagent folders); a subagent may list/read only its own folder. Other project slug folders, path traversal, and symlink escapes are rejected. Actions: list files or read one bounded file with maxBytes/maxLines; secrets are redacted; no writes.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"action": map[string]any{
+						"type":        "string",
+						"enum":        []string{"list", "read"},
+						"default":     "list",
+						"description": "list notes files recursively under the allowed session root, or read one note file (default list).",
+					},
+					"sessionId": map[string]any{
+						"type":        "string",
+						"description": "Caller session id used only when MCP _meta[\"ai.opencode/sessionID\"] is absent (CLI uses --session-id).",
+					},
+					"path": map[string]any{
+						"type":        "string",
+						"description": "Relative path inside the allowed session notes root: file path for read, optional subdirectory for list. Absolute paths, backslashes, and .. components are rejected.",
+					},
+					"maxBytes": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxNoteMaxBytes,
+						"default":     defaultNoteMaxBytes,
+						"description": "Maximum bytes read from a note file (default 32768, max 262144).",
+					},
+					"maxLines": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxNoteMaxLines,
+						"default":     defaultNoteMaxLines,
+						"description": "Maximum lines returned from a note file (default 400, max 2000).",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name:        "subagent_activity",
+			Description: "Read-only recent child/subagent sessions from opencode.db with parent id, title, directory/worktree, agent, model, duration, message count, tokens/cost, last assistant time, and the latest tool name plus a redacted short command/target summary from tool parts. No message contents, prompts, or secrets are returned. Filters: since, limit, parentId, sessionId, activeOnly.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"since": map[string]any{
+						"type":        "string",
+						"description": "Only include child sessions updated at or after this time: RFC3339, YYYY-MM-DD, a duration like 30m, 24h or 7d, or unix seconds/milliseconds. Omit for all child sessions.",
+					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxSubagentLimit,
+						"default":     defaultSubagentLimit,
+						"description": "Maximum child sessions to return (default 20, max 200; newest updated first).",
+					},
+					"parentId": map[string]any{
+						"type":        "string",
+						"description": "Only return direct child sessions whose parent_id equals this session id.",
+					},
+					"sessionId": map[string]any{
+						"type":        "string",
+						"description": "Only return this exact child session id.",
+					},
+					"activeOnly": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Only return non-archived child sessions updated within the last 5 minutes.",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name:        "worktree_status",
+			Description: "Read-only git inspection of Harbor worktrees: path, branch, HEAD sha/subject, detached/bare/locked state, dirty file count, staged/unstaged/untracked diffstat, and the worktree list. Uses read-only git commands only and never mutates git state.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"repo": map[string]any{
+						"type":        "string",
+						"description": "Optional repository or worktree root path. Defaults to HARBOR_REPO_ROOT, then the git worktree root detected from the current working directory.",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
+		{
+			Name:        "pr_status",
+			Description: "Read-only GitHub pull request and check status via gh api GET endpoints. Returns number, title, branch, base branch, head SHA, state, draft, mergeable/mergeStateStatus when available, updatedAt, URL, and check rollup names/status/conclusion. Filters: number, branch/head alias, includeClosed, limit.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"repo": map[string]any{
+						"type":        "string",
+						"description": "GitHub repo as owner/name (default refusedguy/Harbor-Harness, or HARBOR_GITHUB_REPO).",
+					},
+					"number": map[string]any{
+						"type":        []string{"integer", "string"},
+						"description": "Fetch one specific PR number instead of listing open PRs.",
+					},
+					"branch": map[string]any{
+						"type":        "string",
+						"description": "Head branch filter (exact, case-insensitive).",
+					},
+					"head": map[string]any{
+						"type":        "string",
+						"description": "Alias for branch (used when branch is omitted).",
+					},
+					"includeClosed": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Include closed and merged PRs when listing (default false: open PRs only).",
+					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxPRLimit,
+						"default":     defaultPRLimit,
+						"description": "Maximum PRs to return (default 10, max 50; newest updated first).",
+					},
+					"maxFiles": map[string]any{
+						"type":        "integer",
+						"minimum":     1,
+						"maximum":     maxPRFiles,
+						"default":     defaultPRFiles,
+						"description": "Maximum changed files to fetch per PR from /pulls/{n}/files (default 50, max 200; paginated bounded).",
+					},
+					"includeDiff": map[string]any{
+						"type":        "boolean",
+						"default":     false,
+						"description": "Include truncated per-file patch text (default false; patches are redacted and capped at 2000 characters per file).",
+					},
+				},
+				"additionalProperties": false,
+			},
+		},
 		{
 			Name:        "sessions_stats",
 			Description: "Read-only aggregate of local OpenCode sessions from opencode.db: duration, input/output/reasoning/cache tokens, cost, and message count per session. Child subagent sessions are aggregated into their root parent by default. No secrets or message contents are returned.",
@@ -293,6 +431,101 @@ func argStringSlice(args map[string]any, key string) []string {
 	return nil
 }
 
+func handleSessionNotes(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	action := argString(args, "action")
+	if action == "" {
+		action = "list"
+	}
+	caller := strings.TrimSpace(env.CallerSessionID)
+	if caller == "" {
+		caller = argString(args, "sessionId")
+		if caller == "" {
+			caller = argString(args, "session_id")
+		}
+	}
+	pathArg := argString(args, "path")
+	if pathArg == "" {
+		pathArg = argString(args, "file")
+	}
+	opts := SessionNotesOptions{
+		Action:          action,
+		CallerSessionID: caller,
+		Path:            pathArg,
+		MaxBytes:        argInt(args, "maxBytes", defaultNoteMaxBytes),
+		MaxLines:        argInt(args, "maxLines", defaultNoteMaxLines),
+		DBPath:          env.DBPath,
+	}
+	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	return sessionNotes(cctx, opts)
+}
+
+func handleSubagentActivity(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	sinceLabel := argString(args, "since")
+	sinceMs, err := parseSince(sinceLabel, time.Now().UTC())
+	if err != nil {
+		return nil, err
+	}
+	parentID := argString(args, "parentId")
+	if parentID == "" {
+		parentID = argString(args, "parent_id")
+	}
+	sessionID := argString(args, "sessionId")
+	if sessionID == "" {
+		sessionID = argString(args, "session_id")
+	}
+	opts := SubagentOptions{
+		SinceMs:    sinceMs,
+		SinceLabel: sinceLabel,
+		Limit:      argInt(args, "limit", defaultSubagentLimit),
+		ParentID:   parentID,
+		SessionID:  sessionID,
+		ActiveOnly: argBool(args, "activeOnly", false),
+		DBPath:     env.DBPath,
+	}
+	cctx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	defer cancel()
+	return subagentActivity(cctx, opts.DBPath, opts)
+}
+
+func handleWorktreeStatus(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	repoArg := argString(args, "repo")
+	if repoArg == "" {
+		repoArg = env.RepoRoot
+	}
+	cctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	defer cancel()
+	return worktreeStatus(cctx, repoArg)
+}
+
+func handlePRStatus(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
+	repo := resolveRepo(argString(args, "repo"), env.Repo)
+	branch := argString(args, "branch")
+	if branch == "" {
+		branch = argString(args, "head")
+	}
+	number := argInt(args, "number", 0)
+	if number == 0 {
+		number = argInt(args, "pr", 0)
+	}
+	if number < 0 {
+		return nil, fmt.Errorf("number must be positive")
+	}
+	filter := PRFilter{
+		Number:        number,
+		Branch:        branch,
+		IncludeClosed: argBool(args, "includeClosed", false),
+	}
+	limit := argInt(args, "limit", defaultPRLimit)
+	opts := PRStatusOptions{
+		IncludeDiff: argBool(args, "includeDiff", false),
+		MaxFiles:    argInt(args, "maxFiles", defaultPRFiles),
+	}
+	cctx, cancel := context.WithTimeout(ctx, 150*time.Second)
+	defer cancel()
+	return prStatus(cctx, repo, filter, limit, opts)
+}
+
 func handleSessionsStats(ctx context.Context, args map[string]any, env EnvConfig) (any, error) {
 	sinceLabel := argString(args, "since")
 	sinceMs, err := parseSince(sinceLabel, time.Now().UTC())
@@ -365,6 +598,14 @@ func handleProjectAffected(args map[string]any, env EnvConfig) (any, error) {
 
 func callTool(ctx context.Context, name string, args map[string]any, env EnvConfig) (any, error) {
 	switch name {
+	case "session_notes":
+		return handleSessionNotes(ctx, args, env)
+	case "subagent_activity":
+		return handleSubagentActivity(ctx, args, env)
+	case "worktree_status":
+		return handleWorktreeStatus(ctx, args, env)
+	case "pr_status":
+		return handlePRStatus(ctx, args, env)
 	case "sessions_stats":
 		return handleSessionsStats(ctx, args, env)
 	case "ci_run_status":

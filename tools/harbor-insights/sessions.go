@@ -26,6 +26,8 @@ type SessionRow struct {
 	ID               string
 	ParentID         string
 	Title            string
+	Directory        string
+	Path             string
 	Agent            string
 	Model            string
 	Cost             float64
@@ -36,6 +38,7 @@ type SessionRow struct {
 	TokensCacheWrite int64
 	TimeCreated      int64
 	TimeUpdated      int64
+	Archived         bool
 	Messages         int64
 }
 

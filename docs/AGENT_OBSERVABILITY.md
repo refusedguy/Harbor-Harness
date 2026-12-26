@@ -2,12 +2,14 @@
 
 Lightweight, read-only observability for Harbor agents, exposed as a local Go
 MCP server over stdio. It replaces a full OTel stack for the agent loop: local
-OpenCode session usage, GitHub Actions run timing and failure excerpts, and
-affected-project lookup from the CI project graph.
+OpenCode session usage, session-tree notes, recent subagent activity, git
+worktree status, GitHub pull request and check status, GitHub Actions run
+timing and failure excerpts, and affected-project lookup from the CI project
+graph.
 
 The tool lives in [`tools/harbor-insights/`](../tools/harbor-insights/README.md).
-It uses only the Go standard library, the `sqlite3` CLI, the `gh` CLI, and
-local files. It never runs `dotnet` and never writes to its data sources.
+It uses only the Go standard library, the `sqlite3` CLI, the `gh` CLI, `git`,
+and local files. It never runs `dotnet` and never writes to its data sources.
 
 ## Metrics collected
 
@@ -26,6 +28,76 @@ local files. It never runs `dotnet` and never writes to its data sources.
 - message count is user plus assistant entries in `session_message`, or all
   rows in the legacy `message` table. Idle, synthetic, system, and compaction
   entries are excluded.
+
+`session_notes` reads the OpenCode session-notes store under
+`~/.local/share/opencode/projects/<cwd-slug>/<root-session-id>/`:
+
+- the project slug comes from the caller session `session_v2.directory` (or
+  the legacy `session` table) and falls back to the current repo root; the slug
+  is the absolute path without the leading slash with `/` replaced by `__`;
+- the caller comes from MCP `CallToolRequest.params._meta["ai.opencode/sessionID"]`
+  when present, otherwise from the explicit `sessionId` argument or CLI
+  `--session-id`;
+- `list` returns files recursively with relative paths, sizes, and modified
+  times, capped at 500 entries; `read` returns one regular file, capped by
+  `maxBytes` (default 32768, max 262144) and `maxLines` (default 400, max 2000);
+- the root/parent session may list and read its own tree (own folder plus
+  descendant subagent folders); a subagent may list and read only its own
+  folder; other project slug folders, other session trees, `..` traversal,
+  absolute paths, backslashes, and symlink escapes are rejected; symlink
+  entries are skipped in listings;
+- token-like strings, `key=value` secrets, CLI/URL secrets, and private key
+  blocks are redacted from returned note content.
+
+`subagent_activity` reads child sessions (`parent_id` set) from the same local
+OpenCode SQLite database:
+
+- per child session: id, parent id, title, directory, worktree path if present,
+  agent, model, started/updated time, duration, message count, tokens/cost,
+  last activity time, and last assistant timestamp;
+- current tool signal from `session_part` tool parts (or legacy `part`): last
+  tool name, status, time, and a short target summary from whitelisted input
+  fields such as `command`, `path`, `url`, `pattern`, `query`, `id`, or
+  `agent`/`sessionID`; arbitrary `execute` code and prompts are omitted;
+- tool summaries are whitespace-normalized, redact token-like values, CLI
+  secrets, and URL secret query parameters, and truncate to 120 characters;
+- message and part schemas are detected at runtime; `session_message` and
+  `session_part` are preferred, with `message` and legacy `part` fallbacks;
+- `active` means the session row is not archived and `time_updated` is within
+  the last 5 minutes; `activeOnly` filters on that rule.
+
+`worktree_status` runs read-only `git` commands against the resolved repository
+root (argument `repo`, `HARBOR_REPO_ROOT`, or the git worktree root from cwd):
+
+- `git worktree list --porcelain` supplies the worktree list, branch, HEAD SHA,
+  detached/bare/locked/prunable flags;
+- per worktree: `git status --porcelain=v1 -z` counts dirty, staged, unstaged,
+  and untracked files; `git diff --numstat` and `git diff --cached --numstat`
+  provide a short staged/unstaged diffstat; `git log -1 --format=%s` gives the
+  HEAD subject;
+- every command runs with `--no-optional-locks`, `GIT_OPTIONAL_LOCKS=0`, and
+  `GIT_TERMINAL_PROMPT=0`.
+
+`pr_status` reads GitHub pull requests and check rollups through `gh api` GET
+endpoints for `refusedguy/Harbor-Harness` (overridden by `HARBOR_GITHUB_REPO`
+or the `repo` parameter):
+
+- PR fields: number, title, URL, head branch, base branch, head SHA, state,
+  draft, mergeable, mergeStateStatus, created/updated times, additions,
+  deletions, changed file count;
+- `mergeable` and `mergeStateStatus` come from REST `mergeable` and
+  `mergeable_state` (mapped to uppercase), with a single-PR detail GET when a
+  list row omits merge state;
+- check rollup combines commit check runs and commit statuses with name, kind,
+  status, and conclusion; check fetch errors are reported per PR without
+  failing the whole response;
+- changed files come from paginated `GET /repos/{owner}/{repo}/pulls/{n}/files`
+  up to `maxFiles` (default 50, max 200) with path, previous path, status,
+  additions, deletions, and changes; full patch text is omitted by default and
+  `includeDiff` returns redacted patches capped at 2000 characters per file;
+  file fetch errors are reported per PR without failing the response;
+- filters: open PRs by default, or one PR by number, branch/head filter, and
+  optional closed/merged PRs.
 
 `ci_run_status` and `ci_failure_findings` read GitHub Actions through `gh api`
 (`GET` only) for `refusedguy/Harbor-Harness` (overridden by `HARBOR_GITHUB_REPO`
@@ -53,6 +125,10 @@ errors and missing data return `isError: true` with a plain text message.
 | Tool | Parameters | Behavior |
 |---|---|---|
 | `sessions_stats` | `since` (RFC3339, `YYYY-MM-DD`, `24h`, `7d`, or unix seconds/ms), `limit` (1-200, default 20), `sessionId`, `aggregateChildren` (default true) | Returns matching root session trees, per-session duration/tokens/cost/messages, and aggregate totals. A child `sessionId` returns its root tree. `since` includes a tree when any member was updated at or after the time. |
+| `session_notes` | `action` (`list` default or `read`), `sessionId` (caller fallback when MCP `_meta` is absent), `path` (relative file or list subdirectory), `maxBytes` (1-262144, default 32768), `maxLines` (1-2000, default 400) | Root/parent lists or reads its own session tree; subagent lists or reads only its own folder. Rejects traversal and symlink escapes; redacts secrets; read-only. |
+| `subagent_activity` | `since`, `limit` (1-200, default 20), `parentId`, `sessionId`, `activeOnly` (default false) | Returns recent child sessions with metadata, tokens/cost, message counts, last assistant time, active flag, and last tool name plus a redacted short command/target summary. No message prose or secrets. |
+| `worktree_status` | `repo` (optional path; defaults to `HARBOR_REPO_ROOT`, then git root from cwd) | Returns the resolved repo root, current worktree, and worktree list with branch, HEAD SHA/subject, detached/bare/locked state, dirty file count, and staged/unstaged/untracked diffstat. Read-only git only. |
+| `pr_status` | `repo`, `number`, `branch` or `head` alias, `includeClosed` (default false), `limit` (1-50, default 10), `maxFiles` (1-200, default 50), `includeDiff` (default false) | Returns open PRs or one PR by number with branch/head SHA/state/draft/mergeable/mergeStateStatus/updatedAt, additions/deletions/changedFiles, check rollup names/status/conclusion, and bounded changed-file list with per-file additions/deletions/changes. Patches are omitted unless `includeDiff` is true. `gh api` GET only. |
 | `ci_run_status` | `repo`, `workflow` (name, `ci.yml`, `ci`, or numeric id), `branch`, `runId`, `limit` (1-50, default 10), `includeJobs` (default true) | Returns recent runs newest first with job summaries and failed step names. |
 | `ci_failure_findings` | `repo`, `runId` (defaults to latest failed run matching filters), `workflow`, `branch`, `maxJobs` (1-20, default 5), `maxLinesPerJob` (1-300, default 60), `maxCharsPerJob` (200-20000, default 6000) | Returns run/job links, failed job/step summaries, and trimmed log excerpts. If no error lines match, returns a short tail marked `excerptSource: "tail"`. |
 | `project_affected` | `files` (array of changed paths), `graph` (optional path to `project-graph.json`) | Returns `affectedProjects`, `affectedTests`, file mappings, counts, and `fallback`. Unknown files, empty input, unresolved/unknown references, or unsupported graph versions return every project and test with `fallback: true` and a reason. |
@@ -124,6 +200,13 @@ The server speaks newline-delimited JSON-RPC 2.0 over stdio and implements
 ```bash
 harbor-insights --list-tools
 harbor-insights sessions --since 24h --limit 10
+harbor-insights notes list --session-id <session-id>
+harbor-insights notes read --session-id <session-id> --path notes.md
+harbor-insights subagents --since 2h --limit 10 --active-only
+harbor-insights worktrees --repo /mnt/projects/Harbor-Harness
+harbor-insights prs --branch w16/example --limit 5
+harbor-insights prs --number 4370 --max-files 20
+harbor-insights prs --number 4370 --include-diff
 harbor-insights ci-runs --workflow ci --branch dev --limit 5
 harbor-insights ci-failures --workflow ci --branch dev
 harbor-insights affected --file src/Harbor.Application/Foo.cs --file docs/DEVELOPMENT.md
@@ -136,15 +219,34 @@ harbor-insights affected --file src/Harbor.Application/Foo.cs --file docs/DEVELO
 - The OpenCode database is read through `sqlite3 -readonly`; no SQL writes,
   schema changes, or WAL truncation are issued. The database path is never
   taken from tool arguments, only from `HARBOR_OPENCODE_DB` or the CLI `--db`.
-- GitHub access uses `gh api` GET endpoints only. No workflow trigger,
-  rerun, cancel, comment, or push is performed.
+- `subagent_activity` returns session metadata, counters, timestamps, tool
+  names, and redacted 120-character tool target summaries only. It does not
+  return user/assistant message contents, message `data`, text or reasoning
+  parts, prompts, tool outputs, or `execute` code.
+- `session_notes` is read-only: it uses directory listings, stat, and bounded
+  file reads; it never creates, writes, renames, or deletes files. It resolves
+  the caller from MCP `_meta["ai.opencode/sessionID"]` (which overrides an
+  explicit `sessionId`), walks the session parent chain for the root id, and
+  rejects other project slug folders, other session trees, traversal, absolute
+  paths, backslashes, symlinked path components, and symlink targets outside
+  the allowed session root. Returned content is redacted for token-like
+  strings, key/value secrets, CLI/URL secrets, and private key blocks.
+- GitHub access uses `gh api` GET endpoints only, including the paginated
+  `/pulls/{n}/files` changed-file reads. No workflow trigger, rerun, cancel,
+  comment, merge, or push is performed.
+- `worktree_status` runs read-only git inspection commands only
+  (`worktree list`, `status`, `diff --numstat`, `diff --cached --numstat`,
+  `log`, `rev-parse`) with `--no-optional-locks` and `GIT_OPTIONAL_LOCKS=0`.
+  It does not checkout, reset, add, commit, prune, or fetch.
 - The project graph is read from a local JSON file.
-- Tool output contains metadata, token/cost counters, run/job status, and
-  trimmed error excerpts. It does not return message contents, prompts,
-  environment variables, or credentials. Log excerpts redact token-like
-  strings and `key=value` secrets before returning.
-- `gh` and `sqlite3` stderr is capped in error messages and does not include
-  environment dumps.
+- Tool output contains metadata, token/cost counters, run/job status, git
+  state, check status, and trimmed error excerpts. It does not return message
+  contents, prompts, environment variables, or credentials. Log excerpts and
+  tool summaries redact token-like strings and `key=value` secrets before
+  returning.
+- `gh`, `git`, and `sqlite3` stderr is capped in error messages and does not
+  include environment dumps. Invalid repo paths and repo names are rejected
+  before running commands.
 
 ## Artifact and binary download
 
@@ -185,8 +287,27 @@ export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
   keep the job/step summary and record the log fetch error.
 - Failure excerpts are filters over real logs, not a full parser. When no
   error-pattern line matches, a short tail of the log is returned and marked.
-- `sqlite3` and `gh` must be installed for the session and CI tools. CI tools
-  require `gh auth login` or `GH_TOKEN` with read access to Actions logs.
+- `subagent_activity` defines active as a non-archived session row updated in
+  the last 5 minutes. Last tool fields come from tool parts and are omitted when
+  those tables or columns are absent; legacy part scans are capped at 5000 rows.
+- `worktree_status` inspects each worktree with `status` and `diff`, so very
+  large dirty trees take longer. Untracked entries report file counts without
+  line counts; bare and prunable worktrees skip status and diffstat.
+- `session_notes` allows a root session to read its own tree and its descendant
+  subagent folders. A subagent can list and read only its own folder; it cannot
+  read ancestor or sibling folders. If the OpenCode database is missing or the
+  caller session is not found, the tool treats the caller as a standalone root
+  with only its own folder and records a note; slug computation then uses the
+  current repo root. Listings are capped at 500 files.
+- `pr_status` uses REST fields; `mergeStateStatus` is REST `mergeable_state`
+  uppercased (the tool avoids GraphQL POST). `mergeable` can be null while
+  GitHub computes it. The PR list inspects at most the 100 most recently
+  updated PRs, the check rollup is capped at 100 entries per PR, and changed
+  files are fetched page by page up to `maxFiles` with full patches omitted
+  unless `includeDiff` is true (then redacted and capped at 2000 characters per
+  file).
+- `sqlite3`, `gh`, and `git` must be installed for the tools that use them.
+  CI/PR tools require `gh auth login` or `GH_TOKEN` with read access.
 
 ## Running tests
 
@@ -200,5 +321,10 @@ go build ./...
 
 The tests cover session child aggregation and filters, `since` parsing,
 SQLite schema tolerance and legacy fallback (skipped if `sqlite3` is not on
-`PATH`), CI run filtering/timing, log filtering/caps/redaction, graph
+`PATH`), session-notes list/read, root and subagent access denial, traversal
+and symlink escape rejection, redaction/limits, MCP `_meta` caller identity,
+subagent activity filters, tool summary redaction/truncation, legacy
+message/part fallback, git worktree status/diffstat (skipped if `git` is not on
+`PATH`), PR filtering, changed-file pagination, check rollup via a fake `gh`,
+CI run filtering and timing, log filtering/caps/redaction, graph
 closure/fallback, MCP protocol handling, and CLI exits.
