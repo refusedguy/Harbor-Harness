@@ -121,6 +121,12 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      force_compile:
+        description: >-
+          Run the compile pass even when only documentation, workflow or
+          CI-tooling paths changed against the restored cache base.
+        type: boolean
+        default: false
       filter_base:
         description: >-
           Base ref or commit SHA for the path filter on a manual dispatch
@@ -1634,10 +1640,13 @@ jobs:
             base="${key##*-}"
             if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
               changed="$(git diff --name-only "$base" HEAD)"
-              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|tools/ci-project-lists\.json$|[^/]+\.md$)' >/dev/null; then
+              if [ -z "$changed" ] || ! printf '%s\n' "$changed" | grep -Ev '^(docs/|\.github/|evals/tasks/|assets/demo/|tools/ci-project-lists\.json$|build/ci-restore-runtimes\.py$|[^/]+\.md$)' >/dev/null; then
                 run=false
               fi
             fi
+          fi
+          if [ "${{ inputs.force_compile }}" = "true" ]; then
+            run=true
           fi
           echo "run=${run}" >> "$GITHUB_OUTPUT"
           echo "compile input changed: ${run}"
