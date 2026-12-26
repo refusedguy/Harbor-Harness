@@ -191,31 +191,28 @@ internal sealed class UiDebugSessionStore : ISessionStore
     public Task<Result<IReadOnlyList<Session>>> ListAsync(string? projectId = null, CancellationToken ct = default) =>
         Task.FromResult(Result.Success<IReadOnlyList<Session>>([.. _sessions.Values]));
 
-    public Task<Result> AppendMessageAsync(string sessionId, AgentMessage message, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success());
+    public Task<Result> AppendMessageAsync(string sessionId, AgentMessage message, CancellationToken ct = default) => Ok();
 
-    public Task<Result> UpdateMessageAsync(string sessionId, AgentMessage message, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success());
+    public Task<Result> UpdateMessageAsync(string sessionId, AgentMessage message, CancellationToken ct = default) => Ok();
 
     public Task<Result<IReadOnlyList<AgentMessage>>> GetMessagesAsync(string sessionId, CancellationToken ct = default) =>
         _messages.TryGetValue(sessionId, out IReadOnlyList<AgentMessage>? messages)
-            ? Task.FromResult(Result.Success(messages))
+            ? Ok(messages)
             : Task.FromResult(Result.Failure<IReadOnlyList<AgentMessage>>($"Session '{sessionId}' not found."));
 
-    public Task<Result> DeleteAsync(string sessionId, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success());
+    public Task<Result> DeleteAsync(string sessionId, CancellationToken ct = default) => Ok();
 
-    public Task<Result> UpdateAsync(Session session, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success());
+    public Task<Result> UpdateAsync(Session session, CancellationToken ct = default) => Ok();
 
-    public Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success(SessionMetadata.Empty));
+    public Task<Result<SessionMetadata>> GetStatsAsync(string sessionId, CancellationToken ct = default) => Ok(SessionMetadata.Empty);
 
-    public Task<Result> UpdateStatsAsync(string sessionId, SessionMetadata metadata, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success());
+    public Task<Result> UpdateStatsAsync(string sessionId, SessionMetadata metadata, CancellationToken ct = default) => Ok();
 
-    public Task<Result<int>> DeleteMessagesAfterAsync(string sessionId, string messageId, CancellationToken ct = default) =>
-        Task.FromResult(Result.Success(0));
+    public Task<Result<int>> DeleteMessagesAfterAsync(string sessionId, string messageId, CancellationToken ct = default) => Ok(0);
+
+    private static Task<Result> Ok() => Task.FromResult(Result.Success());
+
+    private static Task<Result<T>> Ok<T>(T value) => Task.FromResult(Result.Success(value));
 }
 
 /// <summary>Deterministic fixture data shared by the built-in gallery and overlay scenarios.</summary>
@@ -318,7 +315,7 @@ internal static class UiDebugFixtures
             KeyPageUrl: "https://platform.openai.com/api-keys"),
         new("kilocode", "Kilocode", "Free models available without a credit card.", RequiresApiKey: true, HasKey: true,
             KeyPageUrl: "https://kilocode.ai/keys", Fingerprint: new ProviderKeyFingerprint(24, "7c1d")),
-        new("ollama", "Ollama", "Run models locally without an API key.", RequiresApiKey: false, HasKey: true, IsLocal: true),
+        new("ollama", "Ollama", "Run models locally without an API key.", RequiresApiKey: false, HasKey: true),
         new("cerebras", "Cerebras", "Fast hosted inference.", RequiresApiKey: true, HasKey: false, IsAvailable: false),
     ];
 
