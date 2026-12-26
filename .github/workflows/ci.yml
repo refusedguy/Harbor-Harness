@@ -2015,22 +2015,30 @@ jobs:
       # cannot fail is not a checker: it proves the analysis REJECTS a log
       # with no diagnostic, with the waived site reported, and with the
       # diagnostic on the wrong line.
-      - name: The TUnit analyzer gate is armed (planted offender, waived site)
+      # The TUnit analyzer canary and the installer/catalog checks do not
+      # touch the build outputs, so they start now and finish while the
+      # artifact slices upload. Their status is checked before the job ends.
+      - name: Start the TUnit analyzer and installer/catalog gates concurrently
+        shell: bash
         run: |
-          tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate --selftest
-          tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate
+          set -uo pipefail
+          (
+            rc=0
+            tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate --selftest || rc=$?
+            tools/bin/harbor-gates-linux-x64 check-tunit-analyzer-gate || rc=$?
+            echo "$rc" > "$RUNNER_TEMP/build-gate-tunit.status"
+          ) > "$RUNNER_TEMP/build-gate-tunit.log" 2>&1 &
+          (
+            rc=0
+            bash -n dist/install.sh || rc=$?
+            bash -n packaging/deb/build-deb.sh || rc=$?
+            bash build/build.sh list --format json > /dev/null || rc=$?
+            echo "$rc" > "$RUNNER_TEMP/build-gate-installer.status"
+          ) > "$RUNNER_TEMP/build-gate-installer.log" 2>&1 &
+          echo "started background build gates"
 
       - name: Smoke — CLI binary runs
         run: dotnet exec apps/Harbor.App.Cli/bin/Release/net11.0/Harbor.App.Cli.dll --version
-
-      # Slice B.1/B.2 proof without new jobs: shell syntax of the installer
-      # + .deb builder, and the Fallout target catalog still 1:1 with
-      # reflection (TargetCatalog.Verify fails the list run on drift).
-      - name: Validate installer scripts + build catalog
-        run: |
-          bash -n dist/install.sh
-          bash -n packaging/deb/build-deb.sh
-          bash build/build.sh list --format json > /dev/null
 
       # The `pack` job's OWN slice of the build output.
       #
@@ -2546,6 +2554,30 @@ jobs:
             !**/*.xml
           retention-days: 1
           if-no-files-found: error
+
+      - name: TUnit analyzer and installer/catalog gates
+        shell: bash
+        run: |
+          set -uo pipefail
+          rc=0
+          for gate in tunit installer; do
+            status_file="$RUNNER_TEMP/build-gate-$gate.status"
+            for _ in $(seq 1 1200); do
+              [ -f "$status_file" ] && break
+              sleep 0.5
+            done
+            if [ ! -f "$status_file" ]; then
+              echo "::error::$gate gate did not write a status file"
+              rc=1
+              continue
+            fi
+            status="$(cat "$status_file")"
+            echo "=== $gate gate log ==="
+            cat "$RUNNER_TEMP/build-gate-$gate.log"
+            echo "=== $gate gate exit status: $status ==="
+            [ "$status" = "0" ] || rc=1
+          done
+          exit $rc
 
       # A restored entry whose compile rebuilt nothing already covers this
       # tree; saving it again under a new commit key only costs the lane the
