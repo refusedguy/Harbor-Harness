@@ -311,21 +311,16 @@ internal static class MascotScenes
 
     private readonly struct EllipsoidRadii
     {
-        public readonly Vector3 Radii;
-        public readonly Vector3 RadiiSq;
-        public readonly Vector3 InvR2;
+        public readonly Vector3 Inv;
+        public readonly Vector3 InvSq;
         public readonly Vector3 InvR4;
         public readonly float MinRadius;
 
         public EllipsoidRadii(float rx, float ry, float rz)
         {
-            Radii = new Vector3(rx, ry, rz);
-            RadiiSq = new Vector3(rx * rx, ry * ry, rz * rz);
-            float invX2 = 1f / (rx * rx);
-            float invY2 = 1f / (ry * ry);
-            float invZ2 = 1f / (rz * rz);
-            InvR2 = new Vector3(invX2, invY2, invZ2);
-            InvR4 = new Vector3(invX2 * invX2, invY2 * invY2, invZ2 * invZ2);
+            Inv = new Vector3(1f / rx, 1f / ry, 1f / rz);
+            InvSq = new Vector3(1f / (rx * rx), 1f / (ry * ry), 1f / (rz * rz));
+            InvR4 = new Vector3(InvSq.X * InvSq.X, InvSq.Y * InvSq.Y, InvSq.Z * InvSq.Z);
             MinRadius = MathF.Min(rx, MathF.Min(ry, rz));
         }
     }
@@ -371,16 +366,22 @@ internal static class MascotScenes
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float EvalEllipsoid(Vector3 p, Vector3 center, in EllipsoidRadii radii)
     {
-        Vector3 q = p - center;
-        Vector3 scaled = new(q.X / radii.Radii.X, q.Y / radii.Radii.Y, q.Z / radii.Radii.Z);
-        float k0 = scaled.Length();
+        float dx = p.X - center.X;
+        float dy = p.Y - center.Y;
+        float dz = p.Z - center.Z;
+        float sx = dx * radii.Inv.X;
+        float sy = dy * radii.Inv.Y;
+        float sz = dz * radii.Inv.Z;
+        float k0 = MathF.Sqrt((sx * sx) + (sy * sy) + (sz * sz));
         if (k0 < 1e-6f)
         {
             return -radii.MinRadius;
         }
 
-        Vector3 scaled2 = new(q.X / radii.RadiiSq.X, q.Y / radii.RadiiSq.Y, q.Z / radii.RadiiSq.Z);
-        float k1 = scaled2.Length();
+        float tx = dx * radii.InvSq.X;
+        float ty = dy * radii.InvSq.Y;
+        float tz = dz * radii.InvSq.Z;
+        float k1 = MathF.Sqrt((tx * tx) + (ty * ty) + (tz * tz));
         return k0 * (k0 - 1f) / k1;
     }
 
@@ -549,7 +550,7 @@ internal static class MascotScenes
         float qx2 = dx * dx;
         float qy2 = dy * dy;
         float qz2 = dz * dz;
-        float r2 = (qx2 * radii.InvR2.X) + (qy2 * radii.InvR2.Y) + (qz2 * radii.InvR2.Z);
+        float r2 = (qx2 * radii.InvSq.X) + (qy2 * radii.InvSq.Y) + (qz2 * radii.InvSq.Z);
         if (distance <= 0f)
         {
             return r2 <= 1.01f;
@@ -1255,14 +1256,11 @@ internal static class MascotScenes
                 SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.132f, 0.036f), MascotMaterial.Cap);
             }
 
-            if (EllipsoidMayBeat(cq, BosunCapEllipsoidCenter, BosunCapRadii, d))
-            {
-                SdfMath.Union(
-                    ref d,
-                    ref mat,
-                    EvalEllipsoid(cq, BosunCapEllipsoidCenter, BosunCapRadii),
-                    MascotMaterial.Cap);
-            }
+            SdfMath.Union(
+                ref d,
+                ref mat,
+                EvalEllipsoid(cq, BosunCapEllipsoidCenter, BosunCapRadii),
+                MascotMaterial.Cap);
 
             if (BoxBound(cq, -0.136f, 0.136f, -0.040f, 0.028f, -0.136f, 0.160f) < d + 0.002f)
             {
