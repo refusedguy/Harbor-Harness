@@ -339,7 +339,7 @@ public sealed partial class UiDebugSession : IDisposable
             MascotPacks = [MascotPack.BuiltInId],
             QuipLocales = UiSettings.QuipLocaleChoices,
             ProviderChoices = ["kilocode", "openrouter", "anthropic", "openai", "ollama"],
-            ModelChoices = ["test/model", "kilocode/tencent/hy3:free", "openrouter/deepseek/deepseek-v4.1-flash-1214"],
+            ModelChoices = ["test/model", "kilocode/demo-model", "openrouter/demo-model"],
             AgentChoices = ["code", "plan", "explore"],
             Panels = panels,
         };

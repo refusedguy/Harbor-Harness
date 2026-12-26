@@ -101,41 +101,46 @@ internal static class CafUiDebugCommands
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--scenario", out string? scenarioValue))
+            OptionValue scenarioOption = TakeValue(args, ref i, arg, "--scenario");
+            if (scenarioOption.Matched)
             {
-                if (!string.IsNullOrWhiteSpace(scenarioValue))
+                if (!string.IsNullOrWhiteSpace(scenarioOption.Value))
                 {
-                    scenarioSelectors.AddRange(scenarioValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    scenarioSelectors.AddRange(scenarioOption.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                 }
 
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--group", out string? groupValue))
+            OptionValue groupOption = TakeValue(args, ref i, arg, "--group");
+            if (groupOption.Matched)
             {
-                if (!string.IsNullOrWhiteSpace(groupValue))
+                if (!string.IsNullOrWhiteSpace(groupOption.Value))
                 {
-                    groupSelectors.AddRange(groupValue.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+                    groupSelectors.AddRange(groupOption.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
                 }
 
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--out", out string? outValue))
+            OptionValue outOption = TakeValue(args, ref i, arg, "--out");
+            if (outOption.Matched)
             {
-                outDir = outValue;
+                outDir = outOption.Value;
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--output", out string? outputValue))
+            OptionValue outputOption = TakeValue(args, ref i, arg, "--output");
+            if (outputOption.Matched)
             {
-                outputFile = outputValue;
+                outputFile = outputOption.Value;
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--format", out string? formatValue))
+            OptionValue formatOption = TakeValue(args, ref i, arg, "--format");
+            if (formatOption.Matched)
             {
-                format = (formatValue ?? "all").Trim().ToLowerInvariant();
+                format = (formatOption.Value ?? "all").Trim().ToLowerInvariant();
                 if (format is not ("all" or "jsonl" or "text" or "ansi" or "png" or "html"))
                 {
                     Console.Error.WriteLine("ui-debug: --format must be all, jsonl, text, ansi, png or html.");
@@ -145,9 +150,10 @@ internal static class CafUiDebugCommands
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--hold", out string? holdValue))
+            OptionValue holdOption = TakeValue(args, ref i, arg, "--hold");
+            if (holdOption.Matched)
             {
-                if (!int.TryParse(holdValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out hold))
+                if (!int.TryParse(holdOption.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out hold))
                 {
                     Console.Error.WriteLine("ui-debug: --hold needs an integer.");
                     return 1;
@@ -156,9 +162,10 @@ internal static class CafUiDebugCommands
                 continue;
             }
 
-            if (TryTakeValue(args, ref i, arg, "--linger", out string? lingerValue))
+            OptionValue lingerOption = TakeValue(args, ref i, arg, "--linger");
+            if (lingerOption.Matched)
             {
-                if (!int.TryParse(lingerValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out linger))
+                if (!int.TryParse(lingerOption.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out linger))
                 {
                     Console.Error.WriteLine("ui-debug: --linger needs an integer.");
                     return 1;
@@ -208,11 +215,15 @@ internal static class CafUiDebugCommands
 
         if (filePath is not null)
         {
-            if (!TryLoadScenario(filePath, out UiDebugScenario fileScenario, out MascotPack? customPack, out string? error))
+            (LoadedScenario? loadedFile, string? error) = LoadScenario(filePath);
+            if (loadedFile is null)
             {
                 Console.Error.WriteLine("ui-debug: " + error);
                 return 1;
             }
+
+            UiDebugScenario fileScenario = loadedFile.Scenario;
+            MascotPack? customPack = loadedFile.Pack;
 
             if (present && string.IsNullOrWhiteSpace(outDir) && string.IsNullOrWhiteSpace(outputFile))
             {
@@ -300,11 +311,15 @@ internal static class CafUiDebugCommands
             return 1;
         }
 
-        if (!TryLoadScenario(scenario, out UiDebugScenario resolved, out MascotPack? customPack, out string? error))
+        (LoadedScenario? loadedScenario, string? error) = LoadScenario(scenario);
+        if (loadedScenario is null)
         {
             Console.Error.WriteLine("ui-debug: " + error);
             return 1;
         }
+
+        UiDebugScenario resolved = loadedScenario.Scenario;
+        MascotPack? customPack = loadedScenario.Pack;
 
         if (present)
         {
@@ -343,27 +358,20 @@ internal static class CafUiDebugCommands
         return 0;
     }
 
-    private static bool TryLoadScenario(
-        string scenarioPath,
-        out UiDebugScenario resolved,
-        out MascotPack? customPack,
-        out string? error)
+    private sealed record LoadedScenario(UiDebugScenario Scenario, MascotPack? Pack);
+
+    private static (LoadedScenario? Loaded, string? Error) LoadScenario(string scenarioPath)
     {
-        resolved = null!;
-        customPack = null;
-        error = null;
         if (string.IsNullOrWhiteSpace(scenarioPath) || !File.Exists(scenarioPath))
         {
-            error = "a scenario JSON file is required.";
-            return false;
+            return (null, "a scenario JSON file is required.");
         }
 
         CSharpFunctionalExtensions.Result<UiDebugScenario> parsed =
             UiDebugScenarioParser.Parse(File.ReadAllText(scenarioPath));
         if (parsed.IsFailure)
         {
-            error = parsed.Error;
-            return false;
+            return (null, parsed.Error);
         }
 
         UiDebugScenario value = parsed.Value;
@@ -398,15 +406,13 @@ internal static class CafUiDebugCommands
             CSharpFunctionalExtensions.Result<MascotPackConfig> loadedPack = MascotPackLoader.LoadFile(packPath);
             if (loadedPack.IsFailure)
             {
-                error = loadedPack.Error;
-                return false;
+                return (null, loadedPack.Error);
             }
 
             CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(loadedPack.Value);
             if (baked.IsFailure)
             {
-                error = baked.Error;
-                return false;
+                return (null, baked.Error);
             }
 
             pack = baked.Value;
@@ -417,8 +423,7 @@ internal static class CafUiDebugCommands
             CSharpFunctionalExtensions.Result<MascotPackCatalog> catalog = MascotPackLoader.LoadDirectory();
             if (catalog.IsFailure)
             {
-                error = catalog.Error;
-                return false;
+                return (null, catalog.Error);
             }
 
             MascotPackConfig? match = null;
@@ -436,17 +441,14 @@ internal static class CafUiDebugCommands
                 CSharpFunctionalExtensions.Result<MascotPack> baked = MascotPackAdapter.Bake(match);
                 if (baked.IsFailure)
                 {
-                    error = baked.Error;
-                    return false;
+                    return (null, baked.Error);
                 }
 
                 pack = baked.Value;
             }
         }
 
-        resolved = value;
-        customPack = pack;
-        return true;
+        return (new LoadedScenario(value, pack), null);
     }
 
     private static Task<int> RenderCore(
@@ -684,30 +686,28 @@ internal static class CafUiDebugCommands
         return p == pattern.Length;
     }
 
-    private static bool TryTakeValue(string[] args, ref int index, string arg, string name, out string? value)
+    private readonly record struct OptionValue(bool Matched, string? Value);
+
+    private static OptionValue TakeValue(string[] args, ref int index, string arg, string name)
     {
         if (string.Equals(arg, name, StringComparison.Ordinal))
         {
             if (index + 1 >= args.Length)
             {
-                value = null;
                 index = args.Length;
-                return true;
+                return new OptionValue(true, null);
             }
 
-            value = args[++index];
-            return true;
+            return new OptionValue(true, args[++index]);
         }
 
-        string prefix = name + "=";
-        if (arg.StartsWith(prefix, StringComparison.Ordinal))
+        string optionPrefix = name + "=";
+        if (arg.StartsWith(optionPrefix, StringComparison.Ordinal))
         {
-            value = arg[prefix.Length..];
-            return true;
+            return new OptionValue(true, arg[optionPrefix.Length..]);
         }
 
-        value = null;
-        return false;
+        return new OptionValue(false, null);
     }
 
     private static string Slug(string value)

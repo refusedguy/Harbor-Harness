@@ -241,7 +241,7 @@ internal static class UiDebugFixtures
     [
         new("deepseek/deepseek-v4.1-flash-1214", "openrouter", "DeepSeek V4.1 Flash", 164_000, "$0.10 / $0.30", IsFree: false),
         new("anthropic/claude-sonnet-4.5", "openrouter", "Claude Sonnet 4.5", 200_000, "$3.00 / $15.00", IsFree: false),
-        new("tencent/hy3:free", "kilocode", "Tencent HY3 (free)", 128_000, "$0.00 / $0.00", IsFree: true),
+        new("demo-free", "kilocode", "Demo free model", 128_000, "$0.00 / $0.00", IsFree: true),
         new("claude-sonnet-4-5", "anthropic", "Claude Sonnet 4.5", 200_000, "$3.00 / $15.00", IsFree: false),
         new("claude-haiku-4-5", "anthropic", "Claude Haiku 4.5", 200_000, "$1.00 / $5.00", IsFree: false),
         new("gpt-5.2", "openai", "GPT-5.2", 400_000, "$2.50 / $10.00", IsFree: false),
@@ -299,7 +299,7 @@ internal static class UiDebugFixtures
             "dev",
             LastActivityAt: FixedNow.AddDays(-1),
             MessageCount: 5,
-            Model: "kilocode/tencent/hy3:free",
+            Model: "kilocode/demo-model",
             Agent: "code",
             RecentPrompt: "refresh docs links",
             Tokens: 900),

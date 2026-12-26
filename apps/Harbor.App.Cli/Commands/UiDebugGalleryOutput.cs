@@ -36,7 +36,8 @@ internal static class UiDebugGalleryOutput
         var byGroup = new Dictionary<string, List<UiDebugRenderedScenario>>(StringComparer.Ordinal);
         foreach (UiDebugRenderedScenario entry in rendered)
         {
-            if (!byGroup.TryGetValue(entry.Entry.Group, out List<UiDebugRenderedScenario>? group))
+            List<UiDebugRenderedScenario>? group = byGroup.GetValueOrDefault(entry.Entry.Group);
+            if (group is null)
             {
                 group = [];
                 byGroup[entry.Entry.Group] = group;
@@ -157,7 +158,8 @@ internal static class UiDebugGalleryOutput
 
                 string key = tag[..colon];
                 string value = tag[(colon + 1)..];
-                if (!coverage.TryGetValue(key, out SortedSet<string>? values))
+                SortedSet<string>? values = coverage.GetValueOrDefault(key);
+                if (values is null)
                 {
                     values = new SortedSet<string>(StringComparer.Ordinal);
                     coverage[key] = values;

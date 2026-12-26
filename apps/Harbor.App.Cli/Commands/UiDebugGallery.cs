@@ -81,7 +81,8 @@ internal static class UiDebugGallery
 
                 string key = tag[..colon];
                 string value = tag[(colon + 1)..];
-                if (!tags.TryGetValue(key, out HashSet<string>? set))
+                HashSet<string>? set = tags.GetValueOrDefault(key);
+                if (set is null)
                 {
                     set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     tags[key] = set;
@@ -136,7 +137,7 @@ internal static class UiDebugGallery
         string key,
         IEnumerable<string> required)
     {
-        _ = tags.TryGetValue(key, out HashSet<string>? covered);
+        HashSet<string>? covered = tags.GetValueOrDefault(key);
         foreach (string value in required)
         {
             if (covered is null || !covered.Contains(value))
@@ -503,7 +504,7 @@ internal static class UiDebugGallery
             [
                 History(),
                 new UiDebugStep("system", Text: "undo checkpoint created"),
-                new UiDebugStep("system", Text: "model switched to kilocode/tencent/hy3:free"),
+                new UiDebugStep("system", Text: "model switched to transcript-demo"),
                 Frame(),
             ]));
 
