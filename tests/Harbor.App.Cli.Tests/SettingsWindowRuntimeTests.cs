@@ -10,7 +10,7 @@ using Harbor.Application.Configuration;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Widgets;
 using Harbor.Ui.Framework.Rendering;
-using Harbor.Ui.Framework.State;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Rendering.Input;
 using TUnit.Assertions;
 
