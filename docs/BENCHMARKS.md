@@ -764,33 +764,40 @@ cell fallback, and `--reduced-motion --duration 4 --warmup 1` for the static
 control. One measured window per row (1 s internal samples); wall-clock numbers
 are single-run observations, not gates.
 
-| Scenario | Metric | Before (run [51984006714](https://github.com/refusedguy/Harbor-Harness/actions/runs/51984006714), `bc468803`) | After (run [51991600458](https://github.com/refusedguy/Harbor-Harness/actions/runs/51991600458), `56ff955e`) | Change |
+| Scenario | Metric | Before (run [51992677224](https://github.com/refusedguy/Harbor-Harness/actions/runs/51992677224), `df533a09`) | After (run [51999043494](https://github.com/refusedguy/Harbor-Harness/actions/runs/51999043494), `aa632fb9`) | Change |
 |---|---|---:|---:|---:|
-| Kitty welcome | CPU % | 125.0 | 58.6 | -53% |
-| Kitty welcome | RSS MB (peak) | 66.7 (71.0) | 68.2 (68.2) | +1.5 current, -2.8 peak |
-| Kitty welcome | PTY bytes/s | 1,583,654 | 1,483,673 | -6.3% |
-| Kitty welcome | frames/s | 30.2 | 30.2 | unchanged |
-| Kitty welcome | Kitty APC/s | 910.6 | 783.3 | -14.0% |
-| Kitty welcome | Kitty deletes/s | 332.7 | 269.7 | -18.9% |
-| Cell fallback | CPU % | 123.6 | 64.3 | -48% |
-| Cell fallback | frames/s | 39.0 | 44.8 | +15% |
-| Cell fallback | RSS MB (peak) | 60.7 (60.7) | 61.3 (61.3) | +0.6 |
-| Reduced motion | CPU % / RSS MB | 0.0 / 60.4 | 0.0 / 57.1 | static control |
+| Kitty welcome | CPU % | 138.9 | 70.0 | -50% |
+| Kitty welcome | RSS MB (peak) | 66.3 (70.7) | 68.5 (68.5) | +2.2 current, -2.2 peak |
+| Kitty welcome | PTY bytes/s | 1,560,964 | 1,484,342 | -4.9% |
+| Kitty welcome | frames/s | 30.0 | 30.4 | unchanged |
+| Kitty welcome | Kitty APC/s | 900.0 | 784.3 | -12.9% |
+| Kitty welcome | Kitty deletes/s | 330.0 | 270.6 | -18.0% |
+| Cell fallback | CPU % | 123.7 | 75.0 | -39% |
+| Cell fallback | frames/s | 39.2 | 44.0 | +12% |
+| Cell fallback | RSS MB (peak) | 61.1 (61.1) | 61.1 (61.1) | 0.0 |
+| Reduced motion | CPU % / RSS MB | 0.2 / 60.8 | 0.0 / 61.3 | static control |
 
 Why the numbers moved (profiled on CoreCLR and unstripped NativeAOT
 dev-diagnostics builds): the welcome idle loop was dominated by the mascot SDF
-raymarch (`MapBosunCat`, trig and inlined ellipsoid/capsule math), with
-large-array PNG/Kitty encoding churn on top. The fix keeps the effects, scene,
-and 60 Hz wake target intact: it reuses unchanged PNG/Kitty tiles, pools PNG
-raw/compressed scratch, writes Kitty base64 into one ASCII buffer, caches image
-payload identity/hash, precomputes BosunCat frame vectors and primitive shapes,
-culls SDF primitive groups and per-pixel overlay work with conservative bounds,
-and skips repainting byte-identical Kitty frames between the existing 33 ms
-scene buckets (cell fallback and overlays still animate on every frame). RSS is
-mostly the static process baseline in both runs; animation-attributable RSS is
-about 6-7 MB in Kitty mode and sub-1 MB in cell fallback. The PTY sampler does
-not include terminal-emulator CPU/GPU cost, and `frames/s` counts visible frame
-writes rather than internal wake ticks.
+raymarch (`MapBosunCat`, trig and ellipsoid/capsule math), with large-array
+PNG/Kitty encoding churn on top. The fix keeps the effects, scene, and 60 Hz
+wake target intact: it reuses unchanged PNG/Kitty tiles, pools PNG raw/compressed
+scratch, writes Kitty base64 into one ASCII buffer, caches image payload
+identity/hash, precomputes BosunCat frame vectors and primitive shapes, uses
+precomputed reciprocal ellipsoid/capsule constants, culls SDF primitive groups
+and per-pixel overlay work with conservative bounds, and skips repainting
+byte-identical Kitty frames between the existing 33 ms scene buckets (cell
+fallback and overlays still animate on every frame). The cap ellipsoid keeps its
+original approximate SDF evaluation because that formula is not a Euclidean
+distance, so box-culling it changes shading. Visual equivalence was checked on
+the same CoreCLR diagnostics path: `harbor ui-debug --all` for dev `df533a09`
+and PR `aa632fb9` produced 209 scenarios / 273 frames with byte-identical cell
+grids, PNG screenshots and contact sheets. A real Ghostty capture
+(`tools/ui-artifacts/capture.sh --scenario workspace-left`) passed with 3 shots
+and 0 failed assertions. RSS is mostly the static process baseline in both runs;
+animation-attributable RSS is about 6-7 MB in Kitty mode and sub-1 MB in cell
+fallback. The PTY sampler does not include terminal-emulator CPU/GPU cost, and
+`frames/s` counts visible frame writes rather than internal wake ticks.
 
 ## 5. Microbenchmarks (BenchmarkDotNet)
 
