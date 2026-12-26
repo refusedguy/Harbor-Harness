@@ -1568,18 +1568,21 @@ jobs:
       # Without it there is no file logger at all, so the ordinary local
       # build writes nothing.
       #
-      # The analyzer stays ON for every compile, not only when the `refs` path
-      # filter says a reference input moved. `HarborReferenceTrimmer` is a
-      # GLOBAL property that decides whether Directory.Build.props adds the
-      # PackageReference, so toggling it off changed the restored package
-      # graph of 113/119 projects against a cache entry built with it on and
-      # forced a full rebuild on workflow-only PRs (#4345, run 51909837824).
-      # RT codes are demoted to warnings by WarningsNotAsErrors, and the
-      # coverage/gate steps below still run only when `refs` is true.
+      # `HarborReferenceTrimmer` stays true on every lane so the restored
+      # package graph always matches the cache base: toggling THAT property
+      # off changed the restored graph of 113/119 projects against a cache
+      # entry built with it on and forced a full rebuild on workflow-only PRs
+      # (#4345, run 51909837824). `EnableReferenceTrimmer` is the package's own
+      # build-time switch, read only by its targets and not by restore. It is
+      # false where the `refs` filter says no reference input moved, because
+      # the coverage and gate steps below do not read a result there; the
+      # analyzer still runs on every lane whose gate runs, and RT codes stay
+      # demoted to warnings by WarningsNotAsErrors.
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
         id: compile
         env:
           HarborReferenceTrimmer: 'true'
+          EnableReferenceTrimmer: ${{ (github.event_name == 'workflow_dispatch' || needs.changes.outputs.refs == 'true') && 'true' || 'false' }}
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
@@ -1596,7 +1599,21 @@ jobs:
       # `test/sample package set` job restores it but is a different job and
       # never compiles it). Without this step, an edit to that sample's
       # Program.cs would trigger the build job and still compile nothing.
+      #
+      # The sample references Harbor.DesignSystem, which references
+      # Harbor.Arch.Analyzers as an analyzer. Restoring those two here without
+      # HarborReferenceTrimmer=true rewrites their assets files away from the
+      # graph the solution restore just wrote, after the mtime stamping. That
+      # saves a cache whose next restore rebuilds DesignSystem and the analyzer
+      # assembly, and the analyzer assembly is an input of every product
+      # compile, so nearly the whole tree recompiles on the next run. Keep the
+      # restore switch identical to the compile step; the analyzer itself is
+      # off here because the sample is outside the reference-trimmer coverage
+      # floor and was never analyzed before.
       - name: Compile the sample project outside Harbor.slnx (#2540)
+        env:
+          HarborReferenceTrimmer: 'true'
+          EnableReferenceTrimmer: 'false'
         run: dotnet build samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj -c Release
 
       # ── DIAGNOSTIC (issue #2107): how many projects did the compile rebuild? ──

@@ -1610,11 +1610,18 @@ references that none of them reach:
 | `RT0002` | a `<ProjectReference>` the compiler never uses |
 | `RT0003` | a `<PackageReference>` the compiler never uses |
 
-It is **off by default and on in exactly one place**: the `build` job in
-`.github/workflows/ci.yml`, whose compile step sets the `HarborReferenceTrimmer`
-property, which is what makes `Directory.Build.props` add the
-`<PackageReference>`. The ordinary local build is untouched — the property is
-not set there, and the analyzer package is not restored.
+It is **off by default and on only in the `build` job** in
+`.github/workflows/ci.yml`, whose compile and sample-project steps set the
+`HarborReferenceTrimmer` property, which is what makes `Directory.Build.props`
+add the `<PackageReference>`. The ordinary local build is untouched: the
+property is not set there, and the analyzer package is not restored. The
+sample-project step sets the property only so its restore keeps the shared
+`Harbor.DesignSystem` and `Harbor.Arch.Analyzers` assets files matching the
+solution restore; it sets `EnableReferenceTrimmer=false`, the package's
+build-only switch, so the sample is not analyzed. The compile step sets
+`EnableReferenceTrimmer` from the `refs` path filter: the analyzer runs on
+every lane whose gate steps run, and is skipped on lanes whose `refs` filter
+is false and whose gate steps are skipped.
 
 Since #2108 it runs **inside** that compile rather than in a job of its own.
 It used to have a separate job, and that job compiled the whole tree a second
