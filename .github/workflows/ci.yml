@@ -2436,6 +2436,7 @@ jobs:
       # that drifted, an upload that failed) no longer costs the lane the
       # entry, because those bytes are the ones the compile produced.
       - name: Save the build outputs (dev/master pushes and manual runs)
+        id: cache-save
         if: >-
           !cancelled() && steps.compile.outcome == 'success' &&
           ((github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'))
@@ -2455,6 +2456,51 @@ jobs:
           # One var, two steps, no second copy to drift.
           path: ${{ env.HARBOR_BUILD_OUTPUT_CACHE_PATHS }}
           key: ${{ steps.cache-key.outputs.key }}
+
+      # Every merge to dev writes a new commit-keyed entry (1.36 GiB); keep
+      # only the current one for this branch so old SHAs cannot fill the 10 GiB
+      # repository cache budget.
+      - name: Prune older build-output caches for this branch
+        if: >-
+          !cancelled() && steps.compile.outcome == 'success' &&
+          steps.cache-save.outcome == 'success' &&
+          ((github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'))
+          || github.event_name == 'workflow_dispatch')
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          prefix="${{ steps.cache-key.outputs.prefix }}"
+          current="${{ steps.cache-key.outputs.key }}"
+          scope="refs/heads/${{ github.ref_name }}"
+          echo "pruning older caches in ${scope} with prefix ${prefix} (keeping ${current})"
+          all_ids="$(mktemp)"
+          page=1
+          while [ "$page" -le 20 ]; do
+            body="$(curl -fsSL --max-time 60 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/caches?per_page=100&page=$page")" || break
+            printf '%s' "$body" | jq -r --arg prefix "$prefix" --arg scope "$scope" --arg current "$current" '
+              .actions_caches[]
+              | select(.ref == $scope and (.key | startswith($prefix)) and .key != $current)
+              | .id' >> "$all_ids"
+            [ "$(printf '%s' "$body" | jq '.actions_caches | length')" -lt 100 ] && break
+            page=$((page + 1))
+          done
+          while IFS= read -r id; do
+            [ -n "$id" ] || continue
+            if curl -fsSL --max-time 60 -X DELETE \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null; then
+              echo "deleted cache entry ${id}"
+            else
+              echo "::warning::failed to delete cache entry ${id}"
+            fi
+          done < "$all_ids"
+          rm -f "$all_ids"
 
   # ── pack ───────────────────────────────────────────────────────────────────
   #
