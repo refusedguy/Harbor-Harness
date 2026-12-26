@@ -480,10 +480,10 @@ public class ShellLayoutContractTests
             Sessions = Array.Empty<ShellSessionRow>(),
             Panels = Array.Empty<ShellPanelRow>(),
         };
-        var rect = new Rect(0, 0, 30, 26);
+        var rect = new Rect(0, 0, 46, 26);
         async Task<string> PaintAsync(ShellSidebarState snapshot, ShellChromeConfig config)
         {
-            var buffer = TestRender.Buffer(30, 26);
+            var buffer = TestRender.Buffer(46, 26);
             ShellSidebarView.Paint(buffer, rect, ShellSidebarDisplayMode.Expanded, snapshot, ShellHeaderState.Empty, config);
             return TestRender.Art(buffer);
         }
