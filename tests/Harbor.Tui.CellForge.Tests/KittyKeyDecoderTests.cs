@@ -32,7 +32,7 @@ public class KittyKeyDecoderTests
     [Test]
     public async Task Modified_Char_Decodes_Mods_And_Char()
     {
-        var ok = KittyKeyDecoder.TryDecode(Params("97;5"), out var key);
+        var ok = KittyKeyDecoder.TryDecode(Params("97;3"), out var key);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(key.Key).IsEqualTo(EngineInput.KeyCode.Char);

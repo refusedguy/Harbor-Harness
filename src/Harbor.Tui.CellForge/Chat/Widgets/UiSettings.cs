@@ -116,7 +116,7 @@ public sealed record UiSettings(
     int SidebarWidth = ShellChromeConfig.DefaultWidth,
     WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
     ShellSessionsStyle Sessions = ShellSessionsStyle.List,
-    ShellPanelsPlacement Panels = ShellPanelsPlacement.Auto,
+    ShellPanelsPlacement Panels = ShellPanelsPlacement.Dock,
     bool Hints = true,
     int ContextSidebarWidth = ShellChromeConfig.ContextSidebarWidth,
     bool ContextSidebarCollapsed = false,
@@ -221,11 +221,11 @@ public sealed record UiSettings(
     /// <summary>Session presentation choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> SessionsStyleChoices = ["list", "strip", "overlay"];
 
-    /// <summary>Panel placement choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> PanelsPlacementChoices = ["auto", "dock", "page"];
+    /// <summary>Panel placement choices in cycle order (explicit, never width-driven).</summary>
+    public static readonly IReadOnlyList<string> PanelsPlacementChoices = ["dock", "page"];
 
     /// <summary>Human labels matching <see cref="PanelsPlacementChoices" />.</summary>
-    public static readonly IReadOnlyList<string> PanelsPlacementLabels = ["Auto", "Right dock", "Full page"];
+    public static readonly IReadOnlyList<string> PanelsPlacementLabels = ["Right dock", "Full page"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -442,25 +442,22 @@ public sealed record UiSettings(
     /// <summary>Wire spelling of <see cref="Panels"/>.</summary>
     public static string ToWire(ShellPanelsPlacement placement) => placement switch
     {
-        ShellPanelsPlacement.Dock => "dock",
         ShellPanelsPlacement.Page => "page",
-        _ => "auto",
+        _ => "dock",
     };
 
-    /// <summary>Parses a persisted panels placement; legacy <c>sidebar</c> maps to Auto.</summary>
+    /// <summary>Parses a persisted panels placement; legacy <c>auto</c>/<c>sidebar</c> map to Dock.</summary>
     public static ShellPanelsPlacement ParsePanelsPlacement(string? value) => value?.Trim().ToLowerInvariant() switch
     {
-        "dock" => ShellPanelsPlacement.Dock,
         "page" => ShellPanelsPlacement.Page,
-        _ => ShellPanelsPlacement.Auto,
+        _ => ShellPanelsPlacement.Dock,
     };
 
-    /// <summary>Human label for a placement choice value (<c>auto</c>, <c>dock</c>, <c>page</c>).</summary>
+    /// <summary>Human label for a placement choice value (<c>dock</c>, <c>page</c>).</summary>
     public static string PanelsPlacementLabel(string? value) => value?.Trim().ToLowerInvariant() switch
     {
-        "dock" => "Right dock",
         "page" => "Full page",
-        _ => "Auto",
+        _ => "Right dock",
     };
 
     /// <summary>

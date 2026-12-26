@@ -149,26 +149,23 @@ the shell live.
 |---|---|
 | `Left` (default) | 28-column left sidebar with `+ New session`, session search, and compact session rows (sessions only; panels are not listed here). It uses the same panel surface, title rule, and dot section headings as the context sidebar. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
 | `Right` | The same 28-column session sidebar docked on the right edge; `Sidebar side` switches between `Left` and `Right` without changing the other settings. Drag its chat-facing border to resize; `Ctrl+B` folds it to the right icon rail and back. |
-| `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels open in the right dock when there is room. |
+| `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels follow the global placement setting. |
 | `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
 | `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. `Off` is an explicit preset; loading a hidden `showSidebar` config surfaces as `Off` instead of a silent state. |
 
-The responsive rules: below 100 columns there is no right dock, so every panel
-placement setting falls back to a full main-area page and the sidebar folds
-into the header; at 108×34 an expanded Left/Right sidebar stays beside chat
-and the default `Auto` placement opens a panel as a page on Left (or Right),
-while Rail/Top/Off dock it right (36 columns); at 140×40 `Auto` docks right
-(40 columns) beside the 28-column sidebar and chat. The single active panel is
-a page while an expanded sidebar is docked below 140 columns, and docks right
-otherwise. Long session lists stay scrollable; the sidebar reserves no rows
-for panels.
+The responsive rules: below 100 columns the sidebar folds into the header;
+at 108×34 an expanded Left or Right sidebar stays beside chat; at 140×40 the
+28-column sidebar and chat leave room for a 40-column right dock. Placement is
+explicit and stable: the default right dock is used at every width (36 columns
+below 140, 40 columns at 140+), so resizing never jumps a panel between dock
+and page. Full page always replaces the main area. Long session lists stay
+scrollable; the sidebar reserves no rows for panels.
 
-Panel placement is one global setting under Settings → Panels: `Auto`,
-`Right dock`, or `Full page`. `Right dock` docks when the viewport has at
-least 100 columns and falls back to page below 100; `Full page` always
-replaces the main area. The wire values are `auto`, `dock`, and `page`; the
-legacy `sidebar` value still reads as `auto`. Shell presets no longer
-overwrite the global placement choice.
+Panel placement is one global setting under Settings → Panels: `Right dock`
+or `Full page`. Placement is explicit and stable across viewport changes; a
+resize changes the dock width but never switches placement. The wire values
+are `dock` and `page`; legacy `auto` and `sidebar` configs read as `dock`.
+Shell presets do not overwrite the global placement choice.
 
 ### Right context sidebar
 
@@ -209,7 +206,7 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
     "contextSidebarWidth": 36,
     "contextSidebarCollapsed": false,
     "sessionsStyle": "list",
-    "panelsPlacement": "auto",
+    "panelsPlacement": "dock",
     "disabledPanels": [],
     "panelShortcuts": {},
     "mascot": "auto",
@@ -224,8 +221,8 @@ the shell sidebar; `sidebarWidth` clamps to 22..40; `contextSidebarWidth`
 clamps to 22..40; `contextSidebarCollapsed` folds the right context sidebar
 to its rail. `sessionsStyle` is derived from `sidebarMode` (`list` for
 `always`/`rail`, `strip` for `top`, `overlay` for `hidden`) so stale values
-cannot silently switch layouts; `panelsPlacement` is `auto`, `dock`, or
-`page` (legacy `sidebar` maps to `auto`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
+cannot silently switch layouts; `panelsPlacement` is `dock` or `page` (legacy
+`auto` and `sidebar` map to `dock`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
 `/panels` picker, components, and hotkeys; unknown well-formed ids are
 ignored. `panelShortcuts` maps panel ids to chord overrides such as `Alt+3`
 or `Ctrl+Shift+P` (defaults are stable per panel; malformed chords and
@@ -300,12 +297,18 @@ The two surfaces are strict and disjoint:
   stable default shortcuts (`Alt+1..9` by panel id, Tools `Alt+T`, Terminal
   `Ctrl+backtick`). Shortcuts are remappable in Settings → Panels; a disabled panel
   has no active shortcut and is absent from `Ctrl+P` and `/panels`. All
-  panels start closed on every launch. Placement follows the global
-  `Auto`/`Right dock`/`Full page` setting. `Tab` cycles composer → sidebar →
-  active panel → composer; `Esc` closes the active panel only while the panel
-  owns key focus (or the palette/modal handler closes) and returns focus to
+  panels start closed on every launch. Placement follows the explicit global
+  `Right dock`/`Full page` setting and never jumps on resize. Opening a panel
+  from any entry point gives it key focus; the header carries a clickable
+  `[x] close` affordance, and clicking outside the panel returns focus to the
+  composer without closing it. `Tab` cycles composer → sidebar → active panel
+  → composer; `Esc` (or `q`) closes the focused panel and returns focus to
   the composer, while an unfocused dock stays open under composer cancel
-  priority. There is no shell resize key; dock width is policy-driven.
+  priority. The shell pushes kitty keyboard disambiguation on entry so
+  `Ctrl+Shift+D`, `Alt+1..9`, `Alt+T`, and Terminal `Ctrl+backtick` reach the
+  app in Ghostty and other kitty-capable terminals, and falls back to legacy
+  escape decoding elsewhere. There is no shell resize key; dock width is
+  policy-driven.
 - **Settings (`Ctrl+,` or palette `Settings`)** uses the shared modal frame
   with categories General, Appearance, Panels, Models, Providers, Keys, and
   Advanced, header search (`/`), inline controls, immediate autosave, `*` on

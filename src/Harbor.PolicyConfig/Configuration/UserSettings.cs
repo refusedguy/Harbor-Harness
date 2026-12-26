@@ -110,9 +110,9 @@ public sealed record UserSettings
     [JsonPropertyName("sessionsStyle")]
     public string SessionsStyle { get; init; } = "list";
 
-    /// <summary>Panel placement: <c>auto</c>, <c>dock</c> or <c>page</c> (legacy <c>sidebar</c> reads as <c>auto</c>).</summary>
+    /// <summary>Panel placement: explicit <c>dock</c> or <c>page</c> (legacy <c>auto</c>/<c>sidebar</c> normalize to <c>dock</c>).</summary>
     [JsonPropertyName("panelsPlacement")]
-    public string PanelsPlacement { get; init; } = "auto";
+    public string PanelsPlacement { get; init; } = "dock";
 
     /// <summary>Disabled panel ids; unknown well-formed ids are ignored at runtime.</summary>
     [JsonPropertyName("disabledPanels")]
@@ -244,7 +244,7 @@ public sealed record UserSettings
         if (SessionsStyle?.Trim().ToLowerInvariant() is not ("list" or "strip" or "overlay"))
             (errors ??= new List<string>(2)).Add("settings.sessionsStyle must be list, strip or overlay");
         if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("auto" or "sidebar" or "dock" or "page"))
-            (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be auto, dock or page");
+            (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be dock or page (legacy auto/sidebar map to dock)");
         if (DisabledPanels is { } disabled)
         {
             for (int i = 0; i < disabled.Count; i++)
@@ -605,7 +605,7 @@ public sealed class UserSettingsRaw
     private static string NormalizePanelsPlacement(string value)
     {
         string normalized = value.Trim().ToLowerInvariant();
-        return normalized == "sidebar" ? "auto" : normalized;
+        return normalized is "auto" or "sidebar" ? "dock" : normalized;
     }
 
     private static List<string>? NormalizeDisabledPanels(List<string>? raw)

@@ -15,10 +15,10 @@ internal sealed class KeybindingsCommand : IReplCommand
 
         ("Panels", "Ctrl+Shift+D", "Toggle active panel"),
         ("Panels", "Alt+1..9", "Toggle panel slot"),
+        ("Panels", "Alt+T / Ctrl+`", "Toggle Tools / Terminal panels"),
         ("Panels", "Ctrl+Tab", "Cycle panel focus"),
-        ("Panels", "Ctrl+↑/↓", "Resize focused panel"),
         ("Panels", "F12", "Toggle logs panel"),
-        ("Panels", "q / Esc", "Return focus to chat"),
+        ("Panels", "q / Esc", "Close focused panel; return focus to chat"),
 
         ("Sessions", "Ctrl+N", "New session"),
         ("Sessions", "Ctrl+S", "Open sessions picker"),

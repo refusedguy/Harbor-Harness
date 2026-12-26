@@ -41,7 +41,7 @@ public class UserSettingsTests
         await Assert.That(settings.ContextSidebarWidth).IsEqualTo(36);
         await Assert.That(settings.ContextSidebarCollapsed).IsFalse();
         await Assert.That(settings.SessionsStyle).IsEqualTo("list");
-        await Assert.That(settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(settings.DisabledPanels).IsNull();
         await Assert.That(settings.PanelShortcuts).IsNull();
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
@@ -84,9 +84,10 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { PanelsPlacement = "auto" }.Validate().IsSuccess).IsTrue();
-        // Legacy wire value stays readable and normalizes to auto.
+        // Legacy wire values stay readable and normalize to the explicit dock placement.
         await Assert.That(new UserSettings { PanelsPlacement = "sidebar" }.Validate().IsSuccess).IsTrue();
-        await Assert.That(new UserSettingsRaw { PanelsPlacement = " sidebar " }.ToSettings().PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(new UserSettingsRaw { PanelsPlacement = " sidebar " }.ToSettings().PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(new UserSettingsRaw { PanelsPlacement = " AUTO " }.ToSettings().PanelsPlacement).IsEqualTo("dock");
 
         // Legacy values stay readable: old right-docked/42-col configs still validate.
         UserSettings legacy = new UserSettingsRaw
@@ -178,14 +179,14 @@ public class UserSettingsTests
         };
         UserSettings normalized = raw.ToSettings();
         await Assert.That(normalized.Validate().IsSuccess).IsTrue();
-        await Assert.That(normalized.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(normalized.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(normalized.DisabledPanels).IsEquivalentTo(new[] { "logs", "tools" });
         await Assert.That(normalized.PanelShortcuts!["diff-preview"]).IsEqualTo("Ctrl+Shift+P");
         await Assert.That(normalized.PanelShortcuts!["tools"]).IsEqualTo("Alt+t");
         await Assert.That(normalized.PanelShortcuts!["plugin-panel"]).IsEqualTo("Ctrl+Alt+X");
 
         UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
-        await Assert.That(wire.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(wire.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(wire.DisabledPanels).IsEquivalentTo(new[] { "logs", "tools" });
         await Assert.That(wire.PanelShortcuts!["diff-preview"]).IsEqualTo("Ctrl+Shift+P");
 
@@ -376,7 +377,7 @@ public class UserSettingsTests
             await Assert.That(loaded.Value.Settings.SidebarSide).IsEqualTo("left");
             await Assert.That(loaded.Value.Settings.SidebarWidth).IsEqualTo(28);
             await Assert.That(loaded.Value.Settings.SessionsStyle).IsEqualTo("list");
-            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("auto");
+            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("dock");
             await Assert.That(loaded.Value.Settings.DisabledPanels).IsNull();
             await Assert.That(loaded.Value.Settings.PanelShortcuts).IsNull();
             await Assert.That(loaded.Value.Settings.AutoReloadPlugins).IsTrue();
@@ -458,7 +459,7 @@ public class UserSettingsTests
             await File.WriteAllTextAsync(path, """{"settings":{"panelsPlacement":"sidebar"}}""");
             var legacy = await store.LoadAsync();
             await Assert.That(legacy.IsSuccess).IsTrue();
-            await Assert.That(legacy.Value.Settings.PanelsPlacement).IsEqualTo("auto");
+            await Assert.That(legacy.Value.Settings.PanelsPlacement).IsEqualTo("dock");
         }
         finally
         {

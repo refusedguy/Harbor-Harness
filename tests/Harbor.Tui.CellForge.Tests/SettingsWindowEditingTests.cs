@@ -758,35 +758,35 @@ public class SettingsWindowEditingTests
         await Assert.That(window.FocusOnControls).IsTrue();
 
         window.Paint(buffer, viewport);
-        string autoArt = TestRender.Art(buffer);
-        await Assert.That(autoArt).Contains("Placement");
-        await Assert.That(autoArt).Contains("‹ Auto ›");
-        await Assert.That(autoArt).Contains("Enable Help");
-        await Assert.That(autoArt).Contains("Preview (active panel)");
-        await Assert.That(autoArt).Contains("80x24 [HDR][PAGE 80]");
-        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 80]");
-        await Assert.That(autoArt).Contains("140x40 [SID 28][CHAT 72][DOCK 40]");
+        string dockArt = TestRender.Art(buffer);
+        await Assert.That(dockArt).Contains("Placement");
+        await Assert.That(dockArt).Contains("‹ Right dock ›");
+        await Assert.That(dockArt).Contains("Enable Help");
+        await Assert.That(dockArt).Contains("Preview (active panel)");
+        await Assert.That(dockArt).Contains("80x24 [HDR][CHAT 44][DOCK 36]");
+        await Assert.That(dockArt).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
+        await Assert.That(dockArt).Contains("140x40 [SID 28][CHAT 72][DOCK 40]");
 
         // Placement edit persists immediately and the preview updates on the same edit.
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
-        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
-        await Assert.That(store.Value.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
-        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][CHAT 44][DOCK 36]");
-        window.Paint(buffer, viewport);
-        string dockArt = TestRender.Art(buffer);
-        await Assert.That(dockArt).Contains("‹ Right dock ›");
-        await Assert.That(dockArt).Contains("108x34 [SID 28][CHAT 44][DOCK 36]");
-
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Right dock -> Full page
         await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
-        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][PAGE 76][CTX 36]");
+        await Assert.That(store.Value.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
         window.Paint(buffer, viewport);
-        await Assert.That(TestRender.Art(buffer)).Contains("‹ Full page ›");
+        string pageArt = TestRender.Art(buffer);
+        await Assert.That(pageArt).Contains("‹ Full page ›");
+        await Assert.That(pageArt).Contains("108x34 [SID 28][PAGE 80]");
 
-        // Reset restores Auto after the confirmation press.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Full page -> Right dock
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][CHAT 72][DOCK 40]");
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("‹ Right dock ›");
+
+        // Reset restores the explicit default after the confirmation press.
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
-        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
 
         // Enable toggle: placement 0, enables help 1 / diff 2 / tools 3.
         for (int i = 0; i < 3; i++)
@@ -893,9 +893,9 @@ public class SettingsWindowEditingTests
         int rightW = box.Right - 2 - rightX;
         int listTop = box.Y + 3;
 
-        // Mouse right-half click on Placement cycles Auto -> Right dock.
+        // Mouse right-half click on Placement cycles Right dock -> Full page.
         await Assert.That(window.TryHandleMouse(rightX + rightW - 3, listTop + 1)).IsTrue();
-        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
 
         // Mouse click on Enable Help toggles it off, then shortcut capture refuses.
         await Assert.That(window.TryHandleMouse(rightX + 4, listTop + 4)).IsTrue();

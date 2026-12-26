@@ -18,6 +18,9 @@ public static class TerminalQueries
     /// <summary>Pop one level of kitty flags: CSI &lt; u.</summary>
     public const string KittyPop = "\u001B[<u";
 
+    /// <summary>Push the disambiguate-escape-codes flag (CSI &gt; 1 u).</summary>
+    public const string KittyDisambiguateEnable = "\u001B[>1u";
+
     /// <summary>MVP flag set: disambiguate escape codes only (§2.2).</summary>
     public const uint KittyDisambiguateFlags = 1;
 

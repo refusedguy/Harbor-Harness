@@ -58,6 +58,8 @@ public class KeybindingsCommandTests
 
         await Assert.That(art).Contains("Ctrl+Shift+D");
         await Assert.That(art).Contains("Toggle active panel");
+        await Assert.That(art).Contains("Alt+T / Ctrl+`");
+        await Assert.That(art).DoesNotContain("Resize focused panel");
         await Assert.That(art).DoesNotContain("Workspace");
     }
 

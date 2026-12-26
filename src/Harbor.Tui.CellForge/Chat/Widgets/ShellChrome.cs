@@ -20,16 +20,16 @@ public enum ShellSessionsStyle : byte
 /// <summary>Where shell panels open.</summary>
 public enum ShellPanelsPlacement : byte
 {
-    /// <summary>Follow the viewport/preset policy: page at 80 and 108 Left, right dock otherwise.</summary>
+    /// <summary>Legacy alias for <see cref="Dock" />; kept readable from old configs.</summary>
     Auto = 0,
 
-    /// <summary>Legacy wire name for <see cref="Auto" />.</summary>
+    /// <summary>Legacy wire name for <see cref="Dock" />.</summary>
     Sidebar = Auto,
 
-    /// <summary>Right dock when the terminal has room (falls back to page below 100 columns).</summary>
+    /// <summary>Explicit right dock at every viewport width (never switches to page on resize).</summary>
     Dock = 1,
 
-    /// <summary>Always replace the main area with a panel page.</summary>
+    /// <summary>Explicit full page replacing the main area.</summary>
     Page = 2,
 }
 
@@ -126,28 +126,15 @@ public sealed record ShellChromeConfig(
 
     /// <summary>
     /// Resolves whether panels open as a right dock or a main-area page.
-    /// Below 100 columns there is no room for a right dock, so every setting
-    /// falls back to the full-page layout. Explicit <see cref="ShellPanelsPlacement.Page" />
-    /// always pages. Explicit <see cref="ShellPanelsPlacement.Dock" /> docks at
-    /// 100+ columns. <see cref="ShellPanelsPlacement.Auto" /> pages on the
-    /// expanded Left preset below 140 columns and docks otherwise.
+    /// Placement is explicit and stable: <see cref="ShellPanelsPlacement.Page" />
+    /// always pages, and <see cref="ShellPanelsPlacement.Dock" /> (including the
+    /// legacy <see cref="ShellPanelsPlacement.Auto" /> alias) always docks right.
+    /// A viewport resize never switches the placement.
     /// </summary>
     public ShellPanelsPlacement ResolvePanelsPlacement(int cols)
     {
-        if (cols < 100 || Panels == ShellPanelsPlacement.Page)
-        {
-            return ShellPanelsPlacement.Page;
-        }
-
-        if (Panels == ShellPanelsPlacement.Dock)
-        {
-            return ShellPanelsPlacement.Dock;
-        }
-
-        // Auto keeps the old L1 policy: page while an expanded sidebar is
-        // docked, until a third column (sidebar + chat + dock) fits; right
-        // dock on Rail/Top/Off.
-        return Mode == SidebarMode.Always && cols < 140
+        _ = cols;
+        return Panels == ShellPanelsPlacement.Page
             ? ShellPanelsPlacement.Page
             : ShellPanelsPlacement.Dock;
     }

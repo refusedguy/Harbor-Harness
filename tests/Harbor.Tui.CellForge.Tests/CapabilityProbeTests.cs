@@ -19,6 +19,7 @@ public class CapabilityProbeTests
         await Assert.That(TerminalQueries.KittyQuery).IsEqualTo("\u001B[?u");
         await Assert.That(TerminalQueries.KittyPush(1)).IsEqualTo("\u001B[>1u");
         await Assert.That(TerminalQueries.KittyPush(17)).IsEqualTo("\u001B[>17u");
+        await Assert.That(TerminalQueries.KittyDisambiguateEnable).IsEqualTo(TerminalQueries.KittyPush(TerminalQueries.KittyDisambiguateFlags));
         await Assert.That(TerminalQueries.KittyPop).IsEqualTo("\u001B[<u");
         await Assert.That(TerminalQueries.DecRqmBracketedPaste).IsEqualTo("\u001B[?2004$p");
     }

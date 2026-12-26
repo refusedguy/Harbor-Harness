@@ -8,9 +8,9 @@ namespace Harbor.App.Cli.Repl.Commands;
 /// <summary>
 ///     Panels picker: every registered panel as a title-first row (live
 ///     visible/hidden state dimmed in the detail), fuzzy-filtered as you
-///     type. Enter toggles the highlighted panel through the TEA store
-///     (same <c>AppMsg.TogglePanel</c> the hotkeys route through) and closes
-///     the picker. The hotkey-free entry point for terminals that swallow
+///     type. Enter opens and focuses the highlighted panel through the TEA
+///     store (single-active contract) and closes the picker; Space toggles
+///     without closing. The hotkey-free entry point for terminals that swallow
 ///     panel chords. Non-interactive output stays textual
 ///     (<c>harbor panels</c> does not exist; the legacy dispatcher path is
 ///     untouched).

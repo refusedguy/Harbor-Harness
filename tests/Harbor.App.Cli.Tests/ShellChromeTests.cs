@@ -85,7 +85,7 @@ public class ShellChromeTests
 
             // Legacy "sidebar" placement maps to Auto.
             await File.WriteAllTextAsync(path, """{"settings":{"panelsPlacement":"sidebar"}}""");
-            await Assert.That(store.Load().Value.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+            await Assert.That(store.Load().Value.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
 
             // New preset fields round-trip.
             await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"top","sessionsStyle":"strip","panelsPlacement":"dock"}}""");
@@ -132,7 +132,7 @@ public class ShellChromeTests
         await Assert.That(left.Sidebar).IsEqualTo(SidebarMode.Always);
         await Assert.That(left.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(left.Sessions).IsEqualTo(ShellSessionsStyle.List);
-        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
         await Assert.That(left.ShellPreset).IsEqualTo("left");
 
         UiSettings right = UiSettings.Default.WithShellPreset("right");
@@ -146,7 +146,7 @@ public class ShellChromeTests
         UiSettings top = UiSettings.Default.WithShellPreset("top");
         await Assert.That(top.Sidebar).IsEqualTo(SidebarMode.Top);
         await Assert.That(top.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
-        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
 
         UiSettings rail = UiSettings.Default.WithShellPreset("rail");
         await Assert.That(rail.Sidebar).IsEqualTo(SidebarMode.Rail);
@@ -183,7 +183,7 @@ public class ShellChromeTests
             await Assert.That(reloaded.IsPanelEnabled("help")).IsTrue();
             await Assert.That(reloaded.ShortcutForPanel("diff-preview")).IsEqualTo("Ctrl+Shift+P");
             await Assert.That(reloaded.ShortcutForPanel("help")).IsEqualTo("Alt+1");
-            await Assert.That(reloaded.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+            await Assert.That(reloaded.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
 
             // Resetting to default removes the persisted overrides.
             await Assert.That(store.Save(reloaded
@@ -378,8 +378,12 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
 
-        // Tab into the sidebar, then Tab lands on the active panel when open.
+        // Opening a panel focuses it; leaving focus returns to the composer,
+        // then Tab walks composer -> sidebar -> active panel -> composer.
         rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
+        rig.Runner.ExitShellPanelFocus();
         Sync(rig, cols, rows);
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
         await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
@@ -428,17 +432,8 @@ public class ShellChromeTests
             AssertDisjoint(mascot, header);
             AssertDisjoint(mascot, dock);
             AssertDisjoint(sidebar, dock);
-            if (cols < 140)
-            {
-                await Assert.That(rig.Screen.ShellPageActive).IsTrue();
-                await Assert.That(mascot.Width).IsEqualTo(0);
-            }
-            else
-            {
-                await Assert.That(rig.Screen.ShellPageActive).IsFalse();
-                await Assert.That(dock.Width).IsEqualTo(40);
-                await Assert.That(mascot.Width).IsGreaterThan(0);
-            }
+            await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+            await Assert.That(dock.Width).IsEqualTo(ShellChromeConfig.ResolveDockWidth(cols));
 
             await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
             await Assert.That(rig.Runner._palette.Visible).IsTrue();

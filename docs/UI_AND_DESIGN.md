@@ -131,17 +131,19 @@ screen solver stays free of shell branches.
   Sidebar. The 3D/panel/kitty mascot docks at its bottom when expanded; when
   it is hidden or collapsed the status footer carries the mascot fallback.
 - **Responsive contract**: 80×24 folds the sidebar into the header and
-  promotes modals to full-page; 108×34 keeps an expanded Left/Right sidebar
-  and promotes an L1 panel to a main-area page; 140×40 keeps room for a
-  40-column right dock beside chat. The expanded right context sidebar shows
-  only when the main column keeps at least 60 columns and the viewport is at
-  least 30 rows high: 140×40 Left expanded shows 28 + 76 + 36; 108×34 Left or
-  Right expanded hides it, while 108×34 Rail/Top/Off shows it expanded
-  (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its 5-column
-  collapsed rail still fits. A right panel dock hides the context sidebar and
-  restores it on close; a panel page keeps it when the page column still fits.
-  Every layout reserves the mascot rectangle so `mascot ∩ sidebar`,
-  `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
+  promotes modals to full-page; 108×34 keeps an expanded Left/Right sidebar;
+  140×40 keeps room for a 40-column right dock beside chat. Panels use the
+  explicit global placement (`Right dock` by default, or `Full page`) at every
+  width, so a resize never moves a panel between dock and page. The expanded
+  right context sidebar shows only when the main column keeps at least 60
+  columns and the viewport is at least 30 rows high: 140×40 Left expanded shows
+  28 + 76 + 36; 140×40 Right shows 76 chat + 36 context + 28 right sidebar;
+  108×34 Left or Right expanded hides it, while 108×34 Rail/Top/Off shows it
+  expanded (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its
+  5-column collapsed rail still fits. A right panel dock hides the context
+  sidebar and restores it on close; a panel page keeps it when the page column
+  still fits. Every layout reserves the mascot rectangle so
+  `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: the `/` popup is a compact Prompt/Session list above the
   composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
   headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
@@ -150,16 +152,19 @@ screen solver stays free of shell branches.
   `/providers`, `/sessions`, and Settings share the modal frame (full page
   below 100 columns). Panel rows come from `IPanelRegistry` and show `open`
   only for the single painted active panel and `closed` otherwise; disabled
-  panels are filtered out. Panel placement is one global setting (`Auto`,
-  `Right dock`, `Full page`) with an inline 80/108/140 layout preview in
+  panels are filtered out. Panel placement is one explicit global setting
+  (`Right dock`, `Full page`) with an inline 80/108/140 layout preview in
   Settings → Panels. Stable per-panel default shortcuts live in
   `PanelShortcuts` and are remappable in Settings → Panels; Settings is still
   modal and the shell applies edits live behind it.
 - **Focus and accessibility**: one panel is active at a time; opening or
-  focusing another closes the previous one. `Tab` cycles composer → sidebar →
-  active panel → composer; `Esc` closes the active panel only while the panel
-  owns key focus, otherwise composer/modal cancel priority stays and the
-  unfocused dock stays open. Closing returns focus to the composer. `Ctrl+B`
+  focusing another closes the previous one and transfers key focus to it. The
+  panel header shows `[x] close`; clicking it closes the panel, clicking the
+  body focuses it, and clicking outside returns focus to the composer without
+  closing it. `Tab` cycles composer → sidebar → active panel → composer;
+  `Esc` or `q` closes the focused panel, otherwise composer/modal cancel
+  priority stays and the unfocused dock stays open. Closing returns focus to
+  the composer. `Ctrl+B`
   toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right context
   sidebar/rail; `Ctrl+P` then `Keybindings` opens the task-grouped, compact
   key/action shortcut reference, and `Ctrl+P` → `About` (palette only) opens

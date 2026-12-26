@@ -2242,8 +2242,16 @@ public sealed class CellForgeDockPanel : Panel
     {
         var providers = Providers;
         string title = providers.Count > 0 ? providers[0].Title : string.Empty;
-        PanelChrome.PaintTitleRow(buffer, content.X, content.Y, content.Width, title);
-        const string close = "[x]";
+        string close = content.Width >= ChatScreenPanelDock.CloseLabel.Length
+            ? ChatScreenPanelDock.CloseLabel
+            : "[x]";
+        int ruleWidth = Math.Max(1, content.Width - close.Length);
+        PanelChrome.PaintTitleRow(buffer, content.X, content.Y, ruleWidth, title);
+        for (int cx = content.X + ruleWidth; cx < content.Right - close.Length; cx++)
+        {
+            buffer.SetRune(cx, content.Y, new Rune(PanelChrome.RuleGlyph), PanelChrome.BorderStyle);
+        }
+
         if (content.Width >= close.Length)
         {
             buffer.SetText(content.Right - close.Length, content.Y, close, PanelChrome.FocusRingStyle);
@@ -2352,16 +2360,20 @@ public static class ChatScreenPanelDock
         return Math.Max(1, size > 0 ? size : provider.DefaultSize);
     }
 
+    /// <summary>Visible close affordance on a shell dock/page header.</summary>
+    public const string CloseLabel = "[x] close";
+
     /// <summary>True when the close affordance on a shell dock/page header was hit.</summary>
     public static bool TryHitDockClose(CellForgeDockPanel dock, int col, int row)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(dock);
         Rect rect = dock.Rect;
+        int labelWidth = rect.Width >= CloseLabel.Length ? CloseLabel.Length : 3;
         return dock.HostsAnyPlacement
-            && rect.Width >= 3
+            && rect.Width >= labelWidth
             && rect.Height > 0
             && row == rect.Y
-            && col >= rect.Right - 3
+            && col >= rect.Right - labelWidth
             && col < rect.Right;
     }
 

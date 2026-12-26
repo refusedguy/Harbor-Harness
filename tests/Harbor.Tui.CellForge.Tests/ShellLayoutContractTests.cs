@@ -137,66 +137,31 @@ public class ShellLayoutContractTests
     }
 
     [Test]
-    public async Task L1_PanelPromotion_PageAt108_DockAt140_ParkedWelcomeNeverOverlaps()
+    public async Task L1_PanelPlacement_DefaultRightDock_At80_108_140_ParkedWelcomeNeverOverlaps()
     {
-        // 80×24: full-page promotion, sidebar folded into the header.
+        // Default placement is an explicit right dock at every width: no page
+        // promotion and no placement jump when the viewport changes.
+        foreach ((int cols, int rows) in new[] { (80, 24), (108, 34), (140, 40) })
         {
-            const int cols = 80, rows = 24;
             ChatScreen screen = BuildShell(ShellChromeConfig.Default);
             screen.SetMode(ChatScreenMode.Welcome);
             screen.ApplyShellLayout(cols, rows);
             screen.Tree.Solve(cols, rows);
             OpenDiagnostics(screen, cols, rows);
 
-            Rect page = DockRect(screen);
+            CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+            Rect dockRect = dock.Rect;
             Rect sidebar = screen.ShellSidebar!.Rect;
-            await Assert.That(screen.ShellPageActive).IsTrue();
-            await Assert.That(page.Width).IsEqualTo(cols);
-            await Assert.That(sidebar.Width).IsEqualTo(0);
-            await Assert.That(screen.ShellWelcomeMascotRect.Width).IsEqualTo(0);
-            await Assert.That(Overlaps(screen.ShellWelcomeMascotRect, page)).IsFalse();
-        }
-
-        // 108×34: L1 opens the panel as a main-area page; sidebar stays, welcome parks.
-        {
-            const int cols = 108, rows = 34;
-            ChatScreen screen = BuildShell(ShellChromeConfig.Default);
-            screen.SetMode(ChatScreenMode.Welcome);
-            screen.ApplyShellLayout(cols, rows);
-            screen.Tree.Solve(cols, rows);
-            OpenDiagnostics(screen, cols, rows);
-
-            Rect page = DockRect(screen);
-            Rect sidebar = screen.ShellSidebar!.Rect;
-            await Assert.That(screen.ShellPageActive).IsTrue();
-            await Assert.That(sidebar.Width).IsEqualTo(28);
-            await Assert.That(page.X).IsEqualTo(28);
-            await Assert.That(page.Width).IsEqualTo(cols - 28);
-            await Assert.That(screen.ShellWelcomeMascotRect.Width).IsEqualTo(0);
-            await Assert.That(Overlaps(page, sidebar)).IsFalse();
-        }
-
-        // 140×40: sidebar 28 + chat 72 + right dock 40; mascot stays in chat.
-        {
-            const int cols = 140, rows = 40;
-            ChatScreen screen = BuildShell(ShellChromeConfig.Default);
-            screen.SetMode(ChatScreenMode.Welcome);
-            screen.ApplyShellLayout(cols, rows);
-            screen.Tree.Solve(cols, rows);
-            OpenDiagnostics(screen, cols, rows);
-
-            Rect dock = DockRect(screen);
-            Rect sidebar = screen.ShellSidebar!.Rect;
-            Rect chat = screen.ShellChatRect;
             Rect mascot = screen.ShellWelcomeMascotRect;
+            int sidebarWidth = cols < 100 ? 0 : 28;
+            int dockWidth = ShellChromeConfig.ResolveDockWidth(cols);
             await Assert.That(screen.ShellPageActive).IsFalse();
-            await Assert.That(sidebar.Width).IsEqualTo(28);
-            await Assert.That(chat.Width).IsEqualTo(72);
-            await Assert.That(dock.Width).IsEqualTo(40);
-            await Assert.That(dock.X).IsEqualTo(100);
-            await Assert.That(mascot.Width).IsGreaterThan(0);
-            AssertInside(mascot, chat);
-            await Assert.That(Overlaps(mascot, dock)).IsFalse();
+            await Assert.That(sidebar.Width).IsEqualTo(sidebarWidth);
+            await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
+            await Assert.That(dockRect.Width).IsEqualTo(dockWidth);
+            await Assert.That(dockRect.X).IsEqualTo(cols - dockWidth);
+            await Assert.That(Overlaps(dockRect, sidebar)).IsFalse();
+            await Assert.That(Overlaps(mascot, dockRect)).IsFalse();
             await Assert.That(Overlaps(mascot, sidebar)).IsFalse();
         }
     }
@@ -302,10 +267,14 @@ public class ShellLayoutContractTests
         screen.Tree.PaintAll(buffer);
         string art = TestRender.Art(buffer);
         await Assert.That(art).Contains("Diagnostics");
-        await Assert.That(art).Contains("[x]");
+        await Assert.That(art).Contains(ChatScreenPanelDock.CloseLabel);
 
         CellForgeDockPanel dock = screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
         await Assert.That(ChatScreenPanelDock.TryHitDockClose(dock, dock.Rect.Right - 1, dock.Rect.Y)).IsTrue();
+        await Assert.That(ChatScreenPanelDock.TryHitDockClose(
+            dock, dock.Rect.Right - ChatScreenPanelDock.CloseLabel.Length, dock.Rect.Y)).IsTrue();
+        await Assert.That(ChatScreenPanelDock.TryHitDockClose(
+            dock, dock.Rect.Right - ChatScreenPanelDock.CloseLabel.Length - 1, dock.Rect.Y)).IsFalse();
         await Assert.That(ChatScreenPanelDock.TryHitDockClose(dock, dock.Rect.X, dock.Rect.Y)).IsFalse();
     }
 
@@ -708,7 +677,9 @@ public class ShellLayoutContractTests
         // 108×34 L1 page: left 28 + expanded context 36 would leave 44 chat
         // (< 60), so the page fills the main area without the context sidebar.
         {
-            ChatScreen screen = BuildShell(ShellChromeConfig.Default, ChatScreenMode.Workspace);
+            ChatScreen screen = BuildShell(
+                ShellChromeConfig.Default with { Panels = ShellPanelsPlacement.Page },
+                ChatScreenMode.Workspace);
             screen.ApplyShellLayout(108, 34);
             screen.Tree.Solve(108, 34);
             OpenDiagnostics(screen, 108, 34);
@@ -805,7 +776,7 @@ public class ShellLayoutContractTests
     }
 
     [Test]
-    public async Task ShellMode_PanelPlacementMatrix_AutoDockPage_At80_108_140()
+    public async Task ShellMode_PanelPlacementMatrix_ExplicitStable_At80_108_140()
     {
         foreach ((int cols, int rows) in new[] { (80, 24), (108, 34), (140, 40) })
         {
@@ -824,9 +795,9 @@ public class ShellLayoutContractTests
                     screen.Tree.Solve(cols, rows);
                     OpenDiagnostics(screen, cols, rows);
 
-                    bool expectsPage = cols < 100
-                        || placement == ShellPanelsPlacement.Page
-                        || (placement == ShellPanelsPlacement.Auto && preset == "left" && cols < 140);
+                    // Explicit placement is stable across widths; legacy Auto
+                    // resolves to Dock and never switches to Page on resize.
+                    bool expectsPage = placement == ShellPanelsPlacement.Page;
                     string label = $"{preset}/{placement}/{cols}x{rows}";
                     await Assert.That(screen.ShellPageActive).IsEqualTo(expectsPage).Because(label);
                     Rect panel = DockRect(screen);
