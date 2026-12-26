@@ -9,7 +9,7 @@ using Harbor.Abstractions.Tools;
 using Harbor.Abstractions.Tui;
 using Harbor.App.Cli.Commands;
 using Harbor.App.Cli.Hosting;
-using Harbor.App.Cli.Repl.Commands;
+using ReplCommands = Harbor.App.Cli.Repl.Commands;
 using Harbor.Application.Configuration;
 using Harbor.Application.Skills;
 using Harbor.Hosting;
@@ -136,7 +136,7 @@ internal sealed class SlashCommandDispatcher
         _rendererPipeline = rendererPipeline;
         _skillRefresh = skillRefresh;
         _skillUpdate = skillUpdate;
-        ReplCommandRegistry.EnsureCovers(SlashCommandCatalog.All.Select(static d => d.Name));
+        ReplCommands.ReplCommandRegistry.EnsureCovers(SlashCommandCatalog.All.Select(static d => d.Name));
         _byName = BuildRegistry();
     }
 
@@ -381,8 +381,8 @@ internal sealed class SlashCommandDispatcher
             var advertised = new List<string>(SlashCommandCatalog.All.Count);
             foreach (SlashCommandDefinition def in SlashCommandCatalog.All)
             {
-                if (ReplCommandRegistry.Find(def.Name) is { } descriptor
-                    && descriptor.Allows(ReplCommandSurface.Slash))
+                if (ReplCommands.ReplCommandRegistry.Find(def.Name) is { } descriptor
+                    && descriptor.Allows(ReplCommands.ReplCommandSurface.Slash))
                 {
                     advertised.Add($"{def.Invocation}[{CommandNameHumanizer.Humanize(def.SourceLabel)}]");
                 }

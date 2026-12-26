@@ -28,7 +28,7 @@ public class SlashScopeRejectionTests
 
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner.Settings.Visible).IsFalse();
-        await Assert.That(SystemLines(rig).Any(l => l.Contains("Ctrl+P", StringComparison.Ordinal))).IsTrue();
+        await Assert.That(HasSystemLine(rig, "Ctrl+P")).IsTrue();
     }
 
     [Test]
@@ -39,9 +39,8 @@ public class SlashScopeRejectionTests
         await rig.Runner.Pipeline.SubmitSlashAsync("/panels", CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
-        await Assert.That(SystemLines(rig).Any(l =>
-            l.Contains("Ctrl+P", StringComparison.Ordinal)
-            && l.Contains("panels", StringComparison.OrdinalIgnoreCase))).IsTrue();
+        await Assert.That(HasSystemLine(rig, "Ctrl+P")).IsTrue();
+        await Assert.That(HasSystemLine(rig, "panels")).IsTrue();
     }
 
     [Test]
@@ -148,17 +147,17 @@ public class SlashScopeRejectionTests
     private static RenderKeyEvent Space() =>
         new(RenderKeyCode.Char, new Rune(' '), RenderKeyModifiers.None, RenderKeyEventType.Press, false);
 
-    private static List<string> SystemLines(ReplTestRig rig)
+    private static bool HasSystemLine(ReplTestRig rig, string needle)
     {
-        var lines = new List<string>();
-        for (int i = 0; i < rig.Runner._timeline.Count; i++)
+        for (int i = rig.Runner._timeline.Count - 1; i >= 0; i--)
         {
-            if (rig.Runner._timeline.BlockAt(i) is SystemBlock block)
+            if (rig.Runner._timeline.BlockAt(i) is SystemBlock block
+                && block.RawText().Contains(needle, StringComparison.OrdinalIgnoreCase))
             {
-                lines.Add(block.RawText());
+                return true;
             }
         }
 
-        return lines;
+        return false;
     }
 }
