@@ -1383,9 +1383,7 @@ internal sealed class CellForgeReplRunner(
     {
         string configured = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
         bool custom = configured.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
-        MascotCandidateId sceneMascot = WelcomeSceneCatalog.MascotFor(ResolvedWelcomeScene);
-        string candidate = custom ? configured : CandidateWire(sceneMascot);
-        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(candidate);
+        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(configured);
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
@@ -1394,9 +1392,8 @@ internal sealed class CellForgeReplRunner(
             : current.Mascot;
         bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
         bool kittyMode = effectiveMode == MascotMode.Kitty;
-        MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
-            ? threeDMode ? candidatePack : MascotPack.BuiltIn
+            ? threeDMode ? pack : MascotPack.BuiltIn
             : pack;
         _activePanelPack = panelPack;
         if (Screen.Mascot is { } mascot)
@@ -1427,15 +1424,6 @@ internal sealed class CellForgeReplRunner(
             EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
         }
     }
-
-    private static string CandidateWire(MascotCandidateId candidate) => candidate switch
-    {
-        MascotCandidateId.BeaconBuoy => "beacon",
-        MascotCandidateId.BosunCat => "bosun-cat",
-        MascotCandidateId.HermitShell => "hermit-shell",
-        MascotCandidateId.HarborSeal => "seal",
-        _ => "portopus",
-    };
 
     private void ArmMascotWatcher()
     {
@@ -3097,8 +3085,8 @@ internal sealed class CellForgeReplRunner(
             Screen.SetShellCollapsed(_shellCollapsed);
         }
 
-        ApplyMascotSettings(current);
         ResolveAndPersistWelcomeScene(current);
+        ApplyMascotSettings(current);
         ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {

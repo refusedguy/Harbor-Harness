@@ -11,6 +11,8 @@ public sealed class WelcomeScenePickerTests
 {
     private static UiSettings Auto() => UiSettings.Default with { Mascot = MascotMode.Auto, WelcomeScene = "auto" };
 
+    private static UiSettings AutoAllScenes() => Auto() with { MascotCandidate = string.Empty };
+
     [Test]
     public async Task PinnedScene_WinsOverExplicitMascotAndLastScene()
     {
@@ -42,15 +44,43 @@ public sealed class WelcomeScenePickerTests
     }
 
     [Test]
-    public async Task AutoMascot_PicksAcrossAllSixScenes()
+    public async Task AutoMascot_PicksAcrossAllSixScenes_WhenCandidateIsBlank()
     {
         var seen = new HashSet<WelcomeSceneId>();
         for (int seed = 0; seed < 240; seed++)
         {
-            seen.Add(WelcomeScenePicker.Resolve(Auto(), explicitMascot: null, seed));
+            seen.Add(WelcomeScenePicker.Resolve(AutoAllScenes(), explicitMascot: null, seed));
         }
 
         await Assert.That(seen.Count).IsEqualTo(6);
+    }
+
+    [Test]
+    public async Task ConfiguredCandidate_SelectsMatchingScene_EvenInAutoMode()
+    {
+        foreach ((string candidate, WelcomeSceneId expected) in new[]
+        {
+            ("portopus", WelcomeSceneId.DrownedKeeper),
+            ("beacon", WelcomeSceneId.BeaconHeart),
+            ("bosun-cat", WelcomeSceneId.BosunNightWatch),
+            ("hermit-shell", WelcomeSceneId.HermitSignal),
+            ("seal", WelcomeSceneId.SealNightTide),
+        })
+        {
+            UiSettings settings = Auto() with { MascotCandidate = candidate };
+            for (int seed = 0; seed < 8; seed++)
+            {
+                WelcomeSceneId resolved = WelcomeScenePicker.Resolve(settings, explicitMascot: null, seed);
+                if (candidate == "portopus")
+                {
+                    await Assert.That(resolved is WelcomeSceneId.Transmission01 or WelcomeSceneId.DrownedKeeper).IsTrue();
+                }
+                else
+                {
+                    await Assert.That(resolved).IsEqualTo(expected).Because(candidate);
+                }
+            }
+        }
     }
 
     [Test]
@@ -66,7 +96,7 @@ public sealed class WelcomeScenePickerTests
 
         for (int seed = 0; seed < 240; seed++)
         {
-            WelcomeSceneId resolved = WelcomeScenePicker.Resolve(Auto(), explicitMascot: null, seed, "beacon-heart");
+            WelcomeSceneId resolved = WelcomeScenePicker.Resolve(AutoAllScenes(), explicitMascot: null, seed, "beacon-heart");
             await Assert.That(resolved).IsNotEqualTo(WelcomeSceneId.BeaconHeart).Because($"seed {seed}");
         }
     }
@@ -74,7 +104,7 @@ public sealed class WelcomeScenePickerTests
     [Test]
     public async Task LastSceneFromSettings_ExcludedWhenArgumentOmitted()
     {
-        UiSettings settings = Auto() with { LastWelcomeScene = "hermit-signal" };
+        UiSettings settings = AutoAllScenes() with { LastWelcomeScene = "hermit-signal" };
         for (int seed = 0; seed < 64; seed++)
         {
             await Assert.That(WelcomeScenePicker.Resolve(settings, explicitMascot: null, seed))
@@ -114,7 +144,7 @@ public sealed class WelcomeScenePickerTests
     [Test]
     public async Task UnknownValues_FallBackToAutoPool()
     {
-        UiSettings settings = Auto() with { WelcomeScene = "nowhere" };
+        UiSettings settings = AutoAllScenes() with { WelcomeScene = "nowhere" };
         for (int seed = 0; seed < 64; seed++)
         {
             WelcomeSceneId resolved = WelcomeScenePicker.Resolve(settings, explicitMascot: null, seed, "also-nowhere");
@@ -122,7 +152,7 @@ public sealed class WelcomeScenePickerTests
         }
 
         await Assert.That(WelcomeScenePicker.Resolve(settings, explicitMascot: null, 7, "also-nowhere"))
-            .IsEqualTo(WelcomeScenePicker.Resolve(Auto(), explicitMascot: null, 7, "also-nowhere"));
+            .IsEqualTo(WelcomeScenePicker.Resolve(AutoAllScenes(), explicitMascot: null, 7, "also-nowhere"));
     }
 
     [Test]
@@ -150,7 +180,7 @@ public sealed class WelcomeScenePickerTests
             .IsEqualTo(WelcomeSceneId.BosunNightWatch);
         for (int i = 0; i < 32; i++)
         {
-            WelcomeSceneId resolved = WelcomeScenePicker.Resolve(Auto(), explicitMascot: null, rng, "beacon-heart");
+            WelcomeSceneId resolved = WelcomeScenePicker.Resolve(AutoAllScenes(), explicitMascot: null, rng, "beacon-heart");
             await Assert.That(resolved).IsNotEqualTo(WelcomeSceneId.BeaconHeart);
             await Assert.That(WelcomeSceneCatalog.IsKnown(resolved)).IsTrue();
         }

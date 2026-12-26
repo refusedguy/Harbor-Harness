@@ -147,6 +147,25 @@ public sealed class MascotCommandAndAdapterTests
     }
 
     [Test]
+    public async Task ApplyMascotSettings_RendersTheConfiguredCandidate_NotTheStaleWelcomeSceneMascot()
+    {
+        using var rig = ReplTestRig.Create();
+        UiSettings configured = UiSettings.Default with
+        {
+            Mascot = MascotMode.Auto,
+            MascotCandidate = "hermit-shell",
+            WelcomeScene = "auto",
+        };
+
+        // Before the fix the default ResolvedWelcomeScene (beacon-heart) forced
+        // the Beacon pack even though settings selected hermit-shell.
+        rig.Runner.ApplyMascotSettings(configured);
+
+        await Assert.That(rig.Screen.Status.FooterPack.Id).IsEqualTo("hermit-shell");
+        await Assert.That(rig.Screen.Timeline.Welcome.Pack.Id).IsEqualTo("hermit-shell");
+    }
+
+    [Test]
     public async Task Runner_ResolvesCandidatesAndRefreshesCatalogAfterEdit()
     {
         string home = Path.Combine(Path.GetTempPath(), "harbor-mascot-home-" + Guid.NewGuid().ToString("N"));
