@@ -710,8 +710,8 @@ func validateProjectScope(root string, entry family,
 	allowlist := assignments[rootProps][entry.projectsProperty]
 	if len(allowlist) == 0 {
 		*findings = append(*findings, finding{
-			rule:   "PROJECT-DRIFT",
-			path:   rootProps,
+			rule: "PROJECT-DRIFT",
+			path: rootProps,
 			detail: fmt.Sprintf("%s is not set in %s; the project allowlist for %s has no source in the tree",
 				entry.projectsProperty, rootProps, entry.id),
 		})
@@ -722,8 +722,8 @@ func validateProjectScope(root string, entry family,
 		sort.Strings(declared)
 		if !sameStrings(derived, declared) {
 			*findings = append(*findings, finding{
-				rule:   "PROJECT-DRIFT",
-				path:   "tools/analyzer-scope.json",
+				rule: "PROJECT-DRIFT",
+				path: "tools/analyzer-scope.json",
 				detail: fmt.Sprintf("%s props allowlist %v but the table says %v",
 					entry.id, derived, declared),
 			})
@@ -745,8 +745,8 @@ func validateProjectScope(root string, entry family,
 	}
 	if !allowlistOn || !fallbackOff {
 		*findings = append(*findings, finding{
-			rule:   "PROJECT-DRIFT",
-			path:   rootProps,
+			rule: "PROJECT-DRIFT",
+			path: rootProps,
 			detail: fmt.Sprintf("%s default must be allowlist-driven: an on assignment whose condition tests %s against $(MSBuildProjectName), plus an off fallback",
 				entry.property, entry.projectsProperty),
 		})
