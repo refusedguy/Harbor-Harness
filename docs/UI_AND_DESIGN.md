@@ -130,34 +130,22 @@ screen solver stays free of shell branches.
   `contextSidebarCollapsed`) with controls under Settings → Appearance →
   Sidebar. The 3D/panel/kitty mascot docks at its bottom when expanded; when
   it is hidden or collapsed the status footer carries the mascot fallback.
-<<<<<<< HEAD
-- **Responsive contract**: 80×24 folds the left sidebar into the header and
-  promotes modals to full-page; 108×34 keeps the left sidebar and promotes an
-  L1 panel to a main-area page; 140×40 keeps room for a 40-column right dock
-  beside chat. The right context sidebar shows only when the main column keeps
-  at least 60 columns and the viewport is at least 30 rows high: 140×40 Left
-  expanded shows 28 + 76 + 36; 108×34 Left expanded hides it, while 108×34
-  Rail/Top/Off shows it (5 + 67 + 36 or 72 + 36); 80×24 hides it while
-  expanded, and its 5-column collapsed rail still fits. A right panel dock
-  hides the context sidebar and restores it on close; a panel page keeps it
-  when the page column still fits. Every layout reserves the mascot rectangle
-  so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
-- **Surfaces**: panel providers paint styled rows on the sidebar `Panel` background with accent section headings, muted hints, colored status/error rows, and a `▌` selection bar; the dock and page share that surface with the right context sidebar. The `/` popup is a compact Prompt/Session list above the
-=======
 - **Responsive contract**: 80×24 folds the sidebar into the header and
   promotes modals to full-page; 108×34 keeps an expanded Left/Right sidebar
   and promotes an L1 panel to a main-area page; 140×40 keeps room for a
   40-column right dock beside chat. The expanded right context sidebar shows
   only when the main column keeps at least 60 columns and the viewport is at
-  least 30 rows high: 140×40 Left expanded shows 28 + 76 + 36; 108×34 Left or
+  least 30 rows high; 140×40 Left expanded shows 28 + 76 + 36; 108×34 Left or
   Right expanded hides it, while 108×34 Rail/Top/Off shows it expanded
   (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its 5-column
   collapsed rail still fits. A right panel dock hides the context sidebar and
   restores it on close; a panel page keeps it when the page column still fits.
   Every layout reserves the mascot rectangle so `mascot ∩ sidebar`,
   `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
-- **Surfaces**: the `/` popup is a compact Prompt/Session list above the
->>>>>>> origin/dev
+- **Surfaces**: panel providers paint styled rows on the sidebar `Panel`
+  background with accent section headings, muted hints, colored status/error
+  rows, and a `▌` selection bar; the dock and page share that surface with the
+  right context sidebar. The `/` popup is a compact Prompt/Session list above the
   composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
   headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
   right-aligned shortcut columns and no repeated category prefix on rows.
