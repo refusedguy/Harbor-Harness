@@ -10,6 +10,13 @@ internal interface ISettingsOverlayHost
     void ToggleSettings();
 }
 
+/// <summary>Host capability behind the unified model picker (<c>/model</c>, Ctrl+M).</summary>
+internal interface IModelPickerHost
+{
+    /// <summary>Loads the catalogue and opens the model picker in the global view.</summary>
+    Task OpenModelPickerAsync(CancellationToken ct);
+}
+
 /// <summary>Host capability behind the grouped session picker.</summary>
 internal interface ISessionPickerHost
 {

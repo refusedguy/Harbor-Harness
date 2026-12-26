@@ -665,6 +665,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (host.ModelPicker.Visible)
+                {
+                    if (evt.Mouse.Button == MouseButton.Left
+                        && host.ModelPicker.TryHandleMouse(evt.Mouse.Column, evt.Mouse.Row))
+                    {
+                        host._wake.Writer.TryWrite(null);
+                    }
+
+                    break;
+                }
+
                 if (host.Settings.Visible)
                 {
                     if (evt.Mouse.Button == MouseButton.Left
@@ -967,15 +978,38 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         && (key.Modifiers & KeyModifiers.Ctrl) != 0
         && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
 
+    private static bool IsModelChord(in KeyEvent key) =>
+        key.EventType == KeyEventType.Press
+        && key.Key == KeyCode.Char
+        && key.Character.Value == 'm'
+        && (key.Modifiers & KeyModifiers.Ctrl) != 0
+        && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0;
+
     internal async Task HandleKeyAsync(KeyEvent key, CancellationToken ct)
     {
         // Key routing can mutate gates, palette, vim state or the composer —
         // the next frame takes the conservative full-scan path.
         host._replStore.DamageAll();
 
+        if (host.ModelPicker.Visible)
+        {
+            if (host.ModelPicker.HandleKey(key))
+            {
+                host._wake.Writer.TryWrite(null);
+            }
+
+            return;
+        }
+
         if (IsSettingsChord(key))
         {
             host.ToggleSettings();
+            return;
+        }
+
+        if (IsModelChord(key) && !host.Settings.Visible)
+        {
+            await host.OpenModelPickerAsync(ct).ConfigureAwait(false);
             return;
         }
 
@@ -1588,6 +1622,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
         || host.Settings.Visible
+        || host.ModelPicker.Visible
         || host.SessionPicker.Visible
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible

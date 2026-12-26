@@ -493,7 +493,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         // Partial-scan damage (renderer-moat): quiet animation frames narrow
         // the diff to the rects that can actually have changed; every other
         // frame — input, events, layout animation, theme swap — full scan.
-        if (welcomeActive || _welcomeTransition.IsActive || host.Settings.Visible)
+        if (welcomeActive || _welcomeTransition.IsActive || host.Settings.Visible || host.ModelPicker.Visible)
         {
             host.ScreenSession.DamageAll();
         }
@@ -560,6 +560,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         || host.Screen.SetupChecklist.Visible
         || host.Screen.Dialog.Visible
         || host.Settings.Visible
+        || host.ModelPicker.Visible
         || host.SessionPicker.Visible
         || host.IsQueuedDockOpen
         || host.ContextBreakdown.Visible
@@ -586,6 +587,16 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
         else
         {
             host.Screen.Tree.Overlays.Remove(SettingsWindowLayer.LayerId);
+        }
+
+        if (host.ModelPicker.Visible)
+        {
+            host.ModelPickerLayer.Sync(fullViewport);
+            host.Screen.Tree.Overlays.Push(host.ModelPickerLayer);
+        }
+        else
+        {
+            host.Screen.Tree.Overlays.Remove(ModelPickerOverlayLayer.LayerId);
         }
 
         if (host.SessionPicker.Visible)

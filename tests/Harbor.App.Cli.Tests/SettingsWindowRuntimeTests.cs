@@ -121,12 +121,25 @@ public class SettingsWindowRuntimeTests
         SettingsWindow window = OpenSettings(rig);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: model
 
-        // Model edit: canonical provider/model switches provider and model.
+        // Model row opens the shared model picker; selection returns to the same row.
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
-        Backspaces(window, window.EditDraft.Length);
-        TypeText(window, "prov-b/model-b");
-        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        for (int i = 0; i < 50 && rig.Runner.ModelPicker.Phase != ModelPickerPhase.Ready; i++)
+        {
+            await Task.Delay(10);
+        }
 
+        await Assert.That(rig.Runner.ModelPicker.Visible).IsTrue();
+        await Assert.That(rig.Runner.ModelPicker.Scope).IsEqualTo(ModelPickerScope.All);
+        await Assert.That(window.IsEditing).IsFalse();
+        _ = rig.Runner.ModelPicker.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = rig.Runner.ModelPicker.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        for (int i = 0; i < 50 && configStore.Current.Provider != "prov-b"; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        await Assert.That(rig.Runner.ModelPicker.Visible).IsFalse();
+        await Assert.That(window.ControlIndex).IsEqualTo(0);
         await Assert.That(window.IsEditing).IsFalse();
         await Assert.That(configStore.Current.Provider).IsEqualTo("prov-b");
         await Assert.That(configStore.Current.Model).IsEqualTo("prov-b/model-b");

@@ -24,6 +24,12 @@ internal sealed class ModelCommand : IReplCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
+        if (host is IModelPickerHost picker)
+        {
+            await picker.OpenModelPickerAsync(ct).ConfigureAwait(false);
+            return;
+        }
+
         if (host.Agent.IsRunning())
         {
             host.Bridge.AppendSystemLine("⚠ Agent is busy — wait for completion or press Esc / Ctrl+C to abort.");
