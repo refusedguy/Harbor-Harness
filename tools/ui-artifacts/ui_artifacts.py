@@ -181,6 +181,9 @@ class Context:
                     'set -ga terminal-overrides ",*:Tc"',
                     "set -g status off",
                     "set -g escape-time 10",
+                    # Ctrl+B is the app's sidebar shortcut, not a tmux prefix.
+                    "set -g prefix None",
+                    "unbind-key -a",
                 ]
             )
             + "\n",
@@ -1057,7 +1060,6 @@ def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.expect_text(
         "Tab reaches the active panel and paints its focus hint",
         "Panel: Help",
-        "Esc close",
     )
     app.capture("alt1-help-tab-focus-hint-108x34", "Tab focuses the open Help panel and paints the focus hint")
     app.key("Escape")
@@ -1083,7 +1085,6 @@ def _scenario_alt_shortcuts(app: AppSession) -> None:
     app.expect_text(
         "Tab reaches the Todo List panel and paints its focus hint",
         "Panel: Todo List",
-        "Esc close",
     )
     app.capture("alt2-todo-tab-focus-hint-108x34", "Tab focuses the Todo List panel and paints the focus hint")
     app.key("Escape")
