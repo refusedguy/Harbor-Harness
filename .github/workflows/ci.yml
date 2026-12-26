@@ -1516,6 +1516,27 @@ jobs:
           rc=0
           report="$(tools/bin/harbor-gates-linux-x64 normalize-mtimes --repo "$GITHUB_WORKSPACE" --base "$base")" || rc=$?
           echo "$report"
+          if [ "$rc" -eq 0 ]; then
+            # Restore outputs must stay OLDER than the build outputs that read
+            # them. ResolvePackageAssets treats an assets.cache as fresh only
+            # when its mtime is strictly newer than project.assets.json; with
+            # equal stamps it rewrites assets.cache during the compile, and
+            # GenerateBuildDependencyFile and
+            # GenerateBuildRuntimeConfigurationFiles rerun for every project.
+            # Stamp the restore files with the base commit's time, the same
+            # time unchanged sources get, after normalise stamped the outputs
+            # with now.
+            base_time="$(git -C "$GITHUB_WORKSPACE" log -1 --format=%ct "$base")"
+            find "$GITHUB_WORKSPACE" \
+              \( -path "$GITHUB_WORKSPACE/.git" -o -path "$GITHUB_WORKSPACE/tools/bin" \) -prune -o \
+              -type f \
+              \( -path '*/obj/project.assets.json' \
+                 -o -path '*/obj/project.nuget.cache' \
+                 -o -path '*/obj/*.nuget.dgspec.json' \
+                 -o -path '*/obj/*.nuget.g.props' \
+                 -o -path '*/obj/*.nuget.g.targets' \) \
+              -exec touch -d "@${base_time}" {} +
+          fi
           # The stamping ANCHOR the diagnostic measures against, at full
           # fractional precision. The report's `now=` is whole seconds, and
           # every file the tool stamped carries that second PLUS a fractional
