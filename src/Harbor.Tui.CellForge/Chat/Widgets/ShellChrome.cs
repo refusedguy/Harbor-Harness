@@ -159,11 +159,9 @@ public sealed record ShellChromeConfig(
     public static bool IsNarrow(int cols) => cols < 100;
 
     /// <summary>
-    ///     Resolves the right context sidebar for the current viewport. An
-    ///     explicit compact preference keeps the 5-column rail; an expanded
-    ///     sidebar that would break the 60-column chat floor falls back to the
-    ///     compact rail at 100+ columns instead of vanishing, and stays hidden
-    ///     below 100 columns or when rows cannot host the rail.
+    ///     Resolves the right context sidebar for the current viewport using
+    ///     the 60-column chat floor and 30-row expanded floor. An explicit
+    ///     compact preference fits the 5-column rail instead.
     /// </summary>
     public ShellContextSidebarLayout ResolveContextSidebar(int cols, int rows, int shellSidebarWidth, bool rightDockOpen = false)
     {
@@ -172,22 +170,10 @@ public sealed record ShellChromeConfig(
             return ShellContextSidebarLayout.Hidden;
         }
 
-        if (ContextCollapsed)
-        {
-            return ShouldShowContextSidebar(cols, rows, shellSidebarWidth, ContextRailWidth, collapsed: true)
-                ? new ShellContextSidebarLayout(true, true, false, ContextRailWidth)
-                : ShellContextSidebarLayout.Hidden;
-        }
-
-        int expandedWidth = ClampWidth(ContextWidth);
-        if (ShouldShowContextSidebar(cols, rows, shellSidebarWidth, expandedWidth, collapsed: false))
-        {
-            return new ShellContextSidebarLayout(true, false, false, expandedWidth);
-        }
-
-        bool railFits = ShouldShowContextSidebar(cols, rows, shellSidebarWidth, ContextRailWidth, collapsed: true);
-        return cols >= 100 && railFits
-            ? new ShellContextSidebarLayout(true, true, true, ContextRailWidth)
+        bool collapsed = ContextCollapsed;
+        int width = collapsed ? ContextRailWidth : ClampWidth(ContextWidth);
+        return ShouldShowContextSidebar(cols, rows, shellSidebarWidth, width, collapsed)
+            ? new ShellContextSidebarLayout(true, collapsed, width)
             : ShellContextSidebarLayout.Hidden;
     }
 }
@@ -196,11 +182,10 @@ public sealed record ShellChromeConfig(
 public readonly record struct ShellContextSidebarLayout(
     bool Visible,
     bool Collapsed,
-    bool AutoCollapsed,
     int Width)
 {
     /// <summary>No context sidebar slot.</summary>
-    public static readonly ShellContextSidebarLayout Hidden = new(false, false, false, 0);
+    public static readonly ShellContextSidebarLayout Hidden = new(false, false, 0);
 }
 
 /// <summary>Hit-test result for the shell sidebar/rail/header.</summary>
@@ -632,7 +617,8 @@ public static class ShellSidebarView
 
         int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
         int innerWidth = Math.Max(1, rect.Width - 1);
-        x = Math.Min(innerX + Math.Max(0, (innerWidth - 1) / 2), innerX + innerWidth - 1);
+        int offset = Math.Max(0, (rect.Width - 1) / 2);
+        x = Math.Min(innerX + offset, innerX + innerWidth - 1);
         return x >= innerX;
     }
 
@@ -685,7 +671,7 @@ public static class ShellSidebarView
 
         if (y < bottomLimit)
         {
-            rows.Add(new Row(y, "● SESSIONS", ActiveStyle, default, false, false));
+            rows.Add(new Row(y, "● Sessions", ActiveStyle, default, false, false));
             y++;
         }
 

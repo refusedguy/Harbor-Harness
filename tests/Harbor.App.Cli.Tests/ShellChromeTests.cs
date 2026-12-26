@@ -495,31 +495,6 @@ public class ShellChromeTests
     }
 
     [Test]
-    public async Task ContextSidebar_At108LeftExpanded_AutoRailExpandsByFoldingShellSidebar()
-    {
-        const int cols = 108, rows = 34;
-        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
-        Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.ShellSidebar!.Rect.Width).IsEqualTo(28);
-        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.ContextRail);
-        await Assert.That(rig.Screen.ShellContextAutoCollapsed).IsTrue();
-        await Assert.That(rig.Screen.ShellChatRect.Width).IsEqualTo(75);
-
-        // Ctrl+Shift+B expands the context sidebar; the shell sidebar folds
-        // to its rail so the 60-column chat floor still holds.
-        await rig.Runner.Input.HandleKeyAsync(
-            Key('B', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
-        Sync(rig, cols, rows);
-        await Assert.That(rig.Screen.ShellCollapsed).IsTrue();
-        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
-        await Assert.That(rig.Screen.Sidebar.IsVisible).IsTrue();
-        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Context);
-        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
-        await Assert.That(rig.Screen.ShellChatRect.Width).IsEqualTo(67);
-    }
-
-    [Test]
     public async Task CtrlShiftB_TogglesContextSidebarRail_AndPersistsCollapsedState()
     {
         const int cols = 140, rows = 40;

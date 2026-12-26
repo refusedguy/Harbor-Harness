@@ -1367,9 +1367,6 @@ public sealed record ChatScreen(
     /// <summary>True while a panel page owns the main area.</summary>
     public bool ShellPageActive { get; private set; }
 
-    /// <summary>True while the right context sidebar is compacted to its rail only because the expanded width does not fit.</summary>
-    public bool ShellContextAutoCollapsed { get; private set; }
-
     /// <summary>True while the expanded sidebar is collapsed to the icon rail.</summary>
     public bool ShellCollapsed { get; private set; }
 
@@ -2051,8 +2048,7 @@ public sealed record ChatScreen(
 
         // The right context sidebar shares the main row with the chat (or
         // panel page) column. It hides on Welcome, while a right panel dock is
-        // open, and falls back to its compact rail at 100+ columns when an
-        // expanded sidebar would break the 60-column chat floor.
+        // open, and whenever the viewport cannot keep the 60-column chat floor.
         bool rightDock = HasShellRightDock();
         ShellContextSidebarLayout context = welcome || rightDock
             ? ShellContextSidebarLayout.Hidden
@@ -2060,14 +2056,13 @@ public sealed record ChatScreen(
         bool contextVisible = context.Visible;
         bool contextCollapsed = context.Collapsed;
         int contextWidth = context.Width;
-        ShellContextAutoCollapsed = context.AutoCollapsed;
         if (Sidebar is not null)
         {
             Sidebar.DisplayMode = contextCollapsed
                 ? ShellSidebarDisplayMode.ContextRail
                 : ShellSidebarDisplayMode.Context;
             Sidebar.SetMinWidth(Math.Max(ShellChromeConfig.ContextRailWidth, contextWidth));
-            Tree.SetFixedSize(SidebarId, contextWidth, SplitDir.Horizontal);
+            Tree.SetFixedSize(SidebarId, contextVisible ? contextWidth : 0, SplitDir.Horizontal);
             Tree.SetVisible(SidebarId, contextVisible);
         }
 

@@ -115,16 +115,13 @@ Event-driven: кадр собирается только при пробужде
   `Ctrl+Shift+B`; ширины и свёрнутость хранятся в `contextSidebarWidth` и
   `contextSidebarCollapsed`, редактируются в Settings → Appearance → Sidebar.
   Expanded показывается, когда main-колонка сохраняет ≥60 колонок и высота ≥30
-  строк: 140×40 Left expanded показывает 28+76+36; 108×34 Left/Right expanded
-  вместо скрытия переходит на компактный rail 5 колонок (28+75+5); 108×34
-  Rail/Top/Off показывает expanded (5+67+36 или 72+36); 80×24 скрывает
-  expanded, а 5-колоночный rail остаётся доступен при сворачивании. Разворот
-  rail сворачивает session sidebar до icon-rail, если иначе не хватает 60
-  колонок чату. Правый док панели скрывает context sidebar и возвращает его
-  после закрытия; main-area page оставляет его, если помещается. В
-  3D/panel/kitty режиме маскот докируется вниз context sidebar, а при
-  скрытии/сворачивании переходит в статус-футер; `mascot: off` и
-  `hints: false` работают как раньше.
+  строк: 140×40 Left показывает 28+76+36; 108×34 Left/Right expanded скрывает
+  его, а 108×34 Rail/Top/Off показывает expanded (5+67+36 или 72+36); 80×24
+  скрывает expanded, а 5-колоночный rail остаётся доступен. Правый док
+  панели скрывает context sidebar и возвращает его после закрытия; main-area
+  page оставляет его, если помещается. В 3D/panel/kitty режиме маскот
+  докируется вниз context sidebar, а при скрытии/сворачивании переходит в
+  статус-футер; `mascot: off` и `hints: false` работают как раньше.
 - Команды строго разделены: `/` — только Prompt/Session (`/model`, `/providers`,
   `/sessions`, `/agent`, `/new`, `/undo`, …), `Ctrl+P` — Workspace/App (панели,
   `Toggle sidebar`, Settings, Theme, Keybindings, Help, Quit, …). Palette-only

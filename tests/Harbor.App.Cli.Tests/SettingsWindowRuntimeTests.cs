@@ -339,7 +339,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
         await Assert.That(window.CategoryTitle).IsEqualTo("Panels");
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls: placement
-        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 75][CTX 5]");
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][PAGE 80]");
 
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // Auto -> Right dock
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");

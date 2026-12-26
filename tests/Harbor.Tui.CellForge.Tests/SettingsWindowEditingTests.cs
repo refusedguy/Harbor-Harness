@@ -266,8 +266,8 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
 
-        // Sidebar width is row 6 in Appearance.
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 6)).IsTrue();
+        // Sidebar width is row 7 in Appearance.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 7)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth + SideBarLayout.ResizeStep);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Left));
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
@@ -522,7 +522,7 @@ public class SettingsWindowEditingTests
         var viewport = new Rect(0, 0, 100, 34);
         var buffer = TestRender.Buffer(100, 34);
         FocusAppearance(window);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
         }
@@ -764,7 +764,7 @@ public class SettingsWindowEditingTests
         await Assert.That(autoArt).Contains("Enable Help");
         await Assert.That(autoArt).Contains("Preview (active panel)");
         await Assert.That(autoArt).Contains("80x24 [HDR][PAGE 80]");
-        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 75][CTX 5]");
+        await Assert.That(autoArt).Contains("108x34 [SID 28][PAGE 80]");
         await Assert.That(autoArt).Contains("140x40 [SID 28][CHAT 72][DOCK 40]");
 
         // Placement edit persists immediately and the preview updates on the same edit.
@@ -815,7 +815,7 @@ public class SettingsWindowEditingTests
         controller.Update(controller.Current.WithShellPreset("right"));
 
         await Assert.That(window.PanelPreviewLines[0]).IsEqualTo("80x24 [HDR][PAGE 80]");
-        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [PAGE 75][CTX 5][SID 28]");
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [PAGE 80][SID 28]");
         await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [CHAT 72][DOCK 40][SID 28]");
     }
 

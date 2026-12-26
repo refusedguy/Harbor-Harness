@@ -189,16 +189,13 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
   column keeps at least 60 columns and the viewport is at least 30 rows high.
   With the default 36-column width: at 140×40 Left expanded shows it
   (28 + 76 chat + 36), and 140×40 Right shows 76 chat + 36 context + 28 right
-  sidebar. At 108×34 an expanded Left/Right sidebar that would leave less
-  than 60 chat columns falls back to the compact 5-column context rail
-  (28 + 75 chat + 5 rail) instead of disappearing. 108×34 with the icon rail,
-  Top, or Off fits the expanded context sidebar (5 + 67 + 36 or 72 + 36).
-  80×24 hides the expanded context sidebar; its collapsed 5-column rail fits
-  when requested. Clicking the compact rail (or `Ctrl+Shift+B`) expands the
-  context sidebar and folds the session sidebar to its icon rail when needed
-  to keep the 60-column chat floor. The sidebar hides while a right panel
-  dock is open and returns when the dock closes; a main-area panel page keeps
-  it in the width available (for example 108×34 Rail keeps 5 + 67 page + 36).
+  sidebar. At 108×34 Left or Right expanded hides it (28 + 36 leaves 44 chat),
+  while 108×34 with the icon rail, Top, or Off shows it (5 + 67 + 36 or
+  72 + 36), and 80×24 hides it while expanded. The collapsed 5-column rail
+  fits at 108 and even at 80×24 (80 - 5 = 75 chat). The sidebar hides while a
+  right panel dock is open and returns when the dock closes; a main-area
+  panel page keeps it when the remaining page column still fits (for example
+  108×34 Rail).
 - **Mascot fallback**: the docked mascot hides with the sidebar (including the
   collapsed rail) and the status footer takes over; `mascot: off` still
   removes both. `hints: false` hides shell hints as before.

@@ -136,15 +136,12 @@ screen solver stays free of shell branches.
   40-column right dock beside chat. The expanded right context sidebar shows
   only when the main column keeps at least 60 columns and the viewport is at
   least 30 rows high: 140×40 Left expanded shows 28 + 76 + 36; 108×34 Left or
-  Right expanded falls back to the 5-column context rail (28 + 75 + 5) rather
-  than hiding it, while 108×34 Rail/Top/Off shows it expanded (5 + 67 + 36 or
-  72 + 36); 80×24 hides it while expanded, and its 5-column collapsed rail
-  still fits when requested. Expanding the rail folds the session sidebar to
-  its icon rail when that is what makes the 60-column floor hold. A right
-  panel dock hides the context sidebar and restores it on close; a panel page
-  keeps it when the page column still fits. Every layout reserves the mascot
-  rectangle so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay
-  empty.
+  Right expanded hides it, while 108×34 Rail/Top/Off shows it expanded
+  (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its 5-column
+  collapsed rail still fits. A right panel dock hides the context sidebar and
+  restores it on close; a panel page keeps it when the page column still fits.
+  Every layout reserves the mascot rectangle so `mascot ∩ sidebar`,
+  `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: the `/` popup is a compact Prompt/Session list above the
   composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
   headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
