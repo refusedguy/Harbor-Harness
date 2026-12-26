@@ -149,23 +149,30 @@ the shell live.
 |---|---|
 | `Left` (default) | 28-column left sidebar with `+ New session`, session search, pinned-first session rows (active marker, status glyph, relative time), and per-row actions (`Enter` open, `p` pin, `r` inline rename, `d` twice to delete with active-session guard; sessions only, panels are not listed here). It uses the same panel surface, title rule, and dot section headings as the context sidebar. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
 | `Right` | The same 28-column session sidebar docked on the right edge; `Sidebar side` switches between `Left` and `Right` without changing the other settings. Drag its chat-facing border to resize; `Ctrl+B` folds it to the right icon rail and back. |
-| `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels follow the global placement setting. |
-| `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
+| `Top` | One-line top strip with HARBOR, `+ New`, session search, open session tabs, and an overflow menu for the sessions picker. Each tab carries a `×` close affordance; right-clicking a tab opens `Close` / `Close others` / `Close all`. Panels follow the global placement setting. |
+| `Rail` | 5-column icon rail with Harbor's custom sharp-cell icon set (3-by-2 block glyphs for Harbor, sessions, new session, search, panels, and settings) on accent tiles with an active indicator and accent focus border; no Nerd Font is required. The sessions icon opens the sessions picker, the plus starts a session, the lens searches, the panes icon toggles the last panel, and the sliders icon opens Settings. `Ctrl+B` expands it to the full sidebar. |
 | `Off` | No permanent sidebar. Header buttons (`☰ Sessions`, `+ New`, `⌕`) and the sessions picker replace it. `Off` is an explicit preset; loading a hidden `showSidebar` config surfaces as `Off` instead of a silent state. |
 
 The responsive rules: below 100 columns the sidebar folds into the header;
 at 108×34 an expanded Left or Right sidebar stays beside chat; at 140×40 the
-28-column sidebar and chat leave room for a 40-column right dock. Placement is
-explicit and stable: the default right dock is used at every width (36 columns
+28-column sidebar and chat leave room for a 40-column side dock. Placement is
+explicit and stable: the default dock is used at every width (36 columns
 below 140, 40 columns at 140+), so resizing never jumps a panel between dock
-and page. Full page always replaces the main area. Long session lists stay
-scrollable; the sidebar reserves no rows for panels.
+and page. Full page always replaces the main area. The layout keeps at least
+40 chat columns beside an open dock; a wider explicit dock or sidebar clamps
+so the chat column (and the welcome card) never collapses. Long session lists
+stay scrollable; the sidebar reserves no rows for panels.
 
-Panel placement is one global setting under Settings → Panels: `Right dock`
-or `Full page`. Placement is explicit and stable across viewport changes; a
-resize changes the dock width but never switches placement. The wire values
-are `dock` and `page`; legacy `auto` and `sidebar` configs read as `dock`.
-Shell presets do not overwrite the global placement choice.
+Panel placement is one global setting under Settings → Panels: `Panel side`
+(`Left` or `Right`), `Placement` (`Side dock` / `Full page`), and `Panel width`
+(22..80 columns, `0` = auto). Placement is explicit and stable across viewport
+changes; a resize changes the dock width but never switches placement. Drag the
+dock's chat-facing border to resize it live between 22 and 80 columns while
+keeping the 40-column chat floor; the width persists as `panelDockWidth` and is
+also editable inline in Settings → Panels. The wire values for placement are
+`dock` and `page`; legacy `auto` and `sidebar` configs read as `dock`.
+`panelSide` is `left` or `right`. Shell presets do not overwrite the global
+placement choice.
 
 ### Right context sidebar
 
@@ -190,9 +197,9 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
   while 108×34 with the icon rail, Top, or Off shows it (5 + 67 + 36 or
   72 + 36), and 80×24 hides it while expanded. The collapsed 5-column rail
   fits at 108 and even at 80×24 (80 - 5 = 75 chat). The sidebar hides while a
-  right panel dock is open and returns when the dock closes; a main-area
-  panel page keeps it when the remaining page column still fits (for example
-  108×34 Rail).
+  side panel dock is open on either edge and returns when the dock closes; a
+  main-area panel page keeps it when the remaining page column still fits (for
+  example 108×34 Rail).
 - **Mascot fallback**: the docked mascot hides with the sidebar (including the
   collapsed rail) and the status footer takes over; `mascot: off` still
   removes both. `hints: false` hides shell hints as before.
@@ -207,6 +214,8 @@ docks the mascot at its bottom in 3D/panel/kitty modes.
     "contextSidebarCollapsed": false,
     "sessionsStyle": "list",
     "panelsPlacement": "dock",
+    "panelSide": "right",
+    "panelDockWidth": 0,
     "disabledPanels": [],
     "panelShortcuts": {},
     "mascot": "auto",
@@ -222,7 +231,9 @@ clamps to 22..40; `contextSidebarCollapsed` folds the right context sidebar
 to its rail. `sessionsStyle` is derived from `sidebarMode` (`list` for
 `always`/`rail`, `strip` for `top`, `overlay` for `hidden`) so stale values
 cannot silently switch layouts; `panelsPlacement` is `dock` or `page` (legacy
-`auto` and `sidebar` map to `dock`). `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
+`auto` and `sidebar` map to `dock`) and `panelSide` is `left` or `right`;
+`panelDockWidth` is `0` (responsive 36/40 default) or 22..80, clamped to leave
+at least 40 chat columns. `disabledPanels` lists panel ids hidden from `Ctrl+P`, the
 `/panels` picker, components, and hotkeys; unknown well-formed ids are
 ignored. `panelShortcuts` maps panel ids to chord overrides such as `Alt+3`
 or `Ctrl+Shift+P` (defaults are stable per panel; malformed chords and
@@ -295,22 +306,24 @@ The two surfaces are strict and disjoint:
   at a time: opening or focusing another panel closes the previous one, and
   only the painted panel reports `open`. Panels open from `Ctrl+P`, the
   `/panels` picker (`Enter` opens/focuses, `Space` toggles without closing),
-  `Ctrl+Shift+D`, the Rail `▣` button, or their stable default shortcuts
+  `Ctrl+Shift+D`, the Rail panels icon, or their stable default shortcuts
   (`Alt+1..8` by panel id, Tools `Alt+T`, Terminal `Ctrl+backtick`). Shortcuts
   are remappable in Settings → Panels; a disabled panel
   has no active shortcut and is absent from `Ctrl+P` and `/panels`. All
   panels start closed on every launch. Placement follows the explicit global
-  `Right dock`/`Full page` setting and never jumps on resize. Opening a panel
+  `Panel side`/`Placement` setting (`Side dock` or `Full page`) and never jumps
+  on resize; the dock's chat-facing border resizes it live and persists
+  `panelDockWidth`. Opening a panel
   from any entry point gives it key focus; the header carries a clickable
   `[x] close` affordance, and clicking outside the panel returns focus to the
   composer without closing it. `Tab` cycles composer → sidebar → active panel
   → composer; `Esc` (or `q`) closes the focused panel and returns focus to
   the composer, while an unfocused dock stays open under composer cancel
   priority. The shell pushes kitty keyboard disambiguation on entry so
-  `Ctrl+Shift+D`, `Alt+1..9`, `Alt+T`, and Terminal `Ctrl+backtick` reach the
+  `Ctrl+Shift+D`, `Alt+1..8`, `Alt+T`, and Terminal `Ctrl+backtick` reach the
   app in Ghostty and other kitty-capable terminals, and falls back to legacy
-  escape decoding elsewhere. There is no shell resize key; dock width is
-  policy-driven.
+  escape decoding elsewhere. There is no keyboard resize binding; drag the
+  dock or sidebar border, or edit `Panel width` in Settings → Panels.
 - **Panel content and keys**: every builtin panel paints on the sidebar `Panel` surface with accent section headings, muted hints, and a `▌` selection bar. Panels with lists keep their selection and scroll state and expose real actions:
   - **Help** selects keymap, panel, and slash rows with j/k/PgUp/PgDn/Home/End; Enter opens the selected panel or pre-fills the selected slash command; `?` closes.
   - **Todo List** selects rows, cycles the status filter with `f`, and shows done/active/pending counts.
@@ -330,10 +343,17 @@ The two surfaces are strict and disjoint:
   changes. Theme arrows preview and `Enter` commits; model and provider rows
   open the shared pickers and return to the same row; sidebar and Panels
   changes apply live behind the modal. Settings → Panels holds the global
-  placement choice, per-panel enable toggles, shortcut rows (Enter captures a
-  chord, conflicts and reserved shell chords are refused with the reason, `r`
-  resets the default), and an inline ASCII layout preview for 80×24, 108×34,
-  and 140×40 that updates on every edit.
+  placement choice, `Panel side` (Left/Right), `Panel width` (22..80, `0` =
+  auto), per-panel enable toggles, shortcut rows (Enter captures a chord,
+  conflicts and reserved shell chords are refused with the reason, `r` resets
+  the default), and an inline ASCII layout preview for 80×24, 108×34, and
+  140×40 that updates on every edit.
+
+Session tabs also close directly: click the `×` on a top-strip tab or an
+expanded sidebar session row, middle-click a legacy tab, or right-click any
+session tab for `Close`, `Close others` (pinned tabs survive), and `Close all`.
+Closing the active tab focuses its neighbour and returns to chat when the last
+tab closes.
 
 Other useful shortcuts: `Ctrl+N` new session, `Ctrl+B` toggle left sidebar/rail,
 `Ctrl+Shift+B` toggle right context sidebar/rail, `Ctrl+M` model picker,

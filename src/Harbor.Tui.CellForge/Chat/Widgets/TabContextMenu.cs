@@ -22,7 +22,10 @@ public enum TabContextAction : byte
 /// </summary>
 public sealed class TabContextMenu
 {
+    /// <summary>Fixed menu width in columns.</summary>
     public const int MenuWidth = 17;
+
+    /// <summary>Fixed menu height in rows (border plus three actions).</summary>
     public const int MenuHeight = 5;
 
     private static readonly string[] Labels = ["Close", "Close others", "Close all"];

@@ -2003,9 +2003,17 @@ public sealed record ChatScreen(
             sidebar.Shell = config;
             if (showSidebar)
             {
-                int width = ShellCollapsed
-                    ? ShellChromeConfig.RailWidth
-                    : ShellChromeConfig.ClampWidth(config.Width);
+                int width = config.ResolveSidebarColumns(cols, ShellCollapsed);
+                if (!ShellCollapsed && TryFindShellDock(out _))
+                {
+                    int dockWidth = config.ResolvePanelDockColumns(cols, ShellCollapsed);
+                    int maxSide = cols - dockWidth - ShellChromeConfig.MinChatColumns;
+                    if (maxSide >= ShellChromeConfig.MinWidth)
+                    {
+                        width = Math.Min(width, maxSide);
+                    }
+                }
+
                 _shellSidebarWidth = width;
                 sidebar.DisplayMode = ShellCollapsed
                     ? ShellSidebarDisplayMode.Rail
@@ -2020,8 +2028,37 @@ public sealed record ChatScreen(
             }
         }
 
+        if (TryFindShellDock(out CellForgeDockPanel? dock) && dock is not null)
+        {
+            int dockWidth = config.ResolvePanelDockColumns(cols, ShellCollapsed);
+            Tree.SetFixedSize(dock.Id, dockWidth, SplitDir.Horizontal);
+        }
+
         ApplyShellVisibility();
     }
+
+    /// <summary>Finds the visible shell dock leaf (left or right placement), if any.</summary>
+    public bool TryFindShellDock(out CellForgeDockPanel? dock)
+    {
+        foreach (Panel panel in Tree.Panels)
+        {
+            if (panel is CellForgeDockPanel candidate
+                && candidate.HostsAnyPlacement
+                && candidate.IsVisible
+                && candidate.Placement is TuiPanelPlacement.Left or TuiPanelPlacement.Right)
+            {
+                dock = candidate;
+                return true;
+            }
+        }
+
+        dock = null;
+        return false;
+    }
+
+    /// <summary>Rectangle of the visible shell panel dock, or empty when closed.</summary>
+    public Rect ShellPanelDockRect =>
+        TryFindShellDock(out CellForgeDockPanel? dock) && dock is not null ? dock.Rect : default;
 
     /// <summary>Applies Workspace/Welcome/page visibility for the W16 shell panels.</summary>
     public void ApplyShellVisibility()
@@ -2047,10 +2084,10 @@ public sealed record ChatScreen(
         }
 
         // The right context sidebar shares the main row with the chat (or
-        // panel page) column. It hides on Welcome, while a right panel dock is
+        // panel page) column. It hides on Welcome, while a side panel dock is
         // open, and whenever the viewport cannot keep the 60-column chat floor.
-        bool rightDock = HasShellRightDock();
-        ShellContextSidebarLayout context = welcome || rightDock
+        bool sideDock = HasShellDock();
+        ShellContextSidebarLayout context = welcome || sideDock
             ? ShellContextSidebarLayout.Hidden
             : _shell.ResolveContextSidebar(_shellCols, _shellRows, _shellSidebarWidth);
         bool contextVisible = context.Visible;
@@ -2075,14 +2112,14 @@ public sealed record ChatScreen(
         }
     }
 
-    private bool HasShellRightDock()
+    private bool HasShellDock()
     {
         foreach (Panel panel in Tree.Panels)
         {
             if (panel is CellForgeDockPanel dock
-                && dock.Id == CellForgeDockPanel.RightId
+                && dock.HostsAnyPlacement
                 && dock.IsVisible
-                && dock.Placement == TuiPanelPlacement.Right)
+                && dock.Placement is TuiPanelPlacement.Left or TuiPanelPlacement.Right)
             {
                 return true;
             }
@@ -2612,7 +2649,11 @@ public static class ChatScreenPanelDock
     {
         screen.SetShellPageActive(false);
         screen.ApplyShellVisibility();
-        var leaf = new CellForgeDockPanel(CellForgeDockPanel.RightId, TuiPanelPlacement.Right, CellForgeDockPanel.SidePriority)
+        bool left = screen.ShellConfig.PanelsSide == SidebarSide.Left;
+        var leaf = new CellForgeDockPanel(
+            left ? CellForgeDockPanel.LeftId : CellForgeDockPanel.RightId,
+            left ? TuiPanelPlacement.Left : TuiPanelPlacement.Right,
+            CellForgeDockPanel.SidePriority)
         {
             Providers = new[] { active },
             View = view,
@@ -2620,12 +2661,17 @@ public static class ChatScreenPanelDock
             Services = services,
             HostsAnyPlacement = true,
         };
-        int width = ShellChromeConfig.ResolveDockWidth(viewportWidth);
+        int width = screen.ShellConfig.ResolvePanelDockColumns(Math.Max(1, viewportWidth), screen.ShellCollapsed);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Horizontal, leaf, width, gap: 0);
+        if (left)
+        {
+            _ = screen.Tree.SwapChildren(leaf.Id);
+        }
+
         // Pin the dock width: RefreshShellLayout hides the context sidebar
         // right after this, widening the main column, so a ratio derived from
         // the narrower pre-hide timeline would leave the dock too wide.
-        screen.Tree.SetFixedSize(CellForgeDockPanel.RightId, width, SplitDir.Horizontal);
+        screen.Tree.SetFixedSize(leaf.Id, width, SplitDir.Horizontal);
         RefreshShellLayout(screen, viewportWidth, viewportHeight);
         if (viewportWidth > 0 && viewportHeight > 0)
         {

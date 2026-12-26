@@ -51,11 +51,11 @@ and loopback mock provider. No external API key is used.
 | `keybindings-grouped` | Grouped compact `Keybindings` from `Ctrl+P`, `Esc` closes without quitting |
 | `alt-shortcuts` | `Alt+1` Help and `Alt+2` Todo List, `Tab` focus hint, `Esc` closes and returns to composer |
 | `sidebar-top` | Top session strip at 108x34 |
-| `sidebar-rail` | Five-column Unicode icon rail at 108x34 |
+| `sidebar-rail` | Five-column custom Harbor sharp-cell icon rail at 108x34 |
 | `sidebar-off` | Header session controls only at 108x34 |
 | `context-expanded` | Right context sidebar expanded at 140x40 |
 | `context-collapsed` | Right context sidebar collapsed to the `CTX` rail at 140x40 |
-| `settings-panels` | Settings modal, Panels category, Right/Left placement cycling with live preview, `Esc` closes |
+| `settings-panels` | Settings modal, Panels category, dock/page placement cycling with live preview, panel side/width rows, `Esc` closes |
 | `panel-dock` | Diagnostics in the right dock at 140x40, `Esc` closes it and restores the context sidebar |
 
 Assertions read the visible tmux grid (the app runs inside tmux inside the

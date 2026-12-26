@@ -114,6 +114,14 @@ public sealed record UserSettings
     [JsonPropertyName("panelsPlacement")]
     public string PanelsPlacement { get; init; } = "dock";
 
+    /// <summary>Panel dock side: <c>left</c> or <c>right</c>.</summary>
+    [JsonPropertyName("panelSide")]
+    public string PanelSide { get; init; } = "right";
+
+    /// <summary>Panel dock width in columns (22–80); 0 keeps the responsive default.</summary>
+    [JsonPropertyName("panelDockWidth")]
+    public int PanelDockWidth { get; init; }
+
     /// <summary>Disabled panel ids; unknown well-formed ids are ignored at runtime.</summary>
     [JsonPropertyName("disabledPanels")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -245,6 +253,10 @@ public sealed record UserSettings
             (errors ??= new List<string>(2)).Add("settings.sessionsStyle must be list, strip or overlay");
         if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("auto" or "sidebar" or "dock" or "page"))
             (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be dock or page (legacy auto/sidebar map to dock)");
+        if (PanelSide?.Trim().ToLowerInvariant() is not ("left" or "right"))
+            (errors ??= new List<string>(2)).Add("settings.panelSide must be left or right");
+        if (PanelDockWidth != 0 && (PanelDockWidth is < 22 or > 80))
+            (errors ??= new List<string>(2)).Add("settings.panelDockWidth must be 0 (auto) or between 22 and 80");
         if (DisabledPanels is { } disabled)
         {
             for (int i = 0; i < disabled.Count; i++)
@@ -488,6 +500,12 @@ public sealed class UserSettingsRaw
     /// <summary>Panel placement.</summary>
     [JsonPropertyName("panelsPlacement")] public string? PanelsPlacement { get; set; }
 
+    /// <summary>Panel dock side.</summary>
+    [JsonPropertyName("panelSide")] public string? PanelSide { get; set; }
+
+    /// <summary>Panel dock width in columns; 0 means auto.</summary>
+    [JsonPropertyName("panelDockWidth")] public int? PanelDockWidth { get; set; }
+
     /// <summary>Disabled panel ids.</summary>
     [JsonPropertyName("disabledPanels")] public List<string>? DisabledPanels { get; set; }
 
@@ -576,6 +594,8 @@ public sealed class UserSettingsRaw
             PanelsPlacement = string.IsNullOrWhiteSpace(PanelsPlacement)
                 ? defaults.PanelsPlacement
                 : NormalizePanelsPlacement(PanelsPlacement),
+            PanelSide = string.IsNullOrWhiteSpace(PanelSide) ? defaults.PanelSide : PanelSide.Trim().ToLowerInvariant(),
+            PanelDockWidth = PanelDockWidth ?? defaults.PanelDockWidth,
             DisabledPanels = NormalizeDisabledPanels(DisabledPanels),
             PanelShortcuts = NormalizePanelShortcuts(PanelShortcuts),
             Mascot = Mascot ?? defaults.Mascot,
@@ -646,6 +666,8 @@ public sealed class UserSettingsRaw
         ContextSidebarCollapsed = settings.ContextSidebarCollapsed,
         SessionsStyle = settings.SessionsStyle,
         PanelsPlacement = settings.PanelsPlacement,
+        PanelSide = settings.PanelSide,
+        PanelDockWidth = settings.PanelDockWidth,
         DisabledPanels = settings.DisabledPanels is { Count: > 0 } disabled ? [.. disabled] : null,
         PanelShortcuts = settings.PanelShortcuts is { Count: > 0 } shortcuts
             ? new Dictionary<string, string>(shortcuts, StringComparer.Ordinal)

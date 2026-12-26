@@ -30,16 +30,11 @@ public static class PanelLayoutPreview
         ShellChromeConfig config = settings.ToShellChrome();
         bool narrow = ShellChromeConfig.IsNarrow(cols);
         bool header = narrow || config.Mode is SidebarMode.Top or SidebarMode.Hidden;
-        bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
-        bool showSidebar = sidebarMode && !narrow;
-        int sidebarWidth = showSidebar
-            ? config.Mode == SidebarMode.Rail
-                ? ShellChromeConfig.RailWidth
-                : ShellChromeConfig.ClampWidth(config.Width)
-            : 0;
+        bool collapsed = config.Mode == SidebarMode.Rail;
+        int sidebarWidth = config.ResolveSidebarColumns(cols, collapsed);
         ShellPanelsPlacement effective = config.ResolvePanelsPlacement(cols);
         bool dock = effective == ShellPanelsPlacement.Dock;
-        int dockWidth = dock ? ShellChromeConfig.ResolveDockWidth(cols) : 0;
+        int dockWidth = dock ? config.ResolvePanelDockColumns(cols, collapsed) : 0;
         ShellContextSidebarLayout context = config.ResolveContextSidebar(
             cols, rows, sidebarWidth, rightDockOpen: dock);
         int contextWidth = context.Visible ? context.Width : 0;
@@ -56,10 +51,15 @@ public static class PanelLayoutPreview
             segments.Add(config.Mode == SidebarMode.Rail ? "[RAIL 5]" : $"[SID {sidebarWidth}]");
         }
 
+        if (dock && config.PanelsSide == SidebarSide.Left)
+        {
+            segments.Add($"[DOCK {dockWidth}]");
+        }
+
         segments.Add(effective == ShellPanelsPlacement.Page
             ? $"[PAGE {mainWidth}]"
             : $"[CHAT {mainWidth}]");
-        if (dock)
+        if (dock && config.PanelsSide != SidebarSide.Left)
         {
             segments.Add($"[DOCK {dockWidth}]");
         }

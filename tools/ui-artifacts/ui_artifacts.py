@@ -1089,10 +1089,10 @@ def _scenario_sidebar_top(app: AppSession) -> None:
 
 
 def _scenario_sidebar_rail(app: AppSession) -> None:
-    app.expect_text("rail preset paints the 5-column icon glyphs", "⌂", "≣", "⊞", "⚙")
+    app.expect_text("rail preset paints the custom sharp-cell Harbor icons", "▛▀▜", "▄█▄", "█▐█", "█▄█")
     app.expect_not_text("rail preset hides expanded sidebar rows", "+ New session")
     app.expect_alive("app stays alive in rail preset")
-    app.capture("sidebar-rail-108x34", "Sidebar preset rail: 5-column Unicode icon rail at 108x34")
+    app.capture("sidebar-rail-108x34", "Sidebar preset rail: 5-column custom sharp-cell icon rail at 108x34")
 
 
 def _scenario_sidebar_off(app: AppSession) -> None:
@@ -1241,7 +1241,7 @@ SCENARIOS: list[ScenarioSpec] = [
     ScenarioSpec(
         "sidebar-rail",
         "Sidebar preset rail",
-        "Five-column Unicode icon rail at 108x34.",
+        "Five-column custom Harbor sharp-cell icon rail at 108x34.",
         108,
         34,
         {"sidebarMode": "rail", "sessionsStyle": "list"},

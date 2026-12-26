@@ -90,7 +90,7 @@ harbor
 dotnet run --project apps/Harbor.App.Cli
 ```
 
-Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left layout: `Ctrl+B` collapses the sidebar to the 5-column icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Right, Top, Rail, and Off presets and sets the sidebar side. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the grouped Workspace/App palette with `Panels`, `Workspace`, and `App` sections (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
+Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left layout: `Ctrl+B` collapses the sidebar to the 5-column custom Harbor icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Right, Top, Rail, and Off presets and sets the sidebar side. Session tabs and sidebar session rows close with `×` and open a right-click `Close` / `Close others` / `Close all` menu; Settings → Panels picks the panel side (left/right), dock or full page, and panel width, and the dock border drags to resize live. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the grouped Workspace/App palette with `Panels`, `Workspace`, and `App` sections (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
 
 ### Pick a TUI renderer
 
@@ -155,13 +155,14 @@ slash line redirect to `Ctrl+P`. The legacy text dispatcher
 | Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |
 | Slash               | `/new`, `/clear`, `/undo`, `/tree`, `/fork`, `/cd`, `/jump`, `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`, `/expand-all`, `/collapse-all`, `/skills`, `/boop`, `/close-other-tabs` | Session and prompt commands. |
 | Ctrl+P palette      | `Panels` section: enabled registry panels (one active; `● open` only for the painted panel, `○ closed` otherwise, plus the effective shortcut); `Workspace` section: Panels, Toggle sidebar (`Ctrl+B`), Diagnostics view, Plugins, Permissions; `App` section: Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Renderer, TUI, Storage, Vim, Quit | `Enter` opens/focuses, `Space` toggles without closing; `/panels` picker matches this. |
-| Settings → Panels   | Placement, enable toggles, shortcuts | Global explicit `Right dock` / `Full page` (no resize jump); disable panels; capture/remap/reset shortcuts; inline layout preview, applied live. |
-| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel (opens focused), cycle composer → sidebar → active panel → composer, close the focused panel or top layer and return focus to the composer. Panel headers carry a clickable `[x] close`; kitty-capable terminals receive keyboard disambiguation so `Ctrl+Shift+D`, `Alt+1..9`, Tools `Alt+T` and Terminal `Ctrl+backtick` work in Ghostty. |
+| Settings → Panels   | Panel side, placement, width, enable toggles, shortcuts | Global explicit `Panel side` Left/Right, `Side dock` / `Full page` (no resize jump), `Panel width` 22..80 or `0` = auto; disable panels; capture/remap/reset shortcuts; inline layout preview, applied live. The dock border also drags to resize and persists `panelDockWidth`. |
+| Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel (opens focused), cycle composer → sidebar → active panel → composer, close the focused panel or top layer and return focus to the composer. Panel headers carry a clickable `[x] close`; session tabs carry `×` and a right-click `Close` / `Close others` / `Close all` menu; kitty-capable terminals receive keyboard disambiguation so `Ctrl+Shift+D`, `Alt+1..9`, Tools `Alt+T` and Terminal `Ctrl+backtick` work in Ghostty. |
 
 Panel shortcuts use stable per-panel defaults (`Alt+1..9`, Tools `Alt+T`,
 Terminal `Ctrl+backtick`) and can be remapped in Settings → Panels. Disabled panels
 are removed from `Ctrl+P`, `/panels`, and hotkeys. All panels start closed on
-launch; no shell resize key is bound. Inside a focused panel, lists share
+launch; no keyboard resize binding exists because the dock and sidebar borders
+drag directly, with widths persisted. Inside a focused panel, lists share
 `j/k` or arrows, `PgUp/PgDn`, and `Home/End`; each panel shows its own Enter,
 filter, refresh, and detail keys in its footer hint. Panels paint on the
 sidebar `Panel` surface with accent section headings, muted hints, status

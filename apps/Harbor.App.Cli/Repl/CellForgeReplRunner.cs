@@ -381,7 +381,9 @@ internal sealed class CellForgeReplRunner(
         UiSettings.ToWire(settings.Panels) + ":" + settings.Sidebar + ":" + settings.SidebarSide + ":"
         + settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
         + settings.ContextSidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
-        + settings.ContextSidebarCollapsed;
+        + settings.ContextSidebarCollapsed + ":"
+        + UiSettings.ToWire(settings.PanelSide) + ":"
+        + settings.PanelWidth.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
 
@@ -443,7 +445,7 @@ internal sealed class CellForgeReplRunner(
                 ? stored
                 : active.DefaultSize;
             signature = Screen.SupportsShell
-                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}"
+                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}:{Screen.ShellConfig.PanelsSide}"
                 : $"{active.Id}:{size}";
         }
 
@@ -1978,6 +1980,7 @@ internal sealed class CellForgeReplRunner(
     private string _shellActiveIcon = "sessions";
     private int _shellPreviewWidth;
     private int _contextPreviewWidth;
+    private int _panelPreviewWidth;
     private long _lastShellBorderPressMs = long.MinValue;
     private int _lastShellBorderCol = -1;
     private long _lastContextBorderPressMs = long.MinValue;
@@ -2169,6 +2172,10 @@ internal sealed class CellForgeReplRunner(
     internal void SetContextWidthPreview(int width) => _contextPreviewWidth = width;
 
     internal void ClearContextWidthPreview() => _contextPreviewWidth = 0;
+
+    internal void SetPanelWidthPreview(int width) => _panelPreviewWidth = width;
+
+    internal void ClearPanelWidthPreview() => _panelPreviewWidth = 0;
 
     /// <summary>Toggles the right context sidebar between expanded and compact rail.</summary>
     internal void ToggleContextSidebar()
@@ -3025,6 +3032,11 @@ internal sealed class CellForgeReplRunner(
         if (_contextPreviewWidth > 0)
         {
             config = config with { ContextWidth = ShellChromeConfig.ClampWidth(_contextPreviewWidth) };
+        }
+
+        if (_panelPreviewWidth > 0)
+        {
+            config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(_panelPreviewWidth) };
         }
 
         Screen.SetShellConfig(config);

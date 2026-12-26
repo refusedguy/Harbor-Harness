@@ -44,6 +44,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         ContextSidebarCollapsed: stored.ContextSidebarCollapsed,
         Sessions: sessions,
         Panels: UiSettings.ParsePanelsPlacement(stored.PanelsPlacement),
+        PanelSide: UiSettings.ParsePanelSide(stored.PanelSide),
+        PanelWidth: StoredPanelWidth(stored.PanelDockWidth),
         DisabledPanels: stored.DisabledPanels is { Count: > 0 } disabled
             ? [.. disabled]
             : null,
@@ -81,6 +83,9 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
         return settings.NormalizeShell();
     }
+
+    private static int StoredPanelWidth(int stored) =>
+        stored <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(stored);
 
     private static Dictionary<string, string>? ToDictionary(IReadOnlyDictionary<string, string> shortcuts)
     {
@@ -139,6 +144,8 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 ContextSidebarCollapsed = settings.ContextSidebarCollapsed,
                 SessionsStyle = UiSettings.ToWire(settings.Sessions),
                 PanelsPlacement = UiSettings.ToWire(settings.Panels),
+                PanelSide = UiSettings.ToWire(settings.PanelSide),
+                PanelDockWidth = settings.PanelWidth <= 0 ? 0 : ShellChromeConfig.ClampPanelWidth(settings.PanelWidth),
                 DisabledPanels = settings.EffectiveDisabledPanels.Count > 0
                     ? [.. settings.EffectiveDisabledPanels]
                     : null,

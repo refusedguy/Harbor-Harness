@@ -8,6 +8,7 @@ using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.State;
@@ -78,6 +79,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     private int _sidebarResizeStartCol;
     private int _sidebarResizeStartWidth;
     private int _sidebarResizeWidth;
+    private bool _panelResizing;
+    private bool _panelResizeRight = true;
+    private int _panelResizeStartCol;
+    private int _panelResizeStartWidth;
+    private int _panelResizeWidth;
 
     /// <summary>
     ///     #3617: the modal barriers as named key contexts. One instance per
@@ -176,6 +182,26 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 return true;
             }
 
+            if (host.Screen.TryFindShellDock(out CellForgeDockPanel? dock)
+                && dock is not null
+                && dock.Rect.Width > 0
+                && IsOnResizeBorder(
+                    dock.Rect,
+                    mouse,
+                    dock.Placement == TuiPanelPlacement.Right ? dock.Rect.X : dock.Rect.Right - 1))
+            {
+                _panelResizing = true;
+                _sidebarResizeShell = false;
+                _sidebarResizeContext = false;
+                _sidebarResizing = true;
+                _sidebarResizeRight = false;
+                _panelResizeRight = dock.Placement == TuiPanelPlacement.Right;
+                _panelResizeStartCol = mouse.Column;
+                _panelResizeStartWidth = dock.Rect.Width;
+                _panelResizeWidth = dock.Rect.Width;
+                return true;
+            }
+
             if (host.Screen.Sidebar is { IsVisible: true } contextSidebar
                 && IsOnResizeBorder(contextSidebar.Rect, mouse, contextSidebar.Rect.X))
             {
@@ -232,6 +258,33 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private void UpdateSidebarResize(in MouseEvent mouse)
     {
+        if (_panelResizing)
+        {
+            int rawPanel = _panelResizeStartWidth + (_panelResizeRight
+                ? _panelResizeStartCol - mouse.Column
+                : mouse.Column - _panelResizeStartCol);
+            int panelCols = host.ScreenSession.CurrentCols;
+            int panelRows = host.ScreenSession.CurrentRows;
+            int leftSidebar = host.Screen.ShellSidebar is { IsVisible: true } visibleSide
+                ? visibleSide.Rect.Width
+                : host.Screen.ShellConfig.ResolveSidebarColumns(panelCols, host.Screen.ShellCollapsed);
+            int maxForChat = panelCols - leftSidebar - ShellChromeConfig.MinChatColumns;
+            int maxPanel = Math.Min(
+                ShellChromeConfig.MaxPanelWidth,
+                Math.Max(ShellChromeConfig.MinPanelWidth, maxForChat));
+            int panelWidth = Math.Clamp(rawPanel, ShellChromeConfig.MinPanelWidth, maxPanel);
+            if (panelWidth == _panelResizeWidth)
+            {
+                return;
+            }
+
+            _panelResizeWidth = panelWidth;
+            host.SetPanelWidthPreview(panelWidth);
+            host.SyncShellChrome(panelCols, panelRows);
+            host.Screen.Tree.Solve(panelCols, panelRows);
+            return;
+        }
+
         if (_sidebarResizeContext)
         {
             int raw = _sidebarResizeStartWidth + (_sidebarResizeStartCol - mouse.Column);
@@ -284,6 +337,18 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             }
 
             int width = ShellChromeConfig.ClampWidth(raw);
+            if (!host.Screen.ShellCollapsed
+                && host.Screen.TryFindShellDock(out CellForgeDockPanel? dock)
+                && dock is not null
+                && dock.Rect.Width > 0)
+            {
+                int maxForChat = host.ScreenSession.CurrentCols - dock.Rect.Width - ShellChromeConfig.MinChatColumns;
+                if (maxForChat >= ShellChromeConfig.MinWidth)
+                {
+                    width = Math.Min(width, maxForChat);
+                }
+            }
+
             if (width == _sidebarResizeWidth && !host.Screen.ShellCollapsed)
             {
                 return;
@@ -314,6 +379,23 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     private void FinishSidebarResize()
     {
         _sidebarResizing = false;
+        if (_panelResizing)
+        {
+            _panelResizing = false;
+            UiSettings current = host.Settings.Controller.Current;
+            int width = ShellChromeConfig.ClampPanelWidth(_panelResizeWidth);
+            if (current.PanelWidth != width)
+            {
+                _ = host.Settings.Controller.Update(current with { PanelWidth = width });
+            }
+
+            host.ClearPanelWidthPreview();
+            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
         if (_sidebarResizeContext)
         {
             _sidebarResizeContext = false;

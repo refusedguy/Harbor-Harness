@@ -227,7 +227,7 @@ public sealed class WelcomeInputCardTests
     {
         var composer = new ComposerController();
         var card = new WelcomeInputCard();
-        foreach ((int w, int h) in new[] { (60, 30), (100, 20), (150, 20) })
+        foreach ((int w, int h) in new[] { (19, 30), (100, 20), (150, 20) })
         {
             var buffer = TestRender.Buffer(w, h);
             buffer.FillAll(Cell.From(new Rune(' '), new CellStyle(bg: ChatPalette.Bg)));

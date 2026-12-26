@@ -788,8 +788,8 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Char(new Rune('r')));
         await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
 
-        // Enable toggle: placement 0, enables help 1 / diff 2 / tools 3.
-        for (int i = 0; i < 3; i++)
+        // Enable toggle: layout rows 0..2, then help 3 / diff 4 / tools 5.
+        for (int i = 0; i < 5; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
         }
@@ -820,6 +820,44 @@ public class SettingsWindowEditingTests
     }
 
     [Test]
+    public async Task SettingsWindow_PanelsCategory_SetsDockSideAndWidthLive()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller, PanelsContext());
+        window.Open();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // placement
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // panel side
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // right -> left
+        await Assert.That(controller.Current.PanelSide).IsEqualTo(SidebarSide.Left);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][DOCK 36][CHAT 44]");
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][DOCK 40][CHAT 72]");
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // panel width
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter)); // edit number
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('4')));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('8')));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.PanelWidth).IsEqualTo(48);
+        await Assert.That(store.Value.PanelWidth).IsEqualTo(48);
+        await Assert.That(window.PanelPreviewLines[1]).IsEqualTo("108x34 [SID 28][DOCK 40][CHAT 40]");
+        await Assert.That(window.PanelPreviewLines[2]).IsEqualTo("140x40 [SID 28][DOCK 48][CHAT 64]");
+
+        // Out-of-range values are refused and leave the saved width intact.
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Backspace));
+        _ = window.HandleKey(KeyEvent.Char(new Rune('1')));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
+        await Assert.That(controller.Current.PanelWidth).IsEqualTo(48);
+        await Assert.That(window.IsEditing).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+    }
+
+    [Test]
     public async Task SettingsWindow_PanelsCategory_CapturesShortcutRefusesConflictsAndResets()
     {
         var store = new MemorySettingsStore();
@@ -831,7 +869,7 @@ public class SettingsWindowEditingTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Panels
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // shortcut Tools
         }
@@ -898,7 +936,7 @@ public class SettingsWindowEditingTests
         await Assert.That(controller.Current.Panels).IsEqualTo(ShellPanelsPlacement.Page);
 
         // Mouse click on Enable Help toggles it off, then shortcut capture refuses.
-        await Assert.That(window.TryHandleMouse(rightX + 4, listTop + 4)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 4, listTop + 6)).IsTrue();
         await Assert.That(controller.Current.IsPanelEnabled("help")).IsFalse();
         for (int i = 0; i < 3; i++)
         {

@@ -57,6 +57,15 @@ public sealed record ShellChromeConfig(
     /// <summary>Icon-only rail width (L3 / collapsed L1).</summary>
     public const int RailWidth = 5;
 
+    /// <summary>Panel dock width floor (columns) when resized by drag or config.</summary>
+    public const int MinPanelWidth = 22;
+
+    /// <summary>Panel dock width ceiling (columns) when resized by drag or config.</summary>
+    public const int MaxPanelWidth = 80;
+
+    /// <summary>Chat columns kept free when a panel dock or sidebar expands.</summary>
+    public const int MinChatColumns = 40;
+
     /// <summary>Default right context sidebar width (columns) in the W16 shell.</summary>
     public const int ContextSidebarWidth = 36;
 
@@ -117,6 +126,12 @@ public sealed record ShellChromeConfig(
     /// <summary>True when the right context sidebar is folded to its compact rail.</summary>
     public bool ContextCollapsed { get; init; }
 
+    /// <summary>Edge the W16 panel dock occupies: left or right of the main column.</summary>
+    public SidebarSide PanelsSide { get; init; } = SidebarSide.Right;
+
+    /// <summary>Explicit panel dock width (22..80); 0 keeps the responsive 36/40 default.</summary>
+    public int PanelWidth { get; init; }
+
     /// <summary>True when this configuration asks for the W16 shell layout.</summary>
     public bool UsesShellChrome =>
         Mode != SidebarMode.Auto;
@@ -139,8 +154,44 @@ public sealed record ShellChromeConfig(
             : ShellPanelsPlacement.Dock;
     }
 
+    /// <summary>Clamps a panel dock width to the W16 resize range (22..80).</summary>
+    public static int ClampPanelWidth(int width) => Math.Clamp(width, MinPanelWidth, MaxPanelWidth);
+
     /// <summary>Right-dock width for the current viewport (40 at 140+, 36 below).</summary>
     public static int ResolveDockWidth(int cols) => cols >= 140 ? 40 : 36;
+
+    /// <summary>
+    ///     Effective dock width before the chat-floor clamp: an explicit
+    ///     <see cref="PanelWidth" /> wins over the responsive default.
+    /// </summary>
+    public int ResolvePanelDockWidth(int cols) =>
+        PanelWidth > 0 ? ClampPanelWidth(PanelWidth) : ResolveDockWidth(cols);
+
+    /// <summary>
+    ///     Effective dock width after keeping <see cref="MinChatColumns" /> free
+    ///     beside the shell sidebar.
+    /// </summary>
+    public int ResolvePanelDockWidth(int cols, int shellSidebarWidth)
+    {
+        int desired = ResolvePanelDockWidth(cols);
+        int maxForChat = cols - shellSidebarWidth - MinChatColumns;
+        return Math.Min(desired, Math.Max(MinPanelWidth, maxForChat));
+    }
+
+    /// <summary>Expanded or rail sidebar columns for this viewport, without a dock.</summary>
+    public int ResolveSidebarColumns(int cols, bool collapsed)
+    {
+        if (Mode is not (SidebarMode.Always or SidebarMode.Rail) || IsNarrow(cols))
+        {
+            return 0;
+        }
+
+        return collapsed ? RailWidth : ClampWidth(Width);
+    }
+
+    /// <summary>Dock width for this viewport and collapsed sidebar state.</summary>
+    public int ResolvePanelDockColumns(int cols, bool collapsed) =>
+        ResolvePanelDockWidth(cols, ResolveSidebarColumns(cols, collapsed));
 
     /// <summary>True when the shell collapses to the compact header at this width.</summary>
     public static bool IsNarrow(int cols) => cols < 100;
@@ -358,21 +409,24 @@ public static class ContextSidebarRailView
 /// </summary>
 public static class ShellSidebarView
 {
-    private const int RailRowHeight = 1;
+    private const int RailRowHeight = 3;
+    private const int RailIconWidth = 3;
+    private const int RailIconHeight = 2;
     private const string UpdateGlyph = "\u2191";
 
-    private sealed record RailItem(ShellSidebarZone Zone, string Id, string Glyph);
+    private sealed record RailItem(ShellSidebarZone Zone, string Id, string[] Rows);
 
-    // EAW Neutral/Narrow single-cell glyphs: no Nerd Font/PUA dependency and
-    // no ambiguous-width block glyphs.
+    // Harbor's custom sharp-cell icon set: a 3x2 block grid per action, drawn
+    // with single-cell block/box glyphs so the rail reads as one family and
+    // never depends on a Nerd Font. Row strings are 3 cells wide.
     private static readonly RailItem[] RailItems =
     [
-        new(ShellSidebarZone.Brand, "brand", "⌂"),
-        new(ShellSidebarZone.SessionsPicker, "sessions", "≣"),
-        new(ShellSidebarZone.NewSession, "new", "+"),
-        new(ShellSidebarZone.Search, "search", "⌕"),
-        new(ShellSidebarZone.Panels, "panels", "⊞"),
-        new(ShellSidebarZone.Settings, "settings", "⚙"),
+        new(ShellSidebarZone.Brand, "brand", ["█ █", "█▀█"]),
+        new(ShellSidebarZone.SessionsPicker, "sessions", ["▛▀▜", "▙▄▟"]),
+        new(ShellSidebarZone.NewSession, "new", ["▄█▄", "▀█▀"]),
+        new(ShellSidebarZone.Search, "search", ["▄▀▄", "▀▄█"]),
+        new(ShellSidebarZone.Panels, "panels", ["█▐█", "█▐█"]),
+        new(ShellSidebarZone.Settings, "settings", ["█▄█", "▀█▀"]),
     ];
 
     private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
@@ -380,6 +434,9 @@ public static class ShellSidebarView
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveRowStyle = new(ChatPalette.Text, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
+    private static readonly CellStyle RailActiveStyle = new(ChatPalette.Accent, ChatPalette.Surface2, StyleAttr.Bold);
+    private static readonly CellStyle RailSelectedStyle = new(ChatPalette.Text, ChatPalette.Surface2, StyleAttr.Bold);
+    private static readonly CellStyle RailFocusBorderStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
@@ -463,7 +520,7 @@ public static class ShellSidebarView
             }
 
             int offset = row - rect.Y;
-            if (offset < 0 || offset % RailRowHeight != 0)
+            if (offset < 0)
             {
                 return default;
             }
@@ -611,10 +668,12 @@ public static class ShellSidebarView
     {
         var fill = Cell.From(new System.Text.Rune(' '), new CellStyle(bg: ChatPalette.Panel));
         buffer.Fill(rect, fill);
+        bool focused = state.IsFocused || state.SearchFocused;
+        CellStyle borderStyle = focused ? RailFocusBorderStyle : BorderStyle;
         int borderX = side == SidebarSide.Left ? rect.Right - 1 : rect.X;
         for (int y = rect.Y; y < rect.Bottom; y++)
         {
-            buffer.SetRune(borderX, y, new System.Text.Rune('│'), BorderStyle);
+            buffer.SetRune(borderX, y, new System.Text.Rune('│'), borderStyle);
         }
 
         if (!TryRailGlyphX(rect, side, out int x))
@@ -622,22 +681,54 @@ public static class ShellSidebarView
             return;
         }
 
+        int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
+        int itemLimit = rect.Bottom - (state.HasUpdate ? 1 : 0);
         for (int i = 0; i < RailItems.Length; i++)
         {
             int y = RailRowY(rect, i);
-            if (y >= rect.Bottom)
+            if (y >= itemLimit)
             {
                 break;
             }
 
             RailItem item = RailItems[i];
             bool active = string.Equals(state.ActiveIcon, item.Id, StringComparison.Ordinal);
-            buffer.SetText(x, y, item.Glyph, active ? ActiveStyle : TextStyle);
+            bool selected = focused && state.SelectedIndex == i;
+            CellStyle iconStyle = active
+                ? RailActiveStyle
+                : selected ? RailSelectedStyle : TextStyle;
+
+            if (active || selected)
+            {
+                var tile = Cell.From(
+                    new System.Text.Rune(' '),
+                    new CellStyle(iconStyle.Fg, ChatPalette.Surface2, iconStyle.Attrs));
+                buffer.Fill(new Rect(x, y, RailIconWidth, Math.Min(RailIconHeight, itemLimit - y)), tile);
+                buffer.SetRune(
+                    innerX,
+                    y,
+                    new System.Text.Rune('▌'),
+                    active ? RailActiveStyle : RailSelectedStyle);
+            }
+
+            int rows = Math.Min(RailIconHeight, item.Rows.Length);
+            for (int row = 0; row < rows && y + row < itemLimit; row++)
+            {
+                string line = item.Rows[row];
+                for (int col = 0; col < line.Length && col < RailIconWidth; col++)
+                {
+                    char glyph = line[col];
+                    if (glyph != ' ')
+                    {
+                        buffer.SetRune(x + col, y + row, new System.Text.Rune(glyph), iconStyle);
+                    }
+                }
+            }
         }
 
         if (state.HasUpdate)
         {
-            buffer.SetText(x, rect.Bottom - 1, UpdateGlyph, UpdateStyle);
+            buffer.SetText(x + 1, rect.Bottom - 1, UpdateGlyph, UpdateStyle);
         }
     }
 
@@ -653,8 +744,8 @@ public static class ShellSidebarView
 
         int innerX = side == SidebarSide.Right ? rect.X + 1 : rect.X;
         int innerWidth = Math.Max(1, rect.Width - 1);
-        int offset = Math.Max(0, (rect.Width - 1) / 2);
-        x = Math.Min(innerX + offset, innerX + innerWidth - 1);
+        int offset = Math.Max(0, (innerWidth - RailIconWidth + 1) / 2);
+        x = Math.Min(innerX + offset, Math.Max(innerX, innerX + innerWidth - RailIconWidth));
         return x >= innerX;
     }
 

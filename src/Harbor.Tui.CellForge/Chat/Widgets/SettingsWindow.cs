@@ -69,6 +69,7 @@ public sealed class SettingsWindow
     private static readonly string[] ShellPresetChoices = [.. UiSettings.ShellPresetChoices];
     private static readonly string[] SidebarSideChoices = [.. UiSettings.SidebarSideChoices];
     private static readonly string[] PanelsPlacementChoices = [.. UiSettings.PanelsPlacementChoices];
+    private static readonly string[] PanelSideChoices = [.. UiSettings.PanelSideChoices];
     private static readonly string[] MascotChoices = [.. UiSettings.MascotChoices];
     private static readonly string[] MascotCandidateChoices = [.. MascotPack.CandidateChoices];
     private static readonly string[] QuipChoices = [.. UiSettings.QuipChoices];
@@ -83,8 +84,28 @@ public sealed class SettingsWindow
         "panelsPlacement",
         "Placement",
         ControlKind.Choice,
-        "Where the single active panel opens: Right dock or Full page · stable across resizes",
+        "Where the single active panel opens: side dock or Full page · stable across resizes",
         PanelsPlacementChoices);
+
+    private static readonly Control PanelSideControl = new(
+        "panelSide",
+        "Panel side",
+        ControlKind.Choice,
+        "Dock the active panel on the left or right edge of the workspace · applies live",
+        PanelSideChoices);
+
+    private static readonly Control PanelDockWidthControl = new(
+        "panelDockWidth",
+        "Panel width",
+        ControlKind.Number,
+        "Panel dock width in columns (22..80, 0 = auto) · Enter edits inline; drag the dock border");
+
+    private static readonly Control[] PanelLayoutControls =
+    [
+        PanelsPlacementControl,
+        PanelSideControl,
+        PanelDockWidthControl,
+    ];
 
     private static readonly Category[] CategoryDefinitions =
     [
@@ -863,10 +884,8 @@ public sealed class SettingsWindow
     private void RefreshPanelControls()
     {
         _cachedPanels = _context.Panels;
-        var controls = new List<Control>(1 + (_cachedPanels.Count * 2))
-        {
-            PanelsPlacementControl,
-        };
+        var controls = new List<Control>(PanelLayoutControls.Length + (_cachedPanels.Count * 2));
+        controls.AddRange(PanelLayoutControls);
         foreach (SettingsPanelOption panel in _cachedPanels)
         {
             controls.Add(new Control(
@@ -897,15 +916,16 @@ public sealed class SettingsWindow
 
         if (_cachedPanels.Count == 0)
         {
-            return [new ControlGroup("Layout", [PanelsPlacementControl])];
+            return [new ControlGroup("Layout", PanelLayoutControls)];
         }
 
         int count = _cachedPanels.Count;
+        int layoutCount = PanelLayoutControls.Length;
         return
         [
-            new ControlGroup("Layout", [_panelControls[0]]),
-            new ControlGroup("Panels", _panelControls[1..(1 + count)]),
-            new ControlGroup("Shortcuts", _panelControls[(1 + count)..]),
+            new ControlGroup("Layout", PanelLayoutControls),
+            new ControlGroup("Panels", _panelControls[layoutCount..(layoutCount + count)]),
+            new ControlGroup("Shortcuts", _panelControls[(layoutCount + count)..]),
         ];
     }
 
@@ -1422,13 +1442,21 @@ public sealed class SettingsWindow
         if (_editingControl.Kind == ControlKind.Number)
         {
             string numberText = _draft.Trim();
+            bool panelWidth = _editingControl.Id == "panelDockWidth";
+            int min = panelWidth ? 0 : ShellChromeConfig.MinWidth;
+            int max = panelWidth ? ShellChromeConfig.MaxPanelWidth : ShellChromeConfig.MaxWidth;
             if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int width)
-                || width < ShellChromeConfig.MinWidth
-                || width > ShellChromeConfig.MaxWidth)
+                || width < min
+                || width > max
+                || (panelWidth && width is > 0 and < ShellChromeConfig.MinPanelWidth))
             {
-                _editError = _editingControl.Label + " must be between " +
-                    ShellChromeConfig.MinWidth.ToString(CultureInfo.InvariantCulture) + " and " +
-                    ShellChromeConfig.MaxWidth.ToString(CultureInfo.InvariantCulture);
+                _editError = panelWidth
+                    ? "Panel width must be 0 (auto) or between " +
+                      ShellChromeConfig.MinPanelWidth.ToString(CultureInfo.InvariantCulture) + " and " +
+                      ShellChromeConfig.MaxPanelWidth.ToString(CultureInfo.InvariantCulture)
+                    : _editingControl.Label + " must be between " +
+                      ShellChromeConfig.MinWidth.ToString(CultureInfo.InvariantCulture) + " and " +
+                      ShellChromeConfig.MaxWidth.ToString(CultureInfo.InvariantCulture);
                 return;
             }
 
@@ -1693,6 +1721,15 @@ public sealed class SettingsWindow
             "sidebarPreset" => current.WithShellPreset(value),
             "sidebarSide" => current with { SidebarSide = UiSettings.ParseSidebarSide(value) },
             "panelsPlacement" => current with { Panels = UiSettings.ParsePanelsPlacement(value) },
+            "panelSide" => current with { PanelSide = UiSettings.ParsePanelSide(value) },
+            "panelDockWidth" => current with
+            {
+                PanelWidth = int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsedPanelWidth)
+                    ? parsedPanelWidth <= 0
+                        ? 0
+                        : ShellChromeConfig.ClampPanelWidth(parsedPanelWidth)
+                    : current.PanelWidth,
+            },
             "mascot" => current with { Mascot = UiSettings.ParseMascot(value) },
             "mascotCandidate" => ApplyCandidate(current, value),
             "quips" => current with { Quips = UiSettings.ParseQuips(value) },
@@ -1754,6 +1791,8 @@ public sealed class SettingsWindow
             "contextSidebarWidth" => settings.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarCollapsed" => settings.ContextSidebarCollapsed ? "1" : "0",
             "panelsPlacement" => UiSettings.ToWire(settings.Panels),
+            "panelSide" => UiSettings.ToWire(settings.PanelSide),
+            "panelDockWidth" => settings.PanelWidth.ToString(CultureInfo.InvariantCulture),
             "mascot" => UiSettings.ToWire(settings.Mascot),
             "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
             "quips" => UiSettings.ToWire(settings.Quips),
@@ -1833,6 +1872,8 @@ public sealed class SettingsWindow
             "contextSidebarWidth" => UiSettings.Default.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
             "contextSidebarCollapsed" => UiSettings.Default.ContextSidebarCollapsed ? "1" : "0",
             "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
+            "panelSide" => UiSettings.ToWire(UiSettings.Default.PanelSide),
+            "panelDockWidth" => UiSettings.Default.PanelWidth.ToString(CultureInfo.InvariantCulture),
             "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),
             "mascotCandidate" => NormalizeCandidate(UiSettings.Default.MascotCandidate),
             "quips" => UiSettings.ToWire(UiSettings.Default.Quips),
@@ -2099,7 +2140,8 @@ public sealed class SettingsWindow
         string value = ActiveValue(control);
         string displayValue = control.Id switch
         {
-            "panelsPlacement" => UiSettings.PanelsPlacementLabel(value),
+            "panelsPlacement" => UiSettings.PanelsPlacementLabel(value, _controller.Current.PanelSide),
+            "panelDockWidth" => value == "0" ? "auto" : value,
             "mascotCandidate" => MascotCandidateLabel(value),
             _ => value,
         };

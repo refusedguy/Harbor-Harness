@@ -203,6 +203,97 @@ public sealed class ShellMouseInteractionTests
     }
 
     [Test]
+    public async Task PanelDock_DragBorderResizesPersistsAndSideSwitchKeepsPanel()
+    {
+        const int cols = 140, rows = 40;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
+        Sync(rig, cols, rows);
+
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.RightId);
+        await Assert.That(dock.Rect.Width).IsEqualTo(40);
+        int border = dock.Rect.X;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, border - 8, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, EngineInput.MouseButton.Left, border - 8, 5);
+        Sync(rig, cols, rows);
+
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Rect.Width).IsEqualTo(48);
+        await Assert.That(rig.Runner.Settings.Controller.Current.PanelWidth).IsEqualTo(48);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"])
+            .IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Screen.ShellChatRect.Width).IsEqualTo(cols - 28 - 48);
+
+        // A live side change reattaches the same panel on the left edge.
+        _ = rig.Runner.Settings.Controller.Update(
+            rig.Runner.Settings.Controller.Current with { PanelSide = SidebarSide.Left });
+        Sync(rig, cols, rows);
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Id).IsEqualTo(CellForgeDockPanel.LeftId);
+        await Assert.That(dock.Placement).IsEqualTo(TuiPanelPlacement.Left);
+        await Assert.That(dock.Rect.X).IsEqualTo(28);
+        await Assert.That(dock.Rect.Width).IsEqualTo(48);
+        await Assert.That(rig.Screen.ShellChatRect.X).IsEqualTo(28 + 48);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("diagnostics");
+
+        // The left dock drags from its chat-facing right border.
+        int leftBorder = dock.Rect.Right - 1;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, leftBorder, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, leftBorder + 6, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, EngineInput.MouseButton.Left, leftBorder + 6, 5);
+        Sync(rig, cols, rows);
+        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        await Assert.That(dock.Rect.Width).IsEqualTo(54);
+        await Assert.That(rig.Runner.Settings.Controller.Current.PanelWidth).IsEqualTo(54);
+        await Assert.That(rig.Screen.ShellChatRect.Width).IsEqualTo(cols - 28 - 54);
+    }
+
+    [Test]
+    public async Task WelcomeStage_StaysReadableBesideSidebarAndOpenPanel_AndRecoversOnClose()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        Sync(rig, cols, rows);
+        var renderer = new ReplFrameRenderer(rig.Runner);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        var stage = rig.Screen.Timeline.Stage;
+        await Assert.That(stage.LastLayout.IsValid).IsTrue();
+        int unsqueezedCard = stage.LastLayout.Card.Width;
+
+        rig.Runner.OpenShellPanel("help", toggle: false);
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        await Assert.That(stage.LastLayout.IsValid).IsTrue();
+        await Assert.That(stage.LastLayout.Card.Width)
+            .IsGreaterThanOrEqualTo(Harbor.Tui.CellForge.Welcome.WelcomeInputCard.MinimumCardWidth);
+        await Assert.That(stage.InputCard.LastLogoPaint.Width).IsGreaterThanOrEqualTo(stage.LastLayout.Card.Width);
+        string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).Contains("Ask anything");
+        await Assert.That(stage.LastLayout.Card.Right).IsLessThanOrEqualTo(rig.Screen.ShellChatRect.Right);
+
+        // Dragging the dock border wider keeps the welcome stage inside chat.
+        CellForgeDockPanel dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
+        int border = dock.Rect.X;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, EngineInput.MouseButton.Left, border, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, EngineInput.MouseButton.Left, border - 8, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, EngineInput.MouseButton.Left, border - 8, 5);
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        await Assert.That(stage.LastLayout.IsValid).IsTrue();
+        await Assert.That(stage.LastLayout.Card.Right).IsLessThanOrEqualTo(rig.Screen.ShellChatRect.Right);
+        await Assert.That(rig.Screen.ShellChatRect.Width).IsGreaterThanOrEqualTo(ShellChromeConfig.MinChatColumns);
+
+        _ = rig.Runner.TryCloseShellPanel();
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        await Assert.That(stage.LastLayout.IsValid).IsTrue();
+        await Assert.That(stage.LastLayout.Card.Width).IsGreaterThanOrEqualTo(unsqueezedCard);
+    }
+
+    [Test]
     public async Task TabContextMenu_CloseAllClosesEveryTab_AndPaintShowsItems()
     {
         const int cols = 108, rows = 34;
