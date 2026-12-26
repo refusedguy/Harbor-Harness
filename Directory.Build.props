@@ -33,7 +33,7 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
 
     <!-- Versioning: the literal is the dev/dry-run fallback; release.yml passes -p:Version=<tag> for tagged builds, and assembly/file versions derive from Version. -->
-    <Version>0.9.1</Version>
+    <Version>0.10.0</Version>
     <AssemblyVersion>$(Version).0</AssemblyVersion>
     <FileVersion>$(Version).0</FileVersion>
     <Authors>Harbor Contributors</Authors>

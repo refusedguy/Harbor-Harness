@@ -1,3 +1,28 @@
+## [0.10.0] - 2026-12-26
+
+### W16 CellForge shell
+
+- Restored the collapsible right CONTEXT sidebar (session, cwd, model/agent, tokens/cache, files, LSP/MCP, plugin slots) with a 3D mascot dock; drag 22–40 columns, double-click or `Ctrl+Shift+B` to collapse to a compact `CTX` rail.
+- Left sidebar is sessions-only: the permanent panel list is removed. Panels open from `Ctrl+P` (`Panels` group), `/panels` picker, `Ctrl+Shift+D`, rail `⊞`, and stable per-panel shortcuts.
+- `Ctrl+P` is a grouped OpenCode-style palette (`Panels` / `Workspace` / `App`) with aligned title/detail/shortcut columns and no repeated category per row; search keeps matching sections grouped by best match.
+- `Ctrl+P → Keybindings` shows a grouped, concise key/action reference (`Navigation`, `Panels`, `Sessions`, `Models & Auth`, `Settings & App`).
+- `Settings → Panels`: global placement (`Auto` / `Right dock` / `Full page`), per-panel enable toggles, shortcut capture/remap/reset, and an inline 80/108/140 layout preview; edits apply live.
+- One active panel at a time; `open` marks only the painted winner. `Esc` closes only the focused panel, dead shell `Ctrl+Up/Down` resize removed, stale launcher hints fixed.
+- Collapsed 5-column rail uses clean single-cell Unicode glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`) centered in the rail; the permanent `Drag border · Ctrl+B` footer hint is gone and hints stay contextual + honor `hints=false`.
+- Unified `/model` picker with prices, `FREE` filter and provider rail; `/providers` auth overlay with masked key entry, action row and saved/error states; grouped sessions picker.
+
+### Auto-updater, About and update indicator
+
+- `Ctrl+P → About` shows version, author, MIT license, repository/releases URLs, install path/platform/RID, and live update state (last check, latest version, errors) with Check now / Install actions.
+- Automatic background check against GitHub Releases (non-blocking, offline/failure safe). When a newer release with a matching asset is available, the app applies it through the installed `dist/install.sh` / `dist/install.ps1` (verify SHA256SUMS, stop service/app, backup, atomic swap, smoke, restart, rollback) and refreshes About; `HARBOR_UPDATE_DISABLED`, `HARBOR_UPDATE_AUTO_APPLY`, `HARBOR_UPDATE_API`, `HARBOR_UPDATE_SCRIPT` override behavior.
+- Light update indicator: `↑ Update available vX.Y.Z` row at the bottom of the expanded sidebar and a pinned bottom-left centered `↑` in the collapsed rail; click/Enter opens About.
+- `dist/install.sh` (POSIX sh, Linux/macOS) and `dist/install.ps1` (Windows PowerShell 5.1/7) gained `--update`/`-Update` and `--uninstall`/`-Uninstall` (`--purge`/`-Purge`) with feature parity; release archives now ship both scripts beside the binary, and user config under `~/.harbor` is preserved unless purged.
+
+### CI speed
+
+- CI wall on warm dev runs reduced from 6m36s to ~3m33–3m45s: sample build no longer poisons the analyzer cache (`compile` 149s → 27s), build-output cache trimmed (copied bin XML/Generated/runtimes excluded; native runtime assets relinked from NuGet), direct NativeAOT publish with preinstalled toolchain reuse, fast artifact compression, shard rebalance, and background build gates.
+- Guarded skip of no-op Restore and cache Save; workflow/docs-only changes skip compile; cold `workflow_dispatch` comparison-base fix.
+
 ## [Unreleased]
 ### #1821 — события в тестах собирает один конструктор, а не 1012 ручных вызовов
 
