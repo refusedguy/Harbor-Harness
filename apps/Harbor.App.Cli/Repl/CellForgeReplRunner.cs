@@ -967,9 +967,24 @@ internal sealed class CellForgeReplRunner(
                 Screen.ShellConfig.ShowHints,
                 Screen.ShellConfig.Side);
             if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
-                && hit.Id.Length > 0)
+                && hit.Id.Length > 0
+                && IsOpenTab(hit.Id))
             {
                 TabContextMenu.Show(hit.Id, mouse.Column, mouse.Row);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsOpenTab(string sessionId)
+    {
+        ImmutableArray<SessionTab> tabs = _replStore.State.Chat.TabStrip.Tabs;
+        for (int i = 0; i < tabs.Length; i++)
+        {
+            if (string.Equals(tabs[i].SessionId.Value, sessionId, StringComparison.Ordinal))
+            {
                 return true;
             }
         }
@@ -2860,7 +2875,8 @@ internal sealed class CellForgeReplRunner(
                     continue;
                 }
 
-                bool unread = strip.Find(SessionId.Create(session.Id))?.HasUnread == true;
+                SessionTab? openTab = strip.Find(SessionId.Create(session.Id));
+                bool unread = openTab?.HasUnread == true;
                 SessionPickerStatus status = SessionRowProjection.ResolveStatus(
                     session.Status,
                     active,
@@ -2872,7 +2888,8 @@ internal sealed class CellForgeReplRunner(
                     active,
                     _pinnedSessionIds.Contains(session.Id),
                     status,
-                    now));
+                    now,
+                    openTab is not null));
             }
         }
         else
@@ -2907,7 +2924,8 @@ internal sealed class CellForgeReplRunner(
                     }
 
                     bool active = string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal);
-                    bool unread = strip.Find(session.SessionId)?.HasUnread == true;
+                    SessionTab? openTab = strip.Find(session.SessionId);
+                    bool unread = openTab?.HasUnread == true;
                     SessionPickerStatus status = active && awaiting
                         ? SessionPickerStatus.Permission
                         : active && running
@@ -2923,7 +2941,8 @@ internal sealed class CellForgeReplRunner(
                         active,
                         _pinnedSessionIds.Contains(session.SessionId.Value),
                         false,
-                        status));
+                        status,
+                        openTab is not null));
                 }
             }
         }
@@ -2941,7 +2960,8 @@ internal sealed class CellForgeReplRunner(
                 "now",
                 string.Empty,
                 IsActive: true,
-                StatusKind: activeStatus));
+                StatusKind: activeStatus,
+                IsOpenTab: IsOpenTab(activeId)));
         }
 
         if (sessions.Count > 1)

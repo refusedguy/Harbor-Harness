@@ -23,7 +23,7 @@ public enum TabContextAction : byte
 public sealed class TabContextMenu
 {
     /// <summary>Fixed menu width in columns.</summary>
-    public const int MenuWidth = 17;
+    public const int MenuWidth = 18;
 
     /// <summary>Fixed menu height in rows (border plus three actions).</summary>
     public const int MenuHeight = 5;

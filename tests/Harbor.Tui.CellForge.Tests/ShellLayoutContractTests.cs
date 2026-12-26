@@ -373,7 +373,7 @@ public class ShellLayoutContractTests
         var state = new ShellSidebarState(
             Sessions:
             [
-                new ShellSessionRow("s1", "First session", "1h", IsActive: true),
+                new ShellSessionRow("s1", "First session", "1h", IsActive: true, IsOpenTab: true),
                 new ShellSessionRow("s2", "Second session", "2h"),
             ]);
         var rect = new Rect(0, 0, 28, 12);
@@ -398,6 +398,13 @@ public class ShellLayoutContractTests
             rect, ShellSidebarDisplayMode.Expanded, state, 4, 4);
         await Assert.That(rowHit.Zone).IsEqualTo(ShellSidebarZone.Session);
         await Assert.That(rowHit.Id).IsEqualTo("s1");
+
+        // A session that is not an open tab has no close affordance.
+        await Assert.That(buffer.Get(closeCol, 5).Rune).IsEqualTo((int)' ');
+        ShellSidebarHit closedRowClose = ShellSidebarView.HitTest(
+            rect, ShellSidebarDisplayMode.Expanded, state, closeCol, 5);
+        await Assert.That(closedRowClose.Zone).IsEqualTo(ShellSidebarZone.Session);
+        await Assert.That(closedRowClose.Id).IsEqualTo("s2");
     }
 
     [Test]

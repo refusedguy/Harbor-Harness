@@ -259,7 +259,8 @@ public sealed record ShellSessionRow(
     bool IsActive = false,
     bool IsPinned = false,
     bool IsDirty = false,
-    SessionPickerStatus StatusKind = SessionPickerStatus.None);
+    SessionPickerStatus StatusKind = SessionPickerStatus.None,
+    bool IsOpenTab = false);
 
 /// <summary>A panel row rendered by the shell sidebar.</summary>
 public sealed record ShellPanelRow(
@@ -850,8 +851,11 @@ public static class ShellSidebarView
                             : DimStyle;
             rows.Add(new Row(y, text, style,
                 new ShellSidebarHit(ShellSidebarZone.Session, i, session.Id, navIndex),
-                selected, false,
-                CloseHit: new ShellSidebarHit(ShellSidebarZone.SessionClose, i, session.Id, navIndex)));
+                selected,
+                false,
+                CloseHit: session.IsOpenTab
+                    ? new ShellSidebarHit(ShellSidebarZone.SessionClose, i, session.Id, navIndex)
+                    : default));
             y++;
         }
 
@@ -944,7 +948,7 @@ public static class ShellSidebarView
         for (int i = 0; i < shown; i++)
         {
             ShellSessionRow tab = tabs[i];
-            string label = tab.Title.Length > 14 ? tab.Title[..13] + "…" : tab.Title;
+            string label = tab.Title.Length > 15 ? tab.Title[..14] + "…" : tab.Title;
             string text = (tab.IsActive ? "▌ " : "  ") + label + " ×";
             if (i > 0)
             {

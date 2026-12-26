@@ -1363,6 +1363,23 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // the next frame takes the conservative full-scan path.
         host._replStore.DamageAll();
 
+        if (host.TabContextMenu.Visible)
+        {
+            if (host.TabContextMenu.HandleKey(key, out TabContextAction? tabAction))
+            {
+                if (tabAction is { } chosen)
+                {
+                    host.ExecuteTabContextAction(chosen);
+                }
+                else
+                {
+                    host._wake.Writer.TryWrite(null);
+                }
+            }
+
+            return;
+        }
+
         if (host.ModelPicker.Visible)
         {
             if (host.ModelPicker.HandleKey(key))
@@ -1407,23 +1424,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             if (host.ContextBreakdown.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
-            }
-
-            return;
-        }
-
-        if (host.TabContextMenu.Visible)
-        {
-            if (host.TabContextMenu.HandleKey(key, out TabContextAction? tabAction))
-            {
-                if (tabAction is { } chosen)
-                {
-                    host.ExecuteTabContextAction(chosen);
-                }
-                else
-                {
-                    host._wake.Writer.TryWrite(null);
-                }
             }
 
             return;

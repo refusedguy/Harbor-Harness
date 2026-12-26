@@ -180,7 +180,8 @@ public static class SessionRowProjection
         bool isActive,
         bool isPinned,
         SessionPickerStatus status,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool isOpenTab = false)
     {
         string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title.Trim();
         return new ShellSessionRow(
@@ -191,7 +192,8 @@ public static class SessionRowProjection
             isActive,
             isPinned,
             session.GitIsDirty,
-            status);
+            status,
+            isOpenTab);
     }
 
     private static bool Contains(string? value, string query) =>
