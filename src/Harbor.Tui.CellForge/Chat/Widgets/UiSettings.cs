@@ -144,7 +144,7 @@ public sealed record UiSettings(
     public string ShortcutForPanel(string id) =>
         EffectivePanelShortcuts.TryGetValue(id, out string? chord) && chord.Length > 0
             ? chord
-            : PanelShortcuts.DefaultFor(id);
+            : global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(id);
 
     /// <summary>Enables or disables a panel id; empty sets normalize back to the default null.</summary>
     public UiSettings WithPanelEnabled(string id, bool enabled)
@@ -186,8 +186,8 @@ public sealed record UiSettings(
 
         string trimmed = chord?.Trim() ?? string.Empty;
         if (trimmed.Length == 0
-            || !PanelShortcuts.TryNormalize(trimmed, out string normalized)
-            || string.Equals(normalized, PanelShortcuts.DefaultFor(panelId), StringComparison.Ordinal))
+            || !global::Harbor.Tui.CellForge.Panels.PanelShortcuts.TryNormalize(trimmed, out string normalized)
+            || string.Equals(normalized, global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(panelId), StringComparison.Ordinal))
         {
             _ = shortcuts.Remove(panelId);
         }
