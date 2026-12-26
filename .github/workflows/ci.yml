@@ -205,6 +205,12 @@ env:
   NUGET_CERT_REVOCATION_MODE: offline
   MSBuildEnableWorkloadResolver: false
   DOTNET_gcServer: 1
+  # The NuGet global-packages folder is pinned (#1927): restored obj files
+  # carry absolute paths into it, so the build-output cache key names it.
+  # The full-solution NuGet cache is owned by the build job: access goes
+  # through ./.github/actions/nuget-cache so every job uses the same key,
+  # non-build jobs restore it read-only, and only build can save it.
+  NUGET_PACKAGES: /home/runner/.nuget/packages
 
 jobs:
   changes:
@@ -709,8 +715,13 @@ jobs:
         uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "11.0.x"
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+      # The full-solution NuGet cache is owned by the build job. This lane
+      # restores that key read-only and never writes it.
+      - name: Restore the full NuGet cache (read-only)
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
       - name: Restore the solution (the resolved package graph, no build)
         run: |
           dotnet restore Harbor.slnx
@@ -988,15 +999,6 @@ jobs:
       # build/_build.fallout. To put the gate back on, delete this env block: the
       # value is the only thing that turns it off.
       HarborArchGate: 'false'
-      # The NuGet global-packages folder is PINNED (#1927). The restored
-      # obj/*.csproj.nuget.g.props and obj/project.assets.json carry
-      # ABSOLUTE paths into it, so a cached build is only valid for the
-      # folder it was built against. The value IS the runner default
-      # (/home/runner/.nuget/packages), written down explicitly so that the
-      # cache key and the restore agree by construction — and it is part of
-      # the key, so a runner that moves the folder gets a cold build
-      # instead of a wrong one.
-      NUGET_PACKAGES: /home/runner/.nuget/packages
       # ── THE BUILD-OUTPUT CACHE'S PATH LIST: ONE COPY (#2107) ────────────
       #
       # The cache's VERSION is a hash of the `path` input, and the restore
@@ -1107,7 +1109,6 @@ jobs:
           fetch-depth: 1
 
       - name: Setup .NET 11
-        id: setup-dotnet
         uses: actions/setup-dotnet@v6
         with:
           # Pinned to the exact SDK, not "11.0.x". global.json asks for
@@ -1121,8 +1122,18 @@ jobs:
           # 2026-12-08).
           dotnet-version: "11.0.101"
           skip-lts-prepass: true
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+
+      # The build job is the single writer of the full-solution NuGet cache:
+      # it restores the shared key here and saves a fresh entry after a
+      # successful compile below. AOT, pack, test-packages and the advisory
+      # shadow job restore the same key read-only, so their smaller package
+      # sets can never overwrite the full build cache.
+      - name: Restore the full NuGet cache (read-only)
+        id: nuget-cache-restore
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
 
       # ── The build-output cache (issue #1927) ──────────────────────────────
       #
@@ -1409,9 +1420,11 @@ jobs:
       # props/targets, the solution, the SDK pin, a NuGet config or a lock
       # file. When none of those differs from the cached base, the restored
       # obj/ tree already carries the assets the base restored with and the
-      # Restore target is an ~8 s up-to-date check. The NuGet package cache
-      # must have restored too: without it Restore is what downloads the
-      # packages (skip it and the compile fails NETSDK1064).
+      # Restore target is an ~8 s up-to-date check. Skipping Restore is only
+      # safe when the restored NuGet cache holds every package folder named
+      # by every obj/project.assets.json .libraries entry, so
+      # build/verify-nuget-cache.py checks that inventory first and forces a
+      # full Restore when anything is missing.
       #
       # The decision is made BEFORE the mtime normalisation. When a restore
       # is due it runs here, and the normaliser then stamps everything the
@@ -1427,22 +1440,46 @@ jobs:
         run: |
           set -uo pipefail
           skip_restore=false
+          reason=""
           key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          nuget_key="${{ steps.nuget-cache-restore.outputs.cache-matched-key }}"
           base="${key##*-}"
-          if [ -n "$key" ] && [ "${{ steps.setup-dotnet.outputs.cache-hit }}" = "true" ]; then
+          if [ -z "$key" ]; then
+            reason="no build-output cache entry matched"
+          elif [ -z "$nuget_key" ]; then
+            reason="no full NuGet cache entry matched"
+          else
             # The checkout is shallow: fetch the cached base commit so the
             # diff below can resolve it. normalize-mtimes later resolves the
             # same commit for the stamping.
             if ! git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
               git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
             fi
-            if changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
-              if ! printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+            if ! changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
+              reason="cannot diff the tree against cached base ${base}"
+            elif printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+              reason="restore inputs changed from cached base ${base}"
+            else
+              if inventory="$(python3 build/verify-nuget-cache.py --nuget "$NUGET_PACKAGES" 2>&1)"; then
                 skip_restore=true
+                reason="$inventory"
+              else
+                reason="$inventory"
+                echo "::warning::forcing a full Restore because the restored NuGet cache is incomplete: ${reason}"
+                {
+                  echo "### NuGet cache inventory check"
+                  echo
+                  echo "skip_restore forced to \`false\`."
+                  echo
+                  echo "\`\`\`text"
+                  printf '%s\n' "$reason"
+                  echo "\`\`\`"
+                } >> "$GITHUB_STEP_SUMMARY"
               fi
             fi
           fi
           echo "skip_restore=${skip_restore}"
+          echo "reason=${reason}"
           echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
 
       - name: Restore the solution when restore inputs changed
@@ -1733,12 +1770,19 @@ jobs:
           echo "run=${run}" >> "$GITHUB_OUTPUT"
           echo "compile input changed: ${run}"
 
-      - name: Restore the sample project outside Harbor.slnx when its assets are missing
+      # Restore the sample when its assets are missing or name packages absent
+      # from the restored NuGet folder. HarborReferenceTrimmer matches the
+      # solution compile and sample-build asset graphs.
+      - name: Restore the sample project outside Harbor.slnx when its assets are missing or incomplete
         shell: bash
+        env:
+          HarborReferenceTrimmer: 'true'
         run: |
-          if [ ! -f samples/designsystem-consumer/obj/project.assets.json ]; then
-            dotnet restore samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj \
-              -p:SolutionDir="$GITHUB_WORKSPACE/"
+          set -uo pipefail
+          sample="samples/designsystem-consumer/Harbor.Samples.DesignSystemConsumer.csproj"
+          assets="samples/designsystem-consumer/obj/project.assets.json"
+          if [ ! -f "$assets" ] || ! python3 build/verify-nuget-cache.py --nuget "$NUGET_PACKAGES" "$assets" >/dev/null 2>&1; then
+            dotnet restore "$sample" -p:SolutionDir="$GITHUB_WORKSPACE/"
           fi
 
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
@@ -1749,13 +1793,50 @@ jobs:
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
           HARBOR_BINLOG_PATH: ${{ inputs.capture_binlog == true && format('{0}/msbuild-build.binlog', runner.temp) || '' }}
         run: |
+          set -uo pipefail
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
-          if [ "${{ steps.restore-inputs.outputs.skip_restore }}" = "true" ]; then
+          skip_restore="${{ steps.restore-inputs.outputs.skip_restore }}"
+          compile_log="$RUNNER_TEMP/harbor-compile.log"
+          compile() {
+            local args=("$@")
+            set +e
+            bash build/build.sh Compile --configuration Release "${args[@]}" 2>&1 | tee "$compile_log"
+            local rc=${PIPESTATUS[0]}
+            set -e
+            return "$rc"
+          }
+          if [ "$skip_restore" = "true" ]; then
             echo "Restore inputs are unchanged from the cached base; skipping the Restore target."
           else
             echo "Restore already ran before the mtime normalisation; skipping the Restore target."
           fi
-          bash build/build.sh Compile --configuration Release --skip Restore
+          rc=0
+          compile --skip Restore || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            exit 0
+          fi
+          if [ "$skip_restore" != "true" ]; then
+            exit "$rc"
+          fi
+          if ! grep -Eq 'error NETSDK1064: Package .+ was not found' "$compile_log"; then
+            exit "$rc"
+          fi
+          if grep -Eq 'error (CS|MSB|NU|RS|RT|HARCH)[0-9]*:' "$compile_log"; then
+            echo "Compile failed with NETSDK1064 alongside another error class; not retrying."
+            exit "$rc"
+          fi
+          missing="$(grep -E 'error NETSDK1064: Package .* was not found' "$compile_log" | sed -E 's/^.*error NETSDK1064: //' | sort -u | sed -n '1,3p' | paste -sd ';' - || true)"
+          retry_command="ContinuousIntegrationBuild=true bash build/build.sh Compile --configuration Release"
+          {
+            echo "### Compile retry after NETSDK1064"
+            echo
+            echo "restore_retry=1"
+            echo "missing_package=${missing:-unknown}"
+            echo "reason=NETSDK1064 after Restore was skipped: the restored NuGet cache lacked a package named by project.assets.json"
+            echo "retry_command=${retry_command}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Compile failed with NETSDK1064 after Restore was skipped (${missing:-unknown}); retrying once with full Restore."
+          ContinuousIntegrationBuild=true bash build/build.sh Compile --configuration Release 2>&1 | tee "$compile_log"
 
       # #2540 — the sample project that is NOT a row of Harbor.slnx.
       #
@@ -2714,6 +2795,27 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # ── Save the full NuGet package cache ────────────────────────────────
+      #
+      # The build job is the single writer of the full-solution NuGet cache.
+      # A cache entry is immutable, so this saves the key for THIS commit only
+      # when the compile ran and succeeded (and either rebuilt something or
+      # ran a real Restore), the event is a dev/master push or a manual
+      # dispatch, and the exact commit key was not restored already. PR lanes
+      # never write; the prune step below keeps one entry per branch.
+      - name: Save the full NuGet package cache (build owner; dev/master pushes and manual runs)
+        id: nuget-cache-save
+        if: >-
+          !cancelled() && steps.compile.outcome == 'success' &&
+          (steps.compiled.outputs.changed == 'true' || steps.restore-inputs.outputs.skip_restore == 'false') &&
+          steps.nuget-cache-restore.outputs.cache-hit != 'true' &&
+          ((github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'))
+          || github.event_name == 'workflow_dispatch')
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: save
+          packages-path: ${{ env.NUGET_PACKAGES }}
+
       # ── Save the build outputs ────────────────────────────────────────────
       #
       # The PULL REQUEST lane never writes. A pull request would create one
@@ -2809,6 +2911,47 @@ jobs:
           done < "$all_ids"
           rm -f "$all_ids"
 
+      - name: Prune older full NuGet caches for this branch
+        if: >-
+          !cancelled() && steps.nuget-cache-save.outcome == 'success' &&
+          ((github.event_name == 'push' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/master'))
+          || github.event_name == 'workflow_dispatch')
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          prefix="${{ steps.nuget-cache-restore.outputs.prefix }}"
+          current="${{ steps.nuget-cache-restore.outputs.key }}"
+          scope="refs/heads/${{ github.ref_name }}"
+          echo "pruning older NuGet caches in ${scope} with prefix ${prefix} (keeping ${current})"
+          all_ids="$(mktemp)"
+          page=1
+          while [ "$page" -le 20 ]; do
+            body="$(curl -fsSL --max-time 60 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/caches?per_page=100&page=$page")" || break
+            printf '%s' "$body" | jq -r --arg prefix "$prefix" --arg scope "$scope" --arg current "$current" '
+              .actions_caches[]
+              | select(.ref == $scope and (.key | startswith($prefix)) and .key != $current)
+              | .id' >> "$all_ids"
+            [ "$(printf '%s' "$body" | jq '.actions_caches | length')" -lt 100 ] && break
+            page=$((page + 1))
+          done
+          while IFS= read -r id; do
+            [ -n "$id" ] || continue
+            if curl -fsSL --max-time 60 -X DELETE \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GITHUB_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null; then
+              echo "deleted NuGet cache entry ${id}"
+            else
+              echo "::warning::failed to delete NuGet cache entry ${id}"
+            fi
+          done < "$all_ids"
+          rm -f "$all_ids"
+
   # ── pack ───────────────────────────────────────────────────────────────────
   #
   # The packaging work, split out of the `build` job so that it runs IN
@@ -2874,8 +3017,15 @@ jobs:
           # different SDK band would resolve a different graph.
           dotnet-version: "11.0.101"
           skip-lts-prepass: true
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+
+      # The full-solution NuGet cache is owned by the build job. This lane
+      # restores the same key read-only; on a cache miss its own restore
+      # downloads into the runner-local folder and never saves a partial cache.
+      - name: Restore the full NuGet cache (read-only)
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
 
       # The pack job's slice of the build output. It does NOT download the
       # shards' slices: the pack does not need the test projects' outputs,
@@ -2885,31 +3035,28 @@ jobs:
         with:
           name: pack-inputs
 
-      # THE RESTORE, AND WHY IT CANNOT BE THE BUILD JOB'S
-      # ---------------------------------------------------
+      # THE RESTORE, AND WHY IT STILL RUNS WITH THE FULL NUGET CACHE
+      # -------------------------------------------------------------
       # `dotnet pack --no-build` implies `--no-restore` (documented: "Doesn't
       # build the project before packing. It also implicitly sets the
       # --no-restore flag"). So the pack job owns the restore, and it CANNOT
-      # borrow the build job's.
+      # borrow the build job's assets or project.nuget.cache files.
       #
-      # The measured failure of trying (run 39399787568): every project
-      # failed with
+      # The measured failure of the old partial cache (run 39399787568): every
+      # project failed with
       #   NETSDK1064: Package Microsoft.NET.ILLink.Tasks, version 10.0.13
       #   was not found.
-      # The reason is the NuGet cache, not the artifacts. `setup-dotnet`'s
-      # cache is an IMMUTABLE snapshot: when the key already exists, the
-      # post-job step cannot overwrite it. The build job's restore fetched
-      # the packages the CURRENT SDK adds implicitly (Microsoft.NET.ILLink.
-      # Tasks 10.0.13, for the trimmable projects) into its own cache
-      # directory, and that delta could not be written back into the cache
-      # the pack job later reads. The pack job therefore has the assets file
-      # (which names the package) and NOT the package.
+      # The reason was the NuGet cache, not the artifacts: setup-dotnet's
+      # immutable cache could hold only the package set of whichever job saved
+      # it first. The full-solution cache restored above is now owned by the
+      # build job and read-only here; on a cold base or a package-graph change
+      # the restore below downloads missing packages into this runner's local
+      # folder without writing a partial cache over the build key.
       #
-      # So the pack job restores for itself, and the restore must be a REAL
-      # restore: the artifact carries the build job's `project.nuget.cache`,
-      # and a restore whose dgSpec hash matches that file is a no-op — and a
-      # no-op does not download the missing package. Deleting the no-op
-      # cache forces the work.
+      # The restore must still be a REAL restore: the artifact carries the build
+      # job's `project.nuget.cache`, and a restore whose dgSpec hash matches
+      # that file is a no-op — and a no-op does not download a missing package.
+      # Deleting the no-op cache forces the work.
       #
       # Cost, measured in the build job's own restore: 109 projects restored
       # between 09:30:01 and 09:30:11 — about ten seconds with a warm
@@ -3531,8 +3678,12 @@ jobs:
         with:
           dotnet-version: "11.0.101"
           skip-lts-prepass: true
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Restore the full NuGet cache (read-only)
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
 
       - name: Keep Impact cache and history outside the checkout
         run: |
@@ -3902,7 +4053,6 @@ jobs:
       # The AOT publish must never execute the architecture suite inside a
       # build; the arch shard is the one execution.
       HarborArchGate: 'false'
-      NUGET_PACKAGES: /home/runner/.nuget/packages
       # Managed build outputs for the AOT recipe. The step after restore
       # removes the ILC native directories so every run recompiles from IL
       # and re-emits the ILC warnings the baseline gate compares.
@@ -3925,8 +4075,15 @@ jobs:
         uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "11.0.x"
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+
+      # The full-solution NuGet cache is owned by the build job. The AOT
+      # publish restores that key read-only; its smaller publish graph never
+      # saves a partial cache over the shared key.
+      - name: Restore the full NuGet cache (read-only)
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
 
       - name: Compute the AOT build-output cache key
         id: cache-key
@@ -4402,8 +4559,12 @@ jobs:
         uses: ./.github/actions/setup-dotnet
         with:
           dotnet-version: "11.0.x"
-          cache: true
-          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Restore the full NuGet cache (read-only)
+        uses: ./.github/actions/nuget-cache
+        with:
+          mode: restore
+          packages-path: ${{ env.NUGET_PACKAGES }}
 
       - name: Publish Harbor.App.Cli (self-contained, single-file, linux-x64)
         run: >-
