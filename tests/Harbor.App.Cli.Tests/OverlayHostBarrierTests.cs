@@ -25,7 +25,7 @@ public class OverlayHostBarrierTests
             KeyEvent.Char(new Rune('c'), KeyModifiers.Ctrl), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._lastIdleAbortMs).IsEqualTo(-1)
+        await Assert.That(rig.Runner.AbortGesture.LastIdlePressMs).IsEqualTo(-1)
             .Because("Ctrl+C is not a palette key and must not quit or arm the abort gesture beneath it");
         await Assert.That(rig.Composer.Buffer.SnapshotText()).IsEqualTo(string.Empty);
 

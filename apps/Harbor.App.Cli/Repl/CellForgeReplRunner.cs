@@ -688,6 +688,10 @@ internal sealed class CellForgeReplRunner(
     internal ThemeDirectoryWatcher? _themeDirectoryWatcher;
     private ReplInputLoop? _input;
     internal ReplInputLoop Input => _input ??= new ReplInputLoop(this);
+    private SessionPromptHistory? _promptHistory;
+    internal SessionPromptHistory PromptHistory => _promptHistory ??= new SessionPromptHistory(_composer);
+    private AbortGestureTracker? _abortGesture;
+    internal AbortGestureTracker AbortGesture => _abortGesture ??= new AbortGestureTracker();
     private ReplClickRouter? _clickRouter;
     internal ReplClickRouter ClickRouter => _clickRouter ??= new ReplClickRouter(this);
     private ReplAnnotateController? _annotate;
@@ -3524,11 +3528,6 @@ internal sealed class CellForgeReplRunner(
     /// afterwards are animated.</summary>
     internal bool _sidebarPolicyWasApplied;
 
-    // -1, NOT long.MinValue: TickCount64 is non-negative uptime ms, so
-    // `now − long.MinValue` overflows to a NEGATIVE value and the first idle
-    // Ctrl+C would satisfy the quit-window check immediately (CE-5 PTY-suite
-    // finding: paste scenario exited on the FIRST press with no hint).
-    internal long _lastIdleAbortMs = -1;
     internal bool _quitRequested;
     internal int? _slashExitCode;
 

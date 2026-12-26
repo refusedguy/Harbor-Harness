@@ -196,7 +196,7 @@ public class SessionUxTests
         await Assert.That(SystemLines(rig, "прерываю").Count).IsEqualTo(1);
         await Assert.That(rig.TestAgent.AbortRequests).IsEqualTo(1);
         await Assert.That(rig.Runner._quitRequested).IsFalse();
-        await Assert.That(rig.Runner._lastIdleAbortMs).IsEqualTo(-1);
+        await Assert.That(rig.Runner.AbortGesture.LastIdlePressMs).IsEqualTo(-1);
     }
 
     [Test]

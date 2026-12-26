@@ -1,6 +1,5 @@
 using System.Linq;
 using Harbor.Abstractions.Agents;
-using Harbor.Abstractions.Models.Identifiers;
 using Harbor.App.Cli.Repl.Commands;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
@@ -10,7 +9,6 @@ using Harbor.Ui.Framework.Rendering;
 using Harbor.Ui.Framework.Rendering.Input;
 using Harbor.Ui.Framework.State;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Tools.Builtin;
 using Microsoft.Extensions.Logging;
 // #436: same shared-name pins as Harbor.Tui.CellForge/GlobalUsings.cs — the
 // Rendering vocabulary keeps its historical meaning in this file; engine-typed
@@ -34,11 +32,13 @@ using EngineInput = Harbor.Tui.CellForge.Input;
 namespace Harbor.App.Cli.Repl;
 
 /// <summary>
-///     Key, paste and resize routing behind the CellForge REPL (G2 split of
-///     <see cref="CellForgeReplRunner"/>, issue #174): composer key resolution,
-///     the idle double-Ctrl+C quit gesture and prompt history. Mouse input is
-///     forwarded to <see cref="ReplClickRouter"/>. Stateless service — all
-///     mutable state stays on the runner and is reached through its internal
+///     Key and paste routing behind the CellForge REPL (G2 split of
+///     <see cref="CellForgeReplRunner"/>, issue #174): composer key resolution
+///     and the idle double-Ctrl+C quit gesture. Prompt history is owned by
+///     <see cref="SessionPromptHistory"/> and the quit gesture window by
+///     <see cref="AbortGestureTracker"/>. Mouse input is forwarded to
+///     <see cref="ReplClickRouter"/>. Stateless service — all mutable state
+///     stays on the runner's collaborators and is reached through internal
 ///     accessors, so the split moves code without moving behavior.
 /// </summary>
 internal sealed class ReplInputLoop(CellForgeReplRunner host)
@@ -51,28 +51,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// </summary>
     private const string JumpCommandTitle = "Jump";
 
-    /// <summary>Idle-Ctrl+C window for the «press again to quit» gesture.</summary>
-    private const long QuitGestureWindowMs = 2000;
-
     /// <summary>
     ///     #3617: the modal barriers as named key contexts. One instance per
     ///     loop; bindings are set once in the constructor and the contexts are
     ///     read-only from here on (rebind is a test/diagnostic concern).
     /// </summary>
     private readonly ReplModalKeyContexts _keyContexts = new();
-
-    /// <summary>
-    ///     #3111: durable, session-scoped prompt store. The composer owns the
-    ///     readline walk (draft save/restore), but its rail is in-memory and
-    ///     survives a session switch unchanged. This store is the session
-    ///     boundary: submits are recorded against the active <see cref="SessionId"/>
-    ///     and the rail is refilled from it whenever that id changes, so Up/Down
-    ///     can only ever recall prompts from the conversation being viewed.
-    /// </summary>
-    private readonly SessionPromptHistory _promptHistory = new();
-
-    /// <summary>Last session id the composer rail was populated for.</summary>
-    private string? _promptHistorySessionId;
 
     private async Task<bool> TryHandleShellSidebarKeyAsync(KeyEvent key, CancellationToken ct)
     {
@@ -218,7 +202,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // #3111: a session switch is observed on the next input event. Refill
         // the composer rail first, so the Up/Down in this very event walks the
         // prompts of the session it now belongs to (never the previous one).
-        SyncPromptHistoryForSession();
+        host.PromptHistory.Sync(host.SessionModel.Id);
         switch (evt.Kind)
         {
             case InputEventKind.Key:
@@ -1008,8 +992,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // #3111: record BEFORE SubmitAsync — it calls TakeText(), which
                 // clears the buffer. The text still in the buffer here is the
                 // exact line the user submitted, keyed to the live session.
-                host._lastIdleAbortMs = -1;
-                RecordSubmittedPrompt(_promptHistory, host.SessionModel.Id, host._composer.Buffer.SnapshotText());
+                host.AbortGesture.Reset();
+                host.PromptHistory.Record(host.SessionModel.Id, host._composer.Buffer.SnapshotText());
                 await host.Pipeline.SubmitAsync(ct).ConfigureAwait(false);
                 break;
 
@@ -1051,7 +1035,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             // #49 PR1: single cancellation ingress — the coordinator orders this
             // against any in-flight approval decision and unblocks its waiter.
-            host._lastIdleAbortMs = -1;
+            host.AbortGesture.Reset();
             host.Coordinator.RequestCancel(host.Agent);
             host.Pipeline.AbortAndRestoreQueuedToComposer(); // abort drops the queue but returns the newest payload to the composer (O7 #1176) — never sent after a kill
             host.NotifyMascotQuip(MascotQuipEvent.Abort);
@@ -1063,12 +1047,11 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (resolved == ChatAction.Abort)
         {
-            // The double-press window is the only timing this host still owns;
-            // the reducer has already decided this is an idle quit.
+            // The reducer has already decided this is an idle quit; the
+            // double-press window lives in the gesture tracker.
             long now = Environment.TickCount64;
-            if (!IsSecondPressWithinWindow(now, host._lastIdleAbortMs))
+            if (!host.AbortGesture.TryConfirmQuit(now))
             {
-                host._lastIdleAbortMs = now;
                 host.Bridge.AppendSystemLine("^C — ещё раз для выхода");
                 return;
             }
@@ -1077,67 +1060,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         }
 
         host._quitRequested = true;
-    }
-
-    /// <summary>
-    ///     The #49 PR1 double-press window as a pure predicate, so the timer
-    ///     decision is testable without a terminal. A negative
-    ///     <paramref name="lastPressMs"/> is the "no press yet" sentinel and
-    ///     never satisfies the window (CE-5: uptime arithmetic must not let the
-    ///     first Ctrl+C quit on its own).
-    /// </summary>
-    internal static bool IsSecondPressWithinWindow(long now, long lastPressMs) =>
-        lastPressMs >= 0 && now - lastPressMs <= QuitGestureWindowMs;
-
-    // ── #3111: session-scoped prompt history ────────────────────────────────
-
-    /// <summary>
-    ///     Rebinds the composer rail when the active session changed. Called
-    ///     on every input event so every switch path (palette, quick-switch
-    ///     chord, new session) is covered in one place — no edit to the switch
-    ///     manager itself. The rail is cleared first, so an unrecoverable
-    ///     prompt from the previous conversation cannot leak into the new one.
-    /// </summary>
-    private void SyncPromptHistoryForSession()
-    {
-        string sessionId = host.SessionModel.Id;
-        if (string.Equals(_promptHistorySessionId, sessionId, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _promptHistorySessionId = sessionId;
-        PopulatePromptHistory(host._composer, _promptHistory, sessionId);
-    }
-
-    /// <summary>
-    ///     Records a submitted line against its session. Trims like the
-    ///     composer rail does, so the two stay in step; blank lines are ignored
-    ///     by <see cref="SessionPromptHistory.Record" /> itself.
-    /// </summary>
-    internal static void RecordSubmittedPrompt(SessionPromptHistory store, string sessionId, string text) =>
-        store.Record(SessionId.Create(sessionId), text?.Trim());
-
-    /// <summary>
-    ///     Refills the composer's readline rail from the session store. Reads
-    ///     through <see cref="SessionPromptHistory.At" /> (index from newest)
-    ///     and pushes oldest-first, so the rail's newest entry is the last
-    ///     prompt submitted in this session — exactly what Up recalls first.
-    ///     Internal for the session-isolation behavior test.
-    /// </summary>
-    internal static void PopulatePromptHistory(ComposerController composer, SessionPromptHistory store, string sessionId)
-    {
-        composer.History.Clear();
-        var id = SessionId.Create(sessionId);
-        int count = store.Count(id);
-        for (int indexFromNewest = count - 1; indexFromNewest >= 0; indexFromNewest--)
-        {
-            string? entry = store.At(id, indexFromNewest);
-            if (entry is not null)
-            {
-                composer.History.Push(entry);
-            }
-        }
     }
 }
 
