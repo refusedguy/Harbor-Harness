@@ -138,6 +138,7 @@ type SessionStatsOptions struct {
 	Limit             int
 	SessionID         string
 	AggregateChildren bool
+	Compact           bool
 	DBPath            string
 	SinceLabel        string
 }
@@ -714,7 +715,7 @@ func computeSessionsStats(rows []SessionRow, opts SessionStatsOptions) SessionsS
 			entry.Tokens.Add(tokens)
 			entry.CostUSD += r.Cost
 			entry.Messages += r.Messages
-			if id == rootID {
+			if id == rootID || opts.Compact {
 				continue
 			}
 			childDuration := maxInt64(0, r.TimeUpdated-r.TimeCreated)

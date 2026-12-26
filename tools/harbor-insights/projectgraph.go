@@ -68,16 +68,21 @@ type AffectedCounts struct {
 }
 
 type AffectedResult struct {
-	Graph            string            `json:"graph"`
-	Version          int               `json:"version"`
-	GeneratedFrom    string            `json:"generatedFrom,omitempty"`
-	Fallback         bool              `json:"fallback"`
-	FallbackReason   string            `json:"fallbackReason,omitempty"`
-	Files            []FileMapping     `json:"files"`
-	AffectedProjects []AffectedProject `json:"affectedProjects"`
-	AffectedTests    []AffectedTest    `json:"affectedTests"`
-	Counts           AffectedCounts    `json:"counts"`
-	Notes            []string          `json:"notes,omitempty"`
+	Graph                 string            `json:"graph"`
+	Version               int               `json:"version"`
+	GeneratedFrom         string            `json:"generatedFrom,omitempty"`
+	Fallback              bool              `json:"fallback"`
+	FallbackReason        string            `json:"fallbackReason,omitempty"`
+	Files                 []FileMapping     `json:"files"`
+	AffectedProjects      []AffectedProject `json:"affectedProjects"`
+	AffectedTests         []AffectedTest    `json:"affectedTests"`
+	AffectedProjectsTotal int               `json:"affectedProjectsTotal"`
+	AffectedTestsTotal    int               `json:"affectedTestsTotal"`
+	FilesTotal            int               `json:"filesTotal"`
+	Truncated             bool              `json:"truncated,omitempty"`
+	HasMore               bool              `json:"hasMore,omitempty"`
+	Counts                AffectedCounts    `json:"counts"`
+	Notes                 []string          `json:"notes,omitempty"`
 }
 
 func defaultProjectGraphPath() string {
@@ -266,6 +271,42 @@ func resolveRef(ref string, index map[string]string, names map[string]bool) (str
 		return name, true
 	}
 	return "", false
+}
+
+const (
+	defaultAffectedLimit = 50
+	maxAffectedLimit     = 500
+)
+
+func capAffectedResult(res AffectedResult, limit int) AffectedResult {
+	if limit <= 0 {
+		limit = defaultAffectedLimit
+	}
+	if limit > maxAffectedLimit {
+		limit = maxAffectedLimit
+	}
+	res.FilesTotal = len(res.Files)
+	res.AffectedProjectsTotal = len(res.AffectedProjects)
+	res.AffectedTestsTotal = len(res.AffectedTests)
+	truncated := false
+	if len(res.Files) > limit {
+		res.Files = res.Files[:limit]
+		truncated = true
+	}
+	if len(res.AffectedProjects) > limit {
+		res.AffectedProjects = res.AffectedProjects[:limit]
+		truncated = true
+	}
+	if len(res.AffectedTests) > limit {
+		res.AffectedTests = res.AffectedTests[:limit]
+		truncated = true
+	}
+	res.Truncated = truncated
+	res.HasMore = truncated
+	if truncated {
+		res.Notes = append(res.Notes, fmt.Sprintf("result lists capped at %d items; raise limit for more", limit))
+	}
+	return res
 }
 
 func computeAffected(g *ProjectGraph, graphPath string, files []string) AffectedResult {

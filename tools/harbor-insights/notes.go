@@ -15,11 +15,11 @@ import (
 )
 
 const (
-	defaultNoteMaxBytes = 32 * 1024
+	defaultNoteMaxBytes = 4 * 1024
 	maxNoteMaxBytes     = 256 * 1024
-	defaultNoteMaxLines = 400
+	defaultNoteMaxLines = 120
 	maxNoteMaxLines     = 2000
-	maxNoteListFiles    = 500
+	maxNoteListFiles    = 100
 	sessionNotesMetaKey = "ai.opencode/sessionID"
 )
 

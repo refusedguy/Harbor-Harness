@@ -19,14 +19,15 @@ import (
 
 const (
 	defaultRepo        = "refusedguy/Harbor-Harness"
-	defaultCIRunLimit  = 10
+	defaultCIRunLimit  = 5
 	maxCIRunLimit      = 50
-	defaultFailureJobs = 5
+	defaultFailureJobs = 3
 	maxFailureJobs     = 20
-	defaultMaxLines    = 60
+	defaultMaxLines    = 30
 	maxMaxLines        = 300
-	defaultMaxChars    = 6000
+	defaultMaxChars    = 2000
 	maxMaxChars        = 20000
+	maxCIRunJobs       = 15
 	ghAPITimeout       = 30 * time.Second
 	ghLogsAPITimeout   = 45 * time.Second
 	ghRunsPerPage      = 100
@@ -133,6 +134,8 @@ type RunSummary struct {
 	DurationSeconds int64        `json:"durationSeconds"`
 	QueueSeconds    int64        `json:"queueSeconds"`
 	Jobs            []JobSummary `json:"jobs,omitempty"`
+	TotalJobs       int          `json:"totalJobs,omitempty"`
+	JobsTruncated   bool         `json:"jobsTruncated,omitempty"`
 	JobsError       string       `json:"jobsError,omitempty"`
 }
 
@@ -424,8 +427,14 @@ func summarizeRun(run GHRun, jobs []GHJob, includeJobs bool, now time.Time) RunS
 		summary.PR = &PRSummary{Number: pr.Number, URL: pr.HTMLURL}
 	}
 	if includeJobs && jobs != nil {
-		summary.Jobs = make([]JobSummary, 0, len(jobs))
-		for _, j := range jobs {
+		summary.TotalJobs = len(jobs)
+		shown := jobs
+		if len(shown) > maxCIRunJobs {
+			shown = shown[:maxCIRunJobs]
+			summary.JobsTruncated = true
+		}
+		summary.Jobs = make([]JobSummary, 0, len(shown))
+		for _, j := range shown {
 			summary.Jobs = append(summary.Jobs, summarizeJob(j))
 		}
 		sort.Slice(summary.Jobs, func(i, j int) bool {
