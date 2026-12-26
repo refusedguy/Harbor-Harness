@@ -27,6 +27,7 @@ public sealed class WelcomeStageKittyTiles
     private readonly byte[]?[] _payloads = new byte[]?[MaxTiles];
     private readonly Rect[] _payloadRects = new Rect[MaxTiles];
     private readonly ulong[] _payloadHashes = new ulong[MaxTiles];
+    private readonly ulong[] _payloadCanvasHashes = new ulong[MaxTiles];
     private uint[] _tilePixels = [];
 
     private bool _sceneValid;
@@ -53,11 +54,19 @@ public sealed class WelcomeStageKittyTiles
     /// <summary>True when the last Paint call placed Kitty tiles.</summary>
     public bool LastFramePlaced { get; private set; }
 
+    /// <summary>Tiles PNG-encoded on the last Paint call (test instrumentation).</summary>
+    internal int EncodedTileCount { get; private set; }
+
+    /// <summary>Tiles whose cached payload was reused unchanged on the last Paint call (test instrumentation).</summary>
+    internal int ReusedTileCount { get; private set; }
+
     /// <summary>Drops cached placements and scene state on handoff or cancel.</summary>
     public void Reset()
     {
         TileCount = 0;
         LastFramePlaced = false;
+        EncodedTileCount = 0;
+        ReusedTileCount = 0;
         _sceneValid = false;
         _canvasHash = 0;
         for (int i = 0; i < MaxTiles; i++)
@@ -66,6 +75,7 @@ public sealed class WelcomeStageKittyTiles
             _payloads[i] = null;
             _payloadRects[i] = default;
             _payloadHashes[i] = 0;
+            _payloadCanvasHashes[i] = 0;
         }
     }
 
@@ -83,6 +93,8 @@ public sealed class WelcomeStageKittyTiles
         ArgumentNullException.ThrowIfNull(stage);
         TileCount = 0;
         LastFramePlaced = false;
+        EncodedTileCount = 0;
+        ReusedTileCount = 0;
         if (!kittyEnabled
             || images is not { Enabled: true }
             || !stage.Visible
@@ -118,12 +130,17 @@ public sealed class WelcomeStageKittyTiles
             }
 
             byte[]? payload = _payloads[i];
-            if (payload is null || _payloadRects[i] != placement || _payloadHashes[i] != _canvasHash)
+            if (payload is null
+                || _payloadRects[i] != placement
+                || _payloadCanvasHashes[i] != _canvasHash)
             {
-                payload = EncodeTile(area, placement, scaleX, scaleY, images);
-                _payloads[i] = payload;
+                payload = ResolveTilePayload(i, area, placement, scaleX, scaleY, images);
                 _payloadRects[i] = placement;
-                _payloadHashes[i] = payload is null ? 0 : _canvasHash;
+                _payloadCanvasHashes[i] = payload is null ? 0 : _canvasHash;
+            }
+            else
+            {
+                ReusedTileCount++;
             }
 
             if (payload is null)
@@ -390,7 +407,8 @@ public sealed class WelcomeStageKittyTiles
         return true;
     }
 
-    private byte[]? EncodeTile(
+    private byte[]? ResolveTilePayload(
+        int index,
         Rect area,
         Rect placement,
         int scaleX,
@@ -401,6 +419,7 @@ public sealed class WelcomeStageKittyTiles
         int height = placement.Height * scaleY;
         if (width <= 0 || height <= 0)
         {
+            _payloadHashes[index] = 0;
             return null;
         }
 
@@ -427,17 +446,41 @@ public sealed class WelcomeStageKittyTiles
             }
         }
 
+        ulong tileHash = HashTile(_tilePixels.AsSpan(0, needed));
+        byte[]? cached = _payloads[index];
+        if (cached is not null && _payloadHashes[index] == tileHash && _payloadRects[index] == placement)
+        {
+            ReusedTileCount++;
+            return cached;
+        }
+
         byte[] png = PngOutput.EncodeArgb(_tilePixels.AsSpan(0, needed), width, height);
-        return images.TryEncode(
+        byte[]? payload = images.TryEncode(
             "welcome-scene.png",
             "image/png",
             png,
             placement.Width,
             placement.Height,
             0,
-            out byte[]? payload)
-            ? payload
+            out byte[]? encoded)
+            ? encoded
             : null;
+        _payloads[index] = payload;
+        _payloadHashes[index] = payload is null ? 0 : tileHash;
+        EncodedTileCount++;
+        return payload;
+    }
+
+    private static ulong HashTile(ReadOnlySpan<uint> pixels)
+    {
+        ulong hash = 0xCBF2_9CE4_8422_2325UL;
+        hash = (hash ^ (ulong)(uint)pixels.Length) * 0x0000_0100_0000_01B3UL;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            hash = (hash ^ pixels[i]) * 0x0000_0100_0000_01B3UL;
+        }
+
+        return hash;
     }
 
 

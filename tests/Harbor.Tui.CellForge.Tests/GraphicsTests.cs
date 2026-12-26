@@ -60,6 +60,48 @@ public class GraphicsTests
     }
 
     [Test]
+    public async Task KittyPngInline_DirectBase64_MatchesChunkedReference()
+    {
+        int[] sizes = [24, 1024, (Graphics.KittyChunkChars * 3 / 4), (Graphics.KittyChunkChars * 3 / 4) + 1, 9000];
+        foreach (int size in sizes)
+        {
+            byte[] png = MakeFakePng(size);
+            for (int i = 32; i < png.Length; i++)
+            {
+                png[i] = (byte)((i * 37) + 11);
+            }
+
+            byte[] plain = Graphics.KittyPngInline(png);
+            byte[] plainExpected = ReferenceKittyPng(png, "\u001B_Gf=100,a=T,m=");
+            await Assert.That(plain.SequenceEqual(plainExpected)).IsTrue();
+
+            byte[] sized = Graphics.KittyPngInline(png, 12, 7);
+            byte[] sizedExpected = ReferenceKittyPng(png, "\u001B_Gf=100,a=T,C=1,c=12,r=7,q=2,m=");
+            await Assert.That(sized.SequenceEqual(sizedExpected)).IsTrue();
+
+            byte[] identified = Graphics.KittyPngInline(png, 12, 7, 42, 3);
+            byte[] identifiedExpected = ReferenceKittyPng(png, "\u001B_Gf=100,a=T,C=1,c=12,r=7,i=42,z=3,q=2,m=");
+            await Assert.That(identified.SequenceEqual(identifiedExpected)).IsTrue();
+        }
+    }
+
+    private static byte[] ReferenceKittyPng(byte[] pngBytes, string headerPrefix)
+    {
+        string b64 = Convert.ToBase64String(pngBytes);
+        var sb = new StringBuilder(b64.Length + ((b64.Length / Graphics.KittyChunkChars) * (headerPrefix.Length + 4)) + 32);
+        for (int offset = 0; offset < b64.Length; offset += Graphics.KittyChunkChars)
+        {
+            int len = Math.Min(Graphics.KittyChunkChars, b64.Length - offset);
+            sb.Append(headerPrefix);
+            sb.Append(offset + len < b64.Length ? '1' : '0');
+            sb.Append(';').Append(b64, offset, len);
+            sb.Append('\u001B').Append('\\');
+        }
+
+        return Encoding.ASCII.GetBytes(sb.ToString());
+    }
+
+    [Test]
     public async Task EncodeSixel_EmitsHeaderPaletteAndTerminator()
     {
         // 2×1: left accent, right black.

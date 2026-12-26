@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Ui.Framework.Rendering;
 
@@ -78,6 +79,10 @@ public sealed class InlineImageLayer : IInlineImageSink
     // Encoded payload hash → id/z, so Place (which only receives bytes) can
     // recover the identity stamped into the envelope by TryEncode.
     private readonly EncodedIdentity[] _encoded = new EncodedIdentity[MaxPlacements];
+    // Fast path for the common cache-and-reuse pattern: the caller hands back
+    // the exact byte[] TryEncode produced, so identity lookup is a reference
+    // check instead of re-hashing the whole escape payload every frame.
+    private readonly EncodedSource[] _encodedSources = new EncodedSource[MaxPlacements];
     private int _encodedCursor;
 
     /// <summary>
@@ -164,7 +169,7 @@ public sealed class InlineImageLayer : IInlineImageSink
         payload = InlineImageEncoder.Encode(Kind, name, data, cols, rows, id, zIndex);
         if (id != 0 && payload is { Length: > 0 })
         {
-            RememberEncoded(Hash(payload), id, zIndex);
+            RememberEncoded(payload, Hash(payload), id, zIndex);
         }
 
         return payload is { Length: > 0 };
@@ -207,25 +212,65 @@ public sealed class InlineImageLayer : IInlineImageSink
 
         uint id = 0;
         int z = zIndex;
+        ulong payloadHash = 0;
         if (Kind == InlineImageKind.KittyApc)
         {
-            ulong payloadHash = Hash(payload.Span);
-            foreach (var encoded in _encoded)
+            if (!TryResolveEncodedSource(payload, out payloadHash, out id, out int encodedZ))
             {
-                if (encoded.Hash == payloadHash && encoded.Hash != 0)
+                payloadHash = Hash(payload.Span);
+                foreach (var encoded in _encoded)
                 {
-                    id = encoded.Id;
-                    if (z == 0)
+                    if (encoded.Hash == payloadHash && encoded.Hash != 0)
                     {
-                        z = encoded.Z;
+                        id = encoded.Id;
+                        encodedZ = encoded.Z;
+                        break;
                     }
-
-                    break;
                 }
+            }
+
+            if (z == 0)
+            {
+                z = encodedZ;
+            }
+        }
+        else
+        {
+            payloadHash = Hash(payload.Span);
+        }
+
+        _placements[_count++] = new InlinePlacement(clipped, payload, id, z, payloadHash);
+    }
+
+    private bool TryResolveEncodedSource(
+        ReadOnlyMemory<byte> payload,
+        out ulong hash,
+        out uint id,
+        out int z)
+    {
+        hash = 0;
+        id = 0;
+        z = 0;
+        if (!MemoryMarshal.TryGetArray(payload, out ArraySegment<byte> segment)
+            || segment.Offset != 0
+            || segment.Array is not { } array)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < _encodedSources.Length; i++)
+        {
+            ref readonly EncodedSource source = ref _encodedSources[i];
+            if (ReferenceEquals(source.Array, array) && source.Length == segment.Count)
+            {
+                hash = source.Hash;
+                id = source.Id;
+                z = source.Z;
+                return true;
             }
         }
 
-        _placements[_count++] = new InlinePlacement(clipped, payload, id, z);
+        return false;
     }
 
     /// <summary>
@@ -347,7 +392,7 @@ public sealed class InlineImageLayer : IInlineImageSink
 
     private bool PlacementSeenLastFrame(in InlinePlacement placement)
     {
-        ulong hash = Hash(placement.Payload.Span);
+        ulong hash = placement.PayloadHash;
         for (int i = 0; i < MaxPlacements; i++)
         {
             if (_lastIds[i] != 0
@@ -407,7 +452,7 @@ public sealed class InlineImageLayer : IInlineImageSink
         {
             int i = order[n];
             var placement = _placements[i];
-            ulong hash = Hash(placement.Payload.Span);
+            ulong hash = placement.PayloadHash;
 
             if (!geometryChanged
                 && _lastHashes[i] == hash
@@ -532,16 +577,23 @@ public sealed class InlineImageLayer : IInlineImageSink
         return id;
     }
 
-    private void RememberEncoded(ulong hash, uint id, int zIndex)
+    private void RememberEncoded(byte[] payload, ulong hash, uint id, int zIndex)
     {
         _encoded[_encodedCursor] = new EncodedIdentity(hash, id, zIndex);
+        _encodedSources[_encodedCursor] = new EncodedSource(payload, payload.Length, hash, id, zIndex);
         _encodedCursor = (_encodedCursor + 1) % _encoded.Length;
     }
 
     /// <summary>One frame's image placement: a clipped cell rect, borrowed
     /// bytes, and the identity/stacking metadata carried by the envelope.</summary>
-    internal readonly record struct InlinePlacement(UIR.Rect Cells, ReadOnlyMemory<byte> Payload, uint ImageId = 0, int Z = 0);
+    internal readonly record struct InlinePlacement(
+        UIR.Rect Cells,
+        ReadOnlyMemory<byte> Payload,
+        uint ImageId = 0,
+        int Z = 0,
+        ulong PayloadHash = 0);
 
     private readonly record struct ImageIdentity(ulong Hash, uint Id, int Z);
     private readonly record struct EncodedIdentity(ulong Hash, uint Id, int Z);
+    private readonly record struct EncodedSource(byte[] Array, int Length, ulong Hash, uint Id, int Z);
 }
