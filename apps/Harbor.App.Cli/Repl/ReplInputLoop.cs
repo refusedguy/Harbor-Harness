@@ -154,13 +154,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private bool TryBeginSidebarResize(in MouseEvent mouse)
     {
-        if (host.Screen.SupportsShell)
+        if (host.Screen.Shell.SupportsShell)
         {
             if (host.Screen.ShellSidebar is { } shellSidebar
                 && IsOnResizeBorder(
                     shellSidebar.Rect,
                     mouse,
-                    host.Screen.ShellConfig.Side == SidebarSide.Right
+                    host.Screen.Shell.Config.Side == SidebarSide.Right
                         ? shellSidebar.Rect.X
                         : shellSidebar.Rect.Right - 1))
             {
@@ -173,16 +173,16 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 _sidebarResizeContext = false;
                 _sidebarResizing = true;
                 _sidebarResizeRight = false;
-                _sidebarResizeStartCol = host.Screen.ShellConfig.Side == SidebarSide.Right
+                _sidebarResizeStartCol = host.Screen.Shell.Config.Side == SidebarSide.Right
                     ? shellSidebar.Rect.X
                     : shellSidebar.Rect.Right - 1;
                 int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
-                _sidebarResizeStartWidth = host.Screen.ShellCollapsed ? expanded : shellSidebar.Rect.Width;
-                _sidebarResizeWidth = host.Screen.ShellCollapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
+                _sidebarResizeStartWidth = host.Screen.Shell.Collapsed ? expanded : shellSidebar.Rect.Width;
+                _sidebarResizeWidth = host.Screen.Shell.Collapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
                 return true;
             }
 
-            if (host.Screen.FindShellDock() is { } dock
+            if (host.Screen.Shell.FindSideDock() is { } dock
                 && dock.Rect.Width > 0
                 && IsOnResizeBorder(
                     dock.Rect,
@@ -209,7 +209,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     return true;
                 }
 
-                bool collapsed = host.Screen.ShellConfig.ContextCollapsed;
+                bool collapsed = host.Screen.Shell.Config.ContextCollapsed;
                 int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.ContextSidebarWidth);
                 _sidebarResizeShell = false;
                 _sidebarResizeContext = true;
@@ -230,7 +230,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         }
 
         Rect rect = sidebar.Rect;
-        bool right = host.Screen.SidebarSide == SidebarSide.Right;
+        bool right = host.Screen.Shell.SidebarSide == SidebarSide.Right;
         int divider = right ? rect.X : rect.Right - 1;
         if (!IsOnResizeBorder(rect, mouse, divider))
         {
@@ -266,7 +266,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             int panelRows = host.ScreenSession.CurrentRows;
             int leftSidebar = host.Screen.ShellSidebar is { IsVisible: true } visibleSide
                 ? visibleSide.Rect.Width
-                : host.Screen.ShellConfig.ResolveSidebarColumns(panelCols, host.Screen.ShellCollapsed);
+                : host.Screen.Shell.Config.ResolveSidebarColumns(panelCols, host.Screen.Shell.Collapsed);
             int maxForChat = panelCols - leftSidebar - ShellChromeConfig.MinChatColumns;
             int maxPanel = Math.Min(
                 ShellChromeConfig.MaxPanelWidth,
@@ -289,7 +289,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             int raw = _sidebarResizeStartWidth + (_sidebarResizeStartCol - mouse.Column);
             if (raw < ShellChromeConfig.MinWidth)
             {
-                if (!host.Screen.ShellConfig.ContextCollapsed)
+                if (!host.Screen.Shell.Config.ContextCollapsed)
                 {
                     host.SetContextSidebarCollapsed(true);
                     host.ClearContextWidthPreview();
@@ -302,7 +302,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             }
 
             int width = ShellChromeConfig.ClampWidth(raw);
-            if (width == _sidebarResizeWidth && !host.Screen.ShellConfig.ContextCollapsed)
+            if (width == _sidebarResizeWidth && !host.Screen.Shell.Config.ContextCollapsed)
             {
                 return;
             }
@@ -317,13 +317,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (_sidebarResizeShell)
         {
-            bool shellRight = host.Screen.ShellConfig.Side == SidebarSide.Right;
+            bool shellRight = host.Screen.Shell.Config.Side == SidebarSide.Right;
             int raw = _sidebarResizeStartWidth + (shellRight
                 ? _sidebarResizeStartCol - mouse.Column
                 : mouse.Column - _sidebarResizeStartCol);
             if (raw < ShellChromeConfig.MinWidth)
             {
-                if (!host.Screen.ShellCollapsed)
+                if (!host.Screen.Shell.Collapsed)
                 {
                     host.SetShellCollapsed(true);
                     host.ClearShellWidthPreview();
@@ -336,8 +336,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             }
 
             int width = ShellChromeConfig.ClampWidth(raw);
-            if (!host.Screen.ShellCollapsed
-                && host.Screen.FindShellDock() is { } dock
+            if (!host.Screen.Shell.Collapsed
+                && host.Screen.Shell.FindSideDock() is { } dock
                 && dock.Rect.Width > 0)
             {
                 int maxForChat = host.ScreenSession.CurrentCols - dock.Rect.Width - ShellChromeConfig.MinChatColumns;
@@ -347,7 +347,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 }
             }
 
-            if (width == _sidebarResizeWidth && !host.Screen.ShellCollapsed)
+            if (width == _sidebarResizeWidth && !host.Screen.Shell.Collapsed)
             {
                 return;
             }
@@ -371,7 +371,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         _sidebarResizeWidth = legacyWidth;
         host.Screen.Sidebar?.SetWidthFloor(legacyWidth);
-        host.Screen.Tree.SetFixedSize(ChatScreen.SidebarId, legacyWidth, SplitDir.Horizontal);
+        host.Screen.Tree.SetFixedSize(SideBarPanel.DefaultId, legacyWidth, SplitDir.Horizontal);
     }
 
     private void FinishSidebarResize()
@@ -397,7 +397,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (_sidebarResizeContext)
         {
             _sidebarResizeContext = false;
-            if (!host.Screen.ShellConfig.ContextCollapsed)
+            if (!host.Screen.Shell.Config.ContextCollapsed)
             {
                 UiSettings current = host.Settings.Controller.Current;
                 int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
@@ -417,7 +417,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (_sidebarResizeShell)
         {
             _sidebarResizeShell = false;
-            if (!host.Screen.ShellCollapsed)
+            if (!host.Screen.Shell.Collapsed)
             {
                 UiSettings current = host.Settings.Controller.Current;
                 int width = ShellChromeConfig.ClampWidth(_sidebarResizeWidth);
@@ -444,7 +444,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private async Task<bool> TryHandleShellSidebarKeyAsync(KeyEvent key, CancellationToken ct)
     {
-        if (!host.Screen.SupportsShell || key.EventType != KeyEventType.Press)
+        if (!host.Screen.Shell.SupportsShell || key.EventType != KeyEventType.Press)
         {
             return false;
         }
@@ -580,7 +580,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
     private async Task<bool> TryHandleShellClickAsync(MouseEvent mouse, CancellationToken ct)
     {
-        if (!host.Screen.SupportsShell)
+        if (!host.Screen.Shell.SupportsShell)
         {
             return false;
         }
@@ -608,8 +608,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 sidebar.ShellState,
                 mouse.Column,
                 mouse.Row,
-                host.Screen.ShellConfig.ShowHints,
-                host.Screen.ShellConfig.Side);
+                host.Screen.Shell.Config.ShowHints,
+                host.Screen.Shell.Config.Side);
             if (hit.Zone != ShellSidebarZone.SessionClose)
             {
                 host.FocusShellSidebar();
@@ -637,7 +637,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
     /// </summary>
     private bool TryHandleContextSidebarChromeClick(in MouseEvent mouse)
     {
-        if (!host.Screen.SupportsShell
+        if (!host.Screen.Shell.SupportsShell
             || host.Screen.Sidebar is not { IsVisible: true } sidebar)
         {
             return false;
@@ -1074,7 +1074,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
-                if (host.Screen.SupportsShell
+                if (host.Screen.Shell.SupportsShell
                     && (host.ShellPanelFocused || host.ShellSidebarFocused || host.ShellSearchFocused))
                 {
                     host.ReturnFocusToComposer();
@@ -1686,7 +1686,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell
+        if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Char
             && key.Character.Value is 'd' or 'D'
@@ -1720,7 +1720,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell
+        if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Char
             && key.Character.Value is 'b' or 'B'
@@ -1733,7 +1733,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell
+        if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Char
             && key.Character.Value == 'n'
@@ -1751,7 +1751,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell
+        if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Tab
             && key.Modifiers == KeyModifiers.None
@@ -1764,7 +1764,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // Esc closes the active panel only while the panel owns key focus.
         // With focus in the composer or a modal, the normal cancel/quit
         // priority stays in charge and the unfocused dock keeps its panel.
-        if (host.Screen.SupportsShell
+        if (host.Screen.Shell.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Escape
             && host.ShellPanelFocused
@@ -1773,7 +1773,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
-        if (host.Screen.SupportsShell && host.ShellPanelFocused)
+        if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
         {
             if (KeyEventMapper.TryMap(key, out var panelShortcutDto)
                 && host.TryTogglePanelShortcut(KeyEventAdapter.ToUiKey(panelShortcutDto)))
@@ -1975,7 +1975,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 {
                     int tabsBefore = host._replStore.State.Chat.TabStrip.Tabs.Length;
                     var effect = host._replStore.Dispatch(new AppMsg.KeyInput(resolved, uiKey));
-                    if (host.Screen.SupportsShell && host.ShellPanelFocused)
+                    if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
                     {
                         host.SyncFocusedPanelHint();
                     }
@@ -1995,7 +1995,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         // A focused panel owns text input: global chords, approvals, cards and
         // the keymap above ran first, but plain text must never edit the
         // composer underneath.
-        if (host.Screen.SupportsShell && host.ShellPanelFocused)
+        if (host.Screen.Shell.SupportsShell && host.ShellPanelFocused)
         {
             host._wake.Writer.TryWrite(null);
             return;
@@ -2047,7 +2047,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 // #2354: a plain composer edit touches only the composer row.
                 // Narrow the conservative input-time broad mark to that one
                 // subgraph so the frame diffs a single row, not the screen.
-                host._replStore.NarrowDamageTo(ChatScreen.ComposerId);
+                host._replStore.NarrowDamageTo(ComposerPanel.DefaultId);
                 if (!host.FilePicker.Visible
                     && host._composer.Buffer.TryScanAutocomplete(out AutocompleteTrigger trigger)
                     && trigger.Mode == AutocompleteMode.Reference

@@ -196,7 +196,7 @@ public class SideBarComposerLayoutTests
     public async Task WelcomeMode_HidesWorkspaceChrome_AndRestoresOnWorkspace()
     {
         ChatScreen screen = Build(120, 36, MascotMode.Panel, ChatScreenMode.Welcome);
-        await Assert.That(screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
         await Assert.That(screen.Timeline.IsVisible).IsFalse();
         await Assert.That(screen.Composer.IsVisible).IsFalse();
         await Assert.That(screen.Status.IsVisible).IsFalse();
@@ -207,9 +207,9 @@ public class SideBarComposerLayoutTests
         await Assert.That(screen.Timeline.Rect.Width).IsEqualTo(0);
         await Assert.That(screen.Status.Rect.Width).IsEqualTo(0);
 
-        screen.SetMode(ChatScreenMode.Workspace);
+        screen.Shell.SetMode(ChatScreenMode.Workspace);
         screen.Tree.Solve(120, 36);
-        await Assert.That(screen.Mode).IsEqualTo(ChatScreenMode.Workspace);
+        await Assert.That(screen.Shell.Mode).IsEqualTo(ChatScreenMode.Workspace);
         await Assert.That(screen.Timeline.IsVisible).IsTrue();
         await Assert.That(screen.Status.IsVisible).IsTrue();
         await Assert.That(screen.Status.Rect.Width).IsEqualTo(120 - SideBarLayout.DefaultWidth);

@@ -368,7 +368,7 @@ internal sealed class CellForgeReplRunner(
             }
         }
 
-        if (Screen.SupportsShell && !string.Equals(
+        if (Screen.Shell.SupportsShell && !string.Equals(
                 ShellPlacementSignatureKey(previous),
                 ShellPlacementSignatureKey(next),
                 StringComparison.Ordinal))
@@ -397,12 +397,12 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal void SyncShellPanelDockIfNeeded(int cols, int rows)
     {
-        if (!Screen.SupportsShell)
+        if (!Screen.Shell.SupportsShell)
         {
             return;
         }
 
-        ShellChromeConfig config = Screen.ShellConfig;
+        ShellChromeConfig config = Screen.Shell.Config;
         if (cols == _shellPanelDockCols && rows == _shellPanelDockRows && config == _shellPanelDockConfig)
         {
             return;
@@ -428,14 +428,14 @@ internal sealed class CellForgeReplRunner(
 
         UiState state = _replStore.State;
         IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, state);
-        if (active is not null && Screen.Mode != ChatScreenMode.Workspace && !Screen.SupportsShell)
+        if (active is not null && Screen.Shell.Mode != ChatScreenMode.Workspace && !Screen.Shell.SupportsShell)
         {
             // Legacy layouts exit Welcome so the dock ratio is derived from
             // the real timeline band. The W16 shell keeps Welcome alive for
             // dock panels and parks the stage only when a panel page replaces
             // the main area.
-            Screen.SetMode(ChatScreenMode.Workspace);
-            Screen.SetWelcomeSidebarHidden(false);
+            Screen.Shell.SetMode(ChatScreenMode.Workspace);
+            Screen.Shell.SetWelcomeSidebarHidden(false);
         }
 
         string signature = string.Empty;
@@ -444,8 +444,8 @@ internal sealed class CellForgeReplRunner(
             int size = state.Ui.PanelSizes.TryGetValue(active.Id, out int stored) && stored > 0
                 ? stored
                 : active.DefaultSize;
-            signature = Screen.SupportsShell
-                ? $"{active.Id}:{size}:{Screen.ShellConfig.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.ShellConfig.Width}:{Screen.ShellConfig.PanelsSide}"
+            signature = Screen.Shell.SupportsShell
+                ? $"{active.Id}:{size}:{Screen.Shell.Config.ResolvePanelsPlacement(ScreenSession.CurrentCols)}:{ScreenSession.CurrentCols}:{Screen.Shell.Config.Width}:{Screen.Shell.Config.PanelsSide}"
                 : $"{active.Id}:{size}";
         }
 
@@ -917,7 +917,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal bool TryOpenTabContextMenu(in MouseEvent mouse)
     {
-        if (!Screen.SupportsShell && Screen.Tabs is { } legacyTabs)
+        if (!Screen.Shell.SupportsShell && Screen.Tabs is { } legacyTabs)
         {
             UIR.Rect legacyRect = legacyTabs.Rect;
             if (legacyRect.Width > 0
@@ -935,7 +935,7 @@ internal sealed class CellForgeReplRunner(
             }
         }
 
-        if (!Screen.SupportsShell)
+        if (!Screen.Shell.SupportsShell)
         {
             return false;
         }
@@ -964,8 +964,8 @@ internal sealed class CellForgeReplRunner(
                 sidebar.ShellState,
                 mouse.Column,
                 mouse.Row,
-                Screen.ShellConfig.ShowHints,
-                Screen.ShellConfig.Side);
+                Screen.Shell.Config.ShowHints,
+                Screen.Shell.Config.Side);
             if ((hit.Zone is ShellSidebarZone.Session or ShellSidebarZone.SessionClose)
                 && hit.Id.Length > 0
                 && IsOpenTab(hit.Id))
@@ -2093,7 +2093,7 @@ internal sealed class CellForgeReplRunner(
             _panelServices,
             ScreenSession.CurrentCols,
             ScreenSession.CurrentRows,
-            Screen.SupportsShell ? Screen.ShellConfig : null);
+            Screen.Shell.SupportsShell ? Screen.Shell.Config : null);
         if (consumed)
         {
             SyncFocusedPanelHint();
@@ -2129,9 +2129,9 @@ internal sealed class CellForgeReplRunner(
 
     internal void ToggleSidebar()
     {
-        if (Screen.SupportsShell)
+        if (Screen.Shell.SupportsShell)
         {
-            SidebarMode mode = Screen.ShellConfig.Mode;
+            SidebarMode mode = Screen.Shell.Config.Mode;
             if (mode is SidebarMode.Always or SidebarMode.Rail)
             {
                 _shellCollapsed = !_shellCollapsed;
@@ -2195,12 +2195,12 @@ internal sealed class CellForgeReplRunner(
     /// <summary>Toggles the right context sidebar between expanded and compact rail.</summary>
     internal void ToggleContextSidebar()
     {
-        if (!Screen.SupportsShell)
+        if (!Screen.Shell.SupportsShell)
         {
             return;
         }
 
-        bool next = !Screen.ShellConfig.ContextCollapsed;
+        bool next = !Screen.Shell.Config.ContextCollapsed;
         SetContextSidebarCollapsed(next);
         _shellHint = next ? "Context sidebar: rail" : "Context sidebar: expanded";
         _replStore.DamageAll();
@@ -2681,7 +2681,7 @@ internal sealed class CellForgeReplRunner(
 
     internal bool TryCloseShellPanel()
     {
-        if (!Screen.SupportsShell || _panels is null)
+        if (!Screen.Shell.SupportsShell || _panels is null)
         {
             return false;
         }
@@ -2710,7 +2710,7 @@ internal sealed class CellForgeReplRunner(
     /// </summary>
     internal bool TryHandlePanelChromeClick(int col, int row)
     {
-        if (!Screen.SupportsShell)
+        if (!Screen.Shell.SupportsShell)
         {
             return false;
         }
@@ -2728,7 +2728,7 @@ internal sealed class CellForgeReplRunner(
                 continue;
             }
 
-            if (ChatScreenPanelDock.TryHitDockClose(dock, col, row))
+            if (dock.TryHitClose(col, row))
             {
                 _ = TryCloseShellPanel();
                 return true;
@@ -2766,10 +2766,10 @@ internal sealed class CellForgeReplRunner(
             case ShellSidebarZone.Search:
                 _shellActiveIcon = "search";
                 if (Screen.ShellSidebar is { IsVisible: true } side && side.Rect.Width > 0
-                    && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail
+                    && Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail
                     && !ShellChromeConfig.IsNarrow(ScreenSession.CurrentCols))
                 {
-                    if (Screen.ShellCollapsed)
+                    if (Screen.Shell.Collapsed)
                     {
                         _shellCollapsed = false;
                     }
@@ -3026,7 +3026,7 @@ internal sealed class CellForgeReplRunner(
 
     internal void SyncShellChrome(int cols, int rows)
     {
-        if (!Screen.SupportsShell)
+        if (!Screen.Shell.SupportsShell)
         {
             if (Screen.Status.ShellHint.Length > 0)
             {
@@ -3059,8 +3059,8 @@ internal sealed class CellForgeReplRunner(
             config = config with { PanelWidth = ShellChromeConfig.ClampPanelWidth(_panelPreviewWidth) };
         }
 
-        Screen.SetShellConfig(config);
-        Screen.SetShellCollapsed(_shellCollapsed);
+        Screen.Shell.SetConfig(config);
+        Screen.Shell.SetCollapsed(_shellCollapsed);
 
         ShellSidebarState sidebarState = BuildShellSidebarState();
         ShellHeaderState headerState = BuildShellHeaderState(config, cols);
@@ -3077,7 +3077,7 @@ internal sealed class CellForgeReplRunner(
         }
 
         Screen.Status.ShellHint = current.Hints ? _shellHint : string.Empty;
-        Screen.ApplyShellLayout(cols, rows);
+        Screen.Shell.ApplyLayout(cols, rows);
     }
 
     internal bool ShellBorderDoubleClick(int col)
@@ -3092,7 +3092,7 @@ internal sealed class CellForgeReplRunner(
         {
             _lastShellBorderCol = -1;
             _lastShellBorderPressMs = long.MinValue;
-            if (Screen.SupportsShell && Screen.ShellConfig.Mode is SidebarMode.Always or SidebarMode.Rail)
+            if (Screen.Shell.SupportsShell && Screen.Shell.Config.Mode is SidebarMode.Always or SidebarMode.Rail)
             {
                 _shellCollapsed = !_shellCollapsed;
                 _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
@@ -3223,10 +3223,10 @@ internal sealed class CellForgeReplRunner(
         UpdateSidebarTokenMode(current.TokenMode);
         _shellLastMode = current.Sidebar;
         _shellCollapsed = current.Sidebar == SidebarMode.Rail;
-        if (Screen.SupportsShell)
+        if (Screen.Shell.SupportsShell)
         {
-            Screen.SetShellConfig(current.ToShellChrome());
-            Screen.SetShellCollapsed(_shellCollapsed);
+            Screen.Shell.SetConfig(current.ToShellChrome());
+            Screen.Shell.SetCollapsed(_shellCollapsed);
         }
 
         ResolveAndPersistWelcomeScene(current);
@@ -3284,7 +3284,7 @@ internal sealed class CellForgeReplRunner(
         }
 
         ApplyMascotSettings(next);
-        if (Screen.SupportsShell)
+        if (Screen.Shell.SupportsShell)
         {
             if (_shellLastMode != next.Sidebar)
             {
@@ -3292,8 +3292,8 @@ internal sealed class CellForgeReplRunner(
                 _shellCollapsed = next.Sidebar == SidebarMode.Rail;
             }
 
-            Screen.SetShellConfig(next.ToShellChrome());
-            Screen.SetShellCollapsed(_shellCollapsed);
+            Screen.Shell.SetConfig(next.ToShellChrome());
+            Screen.Shell.SetCollapsed(_shellCollapsed);
         }
         else
         {

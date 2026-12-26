@@ -43,7 +43,7 @@ public class WelcomeSessionTests
 
         await RenderAsync(rig);
 
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
         await Assert.That(rig.Screen.Timeline.Stage.Visible).IsTrue();
         await Assert.That(rig.Runner._replStore.State.Chat.TabStrip.ActiveTabId!.Value).IsEqualTo(newId);
     }
@@ -76,7 +76,7 @@ public class WelcomeSessionTests
         await Assert.That(rig.Screen.Timeline.Welcome.Enabled).IsTrue();
 
         await RenderAsync(rig);
-        await Assert.That(rig.Screen.Mode).IsEqualTo(ChatScreenMode.Welcome);
+        await Assert.That(rig.Screen.Shell.Mode).IsEqualTo(ChatScreenMode.Welcome);
 
         var oldMessages = await store.GetMessagesAsync(old.Id);
         await Assert.That(oldMessages.IsSuccess).IsTrue();
