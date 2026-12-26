@@ -185,13 +185,19 @@ public class V071CompetitorUxTests
         contentY = box.Y + 1;
 
         int rightX = box.X + 2 + 19 + 2;
+        int rightW = box.Right - 2 - rightX;
         // Appearance rows: Theme header 0, theme 1.
         int themeRow = box.Y + 3 + 1;
-        await Assert.That(window.TryHandleMouse(rightX + 30, themeRow)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, themeRow)).IsTrue();
+        await Assert.That(window.ThemePreview).IsEqualTo("harbor-dark");
+        await Assert.That(controller.Current.Theme).IsEqualTo("system");
+        await Assert.That(store.Saves).IsEqualTo(0);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("harbor-dark");
         await Assert.That(store.Saves).IsEqualTo(1);
 
         await Assert.That(window.TryHandleMouse(rightX + 1, themeRow)).IsTrue();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         await Assert.That(controller.Current.Theme).IsEqualTo("system");
         await Assert.That(store.Saves).IsEqualTo(2);
 

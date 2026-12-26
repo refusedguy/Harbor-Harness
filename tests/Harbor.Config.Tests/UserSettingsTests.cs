@@ -113,6 +113,37 @@ public class UserSettingsTests
     }
 
     [Test]
+    public async Task SidebarPresetFields_RoundTripAndRejectInvalidAndLegacyStaysReadable()
+    {
+        UserSettingsRaw raw = new()
+        {
+            SidebarMode = " TOP ",
+            SidebarSide = " LEFT ",
+            SidebarWidth = 40,
+            SessionsStyle = " OVERLAY ",
+            PanelsPlacement = " PAGE ",
+        };
+        UserSettings normalized = raw.ToSettings();
+        await Assert.That(normalized.Validate().IsSuccess).IsTrue();
+        await Assert.That(normalized.SidebarMode).IsEqualTo("top");
+        await Assert.That(normalized.SidebarSide).IsEqualTo("left");
+        await Assert.That(normalized.SidebarWidth).IsEqualTo(40);
+        await Assert.That(normalized.SessionsStyle).IsEqualTo("overlay");
+        await Assert.That(normalized.PanelsPlacement).IsEqualTo("page");
+
+        UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
+        await Assert.That(wire.SidebarMode).IsEqualTo("top");
+        await Assert.That(wire.SessionsStyle).IsEqualTo("overlay");
+        await Assert.That(wire.PanelsPlacement).IsEqualTo("page");
+
+        await Assert.That(new UserSettings { SidebarMode = "always", SidebarSide = "right", SidebarWidth = 42 }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings { SidebarMode = "floating" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { SidebarWidth = 71 }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
+    }
+
+    [Test]
     public async Task Validate_UnknownMascotStyleAndWelcomeBackdrop_AreRefused()
     {
         Result<UserSettings> style = new UserSettings { MascotStyle = "pixel" }.Validate();

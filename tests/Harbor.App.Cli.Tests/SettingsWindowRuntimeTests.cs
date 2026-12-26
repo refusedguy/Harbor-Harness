@@ -214,4 +214,71 @@ public class SettingsWindowRuntimeTests
         window.Paint(buffer, new Rect(0, 0, 100, 30));
         await Assert.That(TestRender.Art(buffer)).Contains("busy");
     }
+
+    [Test]
+    public async Task SettingsWindow_SidebarPresetsApplyLiveAndPersistConfig()
+    {
+        var configStore = new InMemoryConfigStore();
+        using var rig = ReplTestRig.Create(
+            configStore: configStore,
+            cols: 108,
+            rows: 34,
+            shell: ShellChromeConfig.Default);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+
+        SettingsWindow window = OpenSettings(rig);
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls (theme)
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarPreset
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // left -> top
+        await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("top");
+        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Top);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsFalse();
+        await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // top -> rail
+        await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("rail");
+        await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Rail);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // rail -> off
+        await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("hidden");
+        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("overlay");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+        await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Hidden);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsFalse();
+        await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // off -> left
+        await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("always");
+        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("list");
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("sidebar");
+        await Assert.That(rig.Screen.ShellConfig.Mode).IsEqualTo(SidebarMode.Always);
+        rig.Runner.SyncShellChrome(108, 34);
+        rig.Screen.Tree.Solve(108, 34);
+        await Assert.That(rig.Screen.Sidebar!.IsVisible).IsTrue();
+        await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
+        await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Expanded);
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sidebarWidth
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // sessionsStyle
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // list -> strip
+        await Assert.That(configStore.Current.Settings.SessionsStyle).IsEqualTo("strip");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // panelsPlacement
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // sidebar -> dock
+        await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
+    }
 }

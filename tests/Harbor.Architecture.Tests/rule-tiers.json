@@ -12,7 +12,7 @@
     "engine_or_probe": 1,
     "helper_classes_without_tests": 76,
     "test_attributes": 937,
-    "tree_lines": 96876,
+    "tree_lines": 96878,
     "ticket_claim_110": {
       "value": 110,
       "measured_at_commit": "d96b66ec",
@@ -565,7 +565,7 @@
       "kind": "guard",
       "note": null,
       "tests": 4,
-      "file_lines": 425,
+      "file_lines": 427,
       "subject": "Every nullable public widget property is classified, and the classification table stays alive.",
       "checks": "Source-scans the widget assemblies for `public T?` properties, and requires each to be in the classification table; a second check asks that every classified property still exists and is still a nullable reference.",
       "defect_signal": "A nullable public widget property was not classified, so the widget state had no owner for it.",
