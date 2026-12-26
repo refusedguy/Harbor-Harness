@@ -3,6 +3,7 @@ using CSharpFunctionalExtensions;
 using Harbor.DesignSystem;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Brand;
+using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Mascot;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.UiDebug;
@@ -526,6 +527,53 @@ public sealed class WelcomeStageTests
         {
             throw new InvalidOperationException("bubble interior has no near-white text cell");
         }
+    }
+
+    [Test]
+    public async Task LegacyWelcomeSplash_SuppressedWhileStageOwnsSurface_PlacesNoKittyMascot()
+    {
+        MascotModeEnv.SetOverrideForTests(MascotMode.Kitty);
+        MotionPreference.SetOverrideForTests(false);
+        var composer = new ComposerController();
+        var status = new StatusViewModel { Model = "m", Mode = StatusBarMode.Idle };
+        ChatScreen screen = ChatScreen.Build(
+            composer,
+            status,
+            includeSidebar: true,
+            includeTabStrip: false,
+            mascotMode: MascotMode.Kitty,
+            timeProvider: new ManualTimeProvider(),
+            enableEntranceFx: false,
+            fixedTick: 0,
+            shell: ShellChromeConfig.Default);
+        screen.Timeline.Welcome.Enabled = true;
+        screen.Timeline.Welcome.Pack = MascotPack.ForCandidate(MascotCandidateId.Portopus);
+        screen.Timeline.Welcome.Quips = MascotQuips.Disabled;
+        screen.Timeline.Welcome.ColorModeOverride = MascotColorMode.TrueColor;
+        screen.Timeline.Welcome.WindowFocused = true;
+        screen.Timeline.Welcome.NowMs = 1000;
+        screen.Timeline.Welcome.KittyMode = true;
+        var images = new InlineImageLayer
+        {
+            Kind = InlineImageKind.KittyApc,
+            FrameBounds = new Rect(0, 0, 140, 40),
+        };
+        screen.Timeline.Welcome.Images = images;
+        screen.SetMode(ChatScreenMode.Welcome);
+        screen.Tree.Solve(140, 40);
+        var buffer = TestRender.Buffer(140, 40);
+
+        screen.Timeline.SuppressWelcomeSplash = true;
+        images.BeginFrame();
+        screen.Tree.PaintPanels(buffer);
+        await Assert.That(screen.Timeline.Welcome.Visible).IsFalse();
+        await Assert.That(images.Count).IsEqualTo(0);
+
+        screen.Timeline.SuppressWelcomeSplash = false;
+        images.BeginFrame();
+        screen.Tree.PaintPanels(buffer);
+        await Assert.That(screen.Timeline.Welcome.Visible).IsTrue();
+        await Assert.That(images.Count).IsGreaterThan(0);
     }
 
     [Test]

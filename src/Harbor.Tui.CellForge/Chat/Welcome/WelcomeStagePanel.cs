@@ -71,9 +71,11 @@ public sealed class WelcomeStagePanel
     public ICellFallbackRenderer CellFallback { get; set; } = new SceneCellAdapter();
 
     /// <summary>
-    /// Set by the host when a Kitty-class pixel protocol is live. T4a still
-    /// paints cells (the correct fallback under any bitmap); T4b uses this
-    /// flag plus <see cref="GetOverlayExclusions"/> for tiled placement.
+    /// Set by the host when Kitty bitmap tiles are actually covering the stage
+    /// this frame. When false (no protocol, or an overlay hides the bitmaps)
+    /// the cell fallback is the visible surface and must re-render with the
+    /// clock; when true the cells underneath are cached and T4b tiles them
+    /// around <see cref="GetOverlayExclusions"/>.
     /// </summary>
     public bool KittyAvailable { get; set; }
 

@@ -372,6 +372,23 @@ public sealed class WelcomeStagePanelTests
     }
 
     [Test]
+    public async Task KittyDisabledOverlayFallback_RendersSceneCellsOnEachTimeStep()
+    {
+        var fake = new RecordingRenderer();
+        var panel = new WelcomeStagePanel { SceneRenderer = fake, KittyAvailable = true };
+        var composer = new ComposerController();
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 100, reduced: false, composer);
+        await Assert.That(fake.RenderCount).IsEqualTo(1);
+
+        // An overlay hides the Kitty tiles: the cell fallback is visible and
+        // must keep advancing with the clock instead of staying cached.
+        panel.KittyAvailable = false;
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 200, reduced: false, composer);
+        _ = PaintStage(panel, 80, 24, WelcomeSceneId.BeaconHeart, 300, reduced: false, composer);
+        await Assert.That(fake.RenderCount).IsEqualTo(3);
+    }
+
+    [Test]
     public async Task SteadyPaint_SameFrame_IsAllocationFree()
     {
         var panel = new WelcomeStagePanel();
