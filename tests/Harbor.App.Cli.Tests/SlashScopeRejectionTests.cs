@@ -1,5 +1,6 @@
 using System.Text;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Rendering.Widgets;
 using Harbor.Ui.Framework.State;
 using TUnit.Assertions;
