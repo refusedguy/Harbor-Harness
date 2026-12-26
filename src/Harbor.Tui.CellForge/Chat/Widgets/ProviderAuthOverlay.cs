@@ -953,6 +953,11 @@ public sealed class ProviderAuthOverlay
             ? "No key page URL configured for this provider"
             : selected.ResolvedKeyPageUrl;
         PaintLineIf(buffer, x, row++, contentBottom, width, $"{urlText}  ·  URL stays visible for SSH / headless", MutedStyle);
+        if (_errorMessage.Length > 0)
+        {
+            PaintLineIf(buffer, x, row++, contentBottom, width, _errorMessage, ErrorStyle);
+        }
+
         if (_notice.Length > 0)
         {
             PaintLineIf(buffer, x, row++, contentBottom, width, _notice, WarningStyle);
@@ -1339,6 +1344,7 @@ public sealed class ProviderAuthOverlay
     {
         switch (action)
         {
+            case ProviderAuthFocusTarget.KeyField:
             case ProviderAuthFocusTarget.RetrySave:
                 if (_failedRemoveProviderId is { Length: > 0 } removeId)
                 {

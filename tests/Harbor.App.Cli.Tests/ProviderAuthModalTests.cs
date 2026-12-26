@@ -102,7 +102,7 @@ public sealed class ProviderAuthModalTests
         await Assert.That(overlay.Providers.Single(p => p.Id == "kilocode").Status)
             .IsEqualTo(ProviderAuthStatus.Ok);
         await Assert.That(overlay.Providers.Single(p => p.Id == "kilocode").Fingerprint)
-            .IsEqualTo(new ProviderKeyFingerprint(8, "o,c,q"));
+            .IsEqualTo(new ProviderKeyFingerprint(8, ",c,q"));
     }
 
     [Test]

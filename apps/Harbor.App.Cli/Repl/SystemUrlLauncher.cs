@@ -42,8 +42,10 @@ internal sealed class SystemUrlLauncher : IUrlLauncher
 
     public Result Launch(string url)
     {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        Uri? parsed = null;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out parsed)
+            || parsed is null
+            || (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
         {
             return Result.Failure($"invalid browser URL '{url}'");
         }

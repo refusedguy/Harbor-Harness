@@ -66,6 +66,10 @@ internal sealed class CellForgeProviderAuthController
                         fingerprint = ProviderKeyFingerprint.FromKey(configValue);
                     }
                 }
+                else
+                {
+                    // No config-file key (env-only or unreadable); AuthStore already decided HasKey.
+                }
             }
 
             providers.Add(new ProviderAuthProvider(
