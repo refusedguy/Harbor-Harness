@@ -223,14 +223,21 @@ The two surfaces are strict and disjoint:
   `/close-other-tabs`. `Tab` inserts the highlighted name, `Enter` runs an
   exact match or the selected row, and `Esc` closes the popup with the draft
   intact.
-- **Ctrl+P** opens the Workspace/App palette: panel rows (Diagnostics, Tools,
-  Terminal with live open/closed status), `Toggle sidebar` (`Ctrl+B`),
-  `Settings` (`Ctrl+,`), `Theme`, `Keybindings`, `Help`, `Config`, `Setup`,
-  `Plugins`, `Permissions`, `Renderer`, `TUI`, `Storage`, `Vim`, and `Quit`
-  (`Ctrl+C` twice). `Space` toggles a selected panel row; `Enter` opens and
-  focuses it. Typing a palette-only command as an explicit slash redirects to
-  `Ctrl+P`. `Ctrl+P` then `Keybindings` lists the shell and panel hotkeys;
-  `Ctrl+P` then `Help` opens the slash-command reference.
+- **Ctrl+P** opens the centered grouped palette. An empty query shows one
+  section per category: `Panels` (Diagnostics, Tools, Terminal with placement
+  and live open/closed status), `Workspace` (`Panels`, `Toggle sidebar`
+  (`Ctrl+B`), `Diagnostics view`, `Plugins`, `Permissions`), and `App`
+  (`Settings` (`Ctrl+,`), `Theme`, `Keybindings`, `Help`, `Config`, `Setup`,
+  `Renderer`, `TUI`, `Storage`, `Vim`, `Quit` (`Ctrl+C` twice)). Rows are
+  compact title, detail, and right-aligned shortcut columns; the category is
+  shown only as the section header. Typing fuzzy-filters the rows and keeps
+  matching sections in the same order, with one header per matching category
+  and no per-row category prefix. `Space` toggles a selected panel row;
+  `Enter` opens and focuses it. Typing a palette-only command as an explicit
+  slash redirects to `Ctrl+P`. `Ctrl+P` then `Keybindings` opens a grouped
+  key/action reference by task (`Navigation`, `Panels`, `Sessions`,
+  `Models & Auth`, `Settings & App`); `Ctrl+P` then `Help` opens the
+  slash-command reference.
 
 ### Pickers, auth, and panels
 

@@ -533,9 +533,9 @@ factory class plus one array entry; nothing else to keep in sync.
 
 The default `cellforge` shell has its own command and layout map: `/` opens the
 prompt/session slash popup (`/model`, `/providers`, `/sessions`, `/agent`, ...),
-`Ctrl+P` opens the workspace/app palette (panels, settings, theme, keybindings,
-quit), and the sidebar preset switches between Left, Top, Rail, and Off with
-live application. See [Operations](./OPERATIONS.md#interactive-shell-cellforge)
+`Ctrl+P` opens the grouped workspace/app palette (Panels, Workspace, and App
+sections; settings, theme, grouped keybindings, quit), and the sidebar preset
+switches between Left, Top, Rail, and Off with live application. See [Operations](./OPERATIONS.md#interactive-shell-cellforge)
 for the responsive layout, pickers, auth flow, sessions picker, and panel
 keybindings.
 

@@ -1,23 +1,37 @@
 using Harbor.Abstractions.Extensions;
 using Harbor.Tui.CellForge.Widgets;
-using Harbor.Ui.Framework.Panels;
 
 namespace Harbor.App.Cli.Repl.Commands;
 
-/// <summary>Read-only keybinding reference (Ctrl+P palette action).</summary>
+/// <summary>Read-only grouped keybinding reference (Ctrl+P palette action).</summary>
 internal sealed class KeybindingsCommand : IReplCommand
 {
-    private static readonly (string Key, string Description)[] ShellRows =
+    private static readonly (string Group, string Key, string Action)[] Rows =
     [
-        ("Ctrl+P", "open workspace/app command palette"),
-        ("Ctrl+B", "collapse / expand sidebar to icon rail"),
-        ("Ctrl+Shift+B", "collapse / expand right context sidebar to compact rail"),
-        ("Ctrl+N", "new session"),
-        ("Ctrl+Shift+D", "open / close the active panel"),
-        ("Ctrl+,", "open settings"),
-        ("Ctrl+M", "open model picker"),
-        ("Ctrl+S", "open sessions picker"),
-        ("Tab / Esc", "cycle focus / return to composer"),
+        ("Navigation", "Ctrl+P", "Open command palette"),
+        ("Navigation", "Tab / Esc", "Cycle focus / close layer; quit when idle"),
+        ("Navigation", "F2", "Toggle input/chat focus"),
+        ("Navigation", "Ctrl+Alt+K", "Toggle which-key bindings"),
+
+        ("Panels", "Ctrl+Shift+D", "Toggle active panel"),
+        ("Panels", "Alt+1..9", "Toggle panel slot"),
+        ("Panels", "Ctrl+Tab", "Cycle panel focus"),
+        ("Panels", "Ctrl+↑/↓", "Resize focused panel"),
+        ("Panels", "F12", "Toggle logs panel"),
+        ("Panels", "q / Esc", "Return focus to chat"),
+
+        ("Sessions", "Ctrl+N", "New session"),
+        ("Sessions", "Ctrl+S", "Open sessions picker"),
+        ("Sessions", "Ctrl+T / Ctrl+W", "Open / close tab"),
+
+        ("Models & Auth", "Ctrl+M", "Open model picker"),
+        ("Models & Auth", "/providers", "Browse providers & set API keys"),
+
+        ("Settings & App", "Ctrl+,", "Open settings"),
+        ("Settings & App", "Ctrl+B / Ctrl+Shift+B", "Toggle left / right sidebar"),
+        ("Settings & App", "?", "Toggle help panel"),
+        ("Settings & App", "Ctrl+L", "Clear transcript"),
+        ("Settings & App", "Ctrl+C", "Abort turn; twice idle quits"),
     ];
 
     public string Id => "keybindings";
@@ -30,15 +44,15 @@ internal sealed class KeybindingsCommand : IReplCommand
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
-        var items = new List<CommandItem>(ShellRows.Length + HelpKeymap.Rows.Count);
-        foreach ((string key, string description) in ShellRows)
+        var items = new List<CommandItem>(Rows.Length);
+        foreach ((string group, string key, string action) in Rows)
         {
-            items.Add(new CommandItem(key, description, key, string.Empty, "Keybindings"));
-        }
-
-        foreach (HelpKeymap.Entry row in HelpKeymap.Rows)
-        {
-            items.Add(new CommandItem(row.Key, row.Description, row.Key, string.Empty, "Keybindings"));
+            items.Add(new CommandItem(
+                $"{group}:{key}",
+                key,
+                action,
+                string.Empty,
+                group));
         }
 
         host.Palette.PushFrame(new PaletteFrame(
@@ -48,7 +62,8 @@ internal sealed class KeybindingsCommand : IReplCommand
                 host.Palette.Hide();
                 host.WakeUp();
                 return Task.CompletedTask;
-            }));
+            },
+            PreserveOrder: true));
         host.WakeUp();
         return Task.CompletedTask;
     }
