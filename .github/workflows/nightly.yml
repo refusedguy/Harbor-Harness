@@ -357,6 +357,7 @@ jobs:
             Harbor.Plugins.Runtime.Tests \
             Harbor.Plugins.Host.Tests \
             Harbor.Ipc.Tests \
+            Harbor.Tui.CellForge.Tests \
             Harbor.Architecture.Tests; do
             echo "::group::coverage $p"
             dll="tests/$p/bin/Release/net11.0/$p.dll"
