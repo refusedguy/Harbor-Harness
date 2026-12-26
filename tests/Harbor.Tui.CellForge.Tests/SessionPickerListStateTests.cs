@@ -399,7 +399,7 @@ public sealed class SessionPickerListStateTests
         await Assert.That(state.ClearDeleteArmed()).IsFalse();
         await Assert.That(state.IsDeleteArmed("free1")).IsFalse();
 
-        state.MoveSelection(0);
+        state.MoveSelection(-1);
         await Assert.That(state.TryDeleteSelected()).IsNull();
         await Assert.That(state.Notice).Contains("Cannot delete the current session");
         await Assert.That(state.DeleteArmedId.HasNoValue).IsTrue();
