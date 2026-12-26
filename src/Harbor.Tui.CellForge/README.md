@@ -122,7 +122,9 @@ Event-driven: кадр собирается только при пробужде
 - Команды строго разделены: `/` — только Prompt/Session (`/model`, `/providers`,
   `/sessions`, `/agent`, `/new`, `/undo`, …), `Ctrl+P` — Workspace/App (панели,
   `Toggle sidebar`, Settings, Theme, Keybindings, Help, Quit, …). Palette-only
-  команда, набранная через `/`, перенаправляет в `Ctrl+P`.
+  команда, набранная через `/`, перенаправляет в `Ctrl+P`. Палитра `Ctrl+P`
+  группируется заголовками `Panels` / `Workspace` / `App` без повтора
+  категории в строках; `Keybindings` — компактный справочник клавиш по задачам.
 - `/model` (`Ctrl+M`) — единый пикер моделей: global `All providers` первым,
   потом провайдеры/`Recent`/`Favorites`, колонки провайдера, контекста,
   `$in / $out` цены и `FREE`/`paid`, фильтр `Free only` (`F`/клик).

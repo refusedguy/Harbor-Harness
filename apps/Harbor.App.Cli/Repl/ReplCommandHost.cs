@@ -48,9 +48,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         AddAliases(host._palette, aliases, canonical);
 
     /// <summary>
-    /// Ctrl+P / command launcher surface: Workspace and App commands only.
-    /// Slash-only commands never appear here; panel rows carry live open/closed
-    /// status and the Space toggle hook.
+    /// Ctrl+P / command launcher surface: Workspace and App commands plus
+    /// Panels section rows. Slash-only commands never appear here; panel rows
+    /// carry live placement + open/closed status and the Space toggle hook.
     /// </summary>
     internal void OpenCommandPalette()
     {
@@ -73,7 +73,7 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             items.Add(new CommandItem(
                 descriptor.Id,
                 descriptor.Title,
-                $"{descriptor.Group} · {descriptor.Description}",
+                descriptor.Description,
                 descriptor.Shortcut ?? string.Empty,
                 descriptor.Group));
             AddAliases(descriptor.Aliases, descriptor.Id);
@@ -90,9 +90,9 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             items.Add(new CommandItem(
                 PanelItemPrefix + row.Id,
                 row.Title,
-                $"Workspace · {row.Placement} · {row.StatusText}",
+                $"{row.Placement} · {row.StatusText}",
                 "Space",
-                "Workspace"));
+                "Panels"));
         }
     }
 

@@ -90,7 +90,7 @@ harbor
 dotnet run --project apps/Harbor.App.Cli
 ```
 
-Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left Rail layout: `Ctrl+B` collapses the sidebar to the 5-column icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Top, Rail, and Off presets. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the Workspace/App palette (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
+Type messages, hit Enter to send. The default CellForge shell starts on the L1 Left Rail layout: `Ctrl+B` collapses the sidebar to the 5-column icon rail (drag its border 22..40 columns, or double-click to toggle), and Settings (`Ctrl+,`) switches between Left, Top, Rail, and Off presets. `/` opens the compact Prompt/Session slash popup; `Ctrl+P` opens the grouped Workspace/App palette with `Panels`, `Workspace`, and `App` sections (panels, settings, theme, help, keybindings, quit). `/model`, `/providers`, and `/sessions` open the unified model picker, masked provider auth modal, and sessions picker. A palette-only command typed as slash redirects to `Ctrl+P`. Onboarding wizard runs on first launch if not completed yet. See [docs/OPERATIONS.md](../../docs/OPERATIONS.md#interactive-shell-cellforge) for the shell map and keybindings.
 
 ### Pick a TUI renderer
 
@@ -154,13 +154,18 @@ slash line redirect to `Ctrl+P`. The legacy text dispatcher
 | Slash               | `/sessions` (`Ctrl+S`)          | Open the sessions picker (search, scope, groups, preview, rename, delete ×2, busy guard). |
 | Slash               | `/agent <name>` (alias `/mode`) | Switch the active agent/mode.                                     |
 | Slash               | `/new`, `/clear`, `/undo`, `/tree`, `/fork`, `/cd`, `/jump`, `/cost-alert`, `/editor`, `/auth`, `/attach`, `/queue`, `/context`, `/copy`, `/expand-all`, `/collapse-all`, `/skills`, `/boop`, `/close-other-tabs` | Session and prompt commands. |
-| Ctrl+P palette      | Panels / Diagnostics / Tools / Terminal rows | Open or toggle registry panels; `Space` toggles open/closed. |
-| Ctrl+P palette      | Toggle sidebar (`Ctrl+B`)       | Collapse/expand the sidebar or toggle the legacy sidebar.         |
-| Ctrl+P palette      | Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Plugins, Permissions, Renderer, TUI, Storage, Vim, Quit | Workspace and app actions. |
+| Ctrl+P palette      | `Panels` section: Diagnostics / Tools / Terminal rows | Open or toggle registry panels; `Space` toggles open/closed. |
+| Ctrl+P palette      | `Workspace` section: Panels, Toggle sidebar (`Ctrl+B`), Diagnostics view, Plugins, Permissions | Collapse/expand the sidebar, toggle the legacy sidebar, and open workspace panels. |
+| Ctrl+P palette      | `App` section: Settings (`Ctrl+,`), Theme, Keybindings, Help, Config, Setup, Renderer, TUI, Storage, Vim, Quit | App settings and lifecycle actions. |
 | Direct keys         | `Ctrl+N`, `Ctrl+Shift+D`, `Tab`, `Esc` | New session, toggle active panel, cycle composer → sidebar → panel → composer, close top layer / return to composer. |
 
-`Keybindings` in `Ctrl+P` lists the shell and panel hotkey rows; `Help` opens
-the slash-command reference. Messages are persisted to the session store as the
+The `Ctrl+P` palette shows one section header per category (`Panels`,
+`Workspace`, `App`) with compact title, detail, and right-aligned shortcut
+columns. An empty query lists every section; typing filters the rows and keeps
+matching sections in the same order without repeating the category on each row.
+`Keybindings` in `Ctrl+P` opens a concise task-grouped key/action reference
+(`Navigation`, `Panels`, `Sessions`, `Models & Auth`, `Settings & App`); `Help`
+opens the slash-command reference. Messages are persisted to the session store as the
 conversation runs (`DefaultAgent.AppendMessageAsync`), so nothing is lost on
 exit; compaction runs automatically when the context grows (see
 `CompactionService`).

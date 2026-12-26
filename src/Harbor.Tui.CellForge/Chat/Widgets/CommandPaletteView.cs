@@ -41,9 +41,11 @@ public sealed record PaletteFrame(
 /// </summary>
 /// <remarks>
 ///     Items sharing a non-empty <see cref="CommandItem.Group" /> are
-///     rendered under a non-selectable section header. Group headers do not
-///     participate in keyboard selection — <see cref="SelectedIndex" /> and
-///     <see cref="Move" /> skip them. List scrolling is owned by
+///     rendered under a non-selectable section header in the empty-query
+///     overview and in filtered results; the category is never repeated in a
+///     row's detail. Group headers do not participate in keyboard selection —
+///     <see cref="SelectedIndex" /> and <see cref="Move" /> skip them. List
+///     scrolling is owned by
 ///     <see cref="ScrollableViewport" /> with a <see cref="Scrollbar" />
 ///     overlay painted over the list rows' border column.
 ///
@@ -62,6 +64,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     private const int MinimumWidth = 24;
     private const int ShortcutGap = 2;
     private const int MinimumContentBeforeShortcut = 8;
+    private const int MaxTitleColumn = 28;
     private const int CompactMinHeight = 6;
     private const int CompactMaxHeight = 9;
     private const int CompactMarkerWidth = 2;
@@ -256,6 +259,7 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     {
         get
         {
+            int titleColumn = TitleColumnWidth();
             int rowWidth = 0;
             int shortcutWidth = 0;
             int markerWidth = IsCompact ? CompactMarkerWidth : 0;
@@ -267,15 +271,19 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                     continue;
                 }
 
-                int titleWidth = UnicodeWidth.Width(row.Text);
-                int detailWidth = string.IsNullOrEmpty(row.Detail)
-                    ? 0
-                    : UnicodeWidth.Width(row.Detail) + 2;
+                int lineWidth = IsCompact
+                    ? UnicodeWidth.Width(row.Text)
+                    : titleColumn;
+                if (!string.IsNullOrEmpty(row.Detail))
+                {
+                    lineWidth += 2 + UnicodeWidth.Width(row.Detail);
+                }
+
                 int shortcut = IsCompact || string.IsNullOrEmpty(row.Shortcut)
                     ? 0
                     : UnicodeWidth.Width(row.Shortcut);
                 shortcutWidth = Math.Max(shortcutWidth, shortcut);
-                rowWidth = Math.Max(rowWidth, markerWidth + titleWidth + detailWidth);
+                rowWidth = Math.Max(rowWidth, markerWidth + lineWidth);
             }
 
             string queryText = BuildQueryText(out _);
@@ -621,21 +629,53 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
     /// <summary>Adapts the engine-local scorer to the shared policy's (text, query) shape.</summary>
     private static int Score(string text, string query) => FuzzyMatcher.Score(query, text) ?? -1;
 
-    private static string FlattenDetail(CommandItem item)
+    private int TitleColumnWidth()
     {
-        if (string.IsNullOrEmpty(item.Group))
+        int max = 0;
+        foreach (var row in _flatView)
         {
-            return item.Detail;
+            if (!row.IsHeader)
+            {
+                max = Math.Max(max, UnicodeWidth.Width(row.Text));
+            }
         }
 
-        if (item.Detail.StartsWith(item.Group, StringComparison.Ordinal))
+        return Math.Min(max, MaxTitleColumn);
+    }
+
+    private static List<CommandItem> GroupInCatalogOrder(
+        IReadOnlyList<CommandItem> items,
+        IReadOnlyDictionary<string, int> groupRank)
+    {
+        var buckets = new Dictionary<string, List<CommandItem>>(StringComparer.Ordinal);
+        var groups = new List<string>();
+        foreach (CommandItem item in items)
         {
-            return item.Detail;
+            if (!buckets.TryGetValue(item.Group, out var bucket))
+            {
+                bucket = new List<CommandItem>();
+                buckets.Add(item.Group, bucket);
+                groups.Add(item.Group);
+            }
+
+            bucket.Add(item);
         }
 
-        return string.IsNullOrEmpty(item.Detail)
-            ? item.Group
-            : item.Group + " · " + item.Detail;
+        groups.Sort((a, b) =>
+        {
+            int rankA = groupRank.TryGetValue(a, out int va) ? va : int.MaxValue;
+            int rankB = groupRank.TryGetValue(b, out int vb) ? vb : int.MaxValue;
+            int rank = rankA.CompareTo(rankB);
+            return rank != 0 ? rank : string.CompareOrdinal(a, b);
+        });
+
+        var ordered = new List<CommandItem>(items.Count);
+        foreach (string group in groups)
+        {
+            ordered.AddRange(buckets[group]);
+        }
+
+        return ordered;
     }
 
     private void Refilter()
@@ -659,11 +699,8 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
             });
         }
 
-        bool filtered = query.Length > 0;
-        if (filtered)
+        if (query.Length > 0)
         {
-            // A filter query flattens the list: every match is one flat row,
-            // ranked globally, and the scope tag travels in the row detail.
             var ranked = new List<(CommandItem Item, double Score, int Index)>(matches.Count);
             for (int i = 0; i < matches.Count; i++)
             {
@@ -673,12 +710,23 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                 ranked.Add((item, score, i));
             }
 
-            _results = ranked
+            var groupRank = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (CommandItem command in _commands)
+            {
+                if (!groupRank.ContainsKey(command.Group))
+                {
+                    groupRank.Add(command.Group, groupRank.Count);
+                }
+            }
+
+            List<CommandItem> ordered = ranked
                 .OrderByDescending(e => _policies.InvocationCount(e.Item.Group, e.Item.Title))
                 .ThenByDescending(e => e.Score)
                 .ThenBy(e => e.Index)
                 .Select(e => e.Item)
                 .ToList();
+
+            _results = GroupInCatalogOrder(ordered, groupRank);
         }
         else
         {
@@ -742,18 +790,15 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         string? lastGroup = null;
         foreach (var item in _results)
         {
-            if (!filtered)
+            string? group = string.IsNullOrEmpty(item.Group) ? null : item.Group;
+            if (group is not null && group != lastGroup)
             {
-                string? group = string.IsNullOrEmpty(item.Group) ? null : item.Group;
-                if (group is not null && group != lastGroup)
-                {
-                    _flatView.Add((true, group, string.Empty, string.Empty));
-                    lastGroup = group;
-                }
+                _flatView.Add((true, group, string.Empty, string.Empty));
             }
 
+            lastGroup = group;
             _selectableIndices.Add(_flatView.Count);
-            _flatView.Add((false, item.Title, filtered ? FlattenDetail(item) : item.Detail, item.Shortcut));
+            _flatView.Add((false, item.Title, item.Detail, item.Shortcut));
         }
 
         _selected = 0;
@@ -926,6 +971,8 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
         int markerColumn = compact ? CompactMarkerWidth : 0;
         int contentW = Math.Max(0, innerW - shortcutColumn - markerColumn);
         int contentX = rect.X + 1 + markerColumn;
+        int titleColumn = compact ? 0 : Math.Min(TitleColumnWidth(), contentW);
+        int detailWidth = contentW - titleColumn - 2;
 
         var selectedStyle = PanelChrome.FocusRingStyle;
         var titleStyle = ChatPalette.ToolArgs;
@@ -951,19 +998,33 @@ public sealed class CommandPaletteView : IStatefulGenericWidget<GenericNavState>
                     buffer.SetText(rect.X + 1, y, "› ", selectedStyle);
                 }
 
-                string titleText = PanelChrome.FitOverlayText(text, contentW);
-                int titleCells = UnicodeWidth.Width(titleText);
+                string titleText = compact
+                    ? PanelChrome.FitOverlayText(text, contentW)
+                    : PanelChrome.FitOverlayText(text, titleColumn);
                 bool titleCut = !string.Equals(titleText, text, StringComparison.Ordinal);
                 buffer.SetText(contentX, y, titleText,
                     StylePriority.Resolve(itemCatalog, isPicked ? VisualState.Selected : VisualState.None, disabled: false));
 
                 // Second plan: the item detail (short id, status, …) dimmed
-                // after the title when space remains. It is clipped to the
-                // content column so it never paints over the shortcut column.
-                if (!string.IsNullOrEmpty(detail) && !titleCut && contentW > titleCells)
+                // after the title. Compact pickers keep the inline gap; modal
+                // palettes align details in their own column. Both clip to the
+                // content column so they never paint over the shortcut column.
+                if (!string.IsNullOrEmpty(detail) && !titleCut)
                 {
-                    string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
-                    buffer.SetText(contentX + titleCells, y, suffix, detailStyle);
+                    if (compact)
+                    {
+                        int titleCells = UnicodeWidth.Width(titleText);
+                        if (contentW > titleCells)
+                        {
+                            string suffix = PanelChrome.FitOverlayText("  " + detail, contentW - titleCells);
+                            buffer.SetText(contentX + titleCells, y, suffix, detailStyle);
+                        }
+                    }
+                    else if (detailWidth > 0)
+                    {
+                        string suffix = PanelChrome.FitOverlayText(detail, detailWidth);
+                        buffer.SetText(contentX + titleColumn + 2, y, suffix, detailStyle);
+                    }
                 }
 
                 if (!compact && !string.IsNullOrEmpty(shortcut) && shortcutColumn > 0)

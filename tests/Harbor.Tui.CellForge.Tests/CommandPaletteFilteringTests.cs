@@ -5,9 +5,10 @@ using TUnit.Core;
 namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
-/// Filtered palette behavior: non-matching rows disappear, matching rows flatten
-/// without group headers and keep the scope tag visible, selection resets to the
-/// first match, and the shortcut column stays aligned across filtered rows.
+/// Filtered and empty palette behavior: matches stay grouped under one
+/// non-selectable section header per category, rows never repeat the category
+/// in their detail, non-matching rows disappear, selection resets to the
+/// first match, and the shortcut column stays aligned across rows.
 /// </summary>
 // Rendering reads global TerminalColorPalette — serialized vs theme tests.
 [NotInParallel("pty")]
@@ -36,8 +37,35 @@ public class CommandPaletteFilteringTests
         }
     }
 
+
     [Test]
-    public async Task NonEmptyQuery_FlattensMatches_RemovesNonMatches_AndShowsScopeTag()
+    public async Task EmptyQuery_ShowsOneHeaderPerGroup_WithoutRepeatingCategoryPerRow()
+    {
+        var palette = Open();
+        var buffer = TestRender.Buffer(80, 12);
+        palette.Paint(buffer, new Rect(0, 0, 80, 10));
+        string art = TestRender.Art(buffer);
+        string[] rows = art.Split('\n');
+
+        await Assert.That((art.Split("Workspace").Length - 1)).IsEqualTo(1);
+        await Assert.That((art.Split("App").Length - 1)).IsEqualTo(1);
+
+        string diagnosticsRow = rows.First(r => r.Contains("Diagnostics", StringComparison.Ordinal));
+        string toolsRow = rows.First(r => r.Contains("Tools", StringComparison.Ordinal));
+        string settingsRow = rows.First(r => r.Contains("Settings", StringComparison.Ordinal));
+        string themeRow = rows.First(r => r.Contains("Theme", StringComparison.Ordinal));
+        await Assert.That(diagnosticsRow).DoesNotContain("Workspace");
+        await Assert.That(toolsRow).DoesNotContain("Workspace");
+        await Assert.That(settingsRow).DoesNotContain("App");
+        await Assert.That(themeRow).DoesNotContain("App");
+
+        string header = rows.First(r => r.Contains("Workspace", StringComparison.Ordinal));
+        await Assert.That(header).DoesNotContain("Diagnostics");
+        await Assert.That(header).DoesNotContain("Tools");
+    }
+
+    [Test]
+    public async Task NonEmptyQuery_GroupsSingleCategoryUnderOneHeader_AndDoesNotRepeatTag()
     {
         var palette = Open();
         Type(palette, "diag");
@@ -50,18 +78,54 @@ public class CommandPaletteFilteringTests
         string art = TestRender.Art(buffer);
         string[] rows = art.Split('\n');
 
-        // With a query the list is flat: the first visual row under the query
-        // is the match itself, not a Workspace group header.
-        await Assert.That(rows[2]).Contains("Diagnostics");
-        await Assert.That(rows[2]).Contains("Workspace");
-        await Assert.That(rows[2]).Contains("Space");
+        int headerIndex = Array.FindIndex(rows, r => r.Contains("Workspace", StringComparison.Ordinal));
+        int itemIndex = Array.FindIndex(rows, r => r.Contains("Diagnostics", StringComparison.Ordinal));
+        await Assert.That(headerIndex).IsGreaterThan(0);
+        await Assert.That(itemIndex).IsEqualTo(headerIndex + 1);
+        await Assert.That(rows[itemIndex]).Contains("● open");
+        await Assert.That(rows[itemIndex]).Contains("Space");
+        await Assert.That(rows[itemIndex]).DoesNotContain("Workspace");
+        await Assert.That((art.Split("Workspace").Length - 1)).IsEqualTo(1);
         await Assert.That(art).DoesNotContain("Tools");
         await Assert.That(art).DoesNotContain("Settings");
         await Assert.That(art).DoesNotContain("Theme");
     }
 
     [Test]
-    public async Task FilteredQuery_MatchesScopeTag_AndKeepsShortcutColumnAligned()
+    public async Task FilteredQuery_MatchingMultipleCategories_KeepsOneHeaderPerCategoryInCatalogOrder()
+    {
+        CommandItem[] mixed =
+        [
+            new("settings", "Settings", "preferences", "Ctrl+,", "App"),
+            new("tools", "Tools", "panel", "Space", "Workspace"),
+            new("diagnostics", "Diagnostics", "panel", "Space", "Workspace"),
+        ];
+        var palette = Open(mixed);
+        Type(palette, "p");
+
+        await Assert.That(palette.Results.Count).IsEqualTo(3);
+        var buffer = TestRender.Buffer(80, 12);
+        palette.Paint(buffer, new Rect(0, 0, 80, 10));
+        string art = TestRender.Art(buffer);
+        string[] rows = art.Split('\n');
+
+        int appHeader = Array.FindIndex(rows, r => r.Contains("App", StringComparison.Ordinal));
+        int workspaceHeader = Array.FindIndex(rows, r => r.Contains("Workspace", StringComparison.Ordinal));
+        int settingsRow = Array.FindIndex(rows, r => r.Contains("Settings", StringComparison.Ordinal));
+        int toolsRow = Array.FindIndex(rows, r => r.Contains("Tools", StringComparison.Ordinal));
+        await Assert.That(appHeader).IsGreaterThan(0);
+        await Assert.That(workspaceHeader).IsGreaterThan(appHeader);
+        await Assert.That(settingsRow).IsGreaterThan(appHeader);
+        await Assert.That(settingsRow).IsLessThan(workspaceHeader);
+        await Assert.That(toolsRow).IsGreaterThan(workspaceHeader);
+        await Assert.That((art.Split("App").Length - 1)).IsEqualTo(1);
+        await Assert.That((art.Split("Workspace").Length - 1)).IsEqualTo(1);
+        await Assert.That(rows[settingsRow]).DoesNotContain("App");
+        await Assert.That(rows[toolsRow]).DoesNotContain("Workspace");
+    }
+
+    [Test]
+    public async Task FilteredQuery_KeepsShortcutColumnAligned_AndNoPerRowCategoryTag()
     {
         CommandItem[] scoped =
         [
@@ -78,15 +142,17 @@ public class CommandPaletteFilteringTests
 
         var buffer = TestRender.Buffer(80, 12);
         palette.Paint(buffer, new Rect(0, 0, 80, 10));
-        string[] rows = TestRender.Art(buffer).Split('\n');
+        string art = TestRender.Art(buffer);
+        string[] rows = art.Split('\n');
         string settingsRow = rows.First(r => r.Contains("Settings", StringComparison.Ordinal));
         string themeRow = rows.First(r => r.Contains("Theme", StringComparison.Ordinal));
         int firstShortcut = settingsRow.IndexOf("Ctrl+,", StringComparison.Ordinal);
         int secondShortcut = themeRow.IndexOf("Ctrl+T", StringComparison.Ordinal);
         await Assert.That(firstShortcut).IsGreaterThan(0);
         await Assert.That(secondShortcut).IsEqualTo(firstShortcut);
-        await Assert.That(settingsRow).Contains("App");
-        await Assert.That(themeRow).Contains("App");
+        await Assert.That((art.Split("App").Length - 1)).IsEqualTo(1);
+        await Assert.That(settingsRow).DoesNotContain("App");
+        await Assert.That(themeRow).DoesNotContain("App");
     }
 
     [Test]

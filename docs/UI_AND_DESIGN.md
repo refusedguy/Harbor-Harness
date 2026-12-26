@@ -128,14 +128,18 @@ screen solver stays free of shell branches.
   when the page column still fits. Every layout reserves the mascot rectangle
   so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: the `/` popup is a compact Prompt/Session list above the
-  composer; `Ctrl+P` is the centered Workspace/App palette; `/model`,
+  composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
+  headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
+  right-aligned shortcut columns and no repeated category prefix on rows.
+  Filtering keeps the matching sections grouped and ordered. `/model`,
   `/providers`, `/sessions`, and Settings share the modal frame (full page
   below 100 columns). Panel rows come from `IPanelRegistry`; Diagnostics,
   Tools, and Terminal share the dock/page chrome.
 - **Focus and accessibility**: `Tab` cycles composer → sidebar → open panel →
   composer; `Esc` closes the top layer and returns focus to the composer.
   `Ctrl+B` toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right
-  context sidebar/rail; `Ctrl+P` then `Keybindings` lists the shell hotkeys.
+  context sidebar/rail; `Ctrl+P` then `Keybindings` opens the task-grouped,
+  compact key/action shortcut reference.
   `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
   removes keyboard hint footers across the shell and overlays. Reduced motion
   still freezes animations and welcome transitions.
