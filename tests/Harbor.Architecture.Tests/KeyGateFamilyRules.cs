@@ -475,6 +475,16 @@ public class KeyGateFamilyRules
         // the Char gate is the buffer one (refuse Ctrl/Alt, admit Shift), same
         // family as the other keyed cell panels above.
         new("CellForgeSessionSidebarPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeSessionSidebarPanel.cs"),
+        // Panel list widgets with the shared command-modifier gate (refuse
+        // Ctrl/Alt, admit Shift): Todo filters/selects, Logs filters/clears,
+        // Tools filters/selects, Terminal scrolls, and the shared PanelKeys
+        // helper they route through. All hold no text buffer and admit their
+        // shifted runes (F/C/K/J).
+        new("CellForgeTodoListPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeTodoListPanel.cs"),
+        new("CellForgeLogsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeLogsPanel.cs"),
+        new("CellForgeToolsPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeToolsPanel.cs"),
+        new("CellForgeTerminalPanel", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/CellForgeTerminalPanel.cs"),
+        new("PanelKeys", KeyGateFamily.Buffer, "src/Harbor.Tui.CellForge/Chat/Panels/PanelView.cs"),
         // Live sub-agent card: j/k/space navigation plus Enter/Esc transcript
         // navigation with no text buffer; the Char gate is the buffer one
         // (refuse Ctrl/Alt, admit Shift), same family as the keyed panels above.

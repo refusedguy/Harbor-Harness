@@ -41,7 +41,8 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
         var actionLineIndex = new List<int>(actions.Count);
         var lines = new List<PanelLine>(48)
         {
-            PanelView.Section("HOTKEYS"),
+            PanelView.Section("Harbor — keymap & panels"),
+            PanelView.Section("Hotkeys"),
         };
         foreach (HelpKeymap.Entry hotkey in HelpKeymap.Rows)
         {
@@ -89,7 +90,9 @@ public sealed class CellForgeHelpPanel : CellForgePanelBase
 
         int visible = Math.Max(1, ctx.Height - 1);
         int selectedLine = actions.Count > 0 && cursor < actionLineIndex.Count ? actionLineIndex[cursor] : 0;
-        int start = Math.Max(0, Math.Min(selectedLine - visible / 2, Math.Max(0, lines.Count - visible)));
+        int start = selectedLine < visible
+            ? 0
+            : Math.Min(selectedLine - visible + 1, Math.Max(0, lines.Count - visible));
         int end = Math.Min(lines.Count, start + visible);
         var rows = new List<PanelLine>(end - start + 1);
         for (int i = start; i < end; i++)

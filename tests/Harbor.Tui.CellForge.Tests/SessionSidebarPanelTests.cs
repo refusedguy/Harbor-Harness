@@ -101,7 +101,7 @@ public class SessionSidebarPanelTests
             new PanelServices { Sessions = gateway });
 
         _ = panel.Build(baseCtx);
-        await Assert.That(panel.OnKey(UiKey.ForChar('j'), baseCtx)).IsTrue();
+        await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Down), baseCtx)).IsTrue();
         await Assert.That(panel.OnKey(new UiKey(UiKeyCode.Enter), baseCtx)).IsTrue();
 
         await Assert.That(gateway.Opened).Contains("bbb22222");
@@ -160,18 +160,18 @@ public class SessionSidebarPanelTests
             new PanelServices { SessionStore = store });
 
         _ = panel.Build(baseCtx);
-        _ = panel.OnKey(UiKey.ForChar('j'), baseCtx);
+        _ = panel.OnKey(new UiKey(UiKeyCode.Down), baseCtx);
         await Assert.That(panel.OnKey(UiKey.ForChar('d'), baseCtx)).IsTrue();
         await Assert.That(store.Deleted.Count).IsEqualTo(0);
 
         // The active session cannot be deleted even after arming.
-        _ = panel.OnKey(UiKey.ForChar('k'), baseCtx);
+        _ = panel.OnKey(new UiKey(UiKeyCode.Up), baseCtx);
         _ = panel.OnKey(UiKey.ForChar('d'), baseCtx);
         await Assert.That(panel.OnKey(UiKey.ForChar('d'), baseCtx)).IsTrue();
         await Assert.That(store.Deleted.Count).IsEqualTo(0);
         await Assert.That(WidgetFixtures.Joined(panel.Build(baseCtx))).Contains("cannot delete the active session");
 
-        _ = panel.OnKey(UiKey.ForChar('j'), baseCtx);
+        _ = panel.OnKey(new UiKey(UiKeyCode.Down), baseCtx);
         await Assert.That(panel.OnKey(UiKey.ForChar('d'), baseCtx)).IsTrue();
         await Assert.That(panel.OnKey(UiKey.ForChar('d'), baseCtx)).IsTrue();
         await Assert.That(store.Deleted).Contains("bbb22222");
