@@ -2006,7 +2006,7 @@ internal sealed class CellForgeReplRunner(
                 continue;
             }
 
-            Rect rect = dock.Rect;
+            var rect = dock.Rect;
             if (rect.Width <= 0 || rect.Height <= 0 || !rect.Contains(col, row))
             {
                 continue;

@@ -1332,7 +1332,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (host.Screen.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Char
-            && char.ToLowerInvariant(key.Character.Value) == 'd'
+            && key.Character.Value is 'd' or 'D'
             && (key.Modifiers & KeyModifiers.Ctrl) != 0
             && (key.Modifiers & KeyModifiers.Shift) != 0
             && (key.Modifiers & (KeyModifiers.Alt | KeyModifiers.Meta)) == 0)
