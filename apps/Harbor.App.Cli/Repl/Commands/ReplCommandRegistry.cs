@@ -272,7 +272,7 @@ internal static class ReplCommandRegistry
     private static void Add(
         Dictionary<string, ReplCommandDescriptor> map, string key, ReplCommandDescriptor entry)
     {
-        if (map.TryGetValue(key, out ReplCommandDescriptor existing))
+        if (map.TryGetValue(key, out var existing) && existing is not null)
         {
             throw new InvalidOperationException(
                 $"Command name '{key}' is claimed by both '{existing.Id}' and '{entry.Id}'.");
