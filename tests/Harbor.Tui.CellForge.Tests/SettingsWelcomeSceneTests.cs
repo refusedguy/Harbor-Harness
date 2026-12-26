@@ -143,12 +143,6 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 6)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
-        window.Paint(buffer, viewport);
-        await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 24)).IsTrue();
-        await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
-        await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
-
         // Context sidebar width (row 9) and collapsed toggle (row 10).
         await Assert.That(art).Contains("Context width");
         await Assert.That(art).Contains("Context collapsed");
@@ -163,6 +157,19 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(store.Value.ContextSidebarCollapsed).IsTrue();
         await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 10)).IsTrue();
         await Assert.That(controller.Current.ContextSidebarCollapsed).IsFalse();
+
+        // Welcome transition sits below the fold at this window height:
+        // navigate from contextSidebarCollapsed (index 7) to it (index 17).
+        for (int i = 0; i < 10; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        window.Paint(buffer, viewport);
+        await Assert.That(TestRender.Art(buffer)).Contains("Welcome transition");
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // defocus -> dissolve
+        await Assert.That(controller.Current.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
+        await Assert.That(store.Value.WelcomeTransition).IsEqualTo(WelcomeTransitionStyle.Dissolve);
     }
 
     private sealed class MemorySettingsStore : ISettingsStore

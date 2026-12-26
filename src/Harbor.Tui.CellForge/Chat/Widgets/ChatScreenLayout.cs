@@ -2499,6 +2499,10 @@ public static class ChatScreenPanelDock
         };
         int width = ShellChromeConfig.ResolveDockWidth(viewportWidth);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Horizontal, leaf, width, gap: 0);
+        // Pin the dock width: RefreshShellLayout hides the context sidebar
+        // right after this, widening the main column, so a ratio derived from
+        // the narrower pre-hide timeline would leave the dock too wide.
+        screen.Tree.SetFixedSize(CellForgeDockPanel.RightId, width, SplitDir.Horizontal);
         RefreshShellLayout(screen, viewportWidth, viewportHeight);
         if (viewportWidth > 0 && viewportHeight > 0)
         {
