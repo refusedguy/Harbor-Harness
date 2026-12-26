@@ -238,6 +238,15 @@ public sealed record ShellSidebarState(
     public IReadOnlyList<ShellSessionRow> SessionRows =>
         Sessions ?? Array.Empty<ShellSessionRow>();
 
+    /// <summary>Session id whose inline rename is open; empty when no rename is open.</summary>
+    public string RenamingSessionId { get; init; } = string.Empty;
+
+    /// <summary>Current inline rename draft while <see cref="RenamingSessionId" /> is set.</summary>
+    public string RenameDraft { get; init; } = string.Empty;
+
+    /// <summary>Session id whose delete confirmation is armed; empty when disarmed.</summary>
+    public string DeleteArmedSessionId { get; init; } = string.Empty;
+
     /// <summary>Panel rows.</summary>
     public IReadOnlyList<ShellPanelRow> PanelRows =>
         Panels ?? Array.Empty<ShellPanelRow>();
@@ -368,6 +377,7 @@ public static class ShellSidebarView
     private static readonly CellStyle BorderStyle = new(ChatPalette.Border, ChatPalette.Panel);
     private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
+    private static readonly CellStyle ActiveRowStyle = new(ChatPalette.Text, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle UpdateStyle = new(ChatPalette.Warning, ChatPalette.Panel, StyleAttr.Bold);
@@ -658,7 +668,10 @@ public static class ShellSidebarView
 
         if (y < bottomLimit)
         {
-            rows.Add(new Row(y, "● Sessions", ActiveStyle, default, false, false));
+            string heading = state.SessionRows.Count > 0
+                ? $"● Sessions ({state.SessionRows.Count})"
+                : "● Sessions";
+            rows.Add(new Row(y, heading, ActiveStyle, default, false, false));
             y++;
         }
 
@@ -670,12 +683,19 @@ public static class ShellSidebarView
             ShellSessionRow session = state.SessionRows[i];
             int navIndex = nav++;
             bool selected = state.SelectedIndex == navIndex;
+            bool renaming = string.Equals(state.RenamingSessionId, session.Id, StringComparison.Ordinal);
+            bool armed = string.Equals(state.DeleteArmedSessionId, session.Id, StringComparison.Ordinal);
             string markers = (session.IsActive ? "●" : " ")
                 + SessionRowProjection.StatusGlyphChar(session.StatusKind)
                 + (session.IsPinned ? "*" : " ")
                 + (session.IsDirty ? "~" : " ");
-            string tail = session.RelativeTime;
-            if (session.Status.Length > 0 && session.StatusKind == SessionPickerStatus.None)
+            string title = renaming
+                ? state.RenameDraft + "▌"
+                : session.Title;
+            string tail = armed
+                ? "delete?"
+                : renaming ? string.Empty : session.RelativeTime;
+            if (!armed && !renaming && session.Status.Length > 0 && session.StatusKind == SessionPickerStatus.None)
             {
                 tail = string.IsNullOrEmpty(tail) ? session.Status : tail + " " + session.Status;
             }
@@ -684,9 +704,18 @@ public static class ShellSidebarView
             string prefix = " " + markers + " ";
             int tailWidth = tail.Length > 0 ? UnicodeWidth.Width(tail) + 1 : 0;
             int titleWidth = Math.Max(1, bodyWidth - prefix.Length - tailWidth);
-            string text = prefix + PanelChrome.FitOverlayText(session.Title, titleWidth)
+            string text = prefix + PanelChrome.FitOverlayText(title, titleWidth)
                 + (tail.Length > 0 ? " " + tail : string.Empty);
-            rows.Add(new Row(y, text, session.IsActive ? TextStyle : DimStyle,
+            CellStyle style = selected
+                ? SelectedStyle
+                : armed
+                    ? new CellStyle(ChatPalette.Warning, ChatPalette.Panel)
+                    : renaming
+                        ? TextStyle
+                        : session.IsActive
+                            ? ActiveRowStyle
+                            : DimStyle;
+            rows.Add(new Row(y, text, style,
                 new ShellSidebarHit(ShellSidebarZone.Session, i, session.Id, navIndex),
                 selected, false));
             y++;
@@ -694,7 +723,10 @@ public static class ShellSidebarView
 
         if (sessionCount == 0 && y < bottomLimit)
         {
-            rows.Add(new Row(y, "(no sessions)", DimStyle, default, false, false));
+            string empty = state.Query.Length > 0
+                ? $"(no matches for \"{state.Query}\")"
+                : "(no sessions)";
+            rows.Add(new Row(y, PanelChrome.FitOverlayText(empty, contentWidth), DimStyle, default, false, false));
             y++;
         }
 

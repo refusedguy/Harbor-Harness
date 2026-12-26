@@ -115,16 +115,6 @@ public sealed record SessionSidebarState
     public SessionSidebarState BeginRename(string? currentTitle) =>
         this with { RenameDraft = currentTitle ?? string.Empty, DeleteArmedId = null };
 
-    /// <summary>Append a typed character to the rename draft (no-op when no rename is open).</summary>
-    public SessionSidebarState RenameType(char character) =>
-        RenameDraft is null ? this : this with { RenameDraft = RenameDraft + character };
-
-    /// <summary>Remove the last character of the rename draft.</summary>
-    public SessionSidebarState RenameBackspace() =>
-        RenameDraft is null
-            ? this
-            : this with { RenameDraft = RenameDraft.Length == 0 ? string.Empty : RenameDraft[..^1] };
-
     /// <summary>
     ///     Commit the rename through <see cref="SessionListSearchModel.TryRename" />.
     ///     Blank and over-long drafts are rejected by the model and leave the rows

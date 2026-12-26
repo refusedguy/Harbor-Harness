@@ -247,7 +247,7 @@ internal sealed class SessionSwitchManager(
 
     /// <summary>
     ///     Session list sync (sprint UI-V2 P4): recent sessions from the store
-    ///     go into the TEA store so the session-sidebar panel renders live.
+    ///     go into the TEA store so the shell sidebar renders live.
     ///     The always-visible sidebar stays clean (session/model/agent/tokens
     ///     only). Best-effort — hosts without a session store skip silently.
     /// </summary>

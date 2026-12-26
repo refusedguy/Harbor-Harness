@@ -111,15 +111,15 @@ public sealed class SettingsWindow
                 new("contextSidebarCollapsed", "Context collapsed", ControlKind.Toggle, "Fold the right context sidebar into its compact rail"),
             ]),
             new ControlGroup("Mascot", [
-                new("mascot", "Mascot", ControlKind.Choice, "Mascot rendering mode", MascotChoices),
-                new("mascotCandidate", "Mascot candidate", ControlKind.Choice, "Mascot character", MascotCandidateChoices),
+                new("mascot", "Mascot", ControlKind.Choice, "Mascot rendering mode · Auto picks Kitty where supported, otherwise 3D", MascotChoices),
+                new("mascotCandidate", "Mascot character", ControlKind.Choice, "Rendered mascot character · applies live; Welcome scene auto follows it", MascotCandidateChoices),
                 new("mascotPack", "Mascot pack", ControlKind.Choice, "Built-in or discovered mascot pack", PackChoices),
                 new("mascotStyle", "Mascot style", ControlKind.Choice, "Mascot art direction", MascotStyleChoices),
                 new("quips", "Quips", ControlKind.Choice, "Local mascot quips", QuipChoices),
                 new("quipLocale", "Quip language", ControlKind.Choice, "Language for mascot quips", QuipLocaleChoices),
             ]),
             new ControlGroup("Welcome", [
-                new("welcomeScene", "Welcome scene", ControlKind.Choice, "Welcome scene selection", WelcomeSceneChoices),
+                new("welcomeScene", "Welcome scene", ControlKind.Choice, "Welcome splash scene · auto follows the selected mascot; a pinned scene wins for the splash", WelcomeSceneChoices),
                 new("welcomeBackdrop", "Welcome backdrop", ControlKind.Choice, "Welcome stage backdrop", WelcomeBackdropChoices),
                 new("welcomeEffects", "Welcome effects", ControlKind.Choice, "Welcome stage effect intensity", WelcomeEffectsChoices),
                 new("welcomeTransition", "Welcome transition", ControlKind.Choice, "Welcome-to-workspace reveal", WelcomeTransitionChoices),
@@ -2097,9 +2097,12 @@ public sealed class SettingsWindow
         string label = control.Label + (IsModified(control) ? "*" : string.Empty);
         string labelCell = PadRight(PanelChrome.FitOverlayText(label, LabelWidth, ellipsis: false), LabelWidth);
         string value = ActiveValue(control);
-        string displayValue = control.Id == "panelsPlacement"
-            ? UiSettings.PanelsPlacementLabel(value)
-            : value;
+        string displayValue = control.Id switch
+        {
+            "panelsPlacement" => UiSettings.PanelsPlacementLabel(value),
+            "mascotCandidate" => MascotCandidateLabel(value),
+            _ => value,
+        };
         string controlText = control.Kind switch
         {
             ControlKind.Toggle => value == "1" ? "[x] On" : "[ ] Off",
@@ -2113,6 +2116,20 @@ public sealed class SettingsWindow
             _ => value,
         };
         return PanelChrome.FitOverlayText(marker + labelCell + controlText, width);
+    }
+
+    private static string MascotCandidateLabel(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)
+            || value.StartsWith("custom:", StringComparison.OrdinalIgnoreCase))
+        {
+            return value;
+        }
+
+        MascotPack pack = MascotPack.ForCandidateName(value);
+        return string.Equals(pack.Name, value, StringComparison.OrdinalIgnoreCase)
+            ? value
+            : $"{pack.Name} ({value})";
     }
 
     private string ShortcutDisplay(Control control, string value)

@@ -207,6 +207,30 @@ public class SettingsAndOverlayTests
     }
 
     [Test]
+    public async Task SettingsWindow_MascotCharacterRowShowsFriendlyNameAndWireValue()
+    {
+        var store = new MemorySettingsStore();
+        var controller = new SettingsController(store, applyTheme: false);
+        var window = new SettingsWindow(controller);
+        window.Open();
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Appearance
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // focus controls
+        for (int i = 0; i < 8; i++)
+        {
+            _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down)); // Mascot character
+        }
+
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // portopus -> beacon
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // beacon -> bosun-cat
+        _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // bosun-cat -> hermit-shell
+        await Assert.That(controller.Current.MascotCandidate).IsEqualTo("hermit-shell");
+
+        var buffer = TestRender.Buffer(100, 34);
+        window.Paint(buffer, new Rect(0, 0, 100, 34));
+        await Assert.That(TestRender.Art(buffer)).Contains("Hermit Shell (hermit-shell)");
+    }
+
+    [Test]
     public async Task SettingsWindow_TogglesAndChoicesRenderAllFiveCategories()
     {
         var store = new MemorySettingsStore();

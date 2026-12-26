@@ -419,10 +419,39 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             }
         }
 
+        if (host.IsShellSessionRenaming)
+        {
+            switch (key.Key)
+            {
+                case KeyCode.Escape:
+                    host.CancelShellSessionInteraction();
+                    return true;
+                case KeyCode.Enter:
+                    await host.CommitShellSessionRenameAsync(ct).ConfigureAwait(false);
+                    return true;
+                case KeyCode.Backspace:
+                    host.ShellRenameBackspace();
+                    return true;
+                case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
+                    host.ShellRenameAppend((char)key.Character.Value);
+                    return true;
+                default:
+                    return !key.Modifiers.IsCommandModifier();
+            }
+        }
+
         switch (key.Key)
         {
             case KeyCode.Escape:
-                host.ExitShellSidebarFocus();
+                if (host.HasArmedShellSessionDelete)
+                {
+                    host.CancelShellSessionInteraction();
+                }
+                else
+                {
+                    host.ExitShellSidebarFocus();
+                }
+
                 return true;
             case KeyCode.Up:
                 host.MoveShellSidebarSelection(-1);
@@ -447,6 +476,18 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
                 host.BeginShellSearch();
+                return true;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
+                && (key.Character.Value is 'p' or 'P') && host.HasShellSessionSelection:
+                host.ToggleShellSessionPin();
+                return true;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
+                && (key.Character.Value is 'r' or 'R') && host.HasShellSessionSelection:
+                host.BeginShellSessionRename();
+                return true;
+            case KeyCode.Char when key.Modifiers.AcceptsTypedChar()
+                && (key.Character.Value is 'd' or 'D') && host.HasShellSessionSelection:
+                await host.HandleShellSessionDeleteAsync(ct).ConfigureAwait(false);
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar():
                 host.BeginShellSearch();

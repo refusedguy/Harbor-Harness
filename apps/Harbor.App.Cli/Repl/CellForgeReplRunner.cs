@@ -28,6 +28,7 @@ using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Capabilities;
 using Harbor.Tui.CellForge.Input;
 using Harbor.Tui.CellForge.Panels;
+using Harbor.Ui.Framework.Overlays;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.Services;
@@ -1382,9 +1383,7 @@ internal sealed class CellForgeReplRunner(
     {
         string configured = UiSettings.NormalizeMascotCandidate(current.MascotCandidate);
         bool custom = configured.StartsWith("custom:", StringComparison.OrdinalIgnoreCase);
-        MascotCandidateId sceneMascot = WelcomeSceneCatalog.MascotFor(ResolvedWelcomeScene);
-        string candidate = custom ? configured : CandidateWire(sceneMascot);
-        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(candidate);
+        MascotPack pack = custom ? ResolveActiveMascotPack(current) : MascotPack.ForCandidateName(configured);
         _activeMascotPack = pack;
         MascotQuips engine = MascotQuipsEngine;
         engine.Update(current.Quips, current.QuipLocale, pack);
@@ -1393,9 +1392,8 @@ internal sealed class CellForgeReplRunner(
             : current.Mascot;
         bool threeDMode = effectiveMode is MascotMode.Panel or MascotMode.Kitty;
         bool kittyMode = effectiveMode == MascotMode.Kitty;
-        MascotPack candidatePack = MascotPack.ForCandidateName(candidate);
         MascotPack panelPack = pack.IsBuiltIn
-            ? threeDMode ? candidatePack : MascotPack.BuiltIn
+            ? threeDMode ? pack : MascotPack.BuiltIn
             : pack;
         _activePanelPack = panelPack;
         if (Screen.Mascot is { } mascot)
@@ -1426,15 +1424,6 @@ internal sealed class CellForgeReplRunner(
             EnableWelcomeSplash(Screen.Timeline.Welcome.ModelLine);
         }
     }
-
-    private static string CandidateWire(MascotCandidateId candidate) => candidate switch
-    {
-        MascotCandidateId.BeaconBuoy => "beacon",
-        MascotCandidateId.BosunCat => "bosun-cat",
-        MascotCandidateId.HermitShell => "hermit-shell",
-        MascotCandidateId.HarborSeal => "seal",
-        _ => "portopus",
-    };
 
     private void ArmMascotWatcher()
     {
@@ -1879,6 +1868,9 @@ internal sealed class CellForgeReplRunner(
     private bool _shellSearchFocused;
     private string _shellQuery = string.Empty;
     private int _shellSelectedIndex = -1;
+    private string? _shellRenameSessionId;
+    private string _shellRenameDraft = string.Empty;
+    private string? _shellDeleteArmedSessionId;
     private string _shellHint = string.Empty;
     private string _shellActiveIcon = "sessions";
     private int _shellPreviewWidth;
@@ -1890,6 +1882,9 @@ internal sealed class CellForgeReplRunner(
 
     internal bool ShellSidebarFocused => _shellSidebarFocused;
     internal bool ShellSearchFocused => _shellSearchFocused;
+    internal bool IsShellSessionRenaming => _shellRenameSessionId is not null;
+    internal bool HasArmedShellSessionDelete => _shellDeleteArmedSessionId is not null;
+    internal bool HasShellSessionSelection => SelectedShellSession(out _) is not null;
     private bool _shellPanelKeyFocus;
     internal bool ShellPanelFocused =>
         _shellPanelKeyFocus
@@ -2163,7 +2158,7 @@ internal sealed class CellForgeReplRunner(
 
         _shellSidebarFocused = true;
         _shellSearchFocused = false;
-        _shellHint = "Sidebar: ↑↓ move · Enter open · / search · Esc back";
+        _shellHint = "Sidebar: ↑↓ move · Enter open · p pin · r rename · d delete · / search · Esc back";
     }
 
     internal void BeginShellSearch()
@@ -2175,6 +2170,9 @@ internal sealed class CellForgeReplRunner(
 
         _shellSidebarFocused = true;
         _shellSearchFocused = true;
+        _shellRenameSessionId = null;
+        _shellRenameDraft = string.Empty;
+        _shellDeleteArmedSessionId = null;
         _shellActiveIcon = "search";
         _shellHint = "Search sessions: type to filter · Esc clear";
     }
@@ -2185,8 +2183,188 @@ internal sealed class CellForgeReplRunner(
         _shellSearchFocused = false;
         _shellQuery = string.Empty;
         _shellSelectedIndex = -1;
+        _shellRenameSessionId = null;
+        _shellRenameDraft = string.Empty;
+        _shellDeleteArmedSessionId = null;
         _shellHint = string.Empty;
         _shellActiveIcon = "sessions";
+    }
+
+    private ShellSessionRow? SelectedShellSession(out int sessionIndex)
+    {
+        sessionIndex = -1;
+        if (_shellSelectedIndex < 2)
+        {
+            return null;
+        }
+
+        ShellSidebarState state = BuildShellSidebarState();
+        int index = _shellSelectedIndex - 2;
+        if (index < 0 || index >= state.SessionRows.Count)
+        {
+            return null;
+        }
+
+        sessionIndex = index;
+        return state.SessionRows[index];
+    }
+
+    private void RefreshShellSidebar()
+    {
+        _replStore.DamageAll();
+        _frameDirtySeq++;
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void ToggleShellSessionPin()
+    {
+        ShellSessionRow? row = SelectedShellSession(out _);
+        if (row is null)
+        {
+            _shellHint = "Select a session row to pin";
+            RefreshShellSidebar();
+            return;
+        }
+
+        ToggleSessionPin(row.Id);
+        _shellDeleteArmedSessionId = null;
+        ShellSidebarState after = BuildShellSidebarState();
+        _shellSelectedIndex = 2 + IndexOfShellSession(after, row.Id);
+        _shellHint = IsSessionPinned(row.Id) ? $"Pinned: {row.Title}" : $"Unpinned: {row.Title}";
+        RefreshShellSidebar();
+    }
+
+    private static int IndexOfShellSession(ShellSidebarState state, string id)
+    {
+        for (int i = 0; i < state.SessionRows.Count; i++)
+        {
+            if (string.Equals(state.SessionRows[i].Id, id, StringComparison.Ordinal))
+            {
+                return i;
+            }
+        }
+
+        return 0;
+    }
+
+    internal void BeginShellSessionRename()
+    {
+        ShellSessionRow? row = SelectedShellSession(out _);
+        if (row is null)
+        {
+            _shellHint = "Select a session row to rename";
+            RefreshShellSidebar();
+            return;
+        }
+
+        _shellRenameSessionId = row.Id;
+        _shellRenameDraft = row.Title;
+        _shellDeleteArmedSessionId = null;
+        _shellHint = "Rename session: type · Enter save · Esc cancel";
+        RefreshShellSidebar();
+    }
+
+    internal void ShellRenameAppend(char c)
+    {
+        if (_shellRenameSessionId is null || _shellRenameDraft.Length >= SessionListSearchModel.MaxTitleLength)
+        {
+            return;
+        }
+
+        _shellRenameDraft += c;
+        RefreshShellSidebar();
+    }
+
+    internal void ShellRenameBackspace()
+    {
+        if (_shellRenameSessionId is null || _shellRenameDraft.Length == 0)
+        {
+            return;
+        }
+
+        _shellRenameDraft = _shellRenameDraft[..^1];
+        RefreshShellSidebar();
+    }
+
+    internal void CancelShellSessionInteraction()
+    {
+        _shellRenameSessionId = null;
+        _shellRenameDraft = string.Empty;
+        _shellDeleteArmedSessionId = null;
+        _shellHint = "Sidebar: ↑↓ move · Enter open · p pin · r rename · d delete · / search · Esc back";
+        RefreshShellSidebar();
+    }
+
+    internal async Task CommitShellSessionRenameAsync(CancellationToken ct)
+    {
+        if (_shellRenameSessionId is not { } id)
+        {
+            return;
+        }
+
+        string draft = _shellRenameDraft.Trim();
+        _shellRenameSessionId = null;
+        _shellRenameDraft = string.Empty;
+        if (draft.Length == 0 || draft.Length > SessionListSearchModel.MaxTitleLength)
+        {
+            _shellHint = $"Title must be 1–{SessionListSearchModel.MaxTitleLength} characters";
+            RefreshShellSidebar();
+            return;
+        }
+
+        bool renamed = await Sessions.RenameSessionAsync(id, draft, ct).ConfigureAwait(false);
+        _shellHint = renamed ? $"Renamed: {draft}" : "Rename failed";
+        ShellSidebarState after = BuildShellSidebarState();
+        int index = IndexOfShellSession(after, id);
+        _shellSelectedIndex = after.SessionRows.Count > 0 ? 2 + index : 2;
+        RefreshShellSidebar();
+    }
+
+    internal async Task HandleShellSessionDeleteAsync(CancellationToken ct)
+    {
+        ShellSessionRow? row = SelectedShellSession(out int index);
+        if (row is null)
+        {
+            _shellHint = "Select a session row to delete";
+            RefreshShellSidebar();
+            return;
+        }
+
+        if (!string.Equals(_shellDeleteArmedSessionId, row.Id, StringComparison.Ordinal))
+        {
+            _shellDeleteArmedSessionId = row.Id;
+            _shellRenameSessionId = null;
+            _shellRenameDraft = string.Empty;
+            _shellHint = $"Delete \"{row.Title}\"? Press d again · Esc cancel";
+            RefreshShellSidebar();
+            return;
+        }
+
+        _shellDeleteArmedSessionId = null;
+        bool active = _replStore.State.Chat.ActiveSessionId?.Value == row.Id
+            || string.Equals(row.Id, sessionModel.Id, StringComparison.Ordinal);
+        if (active)
+        {
+            _shellHint = "Cannot delete the current session";
+            RefreshShellSidebar();
+            return;
+        }
+
+        bool running = core.Agent.IsRunning();
+        var entry = new SessionPickerEntry(
+            row.Id,
+            row.Title,
+            IsActive: false,
+            IsBusy: active && running,
+            Status: running ? SessionPickerStatus.Running : SessionPickerStatus.None);
+        bool deleted = await Sessions.DeleteSessionAsync(entry, ct).ConfigureAwait(false);
+        _shellHint = deleted ? "Session deleted" : "Delete failed";
+        ShellSidebarState after = BuildShellSidebarState();
+        int next = after.SessionRows.Count == 0
+            ? 2
+            : 2 + Math.Clamp(index, 0, after.SessionRows.Count - 1);
+        _shellSelectedIndex = next;
+        RefreshShellSidebar();
     }
 
     internal void ShellSearchAppend(char c)
@@ -2647,6 +2825,28 @@ internal sealed class CellForgeReplRunner(
                 StatusKind: activeStatus));
         }
 
+        if (sessions.Count > 1)
+        {
+            var ordered = new List<ShellSessionRow>(sessions.Count);
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                if (sessions[i].IsPinned)
+                {
+                    ordered.Add(sessions[i]);
+                }
+            }
+
+            for (int i = 0; i < sessions.Count; i++)
+            {
+                if (!sessions[i].IsPinned)
+                {
+                    ordered.Add(sessions[i]);
+                }
+            }
+
+            sessions = ordered;
+        }
+
         return new ShellSidebarState(
             Query: _shellQuery,
             Sessions: sessions,
@@ -2656,7 +2856,12 @@ internal sealed class CellForgeReplRunner(
             SearchFocused: _shellSearchFocused,
             ActiveIcon: _shellActiveIcon,
             Hint: _shellHint,
-            UpdateVersion: Update.Snapshot.IndicatorVersion);
+            UpdateVersion: Update.Snapshot.IndicatorVersion)
+        {
+            RenamingSessionId = _shellRenameSessionId ?? string.Empty,
+            RenameDraft = _shellRenameSessionId is null ? string.Empty : _shellRenameDraft,
+            DeleteArmedSessionId = _shellDeleteArmedSessionId ?? string.Empty,
+        };
     }
 
     internal ShellHeaderState BuildShellHeaderState(ShellChromeConfig config, int cols)
@@ -2880,8 +3085,8 @@ internal sealed class CellForgeReplRunner(
             Screen.SetShellCollapsed(_shellCollapsed);
         }
 
-        ApplyMascotSettings(current);
         ResolveAndPersistWelcomeScene(current);
+        ApplyMascotSettings(current);
         ArmMascotWatcher();
         if (!string.Equals(current.Theme, "system", StringComparison.OrdinalIgnoreCase))
         {

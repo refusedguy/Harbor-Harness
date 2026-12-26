@@ -71,6 +71,31 @@ public sealed class SystemDirectoryListerTests
     }
 
     [Test]
+    public async Task ListAsync_SortsVisibleNamesBeforeDotEntries()
+    {
+        string dir = Sandbox();
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, ".git"));
+            Directory.CreateDirectory(Path.Combine(dir, "src"));
+            await File.WriteAllTextAsync(Path.Combine(dir, ".env"), "x");
+            await File.WriteAllTextAsync(Path.Combine(dir, "README.md"), "x");
+
+            Result<DirectoryListing> result = await Lister().ListAsync(dir);
+
+            var names = result.Value.Entries.Select(static e => e.Name).ToList();
+            await Assert.That(names.IndexOf("src")).IsLessThan(names.IndexOf(".git"));
+            await Assert.That(names.IndexOf("README.md")).IsLessThan(names.IndexOf(".env"));
+            await Assert.That(names.IndexOf(".git")).IsLessThan(names.IndexOf("README.md"))
+                .Because("directories still sort before files");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task ListAsync_MarksDirectoriesAndFiles()
     {
         string dir = Sandbox();

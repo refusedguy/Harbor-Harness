@@ -19,10 +19,22 @@ internal enum PanelLineKind : byte
     Accent = 9,
     Separator = 10,
     Muted = 11,
+    Debug = 12,
 }
 
-/// <summary>One styled panel row. The text is the contract; the kind is presentation only.</summary>
-internal readonly record struct PanelLine(string Text, PanelLineKind Kind = PanelLineKind.Normal);
+/// <summary>One styled run inside a panel row.</summary>
+internal readonly record struct PanelSpan(string Text, PanelLineKind Kind = PanelLineKind.Normal);
+
+/// <summary>
+///     One styled panel row. The text is the contract; the kind and optional
+///     spans are presentation only. A row with spans paints each run in its own
+///     role color (timestamps, levels, messages, filter badges); the rest of the
+///     panel API keeps using one kind per row.
+/// </summary>
+internal readonly record struct PanelLine(
+    string Text,
+    PanelLineKind Kind = PanelLineKind.Normal,
+    IReadOnlyList<PanelSpan>? Spans = null);
 
 /// <summary>
 ///     Shared row vocabulary for the CellForge builtin panels. Mirrors the right
@@ -57,6 +69,56 @@ internal static class PanelView
         ? new PanelLine("▌ " + text, PanelLineKind.Selected)
         : new PanelLine("  " + text);
 
+    /// <summary>Build a row from styled spans, adding the shared two-cell selection gutter.</summary>
+    public static PanelLine Row(bool selected, params PanelSpan[] spans)
+    {
+        string prefix = selected ? "▌ " : "  ";
+        var all = new List<PanelSpan>(spans.Length + 1)
+        {
+            new(prefix, selected ? PanelLineKind.Selected : PanelLineKind.Normal),
+        };
+        int length = prefix.Length;
+        for (int i = 0; i < spans.Length; i++)
+        {
+            all.Add(spans[i]);
+            length += spans[i].Text.Length;
+        }
+
+        var text = new char[length];
+        int at = 0;
+        for (int i = 0; i < all.Count; i++)
+        {
+            string part = all[i].Text;
+            part.AsSpan().CopyTo(text.AsSpan(at));
+            at += part.Length;
+        }
+
+        return new PanelLine(new string(text), selected ? PanelLineKind.Selected : PanelLineKind.Normal, all);
+    }
+
+    /// <summary>Build an unscaled label row whose text runs carry their own kinds.</summary>
+    public static PanelLine Segments(params PanelSpan[] spans)
+    {
+        var line = Row(false, spans);
+        return line with { Text = line.Text[2..], Spans = StripGutter(line.Spans) };
+    }
+
+    private static IReadOnlyList<PanelSpan> StripGutter(IReadOnlyList<PanelSpan>? spans)
+    {
+        if (spans is null || spans.Count <= 1)
+        {
+            return Array.Empty<PanelSpan>();
+        }
+
+        var stripped = new PanelSpan[spans.Count - 1];
+        for (int i = 1; i < spans.Count; i++)
+        {
+            stripped[i - 1] = spans[i];
+        }
+
+        return stripped;
+    }
+
     public static IReadOnlyList<PanelLine> Clip(IReadOnlyList<PanelLine> rows, int width, int height)
     {
         if (rows.Count == 0 || width <= 0 || height <= 0)
@@ -73,11 +135,46 @@ internal static class PanelView
             if (text.Length > width)
             {
                 text = PanelText.Truncate(text, width);
+                IReadOnlyList<PanelSpan>? spans = row.Spans is null ? null : ClipSpans(row.Spans, width);
+                clipped.Add(row with { Text = text, Spans = spans });
             }
-
-            clipped.Add(row with { Text = text });
+            else
+            {
+                clipped.Add(row);
+            }
         }
 
+        return clipped;
+    }
+
+    private static IReadOnlyList<PanelSpan> ClipSpans(IReadOnlyList<PanelSpan> spans, int width)
+    {
+        if (width <= 0)
+        {
+            return Array.Empty<PanelSpan>();
+        }
+
+        var clipped = new List<PanelSpan>(spans.Count);
+        int remaining = Math.Max(0, width - 1); // reserve the ellipsis cell
+        PanelLineKind lastKind = PanelLineKind.Normal;
+        for (int i = 0; i < spans.Count && remaining > 0; i++)
+        {
+            PanelSpan span = spans[i];
+            lastKind = span.Kind;
+            string part = span.Text ?? string.Empty;
+            if (part.Length <= remaining)
+            {
+                clipped.Add(span);
+                remaining -= part.Length;
+            }
+            else
+            {
+                clipped.Add(new PanelSpan(part[..remaining], span.Kind));
+                remaining = 0;
+            }
+        }
+
+        clipped.Add(new PanelSpan("…", lastKind));
         return clipped;
     }
 

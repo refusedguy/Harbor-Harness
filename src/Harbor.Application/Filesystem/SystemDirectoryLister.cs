@@ -144,10 +144,13 @@ public sealed class SystemDirectoryLister : IDirectoryLister
                 $"Cannot list '{dir}': {ex.Message}");
         }
 
-        // Directories first, then case-insensitive by name — the display order
-        // the view renders, decided once here rather than on every frame.
-        directories.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
-        files.Sort(static (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Name, b.Name));
+        // Directories first, visible names before dot-prefixed entries, then
+        // case-insensitive by name — the display order the view renders,
+        // decided once here rather than on every frame. Dot entries stay in the
+        // tree (they are not filtered out), but a wall of them must not push
+        // normal project directories below the fold.
+        directories.Sort(static (a, b) => CompareDisplay(a.Name, b.Name));
+        files.Sort(static (a, b) => CompareDisplay(a.Name, b.Name));
 
         var ordered = new List<DirectoryEntry>(directories.Count + files.Count);
         ordered.AddRange(directories);
@@ -164,6 +167,18 @@ public sealed class SystemDirectoryLister : IDirectoryLister
     {
         bool isDir = info is DirectoryInfo;
         return new DirectoryEntry(info.Name, info.FullName, isDir, IsHidden(info));
+    }
+
+    private static int CompareDisplay(string a, string b)
+    {
+        bool aDot = a.Length > 0 && a[0] == '.';
+        bool bDot = b.Length > 0 && b[0] == '.';
+        if (aDot != bDot)
+        {
+            return aDot ? 1 : -1;
+        }
+
+        return StringComparer.OrdinalIgnoreCase.Compare(a, b);
     }
 
     /// <summary>

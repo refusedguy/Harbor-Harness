@@ -31,9 +31,9 @@ public sealed class CellForgePanelRegistry
     }
 
     /// <summary>
-    ///     Create an owner pre-loaded with the 9 cell-native builtin panels
-    ///     (Alt+1..9 slot order) plus any panels already registered in the
-    ///     host-supplied <paramref name="hostRegistry" />.
+    ///     Create an owner pre-loaded with the cell-native builtin panels
+    ///     (Alt+1..8 slot order, then Tools/Terminal chords) plus any panels
+    ///     already registered in the host-supplied <paramref name="hostRegistry" />.
     /// </summary>
     public static CellForgePanelRegistry CreateDefault(IPanelRegistry? hostRegistry = null)
     {
@@ -53,9 +53,10 @@ public sealed class CellForgePanelRegistry
 
     /// <summary>
     ///     Registers the cell-native builtin panels in the pinned Spectre
-    ///     Alt+1..9 slot order: help, todo-list, diff-preview, file-tree,
-    ///     token-breakdown, diagnostics, logs, session-sidebar, subagents, then
-    ///     the W16 shell panels tools and terminal.
+    ///     Alt+1..8 slot order: help, todo-list, diff-preview, file-tree,
+    ///     token-breakdown, diagnostics, logs, subagents, then the W16 shell
+    ///     panels tools and terminal. Sessions live in the shell sidebar, not a
+    ///     separate panel.
     /// </summary>
     public static void RegisterBuiltins(CellForgePanelRegistry panels)
     {
@@ -67,10 +68,9 @@ public sealed class CellForgePanelRegistry
         panels.Register(new CellForgeTokenBreakdownPanel()); // Alt+5
         panels.Register(new CellForgeDiagnosticsPanel()); // Alt+6
         panels.Register(new CellForgeLogsPanel()); // Alt+7
-        panels.Register(new CellForgeSessionSidebarPanel()); // Alt+8
-        panels.Register(new CellForgeSubagentsPanel());
-        panels.Register(new CellForgeToolsPanel());
-        panels.Register(new CellForgeTerminalPanel());
+        panels.Register(new CellForgeSubagentsPanel()); // Alt+8
+        panels.Register(new CellForgeToolsPanel()); // Alt+T
+        panels.Register(new CellForgeTerminalPanel()); // Ctrl+`
     }
 
     /// <summary>Create an owner around a host-supplied registry (tests / DI).</summary>

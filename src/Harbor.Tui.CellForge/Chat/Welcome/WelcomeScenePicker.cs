@@ -8,10 +8,10 @@ namespace Harbor.Tui.CellForge.Welcome;
 /// <summary>
 /// Resolves which welcome scene launches for the current settings. A pinned
 /// <see cref="UiSettings.WelcomeScene"/> wins, then an explicit mascot (the
-/// argument, or the candidate selection when the mascot mode is not auto),
-/// then every scene for <see cref="MascotMode.Auto"/>. The previous scene is
-/// excluded whenever more than one candidate remains. Unknown values fall
-/// back to the auto pool instead of throwing.
+/// argument, or the configured mascot candidate), then every scene when the
+/// candidate is blank or unknown. The previous scene is excluded whenever more
+/// than one candidate remains. Unknown values fall back to the auto pool
+/// instead of throwing.
 /// </summary>
 public static class WelcomeScenePicker
 {
@@ -68,7 +68,7 @@ public static class WelcomeScenePicker
     private static List<WelcomeSceneId> CandidateScenes(UiSettings settings, MascotCandidateId? explicitMascot)
     {
         MascotCandidateId? mascot = explicitMascot;
-        if (mascot is null && settings.Mascot != MascotMode.Auto
+        if (mascot is null
             && MascotCandidates.TryParse(settings.MascotCandidate, out MascotCandidateId selected))
         {
             mascot = selected;

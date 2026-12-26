@@ -147,7 +147,7 @@ the shell live.
 
 | Preset | Layout |
 |---|---|
-| `Left` (default) | 28-column left sidebar with `+ New session`, session search, and compact session rows (sessions only; panels are not listed here). It uses the same panel surface, title rule, and dot section headings as the context sidebar. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
+| `Left` (default) | 28-column left sidebar with `+ New session`, session search, pinned-first session rows (active marker, status glyph, relative time), and per-row actions (`Enter` open, `p` pin, `r` inline rename, `d` twice to delete with active-session guard; sessions only, panels are not listed here). It uses the same panel surface, title rule, and dot section headings as the context sidebar. Drag the sidebar border to resize between 22 and 40 columns; drag below 22 or press `Ctrl+B` to fold it into the 5-column icon rail; drag right, double-click the border, or press `Ctrl+B` to expand it. There is no permanent footer hint; the sidebar shows its focus hint only while focused. |
 | `Right` | The same 28-column session sidebar docked on the right edge; `Sidebar side` switches between `Left` and `Right` without changing the other settings. Drag its chat-facing border to resize; `Ctrl+B` folds it to the right icon rail and back. |
 | `Top` | One-line top strip with HARBOR, `+ New`, session search, open sessions, and an overflow menu for the sessions picker. Panels follow the global placement setting. |
 | `Rail` | 5-column icon rail with centered single-cell glyphs (`⌂ ≣ + ⌕ ⊞ ⚙`). `≣` opens the sessions picker, `+` starts a session, `⌕` searches, `⊞` toggles the last panel, and `⚙` opens Settings. `Ctrl+B` expands it to the full sidebar. |
@@ -287,15 +287,17 @@ The two surfaces are strict and disjoint:
   `Ctrl+R` inline rename, `Del` twice to delete, `Ctrl+P` pin, `Ctrl+N` new
   session, and busy-session guards. It has loading, empty, no-match, and error
   states with retry.
-- **Panels** come from the live `IPanelRegistry`: the 11 builtins (Help, Todo
-  List, Diff Preview, File Tree, Token Breakdown, Diagnostics, Logs, Sessions,
+- **Panels** come from the live `IPanelRegistry`: the 10 builtins (Help, Todo
+  List, Diff Preview, File Tree, Token Breakdown, Diagnostics, Logs,
   Subagents, Tools, Terminal), the opt-in skill freshness panel, and plugin
-  panels. One panel is active at a time: opening or focusing another panel
-  closes the previous one, and only the painted panel reports `open`. Panels
-  open from `Ctrl+P`, the `/panels` picker (`Enter` opens/focuses, `Space`
-  toggles without closing), `Ctrl+Shift+D`, the Rail `▣` button, or their
-  stable default shortcuts (`Alt+1..9` by panel id, Tools `Alt+T`, Terminal
-  `Ctrl+backtick`). Shortcuts are remappable in Settings → Panels; a disabled panel
+  panels. Sessions are not a panel: they live in the left sidebar or the
+  sessions picker, and the sidebar owns pin/rename/delete. One panel is active
+  at a time: opening or focusing another panel closes the previous one, and
+  only the painted panel reports `open`. Panels open from `Ctrl+P`, the
+  `/panels` picker (`Enter` opens/focuses, `Space` toggles without closing),
+  `Ctrl+Shift+D`, the Rail `▣` button, or their stable default shortcuts
+  (`Alt+1..8` by panel id, Tools `Alt+T`, Terminal `Ctrl+backtick`). Shortcuts
+  are remappable in Settings → Panels; a disabled panel
   has no active shortcut and is absent from `Ctrl+P` and `/panels`. All
   panels start closed on every launch. Placement follows the explicit global
   `Right dock`/`Full page` setting and never jumps on resize. Opening a panel
@@ -313,11 +315,10 @@ The two surfaces are strict and disjoint:
   - **Help** selects keymap, panel, and slash rows with j/k/PgUp/PgDn/Home/End; Enter opens the selected panel or pre-fills the selected slash command; `?` closes.
   - **Todo List** selects rows, cycles the status filter with `f`, and shows done/active/pending counts.
   - **Diff Preview** selects recent changes, Enter opens a scrollable full-diff view, Esc returns to the list.
-  - **File Tree** loads from the host `IFileTreeLoader` (loading, error, empty, and truncated states), expands directories in place with Enter, attaches a file to the composer as `@path`, goes to the parent with `h`, and refreshes with `r`.
+  - **File Tree** loads from the host `IFileTreeLoader` (loading, error, empty, and truncated states), keeps the full root listing visible (directories then files, dot entries after normal names), loads children lazily for expanded directories, expands/collapses in place with Enter, attaches a file to the composer as `@path`, goes to the parent with `h`, and refreshes with `r`.
   - **Token Breakdown** shows input/output bars, cache read/write with hit rate, unpriced-cost wording, and context tokens.
   - **Diagnostics** selects issues with j/k/PgUp/PgDn, filters errors with `f`, and expands origin/producer/message details with Enter.
-  - **Logs** shows the shared `IDiagnosticsPanel` buffer with arrival-order scrolling, `f` level filter, `c` clear, Enter details, and `F12` toggle.
-  - **Sessions** opens the selected session through `IPanelSessionGateway`, pins locally, renames and deletes through `ISessionStore` (two-step confirm, active session guarded), toggles scope, and reloads with `F5`.
+  - **Logs** shows the shared `IDiagnosticsPanel` buffer with arrival-order scrolling, `f` level filter, `c` clear, Enter details, and `F12` toggle. Rows style muted timestamps, colored level tags (DEBUG/INFO/WARN/ERROR), level-colored messages, a colored filter legend, and a highlighted selected row.
   - **Subagents** windows its list around the cursor and opens a read-only, scrollable transcript; `r` refreshes.
   - **Tools** selects structured tool calls, filters all/active/errors with `f`, and shows arguments, result, and diff metadata with Enter.
   - **Terminal** mirrors the floating terminal scrollback with j/k/PgUp/PgDn/End and names the `Ctrl+X t` attach chord.
