@@ -230,7 +230,7 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
 
         await Assert.That(rig.Runner._palette.Visible).IsTrue();
-        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(11);
+        await Assert.That(rig.Runner._palette.Results.Count).IsEqualTo(10);
         CommandItem help = rig.Runner._palette.Results.Single(i => i.Id == "help");
         await Assert.That(help.Title).IsEqualTo("Help");
         await Assert.That(help.Detail).Contains("closed");

@@ -47,8 +47,7 @@ public static class PanelShortcuts
             ["token-breakdown"] = "Alt+5",
             ["diagnostics"] = "Alt+6",
             ["logs"] = "Alt+7",
-            ["session-sidebar"] = "Alt+8",
-            ["subagents"] = "Alt+9",
+            ["subagents"] = "Alt+8",
             ["tools"] = "Alt+T",
             ["terminal"] = "Ctrl+`",
         };

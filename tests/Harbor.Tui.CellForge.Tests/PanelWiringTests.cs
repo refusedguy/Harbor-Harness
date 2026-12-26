@@ -12,7 +12,7 @@ namespace Harbor.Tui.CellForge.Tests;
 
 /// <summary>
 /// CF-E-002 wiring (TOP-1 #27): the renderer owns a <see cref="CellForgePanelRegistry"/>
-/// with the 9 cell-native builtins in Spectre Alt+1..9 slot order,
+/// with the 10 cell-native builtins in Spectre slot order,
 /// <c>InitializeAsync</c> seeds them into <see cref="UiState"/>,
 /// <see cref="ChatScreenPanelDock"/> draws visible panels through
 /// <see cref="CellForgePanelAdapter"/> into <see cref="LayoutTree"/> dock regions
@@ -29,7 +29,6 @@ public class PanelWiringTests
         "token-breakdown",
         "diagnostics",
         "logs",
-        "session-sidebar",
         "subagents",
         "tools",
         "terminal",

@@ -413,7 +413,7 @@ public class SettingsWindowRuntimeTests
         rig.Runner.Commands.OpenCommandPalette();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Id == "panel:diagnostics")).IsFalse();
         await Assert.That(rig.Runner._palette.Results.Count(i => i.Id.StartsWith(ReplCommandHost.PanelItemPrefix, StringComparison.Ordinal)))
-            .IsEqualTo(10);
+            .IsEqualTo(9);
         rig.Runner._palette.Hide();
         await new Harbor.App.Cli.Repl.Commands.PanelsCommand().ExecuteAsync(
             new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
