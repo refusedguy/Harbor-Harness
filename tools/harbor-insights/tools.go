@@ -44,7 +44,7 @@ func allToolSpecs() []ToolSpec {
 	specs := []ToolSpec{
 		{
 			Name:        "session_notes",
-			Description: "Read-only access to OpenCode session notes under ~/.local/share/opencode/projects/<cwd-slug>/<root-session-id>/. Caller is identified by MCP CallToolRequest _meta[\"ai.opencode/sessionID\"] when present, else the sessionId argument. A root/parent session may list/read its own session tree (own folder plus descendant subagent folders); a subagent may list/read only its own folder. Other project slug folders, path traversal, and symlink escapes are rejected. Actions: list files or read one bounded file with maxBytes/maxLines; secrets are redacted; no writes.",
+			Description: "Read-only access to OpenCode session notes under ~/.local/share/opencode/projects/<cwd-slug>/<root-session-id>/. Caller is identified by MCP CallToolRequest _meta[\"ai.opencode/sessionID\"] when present, else the sessionId argument. A root/parent session may list/read its own session tree (own folder plus descendant subagent folders); a subagent may list/read only its own folder. Other project slug folders, path traversal, and symlink escapes are rejected. Actions: list files (metadata only, capped at 100) or read one bounded head of a file (default 4KiB/120 lines; raise maxBytes/maxLines or pass full for 32KiB/2000 lines); secrets are redacted; no writes.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -67,14 +67,14 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxNoteMaxBytes,
 						"default":     defaultNoteMaxBytes,
-						"description": "Maximum bytes read from a note file (default 32768, max 262144).",
+						"description": "Maximum bytes read from a note file (default 4096, max 262144; pass full or raise this for more).",
 					},
 					"maxLines": map[string]any{
 						"type":        "integer",
 						"minimum":     1,
 						"maximum":     maxNoteMaxLines,
 						"default":     defaultNoteMaxLines,
-						"description": "Maximum lines returned from a note file (default 120, max 2000).",
+						"description": "Maximum lines returned from a note file (default 120, max 2000; pass full or raise this for more).",
 					},
 					"full": map[string]any{
 						"type":        "boolean",
@@ -87,7 +87,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "subagent_activity",
-			Description: "Read-only recent child/subagent sessions from opencode.db with parent id, title, directory/worktree, agent, model, duration, message count, tokens/cost, last assistant time, and the latest tool name plus a redacted short command/target summary from tool parts. No message contents, prompts, or secrets are returned. Filters: since, limit, parentId, sessionId, activeOnly.",
+			Description: "Read-only recent child/subagent sessions from opencode.db with parent id, title, directory/worktree, agent, model, duration, message count, tokens/cost, last assistant time, and the latest tool name plus a redacted short command/target summary from tool parts. No message contents, prompts, or secrets are returned. Compact default limit 10 (max 200); filters: since, limit, parentId, sessionId, activeOnly.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -100,7 +100,7 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxSubagentLimit,
 						"default":     defaultSubagentLimit,
-						"description": "Maximum child sessions to return (default 20, max 200; newest updated first).",
+						"description": "Maximum child sessions to return (default 10, max 200; newest updated first).",
 					},
 					"parentId": map[string]any{
 						"type":        "string",
@@ -121,7 +121,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "subagent_trace",
-			Description: "Read-only action trace analyzer for an OpenCode session (child/subagent or root) from opencode.db. Returns session summary (metadata, wall time, cost, tokens/cache ratio, cost per minute/tool call, message/tool counts, tool durations, shell command categories, edit/write vs shell/python-edit counts, read/search output volume, output size buckets, wait/watch wall time, phase breakdown, milestones, commit count/dirty phase, CI metrics, PR/merge/cleanup and self-merge indicators, repeated commands/file reads), a bounded chronological tool timeline with redacted input summaries and conservative suspected-failure reasons, top outputs, top slow tools, and actionable flags. No message prose, reasoning content, full script bodies, or secrets. Defaults to newest matching child session when sessionId is omitted.",
+			Description: "Read-only action trace analyzer for an OpenCode session (child/subagent or root) from opencode.db. Compact defaults: maxEvents 40, top lists 5, maxTextChars 200, output preview off (raise maxEvents/maxTextChars or includeOutputPreview=true for detail). Returns session summary (metadata, wall time, cost, tokens/cache ratio, cost per minute/tool call, message/tool counts, tool durations, shell command categories, edit/write vs shell/python-edit counts, read/search output volume, output size buckets, wait/watch wall time, phase breakdown, milestones, commit count/dirty phase, CI metrics, PR/merge/cleanup and self-merge indicators, repeated commands/file reads), a bounded chronological tool timeline with redacted input summaries and conservative suspected-failure reasons, top outputs, top slow tools, and actionable flags. No message prose, reasoning content, full script bodies, or secrets. Defaults to newest matching child session when sessionId is omitted.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -149,7 +149,7 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxTraceMaxEvents,
 						"default":     defaultTraceMaxEvents,
-						"description": "Maximum chronological timeline events to return (default 80, max 1000).",
+						"description": "Maximum chronological timeline events to return (default 40, max 1000).",
 					},
 					"maxTextChars": map[string]any{
 						"type":        "integer",
@@ -231,7 +231,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "worktree_status",
-			Description: "Read-only git inspection of Harbor worktrees: path, branch, HEAD sha/subject, detached/bare/locked state, dirty file count, staged/unstaged/untracked diffstat, and the worktree list. Uses read-only git commands only and never mutates git state.",
+			Description: "Read-only git inspection of Harbor worktrees: path, branch, HEAD sha/subject, detached/bare/locked state, dirty file count, staged/unstaged/untracked diffstat, and the worktree list. Compact defaults cap the worktree list at 20 entries with a note when truncated. Uses read-only git commands only and never mutates git state.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -282,7 +282,7 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxPRFiles,
 						"default":     defaultPRFiles,
-						"description": "Maximum changed files to fetch per PR from /pulls/{n}/files (default 50, max 200; paginated bounded).",
+						"description": "Maximum changed files to fetch per PR from /pulls/{n}/files (default 20, max 200; paginated bounded). Checks are capped at 50.",
 					},
 					"includeDiff": map[string]any{
 						"type":        "boolean",
@@ -295,7 +295,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "sessions_stats",
-			Description: "Read-only aggregate of local OpenCode sessions from opencode.db: duration, input/output/reasoning/cache tokens, cost, and message count per session. Child subagent sessions are aggregated into their root parent by default. No secrets or message contents are returned.",
+			Description: "Read-only aggregate of local OpenCode sessions from opencode.db: duration, input/output/reasoning/cache tokens, cost, and message count per session. Child subagent sessions are aggregated into their root parent by default. Compact by default (root summaries with childCount only; pass detail=true for per-child breakdown). No secrets or message contents are returned.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -330,7 +330,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "ci_run_status",
-			Description: "Query recent GitHub Actions workflow runs and their jobs via the read-only gh API. Returns concise status, timing, failed steps, PR/branch/headSha, and run/job links. Filters: workflow, branch, runId, limit.",
+			Description: "Query recent GitHub Actions workflow runs and their jobs via the read-only gh API. Returns concise status, timing, failed steps, PR/branch/headSha, and run/job links. Compact defaults: limit 5, jobs capped at 15 per run with totalJobs/jobsTruncated; filters: workflow, branch, runId, limit, includeJobs.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -355,7 +355,7 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxCIRunLimit,
 						"default":     defaultCIRunLimit,
-						"description": "Maximum runs to return (default 10, max 50; newest first).",
+						"description": "Maximum runs to return (default 5, max 50; newest first).",
 					},
 					"includeJobs": map[string]any{
 						"type":        "boolean",
@@ -368,7 +368,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "ci_failure_findings",
-			Description: "Summarize failed jobs/steps for a run and return compact trimmed error excerpts from failed job logs (filters ##[error], errors, failed tests; caps lines/chars; redacts secrets) with run and job links. Defaults to the latest failed run matching workflow/branch.",
+			Description: "Summarize failed jobs/steps for a run and return compact trimmed error excerpts from failed job logs (filters ##[error], errors, failed tests; caps lines/chars; redacts secrets) with run and job links. Compact defaults: maxJobs 3, 30 lines/2000 chars per job; raise them for more. Defaults to the latest failed run matching workflow/branch.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -393,21 +393,21 @@ func allToolSpecs() []ToolSpec {
 						"minimum":     1,
 						"maximum":     maxFailureJobs,
 						"default":     defaultFailureJobs,
-						"description": "Maximum failed jobs to inspect (default 5, max 20).",
+						"description": "Maximum failed jobs to inspect (default 3, max 20).",
 					},
 					"maxLinesPerJob": map[string]any{
 						"type":        "integer",
 						"minimum":     1,
 						"maximum":     maxMaxLines,
 						"default":     defaultMaxLines,
-						"description": "Maximum error lines per job excerpt (default 60, max 300).",
+						"description": "Maximum error lines per job excerpt (default 30, max 300).",
 					},
 					"maxCharsPerJob": map[string]any{
 						"type":        "integer",
 						"minimum":     200,
 						"maximum":     maxMaxChars,
 						"default":     defaultMaxChars,
-						"description": "Maximum characters per job excerpt (default 6000, max 20000).",
+						"description": "Maximum characters per job excerpt (default 2000, max 20000).",
 					},
 				},
 				"additionalProperties": false,
@@ -415,7 +415,7 @@ func allToolSpecs() []ToolSpec {
 		},
 		{
 			Name:        "project_affected",
-			Description: "Return affected Harbor projects and test projects for changed files using the CI project-graph.json artifact. Uses reverse project-reference closure. Conservative fallback: returns every project and test when input is ambiguous (unknown file, no files, unresolved graph). Missing artifact returns download instructions.",
+			Description: "Return affected Harbor projects and test projects for changed files using the CI project-graph.json artifact. Uses reverse project-reference closure. Compact defaults cap each list at 50 items (limit max 500) with totals and truncated/hasMore flags. Conservative fallback: returns every project and test (capped) when input is ambiguous. Missing artifact returns download instructions.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

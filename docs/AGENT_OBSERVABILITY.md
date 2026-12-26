@@ -2,10 +2,10 @@
 
 Lightweight, read-only observability for Harbor agents, exposed as a local Go
 MCP server over stdio. It replaces a full OTel stack for the agent loop: local
-OpenCode session usage, session-tree notes, recent subagent activity, git
-worktree status, GitHub pull request and check status, GitHub Actions run
-timing and failure excerpts, and affected-project lookup from the CI project
-graph.
+OpenCode session usage, session-tree notes, recent subagent activity, action
+traces for subagent and root sessions, local FTS5 note search, git worktree
+status, GitHub pull request and check status, GitHub Actions run timing and
+failure excerpts, and affected-project lookup from the CI project graph.
 
 The tool lives in [`tools/harbor-insights/`](../tools/harbor-insights/README.md).
 It uses only the Go standard library, the `sqlite3` CLI, the `gh` CLI, `git`,
@@ -66,6 +66,120 @@ OpenCode SQLite database:
 - `active` means the session row is not archived and `time_updated` is within
   the last 5 minutes; `activeOnly` filters on that rule.
 
+`subagent_trace` reads one session trace from the same local OpenCode SQLite
+database (child or root session):
+
+- summary: title/id/parentId/directory/worktree/agent/model, started/ended
+  wall time, cost, token breakdown and cache-read ratio, cost per minute and
+  per tool call, message and tool counts, tool counts and total durations,
+  shell command categories (python edits, git, gh, gates, dotnet, watch/sleep,
+  rg/sed reads), edit/write vs shell/python-edit counts, read/search output
+  volume, total tool output chars and approximate tokens, output size buckets,
+  wait/watch wall time from async shell completions, phase breakdown
+  (research/edit/test/ci/review/wait), time-to-first-edit/test/commit/PR/merge
+  milestones, commit count and dirty phase, CI red cycles/reruns/rebase/
+  force-push/conflict counts, raw gh log vs trimmed/MCP CI calls, PR/merge
+  events, cleanup-before-merge heuristic, and self-merge indicator;
+- timeline: chronological tool events with elapsed minutes, duration, tool,
+  phase, status, exit code when present, bounded/redacted input summary
+  (multi-line commands and heredoc/script bodies are omitted), output size,
+  conservative suspected-failure reason and redacted short summary; capped at
+  `maxEvents` (default 40, max 1000) with `timelineTruncated` and
+  `timelineTotal`;
+- top outputs and top slow tools (5 each), repeated commands and repeated file
+  reads, and `flags` such as `zero-edit-write`, `huge-outputs`, `raw-gh-logs`,
+  `no-mcp-use`, `stale-base`, `premature-cleanup`, `self-merge`, `long-wait`,
+  and `many-shell-calls`;
+- failure detection is conservative: nonzero exit/status/error metadata, and
+  strong CI/test output markers only for CI/test commands; read/grep/source
+  outputs containing words like error or failed are not treated as failures;
+- no message prose, reasoning content, full script bodies, or secrets are
+  returned; output previews are opt-in (`includeOutputPreview`, default false)
+  and bounded/redacted.
+
+`notes_search` searches markdown session notes through a separate derived FTS5
+SQLite cache (`~/.cache/harbor-insights/notes.db`, overridden by
+`HARBOR_NOTES_DB`, `--notes-db`, or `--notes-db` on the MCP server):
+
+- markdown files remain the source of truth; sync is idempotent by
+  path/content hash, upserts changed rows, removes deleted/malformed rows in
+  the scanned scope, and `rebuild` clears and reinserts the scanned scope;
+- indexed metadata: project (cwd slug), root session, session, topic/path,
+  title, status, tags, updated time, content hash, and content; FTS5 indexes
+  title/topic/tags/content;
+- documented note format: optional simple frontmatter delimited by `---` lines
+  with `title`, `status`, `tags` (`[a, b]` or comma-separated), and `updated`
+  (`YYYY-MM-DD` or RFC3339); fallback title is the first `# ` heading, then
+  filename. Malformed frontmatter or invalid tags/updated are rejected with a
+  diagnostic, and other note files still index;
+- access scope defaults to the caller project slug and allowed session tree
+  (root: whole tree, subagent: own folder) resolved from MCP `_meta` or
+  `sessionId`; other project slugs or session trees are rejected unless
+  `allProjects` / `--all-projects` is explicitly passed by the owner;
+- filters: FTS query (space-separated terms, trailing `*` prefix), project,
+  session, topic substring, status, tag, limit (default 20, max 100), and
+  maxSnippetChars (default 240, max 2000); snippets and metadata are bounded
+  and redacted, never whole files by default; returns totals, `hasMore`,
+  `truncated`, sync summary, and malformed-file diagnostics;
+- requires `sqlite3` with FTS5; availability is checked with a clear error.
+
+`subagent_trace` reads one session trace from the same local OpenCode SQLite
+database (child or root session):
+
+- summary: title/id/parentId/directory/worktree/agent/model, started/ended
+  wall time, cost, token breakdown and cache-read ratio, cost per minute and
+  per tool call, message and tool counts, tool counts and total durations,
+  shell command categories (python edits, git, gh, gates, dotnet, watch/sleep,
+  rg/sed reads), edit/write vs shell/python-edit counts, read/search output
+  volume, total tool output chars and approximate tokens, output size buckets,
+  wait/watch wall time from async shell completions, phase breakdown
+  (research/edit/test/ci/review/wait), time-to-first-edit/test/commit/PR/merge
+  milestones, commit count and dirty phase, CI red cycles/reruns/rebase/
+  force-push/conflict counts, raw gh log vs trimmed/MCP CI calls, PR/merge
+  events, cleanup-before-merge heuristic, and self-merge indicator;
+- timeline: chronological tool events with elapsed minutes, duration, tool,
+  phase, status, exit code when present, bounded/redacted input summary
+  (multi-line commands and heredoc/script bodies are omitted), output size,
+  conservative suspected-failure reason and redacted short summary; capped at
+  `maxEvents` (default 40, max 1000) with `timelineTruncated` and
+  `timelineTotal`;
+- top outputs and top slow tools (5 each), repeated commands and repeated file
+  reads, and `flags` such as `zero-edit-write`, `huge-outputs`, `raw-gh-logs`,
+  `no-mcp-use`, `stale-base`, `premature-cleanup`, `self-merge`, `long-wait`,
+  and `many-shell-calls`;
+- failure detection is conservative: nonzero exit/status/error metadata, and
+  strong CI/test output markers only for CI/test commands; read/grep/source
+  outputs containing words like error or failed are not treated as failures;
+- no message prose, reasoning content, full script bodies, or secrets are
+  returned; output previews are opt-in (`includeOutputPreview`, default false)
+  and bounded/redacted.
+
+`notes_search` searches markdown session notes through a separate derived FTS5
+SQLite cache (`~/.cache/harbor-insights/notes.db`, overridden by
+`HARBOR_NOTES_DB`, `--notes-db`, or the MCP server flag):
+
+- markdown files remain the source of truth; sync is idempotent by
+  path/content hash, upserts changed rows, removes deleted/malformed rows in
+  the scanned scope, and `rebuild` clears and reinserts the scanned scope;
+- indexed metadata: project (cwd slug), root session, session, topic/path,
+  title, status, tags, updated time, content hash, and content; FTS5 indexes
+  title/topic/tags/content;
+- documented note format: optional simple frontmatter delimited by `---` lines
+  with `title`, `status`, `tags` (`[a, b]` or comma-separated), and `updated`
+  (`YYYY-MM-DD` or RFC3339); fallback title is the first `# ` heading, then
+  filename. Malformed frontmatter or invalid tags/updated are rejected with a
+  diagnostic, and other note files still index;
+- access scope defaults to the caller project slug and allowed session tree
+  (root: whole tree, subagent: own folder) resolved from MCP `_meta` or
+  `sessionId`; other project slugs or session trees are rejected unless
+  `allProjects` / `--all-projects` is explicitly passed by the owner;
+- filters: FTS query (space-separated terms, trailing `*` prefix), project,
+  session, topic substring, status, tag, limit (default 20, max 100), and
+  maxSnippetChars (default 240, max 2000); snippets and metadata are bounded
+  and redacted, never whole files by default; returns totals, `hasMore`,
+  `truncated`, sync summary, and malformed-file diagnostics;
+- requires `sqlite3` with FTS5; availability is checked with a clear error.
+
 `worktree_status` runs read-only `git` commands against the resolved repository
 root (argument `repo`, `HARBOR_REPO_ROOT`, or the git worktree root from cwd):
 
@@ -121,17 +235,27 @@ list affected projects and test projects.
 
 Successful calls return JSON text in a single `content[0].text` block. Input
 errors and missing data return `isError: true` with a plain text message.
+Every tool accepts `maxOutputChars` (default 32000, max 500000); if the encoded
+JSON exceeds the cap, the result is a valid JSON envelope with `truncated:
+true`, `originalChars`, `maxOutputChars`, and a bounded redacted `preview`.
+CLI commands enforce the same cap and accept `HARBOR_MAX_OUTPUT_CHARS`.
+Every tool accepts `maxOutputChars` (default 32000, max 500000); if the encoded
+JSON exceeds the cap, the result is a valid JSON envelope with `truncated:
+true`, `originalChars`, `maxOutputChars`, and a bounded redacted `preview`.
+CLI commands enforce the same cap and accept `HARBOR_MAX_OUTPUT_CHARS`.
 
 | Tool | Parameters | Behavior |
 |---|---|---|
-| `sessions_stats` | `since` (RFC3339, `YYYY-MM-DD`, `24h`, `7d`, or unix seconds/ms), `limit` (1-200, default 20), `sessionId`, `aggregateChildren` (default true) | Returns matching root session trees, per-session duration/tokens/cost/messages, and aggregate totals. A child `sessionId` returns its root tree. `since` includes a tree when any member was updated at or after the time. |
-| `session_notes` | `action` (`list` default or `read`), `sessionId` (caller fallback when MCP `_meta` is absent), `path` (relative file or list subdirectory), `maxBytes` (1-262144, default 32768), `maxLines` (1-2000, default 400) | Root/parent lists or reads its own session tree; subagent lists or reads only its own folder. Rejects traversal and symlink escapes; redacts secrets; read-only. |
-| `subagent_activity` | `since`, `limit` (1-200, default 20), `parentId`, `sessionId`, `activeOnly` (default false) | Returns recent child sessions with metadata, tokens/cost, message counts, last assistant time, active flag, and last tool name plus a redacted short command/target summary. No message prose or secrets. |
-| `worktree_status` | `repo` (optional path; defaults to `HARBOR_REPO_ROOT`, then git root from cwd) | Returns the resolved repo root, current worktree, and worktree list with branch, HEAD SHA/subject, detached/bare/locked state, dirty file count, and staged/unstaged/untracked diffstat. Read-only git only. |
-| `pr_status` | `repo`, `number`, `branch` or `head` alias, `includeClosed` (default false), `limit` (1-50, default 10), `maxFiles` (1-200, default 50), `includeDiff` (default false) | Returns open PRs or one PR by number with branch/head SHA/state/draft/mergeable/mergeStateStatus/updatedAt, additions/deletions/changedFiles, check rollup names/status/conclusion, and bounded changed-file list with per-file additions/deletions/changes. Patches are omitted unless `includeDiff` is true. `gh api` GET only. |
-| `ci_run_status` | `repo`, `workflow` (name, `ci.yml`, `ci`, or numeric id), `branch`, `runId`, `limit` (1-50, default 10), `includeJobs` (default true) | Returns recent runs newest first with job summaries and failed step names. |
-| `ci_failure_findings` | `repo`, `runId` (defaults to latest failed run matching filters), `workflow`, `branch`, `maxJobs` (1-20, default 5), `maxLinesPerJob` (1-300, default 60), `maxCharsPerJob` (200-20000, default 6000) | Returns run/job links, failed job/step summaries, and trimmed log excerpts. If no error lines match, returns a short tail marked `excerptSource: "tail"`. |
-| `project_affected` | `files` (array of changed paths), `graph` (optional path to `project-graph.json`) | Returns `affectedProjects`, `affectedTests`, file mappings, counts, and `fallback`. Unknown files, empty input, unresolved/unknown references, or unsupported graph versions return every project and test with `fallback: true` and a reason. |
+| `sessions_stats` | `since` (RFC3339, `YYYY-MM-DD`, `24h`, `7d`, or unix seconds/ms), `limit` (1-200, default 20), `sessionId`, `aggregateChildren` (default true), `detail` (default false) | Returns matching root session trees, per-session duration/tokens/cost/messages, and aggregate totals. Compact by default: root summaries with `childCount` only; `detail=true` includes per-child breakdown. A child `sessionId` returns its root tree. `since` includes a tree when any member was updated at or after the time. |
+| `session_notes` | `action` (`list` default or `read`), `sessionId` (caller fallback when MCP `_meta` is absent), `path` (relative file or list subdirectory), `maxBytes` (1-262144, default 4096), `maxLines` (1-2000, default 120), `full` (default false; 32KiB/2000 lines when max flags are unset) | Root/parent lists or reads its own session tree (file list capped at 100 metadata entries); subagent lists or reads only its own folder. Reads return a bounded redacted head by default; raise `maxBytes`/`maxLines` or pass `full` for more. Rejects traversal and symlink escapes; redacts secrets; read-only. |
+| `subagent_activity` | `since`, `limit` (1-200, default 10), `parentId`, `sessionId`, `activeOnly` (default false) | Returns recent child sessions with metadata, tokens/cost, message counts, last assistant time, active flag, and last tool name plus a redacted short command/target summary. No message prose or secrets. |
+| `notes_search` | `query`, `sessionId` (caller fallback), `project`, `session`, `topic`, `status`, `tag`, `limit` (1-100, default 20), `maxSnippetChars` (20-2000, default 240), `allProjects` (default false), `rebuild` (default false) | Auto-syncs and searches the derived FTS5 notes cache within caller project/session scope; bounded redacted snippets/metadata and diagnostics; explicit `allProjects` for cross-project search. |
+| `subagent_trace` | `sessionId` (optional: newest matching child when omitted), `parentId`, `since`, `limit` (1-200, default 20 candidates), `maxEvents` (1-1000, default 40), `maxTextChars` (1-2000, default 200), `includeOutputPreview` (default false) | Summary of phases/milestones/tools/CI/PR/cleanup/flags plus bounded chronological timeline, top 5 outputs/slow tools, repeated commands/reads. Conservative suspected failures; no prose/script bodies/secrets. |
+| `worktree_status` | `repo` (optional path; defaults to `HARBOR_REPO_ROOT`, then git root from cwd) | Returns the resolved repo root, current worktree, and worktree list (capped at 20 entries with a note) with branch, HEAD SHA/subject, detached/bare/locked state, dirty file count, and staged/unstaged/untracked diffstat. Read-only git only. |
+| `pr_status` | `repo`, `number`, `branch` or `head` alias, `includeClosed` (default false), `limit` (1-50, default 10), `maxFiles` (1-200, default 20), `includeDiff` (default false) | Returns open PRs or one PR by number with branch/head SHA/state/draft/mergeable/mergeStateStatus/updatedAt, additions/deletions/changedFiles, check rollup names/status/conclusion (capped at 50 with `checksTruncated`), and bounded changed-file list with per-file additions/deletions/changes. Patches are omitted unless `includeDiff` is true. `gh api` GET only. |
+| `ci_run_status` | `repo`, `workflow` (name, `ci.yml`, `ci`, or numeric id), `branch`, `runId`, `limit` (1-50, default 5), `includeJobs` (default true) | Returns recent runs newest first with job summaries and failed step names; jobs capped at 15 per run with `totalJobs`/`jobsTruncated`. |
+| `ci_failure_findings` | `repo`, `runId` (defaults to latest failed run matching filters), `workflow`, `branch`, `maxJobs` (1-20, default 3), `maxLinesPerJob` (1-300, default 30), `maxCharsPerJob` (200-20000, default 2000) | Returns run/job links, failed job/step summaries, and trimmed log excerpts. If no error lines match, returns a short tail marked `excerptSource: "tail"`. |
+| `project_affected` | `files` (array of changed paths), `graph` (optional path to `project-graph.json`), `limit` (1-500, default 50) | Returns capped `affectedProjects`, `affectedTests`, and file mappings with totals and `truncated`/`hasMore`, counts, and `fallback`. Unknown files, empty input, unresolved/unknown references, or unsupported graph versions return every project and test (capped) with `fallback: true` and a reason. |
 
 `project_affected` resolves the graph in this order: tool `graph` argument,
 CLI `--graph`, `HARBOR_PROJECT_GRAPH`, then
@@ -199,10 +323,14 @@ The server speaks newline-delimited JSON-RPC 2.0 over stdio and implements
 
 ```bash
 harbor-insights --list-tools
-harbor-insights sessions --since 24h --limit 10
+harbor-insights sessions --since 24h --limit 10 --detail
 harbor-insights notes list --session-id <session-id>
 harbor-insights notes read --session-id <session-id> --path notes.md
+harbor-insights notes-search --session-id <session-id> --query "panels trace"
+harbor-insights notes-search --session-id <session-id> --all-projects --query "READY_FOR_MERGE"
 harbor-insights subagents --since 2h --limit 10 --active-only
+harbor-insights trace --session-id <session-id>
+harbor-insights trace --session-id <session-id> --max-events 80 --include-output-preview
 harbor-insights worktrees --repo /mnt/projects/Harbor-Harness
 harbor-insights prs --branch w16/example --limit 5
 harbor-insights prs --number 4370 --max-files 20
@@ -223,6 +351,26 @@ harbor-insights affected --file src/Harbor.Application/Foo.cs --file docs/DEVELO
   names, and redacted 120-character tool target summaries only. It does not
   return user/assistant message contents, message `data`, text or reasoning
   parts, prompts, tool outputs, or `execute` code.
+- `subagent_trace` returns summary metrics, bounded/redacted input summaries,
+  failure markers/short summaries, and optional bounded/redacted output
+  previews only. It does not return user/assistant message prose, reasoning
+  parts, full script/heredoc bodies, or secrets. Tool output previews are off
+  by default.
+- `notes_search` reads markdown note files and writes only its derived
+  `notes.db` cache. It enforces the caller project/session scope by default;
+  cross-project traversal requires explicit `allProjects`/`--all-projects`.
+  Returned snippets are bounded and redacted, and whole file content is not
+  returned. Malformed frontmatter is skipped with a diagnostic.
+- `subagent_trace` returns summary metrics, bounded/redacted input summaries,
+  failure markers/short summaries, and optional bounded/redacted output
+  previews only. It does not return user/assistant message prose, reasoning
+  parts, full script/heredoc bodies, or secrets. Tool output previews are off
+  by default.
+- `notes_search` reads markdown note files and writes only its derived
+  `notes.db` cache. It enforces the caller project/session scope by default;
+  cross-project traversal requires explicit `allProjects`/`--all-projects`.
+  Returned snippets are bounded and redacted, and whole file content is not
+  returned. Malformed frontmatter is skipped with a diagnostic.
 - `session_notes` is read-only: it uses directory listings, stat, and bounded
   file reads; it never creates, writes, renames, or deletes files. It resolves
   the caller from MCP `_meta["ai.opencode/sessionID"]` (which overrides an
@@ -290,22 +438,52 @@ export HARBOR_PROJECT_GRAPH=$HOME/.cache/harbor-insights/project-graph.json
 - `subagent_activity` defines active as a non-archived session row updated in
   the last 5 minutes. Last tool fields come from tool parts and are omitted when
   those tables or columns are absent; legacy part scans are capped at 5000 rows.
+- `subagent_trace` is a heuristic analyzer over tool parts and synthetic shell
+  completion messages. Phase classification, cleanup-before-merge, stale-base,
+  CI red-cycle, and self-merge signals are heuristics from bounded commands and
+  metadata, not a full semantic log parser. Tool output failure markers are only
+  scanned for CI/test commands. Part scans are capped at 5000 rows; timeline
+  defaults to 40 events (max 1000), top lists 5, and previews are opt-in.
+- `notes_search` requires `sqlite3` with FTS5 support and a writable cache
+  directory. The format parser accepts only simple key: value frontmatter with
+  title/status/tags/updated; unsupported or malformed frontmatter is skipped
+  with a diagnostic. Markdown files larger than 1MiB or binary files are
+  skipped. The default caller scope cannot read sibling sessions or other
+  project slugs; the cache may hold rows from earlier `allProjects` syncs but
+  search SQL always applies the caller scope or explicit filters.
+- `subagent_trace` is a heuristic analyzer over tool parts and synthetic shell
+  completion messages. Phase classification, cleanup-before-merge, stale-base,
+  CI red-cycle, and self-merge signals are heuristics from bounded commands and
+  metadata, not a full semantic log parser. Tool output failure markers are only
+  scanned for CI/test commands. Part scans are capped at 5000 rows; timeline
+  defaults to 40 events (max 1000), top lists 5, and previews are opt-in.
+- `notes_search` requires `sqlite3` with FTS5 support and a writable cache
+  directory. The format parser accepts only simple key: value frontmatter with
+  title/status/tags/updated; unsupported or malformed frontmatter is skipped
+  with a diagnostic. Markdown files larger than 1MiB or binary files are
+  skipped. The default caller scope cannot read sibling sessions or other
+  project slugs; the cache may hold rows from earlier `allProjects` syncs but
+  search SQL always applies the caller scope or explicit filters.
 - `worktree_status` inspects each worktree with `status` and `diff`, so very
   large dirty trees take longer. Untracked entries report file counts without
-  line counts; bare and prunable worktrees skip status and diffstat.
+  line counts; bare and prunable worktrees skip status and diffstat. The
+  worktree list is capped at 20 entries with a note when more exist. The
+  worktree list is capped at 20 entries with a note when more exist.
 - `session_notes` allows a root session to read its own tree and its descendant
   subagent folders. A subagent can list and read only its own folder; it cannot
   read ancestor or sibling folders. If the OpenCode database is missing or the
   caller session is not found, the tool treats the caller as a standalone root
   with only its own folder and records a note; slug computation then uses the
-  current repo root. Listings are capped at 500 files.
+  current repo root. Listings are capped at 100 files. Reads default to
+  4KiB/120 lines and lower than the old defaults; raise `maxBytes`/`maxLines`
+  or pass `full` when a larger file is needed.
 - `pr_status` uses REST fields; `mergeStateStatus` is REST `mergeable_state`
   uppercased (the tool avoids GraphQL POST). `mergeable` can be null while
   GitHub computes it. The PR list inspects at most the 100 most recently
-  updated PRs, the check rollup is capped at 100 entries per PR, and changed
-  files are fetched page by page up to `maxFiles` with full patches omitted
-  unless `includeDiff` is true (then redacted and capped at 2000 characters per
-  file).
+  updated PRs, the check rollup is capped at 50 entries per PR with
+  `checksTruncated`, and changed files are fetched page by page up to `maxFiles`
+  (default 20) with full patches omitted unless `includeDiff` is true (then
+  redacted and capped at 2000 characters per file).
 - `sqlite3`, `gh`, and `git` must be installed for the tools that use them.
   CI/PR tools require `gh auth login` or `GH_TOKEN` with read access.
 
@@ -327,4 +505,8 @@ subagent activity filters, tool summary redaction/truncation, legacy
 message/part fallback, git worktree status/diffstat (skipped if `git` is not on
 `PATH`), PR filtering, changed-file pagination, check rollup via a fake `gh`,
 CI run filtering and timing, log filtering/caps/redaction, graph
-closure/fallback, MCP protocol handling, and CLI exits.
+closure/fallback, MCP protocol handling, CLI exits, subagent trace fixture
+timeline/durations/wait gaps/redaction/false-positive guards/metrics/flags,
+notes frontmatter validation, FTS5 ingestion idempotency/update/delete/ranking,
+notes access scoping and rebuild, malformed note diagnostics, output budget
+caps/envelopes, and compact defaults for notes/trace/affected.

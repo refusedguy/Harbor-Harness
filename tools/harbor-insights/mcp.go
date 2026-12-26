@@ -12,7 +12,7 @@ import (
 
 const (
 	serverName         = "harbor-insights"
-	serverVersion      = "0.2.0"
+	serverVersion      = "0.3.0"
 	defaultMCPProtocol = "2024-11-05"
 	maxMCPMessageBytes = 8 << 20
 )

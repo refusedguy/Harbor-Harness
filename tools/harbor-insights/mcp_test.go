@@ -101,7 +101,7 @@ func TestMCPInitializeListAndCall(t *testing.T) {
 	for _, raw := range tools {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	for _, want := range []string{"session_notes", "subagent_activity", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
+	for _, want := range []string{"session_notes", "notes_search", "subagent_activity", "subagent_trace", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
 		if !names[want] {
 			t.Fatalf("tools/list missing %s: %v", want, names)
 		}
@@ -216,7 +216,7 @@ func TestMainListToolsAndHelp(t *testing.T) {
 	if code := run([]string{"--list-tools"}, strings.NewReader(""), &out, &errOut); code != 0 {
 		t.Fatalf("list-tools exit %d: %s", code, errOut.String())
 	}
-	for _, want := range []string{"session_notes", "subagent_activity", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
+	for _, want := range []string{"session_notes", "notes_search", "subagent_activity", "subagent_trace", "worktree_status", "pr_status", "sessions_stats", "ci_run_status", "ci_failure_findings", "project_affected"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("list-tools missing %s: %s", want, out.String())
 		}
@@ -226,7 +226,7 @@ func TestMainListToolsAndHelp(t *testing.T) {
 	if code := run([]string{"--help"}, strings.NewReader(""), &out, &errOut); code != 0 {
 		t.Fatalf("help exit %d", code)
 	}
-	for _, want := range []string{"harbor-insights notes", "harbor-insights subagents", "harbor-insights worktrees", "harbor-insights prs", "HARBOR_REPO_ROOT"} {
+	for _, want := range []string{"harbor-insights notes", "harbor-insights notes-search", "harbor-insights subagents", "harbor-insights trace", "harbor-insights worktrees", "harbor-insights prs", "HARBOR_REPO_ROOT"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("help missing %q: %s", want, out.String())
 		}
