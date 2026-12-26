@@ -232,7 +232,8 @@ internal static class ReplCommandRegistry
 
     internal static ReplCommandDescriptor Require(string id)
     {
-        if (!ByName.TryGetValue(id, out ReplCommandDescriptor? descriptor) || descriptor is null)
+        ReplCommandDescriptor? descriptor = ByName.GetValueOrDefault(id);
+        if (descriptor is null)
         {
             throw new InvalidOperationException($"Command registry has no metadata for '{id}'.");
         }
@@ -248,7 +249,8 @@ internal static class ReplCommandRegistry
     internal static IReadOnlyList<string> Diff(SlashCommandDefinition definition)
     {
         var diffs = new List<string>();
-        if (!ByName.TryGetValue(definition.Name, out ReplCommandDescriptor? descriptor) || descriptor is null)
+        ReplCommandDescriptor? descriptor = ByName.GetValueOrDefault(definition.Name);
+        if (descriptor is null)
         {
             diffs.Add($"/{definition.Name} has no surface descriptor.");
             return diffs;

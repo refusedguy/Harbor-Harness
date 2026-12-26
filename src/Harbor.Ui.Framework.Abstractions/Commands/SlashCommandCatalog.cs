@@ -65,18 +65,6 @@ public sealed record SlashCommandDefinition(
 /// </remarks>
 public static class SlashCommandCatalog
 {
-    /// <summary>Palette group for shell-level commands (help, exit).</summary>
-    public const string GroupGeneral = "General";
-
-    /// <summary>Palette group for configuration commands (setup, auth, config, permissions).</summary>
-    public const string GroupConfig = "Config";
-
-    /// <summary>Palette group for session commands (new, sessions, tree, fork).</summary>
-    public const string GroupSessions = "Sessions";
-
-    /// <summary>Palette group for runtime commands (model, agent, tui, renderer, …).</summary>
-    public const string GroupRuntime = "Runtime";
-
     /// <summary>Fallback palette group.</summary>
     public const string GroupOther = "Other";
 
