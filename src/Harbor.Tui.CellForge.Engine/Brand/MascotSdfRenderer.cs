@@ -104,6 +104,7 @@ internal sealed class MascotSdfRenderer
     private readonly byte[] _brailleMask = new byte[MaxCellCount];
     private readonly uint[] _brailleColor = new uint[MaxCellCount];
     private readonly byte[] _brailleStrength = new byte[MaxCellCount];
+    private readonly MascotFrameDerived _derived = new();
 
     private int _cols = DefaultCols;
     private int _rows = DefaultRows;
@@ -200,6 +201,7 @@ internal sealed class MascotSdfRenderer
             IdleMicroScene = input.IdleMicroScene,
             ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
+            Derived = _derived,
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
