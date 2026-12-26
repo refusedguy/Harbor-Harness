@@ -1081,6 +1081,7 @@ jobs:
           fetch-depth: 1
 
       - name: Setup .NET 11
+        id: setup-dotnet
         uses: actions/setup-dotnet@v6
         with:
           # Pinned to the exact SDK, not "11.0.x". global.json asks for
@@ -1642,6 +1643,32 @@ jobs:
           echo "run=${run}" >> "$GITHUB_OUTPUT"
           echo "compile input changed: ${run}"
 
+      # Restore only moves when a restore input changes: a project file,
+      # props/targets, the solution, the SDK pin, a NuGet config or a lock
+      # file. When none of those differs from the cached base, the restored
+      # obj/ tree already carries the assets the base restored with and the
+      # Restore target is an ~8 s up-to-date check. The NuGet package cache
+      # must have restored too: without it Restore is what downloads the
+      # packages (skip it and the compile fails NETSDK1064). Kept in its own
+      # step so the normalize-mtimes invocation keeps only its own flags.
+      - name: Check whether restore inputs changed from the cached base
+        id: restore-inputs
+        shell: bash
+        run: |
+          set -uo pipefail
+          skip_restore=false
+          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
+          base="${key##*-}"
+          if [ -n "$key" ] && [ "${{ steps.setup-dotnet.outputs.cache-hit }}" = "true" ]; then
+            if changed="$(git diff --name-only --no-renames "$base" HEAD 2>/dev/null)"; then
+              if ! printf '%s\n' "$changed" | grep -Eiq '(\.csproj|\.props|\.targets|\.slnx|\.sln)$|(^|/)(global\.json|nuget\.config|packages\.lock\.json)$'; then
+                skip_restore=true
+              fi
+            fi
+          fi
+          echo "skip_restore=${skip_restore}"
+          echo "skip_restore=${skip_restore}" >> "$GITHUB_OUTPUT"
+
       - name: Restore the sample project outside Harbor.slnx when its assets are missing
         shell: bash
         run: |
@@ -1658,7 +1685,12 @@ jobs:
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
-          bash build/build.sh Compile --configuration Release
+          restore_args=""
+          if [ "${{ steps.restore-inputs.outputs.skip_restore }}" = "true" ]; then
+            echo "Restore inputs are unchanged from the cached base; skipping the Restore target."
+            restore_args="--skip Restore"
+          fi
+          bash build/build.sh Compile --configuration Release $restore_args
 
       # #2540 — the sample project that is NOT a row of Harbor.slnx.
       #
@@ -1829,11 +1861,15 @@ jobs:
             fi
           fi
           if [ -z "$base" ]; then
-            base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+            # --verify --quiet prints nothing on failure; plain rev-parse
+            # prints the literal "HEAD^" to stdout, which then becomes the
+            # base and skips the fetch below (cold workflow_dispatch runs on
+            # a branch failed at the comparison-base check for this reason).
+            base="$(git rev-parse --verify --quiet "HEAD^" || true)"
           fi
           if [ -z "$base" ]; then
             git fetch --no-tags --depth=2 origin "$(git rev-parse HEAD)" >/dev/null 2>&1 || true
-            base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+            base="$(git rev-parse --verify --quiet "HEAD^" || true)"
           fi
           if [ -z "$base" ]; then
             echo "::error::the tree cannot be compared against any commit, so the changed set is unknown" >&2
@@ -3929,12 +3965,29 @@ jobs:
           # before `dotnet publish` ever ran. Only run apt when one of the
           # required tools or the zlib headers is missing; the install costs
           # about 14 s when it runs.
+          #
+          # The runner image ships versioned LLVM tools (clang-21,
+          # ld.lld-21) without the unversioned names NativeAOT looks for.
+          # Link the newest installed one when that is all that is missing,
+          # so the apt fallback is skipped on the image as it stands.
+          link_versioned_tool() {
+            local name="$1" pattern="$2" candidate
+            if command -v "$name" >/dev/null 2>&1; then
+              return 0
+            fi
+            candidate="$(ls -1 $pattern 2>/dev/null | sort -V | tail -n 1)"
+            if [ -n "$candidate" ] && [ -x "$candidate" ]; then
+              sudo ln -sf "$candidate" "/usr/local/bin/$name"
+            fi
+          }
+          link_versioned_tool clang '/usr/bin/clang-[0-9]*'
+          link_versioned_tool ld.lld '/usr/bin/ld.lld-[0-9]*'
           if ! command -v clang >/dev/null 2>&1 \
              || ! command -v ld.lld >/dev/null 2>&1 \
              || ! command -v objcopy >/dev/null 2>&1 \
              || [ ! -e /usr/include/zlib.h ]; then
             sudo apt-get update -qq || { echo "::error::apt-get update failed"; exit 1; }
-            sudo apt-get install -y -qq clang lld binutils zlib1g-dev \
+            sudo apt-get install -y -qq --no-upgrade clang lld binutils zlib1g-dev \
               || { echo "::error::installing the AOT toolchain failed"; exit 1; }
           else
             echo "AOT toolchain already present: $(clang --version | head -n 1)"
