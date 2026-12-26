@@ -25,7 +25,7 @@ locally. Put scratch files, logs, and worktrees under
 | Render UI screens and capture real-terminal artifacts | `harbor ui-debug --all --out DIR`, `tools/ui-artifacts/capture.sh` | [UI debug](./UI_DEBUG.md), [UI artifacts](./UI_ARTIFACTS.md) |
 | Run tree, docs, and repo gates | `tools/bin/harbor-gates-linux-x64 all` | [CI and gates](./CI_AND_GATES.md), [CI gates](./CI_GATES.md) |
 | Inspect a build log or cache | `tools/binlog-analyzer`, `build/verify-nuget-cache.py` | [binlog-analyzer](../tools/binlog-analyzer/README.md) |
-| Measure startup, memory, TUI TTFF, or load | `tools/startup-budget.sh`, `tools/acceptance/`, `tools/load/` | [Development](./DEVELOPMENT.md), [Benchmarks](./BENCHMARKS.md) |
+| Measure startup, memory, TUI idle CPU/RSS, TTFF, or load | `tools/startup-budget.sh`, `tools/ui-perf/ui_perf.py`, `tools/measure-tui-ttff.sh`, `tools/acceptance/`, `tools/load/` | [Development](./DEVELOPMENT.md), [Benchmarks](./BENCHMARKS.md) |
 | Run evals or regenerate demo GIFs | `tools/Harbor.Evals`, `tools/regen-demo.sh` | [Evals](./EVALS.md), [Demo GIFs](./DEMO_GIFS.md) |
 
 ## harbor-insights (MCP server and CLI)
@@ -229,6 +229,7 @@ commit, machine, sample count, and the measurement section in
 |---|---|---|
 | [tools/startup-budget.sh](../tools/startup-budget.sh) | Startup time and peak RSS for `--version`, `providers`, and `serve` against stable bounds. Report-only under host load. | `tools/startup-budget.sh [--binary PATH] [--enforce]` |
 | [tools/measure-tui-ttff.sh](../tools/measure-tui-ttff.sh) | Real-PTY time to first frame for a binary or DLL, fresh isolated home per run. | `tools/measure-tui-ttff.sh <binary-or-dll> <label> [runs]` |
+| [tools/ui-perf/ui_perf.py](../tools/ui-perf/ui_perf.py) | Report-only real-PTY idle welcome resources: CPU %, RSS/HWM, PTY bytes, frame markers, Kitty APC/deletes, optional unfocused window and self-test. | `tools/ui-perf/ui_perf.py --binary <artifact> --duration 8 --format table`; `--self-test` needs no Harbor binary. |
 | [tools/measure-jit-workload.sh](../tools/measure-jit-workload.sh) / [measure-aot-workload.sh](../tools/measure-aot-workload.sh) | Offline `--version` / `--help` / `providers` spawn-to-exit medians for JIT and NativeAOT. | `tools/measure-jit-workload.sh [N]` / `tools/measure-aot-workload.sh [N]` |
 | [tools/acceptance/measure-memory.sh](../tools/acceptance/measure-memory.sh) | Memory (MiB) of `serve` plus attach over a fixture set. | `tools/acceptance/measure-memory.sh <binary> <fixtures-dir> <out-dir> [KEY=VALUE ...]` |
 | [tools/acceptance/dump-heap.sh](../tools/acceptance/dump-heap.sh) | CoreCLR full heap dump and `dumpheap -stat` for a session fixture. | `tools/acceptance/dump-heap.sh <binary> <session.jsonl> <session-id> <out-dir> [dotnet-dump]` |
@@ -239,7 +240,15 @@ In-process interactive metrics live in `tests/Harbor.Tui.PerfTests`
 (`InteractiveMetricsTests`): input latency, frame budget distribution, damage
 ratio, allocations/GC, and parser throughput. CI runs it in the `perf-gate`
 job; recorded runs and the real-PTY TTFF job are in
-[docs/BENCHMARKS.md](./BENCHMARKS.md) §4.6.
+[docs/BENCHMARKS.md](./BENCHMARKS.md) §4.6. For behavioral PTY scenarios, the
+in-repo test PTY layer is `tests/Harbor.E2E.Framework/Pty/PtySession.cs`
+(`posix_openpt`/`posix_spawnp`, raw I/O, resize, output waits) driven by
+`tests/Harbor.Tui.CellForge.PtyTests` with `AnsiTerminalBuffer` and
+`MockLlmServer`; `tests/Harbor.E2E.Framework/TuiDriver.cs` embeds its own
+Python PTY wrapper for E2E screen tests. `tools/ui-perf/ui_perf.py` is the
+standalone streaming resource sampler (no built test host, no local dotnet);
+the relationship and limits are documented in
+[tools/ui-perf/README.md](../tools/ui-perf/README.md).
 
 Profiling builds are opt-in with `-p:HarborDevDiagnostics=true`. The CoreCLR
 JIT publish keeps PDBs and enables `dotnet-counters`, `dotnet-trace`,

@@ -113,18 +113,7 @@ public static class Graphics
             return [];
         }
 
-        string b64 = Convert.ToBase64String(pngBytes);
-        var sb = new StringBuilder(b64.Length + ((b64.Length / KittyChunkChars) * 16) + 32);
-        for (int offset = 0; offset < b64.Length; offset += KittyChunkChars)
-        {
-            int len = Math.Min(KittyChunkChars, b64.Length - offset);
-            sb.Append(EscChar).Append("_Gf=100,a=T,m=");
-            sb.Append(offset + len < b64.Length ? '1' : '0');
-            sb.Append(';').Append(b64, offset, len);
-            sb.Append(EscChar).Append('\\');
-        }
-
-        return Encoding.ASCII.GetBytes(sb.ToString());
+        return BuildKittyPngChunks(pngBytes, $"{EscChar}_Gf=100,a=T,m=");
     }
 
     /// <summary>
@@ -161,23 +150,68 @@ public static class Graphics
         return BuildKittyPng(pngBytes, $"c={cols},r={rows},i={imageId},z={zIndex},");
     }
 
+    private static ReadOnlySpan<byte> Base64Chars =>
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"u8;
+
     /// <summary>Shared chunked-transfer builder: every chunk repeats the
     /// placement keys so a multi-part kitty transmission stays atomic.</summary>
-    private static byte[] BuildKittyPng(ReadOnlySpan<byte> pngBytes, string box)
+    private static byte[] BuildKittyPng(ReadOnlySpan<byte> pngBytes, string box) =>
+        BuildKittyPngChunks(pngBytes, $"{EscChar}_Gf=100,a=T,C=1,{box}q=2,m=");
+
+    /// <summary>
+    /// Writes the chunked kitty transmission directly from PNG bytes into one
+    /// ASCII byte buffer. The base64 stream is generated chunk by chunk, so no
+    /// intermediate UTF-16 string, StringBuilder, or second byte copy exists on
+    /// the animated-frame path.
+    /// </summary>
+    private static byte[] BuildKittyPngChunks(ReadOnlySpan<byte> pngBytes, string headerPrefix)
     {
-        string b64 = Convert.ToBase64String(pngBytes);
-        var sb = new StringBuilder(b64.Length + ((b64.Length / KittyChunkChars) * (box.Length + 16)) + 32);
-        for (int offset = 0; offset < b64.Length; offset += KittyChunkChars)
+        int base64Length = ((pngBytes.Length + 2) / 3) * 4;
+        int chunkCount = (base64Length + KittyChunkChars - 1) / KittyChunkChars;
+        int totalLength = base64Length + (chunkCount * (headerPrefix.Length + 4));
+        byte[] output = GC.AllocateUninitializedArray<byte>(totalLength);
+        Span<byte> destination = output;
+        ReadOnlySpan<byte> alphabet = Base64Chars;
+        int outPos = 0;
+        int sourcePos = 0;
+        int remainingChars = base64Length;
+        int chunkIndex = 0;
+        while (remainingChars > 0)
         {
-            int len = Math.Min(KittyChunkChars, b64.Length - offset);
-            sb.Append(EscChar).Append("_Gf=100,a=T,C=1,").Append(box);
-            sb.Append("q=2,m=");
-            sb.Append(offset + len < b64.Length ? '1' : '0');
-            sb.Append(';').Append(b64, offset, len);
-            sb.Append(EscChar).Append('\\');
+            int chunkChars = Math.Min(KittyChunkChars, remainingChars);
+            for (int i = 0; i < headerPrefix.Length; i++)
+            {
+                destination[outPos++] = (byte)headerPrefix[i];
+            }
+
+            destination[outPos++] = (byte)(chunkIndex == chunkCount - 1 ? '0' : '1');
+            destination[outPos++] = (byte)';';
+
+            int groups = chunkChars / 4;
+            for (int g = 0; g < groups; g++)
+            {
+                int remainingBytes = pngBytes.Length - sourcePos;
+                byte b0 = pngBytes[sourcePos];
+                byte b1 = remainingBytes > 1 ? pngBytes[sourcePos + 1] : (byte)0;
+                byte b2 = remainingBytes > 2 ? pngBytes[sourcePos + 2] : (byte)0;
+                sourcePos += Math.Min(3, remainingBytes);
+                destination[outPos++] = alphabet[b0 >> 2];
+                destination[outPos++] = alphabet[((b0 & 0x03) << 4) | (b1 >> 4)];
+                destination[outPos++] = remainingBytes > 1
+                    ? alphabet[((b1 & 0x0F) << 2) | (b2 >> 6)]
+                    : (byte)'=';
+                destination[outPos++] = remainingBytes > 2
+                    ? alphabet[b2 & 0x3F]
+                    : (byte)'=';
+            }
+
+            destination[outPos++] = (byte)EscChar;
+            destination[outPos++] = (byte)'\\';
+            remainingChars -= chunkChars;
+            chunkIndex++;
         }
 
-        return Encoding.ASCII.GetBytes(sb.ToString());
+        return output;
     }
 
     /// <summary>

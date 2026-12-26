@@ -124,6 +124,21 @@ public sealed class RasterMascotPngTests
     }
 
     [Test]
+    public async Task PngOutput_EncodeArgbInto_MatchesAllocatingEncoder()
+    {
+        var canvas = new Canvas(6, 4);
+        canvas.Clear(0xFF336699u);
+        canvas.SetPixel(0, 0, 0u);
+        canvas.SetPixel(5, 3, 0x80FF0080u);
+        byte[] expected = PngOutput.EncodeArgb(canvas.Pixels, 6, 4);
+        int capacity = PngOutput.MaxEncodedLength(6, 4);
+        byte[] destination = new byte[capacity];
+        int length = PngOutput.EncodeArgbInto(canvas.Pixels, 6, 4, destination);
+        await Assert.That(length).IsEqualTo(expected.Length);
+        await Assert.That(destination.AsSpan(0, length).SequenceEqual(expected)).IsTrue();
+    }
+
+    [Test]
     public async Task PngOutputEncodeIfChanged_SkipsSteadyFrames()
     {
         var canvas = new Canvas(6, 4);

@@ -492,4 +492,67 @@ public sealed class TransitionTests
         await Assert.That(fallbackTiles.TileCount).IsEqualTo(0);
         await Assert.That(TestRender.Art(fallbackBuffer)).Contains("▀");
     }
+
+    private sealed class CornerPixelSceneRenderer : IWelcomeSceneRenderer
+    {
+        public IReadOnlyList<WelcomeSceneId> SceneIds { get; } = [WelcomeSceneId.BeaconHeart];
+
+        public IWelcomeScene? GetScene(WelcomeSceneId id) => null;
+
+        public void Render(Canvas canvas, WelcomeSceneId id, WelcomeSceneFrame frame)
+        {
+            Shapes.FillRect(canvas, new Engine.Rect(0, 0, canvas.Width, canvas.Height), 0xFF20_4030u);
+            uint pixel = 0xFF00_0000u | (uint)(frame.TimeMs & 0xFF);
+            Shapes.FillRect(canvas, new Engine.Rect(0, 0, 4, 4), pixel);
+        }
+
+        public IReadOnlyList<Engine.Rect> GetOverlayExclusions(WelcomeSceneId id) => [];
+    }
+
+    [Test]
+    public async Task KittyTiles_ReuseCachedPayloads_ForUnchangedCanvasAndTiles()
+    {
+        ScreenSession session = NewSession(60, 20, out _);
+        session.Images.Kind = InlineImageKind.KittyApc;
+        session.Images.FrameBounds = new Rect(0, 0, 60, 20);
+        var composer = new ComposerController();
+        var stage = new WelcomeStagePanel
+        {
+            SceneRenderer = new CornerPixelSceneRenderer(),
+            KittyAvailable = true,
+        };
+        stage.InputCard.ModelLine = "model: test";
+        var area = new Rect(0, 0, 60, 20);
+        var tiles = new WelcomeStageKittyTiles();
+
+        var frame0 = new WelcomeStageFrame(WelcomeSceneId.BeaconHeart, 0, ReducedMotion: false);
+        session.BeginFrame();
+        stage.PaintStage(session.PaintBuffer, area, frame0, composer);
+        tiles.Paint(session.Images, stage, frame0, area, kittyEnabled: true);
+        session.FlushFrame();
+        int tileCount = tiles.TileCount;
+        await Assert.That(tileCount).IsGreaterThan(1);
+        await Assert.That(tiles.EncodedTileCount).IsEqualTo(tileCount);
+        await Assert.That(tiles.ReusedTileCount).IsEqualTo(0);
+
+        // Same 33 ms scene bucket: the canvas did not change, so every tile is reused.
+        var frameSameBucket = frame0 with { TimeMs = 10 };
+        session.BeginFrame();
+        stage.PaintStage(session.PaintBuffer, area, frameSameBucket, composer);
+        tiles.Paint(session.Images, stage, frameSameBucket, area, kittyEnabled: true);
+        session.FlushFrame();
+        await Assert.That(tiles.EncodedTileCount).IsEqualTo(0);
+        await Assert.That(tiles.ReusedTileCount).IsEqualTo(tileCount);
+        await Assert.That(tiles.TileCount).IsEqualTo(tileCount);
+
+        // A new bucket changes only the 4x4 corner pixel; tiles not covering it reuse payloads.
+        var frameChanged = frame0 with { TimeMs = 100 };
+        session.BeginFrame();
+        stage.PaintStage(session.PaintBuffer, area, frameChanged, composer);
+        tiles.Paint(session.Images, stage, frameChanged, area, kittyEnabled: true);
+        session.FlushFrame();
+        await Assert.That(tiles.EncodedTileCount).IsGreaterThan(0);
+        await Assert.That(tiles.EncodedTileCount).IsLessThan(tileCount);
+        await Assert.That(tiles.ReusedTileCount).IsGreaterThan(0);
+    }
 }

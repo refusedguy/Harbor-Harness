@@ -48,6 +48,7 @@ public sealed class MascotHiResRenderer
     private readonly uint[] _pixels = new uint[MaxWidth * MaxHeight];
     private readonly byte[] _hitMask = new byte[MaxWidth * MaxHeight];
     private readonly MascotParticleSystem _sceneParticles = new();
+    private readonly MascotFrameDerived _derived = new();
     private int _width;
     private int _height;
     private MascotFrameInfo _frameInfo = MascotFrameInfo.Empty;
@@ -184,6 +185,7 @@ public sealed class MascotHiResRenderer
             IdleMicroScene = input.IdleMicroScene,
             ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
+            Derived = _derived,
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
@@ -199,8 +201,8 @@ public sealed class MascotHiResRenderer
             sceneHalfHeight);
 
         uint rimRgb = PackMascotColor(MascotPalette.RimColor(input.State, input.CacheHitRatio));
-        Array.Clear(_pixels, 0, _pixels.Length);
-        Array.Clear(_hitMask, 0, _hitMask.Length);
+        Array.Clear(_pixels, 0, width * height);
+        Array.Clear(_hitMask, 0, width * height);
 
         int sceneRows = input.HideWater
             ? height
@@ -336,7 +338,7 @@ public sealed class MascotHiResRenderer
             }
             else
             {
-                color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
+                color = MascotSdfRenderer.TraceScene(rayOrigin, ref scene, rimRgb, x, y, out hit);
             }
 
             if (!hit)
@@ -349,7 +351,7 @@ public sealed class MascotHiResRenderer
             }
 
             Vector3 world = new(wx, wy, 0.25f);
-            Vector3 model = MascotScenes.ToModel(world, scene);
+            Vector3 model = MascotScenes.ToModelRef(world, ref scene);
             color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
             int index = (y * width) + x;
             _pixels[index] = color;

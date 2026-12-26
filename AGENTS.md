@@ -125,6 +125,14 @@ Never use `dotnet test`. After every project-reference change, also run `tests/H
 - Never weaken a CI gate floor in the same diff as the change the floor polices.
 - Markdown is LF, UTF-8 without BOM, one trailing newline, ATX headings. Internal links must resolve; dated snapshots are not rewritten to look current.
 
+## Performance profiling
+
+Use existing tools before writing a new one:
+
+- In-process renderer, allocation, input-latency and perf-gate contracts live in `tests/Harbor.Tui.PerfTests`; see `docs/BENCHMARKS.md` §4.6 for the `[interactive-perf]` report format.
+- Real-PTY idle TUI measurement is `tools/ui-perf/ui_perf.py --binary <artifact> --duration <seconds>`; it reports CPU, RSS/HWM, PTY bytes, frame markers and Kitty APC counts against an installed binary or CI artifact without a local build. See `tools/ui-perf/README.md` for flags and limitations.
+- Startup/RSS: `tools/startup-budget.sh`; spawn-to-first-frame: `tools/measure-tui-ttff.sh`; daemon/attach memory and heap dumps: `tools/acceptance/{measure-memory,dump-heap}.sh`; offline load: `tools/load/`; dev diagnostics builds and `dotnet-trace`/`dotnet-dump` recipes: `docs/DEVELOPMENT.md` §Dev diagnostics and profiling.
+
 ## Common tasks
 
 ### Add a builtin tool

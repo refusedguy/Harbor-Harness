@@ -18,16 +18,17 @@ namespace Harbor.Tui.CellForge.Welcome;
 public sealed class WelcomeStageKittyTiles
 {
     private const int MaxTiles = 16;
-    // ~30 Hz bitmap cadence: enough for live scene motion without retransmitting
-    // a full-screen PNG every frame.
-    private const int RefreshBucketMs = 33;
+    /// <summary>Kitty scene refresh bucket in milliseconds (~30 Hz).</summary>
+    public const int RefreshBucketMs = 33;
 
     private readonly Canvas _sceneCanvas = new(1, 1);
     private readonly Rect[] _tileRects = new Rect[MaxTiles];
     private readonly byte[]?[] _payloads = new byte[]?[MaxTiles];
     private readonly Rect[] _payloadRects = new Rect[MaxTiles];
     private readonly ulong[] _payloadHashes = new ulong[MaxTiles];
+    private readonly ulong[] _payloadCanvasHashes = new ulong[MaxTiles];
     private uint[] _tilePixels = [];
+    private byte[] _pngScratch = [];
 
     private bool _sceneValid;
     private WelcomeSceneId _sceneId;
@@ -53,11 +54,19 @@ public sealed class WelcomeStageKittyTiles
     /// <summary>True when the last Paint call placed Kitty tiles.</summary>
     public bool LastFramePlaced { get; private set; }
 
+    /// <summary>Tiles PNG-encoded on the last Paint call (test instrumentation).</summary>
+    internal int EncodedTileCount { get; private set; }
+
+    /// <summary>Tiles whose cached payload was reused unchanged on the last Paint call (test instrumentation).</summary>
+    internal int ReusedTileCount { get; private set; }
+
     /// <summary>Drops cached placements and scene state on handoff or cancel.</summary>
     public void Reset()
     {
         TileCount = 0;
         LastFramePlaced = false;
+        EncodedTileCount = 0;
+        ReusedTileCount = 0;
         _sceneValid = false;
         _canvasHash = 0;
         for (int i = 0; i < MaxTiles; i++)
@@ -66,6 +75,7 @@ public sealed class WelcomeStageKittyTiles
             _payloads[i] = null;
             _payloadRects[i] = default;
             _payloadHashes[i] = 0;
+            _payloadCanvasHashes[i] = 0;
         }
     }
 
@@ -83,6 +93,8 @@ public sealed class WelcomeStageKittyTiles
         ArgumentNullException.ThrowIfNull(stage);
         TileCount = 0;
         LastFramePlaced = false;
+        EncodedTileCount = 0;
+        ReusedTileCount = 0;
         if (!kittyEnabled
             || images is not { Enabled: true }
             || !stage.Visible
@@ -118,12 +130,17 @@ public sealed class WelcomeStageKittyTiles
             }
 
             byte[]? payload = _payloads[i];
-            if (payload is null || _payloadRects[i] != placement || _payloadHashes[i] != _canvasHash)
+            if (payload is null
+                || _payloadRects[i] != placement
+                || _payloadCanvasHashes[i] != _canvasHash)
             {
-                payload = EncodeTile(area, placement, scaleX, scaleY, images);
-                _payloads[i] = payload;
+                payload = ResolveTilePayload(i, area, placement, scaleX, scaleY, images);
                 _payloadRects[i] = placement;
-                _payloadHashes[i] = payload is null ? 0 : _canvasHash;
+                _payloadCanvasHashes[i] = payload is null ? 0 : _canvasHash;
+            }
+            else
+            {
+                ReusedTileCount++;
             }
 
             if (payload is null)
@@ -390,7 +407,8 @@ public sealed class WelcomeStageKittyTiles
         return true;
     }
 
-    private byte[]? EncodeTile(
+    private byte[]? ResolveTilePayload(
+        int index,
         Rect area,
         Rect placement,
         int scaleX,
@@ -401,6 +419,7 @@ public sealed class WelcomeStageKittyTiles
         int height = placement.Height * scaleY;
         if (width <= 0 || height <= 0)
         {
+            _payloadHashes[index] = 0;
             return null;
         }
 
@@ -414,6 +433,7 @@ public sealed class WelcomeStageKittyTiles
         int sourceX = (placement.X - area.X) * scaleX;
         int sourceY = (placement.Y - area.Y) * scaleY;
         ReadOnlySpan<uint> pixels = _sceneCanvas.Pixels;
+        ulong tileHash = (0xCBF2_9CE4_8422_2325UL ^ (ulong)(uint)needed) * 0x0000_0100_0000_01B3UL;
         for (int row = 0; row < height; row++)
         {
             int dstRow = row * width;
@@ -421,23 +441,42 @@ public sealed class WelcomeStageKittyTiles
             for (int col = 0; col < width; col++)
             {
                 int sx = sourceX + col;
-                _tilePixels[dstRow + col] = sx >= 0 && sy >= 0 && sx < _sceneCanvas.Width && sy < _sceneCanvas.Height
+                uint value = sx >= 0 && sy >= 0 && sx < _sceneCanvas.Width && sy < _sceneCanvas.Height
                     ? pixels[(sy * canvasWidth) + sx]
                     : 0u;
+                _tilePixels[dstRow + col] = value;
+                tileHash = (tileHash ^ value) * 0x0000_0100_0000_01B3UL;
             }
         }
 
-        byte[] png = PngOutput.EncodeArgb(_tilePixels.AsSpan(0, needed), width, height);
-        return images.TryEncode(
+        byte[]? cached = _payloads[index];
+        if (cached is not null && _payloadHashes[index] == tileHash && _payloadRects[index] == placement)
+        {
+            ReusedTileCount++;
+            return cached;
+        }
+
+        int pngCapacity = PngOutput.MaxEncodedLength(width, height);
+        if (_pngScratch.Length < pngCapacity)
+        {
+            _pngScratch = new byte[pngCapacity];
+        }
+
+        int pngLength = PngOutput.EncodeArgbInto(_tilePixels.AsSpan(0, needed), width, height, _pngScratch);
+        byte[]? payload = images.TryEncode(
             "welcome-scene.png",
             "image/png",
-            png,
+            _pngScratch.AsSpan(0, pngLength),
             placement.Width,
             placement.Height,
             0,
-            out byte[]? payload)
-            ? payload
+            out byte[]? encoded)
+            ? encoded
             : null;
+        _payloads[index] = payload;
+        _payloadHashes[index] = payload is null ? 0 : tileHash;
+        EncodedTileCount++;
+        return payload;
     }
 
 

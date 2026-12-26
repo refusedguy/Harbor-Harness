@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Harbor.Tui.CellForge.Brand;
 
@@ -58,12 +59,146 @@ internal struct MascotSceneParams
     public float Brightness;
     public MascotArtStyle ArtStyle;
     public MascotSdfModel? CustomModel;
+    public MascotFrameDerived? Derived;
+}
+
+/// <summary>
+/// Per-frame trig and layout values shared by every SDF probe of one render.
+/// Reused by the renderers so scenes do not recompute MathF.Sin/Cos or build
+/// the same Vector3 constants inside the per-pixel, per-step Map loop.
+/// </summary>
+internal sealed class MascotFrameDerived
+{
+    public BosunFrame Bosun { get; } = new();
+    public int IdleMicroScene;
+    public bool IdleBubbleVisible;
+    public float IdleBubbleX;
+    public float IdleBubbleY;
+    public float IdleBubbleRadius;
+    public float IdleBubblePop;
+    public float IdleGear;
+    public float IdleYawn;
+}
+
+/// <summary>Precomputed BosunCat frame values (same float expressions as MapBosunCat).</summary>
+internal sealed class BosunFrame
+{
+    public bool Sleep;
+    public Vector3 HeadCenter;
+    public Vector3 MuzzleCenter;
+    public Vector3 EarBaseLeft;
+    public Vector3 EarBaseRight;
+    public Vector3 EarTipLeft;
+    public Vector3 EarTipRight;
+    public Vector3 EarInnerBaseLeft;
+    public Vector3 EarInnerBaseRight;
+    public Vector3 EarInnerTipLeft;
+    public Vector3 EarInnerTipRight;
+    public Vector3 EarOuterLeftBa;
+    public Vector3 EarOuterRightBa;
+    public Vector3 EarInnerLeftBa;
+    public Vector3 EarInnerRightBa;
+    public float EarOuterLeftInvDen;
+    public float EarOuterRightInvDen;
+    public float EarInnerLeftInvDen;
+    public float EarInnerRightInvDen;
+    public Vector3 TailBase;
+    public Vector3 TailMid;
+    public Vector3 TailUp;
+    public Vector3 TailTip;
+    public Vector3 Tail1Ba;
+    public Vector3 Tail2Ba;
+    public Vector3 Tail3Ba;
+    public float Tail1InvDen;
+    public float Tail2InvDen;
+    public float Tail3InvDen;
+    public Vector3 CapCenter;
+    public float CapCos;
+    public float CapSin;
+
+    public void Update(MascotSceneParams scene)
+    {
+        Sleep = scene.State == MascotVisualState.Sleep;
+        if (Sleep)
+        {
+            return;
+        }
+
+        float time = scene.Time;
+        Vector3 headOffset = new(scene.LookX * 0.038f, scene.LookY * 0.015f, 0f);
+        HeadCenter = new Vector3(0f, 0.092f, 0.045f) + headOffset;
+        MuzzleCenter = new Vector3(0f, 0.053f, 0.195f) + (headOffset * 0.75f);
+        Vector3 earBaseLeft = new((-0.108f) + headOffset.X, 0.205f + headOffset.Y, 0.020f);
+        Vector3 earBaseRight = new(0.108f + headOffset.X, 0.205f + headOffset.Y, 0.020f);
+        Vector3 earTipLeft = BosunEarTip(time, scene, headOffset, side: -1);
+        Vector3 earTipRight = BosunEarTip(time, scene, headOffset, side: 1);
+        EarBaseLeft = earBaseLeft;
+        EarBaseRight = earBaseRight;
+        EarTipLeft = earTipLeft;
+        EarTipRight = earTipRight;
+        EarInnerBaseLeft = earBaseLeft + new Vector3(0f, 0.014f, 0.028f);
+        EarInnerBaseRight = earBaseRight + new Vector3(0f, 0.014f, 0.028f);
+        EarInnerTipLeft = new Vector3(earTipLeft.X, earTipLeft.Y - 0.014f, earTipLeft.Z + 0.030f);
+        EarInnerTipRight = new Vector3(earTipRight.X, earTipRight.Y - 0.014f, earTipRight.Z + 0.030f);
+        EarOuterLeftBa = earTipLeft - earBaseLeft;
+        EarOuterRightBa = earTipRight - earBaseRight;
+        EarInnerLeftBa = EarInnerTipLeft - EarInnerBaseLeft;
+        EarInnerRightBa = EarInnerTipRight - EarInnerBaseRight;
+        EarOuterLeftInvDen = MascotScenes.InverseLengthSquared(EarOuterLeftBa);
+        EarOuterRightInvDen = MascotScenes.InverseLengthSquared(EarOuterRightBa);
+        EarInnerLeftInvDen = MascotScenes.InverseLengthSquared(EarInnerLeftBa);
+        EarInnerRightInvDen = MascotScenes.InverseLengthSquared(EarInnerRightBa);
+
+        float tailPhase = time * 2.7f;
+        float tailSway = scene.ReducedMotion ? 0f : MathF.Sin(tailPhase) * 0.024f;
+        float tailCurl = scene.ReducedMotion ? 0f : MathF.Cos(tailPhase) * 0.020f;
+        TailBase = new Vector3(0.185f, -0.225f, -0.050f);
+        TailMid = new Vector3(0.300f + tailSway, -0.150f + tailCurl, -0.035f);
+        TailUp = new Vector3(0.330f + (tailSway * 0.5f), -0.025f + (tailCurl * 0.6f), 0.005f);
+        TailTip = new Vector3(0.275f - (tailSway * 0.4f), 0.055f + (tailCurl * 0.5f), 0.030f);
+        Tail1Ba = TailMid - TailBase;
+        Tail2Ba = TailUp - TailMid;
+        Tail3Ba = TailTip - TailUp;
+        Tail1InvDen = MascotScenes.InverseLengthSquared(Tail1Ba);
+        Tail2InvDen = MascotScenes.InverseLengthSquared(Tail2Ba);
+        Tail3InvDen = MascotScenes.InverseLengthSquared(Tail3Ba);
+
+        bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
+        float gear = MascotBehavior.GearAdjust(scene);
+        float lift = gearAdjust ? 0.026f * gear : 0f;
+        float tilt = -0.220f + (scene.ReducedMotion ? 0f : 0.035f * MathF.Sin(time * 1.3f));
+        if (gearAdjust)
+        {
+            tilt += -0.18f * (gear - 0.55f);
+        }
+
+        CapCenter = new Vector3(0f, 0.239f + lift, 0.020f);
+        CapCos = MathF.Cos(tilt);
+        CapSin = MathF.Sin(tilt);
+    }
+
+    private static Vector3 BosunEarTip(float time, MascotSceneParams scene, Vector3 headOffset, int side)
+    {
+        float twitch = scene.ReducedMotion
+            ? 0f
+            : (0.008f * MathF.Sin((time * 3.1f) + (side * 0.9f)))
+                + (scene.State is MascotVisualState.Error or MascotVisualState.Abort or MascotVisualState.ToolBash
+                    ? 0.010f * MathF.Abs(MathF.Sin((time * 9f) + side))
+                    : 0f);
+        return new Vector3(
+            (side * 0.146f) + headOffset.X + (side * twitch),
+            0.275f + headOffset.Y,
+            0.005f);
+    }
 }
 
 internal static class SdfMath
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Sphere(Vector3 p, Vector3 center, float radius) =>
         (p - center).Length() - radius;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
 
     public static float Ellipsoid(Vector3 p, Vector3 center, Vector3 radii)
     {
@@ -83,6 +218,8 @@ internal static class SdfMath
         return k0 * (k0 - 1f) / k1;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+
     public static float Capsule(Vector3 p, Vector3 a, Vector3 b, float radius)
     {
         Vector3 pa = p - a;
@@ -92,6 +229,8 @@ internal static class SdfMath
         return (pa - (ba * h)).Length() - radius;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+
     public static float TorusZ(Vector3 p, Vector3 center, float majorRadius, float minorRadius)
     {
         Vector3 q = p - center;
@@ -99,12 +238,16 @@ internal static class SdfMath
         return MathF.Sqrt((ring * ring) + (q.Z * q.Z)) - minorRadius;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+
     public static float TorusY(Vector3 p, Vector3 center, float majorRadius, float minorRadius)
     {
         Vector3 q = p - center;
         float ring = MathF.Sqrt((q.X * q.X) + (q.Z * q.Z)) - majorRadius;
         return MathF.Sqrt((ring * ring) + (q.Y * q.Y)) - minorRadius;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
 
     public static float CylinderY(Vector3 p, Vector3 center, float radius, float halfHeight)
     {
@@ -118,13 +261,19 @@ internal static class SdfMath
     }
 
     /// <summary>Rotates a point into local space for a shape tilted by +angle around center.</summary>
-    public static Vector3 RotateZ(Vector3 p, Vector3 center, float angle)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 RotateZ(Vector3 p, Vector3 center, float angle) =>
+        RotateZ(p, center, MathF.Cos(angle), MathF.Sin(angle));
+
+    /// <summary>RotateZ with the angle's cos/sin precomputed once per frame.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 RotateZ(Vector3 p, Vector3 center, float c, float s)
     {
         Vector3 q = p - center;
-        float c = MathF.Cos(angle);
-        float s = MathF.Sin(angle);
         return new Vector3((q.X * c) + (q.Y * s), (-q.X * s) + (q.Y * c), q.Z);
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
 
     public static void Union(ref float distance, ref int material, float otherDistance, int otherMaterial)
     {
@@ -134,6 +283,8 @@ internal static class SdfMath
             material = otherMaterial;
         }
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
 
     public static void SmoothUnion(
         ref float distance,
@@ -157,6 +308,98 @@ internal static class MascotScenes
 {
     public const float WorldHalfWidth = 0.70f;
     public const float WorldPivotY = -0.30f;
+
+    private readonly struct EllipsoidRadii
+    {
+        public readonly Vector3 Inv;
+        public readonly Vector3 InvSq;
+        public readonly Vector3 InvR4;
+        public readonly float MinRadius;
+
+        public EllipsoidRadii(float rx, float ry, float rz)
+        {
+            Inv = new Vector3(1f / rx, 1f / ry, 1f / rz);
+            InvSq = new Vector3(1f / (rx * rx), 1f / (ry * ry), 1f / (rz * rz));
+            InvR4 = new Vector3(InvSq.X * InvSq.X, InvSq.Y * InvSq.Y, InvSq.Z * InvSq.Z);
+            MinRadius = MathF.Min(rx, MathF.Min(ry, rz));
+        }
+    }
+
+    private readonly struct CapsuleShape
+    {
+        public readonly Vector3 A;
+        public readonly Vector3 Ba;
+        public readonly float InvDen;
+        public readonly float Radius;
+
+        public CapsuleShape(Vector3 a, Vector3 b, float radius)
+        {
+            A = a;
+            Ba = b - a;
+            float den = Vector3.Dot(Ba, Ba);
+            InvDen = den <= 1e-6f ? 0f : 1f / den;
+            Radius = radius;
+        }
+    }
+
+    private static readonly EllipsoidRadii BosunBodyRadii = new(0.225f, 0.215f, 0.205f);
+    private static readonly EllipsoidRadii BosunBellyRadii = new(0.135f, 0.145f, 0.085f);
+    private static readonly EllipsoidRadii BosunHeadRadii = new(0.175f, 0.155f, 0.160f);
+    private static readonly EllipsoidRadii BosunMuzzleRadii = new(0.082f, 0.055f, 0.070f);
+    private static readonly EllipsoidRadii BosunFootRadii = new(0.072f, 0.048f, 0.075f);
+    private static readonly EllipsoidRadii BosunCapRadii = new(0.162f, 0.022f, 0.085f);
+    private static readonly Vector3 BosunBodyCenter = new(0f, -0.115f, 0f);
+    private static readonly Vector3 BosunBellyCenter = new(0f, -0.095f, 0.165f);
+    private static readonly Vector3 BosunFootLeftCenter = new(-0.105f, -0.335f, 0.115f);
+    private static readonly Vector3 BosunFootRightCenter = new(0.105f, -0.335f, 0.115f);
+    private static readonly Vector3 BosunCapEllipsoidCenter = new(0f, -0.038f, 0.105f);
+    private static readonly Vector3 BosunAnchorOrigin = new(0f, -0.005f, 0.252f);
+    private static readonly Vector3 BosunAnchorTorusCenter = BosunAnchorOrigin + new Vector3(0f, 0.016f, 0f);
+    private static readonly CapsuleShape BosunAnchorStem =
+        new(BosunAnchorOrigin + new Vector3(0f, 0.010f, 0f), BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), 0.016f);
+    private static readonly CapsuleShape BosunAnchorBar =
+        new(BosunAnchorOrigin + new Vector3(-0.070f, -0.050f, 0f), BosunAnchorOrigin + new Vector3(0.070f, -0.050f, 0f), 0.015f);
+    private static readonly CapsuleShape BosunAnchorLeft =
+        new(BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), BosunAnchorOrigin + new Vector3(-0.078f, -0.066f, 0f), 0.016f);
+    private static readonly CapsuleShape BosunAnchorRight =
+        new(BosunAnchorOrigin + new Vector3(0f, -0.122f, 0f), BosunAnchorOrigin + new Vector3(0.078f, -0.066f, 0f), 0.016f);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static float InverseLengthSquared(Vector3 v)
+    {
+        float denominator = Vector3.Dot(v, v);
+        return denominator <= 1e-6f ? 0f : 1f / denominator;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float EvalEllipsoid(Vector3 p, Vector3 center, in EllipsoidRadii radii)
+    {
+        float dx = p.X - center.X;
+        float dy = p.Y - center.Y;
+        float dz = p.Z - center.Z;
+        float sx = dx * radii.Inv.X;
+        float sy = dy * radii.Inv.Y;
+        float sz = dz * radii.Inv.Z;
+        float k0 = MathF.Sqrt((sx * sx) + (sy * sy) + (sz * sz));
+        if (k0 < 1e-6f)
+        {
+            return -radii.MinRadius;
+        }
+
+        float tx = dx * radii.InvSq.X;
+        float ty = dy * radii.InvSq.Y;
+        float tz = dz * radii.InvSq.Z;
+        float k1 = MathF.Sqrt((tx * tx) + (ty * ty) + (tz * tz));
+        return k0 * (k0 - 1f) / k1;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float EvalCapsule(Vector3 p, Vector3 a, Vector3 ba, float invDen, float radius)
+    {
+        Vector3 pa = p - a;
+        float h = Math.Clamp(Vector3.Dot(pa, ba) * invDen, 0f, 1f);
+        return (pa - (ba * h)).Length() - radius;
+    }
 
     public static void Prepare(ref MascotSceneParams scene)
     {
@@ -260,9 +503,89 @@ internal static class MascotScenes
                 }
             }
         }
+
+        MascotFrameDerived derived = scene.Derived ?? new MascotFrameDerived();
+        scene.Derived = derived;
+        derived.Bosun.Update(scene);
+        derived.IdleMicroScene = scene.IdleMicroScene;
+        if (scene.State == MascotVisualState.Idle && !scene.ReducedMotion)
+        {
+            if (scene.IdleMicroScene == MascotBehavior.CatchBubbleScene)
+            {
+                MascotBehavior.CatchBubble(
+                    scene,
+                    out derived.IdleBubbleX,
+                    out derived.IdleBubbleY,
+                    out derived.IdleBubbleRadius,
+                    out derived.IdleBubblePop,
+                    out derived.IdleBubbleVisible);
+            }
+
+            derived.IdleGear = MascotBehavior.GearAdjust(scene);
+            derived.IdleYawn = MascotBehavior.YawnAmount(scene);
+        }
+        else
+        {
+            derived.IdleBubbleVisible = false;
+            derived.IdleBubblePop = 0f;
+            derived.IdleGear = 0f;
+            derived.IdleYawn = 0f;
+        }
     }
 
-    public static Vector3 ToModel(Vector3 p, MascotSceneParams scene)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float BoxBound(
+        Vector3 p,
+        float minX,
+        float maxX,
+        float minY,
+        float maxY,
+        float minZ,
+        float maxZ)
+    {
+        float dx = MathF.Max(minX - p.X, p.X - maxX);
+        float dy = MathF.Max(minY - p.Y, p.Y - maxY);
+        float dz = MathF.Max(minZ - p.Z, p.Z - maxZ);
+        return MathF.Max(dx, MathF.Max(dy, dz));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool EllipsoidMayBeat(Vector3 p, Vector3 center, in EllipsoidRadii radii, float distance)
+    {
+        float dx = p.X - center.X;
+        float dy = p.Y - center.Y;
+        float dz = p.Z - center.Z;
+        float qx2 = dx * dx;
+        float qy2 = dy * dy;
+        float qz2 = dz * dz;
+        float r2 = (qx2 * radii.InvSq.X) + (qy2 * radii.InvSq.Y) + (qz2 * radii.InvSq.Z);
+        if (distance <= 0f)
+        {
+            return r2 <= 1.01f;
+        }
+
+        if (r2 <= 1f)
+        {
+            return true;
+        }
+
+        // Compare the squared ellipsoid distance against the current step
+        // without the second sqrt; the 0.004 margin and 0.2% slack absorb
+        // reciprocal rounding so a skipped ellipsoid is always farther.
+        float s2 = (qx2 * radii.InvR4.X) + (qy2 * radii.InvR4.Y) + (qz2 * radii.InvR4.Z);
+        float k0 = MathF.Sqrt(r2);
+        float delta = k0 - 1f;
+        float lhs = r2 * delta * delta;
+        float rhs = (distance + 0.004f) * (distance + 0.004f) * s2;
+        return lhs < rhs * 1.002f;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector3 ToModel(Vector3 p, MascotSceneParams scene) =>
+        ToModelRef(p, ref scene);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector3 ToModelRef(Vector3 p, ref MascotSceneParams scene)
     {
         Vector3 q = p;
         q.Y += scene.OffsetY;
@@ -272,23 +595,29 @@ internal static class MascotScenes
         return q;
     }
 
-    public static float Map(Vector3 p, MascotSceneParams scene, out int material)
+    public static float Map(Vector3 p, MascotSceneParams scene, out int material) =>
+        MapCore(p, ref scene, out material);
+
+    internal static float MapRef(Vector3 p, ref MascotSceneParams scene, out int material) =>
+        MapCore(p, ref scene, out material);
+
+    private static float MapCore(Vector3 p, ref MascotSceneParams scene, out int material)
     {
         switch (scene.Candidate)
         {
             case MascotCandidateId.Portopus:
-                return MapPortopus(p, scene, out material);
+                return MapPortopus(p, ref scene, out material);
             case MascotCandidateId.BeaconBuoy:
-                return MapBeacon(p, scene, out material);
+                return MapBeacon(p, ref scene, out material);
             case MascotCandidateId.BosunCat:
-                return MapBosunCat(p, scene, out material);
+                return MapBosunCat(p, ref scene, out material);
             case MascotCandidateId.HermitShell:
-                return MapHermitShell(p, scene, out material);
+                return MapHermitShell(p, ref scene, out material);
             case MascotCandidateId.HarborSeal:
-                return MapSeal(p, scene, out material);
+                return MapSeal(p, ref scene, out material);
         }
 
-        return MapSeal(p, scene, out material);
+        return MapSeal(p, ref scene, out material);
     }
 
     public static Vector3 BaseColor(int material, MascotSceneParams scene) => material switch
@@ -427,7 +756,7 @@ internal static class MascotScenes
     public static Vector3 HermitShellLocal(Vector3 modelPoint, MascotSceneParams scene) =>
         SdfMath.RotateZ(modelPoint, new Vector3(0f, HermitShellPivotY, 0f), HermitShellTilt(scene));
 
-    private static float MapSeal(Vector3 p, MascotSceneParams scene, out int material)
+    private static float MapSeal(Vector3 p, ref MascotSceneParams scene, out int material)
     {
         Vector3 q = ToModel(p, scene);
         float time = scene.Time;
@@ -663,7 +992,7 @@ internal static class MascotScenes
         drone = new Vector3(curl.X, curl.Y + (sleep ? 0.050f : 0.075f), curl.Z + 0.055f);
     }
 
-    private static float MapPortopus(Vector3 p, MascotSceneParams scene, out int material)
+    private static float MapPortopus(Vector3 p, ref MascotSceneParams scene, out int material)
     {
         Vector3 q = ToModel(p, scene);
         bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
@@ -765,7 +1094,7 @@ internal static class MascotScenes
         return d;
     }
 
-    private static float MapBeacon(Vector3 p, MascotSceneParams scene, out int material)
+    private static float MapBeacon(Vector3 p, ref MascotSceneParams scene, out int material)
     {
         Vector3 q = ToModel(p, scene);
         float time = scene.Time;
@@ -848,127 +1177,130 @@ internal static class MascotScenes
         return d;
     }
 
-    private static float MapBosunCat(Vector3 p, MascotSceneParams scene, out int material)
+    private static readonly float BosunSleepCapCos = MathF.Cos(0.24f);
+    private static readonly float BosunSleepCapSin = MathF.Sin(0.24f);
+
+    private static float MapBosunCat(Vector3 p, ref MascotSceneParams scene, out int material)
     {
-        Vector3 q = ToModel(p, scene);
-        float time = scene.Time;
-        bool sleep = scene.State == MascotVisualState.Sleep;
-        bool gearAdjust = MascotBehavior.IsIdleMicro(scene, MascotBehavior.AdjustGearScene);
-        float gear = MascotBehavior.GearAdjust(scene);
+        Vector3 q = ToModelRef(p, ref scene);
+        MascotFrameDerived derived = scene.Derived ?? new MascotFrameDerived();
+        BosunFrame f = derived.Bosun;
 
-        if (!sleep)
+        if (!f.Sleep)
         {
-            Vector3 headOffset = new(scene.LookX * 0.038f, scene.LookY * 0.015f, 0f);
-            Vector3 headCenter = new Vector3(0f, 0.092f, 0.045f) + headOffset;
-            Vector3 muzzleCenter = new Vector3(0f, 0.053f, 0.195f) + (headOffset * 0.75f);
+            Vector3 headCenter = f.HeadCenter;
+            Vector3 muzzleCenter = f.MuzzleCenter;
 
-            float d = SdfMath.Ellipsoid(q, new Vector3(0f, -0.115f, 0f), new Vector3(0.225f, 0.215f, 0.205f));
+            float d = EvalEllipsoid(q, BosunBodyCenter, BosunBodyRadii);
             int mat = MascotMaterial.CatFur;
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0f, -0.095f, 0.165f), new Vector3(0.135f, 0.145f, 0.085f)),
-                MascotMaterial.CatBelly);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, headCenter, new Vector3(0.175f, 0.155f, 0.160f)),
-                MascotMaterial.CatFur);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, muzzleCenter, new Vector3(0.082f, 0.055f, 0.070f)),
-                MascotMaterial.CatBelly);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(-0.105f, -0.335f, 0.115f), new Vector3(0.072f, 0.048f, 0.075f)),
-                MascotMaterial.CatBelly);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Ellipsoid(q, new Vector3(0.105f, -0.335f, 0.115f), new Vector3(0.072f, 0.048f, 0.075f)),
-                MascotMaterial.CatBelly);
-
-            for (int side = -1; side <= 1; side += 2)
+            if (EllipsoidMayBeat(q, BosunBellyCenter, BosunBellyRadii, d))
             {
-                float twitch = scene.ReducedMotion
-                    ? 0f
-                    : (0.008f * MathF.Sin((time * 3.1f) + (side * 0.9f)))
-                        + (scene.State is MascotVisualState.Error or MascotVisualState.Abort or MascotVisualState.ToolBash
-                            ? 0.010f * MathF.Abs(MathF.Sin((time * 9f) + side))
-                            : 0f);
-                Vector3 earBase = new((side * 0.108f) + headOffset.X, 0.205f + headOffset.Y, 0.020f);
-                Vector3 earTip = new(
-                    (side * 0.146f) + headOffset.X + (side * twitch),
-                    0.275f + headOffset.Y,
-                    0.005f);
-                SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, earBase, earTip, 0.036f), MascotMaterial.CatFur);
                 SdfMath.Union(
                     ref d,
                     ref mat,
-                    SdfMath.Capsule(
-                        q,
-                        earBase + new Vector3(0f, 0.014f, 0.028f),
-                        new Vector3(earTip.X, earTip.Y - 0.014f, earTip.Z + 0.030f),
-                        0.018f),
+                    EvalEllipsoid(q, BosunBellyCenter, BosunBellyRadii),
                     MascotMaterial.CatBelly);
             }
 
-            float tailPhase = time * 2.7f;
-            float tailSway = scene.ReducedMotion ? 0f : MathF.Sin(tailPhase) * 0.024f;
-            float tailCurl = scene.ReducedMotion ? 0f : MathF.Cos(tailPhase) * 0.020f;
-            Vector3 tailBase = new(0.185f, -0.225f, -0.05f);
-            Vector3 tailMid = new(0.300f + tailSway, -0.150f + tailCurl, -0.035f);
-            Vector3 tailUp = new(0.330f + (tailSway * 0.5f), -0.025f + (tailCurl * 0.6f), 0.005f);
-            Vector3 tailTip = new(0.275f - (tailSway * 0.4f), 0.055f + (tailCurl * 0.5f), 0.030f);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailBase, tailMid, 0.044f), MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailMid, tailUp, 0.036f), MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Capsule(q, tailUp, tailTip, 0.028f), MascotMaterial.CatFur);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, tailTip, 0.028f), MascotMaterial.CatBelly);
-
-            // Tilted captain cap; lifts and rocks while adjusting.
-            float lift = gearAdjust ? 0.026f * gear : 0f;
-            float tilt = -0.22f + (scene.ReducedMotion ? 0f : 0.035f * MathF.Sin(time * 1.3f));
-            if (gearAdjust)
+            // Conservative bounds: a group whose bounding volume cannot beat
+            // the current minimum distance contributes nothing, so skip its
+            // primitives. Bounds carry a margin and never cut a real hit.
+            if (EllipsoidMayBeat(q, headCenter, BosunHeadRadii, d))
             {
-                tilt += -0.18f * (gear - 0.55f);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalEllipsoid(q, headCenter, BosunHeadRadii),
+                    MascotMaterial.CatFur);
             }
 
-            Vector3 capCenter = new(0f, 0.239f + lift, 0.02f);
-            Vector3 cq = SdfMath.RotateZ(q, capCenter, tilt);
-            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.132f, 0.036f), MascotMaterial.Cap);
+            if (EllipsoidMayBeat(q, muzzleCenter, BosunMuzzleRadii, d))
+            {
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalEllipsoid(q, muzzleCenter, BosunMuzzleRadii),
+                    MascotMaterial.CatBelly);
+            }
+
+            if (EllipsoidMayBeat(q, BosunFootLeftCenter, BosunFootRadii, d))
+            {
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalEllipsoid(q, BosunFootLeftCenter, BosunFootRadii),
+                    MascotMaterial.CatBelly);
+            }
+
+            if (EllipsoidMayBeat(q, BosunFootRightCenter, BosunFootRadii, d))
+            {
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalEllipsoid(q, BosunFootRightCenter, BosunFootRadii),
+                    MascotMaterial.CatBelly);
+            }
+
+            if (BoxBound(q, -0.242f, 0.242f, 0.150f, 0.330f, -0.040f, 0.080f) < d + 0.002f)
+            {
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarBaseLeft, f.EarOuterLeftBa, f.EarOuterLeftInvDen, 0.036f), MascotMaterial.CatFur);
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarInnerBaseLeft, f.EarInnerLeftBa, f.EarInnerLeftInvDen, 0.018f), MascotMaterial.CatBelly);
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarBaseRight, f.EarOuterRightBa, f.EarOuterRightInvDen, 0.036f), MascotMaterial.CatFur);
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.EarInnerBaseRight, f.EarInnerRightBa, f.EarInnerRightInvDen, 0.018f), MascotMaterial.CatBelly);
+            }
+
+            if (BoxBound(q, 0.135f, 0.385f, -0.275f, 0.100f, -0.100f, 0.065f) < d + 0.002f)
+            {
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.TailBase, f.Tail1Ba, f.Tail1InvDen, 0.044f), MascotMaterial.CatFur);
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.TailMid, f.Tail2Ba, f.Tail2InvDen, 0.036f), MascotMaterial.CatFur);
+                SdfMath.Union(ref d, ref mat, EvalCapsule(q, f.TailUp, f.Tail3Ba, f.Tail3InvDen, 0.028f), MascotMaterial.CatFur);
+                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, f.TailTip, 0.028f), MascotMaterial.CatBelly);
+            }
+
+            // Tilted captain cap; lifts and rocks while adjusting.
+            Vector3 cq = SdfMath.RotateZ(q, f.CapCenter, f.CapCos, f.CapSin);
+            if (BoxBound(cq, -0.132f, 0.132f, -0.036f, 0.036f, -0.132f, 0.132f) < d + 0.002f)
+            {
+                SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.132f, 0.036f), MascotMaterial.Cap);
+            }
+
             SdfMath.Union(
                 ref d,
                 ref mat,
-                SdfMath.Ellipsoid(cq, new Vector3(0f, -0.038f, 0.105f), new Vector3(0.162f, 0.022f, 0.085f)),
+                EvalEllipsoid(cq, BosunCapEllipsoidCenter, BosunCapRadii),
                 MascotMaterial.Cap);
-            SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.030f, 0f), 0.136f, 0.010f), MascotMaterial.Gold);
-            SdfMath.Union(ref d, ref mat, SdfMath.Sphere(cq, new Vector3(0f, 0.004f, 0.136f), 0.024f), MascotMaterial.Gold);
+
+            if (BoxBound(cq, -0.136f, 0.136f, -0.040f, 0.028f, -0.136f, 0.160f) < d + 0.002f)
+            {
+                SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, new Vector3(0f, -0.030f, 0f), 0.136f, 0.010f), MascotMaterial.Gold);
+                SdfMath.Union(ref d, ref mat, SdfMath.Sphere(cq, new Vector3(0f, 0.004f, 0.136f), 0.024f), MascotMaterial.Gold);
+            }
 
             // Gold anchor on the cream chest.
-            Vector3 anchor = new(0f, -0.005f, 0.252f);
-            SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, anchor + new Vector3(0f, 0.016f, 0f), 0.032f, 0.011f), MascotMaterial.Gold);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, 0.010f, 0f), anchor + new Vector3(0f, -0.122f, 0f), 0.016f),
-                MascotMaterial.Gold);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(-0.070f, -0.050f, 0f), anchor + new Vector3(0.070f, -0.050f, 0f), 0.015f),
-                MascotMaterial.Gold);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.122f, 0f), anchor + new Vector3(-0.078f, -0.066f, 0f), 0.016f),
-                MascotMaterial.Gold);
-            SdfMath.Union(
-                ref d,
-                ref mat,
-                SdfMath.Capsule(q, anchor + new Vector3(0f, -0.122f, 0f), anchor + new Vector3(0.078f, -0.066f, 0f), 0.016f),
-                MascotMaterial.Gold);
+            if (BoxBound(q, -0.105f, 0.105f, -0.155f, 0.065f, 0.230f, 0.275f) < d + 0.002f)
+            {
+                SdfMath.Union(ref d, ref mat, SdfMath.TorusZ(q, BosunAnchorTorusCenter, 0.032f, 0.011f), MascotMaterial.Gold);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalCapsule(q, BosunAnchorStem.A, BosunAnchorStem.Ba, BosunAnchorStem.InvDen, BosunAnchorStem.Radius),
+                    MascotMaterial.Gold);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalCapsule(q, BosunAnchorBar.A, BosunAnchorBar.Ba, BosunAnchorBar.InvDen, BosunAnchorBar.Radius),
+                    MascotMaterial.Gold);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalCapsule(q, BosunAnchorLeft.A, BosunAnchorLeft.Ba, BosunAnchorLeft.InvDen, BosunAnchorLeft.Radius),
+                    MascotMaterial.Gold);
+                SdfMath.Union(
+                    ref d,
+                    ref mat,
+                    EvalCapsule(q, BosunAnchorRight.A, BosunAnchorRight.Ba, BosunAnchorRight.InvDen, BosunAnchorRight.Radius),
+                    MascotMaterial.Gold);
+            }
 
             material = mat;
             return d;
@@ -1034,7 +1366,7 @@ internal static class MascotScenes
             SdfMath.Union(ref d, ref mat, SdfMath.Sphere(q, new Vector3(-0.240f, -0.232f, 0.130f), 0.031f), MascotMaterial.CatBelly);
 
             Vector3 capCenter = new(0.02f, 0.018f, 0.095f);
-            Vector3 cq = SdfMath.RotateZ(q, capCenter, 0.24f);
+            Vector3 cq = SdfMath.RotateZ(q, capCenter, BosunSleepCapCos, BosunSleepCapSin);
             SdfMath.Union(ref d, ref mat, SdfMath.CylinderY(cq, Vector3.Zero, 0.128f, 0.030f), MascotMaterial.Cap);
             SdfMath.Union(
                 ref d,
@@ -1073,7 +1405,7 @@ internal static class MascotScenes
         }
     }
 
-    private static float MapHermitShell(Vector3 p, MascotSceneParams scene, out int material)
+    private static float MapHermitShell(Vector3 p, ref MascotSceneParams scene, out int material)
     {
         Vector3 q = ToModel(p, scene);
         float time = scene.Time;

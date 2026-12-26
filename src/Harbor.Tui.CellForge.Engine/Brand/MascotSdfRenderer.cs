@@ -104,6 +104,7 @@ internal sealed class MascotSdfRenderer
     private readonly byte[] _brailleMask = new byte[MaxCellCount];
     private readonly uint[] _brailleColor = new uint[MaxCellCount];
     private readonly byte[] _brailleStrength = new byte[MaxCellCount];
+    private readonly MascotFrameDerived _derived = new();
 
     private int _cols = DefaultCols;
     private int _rows = DefaultRows;
@@ -200,6 +201,7 @@ internal sealed class MascotSdfRenderer
             IdleMicroScene = input.IdleMicroScene,
             ArtStyle = input.ArtStyle,
             CustomModel = input.CustomModel,
+            Derived = _derived,
         };
         MascotScenes.Prepare(ref scene);
         scene.ArtStyle = input.ArtStyle;
@@ -237,7 +239,7 @@ internal sealed class MascotSdfRenderer
                 }
                 else
                 {
-                    color = TraceScene(rayOrigin, scene, rimRgb, px, py, out hit);
+                    color = TraceScene(rayOrigin, ref scene, rimRgb, px, py, out hit);
                 }
 
                 if (!hit)
@@ -250,7 +252,7 @@ internal sealed class MascotSdfRenderer
                 }
 
                 Vector3 world = new(wx, wy, 0.25f);
-                Vector3 model = MascotScenes.ToModel(world, scene);
+                Vector3 model = MascotScenes.ToModelRef(world, ref scene);
                 color = ApplyOverlay(color, hit, world, model, scene, input);
                 int index = (py * MaxPixelWidth) + px;
                 _pixels[index] = color;
@@ -661,7 +663,7 @@ internal sealed class MascotSdfRenderer
 
     internal static uint TraceScene(
         Vector3 rayOrigin,
-        MascotSceneParams scene,
+        ref MascotSceneParams scene,
         uint rimRgb,
         int pixelX,
         int pixelY,
@@ -673,7 +675,7 @@ internal sealed class MascotSdfRenderer
         for (int step = 0; step < MaxSteps; step++)
         {
             Vector3 p = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-            float distance = MascotScenes.Map(p, scene, out int found);
+            float distance = MascotScenes.MapRef(p, ref scene, out int found);
             if (distance < HitEpsilon)
             {
                 hit = true;
@@ -694,7 +696,7 @@ internal sealed class MascotSdfRenderer
         }
 
         Vector3 position = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-        Vector3 normal = NormalAtScene(position, scene);
+        Vector3 normal = NormalAtScene(position, ref scene);
         Vector3 baseColor = MascotScenes.BaseColor(material, scene);
         return Shade(
             scene,
@@ -776,15 +778,15 @@ internal sealed class MascotSdfRenderer
             pixelY);
     }
 
-    private static Vector3 NormalAtScene(Vector3 p, MascotSceneParams scene)
+    private static Vector3 NormalAtScene(Vector3 p, ref MascotSceneParams scene)
     {
         const float e = 0.0025f;
-        float dx = MascotScenes.Map(new Vector3(p.X + e, p.Y, p.Z), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X - e, p.Y, p.Z), scene, out _);
-        float dy = MascotScenes.Map(new Vector3(p.X, p.Y + e, p.Z), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y - e, p.Z), scene, out _);
-        float dz = MascotScenes.Map(new Vector3(p.X, p.Y, p.Z + e), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y, p.Z - e), scene, out _);
+        float dx = MascotScenes.MapRef(new Vector3(p.X + e, p.Y, p.Z), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X - e, p.Y, p.Z), ref scene, out _);
+        float dy = MascotScenes.MapRef(new Vector3(p.X, p.Y + e, p.Z), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X, p.Y - e, p.Z), ref scene, out _);
+        float dz = MascotScenes.MapRef(new Vector3(p.X, p.Y, p.Z + e), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X, p.Y, p.Z - e), ref scene, out _);
         Vector3 normal = new(dx, dy, dz);
         float length = normal.Length();
         return length > 1e-6f ? normal / length : ViewDirection;
@@ -2125,6 +2127,27 @@ internal sealed class MascotSdfRenderer
         bool sleep = scene.State == MascotVisualState.Sleep;
         float lookX = scene.LookX * 0.036f;
         float lookY = scene.LookY * 0.014f;
+        if (!hit)
+        {
+            if (sleep)
+            {
+                if (model.X < -0.22f || model.X > 0.22f || model.Y < -0.16f || model.Y > -0.10f)
+                {
+                    return color;
+                }
+            }
+            else
+            {
+                float rootShiftX = lookX * 0.72f;
+                float rootShiftY = lookY * 0.70f;
+                if (MathF.Abs(model.X) > 0.300f + MathF.Abs(rootShiftX)
+                    || model.Y < 0.020f + rootShiftY
+                    || model.Y > 0.108f + rootShiftY)
+                {
+                    return color;
+                }
+            }
+        }
 
         if (sleep)
         {
@@ -2530,10 +2553,14 @@ internal sealed class MascotSdfRenderer
                     break;
                 }
 
+                MascotFrameDerived? derived = scene.Derived;
                 if (scene.IdleMicroScene == MascotBehavior.LookAroundScene)
                 {
                     float dir = scene.LookX >= 0f ? 1f : -1f;
-                    if (MathF.Abs(scene.LookX) > 0.12f)
+                    if (MathF.Abs(scene.LookX) > 0.12f
+                        && MathF.Abs(world.X) <= 0.43f
+                        && world.Y >= 0.08f
+                        && world.Y <= 0.22f)
                     {
                         float alpha = MathF.Min(0.72f, 0.28f + (MathF.Abs(scene.LookX) * 0.42f));
                         float gx = 0.35f * dir;
@@ -2548,7 +2575,31 @@ internal sealed class MascotSdfRenderer
                 }
                 else if (scene.IdleMicroScene == MascotBehavior.CatchBubbleScene)
                 {
-                    MascotBehavior.CatchBubble(scene, out float bx, out float by, out float br, out float pop, out bool bubbleVisible);
+                    float bx;
+                    float by;
+                    float br;
+                    float pop;
+                    bool bubbleVisible;
+                    if (derived is not null)
+                    {
+                        bx = derived.IdleBubbleX;
+                        by = derived.IdleBubbleY;
+                        br = derived.IdleBubbleRadius;
+                        pop = derived.IdleBubblePop;
+                        bubbleVisible = derived.IdleBubbleVisible;
+                    }
+                    else
+                    {
+                        MascotBehavior.CatchBubble(scene, out bx, out by, out br, out pop, out bubbleVisible);
+                    }
+
+                    float reach = br + 0.11f;
+                    if (model.X < bx - reach || model.X > bx + reach
+                        || model.Y < by - reach || model.Y > by + reach)
+                    {
+                        break;
+                    }
+
                     float dx = model.X - bx;
                     float dy = model.Y - by;
                     float dist = MathF.Sqrt((dx * dx) + (dy * dy));
@@ -2587,10 +2638,9 @@ internal sealed class MascotSdfRenderer
                 }
                 else if (scene.IdleMicroScene == MascotBehavior.AdjustGearScene)
                 {
-                    float gear = MascotBehavior.GearAdjust(scene);
+                    float gear = derived?.IdleGear ?? MascotBehavior.GearAdjust(scene);
                     if (gear > 0f)
                     {
-                        float pulse = 0.65f + (0.35f * MathF.Sin(time * 5f));
                         float gx;
                         float gy;
                         switch (scene.Candidate)
@@ -2617,6 +2667,12 @@ internal sealed class MascotSdfRenderer
                                 break;
                         }
 
+                        if (MathF.Abs(model.X - gx) > 0.12f || MathF.Abs(model.Y - gy) > 0.08f)
+                        {
+                            break;
+                        }
+
+                        float pulse = 0.65f + (0.35f * MathF.Sin(time * 5f));
                         Vector3 mp = new(model.X, model.Y, 0f);
                         color = DrawSparkle(color, mp, gx - 0.052f, gy + 0.018f, 0.030f, GoldRgb, 0.84f * pulse, scene.ArtStyle);
                         color = DrawSparkle(color, mp, gx + 0.058f, gy - 0.010f, 0.022f, CyanRgb, 0.72f * pulse, scene.ArtStyle);
@@ -2624,12 +2680,15 @@ internal sealed class MascotSdfRenderer
                 }
                 else
                 {
-                    float yawn = MascotBehavior.YawnAmount(scene);
+                    float yawn = derived?.IdleYawn ?? MascotBehavior.YawnAmount(scene);
                     if (yawn > 0.05f && scene.Candidate == MascotCandidateId.BeaconBuoy)
                     {
-                        Vector3 mp = new(model.X, model.Y, 0f);
-                        color = DrawSparkle(color, mp, 0.115f, 0.275f, 0.034f, 0xFFF1C9u, 0.72f * yawn, scene.ArtStyle);
-                        color = DrawSparkle(color, mp, 0.170f, 0.235f, 0.024f, WhiteRgb, 0.62f * yawn, scene.ArtStyle);
+                        if (MathF.Abs(model.X - 0.14f) <= 0.08f && MathF.Abs(model.Y - 0.255f) <= 0.07f)
+                        {
+                            Vector3 mp = new(model.X, model.Y, 0f);
+                            color = DrawSparkle(color, mp, 0.115f, 0.275f, 0.034f, 0xFFF1C9u, 0.72f * yawn, scene.ArtStyle);
+                            color = DrawSparkle(color, mp, 0.170f, 0.235f, 0.024f, WhiteRgb, 0.62f * yawn, scene.ArtStyle);
+                        }
                     }
                     else if (yawn > 0.05f)
                     {
@@ -2667,13 +2726,16 @@ internal sealed class MascotSdfRenderer
 
                         float dx = model.X - mouthX;
                         float dy = model.Y - mouthY;
-                        float r2 = ((dx * dx) / (mouthRx * mouthRx)) + ((dy * dy) / (mouthRy * mouthRy));
-                        if (r2 <= 1f)
+                        if (MathF.Abs(dx) <= mouthRx && MathF.Abs(dy) <= mouthRy)
                         {
-                            color = MascotColorMath.Opaque(0x2A1018u);
-                            if (dy < -mouthRy * 0.25f)
+                            float r2 = ((dx * dx) / (mouthRx * mouthRx)) + ((dy * dy) / (mouthRy * mouthRy));
+                            if (r2 <= 1f)
                             {
-                                color = MascotColorMath.Opaque(0xD96C6Cu);
+                                color = MascotColorMath.Opaque(0x2A1018u);
+                                if (dy < -mouthRy * 0.25f)
+                                {
+                                    color = MascotColorMath.Opaque(0xD96C6Cu);
+                                }
                             }
                         }
                     }

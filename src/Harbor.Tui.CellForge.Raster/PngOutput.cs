@@ -16,6 +16,14 @@ public static class PngOutput
     public static byte[] EncodeArgb(ReadOnlySpan<uint> argb, int width, int height) =>
         MascotPngEncoder.EncodeArgb(argb, width, height);
 
+    /// <summary>Upper bound in bytes for <see cref="EncodeArgbInto"/> at this geometry.</summary>
+    public static int MaxEncodedLength(int width, int height) =>
+        MascotPngEncoder.MaxEncodedLength(width, height);
+
+    /// <summary>Encodes packed ARGB pixels into a caller-owned scratch buffer and returns the PNG byte count.</summary>
+    public static int EncodeArgbInto(ReadOnlySpan<uint> argb, int width, int height, Span<byte> destination) =>
+        MascotPngEncoder.EncodeArgbInto(argb, width, height, destination);
+
     /// <summary>
     /// Encodes only when the canvas hash differs from <paramref name="lastHash"/>, updating it.
     /// Returns null when nothing changed, so steady frames never retransmit PNG bytes.
