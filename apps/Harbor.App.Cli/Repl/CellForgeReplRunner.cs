@@ -695,6 +695,8 @@ internal sealed class CellForgeReplRunner(
     internal ThemeDirectoryWatcher? _themeDirectoryWatcher;
     private ReplInputLoop? _input;
     internal ReplInputLoop Input => _input ??= new ReplInputLoop(this);
+    private ReplClickRouter? _clickRouter;
+    internal ReplClickRouter ClickRouter => _clickRouter ??= new ReplClickRouter(this);
     private ShellResizeController? _resize;
     internal ShellResizeController Resize => _resize ??= new ShellResizeController(this);
     private ReplCommandHost? _commands;

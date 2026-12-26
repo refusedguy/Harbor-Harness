@@ -9,7 +9,7 @@ namespace Harbor.App.Cli.Repl;
 /// <summary>
 ///     Owns sidebar, context sidebar and panel dock border-resize gestures:
 ///     hit-testing, drag preview widths, clamping, release persistence and
-///     border double-click toggles. <see cref="ReplInputLoop" /> only routes
+///     border double-click toggles. <see cref="ReplClickRouter" /> only routes
 ///     mouse events here.
 /// </summary>
 internal sealed class ShellResizeController(CellForgeReplRunner host)
