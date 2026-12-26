@@ -75,11 +75,9 @@
       "declared_in": [
         "Directory.Build.props"
       ],
-      "scopes": [
-        "tests"
-      ],
+      "scopes": [],
       "mode": "scope",
-      "reason": "447 rule ids, of which 40 fire. MEASURED on this tree: 324 findings, and every one of them is under tests/ — src/, apps/, tools/ and samples/ produce none. #2030 measured the same split a month earlier. So this is the tree the family runs in; what the product tree gives up is written down in docs/ANALYZERS.md (the Analyzer scope section)."
+      "reason": "447 rule ids, of which 40 fire. MEASURED on this tree: 324 findings, and every one of them is under tests/. src/, apps/, tools/ and samples/ produce none. No tree runs it in ordinary builds: it is off by default everywhere, tests/ and contrib/tests/ no longer override it, and ci.yml sets HarborAnalyzerSonar=off for the PR and push lanes. The nightly sonar-advisory job passes -p:HarborAnalyzerSonar=on on schedule and workflow_dispatch only and reports findings without failing; see docs/ANALYZERS.md (the Analyzer scope section)."
     },
     {
       "id": "Microsoft.CodeAnalysis.NetAnalyzers",

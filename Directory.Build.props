@@ -537,7 +537,10 @@
     one. A property assigned in a props file wins over the default below,
     and a global property (the command line) wins over both — which is what
     lets the measurement harness turn exactly one family off for a whole
-    build with `-p:HarborAnalyzerSonar=off`, and nothing else.
+    build with `-p:HarborAnalyzerSonar=off`, and nothing else. The nightly
+    `sonar-advisory` job turns Sonar on for its own advisory compile with
+    `-p:HarborAnalyzerSonar=on`; Sonar is off by default in every ordinary
+    build and is not a pull-request gate.
 
     THE DEFAULT BELOW IS THE ROOT SCOPE: the projects that import this file
     and no other — samples/, tools/ and contrib/. A family whose default is

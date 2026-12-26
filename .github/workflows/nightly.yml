@@ -17,6 +17,12 @@
 #                 of job time, 185 s of it the collect step, +40 % over the
 #                 uninstrumented run of the same projects — and it was the
 #                 LAST job to finish, so it WAS the PR wall.
+#   sonar-advisory — the report-only Sonar analyzer run. Sonar is off in
+#                 every ordinary build and in ci.yml (HarborAnalyzerSonar=off);
+#                 this job turns it on with -p:HarborAnalyzerSonar=on on
+#                 schedule and workflow_dispatch only, publishes a compact
+#                 rule and project/file summary, uploads the full log for 14
+#                 days, and is continue-on-error: findings never block.
 #   measurement — the MSBuild binary log and what it says about the build
 #                 (issue #1801 asks for the analyzer profile; this is the
 #                 answer), plus the two probes that turn #1929's hypothesis
@@ -53,11 +59,15 @@
 # job builds the tree it measures.
 #
 # That build is not wasted: it is the zero-warning Release build (the same
-# one ci.yml's `build` job runs) and its log is the analyzer inventory's
-# source. What the nightly lane does NOT duplicate is the architecture
-# gate: #1928's build lane runs it on every push to dev/master already
-# (the job-level `HarborArchGate` env var), so here it is switched on only
-# for the SCHEDULE, where ci.yml does not run at all.
+# one ci.yml's `build` job runs) and its log is the non-Sonar analyzer
+# inventory's source. Sonar is off in this job and has its own report-only
+# `sonar-advisory` job below, on schedule and workflow_dispatch only, so the
+# push lane pays no Sonar analyzer time and the advisory job's non-blocking
+# semantics stay isolated from coverage. What the nightly lane does NOT
+# duplicate is the architecture gate: #1928's build lane runs it on every
+# push to dev/master already (the job-level `HarborArchGate` env var), so
+# here it is switched on only for the SCHEDULE, where ci.yml does not run at
+# all.
 #
 # NOTE on running tests: do NOT use `dotnet test` in this repo. Every job
 # below runs test projects as plain executables:
@@ -159,7 +169,7 @@ jobs:
         with:
           job-name: gate
 
-  # ── coverage: report-only, and the analyzer inventory ─────────────────────
+  # ── coverage: report-only, and the non-Sonar analyzer inventory ───────────
   #
   # One job, two measurements, one build:
   #
@@ -167,19 +177,20 @@ jobs:
   #     under the MTP CodeCoverage extension, per-project line rates in the
   #     job summary + raw cobertura.xml artifacts (30-day retention feeds the
   #     "month of green reports" baseline for a future diff-threshold);
-  #   * the analyzer inventory of the test projects, read out of the SAME
-  #     build's log.
+  #   * the non-Sonar analyzer inventory of the test projects, read out of
+  #     the SAME build's log. Sonar is off in this build and has its own
+  #     report-only `sonar-advisory` job below.
   #
   # The analyzer set is MEASURED, not gated, and the reason is measured too:
   # the test projects carry 223 DISTINCT analyzer diagnostics (run
-  # 39389070999's build log, deduplicated by file+line+id) — Sonar's
-  # test-code rules above all — while src/ + apps/ are warning-free because
-  # TreatWarningsAsErrors is on there. Turning the test tree's analyzers into
-  # errors would therefore be RED on day one, and a gate that is red on day
-  # one is not a gate. Publishing the count makes the noise visible and
-  # measurable, which is the precondition for a baseline (the same shape as
-  # .github/aot-warning-baseline.txt) — and that baseline is a follow-up, not
-  # something this workflow can invent.
+  # 39389070999's build log, deduplicated by file+line+id) — while src/ +
+  # apps/ are warning-free because TreatWarningsAsErrors is on there.
+  # Turning the test tree's analyzers into errors would therefore be RED on
+  # day one, and a gate that is red on day one is not a gate. Publishing the
+  # count makes the noise visible and measurable, which is the precondition
+  # for a baseline (the same shape as .github/aot-warning-baseline.txt) — and
+  # that baseline is a follow-up, not something this workflow can invent. Sonar
+  # findings are report-only in the separate `sonar-advisory` job.
   #
   # Report-only contract for the coverage (do NOT "fix" into a gate):
   #   - NO thresholds, NO fail-on-numbers. A global percentage gate is
@@ -254,14 +265,17 @@ jobs:
           # every suite, and the summary said "No cobertura files produced".
           # The same build as the main one (dotnet build of Harbor.slnx, the
           # properties CompileTarget passes) plus the two that keep the PDBs.
+          # Sonar is explicitly off here: the nightly sonar-advisory job owns
+          # that cost, on schedule and workflow_dispatch only.
           dotnet build Harbor.slnx -c Release --nologo \
             -p:DebugType=portable \
             -p:DebugSymbols=true \
             -p:ContinuousIntegrationBuild=true \
+            -p:HarborAnalyzerSonar=off \
             -p:MaxCpuCount=0 \
             2>&1 | tee build.log
 
-      - name: Publish the analyzer inventory of the test projects
+      - name: Publish the non-Sonar analyzer inventory of the test projects
         if: always()
         shell: bash
         run: |
@@ -276,6 +290,8 @@ jobs:
           # in the build summary), so the lines are DEDUPLICATED by
           # (file, line, column, id) before counting: the number has to be a
           # number of distinct diagnostics, not a number of printed lines.
+          # Sonar is off in this build; its diagnostics are summarized by the
+          # separate sonar-advisory job.
           pattern = re.compile(
               r"^(?P<file>[^:\n]+\.(?:cs|vb|fs)):?\s*"
               r"\((?P<line>\d+),(?P<col>\d+)\):\s*"
@@ -300,12 +316,11 @@ jobs:
 
           total = sum(len(v) for v in per_project.values())
           lines = [
-              "## Analyzer inventory (report-only)",
+              "## Analyzer inventory (non-Sonar, report-only)",
               "",
-              "_Distinct analyzer diagnostics per project, from this build. The "
-              "analyzers run on every build (they are referenced solution-wide); "
-              "what this lane adds is the COUNT, which is what a future "
-              "baseline needs._",
+              "_Distinct non-Sonar analyzer diagnostics per project, from this "
+              "build. The ordinary analyzers still run on every build; Sonar is "
+              "off here and runs in the separate nightly `sonar-advisory` job._",
               "",
               "| project | distinct diagnostics | ids |",
               "|---|---|---|",
@@ -313,10 +328,10 @@ jobs:
           for project in sorted(per_project, key=lambda p: (-len(per_project[p]), p)):
               codes = ", ".join(sorted(ids[project]))
               lines.append(f"| {project} | {len(per_project[project])} | {codes} |")
-          lines += ["", f"**Total distinct analyzer diagnostics: {total}**"]
+          lines += ["", f"**Total distinct non-Sonar analyzer diagnostics: {total}**"]
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
               fh.write("\n".join(lines) + "\n")
-          print(f"analyzer inventory: {total} distinct diagnostics across {len(per_project)} projects")
+          print(f"non-Sonar analyzer inventory: {total} distinct diagnostics across {len(per_project)} projects")
           PY
 
       # ubuntu-latest does not ship ripgrep — without it the RipGrepTool
@@ -503,6 +518,109 @@ jobs:
         with:
           job-name: coverage
 
+  # ── sonar-advisory: report-only Sonar run, never a PR cost ────────────────
+  #
+  # Sonar is off by default in every tree and in ci.yml's build lane. This
+  # job owns the one allowed Sonar compile: schedule and workflow_dispatch
+  # only, never every push. It is a separate build from coverage on purpose:
+  # reusing coverage's log would put Sonar back on the push lane and couple
+  # the advisory analyzer to the coverage gate, while a separate job keeps
+  # the non-blocking contract isolated and read-only.
+  #
+  # The findings are advisory. The job is continue-on-error, the build step
+  # records its exit code without failing the lane, and the summary parser
+  # always exits 0. The full log and the compact summary are uploaded for 14
+  # days; the summary is grouped by rule and by project/file with caps.
+  sonar-advisory:
+    needs: [gate]
+    if: >-
+      needs.gate.outputs.proceed == 'true' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    env:
+      HarborArchGate: 'false'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # No `submodules: recursive`: the vendored ConsoleEx submodule left
+          # the product (ADR-019) and nothing in the build graph references it.
+          # A scheduled run checks out dev (the branch the work happens on);
+          # a workflow_dispatch run checks out the selected ref.
+          ref: ${{ github.event_name == 'schedule' && 'dev' || github.ref }}
+
+      - name: Setup .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          # The same pinned SDK as ci.yml's build job and the coverage job.
+          dotnet-version: "11.0.101"
+          cache: true
+          cache-dependency-path: "Directory.Packages.props"
+
+      - name: Prove the Sonar advisory parser and workflow properties
+        shell: bash
+        run: python3 tools/sonar-advisory/sonar_advisory.py --self-test
+
+      - name: Build the tree with Sonar enabled (advisory, never blocking)
+        id: sonar-build
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p sonar-advisory
+          set +e
+          dotnet build Harbor.slnx -c Release --nologo \
+            -p:HarborAnalyzerSonar=on \
+            -p:ContinuousIntegrationBuild=true \
+            -p:MaxCpuCount=0 \
+            2>&1 | tee sonar-advisory/build.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          echo "build_rc=$rc" >> "$GITHUB_ENV"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::Sonar advisory build exited $rc; this lane is report-only and does not fail on Sonar findings."
+          fi
+          exit 0
+
+      - name: Publish the compact Sonar advisory summary
+        if: always()
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p sonar-advisory
+          python3 tools/sonar-advisory/sonar_advisory.py \
+            --log sonar-advisory/build.log \
+            --workspace "$GITHUB_WORKSPACE" \
+            --build-rc "${build_rc:-}" \
+            --max-rules 20 \
+            --max-files 30 \
+            --out sonar-advisory/summary.md \
+            --summary "$GITHUB_STEP_SUMMARY" || {
+              echo "::warning::Sonar advisory summary failed; the full build log is still uploaded."
+              exit 0
+            }
+
+      - name: Upload the Sonar advisory log and summary
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sonar-advisory-log
+          path: |
+            sonar-advisory/build.log
+            sonar-advisory/summary.md
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Queue-wait measurement (#1782 step 4)
+        if: always()
+        uses: ./.github/actions/queue-wait
+        with:
+          job-name: sonar-advisory
+
   # ── the build measurement: the periodic vCPU falsification ───────────────
   #
   # Issue #1929 asks a falsifiable question: is the CI build limited by the
@@ -600,7 +718,7 @@ jobs:
         run: |
           set -uo pipefail
           start=$(date +%s)
-          dotnet restore Harbor.slnx -v minimal
+          dotnet restore Harbor.slnx -v minimal -p:HarborAnalyzerSonar=off
           rc=$?
           end=$(date +%s)
           echo "restore_seconds=$((end - start))" >> "$GITHUB_ENV"
@@ -618,6 +736,7 @@ jobs:
           tools/bin/harbor-gates-linux-x64 measure-build-cpu --label a-prop0-r1 --out-dir meas -- \
             dotnet build Harbor.slnx -c Release --no-restore \
             -p:MaxCpuCount=0 -p:ContinuousIntegrationBuild=true \
+            -p:HarborAnalyzerSonar=off \
             -v:m -clp:PerformanceSummary || true
 
       # The tree is cleaned between the arms, so the second one is a
@@ -638,6 +757,7 @@ jobs:
           tools/bin/harbor-gates-linux-x64 measure-build-cpu --label c-m1-r1 --out-dir meas -- \
             dotnet build Harbor.slnx -c Release --no-restore \
             -p:MaxCpuCount=0 -p:ContinuousIntegrationBuild=true \
+            -p:HarborAnalyzerSonar=off \
             -maxcpucount:1 -v:m -clp:PerformanceSummary || true
 
       # The ratio table, and the reading it implies. The aggregator prints
