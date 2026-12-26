@@ -12,7 +12,7 @@ import (
 
 const (
 	serverName         = "harbor-insights"
-	serverVersion      = "0.1.0"
+	serverVersion      = "0.2.0"
 	defaultMCPProtocol = "2024-11-05"
 	maxMCPMessageBytes = 8 << 20
 )
@@ -163,7 +163,7 @@ func mcpInitialize(params json.RawMessage) map[string]any {
 			"name":    serverName,
 			"version": serverVersion,
 		},
-		"instructions": "Read-only local observability for Harbor agents. Tools: sessions_stats (OpenCode SQLite usage), ci_run_status (GitHub Actions runs/jobs), ci_failure_findings (trimmed failed job error excerpts), project_affected (project-graph.json reverse-reference closure with conservative fallback). Successful tool output is JSON text; failures return isError with a message. No message contents or secrets are returned.",
+		"instructions": "Read-only local observability for Harbor agents. Tools: sessions_stats (OpenCode SQLite usage), session_notes (read-only session-tree notes list/read with caller identity from _meta), subagent_activity (recent child sessions, activity signal, redacted last tool summary), worktree_status (read-only git worktree status/diffstat), pr_status (GitHub pull request, check, and changed-file status via GET), ci_run_status (GitHub Actions runs/jobs), ci_failure_findings (trimmed failed job error excerpts), project_affected (project-graph.json reverse-reference closure with conservative fallback). Successful tool output is JSON text; failures return isError with a message. No message contents or secrets are returned.",
 	}
 }
 
@@ -171,6 +171,7 @@ func mcpToolsCall(ctx context.Context, params json.RawMessage, env EnvConfig) (a
 	var p struct {
 		Name      string         `json:"name"`
 		Arguments map[string]any `json:"arguments"`
+		Meta      map[string]any `json:"_meta"`
 	}
 	if len(params) > 0 {
 		if err := json.Unmarshal(params, &p); err != nil {
@@ -183,7 +184,13 @@ func mcpToolsCall(ctx context.Context, params json.RawMessage, env EnvConfig) (a
 	if !isKnownTool(p.Name) {
 		return nil, &rpcError{Code: -32602, Message: "unknown tool: " + p.Name}
 	}
-	value, err := callTool(ctx, p.Name, p.Arguments, env)
+	callEnv := env
+	if caller := argString(p.Meta, sessionNotesMetaKey); caller != "" {
+		callEnv.CallerSessionID = caller
+	} else if caller := argString(p.Meta, "ai.opencode/sessionId"); caller != "" {
+		callEnv.CallerSessionID = caller
+	}
+	value, err := callTool(ctx, p.Name, p.Arguments, callEnv)
 	if err != nil {
 		return toolErrorResult(err), nil
 	}

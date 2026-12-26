@@ -129,8 +129,8 @@ public class SettingsAndOverlayTests
         await Assert.That(store.Value.TokenMode).IsEqualTo(TokenDetailMode.Detailed);
         await Assert.That(store.Saves).IsEqualTo(2);
 
-        // Appearance controls: theme, tokens, sidebarPreset, sidebarWidth,
-        // sessionsStyle, contextSidebarWidth, contextSidebarCollapsed,
+        // Appearance controls: theme, tokens, sidebarPreset, sidebarSide,
+        // sidebarWidth, contextSidebarWidth, contextSidebarCollapsed,
         // mascot, candidate, pack, style, quips...
         for (int i = 0; i < 10; i++)
         {

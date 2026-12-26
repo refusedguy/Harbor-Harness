@@ -114,6 +114,7 @@ Three reasons a gate CI runs is out of the measured set, and only three.
 | `check-compiled-tree` | the gate judges the build-start stamp and the compiled outputs the CI lane produced; the measuring machine has no .NET SDK and does not build, so there are no outputs to judge |
 | `check-dup-jscpd.py` | the gate downloads the jscpd binary from the network on first use, and there is no network and no binary on the measuring machine |
 | `check-tunit-analyzer-gate.py` | the control runs the compiler: it builds a throwaway project and reads its output, and the measuring machine has no .NET SDK |
+| `ci-cache-hygiene.py` | the script calls the GitHub Actions API, and the measuring machine has no network; CI runs it only on a schedule to delete caches, not on the pull-request path |
 | `contract-domains` | CI runs only its own self-test: the census of who uses the two contract roots is a measurement a human runs before deciding whether to cut the root, and no build reads it |
 | `go-quality` | the gate runs `go vet` and `go build`, and the toolchain CI uses is fetched from the network; the measuring machine has none it may rely on |
 | `measure-aot-workload.sh` | the workload publishes the CLI with NativeAOT and runs it, so it needs the .NET SDK |

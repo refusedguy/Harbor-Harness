@@ -90,7 +90,7 @@ public sealed record UserSettings
     [JsonPropertyName("sidebarMode")]
     public string SidebarMode { get; init; } = "always";
 
-    /// <summary>Sidebar dock side: <c>left</c> (W16 default) or legacy <c>right</c>.</summary>
+    /// <summary>Sidebar dock side: <c>left</c> (W16 default) or <c>right</c> (applies to the shell sidebar).</summary>
     [JsonPropertyName("sidebarSide")]
     public string SidebarSide { get; init; } = "left";
 

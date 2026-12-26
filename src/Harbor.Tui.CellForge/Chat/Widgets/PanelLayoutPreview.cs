@@ -32,7 +32,7 @@ public static class PanelLayoutPreview
         bool header = narrow || config.Mode is SidebarMode.Top or SidebarMode.Hidden;
         bool sidebarMode = config.Mode is SidebarMode.Always or SidebarMode.Rail;
         bool showSidebar = sidebarMode && !narrow;
-        int leftWidth = showSidebar
+        int sidebarWidth = showSidebar
             ? config.Mode == SidebarMode.Rail
                 ? ShellChromeConfig.RailWidth
                 : ShellChromeConfig.ClampWidth(config.Width)
@@ -40,13 +40,10 @@ public static class PanelLayoutPreview
         ShellPanelsPlacement effective = config.ResolvePanelsPlacement(cols);
         bool dock = effective == ShellPanelsPlacement.Dock;
         int dockWidth = dock ? ShellChromeConfig.ResolveDockWidth(cols) : 0;
-        int contextWidth = config.ContextCollapsed
-            ? ShellChromeConfig.ContextRailWidth
-            : ShellChromeConfig.ClampWidth(config.ContextWidth);
-        bool showContext = !dock
-            && ShellChromeConfig.ShouldShowContextSidebar(
-                cols, rows, leftWidth, contextWidth, config.ContextCollapsed);
-        int mainWidth = Math.Max(0, cols - leftWidth - dockWidth - (showContext ? contextWidth : 0));
+        ShellContextSidebarLayout context = config.ResolveContextSidebar(
+            cols, rows, sidebarWidth, rightDockOpen: dock);
+        int contextWidth = context.Visible ? context.Width : 0;
+        int mainWidth = Math.Max(0, cols - sidebarWidth - dockWidth - contextWidth);
 
         var segments = new List<string>(5);
         if (header)
@@ -54,9 +51,9 @@ public static class PanelLayoutPreview
             segments.Add("[HDR]");
         }
 
-        if (leftWidth > 0)
+        if (sidebarWidth > 0 && config.Side == SidebarSide.Left)
         {
-            segments.Add(config.Mode == SidebarMode.Rail ? "[RAIL 5]" : $"[SID {leftWidth}]");
+            segments.Add(config.Mode == SidebarMode.Rail ? "[RAIL 5]" : $"[SID {sidebarWidth}]");
         }
 
         segments.Add(effective == ShellPanelsPlacement.Page
@@ -67,9 +64,14 @@ public static class PanelLayoutPreview
             segments.Add($"[DOCK {dockWidth}]");
         }
 
-        if (showContext)
+        if (context.Visible)
         {
             segments.Add($"[CTX {contextWidth}]");
+        }
+
+        if (sidebarWidth > 0 && config.Side == SidebarSide.Right)
+        {
+            segments.Add(config.Mode == SidebarMode.Rail ? "[RAIL 5]" : $"[SID {sidebarWidth}]");
         }
 
         return string.Join(string.Empty, segments);

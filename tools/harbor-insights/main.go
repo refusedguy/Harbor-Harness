@@ -48,6 +48,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return cmdListTools(rest, stdout)
 	case "sessions", "sessions-stats":
 		return cmdSessions(rest, stdout, stderr)
+	case "notes", "session-notes":
+		return cmdSessionNotes(rest, stdout, stderr)
+	case "subagents", "subagent-activity":
+		return cmdSubagents(rest, stdout, stderr)
+	case "worktrees", "worktree-status":
+		return cmdWorktrees(rest, stdout, stderr)
+	case "prs", "pr-status":
+		return cmdPRs(rest, stdout, stderr)
 	case "ci-runs", "ci-run-status":
 		return cmdCIRuns(rest, stdout, stderr)
 	case "ci-failures", "ci-failure-findings":
@@ -71,11 +79,16 @@ func printUsage(w io.Writer) {
 	fmt.Fprint(w, `harbor-insights is a read-only local MCP server and CLI for agent observability.
 
 MCP server (default, newline-delimited JSON-RPC over stdio):
-  harbor-insights [mcp] [--graph <project-graph.json>] [--db <opencode.db>] [--repo <owner/name>]
+  harbor-insights [mcp] [--graph <project-graph.json>] [--db <opencode.db>] [--repo <owner/name>] [--repo-root <path>]
 
 CLI commands (print JSON):
   harbor-insights list-tools
   harbor-insights sessions [--db <path>] [--since <time>] [--limit N] [--session-id ID] [--no-aggregate]
+  harbor-insights notes [list|read] --session-id ID [--path PATH] [--max-bytes N] [--max-lines N] [--db <path>]
+  harbor-insights subagents [--db <path>] [--since <time>] [--limit N] [--parent-id ID] [--session-id ID] [--active-only]
+  harbor-insights worktrees [--repo <path>] [--repo-root <path>]
+  harbor-insights prs [--repo owner/name] [--number N] [--branch BR | --head BR] [--include-closed] [--limit N]
+                       [--max-files N] [--include-diff]
   harbor-insights ci-runs [--repo owner/name] [--workflow WF] [--branch BR] [--run-id N] [--limit N] [--no-jobs]
   harbor-insights ci-failures [--repo owner/name] [--run-id N] [--workflow WF] [--branch BR]
                                [--max-jobs N] [--max-lines N] [--max-chars N]
@@ -84,23 +97,26 @@ CLI commands (print JSON):
 
 Environment:
   HARBOR_OPENCODE_DB    OpenCode SQLite path (default ~/.local/share/opencode/opencode.db)
-  HARBOR_GITHUB_REPO    GitHub repo for CI tools (default refusedguy/Harbor-Harness)
+  HARBOR_GITHUB_REPO    GitHub repo for CI/PR tools (default refusedguy/Harbor-Harness)
+  HARBOR_REPO_ROOT      Repository/worktree root for worktree_status (default git root from cwd)
   HARBOR_PROJECT_GRAPH  project-graph.json path (default user cache/harbor-insights/project-graph.json)
 
 The server is read-only: SQLite is opened with -readonly, GitHub reads go through
-gh api GET, and the project graph is read from a local file. It returns JSON
-tool output with no message contents and no secrets.
+gh api GET, git runs read-only inspection commands with optional locks disabled,
+and the project graph is read from a local file. It returns JSON tool output with
+no message contents and no secrets.
 `)
 }
 
-func envFromFlags(repo, graph, db string) EnvConfig {
-	return EnvConfig{Repo: repo, GraphPath: graph, DBPath: db}
+func envFromFlags(repo, repoRoot, graph, db string) EnvConfig {
+	return EnvConfig{Repo: repo, RepoRoot: repoRoot, GraphPath: graph, DBPath: db}
 }
 
 func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	repo := fs.String("repo", "", "GitHub repo owner/name")
+	repoRoot := fs.String("repo-root", "", "repository or worktree root path for worktree_status")
 	graph := fs.String("graph", "", "project-graph.json path")
 	db := fs.String("db", "", "OpenCode SQLite path")
 	if err := fs.Parse(args); err != nil {
@@ -110,7 +126,7 @@ func cmdMCP(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "mcp: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
 		return 2
 	}
-	env := envFromFlags(*repo, *graph, *db)
+	env := envFromFlags(*repo, *repoRoot, *graph, *db)
 	if err := serveMCP(context.Background(), stdin, stdout, env); err != nil {
 		fmt.Fprintf(stderr, "mcp: %v\n", err)
 		return 1
@@ -175,6 +191,161 @@ func cmdSessions(args []string, stdout, stderr io.Writer) int {
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "sessions: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdSessionNotes(args []string, stdout, stderr io.Writer) int {
+	actionDefault := ""
+	if len(args) > 0 && (args[0] == "list" || args[0] == "read") {
+		actionDefault = args[0]
+		args = args[1:]
+	}
+	fs := flag.NewFlagSet("notes", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	action := fs.String("action", actionDefault, "list or read")
+	sessionID := fs.String("session-id", "", "caller session id")
+	pathArg := fs.String("path", "", "relative note path")
+	fileArg := fs.String("file", "", "relative note path (alias for --path)")
+	maxBytes := fs.Int("max-bytes", defaultNoteMaxBytes, "maximum bytes read")
+	maxLines := fs.Int("max-lines", defaultNoteMaxLines, "maximum lines read")
+	db := fs.String("db", "", "OpenCode SQLite path")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "notes: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	if *action == "" {
+		*action = "list"
+	}
+	relPath := *pathArg
+	if relPath == "" {
+		relPath = *fileArg
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	result, err := sessionNotes(ctx, SessionNotesOptions{
+		Action:          *action,
+		CallerSessionID: *sessionID,
+		Path:            relPath,
+		MaxBytes:        *maxBytes,
+		MaxLines:        *maxLines,
+		DBPath:          *db,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "notes: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdSubagents(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("subagents", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	db := fs.String("db", "", "OpenCode SQLite path")
+	since := fs.String("since", "", "time window start")
+	limit := fs.Int("limit", defaultSubagentLimit, "maximum child sessions")
+	parentID := fs.String("parent-id", "", "parent session id")
+	sessionID := fs.String("session-id", "", "child session id")
+	activeOnly := fs.Bool("active-only", false, "only non-archived sessions updated within 5 minutes")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "subagents: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	sinceMs, err := parseSince(*since, time.Now().UTC())
+	if err != nil {
+		fmt.Fprintf(stderr, "subagents: %v\n", err)
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	path := *db
+	if path == "" {
+		path = defaultOpenCodeDB()
+	}
+	result, err := subagentActivity(ctx, path, SubagentOptions{
+		SinceMs:    sinceMs,
+		SinceLabel: *since,
+		Limit:      *limit,
+		ParentID:   *parentID,
+		SessionID:  *sessionID,
+		ActiveOnly: *activeOnly,
+		DBPath:     path,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "subagents: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdWorktrees(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("worktrees", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	repo := fs.String("repo", "", "repository or worktree root path")
+	repoRoot := fs.String("repo-root", "", "repository or worktree root path (alias for --repo)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "worktrees: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	root := *repo
+	if root == "" {
+		root = *repoRoot
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	result, err := worktreeStatus(ctx, root)
+	if err != nil {
+		fmt.Fprintf(stderr, "worktrees: %v\n", err)
+		return 2
+	}
+	return writeJSON(stdout, stderr, result)
+}
+
+func cmdPRs(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("prs", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	repo := fs.String("repo", "", "GitHub repo owner/name")
+	number := fs.Int("number", 0, "specific PR number")
+	branch := fs.String("branch", "", "head branch filter")
+	head := fs.String("head", "", "head branch filter (alias for --branch)")
+	includeClosed := fs.Bool("include-closed", false, "include closed and merged PRs")
+	limit := fs.Int("limit", defaultPRLimit, "maximum PRs")
+	maxFiles := fs.Int("max-files", defaultPRFiles, "maximum changed files per PR")
+	includeDiff := fs.Bool("include-diff", false, "include truncated redacted per-file patch text")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "prs: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
+		return 2
+	}
+	if *number < 0 {
+		fmt.Fprintln(stderr, "prs: number must be positive")
+		return 2
+	}
+	headBranch := *branch
+	if headBranch == "" {
+		headBranch = *head
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Second)
+	defer cancel()
+	result, err := prStatus(ctx, resolveRepo(*repo, ""), PRFilter{
+		Number:        *number,
+		Branch:        headBranch,
+		IncludeClosed: *includeClosed,
+	}, *limit, PRStatusOptions{IncludeDiff: *includeDiff, MaxFiles: *maxFiles})
+	if err != nil {
+		fmt.Fprintf(stderr, "prs: %v\n", err)
 		return 2
 	}
 	return writeJSON(stdout, stderr, result)

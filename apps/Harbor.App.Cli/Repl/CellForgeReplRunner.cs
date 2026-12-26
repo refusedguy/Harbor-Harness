@@ -1982,9 +1982,29 @@ internal sealed class CellForgeReplRunner(
                 _shellCollapsed = !_shellCollapsed;
                 _shellHint = _shellCollapsed ? "Sidebar: icon rail" : "Sidebar: expanded";
             }
+            else if (mode == SidebarMode.Hidden)
+            {
+                UiSettings offSettings = Settings.Controller.Current;
+                UiSettings restored = (offSettings with
+                {
+                    Sidebar = SidebarMode.Always,
+                    Sessions = ShellSessionsStyle.List,
+                }).NormalizeShell();
+                _shellCollapsed = false;
+                if (Settings.Controller.Update(restored))
+                {
+                    _shellHint = restored.SidebarSide == SidebarSide.Right
+                        ? "Sidebar: right"
+                        : "Sidebar: left";
+                }
+                else
+                {
+                    _shellHint = "Sidebar: off";
+                }
+            }
             else
             {
-                _shellHint = mode == SidebarMode.Top ? "Sidebar: top strip" : "Sidebar: off";
+                _shellHint = "Sidebar: top strip";
             }
 
             _replStore.DamageAll();
@@ -1995,7 +2015,8 @@ internal sealed class CellForgeReplRunner(
 
         UiSettings current = Settings.Controller.Current;
         SidebarMode next = current.Sidebar == SidebarMode.Hidden ? SidebarMode.Always : SidebarMode.Hidden;
-        Bridge.AppendSystemLine(Settings.Controller.Update(current with { Sidebar = next })
+        UiSettings updated = (current with { Sidebar = next }).NormalizeShell();
+        Bridge.AppendSystemLine(Settings.Controller.Update(updated)
             ? $"sidebar: {UiSettings.ToWire(next)}"
             : $"! sidebar: {Settings.Controller.LastError}");
         _replStore.DamageAll();

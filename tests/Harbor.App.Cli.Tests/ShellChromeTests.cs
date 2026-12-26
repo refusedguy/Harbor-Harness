@@ -94,6 +94,29 @@ public class ShellChromeTests
             await Assert.That(top.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
             await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
             await Assert.That(top.ShellPreset).IsEqualTo("top");
+
+            // Right sidebar is a live shell preset and stays readable.
+            await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"always","sidebarSide":"right","sidebarWidth":32}}""");
+            UiSettings right = store.Load().Value;
+            await Assert.That(right.ShellPreset).IsEqualTo("right");
+            await Assert.That(right.ToShellChrome().Side).IsEqualTo(SidebarSide.Right);
+            await Assert.That(right.ToShellChrome().UsesShellChrome).IsTrue();
+
+            // Mismatched legacy-style combinations cannot silently land in a
+            // hidden/legacy layout: Hidden/Off clears as the Off preset, and a
+            // stale sessionsStyle cannot override the chosen sidebar mode.
+            await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"always","sessionsStyle":"overlay"}}""");
+            UiSettings staleOverlay = store.Load().Value;
+            await Assert.That(staleOverlay.Sidebar).IsEqualTo(SidebarMode.Always);
+            await Assert.That(staleOverlay.Sessions).IsEqualTo(ShellSessionsStyle.List);
+            await Assert.That(staleOverlay.ShellPreset).IsEqualTo("left");
+
+            await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"always","showSidebar":false,"sessionsStyle":"list"}}""");
+            UiSettings hidden = store.Load().Value;
+            await Assert.That(hidden.Sidebar).IsEqualTo(SidebarMode.Hidden);
+            await Assert.That(hidden.Sessions).IsEqualTo(ShellSessionsStyle.Overlay);
+            await Assert.That(hidden.ShellPreset).IsEqualTo("off");
+            await Assert.That(hidden.ToShellChrome().UsesShellChrome).IsTrue();
         }
         finally
         {
@@ -111,6 +134,14 @@ public class ShellChromeTests
         await Assert.That(left.Sessions).IsEqualTo(ShellSessionsStyle.List);
         await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
         await Assert.That(left.ShellPreset).IsEqualTo("left");
+
+        UiSettings right = UiSettings.Default.WithShellPreset("right");
+        await Assert.That(right.Sidebar).IsEqualTo(SidebarMode.Always);
+        await Assert.That(right.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(right.Sessions).IsEqualTo(ShellSessionsStyle.List);
+        await Assert.That(right.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+        await Assert.That(right.ShellPreset).IsEqualTo("right");
+        await Assert.That(right.ToShellChrome().Side).IsEqualTo(SidebarSide.Right);
 
         UiSettings top = UiSettings.Default.WithShellPreset("top");
         await Assert.That(top.Sidebar).IsEqualTo(SidebarMode.Top);
@@ -255,6 +286,43 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Screen.ShellCollapsed).IsFalse();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
+    }
+
+    [Test]
+    public async Task RightPreset_AppliesLive_DragsBorderAndSurvivesCtrlB()
+    {
+        const int cols = 108, rows = 34;
+        using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
+        _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("right"));
+        Sync(rig, cols, rows);
+        Rect sidebar = rig.Screen.ShellSidebar!.Rect;
+        await Assert.That(rig.Screen.SidebarSide).IsEqualTo(SidebarSide.Right);
+        await Assert.That(rig.Screen.ShellConfig.Side).IsEqualTo(SidebarSide.Right);
+        await Assert.That(sidebar.X).IsEqualTo(cols - ShellChromeConfig.DefaultWidth);
+        await Assert.That(sidebar.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
+
+        // Drag the chat-facing (left) border left: 28 -> 36.
+        int border = sidebar.X;
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, border, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Drag, border - 8, 5);
+        await MouseAsync(rig, EngineInput.MouseEventType.Release, border - 8, 5);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
+        await Assert.That(rig.Runner.Settings.Controller.Current.SidebarWidth).IsEqualTo(36);
+
+        // Ctrl+B folds it to the right rail and back.
+        await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
+        Sync(rig, cols, rows);
+        Rect rail = rig.Screen.ShellSidebar.Rect;
+        await Assert.That(rail.Width).IsEqualTo(ShellChromeConfig.RailWidth);
+        await Assert.That(rail.X).IsEqualTo(cols - ShellChromeConfig.RailWidth);
+        await Assert.That(rig.Screen.ShellSidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
+        await Assert.That(rig.Screen.SidebarSide).IsEqualTo(SidebarSide.Right);
+
+        await rig.Runner.Input.HandleKeyAsync(Key('b', RenderKeyModifiers.Ctrl), CancellationToken.None);
+        Sync(rig, cols, rows);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(36);
+        await Assert.That(rig.Screen.ShellSidebar.Rect.X).IsEqualTo(cols - 36);
     }
 
     [Test]
@@ -405,8 +473,9 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         Rect sidebar = rig.Screen.ShellSidebar!.Rect;
 
-        // Search row (row 1) opens the live filter; typing narrows the list.
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 4, sidebar.Y + 1);
+        // Search row (row 2, below the title and New session rows) opens the
+        // live filter; typing narrows the list.
+        await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 4, sidebar.Y + 2);
         await rig.Runner.Input.HandleKeyAsync(Key('p'), CancellationToken.None);
         await rig.Runner.Input.HandleKeyAsync(Key('a'), CancellationToken.None);
         Sync(rig, cols, rows);

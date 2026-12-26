@@ -1,0 +1,59 @@
+# Actions cache hygiene.
+#
+# The build-output caches on dev are pruned by ci.yml's save lanes. Those
+# lanes only see their own branch and prefix, so caches for deleted branches,
+# merged pull requests and abandoned experiments stay until they are evicted
+# by the 10 GiB repository budget. This workflow removes them on a schedule.
+#
+# Protection is fail-closed: dev, master, every branch named by an open pull
+# request and every refs/pull/<n>/... for an open pull request are never
+# deleted. A cache on a deleted branch is removed; a cache on any other
+# branch is removed only after --stale-days days without activity. Any other
+# ref, including tags, is left alone. The script fetches all state before it
+# deletes anything, and a failed fetch aborts the run.
+name: cache-hygiene
+
+on:
+  schedule:
+    - cron: "43 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print the deletion plan without deleting caches
+        type: boolean
+        default: false
+      stale_days:
+        description: Delete caches on branches without an open PR after this many days
+        type: string
+        default: "7"
+
+permissions: {}
+
+concurrency:
+  group: cache-hygiene
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: Self-test cache hygiene rules
+        run: python3 tools/ci-cache-hygiene.py --self-test
+      - name: Prune stale non-protected Actions caches
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          STALE_DAYS: ${{ inputs.stale_days || '7' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          args=(--stale-days "$STALE_DAYS")
+          if [ "$DRY_RUN" != "true" ]; then
+            args=(--apply "${args[@]}")
+          fi
+          python3 tools/ci-cache-hygiene.py "${args[@]}"

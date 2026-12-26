@@ -101,19 +101,25 @@ plain view state, painted by `ShellSidebarView`, `SideBarView`,
 `ContextSidebarRailView`, `ChatScreenLayout`, and the overlay widgets, so the
 screen solver stays free of shell branches.
 
-- **Presets**: Left (default 28-column sidebar), Top (single-line strip),
+- **Presets**: Left (default 28-column sidebar), Right (same sidebar on the
+  right edge, also selectable through `Sidebar side`), Top (single-line strip),
   Rail (5-column icon rail), and Off (header buttons only). The expanded
-  sidebar shows sessions only (no permanent panel list). The left sidebar
-  drags between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon
-  rail; double-click toggles it back. Settings edits apply live because the
-  preset maps onto persisted `settings` fields; presets keep the global panel
-  placement choice. The 5-column rail paints one centered, single-cell Unicode
-  glyph per row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd Font or ambiguous-width glyphs,
-  and the expanded sidebar has no permanent footer hint strip; its focus hint
-  appears only while focused. When a newer release is available, the
-  expanded sidebar pins a `↑ Update available vX.Y.Z` row at the bottom and
-  the 5-column rail pins a centered `↑` glyph at the bottom-left; both stay
-  visible with `hints: false` and open the About view on click or Enter.
+  sidebar shows sessions only (no permanent panel list) and uses the context
+  sidebar visual language: panel surface, bordered title rule, accent dot
+  section headings, and a chat-facing hairline. Sessions live in the sidebar
+  or the top strip, never above the composer. The sidebar drags between 22 and
+  40 columns; below 22 or on `Ctrl+B` it folds to the icon rail; double-click
+  toggles it back. Settings edits apply live because the preset maps onto
+  persisted `settings` fields; presets keep the global panel placement choice.
+  `sessionsStyle` follows the preset so stale config cannot switch layouts
+  silently, and a hidden `showSidebar` config surfaces as the explicit Off
+  preset. The 5-column rail paints one centered, single-cell Unicode glyph per
+  row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd Font or ambiguous-width glyphs, and the
+  expanded sidebar has no permanent footer hint strip; its focus hint appears
+  only while focused. When a newer release is available, the expanded sidebar
+  pins a `↑ Update available vX.Y.Z` row at the bottom and the 5-column rail
+  pins a centered `↑` glyph at the bottom-left; both stay visible with
+  `hints: false` and open the About view on click or Enter.
 - **Right context sidebar**: a second right-side `SideBarPanel` in Context
   mode spans the main height below the header and paints the shared
   `SideBarView` state (session/project, directory, model/agent,
@@ -124,6 +130,7 @@ screen solver stays free of shell branches.
   `contextSidebarCollapsed`) with controls under Settings → Appearance →
   Sidebar. The 3D/panel/kitty mascot docks at its bottom when expanded; when
   it is hidden or collapsed the status footer carries the mascot fallback.
+<<<<<<< HEAD
 - **Responsive contract**: 80×24 folds the left sidebar into the header and
   promotes modals to full-page; 108×34 keeps the left sidebar and promotes an
   L1 panel to a main-area page; 140×40 keeps room for a 40-column right dock
@@ -136,6 +143,21 @@ screen solver stays free of shell branches.
   when the page column still fits. Every layout reserves the mascot rectangle
   so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
 - **Surfaces**: panel providers paint styled rows on the sidebar `Panel` background with accent section headings, muted hints, colored status/error rows, and a `▌` selection bar; the dock and page share that surface with the right context sidebar. The `/` popup is a compact Prompt/Session list above the
+=======
+- **Responsive contract**: 80×24 folds the sidebar into the header and
+  promotes modals to full-page; 108×34 keeps an expanded Left/Right sidebar
+  and promotes an L1 panel to a main-area page; 140×40 keeps room for a
+  40-column right dock beside chat. The expanded right context sidebar shows
+  only when the main column keeps at least 60 columns and the viewport is at
+  least 30 rows high: 140×40 Left expanded shows 28 + 76 + 36; 108×34 Left or
+  Right expanded hides it, while 108×34 Rail/Top/Off shows it expanded
+  (5 + 67 + 36 or 72 + 36); 80×24 hides it while expanded, and its 5-column
+  collapsed rail still fits. A right panel dock hides the context sidebar and
+  restores it on close; a panel page keeps it when the page column still fits.
+  Every layout reserves the mascot rectangle so `mascot ∩ sidebar`,
+  `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
+- **Surfaces**: the `/` popup is a compact Prompt/Session list above the
+>>>>>>> origin/dev
   composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
   headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
   right-aligned shortcut columns and no repeated category prefix on rows.

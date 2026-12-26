@@ -151,7 +151,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (host.Screen.SupportsShell)
         {
             if (host.Screen.ShellSidebar is { } shellSidebar
-                && IsOnResizeBorder(shellSidebar.Rect, mouse, shellSidebar.Rect.Right - 1))
+                && IsOnResizeBorder(
+                    shellSidebar.Rect,
+                    mouse,
+                    host.Screen.ShellConfig.Side == SidebarSide.Right
+                        ? shellSidebar.Rect.X
+                        : shellSidebar.Rect.Right - 1))
             {
                 if (host.ShellBorderDoubleClick(mouse.Column))
                 {
@@ -162,7 +167,9 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 _sidebarResizeContext = false;
                 _sidebarResizing = true;
                 _sidebarResizeRight = false;
-                _sidebarResizeStartCol = shellSidebar.Rect.Right - 1;
+                _sidebarResizeStartCol = host.Screen.ShellConfig.Side == SidebarSide.Right
+                    ? shellSidebar.Rect.X
+                    : shellSidebar.Rect.Right - 1;
                 int expanded = ShellChromeConfig.ClampWidth(host.Settings.Controller.Current.SidebarWidth);
                 _sidebarResizeStartWidth = host.Screen.ShellCollapsed ? expanded : shellSidebar.Rect.Width;
                 _sidebarResizeWidth = host.Screen.ShellCollapsed ? ShellChromeConfig.RailWidth : shellSidebar.Rect.Width;
@@ -258,7 +265,10 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (_sidebarResizeShell)
         {
-            int raw = _sidebarResizeStartWidth + (mouse.Column - _sidebarResizeStartCol);
+            bool shellRight = host.Screen.ShellConfig.Side == SidebarSide.Right;
+            int raw = _sidebarResizeStartWidth + (shellRight
+                ? _sidebarResizeStartCol - mouse.Column
+                : mouse.Column - _sidebarResizeStartCol);
             if (raw < ShellChromeConfig.MinWidth)
             {
                 if (!host.Screen.ShellCollapsed)
@@ -477,7 +487,8 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                 sidebar.ShellState,
                 mouse.Column,
                 mouse.Row,
-                host.Screen.ShellConfig.ShowHints);
+                host.Screen.ShellConfig.ShowHints,
+                host.Screen.ShellConfig.Side);
             host.FocusShellSidebar();
             if (hit.NavIndex >= 0)
             {
