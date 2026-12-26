@@ -31,9 +31,50 @@ const (
 {refs}  </ItemGroup>
 </Project>
 `
-	analyzerPackage = "Roslynator.Analyzers"
-	analyzerSwitch  = "HarborAnalyzerRoslynator"
+	analyzerPackage    = "Roslynator.Analyzers"
+	analyzerSwitch     = "HarborAnalyzerRoslynator"
+	diPackage          = "DependencyInjection.Lifetime.Analyzers"
+	diSwitch           = "HarborAnalyzerDiLifetime"
+	diProjectsProperty = "HarborAnalyzerDiLifetimeProjects"
 )
+
+func projectScopeFamily(projects []string) family {
+	return family{
+		id:               diPackage,
+		property:         diSwitch,
+		declaredIn:       []string{"Directory.Build.props"},
+		scopes:           []string{"src"},
+		mode:             "scope",
+		projects:         projects,
+		projectsProperty: diProjectsProperty,
+		surfaceScan:      "di",
+	}
+}
+
+func projectScopeTree(allowlist string) map[string]string {
+	rootPropsBody := `<Project>
+  <PropertyGroup>
+    <` + diProjectsProperty + `>` + allowlist + `</` + diProjectsProperty + `>
+    <` + diSwitch + ` Condition="'$(` + diSwitch + `)' == '' AND $(` + diProjectsProperty + `.Contains(';$(MSBuildProjectName);'))">on</` + diSwitch + `>
+    <` + diSwitch + ` Condition="'$(` + diSwitch + `)' == ''">off</` + diSwitch + `>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="` + diPackage + `" Condition="'$(` + diSwitch + `)' != 'off'" />
+  </ItemGroup>
+</Project>
+`
+	return map[string]string{
+		"Directory.Build.props": rootPropsBody,
+		"Directory.Packages.props": `<Project>
+  <ItemGroup>
+    <PackageVersion Include="` + diPackage + `" Version="3.10.1" />
+  </ItemGroup>
+</Project>
+`,
+		"src/Harbor.Hosting/Harbor.Hosting.csproj": `<Project Sdk="Microsoft.NET.Sdk"></Project>`,
+		"src/Other/Harbor.Other.csproj":            `<Project Sdk="Microsoft.NET.Sdk"></Project>`,
+	}
+}
 
 // fixture is a throwaway tree: repo-relative path -> contents.
 func fixture(files map[string]string) string {
@@ -103,6 +144,16 @@ func rules(found []finding) map[string]bool {
 		out[item.rule] = true
 	}
 	return out
+}
+
+// anyFindingLine reports whether a finding of the given rule carries line.
+func anyFindingLine(found []finding, rule string, line int) bool {
+	for _, item := range found {
+		if item.rule == rule && item.line == line {
+			return true
+		}
+	}
+	return false
 }
 
 // shown is the detail of a failed fixture.
@@ -243,7 +294,90 @@ func selfTestRun() int {
 		shown(found)+fmt.Sprintf(" (expected line %d)", expectedLine))
 	os.RemoveAll(root)
 
-	// 11. The gate must not be able to count itself: this gate lives under
+	// 11. PROJECT-SCOPE control: a table with a project allowlist agrees
+	//     with the props list, the allowlist-driven default, the project
+	//     files, and no excluded project uses DI APIs.
+	root = fixture(projectScopeTree(";Harbor.Hosting;"))
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	check("a clean project allowlist stays green", len(found) == 0, shown(found))
+	os.RemoveAll(root)
+
+	// 12. PROJECT-DRIFT: props allowlist differs from the table list.
+	root = fixture(projectScopeTree(";Harbor.Hosting;Harbor.Other;"))
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	driftNamed := ""
+	for _, item := range found {
+		if item.rule == "PROJECT-DRIFT" {
+			driftNamed = item.detail
+		}
+	}
+	check("a props allowlist that differs from the table is reported",
+		rules(found)["PROJECT-DRIFT"] && strings.Contains(driftNamed, "Harbor.Other"), shown(found))
+	os.RemoveAll(root)
+
+	// 13. PROJECT-DRIFT: the switch default stops consulting the allowlist.
+	files = projectScopeTree(";Harbor.Hosting;")
+	files["Directory.Build.props"] = strings.Replace(
+		files["Directory.Build.props"],
+		` AND $(`+diProjectsProperty+`.Contains(';$(MSBuildProjectName);'))`, "", 1)
+	root = fixture(files)
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	check("an allowlist switch whose default ignores the list is reported",
+		rules(found)["PROJECT-DRIFT"], shown(found))
+	os.RemoveAll(root)
+
+	// 14. PROJECT-SCOPE surface scan: an excluded product project that uses
+	//     a DI API symbol fails with a message naming the project and the
+	//     allowlist.
+	files = projectScopeTree(";Harbor.Hosting;")
+	files["src/Other/UsesDi.cs"] = "namespace Other;\ninternal sealed class UsesDi\n{\n    private IServiceProvider? _provider;\n}\n"
+	root = fixture(files)
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	surfaceDetail := ""
+	for _, item := range found {
+		if item.rule == "DI-SURFACE" {
+			surfaceDetail = item.detail
+		}
+	}
+	check("an excluded project that uses DI APIs is reported",
+		rules(found)["DI-SURFACE"] &&
+			strings.Contains(surfaceDetail, "Harbor.Other") &&
+			strings.Contains(surfaceDetail, "IServiceProvider") &&
+			strings.Contains(surfaceDetail, "allowlist"), shown(found))
+	check("the DI surface finding points at the source line",
+		anyFindingLine(found, "DI-SURFACE", 4), shown(found))
+	os.RemoveAll(root)
+
+	// 15. PROJECT-SCOPE false-positive controls: DI names in comments,
+	//     strings and char literals are not DI usage; an allowlisted
+	//     project may use DI; a test project is outside the product scan.
+	files = projectScopeTree(";Harbor.Hosting;")
+	files["src/Other/CommentsOnly.cs"] = "namespace Other;\n// IServiceProvider AddSingleton\n/* GetService ActivatorUtilities */\ninternal static class CommentsOnly\n{\n    private const string Text = \"IServiceProvider AddScoped\";\n    private static readonly string Raw = \"\"\"\nIServiceProvider BuildServiceProvider\n\"\"\";\n    private const char Quote = 'x';\n}\n"
+	root = fixture(files)
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	check("DI names in comments and strings do not trigger the surface scan",
+		!rules(found)["DI-SURFACE"], shown(found))
+	os.RemoveAll(root)
+
+	files = projectScopeTree(";Harbor.Hosting;")
+	files["src/Harbor.Hosting/AllowedDi.cs"] = "namespace Harbor.Hosting;\ninternal sealed class AllowedDi\n{\n    private IServiceProvider? _provider;\n}\n"
+	files["tests/Outside/Outside.csproj"] = `<Project Sdk="Microsoft.NET.Sdk"></Project>`
+	files["tests/Outside/OutsideDi.cs"] = "internal sealed class OutsideDi { private IServiceProvider? _provider; }\n"
+	root = fixture(files)
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting"})}))
+	check("allowlisted and test projects are outside the DI surface failure set",
+		!rules(found)["DI-SURFACE"], shown(found))
+	os.RemoveAll(root)
+
+	// 16. UNKNOWN-PROJECT: an allowlisted name has no project file.
+	files = projectScopeTree(";Harbor.Hosting;Missing.Project;")
+	root = fixture(files)
+	_, found = analyse(root, tableFor([]family{projectScopeFamily([]string{"Harbor.Hosting", "Missing.Project"})}))
+	check("a named project that does not exist is reported",
+		rules(found)["UNKNOWN-PROJECT"], shown(found))
+	os.RemoveAll(root)
+
+	// 17. The gate must not be able to count itself: this gate lives under
 	//     tools/, and the scope is the project files.
 	here, err := os.Executable()
 	if err != nil {

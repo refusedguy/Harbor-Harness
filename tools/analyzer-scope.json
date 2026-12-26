@@ -25,6 +25,11 @@
     "    repository-root Directory.Build.props.",
     "  * The repository-root file holds the DEFAULT, which is the scope of the",
     "    projects that import it and no other: samples/, tools/ and contrib/.",
+    "  * A family with project-level scope declares the same project allowlist in",
+    "    'projects' and names the props property that carries it in",
+    "    'projects_property'. The gate verifies the props list, the switch default",
+    "    that consults it, and (when 'surface_scan' is 'di') scans every excluded",
+    "    product project for DI API symbols after stripping comments and strings.",
     "  * A command-line -p:<property>=off wins over both, which is what the",
     "    measurement harness uses to turn exactly one family off.",
     "",
@@ -34,6 +39,9 @@
     "  property      the MSBuild property that switches it off",
     "  declared_in   the file(s) that carry the PackageReference element",
     "  scopes        the trees the package actually runs in",
+    "  projects      optional project allowlist for a project-scoped family",
+    "  projects_property  optional props property carrying that allowlist",
+    "  surface_scan  optional excluded-project symbol scan (currently 'di')",
     "  mode          'scope' = the scope properties decide;",
     "                'job'   = the package has its own switch and its own scope",
     "                (ReferenceTrimmer's scope is one CI step's switch, not the tree's)",
@@ -100,12 +108,9 @@
       "declared_in": [
         "Directory.Build.props"
       ],
-      "scopes": [
-        "src",
-        "apps"
-      ],
+      "scopes": [],
       "mode": "scope",
-      "reason": "Five rules, all at 'suggestion'. A suggestion is not promoted by TreatWarningsAsErrors, so this package cannot fail a build in ANY tree, and it produced no finding in any of them. It is kept where the shipped code is (src/, apps/) and dropped from the test tree and from the root scope."
+      "reason": "Five rules, all at 'suggestion'. A suggestion is not promoted by TreatWarningsAsErrors, so this package cannot fail a build in ANY tree, and it produced no finding in any of them. MEASURED on the product tree (PR #4375 head 0e3e04fe, run 51974421523): 7.11 analyzer-seconds in the 63-compilation ordinary build and 7.37 in the 57-compilation AOT graph. Off in every tree after this narrowing; no gate is lost because no AsyncFixer rule can fail a build. The package stays pinned in Directory.Packages.props."
     },
     {
       "id": "ReflectionAnalyzers",
@@ -162,8 +167,26 @@
         "src",
         "apps"
       ],
+      "projects": [
+        "Harbor.Abstractions",
+        "Harbor.App.Cli",
+        "Harbor.Hosting",
+        "Harbor.Ipc.Client",
+        "Harbor.Ipc.InProcess",
+        "Harbor.Ipc.Server",
+        "Harbor.Plugins.Abstractions",
+        "Harbor.Plugins.Host",
+        "Harbor.Plugins.Hosting",
+        "Harbor.Plugins.Registration",
+        "Harbor.Terminal.Abstractions",
+        "Harbor.Transport.Remote",
+        "Harbor.Ui.Framework.Services",
+        "Harbor.Ui.Framework.State"
+      ],
+      "projects_property": "HarborAnalyzerDiLifetimeProjects",
+      "surface_scan": "di",
       "mode": "scope",
-      "reason": "37 DI ids; DI003, DI013, DI015, DI017 and DI019 are errors and they are the COMPOSITION ROOT's gate. The registrations live in src/Harbor.Hosting/Modules and the two apps/ roots, so this is where the family runs; a test project has no registration of its own to be wrong about."
+      "reason": "37 DI ids; DI003, DI013, DI015, DI017 and DI019 are errors and they are the composition root's gate. MEASURED on the product tree (PR #4375 head 0e3e04fe, run 51974421523): 68.38 analyzer-seconds in the 63-compilation ordinary build and 60.07 in the 57-compilation AOT graph. Only the 14 product projects that declare or consume DI APIs carry the package; the other 49 product compilations contributed 58.68 ordinary and 53.99 AOT seconds with no DI surface. The allowlist is HarborAnalyzerDiLifetimeProjects in Directory.Build.props; the gate fails when the props allowlist differs from this list, when the switch default stops consulting it, or when an excluded product project uses a DI API symbol (comments and strings stripped). A project outside the allowlist needs an explicit list edit, not a silent package reference."
     },
     {
       "id": "CSharpFunctionalExtensions.Analyzers",

@@ -78,37 +78,26 @@
     import would come too late — the item would already have been created
     or skipped.
 
-    Only the families that DIFFER from the root default are stated here: a
-    family that is not mentioned inherits the root's value, so the block
-    says what this tree changes and nothing else.
+    This tree now states no analyzer-family override of its own. The root
+    defaults cover the product tree, and two families changed in the
+    analyzer-cost narrowing:
 
-    The four families turned ON here are the ones whose findings are
-    PRODUCT findings, or whose absence would leave a product gate
-    unwatched:
+      AsyncFixer      off everywhere. All five rules are suggestions and
+                      cannot fail a build; it produced no findings, and the
+                      measured product cost was about 7 analyzer-seconds in
+                      the ordinary build and 7 in the AOT graph.
+      DiLifetime      off by default and enabled per project by the central
+                      HarborAnalyzerDiLifetimeProjects allowlist in the root
+                      Directory.Build.props. Only the 14 product projects
+                      with DI surface carry the package. The allowlist is
+                      mirrored in tools/analyzer-scope.json, and
+                      check-analyzer-scope fails when an excluded product
+                      project starts using a DI API symbol.
 
-      AsyncFixer      five rules, all at `suggestion`. It cannot fail a
-                      build anywhere, so it is kept where the shipped code
-                      is and dropped from the test tree.
-      BannedApi       RS0030 over BannedSymbols.txt and
-                      BannedSymbols.DynamicCode.txt. The root props
-                      NoWarn it in tests/ and samples/, so it produced
-                      nothing there.
-      DiLifetime      the DI gates (DI003/DI013/DI015/DI017/DI019 at
-                      `error`) are the composition root's gate, and the
-                      registrations live here and under apps/.
-      Cfe             CFE0001 is the ROP-001 guard: a `.Value` on a failed
-                      Result<T>. The root props NoWarn it in tests/ and
-                      samples/, so it produced nothing there.
-
-    Sonar is NOT turned on here either: it is off by default in every
-    tree and runs only in the nightly advisory job with
-    `-p:HarborAnalyzerSonar=on`; see docs/ANALYZERS.md §Analyzer scope for
-    the measurement and the lane.
+    Sonar is off by default in every tree and runs only in the nightly
+    advisory job with `-p:HarborAnalyzerSonar=on`; see docs/ANALYZERS.md
+    §Analyzer scope for the measurement and the lane.
   -->
-  <PropertyGroup>
-    <HarborAnalyzerAsyncFixer>on</HarborAnalyzerAsyncFixer>
-    <HarborAnalyzerDiLifetime>on</HarborAnalyzerDiLifetime>
-  </PropertyGroup>
 
   <!-- Imported by RELATIVE path, not by the GetPathOfFileAbove function: the
        project-file analyzer (#1857) can only follow an import it can resolve on

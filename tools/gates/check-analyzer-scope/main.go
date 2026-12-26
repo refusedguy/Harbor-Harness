@@ -81,6 +81,9 @@ var includeRe = regexp.MustCompile(`(?i)\bInclude\s*=\s*(["'])([^"']+)`)
 // propertyOpenRe is the opening tag of a Harbor* property.
 var propertyOpenRe = regexp.MustCompile(`<(Harbor[A-Za-z]+)\b[^>]*>`)
 
+// conditionRe reads the Condition attribute of an opening property tag.
+var conditionRe = regexp.MustCompile(`(?i)\bCondition\s*=\s*(?:"([^"]*)"|'([^']*)')`)
+
 // versionElementRe is a PackageVersion element.
 var versionElementRe = regexp.MustCompile(`(?i)<PackageVersion\b([^>]*)>`)
 
@@ -106,11 +109,14 @@ func (f finding) String() string {
 
 // family is one analyzer family of the scope table.
 type family struct {
-	id         string
-	property   string
-	declaredIn []string
-	scopes     []string
-	mode       string
+	id               string
+	property         string
+	declaredIn       []string
+	scopes           []string
+	mode             string
+	projects         []string
+	projectsProperty string
+	surfaceScan      string
 }
 
 // scopeTable is the table of tools/analyzer-scope.json.
@@ -334,6 +340,8 @@ func loadTable(path string) (*scopeTable, error) {
 		f.id, _ = gatekit.JSONText(entry, "id")
 		f.property, _ = gatekit.JSONText(entry, "property")
 		f.mode, _ = gatekit.JSONText(entry, "mode")
+		f.projectsProperty, _ = gatekit.JSONText(entry, "projects_property")
+		f.surfaceScan, _ = gatekit.JSONText(entry, "surface_scan")
 		for _, value := range gatekit.JSONList(entry, "declared_in") {
 			if text, ok := value.(string); ok {
 				f.declaredIn = append(f.declaredIn, text)
@@ -342,6 +350,11 @@ func loadTable(path string) (*scopeTable, error) {
 		for _, value := range gatekit.JSONList(entry, "scopes") {
 			if text, ok := value.(string); ok {
 				f.scopes = append(f.scopes, text)
+			}
+		}
+		for _, value := range gatekit.JSONList(entry, "projects") {
+			if text, ok := value.(string); ok {
+				f.projects = append(f.projects, text)
 			}
 		}
 		table.families = append(table.families, f)
@@ -427,9 +440,10 @@ func includeValue(attrs string) (string, bool) {
 
 // propertyAssignment is one Harbor* property assignment.
 type propertyAssignment struct {
-	name  string
-	value string
-	line  int
+	name      string
+	value     string
+	condition string
+	line      int
 }
 
 // properties is every Harbor* property assignment in one file.
@@ -455,8 +469,16 @@ func properties(text string) []propertyAssignment {
 		if closingTag != "</"+name {
 			continue
 		}
+		condition := ""
+		if cm := conditionRe.FindStringSubmatch(masked[match[0]:match[1]]); cm != nil {
+			if cm[1] != "" {
+				condition = cm[1]
+			} else {
+				condition = cm[2]
+			}
+		}
 		line := strings.Count(masked[:match[0]], "\n") + 1
-		found = append(found, propertyAssignment{name: name, value: value, line: line})
+		found = append(found, propertyAssignment{name: name, value: value, condition: condition, line: line})
 	}
 	return found
 }
@@ -474,6 +496,9 @@ func analyse(root string, table *scopeTable) (census, []finding) {
 		families[item.id] = item
 		familyOrder = append(familyOrder, item.id)
 		knownProperties[item.property] = true
+		if item.projectsProperty != "" {
+			knownProperties[item.projectsProperty] = true
+		}
 	}
 
 	// What the tree says: where each family is declared, what each scope
@@ -484,8 +509,16 @@ func analyse(root string, table *scopeTable) (census, []finding) {
 		declarations[id] = map[string]packageReference{}
 	}
 	switches := map[string]map[string]propertyAssignment{}
+	assignments := map[string]map[string][]propertyAssignment{}
 	referenced := map[string][]string{}
 	pins := map[string]bool{}
+	projectByName := map[string][]string{}
+	for _, relative := range files {
+		if strings.HasSuffix(relative, ".csproj") {
+			name := strings.TrimSuffix(filepath.Base(relative), ".csproj")
+			projectByName[name] = append(projectByName[name], relative)
+		}
+	}
 
 	for _, relative := range files {
 		path := filepath.Join(root, relative)
@@ -544,7 +577,11 @@ func analyse(root string, table *scopeTable) (census, []finding) {
 				if switches[relative] == nil {
 					switches[relative] = map[string]propertyAssignment{}
 				}
+				if assignments[relative] == nil {
+					assignments[relative] = map[string][]propertyAssignment{}
+				}
 				switches[relative][assignment.name] = assignment
+				assignments[relative][assignment.name] = append(assignments[relative][assignment.name], assignment)
 				if !knownProperties[assignment.name] {
 					findings = append(findings, finding{
 						rule: "ORPHAN-SWITCH",
@@ -623,6 +660,11 @@ func analyse(root string, table *scopeTable) (census, []finding) {
 			continue
 		}
 
+		if len(entry.projects) > 0 {
+			validateProjectScope(root, entry, assignments, projectByName, &findings)
+			continue
+		}
+
 		derived := deriveScopes(entry, declarations[id], switches, &findings)
 		declaredScopes := append([]string{}, entry.scopes...)
 		sort.Strings(declaredScopes)
@@ -645,6 +687,151 @@ func analyse(root string, table *scopeTable) (census, []finding) {
 		families: len(families),
 		scopes:   len(table.trees),
 	}, findings
+}
+
+// validateProjectScope checks a family whose scope is a project allowlist
+// instead of a set of trees: the allowlist in props must equal the table,
+// the default switch must consult it, every named project must exist, the
+// scopes must be the trees those projects live in, and no excluded product
+// project may already use the DI API surface the analyzer exists to check.
+func validateProjectScope(root string, entry family,
+	assignments map[string]map[string][]propertyAssignment,
+	projectByName map[string][]string,
+	findings *[]finding) {
+	if entry.projectsProperty == "" {
+		*findings = append(*findings, finding{
+			rule:   "PROJECT-DRIFT",
+			path:   "tools/analyzer-scope.json",
+			detail: fmt.Sprintf("%s declares projects but no projects_property naming the props allowlist", entry.id),
+		})
+		return
+	}
+
+	allowlist := assignments[rootProps][entry.projectsProperty]
+	if len(allowlist) == 0 {
+		*findings = append(*findings, finding{
+			rule:   "PROJECT-DRIFT",
+			path:   rootProps,
+			detail: fmt.Sprintf("%s is not set in %s; the project allowlist for %s has no source in the tree",
+				entry.projectsProperty, rootProps, entry.id),
+		})
+	} else {
+		derived := parseProjectList(allowlist[len(allowlist)-1].value)
+		declared := append([]string{}, entry.projects...)
+		sort.Strings(derived)
+		sort.Strings(declared)
+		if !sameStrings(derived, declared) {
+			*findings = append(*findings, finding{
+				rule:   "PROJECT-DRIFT",
+				path:   "tools/analyzer-scope.json",
+				detail: fmt.Sprintf("%s props allowlist %v but the table says %v",
+					entry.id, derived, declared),
+			})
+		}
+	}
+
+	switchAssignments := assignments[rootProps][entry.property]
+	allowlistOn := false
+	fallbackOff := false
+	for _, assignment := range switchAssignments {
+		if assignment.value == "on" &&
+			strings.Contains(assignment.condition, entry.projectsProperty) &&
+			strings.Contains(assignment.condition, "MSBuildProjectName") {
+			allowlistOn = true
+		}
+		if assignment.value == "off" {
+			fallbackOff = true
+		}
+	}
+	if !allowlistOn || !fallbackOff {
+		*findings = append(*findings, finding{
+			rule:   "PROJECT-DRIFT",
+			path:   rootProps,
+			detail: fmt.Sprintf("%s default must be allowlist-driven: an on assignment whose condition tests %s against $(MSBuildProjectName), plus an off fallback",
+				entry.property, entry.projectsProperty),
+		})
+	}
+
+	trees := map[string]bool{}
+	for _, name := range entry.projects {
+		rels := projectByName[name]
+		if len(rels) == 0 {
+			*findings = append(*findings, finding{
+				rule:   "UNKNOWN-PROJECT",
+				path:   "tools/analyzer-scope.json",
+				detail: fmt.Sprintf("%s names project %s, which has no .csproj in the tree", entry.id, name),
+			})
+			continue
+		}
+		for _, rel := range rels {
+			trees[treeOf(rel)] = true
+		}
+	}
+	var derivedTrees []string
+	for tree := range trees {
+		derivedTrees = append(derivedTrees, tree)
+	}
+	sort.Strings(derivedTrees)
+	declaredScopes := append([]string{}, entry.scopes...)
+	sort.Strings(declaredScopes)
+	if !sameStrings(derivedTrees, declaredScopes) {
+		*findings = append(*findings, finding{
+			rule: "SCOPE-DRIFT",
+			path: "tools/analyzer-scope.json",
+			detail: fmt.Sprintf("%s projects span trees %v but the table says %v",
+				entry.id, derivedTrees, declaredScopes),
+		})
+	}
+
+	if entry.surfaceScan == "di" {
+		scanExcludedDIProjects(root, entry, projectByName, findings)
+	}
+}
+
+func parseProjectList(value string) []string {
+	var projects []string
+	for _, item := range strings.Split(value, ";") {
+		trimmed := strings.TrimSpace(item)
+		if trimmed != "" {
+			projects = append(projects, trimmed)
+		}
+	}
+	return projects
+}
+
+func scanExcludedDIProjects(root string, entry family, projectByName map[string][]string, findings *[]finding) {
+	allowed := map[string]bool{}
+	for _, name := range entry.projects {
+		allowed[name] = true
+	}
+	var names []string
+	for name := range projectByName {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if allowed[name] {
+			continue
+		}
+		for _, rel := range projectByName[name] {
+			if !strings.HasPrefix(rel, "src/") && !strings.HasPrefix(rel, "apps/") {
+				continue
+			}
+			directory := filepath.Dir(filepath.Join(root, rel))
+			hit, ok := findDISurface(root, directory)
+			if !ok {
+				continue
+			}
+			*findings = append(*findings, finding{
+				rule: "DI-SURFACE",
+				path: hit.path,
+				line: hit.line,
+				detail: fmt.Sprintf("excluded project %s uses DI API symbol %q at %s:%d; add %s to the %s allowlist (%s in Directory.Build.props and the projects list in tools/analyzer-scope.json), or remove the DI usage",
+					name, hit.symbol, hit.path, hit.line, name, entry.id, entry.projectsProperty),
+			})
+			break
+		}
+	}
 }
 
 // sameStrings is the python list equality.

@@ -8,27 +8,23 @@
     Blazor, Maui). These are the only projects that wire up the DI container,
     so they are the only projects that need Excubo's [Exposes] validation.
 
-    The DI lifetime analyzer (DependencyInjection.Lifetime.Analyzers) is added
-    solution-wide in /Directory.Build.props because captive dependency and
-    lifetime mismatch detection is valuable everywhere (libraries can declare
-    Singleton types too).
+    The DI lifetime analyzer (DependencyInjection.Lifetime.Analyzers) is
+    enabled per project by the central HarborAnalyzerDiLifetimeProjects
+    allowlist in /Directory.Build.props; apps/Harbor.App.Cli is in that list,
+    and projects outside it do not carry the analyzer.
 
     Excubo.Analyzers.Annotations provides the [Exposes(typeof(T))] attribute.
     Excubo.Analyzers.DependencyInjectionValidation is the analyzer that enforces it.
   -->
 
   <!--
-    THE ANALYZER SCOPE OF THIS TREE (issue #1801) — the same four families
-    as src/, for the same reasons. BEFORE the import: the root file
-    evaluates every analyzer PackageReference's Condition while it is read,
-    so a property set after the import would come too late. The scope
-    table is tools/analyzer-scope.json; the gate over it is
-    tools/check-analyzer-scope.py.
+    THE ANALYZER SCOPE OF THIS TREE (issue #1801). This tree states no
+    analyzer-family override of its own: AsyncFixer is off everywhere, and
+    DI Lifetime is enabled only for the projects named in the root
+    Directory.Build.props allowlist (Harbor.App.Cli is one of them). The
+    scope table is tools/analyzer-scope.json; the gate over it is
+    check-analyzer-scope.
   -->
-  <PropertyGroup>
-    <HarborAnalyzerAsyncFixer>on</HarborAnalyzerAsyncFixer>
-    <HarborAnalyzerDiLifetime>on</HarborAnalyzerDiLifetime>
-  </PropertyGroup>
 
   <!--
     Imported by RELATIVE path, not by the GetPathOfFileAbove function: MSBuild
