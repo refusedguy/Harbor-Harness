@@ -156,6 +156,20 @@ on:
         description: 'Plant a compile error in a project the build-output cache holds, and require the compiled-tree gate to catch it (issue #2139)'
         type: boolean
         default: false
+      # The issue #2100/#2107 diagnostics used to run on every cached build.
+      # The pre-compile MSBuild verdict built one project and rewrote
+      # restored outputs, which made the following compile rebuild its
+      # dependents even when no source changed. The compiled-tree gate is
+      # the durable check; keep the diagnostics available on request.
+      build_diagnostics:
+        description: >-
+          Run the issue #2100/#2107 build diagnostics in the `build` job
+          (restored-tree dump, pre-compile MSBuild verdict, and post-compile
+          rebuilt/produced dumps). Off by default: the pre-compile build
+          mutates restored outputs, and every run already checks the
+          compiled tree.
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -193,6 +207,13 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
+          # On a push, compare the pushed commit against the branch tip
+          # before the push. Without `base`, paths-filter walks the merge-base
+          # with `master`, so every dev push paid a master..dev diff (72-104 s).
+          # On pull_request the action ignores `base` and uses the PR API;
+          # on workflow_dispatch an empty `base` keeps the default-branch
+          # comparison it had before.
+          base: ${{ github.event_name == 'push' && github.event.before || '' }}
           filters: |
             dotnet:
               - 'src/**'
@@ -1411,7 +1432,7 @@ jobs:
       #   @(Analyzer)                  the analyzer assemblies in the NuGet folder
       #   @(ReferencePathWithRefAssemblies)  the references, the project ones in bin/
       - name: "DIAGNOSTIC: the restored tree, file by file"
-        if: steps.cache-restore.outputs.cache-matched-key != ''
+        if: inputs.build_diagnostics == true && steps.cache-restore.outputs.cache-matched-key != ''
         shell: bash
         run: |
           set -uo pipefail
@@ -1464,7 +1485,7 @@ jobs:
       # files are newer than the stamped outputs? MSBuild compares the newest
       # input against the oldest output, so the answer is a list of files.
       - name: "DIAGNOSTIC: MSBuild's own verdict for one project"
-        if: steps.cache-restore.outputs.cache-matched-key != ''
+        if: inputs.build_diagnostics == true && steps.cache-restore.outputs.cache-matched-key != ''
         shell: bash
         run: |
           set -uo pipefail
@@ -1489,6 +1510,8 @@ jobs:
           dotnet build "$p/Harbor.Abstractions.Contracts.csproj" \
             -c Release --no-restore -v:detailed -m:1 -nologo \
             -p:SolutionDir="$GITHUB_WORKSPACE/" \
+            -p:HarborReferenceTrimmer=true \
+            -p:GenerateDocumentationFile=true \
             -p:BuildProjectReferences=false 2>&1 \
             | grep -B 1 -A 4 'Building target\|Skipping target' | head -60 || true
           echo "=== the generated editorconfig AFTER the build ==="
@@ -1545,14 +1568,18 @@ jobs:
       # Without it there is no file logger at all, so the ordinary local
       # build writes nothing.
       #
-      # The analyzer is switched on only when the `refs` path filter says a
-      # source, project, package or solution input moved; workflow/gate-only
-      # PRs still compile, but cannot change a project reference, so they do
-      # not pay for the analyzer or its follow-up gate.
+      # The analyzer stays ON for every compile, not only when the `refs` path
+      # filter says a reference input moved. `HarborReferenceTrimmer` is a
+      # GLOBAL property that decides whether Directory.Build.props adds the
+      # PackageReference, so toggling it off changed the restored package
+      # graph of 113/119 projects against a cache entry built with it on and
+      # forced a full rebuild on workflow-only PRs (#4345, run 51909837824).
+      # RT codes are demoted to warnings by WarningsNotAsErrors, and the
+      # coverage/gate steps below still run only when `refs` is true.
       - name: Build solution via Fallout (Release, zero warnings, docs, deterministic)
         id: compile
         env:
-          HarborReferenceTrimmer: ${{ (github.event_name == 'workflow_dispatch' || needs.changes.outputs.refs == 'true') && 'true' || 'false' }}
+          HarborReferenceTrimmer: 'true'
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
@@ -1586,7 +1613,7 @@ jobs:
       # allowed to move the sources around, and the build start is a fact it
       # cannot reach.
       - name: "DIAGNOSTIC: how many projects the compile rebuilt"
-        if: always() && steps.cache-restore.outputs.cache-matched-key != ''
+        if: always() && inputs.build_diagnostics == true && steps.cache-restore.outputs.cache-matched-key != ''
         shell: bash
         run: |
           set -uo pipefail
@@ -1744,7 +1771,7 @@ jobs:
 
 
       - name: "DIAGNOSTIC: what the compile produced"
-        if: always() && steps.cache-restore.outputs.cache-matched-key != ''
+        if: always() && inputs.build_diagnostics == true && steps.cache-restore.outputs.cache-matched-key != ''
         shell: bash
         run: |
           set -uo pipefail
@@ -3550,8 +3577,12 @@ jobs:
     # job list, not just the colours: on a PR where `aot-publish` is SKIPPED,
     # the AOT signal is not in the PR at all, and the merge into dev/master
     # is what produces it. That run is the one to look at.
+    # On a push to dev/master the job runs even when the pushed commit did
+    # not touch the `dotnet` filter: the release guarantee is every push, not
+    # every push whose diff happens to include src/. Pull requests still need
+    # both `dotnet` and `aot`.
     if: >-
-      (needs.changes.outputs.dotnet == 'true' || github.event_name == 'workflow_dispatch') &&
+      (needs.changes.outputs.dotnet == 'true' || github.event_name != 'pull_request') &&
       github.actor != 'dependabot[bot]' &&
       (needs.changes.outputs.aot == 'true' || github.event_name != 'pull_request')
     runs-on: ubuntu-latest
