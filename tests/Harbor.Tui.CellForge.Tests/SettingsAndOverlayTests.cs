@@ -293,11 +293,9 @@ public class SettingsAndOverlayTests
     public async Task SessionPicker_GroupsByPinnedTodayEarlier_AndInvokesCallback()
     {
         var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
-        var picker = new SessionPickerOverlay
-        {
-            Clock = () => now,
-            Scope = SessionListScope.AllProjects,
-        };
+        var picker = new SessionPickerOverlay();
+        picker.State.Clock = () => now;
+        picker.State.Scope = SessionListScope.AllProjects;
         SessionPickerEntry? opened = null;
         picker.OnOpen = entry => opened = entry;
         picker.Show([
@@ -307,10 +305,10 @@ public class SettingsAndOverlayTests
             new SessionPickerEntry("s4", "Earlier", "/repo/a", "m", false, LastActivityAt: now.AddDays(-4)),
         ]);
 
-        await Assert.That(picker.Groups[0]).IsEqualTo("Pinned");
-        await Assert.That(picker.Groups[1]).IsEqualTo("Today");
-        await Assert.That(picker.Groups[2]).IsEqualTo("Earlier");
-        await Assert.That(picker.TryGetSelected(out SessionPickerEntry first)).IsTrue();
+        await Assert.That(picker.State.Groups[0]).IsEqualTo("Pinned");
+        await Assert.That(picker.State.Groups[1]).IsEqualTo("Today");
+        await Assert.That(picker.State.Groups[2]).IsEqualTo("Earlier");
+        await Assert.That(picker.State.TryGetSelected(out SessionPickerEntry first)).IsTrue();
         await Assert.That(first.Title).IsEqualTo("Pinned old");
 
         var buffer = TestRender.Buffer(100, 24);
@@ -333,7 +331,8 @@ public class SettingsAndOverlayTests
     public async Task SessionPicker_ShowsCurrentMarkerStatusAgePreviewAndHints()
     {
         var now = new DateTimeOffset(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
-        var picker = new SessionPickerOverlay { Clock = () => now };
+        var picker = new SessionPickerOverlay();
+        picker.State.Clock = () => now;
         picker.Show([
             new SessionPickerEntry(
                 "s1", "Fix login", "/repo/alpha", "abc12345", IsActive: true,
@@ -383,10 +382,10 @@ public class SettingsAndOverlayTests
         await Assert.That(firstPreview).Contains("main (dirty)");
         await Assert.That(firstPreview).Contains("messages  12 · 120 tokens");
 
-        await Assert.That(SessionPickerOverlay.FormatAge(now.AddSeconds(-20), now)).IsEqualTo("just now");
-        await Assert.That(SessionPickerOverlay.FormatAge(now.AddMinutes(-5), now)).IsEqualTo("5m ago");
-        await Assert.That(SessionPickerOverlay.FormatAge(now.AddHours(-3), now)).IsEqualTo("3h ago");
-        await Assert.That(SessionPickerOverlay.FormatAge(now.AddDays(-2), now)).IsEqualTo("2d ago");
+        await Assert.That(SessionRowProjection.FormatAge(now.AddSeconds(-20), now)).IsEqualTo("just now");
+        await Assert.That(SessionRowProjection.FormatAge(now.AddMinutes(-5), now)).IsEqualTo("5m ago");
+        await Assert.That(SessionRowProjection.FormatAge(now.AddHours(-3), now)).IsEqualTo("3h ago");
+        await Assert.That(SessionRowProjection.FormatAge(now.AddDays(-2), now)).IsEqualTo("2d ago");
     }
 
     [Test]
@@ -404,14 +403,12 @@ public class SettingsAndOverlayTests
                 $"m{i:00}", $"Many {i:00}", "/repo/many", LastActivityAt: now.AddMinutes(-(i + 1))));
         }
 
-        var picker = new SessionPickerOverlay
-        {
-            Clock = () => now,
-            Scope = SessionListScope.AllProjects,
-        };
+        var picker = new SessionPickerOverlay();
+        picker.State.Clock = () => now;
+        picker.State.Scope = SessionListScope.AllProjects;
         picker.Show(entries);
-        await Assert.That(picker.Groups[0]).IsEqualTo("Today");
-        await Assert.That(picker.Groups[1]).IsEqualTo("Earlier");
+        await Assert.That(picker.State.Groups[0]).IsEqualTo("Today");
+        await Assert.That(picker.State.Groups[1]).IsEqualTo("Earlier");
 
         var buffer = TestRender.Buffer(90, 14);
         var viewport = new Rect(0, 0, 90, 14);
