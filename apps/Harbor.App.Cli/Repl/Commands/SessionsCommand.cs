@@ -16,7 +16,7 @@ internal sealed class SessionsCommand : IReplCommand
     public string Group => "Sessions";
     public string? Shortcut => "Ctrl+X s";
 
-    public Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
+    public async Task ExecuteAsync(ReplCommandContext ctx, CancellationToken ct)
     {
         Ensure.NotNull(ctx);
         var host = ctx.Host;
@@ -24,7 +24,13 @@ internal sealed class SessionsCommand : IReplCommand
         {
             host.Bridge.AppendSystemLine("⇄ переключение недоступно: хост без хранилища сессий");
             host.WakeUp();
-            return Task.CompletedTask;
+            return;
+        }
+
+        if (host is ISessionPickerHost)
+        {
+            await ShowSwitchListAsync(host, ct).ConfigureAwait(false);
+            return;
         }
 
         host.Palette.PushFrame(new PaletteFrame(
@@ -38,7 +44,6 @@ internal sealed class SessionsCommand : IReplCommand
             },
             OnCommitAsync: (item, frameCt) => HandleMenuAsync(host, item, frameCt)));
         host.WakeUp();
-        return Task.CompletedTask;
     }
 
     private static async Task HandleMenuAsync(IReplHost host, CommandItem item, CancellationToken ct)

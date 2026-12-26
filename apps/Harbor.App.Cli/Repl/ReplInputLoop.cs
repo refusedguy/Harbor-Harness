@@ -676,6 +676,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
                     break;
                 }
 
+                if (host.SessionPicker.Visible)
+                {
+                    if (evt.Mouse.Button == MouseButton.Left
+                        && host.SessionPicker.TryHandleMouse(evt.Mouse.Column, evt.Mouse.Row))
+                    {
+                        host._wake.Writer.TryWrite(null);
+                    }
+
+                    break;
+                }
+
                 if (host.ContextBreakdown.Visible)
                 {
                     host.CloseContextBreakdown();
@@ -970,6 +981,7 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
 
         if (host.SessionPicker.Visible)
         {
+            host.SessionPicker.AgentBusy = host.Agent.IsRunning();
             if (host.SessionPicker.HandleKey(key))
             {
                 host._wake.Writer.TryWrite(null);
@@ -1248,6 +1260,17 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (host.Screen.SetupChecklist.Visible)
         {
             _ = host.Setup.HandleKey(key);
+            host._wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (key.EventType == KeyEventType.Press
+            && key.Key == KeyCode.Char
+            && (key.Character.Value is 's' or 'S')
+            && (key.Modifiers == KeyModifiers.Ctrl
+                || key.Modifiers == (KeyModifiers.Ctrl | KeyModifiers.Shift)))
+        {
+            await SessionsCommand.ShowSwitchListAsync(host, ct).ConfigureAwait(false);
             host._wake.Writer.TryWrite(null);
             return;
         }

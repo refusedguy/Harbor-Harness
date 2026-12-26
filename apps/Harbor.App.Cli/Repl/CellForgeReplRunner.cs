@@ -573,6 +573,7 @@ internal sealed class CellForgeReplRunner(
     private MascotQuips? _mascotQuips;
     private SessionPickerOverlay? _sessionPicker;
     private SessionPickerOverlayLayer? _sessionPickerLayer;
+    private readonly HashSet<string> _pinnedSessionIds = new(StringComparer.Ordinal);
 
     private FilePickerView? _filePicker;
     private FilePickerOverlayLayer? _filePickerLayer;
@@ -1327,7 +1328,45 @@ internal sealed class CellForgeReplRunner(
         picker.OnOpen = entry => TaskFireAndForget.Forget(
             Sessions.SwitchToSessionAsync(entry.SessionId, CancellationToken.None),
             ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnRename = (entry, title) => TaskFireAndForget.Forget(
+            Sessions.RenameSessionAsync(entry.SessionId, title, CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnDelete = entry => TaskFireAndForget.Forget(
+            Sessions.DeleteSessionAsync(entry, CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnNew = () => TaskFireAndForget.Forget(
+            Sessions.CreateSessionFromPickerAsync(CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnRetry = () => TaskFireAndForget.Forget(
+            Sessions.TryOpenSessionPickerAsync(CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnPreviewRequested = entry => TaskFireAndForget.Forget(
+            Sessions.LoadSessionPreviewAsync(entry, CancellationToken.None),
+            ex => CellForgeReplRunnerLog.SessionPickerOpenFailed(core.Logger, ex));
+        picker.OnPin = entry =>
+        {
+            ToggleSessionPin(entry.SessionId);
+            _replStore.DamageAll();
+            _wake.Writer.TryWrite(null);
+        };
         return picker;
+    }
+
+    internal bool IsAwaitingApproval => _status.Mode == StatusBarMode.AwaitingApproval;
+
+    internal bool IsSessionPinned(string sessionId) => _pinnedSessionIds.Contains(sessionId);
+
+    internal void ToggleSessionPin(string sessionId)
+    {
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            return;
+        }
+
+        if (!_pinnedSessionIds.Remove(sessionId))
+        {
+            _pinnedSessionIds.Add(sessionId);
+        }
     }
 
     internal void OpenSettings()
@@ -1713,45 +1752,119 @@ internal sealed class CellForgeReplRunner(
             ?? sidebar.SessionId
             ?? sessionModel.Id;
         var sessions = new List<ShellSessionRow>();
-        ImmutableArray<SessionInfo> storeSessions = _replStore.State.Chat.Sessions;
-        IReadOnlyList<SessionInfo>? source = storeSessions.Length > 0
-            ? (IReadOnlyList<SessionInfo>)storeSessions
-            : sidebar.Sessions;
-        if (source is { Count: > 0 })
+        TabStripState strip = _replStore.State.Chat.TabStrip;
+        bool running = core.Agent.IsRunning();
+        bool awaiting = _status.Mode == StatusBarMode.AwaitingApproval;
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        IReadOnlyList<Session> listed = Sessions.LastListedSessions;
+        if (listed.Count > 0)
         {
-            for (int i = 0; i < source.Count; i++)
+            for (int i = 0; i < listed.Count; i++)
             {
-                SessionInfo session = source[i];
-                if (session.IsSubagent)
+                Session session = listed[i];
+                if (session.IsSubagent())
                 {
                     continue;
                 }
 
-                sessions.Add(new ShellSessionRow(
-                    session.SessionId.Value,
-                    string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title,
-                    FormatShellAge(session.LastActivityAt),
-                    string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal) ? "●" : string.Empty,
-                    string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal)));
+                bool active = string.Equals(session.Id, activeId, StringComparison.Ordinal);
+                string model = $"{session.ProviderId}/{session.Model}";
+                if (_shellQuery.Length > 0
+                    && !SessionRowProjection.MatchesQuery(
+                        session.Title,
+                        session.Id,
+                        session.Directory,
+                        model,
+                        string.Empty,
+                        session.Agent,
+                        session.GitBranch ?? string.Empty,
+                        _shellQuery))
+                {
+                    continue;
+                }
+
+                bool unread = strip.Find(SessionId.Create(session.Id))?.HasUnread == true;
+                SessionPickerStatus status = SessionRowProjection.ResolveStatus(
+                    session.Status,
+                    active,
+                    running,
+                    awaiting,
+                    unread);
+                sessions.Add(SessionRowProjection.CreateShellRow(
+                    session,
+                    active,
+                    _pinnedSessionIds.Contains(session.Id),
+                    status,
+                    now));
+            }
+        }
+        else
+        {
+            ImmutableArray<SessionInfo> storeSessions = _replStore.State.Chat.Sessions;
+            IReadOnlyList<SessionInfo>? source = storeSessions.Length > 0
+                ? (IReadOnlyList<SessionInfo>)storeSessions
+                : sidebar.Sessions;
+            if (source is { Count: > 0 })
+            {
+                for (int i = 0; i < source.Count; i++)
+                {
+                    SessionInfo session = source[i];
+                    if (session.IsSubagent)
+                    {
+                        continue;
+                    }
+
+                    string title = string.IsNullOrWhiteSpace(session.Title) ? "(untitled)" : session.Title;
+                    if (_shellQuery.Length > 0
+                        && !SessionRowProjection.MatchesQuery(
+                            title,
+                            session.SessionId.Value,
+                            string.Empty,
+                            string.Empty,
+                            string.Empty,
+                            string.Empty,
+                            string.Empty,
+                            _shellQuery))
+                    {
+                        continue;
+                    }
+
+                    bool active = string.Equals(session.SessionId.Value, activeId, StringComparison.Ordinal);
+                    bool unread = strip.Find(session.SessionId)?.HasUnread == true;
+                    SessionPickerStatus status = active && awaiting
+                        ? SessionPickerStatus.Permission
+                        : active && running
+                            ? SessionPickerStatus.Running
+                            : unread
+                                ? SessionPickerStatus.Unread
+                                : SessionPickerStatus.None;
+                    sessions.Add(new ShellSessionRow(
+                        session.SessionId.Value,
+                        title,
+                        SessionRowProjection.FormatCompactAge(session.LastActivityAt, now),
+                        string.Empty,
+                        active,
+                        _pinnedSessionIds.Contains(session.SessionId.Value),
+                        false,
+                        status));
+                }
             }
         }
 
         if (sessions.Count == 0 && !string.IsNullOrEmpty(activeId))
         {
+            SessionPickerStatus activeStatus = awaiting
+                ? SessionPickerStatus.Permission
+                : running
+                    ? SessionPickerStatus.Running
+                    : SessionPickerStatus.None;
             sessions.Add(new ShellSessionRow(
                 activeId,
                 string.IsNullOrWhiteSpace(sidebar.SessionTitle) ? sessionModel.Title : sidebar.SessionTitle,
                 "now",
-                "●",
-                IsActive: true));
-        }
-
-        if (_shellQuery.Length > 0)
-        {
-            string query = _shellQuery;
-            sessions = sessions
-                .Where(row => row.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
+                string.Empty,
+                IsActive: true,
+                StatusKind: activeStatus));
         }
 
         var panels = new List<ShellPanelRow>(3)
@@ -1798,34 +1911,6 @@ internal sealed class CellForgeReplRunner(
             Tabs: tabs,
             IsCompact: ShellChromeConfig.IsNarrow(cols),
             Hint: _shellHint);
-    }
-
-    private static string FormatShellAge(DateTimeOffset at)
-    {
-        if (at == default)
-        {
-            return string.Empty;
-        }
-
-        TimeSpan delta = DateTimeOffset.UtcNow - at;
-        if (delta < TimeSpan.Zero || delta.TotalMinutes < 1)
-        {
-            return "now";
-        }
-
-        if (delta.TotalHours < 1)
-        {
-            return $"{(int)delta.TotalMinutes}m";
-        }
-
-        if (delta.TotalDays < 1)
-        {
-            return $"{(int)delta.TotalHours}h";
-        }
-
-        return delta.TotalDays < 30
-            ? $"{(int)delta.TotalDays}d"
-            : at.ToLocalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     internal void SyncShellChrome(int cols, int rows)
@@ -1904,10 +1989,73 @@ internal sealed class CellForgeReplRunner(
     Task<bool> ISessionPickerHost.TryOpenSessionPickerAsync(CancellationToken ct) =>
         Sessions.TryOpenSessionPickerAsync(ct);
 
+    internal void ShowSessionPickerLoading()
+    {
+        _palette.Hide();
+        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
+        SessionPicker.AgentBusy = core.Agent.IsRunning();
+        SessionPicker.ShowLoading();
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void ShowSessionPickerError(string error)
+    {
+        _palette.Hide();
+        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
+        SessionPicker.AgentBusy = core.Agent.IsRunning();
+        SessionPicker.ShowError(error);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
     internal void ShowSessionPicker(IReadOnlyList<SessionPickerEntry> entries)
     {
         _palette.Hide();
-        SessionPicker.Show(entries);
+        SessionPicker.CurrentProjectDirectory = sessionModel.Directory ?? string.Empty;
+        SessionPicker.AgentBusy = core.Agent.IsRunning();
+        if (SessionPicker.Visible && !SessionPicker.IsLoading && !SessionPicker.IsError)
+        {
+            SessionPicker.UpdateEntries(entries);
+        }
+        else
+        {
+            SessionPicker.Show(entries);
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void UpdateSessionPickerEntries(IReadOnlyList<SessionPickerEntry> entries)
+    {
+        SessionPicker.UpdateEntries(entries);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void SetSessionPickerNotice(string notice)
+    {
+        SessionPicker.SetNotice(notice);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void UpdateSessionPickerPreview(string sessionId, int messageCount, string recentPrompt)
+    {
+        SessionPicker.UpdateEntryPreview(sessionId, messageCount, recentPrompt);
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    internal void HideSessionPicker()
+    {
+        if (!SessionPicker.Visible)
+        {
+            return;
+        }
+
+        SessionPicker.Hide();
         _replStore.DamageAll();
         _wake.Writer.TryWrite(null);
     }

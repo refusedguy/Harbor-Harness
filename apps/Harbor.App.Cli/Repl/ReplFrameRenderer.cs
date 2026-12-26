@@ -590,7 +590,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
 
         if (host.SessionPicker.Visible)
         {
-            host.SessionPickerLayer.Sync(viewport);
+            host.SessionPickerLayer.Sync(fullViewport);
             host.Screen.Tree.Overlays.Push(host.SessionPickerLayer);
         }
         else
