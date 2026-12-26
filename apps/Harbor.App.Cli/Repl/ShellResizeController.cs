@@ -170,7 +170,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
 
             _panelResizeWidth = panelWidth;
             _panelPreviewWidth = panelWidth;
-            host.SyncShellChrome(panelCols, panelRows);
+            host.Shell.Sync(panelCols, panelRows);
             host.Screen.Tree.Solve(panelCols, panelRows);
             return;
         }
@@ -182,10 +182,10 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             {
                 if (!host.Screen.Shell.Config.ContextCollapsed)
                 {
-                    host.SetContextSidebarCollapsed(true);
+                    host.Shell.SetContextSidebarCollapsed(true);
                     _contextPreviewWidth = 0;
                     _sidebarResizeWidth = ShellChromeConfig.ContextRailWidth;
-                    host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                    host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
                     host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
                 }
 
@@ -199,9 +199,9 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             }
 
             _sidebarResizeWidth = width;
-            host.SetContextSidebarCollapsed(false);
+            host.Shell.SetContextSidebarCollapsed(false);
             _contextPreviewWidth = width;
-            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             return;
         }
@@ -216,10 +216,10 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             {
                 if (!host.Screen.Shell.Collapsed)
                 {
-                    host.SetShellCollapsed(true);
+                    host.Shell.SetCollapsed(true);
                     _shellPreviewWidth = 0;
                     _sidebarResizeWidth = ShellChromeConfig.RailWidth;
-                    host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+                    host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
                     host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
                 }
 
@@ -244,9 +244,9 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             }
 
             _sidebarResizeWidth = width;
-            host.SetShellCollapsed(false);
+            host.Shell.SetCollapsed(false);
             _shellPreviewWidth = width;
-            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             return;
         }
@@ -279,7 +279,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             }
 
             _panelPreviewWidth = 0;
-            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host._wake.Writer.TryWrite(null);
             return;
@@ -299,7 +299,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             }
 
             _contextPreviewWidth = 0;
-            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host.Screen.Tree.Solve(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host._wake.Writer.TryWrite(null);
             return;
@@ -319,7 +319,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
             }
 
             _shellPreviewWidth = 0;
-            host.SyncShellChrome(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
+            host.Shell.Sync(host.ScreenSession.CurrentCols, host.ScreenSession.CurrentRows);
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -345,7 +345,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
         {
             _lastShellBorderCol = -1;
             _lastShellBorderPressMs = long.MinValue;
-            host.ToggleShellCollapsed();
+            host.Shell.ToggleCollapsed();
             return true;
         }
 
@@ -364,7 +364,7 @@ internal sealed class ShellResizeController(CellForgeReplRunner host)
         {
             _lastContextBorderCol = -1;
             _lastContextBorderPressMs = long.MinValue;
-            host.ToggleContextSidebar();
+            host.Shell.ToggleContextSidebar();
             return true;
         }
 

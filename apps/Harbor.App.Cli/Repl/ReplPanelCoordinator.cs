@@ -233,7 +233,7 @@ internal sealed class ReplPanelCoordinator(
                 }
 
                 _shellPanelKeyFocus = false;
-                host._shellHint = $"Panel disabled: {_owner.Registry.Get(closingId)?.Title ?? closingId} · back to chat";
+                host.Shell.Hint = $"Panel disabled: {_owner.Registry.Get(closingId)?.Title ?? closingId} · back to chat";
             }
 
             if (_lastShellPanelId is { } last && !next.IsPanelEnabled(last))
@@ -374,12 +374,11 @@ internal sealed class ReplPanelCoordinator(
             host._replStore.Dispatch(new AppMsg.FocusPanel(active.Id));
         }
 
-        host._shellSidebarFocused = false;
-        host._shellSearchFocused = false;
+        host.Shell.ClearSidebarFocus();
         _shellPanelKeyFocus = true;
         _lastShellPanelId = active.Id;
-        host._shellActiveIcon = "panels";
-        host._shellHint = PanelFocusedHint(active.Title);
+        host.Shell.ActiveIcon = "panels";
+        host.Shell.Hint = PanelFocusedHint(active.Title);
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
         return true;
@@ -394,7 +393,7 @@ internal sealed class ReplPanelCoordinator(
             host._replStore.Dispatch(new AppMsg.FocusPanel(null));
         }
 
-        host._shellHint = string.Empty;
+        host.Shell.Hint = string.Empty;
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
@@ -438,13 +437,13 @@ internal sealed class ReplPanelCoordinator(
         if (active is null)
         {
             _shellPanelKeyFocus = false;
-            host._shellHint = string.Empty;
+            host.Shell.Hint = string.Empty;
             return;
         }
 
         if (ShellPanelFocused)
         {
-            host._shellHint = PanelFocusedHint(active.Title);
+            host.Shell.Hint = PanelFocusedHint(active.Title);
         }
     }
 
@@ -453,14 +452,14 @@ internal sealed class ReplPanelCoordinator(
         IPanelProvider? provider = Registry.Get(panelId);
         if (provider is null)
         {
-            host._shellHint = $"Panel '{panelId}' is not registered";
+            host.Shell.Hint = $"Panel '{panelId}' is not registered";
             host._wake.Writer.TryWrite(null);
             return;
         }
 
         if (!host.SettingsFlow.Current.IsPanelEnabled(panelId))
         {
-            host._shellHint = $"Panel '{panelId}' is disabled · enable it in Settings → Panels";
+            host.Shell.Hint = $"Panel '{panelId}' is disabled · enable it in Settings → Panels";
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -472,9 +471,8 @@ internal sealed class ReplPanelCoordinator(
             _shellPanelKeyFocus = false;
             host._replStore.Dispatch(new AppMsg.TogglePanel(panelId));
             host._replStore.Dispatch(new AppMsg.FocusPanel(null));
-            host._shellHint = $"Panel closed: {provider.Title} · back to chat";
-            host._shellSidebarFocused = false;
-            host._shellSearchFocused = false;
+            host.Shell.Hint = $"Panel closed: {provider.Title} · back to chat";
+            host.Shell.ClearSidebarFocus();
         }
         else
         {
@@ -485,15 +483,13 @@ internal sealed class ReplPanelCoordinator(
 
             host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
             _shellPanelKeyFocus = true;
-            host._shellSidebarFocused = false;
-            host._shellSearchFocused = false;
+            host.Shell.ClearSidebarFocus();
             _lastShellPanelId = panelId;
-            host._shellHint = PanelFocusedHint(provider.Title);
+            host.Shell.Hint = PanelFocusedHint(provider.Title);
         }
 
-        host._shellActiveIcon = "panels";
-        host._shellSelectedIndex = -1;
-        host._shellQuery = string.Empty;
+        host.Shell.ActiveIcon = "panels";
+        host.Shell.ClearSidebarFilter();
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
@@ -508,9 +504,8 @@ internal sealed class ReplPanelCoordinator(
             host._replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
             host._replStore.Dispatch(new AppMsg.FocusPanel(null));
             _shellPanelKeyFocus = false;
-            host._shellHint = $"Panel closed: {active.Title} · back to chat";
-            host._shellSidebarFocused = false;
-            host._shellSearchFocused = false;
+            host.Shell.Hint = $"Panel closed: {active.Title} · back to chat";
+            host.Shell.ClearSidebarFocus();
         }
         else
         {
@@ -542,7 +537,7 @@ internal sealed class ReplPanelCoordinator(
 
             if (target is null)
             {
-                host._shellHint = "No panels enabled";
+                host.Shell.Hint = "No panels enabled";
                 host._wake.Writer.TryWrite(null);
                 return;
             }
@@ -550,7 +545,7 @@ internal sealed class ReplPanelCoordinator(
             OpenShellPanel(target.Id, toggle: false);
         }
 
-        host._shellActiveIcon = "panels";
+        host.Shell.ActiveIcon = "panels";
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
     }
@@ -571,9 +566,8 @@ internal sealed class ReplPanelCoordinator(
         host._replStore.Dispatch(new AppMsg.TogglePanel(active.Id));
         host._replStore.Dispatch(new AppMsg.FocusPanel(null));
         _shellPanelKeyFocus = false;
-        host._shellSidebarFocused = false;
-        host._shellSearchFocused = false;
-        host._shellHint = $"Panel closed: {active.Title} · back to chat";
+        host.Shell.ClearSidebarFocus();
+        host.Shell.Hint = $"Panel closed: {active.Title} · back to chat";
         host._replStore.DamageAll();
         host._wake.Writer.TryWrite(null);
         return true;
@@ -613,11 +607,10 @@ internal sealed class ReplPanelCoordinator(
             if (dock.Providers.Count > 0)
             {
                 host._replStore.Dispatch(new AppMsg.FocusPanel(dock.Providers[0].Id));
-                host._shellSidebarFocused = false;
-                host._shellSearchFocused = false;
+                host.Shell.ClearSidebarFocus();
                 _shellPanelKeyFocus = true;
                 _lastShellPanelId = dock.Providers[0].Id;
-                host._shellHint = PanelFocusedHint(dock.Providers[0].Title);
+                host.Shell.Hint = PanelFocusedHint(dock.Providers[0].Title);
                 host._replStore.DamageAll();
                 host._wake.Writer.TryWrite(null);
             }

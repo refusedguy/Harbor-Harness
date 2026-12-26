@@ -632,7 +632,7 @@ internal sealed class ReplLifecycle(CellForgeReplRunner host)
         SidebarSide side = current.SidebarSide;
         if (mode == SidebarMode.Rail || mode == SidebarMode.Top)
         {
-            // W16 presets are owned by the shell layout in SyncShellChrome.
+            // W16 presets are owned by the shell layout in ReplShellCoordinator.Sync.
             return;
         }
         if (cols == host._sidebarPolicyCols && mode == host._sidebarPolicyMode

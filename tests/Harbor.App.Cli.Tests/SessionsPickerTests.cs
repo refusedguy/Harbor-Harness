@@ -310,7 +310,7 @@ public class SessionsPickerTests
         rig.Runner._replStore.Dispatch(new ChatAppMsg.OpenTab(new SessionTab(SessionId.Create(current.Id), current.Title)));
         rig.Runner._replStore.Dispatch(new ChatAppMsg.MarkTabUnread(SessionId.Create(other.Id)));
         await rig.Runner.Sessions.SyncSessionsToStoreAsync(CancellationToken.None);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
 
         ShellSidebarState state = rig.Screen.ShellSidebar!.ShellState;
         ShellSessionRow currentRow = state.SessionRows.Single(r => r.Id == current.Id);
@@ -330,17 +330,17 @@ public class SessionsPickerTests
 
         rig.TestAgent!.SetRunning(true);
         rig.Runner._replStore.Dispatch(new ChatAppMsg.AgentStarted());
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         ShellSessionRow runningRow = rig.Screen.ShellSidebar.ShellState.SessionRows.Single(r => r.Id == current.Id);
         await Assert.That(runningRow.StatusKind).IsEqualTo(SessionPickerStatus.Running);
 
-        rig.Runner.BeginShellSearch();
+        rig.Runner.Shell.BeginSearch();
         foreach (char c in "special-model")
         {
-            rig.Runner.ShellSearchAppend(c);
+            rig.Runner.Shell.SearchAppend(c);
         }
 
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         ShellSidebarState filtered = rig.Screen.ShellSidebar.ShellState;
         await Assert.That(filtered.SessionRows.Count).IsEqualTo(1);
         await Assert.That(filtered.SessionRows[0].Title).IsEqualTo("Panel layout");

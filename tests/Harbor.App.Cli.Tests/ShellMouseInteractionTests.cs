@@ -40,7 +40,7 @@ public sealed class ShellMouseInteractionTests
 
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
-        rig.Runner.SyncShellChrome(cols, rows);
+        rig.Runner.Shell.Sync(cols, rows);
         rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(cols, rows);
     }

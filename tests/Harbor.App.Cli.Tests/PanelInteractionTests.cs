@@ -34,7 +34,7 @@ public class PanelInteractionTests
 
     private static void Sync(ReplTestRig rig, int cols, int rows)
     {
-        rig.Runner.SyncShellChrome(cols, rows);
+        rig.Runner.Shell.Sync(cols, rows);
         rig.Runner.Panels.SyncPanelDock();
         rig.Screen.Tree.Solve(cols, rows);
     }
@@ -49,7 +49,7 @@ public class PanelInteractionTests
         var providers = rig.Runner.Panels.Registry.All;
         var expected = providers.ToDictionary(p => p.Id, p => p.Title, StringComparer.Ordinal);
 
-        ShellSidebarState sidebar = rig.Runner.BuildShellSidebarState();
+        ShellSidebarState sidebar = rig.Runner.Shell.BuildSidebarState();
         await Assert.That(sidebar.PanelRows.Count).IsEqualTo(0);
         var sidebarArt = new StringBuilder();
         var sidebarBuffer = TestRender.Buffer(cols, rows);
@@ -334,9 +334,9 @@ public class PanelInteractionTests
         Sync(rig, cols, rows);
 
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
+        await Assert.That(rig.Runner.Shell.SidebarFocused).IsTrue();
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        await Assert.That(rig.Runner.ShellSidebarFocused).IsFalse();
+        await Assert.That(rig.Runner.Shell.SidebarFocused).IsFalse();
         await Assert.That(rig.Runner.Panels.ShellPanelFocused).IsTrue();
 
         await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);

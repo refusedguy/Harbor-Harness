@@ -287,7 +287,7 @@ internal sealed class ReplFrameRenderer(CellForgeReplRunner host)
             host.Screen.Shell.SetWelcomeSidebarHidden(false);
         }
 
-        host.SyncShellChrome(cols, rows);
+        host.Shell.Sync(cols, rows);
         host.Panels.SyncShellPanelDockIfNeeded(cols, rows);
         // Issue #389: claim the strip's rows before the solve, so it is part of
         // this frame's layout rather than a post-paint overlay, and so a resize

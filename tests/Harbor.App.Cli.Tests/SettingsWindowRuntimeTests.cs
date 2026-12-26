@@ -239,7 +239,7 @@ public class SettingsWindowRuntimeTests
             cols: 108,
             rows: 34,
             shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
 
         SettingsWindow window = OpenSettings(rig);
@@ -256,7 +256,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShellPreset).IsEqualTo("right");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Always);
         await Assert.That(rig.Screen.Shell.Config.Side).IsEqualTo(SidebarSide.Right);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
         await Assert.That(rig.Screen.ShellSidebar.Rect.X).IsEqualTo(108 - ShellChromeConfig.DefaultWidth);
@@ -267,7 +267,7 @@ public class SettingsWindowRuntimeTests
         // Presets keep the explicit global panel placement.
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Top);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsFalse();
         await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
@@ -275,7 +275,7 @@ public class SettingsWindowRuntimeTests
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // top -> rail
         await Assert.That(configStore.Current.Settings.SidebarMode).IsEqualTo("rail");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Rail);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.RailWidth);
@@ -287,7 +287,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.ShowSidebar).IsFalse();
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Hidden);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsFalse();
         await Assert.That(rig.Screen.Header!.IsVisible).IsTrue();
@@ -299,7 +299,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.ShowSidebar).IsTrue();
         await Assert.That(configStore.Current.Settings.PanelsPlacement).IsEqualTo("dock");
         await Assert.That(rig.Screen.Shell.Config.Mode).IsEqualTo(SidebarMode.Always);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar!.IsVisible).IsTrue();
         await Assert.That(rig.Screen.ShellSidebar.Rect.Width).IsEqualTo(ShellChromeConfig.DefaultWidth);
@@ -311,7 +311,7 @@ public class SettingsWindowRuntimeTests
         await Assert.That(configStore.Current.Settings.SidebarSide).IsEqualTo("right");
         await Assert.That(rig.Runner.SettingsFlow.Controller.Current.ShellPreset).IsEqualTo("right");
         await Assert.That(rig.Screen.Shell.Config.Side).IsEqualTo(SidebarSide.Right);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
         await Assert.That(rig.Screen.ShellSidebar.Rect.X).IsEqualTo(108 - 28);
         _ = window.HandleKey(KeyEvent.Simple(KeyCode.Right)); // right -> left
@@ -331,7 +331,7 @@ public class SettingsWindowRuntimeTests
             cols: 108,
             rows: 34,
             shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         rig.Screen.Tree.Solve(108, 34);
 
         SettingsWindow window = OpenSettings(rig);
@@ -379,7 +379,7 @@ public class SettingsWindowRuntimeTests
             cols: 140,
             rows: 40,
             shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(140, 40);
+        rig.Runner.Shell.Sync(140, 40);
         rig.Screen.Tree.Solve(140, 40);
         rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         rig.Runner.Panels.SyncPanelDock();
@@ -458,7 +458,7 @@ public class SettingsWindowRuntimeTests
             cols: 140,
             rows: 40,
             shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(140, 40);
+        rig.Runner.Shell.Sync(140, 40);
         rig.Screen.Tree.Solve(140, 40);
 
         SettingsWindow window = OpenSettings(rig);
@@ -496,7 +496,7 @@ public class SettingsWindowRuntimeTests
     public async Task SettingsWindow_PlacementChangeReattachesActivePanelLive()
     {
         using var rig = ReplTestRig.Create(cols: 140, rows: 40, shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(140, 40);
+        rig.Runner.Shell.Sync(140, 40);
         rig.Screen.Tree.Solve(140, 40);
         rig.Runner.Panels.OpenShellPanel("diagnostics", toggle: false);
         rig.Runner.Panels.SyncPanelDock();

@@ -274,7 +274,7 @@ public class ReplSettingsFlowTests
     public async Task SettingsFlow_AppliesLiveHintsVimTokenModeAndSidebarThroughControllerChanges()
     {
         using var rig = ReplTestRig.Create(cols: 108, rows: 34, shell: ShellChromeConfig.Default);
-        rig.Runner.SyncShellChrome(108, 34);
+        rig.Runner.Shell.Sync(108, 34);
         _ = rig.Runner.Overlays.ModelPicker.Overlay;
         _ = rig.Runner.Overlays.SessionPicker.Overlay;
         ReplSettingsFlow flow = rig.Runner.SettingsFlow;
