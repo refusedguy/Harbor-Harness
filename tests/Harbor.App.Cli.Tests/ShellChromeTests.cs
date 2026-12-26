@@ -83,6 +83,10 @@ public class ShellChromeTests
             await Assert.That(legacy.SidebarWidth).IsEqualTo(42);
             await Assert.That(legacy.ToShellChrome().UsesShellChrome).IsFalse();
 
+            // Legacy "sidebar" placement maps to Auto.
+            await File.WriteAllTextAsync(path, """{"settings":{"panelsPlacement":"sidebar"}}""");
+            await Assert.That(store.Load().Value.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+
             // New preset fields round-trip.
             await File.WriteAllTextAsync(path, """{"settings":{"sidebarMode":"top","sessionsStyle":"strip","panelsPlacement":"dock"}}""");
             UiSettings top = store.Load().Value;
@@ -99,19 +103,19 @@ public class ShellChromeTests
     }
 
     [Test]
-    public async Task UiSettings_Presets_MapToSingleConfigFields()
+    public async Task UiSettings_Presets_MapToSingleConfigFields_AndKeepGlobalPanelPlacement()
     {
         UiSettings left = UiSettings.Default.WithShellPreset("left");
         await Assert.That(left.Sidebar).IsEqualTo(SidebarMode.Always);
         await Assert.That(left.SidebarSide).IsEqualTo(SidebarSide.Left);
         await Assert.That(left.Sessions).IsEqualTo(ShellSessionsStyle.List);
-        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Sidebar);
+        await Assert.That(left.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
         await Assert.That(left.ShellPreset).IsEqualTo("left");
 
         UiSettings top = UiSettings.Default.WithShellPreset("top");
         await Assert.That(top.Sidebar).IsEqualTo(SidebarMode.Top);
         await Assert.That(top.Sessions).IsEqualTo(ShellSessionsStyle.Strip);
-        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Dock);
+        await Assert.That(top.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
 
         UiSettings rail = UiSettings.Default.WithShellPreset("rail");
         await Assert.That(rail.Sidebar).IsEqualTo(SidebarMode.Rail);
@@ -121,6 +125,51 @@ public class ShellChromeTests
         await Assert.That(off.Sidebar).IsEqualTo(SidebarMode.Hidden);
         await Assert.That(off.Sessions).IsEqualTo(ShellSessionsStyle.Overlay);
         await Assert.That(off.ShellPreset).IsEqualTo("off");
+
+        // Switching presets keeps an explicit global panel placement.
+        UiSettings paged = (UiSettings.Default with { Panels = ShellPanelsPlacement.Page }).WithShellPreset("rail");
+        await Assert.That(paged.Panels).IsEqualTo(ShellPanelsPlacement.Page);
+    }
+
+    [Test]
+    public async Task ConfigSettingsStore_RoundTripsDisabledPanelsAndShortcutOverrides()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "harbor-panel-settings-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        string path = Path.Combine(dir, "config.json");
+        try
+        {
+            var store = new ConfigSettingsStore(new JsonConfigStore(path));
+            UiSettings modified = UiSettings.Default
+                .WithPanelEnabled("logs", false)
+                .WithPanelEnabled("tools", false)
+                .WithPanelShortcut("diff-preview", "ctrl+shift+p");
+            await Assert.That(store.Save(modified).IsSuccess).IsTrue();
+
+            UiSettings reloaded = store.Load().Value;
+            await Assert.That(reloaded.IsPanelEnabled("logs")).IsFalse();
+            await Assert.That(reloaded.IsPanelEnabled("tools")).IsFalse();
+            await Assert.That(reloaded.IsPanelEnabled("help")).IsTrue();
+            await Assert.That(reloaded.ShortcutForPanel("diff-preview")).IsEqualTo("Ctrl+Shift+P");
+            await Assert.That(reloaded.ShortcutForPanel("help")).IsEqualTo("Alt+1");
+            await Assert.That(reloaded.Panels).IsEqualTo(ShellPanelsPlacement.Auto);
+
+            // Resetting to default removes the persisted overrides.
+            await Assert.That(store.Save(reloaded
+                .WithPanelEnabled("logs", true)
+                .WithPanelEnabled("tools", true)
+                .WithPanelShortcut("diff-preview", null)).IsSuccess).IsTrue();
+            UiSettings defaults = store.Load().Value;
+            await Assert.That(defaults.DisabledPanels).IsNull();
+            await Assert.That(defaults.PanelShortcuts).IsNull();
+            await Assert.That(defaults.IsPanelEnabled("logs")).IsTrue();
+            await Assert.That(defaults.ShortcutForPanel("diff-preview")).IsEqualTo("Alt+3");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Test]
@@ -209,7 +258,7 @@ public class ShellChromeTests
     }
 
     [Test]
-    public async Task IconRail_ClickPanels_TogglesDock_AndClickPanelRowOpensIt_WithSpaceToggle()
+    public async Task IconRail_ClickPanels_TogglesDock_AndPaletteOpensPanelRows()
     {
         const int cols = 108, rows = 34;
         using var rig = ReplTestRig.Create(cols: cols, rows: rows, shell: ShellChromeConfig.Default);
@@ -238,46 +287,36 @@ public class ShellChromeTests
         await Assert.That(rig.Screen.ShellPageActive).IsFalse();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
-        // Expand to L1 and click the Diagnostics row directly from the sidebar.
+        // Expand to L1: the sidebar holds sessions only, and Ctrl+P panel rows
+        // are the workspace entry point for opening a panel.
         _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("left"));
         Sync(rig, cols, rows);
-        int panelRow = FindPanelRow(rig.Screen, "diagnostics");
-        await Assert.That(panelRow).IsGreaterThan(0);
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, panelRow);
-        rig.Runner.SyncPanelDock();
+        await Assert.That(FindPanelRow(rig.Screen, "diagnostics")).IsEqualTo(-1);
+        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
+        await Assert.That(sidebarState.PanelRows.Count).IsEqualTo(0);
+
+        await rig.Runner.Input.HandleKeyAsync(Key('p', RenderKeyModifiers.Ctrl), CancellationToken.None);
+        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        PaletteKeys.Type(rig.Runner._palette, "diagnostics");
+        _ = rig.Runner._palette.HandleKey(RenderKeyEvent.Simple(RenderKeyCode.Enter));
+        var commit = rig.Runner._palette.TakePendingCommit();
+        await Assert.That(commit).IsNotNull();
+        await commit!.Value.Handler(commit.Value.Item, CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
 
-        // Clicking an open row toggles it closed and returns focus to the composer.
-        int reopenRow = FindPanelRow(rig.Screen, "diagnostics");
-        await MouseAsync(rig, EngineInput.MouseEventType.Press, rig.Screen.ShellSidebar.Rect.X + 4, reopenRow);
-        rig.Runner.SyncPanelDock();
+        // Ctrl+Shift+D closes the active panel and returns focus to composer.
+        await rig.Runner.Input.HandleKeyAsync(Key('D', RenderKeyModifiers.Ctrl | RenderKeyModifiers.Shift), CancellationToken.None);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
 
-        // Tab into the sidebar, move to the Diagnostics row, and Space toggles it.
-        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
-        ShellSidebarState sidebarState = rig.Runner.BuildShellSidebarState();
-        int panelIndex = 0;
-        for (int i = 0; i < sidebarState.PanelRows.Count; i++)
-        {
-            if (sidebarState.PanelRows[i].Id == "diagnostics")
-            {
-                panelIndex = i;
-                break;
-            }
-        }
-
-        int navIndex = 2 + sidebarState.SessionRows.Count + panelIndex;
-        for (int i = 0; i <= navIndex; i++)
-        {
-            await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Down), CancellationToken.None);
-        }
-
-        await rig.Runner.Input.HandleKeyAsync(Key(' '), CancellationToken.None);
-        rig.Runner.SyncPanelDock();
+        // Tab into the sidebar, then Tab lands on the active panel when open.
+        rig.Runner.OpenShellPanel("diagnostics", toggle: false);
         Sync(rig, cols, rows);
-        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsNotEqualTo(TuiPanelState.Hidden);
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        await Assert.That(rig.Runner.ShellSidebarFocused).IsTrue();
+        await rig.Runner.Input.HandleKeyAsync(KeyCode(RenderKeyCode.Tab), CancellationToken.None);
+        await Assert.That(rig.Runner.ShellPanelFocused).IsTrue();
     }
 
     [Test]

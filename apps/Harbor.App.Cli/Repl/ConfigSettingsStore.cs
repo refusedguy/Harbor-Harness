@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Application.Configuration;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Panels;
 using Harbor.Tui.CellForge.Widgets;
 
 namespace Harbor.App.Cli.Repl;
@@ -30,6 +31,10 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         ContextSidebarCollapsed: stored.ContextSidebarCollapsed,
         Sessions: UiSettings.ParseSessionsStyle(stored.SessionsStyle),
         Panels: UiSettings.ParsePanelsPlacement(stored.PanelsPlacement),
+        DisabledPanels: stored.DisabledPanels is { Count: > 0 } disabled
+            ? [.. disabled]
+            : null,
+        PanelShortcuts: ToPanelShortcuts(stored.PanelShortcuts),
         Mascot: stored.Mascot switch
         {
             MascotDisplay.Auto => MascotMode.Auto,
@@ -62,6 +67,42 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
         WelcomeEffects: UiSettings.ParseWelcomeEffects(stored.WelcomeEffects),
         WelcomeTransition: UiSettings.ParseWelcomeTransition(stored.WelcomeTransition));
 
+    private static Dictionary<string, string>? ToDictionary(IReadOnlyDictionary<string, string> shortcuts)
+    {
+        if (shortcuts.Count == 0)
+        {
+            return null;
+        }
+
+        var copy = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string key, string value) in shortcuts)
+        {
+            copy[key] = value;
+        }
+
+        return copy;
+    }
+
+    private static IReadOnlyDictionary<string, string>? ToPanelShortcuts(Dictionary<string, string>? stored)
+    {
+        if (stored is null || stored.Count == 0)
+        {
+            return null;
+        }
+
+        var overrides = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string panelId, string chord) in stored)
+        {
+            if (!string.IsNullOrWhiteSpace(panelId)
+                && PanelShortcuts.TryNormalize(chord, out string normalized))
+            {
+                overrides[panelId] = normalized;
+            }
+        }
+
+        return overrides.Count == 0 ? null : overrides;
+    }
+
     public Result Save(UiSettings settings)
     {
         Result updated = configStore.UpdateAsync(config =>
@@ -82,6 +123,10 @@ internal sealed class ConfigSettingsStore(IConfigStore configStore) : ISettingsS
                 ContextSidebarCollapsed = settings.ContextSidebarCollapsed,
                 SessionsStyle = UiSettings.ToWire(settings.Sessions),
                 PanelsPlacement = UiSettings.ToWire(settings.Panels),
+                DisabledPanels = settings.EffectiveDisabledPanels.Count > 0
+                    ? [.. settings.EffectiveDisabledPanels]
+                    : null,
+                PanelShortcuts = ToDictionary(settings.EffectivePanelShortcuts),
                 Mascot = settings.Mascot switch
                 {
                     MascotMode.Auto => MascotDisplay.Auto,

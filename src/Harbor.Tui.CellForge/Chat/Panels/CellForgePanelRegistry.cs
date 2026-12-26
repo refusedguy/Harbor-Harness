@@ -96,7 +96,12 @@ public sealed class CellForgePanelRegistry
     ///     <c>DefaultSize</c>. Returns the reducer effect for the host to run.
     /// </summary>
     /// <param name="store">The CellForge TEA store to seed.</param>
-    public TuiEffect EnsureSeeded(UiStore store)
+    /// <param name="enabledIds">
+    ///     Optional enabled-panel filter. Disabled ids are omitted from the
+    ///     seeded registry snapshot so hotkeys and reducers treat them as
+    ///     absent; <see langword="null" /> seeds every registered provider.
+    /// </param>
+    public TuiEffect EnsureSeeded(UiStore store, IReadOnlySet<string>? enabledIds = null)
     {
         Ensure.NotNull(store);
         var all = Registry.All;
@@ -107,6 +112,11 @@ public sealed class CellForgePanelRegistry
         for (int i = 0; i < all.Count; i++)
         {
             var p = all[i];
+            if (enabledIds is not null && !enabledIds.Contains(p.Id))
+            {
+                continue;
+            }
+
             idsBuilder.Add(p.Id);
             statesBuilder.Add(p.Id, current.Ui.PanelStates.TryGetValue(p.Id, out var s)
                 ? s
@@ -117,7 +127,7 @@ public sealed class CellForgePanelRegistry
         }
 
         return store.Dispatch(new AppMsg.SeedPanels(
-            idsBuilder.MoveToImmutable(),
+            idsBuilder.ToImmutable(),
             statesBuilder.ToImmutable(),
             sizesBuilder.ToImmutable()));
     }

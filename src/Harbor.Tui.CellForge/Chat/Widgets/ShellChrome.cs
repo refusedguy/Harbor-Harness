@@ -20,10 +20,13 @@ public enum ShellSessionsStyle : byte
 /// <summary>Where shell panels open.</summary>
 public enum ShellPanelsPlacement : byte
 {
-    /// <summary>Sidebar row opens in main/page on compact widths, right dock when room (L1).</summary>
-    Sidebar = 0,
+    /// <summary>Follow the viewport/preset policy: page at 80 and 108 Left, right dock otherwise.</summary>
+    Auto = 0,
 
-    /// <summary>Right dock when the terminal has room.</summary>
+    /// <summary>Legacy wire name for <see cref="Auto" />.</summary>
+    Sidebar = Auto,
+
+    /// <summary>Right dock when the terminal has room (falls back to page below 100 columns).</summary>
     Dock = 1,
 
     /// <summary>Always replace the main area with a panel page.</summary>
@@ -103,7 +106,7 @@ public sealed record ShellChromeConfig(
         Side: SidebarSide.Right,
         Width: 42,
         Sessions: ShellSessionsStyle.List,
-        Panels: ShellPanelsPlacement.Sidebar);
+        Panels: ShellPanelsPlacement.Auto);
 
     /// <summary>Whether the shell paints its inline keyboard hints.</summary>
     public bool ShowHints { get; init; } = true;
@@ -123,7 +126,14 @@ public sealed record ShellChromeConfig(
     /// <summary>Clamps a width to the W16 shell range (22..40).</summary>
     public static int ClampWidth(int width) => Math.Clamp(width, MinWidth, MaxWidth);
 
-    /// <summary>Resolves whether panels open as a right dock or a main-area page.</summary>
+    /// <summary>
+    /// Resolves whether panels open as a right dock or a main-area page.
+    /// Below 100 columns there is no room for a right dock, so every setting
+    /// falls back to the full-page layout. Explicit <see cref="ShellPanelsPlacement.Page" />
+    /// always pages. Explicit <see cref="ShellPanelsPlacement.Dock" /> docks at
+    /// 100+ columns. <see cref="ShellPanelsPlacement.Auto" /> pages on the
+    /// expanded Left preset below 140 columns and docks otherwise.
+    /// </summary>
     public ShellPanelsPlacement ResolvePanelsPlacement(int cols)
     {
         if (cols < 100 || Panels == ShellPanelsPlacement.Page)
@@ -136,8 +146,8 @@ public sealed record ShellChromeConfig(
             return ShellPanelsPlacement.Dock;
         }
 
-        // L1's declared placement is "sidebar", which promotes the panel to
-        // the main area until a third column (sidebar + chat + dock) fits.
+        // Auto keeps the old L1 policy: page on the Left preset until a third
+        // column (sidebar + chat + dock) fits; right dock on Rail/Top/Off.
         return Mode == SidebarMode.Always && Side == SidebarSide.Left && cols < 140
             ? ShellPanelsPlacement.Page
             : ShellPanelsPlacement.Dock;
@@ -338,7 +348,6 @@ public static class ShellSidebarView
     private static readonly CellStyle DimStyle = new(ChatPalette.Muted, ChatPalette.Panel);
     private static readonly CellStyle TextStyle = new(ChatPalette.Text, ChatPalette.Panel);
     private static readonly CellStyle ActiveStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
-    private static readonly CellStyle OpenStyle = new(ChatPalette.Success, ChatPalette.Panel);
     private static readonly CellStyle SelectedStyle = new(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold);
     private static readonly CellStyle HeaderStyle = new(ChatPalette.Text, ChatPalette.Panel);
 
@@ -590,11 +599,7 @@ public static class ShellSidebarView
             y++;
         }
 
-        int panelRows = state.PanelRows.Count;
-        // Keep at least a few panels visible, but never let a large registry
-        // crowd every session row out of a short sidebar.
-        int reservedPanels = panelRows > 0 ? Math.Min(panelRows, 3) + 2 : 0;
-        int maxSessions = Math.Max(0, bottomLimit - y - reservedPanels);
+        int maxSessions = Math.Max(0, bottomLimit - y);
         int sessionCount = Math.Min(state.SessionRows.Count, maxSessions);
         for (int i = 0; i < sessionCount && y < bottomLimit; i++)
         {
@@ -626,34 +631,6 @@ public static class ShellSidebarView
         if (sessionCount == 0 && y < bottomLimit)
         {
             rows.Add(new Row(y, "(no sessions)", DimStyle, default, false, false));
-            y++;
-        }
-
-        if (y < bottomLimit)
-        {
-            rows.Add(new Row(y, " ", DimStyle, default, false, false));
-            y++;
-        }
-
-        if (y < bottomLimit)
-        {
-            rows.Add(new Row(y, "── Panels ──", BorderStyle, default, false, false));
-            y++;
-        }
-
-        for (int i = 0; i < panelRows && y < bottomLimit; i++)
-        {
-            ShellPanelRow panel = state.PanelRows[i];
-            string mark = panel.IsOpen ? "● open" : "○ closed";
-            string focus = panel.IsFocused ? " ▸" : string.Empty;
-            string text = "  ▸ " + panel.Title + "  " + mark + focus;
-            int navIndex = nav++;
-            CellStyle style = panel.IsFocused
-                ? ActiveStyle
-                : panel.IsOpen ? OpenStyle : DimStyle;
-            rows.Add(new Row(y, text, style,
-                new ShellSidebarHit(ShellSidebarZone.Panel, i, panel.Id, navIndex),
-                state.SelectedIndex == navIndex, false));
             y++;
         }
 

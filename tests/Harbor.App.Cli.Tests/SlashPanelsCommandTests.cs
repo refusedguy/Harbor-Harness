@@ -181,7 +181,7 @@ public class SlashPanelsCommandTests
     }
 
     [Test]
-    public async Task Panels_Enter_TogglesVisibilityAndCloses()
+    public async Task Panels_Enter_OpensAndFocusesAndCloses()
     {
         var store = new FakeStore();
         var current = Make("cur00004", "current", DateTimeOffset.UtcNow);
@@ -191,13 +191,13 @@ public class SlashPanelsCommandTests
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(host, "panels"), CancellationToken.None);
 
         string firstId = host.Palette.Results[0].Id;
-        var before = host.Store.State.Ui.PanelStates[firstId];
         _ = host.Palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         var pending = host.Palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
 
-        await Assert.That(host.Store.State.Ui.PanelStates[firstId]).IsNotEqualTo(before);
+        await Assert.That(host.Store.State.Ui.PanelStates[firstId]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(host.Store.State.Ui.FocusedPanelId).IsEqualTo(firstId);
         await Assert.That(host.Palette.Visible).IsFalse();
     }
 
@@ -254,16 +254,44 @@ public class SlashPanelsCommandTests
         rig.Screen.Tree.PaintAll(rig.ScreenSession.PaintBuffer);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
 
+        // Enter on the already-focused panel keeps it open; Space toggles it
+        // closed without closing the picker.
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
         await Assert.That(token.Detail).Contains("focused");
+        await Assert.That(token.Shortcut).IsEqualTo("Alt+5");
         _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Enter));
         pending = rig.Runner._palette.TakePendingCommit();
         await Assert.That(pending).IsNotNull();
         await pending!.Value.Handler(pending.Value.Item, CancellationToken.None);
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(rig.Runner._palette.Visible).IsFalse();
 
+        await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
+        int tokenIndex = -1;
+        for (int i = 0; i < rig.Runner._palette.Results.Count; i++)
+        {
+            if (rig.Runner._palette.Results[i].Id == "token-breakdown")
+            {
+                tokenIndex = i;
+                break;
+            }
+        }
+
+        await Assert.That(tokenIndex).IsGreaterThanOrEqualTo(0);
+        for (int i = 0; i < tokenIndex; i++)
+        {
+            _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Down));
+        }
+
+        await rig.Runner.Input.HandleKeyAsync(
+            new KeyEvent(KeyCode.Char, new System.Text.Rune(' '), KeyModifiers.None, KeyEventType.Press, false),
+            CancellationToken.None);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._palette.Visible).IsTrue();
+        _ = rig.Runner._palette.HandleKey(KeyEvent.Simple(KeyCode.Escape));
+        rig.Runner.SyncPanelDock();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
     }
 
@@ -552,8 +580,8 @@ public class SlashPanelsCommandTests
             .IsLessThanOrEqualTo(rig.Screen.Composer.Rect.Y);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Token Breakdown");
 
-        // The picker reports the focused state, and Enter again closes the
-        // panel and returns the empty session to Welcome.
+        // The picker reports the focused state; Enter focuses and keeps the
+        // panel open, and Ctrl+Shift+D closes it back to Welcome.
         await new PanelsCommand().ExecuteAsync(new ReplCommandContext(rig.Runner, "panels"), CancellationToken.None);
         CommandItem token = rig.Runner._palette.Results.Single(i => i.Id == "token-breakdown");
         await Assert.That(token.Detail).Contains("open");
@@ -565,7 +593,12 @@ public class SlashPanelsCommandTests
 
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
+            .IsEqualTo(TuiPanelState.Focused);
+        rig.Runner.ToggleShellDockPanel();
+        rig.Runner.SyncPanelDock();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["token-breakdown"])
             .IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         await RenderAsync(rig);
@@ -573,7 +606,7 @@ public class SlashPanelsCommandTests
     }
 
     [Test]
-    public async Task Panels_Enter_OnWorkspace_OpensFocusesSwitchesAndClosesPanel()
+    public async Task Panels_Enter_OnWorkspace_OpensFocusesSingleActiveAndClosesPanel()
     {
         using var rig = ReplTestRig.Create();
         rig.Bridge.AppendSystemLine("existing line");
@@ -591,12 +624,13 @@ public class SlashPanelsCommandTests
         await Assert.That(dock.Rect.Height).IsEqualTo(10);
         await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("Logs");
 
-        // Opening another panel focuses it and swaps the single dock slot.
+        // Opening another panel focuses it, closes the previous one, and swaps
+        // the single dock slot.
         await CommitPanelsSelectionAsync(rig, "todo-list", "todo-list");
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Focused);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
-            .IsEqualTo(TuiPanelState.Visible);
+            .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsEqualTo("todo-list");
         await RenderAsync(rig);
         dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
@@ -615,14 +649,13 @@ public class SlashPanelsCommandTests
 
         await Assert.That(rig.Runner._palette.Visible).IsFalse();
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
+            .IsEqualTo(TuiPanelState.Focused);
+        rig.Runner.ToggleShellDockPanel();
+        rig.Runner.SyncPanelDock();
+        await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["todo-list"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Runner._replStore.State.Ui.FocusedPanelId).IsNull();
-        // Logs stayed visible, so closing the focused panel hands the single
-        // dock slot back to it instead of leaving an empty dock.
-        dock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single();
-        await Assert.That(dock.Providers.Single().Id).IsEqualTo("logs");
-
-        await CommitPanelsSelectionAsync(rig, "logs", "logs");
+        // Single-active: no background panel takes the dock back.
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["logs"])
             .IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();

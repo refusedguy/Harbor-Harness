@@ -87,16 +87,16 @@ public sealed class SettingsWelcomeSceneTests
         Rect box = window.ComputeBox(viewport);
         int rightX = box.X + 2 + 19 + 2;
         int rightW = box.Right - 2 - rightX;
-        // Appearance rows: Welcome header 20, scene 21, backdrop 22, effects 23,
-        // transition 24.
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 21)).IsTrue();
+        // Appearance rows: Welcome header 19, scene 20, backdrop 21, effects 22,
+        // transition 23.
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 20)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("beacon-heart");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("beacon-heart");
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 21)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 20)).IsTrue();
         await Assert.That(controller.Current.WelcomeScene).IsEqualTo("seal-night-tide");
         await Assert.That(store.Value.WelcomeScene).IsEqualTo("seal-night-tide");
 
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 23)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 22)).IsTrue();
         await Assert.That(controller.Current.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(store.Value.WelcomeEffects).IsEqualTo(WelcomeEffectsMode.Off);
         await Assert.That(UiSettings.ToWire(controller.Current.WelcomeEffects)).IsEqualTo("off");
@@ -121,7 +121,6 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(art).Contains("Sidebar position");
         await Assert.That(art).Contains("Sidebar width");
         await Assert.That(art).Contains("Sessions style");
-        await Assert.That(art).Contains("Panels placement");
 
         int rightX = box.X + 2 + 19 + 2;
         int rightW = box.Right - 2 - rightX;
@@ -143,23 +142,23 @@ public sealed class SettingsWelcomeSceneTests
         await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 6)).IsTrue();
         await Assert.That(controller.Current.SidebarWidth).IsEqualTo(ShellChromeConfig.DefaultWidth);
 
-        // Context sidebar width (row 9) and collapsed toggle (row 10).
+        // Context sidebar width (row 8) and collapsed toggle (row 9).
         await Assert.That(art).Contains("Context width");
         await Assert.That(art).Contains("Context collapsed");
-        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 9)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + rightW - 3, box.Y + 3 + 8)).IsTrue();
         await Assert.That(controller.Current.ContextSidebarWidth)
             .IsEqualTo(ShellChromeConfig.ContextSidebarWidth + SideBarLayout.ResizeStep);
         await Assert.That(store.Value.ContextSidebarWidth).IsEqualTo(controller.Current.ContextSidebarWidth);
-        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 9)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 2, box.Y + 3 + 8)).IsTrue();
         await Assert.That(controller.Current.ContextSidebarWidth).IsEqualTo(ShellChromeConfig.ContextSidebarWidth);
-        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 10)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 9)).IsTrue();
         await Assert.That(controller.Current.ContextSidebarCollapsed).IsTrue();
         await Assert.That(store.Value.ContextSidebarCollapsed).IsTrue();
-        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 10)).IsTrue();
+        await Assert.That(window.TryHandleMouse(rightX + 4, box.Y + 3 + 9)).IsTrue();
         await Assert.That(controller.Current.ContextSidebarCollapsed).IsFalse();
 
         // Welcome transition sits below the fold at this window height:
-        // navigate from contextSidebarCollapsed (index 7) to it (index 17).
+        // navigate from contextSidebarCollapsed (index 6) to it (index 16).
         for (int i = 0; i < 10; i++)
         {
             _ = window.HandleKey(KeyEvent.Simple(KeyCode.Down));

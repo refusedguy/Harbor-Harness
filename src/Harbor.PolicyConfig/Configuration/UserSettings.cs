@@ -110,9 +110,19 @@ public sealed record UserSettings
     [JsonPropertyName("sessionsStyle")]
     public string SessionsStyle { get; init; } = "list";
 
-    /// <summary>Panel placement: <c>sidebar</c>, <c>dock</c> or <c>page</c>.</summary>
+    /// <summary>Panel placement: <c>auto</c>, <c>dock</c> or <c>page</c> (legacy <c>sidebar</c> reads as <c>auto</c>).</summary>
     [JsonPropertyName("panelsPlacement")]
-    public string PanelsPlacement { get; init; } = "sidebar";
+    public string PanelsPlacement { get; init; } = "auto";
+
+    /// <summary>Disabled panel ids; unknown well-formed ids are ignored at runtime.</summary>
+    [JsonPropertyName("disabledPanels")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? DisabledPanels { get; init; }
+
+    /// <summary>Panel shortcut overrides keyed by panel id.</summary>
+    [JsonPropertyName("panelShortcuts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, string>? PanelShortcuts { get; init; }
 
     /// <summary>Auto (Kitty in Ghostty/Kitty, 3D fallback), footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")]
@@ -233,8 +243,50 @@ public sealed record UserSettings
             (errors ??= new List<string>(2)).Add("settings.contextSidebarWidth must be between 22 and 40");
         if (SessionsStyle?.Trim().ToLowerInvariant() is not ("list" or "strip" or "overlay"))
             (errors ??= new List<string>(2)).Add("settings.sessionsStyle must be list, strip or overlay");
-        if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("sidebar" or "dock" or "page"))
-            (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be sidebar, dock or page");
+        if (PanelsPlacement?.Trim().ToLowerInvariant() is not ("auto" or "sidebar" or "dock" or "page"))
+            (errors ??= new List<string>(2)).Add("settings.panelsPlacement must be auto, dock or page");
+        if (DisabledPanels is { } disabled)
+        {
+            for (int i = 0; i < disabled.Count; i++)
+            {
+                if (!IsValidPanelId(disabled[i]))
+                {
+                    (errors ??= new List<string>(2)).Add(
+                        "settings.disabledPanels must contain only panel ids (a-z, 0-9, '-', '_', '.')");
+                    break;
+                }
+            }
+        }
+        if (PanelShortcuts is { } shortcuts)
+        {
+            var seenChords = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach ((string panelId, string chord) in shortcuts)
+            {
+                if (!IsValidPanelId(panelId))
+                {
+                    (errors ??= new List<string>(2)).Add(
+                        "settings.panelShortcuts keys must be panel ids (a-z, 0-9, '-', '_', '.')");
+                    continue;
+                }
+
+                if (!TryNormalizePanelChord(chord, out string normalized))
+                {
+                    (errors ??= new List<string>(2)).Add(
+                        $"settings.panelShortcuts.{panelId} must be a chord such as Alt+3 or Ctrl+Shift+P");
+                    continue;
+                }
+
+                if (seenChords.TryGetValue(normalized, out string? other) && other != panelId)
+                {
+                    (errors ??= new List<string>(2)).Add(
+                        $"settings.panelShortcuts.{panelId} conflicts with {other} on {normalized}");
+                }
+                else
+                {
+                    seenChords[normalized] = panelId;
+                }
+            }
+        }
         if (MascotStyle?.Trim().ToLowerInvariant() is not ("cel" or "balatro" or "mix"))
             (errors ??= new List<string>(2)).Add("settings.mascotStyle must be cel, balatro or mix");
         if (WelcomeBackdrop?.Trim().ToLowerInvariant() is not ("swirl" or "waves" or "fireplace" or "doom-fire" or "matrix" or "confetti" or "off"))
@@ -256,6 +308,107 @@ public sealed record UserSettings
         return errors is null
             ? Result.Success(this)
             : Result.Failure<UserSettings>(string.Join("; ", errors));
+    }
+
+    /// <summary>True for a lowercase stable panel id (1..64 chars from a-z, 0-9, '-', '_', '.').</summary>
+    public static bool IsValidPanelId(string? raw)
+    {
+        string value = raw ?? string.Empty;
+        if (value.Length is < 1 or > 64)
+            return false;
+        foreach (char c in value)
+        {
+            bool ok = c is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_' or '.';
+            if (!ok)
+                return false;
+        }
+        return true;
+    }
+
+    private static readonly Dictionary<string, string> PanelChordModifiers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ctrl"] = "Ctrl",
+        ["control"] = "Ctrl",
+        ["alt"] = "Alt",
+        ["option"] = "Alt",
+        ["shift"] = "Shift",
+    };
+
+    /// <summary>Validates and normalizes a panel shortcut chord (Ctrl/Alt + optional Shift + key).</summary>
+    public static bool TryNormalizePanelChord(string? raw, out string normalized)
+    {
+        normalized = string.Empty;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        string[] parts = raw.Trim().Split('+');
+        if (parts.Length < 2)
+            return false;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            if (!PanelChordModifiers.TryGetValue(parts[i].Trim(), out string? modifier)
+                || !seen.Add(modifier))
+            {
+                return false;
+            }
+        }
+        if (!seen.Contains("Ctrl") && !seen.Contains("Alt"))
+            return false;
+        string keyToken = parts[^1].Trim();
+        if (!TryCanonicalPanelKeyToken(keyToken, out string canonicalKey))
+            return false;
+        var mods = new List<string>(4);
+        if (seen.Contains("Ctrl")) mods.Add("Ctrl");
+        if (seen.Contains("Alt")) mods.Add("Alt");
+        if (seen.Contains("Shift")) mods.Add("Shift");
+        mods.Add(canonicalKey);
+        normalized = string.Join("+", mods);
+        return true;
+    }
+
+    private static bool TryCanonicalPanelKeyToken(string token, out string canonical)
+    {
+        canonical = string.Empty;
+        if (token.Length == 1)
+        {
+            char c = token[0];
+            if (c == ' ' || char.IsControl(c) || c == '+')
+                return false;
+            canonical = char.IsLetter(c) ? char.ToUpperInvariant(c).ToString() : c.ToString();
+            return true;
+        }
+        string lower = token.ToLowerInvariant();
+        canonical = lower switch
+        {
+            "up" => "Up",
+            "down" => "Down",
+            "left" => "Left",
+            "right" => "Right",
+            "pageup" or "pgup" => "PageUp",
+            "pagedown" or "pgdn" => "PageDown",
+            "home" => "Home",
+            "end" => "End",
+            "enter" or "return" => "Enter",
+            "esc" or "escape" => "Esc",
+            "tab" => "Tab",
+            "backspace" or "bs" => "Backspace",
+            "space" => "Space",
+            "backtick" or "grave" => "`",
+            "f1" => "F1",
+            "f2" => "F2",
+            "f3" => "F3",
+            "f4" => "F4",
+            "f5" => "F5",
+            "f6" => "F6",
+            "f7" => "F7",
+            "f8" => "F8",
+            "f9" => "F9",
+            "f10" => "F10",
+            "f11" => "F11",
+            "f12" => "F12",
+            _ => string.Empty,
+        };
+        return canonical.Length > 0;
     }
 
     /// <summary>Normalizes an empty candidate to the default and known names to lowercase.</summary>
@@ -334,6 +487,12 @@ public sealed class UserSettingsRaw
 
     /// <summary>Panel placement.</summary>
     [JsonPropertyName("panelsPlacement")] public string? PanelsPlacement { get; set; }
+
+    /// <summary>Disabled panel ids.</summary>
+    [JsonPropertyName("disabledPanels")] public List<string>? DisabledPanels { get; set; }
+
+    /// <summary>Panel shortcut overrides keyed by panel id.</summary>
+    [JsonPropertyName("panelShortcuts")] public Dictionary<string, string>? PanelShortcuts { get; set; }
 
     /// <summary>Footer/compact, legacy panel, 3D sidebar canvas, kitty or off.</summary>
     [JsonPropertyName("mascot")] public MascotDisplay? Mascot { get; set; }
@@ -414,7 +573,11 @@ public sealed class UserSettingsRaw
             ContextSidebarWidth = ContextSidebarWidth ?? defaults.ContextSidebarWidth,
             ContextSidebarCollapsed = ContextSidebarCollapsed ?? defaults.ContextSidebarCollapsed,
             SessionsStyle = string.IsNullOrWhiteSpace(SessionsStyle) ? defaults.SessionsStyle : SessionsStyle.Trim().ToLowerInvariant(),
-            PanelsPlacement = string.IsNullOrWhiteSpace(PanelsPlacement) ? defaults.PanelsPlacement : PanelsPlacement.Trim().ToLowerInvariant(),
+            PanelsPlacement = string.IsNullOrWhiteSpace(PanelsPlacement)
+                ? defaults.PanelsPlacement
+                : NormalizePanelsPlacement(PanelsPlacement),
+            DisabledPanels = NormalizeDisabledPanels(DisabledPanels),
+            PanelShortcuts = NormalizePanelShortcuts(PanelShortcuts),
             Mascot = Mascot ?? defaults.Mascot,
             Quips = Quips ?? defaults.Quips,
             QuipLocale = string.IsNullOrWhiteSpace(QuipLocale) ? defaults.QuipLocale : QuipLocale.Trim(),
@@ -439,6 +602,36 @@ public sealed class UserSettingsRaw
         };
     }
 
+    private static string NormalizePanelsPlacement(string value)
+    {
+        string normalized = value.Trim().ToLowerInvariant();
+        return normalized == "sidebar" ? "auto" : normalized;
+    }
+
+    private static List<string>? NormalizeDisabledPanels(List<string>? raw)
+    {
+        if (raw is null)
+            return null;
+        var set = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string? entry in raw)
+        {
+            _ = set.Add((entry ?? string.Empty).Trim().ToLowerInvariant());
+        }
+        return set.Count == 0 ? null : [.. set];
+    }
+
+    private static Dictionary<string, string>? NormalizePanelShortcuts(Dictionary<string, string>? raw)
+    {
+        if (raw is null || raw.Count == 0)
+            return null;
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string panelId, string chord) in raw)
+        {
+            result[(panelId ?? string.Empty).Trim().ToLowerInvariant()] = (chord ?? string.Empty).Trim();
+        }
+        return result.Count == 0 ? null : result;
+    }
+
     /// <summary>Project a settings snapshot onto the wire shape.</summary>
     public static UserSettingsRaw FromSettings(UserSettings settings) => new()
     {
@@ -453,6 +646,10 @@ public sealed class UserSettingsRaw
         ContextSidebarCollapsed = settings.ContextSidebarCollapsed,
         SessionsStyle = settings.SessionsStyle,
         PanelsPlacement = settings.PanelsPlacement,
+        DisabledPanels = settings.DisabledPanels is { Count: > 0 } disabled ? [.. disabled] : null,
+        PanelShortcuts = settings.PanelShortcuts is { Count: > 0 } shortcuts
+            ? new Dictionary<string, string>(shortcuts, StringComparer.Ordinal)
+            : null,
         Mascot = settings.Mascot,
         Quips = settings.Quips,
         QuipLocale = settings.QuipLocale,

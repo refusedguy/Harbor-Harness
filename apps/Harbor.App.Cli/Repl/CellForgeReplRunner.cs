@@ -150,6 +150,12 @@ internal sealed class CellForgeReplRunner(
     /// <summary>True when the panel arbiter currently has a visible/focused winner.</summary>
     internal bool HasActivePanel => PanelArbiter.ResolveActive(Panels.Registry, _replStore.State) is not null;
 
+    /// <summary>Current persisted UI preferences; creates the settings controller lazily.</summary>
+    internal UiSettings CurrentUiSettings => SettingsControllerInstance.Current;
+
+    /// <summary>True when the panel id is enabled in persisted preferences.</summary>
+    internal bool IsPanelEnabled(string panelId) => CurrentUiSettings.IsPanelEnabled(panelId);
+
     private CellForgePanelRegistry CreatePanels()
     {
         var owner = CellForgePanelRegistry.CreateDefault(optional.PanelRegistry);
@@ -163,9 +169,204 @@ internal sealed class CellForgeReplRunner(
             Git = optional.GitQuery,
         };
         _replStore.Changed += OnReplStoreChanged;
-        _ = owner.EnsureSeeded(_replStore);
+        UiSettings settings = CurrentUiSettings;
+        _ = owner.EnsureSeeded(_replStore, BuildEnabledPanelSet(owner, settings));
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
+        }
+
         return owner;
     }
+
+    private static HashSet<string> BuildEnabledPanelSet(CellForgePanelRegistry owner, UiSettings settings)
+    {
+        IReadOnlyList<IPanelProvider> all = owner.Registry.All;
+        var enabled = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < all.Count; i++)
+        {
+            string id = all[i].Id;
+            if (settings.IsPanelEnabled(id))
+            {
+                enabled.Add(id);
+            }
+        }
+
+        return enabled;
+    }
+
+    /// <summary>
+    ///     Re-reads host-registered panel providers, re-seeds the enabled set
+    ///     while preserving live panel state, and refreshes the Settings panel
+    ///     list and an open palette.
+    /// </summary>
+    internal void RefreshPanelsFromRegistry()
+    {
+        if (_panels is null)
+        {
+            return;
+        }
+
+        if (optional.PanelRegistry is { } external)
+        {
+            IReadOnlyList<IPanelProvider> all = external.All;
+            for (int i = 0; i < all.Count; i++)
+            {
+                _panels.Register(all[i]);
+            }
+        }
+
+        UiSettings settings = CurrentUiSettings;
+        _ = _panels.EnsureSeeded(_replStore, BuildEnabledPanelSet(_panels, settings));
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
+        }
+
+        if (_palette.Visible)
+        {
+            bool panelsPicker = string.Equals(_palette.CurrentBreadcrumb, "panels", StringComparison.Ordinal);
+            bool root = _palette.CurrentBreadcrumb.Length == 0;
+            if (panelsPicker)
+            {
+                _palette.RefreshItems(PanelsCommand.BuildItems(this));
+            }
+            else if (root)
+            {
+                _palette.RefreshItems(Commands.BuildCommandPaletteItems());
+            }
+        }
+
+        _replStore.DamageAll();
+        _wake.Writer.TryWrite(null);
+    }
+
+    /// <summary>
+    ///     Matches a mapped key against effective per-panel shortcuts of the
+    ///     enabled registered panels. Toggles the panel through the same path as
+    ///     the Ctrl+Shift+D/rail toggle so single-active rules apply.
+    /// </summary>
+    internal bool TryTogglePanelShortcut(UiKey key)
+    {
+        if (_panels is null)
+        {
+            return false;
+        }
+
+        UiSettings settings = CurrentUiSettings;
+        IReadOnlyList<IPanelProvider> all = _panels.Registry.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            string id = all[i].Id;
+            string chord = settings.ShortcutForPanel(id);
+            if (chord.Length == 0
+                || !PanelShortcuts.TryParse(chord, out PanelKeyChord parsed)
+                || !parsed.Matches(key))
+            {
+                continue;
+            }
+
+            if (!settings.IsPanelEnabled(id))
+            {
+                return true;
+            }
+
+            OpenShellPanel(id, toggle: true);
+            return true;
+        }
+
+        // Alt+digit is a panel-slot key even when no enabled panel owns it:
+        // swallow it so the legacy registration-order fallback cannot toggle
+        // an unrelated panel after a disable or remap.
+        return key.Code == UiKeyCode.Char
+            && key.Character is >= '0' and <= '9'
+            && key.Mods == KeyModifierSet.Alt;
+    }
+
+    private static bool SamePanelSet(IReadOnlyList<string> left, IReadOnlyList<string> right)
+    {
+        int leftCount = 0;
+        for (int i = 0; i < left.Count; i++)
+        {
+            if (!right.Contains(left[i], StringComparer.Ordinal))
+            {
+                return false;
+            }
+
+            leftCount++;
+        }
+
+        int rightCount = 0;
+        for (int i = 0; i < right.Count; i++)
+        {
+            if (!left.Contains(right[i], StringComparer.Ordinal))
+            {
+                return false;
+            }
+
+            rightCount++;
+        }
+
+        return leftCount == rightCount;
+    }
+
+    private void SyncPanelsSettings(UiSettings previous, UiSettings next)
+    {
+        if (_panels is null)
+        {
+            return;
+        }
+
+        if (!SamePanelSet(previous.EffectiveDisabledPanels, next.EffectiveDisabledPanels))
+        {
+            IPanelProvider? active = PanelArbiter.ResolveActive(_panels.Registry, _replStore.State);
+            string? focusedId = _replStore.State.Ui.FocusedPanelId;
+            string? closingId = active is not null && !next.IsPanelEnabled(active.Id)
+                ? active.Id
+                : focusedId is not null && !next.IsPanelEnabled(focusedId) ? focusedId : null;
+            if (closingId is not null)
+            {
+                if (_replStore.State.Ui.PanelStates.TryGetValue(closingId, out TuiPanelState closingState)
+                    && closingState != TuiPanelState.Hidden)
+                {
+                    _replStore.Dispatch(new AppMsg.TogglePanel(closingId));
+                }
+
+                if (_replStore.State.Ui.FocusedPanelId is not null)
+                {
+                    _replStore.Dispatch(new AppMsg.FocusPanel(null));
+                }
+
+                _shellPanelKeyFocus = false;
+                _shellHint = $"Panel disabled: {_panels.Registry.Get(closingId)?.Title ?? closingId} · back to chat";
+            }
+
+            if (_lastShellPanelId is { } last && !next.IsPanelEnabled(last))
+            {
+                _lastShellPanelId = null;
+            }
+
+            _ = _panels.EnsureSeeded(_replStore, BuildEnabledPanelSet(_panels, next));
+            if (_settingsWindow is not null)
+            {
+                _settingsWindow.UpdateContext(BuildMascotSettingsContext(LoadMascotCatalog()));
+            }
+        }
+
+        if (Screen.SupportsShell && !string.Equals(
+                ShellPlacementSignatureKey(previous),
+                ShellPlacementSignatureKey(next),
+                StringComparison.Ordinal))
+        {
+            SyncPanelDock();
+        }
+    }
+
+    private static string ShellPlacementSignatureKey(UiSettings settings) =>
+        UiSettings.ToWire(settings.Panels) + ":" + settings.Sidebar + ":" + settings.SidebarSide + ":"
+        + settings.SidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
+        + settings.ContextSidebarWidth.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
+        + settings.ContextSidebarCollapsed;
 
     private void OnReplStoreChanged(object? sender, UiStateChangedEventArgs e) => SyncPanelDock();
 
@@ -577,6 +778,7 @@ internal sealed class CellForgeReplRunner(
     internal ImageViewerOverlay Images => Screen.ImageViewer;
 
     private SettingsWindow? _settingsWindow;
+    private SettingsController? _settingsController;
     private SettingsWindowLayer? _settingsLayer;
     private bool _settingsModelsRequested;
     private volatile IReadOnlyList<string> _settingsModelChoices = Array.Empty<string>();
@@ -778,14 +980,33 @@ internal sealed class CellForgeReplRunner(
     internal SessionPickerOverlayLayer SessionPickerLayer =>
         _sessionPickerLayer ??= new SessionPickerOverlayLayer(SessionPicker);
 
-    private SettingsWindow CreateSettingsWindow()
+    private SettingsController SettingsControllerInstance =>
+        _settingsController ??= CreateSettingsController();
+
+    private SettingsController CreateSettingsController()
     {
         var controller = new SettingsController(new ConfigSettingsStore(core.ConfigStore));
+        controller.Changed += ApplySettingsChanged;
+        return controller;
+    }
+
+    private SettingsWindow CreateSettingsWindow()
+    {
         MascotPackCatalog catalog = LoadMascotCatalog();
         SettingsContext context = BuildMascotSettingsContext(catalog);
-        var window = new SettingsWindow(controller, context);
-        controller.Changed += ApplySettingsChanged;
-        return window;
+        return new SettingsWindow(SettingsControllerInstance, context);
+    }
+
+    private IReadOnlyList<SettingsPanelOption> BuildSettingsPanelOptions()
+    {
+        IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
+        var panels = new List<SettingsPanelOption>(all.Count);
+        for (int i = 0; i < all.Count; i++)
+        {
+            panels.Add(new SettingsPanelOption(all[i].Id, all[i].Title));
+        }
+
+        return panels;
     }
 
     private SettingsContext BuildMascotSettingsContext(MascotPackCatalog catalog)
@@ -833,6 +1054,7 @@ internal sealed class CellForgeReplRunner(
             ProviderChoices = providerChoices,
             ModelChoices = _settingsModelChoices,
             AgentChoices = agentChoices,
+            Panels = BuildSettingsPanelOptions(),
             ApplySessionValue = ApplySettingsSessionValue,
             OpenModelPicker = () =>
             {
@@ -1735,7 +1957,8 @@ internal sealed class CellForgeReplRunner(
             key,
             _panelServices,
             ScreenSession.CurrentCols,
-            ScreenSession.CurrentRows);
+            ScreenSession.CurrentRows,
+            Screen.SupportsShell ? Screen.ShellConfig : null);
     }
 
     internal void ToggleSidebar()
@@ -1876,14 +2099,14 @@ internal sealed class CellForgeReplRunner(
     internal void SetShellSidebarSelection(int navIndex)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        int count = 2 + state.SessionRows.Count;
         _shellSelectedIndex = navIndex >= 0 && navIndex < count ? navIndex : -1;
     }
 
     internal void MoveShellSidebarSelection(int delta)
     {
         ShellSidebarState state = BuildShellSidebarState();
-        int count = 2 + state.SessionRows.Count + state.PanelRows.Count;
+        int count = 2 + state.SessionRows.Count;
         if (count <= 0)
         {
             _shellSelectedIndex = -1;
@@ -1923,35 +2146,7 @@ internal sealed class CellForgeReplRunner(
                 .ConfigureAwait(false);
         }
 
-        int panelIndex = sessionIndex - state.SessionRows.Count;
-        if (panelIndex >= 0 && panelIndex < state.PanelRows.Count)
-        {
-            return await ActivateShellChromeHitAsync(
-                new ShellSidebarHit(ShellSidebarZone.Panel, panelIndex, state.PanelRows[panelIndex].Id, index), ct)
-                .ConfigureAwait(false);
-        }
-
         return false;
-    }
-
-    internal bool ToggleShellSidebarSelection()
-    {
-        ShellSidebarState state = BuildShellSidebarState();
-        int index = _shellSelectedIndex;
-        if (index < 0)
-        {
-            return false;
-        }
-
-        int sessionIndex = index - 2;
-        int panelIndex = sessionIndex - state.SessionRows.Count;
-        if (panelIndex < 0 || panelIndex >= state.PanelRows.Count)
-        {
-            return false;
-        }
-
-        OpenShellPanel(state.PanelRows[panelIndex].Id, toggle: true);
-        return true;
     }
 
     internal void OpenShellPanel(string panelId, bool toggle)
@@ -1960,6 +2155,13 @@ internal sealed class CellForgeReplRunner(
         if (provider is null)
         {
             _shellHint = $"Panel '{panelId}' is not registered";
+            _wake.Writer.TryWrite(null);
+            return;
+        }
+
+        if (!CurrentUiSettings.IsPanelEnabled(panelId))
+        {
+            _shellHint = $"Panel '{panelId}' is disabled · enable it in Settings → Panels";
             _wake.Writer.TryWrite(null);
             return;
         }
@@ -2012,22 +2214,35 @@ internal sealed class CellForgeReplRunner(
         }
         else
         {
+            UiSettings settings = CurrentUiSettings;
             IPanelProvider? target = null;
-            if (_lastShellPanelId is { Length: > 0 } last)
+            if (_lastShellPanelId is { Length: > 0 } last && settings.IsPanelEnabled(last))
             {
                 target = Panels.Registry.Get(last);
             }
 
-            target ??= Panels.Registry.Get("diagnostics");
-            if (target is null)
+            IPanelProvider? diagnostics = Panels.Registry.Get("diagnostics");
+            if (target is null && diagnostics is not null && settings.IsPanelEnabled(diagnostics.Id))
             {
-                IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
-                target = all.Count > 0 ? all[0] : null;
+                target = diagnostics;
             }
 
             if (target is null)
             {
-                _shellHint = "No panels registered";
+                IReadOnlyList<IPanelProvider> all = Panels.Registry.All;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (settings.IsPanelEnabled(all[i].Id))
+                    {
+                        target = all[i];
+                        break;
+                    }
+                }
+            }
+
+            if (target is null)
+            {
+                _shellHint = "No panels enabled";
                 _wake.Writer.TryWrite(null);
                 return;
             }
@@ -2305,18 +2520,10 @@ internal sealed class CellForgeReplRunner(
                 StatusKind: activeStatus));
         }
 
-        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(Panels.Registry, _replStore.State);
-        var panels = new List<ShellPanelRow>(panelRows.Count);
-        for (int i = 0; i < panelRows.Count; i++)
-        {
-            PanelRow row = panelRows[i];
-            panels.Add(new ShellPanelRow(row.Id, row.Title, row.IsOpen, row.IsFocused, row.Placement));
-        }
-
         return new ShellSidebarState(
             Query: _shellQuery,
             Sessions: sessions,
-            Panels: panels,
+            Panels: Array.Empty<ShellPanelRow>(),
             SelectedIndex: _shellSidebarFocused ? _shellSelectedIndex : -1,
             IsFocused: _shellSidebarFocused,
             SearchFocused: _shellSearchFocused,
@@ -2615,6 +2822,8 @@ internal sealed class CellForgeReplRunner(
         {
             Lifecycle.ApplySidebarResizePolicy(ScreenSession.CurrentCols);
         }
+
+        SyncPanelsSettings(e.Previous, next);
 
         _replStore.DamageAll();
         _frameDirtySeq++;

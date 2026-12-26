@@ -3,6 +3,7 @@ using System.Text;
 using CSharpFunctionalExtensions;
 using Harbor.Abstractions.Models.Identifiers;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Panels;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -29,6 +30,8 @@ public sealed class SettingsWindow
     private const string NormalHints = "↑↓ move · ←→ change · Enter open · / search · r reset · Esc close";
     private const string SearchHints = "type to search · ↑↓ move · Enter open · Esc clear";
     private const string EditHints = "type · ↑↓ select · Enter save · Esc cancel";
+    private const string CaptureHints = "press Ctrl/Alt chord · Esc cancel";
+    private const int PreviewRows = 4;
     private static readonly CellStyle GroupHeaderStyle = new(ChatPalette.Muted, attrs: StyleAttr.Bold);
 
     private enum ControlKind : byte
@@ -38,6 +41,7 @@ public sealed class SettingsWindow
         Choice,
         Number,
         Action,
+        Shortcut,
     }
 
     private enum RowKind : byte
@@ -75,6 +79,12 @@ public sealed class SettingsWindow
     private static readonly string[] WelcomeEffectsChoices = [.. UiSettings.WelcomeEffectsChoices];
     private static readonly string[] WelcomeTransitionChoices = [.. UiSettings.WelcomeTransitionChoices];
     private static readonly string[] PackChoices = [MascotPack.BuiltInId];
+    private static readonly Control PanelsPlacementControl = new(
+        "panelsPlacement",
+        "Placement",
+        ControlKind.Choice,
+        "Where the single active panel opens: Auto follows the viewport, Right dock and Full page force a placement",
+        PanelsPlacementChoices);
 
     private static readonly Category[] CategoryDefinitions =
     [
@@ -97,7 +107,6 @@ public sealed class SettingsWindow
                 new("sidebarPreset", "Sidebar position", ControlKind.Choice, "Shell layout: Left rail, top strip, icon rail or off · applies live", ShellPresetChoices),
                 new("sidebarWidth", "Sidebar width", ControlKind.Number, "Expanded sidebar width in columns (22..40) · Enter edits inline"),
                 new("sessionsStyle", "Sessions style", ControlKind.Choice, "Where sessions live: list, top strip or overlay picker", SessionsStyleChoices),
-                new("panelsPlacement", "Panels placement", ControlKind.Choice, "Where panels open: sidebar, right dock or main page", PanelsPlacementChoices),
                 new("contextSidebarWidth", "Context width", ControlKind.Number, "Right context sidebar width in columns (22..40) · Enter edits inline"),
                 new("contextSidebarCollapsed", "Context collapsed", ControlKind.Toggle, "Fold the right context sidebar into its compact rail"),
             ]),
@@ -119,6 +128,7 @@ public sealed class SettingsWindow
                 new("hints", "Hints", ControlKind.Toggle, "Show keyboard hints at the bottom of overlays and the shell"),
             ]),
         ]),
+        new("Panels", []),
         new("Models", [
             new ControlGroup("Model", [
                 new("model", "Model", ControlKind.Value, "Current model · Enter opens the model flow and keeps this row"),
@@ -152,6 +162,7 @@ public sealed class SettingsWindow
     ];
 
     private static readonly string[] Categories = [.. CategoryDefinitions.Select(category => category.Title)];
+    private static readonly int PanelsCategoryIndex = Array.IndexOf(Categories, "Panels");
     private static readonly Control[][] ControlsByCategory =
         [.. CategoryDefinitions.Select(category => category.Groups.SelectMany(group => group.Controls).ToArray())];
     private static readonly Row[][] RowsByCategory = [.. CategoryDefinitions.Select(BuildRows)];
@@ -183,6 +194,10 @@ public sealed class SettingsWindow
     private IReadOnlyList<string> _suggestions = Array.Empty<string>();
     private Rect[] _suggestionHits = [];
     private string _editError = string.Empty;
+    private Control[] _panelControls = Array.Empty<Control>();
+    private IReadOnlyList<SettingsPanelOption> _cachedPanels = Array.Empty<SettingsPanelOption>();
+    private string? _captureShortcutId;
+    private Control? _captureShortcutControl;
 
     /// <summary>Creates the window over a controller.</summary>
     public SettingsWindow(SettingsController controller, SettingsContext? context = null)
@@ -191,7 +206,14 @@ public sealed class SettingsWindow
         _controller = controller;
         _context = context ?? new SettingsContext();
         _openContext = _context;
+        RefreshPanelControls();
     }
+
+    /// <summary>True while a panel shortcut row waits for the next chord.</summary>
+    public bool IsCapturingShortcut => _captureShortcutId is not null;
+
+    /// <summary>Inline layout schematic for the current settings, one line per reference viewport.</summary>
+    public IReadOnlyList<string> PanelPreviewLines => PanelLayoutPreview.Build(_controller.Current);
 
     /// <summary>True while the window is up.</summary>
     public bool Visible { get; private set; }
@@ -248,7 +270,9 @@ public sealed class SettingsWindow
             ApplySessionValue = context.ApplySessionValue,
             OpenModelPicker = context.OpenModelPicker,
             OpenProviderAuth = context.OpenProviderAuth,
+            Panels = context.Panels,
         };
+        RefreshPanelControls();
     }
 
     /// <summary>Updates the model selector choices after the host loads the catalog.</summary>
@@ -291,6 +315,11 @@ public sealed class SettingsWindow
         if (!Visible || key.EventType == KeyEventType.Release)
         {
             return false;
+        }
+
+        if (_captureShortcutId is not null)
+        {
+            return HandleShortcutCaptureKey(in key);
         }
 
         if (key.Modifiers.IsCommandModifier())
@@ -415,6 +444,102 @@ public sealed class SettingsWindow
         }
     }
 
+    private bool HandleShortcutCaptureKey(in KeyEvent key)
+    {
+        if (key.Key == KeyCode.Escape)
+        {
+            _captureShortcutId = null;
+            _captureShortcutControl = null;
+            _editError = string.Empty;
+            return true;
+        }
+
+        if (key.EventType != KeyEventType.Press)
+        {
+            return true;
+        }
+
+        if (!PanelShortcuts.TryFormatKeyEvent(key, out string chord))
+        {
+            _editError = "Shortcut needs Ctrl or Alt plus a key";
+            return true;
+        }
+
+        string reserved = PanelShortcuts.ReservedReason(chord);
+        if (reserved.Length > 0)
+        {
+            _editError = chord + " is reserved for " + reserved;
+            return true;
+        }
+
+        string panelId = _captureShortcutId!;
+        foreach (SettingsPanelOption other in _context.Panels)
+        {
+            if (string.Equals(other.Id, panelId, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            if (string.Equals(_controller.Current.ShortcutForPanel(other.Id), chord, StringComparison.Ordinal))
+            {
+                _editError = chord + " is already used by " + other.Title;
+                return true;
+            }
+        }
+
+        Control? control = _captureShortcutControl;
+        _captureShortcutId = null;
+        _captureShortcutControl = null;
+        if (control is null)
+        {
+            return true;
+        }
+
+        if (!SetValue(control, chord))
+        {
+            if (string.IsNullOrEmpty(_editError))
+            {
+                _editError = _controller.LastError;
+            }
+
+            return true;
+        }
+
+        _editError = string.Empty;
+        return true;
+    }
+
+    private bool BeginShortcutCapture(Control control)
+    {
+        string panelId = control.Id["panelShortcut:".Length..];
+        if (!_controller.Current.IsPanelEnabled(panelId))
+        {
+            string title = PanelTitle(panelId);
+            _editError = "Enable " + title + " before assigning a shortcut";
+            return true;
+        }
+
+        CancelThemePreview();
+        _resetConfirmId = null;
+        _editError = string.Empty;
+        _captureShortcutId = panelId;
+        _captureShortcutControl = control;
+        return true;
+    }
+
+    private string PanelTitle(string panelId)
+    {
+        foreach (SettingsPanelOption panel in _context.Panels)
+        {
+            if (string.Equals(panel.Id, panelId, StringComparison.Ordinal))
+            {
+                return panel.Title;
+            }
+        }
+
+        return panelId;
+    }
+
     private bool HandleSearchKey(in KeyEvent key)
     {
         switch (key.Key)
@@ -475,6 +600,8 @@ public sealed class SettingsWindow
     {
         CancelThemePreview();
         _resetConfirmId = null;
+        _captureShortcutId = null;
+        _captureShortcutControl = null;
         _searchActive = true;
         _focusControls = true;
         _searchQuery = string.Empty;
@@ -610,6 +737,8 @@ public sealed class SettingsWindow
 
         if (_searchHit.Width > 0 && _searchHit.Contains(column, row))
         {
+            _captureShortcutId = null;
+            _captureShortcutControl = null;
             _searchActive = true;
             _focusControls = true;
             return true;
@@ -656,6 +785,8 @@ public sealed class SettingsWindow
 
             _controlIndex = i;
             _resetConfirmId = null;
+            _captureShortcutId = null;
+            _captureShortcutControl = null;
             Control control = controls[i];
             if (control.Kind == ControlKind.Toggle)
             {
@@ -666,6 +797,10 @@ public sealed class SettingsWindow
                 _ = Activate(control);
             }
             else if (control.Kind == ControlKind.Action)
+            {
+                _ = Activate(control);
+            }
+            else if (control.Kind == ControlKind.Shortcut)
             {
                 _ = Activate(control);
             }
@@ -697,12 +832,14 @@ public sealed class SettingsWindow
         _scrollOffset = 0;
     }
 
-    private static Row[] BuildRows(Category category)
+    private static Row[] BuildRows(Category category) => BuildRows(category.Groups);
+
+    private static Row[] BuildRows(ControlGroup[] groups)
     {
         var rows = new List<Row>();
-        bool grouped = category.Groups.Length > 1;
+        bool grouped = groups.Length > 1;
         int controlIndex = 0;
-        for (int g = 0; g < category.Groups.Length; g++)
+        for (int g = 0; g < groups.Length; g++)
         {
             if (g > 0)
             {
@@ -711,10 +848,10 @@ public sealed class SettingsWindow
 
             if (grouped)
             {
-                rows.Add(new Row(RowKind.Header, -1, category.Groups[g].Title));
+                rows.Add(new Row(RowKind.Header, -1, groups[g].Title));
             }
 
-            foreach (Control _ in category.Groups[g].Controls)
+            foreach (Control _ in groups[g].Controls)
             {
                 rows.Add(new Row(RowKind.Control, controlIndex++, string.Empty));
             }
@@ -722,6 +859,73 @@ public sealed class SettingsWindow
 
         return [.. rows];
     }
+
+    private void RefreshPanelControls()
+    {
+        _cachedPanels = _context.Panels;
+        var controls = new List<Control>(1 + (_cachedPanels.Count * 2))
+        {
+            PanelsPlacementControl,
+        };
+        foreach (SettingsPanelOption panel in _cachedPanels)
+        {
+            controls.Add(new Control(
+                "panelEnabled:" + panel.Id,
+                "Enable " + panel.Title,
+                ControlKind.Toggle,
+                "Show " + panel.Title + " in Ctrl+P, the Panels picker and its shortcut"));
+        }
+
+        foreach (SettingsPanelOption panel in _cachedPanels)
+        {
+            controls.Add(new Control(
+                "panelShortcut:" + panel.Id,
+                panel.Title,
+                ControlKind.Shortcut,
+                "Shortcut for " + panel.Title + " · Enter captures a new chord · r resets the default"));
+        }
+
+        _panelControls = [.. controls];
+    }
+
+    private ControlGroup[] PanelGroups()
+    {
+        if (!ReferenceEquals(_cachedPanels, _context.Panels))
+        {
+            RefreshPanelControls();
+        }
+
+        if (_cachedPanels.Count == 0)
+        {
+            return [new ControlGroup("Layout", [PanelsPlacementControl])];
+        }
+
+        int count = _cachedPanels.Count;
+        return
+        [
+            new ControlGroup("Layout", [_panelControls[0]]),
+            new ControlGroup("Panels", _panelControls[1..(1 + count)]),
+            new ControlGroup("Shortcuts", _panelControls[(1 + count)..]),
+        ];
+    }
+
+    private Control[] ControlsForCategory(int index)
+    {
+        if (index != PanelsCategoryIndex)
+        {
+            return ControlsByCategory[index];
+        }
+
+        if (!ReferenceEquals(_cachedPanels, _context.Panels))
+        {
+            RefreshPanelControls();
+        }
+
+        return _panelControls;
+    }
+
+    private Row[] RowsForCategory(int index) =>
+        index == PanelsCategoryIndex ? BuildRows(PanelGroups()) : RowsByCategory[index];
 
     private Control? SelectedControl()
     {
@@ -733,7 +937,7 @@ public sealed class SettingsWindow
     {
         if (_searchQuery.Length == 0)
         {
-            return ControlsByCategory[_categoryIndex];
+            return ControlsForCategory(_categoryIndex);
         }
 
         var matches = new List<Control>();
@@ -741,15 +945,15 @@ public sealed class SettingsWindow
         string query = _searchQuery;
         for (int c = 0; c < CategoryDefinitions.Length; c++)
         {
-            Category category = CategoryDefinitions[c];
-            foreach (Control control in ControlsByCategory[c])
+            string title = Categories[c];
+            foreach (Control control in ControlsForCategory(c))
             {
                 if (!seen.Add(control.Id))
                 {
                     continue;
                 }
 
-                if (Matches(control, category.Title, query))
+                if (Matches(control, title, query))
                 {
                     matches.Add(control);
                 }
@@ -773,7 +977,7 @@ public sealed class SettingsWindow
     {
         if (_searchQuery.Length == 0)
         {
-            return RowsByCategory[_categoryIndex];
+            return RowsForCategory(_categoryIndex);
         }
 
         var rows = new Row[controls.Length];
@@ -843,6 +1047,11 @@ public sealed class SettingsWindow
 
             _editError = "Action is unavailable";
             return true;
+        }
+
+        if (control.Kind == ControlKind.Shortcut)
+        {
+            return BeginShortcutCapture(control);
         }
 
         if (control.Kind == ControlKind.Number)
@@ -1250,6 +1459,8 @@ public sealed class SettingsWindow
 
     private void ResetEdit()
     {
+        _captureShortcutId = null;
+        _captureShortcutControl = null;
         _editingControl = null;
         _editingId = null;
         _editInitial = string.Empty;
@@ -1451,6 +1662,30 @@ public sealed class SettingsWindow
     private bool SetValue(Control control, string value)
     {
         UiSettings current = _controller.Current;
+        if (control.Id.StartsWith("panelEnabled:", StringComparison.Ordinal))
+        {
+            string panelId = control.Id["panelEnabled:".Length..];
+            return _controller.Update(current.WithPanelEnabled(panelId, value == "1"));
+        }
+
+        if (control.Id.StartsWith("panelShortcut:", StringComparison.Ordinal))
+        {
+            string panelId = control.Id["panelShortcut:".Length..];
+            string trimmed = value.Trim();
+            if (trimmed.Length == 0)
+            {
+                return _controller.Update(current.WithPanelShortcut(panelId, null));
+            }
+
+            if (!PanelShortcuts.TryNormalize(trimmed, out string normalized))
+            {
+                _editError = "Shortcut needs Ctrl or Alt plus a key";
+                return false;
+            }
+
+            return _controller.Update(current.WithPanelShortcut(panelId, normalized));
+        }
+
         UiSettings next = control.Id switch
         {
             "theme" => current with { Theme = value },
@@ -1494,40 +1729,53 @@ public sealed class SettingsWindow
         return _controller.Update(next);
     }
 
-    private static string ValueOf(UiSettings settings, string id, SettingsContext context) => id switch
+    private static string ValueOf(UiSettings settings, string id, SettingsContext context)
     {
-        "model" => string.IsNullOrEmpty(context.Model) ? "(not set)" : context.Model,
-        "provider" => string.IsNullOrEmpty(context.Provider) ? "(not set)" : context.Provider,
-        "agent" => string.IsNullOrEmpty(context.Agent) ? "(not set)" : context.Agent,
-        "theme" => settings.Theme,
-        "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
-        "sidebarPreset" => settings.ShellPreset,
-        "sidebarWidth" => settings.SidebarWidth.ToString(CultureInfo.InvariantCulture),
-        "contextSidebarWidth" => settings.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
-        "contextSidebarCollapsed" => settings.ContextSidebarCollapsed ? "1" : "0",
-        "sessionsStyle" => UiSettings.ToWire(settings.Sessions),
-        "panelsPlacement" => UiSettings.ToWire(settings.Panels),
-        "mascot" => UiSettings.ToWire(settings.Mascot),
-        "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
-        "quips" => UiSettings.ToWire(settings.Quips),
-        "quipLocale" => settings.QuipLocale,
-        "mascotPack" => settings.MascotPack,
-        "resumeCwd" => settings.ResumeCwd ? "1" : "0",
-        "mascotStyle" => UiSettings.ToWire(settings.MascotStyle),
-        "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
-        "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
-        "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
-        "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
-        "hints" => settings.Hints ? "1" : "0",
-        "vim" => settings.VimEnabled ? "1" : "0",
-        "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
-        "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
-        "skillFreshness" => settings.SkillFreshnessPill ? "1" : "0",
-        "showDiagnostics" => settings.ShowDiagnostics ? "1" : "0",
-        "showTrace" => settings.ShowTrace ? "1" : "0",
-        "providerAuth" => string.Empty,
-        _ => string.Empty,
-    };
+        if (id.StartsWith("panelEnabled:", StringComparison.Ordinal))
+        {
+            return settings.IsPanelEnabled(id["panelEnabled:".Length..]) ? "1" : "0";
+        }
+
+        if (id.StartsWith("panelShortcut:", StringComparison.Ordinal))
+        {
+            return settings.ShortcutForPanel(id["panelShortcut:".Length..]);
+        }
+
+        return id switch
+        {
+            "model" => string.IsNullOrEmpty(context.Model) ? "(not set)" : context.Model,
+            "provider" => string.IsNullOrEmpty(context.Provider) ? "(not set)" : context.Provider,
+            "agent" => string.IsNullOrEmpty(context.Agent) ? "(not set)" : context.Agent,
+            "theme" => settings.Theme,
+            "tokenDetail" => UiSettings.ToWire(settings.TokenMode),
+            "sidebarPreset" => settings.ShellPreset,
+            "sidebarWidth" => settings.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+            "contextSidebarWidth" => settings.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
+            "contextSidebarCollapsed" => settings.ContextSidebarCollapsed ? "1" : "0",
+            "sessionsStyle" => UiSettings.ToWire(settings.Sessions),
+            "panelsPlacement" => UiSettings.ToWire(settings.Panels),
+            "mascot" => UiSettings.ToWire(settings.Mascot),
+            "mascotCandidate" => NormalizeCandidate(settings.MascotCandidate),
+            "quips" => UiSettings.ToWire(settings.Quips),
+            "quipLocale" => settings.QuipLocale,
+            "mascotPack" => settings.MascotPack,
+            "resumeCwd" => settings.ResumeCwd ? "1" : "0",
+            "mascotStyle" => UiSettings.ToWire(settings.MascotStyle),
+            "welcomeBackdrop" => UiSettings.ToWire(settings.WelcomeBackdrop),
+            "welcomeScene" => UiSettings.ToWireWelcomeScene(settings.WelcomeScene),
+            "welcomeEffects" => UiSettings.ToWire(settings.WelcomeEffects),
+            "welcomeTransition" => UiSettings.ToWire(settings.WelcomeTransition),
+            "hints" => settings.Hints ? "1" : "0",
+            "vim" => settings.VimEnabled ? "1" : "0",
+            "autoReloadPlugins" => settings.AutoReloadPlugins ? "1" : "0",
+            "pluginsEnabled" => settings.PluginsEnabled ? "1" : "0",
+            "skillFreshness" => settings.SkillFreshnessPill ? "1" : "0",
+            "showDiagnostics" => settings.ShowDiagnostics ? "1" : "0",
+            "showTrace" => settings.ShowTrace ? "1" : "0",
+            "providerAuth" => string.Empty,
+            _ => string.Empty,
+        };
+    }
 
     private string ActiveValue(Control control)
     {
@@ -1563,36 +1811,49 @@ public sealed class SettingsWindow
         return !string.Equals(active, defaultValue, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string DefaultWireValue(string id) => id switch
+    private static string DefaultWireValue(string id)
     {
-        "theme" => UiSettings.Default.Theme,
-        "tokenDetail" => UiSettings.ToWire(UiSettings.Default.TokenMode),
-        "sidebarPreset" => UiSettings.Default.ShellPreset,
-        "sidebarWidth" => UiSettings.Default.SidebarWidth.ToString(CultureInfo.InvariantCulture),
-        "contextSidebarWidth" => UiSettings.Default.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
-        "contextSidebarCollapsed" => UiSettings.Default.ContextSidebarCollapsed ? "1" : "0",
-        "sessionsStyle" => UiSettings.ToWire(UiSettings.Default.Sessions),
-        "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
-        "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),
-        "mascotCandidate" => NormalizeCandidate(UiSettings.Default.MascotCandidate),
-        "quips" => UiSettings.ToWire(UiSettings.Default.Quips),
-        "quipLocale" => UiSettings.Default.QuipLocale,
-        "mascotPack" => UiSettings.Default.MascotPack,
-        "resumeCwd" => UiSettings.Default.ResumeCwd ? "1" : "0",
-        "mascotStyle" => UiSettings.ToWire(UiSettings.Default.MascotStyle),
-        "welcomeBackdrop" => UiSettings.ToWire(UiSettings.Default.WelcomeBackdrop),
-        "welcomeScene" => UiSettings.ToWireWelcomeScene(UiSettings.Default.WelcomeScene),
-        "welcomeEffects" => UiSettings.ToWire(UiSettings.Default.WelcomeEffects),
-        "welcomeTransition" => UiSettings.ToWire(UiSettings.Default.WelcomeTransition),
-        "hints" => UiSettings.Default.Hints ? "1" : "0",
-        "vim" => UiSettings.Default.VimEnabled ? "1" : "0",
-        "autoReloadPlugins" => UiSettings.Default.AutoReloadPlugins ? "1" : "0",
-        "pluginsEnabled" => UiSettings.Default.PluginsEnabled ? "1" : "0",
-        "skillFreshness" => UiSettings.Default.SkillFreshnessPill ? "1" : "0",
-        "showDiagnostics" => UiSettings.Default.ShowDiagnostics ? "1" : "0",
-        "showTrace" => UiSettings.Default.ShowTrace ? "1" : "0",
-        _ => string.Empty,
-    };
+        if (id.StartsWith("panelEnabled:", StringComparison.Ordinal))
+        {
+            return "1";
+        }
+
+        if (id.StartsWith("panelShortcut:", StringComparison.Ordinal))
+        {
+            return PanelShortcuts.DefaultFor(id["panelShortcut:".Length..]);
+        }
+
+        return id switch
+        {
+            "theme" => UiSettings.Default.Theme,
+            "tokenDetail" => UiSettings.ToWire(UiSettings.Default.TokenMode),
+            "sidebarPreset" => UiSettings.Default.ShellPreset,
+            "sidebarWidth" => UiSettings.Default.SidebarWidth.ToString(CultureInfo.InvariantCulture),
+            "contextSidebarWidth" => UiSettings.Default.ContextSidebarWidth.ToString(CultureInfo.InvariantCulture),
+            "contextSidebarCollapsed" => UiSettings.Default.ContextSidebarCollapsed ? "1" : "0",
+            "sessionsStyle" => UiSettings.ToWire(UiSettings.Default.Sessions),
+            "panelsPlacement" => UiSettings.ToWire(UiSettings.Default.Panels),
+            "mascot" => UiSettings.ToWire(UiSettings.Default.Mascot),
+            "mascotCandidate" => NormalizeCandidate(UiSettings.Default.MascotCandidate),
+            "quips" => UiSettings.ToWire(UiSettings.Default.Quips),
+            "quipLocale" => UiSettings.Default.QuipLocale,
+            "mascotPack" => UiSettings.Default.MascotPack,
+            "resumeCwd" => UiSettings.Default.ResumeCwd ? "1" : "0",
+            "mascotStyle" => UiSettings.ToWire(UiSettings.Default.MascotStyle),
+            "welcomeBackdrop" => UiSettings.ToWire(UiSettings.Default.WelcomeBackdrop),
+            "welcomeScene" => UiSettings.ToWireWelcomeScene(UiSettings.Default.WelcomeScene),
+            "welcomeEffects" => UiSettings.ToWire(UiSettings.Default.WelcomeEffects),
+            "welcomeTransition" => UiSettings.ToWire(UiSettings.Default.WelcomeTransition),
+            "hints" => UiSettings.Default.Hints ? "1" : "0",
+            "vim" => UiSettings.Default.VimEnabled ? "1" : "0",
+            "autoReloadPlugins" => UiSettings.Default.AutoReloadPlugins ? "1" : "0",
+            "pluginsEnabled" => UiSettings.Default.PluginsEnabled ? "1" : "0",
+            "skillFreshness" => UiSettings.Default.SkillFreshnessPill ? "1" : "0",
+            "showDiagnostics" => UiSettings.Default.ShowDiagnostics ? "1" : "0",
+            "showTrace" => UiSettings.Default.ShowTrace ? "1" : "0",
+            _ => string.Empty,
+        };
+    }
 
     private string DefaultValueOf(Control control) => control.Id switch
     {
@@ -1615,7 +1876,7 @@ public sealed class SettingsWindow
             return new Rect(viewport.X, viewport.Y, viewport.Width, viewport.Height);
         }
 
-        int rows = Math.Max(RowsByCategory[_categoryIndex].Length + 1, Categories.Length) + 5;
+        int rows = Math.Max(RowsForCategory(_categoryIndex).Length + 1, Categories.Length) + 5;
         int width = Math.Min(MaxWidth, Math.Max(MinWidth, viewport.Width - 4));
         int height = Math.Min(MaxHeight, Math.Max(MinHeight, Math.Min(viewport.Height - 2, rows)));
         if (((viewport.Width - width) & 1) != 0 && width > MinWidth)
@@ -1713,7 +1974,9 @@ public sealed class SettingsWindow
         Row[] rows = ActiveRows(controls);
         int listTop = contentY + 2;
         int detailY = box.Bottom - 3;
-        int listRows = Math.Max(0, detailY - listTop);
+        bool showPreview = _categoryIndex == PanelsCategoryIndex && _searchQuery.Length == 0 && _editingControl is null;
+        int previewTop = detailY - (showPreview ? PreviewRows : 0);
+        int listRows = Math.Max(0, previewTop - listTop);
         ScrollSelectedIntoView(rows, listRows);
         _controlHits = new Rect[controls.Length];
         for (int i = 0; i < listRows && _scrollOffset + i < rows.Length; i++)
@@ -1751,6 +2014,20 @@ public sealed class SettingsWindow
             _ = Scrollbar.TryPaint(buffer, new Rect(box.Right - 1, listTop, 1, listRows), rows.Length, _scrollOffset, listRows);
         }
 
+        if (showPreview && previewTop >= listTop && previewTop < detailY)
+        {
+            buffer.SetText(rightX, previewTop, PanelChrome.FitOverlayText("Preview (active panel)", rightW), GroupHeaderStyle);
+            IReadOnlyList<string> preview = PanelLayoutPreview.Build(_controller.Current);
+            for (int i = 0; i < preview.Count && previewTop + 1 + i < detailY; i++)
+            {
+                buffer.SetText(
+                    rightX,
+                    previewTop + 1 + i,
+                    PanelChrome.FitOverlayText(preview[i], rightW),
+                    ChatPalette.ToolArgs);
+            }
+        }
+
         if (detailY >= listTop && detailY < box.Bottom - 1)
         {
             Control? selectedControl = SelectedControl();
@@ -1768,7 +2045,9 @@ public sealed class SettingsWindow
             ? string.Empty
             : _searchActive
                 ? SearchHints
-                : _editingId is not null ? EditHints : NormalHints;
+                : _captureShortcutId is not null
+                    ? CaptureHints
+                    : _editingId is not null ? EditHints : NormalHints;
         PaintFooter(buffer, contentX, contentBottom, innerW, CurrentError, hints);
     }
 
@@ -1818,18 +2097,34 @@ public sealed class SettingsWindow
         string label = control.Label + (IsModified(control) ? "*" : string.Empty);
         string labelCell = PadRight(PanelChrome.FitOverlayText(label, LabelWidth, ellipsis: false), LabelWidth);
         string value = ActiveValue(control);
+        string displayValue = control.Id == "panelsPlacement"
+            ? UiSettings.PanelsPlacementLabel(value)
+            : value;
         string controlText = control.Kind switch
         {
             ControlKind.Toggle => value == "1" ? "[x] On" : "[ ] Off",
-            ControlKind.Choice => "‹ " + value + " ›",
+            ControlKind.Choice => "‹ " + displayValue + " ›",
             ControlKind.Number => editingNumber
                 ? "‹ " + _draft.Insert(Math.Clamp(_draftCursor, 0, _draft.Length), "▌") + " ›"
                 : "‹ " + value + " ›",
             ControlKind.Value => value + " ›",
             ControlKind.Action => "Open ›",
+            ControlKind.Shortcut => ShortcutDisplay(control, value),
             _ => value,
         };
         return PanelChrome.FitOverlayText(marker + labelCell + controlText, width);
+    }
+
+    private string ShortcutDisplay(Control control, string value)
+    {
+        string panelId = control.Id["panelShortcut:".Length..];
+        if (string.Equals(_captureShortcutId, panelId, StringComparison.Ordinal))
+        {
+            return "‹ press chord… ›";
+        }
+
+        string text = value.Length == 0 ? "(none)" : value;
+        return _controller.Current.IsPanelEnabled(panelId) ? text : text + " (off)";
     }
 
     private static string PadRight(string text, int width)
@@ -1848,6 +2143,12 @@ public sealed class SettingsWindow
         if (_resetConfirmId == control.Id)
         {
             return "Reset " + control.Label + " to default? press r again · Esc cancel";
+        }
+
+        if (_captureShortcutId is not null
+            && string.Equals(control.Id, "panelShortcut:" + _captureShortcutId, StringComparison.Ordinal))
+        {
+            return "Press a new chord (Ctrl or Alt plus key) · Esc cancel";
         }
 
         if (control.Id == "theme" && _themePreview is not null)
@@ -1949,6 +2250,12 @@ public sealed class SettingsWindow
         if (hintsWidth > 0 && width > hintsWidth + 4)
         {
             errorWidth = width - hintsWidth - 2;
+        }
+
+        if (UnicodeWidth.Width(error) > errorWidth)
+        {
+            buffer.SetText(x, y, PanelChrome.FitOverlayText(error, width), new CellStyle(ChatPalette.Error));
+            return;
         }
 
         buffer.SetText(x, y, PanelChrome.FitOverlayText(error, errorWidth), new CellStyle(ChatPalette.Error));

@@ -435,7 +435,7 @@ public class SessionDirectoryAndTabsTests
         await Assert.That(text).DoesNotContain("Ctrl+X n");
         await Assert.That(text).Contains("Ctrl+,");
         await Assert.That(text).Contains("Ctrl+B");
-        await Assert.That(text).Contains("Space");
+        await Assert.That(text).Contains("Alt+6");
         await Assert.That(text).DoesNotContain("Ctrl+X s");
     }
 

@@ -28,11 +28,12 @@ internal sealed class PanelsCommand : IReplCommand
         Ensure.NotNull(ctx);
         var host = ctx.Host;
         var registry = host.PanelRegistry;
-        if (registry is null || registry.All.Count == 0)
+        IReadOnlyList<CommandItem>? items = BuildItems(host);
+        if (items is null || items.Count == 0)
         {
             string reason = registry is null
                 ? "panel registry unavailable in this host"
-                : "no panels are registered";
+                : registry.All.Count == 0 ? "no panels are registered" : "no panels are enabled";
             host.Palette.PushFrame(new PaletteFrame(
                 "Panels", "panels",
                 [new CommandItem(string.Empty, "No panels available", reason, string.Empty, "Panels")],
@@ -46,38 +47,55 @@ internal sealed class PanelsCommand : IReplCommand
             return Task.CompletedTask;
         }
 
-        IReadOnlyList<PanelRow> rows = PanelRowCatalog.Rows(registry, host.Store.State);
+        host.Palette.PushFrame(new PaletteFrame(
+            "Panels", "panels", items,
+            OnCommitAsync: (selected, frameCt) => OpenAsync(host, selected, frameCt)));
+        host.WakeUp();
+        return Task.CompletedTask;
+    }
+
+    internal static IReadOnlyList<CommandItem> BuildItems(IReplHost host)
+    {
+        IPanelRegistry? registry = host.PanelRegistry;
+        if (registry is null || registry.All.Count == 0)
+        {
+            return Array.Empty<CommandItem>();
+        }
+
+        UiSettings? settings = host is CellForgeReplRunner runner ? runner.CurrentUiSettings : null;
+        IReadOnlyList<PanelRow> rows = PanelRowCatalog.Rows(registry, host.Store.State, settings);
         var items = new List<CommandItem>(rows.Count);
         for (int i = 0; i < rows.Count; i++)
         {
             PanelRow row = rows[i];
             string focus = row.IsFocused ? " · focused" : string.Empty;
-            string shortcut = i < 9 ? $"Alt+{i + 1}" : string.Empty;
             items.Add(new CommandItem(
                 row.Id,
                 row.Title,
                 $"{row.Id} · {row.StatusText}{focus}",
-                shortcut,
+                row.Shortcut,
                 "Panels"));
         }
 
-        host.Palette.PushFrame(new PaletteFrame(
-            "Panels", "panels", items,
-            OnCommitAsync: (selected, frameCt) => ToggleAsync(host, selected, frameCt)));
-        host.WakeUp();
-        return Task.CompletedTask;
+        return items;
     }
 
-    private static Task ToggleAsync(IReplHost host, CommandItem selected, CancellationToken ct)
+    private static Task OpenAsync(IReplHost host, CommandItem selected, CancellationToken ct)
     {
         bool wasHidden = !host.Store.State.Ui.PanelStates.TryGetValue(selected.Id, out TuiPanelState state)
             || state == TuiPanelState.Hidden;
-        host.Store.Dispatch(new AppMsg.TogglePanel(selected.Id));
-        if (wasHidden)
+        if (wasHidden && host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
         {
-            // Single-active-panel layout: focus the newly opened panel so it
-            // is the arbiter winner and actually appears in the dock.
+            host.Store.Dispatch(new AppMsg.TogglePanel(selected.Id));
+        }
+
+        if (host.Store.State.Ui.PanelStates.ContainsKey(selected.Id))
+        {
             host.Store.Dispatch(new AppMsg.FocusPanel(selected.Id));
+            if (host is CellForgeReplRunner runner)
+            {
+                _ = runner.TryFocusShellPanel();
+            }
         }
 
         host.Palette.Hide();

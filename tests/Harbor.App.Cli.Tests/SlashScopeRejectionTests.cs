@@ -53,7 +53,8 @@ public class SlashScopeRejectionTests
 
         CommandItem diagnostics = rig.Runner._palette.Results.Single(i => i.Id == "panel:diagnostics");
         await Assert.That(diagnostics.Detail).Contains("closed");
-        await Assert.That(diagnostics.Shortcut).IsEqualTo("Space");
+        await Assert.That(diagnostics.Detail).DoesNotContain("Bottom");
+        await Assert.That(diagnostics.Shortcut).IsEqualTo("Alt+6");
 
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Tools")).IsTrue();
         await Assert.That(rig.Runner._palette.Results.Any(i => i.Title == "Terminal")).IsTrue();

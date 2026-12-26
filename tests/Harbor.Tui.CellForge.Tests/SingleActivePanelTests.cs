@@ -71,18 +71,38 @@ public class SingleActivePanelTests
         await Assert.That(winner).IsNull();
     }
 
+    private static UiState LegacyMultiState()
+    {
+        var panels = ImmutableDictionary<string, TuiPanelState>.Empty
+            .SetItem("todo-list", TuiPanelState.Visible)
+            .SetItem("token-breakdown", TuiPanelState.Visible);
+        return new UiState
+        {
+            Ui = TerminalUiState.Empty with
+            {
+                RegisteredPanelIds = ["todo-list", "token-breakdown"],
+                PanelStates = panels,
+            },
+        };
+    }
+
     [Test]
     public async Task Arbiter_Focused_Beats_Visible()
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = SeededStore(owner);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
-        _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
+        UiState state = LegacyMultiState();
+        state = state with
+        {
+            Ui = state.Ui with
+            {
+                PanelStates = state.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
+                FocusedPanelId = "token-breakdown",
+            },
+        };
 
-        var winner = PanelArbiter.ResolveActive(owner.Registry, store.State);
+        var winner = PanelArbiter.ResolveActive(owner.Registry, state);
 
         await Assert.That(winner).IsNotNull();
         await Assert.That(winner!.Id).IsEqualTo("token-breakdown");
@@ -116,18 +136,35 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = SeededStore(owner);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
 
-        var winner = PanelArbiter.ResolveActive(owner.Registry, store.State);
+        var winner = PanelArbiter.ResolveActive(owner.Registry, LegacyMultiState());
 
         await Assert.That(winner).IsNotNull();
         await Assert.That(winner!.Id).IsEqualTo("todo-list");
     }
 
     [Test]
-    public async Task AttachPanels_TwoVisible_Attaches_Single_Dock_For_Focused()
+    public async Task Arbiter_SkipsMissingFocusedPanel_AndFallsBackToVisible()
+    {
+        var owner = new CellForgePanelRegistry();
+        owner.Register(new CellForgeTodoListPanel());
+        UiState state = LegacyMultiState() with
+        {
+            Ui = LegacyMultiState().Ui with
+            {
+                PanelStates = LegacyMultiState().Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
+                FocusedPanelId = "removed-panel",
+            },
+        };
+
+        var winner = PanelArbiter.ResolveActive(owner.Registry, state);
+
+        await Assert.That(winner).IsNotNull();
+        await Assert.That(winner!.Id).IsEqualTo("todo-list");
+    }
+
+    [Test]
+    public async Task SingleActive_ToggleAndFocus_LeaveOnePaintedPanel()
     {
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
@@ -137,9 +174,32 @@ public class SingleActivePanelTests
         _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
         _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
 
+        await Assert.That(store.State.Ui.PanelStates["todo-list"]).IsEqualTo(TuiPanelState.Hidden);
+        await Assert.That(store.State.Ui.PanelStates["token-breakdown"]).IsEqualTo(TuiPanelState.Focused);
+        await Assert.That(store.State.Ui.FocusedPanelId).IsEqualTo("token-breakdown");
+        var winner = PanelArbiter.ResolveActive(owner.Registry, store.State);
+        await Assert.That(winner!.Id).IsEqualTo("token-breakdown");
+    }
+
+    [Test]
+    public async Task AttachPanels_TwoVisible_Attaches_Single_Dock_For_Focused()
+    {
+        var owner = new CellForgePanelRegistry();
+        owner.Register(new CellForgeTodoListPanel());
+        owner.Register(new CellForgeTokenBreakdownPanel());
+        UiState state = LegacyMultiState();
+        state = state with
+        {
+            Ui = state.Ui with
+            {
+                PanelStates = state.Ui.PanelStates.SetItem("token-breakdown", TuiPanelState.Focused),
+                FocusedPanelId = "token-breakdown",
+            },
+        };
+
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
-            screen, owner.Registry, store.State,
+            screen, owner.Registry, state,
             services: null, viewportWidth: 100, viewportHeight: 40);
 
         await Assert.That(CountDocks(screen)).IsEqualTo(1);
@@ -158,13 +218,10 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = SeededStore(owner);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         ChatScreenPanelDock.AttachPanels(
-            screen, owner.Registry, store.State,
+            screen, owner.Registry, LegacyMultiState(),
             services: null, viewportWidth: 100, viewportHeight: 40);
 
         await Assert.That(CountDocks(screen)).IsEqualTo(1);
@@ -183,9 +240,6 @@ public class SingleActivePanelTests
         var owner = new CellForgePanelRegistry();
         owner.Register(new CellForgeTodoListPanel());
         owner.Register(new CellForgeTokenBreakdownPanel());
-        var store = SeededStore(owner);
-        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
-        _ = store.Dispatch(new AppMsg.TogglePanel("token-breakdown"));
 
         var screen = ScreenFixtures.BuildScreen();
         screen.Tree.Solve(100, 40);
@@ -193,7 +247,7 @@ public class SingleActivePanelTests
 
         var buffer = TestRender.Buffer(100, 40);
         int painted = ChatScreenPanelDock.PaintBottomStack(
-            buffer, screen.Timeline.Rect, owner.Registry, store.State, services: null);
+            buffer, screen.Timeline.Rect, owner.Registry, LegacyMultiState(), services: null);
 
         await Assert.That(painted > 0).IsTrue();
         string art = TestRender.Art(buffer);

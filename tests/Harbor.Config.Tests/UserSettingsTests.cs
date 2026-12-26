@@ -41,7 +41,9 @@ public class UserSettingsTests
         await Assert.That(settings.ContextSidebarWidth).IsEqualTo(36);
         await Assert.That(settings.ContextSidebarCollapsed).IsFalse();
         await Assert.That(settings.SessionsStyle).IsEqualTo("list");
-        await Assert.That(settings.PanelsPlacement).IsEqualTo("sidebar");
+        await Assert.That(settings.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(settings.DisabledPanels).IsNull();
+        await Assert.That(settings.PanelShortcuts).IsNull();
         await Assert.That(settings.MascotCandidate).IsEqualTo("portopus");
         await Assert.That(settings.MascotStyle).IsEqualTo("mix");
         await Assert.That(settings.WelcomeBackdrop).IsEqualTo("swirl");
@@ -81,6 +83,10 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { SessionsStyle = "strip", PanelsPlacement = "dock" }.Validate().IsSuccess).IsTrue();
         await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { PanelsPlacement = "auto" }.Validate().IsSuccess).IsTrue();
+        // Legacy wire value stays readable and normalizes to auto.
+        await Assert.That(new UserSettings { PanelsPlacement = "sidebar" }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettingsRaw { PanelsPlacement = " sidebar " }.ToSettings().PanelsPlacement).IsEqualTo("auto");
 
         // Legacy values stay readable: old right-docked/42-col configs still validate.
         UserSettings legacy = new UserSettingsRaw
@@ -154,6 +160,58 @@ public class UserSettingsTests
         await Assert.That(new UserSettings { SidebarWidth = 71 }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { SessionsStyle = "wall" }.Validate().IsFailure).IsTrue();
         await Assert.That(new UserSettings { PanelsPlacement = "floating" }.Validate().IsFailure).IsTrue();
+    }
+
+    [Test]
+    public async Task DisabledPanelsAndShortcuts_ValidateNormalizeAndRoundTrip()
+    {
+        UserSettingsRaw raw = new()
+        {
+            PanelsPlacement = "AUTO",
+            DisabledPanels = [" Logs ", "tools", "logs"],
+            PanelShortcuts = new Dictionary<string, string>
+            {
+                ["diff-preview"] = " Ctrl+Shift+P ",
+                ["tools"] = "Alt+t",
+                ["plugin-panel"] = "Ctrl+Alt+X",
+            },
+        };
+        UserSettings normalized = raw.ToSettings();
+        await Assert.That(normalized.Validate().IsSuccess).IsTrue();
+        await Assert.That(normalized.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(normalized.DisabledPanels).IsEquivalentTo(new[] { "logs", "tools" });
+        await Assert.That(normalized.PanelShortcuts!["diff-preview"]).IsEqualTo("Ctrl+Shift+P");
+        await Assert.That(normalized.PanelShortcuts!["tools"]).IsEqualTo("Alt+t");
+        await Assert.That(normalized.PanelShortcuts!["plugin-panel"]).IsEqualTo("Ctrl+Alt+X");
+
+        UserSettingsRaw wire = UserSettingsRaw.FromSettings(normalized);
+        await Assert.That(wire.PanelsPlacement).IsEqualTo("auto");
+        await Assert.That(wire.DisabledPanels).IsEquivalentTo(new[] { "logs", "tools" });
+        await Assert.That(wire.PanelShortcuts!["diff-preview"]).IsEqualTo("Ctrl+Shift+P");
+
+        await Assert.That(new UserSettings { DisabledPanels = ["BAD ID"] }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings { DisabledPanels = ["tool;drop"] }.Validate().Error)
+            .Contains("settings.disabledPanels");
+        await Assert.That(new UserSettings
+        {
+            PanelShortcuts = new Dictionary<string, string> { ["tools"] = "Alt+T" },
+        }.Validate().IsSuccess).IsTrue();
+        await Assert.That(new UserSettings
+        {
+            PanelShortcuts = new Dictionary<string, string> { ["tools"] = "Alt" },
+        }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings
+        {
+            PanelShortcuts = new Dictionary<string, string> { ["BAD"] = "Alt+T" },
+        }.Validate().IsFailure).IsTrue();
+        await Assert.That(new UserSettings
+        {
+            PanelShortcuts = new Dictionary<string, string>
+            {
+                ["tools"] = "Alt+X",
+                ["terminal"] = "alt+x",
+            },
+        }.Validate().Error).Contains("conflicts");
     }
 
     [Test]
@@ -318,7 +376,9 @@ public class UserSettingsTests
             await Assert.That(loaded.Value.Settings.SidebarSide).IsEqualTo("left");
             await Assert.That(loaded.Value.Settings.SidebarWidth).IsEqualTo(28);
             await Assert.That(loaded.Value.Settings.SessionsStyle).IsEqualTo("list");
-            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("sidebar");
+            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("auto");
+            await Assert.That(loaded.Value.Settings.DisabledPanels).IsNull();
+            await Assert.That(loaded.Value.Settings.PanelShortcuts).IsNull();
             await Assert.That(loaded.Value.Settings.AutoReloadPlugins).IsTrue();
         }
         finally
@@ -362,6 +422,68 @@ public class UserSettingsTests
         await Assert.That(bad.Error).Contains("settings.mascotCandidate");
         Result<UserSettings> badCustom = new UserSettings { MascotCandidate = "custom:../evil" }.Validate();
         await Assert.That(badCustom.IsFailure).IsTrue();
+    }
+
+    [Test]
+    public async Task SaveAsync_PanelPreferences_RoundTripInJson()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            var settings = new UserSettings
+            {
+                PanelsPlacement = "dock",
+                DisabledPanels = ["logs"],
+                PanelShortcuts = new Dictionary<string, string> { ["tools"] = "Alt+T" },
+            };
+            var saved = await store.SaveAsync(new HarborConfig { Settings = settings });
+            await Assert.That(saved.IsSuccess).IsTrue();
+            string text = await File.ReadAllTextAsync(path);
+            await Assert.That(text).Contains("\"panelsPlacement\":\"dock\"");
+            await Assert.That(text).Contains("\"disabledPanels\":[\"logs\"]");
+            using (var doc = System.Text.Json.JsonDocument.Parse(text))
+            {
+                await Assert.That(doc.RootElement.GetProperty("settings")
+                    .GetProperty("panelShortcuts").GetProperty("tools").GetString()).IsEqualTo("Alt+T");
+            }
+
+            var loaded = await store.LoadAsync();
+            await Assert.That(loaded.IsSuccess).IsTrue();
+            await Assert.That(loaded.Value.Settings.PanelsPlacement).IsEqualTo("dock");
+            await Assert.That(loaded.Value.Settings.DisabledPanels).IsEquivalentTo(new[] { "logs" });
+            await Assert.That(loaded.Value.Settings.PanelShortcuts!["tools"]).IsEqualTo("Alt+T");
+
+            // Legacy sidebar config still loads and validates.
+            await File.WriteAllTextAsync(path, """{"settings":{"panelsPlacement":"sidebar"}}""");
+            var legacy = await store.LoadAsync();
+            await Assert.That(legacy.IsSuccess).IsTrue();
+            await Assert.That(legacy.Value.Settings.PanelsPlacement).IsEqualTo("auto");
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    [Test]
+    public async Task LoadAsync_MalformedPanelPreferences_AreRefused()
+    {
+        string path = NewTempConfigPath();
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, """{"settings":{"disabledPanels":["NOT AN ID"]}}""");
+            var store = new JsonConfigStore(path, NullLogger<JsonConfigStore>.Instance);
+            await Assert.That((await store.LoadAsync()).IsFailure).IsTrue();
+
+            await File.WriteAllTextAsync(path, """{"settings":{"panelShortcuts":{"tools":"Alt"}}}""");
+            await Assert.That((await store.LoadAsync()).IsFailure).IsTrue();
+        }
+        finally
+        {
+            Cleanup(path);
+        }
     }
 
     [Test]

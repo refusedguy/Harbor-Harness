@@ -35,10 +35,11 @@ public class HelpKeymapPinTests
             .IsEqualTo(ChatAction.TogglePanelSlot); // "Alt+1..9"
         await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Tab, KeyModifierSet.Ctrl)))
             .IsEqualTo(ChatAction.CyclePanelFocus); // "Ctrl+Tab" (stateless)
+        // Dead shell resize key removed: Ctrl+Up/Down is no longer bound.
         await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Up, KeyModifierSet.Ctrl)))
-            .IsEqualTo(ChatAction.ResizePanelGrow); // "Ctrl+↑/↓" (grow half)
+            .IsEqualTo(ChatAction.None);
         await Assert.That(Map.Resolve(new UiKey(UiKeyCode.Down, KeyModifierSet.Ctrl)))
-            .IsEqualTo(ChatAction.ResizePanelShrink); // "Ctrl+↑/↓" (shrink half)
+            .IsEqualTo(ChatAction.None);
         // "q / Esc": the Esc half resolves to Quit (pinned above); the 'q' half
         // is panel-focus-local (ClosePanel via the reducer), not a global
         // ChatKeyMap binding — plain 'q' stays Char by design.
@@ -62,7 +63,7 @@ public class HelpKeymapPinTests
         await Assert.That(Contains(rows, "F12")).IsTrue(); // ToggleLogsPanel
         await Assert.That(Contains(rows, "Alt+1")).IsTrue(); // TogglePanelSlot
         await Assert.That(Contains(rows, "Ctrl+Tab")).IsTrue(); // CyclePanelFocus
-        await Assert.That(Contains(rows, "Ctrl+")).IsTrue(); // Resize pair ("Ctrl+↑/↓")
+        await Assert.That(Contains(rows, "Ctrl+↑")).IsFalse(); // dead shell resize hint removed
     }
 
     private static bool Contains(string[] rows, string needle)

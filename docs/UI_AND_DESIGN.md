@@ -102,13 +102,15 @@ plain view state, painted by `ShellSidebarView`, `SideBarView`,
 screen solver stays free of shell branches.
 
 - **Presets**: Left (default 28-column sidebar), Top (single-line strip),
-  Rail (5-column icon rail), and Off (header buttons only). The left sidebar
+  Rail (5-column icon rail), and Off (header buttons only). The expanded
+  sidebar shows sessions only (no permanent panel list). The left sidebar
   drags between 22 and 40 columns; below 22 or on `Ctrl+B` it folds to the icon
   rail; double-click toggles it back. Settings edits apply live because the
-  preset maps onto persisted `settings` fields. The 5-column rail paints one
-  centered, single-cell Unicode glyph per row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd
-  Font or ambiguous-width glyphs, and the expanded sidebar has no permanent
-  footer hint strip; its focus hint appears only while focused.
+  preset maps onto persisted `settings` fields; presets keep the global panel
+  placement choice. The 5-column rail paints one centered, single-cell Unicode
+  glyph per row (`⌂ ≣ + ⌕ ⊞ ⚙`) with no Nerd Font or ambiguous-width glyphs,
+  and the expanded sidebar has no permanent footer hint strip; its focus hint
+  appears only while focused.
 - **Right context sidebar**: a second right-side `SideBarPanel` in Context
   mode spans the main height below the header and paints the shared
   `SideBarView` state (session/project, directory, model/agent,
@@ -136,13 +138,21 @@ screen solver stays free of shell branches.
   right-aligned shortcut columns and no repeated category prefix on rows.
   Filtering keeps the matching sections grouped and ordered. `/model`,
   `/providers`, `/sessions`, and Settings share the modal frame (full page
-  below 100 columns). Panel rows come from `IPanelRegistry`; Diagnostics,
-  Tools, and Terminal share the dock/page chrome.
-- **Focus and accessibility**: `Tab` cycles composer → sidebar → open panel →
-  composer; `Esc` closes the top layer and returns focus to the composer.
-  `Ctrl+B` toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right
-  context sidebar/rail; `Ctrl+P` then `Keybindings` opens the task-grouped,
-  compact key/action shortcut reference.
+  below 100 columns). Panel rows come from `IPanelRegistry` and show `open`
+  only for the single painted active panel and `closed` otherwise; disabled
+  panels are filtered out. Panel placement is one global setting (`Auto`,
+  `Right dock`, `Full page`) with an inline 80/108/140 layout preview in
+  Settings → Panels. Stable per-panel default shortcuts live in
+  `PanelShortcuts` and are remappable in Settings → Panels; Settings is still
+  modal and the shell applies edits live behind it.
+- **Focus and accessibility**: one panel is active at a time; opening or
+  focusing another closes the previous one. `Tab` cycles composer → sidebar →
+  active panel → composer; `Esc` closes the active panel only while the panel
+  owns key focus, otherwise composer/modal cancel priority stays and the
+  unfocused dock stays open. Closing returns focus to the composer. `Ctrl+B`
+  toggles the left sidebar/rail and `Ctrl+Shift+B` toggles the right context
+  sidebar/rail; `Ctrl+P` then `Keybindings` opens the task-grouped, compact
+  key/action shortcut reference.
   `mascot: off` removes the mascot panel and footer glyph, and `hints: false`
   removes keyboard hints across the shell and overlays. Reduced motion still
   freezes animations and welcome transitions.

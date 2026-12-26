@@ -19,10 +19,9 @@ public static class HelpKeymap
     /// <summary>Hotkey rows in display order.</summary>
     public static IReadOnlyList<Entry> Rows { get; } =
     [
-        new("Alt+1..9", "toggle Nth panel"),
+        new("Alt+1..9", "toggle the matching panel (remap in Settings → Panels)"),
         new("Ctrl+Shift+B", "collapse / expand right context sidebar"),
         new("Ctrl+Tab", "cycle panel focus"),
-        new("Ctrl+↑/↓", "grow / shrink focused panel"),
         new("q / Esc", "return focus to chat"),
         new("?", "toggle this help panel"),
         new("Ctrl+Alt+K", "toggle which-key bindings"),

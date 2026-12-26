@@ -54,6 +54,11 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
     /// </summary>
     internal void OpenCommandPalette()
     {
+        if (host.ShellPanelFocused)
+        {
+            host.ExitShellPanelFocus();
+        }
+
         host._palette.ClearAliases();
         host._palette.PushFrame(new PaletteFrame(
             "Commands",
@@ -65,7 +70,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
 
     internal IReadOnlyList<CommandItem> BuildCommandPaletteItems()
     {
-        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(host.Panels.Registry, host._replStore.State);
+        IReadOnlyList<PanelRow> panelRows = PanelRowCatalog.Rows(
+            host.Panels.Registry, host._replStore.State, host.CurrentUiSettings);
         var items = new List<CommandItem>(ReplCommandRegistry.All.Count + panelRows.Count);
         AddPalettePanelRows(items, panelRows);
         foreach (ReplCommandDescriptor descriptor in ReplCommandRegistry.ForSurface(ReplCommandRegistry.PaletteSurface))
@@ -90,8 +96,8 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             items.Add(new CommandItem(
                 PanelItemPrefix + row.Id,
                 row.Title,
-                $"{row.Placement} · {row.StatusText}",
-                "Space",
+                row.StatusText,
+                row.Shortcut,
                 "Panels"));
         }
     }
@@ -125,11 +131,29 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             Compact: true));
     }
 
-    private void OpenPanelRow(string panelId)
+    private bool TryResolvePanelId(string panelId, out string error)
     {
         if (host.Panels.Registry.Get(panelId) is null)
         {
-            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not registered.");
+            error = $"! panel '{panelId}' is not registered.";
+            return false;
+        }
+
+        if (!host.CurrentUiSettings.IsPanelEnabled(panelId))
+        {
+            error = $"! panel '{panelId}' is disabled (enable it in Settings → Panels).";
+            return false;
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    private void OpenPanelRow(string panelId)
+    {
+        if (!TryResolvePanelId(panelId, out string error))
+        {
+            host.Bridge.AppendSystemLine(error);
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -142,14 +166,15 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
         }
 
         host._replStore.Dispatch(new AppMsg.FocusPanel(panelId));
+        _ = host.TryFocusShellPanel();
         host._wake.Writer.TryWrite(null);
     }
 
     private void TogglePanelRow(string panelId)
     {
-        if (host.Panels.Registry.Get(panelId) is null)
+        if (!TryResolvePanelId(panelId, out string error))
         {
-            host.Bridge.AppendSystemLine($"! panel '{panelId}' is not registered.");
+            host.Bridge.AppendSystemLine(error);
             host._wake.Writer.TryWrite(null);
             return;
         }
@@ -177,21 +202,41 @@ internal sealed class ReplCommandHost(CellForgeReplRunner host)
             return false;
         }
 
-        if (host._palette.CurrentBreadcrumb.Length != 0 || host._palette.Query.Length != 0)
+        string breadcrumb = host._palette.CurrentBreadcrumb;
+        bool root = breadcrumb.Length == 0;
+        bool panelsPicker = string.Equals(breadcrumb, "panels", StringComparison.Ordinal);
+        if ((!root && !panelsPicker) || host._palette.Query.Length != 0)
         {
             return false;
         }
 
         IReadOnlyList<CommandItem> results = host._palette.Results;
         int index = host._palette.SelectedIndex;
-        if (index < 0 || index >= results.Count
-            || !TryParsePanelItemId(results[index].Id, out string panelId))
+        if (index < 0 || index >= results.Count)
+        {
+            return false;
+        }
+
+        string panelId;
+        if (root)
+        {
+            if (!TryParsePanelItemId(results[index].Id, out panelId))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            panelId = results[index].Id;
+        }
+
+        if (host.Panels.Registry.Get(panelId) is null)
         {
             return false;
         }
 
         TogglePanelRow(panelId);
-        host._palette.RefreshItems(BuildCommandPaletteItems());
+        host._palette.RefreshItems(root ? BuildCommandPaletteItems() : PanelsCommand.BuildItems(host));
         return true;
     }
 

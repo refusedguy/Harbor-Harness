@@ -46,6 +46,11 @@ internal sealed class PluginsPanelCommand : IReplCommand
             host.Bridge.AppendSystemLine($"Plugin reload: {summary.Notes[i]}");
         }
 
+        if (host is CellForgeReplRunner runner)
+        {
+            runner.RefreshPanelsFromRegistry();
+        }
+
         PushPanel(host, reload);
         host.Bridge.AppendSystemLine("Hint: plugins run in harbor-plugins-host — restart it to pick up changed scripts.");
         host.WakeUp();

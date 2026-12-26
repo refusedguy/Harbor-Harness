@@ -1,6 +1,7 @@
 using CSharpFunctionalExtensions;
 using Harbor.Tui.CellForge.Brand;
 using Harbor.Tui.CellForge.Mascot;
+using Harbor.Tui.CellForge.Panels;
 
 namespace Harbor.Tui.CellForge.Widgets;
 
@@ -115,13 +116,91 @@ public sealed record UiSettings(
     int SidebarWidth = ShellChromeConfig.DefaultWidth,
     WelcomeTransitionStyle WelcomeTransition = WelcomeTransitionStyle.Defocus,
     ShellSessionsStyle Sessions = ShellSessionsStyle.List,
-    ShellPanelsPlacement Panels = ShellPanelsPlacement.Sidebar,
+    ShellPanelsPlacement Panels = ShellPanelsPlacement.Auto,
     bool Hints = true,
     int ContextSidebarWidth = ShellChromeConfig.ContextSidebarWidth,
-    bool ContextSidebarCollapsed = false)
+    bool ContextSidebarCollapsed = false,
+    IReadOnlyList<string>? DisabledPanels = null,
+    IReadOnlyDictionary<string, string>? PanelShortcuts = null)
 {
     /// <summary>Default preferences.</summary>
     public static UiSettings Default => new();
+
+    /// <summary>Disabled panel ids (empty when every panel is enabled).</summary>
+    public IReadOnlyList<string> EffectiveDisabledPanels => DisabledPanels ?? Array.Empty<string>();
+
+    /// <summary>Persisted shortcut overrides keyed by panel id.</summary>
+    public IReadOnlyDictionary<string, string> EffectivePanelShortcuts =>
+        PanelShortcuts ?? EmptyPanelShortcuts;
+
+    private static readonly IReadOnlyDictionary<string, string> EmptyPanelShortcuts =
+        new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>True when the panel id is enabled (unknown ids stay enabled).</summary>
+    public bool IsPanelEnabled(string id) =>
+        !EffectiveDisabledPanels.Contains(id, StringComparer.Ordinal);
+
+    /// <summary>Effective shortcut for a panel id: persisted override, else the stable default.</summary>
+    public string ShortcutForPanel(string id) =>
+        EffectivePanelShortcuts.TryGetValue(id, out string? chord) && chord.Length > 0
+            ? chord
+            : global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(id);
+
+    /// <summary>Enables or disables a panel id; empty sets normalize back to the default null.</summary>
+    public UiSettings WithPanelEnabled(string id, bool enabled)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return this;
+        }
+
+        var disabled = new SortedSet<string>(EffectiveDisabledPanels, StringComparer.Ordinal);
+        if (enabled)
+        {
+            _ = disabled.Remove(id);
+        }
+        else
+        {
+            _ = disabled.Add(id);
+        }
+
+        return this with
+        {
+            DisabledPanels = disabled.Count == 0 ? null : [.. disabled],
+        };
+    }
+
+    /// <summary>Sets a shortcut override; null/empty or the default chord clears the override.</summary>
+    public UiSettings WithPanelShortcut(string panelId, string? chord)
+    {
+        if (string.IsNullOrWhiteSpace(panelId))
+        {
+            return this;
+        }
+
+        var shortcuts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach ((string key, string value) in EffectivePanelShortcuts)
+        {
+            shortcuts[key] = value;
+        }
+
+        string trimmed = chord?.Trim() ?? string.Empty;
+        if (trimmed.Length == 0
+            || !global::Harbor.Tui.CellForge.Panels.PanelShortcuts.TryNormalize(trimmed, out string normalized)
+            || string.Equals(normalized, global::Harbor.Tui.CellForge.Panels.PanelShortcuts.DefaultFor(panelId), StringComparison.Ordinal))
+        {
+            _ = shortcuts.Remove(panelId);
+        }
+        else
+        {
+            shortcuts[panelId] = normalized;
+        }
+
+        return this with
+        {
+            PanelShortcuts = shortcuts.Count == 0 ? null : shortcuts,
+        };
+    }
 
     /// <summary>Theme choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> ThemeChoices =
@@ -143,7 +222,10 @@ public sealed record UiSettings(
     public static readonly IReadOnlyList<string> SessionsStyleChoices = ["list", "strip", "overlay"];
 
     /// <summary>Panel placement choices in cycle order.</summary>
-    public static readonly IReadOnlyList<string> PanelsPlacementChoices = ["sidebar", "dock", "page"];
+    public static readonly IReadOnlyList<string> PanelsPlacementChoices = ["auto", "dock", "page"];
+
+    /// <summary>Human labels matching <see cref="PanelsPlacementChoices" />.</summary>
+    public static readonly IReadOnlyList<string> PanelsPlacementLabels = ["Auto", "Right dock", "Full page"];
 
     /// <summary>Mascot choices in cycle order.</summary>
     public static readonly IReadOnlyList<string> MascotChoices = ["auto", "3d", "footer", "compact", "kitty", "off"];
@@ -362,15 +444,23 @@ public sealed record UiSettings(
     {
         ShellPanelsPlacement.Dock => "dock",
         ShellPanelsPlacement.Page => "page",
-        _ => "sidebar",
+        _ => "auto",
     };
 
-    /// <summary>Parses a persisted panels placement; unknown values fall back to sidebar.</summary>
+    /// <summary>Parses a persisted panels placement; legacy <c>sidebar</c> maps to Auto.</summary>
     public static ShellPanelsPlacement ParsePanelsPlacement(string? value) => value?.Trim().ToLowerInvariant() switch
     {
         "dock" => ShellPanelsPlacement.Dock,
         "page" => ShellPanelsPlacement.Page,
-        _ => ShellPanelsPlacement.Sidebar,
+        _ => ShellPanelsPlacement.Auto,
+    };
+
+    /// <summary>Human label for a placement choice value (<c>auto</c>, <c>dock</c>, <c>page</c>).</summary>
+    public static string PanelsPlacementLabel(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "dock" => "Right dock",
+        "page" => "Full page",
+        _ => "Auto",
     };
 
     /// <summary>Projects the persisted sidebar fields onto the shell chrome config.</summary>
@@ -398,7 +488,6 @@ public sealed record UiSettings(
                 SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
-                Panels = ShellPanelsPlacement.Sidebar,
             },
             "top" => this with
             {
@@ -406,7 +495,6 @@ public sealed record UiSettings(
                 SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.Strip,
-                Panels = ShellPanelsPlacement.Dock,
             },
             "rail" => this with
             {
@@ -414,7 +502,6 @@ public sealed record UiSettings(
                 SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.List,
-                Panels = ShellPanelsPlacement.Dock,
             },
             "off" => this with
             {
@@ -422,7 +509,6 @@ public sealed record UiSettings(
                 SidebarSide = global::Harbor.Tui.CellForge.Widgets.SidebarSide.Left,
                 SidebarWidth = width,
                 Sessions = ShellSessionsStyle.Overlay,
-                Panels = ShellPanelsPlacement.Dock,
             },
             _ => this,
         };
@@ -482,6 +568,9 @@ public interface ISettingsStore
 /// <summary>Snapshot of the active model/provider/agent after a settings edit.</summary>
 public sealed record SettingsSessionValues(string Model, string Provider, string Agent);
 
+/// <summary>Registered panel descriptor shown by the Panels settings category.</summary>
+public sealed record SettingsPanelOption(string Id, string Title);
+
 /// <summary>Context and edit callbacks shown on the Model settings page.</summary>
 public sealed record SettingsContext(string Model = "", string Provider = "", string Agent = "")
 {
@@ -499,6 +588,9 @@ public sealed record SettingsContext(string Model = "", string Provider = "", st
 
     /// <summary>Registered agent names offered by the agent selector.</summary>
     public IReadOnlyList<string> AgentChoices { get; init; } = Array.Empty<string>();
+
+    /// <summary>Registered panel descriptors offered by the Panels settings category.</summary>
+    public IReadOnlyList<SettingsPanelOption> Panels { get; init; } = Array.Empty<SettingsPanelOption>();
 
     /// <summary>
     /// Persists and applies a model/provider/agent edit. Returns the updated

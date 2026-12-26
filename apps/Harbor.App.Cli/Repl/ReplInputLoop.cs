@@ -434,7 +434,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             case KeyCode.Backspace:
                 return false;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == ' ':
-                _ = host.ToggleShellSidebarSelection();
                 return true;
             case KeyCode.Char when key.Modifiers.AcceptsTypedChar() && key.Character.Value == '/':
                 host.BeginShellSearch();
@@ -474,17 +473,6 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         {
             ShellSidebarHit hit = ShellSidebarView.HitTest(
                 sidebar.Rect, sidebar.DisplayMode, sidebar.ShellState, mouse.Column, mouse.Row);
-            if (hit.Zone == ShellSidebarZone.Panel)
-            {
-                if (hit.NavIndex >= 0)
-                {
-                    host.SetShellSidebarSelection(hit.NavIndex);
-                }
-
-                _ = await host.ActivateShellChromeHitAsync(hit, ct, togglePanel: true).ConfigureAwait(false);
-                return true;
-            }
-
             host.FocusShellSidebar();
             if (hit.NavIndex >= 0)
             {
@@ -1556,9 +1544,13 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
             return;
         }
 
+        // Esc closes the active panel only while the panel owns key focus.
+        // With focus in the composer or a modal, the normal cancel/quit
+        // priority stays in charge and the unfocused dock keeps its panel.
         if (host.Screen.SupportsShell
             && key.EventType == KeyEventType.Press
             && key.Key == KeyCode.Escape
+            && host.ShellPanelFocused
             && host.TryCloseShellPanel())
         {
             return;
@@ -1664,6 +1656,12 @@ internal sealed class ReplInputLoop(CellForgeReplRunner host)
         if (KeyEventMapper.TryMap(key, out var dto))
         {
             var uiKey = KeyEventAdapter.ToUiKey(dto);
+            if (host.TryTogglePanelShortcut(uiKey))
+            {
+                host._wake.Writer.TryWrite(null);
+                return;
+            }
+
             // Resolved against the live state: Ctrl+Tab is shared with panel
             // cycling and only means "next tab" while a multi-tab strip is open
             // (#389). A host that passes no snapshot gets the pre-#389 mapping.
