@@ -1854,6 +1854,8 @@ jobs:
               base="${{ github.event.pull_request.base.sha }}"
             elif [ -n "${{ github.event.before }}" ] && [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
               base="${{ github.event.before }}"
+            elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.filter_base }}" ]; then
+              base="${{ inputs.filter_base }}"
             fi
           fi
           if [ -z "$base" ]; then
