@@ -1,4 +1,6 @@
+using Harbor.Ui.Framework;
 using Harbor.Ui.Framework.Panels;
+using Ensure = Harbor.Abstractions.Extensions.Ensure;
 using Harbor.Ui.Framework.Projection;
 using Harbor.Ui.Framework.State;
 
@@ -6,10 +8,25 @@ namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
 ///     Cell-native tools panel: the structured tool-call snapshots the reducer
-///     publishes in <see cref="ChatDomainState.ToolCalls" />. Read-only.
+///     publishes in <see cref="ChatDomainState.ToolCalls" />. Rows are selectable,
+///     <c>f</c> filters by status, and Enter shows the call's arguments, result and
+///     diff metadata in a scrollable detail block.
 /// </summary>
 public sealed class CellForgeToolsPanel : CellForgePanelBase
 {
+    private enum ToolFilter : byte
+    {
+        All = 0,
+        Active = 1,
+        Errors = 2,
+    }
+
+    private readonly object _gate = new();
+    private readonly PanelCursorState _cursor = new("tools");
+    private ToolFilter _filter = ToolFilter.All;
+    private bool _details;
+    private int _detailScroll;
+
     /// <inheritdoc />
     public override string Id => "tools";
 
@@ -22,36 +39,282 @@ public sealed class CellForgeToolsPanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 10;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
-        Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
-        var calls = ctx.State.Chat.ToolCalls;
-        var rows = new List<string>(Math.Max(4, calls.Length + 3))
+        Ensure.NotNull(ctx);
+        var all = ctx.State.Chat.ToolCalls;
+        ToolFilter filter;
+        bool details;
+        int detailScroll;
+        lock (_gate)
         {
-            $"Tools ({calls.Length})",
-            PanelText.Separator,
+            filter = _filter;
+            details = _details;
+            detailScroll = _detailScroll;
+        }
+
+        var rows = new List<PanelLine>(12)
+        {
+            PanelView.Section($"Tools ({all.Length})"),
         };
 
-        if (calls.Length == 0)
+        if (all.Length == 0)
         {
-            rows.Add("No tool calls yet.");
-            rows.Add("Tool activity appears here as the agent runs.");
-            return PanelText.Clip(rows, ctx.Width, ctx.Height);
+            rows.Add(PanelView.Rule(ctx.Width));
+            rows.Add(PanelView.Hint("No tool calls yet."));
+            rows.Add(PanelView.Label("Tool activity appears here as the agent runs."));
+            return rows;
         }
 
-        int reserved = rows.Count;
-        int maxItems = Math.Max(0, ctx.Height - reserved);
-        int start = Math.Max(0, calls.Length - maxItems);
-        for (int i = start; i < calls.Length; i++)
+        int running = 0;
+        int errors = 0;
+        var visible = new List<ToolCallSnapshot>(all.Length);
+        for (int i = 0; i < all.Length; i++)
         {
-            ToolCallSnapshot call = calls[i];
+            ToolCallSnapshot call = all[i];
+            bool active = call.Status is ToolCallState.Pending or ToolCallState.Running;
+            if (active) running++;
+            bool error = call.Status is ToolCallState.Error or ToolCallState.TimedOut;
+            if (error) errors++;
+            if (filter == ToolFilter.All || (filter == ToolFilter.Active && active) || (filter == ToolFilter.Errors && error))
+            {
+                visible.Add(call);
+            }
+        }
+
+        rows.Add(PanelView.Rule(ctx.Width));
+        rows.Add(PanelView.Label(
+            $"{running} running · {errors} error(s) · filter:{FilterName(filter)}"));
+
+        if (visible.Count == 0)
+        {
+            rows.Add(PanelView.Hint("No tool calls match this filter."));
+            rows.Add(PanelView.Hint("f filter · j/k select · Enter details"));
+            return rows;
+        }
+
+        int cursor = _cursor.Clamped(ctx, visible.Count);
+        ToolCallSnapshot selected = visible[cursor];
+        var detailRows = new List<PanelLine>();
+        if (details)
+        {
+            detailRows = BuildDetail(selected, ctx.Width, detailScroll);
+        }
+
+        rows.Add(PanelView.Rule(ctx.Width));
+        int reserved = 5 + detailRows.Count;
+        int maxVisible = Math.Max(1, ctx.Height - reserved);
+        int start = Math.Max(0, Math.Min(cursor - maxVisible + 1, Math.Max(0, visible.Count - maxVisible)));
+        int end = Math.Min(visible.Count, start + maxVisible);
+        int argsBudget = Math.Max(1, ctx.Width - 24);
+        for (int i = start; i < end; i++)
+        {
+            ToolCallSnapshot call = visible[i];
             string args = string.IsNullOrWhiteSpace(call.ArgsPreview)
                 ? string.Empty
-                : "  " + call.ArgsPreview;
-            rows.Add($"{call.Glyph} {call.ToolName}  {call.Status}{args}");
+                : "  " + PanelText.Truncate(call.ArgsPreview, argsBudget);
+            PanelLine row = PanelView.Row(
+                $"{call.Glyph} {call.ToolName}  {call.Status.ToString().ToLowerInvariant()}{args}",
+                i == cursor);
+            if (i != cursor)
+            {
+                row = row with { Kind = StatusKind(call.Status) };
+            }
+
+            rows.Add(row);
         }
 
-        return PanelText.Clip(rows, ctx.Width, ctx.Height);
+        rows.AddRange(detailRows);
+        rows.Add(PanelView.Hint(
+            $"j/k select · f filter · Enter {(details ? "hide" : "open")} details · PgUp/PgDn scroll"));
+        return rows;
+    }
+
+    /// <inheritdoc />
+    public override bool OnKey(UiKey key, PanelContext ctx)
+    {
+        Ensure.NotNull(ctx);
+        if (key.Mods.IsCommandModifier())
+        {
+            return false;
+        }
+
+        var all = ctx.State.Chat.ToolCalls;
+        ToolFilter filter;
+        bool details;
+        lock (_gate)
+        {
+            filter = _filter;
+            details = _details;
+        }
+
+        var visible = new List<ToolCallSnapshot>(all.Length);
+        for (int i = 0; i < all.Length; i++)
+        {
+            ToolCallSnapshot call = all[i];
+            bool active = call.Status is ToolCallState.Pending or ToolCallState.Running;
+            bool error = call.Status is ToolCallState.Error or ToolCallState.TimedOut;
+            if (filter == ToolFilter.All || (filter == ToolFilter.Active && active) || (filter == ToolFilter.Errors && error))
+            {
+                visible.Add(call);
+            }
+        }
+
+        if (key.Code == UiKeyCode.Char && key.Character is 'f' or 'F')
+        {
+            lock (_gate)
+            {
+                _filter = (ToolFilter)(((int)_filter + 1) % 3);
+                _detailScroll = 0;
+            }
+
+            _cursor.Write(ctx, 0);
+            return true;
+        }
+
+        if (PanelKeys.IsEnter(key))
+        {
+            lock (_gate)
+            {
+                _details = !_details;
+                _detailScroll = 0;
+            }
+
+            return true;
+        }
+
+        int cursor = _cursor.Clamped(ctx, visible.Count);
+        int page = Math.Max(1, ctx.Height - 5);
+        if (details && key.Code is UiKeyCode.PageUp or UiKeyCode.PageDown && visible.Count > 0)
+        {
+            int detailCount = BuildDetail(visible[cursor], ctx.Width, 0).Count;
+            lock (_gate)
+            {
+                int next = key.Code == UiKeyCode.PageUp
+                    ? Math.Max(0, _detailScroll - page)
+                    : Math.Min(Math.Max(0, detailCount - 1), _detailScroll + page);
+                _detailScroll = next;
+            }
+
+            return true;
+        }
+
+        if (PanelKeys.TryMove(key, cursor, visible.Count, page, out int moved))
+        {
+            _cursor.Write(ctx, moved);
+            lock (_gate)
+            {
+                _detailScroll = 0;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static List<PanelLine> BuildDetail(ToolCallSnapshot call, int width, int scroll)
+    {
+        var lines = new List<PanelLine>();
+        int budget = Math.Max(1, width - 4);
+        lines.Add(PanelView.Label(
+            $"id: {call.Id} · status: {call.Status.ToString().ToLowerInvariant()}{(call.IsDiffTool ? " · diff" : string.Empty)}"));
+
+        if (!string.IsNullOrWhiteSpace(call.ArgsPreview))
+        {
+            lines.Add(PanelView.Label("ARGS"));
+            foreach (string line in Wrap(call.ArgsPreview, budget))
+            {
+                lines.Add(PanelView.Value("  " + line));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(call.ResultPreview))
+        {
+            lines.Add(PanelView.Label("RESULT"));
+            foreach (string line in Wrap(call.ResultPreview, budget))
+            {
+                lines.Add(PanelView.Value("  " + line));
+            }
+        }
+
+        if (call.IsDiffTool && !string.IsNullOrWhiteSpace(call.DiffFilePath))
+        {
+            lines.Add(PanelView.Label("DIFF"));
+            lines.Add(PanelView.Value("  " + PanelText.Truncate(call.DiffFilePath, budget)));
+            string? preview = string.IsNullOrWhiteSpace(call.DiffPreview) ? call.DiffFull : call.DiffPreview;
+            if (!string.IsNullOrWhiteSpace(preview))
+            {
+                string[] body = preview.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+                int shown = 0;
+                foreach (string raw in body)
+                {
+                    if (shown >= 6)
+                    {
+                        break;
+                    }
+
+                    lines.Add(new PanelLine("  " + PanelText.Truncate(raw, budget), ClassifyDiff(raw)));
+                    shown++;
+                }
+            }
+        }
+
+        if (lines.Count == 1)
+        {
+            lines.Add(PanelView.Hint("No arguments or result recorded yet."));
+        }
+
+        int max = Math.Max(1, lines.Count - 1);
+        int start = Math.Clamp(scroll, 0, max);
+        return start == 0 ? lines : lines.GetRange(start, lines.Count - start);
+    }
+
+    private static PanelLineKind StatusKind(ToolCallState status) => status switch
+    {
+        ToolCallState.Success => PanelLineKind.Success,
+        ToolCallState.Error or ToolCallState.TimedOut => PanelLineKind.Error,
+        ToolCallState.Running or ToolCallState.Pending => PanelLineKind.Warning,
+        _ => PanelLineKind.Muted,
+    };
+
+    private static string FilterName(ToolFilter filter) => filter switch
+    {
+        ToolFilter.Active => "active",
+        ToolFilter.Errors => "errors",
+        _ => "all",
+    };
+
+    private static PanelLineKind ClassifyDiff(string raw) => raw.StartsWith('+')
+        ? PanelLineKind.Success
+        : raw.StartsWith('-') ? PanelLineKind.Error : PanelLineKind.Value;
+
+    private static List<string> Wrap(string text, int width)
+    {
+        var lines = new List<string>();
+        string[] parts = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        foreach (string part in parts)
+        {
+            string remaining = part;
+            if (remaining.Length == 0)
+            {
+                lines.Add(string.Empty);
+                continue;
+            }
+
+            while (remaining.Length > 0)
+            {
+                if (remaining.Length <= width)
+                {
+                    lines.Add(remaining);
+                    break;
+                }
+
+                lines.Add(remaining[..width]);
+                remaining = remaining[width..];
+            }
+        }
+
+        return lines;
     }
 }

@@ -54,7 +54,7 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
     public override int DefaultSize => 44;
 
     /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         var cards = ctx.State.Ui.PrCommentsFor(Id);
@@ -65,10 +65,19 @@ public sealed class CellForgePrCommentCardsPanel : CellForgePanelBase
             expanded = _expanded;
         }
 
-        return PanelText.Clip(
-            Rows(cards, cursor, expanded, _tokenizer, ctx.Width),
-            ctx.Width,
-            ctx.Height);
+        List<string> text = Rows(cards, cursor, expanded, _tokenizer, ctx.Width);
+        var rows = new List<PanelLine>(text.Count);
+        for (int i = 0; i < text.Count; i++)
+        {
+            string line = text[i];
+            PanelLineKind kind = i == 0 ? PanelLineKind.Section
+                : line.StartsWith(">", StringComparison.Ordinal) ? PanelLineKind.Selected
+                : line.StartsWith("  ", StringComparison.Ordinal) ? PanelLineKind.Muted
+                : PanelLineKind.Value;
+            rows.Add(new PanelLine(line, kind));
+        }
+
+        return rows;
     }
 
     /// <inheritdoc />

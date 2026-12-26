@@ -7,74 +7,15 @@ using Harbor.Ui.Framework.State;
 namespace Harbor.Tui.CellForge.Panels;
 
 /// <summary>
-///     Cell-native file-tree panel: read-only tree of the working directory,
-///     directories first. <c>j</c> / <c>k</c> move through the visible rows,
-///     <c>h</c> goes to the parent, <c>r</c> refreshes. Since #1487 <c>Enter</c>
-///     expands/collapses a directory <em>in place</em> (the current directory does
-///     not change); for a file it still dispatches
-///     <c>AppMsg.KeyInput(Submit)</c> (the host slash handler routes it to the
-///     <c>read</c> tool). Guides mark depth, long names are cut with ellipsis, and
-///     a bounded walk with a symlink cycle guard keeps the tree finite.
+///     Cell-native file-tree panel: tree of the working directory, directories
+///     first. j/k/PgUp/PgDn move through visible rows, Enter expands/collapses a
+///     directory in place or attaches a file to the composer, h goes to the
+///     parent, r refreshes. Build only asks the injected loader; all I/O stays
+///     off the render thread.
 /// </summary>
-/// <remarks>
-///     <para>
-///         <b>This type performs no I/O, and that is the whole point of #667.</b>
-///         It used to call <c>Directory.EnumerateDirectories</c> /
-///         <c>EnumerateFiles</c> and read <c>FileAttributes</c> from
-///         <see cref="Build" /> — inside a painted frame. The reason it had to
-///         was structural, not accidental: the listing lived in a private field,
-///         and a render-thread cache can only be filled by the render thread. All
-///         three layers had to move together before the call could leave:
-///     </para>
-///     <list type="number">
-///         <item><description>
-///             the entries now live in <c>UiState.Ui.FileTrees</c>
-///             (<see cref="FileTreeSnapshot" />), written by the reducer from a
-///             message and read here;
-///         </description></item>
-///         <item><description>
-///             the walk lives behind the Domain <c>IDirectoryLister</c> port, whose
-///             only job is to be slow somewhere other than here;
-///         </description></item>
-///         <item><description>
-///             <c>FileTreeLoader</c> owns the <c>CancellationTokenSource</c> that
-///             can actually stop one, so a superseded walk cannot repaint a
-///             directory the user already left.
-///         </description></item>
-///     </list>
-///     <para>
-///         <b>What Build still does: it asks.</b> One call to
-///         <c>ctx.Deps.FileTrees.Request</c>, which starts a cancellable walk off
-///         the render thread and returns immediately, and is a no-op once the
-///         store has settled this directory. That is not the old defect wearing a
-///         new hat — the walk, the stat calls and the sorting are all off-thread
-///         now — but it IS a side effect in a function whose whole contract is
-///         "read state, return rows", and it is worth being explicit about why it
-///         is here rather than pretending it is not: see <c>FileTreeLoader</c>'s
-///         remarks on why the view asks instead of subscribing.
-///     </para>
-///     <para>
-///         <b>Cursor and directory remain in the store</b> (<c>PanelCursors</c> /
-///         <c>PanelDirs</c>, FP-005/TEA, #360); <see cref="OnKey" /> folds moves
-///         through <c>ctx.Deps.Store</c> and never mutates anything itself. The
-///         fallback fields cover only the null-store degraded path (tests), which
-///         is why they are still here and why the lock still exists.
-///     </para>
-/// <para>
-///     <b>#1487 adds in-place expansion, not a new axis.</b> The loader fetches a
-///     small nested tree through the same <c>IDirectoryLister</c> port; Build
-///     flattens only the expanded branches and draws guides. Which nodes are open
-///     lives in <c>UiState.Ui.PanelExpandedDirs</c> beside the cursor and directory,
-///     so it survives repaints and <c>r</c> without any new registry, provider or
-///     plugin seam. The walk is depth- and count-bounded and tracks visited paths,
-///     so a symlink loop cannot hang it.
-/// </para>
-/// </remarks>
 public sealed class CellForgeFileTreePanel : CellForgePanelBase
 {
-    private readonly object _gate = new();
-    private int _fallbackCursor;
-    private string _fallbackDir = string.Empty;
+    private readonly PanelCursorState _cursor = new("file-tree");
 
     /// <inheritdoc />
     public override string Id => "file-tree";
@@ -88,198 +29,165 @@ public sealed class CellForgeFileTreePanel : CellForgePanelBase
     /// <inheritdoc />
     public override int DefaultSize => 32;
 
-    /// <inheritdoc />
-    public override object? Build(PanelContext ctx)
+    private protected override IReadOnlyList<PanelLine> Render(PanelContext ctx)
     {
         Harbor.Abstractions.Extensions.Ensure.NotNull(ctx);
         string dir = ctx.State.Ui.ResolvePanelDirectory(Id);
-
-        // The demand signal. Non-blocking, idempotent, and the only call in this
-        // method that is not a pure read of ctx.State.
-        ctx.Deps.FileTrees?.Request(Id, dir, ctx.Deps.Store);
-
-        // Covers(dir) is what makes a late result harmless: a snapshot for some
-        // other directory answers as "nothing loaded" instead of painting.
-        FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
-        List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
-        int cursor = ResolveCursor(ctx, nodes.Count);
-        cursor = nodes.Count == 0 ? 0 : Math.Clamp(cursor, 0, nodes.Count - 1);
-
-        var rows = new List<PanelRows.FileTreeRow>(nodes.Count);
-        for (int i = 0; i < nodes.Count; i++)
+        IFileTreeLoader? loader = ctx.Deps.FileTrees;
+        if (loader is not null)
         {
-            VisibleNode node = nodes[i];
-            rows.Add(new PanelRows.FileTreeRow(
-                node.Entry.Name,
-                node.Entry.IsDirectory,
-                node.Entry.IsHidden,
-                node.Guide,
-                node.Expanded));
+            loader.Request(Id, dir, ctx.Deps.Store);
         }
 
-        List<string> built = PanelRows.FileTreeRows(
-            dir,
-            snapshot,
-            rows,
-            cursor,
-            ctx.Width,
-            ctx.Height);
-        return PanelText.Clip(built, ctx.Width, ctx.Height);
+        FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
+        var rows = new List<PanelLine>(16)
+        {
+            PanelView.Section("File Tree"),
+            PanelView.Label(PanelText.ShortenTail(dir, Math.Max(0, ctx.Width - 2))),
+            PanelView.Rule(ctx.Width),
+        };
+
+        if (snapshot.Status == AsyncStatus.Error)
+        {
+            rows.Add(PanelView.Error("(cannot read)"));
+            if (!string.IsNullOrEmpty(snapshot.Error))
+            {
+                rows.Add(PanelView.Error(PanelText.Truncate(snapshot.Error, Math.Max(1, ctx.Width - 2))));
+            }
+
+            rows.Add(PanelView.Hint("r retry"));
+            return rows;
+        }
+
+        List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
+        if (nodes.Count == 0)
+        {
+            if (loader is null)
+            {
+                rows.Add(PanelView.Error("Directory loader unavailable."));
+                rows.Add(PanelView.Label("This host did not register an IFileTreeLoader."));
+                return rows;
+            }
+
+            rows.Add(snapshot.IsPending || snapshot.Status == AsyncStatus.Idle
+                ? PanelView.Hint("(loading…)")
+                : PanelView.Hint("(empty directory)"));
+            rows.Add(PanelView.Hint("h parent · r refresh"));
+            return rows;
+        }
+
+        int cursor = _cursor.Clamped(ctx, nodes.Count);
+        int maxVisible = Math.Max(1, ctx.Height - 6);
+        int start = Math.Max(0, Math.Min(cursor - maxVisible + 1, Math.Max(0, nodes.Count - maxVisible)));
+        int end = Math.Min(nodes.Count, start + maxVisible);
+        if (start > 0)
+        {
+            rows.Add(PanelView.Hint($"↑ {start} more above"));
+        }
+
+        for (int i = start; i < end; i++)
+        {
+            VisibleNode node = nodes[i];
+            string icon = node.Expanded ? "▾" : node.Entry.IsDirectory ? "▸" : node.Entry.IsHidden ? "·" : " ";
+            string guide = node.Guide;
+            int nameBudget = Math.Max(1, ctx.Width - 4 - guide.Length);
+            PanelLine line = PanelView.Row(
+                $"{icon} {guide}{PanelText.Truncate(node.Entry.Name, nameBudget)}",
+                i == cursor);
+            if (i != cursor)
+            {
+                line = line with
+                {
+                    Kind = node.Entry.IsDirectory ? PanelLineKind.Accent
+                        : node.Entry.IsHidden ? PanelLineKind.Muted
+                        : PanelLineKind.Value,
+                };
+            }
+
+            rows.Add(line);
+        }
+
+        if (end < nodes.Count)
+        {
+            rows.Add(PanelView.Hint($"↓ {nodes.Count - end} more below"));
+        }
+
+        rows.Add(PanelView.Hint("j/k move · Enter expand/attach · h parent · r refresh"));
+        if (snapshot.Truncated)
+        {
+            rows.Add(PanelView.Label(snapshot.TotalCount > 0
+                ? $"⋯ first entries of at least {snapshot.TotalCount}"
+                : "⋯ listing truncated"));
+        }
+
+        return rows;
     }
 
     /// <inheritdoc />
     public override bool OnKey(UiKey key, PanelContext ctx)
     {
-        if (key.Code == UiKeyCode.Enter
-            || (key.Code == UiKeyCode.Char && (key.Character == '\r' || key.Character == '\n')))
+        if (PanelKeys.IsEnter(key))
         {
             string dir = ctx.State.Ui.ResolvePanelDirectory(Id);
             FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
             List<VisibleNode> nodes = Flatten(ctx, Id, snapshot.Entries);
-            int cursor = ResolveCursor(ctx, nodes.Count);
-
+            int cursor = _cursor.Clamped(ctx, nodes.Count);
             VisibleNode? current = cursor >= 0 && cursor < nodes.Count ? nodes[cursor] : null;
-
-            if (current is not null)
+            if (current is not null && ctx.Deps.Store is { } store)
             {
                 if (current.Entry.IsDirectory)
                 {
-                    // #1487: Enter expands/collapses in place. The current directory
-                    // does not change — only which loaded children are visible, and
-                    // that choice lives in the store (PanelExpandedDirs).
-                    if (ctx.Deps.Store is { } store)
-                    {
-                        _ = store.Dispatch(new AppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
-                    }
+                    _ = store.Dispatch(new AppMsg.ToggleFileTreeExpansion(Id, current.Entry.FullPath));
                 }
-                else if (ctx.Deps.Store is { } store)
+                else
                 {
-                    _ = store.Dispatch(new AppMsg.KeyInput(ChatAction.Submit, UiKey.ForChar('\r')));
+                    string existing = ctx.State.Ui.Input.Text;
+                    string separator = existing.Length > 0 && !char.IsWhiteSpace(existing[^1]) ? " " : string.Empty;
+                    _ = store.Dispatch(new AppMsg.InputText(existing + separator + "@" + current.Entry.FullPath + " "));
                 }
             }
 
             return true;
         }
 
-        if (key.Code != UiKeyCode.Char || key.Character is null)
-        {
-            return false;
-        }
-
-        // #833: a chord is not a cursor move. This panel holds no text, so it has
-        // no claim on a modified rune — Ctrl+j belongs to the host, which is also
-        // why it must not silently descend a directory and swallow it. Shift is
-        // admitted: the rows below bind 'J', 'K', 'H' and 'R' explicitly.
         if (key.Mods.IsCommandModifier())
         {
             return false;
         }
 
-        switch (key.Character)
+        if (key.Code == UiKeyCode.Char && key.Character is 'h' or 'H')
         {
-            case 'j':
-            case 'J':
-                return MoveCursor(ctx, +1);
-
-            case 'k':
-            case 'K':
-                return MoveCursor(ctx, -1);
-
-            case 'h':
-            case 'H':
+            string currentDir = ctx.State.Ui.ResolvePanelDirectory(Id);
+            if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent && ctx.Deps.Store is { } store)
             {
-                // Path.GetDirectoryName, not Directory.GetParent: the latter
-                // allocates a DirectoryInfo, and every System.IO.Directory* call
-                // in this file is exactly what
-                // PRESENTATION-MUST-NOT-TOUCH-THE-FILESYSTEM-DIRECTORIES
-                // forbids. This is pure string handling and the rule table says
-                // so explicitly. Null at the filesystem root is the answer, not
-                // an error.
-                string currentDir = ctx.State.Ui.ResolvePanelDirectory(Id);
-                if (Path.GetDirectoryName(currentDir) is { Length: > 0 } parent)
-                {
-                    MoveToDirectory(ctx, parent);
-                }
-
-                return true;
+                _ = store.Dispatch(new AppMsg.SetPanelDirectory(Id, parent));
             }
 
-            case 'r':
-            case 'R':
-                // Invalidate rather than "clear my cache": the listing is state
-                // now, so a refresh is an ordinary observable reload — the panel
-                // really does go back to "(loading…)" instead of pretending the
-                // old rows are current.
-                if (ctx.Deps.Store is { } store)
-                {
-                    _ = store.Dispatch(new AppMsg.InvalidateFileTree(Id));
-                }
-
-                lock (_gate)
-                {
-                    _fallbackCursor = 0;
-                }
-
-                return true;
-            default:
-                return false;
+            return true;
         }
-    }
 
-    /// <summary>
-    ///     <c>j</c>/<c>k</c>: step the cursor by <paramref name="delta" />, clamped
-    ///     to the loaded listing. One method for both directions because they
-    ///     differed only in the sign, and the duplication had already produced two
-    ///     copies of the store lookup that have to stay in step.
-    /// </summary>
-    private bool MoveCursor(PanelContext ctx, int delta)
-    {
-        string dir = ctx.State.Ui.ResolvePanelDirectory(Id);
-        FileTreeSnapshot snapshot = ctx.State.Ui.FileTreeFor(Id, dir);
-        int count = Flatten(ctx, Id, snapshot.Entries).Count;
-        int next;
-        lock (_gate)
+        if (key.Code == UiKeyCode.Char && key.Character is 'r' or 'R')
         {
-            int current = ResolveCursor(ctx, count);
-            next = count > 0
-                ? Math.Clamp(current + delta, 0, count - 1)
-                : current;
-            _fallbackCursor = next;
+            if (ctx.Deps.Store is { } store)
+            {
+                _ = store.Dispatch(new AppMsg.InvalidateFileTree(Id));
+            }
+
+            _cursor.Write(ctx, 0);
+            return true;
         }
 
-        if (ctx.Deps.Store is { } store)
+        string directory = ctx.State.Ui.ResolvePanelDirectory(Id);
+        FileTreeSnapshot currentSnapshot = ctx.State.Ui.FileTreeFor(Id, directory);
+        int count = Flatten(ctx, Id, currentSnapshot.Entries).Count;
+        int page = Math.Max(1, ctx.Height - 6);
+        if (PanelKeys.TryMove(key, _cursor.Clamped(ctx, count), count, page, out int next))
         {
-            _ = store.Dispatch(new AppMsg.SetPanelCursor(Id, next));
+            _cursor.Write(ctx, next);
+            return true;
         }
 
-        return true;
-    }
-
-    private void MoveToDirectory(PanelContext ctx, string dir)
-    {
-        lock (_gate)
-        {
-            _fallbackDir = dir;
-            _fallbackCursor = 0;
-        }
-
-        if (ctx.Deps.Store is { } store)
-        {
-            _ = store.Dispatch(new AppMsg.SetPanelDirectory(Id, dir));
-        }
-    }
-
-    private int ResolveCursor(PanelContext ctx, int entryCount)
-    {
-        if (ctx.State.Ui.PanelCursors.TryGetValue(Id, out int stored))
-        {
-            return Math.Max(0, stored);
-        }
-
-        lock (_gate)
-        {
-            return Math.Clamp(_fallbackCursor, 0, Math.Max(0, entryCount - 1));
-        }
+        return false;
     }
 
     /// <summary>One expanded/collapsed node in display order, with its guide prefix (#1487).</summary>

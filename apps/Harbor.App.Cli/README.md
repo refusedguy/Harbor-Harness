@@ -161,7 +161,11 @@ slash line redirect to `Ctrl+P`. The legacy text dispatcher
 Panel shortcuts use stable per-panel defaults (`Alt+1..9`, Tools `Alt+T`,
 Terminal `Ctrl+backtick`) and can be remapped in Settings → Panels. Disabled panels
 are removed from `Ctrl+P`, `/panels`, and hotkeys. All panels start closed on
-launch; no shell resize key is bound.
+launch; no shell resize key is bound. Inside a focused panel, lists share
+`j/k` or arrows, `PgUp/PgDn`, and `Home/End`; each panel shows its own Enter,
+filter, refresh, and detail keys in its footer hint. Panels paint on the
+sidebar `Panel` surface with accent section headings, muted hints, status
+colors, and a `▌` selection bar.
 
 The `Ctrl+P` palette shows one section header per category (`Panels`,
 `Workspace`, `App`) with compact title, detail, and right-aligned shortcut

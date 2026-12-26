@@ -135,7 +135,7 @@ screen solver stays free of shell branches.
   hides the context sidebar and restores it on close; a panel page keeps it
   when the page column still fits. Every layout reserves the mascot rectangle
   so `mascot ∩ sidebar`, `mascot ∩ panel`, and `mascot ∩ modal` stay empty.
-- **Surfaces**: the `/` popup is a compact Prompt/Session list above the
+- **Surfaces**: panel providers paint styled rows on the sidebar `Panel` background with accent section headings, muted hints, colored status/error rows, and a `▌` selection bar; the dock and page share that surface with the right context sidebar. The `/` popup is a compact Prompt/Session list above the
   composer; `Ctrl+P` is the centered Workspace/App palette grouped by section
   headers (`Panels`, `Workspace`, `App`) with compact title, detail, and
   right-aligned shortcut columns and no repeated category prefix on rows.

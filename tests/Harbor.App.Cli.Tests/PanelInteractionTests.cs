@@ -4,8 +4,10 @@ using Harbor.App.Cli.Repl.Commands;
 using Harbor.TestKit;
 using Harbor.Tui.CellForge.Rendering;
 using Harbor.Tui.CellForge.Widgets;
+using Harbor.Ui.Framework.Diagnostics;
 using Harbor.Ui.Framework.Panels;
 using Harbor.Ui.Framework.State;
+using Microsoft.Extensions.Logging;
 using TUnit.Assertions;
 using TUnit.Core;
 using RenderKeyEvent = Harbor.Ui.Framework.Rendering.Input.KeyEvent;
@@ -109,6 +111,46 @@ public class PanelInteractionTests
         rig.Runner.OpenShellPanel("terminal", toggle: true);
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["terminal"]).IsEqualTo(TuiPanelState.Hidden);
+    }
+
+    [Test]
+    public async Task ShellPanels_UseHostWiredDiagnosticsAndFileTreeLoader()
+    {
+        const int cols = 108, rows = 34;
+        var diagnostics = new InMemoryDiagnosticsPanel();
+        diagnostics.Log(LogLevel.Warning, "Harbor.Test", "wired-log-entry");
+        var loader = new RecordingFileTreeLoader();
+        using var rig = ReplTestRig.Create(
+            cols: cols, rows: rows, shell: ShellChromeConfig.Default,
+            diagnostics: diagnostics, fileTrees: loader);
+        Sync(rig, cols, rows);
+        var renderer = new ReplFrameRenderer(rig.Runner);
+
+        rig.Runner.OpenShellPanel("logs", toggle: true);
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).Contains("wired-log-entry");
+        await Assert.That(TestRender.Art(rig.ScreenSession.PaintBuffer)).DoesNotContain("not registered");
+
+        rig.Runner.OpenShellPanel("file-tree", toggle: true);
+        Sync(rig, cols, rows);
+        await renderer.RenderFrameAsync(CancellationToken.None);
+        string art = TestRender.Art(rig.ScreenSession.PaintBuffer);
+        await Assert.That(art).Contains("File Tree");
+        await Assert.That(art).DoesNotContain("Directory loader unavailable.");
+        await Assert.That(loader.Requests.Any(r => r.PanelId == "file-tree")).IsTrue();
+    }
+
+    private sealed class RecordingFileTreeLoader : IFileTreeLoader
+    {
+        public List<(string PanelId, string Directory)> Requests { get; } = [];
+
+        public void Request(string panelId, string directory, UiStore? store) =>
+            Requests.Add((panelId, directory));
+
+        public void CancelPanelLoad(string panelId)
+        {
+        }
     }
 
     [Test]

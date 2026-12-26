@@ -88,6 +88,36 @@ public static class CellForgePanelAdapter
         return WidgetToRows(provider.Build(ctx), ctx);
     }
 
+    /// <summary>
+    ///     Build styled rows for a panel. Builtins derive from
+    ///     <see cref="CellForgePanelBase"/>; plugins and other providers fall back
+    ///     to plain rows so the dock never depends on a CellForge-only type.
+    /// </summary>
+    internal static IReadOnlyList<PanelLine> RenderToStyledRows(
+        IPanelProvider provider,
+        UiState state,
+        int width,
+        int height,
+        PanelServices? services = null)
+    {
+        Harbor.Abstractions.Extensions.Ensure.NotNull(provider);
+        Harbor.Abstractions.Extensions.Ensure.NotNull(state);
+        var ctx = new PanelContext(state, width, height, services);
+        if (provider is CellForgePanelBase builtin)
+        {
+            return builtin.BuildLines(ctx);
+        }
+
+        IReadOnlyList<string> rows = RenderToRows(provider, ctx);
+        var plain = new PanelLine[rows.Count];
+        for (int i = 0; i < rows.Count; i++)
+        {
+            plain[i] = new PanelLine(rows[i] ?? string.Empty);
+        }
+
+        return plain;
+    }
+
     /// <summary>Route a key to the focused panel's <see cref="IPanelProvider.OnKey" />.</summary>
     public static bool RouteKey(IPanelProvider provider, UiKey key, PanelContext ctx)
     {

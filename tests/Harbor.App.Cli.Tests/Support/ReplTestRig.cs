@@ -58,7 +58,10 @@ internal sealed class ReplTestRig : IDisposable
         ChatScreenBridge bridge,
         TerminalInputSource input,
         ISessionStore? sessionStore,
-        Harbor.App.Cli.Update.UpdateService? updateService)
+        Harbor.App.Cli.Update.UpdateService? updateService,
+        Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
+        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null)
     {
         _bus = bus;
         SessionStore = sessionStore;
@@ -101,6 +104,9 @@ internal sealed class ReplTestRig : IDisposable
             new CellForgeOptionalServices(SessionStore, null, null, null, null, null, null, null)
             {
                 UpdateService = updateService,
+                FileTrees = fileTrees,
+                Diagnostics = diagnostics,
+                PanelSessions = panelSessions,
             },
             new CellForgeScreens(
                 screenSession,
@@ -157,7 +163,10 @@ internal sealed class ReplTestRig : IDisposable
         IProviderRegistry? providerRegistry = null,
         IAgentRegistry? agentRegistry = null,
         ShellChromeConfig? shell = null,
-        Harbor.App.Cli.Update.UpdateService? updateService = null)
+        Harbor.App.Cli.Update.UpdateService? updateService = null,
+        Harbor.Ui.Framework.Panels.IFileTreeLoader? fileTrees = null,
+        Harbor.Ui.Framework.Diagnostics.IDiagnosticsPanel? diagnostics = null,
+        Harbor.Ui.Framework.Panels.IPanelSessionGateway? panelSessions = null)
     {
         Session sessionModel = session ?? MakeSession("rig-session", "Rig session");
         AgentDefinition agentDef = TestAgents.AllowAll(sessionModel.Model, sessionModel.ProviderId, sessionModel.Agent);
@@ -194,7 +203,10 @@ internal sealed class ReplTestRig : IDisposable
             bridge,
             input,
             sessionStore,
-            updateService);
+            updateService,
+            fileTrees,
+            diagnostics,
+            panelSessions);
         rig.Agent.Initialize(rig.SessionModel, rig.AgentDef);
         return rig;
     }

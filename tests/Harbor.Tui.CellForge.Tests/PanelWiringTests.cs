@@ -338,17 +338,51 @@ public class PanelWiringTests
     public async Task RouteKey_Pure_Panel_Delegates_To_Provider()
     {
         var owner = new CellForgePanelRegistry();
-        owner.Register(new CellForgeTodoListPanel());
+        owner.Register(new CellForgeTokenBreakdownPanel());
         var store = new UiStore();
         _ = owner.EnsureSeeded(store);
-        _ = store.Dispatch(new AppMsg.FocusPanel("todo-list"));
+        _ = store.Dispatch(new AppMsg.FocusPanel("token-breakdown"));
         var services = new PanelServices { Store = store };
 
-        // Todo-list is non-interactive: OnKey returns false, routing must surface it.
+        // Token-breakdown is non-interactive: OnKey returns false, routing must surface it.
         bool consumed = ChatScreenPanelDock.RoutePanelKey(
             owner.Registry, store.State, UiKey.ForChar('j'), services);
 
         await Assert.That(consumed).IsFalse();
+    }
+
+    [Test]
+    public async Task Dock_PaintsStyledRows_OnSidebarPanelSurface()
+    {
+        var owner = new CellForgePanelRegistry();
+        owner.Register(new CellForgeTodoListPanel());
+        var store = new UiStore(new UiState
+        {
+            Chat = ChatDomainState.Empty with
+            {
+                Lines = ImmutableArray.Create(new ChatLine(ChatRole.ToolResult, "[ ] Write code")),
+            },
+        });
+        _ = owner.EnsureSeeded(store);
+        _ = store.Dispatch(new AppMsg.TogglePanel("todo-list"));
+
+        var screen = ScreenFixtures.BuildScreen();
+        ChatScreenPanelDock.AttachPanels(
+            screen, owner.Registry, store.State,
+            services: null, viewportWidth: 100, viewportHeight: 40);
+        var dock = FindDock(screen, CellForgeDockPanel.RightId);
+
+        var buffer = TestRender.Buffer(100, 40);
+        ScreenFixtures.PaintAll(screen, buffer);
+        string art = TestRender.Art(buffer);
+        await Assert.That(art).Contains("● Todo List");
+        await Assert.That(art).Contains("▌ ○  Write code");
+        await Assert.That(buffer.Get(dock.Rect.X, dock.Rect.Y).Style.Bg)
+            .IsEqualTo(Harbor.Ui.Framework.Rendering.Widgets.ChatPalette.Panel)
+            .Because("panel rows sit on the sidebar Panel surface");
+        await Assert.That(buffer.Get(dock.Rect.X, dock.Rect.Y).Style.Fg)
+            .IsEqualTo(Harbor.Ui.Framework.Rendering.Widgets.ChatPalette.Accent)
+            .Because("section headings use the sidebar accent heading style");
     }
 
     [Test]

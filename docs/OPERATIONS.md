@@ -299,6 +299,20 @@ The two surfaces are strict and disjoint:
   owns key focus (or the palette/modal handler closes) and returns focus to
   the composer, while an unfocused dock stays open under composer cancel
   priority. There is no shell resize key; dock width is policy-driven.
+- **Panel content and keys**: every builtin panel paints on the sidebar `Panel` surface with accent section headings, muted hints, and a `▌` selection bar. Panels with lists keep their selection and scroll state and expose real actions:
+  - **Help** selects keymap, panel, and slash rows with j/k/PgUp/PgDn/Home/End; Enter opens the selected panel or pre-fills the selected slash command; `?` closes.
+  - **Todo List** selects rows, cycles the status filter with `f`, and shows done/active/pending counts.
+  - **Diff Preview** selects recent changes, Enter opens a scrollable full-diff view, Esc returns to the list.
+  - **File Tree** loads from the host `IFileTreeLoader` (loading, error, empty, and truncated states), expands directories in place with Enter, attaches a file to the composer as `@path`, goes to the parent with `h`, and refreshes with `r`.
+  - **Token Breakdown** shows input/output bars, cache read/write with hit rate, unpriced-cost wording, and context tokens.
+  - **Diagnostics** selects issues with j/k/PgUp/PgDn, filters errors with `f`, and expands origin/producer/message details with Enter.
+  - **Logs** shows the shared `IDiagnosticsPanel` buffer with arrival-order scrolling, `f` level filter, `c` clear, Enter details, and `F12` toggle.
+  - **Sessions** opens the selected session through `IPanelSessionGateway`, pins locally, renames and deletes through `ISessionStore` (two-step confirm, active session guarded), toggles scope, and reloads with `F5`.
+  - **Subagents** windows its list around the cursor and opens a read-only, scrollable transcript; `r` refreshes.
+  - **Tools** selects structured tool calls, filters all/active/errors with `f`, and shows arguments, result, and diff metadata with Enter.
+  - **Terminal** mirrors the floating terminal scrollback with j/k/PgUp/PgDn/End and names the `Ctrl+X t` attach chord.
+  The interactive shell wires the file-tree loader and diagnostics buffer into `PanelServices`; a host without either sees an explicit unavailable state rather than a fake empty list.
+
 - **Settings (`Ctrl+,` or palette `Settings`)** uses the shared modal frame
   with categories General, Appearance, Panels, Models, Providers, Keys, and
   Advanced, header search (`/`), inline controls, immediate autosave, `*` on

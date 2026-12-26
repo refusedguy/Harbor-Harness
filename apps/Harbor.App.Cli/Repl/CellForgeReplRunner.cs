@@ -171,7 +171,11 @@ internal sealed class CellForgeReplRunner(
         {
             Store = _replStore,
             PanelRegistry = owner.Registry,
+            FileTrees = optional.FileTrees,
+            Diagnostics = optional.Diagnostics,
             SessionStore = optional.SessionStore,
+            Sessions = optional.PanelSessions
+                ?? new ReplPanelSessionGateway(id => Sessions.SwitchToSessionAsync(id, CancellationToken.None)),
             Git = optional.GitQuery,
         };
         _replStore.Changed += OnReplStoreChanged;
