@@ -17,7 +17,7 @@ installed binary or a CI artifact.
 | [`tools/startup-budget.sh`](../startup-budget.sh) | Startup time and peak RSS for `version`, `providers`, `serve`. |
 | [`tools/load/`](../load/README.md) | Offline CLI/daemon multi-turn scenarios with fake provider. |
 | `tests/Harbor.Tui.PerfTests` | In-process renderer, input-latency, allocation and `perf-gate` contracts (see [docs/BENCHMARKS.md](../../docs/BENCHMARKS.md) §4.6). |
-| `tests/Harbor.E2E.Framework/Pty/PtySession.cs` + `Harbor.Tui.CellForge.PtyTests` | Behavioral PTY scenarios using the C# test PTY, mock LLM server and ANSI screen buffer; no resource sampling. |
+| [`tests/Harbor.E2E.Framework/Pty/PtySession.cs`](../../tests/Harbor.E2E.Framework/Pty/PtySession.cs) + `Harbor.Tui.CellForge.PtyTests` | Behavioral PTY scenarios using the C# test PTY, mock LLM server and ANSI screen buffer; no resource sampling. |
 
 The gap this fills is the idle interactive welcome loop, where the process is
 not doing agent work but is still painting the welcome stage and encoding Kitty
@@ -37,7 +37,7 @@ The repository already has PTY code, and this tool does not replace it:
 - [`tests/Harbor.E2E.Framework/TuiDriver.cs`](../../tests/Harbor.E2E.Framework/TuiDriver.cs)
   embeds a Python `pty.openpty()` wrapper for E2E tests; it renders an ANSI
   screen and drives scripted keys, not resource measurement.
-- [`tests/Harbor.Tui.CellForge.PtyTests`](../../tests/Harbor.Tui.CellForge.PtyTests)
+- [`tests/Harbor.Tui.CellForge.PtyTests`](../../tests/Harbor.Tui.CellForge.PtyTests/CellForgePtyScenarioBase.cs)
   uses `PtySession` with `MockLlmServer` and `AnsiTerminalBuffer` for behavioral
   scenarios. Those tests need the compiled test project and are assertions, not
   steady-state resource reports.
