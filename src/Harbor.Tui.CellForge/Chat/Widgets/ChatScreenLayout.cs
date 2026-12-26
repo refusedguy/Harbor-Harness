@@ -2280,7 +2280,7 @@ public sealed class CellForgeDockPanel : Panel
         PanelLineKind.Section or PanelLineKind.Accent or PanelLineKind.Selected =>
             new CellStyle(ChatPalette.Accent, ChatPalette.Panel, StyleAttr.Bold),
         PanelLineKind.Label or PanelLineKind.Hint =>
-            new CellStyle(ChatPalette.Dim, ChatPalette.Panel),
+            new CellStyle(ChatPalette.Muted, ChatPalette.Panel),
         PanelLineKind.Value => new CellStyle(ChatPalette.Text, ChatPalette.Panel),
         PanelLineKind.Error => new CellStyle(ChatPalette.Error, ChatPalette.Panel),
         PanelLineKind.Success => new CellStyle(ChatPalette.Success, ChatPalette.Panel),
