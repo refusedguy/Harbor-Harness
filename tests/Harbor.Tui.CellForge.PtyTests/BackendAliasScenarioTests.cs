@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using TUnit.Assertions;
 
 namespace Harbor.Tui.CellForge.PtyTests;
@@ -23,8 +24,12 @@ public sealed class BackendAliasScenarioTests : CellForgePtyScenarioBase
         await Assert.That(HasWordmarkGlyph(consoleex)).IsTrue().Because($"consoleex frame:\n{consoleex}");
         await Assert.That(HasWordmarkGlyph(cellforge)).IsTrue().Because($"cellforge frame:\n{cellforge}");
         await Assert.That(consoleex.Contains("model: mock/test-model")).IsTrue().Because($"consoleex frame:\n{consoleex}");
-        await Assert.That(cellforge).IsEqualTo(consoleex).Because($"consoleex frame:\n{consoleex}\n--- cellforge frame:\n{cellforge}");
+        await Assert.That(NormalizeSessionClock(cellforge)).IsEqualTo(NormalizeSessionClock(consoleex))
+            .Because($"consoleex frame:\n{consoleex}\n--- cellforge frame:\n{cellforge}");
     }
+
+    private static string NormalizeSessionClock(string frame) =>
+        Regex.Replace(frame, @"Session \d{4}-\d{2}-\d{2} \d{2}:\d{2}", "Session <clock>");
 
     private static bool HasWordmarkGlyph(string text) =>
         text.Contains('▀') || text.Contains('▄') || text.Contains('█');
@@ -32,7 +37,7 @@ public sealed class BackendAliasScenarioTests : CellForgePtyScenarioBase
     private async Task<string> BootAndCaptureSettledFrameAsync(string tui)
     {
         Server.SetResponse("test-model", "ok");
-        await StartAppAsync(100, 30, tui).ConfigureAwait(false);
+        await StartAppAsync(100, 30, tui, resetSessionStore: true).ConfigureAwait(false);
         _ = await WaitForScreenAsync(
             l => l.Any(x => x.Contains("model: mock/test-model", StringComparison.Ordinal))).ConfigureAwait(false);
         _ = await WaitForScreenAsync(

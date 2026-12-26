@@ -2036,6 +2036,9 @@ public sealed class CellForgeDockPanel : Panel
     /// <summary>W16 panel page: the provider fills the whole reserved main-area rect.</summary>
     public bool Fill { get; set; }
 
+    /// <summary>W16 shell dock/page: hosts the active winner regardless of its default placement.</summary>
+    public bool HostsAnyPlacement { get; set; }
+
     /// <summary>
     ///     Typed panel dependencies (help/logs/subagents/jump) — #470 replaced the
     ///     <c>IServiceProvider? Services</c> + <c>UiStore? Store</c> pair this leaf used
@@ -2325,6 +2328,7 @@ public static class ChatScreenPanelDock
             State = state,
             Services = services,
             Fill = true,
+            HostsAnyPlacement = true,
         };
         int height = Math.Max(1, viewportHeight);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Vertical, leaf, height, gap: 0);
@@ -2352,6 +2356,7 @@ public static class ChatScreenPanelDock
             View = view,
             State = state,
             Services = services,
+            HostsAnyPlacement = true,
         };
         int width = ShellChromeConfig.ResolveDockWidth(viewportWidth);
         ScreenBuilder.AttachLeaf(screen.Tree, ChatScreen.TimelineId, SplitDir.Horizontal, leaf, width, gap: 0);
@@ -2437,7 +2442,8 @@ public static class ChatScreenPanelDock
         {
             if (panel is CellForgeDockPanel dock)
             {
-                dock.Providers = active is not null && HostsWinner(dock.Placement, active.DefaultPlacement)
+                dock.Providers = active is not null
+                    && (dock.HostsAnyPlacement || HostsWinner(dock.Placement, active.DefaultPlacement))
                     ? new[] { active }
                     : Array.Empty<IPanelProvider>();
                 dock.View = view;

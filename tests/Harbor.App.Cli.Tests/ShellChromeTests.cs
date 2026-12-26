@@ -191,13 +191,16 @@ public class ShellChromeTests
         await Assert.That(sidebar.Width).IsEqualTo(5);
         await Assert.That(rig.Screen.Sidebar.DisplayMode).IsEqualTo(ShellSidebarDisplayMode.Rail);
 
-        // ▣ Panels (row 4) opens Diagnostics at 108 as a main-area page.
+        // ▣ Panels (row 4) opens Diagnostics in the right dock at 108 (L3).
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
         rig.Runner.SyncPanelDock();
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Focused);
-        await Assert.That(rig.Screen.ShellPageActive).IsTrue();
+        await Assert.That(rig.Screen.ShellPageActive).IsFalse();
         await Assert.That(rig.Screen.Sidebar.Rect.Width).IsEqualTo(5);
+        Rect railDock = rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Single().Rect;
+        await Assert.That(railDock.Width).IsEqualTo(36);
+        await Assert.That(railDock.X).IsEqualTo(cols - 36);
 
         // ▣ again toggles the panel closed.
         await MouseAsync(rig, EngineInput.MouseEventType.Press, sidebar.X + 2, sidebar.Y + 4);
@@ -205,6 +208,7 @@ public class ShellChromeTests
         Sync(rig, cols, rows);
         await Assert.That(rig.Runner._replStore.State.Ui.PanelStates["diagnostics"]).IsEqualTo(TuiPanelState.Hidden);
         await Assert.That(rig.Screen.ShellPageActive).IsFalse();
+        await Assert.That(rig.Screen.Tree.Panels.OfType<CellForgeDockPanel>().Any()).IsFalse();
 
         // Expand to L1 and click the Diagnostics row directly from the sidebar.
         _ = rig.Runner.Settings.Controller.Update(UiSettings.Default.WithShellPreset("left"));
