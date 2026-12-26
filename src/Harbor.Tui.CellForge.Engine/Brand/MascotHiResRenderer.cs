@@ -338,7 +338,7 @@ public sealed class MascotHiResRenderer
             }
             else
             {
-                color = MascotSdfRenderer.TraceScene(rayOrigin, scene, rimRgb, x, y, out hit);
+                color = MascotSdfRenderer.TraceScene(rayOrigin, ref scene, rimRgb, x, y, out hit);
             }
 
             if (!hit)
@@ -351,7 +351,7 @@ public sealed class MascotHiResRenderer
             }
 
             Vector3 world = new(wx, wy, 0.25f);
-            Vector3 model = MascotScenes.ToModel(world, scene);
+            Vector3 model = MascotScenes.ToModelRef(world, ref scene);
             color = MascotSdfRenderer.ApplyOverlay(color, hit, world, model, scene, input);
             int index = (y * width) + x;
             _pixels[index] = color;

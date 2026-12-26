@@ -239,7 +239,7 @@ internal sealed class MascotSdfRenderer
                 }
                 else
                 {
-                    color = TraceScene(rayOrigin, scene, rimRgb, px, py, out hit);
+                    color = TraceScene(rayOrigin, ref scene, rimRgb, px, py, out hit);
                 }
 
                 if (!hit)
@@ -252,7 +252,7 @@ internal sealed class MascotSdfRenderer
                 }
 
                 Vector3 world = new(wx, wy, 0.25f);
-                Vector3 model = MascotScenes.ToModel(world, scene);
+                Vector3 model = MascotScenes.ToModelRef(world, ref scene);
                 color = ApplyOverlay(color, hit, world, model, scene, input);
                 int index = (py * MaxPixelWidth) + px;
                 _pixels[index] = color;
@@ -663,7 +663,7 @@ internal sealed class MascotSdfRenderer
 
     internal static uint TraceScene(
         Vector3 rayOrigin,
-        MascotSceneParams scene,
+        ref MascotSceneParams scene,
         uint rimRgb,
         int pixelX,
         int pixelY,
@@ -675,7 +675,7 @@ internal sealed class MascotSdfRenderer
         for (int step = 0; step < MaxSteps; step++)
         {
             Vector3 p = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-            float distance = MascotScenes.Map(p, scene, out int found);
+            float distance = MascotScenes.MapRef(p, ref scene, out int found);
             if (distance < HitEpsilon)
             {
                 hit = true;
@@ -696,7 +696,7 @@ internal sealed class MascotSdfRenderer
         }
 
         Vector3 position = new(rayOrigin.X, rayOrigin.Y, rayOrigin.Z - t);
-        Vector3 normal = NormalAtScene(position, scene);
+        Vector3 normal = NormalAtScene(position, ref scene);
         Vector3 baseColor = MascotScenes.BaseColor(material, scene);
         return Shade(
             scene,
@@ -778,15 +778,15 @@ internal sealed class MascotSdfRenderer
             pixelY);
     }
 
-    private static Vector3 NormalAtScene(Vector3 p, MascotSceneParams scene)
+    private static Vector3 NormalAtScene(Vector3 p, ref MascotSceneParams scene)
     {
         const float e = 0.0025f;
-        float dx = MascotScenes.Map(new Vector3(p.X + e, p.Y, p.Z), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X - e, p.Y, p.Z), scene, out _);
-        float dy = MascotScenes.Map(new Vector3(p.X, p.Y + e, p.Z), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y - e, p.Z), scene, out _);
-        float dz = MascotScenes.Map(new Vector3(p.X, p.Y, p.Z + e), scene, out _)
-            - MascotScenes.Map(new Vector3(p.X, p.Y, p.Z - e), scene, out _);
+        float dx = MascotScenes.MapRef(new Vector3(p.X + e, p.Y, p.Z), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X - e, p.Y, p.Z), ref scene, out _);
+        float dy = MascotScenes.MapRef(new Vector3(p.X, p.Y + e, p.Z), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X, p.Y - e, p.Z), ref scene, out _);
+        float dz = MascotScenes.MapRef(new Vector3(p.X, p.Y, p.Z + e), ref scene, out _)
+            - MascotScenes.MapRef(new Vector3(p.X, p.Y, p.Z - e), ref scene, out _);
         Vector3 normal = new(dx, dy, dz);
         float length = normal.Length();
         return length > 1e-6f ? normal / length : ViewDirection;
