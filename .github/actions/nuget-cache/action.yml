@@ -1,0 +1,76 @@
+name: Full-solution NuGet cache
+description: >
+  Restore the build-owned full-solution NuGet global-packages cache read-only,
+  or save that cache from the build job. One key definition keeps every job on
+  the same profile and namespace.
+
+inputs:
+  mode:
+    description: "'restore' for a read-only restore, or 'save' (build job only)."
+    required: true
+  packages-path:
+    description: The NuGet global-packages folder that NUGET_PACKAGES points at.
+    required: true
+
+outputs:
+  key:
+    description: The cache key for this commit.
+    value: ${{ steps.key.outputs.key }}
+  prefix:
+    description: The cache key prefix shared by this toolchain and package graph.
+    value: ${{ steps.key.outputs.prefix }}
+  cache-matched-key:
+    description: The key of the restored entry, empty when no entry matched.
+    value: ${{ steps.restore.outputs.cache-matched-key }}
+  cache-hit:
+    description: "true only when the exact key matched."
+    value: ${{ steps.restore.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate the cache mode and compute the key
+      id: key
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        PACKAGES_PATH: ${{ inputs.packages-path }}
+      run: |
+        set -euo pipefail
+        case "$MODE" in
+          restore) ;;
+          save)
+            if [ "$GITHUB_JOB" != "build" ]; then
+              echo "::error::only the build job may save the full NuGet cache (job is ${GITHUB_JOB})" >&2
+              exit 1
+            fi
+            ;;
+          *)
+            echo "::error::unknown NuGet cache mode: ${MODE}" >&2
+            exit 1
+            ;;
+        esac
+        props="$(sha256sum Directory.Packages.props | cut -d' ' -f1)"
+        prefix="nuget-full-v1-${RUNNER_OS}-${RUNNER_ARCH}-nuget${PACKAGES_PATH}-${props}"
+        echo "prefix=${prefix}" >> "$GITHUB_OUTPUT"
+        echo "key=${prefix}-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+        echo "NuGet cache prefix: ${prefix}"
+        echo "NuGet cache key:    ${prefix}-${GITHUB_SHA}"
+
+    - name: Restore the full-solution NuGet cache (read-only)
+      id: restore
+      if: ${{ inputs.mode == 'restore' }}
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ inputs.packages-path }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: |
+          ${{ steps.key.outputs.prefix }}-
+
+    - name: Save the full-solution NuGet cache (build job only)
+      id: save
+      if: ${{ inputs.mode == 'save' }}
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ inputs.packages-path }}
+        key: ${{ steps.key.outputs.key }}

@@ -1611,13 +1611,14 @@ references that none of them reach:
 | `RT0003` | a `<PackageReference>` the compiler never uses |
 
 It is **off by default and on only in the `build` job** in
-`.github/workflows/ci.yml`, whose compile and sample-project steps set the
-`HarborReferenceTrimmer` property, which is what makes `Directory.Build.props`
-add the `<PackageReference>`. The ordinary local build is untouched: the
-property is not set there, and the analyzer package is not restored. The
-sample-project step sets the property only so its restore keeps the shared
-`Harbor.DesignSystem` and `Harbor.Arch.Analyzers` assets files matching the
-solution restore. Both steps leave the package's `EnableReferenceTrimmer`
+`.github/workflows/ci.yml`, whose compile, conditional sample restore and
+sample-project steps set the `HarborReferenceTrimmer` property, which is what
+makes `Directory.Build.props` add the `<PackageReference>`. The ordinary local
+build is untouched: the property is not set there, and the analyzer package is
+not restored. The sample-project step sets the property only so its restore
+keeps the shared `Harbor.DesignSystem` and `Harbor.Arch.Analyzers` assets files
+matching the solution restore; the conditional sample restore passes it for
+the same graph match. These steps leave the package's `EnableReferenceTrimmer`
 switch at its default true: its targets add `_ReferenceTrimmer_DeclaredReferences.tsv`
 to `@(AdditionalFiles)` (an input of `CoreCompile`) and register it in
 FileWrites, so turning it off lets `IncrementalClean` delete those files from
