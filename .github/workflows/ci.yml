@@ -1634,19 +1634,7 @@ jobs:
           HARBOR_WARNING_LOG: ${{ github.workspace }}/rt-warnings.log
         run: |
           date +%s > "$RUNNER_TEMP/harbor-compile-start"
-          restore_args=""
-          key="${{ steps.cache-restore.outputs.cache-matched-key }}"
-          if [ -n "$key" ]; then
-            base="${key##*-}"
-            if git rev-parse --verify --quiet "${base}^{commit}" >/dev/null 2>&1; then
-              changed="$(git diff --name-only "$base" HEAD -- '*.csproj' '*.props' '*.targets' '*.projitems' '*.slnx' '*.config' 'global.json' 2>/dev/null || echo unknown)"
-              if [ -z "$changed" ] && [ -f apps/Harbor.App.Cli/obj/project.assets.json ]; then
-                restore_args="--skip Restore"
-              fi
-            fi
-          fi
-          echo "compile restore arguments: ${restore_args:-<none>}"
-          bash build/build.sh Compile --configuration Release $restore_args
+          bash build/build.sh Compile --configuration Release
 
       # #2540 — the sample project that is NOT a row of Harbor.slnx.
       #
